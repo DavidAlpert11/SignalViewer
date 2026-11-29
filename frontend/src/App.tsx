@@ -31,13 +31,13 @@ import Welcome from "./components/Welcome";
 import PlotGrid from "./components/PlotGrid";
 import { RAIL_W, pageOnScreen, panelDef } from "./components/rail";
 import { useShortcuts } from "./shortcuts";
-import { PANEL_VIEW, Rail, usePanelChosen, usePanelPlace, usePlotsComeBack } from "./shell/panels";
+import { PANEL_VIEW, Rail, usePanelPlace, usePlotsComeBack } from "./shell/panels";
 import Dialogs from "./shell/Dialogs";
 import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
   useConditions, useDocumentLook, useFileDrop, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
-  usePlayback, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
+  usePanelChosen, usePlayback, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
 } from "./shell/effects";
 const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"));
 const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"));

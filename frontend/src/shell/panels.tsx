@@ -4,7 +4,7 @@
 import { useEffect, type ComponentType } from "react";
 import { lazyPreload } from "../lazyPreload";
 import DataPanel from "../components/DataPanel";
-import { RAIL, canFill, isFull, setFull, showPlotsBeside } from "../components/rail";
+import { RAIL, canFill, isFull, setFull, shownPanel, showPlotsBeside } from "../components/rail";
 import { Icon } from "../icons";
 import { useT } from "../i18n";
 import { activeTab, useApp, type PanelId } from "../store";
@@ -22,20 +22,6 @@ export const PANEL_VIEW: Record<PanelId, ComponentType> = {
 };
 
 /** The panel on screen and where: null (none), "side" (beside the plots) or "stage" (in place of them). */
-/** The panel on screen: D7 - Checks needs an open file; UR5 - an empty start (no file, no panel chosen yet) keeps the
- *  side panel collapsed, so the welcome is centred (the rail stays) */
-export function shownPanel(s: { panel: PanelId | null; panelChosen: boolean }, hasFiles: boolean): PanelId | null {
-  if (!hasFiles && (s.panel === "log" || !s.panelChosen)) return null;
-  return s.panel;
-}
-
-/** UR5: any panel opened after the start (the rail, Ctrl+K, a menu, an example) counts as chosen */
-export function usePanelChosen() {
-  useEffect(() => useApp.subscribe((s, prev) => {
-    if (s.panel !== prev.panel && !s.panelChosen) useApp.setState({ panelChosen: true });
-  }), []);
-}
-
 export function usePanelPlace(hasFiles: boolean): { panel: PanelId | null; place: "side" | "stage" | null } {
   const shown = useApp((s) => shownPanel(s, hasFiles));
   const full = useApp((s) => !!shown && isFull(shown, s));

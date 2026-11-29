@@ -92,3 +92,10 @@ export function showPlotsBeside() {
   const st = useApp.getState();
   if (st.panel && canFill(st.panel) && isFull(st.panel, st)) useApp.setState({ panelFull: { ...st.panelFull, [st.panel]: false } });
 }
+
+/** The panel on screen: D7 - Checks needs an open file; UR5 - an empty start (no file, no panel chosen yet) keeps the
+ *  side panel collapsed, so the welcome is centred (the rail stays) */
+export function shownPanel(s: { panel: PanelId | null; panelChosen: boolean }, hasFiles: boolean): PanelId | null {
+  if (!hasFiles && (s.panel === "log" || !s.panelChosen)) return null;
+  return s.panel;
+}

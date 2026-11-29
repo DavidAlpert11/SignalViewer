@@ -286,3 +286,10 @@ export function useFileDrop(): boolean {
   }, []);
   return dropping;
 }
+
+/** UR5: any panel opened after the start (the rail, Ctrl+K, a menu, an example) counts as chosen */
+export function usePanelChosen() {
+  useEffect(() => useApp.subscribe((s, prev) => {
+    if (s.panel !== prev.panel && !s.panelChosen) useApp.setState({ panelChosen: true });
+  }), []);
+}
