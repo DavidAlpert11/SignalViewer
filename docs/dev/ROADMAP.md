@@ -1511,7 +1511,10 @@ cached after) is the next candidate (PF4, open).
   Tables list stay. *Tick rows to open their recordings* is a muted line (`.sw-tick-hint`) until rows are ticked, then
   the button *Open N in Recordings*. A column of numbers has its header at the end (`th.sw-num-h`). e2e
   test_folder_of_recordings, test_sweeps_data_columns (adjusted), every test_sweeps_* and test_study_* file.
-- [ ] UR12 - Report: one undo / redo pair; the editor toolbar on one row.
+- [x] UR12 - Report: the editor's ↶ ↷ removed (the top row's undo the work; Ctrl+Z / Ctrl+Y in the text stay); the
+  editor's tools are one row (`ToolRow` in ReportScreen.tsx: each tool's width measured once drawn, those past the
+  row's width in a ⋯ menu *More tools*; the text direction and Help keep the end). e2e test_report_parts (new test at
+  1411 and 1024 px), test_report_doc (its LaTeX test needs a TeX - none here), test_live_report, test_findings_report.
 - [ ] UR13 - the Files panel's count says what it counts.
 - [ ] UR14 - "Apply to all open plots" out of Settings: StageBar ⋯ *Restyle all lines* + Ctrl+K.
 - [ ] UR15 - the tab band's instruction line once, then a tooltip.

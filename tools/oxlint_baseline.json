@@ -70,7 +70,7 @@
  "src/components/ReportScreen.tsx": {
   "react(immutability)": 7,
   "react(only-export-components)": 1,
-  "react(refs)": 26
+  "react(refs)": 24
  },
  "src/components/SignalPicker.tsx": {
   "react(set-state-in-effect)": 1
@@ -127,7 +127,7 @@
   "react(use-memo)": 1
  },
  "src/components/sweeps/FlowNav.tsx": {
-  "react(only-export-components)": 4
+  "react(only-export-components)": 3
  },
  "src/components/sweeps/GoalsStep.tsx": {
   "react(only-export-components)": 3

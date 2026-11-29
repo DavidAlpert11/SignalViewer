@@ -120,3 +120,23 @@ def test_the_report_demo_example_opens_the_automatic_report(pg):
     pg.wait_for_selector(".rd .demo-guide[data-step=done]")
     committed(pg, "[[toc]]", "[[tracking]]", "[[navigation]]", "[[differences]]", timeout=30000)
     preview_has(pg, "The central region of the change", "commanded / measured pairs")
+
+
+def test_the_editors_tools_one_row_and_one_undo(pg):
+    """UR12 (2026-11-29): the editor had a second ↶ ↷ beside the top row's, and its tools wrapped ("?" alone on a row).
+    Now one row - those past its width in its ⋯ - and undo is the top row's (Ctrl+Z in the text)."""
+    open_files(pg, "run_a.csv")
+    pg.click("nav.rail button[aria-label='Report']")
+    pg.wait_for_selector(".rd-toolbar .rd-tool")
+    assert pg.locator(".rd-toolbar [aria-label='Undo'], .rd-toolbar .rd-undo, .rd-toolbar .rd-redo").count() == 0
+    for w in (1411, 1024):
+        pg.set_viewport_size({"width": w, "height": 800})
+        pg.wait_for_timeout(300)
+        tools = pg.locator(".rd-toolbar > .rd-tool")
+        tops = {round(tools.nth(i).bounding_box()["y"]) for i in range(tools.count())}
+        assert len(tops) == 1, (w, tops)
+    more = pg.locator(".rd-tool-more")
+    if more.count():                                                    # narrow: the rest in its menu, still at hand
+        more.click()
+        assert pg.locator(".menu.ctx button").count() >= 1
+        pg.keyboard.press("Escape")

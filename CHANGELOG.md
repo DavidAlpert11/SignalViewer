@@ -55,6 +55,8 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **The report editor (UR12):** one undo / redo (the top row's, and Ctrl+Z in the text) - the editor's own pair is
+  gone; its tools stay on one row, those that do not fit in its ⋯.
 - **Sweeps, calmer (UR11).** The table's name once in the top row and once in the Tables list (not four times); *Tick
   rows to open their recordings* is a quiet line until you tick one, then the button; number columns' names sit over
   their numbers, on the right.

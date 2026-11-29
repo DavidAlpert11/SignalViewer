@@ -2,7 +2,7 @@
    values in it, a live preview beside it, and the same page / PDF / Word out of it. It replaces the Report side
    panel (one way to make a report): an old session's report opens as the document its form made (reportDoc.ts).
    The rail's Report button (and Ctrl+K) shows it in place of the plots; the same button goes back. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
 import { translate, useT } from "../i18n";
 import { api, type TexStatus } from "../api";
@@ -353,9 +353,7 @@ export default function ReportScreen() {
       onDragStart={(e) => { e.dataTransfer.setData("application/x-sv-report", insert); e.dataTransfer.setData("text/plain", insert); }}
       onClick={() => (isBlock ? block(insert) : put(insert))}>{label}</button>
   );
-  const tool = (label: string, title: string, run: () => void, cls = "") => (
-    <button className={`iconbtn rd-tool ${cls}`} title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={run}>{label}</button>
-  );
+  const T = (label: string, title: string, run: () => void, cls = ""): Tool => ({ label, title, run, cls });
 
   return (
     <div className="rd" role="region" aria-label={t("report")}>
@@ -429,41 +427,41 @@ export default function ReportScreen() {
         )}
         {view !== "show" && (
           <section className="rd-editor">
-            <div className="rd-toolbar" role="toolbar" aria-label={t("rdLibrary")}>
-              {latex ? <>
-                {tool("H", t("rdHeading"), () => put(t("rdHeading"), ["\\section{", "}"]))}
-                {tool("B", t("rdBold"), () => put("", ["\\textbf{", "}"]), "rd-b")}
-                {tool("I", t("rdItalic"), () => put("", ["\\emph{", "}"]), "rd-i")}
-                {tool("•", t("rdBullets"), () => block("\\begin{itemize}\n  \\item \n\\end{itemize}"))}
-                {tool("1.", t("rdNumbers"), () => block("\\begin{enumerate}\n  \\item \n\\end{enumerate}"))}
-                {tool("▦", t("rdTable"), () => block("\\begin{tabular}{ll}\n\\toprule\n a & b \\\\\n\\midrule\n 1 & 2 \\\\\n\\bottomrule\n\\end{tabular}"))}
-                {tool("∑", t("rdMath"), () => put("x", ["$", "$"]))}
-                {tool("≡", t("rdEquation"), () => block("\\begin{align}\n  y &= x\n\\end{align}"))}
-                {tool("↧", t("rdPageBreak"), () => block("\\newpage"))}
-                {tool("🔗", t("rdLink"), () => put("text", ["\\href{https://}{", "}"]))}
-              </> : <>
-                {tool("H", t("rdHeading"), () => linePrefix("## "))}
-                {tool("B", t("rdBold"), () => put("", ["**", "**"]), "rd-b")}
-                {tool("I", t("rdItalic"), () => put("", ["*", "*"]), "rd-i")}
-                {tool("•", t("rdBullets"), () => linePrefix("- "))}
-                {tool("1.", t("rdNumbers"), () => linePrefix("1. "))}
-                {tool("▦", t("rdTable"), () => block("| | |\n|---|---|\n| | |"))}
-                {tool("∑", t("rdMath"), () => put("x", ["$", "$"]))}
-                {tool("TeX", t("rdTexBlock"), () => block("```latex\n\\begin{align}\n  y &= x\n\\end{align}\n```"), "rd-texblock")}
-                {tool("!", t("rdCallout"), () => block("> [!NOTE]\n> "))}
-                {tool("↧", t("rdPageBreak"), () => block("\\newpage"))}
-                {tool("🔗", t("rdLink"), () => put("text", ["[", "](https://)"]))}
-              </>}
-              {tool("🖼", t("rpPicture"), () => pictureInput.current?.click(), "rd-picture")}
-              {tool(latex ? "%" : "<!>", t("rdComment"), () => { const el = ed.current; if (el) show(toggleComment(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, latex)); }, "rd-comment")}
-              {tool("↶", t("rdUndo"), () => { const el = ed.current; if (!el) return; const r = undo(hist.current, { text: el.value, a: el.selectionStart ?? 0, b: el.selectionEnd ?? 0 }); if (r) { hist.current = r[0]; show(r[1], true); } }, "rd-undo")}
-              {tool("↷", t("rdRedo"), () => { const el = ed.current; if (!el) return; const r = redo(hist.current, { text: el.value, a: el.selectionStart ?? 0, b: el.selectionEnd ?? 0 }); if (r) { hist.current = r[0]; show(r[1], true); } }, "rd-redo")}
-              <input ref={pictureInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden
-                onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-              <span className="spacer" />
-              {tool(dir === "rtl" ? "⇤" : "⇥", t("rdDirection"), () => setDir(dir === "rtl" ? "ltr" : "rtl"))}
-              {tool("?", t("rdHelp"), () => setHelp(!help), help ? "on" : "")}
-            </div>
+            {/* UR12: one row - the tools that do not fit go into its ⋯ (Ctrl+Z / Ctrl+Y undo in the text; the top row's
+                ↶ ↷ undo the work - no second pair here) */}
+            <ToolRow label={t("rdLibrary")} more={t("rdMoreTools")} main={[
+              ...(latex ? [
+                T("H", t("rdHeading"), () => put(t("rdHeading"), ["\\section{", "}"])),
+                T("B", t("rdBold"), () => put("", ["\\textbf{", "}"]), "rd-b"),
+                T("I", t("rdItalic"), () => put("", ["\\emph{", "}"]), "rd-i"),
+                T("•", t("rdBullets"), () => block("\\begin{itemize}\n  \\item \n\\end{itemize}")),
+                T("1.", t("rdNumbers"), () => block("\\begin{enumerate}\n  \\item \n\\end{enumerate}")),
+                T("▦", t("rdTable"), () => block("\\begin{tabular}{ll}\n\\toprule\n a & b \\\\\n\\midrule\n 1 & 2 \\\\\n\\bottomrule\n\\end{tabular}")),
+                T("∑", t("rdMath"), () => put("x", ["$", "$"])),
+                T("≡", t("rdEquation"), () => block("\\begin{align}\n  y &= x\n\\end{align}")),
+                T("↧", t("rdPageBreak"), () => block("\\newpage")),
+                T("🔗", t("rdLink"), () => put("text", ["\\href{https://}{", "}"])),
+              ] : [
+                T("H", t("rdHeading"), () => linePrefix("## ")),
+                T("B", t("rdBold"), () => put("", ["**", "**"]), "rd-b"),
+                T("I", t("rdItalic"), () => put("", ["*", "*"]), "rd-i"),
+                T("•", t("rdBullets"), () => linePrefix("- ")),
+                T("1.", t("rdNumbers"), () => linePrefix("1. ")),
+                T("▦", t("rdTable"), () => block("| | |\n|---|---|\n| | |")),
+                T("∑", t("rdMath"), () => put("x", ["$", "$"])),
+                T("TeX", t("rdTexBlock"), () => block("```latex\n\\begin{align}\n  y &= x\n\\end{align}\n```"), "rd-texblock"),
+                T("!", t("rdCallout"), () => block("> [!NOTE]\n> ")),
+                T("↧", t("rdPageBreak"), () => block("\\newpage")),
+                T("🔗", t("rdLink"), () => put("text", ["[", "](https://)"])),
+              ]),
+              T("🖼", t("rpPicture"), () => pictureInput.current?.click(), "rd-picture"),
+              T(latex ? "%" : "<!>", t("rdComment"), () => { const el = ed.current; if (el) show(toggleComment(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, latex)); }, "rd-comment"),
+            ]} end={[
+              T(dir === "rtl" ? "⇤" : "⇥", t("rdDirection"), () => setDir(dir === "rtl" ? "ltr" : "rtl")),
+              T("?", t("rdHelp"), () => setHelp(!help), help ? "on" : ""),
+            ]} />
+            <input ref={pictureInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden
+              onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
             {help && <pre className="rd-help" dir="auto">{t(latex ? "rdHelpTextTex" : "rdHelpText")}</pre>}
             {suggestions && suggestions.list.length > 0 && (
               <div className="rd-suggest" role="listbox">
@@ -552,6 +550,49 @@ function ValueForm({ put }: { put: (s: string) => void }) {
             {conds.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
       )}
       <button className="btn outline rd-value-insert" onClick={go}>{t("rdValueInsert")}</button>
+    </div>
+  );
+}
+
+type Tool = { label: string; title: string; run: () => void; cls: string };
+
+/** UR12: the editor's tools on one row; those past its width go into a ⋯ menu (they wrapped - "?" alone on a row at
+ *  1411 px). Each tool's width is measured once drawn, so the row is cut again on every resize without a flash. */
+function ToolRow({ label, more, main, end }: { label: string; more: string; main: Tool[]; end: Tool[] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const widths = useRef<number[]>([]);
+  const count = main.length;
+  const [fit, setFit] = useState(count);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const calc = () => {
+      el.querySelectorAll<HTMLElement>(".rd-tool-main").forEach((b, k) => { widths.current[k] = b.offsetWidth + 2; });
+      const endW = [...el.querySelectorAll<HTMLElement>(".rd-tool-end")].reduce((a, b) => a + b.offsetWidth + 2, 0);
+      const room = el.clientWidth - 16 - endW - 34;                     // padding, the end group, the ⋯ itself
+      let used = 0, n = 0;
+      while (n < count && used + (widths.current[n] ?? 30) <= room) used += widths.current[n++] ?? 30;
+      let all = used;
+      for (let k = n; k < count; k++) all += widths.current[k] ?? 30;
+      setFit(all <= room + 34 ? count : n);
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [count]);
+  const btn = (x: Tool, cls: string) => (
+    <button key={x.title} className={`iconbtn rd-tool ${cls} ${x.cls}`} title={x.title} aria-label={x.title} onMouseDown={(e) => e.preventDefault()} onClick={x.run}>{x.label}</button>
+  );
+  const rest = main.slice(fit);
+  return (
+    <div className="rd-toolbar" role="toolbar" aria-label={label} ref={row}>
+      {main.slice(0, fit).map((x) => btn(x, "rd-tool-main"))}
+      {rest.length > 0 && <button className="iconbtn rd-tool rd-tool-more" aria-haspopup="menu" title={more} aria-label={more}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => openMenu(e, rest.map((x) => ({ label: `${x.label}  ${x.title}`, run: x.run })))}><Icon.More /></button>}
+      <span className="spacer" />
+      {end.map((x) => btn(x, "rd-tool-end"))}
     </div>
   );
 }
