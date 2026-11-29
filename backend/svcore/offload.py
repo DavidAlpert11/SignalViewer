@@ -40,16 +40,49 @@ def enabled() -> bool:
     return _workers > 0 and not _in_worker
 
 
-def _mark_worker() -> None:
+def _alive(pid: int) -> bool:
+    """Is the process `pid` still running? (Windows: its handle not yet signalled; else: signal 0.)"""
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.windll.kernel32                           # type: ignore[attr-defined]
+        h = k32.OpenProcess(0x00100000, False, pid)            # SYNCHRONIZE
+        if not h:
+            return False
+        try:
+            return k32.WaitForSingleObject(h, 0) == 0x102       # WAIT_TIMEOUT: still running
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return os.getppid() == pid                                 # reparented: the server is gone
+
+
+def _watch_parent(pid: int) -> None:
+    """A worker never outlives the app: when the server's process is gone (killed, crashed - no atexit ran), it ends
+    itself within a second (1.40: the e2e runs left a worker behind every server they stopped)."""
+    import time
+    while True:
+        time.sleep(1.0)
+        if not _alive(pid):
+            os._exit(0)
+
+
+def _mark_worker(parent: int) -> None:
     global _in_worker
     _in_worker = True
+    threading.Thread(target=_watch_parent, args=(parent,), daemon=True, name="parent-watch").start()
 
 
 def _get() -> cf.ProcessPoolExecutor:
     global _pool
     with _lock:
         if _pool is None:
-            _pool = cf.ProcessPoolExecutor(max_workers=_workers, mp_context=mp.get_context("spawn"), initializer=_mark_worker)
+            _pool = cf.ProcessPoolExecutor(max_workers=_workers, mp_context=mp.get_context("spawn"), initializer=_mark_worker,
+                                           initargs=(os.getpid(),))
         return _pool
 
 
