@@ -233,10 +233,11 @@ def main():
             # 1.40 (owner, 2026-11-29: "a splash screen while the app starts"): the window opens at once with the
             # splash; the server starts behind it (its imports take seconds on a cold start) and the window then
             # loads the app - which shows the same splash until its first frame (frontend/index.html)
+            # UR4: in the user's language and theme (the page's own splash takes over with the same look)
             from app import splash
-            from app.version import __version__
-            window = webview.create_window("Signal Viewer", html=splash.page("Starting…", __version__),
-                                           width=1440, height=900, min_size=(1024, 640), background_color="#0e131a")
+            lang, theme = splash.look()
+            window = webview.create_window("Signal Viewer", html=splash.page(lang, theme), width=1440, height=900,
+                                           min_size=(1024, 640), background_color=splash.BACKGROUND[theme or "dark"])
             # Windows (pywebview 6, WinForms) needs a real .ico; GTK / Qt take a png
             assets = os.path.join(getattr(sys, "_MEIPASS", HERE), "assets")
             icon = os.path.join(assets, "icon.ico") if sys.platform == "win32" else os.path.join(assets, "png", "icon-256.png")
@@ -370,8 +371,18 @@ def _window_boot(args, paths, leading, served: dict, wlog):
             window.events.loaded += loaded
         except Exception:                     # an older pywebview: bind once, a moment after the load
             threading.Timer(3.0, lambda: _bind_drop(window)).start()
-        window.load_url(url)
+        _go_to(window, url)
     return boot
+
+
+def _go_to(window, url):
+    """UR3: the app replaces the splash in the window's history (as MATLAB's opening, shown once): with load_url the
+    splash was a page of its own, and Back (Alt+Left, a mouse's back button) went back to it."""
+    import json
+    try:
+        window.evaluate_js(f"location.replace({json.dumps(url)})")
+    except Exception:                         # a window that cannot run a script yet: load it the plain way
+        window.load_url(url)
 
 
 def _to_front(window):

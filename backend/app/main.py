@@ -13,7 +13,7 @@ import os
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.common import CURRENT_HTTP
@@ -197,6 +197,9 @@ if os.path.isdir(DIST):
             raise HTTPException(404)
         candidate = os.path.realpath(os.path.join(DIST, full_path))
         inside = candidate.startswith(os.path.realpath(DIST) + os.sep)     # no "../" out of the UI folder
-        if full_path and inside and os.path.isfile(candidate):
+        if full_path and inside and os.path.isfile(candidate) and os.path.basename(candidate) != "index.html":
             return FileResponse(candidate)
-        return FileResponse(os.path.join(DIST, "index.html"))
+        # UR4: the page's splash in the user's language and theme - the window's splash hands over without a flash
+        from app import splash
+        with open(os.path.join(DIST, "index.html"), encoding="utf-8") as f:
+            return HTMLResponse(splash.personalise(f.read(), *splash.look()))

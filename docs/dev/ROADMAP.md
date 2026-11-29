@@ -1465,8 +1465,14 @@ cached after) is the next candidate (PF4, open).
   updated; the ArduPilot card's picture made again (zoomed on its track); the three pictures no card uses deleted
   (folderOfFlights, simVsFlight, twoFlights). Tests: backend test_template_matching (Flight tab + colour by mode),
   e2e test_welcome_cards (both demos), test_template_tabs / test_object_templates (Flight first; map + plot).
-- [ ] UR3 - desktop window: Back must not return to the splash (location.replace).
-- [ ] UR4 - the window's splash and the page's splash the same (title, theme, language).
+- [x] UR3 - desktop window: Back no longer returns to the splash - run.py `_go_to`: `window.evaluate_js("location.replace(url)")`
+  (no history entry: the splash is a one-time opening), `load_url` only when the script cannot run; `load_html` kept for
+  the failed page. test_splash (boot uses location.replace; the fallback). The real Windows window not tried here.
+- [x] UR4 - one opening: the window's splash and the page's say the same (no version - it is in Help → About), in the
+  user's language (Hebrew text, RTL) and theme, read from ui_settings.json (`splash.look()`; a theme never chosen: the
+  Windows setting); the window's background colour from it (was fixed dark: dark → light → dark). The served page's
+  copy of the splash is personalised by the server (`splash.personalise`), so the hand-over has no flash. test_splash
+  (the two splashes' words agree in en / he, the served page carries the user's splash).
 - [ ] UR5 - empty start: no StageBar, the side panel collapsed.
 - [ ] UR6 - the top row's band: the search centred and wider, the workspace name at its left (no duplicate buttons).
 - [ ] UR7 - Live settings in one place, every string pointing to it.

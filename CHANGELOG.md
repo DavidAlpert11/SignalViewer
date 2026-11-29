@@ -55,6 +55,9 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **The opening splash, once (UR3, UR4).** In the app window, Back (Alt+Left, a mouse's back button) no longer
+  returns to the splash; the window's splash and the page's are the same - in your language and in your theme from
+  the first moment (no dark → light → dark flash).
 - **A map beside its plots (UR2).** The ArduPilot example opens on *Flight*: the map, its track coloured by the flight
   mode, beside altitude, roll (desired / actual) and vibration on one time axis - Play moves them all. *Position on the
   map* for one file (and the *a drone flight* example) puts the map beside the object's altitude and speed. Templates

@@ -1,6 +1,7 @@
 """1.40: the splash - the window shows it at once and starts the server behind it (run.py), the page shows the same
 while its code loads (frontend/index.html), and a server that cannot start is said in the window."""
 import importlib.util
+import json
 import os
 import sys
 import types
@@ -40,6 +41,13 @@ class FakeWindow:
     def load_html(self, html):
         self.calls.append(("html", html))
 
+    def evaluate_js(self, js):                   # UR3: the app replaces the splash (no history entry)
+        self.calls.append(("js", js))
+        if js.startswith("location.replace("):
+            self.url = json.loads(js[len("location.replace("):-1])
+            for h in self.events.loaded.handlers:
+                h()
+
     def get_current_url(self):
         return self.url
 
@@ -77,7 +85,48 @@ def test_the_window_shows_the_splash_then_loads_the_app(monkeypatch):
     w = made["w"]
     assert "sv-splash" in w.html and "Signal Viewer" in w.html
     assert order == [("serve", "splash shown")]                   # the server starts behind the splash
-    assert w.calls == [("url", "http://127.0.0.1:1")] and bound == [w] and server.should_exit
+    # UR3: location.replace - Back never returns to the splash
+    assert w.calls == [("js", 'location.replace("http://127.0.0.1:1")')] and bound == [w] and server.should_exit
+
+
+def test_the_app_falls_back_to_load_url_when_the_window_cannot_run_a_script():
+    run = _run_module()
+    w = FakeWindow("")
+
+    def no_js(js):
+        raise RuntimeError("not ready")
+    w.evaluate_js = no_js
+    run._go_to(w, "http://127.0.0.1:2")
+    assert w.calls == [("url", "http://127.0.0.1:2")]
+
+
+def test_the_window_and_the_page_say_the_same(monkeypatch):
+    """UR4: one opening handed over without a change - the same title, line and status in the window's splash and
+    the page's (frontend/index.html), in English and in Hebrew, in the user's theme."""
+    import re
+    page = open(os.path.join(ROOT, "frontend", "index.html"), encoding="utf-8").read()
+    words = lambda h: re.findall(r"<(h1|p|div class=\"sv-splash-status\")>([^<]*)<", h)[:3]   # the splash's three   # noqa: E731
+    assert words(splash.page()) == words(page) and words(page)[0][1] == "Signal Viewer"
+    for lang, theme in (("he", "light"), ("en", "dark"), ("he", None)):
+        mine = splash.personalise(page, lang, theme)
+        assert splash.body(lang, theme) in mine and words(splash.page(lang, theme)) == words(mine)
+    assert "פותח" in splash.page("he", "light") and 'class="sv-light"' in splash.page("he", "light")
+    from app import prefs
+    monkeypatch.setattr(prefs, "ui_settings", lambda: {"lang": "he", "theme": "light"})
+    assert splash.look() == ("he", "light")
+    monkeypatch.setattr(prefs, "ui_settings", lambda: {"theme": "bogus"})
+    assert splash.look()[0] == "en"
+
+
+def test_the_served_page_has_the_users_splash(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main, prefs
+    if not os.path.isdir(main.DIST):
+        import pytest
+        pytest.skip("the UI is not built")
+    monkeypatch.setattr(prefs, "ui_settings", lambda: {"lang": "he", "theme": "light"})
+    html = TestClient(main.app).get("/").text
+    assert splash.body("he", "light") in html
 
 
 def test_a_server_that_does_not_start_is_said_in_the_window(monkeypatch):
