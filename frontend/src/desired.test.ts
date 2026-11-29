@@ -43,7 +43,9 @@ test("Plot the commanded / measured pairs: a new tab, a plot per pair, one Undo;
   const tabs = useApp.getState().ws.tabs.length;
   expect(actions.plotSetpointPairs()).toBe(6);
   const tab = useApp.getState().ws.tabs.at(-1)!;
-  expect(useApp.getState().ws.tabs.length).toBe(tabs + 1);
+  // UR10: the workspace was only the empty starting tab - the new tab takes its place
+  expect(useApp.getState().ws.tabs.length).toBe(tabs);
+  expect(useApp.getState().ws.activeTab).toBe(tab.id);
   expect(tab.plots.map((p) => p.signals.map((s) => s.sig))[0]).toEqual(["a/ATT.Roll [deg]", "a/ATT.DesRoll [deg]"]);
   expect(tab.plots.length).toBe(6);
   useApp.getState().undo();
