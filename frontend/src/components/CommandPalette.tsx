@@ -261,12 +261,14 @@ export default function CommandPalette() {
     <div className="scrim" onMouseDown={close}>
       <div className="dialog" role="dialog" aria-label={t("commands")} onMouseDown={(e) => e.stopPropagation()}>
         <input className="palette-input" autoFocus value={q} placeholder={mode === "open" ? t("quickOpen") : t("commands")} aria-label={mode === "open" ? t("quickOpen") : t("commands")}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => { setQ(e.target.value); setSel(0); }}
           onKeyDown={(e) => {
             if (e.key === "Escape") close();
             else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-            else if (e.key === "Enter" && items[sel]) { runCmd(items[sel]); close(); }
+            // 1.40: the row picked, or the first - a row the pointer rested on in the longer list before the typing
+            // (sel left past the end of the filtered list) made a quick Enter do nothing
+            else if (e.key === "Enter" && (items[sel] ?? items[0])) { runCmd(items[sel] ?? items[0]); close(); }
           }} />
         <div className="dialog-body" ref={listRef} role="listbox">
           {!items.length && <p className="empty-note">{mode === "open" ? t("quickOpenNone") : t("noCommands")}</p>}

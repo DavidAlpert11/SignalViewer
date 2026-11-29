@@ -16,7 +16,8 @@ panel's results with them.
   analyses running on two 1.2 M-byte recordings: a data request 105 ms (p95) before, 10 ms now - and the analyses
   themselves finish sooner (4.9-7.8 s instead of 7.7-11.8 s), side by side. A request made for a view that moved on
   (a newer zoom, cursor or edit) replaces the one still on its way: the page gives it up, and an analysis whose asker
-  left is not started - no queue of stale requests.
+  left is not started - no queue of stale requests. A worker never outlives the app: if the app is killed, its
+  workers end within a second.
 - **A splash while the app starts (PF10).** The window opens at once with the app's mark, name and a moving bar; the
   server starts behind it (seconds on a cold start) and the app takes its place once drawn - the same splash in the
   browser while the page loads. A server that cannot start is said in the window instead of a blank one.
@@ -43,6 +44,9 @@ panel's results with them.
 - **Pictures from PowerPoint and Word into the report (PF11).** A slide or shapes copied from PowerPoint paste as their
   picture (before: their words only); Word's text with a picture in it pastes the text and then the picture. Tables
   from Word and Excel, and screenshots, paste as before.
+- **Ctrl+K: Enter right after typing (PF12).** A command row the pointer rested on in the full list, then a quick
+  search and Enter, did nothing (the row picked was past the end of the shorter list); Enter now runs the row picked, or
+  the first.
 - **The Messages page works on the stream chosen (PF3).** With two files holding the same stream names, choosing the
   second file's stream showed its title over the first one's definition and results; the editor now follows the
   choice, and its title names the file.

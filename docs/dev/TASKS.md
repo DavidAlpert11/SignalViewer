@@ -425,6 +425,9 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-11-29 · PF10-PF12, PF6b, PF8b. The whole e2e again (after PF6b): 106 files, 579 passed, 1 failed -
+  test_setpoint_pairs, caught with diagnostics: Ctrl+K's Enter lost (PF12), fixed; then 12 / 12 (6 under load) and every
+  e2e file that uses Ctrl+K green (15 files). Workers left behind by stopped servers: none after PF6b.
 - 2026-11-29 · Release 1.40.0 prepared: PF2b, PF4b, PF6-PF9 (owner: an empty start, decoding templates, analyses apart from the
   screen, decide the open questions). Decided: Clear work takes all the work; no Python inside the report - a Python *measure* of
   a folder summary instead. quick_check green; e2e results in the next line.

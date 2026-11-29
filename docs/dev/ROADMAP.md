@@ -1442,5 +1442,13 @@ cached after) is the next candidate (PF4, open).
   built-in or your Python measures for what to compute - then Sweeps' plots and the report. NOT a general script
   runner (no arbitrary scripts writing arbitrary files from the app: that is a notebook's or CI's job, and the
   command line `signalviewer-cli summarize` / `import signalviewer` already serve it).
+- [x] PF6b - a worker never outlives the app (found by the whole e2e: test_setpoint_pairs failed late in the suite and
+  right after it, never alone - a hundred stopped test servers had left their workers running). Done 2026-11-29: each
+  worker watches its parent (offload `_watch_parent`: POSIX signal 0 / reparenting, Windows OpenProcess) and ends
+  within a second. tests: test_offload (the same answer in a worker, errors as they are, a killed parent).
+- [x] PF12 - Ctrl+K's Enter right after typing (the cause of test_setpoint_pairs' failures inside the whole suite, never
+  alone: the pointer, left by the test over the full list, set `sel` past the short list's end; under load the effect
+  that put it back to 0 came after the Enter). Done 2026-11-29: `sel` reset in onChange, Enter takes `items[sel] ??
+  items[0]`. Reproduced 2 / 3 before the fix; 12 / 12 after it (6 under four busy CPUs).
 - [x] Release 1.40.0 prepared: version in the five files + install.md, CITATION date, CHANGELOG 1.40.0 with highlights,
   README (en + he), features, messages, command-line, performance, limitations, GUIDE + he, validation page.
