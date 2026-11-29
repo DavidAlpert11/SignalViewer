@@ -30,6 +30,8 @@ def test_the_serial_link_example_opens_the_link_review(pg):
     pg.locator(".menu.ctx.sub button", has_text="a serial link").click()
     pg.wait_for_selector(".demo-guide[data-demo=serialLink][data-step='1'] .demo-next", timeout=30000)
     assert not S(pg, "s.ws.messageStreams?.length") and S(pg, "s.panel") != "messages"          # only the raw bytes yet
+    assert S(pg, "s.ws.tabs.length") == 1 and S(pg, "s.ws.tabs[0].plots.length") == 2       # UR10: no empty Tab 1 before
+    assert "nothing readable" not in pg.locator(".demo-guide").inner_text()
     pg.locator(".demo-guide .demo-next").click()
     pg.wait_for_selector(".stage-panel .page.messages .msgp-current .msgp-edit", timeout=30000)   # Messages as a page
     pg.wait_for_selector(".page.messages .demo-guide[data-step='2'] .demo-next")                # the line follows
@@ -166,6 +168,31 @@ def test_add_a_stream_form(pg):
     pg.wait_for_selector(".msgp-current .msgp-edit")
     assert pg.locator(".msgp-current input[value=pair]").is_checked()
     assert pg.locator(".page-index .msgp-stream.chosen").count() == 1
+
+
+def test_add_a_stream_never_offers_a_signal_that_is_not_bytes(pg):
+    """UR10 (2026-11-29): with no byte-like name the form proposed any signal (ArduPilot: ATT.DesRoll as "the signal
+    that carries the bytes"). Now it asks - *Choose a signal…* - and its button waits for the choice."""
+    open_files(pg, "run_a.csv")                                                   # Speed, RPM, Gear: no bytes
+    pg.locator(".rail button[aria-label=Messages]").click()
+    pg.wait_for_selector(".page.messages")
+    if not pg.locator(".msgp-addform").count():
+        pg.locator(".msgp-add").click()
+    form = pg.locator(".msgp-addform")
+    assert form.locator("select").first.input_value() == ""
+    assert "Choose a signal" in form.locator("select").first.inner_text()
+    assert form.locator(".msgp-addgo").is_disabled()
+    form.locator("select").first.select_option(index=1)
+    assert form.locator(".msgp-addgo").is_enabled()
+
+
+def test_one_file_opens_its_first_stream(pg):
+    """UR10: one file with a few streams - the page opens the first, not three quarters of it asking to choose one."""
+    shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], "link_tx_rx.csv"))
+    open_files(pg, "link_tx_rx.csv")
+    pg.locator(".rail button[aria-label=Messages]").click()
+    pg.wait_for_selector(".page.messages .msgp-current .msgp-edit", timeout=30000)
+    assert pg.locator(".msgp-choose").count() == 0
 
 
 def test_propose_a_binary_structure_rename_and_make(pg):

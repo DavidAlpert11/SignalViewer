@@ -25,8 +25,10 @@ export default function AddStream({ files, listed, open, onOpen, onAdd }: {
   const opts = useMemo(() => files.flatMap((r) => r.signals.filter((x) => !x.labels && !x.discrete).map((x) => ({ id: x.id, label: x.name, group: r.name, byte: BYTEISH.test(x.name) })))
     .sort((a, b) => Number(b.byte) - Number(a.byte)), [files]);
   const free = opts.filter((o) => !listed.has(o.id));
-  // the first guess: a signal not listed yet; else any (two streams found one by one may well be one link's TX and RX)
-  const first = (pred: (o: typeof opts[number]) => boolean) => (free.find(pred) ?? opts.find(pred) ?? free[0] ?? opts[0])?.id ?? "";
+  // the first guess: a byte-like signal not listed yet; else a listed one (two streams found one by one may well be one
+  // link's TX and RX). UR10: never any signal at all - ATT.DesRoll offered as "the signal that carries the bytes" was
+  // wrong; with no byte-like name the user chooses (the button waits)
+  const first = (pred: (o: typeof opts[number]) => boolean) => (free.find(pred) ?? opts.find(pred))?.id ?? "";
   const [one, setOne] = useState("");
   const [tx, setTx] = useState("");
   const [rx, setRx] = useState("");
@@ -47,6 +49,7 @@ export default function AddStream({ files, listed, open, onOpen, onAdd }: {
   const sel = (v: string, set: (v: string) => void, label: string) => (
     <label className="afield"><span>{label}</span>
       <select value={v} onChange={(e) => set(e.target.value)}>
+        {!v && <option value="" disabled>{t("msgpAddChoose")}</option>}
         {opts.map((o) => <option key={o.id} value={o.id}>{`${o.label} · ${o.group}${listed.has(o.id) ? " ✓" : ""}`}</option>)}
       </select></label>
   );

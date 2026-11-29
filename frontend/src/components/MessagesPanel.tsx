@@ -102,7 +102,9 @@ export default function MessagesPanel() {
   // CH13: the same pair of names, one file each, offered once ("in 2 files") - one click makes the channel in each
   const offers = (() => {
     const by = new Map<string, StreamLink[]>();
-    for (const l of links.filter((x) => !held.has(x.tx) && !held.has(x.rx))) {
+    // UR10: a pair already listed as one stream (TX + RX, kept or being worked on) is no longer offered
+    const paired = new Set(groups.map(([k]) => k));
+    for (const l of links.filter((x) => !held.has(x.tx) && !held.has(x.rx) && !paired.has(`${x.tx},${x.rx}`))) {
       const one = l.why !== "clock" && l.tx.slice(0, l.tx.indexOf("/")) === l.rx.slice(0, l.rx.indexOf("/"));
       const k = one ? `${bare(l.tx)}|${bare(l.rx)}` : `${l.tx}|${l.rx}`;
       by.set(k, [...(by.get(k) ?? []), l]);
@@ -139,8 +141,9 @@ export default function MessagesPanel() {
   };
 
   const page = place === "stage";
-  // on the page one stream is worked on at a time (the main column); beside the plots each opens in place
-  const current = page ? groups.find(([k]) => k === open[0]) : undefined;
+  // on the page one stream is worked on at a time (the main column); beside the plots each opens in place.
+  // UR10: one file and a few streams - the first is open at once, not three quarters of the page asking to choose one
+  const current = page ? groups.find(([k]) => k === open[0]) ?? (files.length === 1 && groups.length <= 3 && !open.length ? groups[0] : undefined) : undefined;
   const pick = (k: string) => { setAdding(false); setOpen(page ? [k] : open.includes(k) ? open.filter((x) => x !== k) : [...open, k]); };
   // keyed by the stream too (1.40, owner 2026-11-29): on the page one editor is shown at a time - with the same key
   // for every stream, choosing another stream (the same name in a second file) kept the first one's definition

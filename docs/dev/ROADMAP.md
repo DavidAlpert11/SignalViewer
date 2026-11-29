@@ -1499,7 +1499,13 @@ cached after) is the next candidate (PF4, open).
 - [x] UR9 - the overview strip's flags row: shown only when the file has flags (OverviewStrip `nFlags > 0`); named
   *Flags* / *דגלים* (the tooltip says what they are) and never ellipsised (`.ov-flags-label`). e2e test_overview_strip
   (new test), test_checks_view, test_found.
-- [ ] UR10 - Messages: no fallback signal in Add a stream; the first stream opened; no empty Tab 1; step 1's words.
+- [x] UR10 - Messages: (a) Add a stream guesses only byte-like names (no fallback to any signal - ArduPilot offered
+  ATT.DesRoll); otherwise *Choose a signal…* and the button waits. (b) The page with one file and up to three streams
+  opens the first (no *Choose a stream on the left…* over most of it). (c) `plotTabs` (the serial-link demo's raw bytes,
+  a messages plot...) takes the place of the empty starting tab, as a template does - no empty *Tab 1* before.
+  (d) The demo's step 1 no longer says "nothing readable yet"; *Make one channel* is not offered for a TX + RX pair
+  already listed as one stream. e2e test_messages (2 new tests, the example's tab asserted), test_channel,
+  test_welcome_cards.
 - [ ] UR11 - Sweeps: the table name once (+ the Tables list), a muted hint until rows are ticked, numeric headers right.
 - [ ] UR12 - Report: one undo / redo pair; the editor toolbar on one row.
 - [ ] UR13 - the Files panel's count says what it counts.

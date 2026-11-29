@@ -55,6 +55,9 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **Messages, smoother (UR10).** *Add a stream* no longer proposes a signal that is not bytes (it asks you to choose);
+  with one file the page opens its first stream; the serial-link example leaves no empty tab before its plots; *Make
+  one channel* is not offered again for a pair already read as one link.
 - **The overview strip's flags row (UR9)** shows only when there are flags, named whole (*Flags*).
 - **The offer of a right axis or a plot of its own (UR8)** goes by itself after 12 s, at once when the Report or
   another page takes the plots' place, and no longer covers the plot's time axis.

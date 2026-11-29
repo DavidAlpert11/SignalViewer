@@ -609,6 +609,9 @@ export const plotActions = {
     let made = 0;
     useApp.getState().commit((ws) => {
       let first: string | null = null;
+      // UR10: the workspace is just the empty starting tab - the new tabs take its place (as a template's do), not
+      // an empty "Tab 1" left before them (the serial-link example)
+      const emptyStart = ws.tabs.length === 1 && ws.tabs[0].plots.every((p) => !p.signals.length && !p.objects?.length);
       for (const tb of tabs) {
         const list = tb.plots.filter((p) => p.ids.length);
         if (!list.length) continue;
@@ -628,7 +631,10 @@ export const plotActions = {
           made++;
         }
       }
-      if (first) ws.activeTab = first;
+      if (first) {
+        ws.activeTab = first;
+        if (emptyStart) ws.tabs = ws.tabs.slice(1);
+      }
       return ws;
     });
     if (left.length) useApp.getState().toast({ kind: "info", text: translate(useApp.getState().lang, "tabsLeftOut", { n: PLOT_SIGNALS, list: left.join(", ") }) });
