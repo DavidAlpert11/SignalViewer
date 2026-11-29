@@ -129,6 +129,7 @@
   ],
   "tabs": [],
   "includes": [
+   "bi-ap-flight",
    "bi-ap-attitude",
    "bi-ap-rates",
    "bi-ap-vibration",
@@ -136,12 +137,11 @@
    "bi-ap-gps",
    "bi-ap-motors",
    "bi-ap-altitude",
-   "bi-ap-ekf",
-   "bi-ap-flight"
+   "bi-ap-ekf"
   ],
   "defaultTabs": [
-   "Attitude",
-   "Flight"
+   "Flight",
+   "Attitude"
   ],
   "glance": [
    {
@@ -1085,9 +1085,9 @@
   "tabs": [
    {
     "name": "Flight",
-    "rows": 1,
-    "cols": 1,
-    "linkX": false,
+    "rows": 2,
+    "cols": 2,
+    "linkX": true,
     "plots": [
      {
       "title": "Map",
@@ -1117,9 +1117,73 @@
          "roll": {
           "name": "ATT.Roll"
          }
+        },
+        "trail": true,
+        "trackColor": "state",
+        "colorSig": {
+         "name": "MODE.Mode"
         }
        }
       ]
+     },
+     {
+      "title": "Altitude",
+      "signals": [
+       {
+        "name": "CTUN.DAlt",
+        "color": "#8FA3B8",
+        "width": 1.25
+       },
+       {
+        "name": "CTUN.Alt|BARO.Alt",
+        "color": "#58A6FF",
+        "width": 1.75
+       }
+      ]
+     },
+     {
+      "title": "Roll",
+      "signals": [
+       {
+        "name": "ATT.DesRoll",
+        "color": "#8FA3B8",
+        "width": 1.25
+       },
+       {
+        "name": "ATT.Roll",
+        "color": "#F2A33A",
+        "width": 1.75
+       }
+      ]
+     },
+     {
+      "title": "Vibration",
+      "signals": [
+       {
+        "name": "VIBE.VibeX",
+        "color": "#4C9AFF",
+        "width": 1.5
+       },
+       {
+        "name": "VIBE.VibeY",
+        "color": "#3FB950",
+        "width": 1.5
+       },
+       {
+        "name": "VIBE.VibeZ",
+        "color": "#E5534B",
+        "width": 1.5
+       }
+      ]
+     }
+    ],
+    "rowSizes": [
+     1.15,
+     1
+    ],
+    "lanes": [
+     {
+      "name": "MODE.Mode"
      }
     ]
    }

@@ -1452,3 +1452,34 @@ cached after) is the next candidate (PF4, open).
   items[0]`. Reproduced 2 / 3 before the fix; 12 / 12 after it (6 under four busy CPUs).
 - [x] Release 1.40.0 prepared: version in the five files + install.md, CITATION date, CHANGELOG 1.40.0 with highlights,
   README (en + he), features, messages, command-line, performance, limitations, GUIDE + he, validation page.
+## UR - two independent reviewers of 1.40.0 (merged by the manager session, 2026-11-29); fixed in 1.40.0 (not tagged yet)
+- [x] UR1 - the welcome's lines centred: `.welcome-card p { margin: 0 0 20px }` reset the `margin-inline: auto` of the
+  line above it (same specificity, later) - margin-block now; the *More examples… Help → Examples* line centred under
+  the cards; a gap under the *Or start from an example* eyebrow. Checked en / he, light / dark, 1411 and 1920 wide.
+- [x] UR2 - an example with a map and plots on one screen (owner). `bi-ap-flight` is 2 x 2 like the README's hero
+  (map, its track coloured by MODE.Mode; CTUN.Alt; ATT.DesRoll / Roll; VIBE; linkX; rowSizes [1.15, 1]) and first in
+  the ArduPilot review (includes + defaultTabs). Templates take `trackColor` + `colorSig` on an object and `axis:
+  "right"` on a signal (optional fields; old templates and sessions unchanged; templates saved from tabs keep them).
+  The objects generator (*Position on the map*) for one file: the map beside a time plot of the object's altitude and
+  speed (speed on the right axis), linkX - "a drone flight" now shows what its card says. Cards' texts and alts
+  updated; the ArduPilot card's picture made again (zoomed on its track); the three pictures no card uses deleted
+  (folderOfFlights, simVsFlight, twoFlights). Tests: backend test_template_matching (Flight tab + colour by mode),
+  e2e test_welcome_cards (both demos), test_template_tabs / test_object_templates (Flight first; map + plot).
+- [ ] UR3 - desktop window: Back must not return to the splash (location.replace).
+- [ ] UR4 - the window's splash and the page's splash the same (title, theme, language).
+- [ ] UR5 - empty start: no StageBar, the side panel collapsed.
+- [ ] UR6 - the top row's band: the search centred and wider, the workspace name at its left (no duplicate buttons).
+- [ ] UR7 - Live settings in one place, every string pointing to it.
+- [ ] UR8 - the "small beside the other lines" toast: a timeout, gone on a page, off the axis.
+- [ ] UR9 - the overview strip's "Auto flags" only with flags, never cut.
+- [ ] UR10 - Messages: no fallback signal in Add a stream; the first stream opened; no empty Tab 1; step 1's words.
+- [ ] UR11 - Sweeps: the table name once (+ the Tables list), a muted hint until rows are ticked, numeric headers right.
+- [ ] UR12 - Report: one undo / redo pair; the editor toolbar on one row.
+- [ ] UR13 - the Files panel's count says what it counts.
+- [ ] UR14 - "Apply to all open plots" out of Settings: StageBar ⋯ *Restyle all lines* + Ctrl+K.
+- [ ] UR15 - the tab band's instruction line once, then a tooltip.
+- [ ] UR16 - a11y: labels for the Report's value input and Create's number input; "Remove <signal>" on chips' ×.
+- [ ] UR17 - the "+N views" pill muted.
+- [ ] UR18 - speed: Settings, Sweeps -> Recordings, map examples.
+- LATER (not now): start-up JS 1770 KB (load only the active language's dictionary); Settings search / section list;
+  one "Confluence…" entry in Ctrl+K; report toolbar icons / Insert ▾; Messages "The channel" after the steps.

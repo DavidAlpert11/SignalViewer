@@ -128,13 +128,14 @@ def test_default_tabs_optional_and_cleaned(home):
 
 
 def test_builtin_reviews_name_existing_default_tabs():
-    """The built-in full reviews open Attitude + Flight by default (owner, 2026-11-07); the names must exist."""
+    """The built-in full reviews open Attitude + Flight by default (owner, 2026-11-07); the names must exist.
+    UR2: the ArduPilot review opens on Flight first (its map beside the plots)."""
     import svcore.templates as T
     b = T.builtin_templates()
     for tid in ("bi-ap-review", "bi-mav-review"):
         t = next(x for x in b if x["id"] == tid)
         names = [x["name"] for x in T.expand(t, b)["tabs"]]
-        assert t["defaultTabs"] == ["Attitude", "Flight"] and set(t["defaultTabs"]) <= set(names)
+        assert sorted(t["defaultTabs"]) == ["Attitude", "Flight"] and set(t["defaultTabs"]) <= set(names)
 
 
 def test_the_any_data_generators_are_first_and_the_ui_judges_their_fit():

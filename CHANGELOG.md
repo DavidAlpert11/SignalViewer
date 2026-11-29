@@ -55,6 +55,11 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **A map beside its plots (UR2).** The ArduPilot example opens on *Flight*: the map, its track coloured by the flight
+  mode, beside altitude, roll (desired / actual) and vibration on one time axis - Play moves them all. *Position on the
+  map* for one file (and the *a drone flight* example) puts the map beside the object's altitude and speed. Templates
+  can colour a track by a signal and put a line on the right axis.
+- **The welcome page's lines centred (UR1)** under the title, and the line under the example cards too.
 - **The Messages page finds its streams sooner (PF4).** The checksum search runs on all the frames at once, the CRC-16
   in the standard library's C code, the frame walk on all headers at once: the first scan of two 1.2 M-byte TX / RX
   files took 10.7 s, now about 6 s in one process (and in parallel with the others since PF6). A session with recordings

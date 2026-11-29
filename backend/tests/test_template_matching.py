@@ -60,10 +60,27 @@ def test_objects_need_a_position():
 def test_an_object_without_its_position_does_not_make_a_template_fit():
     """A log with attitude and no GPS: the map and 3D template would open nothing (its objects need a
     position), so it must not be suggested - the template strip offered it and the click said
-    'Nothing to open'."""
+    'Nothing to open'. (UR2: the Flight tab plots ATT.Roll too - the object's other attitude roles alone still fit nothing.)"""
     t = next(x for x in ALL if x["id"] == "bi-ap-flight")
-    att = [{"id": "r1", "path": "/f.BIN", "format": "bin", "signals": [{"name": n} for n in ("ATT.Roll", "ATT.Pitch", "ATT.Yaw")]}]
+    att = [{"id": "r1", "path": "/f.BIN", "format": "bin", "signals": [{"name": n} for n in ("ATT.Pitch", "ATT.Yaw")]}]
     assert T.fit(t, ALL, att) == 0.0
     gps = [{"id": "r1", "path": "/f.BIN", "format": "bin",
-            "signals": [{"name": n} for n in ("ATT.Roll", "ATT.Pitch", "ATT.Yaw", "GPS.Lat", "GPS.Lng", "GPS.Alt")]}]
+            "signals": [{"name": n} for n in ("ATT.Roll", "ATT.Pitch", "ATT.Yaw", "GPS.Lat", "GPS.Lng", "GPS.Alt", "CTUN.Alt", "VIBE.VibeZ")]}]
     assert T.fit(t, ALL, gps) > 0.5
+
+
+def test_ardupilot_flight_tab_is_a_map_beside_plots_with_the_track_coloured_by_mode():
+    """UR2: the ArduPilot review opens on Flight - a 2 x 2 tab, the map's track coloured by MODE.Mode, linked time axes."""
+    runs = [{"id": "r1", "path": "/a/f.bin", "format": "bin", "signals": [{"name": n} for n in (
+        "GPS.Lat", "GPS.Lng", "GPS.Alt", "ATT.Roll", "ATT.DesRoll", "ATT.Pitch", "ATT.Yaw", "CTUN.Alt", "CTUN.DAlt",
+        "VIBE.VibeX", "VIBE.VibeY", "VIBE.VibeZ", "MODE.Mode")]}]
+    review = next(x for x in ALL if x["id"] == "bi-ap-review")
+    assert review["defaultTabs"][0] == "Flight" and review["includes"][0] == "bi-ap-flight"
+    r = T.resolve(next(x for x in ALL if x["id"] == "bi-ap-flight"), ALL, {"main": "r1"}, runs)
+    tab = r["tabs"][0]
+    assert (tab["rows"], tab["cols"], tab["linkX"]) == (2, 2, True) and len(tab["plots"]) == 4
+    obj = tab["plots"][0]["objects"][0]
+    assert obj["trackColor"] == "state" and obj["colorSig"] == "r1/MODE.Mode"
+    runs[0]["signals"] = [s for s in runs[0]["signals"] if s["name"] != "MODE.Mode"]    # no mode: the plain track
+    obj = T.resolve(next(x for x in ALL if x["id"] == "bi-ap-flight"), ALL, {"main": "r1"}, runs)["tabs"][0]["plots"][0]["objects"][0]
+    assert "trackColor" not in obj

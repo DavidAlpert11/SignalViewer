@@ -68,7 +68,7 @@ def open_ardupilot_example(pg):
 
 def test_auto_open_takes_the_default_tabs_and_offers_the_rest(pg):
     open_ardupilot_example(pg)
-    assert tab_names(pg) == ["Attitude", "Flight"]                 # the built-in review's defaultTabs
+    assert tab_names(pg) == ["Flight", "Attitude"]                 # the built-in review's defaultTabs (UR2: Flight first)
     more = pg.locator(".more-tabs")
     assert more.inner_text().strip() == f"+{REVIEW_TABS - 2} views"           # W9: the badge says what it counts
     assert more.get_attribute("aria-label").startswith(f"+{REVIEW_TABS - 2} more from ArduPilot")
@@ -135,7 +135,7 @@ def test_library_prechecks_default_tabs(pg):
     lst.wait_for()
     checked = [lst.locator("li").nth(i).inner_text().split("\n")[0] for i in range(lst.locator("li").count())
                if lst.locator("li").nth(i).locator("input").is_checked()]
-    assert checked == ["Attitude", "Flight"] and lst.locator("li").count() == REVIEW_TABS
+    assert checked == ["Flight", "Attitude"] and lst.locator("li").count() == REVIEW_TABS
     assert lst.locator(".tpl-default").count() == 2
     pg.locator(".tpl-details .tpl-tabs-bulk .linkbtn", has_text="All").click()
     assert lst.locator("input:checked").count() == REVIEW_TABS

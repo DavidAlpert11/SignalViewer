@@ -104,10 +104,12 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       fftLog: p.fftLog, fftFilters: p.fftFilters, specN: p.specN, caption: p.caption, ylim: p.ylim ?? null,
       signals: p.signals.filter((s) => keep(s.sig)).map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
-        ...(s.limits ? { limits: s.limits } : {}) })),
+        ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
         ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}),
+        ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
+          ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
         // a borrowed attitude names an object of this session: the template keeps "from motion" instead
         ...(o.attitudeSource && o.attitudeSource !== "own" ? { attitudeSource: "motion" as const, ...(o.minSpeed !== undefined ? { minSpeed: o.minSpeed } : {}) } : {}),
         roles: Object.fromEntries(OBJ_ROLES.filter((k) => o[k] && keep(o[k]!)).map((k) => [k, { name: nameOf(o[k]!), slot: slotOf.get(runOf(o[k]!)) }])),
@@ -224,9 +226,11 @@ function objectTabs(files: { run: RunInfo; slot: string }[], lang: "en" | "he", 
   const many = files.length > 1;
   const all = useApp.getState().runs;
   const objs: TplObject[] = [];
+  let firstCand: Candidate | undefined;
   for (const { run, slot } of files) {
     const cands = detectObjects(run).candidates.filter((c) => c.pos === "lla");   // NED / ENU / ECEF need the dialog
     found?.push(...cands);
+    firstCand ??= cands[0];
     cands.forEach((c, i) => objs.push({ name: many ? `${c.name} · ${fileLabel(all, run.id)}` : c.name, kind: "aircraft",
       color: (many && i === 0 ? fileMark(all, run.id)?.color : undefined) ?? TRACE_COLORS[objs.length % TRACE_COLORS.length], cls: c.cls,
       ...(trackOfClass(c.cls) ? { track: trackOfClass(c.cls) } : {}), ...(c.attitude === "none" ? { attitudeSource: "motion" as const } : {}),
@@ -234,8 +238,24 @@ function objectTabs(files: { run: RunInfo; slot: string }[], lang: "en" | "he", 
   }
   if (!objs.length) return [];
   // one map: its cameras (From above … Cockpit) cover both views; the plot's kind menu turns it into the 3D globe
-  return [{ name: translate(lang, "tplObjTab"), rows: 1, cols: 1, linkX: false, plots: [
-    { title: translate(lang, "modeGeo"), mode: "geo", signals: [], objects: objs }] }];
+  const map: TplPlot = { title: translate(lang, "modeGeo"), mode: "geo", signals: [], objects: objs };
+  // UR2: one file - the map beside a time plot of the (first) object's altitude and speed, the time axes linked so
+  // Play and the cursor move both; several files keep the map alone (their objects already share it)
+  const first = many ? undefined : firstCand;
+  const side = first ? [first.picks.alt?.id, speedOf(files[0].run, first.prefix)].filter((x): x is string => !!x).map(bare) : [];
+  if (!side.length) return [{ name: translate(lang, "tplObjTab"), rows: 1, cols: 1, linkX: false, plots: [map] }];
+  return [{ name: translate(lang, "tplObjTab"), rows: 1, cols: 2, colSizes: [1.4, 1], linkX: true, plots: [map,
+    { title: side.join(", ").replace(/ \[[^\]]*\]/g, ""), signals: side.map((name, i) => ({ name, slot: files[0].slot,
+      // altitude and speed are of different sizes: the second on the right axis
+      ...(i > 0 ? { axis: "right" as const } : {}) })) }] }];
+}
+
+/** UR2: the object's speed - a speed signal of its own prefix first, else the file's one ground speed */
+const SPEED = /^(ground_?speed|gspd|gs|spd|speed|airspeed|vel|velocity)$/i;
+function speedOf(run: RunInfo, prefix: string): string | undefined {
+  const last = (n: string) => (n.split(".").pop() ?? n).replace(/ \[[^\]]*\]$/, "");
+  const sigs = run.signals.filter((x) => !x.labels && SPEED.test(last(x.name)));
+  return (sigs.find((x) => prefix && x.name.startsWith(`${prefix}.`)) ?? sigs[0])?.id;
 }
 
 /** CC15 "Command and response" (any file, not a vehicle's names): each commanded / measured pair (desired.ts - Pos_cmd /
@@ -382,7 +402,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
           caption: rp.caption, ylim: rp.ylim ?? null, ...(rp.xSignal ? { xSignal: rp.xSignal } : {}),
           signals: rp.signals.map((s) => ({ sig: s.sig, color: s.color ?? color(), width: s.width ?? 1.5, scale: s.scale ?? 1,
             offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
-            ...(s.limits ? { limits: s.limits } : {}) })),
+            ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
           ...(rp.objects?.length ? { objects: rp.objects.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
             color: o.color ?? color(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),
         };

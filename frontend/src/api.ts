@@ -257,7 +257,7 @@ export interface FsEntry { name: string; path: string; dir: boolean; size?: numb
 export interface LimitResult { lo: number | null; hi: number | null; samples: number; pass: boolean; violations: number;
   timeOutside: number; first: number | null; worst: number | null; worstT: number | null; spans: [number, number][] }
 export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }; name: string; slot?: string; color?: string; width?: number; scale?: number; offset?: number;
-  state?: boolean; tOffset?: number; label?: string }
+  state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right" }
 export interface TplPlot { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[] }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
@@ -265,7 +265,9 @@ export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
   angleUnit?: string; altRef?: string; trail?: boolean; size?: number;
   /** N5: the class, the track's look and a motion attitude (a borrowed one names an object: not kept) */
-  cls?: "truth" | "navigation" | "receiver" | "other"; track?: "line" | "dash" | "points"; attitudeSource?: "motion"; minSpeed?: number }
+  cls?: "truth" | "navigation" | "receiver" | "other"; track?: "line" | "dash" | "points"; attitudeSource?: "motion"; minSpeed?: number;
+  /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
+  trackColor?: "state" | "value"; colorSig?: { name: string; slot?: string } }
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
   linkY?: boolean; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
@@ -277,10 +279,11 @@ export interface ResolvedTab {
   plots: { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null;
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
-      label?: string | null; limits?: { lo?: number | null; hi?: number | null } }[];
+      label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right" }[];
     objects?: { name: string; kind?: string; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
       roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
-      trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number }[] }[];
+      trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
+      trackColor?: MapObject["trackColor"]; colorSig?: string | null }[] }[];
 }
 /** A condition kept in a template (by signal NAME, so it holds in any file that has the names). */
 export interface TplCondition { id: string; name: string; color: string; text: string; exit?: string; minDur?: number; mergeGap?: number;

@@ -84,7 +84,9 @@ def test_position_template_only_for_a_file_with_a_position(pg):
     chip.click()                                           # T48: one file, nothing to choose - opens at once
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'geo' && (p.objects || []).length))")
     tab = [t for t in S(pg, "s.ws.tabs") if any(p.get("objects") for p in t["plots"])][-1]
-    assert [p["mode"] for p in tab["plots"]] == ["geo"]          # one map: its cameras cover the 3D views
+    # one map (its cameras cover the 3D views); UR2: beside it, when the object has an altitude or a speed, their time plot
+    assert [p["mode"] for p in tab["plots"]][0] == "geo" and [p["mode"] for p in tab["plots"]][1:] in ([], ["time"])
+    assert len(tab["plots"]) == 1 or tab["linkX"]
     o = tab["plots"][0]["objects"][0]
     assert o["lat"].endswith("/latitude") and o["lon"].endswith("/longitude") and o["alt"].endswith("/altitude") and o["yaw"].endswith("/heading")
 

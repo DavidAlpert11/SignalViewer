@@ -272,13 +272,16 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     p["signals"].append({"sig": sid, "color": s.get("color") if one else None, "width": s.get("width", 1.5),
                                          "scale": s.get("scale", 1), "offset": s.get("offset", 0), "state": s.get("state"),
                                          "tOffset": s.get("tOffset"), "label": s.get("label") if one else None,
-                                         **({"limits": s["limits"]} if s.get("limits") else {})})
+                                         **({"limits": s["limits"]} if s.get("limits") else {}),
+                                         **({"axis": "right"} if s.get("axis") == "right" else {})})
             for to in tp.get("objects") or []:
                 roles = to.get("roles") or {}
 
-                def role(k):
-                    r = roles.get(k)
+                def role_of(r):
                     return (ids(r["name"], r.get("slot")) or [None])[0] if r else None
+
+                def role(k):
+                    return role_of(roles.get(k))
                 lat, lon = role("lat"), role("lon")
                 if not lat or not lon:                       # an object without its position is left out
                     continue
@@ -287,7 +290,10 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     **{k: role(k) for k in ("alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz")},
                     **{k: to.get(k) for k in ("angleUnit", "altRef", "trail", "size")},
                     # N5: the class, the track's look and a motion attitude, when the template has them
-                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed") if to.get(k) is not None}})
+                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed") if to.get(k) is not None},
+                    # UR2: the track coloured by a signal (a flight mode, a speed): {"trackColor": "state", "colorSig": {"name": ...}}
+                    **({"trackColor": to["trackColor"], "colorSig": role_of(to["colorSig"])}
+                       if to.get("trackColor") in ("state", "value") and isinstance(to.get("colorSig"), dict) and role_of(to["colorSig"]) else {})})
             keep = any(not x.get("state") for x in p["signals"]) or (p["mode"] == "geo" and p.get("xSignal") and p["signals"]) \
                 or p.get("objects")
             if keep:

@@ -115,6 +115,9 @@ def test_each_demo_opens_what_its_card_promises(pg):
     tabs = pg.evaluate("window.__sv.state().ws.tabs.map((t) => t.name)")
     assert not any("ArduPilot" in n for n in tabs), tabs
     assert pg.evaluate("window.__sv.state().ws.tabs[0].plots[0].mode") == "geo"
+    # UR2: the map beside the altitude and the speed, one time axis (Play moves both)
+    side = pg.evaluate("(() => { const t = window.__sv.state().ws.tabs[0]; return [t.linkX, t.plots.length, t.plots[1].signals.map((s) => s.sig.slice(s.sig.indexOf('/') + 1))]; })()")
+    assert side == [True, 2, ["GPS.Alt [m]", "GroundSpeed [m/s]"]], side
     pg.click(".demo-guide button[aria-label='Close']")
     assert pg.locator(".demo-guide").count() == 0
     # two flights: both tracks on one map, the first tab; then Compare
@@ -171,6 +174,10 @@ def test_a_step_done_by_hand_moves_the_line_on(pg):
     """Review 2026-11-24 (#4): the line never offers what is already done - Checks opened from the rail moves the
     ArduPilot demo's line to its next step (the report), as its own button would."""
     _open_demo(pg, "ardupilot")
+    # UR2: it opens on Flight - the map (its track coloured by the flight mode) beside three plots, one time axis
+    fl = pg.evaluate("(() => { const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab);"
+                     " return [t.name, t.rows, t.cols, t.linkX, t.plots.map((p) => p.mode), t.plots[0].objects[0].trackColor]; })()")
+    assert fl == ["Flight", 2, 2, True, ["geo", "time", "time", "time"], "state"], fl
     assert pg.locator(".demo-guide .demo-next").inner_text() == "Open Checks"
     pg.click("nav.rail button[aria-label='Checks']")
     pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next:has-text('Write the report')")

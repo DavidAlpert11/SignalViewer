@@ -553,6 +553,25 @@ def img_00_hero(b, app):
     shot(pg, "00_hero"); ctx.close()
 
 
+def _zoom_globe_to_track(pg, steps=2):
+    """The 3D map brought closer to its track: the wheel zooms toward the mouse, so it points at the middle of the
+    track (projected from the scene's track lines), not at the plot's middle. The tiles are loaded first."""
+    pg.wait_for_function("!!window.__svGlobe && window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
+    xy = pg.evaluate("""() => { const { widget: w, Cesium: C } = window.__svGlobe; const pts = [];
+      const walk = (c) => { for (let i = 0; i < c.length; i++) { const p = c.get(i);
+        if (p instanceof C.PolylineCollection) for (let j = 0; j < p.length; j++) pts.push(...p.get(j).positions);
+        else if (p instanceof C.PrimitiveCollection) walk(p); } };
+      walk(w.scene.primitives);
+      if (!pts.length) return null;
+      const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, C.BoundingSphere.fromPoints(pts).center);
+      const r = w.canvas.getBoundingClientRect();
+      return s ? { x: r.left + s.x, y: r.top + s.y } : null; }""")
+    g = pg.locator(".plot:has(.globe3d)").locator("canvas").first.bounding_box()
+    pg.mouse.move(*((xy["x"], xy["y"]) if xy else (g["x"] + g["width"] / 2, g["y"] + g["height"] * 0.55)))
+    for _ in range(steps):
+        pg.mouse.wheel(0, -240); pg.wait_for_timeout(200)
+
+
 def img_31_flight_map_3d(b, app):
     """M1 (1.22's first picture): one window, 2 x 2, dark, at 2x: the map (drawn in 3D since 1.28) with the track
     coloured by the flight mode and the vehicle at the cursor; altitude and Roll desired vs actual with
@@ -598,20 +617,7 @@ def img_31_flight_map_3d(b, app):
     # wheel zooms toward the mouse, so it points at the middle of the track (projected from the scene's
     # track lines), not at the plot's middle - else the track drifts out of the view (and 3 steps
     # at the plot's middle went down into the ground). The tiles are loaded first.
-    pg.wait_for_function("!!window.__svGlobe && window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
-    xy = pg.evaluate("""() => { const { widget: w, Cesium: C } = window.__svGlobe; const pts = [];
-      const walk = (c) => { for (let i = 0; i < c.length; i++) { const p = c.get(i);
-        if (p instanceof C.PolylineCollection) for (let j = 0; j < p.length; j++) pts.push(...p.get(j).positions);
-        else if (p instanceof C.PrimitiveCollection) walk(p); } };
-      walk(w.scene.primitives);
-      if (!pts.length) return null;
-      const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, C.BoundingSphere.fromPoints(pts).center);
-      const r = w.canvas.getBoundingClientRect();
-      return s ? { x: r.left + s.x, y: r.top + s.y } : null; }""")
-    g = pg.locator(".plot:has(.globe3d)").locator("canvas").first.bounding_box()
-    pg.mouse.move(*((xy["x"], xy["y"]) if xy else (g["x"] + g["width"] / 2, g["y"] + g["height"] * 0.55)))
-    for _ in range(2):
-        pg.mouse.wheel(0, -240); pg.wait_for_timeout(200)
+    _zoom_globe_to_track(pg)
     pg.mouse.move(5, H - 5)
     pg.add_style_tag(content=".globe3d-bar { display: none !important }")      # a clean picture (the 3D's bar is in 28)
     pg.wait_for_timeout(8000)                                                   # the terrain, the map tiles, the 3D model
@@ -1024,6 +1030,9 @@ def img_examples(browser, app):
                         pg.wait_for_function(f"document.querySelector('.dm-chart')?.dataset.points === '{k}' && "
                                              "document.querySelector('[data-shot=demo]').dataset.settled === '1'", timeout=180000)
                 _ex_ready(pg, ex)
+                if pg.locator(".globe3d").count():              # UR2: a map card - the track filling its plot
+                    _zoom_globe_to_track(pg, steps=1)
+                    pg.mouse.move(W - 5, 5); pg.wait_for_timeout(3000)
                 # texts drawn inside the plots and the map (the log's event names, object names): off for the picture
                 pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ logMarkers: 'off', mapPrefs: { ...s.mapPrefs, names: 'hidden' } }); })()")
                 pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", 6)
