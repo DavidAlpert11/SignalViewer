@@ -1031,8 +1031,14 @@ def img_examples(browser, app):
                                              "document.querySelector('[data-shot=demo]').dataset.settled === '1'", timeout=180000)
                 _ex_ready(pg, ex)
                 if pg.locator(".globe3d").count():              # UR2: a map card - the track filling its plot
-                    _zoom_globe_to_track(pg, steps=1)
-                    pg.mouse.move(W - 5, 5); pg.wait_for_timeout(3000)
+                    # the owner (2026-11-29): a clear map, the satellite picture (SV_CARD_MAP=offline
+                    # without the internet), every tile loaded after the zoom, then a moment for the finest ones
+                    pg.evaluate("b => window.__sv.setState({ geoBase: b })", os.environ.get("SV_CARD_MAP", "satellite"))
+                    _zoom_globe_to_track(pg, steps=3)
+                    pg.mouse.move(W - 5, 5)
+                    pg.wait_for_timeout(1500)
+                    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)
+                    pg.wait_for_timeout(6000)
                 # texts drawn inside the plots and the map (the log's event names, object names): off for the picture
                 pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ logMarkers: 'off', mapPrefs: { ...s.mapPrefs, names: 'hidden' } }); })()")
                 pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", 6)

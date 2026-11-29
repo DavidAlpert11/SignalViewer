@@ -1462,7 +1462,8 @@ cached after) is the next candidate (PF4, open).
   "right"` on a signal (optional fields; old templates and sessions unchanged; templates saved from tabs keep them).
   The objects generator (*Position on the map*) for one file: the map beside a time plot of the object's altitude and
   speed (speed on the right axis), linkX - "a drone flight" now shows what its card says. Cards' texts and alts
-  updated; the ArduPilot card's picture made again (zoomed on its track); the three pictures no card uses deleted
+  updated; the ArduPilot card's picture made again (owner, 2026-11-29: a clear map - the satellite picture, zoomed on
+  the track, every tile loaded before the shot; SV_CARD_MAP=offline without the internet); the three pictures no card uses deleted
   (folderOfFlights, simVsFlight, twoFlights). Tests: backend test_template_matching (Flight tab + colour by mode),
   e2e test_welcome_cards (both demos), test_template_tabs / test_object_templates (Flight first; map + plot).
 - [x] UR3 - desktop window: Back no longer returns to the splash - run.py `_go_to`: `window.evaluate_js("location.replace(url)")`
