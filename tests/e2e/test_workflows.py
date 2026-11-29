@@ -161,7 +161,8 @@ def test_live_mode(page, server):
 def test_share_report_and_session(page, server, tmp_path):
     """Interactive HTML report and a session file, then reopen the session."""
     _open(page, server["data"], ["run_a.csv"])
-    page.locator(".sig", has_text="Speed").click()
+    # exact: the derivative made by the test before stays in the app (derived signals outlive a file)
+    page.get_by_role("button", name="Speed", exact=True).click()
     page.wait_for_selector(".plot .chip")
     page.click("[aria-label='Report']")
     page.click(".replay-make")                         # RV8: the one offline page
@@ -284,6 +285,8 @@ def test_every_tab_is_reachable_with_many_tabs(page, server):
     not be reached. Now: an "All tabs" list, the active tab kept in view, Ctrl+PageUp / PageDown,
     the wheel over the strip, and "Go to tab" in the palette."""
     page.set_viewport_size({"width": 1100, "height": 760})
+    _open(page, server["data"], ["run_a.csv"])            # UR5: an empty start has no plots' bar
+    page.wait_for_selector(".stage-bar")
     for _ in range(24):
         page.get_by_role("button", name="New tab").click()
     page.wait_for_function("window.__sv.state().ws.tabs.length === 25")

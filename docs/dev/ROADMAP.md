@@ -1479,7 +1479,13 @@ cached after) is the next candidate (PF4, open).
   `shownPanel` in shell/panels.tsx; the rail stays). The welcome centred, its six cards above the fold at 1411 x 885
   (the trace's margin 18 -> 10 px). e2e test_start_empty (new), test_fresh_user (the library through Ctrl+K - no "+ ▾"
   on an empty start), test_first_minute (the rail opens the file list), test_welcome_cards, test_clear_follows.
-- [ ] UR6 - the top row's band: the search centred and wider, the workspace name at its left (no duplicate buttons).
+- [x] UR6 - the top row's band (owner asked about main buttons there; both reviewers: no duplicates - CLAUDE.md, one
+  place per control): the row is three groups (start / centre / end, the sides of equal flex so the centre is the
+  window's middle when they fit); in the centre the work's name (`sessionPath` - set when a session is saved or opened,
+  else "Untitled"; a dot while `wsRev !== savedRev`; a click = Save session, the tooltip names Ctrl+S) and the Ctrl+K
+  search at min(520px, 40vw). Undo / redo, Settings, Help stay at the end. en + he (RTL checked). e2e test_calm_screen
+  (new test), test_workflows (two tests adjusted: an exact click past a derivative another test left; the many-tabs
+  test opens a file first - UR5), test_unsaved_close.
 - [ ] UR7 - Live settings in one place, every string pointing to it.
 - [ ] UR8 - the "small beside the other lines" toast: a timeout, gone on a page, off the axis.
 - [ ] UR9 - the overview strip's "Auto flags" only with flags, never cut.

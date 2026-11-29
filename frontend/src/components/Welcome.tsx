@@ -100,7 +100,7 @@ export default function Welcome() {
     useApp.setState({ startOpen: false });
     if (x.kind === "file") openPaths([x.path]);
     else {
-      try { const r = await api.loadSession(x.path); await applyState(r.state, { announce: true }); }
+      try { const r = await api.loadSession(x.path); await applyState(r.state, { announce: true }); useApp.setState({ sessionPath: x.path }); }
       catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
     }
   };

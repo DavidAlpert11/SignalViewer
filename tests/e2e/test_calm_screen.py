@@ -78,3 +78,20 @@ def test_align_time_from_the_palette(pg):
     pg.keyboard.press("Control+k"); pg.fill(".palette-input", "Align time"); pg.keyboard.press("Enter")
     pg.wait_for_selector(".sync-dialog")
     assert S(pg, "s.syncFor") == rid
+
+
+def test_the_top_rows_middle_is_the_works_name_and_the_search(pg):
+    """UR6 (two reviewers, 2026-11-29): no buttons repeated in the band - the work's name (a dot while unsaved; a click
+    saves) and Ctrl+K's search, centred and wide."""
+    pg.set_viewport_size({"width": 1920, "height": 1000})
+    open_files(pg, "run_a.csv")
+    name = pg.locator(".top-center .work-name")
+    assert name.inner_text().startswith("Untitled") and "Ctrl+S" in name.get_attribute("title")
+    sig(pg, "Speed").click()
+    pg.wait_for_selector(".top-center .work-name.unsaved .work-dot")
+    box = pg.locator(".top-center").bounding_box()
+    assert abs(box["x"] + box["width"] / 2 - 960) < 40, box
+    assert pg.locator(".top-center .search-trigger").bounding_box()["width"] >= 500
+    name.click()                                                       # Save session: the file dialog
+    pg.wait_for_selector(".crumbs input")
+    pg.keyboard.press("Escape")

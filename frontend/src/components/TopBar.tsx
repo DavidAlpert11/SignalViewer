@@ -82,16 +82,23 @@ export default function TopBar() {
 
   return (
     <header className="topbar">
+      <div className="top-side top-start">
       {/* the brand opens the start page - the examples and recent files - also with files open */}
       <button className="brand" title={t("startPageHint")} aria-label={t("startPage")}
         onClick={() => useApp.setState({ area: "recordings", startOpen: true })}><BrandMark /><span className="hide-compact">{t("appName")}</span></button>
       <AreaSwitcher />
       {/* C10: the Sweeps area's tables, as Recordings' tools below - one top row */}
       {area === "sweeps" && <Suspense fallback={null}><SweepsTables /></Suspense>}
-      <div className="spacer" />
-      <button className="search-trigger" data-tour="palette" onClick={() => useApp.setState({ paletteOpen: true, paletteMode: "all" })}>
-        <Icon.Search width={14} height={14} /> <span>{t("commands")}</span><span className="kbd">Ctrl K</span>
-      </button>
+      </div>
+      {/* UR6 (two reviewers, 2026-11-29): the band between the areas and the tools is the work's name and Ctrl+K - the
+          one sanctioned second way to every action - centred and wide; no buttons that repeat the rail or File ▾ */}
+      <div className="top-center">
+        {area === "recordings" && <WorkName />}
+        <button className="search-trigger" data-tour="palette" onClick={() => useApp.setState({ paletteOpen: true, paletteMode: "all" })}>
+          <Icon.Search width={14} height={14} /> <span>{t("commands")}</span><span className="kbd">Ctrl K</span>
+        </button>
+      </div>
+      <div className="top-side top-end">
       {/* D1 (decision 5): one top row - the area's own tools sit here (CC1: File ▾, its views, live, undo / redo) */}
       {area === "recordings" && <RecordingsTools />}
       {area === "sweeps" && <Suspense fallback={null}><SweepsTools /></Suspense>}
@@ -100,7 +107,23 @@ export default function TopBar() {
         <Icon.Settings />
       </button>
       <button className="btn menubar-btn" aria-haspopup="menu" onClick={helpMenu}>{t("menuHelp")}</button>
+      </div>
     </header>
+  );
+}
+
+/** UR6: the work's name - its session file, or "Untitled" - with a dot while it has unsaved changes; a click saves it. */
+function WorkName() {
+  const t = useT();
+  const path = useApp((s) => s.sessionPath);
+  const unsaved = useApp((s) => s.wsRev !== s.savedRev);
+  const name = path ? (path.split(/[\\/]/).pop() ?? path).replace(/\.svsession$/i, "") : t("wsUntitled");
+  const tip = `${path ?? t("wsUntitled")}${unsaved ? ` · ${t("wsUnsaved")}` : ""}\n${t("wsSaveHint")} (Ctrl+S)`;
+  return (
+    <button className={`work-name${unsaved ? " unsaved" : ""}`} onClick={() => { void saveSession(); }} title={tip}
+      aria-label={`${name}${unsaved ? `, ${t("wsUnsaved")}` : ""} - ${t("wsSaveHint")}`}>
+      <span className="work-name-text">{name}</span>{unsaved && <span className="work-dot" aria-hidden="true">●</span>}
+    </button>
   );
 }
 

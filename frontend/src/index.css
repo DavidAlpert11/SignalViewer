@@ -156,7 +156,7 @@ button, input, select { font: inherit; color: inherit; }
 .brand-mark { width: 18px; height: 18px; }
 .tabs-wrap { display: flex; align-items: center; gap: var(--sp-0_5); height: 100%; min-width: 120px; flex: 0 1 auto; }
 /* F22: with many tabs the tab strip gives way (it scrolls, "All tabs" lists them), not the controls on the right */
-.topbar > :not(.tabs-wrap):not(.spacer):not(.search-trigger) { flex-shrink: 0; }
+.topbar > :not(.tabs-wrap):not(.spacer):not(.search-trigger):not(.top-center):not(.top-side) { flex-shrink: 0; }
 /* work areas (areas.ts): the top row names them; the area's own bar is under it */
 .topbar { background: var(--bg); }
 .area-name, .area-btn { display: flex; align-items: center; height: 100%; padding: 0 14px; font: inherit; font-weight: 600; color: var(--ink-strong);
@@ -179,10 +179,23 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--panel); border-bottom: 1px solid var(--line); }
 .areabar > :not(.tabs-wrap):not(.spacer) { flex-shrink: 0; }
 .topbar > .search-trigger { flex-shrink: 1; min-width: 150px; }
+/* UR6: the work's name and the search, centred in the top row's band and wide */
+/* equal sides, so the middle is the window's middle (a side wider than its half pushes it, never covers it) */
+.topbar > .top-side { display: flex; align-items: center; gap: var(--sp-1); flex: 1 1 0; min-width: max-content; height: 100%; }
+.top-end { justify-content: flex-end; }
+.top-center { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 0 1 auto; }
+.topbar > .top-center { flex-shrink: 1; }
+.top-center .search-trigger { width: min(520px, 40vw); flex-shrink: 1; min-width: 150px; }
+.work-name { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 220px; height: 30px; padding-inline: 8px; border: 0;
+  border-radius: var(--r-m); background: none; color: var(--muted); font: inherit; cursor: pointer; white-space: nowrap; }
+.work-name:hover { background: var(--panel-2); color: var(--ink); }
+.work-name-text { overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.work-dot { color: var(--amber); font-size: 9px; line-height: 1; }
 /* a narrow window: the search keeps its icon and key, the top row fits */
 @media (max-width: 1100px) {
-  .topbar > .search-trigger { min-width: 36px; }
-  .topbar > .search-trigger span:not(.kbd) { display: none; }
+  .topbar .search-trigger { min-width: 36px; }
+  .topbar .search-trigger span:not(.kbd) { display: none; }
+  .work-name { max-width: 120px; }
 }
 .tabs { display: flex; align-items: stretch; gap: var(--sp-0_5); height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }

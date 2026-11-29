@@ -439,6 +439,7 @@ export async function saveSession(): Promise<boolean> {
   try {
     const r = await api.saveSession(path, currentState());
     useApp.getState().markSaved();                        // W10: nothing unsaved now
+    useApp.setState({ sessionPath: r.path });             // UR6: the top row names the work
     useApp.getState().toast({ kind: "info", text: translate(L, "savedTo", { path: r.path }) });
     return true;
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
@@ -453,6 +454,7 @@ export async function openSession(given?: string) {
   try {
     const r = await api.loadSession(path);
     await applyState(r.state, { announce: false });
+    useApp.setState({ sessionPath: path });
     useApp.getState().toast({ kind: "info", text: translate(L, r.converted ? "sessionConverted" : "sessionOpened") });
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }
