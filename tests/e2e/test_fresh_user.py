@@ -77,8 +77,10 @@ def test_first_run(fresh):
     pg.locator(".examples-line").first.wait_for()          # one line per area since the review
     assert pg.evaluate("window.__sv.state().runs.length") == 0
     # the template library has no error line (F14)
-    pg.locator(".more-tabs").click()                                     # U9: opening a view: "+ ▾"
-    pg.get_by_text("Open a template or collection…").click()
+    # UR5: the empty start has no plots' bar (its "+ ▾"): the library through Ctrl+K
+    pg.keyboard.press("Control+k")
+    pg.fill(".palette-input", "template or collection")
+    pg.locator(".pal-item[data-cmd='templates']").click()
     pg.locator(".tpl-lib").wait_for()
     assert pg.locator(".tpl-lib .hint.err").count() == 0, pg.locator(".tpl-lib .hint.err").all_inner_texts()
     pg.keyboard.press("Escape")

@@ -66,3 +66,21 @@ def test_sweeps_start_empty_and_offer_the_last_studies(pg):
     offer.click()
     page.wait_for_selector(".sw-steps")
     page.context.close()
+
+
+def test_an_empty_start_is_the_welcome_alone(pg):
+    """UR5 (two reviewers, 2026-11-29): no file and nothing chosen - no plots' bar, the side panel collapsed (the rail
+    stays), the welcome centred with its six cards in view at 1411 x 885; a file brings both back."""
+    _new_start(pg)
+    pg.set_viewport_size({"width": 1411, "height": 885})
+    pg.wait_for_selector(".ex-card:nth-child(6)")
+    pg.evaluate("window.__sv.setState({ recent: [], lastWork: null })")          # a first start: nothing to come back to
+    pg.wait_for_function("!document.querySelector('.last-work, .recent')")
+    assert pg.locator(".stage .stagebar, .stage .stage-bar").count() == 0 and pg.locator("aside.side").count() == 0
+    assert pg.locator("nav.rail button").count() >= 5
+    bottom = pg.evaluate("document.querySelectorAll('.ex-card')[5].getBoundingClientRect().bottom")
+    status = pg.evaluate("document.querySelector('footer.status').getBoundingClientRect().top")
+    assert bottom <= status + 1, (bottom, status)
+    open_files(pg, "run_a.csv")
+    pg.wait_for_selector("aside.side")
+    assert pg.locator(".stage-bar, .stagebar").count() >= 1

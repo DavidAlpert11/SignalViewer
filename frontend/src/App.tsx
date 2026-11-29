@@ -31,7 +31,7 @@ import Welcome from "./components/Welcome";
 import PlotGrid from "./components/PlotGrid";
 import { RAIL_W, pageOnScreen, panelDef } from "./components/rail";
 import { useShortcuts } from "./shortcuts";
-import { PANEL_VIEW, Rail, usePanelPlace, usePlotsComeBack } from "./shell/panels";
+import { PANEL_VIEW, Rail, usePanelChosen, usePanelPlace, usePlotsComeBack } from "./shell/panels";
 import Dialogs from "./shell/Dialogs";
 import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
@@ -55,6 +55,8 @@ export default function App() {
   // UX5.1: the Inspector is the plots' properties - not beside a page that is in their place
   const inspectorOpen = useApp((s) => s.inspectorOpen && !pageOnScreen(s));
   const hasFiles = runs.some((r) => r.format !== "derived");      // D7: Checks for any open file
+  const pristine = useApp((s) => !s.runs.length && s.ws.tabs.length === 1 && s.ws.tabs[0].rows === 1 && s.ws.tabs[0].cols === 1
+    && s.ws.tabs[0].plots.every((p) => !p.signals.length && !p.objects?.length));
   const logErrors = useLogErrors();
 
   useDocumentLook();
@@ -72,6 +74,7 @@ export default function App() {
   usePlotsComeBack();
   const dropping = useFileDrop();
 
+  usePanelChosen();
   const { panel, place } = usePanelPlace(hasFiles);
   // every panel keeps its own remembered width (rail.ts); the hooks are called for all, in a fixed order
   const [sideW0, setSideW0] = usePanelWidth("side", 280);
@@ -111,7 +114,8 @@ export default function App() {
           </div>
         ) : <div style={{ gridColumn: 2, gridRow: 1 }} />}
         {place === "stage" ? null : <main className="stage" style={{ gridColumn: 3, gridRow: 1 }}>
-          <StageBar />
+          {/* UR5: an empty start - no file, the one empty tab as it came - has no plots to act on: the welcome alone */}
+          {!pristine && <StageBar />}
           {runs.length > 0 && <DemoGuide />}
           {runs.length > 0 && <OverviewStrip />}
           {runs.length > 0 && <TabBand />}

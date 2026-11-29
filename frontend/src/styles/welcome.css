@@ -3,7 +3,7 @@
 .welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--sp-6); overflow: auto; }
 .welcome-card { width: min(720px, 100%); max-width: 760px; text-align: center; }
 .welcome-card > p { max-width: 480px; margin-inline: auto; }
-.welcome-card svg.trace { width: 220px; height: 64px; margin-bottom: 18px; }
+.welcome-card svg.trace { width: 220px; height: 64px; margin-bottom: 10px; }
 .welcome-card h1 { margin: 0 0 8px; font-size: var(--fs-4xl); font-weight: 600; color: var(--ink-strong); letter-spacing: -.01em; }
 .welcome-card p { margin-block: 0 20px; color: var(--muted); font-size: var(--fs-l); }
 .welcome-card .tagline { color: var(--ink); font-size: var(--fs-xl); margin-bottom: 6px; }

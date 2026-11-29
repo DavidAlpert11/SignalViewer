@@ -1474,7 +1474,11 @@ cached after) is the next candidate (PF4, open).
   Windows setting); the window's background colour from it (was fixed dark: dark → light → dark). The served page's
   copy of the splash is personalised by the server (`splash.personalise`), so the hand-over has no flash. test_splash
   (the two splashes' words agree in en / he, the served page carries the user's splash).
-- [ ] UR5 - empty start: no StageBar, the side panel collapsed.
+- [x] UR5 - empty start: no StageBar while no file is open and the one tab is as it came (App.tsx `pristine`); the side
+  panel collapsed until a file opens or the user opens a panel (`panelChosen`, set by the rail and by any panel change;
+  `shownPanel` in shell/panels.tsx; the rail stays). The welcome centred, its six cards above the fold at 1411 x 885
+  (the trace's margin 18 -> 10 px). e2e test_start_empty (new), test_fresh_user (the library through Ctrl+K - no "+ ▾"
+  on an empty start), test_first_minute (the rail opens the file list), test_welcome_cards, test_clear_follows.
 - [ ] UR6 - the top row's band: the search centred and wider, the workspace name at its left (no duplicate buttons).
 - [ ] UR7 - Live settings in one place, every string pointing to it.
 - [ ] UR8 - the "small beside the other lines" toast: a timeout, gone on a page, off the axis.

@@ -13,6 +13,8 @@ export interface UiSlice {
   /** the work area on screen (areas.ts); the panels, dialogs and tabs below are the Recordings area's */
   area: AreaId;
   panel: PanelId | null;
+  /** UR5: a rail panel chosen by the user - before it, with no file open, the side panel stays collapsed */
+  panelChosen: boolean;
   /** a side panel moved to the whole stage, or back beside the plots, this session (components/rail.ts isFull) */
   panelFull: Partial<Record<PanelId, boolean>>;
   inspectorOpen: boolean;
@@ -174,6 +176,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   lang: (navigator.language || "").startsWith("he") ? "he" : "en",
   area: DEFAULT_AREA,
   panel: "data",
+  panelChosen: false,
   panelFull: {},
   inspectorOpen: inspectorPref() === "open",   // closed until there is something to show (T08)
   inspectorScope: "active",

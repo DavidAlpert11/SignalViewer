@@ -62,8 +62,9 @@ def test_the_status_bar_reads_as_a_sentence(pg):
 
 def test_the_empty_file_list_offers_open(pg):
     """W13.5 + W16 + CC9: one short sentence (the welcome's labelled Open files is the way in); the panel's + opens the
-    same dialog."""
-    pg.evaluate("window.__sv.setState({ panel: 'data' })")
+    same dialog. UR5: with no file the side panel starts collapsed - the rail's Files opens it."""
+    assert pg.locator("aside.side").count() == 0
+    pg.locator("nav.rail button").first.click()                                 # the rail's first: the file list
     st = pg.locator(".empty-tree")
     st.wait_for()
     assert "No files yet" in st.inner_text() and len(st.inner_text()) < 60

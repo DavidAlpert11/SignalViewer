@@ -55,6 +55,8 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **An empty start is the welcome alone (UR5).** With no file open, the plots' bar is hidden and the side panel stays
+  closed (the rail is there to open one): the welcome sits in the middle with its six examples in view.
 - **The opening splash, once (UR3, UR4).** In the app window, Back (Alt+Left, a mouse's back button) no longer
   returns to the splash; the window's splash and the page's are the same - in your language and in your theme from
   the first moment (no dark → light → dark flash).
