@@ -55,6 +55,7 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **The overview strip's flags row (UR9)** shows only when there are flags, named whole (*Flags*).
 - **The offer of a right axis or a plot of its own (UR8)** goes by itself after 12 s, at once when the Report or
   another page takes the plots' place, and no longer covers the plot's time axis.
 - **Live settings in one place (UR7):** *File ▾ → Live mode settings…* - the Messages page's hints now say so (they

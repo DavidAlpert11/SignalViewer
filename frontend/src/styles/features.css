@@ -291,6 +291,7 @@
 /* left to right like the plots' time axis (also in Hebrew), so the tracks can sit under it */
 .ov-rows { display: grid; grid-template-columns: minmax(60px, 120px) 1fr; gap: 2px 8px; align-items: center; direction: ltr; }
 .ov-label { font-size: var(--fs-2xs); text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-label.ov-flags-label { overflow: visible; text-overflow: clip; }   /* UR9: never cut ("Auto fl…") */
 .ov-track { position: relative; height: 16px; direction: ltr; background: var(--raised); border-radius: var(--r-s); }
 .ov-track.ov-flags { height: 12px; background: none; }
 .ov-phase { position: absolute; top: 0; height: 100%; border: 0; padding: 0; overflow: hidden; font-size: var(--fs-3xs); cursor: pointer;

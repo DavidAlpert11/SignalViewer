@@ -397,8 +397,9 @@ export default function OverviewStrip() {
       </div>}
       <div className="ov-rows" ref={rowsRef}
         style={align ? { gridTemplateColumns: `${align.lab}px 1fr`, paddingRight: align.end } : undefined}>
-        {!flagsOver && <span className="ov-label muted" title={t("ovFlagsHint")}>{t("ovFlags")}</span>}
-        {!flagsOver && flagsTrack}
+        {/* UR9: the flags' row only with flags, its name short enough for the label column (the hint says the rest) */}
+        {!flagsOver && nFlags > 0 && <span className="ov-label ov-flags-label muted" title={t("ovFlagsHint")}>{t("ovFlags")}</span>}
+        {!flagsOver && nFlags > 0 && flagsTrack}
         {rows.map((r, i) => {
           const cond = r.kind === "cond" ? conds.find((c) => c.id === r.id) : undefined;
           return [

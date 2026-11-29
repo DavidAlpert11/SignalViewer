@@ -80,3 +80,15 @@ def test_rows_and_a_combined_selection_saved_as_a_condition(pg):
     pg.locator(".ov-label", has_text="Motor sat").click()
     pg.locator(".menu.ctx button", has_text="Remove the row").click()
     pg.wait_for_function("(window.__sv.state().ws.overviewRows || []).length === 1")
+
+
+def test_the_flags_row_only_with_flags_and_never_cut(pg):
+    """UR9 (2026-11-29): "Auto fl…" stood alone on a file with no flag. The row shows only with flags, its name whole."""
+    open_files(pg, "run_a.csv")
+    pg.wait_for_selector(".ov-strip")
+    lab = pg.locator(".ov-flags-label")
+    if lab.count():
+        assert lab.evaluate("e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === 'visible'")
+        assert pg.locator(".ov-rows > .ov-flags .ov-flag").count() > 0     # shown: it has flags
+    else:
+        assert pg.locator(".ov-rows > .ov-flags").count() == 0            # none: no empty row

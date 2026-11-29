@@ -1496,7 +1496,9 @@ cached after) is the next candidate (PF4, open).
   place (they followed to the Report); the notices' dock moved clear of the bottom plot's axes (inset-inline-start
   64 px, bottom 100 px). e2e test_flat_line_solo (new test), test_workflows, test_first_minute; test_plot_room now
   measures the ArduPilot demo's Attitude tab (UR2 opens it on Flight).
-- [ ] UR9 - the overview strip's "Auto flags" only with flags, never cut.
+- [x] UR9 - the overview strip's flags row: shown only when the file has flags (OverviewStrip `nFlags > 0`); named
+  *Flags* / *דגלים* (the tooltip says what they are) and never ellipsised (`.ov-flags-label`). e2e test_overview_strip
+  (new test), test_checks_view, test_found.
 - [ ] UR10 - Messages: no fallback signal in Add a stream; the first stream opened; no empty Tab 1; step 1's words.
 - [ ] UR11 - Sweeps: the table name once (+ the Tables list), a muted hint until rows are ticked, numeric headers right.
 - [ ] UR12 - Report: one undo / redo pair; the editor toolbar on one row.
