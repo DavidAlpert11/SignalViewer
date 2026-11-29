@@ -67,8 +67,10 @@ export default function MessagesPanel() {
     const by = new Map<string, StreamRow[]>();
     for (const r of rows ?? []) by.set(r.key, [...(by.get(r.key) ?? []), r]);
     for (const k of [...added, ...(defs ?? []).map((d) => d.sources.join(","))]) if (!by.has(k)) by.set(k, []);   // not found by itself
-    return [...by.entries()];
-  }, [rows, added, defs]);
+    // 1.40: only the streams of the files still open (a stream added by hand stayed listed after its file was closed)
+    const isOpen = new Set(runs.map((r) => r.id));
+    return [...by.entries()].filter(([k]) => k.split(",").every((id) => isOpen.has(id.slice(0, id.indexOf("/")))));
+  }, [rows, added, defs, runs]);
   const logs = files.filter(isMessageLog).map((r) => ({ run: r, types: messageTypes(r.signals) })).filter((x) => x.types.length);
   const toggle = (k: string) => setOpen((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
   const defined = new Set((defs ?? []).map((d) => d.sources.join(",")));

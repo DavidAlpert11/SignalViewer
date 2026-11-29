@@ -1,4 +1,5 @@
 import { checkQuality } from "./quality";
+import { forgetAllRunState, forgetRuns } from "./runGone";
 import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart } from "./smartStart";
@@ -220,6 +221,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
 export async function removeRun(id: string) {
   await api.remove(id);
   actions.removeRunSignals(id);
+  forgetRuns([id]);
   useApp.setState({ runs: await api.listRuns() });
 }
 
@@ -449,6 +451,7 @@ export async function clearEverything() {
     else await api.remove(r.id).catch(() => {});
   }
   const tabId = `t${Date.now().toString(36)}`;
+  forgetAllRunState();
   useApp.setState({
     ws: { tabs: [{ id: tabId, name: "", rows: 1, cols: 1, plots: [{ id: `p${Date.now().toString(36)}`, title: "", signals: [] }], active: 0, linkX: true }], activeTab: tabId },
     past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, zoomHistory: {}, selected: null, multi: [], preview: null,

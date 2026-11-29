@@ -1,0 +1,57 @@
+"""1.40 (owner, 2026-11-29: "when the recordings panel is cleared, are Messages, Investigate... cleared too?"): a file
+closed takes its byte streams, its lanes and every panel's result about it with it; Clear everything leaves no
+investigation step, condition result or quality of the files it closed.
+
+    python -m pytest tests/e2e/test_clear_follows.py -q
+"""
+import os
+import shutil
+
+import pytest
+
+pw = pytest.importorskip("playwright.sync_api")
+from test_features import S, clear_everything, env, open_files, pg, settled  # noqa: E402,F401
+
+CH = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "channel")
+
+
+def _messages(pg):
+    pg.keyboard.press("Control+k")
+    pg.keyboard.type("Messages")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".page.messages, .side.messages")
+
+
+def _two_channels(pg):
+    for n in ("link_run1.csv", "link_run2.csv"):
+        shutil.copy(os.path.join(CH, n), os.path.join(pg.env["data"], n))
+    open_files(pg, "link_run1.csv", "link_run2.csv")
+    _messages(pg)
+    pg.locator(".ch-offer .ch-make").first.click(timeout=30000)
+    pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).length >= 1", timeout=30000)
+    pg.wait_for_function("Object.keys(window.__sv.state().quality).length === 2", timeout=30000)
+    return dict(S(pg, "s.runs.map(r => [r.name, r.id])"))
+
+
+def test_a_closed_file_takes_its_streams_and_results(pg):
+    ids = _two_channels(pg)
+    gone = ids["link_run1.csv"]
+    pg.evaluate("window.__sv.setState({ panel: 'data' })")       # the file list
+    pg.locator(".run-head", has_text="link_run1.csv").first.click(button="right")
+    pg.locator(".menu.ctx button", has_text="Remove").click()
+    pg.wait_for_function(f"!window.__sv.state().runs.some(r => r.id === '{gone}')")
+    assert S(pg, f"(s.ws.messageStreams || []).filter(m => m.sources.some(x => x.startsWith('{gone}/'))).length") == 0
+    assert S(pg, f"'{gone}' in s.quality") is False
+    _messages(pg)
+    pg.wait_for_function("document.querySelectorAll('.msgp-stream').length > 0", timeout=30000)
+    assert "link_run1.csv" not in pg.locator(".msgp-streams").inner_text()
+
+
+def test_clear_everything_leaves_no_result_of_the_files(pg):
+    _two_channels(pg)
+    pg.evaluate("window.__sv.setState({ journal: [{ id: 'j1', at: 0, text: 'a step', include: true }], condResults: { c1: { x: { intervals: [[0, 1]] } } } })")
+    clear_everything(pg)
+    pg.wait_for_function("window.__sv.state().runs.length === 0")
+    assert S(pg, "s.journal.length") == 0 and S(pg, "Object.keys(s.condResults).length") == 0
+    assert S(pg, "Object.keys(s.quality).length") == 0 and S(pg, "(s.ws.messageStreams || []).length") == 0
+    assert pg.locator(".msgp-stream").count() == 0

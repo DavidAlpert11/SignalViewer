@@ -506,6 +506,7 @@ export const plotActions = {
       ws.tabs.forEach((t) => t.plots.forEach((p) => {
         p.signals = p.signals.filter((s) => !match(s.sig));
         if (p.xSignal && match(p.xSignal)) p.xSignal = null;
+        if (t.sharedStates) t.sharedStates = t.sharedStates.filter((x) => !match(x));
         // an object without its position goes; a lost optional signal just goes from it
         if (p.objects) {
           p.objects = p.objects.filter((o) => !match(o.lat) && !match(o.lon)).map((o) => {
@@ -516,6 +517,9 @@ export const plotActions = {
           forgetObjects(p);
         }
       }));
+      // 1.40: lanes shown on every plot, and a closed file's byte streams (the Messages page listed them still)
+      if (ws.globalStates) ws.globalStates = ws.globalStates.filter((x) => !match(x));
+      if (ws.messageStreams) ws.messageStreams = ws.messageStreams.filter((m) => !m.sources.some(match) && !(m.dir && match(m.dir)));
       return ws;
     });
   },

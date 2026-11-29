@@ -13,6 +13,12 @@
 - **The Messages page works on the stream chosen (PF3).** With two files holding the same stream names, choosing the
   second file's stream showed its title over the first one's definition and results; the editor now follows the
   choice, and its title names the file.
+- **A closed file takes its results with it (PF5).** Closing a file now also drops its byte-stream definitions on the
+  Messages page, the state lanes it gave to every plot, and what the panels kept about it (data quality, the log,
+  the strip's selection, a condition's results, a comparison table); *Clear everything* also empties the
+  investigation's steps and every condition's results. Before, a closed file's stream stayed listed on the Messages page.
+- **The Messages page finds its streams sooner (PF4).** The checksum search runs on all the frames at once (and the
+  CRC-16 in the standard library's C code): the first scan of two 1.2 M-byte TX / RX files took 10.7 s, now about 6 s.
 
 ## 1.39.0 – 2026-11-27
 

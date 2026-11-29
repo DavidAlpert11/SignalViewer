@@ -1391,5 +1391,14 @@ cached after) is the next candidate (PF4, open).
   open) or a layout without files. Welcome *Continue where you left off*. e2e test_start_empty.py.
 - [x] PF3 - the Messages page's editor keyed by its stream (same names in two files kept the first one's state); the
   title names the file. e2e test_channel `test_another_files_stream_is_worked_on_when_chosen` (fails without the fix).
-- [ ] PF4 - the byte-stream scan in numpy (`_walk`, `_frame_rule`, `checksum_ok` / CRCs per frame): the Messages page,
-  the Report screen's parts (8 s on the two files) and a session's messages remade at its opening wait on it.
+- [x] PF4 - the byte-stream scan quicker, the same results. Done 2026-11-29 (part): `crc16_ccitt` = `binascii.crc_hqx`,
+  Fletcher / XOR without a loop per byte, `_find_checksum` - the one-byte sums for every sampled frame at once
+  (cumulative sum / xor), Modbus side by side (`_batch_two_byte`, frames <= 64 bytes), `_frame_rule`'s type lengths
+  by a lookup table. 10.7 s -> ~6 s on the two files. Left: `_walk` (a Python loop per frame, ~1.8 s) - next if the
+  owner's streams are still slow. test_bytestream (3 new: each fast checksum against its byte-by-byte definition).
+- [x] PF5 - Clear / close follow everywhere (owner, 2026-11-29: "when the recordings are cleared, are Messages,
+  Investigate... cleared too?"). Found: Clear everything reset the workspace but kept per-file UI state (quality, ...);
+  closing one file left its message streams (listed still), lanes and per-file results. Done 2026-11-29: `runGone.ts`
+  (forgetRuns / forgetAllRunState), `removeSignalRefs` drops streams and lanes of the signals gone, the Messages list
+  shows open files' streams only. e2e test_clear_follows.py. *Clear work* (files stay) keeps stream definitions,
+  conditions and the journal as before - the owner to say if they should go too.

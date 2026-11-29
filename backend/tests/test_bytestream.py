@@ -244,3 +244,54 @@ def test_direction_values_route(tmp_path):
         assert t["values"] == [] and t["distinct"] > 32                         # the bytes themselves: too many values
     finally:
         c.delete(f"/api/runs/{run['id']}")
+
+
+def test_fast_checksums_equal_the_byte_by_byte_ones():
+    # 1.40: the C CRC (binascii) and the loop-free Fletcher / XOR give the same values as the per-byte definitions
+    rng = np.random.default_rng(3)
+
+    def ccitt(d):
+        c = 0xFFFF
+        for x in d:
+            c ^= x << 8
+            for _ in range(8):
+                c = ((c << 1) ^ 0x1021) & 0xFFFF if c & 0x8000 else (c << 1) & 0xFFFF
+        return c
+
+    def fl(d):
+        a = b = 0
+        for x in d:
+            a = (a + x) & 0xFF
+            b = (b + a) & 0xFF
+        return a, b
+    for n in (0, 1, 2, 7, 40, 300):
+        d = bytes(rng.integers(0, 256, n, dtype=np.uint8))
+        assert bs.crc16_ccitt(d) == ccitt(d) and bs.fletcher16(d) == fl(d)
+        x = 0
+        for v in d:
+            x ^= v
+        assert bs.checksum_ok(b"\xaa\x55" + d + bytes([x]), "xor8", 2) == (n > 0)
+
+
+def test_the_checksum_found_for_frames_at_once_is_the_one_checked_frame_by_frame():
+    # 1.40: _find_checksum's one-byte sums computed for every frame at once - the same fractions as checksum_ok
+    rng = np.random.default_rng(5)
+    for scheme in bs.SCHEMES:
+        raw, frames = b"", []
+        for i in range(60):
+            body = bytes(rng.integers(0, 256, int(rng.integers(1, 12)), dtype=np.uint8))
+            if scheme in bs.SCHEMES_1:
+                tail = bytes([[x for x in range(256) if bs.checksum_ok(b"\xaa\x55" + body + bytes([x]), scheme, 2)][0]])
+            elif scheme == "crc16ccitt":
+                tail = bs.crc16_ccitt(body).to_bytes(2, "big")
+            elif scheme == "crc16modbus":
+                tail = bs.crc16_modbus(body).to_bytes(2, "little")
+            else:
+                tail = bytes(bs.fletcher16(body))
+            assert bs.checksum_ok(b"\xaa\x55" + body + tail, scheme, 2)
+            fr = b"\xaa\x55" + body + (tail if i % 7 else bytes([tail[0] ^ 1]) + tail[1:])
+            frames.append((len(raw), len(fr)))
+            raw += fr
+        got = bs._find_checksum(raw, frames, {})
+        assert got is not None and got[0] == scheme and got[1] == 2
+        assert got[2] == pytest.approx(np.mean([bs.checksum_ok(raw[p:p + L], scheme, 2) for p, L in frames[::1]]))

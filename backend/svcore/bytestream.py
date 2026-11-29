@@ -20,9 +20,12 @@ dir = TX / RX) and `dir` the value whose bytes are decoded - each direction is i
 
 Everything can be forced (`header`, `length`, `type`, `checksum`). Pure: arrays in, dicts out.
 """
+import binascii
 import hashlib
+import operator
 import re
 from collections import Counter, OrderedDict
+from functools import reduce
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -116,10 +119,8 @@ _MODBUS = _crc_table(0xA001, True)
 
 
 def crc16_ccitt(data: bytes) -> int:
-    c = 0xFFFF
-    for x in data:
-        c = ((c << 8) & 0xFFFF) ^ _CCITT[((c >> 8) ^ x) & 0xFF]
-    return c
+    # CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) - the standard library's C one (1.40: the scan spent seconds here)
+    return binascii.crc_hqx(bytes(data), 0xFFFF)
 
 
 def crc16_modbus(data: bytes) -> int:
@@ -130,11 +131,9 @@ def crc16_modbus(data: bytes) -> int:
 
 
 def fletcher16(data: bytes) -> Tuple[int, int]:
-    a = b = 0
-    for x in data:
-        a = (a + x) & 0xFF
-        b = (b + a) & 0xFF
-    return a, b
+    # b sums every running a: byte i counts (n - i) times - the same mod 256, without a Python loop per byte
+    n = len(data)
+    return sum(data) & 0xFF, sum(map(operator.mul, data, range(n, 0, -1))) & 0xFF
 
 
 def checksum_ok(frame: bytes, scheme: str, skip: int) -> bool:
@@ -151,10 +150,7 @@ def checksum_ok(frame: bytes, scheme: str, skip: int) -> bool:
     if scheme == "notsum8":
         return (~sum(body)) & 0xFF == tail[0]
     if scheme == "xor8":
-        x = 0
-        for v in body:
-            x ^= v
-        return x == tail[0]
+        return reduce(operator.xor, body, 0) == tail[0]
     if scheme == "crc16ccitt":
         c = crc16_ccitt(body)
         return tail[0] == c >> 8 and tail[1] == c & 0xFF
@@ -278,7 +274,10 @@ def _frame_rule(b: np.ndarray, P: np.ndarray, force: Dict) -> Optional[Dict]:
         lens = {int(x): _mode(dn[ok][v == x])[0] for x in vals}
         if len(set(lens.values())) == 1:                  # MSG9: one length for every value - a fixed length, said below
             continue
-        f = float(np.mean([dn[ok][i] == lens[int(v[i])] for i in range(len(v))]))
+        lut = np.full(256, -1, dtype=np.int64)          # each type value's length, looked up for every gap at once
+        for x, L in lens.items():
+            lut[x & 0xFF] = L
+        f = float(np.mean(dn[ok] == lut[v & 0xFF]))
         if f >= 0.7 and (best is None or f > best["fit"] + 0.05):
             best = {"how": "type", "off": o, "lens": lens, "fit": f}
     L, f = _mode(dn)
@@ -337,12 +336,67 @@ def _find_checksum(raw: bytes, frames: Sequence[Tuple[int, int]], rule: Dict) ->
         return None
     sample = frames[:: max(1, len(frames) // 400)]
     best = None
+    # the one-byte sums for every frame at once (cumulative sum / xor), the same test as checksum_ok (1.40)
+    u = np.frombuffer(raw, dtype=np.uint8)
+    cs = np.r_[0, np.cumsum(u, dtype=np.int64)]
+    cx = np.r_[0, np.bitwise_xor.accumulate(u)] if len(u) else np.zeros(1, dtype=np.uint8)
+    ps = np.array([p for p, _L in sample], dtype=np.int64)
+    ls = np.array([L for _p, L in sample], dtype=np.int64)
     for scheme in SCHEMES:
         for skip in (2, 0):
-            f = float(np.mean([checksum_ok(raw[p:p + L], scheme, skip) for p, L in sample]))
+            if scheme in SCHEMES_1:
+                end = ps + ls - 1                            # the tail byte; the body is [p + skip, end)
+                fits = ls >= skip + 2
+                e, a0 = np.where(fits, end, 0), np.where(fits, ps + skip, 0)
+                body = cs[e] - cs[a0]
+                tail = u[np.clip(e, 0, len(u) - 1)].astype(np.int64)
+                if scheme == "xor8":
+                    v = (cx[e] ^ cx[a0]).astype(np.int64)
+                else:
+                    v = body if scheme == "sum8" else -body if scheme == "negsum8" else ~body
+                f = float(np.mean(fits & ((v & 0xFF) == tail)))
+            elif scheme == "crc16modbus" and len(ls) and int(ls.max()) <= 64:
+                f = float(np.mean(_batch_two_byte(u, ps, ls, scheme, skip)))     # no C one: the frames side by side
+            else:                                            # CCITT and Fletcher are C-fast frame by frame
+                f = float(np.mean([checksum_ok(raw[p:p + L], scheme, skip) for p, L in sample]))
             if f >= 0.8 and (best is None or f > best[2] + 1e-9):
                 best = (scheme, skip, f)
     return best
+
+
+_CCITT_NP = np.array(_CCITT, dtype=np.int64)
+_MODBUS_NP = np.array(_MODBUS, dtype=np.int64)
+
+
+def _batch_two_byte(u: np.ndarray, ps: np.ndarray, ls: np.ndarray, scheme: str, skip: int) -> np.ndarray:
+    """checksum_ok for a two-byte scheme on many frames at once (each frame's bytes walked side by side) - 1.40."""
+    a0, e = ps + skip, ps + ls - 2                       # the body [a0, e), the two tail bytes at e, e + 1
+    fits = ls >= skip + 3
+    n = int((e - a0).max()) if len(ps) else 0
+    c = np.full(len(ps), 0xFFFF, dtype=np.int64)
+    fa = np.zeros(len(ps), dtype=np.int64)
+    fb = np.zeros(len(ps), dtype=np.int64)
+    top = len(u) - 1
+    for j in range(max(0, n)):
+        idx = a0 + j
+        on = idx < e
+        x = u[np.clip(idx, 0, top)].astype(np.int64)
+        if scheme == "crc16ccitt":
+            c = np.where(on, ((c << 8) & 0xFFFF) ^ _CCITT_NP[((c >> 8) ^ x) & 0xFF], c)
+        elif scheme == "crc16modbus":
+            c = np.where(on, (c >> 8) ^ _MODBUS_NP[(c ^ x) & 0xFF], c)
+        else:
+            fa = np.where(on, (fa + x) & 0xFF, fa)
+            fb = np.where(on, (fb + fa) & 0xFF, fb)
+    t0 = u[np.clip(e, 0, top)].astype(np.int64)
+    t1 = u[np.clip(e + 1, 0, top)].astype(np.int64)
+    if scheme == "crc16ccitt":
+        ok = (t0 == c >> 8) & (t1 == c & 0xFF)
+    elif scheme == "crc16modbus":
+        ok = (t0 == c & 0xFF) & (t1 == c >> 8)
+    else:
+        ok = (t0 == fa) & (t1 == fb)
+    return fits & ok
 
 
 def _type_off(b: np.ndarray, frames, rule: Dict, force: Dict) -> Optional[int]:
