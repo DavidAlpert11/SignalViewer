@@ -55,6 +55,8 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **Live settings in one place (UR7):** *File ▾ → Live mode settings…* - the Messages page's hints now say so (they
+  named a *Live ▾* that does not exist).
 - **The top row's middle (UR6).** The search for every command and signal (Ctrl+K) sits in the middle of the top row
   and is wider; beside it, the work's name - its session file, or *Untitled* - with a dot while there are unsaved
   changes (a click saves it, Ctrl+S).

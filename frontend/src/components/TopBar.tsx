@@ -185,7 +185,8 @@ function RecordingsTools() {
       // E1: a part of a recording as a new file - a file action, beside Save
       { label: t("xrMenu"), disabled: !hasRuns, run: () => useApp.setState({ exportRecOpen: true }) },
       SEP,
-      // T12 / LINK1: a MAVLink or byte link recorded to a file that opens and is followed live
+      // T12 / LINK1: a MAVLink or byte link recorded to a file that opens and is followed live. UR7: the ONE place of the
+      // live settings (Ctrl+K reaches it too; the Live button only starts / stops, the MAVLink pill shows its link)
       { label: `${t("liveSettings")}…`, run: () => setLiveMenu(true) },
       SEP,
       // T63 / F35: what to clear, from this tab to everything
@@ -204,7 +205,7 @@ function RecordingsTools() {
       {/* Live re-reads the open files as they grow: with none open there is nothing to follow (the links: File ▾) */}
       {(hasRuns || streaming || mavOn || !!link?.running) && <span className="live-group">
         <button className={`btn live-btn${streaming ? " on" : ""}`} aria-pressed={streaming} disabled={liveStarting} onClick={toggleLive}
-          title={streaming ? t("liveStopHint") : t("liveStartHint")} onContextMenu={(e) => { e.preventDefault(); setLiveMenu(true); }}>
+          title={streaming ? t("liveStopHint") : t("liveStartHint")}>
           <Icon.Live /> {liveStarting ? t("liveStarting") : t("stream")}
         </button>
         {mavOn && (

@@ -10,7 +10,7 @@ import AddStream, { streamTitle } from "./AddStream";
 import PanelFrame, { usePlace } from "../shell/PanelFrame";
 
 /* MSG3 (owner, 2026-11-20: "organise all the message data - MAVLink, NMEA, general messages - in one central
-   place"): the Messages panel. What is running now (a link, MAVLink - started and stopped in Live ▾), the byte
+   place"): the Messages panel. What is running now (a link, MAVLink - started and stopped in File ▾ → Live mode settings…), the byte
    streams of the open files (found by themselves or defined; each opens into its definition, its structure and the
    actions: plot the messages, make the recording, add to the report), the message types of the open logs (MAVLink
    .tlog, DataFlash .bin, .ulg, a link's recording: fields, count, rate) and the structure library. A signal's

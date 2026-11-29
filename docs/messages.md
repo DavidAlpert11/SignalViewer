@@ -18,11 +18,11 @@ and the report.
 - **Logs with messages** - every message type of the open logs and recordings - MAVLink `.tlog`, ArduPilot `.bin`,
   PX4 `.ulg`, a link's recording, a recording made from messages - with its fields, how many and how often. A click
   plots that message's fields in a new tab.
-- **Running now** - a link being listened to, MAVLink being received (started and stopped in *Live ▾*): bytes,
+- **Running now** - a link being listened to, MAVLink being received (started and stopped in *File ▾ → Live mode settings…*): bytes,
   messages and the rate.
 - **Structure library** - NMEA 0183 built in, your structures (`.svmsg.json` files in `~/.signalviewer/structures`;
   *Open the folder* to copy one to a colleague or add one) and the ICD layouts of the readers folder (`.icd.json`,
-  the same packets read as a structure). Offered in the panel (*From the library…*) and in *Live ▾ → Listen to a
+  the same packets read as a structure). Offered in the panel (*From the library…*) and in *File ▾ → Live mode settings… → Listen to a
   link*.
 
 ![The Messages panel: a serial link's two byte streams with their message types and rates, a flight log's message types, the structure library](images/55_messages_panel.png){ .sv-shot loading=lazy }

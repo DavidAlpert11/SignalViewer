@@ -1486,7 +1486,11 @@ cached after) is the next candidate (PF4, open).
   search at min(520px, 40vw). Undo / redo, Settings, Help stay at the end. en + he (RTL checked). e2e test_calm_screen
   (new test), test_workflows (two tests adjusted: an exact click past a derivative another test left; the many-tabs
   test opens a file first - UR5), test_unsaved_close.
-- [ ] UR7 - Live settings in one place, every string pointing to it.
+- [x] UR7 - Live settings in one place: there is no *Live ▾* (the Live button starts / stops; its right-click opened the
+  settings - a hidden second entry, removed); the one place is *File ▾ → Live mode settings…* (Ctrl+K's *Connect MAVLink*
+  opens the same; the MAVLink pill, shown only while a link runs, opens it to stop the link). msgpRunningHint,
+  msgpLibHint (en + he), MessagesPanel's comment, docs/messages.md and features.md point to it. e2e test_file_help_menus,
+  test_live_report, test_messages, test_features -k "live or link or mav".
 - [ ] UR8 - the "small beside the other lines" toast: a timeout, gone on a page, off the axis.
 - [ ] UR9 - the overview strip's "Auto flags" only with flags, never cut.
 - [ ] UR10 - Messages: no fallback signal in Add a stream; the first stream opened; no empty Tab 1; step 1's words.
