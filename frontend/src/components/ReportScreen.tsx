@@ -13,7 +13,7 @@ import { confirmAsk, openMenu } from "./Overlays";
 import { clearReport } from "../clearing";
 import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
-import { duplicateLines, indentLines, moveLines, newHistory, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
+import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
@@ -211,6 +211,8 @@ export default function ReportScreen() {
     const files = Array.from(e.clipboardData.files ?? []).filter((f) => f.type.startsWith("image/"));
     const html = e.clipboardData.getData("text/html"), plain = e.clipboardData.getData("text/plain");
     if (files.length && !plain.trim()) { e.preventDefault(); void addPictures(files); return; }
+    // 1.40: a slide or a shape from PowerPoint comes with its picture and its words - the picture is what was meant
+    if (files.length && pastedFromPowerPoint(html)) { e.preventDefault(); void addPictures(files); return; }
     const tsv = tsvToMarkdown(plain);
     const md = html ? htmlToMarkdown(html) : null;
     // a spreadsheet's cells: its tab-separated text has the exact numbers (its HTML has its formatting)
@@ -219,6 +221,8 @@ export default function ReportScreen() {
     e.preventDefault();
     if (md?.merged && piece === md.text) useApp.getState().toast({ kind: "info", text: t("rpPasteMerged") });
     put(asBlock(ed.current, piece));
+    // 1.40: Word's text with a picture in it - the words where the cursor is, the picture after them
+    if (files.length && /<img\b/i.test(html)) void addPictures(files);
   };
   const pictureInput = useRef<HTMLInputElement>(null);
 

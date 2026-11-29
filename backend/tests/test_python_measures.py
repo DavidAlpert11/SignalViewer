@@ -22,6 +22,10 @@ def p2p(t, y):
 def doubled(t, y, k=2.0):
     return y * k
 
+@operation(name="Flight")
+def flight(t, y):
+    return {"duration": float(t[-1] - t[0]), "phase": "high" if np.nanmax(y) > 1.5 else "low"}
+
 @operation(name="Gap", inputs=2)
 def gap(t, a, b):
     return float(np.nanmax(np.abs(a - b)))
@@ -49,7 +53,8 @@ def test_python_measures_in_a_folder_summary(folder):
     measures = [{"name": "p2p", "signal": "a", "python": "mine.py:p2p"},
                 {"name": "max doubled", "signal": "a", "python": "mine.py:doubled", "op": "max", "params": {"k": 3}},
                 {"name": "gap", "signals": ["a", "b"], "python": "mine.py:gap"},
-                {"name": "max a", "signal": "a", "op": "max"}]
+                {"name": "max a", "signal": "a", "op": "max"},
+                {"signal": "a", "python": "mine.py:flight"}]
     summary.check(measures)
 
     def open_one(path):
@@ -63,6 +68,7 @@ def test_python_measures_in_a_folder_summary(folder):
         assert r["p2p"] == pytest.approx(2 * (i + 1), rel=0.01)
         assert r["max doubled"] == pytest.approx(3 * r["max a"], rel=1e-6)
         assert r["gap"] > 0
+        assert r["duration"] == pytest.approx(9.9) and r["phase"] == ("high" if i else "low")
 
 
 def test_a_signal_from_python_needs_an_op(folder):

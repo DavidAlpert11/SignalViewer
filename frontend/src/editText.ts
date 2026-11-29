@@ -111,3 +111,8 @@ export function stripMdComments(text: string, inCode: (i: number) => boolean): s
   // a comment on lines of its own takes its lines with it (a paragraph around it stays one paragraph)
   return text.replace(/^[ \t]*<!--[\s\S]*?-->[ \t]*(\n|$)|<!--[\s\S]*?-->/gm, (m, _nl, at: number) => (inCode(at) ? m : ""));
 }
+
+/** 1.40: is this clipboard HTML from PowerPoint (a slide or shapes)? Its pictures are then what was meant. */
+export function pastedFromPowerPoint(html: string): boolean {
+  return /ProgId"?\s+content="?PowerPoint|urn:schemas-microsoft-com:office:powerpoint|mso-ppt|class="?ppt/i.test(html || "");
+}

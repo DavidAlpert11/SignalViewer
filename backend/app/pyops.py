@@ -82,7 +82,7 @@ def run(op_id: str, signals: List[Tuple[np.ndarray, np.ndarray]], args: Dict[str
 
 
 def measure(op_id: str, signals: List[Tuple[np.ndarray, np.ndarray]], args: Dict[str, Any], op: str,
-            at: Optional[float]) -> Optional[float]:
+            at: Optional[float]) -> Any:
     """1.40: a folder summary's Python measure, in the operations worker (svcore/summary.measure_run's `pyop`)."""
     sig = [(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)) for t, y in signals]
     res = _call(("measure", op_id, sig, args, op, at), TIMEOUT)

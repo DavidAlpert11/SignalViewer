@@ -53,7 +53,7 @@ simulation engineers, and it runs entirely on your machine: no account, no cloud
   response, objects on a map, truth vs navigation, modes, sensors in copies), said in one line as it opens.
 - **Always answering** – zoom, the cursor and the report never wait behind an analysis: the heavy ones run in processes
   of their own, and a request for a view that moved on is dropped, not queued. The app starts empty and offers the last
-  work in one click.
+  work in one click, behind a splash that shows at once.
 - **Decoding templates** – a stream's whole set-up kept as a file; the next recording with the same signal names is
   decoded in one click.
 - **Runs side by side** – different clocks and rates aligned; every shared signal ranked by how much it differs.

@@ -215,44 +215,10 @@ def main():
         leading = True
     ensure_ui(force=args.build, skip=args.no_build)
 
-    import uvicorn
-    from app.main import app
-    # 1.40: the Python-heavy analyses (messages, a channel's anomalies) in worker processes - never in the way of
-    # the requests the screen waits on (svcore/offload.py)
-    import atexit as _atexit
-    from app.common import HEAVY_JOBS
-    from svcore import offload
-    offload.enable(HEAVY_JOBS)
-    _atexit.register(offload.shutdown)
-
-    port = args.port or free_port()
-    url = f"http://127.0.0.1:{port}"
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    th = threading.Thread(target=server.run, daemon=True)
-    th.start()
-    while not server.started:
-        time.sleep(0.05)
-    print(f"Signal Viewer running at {url}", flush=True)
-    from app import storage                 # old dropped-file copies, the CSV cache within its limits
-    threading.Thread(target=storage.startup_cleanup, daemon=True, name="cleanup").start()
-    # T39: where the Python client (signalviewer_push.show) finds this app, with a fresh token
-    from app import push
-    import atexit
-    try:
-        push.write_push_file(url)
-        atexit.register(push.remove_push_file)
-    except OSError as e:
-        print(f"Sending data from Python is off: {e}", flush=True)
-    if paths:
-        push.add_open_event(paths)          # the page opens them once it has restored the last work
-    if leading:
-        from app import instance
-        instance.release_lock()             # other starts now find this app through push.json
-
     if args.no_open:
+        _server, th, _url = _serve(args, paths, leading)
         th.join()
         return
-    from app.routes import system as app_system
     import logging
     wlog = logging.getLogger("signalviewer").getChild("window")
     safe = args.safe_graphics or bool(os.environ.get("SV_SAFE_GRAPHICS"))
@@ -260,29 +226,40 @@ def main():
         _safe_graphics_env()
         print("Safe graphics: drawing without the graphics card.", flush=True)
     why_not = "" if args.browser else window_unavailable_reason()
+    served: dict = {}
     if not args.browser and not why_not:
         try:
             import webview  # pywebview
-            window = webview.create_window("Signal Viewer", url, width=1440, height=900, min_size=(1024, 640))
-            push.ON_OPEN.append(lambda: _to_front(window))
-            _ask_before_close(window, app_system)
-            app_system.WINDOW_NOTE["mode"] = "window"
+            # 1.40 (owner, 2026-11-29: "a splash screen while the app starts"): the window opens at once with the
+            # splash; the server starts behind it (its imports take seconds on a cold start) and the window then
+            # loads the app - which shows the same splash until its first frame (frontend/index.html)
+            from app import splash
+            from app.version import __version__
+            window = webview.create_window("Signal Viewer", html=splash.page("Starting…", __version__),
+                                           width=1440, height=900, min_size=(1024, 640), background_color="#0e131a")
             # Windows (pywebview 6, WinForms) needs a real .ico; GTK / Qt take a png
             assets = os.path.join(getattr(sys, "_MEIPASS", HERE), "assets")
             icon = os.path.join(assets, "icon.ico") if sys.platform == "win32" else os.path.join(assets, "png", "icon-256.png")
             kw = {"private_mode": False}
             if sys.platform == "win32":
                 kw["gui"] = "edgechromium"     # never fall back silently to the old IE engine
+            boot = _window_boot(args, paths, leading, served, wlog)
             try:
                 use_icon = os.path.isfile(icon) and not os.environ.get("SV_NO_ICON")
-                webview.start(_bind_drop, window, icon=icon if use_icon else None, **kw)
+                webview.start(boot, window, icon=icon if use_icon else None, **kw)
             except TypeError:   # older pywebview without the icon argument
-                webview.start(_bind_drop, window, **kw)
-            server.should_exit = True
+                webview.start(boot, window, **kw)
+            if "server" in served:
+                served["server"].should_exit = True
             return
         except Exception as e:   # no usable native window: use the browser instead
             why_not = f"{e.__class__.__name__}: {e}"
             wlog.warning("the app window could not start; opening the browser", exc_info=True)
+    if "server" in served:
+        server, th, url = served["server"], served["th"], served["url"]
+    else:
+        server, th, url = _serve(args, paths, leading)
+    from app.routes import system as app_system
     opened = False
     if why_not:
         # the launcher has no console (pythonw): say it in the log AND in the page, else the app
@@ -323,6 +300,78 @@ def main():
                 server.should_exit = True
     except KeyboardInterrupt:
         server.should_exit = True
+
+
+def _serve(args, paths, leading):
+    """The server: started, announced (push.json), the files from outside queued. Returns (server, thread, url)."""
+    import uvicorn
+    from app.main import app
+    # 1.40: the Python-heavy analyses (messages, a channel's anomalies) in worker processes - never in the way of
+    # the requests the screen waits on (svcore/offload.py)
+    import atexit
+    from app.common import HEAVY_JOBS
+    from svcore import offload
+    offload.enable(HEAVY_JOBS)
+    atexit.register(offload.shutdown)
+
+    port = args.port or free_port()
+    url = f"http://127.0.0.1:{port}"
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    th = threading.Thread(target=server.run, daemon=True)
+    th.start()
+    while not server.started:
+        if not th.is_alive():
+            raise RuntimeError(f"the app's server stopped while starting (port {port})")
+        time.sleep(0.05)
+    print(f"Signal Viewer running at {url}", flush=True)
+    from app import storage                 # old dropped-file copies, the CSV cache within its limits
+    threading.Thread(target=storage.startup_cleanup, daemon=True, name="cleanup").start()
+    # T39: where the Python client (signalviewer_push.show) finds this app, with a fresh token
+    from app import push
+    try:
+        push.write_push_file(url)
+        atexit.register(push.remove_push_file)
+    except OSError as e:
+        print(f"Sending data from Python is off: {e}", flush=True)
+    if paths:
+        push.add_open_event(paths)          # the page opens them once it has restored the last work
+    if leading:
+        from app import instance
+        instance.release_lock()             # other starts now find this app through push.json
+    return server, th, url
+
+
+def _window_boot(args, paths, leading, served: dict, wlog):
+    """1.40: what the window does once it shows its splash - start the server, wire the window to it, load the app.
+    A server that cannot start is said in the window (not a splash that never ends)."""
+    def boot(window):
+        try:
+            server, th, url = _serve(args, paths, leading)
+        except Exception as e:
+            wlog.error("the server did not start", exc_info=True)
+            from app import splash
+            window.load_html(splash.failed(f"{e.__class__.__name__}: {e}"))
+            return
+        served.update(server=server, th=th, url=url)
+        from app import push
+        from app.routes import system as app_system
+        push.ON_OPEN.append(lambda: _to_front(window))
+        _ask_before_close(window, app_system)
+        app_system.WINDOW_NOTE["mode"] = "window"
+
+        def loaded():                         # the app's page (not the splash): real paths for dropped files
+            try:
+                cur = window.get_current_url() or ""
+            except Exception:
+                cur = ""
+            if cur.startswith(url):
+                _bind_drop(window)
+        try:
+            window.events.loaded += loaded
+        except Exception:                     # an older pywebview: bind once, a moment after the load
+            threading.Timer(3.0, lambda: _bind_drop(window)).start()
+        window.load_url(url)
+    return boot
 
 
 def _to_front(window):

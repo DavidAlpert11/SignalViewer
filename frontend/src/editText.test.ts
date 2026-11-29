@@ -58,3 +58,13 @@ describe("line keys", () => {
     expect(stripMdComments(t, code)).toBe("one\ntwo  three\n`<!-- kept -->`");
   });
 });
+
+describe("pastedFromPowerPoint (1.40)", () => {
+  it("knows PowerPoint's clipboard HTML from Word's and Excel's", async () => {
+    const { pastedFromPowerPoint } = await import("./editText");
+    expect(pastedFromPowerPoint('<html xmlns:p="urn:schemas-microsoft-com:office:powerpoint"><meta name=ProgId content=PowerPoint.Slide>')).toBe(true);
+    expect(pastedFromPowerPoint('<meta name=ProgId content=Word.Document><p>text</p>')).toBe(false);
+    expect(pastedFromPowerPoint('<meta name=ProgId content=Excel.Sheet><table></table>')).toBe(false);
+    expect(pastedFromPowerPoint("")).toBe(false);
+  });
+});

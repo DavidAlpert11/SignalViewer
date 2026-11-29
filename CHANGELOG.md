@@ -6,7 +6,7 @@
 
 **Highlights:** a quick app that always answers. Zoom, cursor and editing never wait behind an analysis: the heavy
 analyses run in processes of their own, and a request the screen gave up on is dropped instead of queued. The app
-starts completely empty and offers the last work in one click; decoding templates decode a new file's messages in one
+starts with a splash and completely empty, and offers the last work in one click; decoding templates decode a new file's messages in one
 click; a folder of runs can be measured with your own Python, file by file; Clear and closing a file take every
 panel's results with them.
 
@@ -17,6 +17,9 @@ panel's results with them.
   themselves finish sooner (4.9-7.8 s instead of 7.7-11.8 s), side by side. A request made for a view that moved on
   (a newer zoom, cursor or edit) replaces the one still on its way: the page gives it up, and an analysis whose asker
   left is not started - no queue of stale requests.
+- **A splash while the app starts (PF10).** The window opens at once with the app's mark, name and a moving bar; the
+  server starts behind it (seconds on a cold start) and the app takes its place once drawn - the same splash in the
+  browser while the page loads. A server that cannot start is said in the window instead of a blank one.
 - **Quick zoom on decoded messages (PF1).** A recording made from messages has a `message` signal that changes at every
   message; the overview strip took it for the run's phases and drew one button per message (50 000+), drawn again at
   every zoom step and cursor move - a zoom took 2-3 s. A signal that changes more than 300 times is no longer taken
@@ -33,10 +36,13 @@ panel's results with them.
   structures themselves stay in the structure library, as before.
 - **Your own Python as a measure of a folder of runs (PF8).** In a folder summary (*Sweeps → From a folder of
   recordings*, the Runs matrix, `signalviewer-cli summarize`), a measure can be an operation of your operations folder:
-  `{"name": "p2p", "signal": "ATT.Roll", "python": "mine.py:p2p"}` - the number it returns, or a statistic of the
-  signal it returns (`"op": "max"`); `"signals": [...]` for several inputs, `"params"` for its parameters. The files
+  `{"name": "p2p", "signal": "ATT.Roll", "python": "mine.py:p2p"}` - the number it returns, several results at once
+  (a dict: a column each, numbers or short texts), or a statistic of the signal it returns (`"op": "max"`); `"signals": [...]` for several inputs, `"params"` for its parameters. The files
   are read one at a time (the runs are never all loaded) and your code runs in its own process; a file it fails on is
   named and the rest go on.
+- **Pictures from PowerPoint and Word into the report (PF11).** A slide or shapes copied from PowerPoint paste as their
+  picture (before: their words only); Word's text with a picture in it pastes the text and then the picture. Tables
+  from Word and Excel, and screenshots, paste as before.
 - **The Messages page works on the stream chosen (PF3).** With two files holding the same stream names, choosing the
   second file's stream showed its title over the first one's definition and results; the editor now follows the
   choice, and its title names the file.

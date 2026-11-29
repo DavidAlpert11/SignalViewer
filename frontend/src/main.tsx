@@ -44,4 +44,11 @@ loadPrefs().finally(() => {
   void loadMyPlaces();         // P7: My places (the app's places.json)
   loadMapPrefs();              // P8: Settings > Map and objects
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+  // 1.40: the splash (index.html) gives way once the app has drawn its first frame
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const sp = document.getElementById("sv-splash");
+    if (!sp) return;
+    sp.classList.add("sv-gone");
+    window.setTimeout(() => sp.remove(), 300);
+  }));
 });

@@ -48,7 +48,10 @@ A measure can be an operation of your operations folder (*Create signals ▸ Pyt
 ```
 
 The operation gets the time and the signal(s) (several inputs aligned onto the first one's time) and returns one
-number - the measure - or a signal, of which `op` (max, rms, final...) is taken. `where` limits it to a condition, as
+number - the measure -, a dict of several results (`{"duration": 812.4, "phase": "climb"}`: a column each, numbers or
+short texts; named `<name> · <key>` when the measure has a name), or a signal, of which `op` (max, rms, final...) is taken.
+With a reader of your own for the files only Python can read (*Your own formats* below), any folder of runs - time
+series or not - becomes one table, a row per run. `where` limits it to a condition, as
 for the built-in measures. The files are read one at a time and the code runs in its own process; a file it fails on is
 named on stderr (in the app: in the table's notes) and the rest go on.
 

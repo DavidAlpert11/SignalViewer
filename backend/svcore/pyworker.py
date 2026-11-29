@@ -133,10 +133,23 @@ def run(ops: Dict[str, Callable], op_id: str, signals: List[Tuple[np.ndarray, np
     return t2, y2
 
 
+def _cell(v: Any) -> Any:
+    """One value of a Python measure's dict: a number (None when not finite) or a short text (a status, a name)."""
+    if isinstance(v, str):
+        return v[:200]
+    if v is None:
+        return None
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f"a measure's value is a number or a text, not {type(v).__name__}") from None
+    return x if np.isfinite(x) else None
+
+
 def measure(ops: Dict[str, Callable], op_id: str, signals: List[Tuple[np.ndarray, np.ndarray]], args: Dict[str, Any],
-            op: str = "value", at: Optional[float] = None) -> Optional[float]:
-    """1.40: an operation as a folder summary's measure - the number it returns, or (it returns a signal) the
-    statistic `op` of that signal (max, rms, final... as the built-in measures)."""
+            op: str = "value", at: Optional[float] = None) -> Any:
+    """1.40: an operation as a folder summary's measure - the number it returns, a dict of numbers / texts (a column
+    each), or (it returns a signal) the statistic `op` of that signal (max, rms, final... as the built-in measures)."""
     from svcore.summary import SummaryError, take
     f = ops.get(op_id)
     if f is None:
@@ -151,6 +164,8 @@ def measure(ops: Dict[str, Callable], op_id: str, signals: List[Tuple[np.ndarray
     res = f(t.copy(), *[y.copy() for y in ys], **kwargs)
     if res is None:
         return None
+    if isinstance(res, dict):                      # several results in one pass: a column each
+        return {str(k): _cell(v) for k, v in res.items()}
     if np.ndim(res) == 0:
         v = float(res)
         return v if np.isfinite(v) else None

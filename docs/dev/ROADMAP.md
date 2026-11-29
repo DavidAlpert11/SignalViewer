@@ -1428,5 +1428,19 @@ cached after) is the next candidate (PF4, open).
   the same; a file it fails on is skipped and named. tests: test_python_measures.
 - [x] PF9 - *Clear → All the work* takes all of it (decided): conditions, message streams, lanes, the journal too; Undo
   puts it back (the journal with it). e2e test_clear_follows (3).
+- [x] PF10 - a splash (owner, 2026-11-29: "like a modern app"). Done 2026-11-29: `app/splash.py` (inline, no file or
+  font); run.py opens the window with it at once and starts the server in pywebview's start function (`_serve`,
+  `_window_boot`: then `load_url`, the drop paths bound on each load of the app's page, a server that cannot start said
+  in the window); index.html carries the same splash, main.tsx removes it after the first frame. tests: test_splash
+  (backend: the window's order with a fake pywebview; e2e: the page). NOT checked on a real window here (no display):
+  the push session checks the Windows package once.
+- [x] PF11 - pictures from PowerPoint / Word into the report (`editText.pastedFromPowerPoint`). Decided: tables and
+  pictures are what belongs; a .pptx / .docx is not opened inside the report (copy-paste covers it, the files stay the
+  source).
+- [x] PF8b - a Python measure may return a dict (a column each, numbers or short texts). Decided (owner: "folders of
+  runs, some only Python can read"): a folder becomes ONE table - your reader for the files only Python reads, the
+  built-in or your Python measures for what to compute - then Sweeps' plots and the report. NOT a general script
+  runner (no arbitrary scripts writing arbitrary files from the app: that is a notebook's or CI's job, and the
+  command line `signalviewer-cli summarize` / `import signalviewer` already serve it).
 - [x] Release 1.40.0 prepared: version in the five files + install.md, CITATION date, CHANGELOG 1.40.0 with highlights,
   README (en + he), features, messages, command-line, performance, limitations, GUIDE + he, validation page.

@@ -9,7 +9,7 @@ overshoot (% above the final value, of the step from the first), settle (s until
 final value). `where`: a condition (Investigate's language) - only the samples where it holds."""
 import os
 import re
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -99,7 +99,7 @@ def params_from_name(pattern: str, path: str) -> Dict[str, object]:
     return out
 
 
-PyMeasure = Callable[[str, List[Tuple[np.ndarray, np.ndarray]], Dict, str, Optional[float]], Optional[float]]
+PyMeasure = Callable[[str, List[Tuple[np.ndarray, np.ndarray]], Dict, str, Optional[float]], Any]
 
 
 def measure_run(read: Callable[[str], Optional[Tuple[np.ndarray, np.ndarray]]], measures: Sequence[dict],
@@ -135,7 +135,12 @@ def measure_run(read: Callable[[str], Optional[Tuple[np.ndarray, np.ndarray]]], 
         if py:
             if pyop is None:
                 raise SummaryError(f"{name}: a Python measure needs the operations folder (the app, or the command line).")
-            out[name] = pyop(py, sigs, dict(m.get("params") or {}), str(m.get("op") or "value"), m.get("t"))
+            v = pyop(py, sigs, dict(m.get("params") or {}), str(m.get("op") or "value"), m.get("t"))
+            if isinstance(v, dict):                  # several results: a column each ("<name> · <key>" when named)
+                for k, x in v.items():
+                    out[f"{m['name']} · {k}" if m.get("name") else str(k)] = x
+            else:
+                out[name] = v
             continue
         t, y = sigs[0]
         out[name] = take(t, y, str(m.get("op") or "max"), m.get("t"))

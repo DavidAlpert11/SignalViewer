@@ -187,7 +187,8 @@ differs between them.
 
 **Paste a table** from Word, Excel, LibreOffice or a web page: it becomes a Markdown table (Hebrew kept; a merged
 cell is repeated in the cells it covered, and a note says so); headings, lists, bold and italic from Word come too.
-Ctrl+Shift+V pastes plain text. **A picture** - paste it (a screenshot), drop it on the text, or the 🖼 button -
+Ctrl+Shift+V pastes plain text. A slide or shapes copied from **PowerPoint** paste as their picture, and Word's text
+with a picture in it as the text, then the picture (1.40). **A picture** - paste it (a screenshot), drop it on the text, or the 🖼 button -
 is kept **inside the session** (made smaller, at most 2000 px; up to 5 MB each, 20 MB in all) and written
 `![name](asset:…)`; it travels with the session and the template and goes into the page, the PDF and Word. A
 picture can still be linked from a file: `![name](C:/pictures/rig.png)`.

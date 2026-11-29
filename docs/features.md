@@ -111,6 +111,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - All the work (1.40): tabs, notes, conditions, message streams, lanes, the investigation's steps, derived signals and in-place edits; the files stay open - each undone by the toast's Undo or Ctrl+Z
 - Clear everything (with confirmation): closes all files too, and every panel's results about them (1.40) — files on disk are never touched
 - Closing one file takes its byte streams, its lanes and every panel's result about it with it (1.40)
+- A splash while the app starts (1.40): the window shows it at once, the server starts behind it; the page shows the same while it loads
 - The app starts completely empty (1.40); *Continue where you left off* (the start page, *File ▾*, Ctrl+K; Sweeps' start page) opens the last work in one click; a reload of the window keeps the work
 
 ## File formats { #formats }
