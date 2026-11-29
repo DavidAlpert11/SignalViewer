@@ -129,7 +129,7 @@ are told apart by them.
   with objects opens, a line in the file panel offers them (*Add all*, *Choose…*, *Why?*, × to hide it).
   Truth is drawn as a line, a navigation solution dashed, a receiver as points (*Track* changes it).
 - **Lines:** *Settings → New lines* sets the width and style (solid, dashed, dotted, dash-dot) of every
-  line added from now on - the lines already drawn keep theirs until *Apply to all open plots*. A line's
+  line added from now on - the lines already drawn keep theirs until *Restyle all lines* (the plots' ⋯, or Ctrl+K). A line's
   own style is in the Inspector; *Auto* dashes a setpoint beside its measured value by itself.
   To style many lines at once, right-click a group in the signal list → *Style the lines…*: one colour
   (or the palette, a colour each), a width and a style for its lines in this plot, this tab or every

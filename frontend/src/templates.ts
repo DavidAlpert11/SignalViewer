@@ -1,4 +1,5 @@
 import { setpointPairs } from "./desired";
+import { preloadMap } from "./mapPreload";
 import { api, type RunInfo, type Template, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
 import { activeTab, colorAllocator, colorByFile, fileLabel, fileMark, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type Tab } from "./store";
 import { translate } from "./i18n";
@@ -385,6 +386,8 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
       : g.generator === "envelope" ? onePerPlot(sharedNames(st.runs, ENVELOPE_MIN_RUNS), slot, translate(L, "tplEnvelopeTab"), "env", 10)
       : compareTabs(st.runs, slot, L)));
   }
+  // UR18: a map among the tabs - its code is fetched now, while the server resolves the names, not once it is drawn
+  if (extraTabs.some((x) => x.plots.some((p) => p.mode === "geo")) || expand(t, all).tabs.some((x) => x.plots.some((p) => p.mode === "geo"))) preloadMap();
   const r = await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs);
   const res: ApplyResult = { tabs: 0, plots: 0, dropped: r.dropped, missing: r.missing, conditions: 0, ...(found.length ? { objects: found } : {}) };
   let firstNew: string | null = null;

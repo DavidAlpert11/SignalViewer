@@ -1,4 +1,5 @@
 import { RingIcon } from "./RelationPanel";
+import { loadGlobe } from "../mapPreload";
 import { countRender } from "../perf";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -23,7 +24,7 @@ import { mapObjectAt } from "../globeBridge";
 const PlacesPanel = lazy(() => import("./PlacesPanel"));
 import { iconSvg } from "./mapIcons";
 // the 3D view (CesiumJS, a few MB) loads only when a plot is switched to 3D
-const Globe3D = lazy(() => import("./Globe3D"));
+const Globe3D = lazy(loadGlobe);                     // UR18: the same chunk the preload fetched
 const VideoView = lazy(() => import("./VideoView"));
 import FFTChart from "./FFTChart";
 import EnvelopeChart from "./EnvelopeChart";

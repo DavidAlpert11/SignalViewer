@@ -62,3 +62,14 @@ request (a zoom) every few ms meanwhile:
 
 Idle, a data request takes ~6 ms. The page gives up a request made for a view that moved on (`api.ts latest`), and an
 analysis waiting for its turn whose asker left is not started (`app/common.heavy`).
+
+## Switching and opening (1.40, after two reviewers)
+
+Measured headless (Playwright, the click to the view drawn; this build machine - a slower PC takes longer, in the same
+proportion):
+
+| | before | after |
+|---|---|---|
+| Sweeps → Recordings | 152 – 166 ms | 64 – 71 ms (Recordings stays ready underneath) |
+| The ArduPilot example, card click → its map drawn | 1.49 – 1.74 s | 0.94 – 0.96 s (the map's code fetched as the pointer reaches the card) |
+| Settings, first open / again | 70 / 22 – 30 ms | 62 / 25 – 37 ms |

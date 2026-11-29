@@ -15,7 +15,6 @@ import Timeline from "./components/Timeline";
 import { useApp } from "./store";
 import { useT } from "./i18n";
 import TopBar, { RecordingsBar } from "./components/TopBar";
-import type { AreaId } from "./areas";
 import StageBar from "./components/StageBar";
 import Inspector from "./components/Inspector";
 import StatusBar from "./components/StatusBar";
@@ -94,9 +93,10 @@ export default function App() {
       <TopBar />
       {/* the area on screen: its bar, then its body (areas.ts). A Record over AreaId, so a new area
           does not compile until it has a view here */}
-      {({ recordings: <>
+      {/* UR18: the Recordings area stays mounted under Sweeps (display: none) - coming back drew it all again (~160 ms) */}
       <RecordingsBar />
-      <div className="main" style={{ gridTemplateColumns: cols }}>
+      <div className="main" style={{ gridTemplateColumns: cols, ...(area === "recordings" ? {} : { display: "none" }) }}
+        aria-hidden={area === "recordings" ? undefined : true}>
         {side && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: RAIL_W + sideW - 3 }} width={sideW} setWidth={setSideW}
           grow={+1} def={wDef} max={() => window.innerWidth - RAIL_W - (inspectorOpen ? inspW : 0) - MIN_STAGE} />}
         {inspectorOpen && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: inspW - 3 }} width={inspW} setWidth={setInspW}
@@ -111,13 +111,13 @@ export default function App() {
               <Suspense fallback={place === "stage" ? <div className="rd" /> : <aside className="side" />}><View /></Suspense>
             </PlaceContext.Provider>
             {/* the Report (RE1), or a workspace on the whole stage (rail.ts isFull): the notices over it */}
-            {place === "stage" && <div className="notices"><Toasts /></div>}
+            {place === "stage" && area === "recordings" && <div className="notices"><Toasts /></div>}
           </div>
         ) : <div style={{ gridColumn: 2, gridRow: 1 }} />}
         {place === "stage" ? null : <main className="stage" style={{ gridColumn: 3, gridRow: 1 }}>
           {/* UR5: an empty start - no file, the one empty tab as it came - has no plots to act on: the welcome alone */}
           {!pristine && <StageBar />}
-          {runs.length > 0 && <DemoGuide />}
+          {runs.length > 0 && area === "recordings" && <DemoGuide />}
           {runs.length > 0 && <OverviewStrip />}
           {runs.length > 0 && <TabBand />}
           {!runs.length || startOpen ? <div className="stage-body"><Welcome /></div> : (
@@ -126,14 +126,13 @@ export default function App() {
           {runs.length > 0 && <PreviewPlots />}
           {/* one place for every notice - the start card and the messages - above the timeline,
               instead of a card over the plots and messages over the timeline's controls */}
-          <div className="notices"><StartCard /><Toasts /></div>
+          {/* UR18: kept mounted under Sweeps - its messages are then Sweeps' own (shown once) */}
+          {area === "recordings" && <div className="notices"><StartCard /><Toasts /></div>}
           {runs.length > 0 && <Timeline />}
         </main>}
         {inspectorOpen ? <div className="panel-slot" style={{ gridColumn: 4, gridRow: 1 }}><Inspector /></div> : <div style={{ gridColumn: 4, gridRow: 1 }} />}
       </div>
-      </>,
-      sweeps: <Suspense fallback={<div />}><SweepsScreen /></Suspense>,
-      } satisfies Record<AreaId, React.ReactNode>)[area]}
+      {area === "sweeps" && <Suspense fallback={<div />}><SweepsScreen /></Suspense>}
       {area === "sweeps" ? <Suspense fallback={<footer className="status" />}><SweepsStatus /></Suspense>
         : <StatusBar />}
       <CursorValues />

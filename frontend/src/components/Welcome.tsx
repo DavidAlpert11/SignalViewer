@@ -11,6 +11,7 @@ import { requestStudy } from "../sweeps/studyOpen";
 import { requestAreaExample } from "../areaExample";
 import { summarizeFolder } from "../folderSummary";
 import { startDemoGuide } from "../demoGuide";
+import { preloadMap } from "../mapPreload";
 
 export const EXAMPLE_LABEL = { servoStep: "exampleServoStep", processPlant: "exampleProcessPlant", monteCarlo: "exampleMonteCarlo", cruiseSimVsTest: "exampleCruise", flight: "exampleFlight", twoFlights: "exampleTwoFlights", car: "exampleCar", bench: "exampleBench", ardupilot: "exampleArdupilot", simVsFlight: "exampleSimVsFlight", investigate: "exampleInvestigate", folderOfFlights: "exampleFolderOfFlights", commonGains: "exampleCommonGains", smartSweepDemo: "exampleSmartSweepDemo", sweepTable: "exampleSweepTable", reportDemo: "exampleReportDemo", serialLink: "exampleSerialLink", linkStructure: "exampleLinkStructure", channel: "exampleChannel", gpsNmea: "exampleGpsNmea", automations: "exampleAutomations" } as const satisfies Record<ExampleId, string>;
 const EXAMPLE_DESC = { servoStep: "exampleServoStepDesc", processPlant: "exampleProcessPlantDesc", monteCarlo: "exampleMonteCarloDesc", cruiseSimVsTest: "exampleCruiseDesc", flight: "exampleFlightDesc", twoFlights: "exampleTwoFlightsDesc", car: "exampleCarDesc", bench: "exampleBenchDesc", ardupilot: "exampleArdupilotDesc", simVsFlight: "exampleSimVsFlightDesc", investigate: "exampleInvestigateDesc", folderOfFlights: "exampleFolderOfFlightsDesc", commonGains: "exampleCommonGainsDesc", smartSweepDemo: "exampleSmartSweepDemoDesc", sweepTable: "exampleSweepTableDesc", reportDemo: "exampleReportDemoDesc", serialLink: "exampleSerialLinkDesc", linkStructure: "exampleLinkStructureDesc", channel: "exampleChannelDesc", gpsNmea: "exampleGpsNmeaDesc", automations: "exampleAutomationsDesc" } as const satisfies Record<ExampleId, string>;
@@ -22,11 +23,15 @@ const EXAMPLE_ICON = { servoStep: Icon.Analysis, processPlant: Icon.Analysis, mo
 export const FEATURED: ExampleId[] = ["servoStep", "cruiseSimVsTest", "monteCarlo", "investigate", "smartSweepDemo", "ardupilot"];
 
 
+/** UR18: the examples that open on a map (their map's code is fetched as the pointer reaches the card) */
+const MAP_EXAMPLES = new Set<ExampleId>(["flight", "twoFlights", "ardupilot", "simVsFlight", "gpsNmea"]);
+
 type Example = { id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "checks" };
 
 /** An example opened as a new user would: recordings with their suggested view, a study in Sweeps. */
 export function openExample(example: Example): void {
   useApp.setState({ startOpen: false, demoGuide: null });
+  if (MAP_EXAMPLES.has(example.id)) preloadMap();          // UR18: the map's code on its way while the files open
   // the packages write the example's recordings on first use (a second or two): its paths once they are there
   void api.prepareExample(example.id).then(openPrepared,
     (e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
@@ -72,7 +77,8 @@ function ExampleCard({ ex }: { ex: Example }) {
   const open = () => openExample(ex);
   const pic = broken !== src;
   return (
-    <button className={`ex-card${pic ? " pic" : ""}`} data-example={ex.id} onClick={open}>
+    <button className={`ex-card${pic ? " pic" : ""}`} data-example={ex.id} onClick={open}
+      onPointerEnter={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined} onFocus={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined}>
       {pic ? (
         <span className="ex-pic"><img src={src} alt={t(`exampleAlt_${ex.id}` as TKey)} loading="lazy" decoding="async"
           width={480} height={270} onError={() => setBroken(src)} /></span>

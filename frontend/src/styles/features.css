@@ -589,3 +589,6 @@
 .msgp-edit .msg-carries { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-m); padding: 6px 10px; margin: 8px 0; }
 .msgp-edit .msg-framing { margin: 8px 0; }
 .msgp-edit .cmpobj-grid { margin-top: 6px; }
+/* UR18: Settings opened in ~220 ms on a reviewer's PC - the rows below the dialog's fold are laid out and painted only
+   when scrolled to (their place is kept, so the scrollbar does not jump) */
+.settings-body > .set-row, .settings-body > details { content-visibility: auto; contain-intrinsic-size: auto 44px; }

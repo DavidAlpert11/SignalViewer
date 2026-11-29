@@ -1528,6 +1528,13 @@ cached after) is the next candidate (PF4, open).
 - [x] UR17 - the *+N views* count on the views menu: a muted outline (it was a filled accent pill, the loudest thing on
   the bar). e2e test_template_tabs, test_less_clutter (now measured on the ArduPilot example's Attitude tab - the
   example opens on Flight since UR2: 56 controls, the limit).
-- [ ] UR18 - speed: Settings, Sweeps -> Recordings, map examples.
+- [x] UR18 - speed, measured headless here before / after (Playwright, the click to the view drawn): **Sweeps ->
+  Recordings 152-166 -> 64-71 ms** - the Recordings area stays mounted under Sweeps (`display: none`; its notices and
+  demo line only while it is shown, so a message is not shown twice); **the ArduPilot map 1.49-1.74 s -> 0.94-0.96 s**
+  - `mapPreload.ts`: the map's code (Globe3D + CesiumJS, still lazy chunks outside the main bundle - checked in the
+  build) fetched when the pointer reaches or the keyboard focuses a map example's card, when a map example opens, and
+  when a template with a map is applied (while the server resolves its names); **Settings 62-70 ms (first) / 25-37
+  ms** here (the reviewer measured 217 ms on a slower PC): the rows below the fold `content-visibility: auto` - a small
+  gain (70 -> 62 ms); keeping the dialog mounted was not done - its Escape handler would stay live while hidden.
 - LATER (not now): start-up JS 1770 KB (load only the active language's dictionary); Settings search / section list;
   one "Confluence…" entry in Ctrl+K; report toolbar icons / Insert ▾; Messages "The channel" after the steps.
