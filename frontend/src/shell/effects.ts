@@ -70,8 +70,15 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
       try {
         const { state, damaged } = await api.getAutosave();
         if (damaged) useApp.getState().toast({ kind: "error", text: translate(useApp.getState().lang, "autosaveDamaged", { path: damaged }), ms: 15000 });
-        if (state?.ws) await applyState(state);
-        else useApp.setState({ runs: await api.listRuns() });
+        const open = await api.listRuns();
+        const files: string[] = (state?.ws && Array.isArray(state.runs) ? state.runs : [])
+          .map((r: { name?: string; path?: string }) => r.name || String(r.path || "").split(/[\\/]/).pop() || "?");
+        // 1.40 (owner, 2026-11-29: "the app should start empty, with a restore"): reopening every file of the last
+        // work (and remaking its messages) made the start slow - by default it starts empty and the start page
+        // offers the last work. It is put back by itself when asked in Settings, when the window was only reloaded
+        // (its files are still open), or when the last work had no files (a layout only: nothing to wait for).
+        if (state?.ws && (useApp.getState().startWith === "last" || open.some((r) => r.format !== "derived") || !files.length)) await applyState(state);
+        else useApp.setState({ runs: open, lastWork: files.length ? { state, files } : null });
       } finally {
         restored.current = true;
       }
@@ -89,6 +96,11 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   const geoBorders = useApp((s) => s.geoBorders);
   useEffect(() => {
     if (!restored.current) return;
+    // started empty: nothing is written over the last work until there is work of this start (files open)
+    if (useApp.getState().lastWork) {
+      if (!runs.length) return;
+      useApp.setState({ lastWork: null });       // this start's work is now the last work
+    }
     const h = window.setTimeout(() => { api.putAutosave(currentState()).catch(() => {}); }, 800);
     return () => window.clearTimeout(h);
   }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders]);

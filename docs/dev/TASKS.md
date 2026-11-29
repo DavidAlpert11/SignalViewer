@@ -18,6 +18,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | Next step |
 |---|---|---|
+| PF - a quicker app: the strip with decoded messages (PF1), start empty with the last work offered (PF2), the Messages page's stream switch (PF3) (owner, 2026-11-29) | DONE 2026-11-29 as a patch (the session could not push): quick_check; e2e test_start_empty, test_channel, test_messages, test_overview_strip, test_tab_band, test_settings, test_welcome_cards, test_timeline, test_features -k N05 | the owner applies the patch and looks; PF4 (the scan in numpy) open |
 | Release 1.39.0 - AU (automatic finds made visible) + CH (a communication channel: patterns, anomalies, whose they are, similar files) (owner, 2026-11-27: "continue up to a stable release") | READY 2026-11-27: version in the five files + install.md, CITATION date, CHANGELOG 1.39.0 with highlights, README (en + he), GUIDE + GUIDE.he, features, limitations, validation page, pictures 55 56 58; the whole e2e one file at a time - 104 files: 555 passed, 7 failed in 5 files - 4 files stale since 1.38 / AU fixed in their tests (6 / 6, 1 / 1, 1 / 1, 3 / 3 alone), test_report_doc's LaTeX test fails only for want of a TeX; quick_check green, mkdocs --strict | the owner tags v1.39.0 (1.38.0 was never tagged: skip it, or tag v1.38.0 at cab7050 first) |
 | CH - a communication channel: patterns, anomalies, compare files (owner, 2026-11-26; plan in Open specs "CH"; ROADMAP "CH") | DONE 2026-11-27 - CH1-CH13 on main, in 1.39.0 (quick_check, the whole e2e - see the Log) | the owner looks: Help → Examples → one link recorded twice; later: a timeout per link (0.5 s now), anomalies the user names (a field out of range), the channel across a folder in Sweeps, a drifting clock |
 | AU - automatic finds made visible: one *Found in this file* line, truth vs navigation compared, more finds, *Name your signals* (owner, 2026-11-26; plan in Open specs "AU"; ROADMAP "AU") | DONE 2026-11-26 on main: AU1-AU5 (found.ts + FoundBar in the file panel, the file menu's *Found in this file ▸*, the palette's *Found*; truth vs navigation by platform -> Compare objects…; sensors in copies; Help -> Name your signals + examples/automations; docs naming.md (+he), GUIDE (+he), features). quick_check; e2e test_found (5) + the objects / map / welcome / calm files (Log) | the owner looks (Help -> Examples -> what the app finds by itself). Proposed, not built: a derivative pair (pos / vel) check, units consistency, events from a state change as marks, a periodic signal's frequency |
@@ -424,6 +425,9 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-11-29 · PF1-PF3 (owner: slow zoom with two message files, a long start, the Messages page not following the file
+  chosen). Measured before / after with Playwright (a zoom step 2-3.5 s -> 0.13 s, no long task). quick_check green; e2e listed
+  in Current state, all green. The whole e2e not run (no release).
 - 2026-11-27 · CH12 fix found by the release's pictures: RX alone called the device's real dropout *the capture's* (an ACK's
   echoed sequence number is the requester's); now only the device's own counter with both directions known proves it.
   test_channel (21), test_messages_library, test_bytestream, mypy; e2e test_channel + test_messages (22); pictures 55 56 58.

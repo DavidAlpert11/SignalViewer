@@ -150,7 +150,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const fmtV = (v: number | string | null) => (v === null || v === undefined ? "—" : typeof v === "string" ? v : fmtNum(v, lang, 6));
 
   return (
-    <div className="msgp-edit">
+    <div className="msgp-edit" data-sources={def.sources.join(",")}>
       {can && <ChannelView def={{ ...eff, made: kept?.made }} />}
       <ol className="msg-steps">
         <li className="msg-step msg-step-1">

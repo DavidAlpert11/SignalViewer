@@ -13,16 +13,30 @@ import numpy as np
 
 PHASE_NAMES = re.compile(r"(^|[._ ])(mode|flight_?mode|phase|state|stage|fm)$", re.I)
 MAX_FLAGS = 30
+# A run's phases are a handful of stretches (takeoff, cruise, land). A text signal that changes value thousands of
+# times - a decoded message stream's "message" (a type per message), a status bit - is not a phase: as the strip's
+# automatic row it put one button per stretch on screen (50 000+), re-drawn on every zoom and cursor move (1.40).
+MAX_PHASES = 300
+
+
+def phase_candidates(names_labels: List[Tuple[str, bool]]) -> List[str]:
+    """The signals that may name the run's phases, best first: the states named like a mode / phase, then the
+    other signals with texts."""
+    with_text = [n for n, has in names_labels if has]
+    return [n for n in with_text if PHASE_NAMES.search(n)] + [n for n in with_text if not PHASE_NAMES.search(n)]
 
 
 def phase_signal(names_labels: List[Tuple[str, bool]]) -> Optional[str]:
     """The signal that names the run's phases: a state named like a mode / phase, else the first
     signal with texts."""
-    with_text = [n for n, has in names_labels if has]
-    for n in with_text:
-        if PHASE_NAMES.search(n):
-            return n
-    return with_text[0] if with_text else None
+    c = phase_candidates(names_labels)
+    return c[0] if c else None
+
+
+def changes(y) -> int:
+    """How many times a state signal changes value (the number of its stretches, less one) - without building them."""
+    y = np.asarray(y, float)
+    return int(np.count_nonzero(y[1:] != y[:-1])) if len(y) > 1 else 0
 
 
 def phases(t, y, labels: Dict[str, str], end: Optional[float] = None) -> List[dict]:
@@ -30,19 +44,19 @@ def phases(t, y, labels: Dict[str, str], end: Optional[float] = None) -> List[di
     holds until the next sample with another value, and the LAST one until the end of the run
     (`end`) - a mode logged only when it changes has its last sample long before the end."""
     t, y = np.asarray(t, float), np.asarray(y, float)
-    if len(t) == 0:
+    n = len(t)
+    if n == 0:
         return []
-    out: List[dict] = []
-    start = 0
     last_t = float(t[-1]) if end is None else max(float(t[-1]), float(end))
-    for i in range(1, len(y) + 1):
-        if i == len(y) or y[i] != y[start]:
-            v = y[start]
-            if np.isfinite(v):
-                key = str(int(v)) if float(v).is_integer() else str(v)
-                out.append({"a": float(t[start]), "b": float(t[i]) if i < len(t) else last_t,
-                            "label": labels.get(key, key), "v": float(v)})
-            start = i
+    # where a new value starts (NaN never equals itself: each NaN its own stretch, left out below)
+    starts = np.r_[0, np.flatnonzero(y[1:] != y[:-1]) + 1]
+    ends = np.r_[starts[1:], n]
+    out: List[dict] = []
+    for a, e in zip(starts.tolist(), ends.tolist()):
+        v = float(y[a])
+        if np.isfinite(v):
+            key = str(int(v)) if v.is_integer() else str(v)
+            out.append({"a": float(t[a]), "b": float(t[e]) if e < n else last_t, "label": labels.get(key, key), "v": v})
     return out
 
 

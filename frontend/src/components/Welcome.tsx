@@ -122,6 +122,14 @@ export default function Welcome() {
     </div>
   );
   const hasRuns = useApp((s) => s.runs.length > 0);
+  const lastWork = useApp((s) => s.lastWork);
+  const openLastWork = async () => {
+    if (!lastWork) return;
+    useApp.setState({ lastWork: null, startOpen: false });
+    try { await applyState(lastWork.state, { announce: true }); }
+    catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+  };
+  const lastNames = lastWork ? lastWork.files.slice(0, 3).join(", ") + (lastWork.files.length > 3 ? ", …" : "") : "";
   return (
     <div className="welcome">
       {hasRuns && <button className="btn outline welcome-back" onClick={() => useApp.setState({ startOpen: false })}>
@@ -139,6 +147,16 @@ export default function Welcome() {
         <button className="btn primary lg" onClick={() => useApp.setState({ browserOpen: true })}>
           <Icon.Folder /> {t("openFiles")}
         </button>
+        {/* 1.40: the app starts empty - the last work is one click away, first */}
+        {lastWork && !hasRuns && (
+          <div className="last-work">
+            <h3 className="eyebrow">{t("lastWorkTitle")}</h3>
+            <button className="btn outline last-work-open" onClick={openLastWork} title={lastWork.files.join("\n")}>
+              <Icon.Open /> {t("lastWorkOpen")}
+              <span className="muted"> · {t(lastWork.files.length === 1 ? "lastWorkOne" : "lastWorkFiles", { n: lastWork.files.length, names: lastNames })}</span>
+            </button>
+          </div>
+        )}
         {/* D11: where you left off comes before the examples - a returning user's first need */}
         {(files.length > 0 || sessions.length > 0) && (
           <div className="recent">

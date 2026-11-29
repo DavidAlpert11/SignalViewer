@@ -169,3 +169,22 @@ def test_two_loggers_two_clocks_aligned_in_one_click(pg):
     clock.locator(".ch-clock-go").click()
     pg.wait_for_function("Math.abs(window.__sv.state().runs.find(r => r.name === 'logger_b.csv').timeOffset + 7.0) < 0.01", timeout=30000)
     pg.wait_for_function("document.querySelector('.ch-chip[data-kind=unanswered] b')?.textContent === '18' && !document.querySelector('.ch-clock')", timeout=30000)
+
+
+def test_another_files_stream_is_worked_on_when_chosen(pg):
+    """1.40 (owner, 2026-11-29): two files with the same stream names - choosing the second file's stream on the
+    Messages page showed its title over the first one's definition and results; the title now names the file."""
+    for n in ("link_a.csv", "link_b.csv"):
+        shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], n))
+    open_files(pg, "link_a.csv", "link_b.csv")
+    messages_page(pg)
+    heads = pg.locator(".msgp-stream", has_text="tx_byte")
+    heads.nth(1).wait_for(timeout=30000)
+    for i, name in ((0, "link_a.csv"), (1, "link_b.csv"), (0, "link_a.csv")):
+        head = heads.nth(i)
+        key = head.get_attribute("data-key")
+        head.locator(".msgp-stream-head").click()
+        ed = pg.locator(".msgp-current .msgp-edit")
+        pg.wait_for_function("k => document.querySelector('.msgp-current .msgp-edit')?.dataset.sources === k", arg=key, timeout=20000)
+        assert ed.get_attribute("data-sources") == key
+        assert name in pg.locator(".msgp-current-head").inner_text()

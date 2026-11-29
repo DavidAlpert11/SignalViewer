@@ -126,7 +126,10 @@ export default function MessagesPanel() {
   // on the page one stream is worked on at a time (the main column); beside the plots each opens in place
   const current = page ? groups.find(([k]) => k === open[0]) : undefined;
   const pick = (k: string) => { setAdding(false); setOpen(page ? [k] : open.includes(k) ? open.filter((x) => x !== k) : [...open, k]); };
-  const editor = (key: string, ids: string[]) => <StreamEditor key={gen[key] ?? 0} ids={ids} carries={carries[key]} library={lib?.items ?? []} onLibrary={loadLib} />;
+  // keyed by the stream too (1.40, owner 2026-11-29): on the page one editor is shown at a time - with the same key
+  // for every stream, choosing another stream (the same name in a second file) kept the first one's definition
+  // and results under the new title
+  const editor = (key: string, ids: string[]) => <StreamEditor key={`${key}#${gen[key] ?? 0}`} ids={ids} carries={carries[key]} library={lib?.items ?? []} onLibrary={loadLib} />;
   const dirLines = (rs: StreamRow[]) => rs.map((r) => (
     <div key={r.name} className="msgp-dir">
       {r.error ? <span className="hint">⚠ {r.error}</span> : <>
@@ -251,8 +254,9 @@ export default function MessagesPanel() {
   const main = page ? <div className="msgp-body" ref={body}>
     {running}
     {formOpen ? addForm : current ? <div className="msgp-stream open msgp-current" data-key={current[0]}>
-        <div className="msgp-current-head"><h3><bdi dir="ltr">{streamTitle(current[0].split(","))}</bdi></h3>
-          <span className="msgp-file">{fileOf(current[0].split(","), current[1])}</span></div>
+        {/* which file's stream is worked on, in the title itself (two files often have the same stream names) */}
+        <div className="msgp-current-head"><h3><bdi dir="ltr">{streamTitle(current[0].split(","))}</bdi>
+          <span className="msgp-current-file"> · {fileOf(current[0].split(","), current[1])}</span></h3></div>
         {editor(current[0], current[0].split(","))}
       </div>
       : <>{groups.length > 0 && <p className="hint msgp-choose">{t("msgpChoose")}</p>}{logList}</>}

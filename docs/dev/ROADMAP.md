@@ -1376,3 +1376,20 @@ The plan and its phases: TASKS.md "Open specs -> 1.38.0". Started by the advocat
 - [x] CH12 - the link's or the sniffer's: each anomaly's cause (link / capture / none) from how the link behaved around it (owner, 2026-11-27). Done 2026-11-27: `channel._causes` (positive proof only for *capture*: an answered request, the reply of a missing request, a reply to a broken frame, the device's counter through a silence; a reconnect explains only the silence / the unanswered requests that lead straight into it); `causes`, `byCause`; the example gained a misread, a dropped request and an RX capture dropout (23 / 42); ChannelView *Whose:*, marks solid / hollow / faint, a Cause column; the list badge, the report table's three columns. Tests: test_channel (the example's causes, the serial link's dropout = the link's), e2e test_channel. Fix (release check, picture 56): a counter proves a capture dropout only with both directions known and when it is not a reply's echoed id (RX alone had called the device's real dropout the capture's); a silence of the same direction overlapping a proven one follows it.
 - [x] CH13 - a clarity pass on the Messages flow (owner, 2026-11-27: "everything shown accessibly and clearly, flowing without a clutter of added features"). Done 2026-11-27: walked as a first user (en + he, the example): one offer for the same pair in several files (`keepChannels`, one Undo), the channel's head = the anomalies + *Whose:*, the patterns folded into one line, the hint shortened, the demo's line; the data-quality check leaves byte streams alone (`bytestream.is_byte_stream`: byte-like and named like bytes or with messages; state "stream" in run_quality). Tests: test_quality, e2e test_channel.
 - [x] Release 1.39.0 prepared (AU + CH): version, CHANGELOG, README, validation page, pictures 55 56 58; the whole e2e; the owner tags.
+
+## PF - a quicker app (owner, 2026-11-29: "the latest version is slow - the background analyses? the start with everything loaded?")
+Measured first (two 1.2 M-byte TX / RX recordings, decoded into recordings; Playwright + a CPU profile): the zoom's time
+was the overview strip (OverviewStrip -> fmtNum, 28 of 35 s), not the server (a cold Messages scan of 18 s left a
+data request at 7 ms). The byte-stream scan itself (svcore/bytestream.decode, pure Python, ~2.5 s per 600 kB stream,
+cached after) is the next candidate (PF4, open).
+- [x] PF1 - the overview strip with a busy text signal. Done 2026-11-29: `overview.MAX_PHASES` (300 changes) - the phase
+  signal is the first candidate that reads as phases (`phase_candidates`, `changes`), `phases` vectorised; the strip's rows
+  drawn by a memoised `SegTrack` (again only when their stretches, the selection or the stretch under the cursor change),
+  tiny stretches packed (`stripSegs.ts packSegs`, 1500 buttons at most). test_overview (2 new), stripSegs.test.ts.
+- [x] PF2 - start empty, the last work offered. Done 2026-11-29: `startWith` setting (empty default / last), `lastWork`
+  (UI) from the autosave, kept unwritten until this start has files; restored by itself on a window reload (files still
+  open) or a layout without files. Welcome *Continue where you left off*. e2e test_start_empty.py.
+- [x] PF3 - the Messages page's editor keyed by its stream (same names in two files kept the first one's state); the
+  title names the file. e2e test_channel `test_another_files_stream_is_worked_on_when_chosen` (fails without the fix).
+- [ ] PF4 - the byte-stream scan in numpy (`_walk`, `_frame_rule`, `checksum_ok` / CRCs per frame): the Messages page,
+  the Report screen's parts (8 s on the two files) and a session's messages remade at its opening wait on it.

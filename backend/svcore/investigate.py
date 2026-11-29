@@ -316,12 +316,20 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     `wide` signals are scanned on their first `wide` only (said in the result)."""
     from svcore import overview as ov
     names = list(r.signals)
-    ph_name = ov.phase_signal([(n, bool(r.signals[n].labels)) for n in names])
     run_end = float(r.end_time + (r.time_offset or 0))
+    # the first candidate that reads as phases: one changing at every message is passed over (MAX_PHASES)
+    ph_name: Optional[str] = None
     phases: List[dict] = []
-    if ph_name:
-        t, y = src.signal(f"{run_id}/{ph_name}")
-        phases = ov.phases(t, y, {str(k): v for k, v in (r.signals[ph_name].labels or {}).items()}, run_end)
+    for cand in ov.phase_candidates([(n, bool(r.signals[n].labels)) for n in names]):
+        try:
+            t, y = src.signal(f"{run_id}/{cand}")
+        except (KeyError, ValueError):
+            continue
+        if ov.changes(y) > ov.MAX_PHASES:
+            continue
+        ph_name = cand
+        phases = ov.phases(t, y, {str(k): v for k, v in (r.signals[cand].labels or {}).items()}, run_end)
+        break
     flags: List[dict] = []
     flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
     scanned = 0

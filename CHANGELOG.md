@@ -2,6 +2,18 @@
 
 ## Next – unreleased
 
+- **Quick zoom on decoded messages (PF1).** A recording made from messages has a `message` signal that changes at every
+  message; the overview strip took it for the run's phases and drew one button per message (50 000+), drawn again at
+  every zoom step and cursor move - a zoom took 2-3 s. A signal that changes more than 300 times is no longer taken
+  for the phases, and a row with more stretches than the strip can show draws the tiny ones as one block (*N short
+  stretches*, a double-click zooms in). Measured on two 1.2 M-byte recordings decoded: a zoom step 2-3.5 s → 0.13 s.
+- **The app starts empty (PF2).** Reopening every file of the last work (and making its messages again) made the start
+  slow. The start page now offers **Continue where you left off** - the last work in one click; *Settings → When the
+  app starts* can open it by itself as before. A reload of the window keeps the work as it was.
+- **The Messages page works on the stream chosen (PF3).** With two files holding the same stream names, choosing the
+  second file's stream showed its title over the first one's definition and results; the editor now follows the
+  choice, and its title names the file.
+
 ## 1.39.0 – 2026-11-27
 
 **Highlights:** a communication channel checked, and what a file allows found by itself. TX and RX - in one signal,

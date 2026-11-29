@@ -25,6 +25,12 @@ export interface UiSlice {
   browserOpen: boolean;
   /** The start page (the welcome screen and its examples) shown over open files - the brand or Ctrl+K (UI only). */
   startOpen: boolean;
+  /** 1.40: what the app starts with - empty, the last work offered on the start page (default), or the last work
+   *  opened again by itself (Settings) */
+  startWith: "empty" | "last";
+  /** 1.40: the last work (the autosave), kept while the app started empty - the start page's *Continue where you
+   *  left off* opens it (UI only) */
+  lastWork: { state: unknown; files: string[] } | null;
   picker: PickerRequest | null;
   importPaths: string[] | null;
   toasts: Toast[];
@@ -181,6 +187,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   browserStart: null,
   browserOpen: false,
   startOpen: false,
+  startWith: "empty",
+  lastWork: null,
   picker: null,
   importPaths: null,
   toasts: [],

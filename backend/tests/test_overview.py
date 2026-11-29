@@ -58,3 +58,30 @@ def test_rows_of_state_signals():
     o = st.overview(heavy, ["Mode", "Payload_kg", "Nope"])
     assert [p["label"] for p in o["rows"]["Mode"]] == ["TAKEOFF", "AUTO", "LOITER", "LAND"]
     assert [p["label"] for p in o["rows"]["Payload_kg"]] == ["2.4"] and "Nope" not in o["rows"]
+
+
+def test_phases_vectorised_keep_nan_out_and_counts():
+    from svcore.overview import changes
+    p = phases([0.0, 1, 2, 3, 4], [1, np.nan, np.nan, 1, 2], {"1": "A"})
+    assert [(x["label"], x["a"], x["b"]) for x in p] == [("A", 0, 1), ("A", 3, 4), ("2", 4, 4)]
+    assert changes([1, 1, 2, 2, 1]) == 2 and changes([5]) == 0 and changes([]) == 0
+
+
+def test_a_text_signal_changing_at_every_message_is_not_the_runs_phases():
+    # 1.40 (owner, 2026-11-29: zoom was slow on decoded messages): a decoded stream's "message" (a type per message)
+    # made the strip draw one button per message; a mode signal beside it is still found
+    from svcore.models import Run, Signal
+    from svcore.overview import MAX_PHASES
+    t = np.arange(0, 100, 0.01)
+    run = Run(file_path="python:messages/x", csv_display_name="x", time=t)
+    run.signals["message"] = Signal(name="message", data=(np.arange(len(t)) % 3).astype(float), time=t,
+                                    labels={0: "A", 1: "B", 2: "C"})
+    run.signals["status"] = Signal(name="status", data=np.floor(t / 25), time=t, labels={0: "S0", 1: "S1", 2: "S2", 3: "S3"})
+    run.compute_metadata()
+    st = Store()
+    rid, _ = st.add_pushed("x", run)
+    o = st.overview(rid.id)
+    assert o["phaseSignal"] == "status" and [p["label"] for p in o["phases"]] == ["S0", "S1", "S2", "S3"]
+    run.signals.pop("status")
+    o = st.overview(rid.id)
+    assert o["phaseSignal"] is None and o["phases"] == [] and len(t) > MAX_PHASES

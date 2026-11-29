@@ -1,14 +1,15 @@
 import { checksFileCounts, flagText as flagWords, useChecksFile } from "./ChecksView";
 import { demoLineUp } from "../demoGuide";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { api, type GlanceValue, type HealthReport, type LimitResult, type RunOverview } from "../api";
 import { actions, activeTab, fileLabel, rangeKey, useApp, type StripRow, type MenuItem } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { fmtNum, useT, type Lang } from "../i18n";
 import { getPrefValue, setPref } from "../prefs";
 import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
+import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 
 const PHASE_COLORS = ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#BA7517", "#888780", "#D4537E", "#639922"];
 const hue = (label: string) => PHASE_COLORS[[...label].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % PHASE_COLORS.length];
@@ -58,7 +59,36 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
 }
 
 const keyOf = (r: StripRow) => (r.kind === "state" ? `s:${r.name}` : `c:${r.id}`);
-type Seg = { a: number; b: number; label: string; v?: number };
+type TrackProps = {
+  segs: Seg[]; start: number; end: number; name: string; isState: boolean; color?: string; theme: "light" | "dark"; lang: Lang;
+  at: string; picked: string; rowPicked: boolean; manyWord: string;
+  onPick: (label: string, add: boolean) => void; onGo: (a: number, b: number) => void;
+};
+/** One row's stretches - drawn again only when they, the selection or the stretch under the cursor change (not at
+ *  every zoom step, cursor move or pointer move over a plot). */
+const SegTrack = memo(function SegTrack(p: TrackProps) {
+  const span = Math.max(p.end - p.start, 1e-9);
+  const pct = (x: number) => `${Math.max(0, Math.min(100, ((x - p.start) / span) * 100))}%`;
+  const width = (a: number, b: number) => `${Math.max(0.2, ((Math.min(b, p.end) - Math.max(a, p.start)) / span) * 100)}%`;
+  const at = new Set(p.at ? p.at.split(",").map(Number) : []);
+  const picked = new Set(p.picked ? p.picked.split("\u0000") : []);
+  return <>{p.segs.map((s, k) => {
+    if (s.many) return (
+      <button key={k} className={`ov-phase many${at.has(k) ? " at" : ""}`} style={{ left: pct(s.a), width: width(s.a, s.b) }}
+        title={`${p.name}: ${p.manyWord.replace("{n}", s.many.toLocaleString())} · ${fmtNum(s.a, p.lang, 5)} – ${fmtNum(s.b, p.lang, 5)} s`}
+        onClick={() => p.onGo(s.a, s.b)} onDoubleClick={() => p.onGo(s.a, s.b)}><span /></button>);
+    // the same colour as the state's lane on the plots (by its code)
+    const bg = p.color ?? (s.v !== undefined ? stateColor(s.v, p.theme) : hue(s.label));
+    return (
+      <button key={k} className={`ov-phase${picked.has(s.label) ? " picked" : p.rowPicked ? " dim" : ""}${at.has(k) ? " at" : ""}`}
+        style={{ left: pct(s.a), width: width(s.a, s.b), background: bg, color: inkOn(bg) }}
+        title={`${p.name}${p.isState ? `: ${s.label}` : ""} · ${fmtNum(s.a, p.lang, 5)} – ${fmtNum(s.b, p.lang, 5)} s`}
+        onClick={(e) => p.onPick(s.label, e.ctrlKey || e.metaKey || e.shiftKey)} onDoubleClick={() => p.onGo(s.a, s.b)}>
+        <span>{p.isState ? s.label : ""}</span>
+      </button>
+    );
+  })}</>;
+});
 
 /** Investigation step 7: the whole run at a glance - automatic flags, then one row per state signal
  *  or named condition (the user's; by default the run's phase signal), and where the plots are
@@ -138,6 +168,19 @@ export default function OverviewStrip() {
   const segsOf = (r: StripRow): Seg[] => {
     if (r.kind === "cond") return (condResults[r.id]?.[rid ?? ""]?.intervals ?? []).map(([a, b]) => ({ a, b, label: "in" }));
     return ov?.rows?.[r.name] ?? (ov?.phaseSignal === r.name ? ov.phases : []);
+  };
+  // 1.40: each row's stretches packed for the screen once per answer (not at every zoom step), and handlers that stay
+  // the same from one draw to the next - so a row is drawn again only when what it shows changes
+  const rowsKey = rows.map(keyOf).join("|");
+  const packedRows = useMemo(() => new Map(rows.map((r) => [keyOf(r), ov ? packSegs(segsOf(r), ov.start, ov.end) : []])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ov, condResults, rid, rowsKey]);
+  const cbs = useRef<{ pick: (k: string, label: string, add: boolean) => void; go: (a: number, b: number) => void }>({ pick: () => {}, go: () => {} });
+  const handlers = useRef(new Map<string, { pick: (label: string, add: boolean) => void; go: (a: number, b: number) => void }>());
+  const rowHandlers = (k: string) => {
+    let h = handlers.current.get(k);
+    if (!h) handlers.current.set(k, h = { pick: (label, add) => cbs.current.pick(k, label, add), go: (a, b) => cbs.current.go(a, b) });
+    return h;
   };
   // flags close together are one marker (the list on hover)
   const clusters = useMemo(() => {
@@ -231,6 +274,10 @@ export default function OverviewStrip() {
     actions.showSpan(a - pad, b + pad);
     useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
   };
+  cbs.current = {
+    pick: (k, label, add) => { const r = rows.find((x) => keyOf(x) === k); if (r) { used(); pick(r, label, add); } },
+    go,
+  };
   const bad = (k: string) => k === "saturated" || k === "gap";
   const inRun = (x: number | null): x is number => x !== null && !!ov && x >= ov.start && x <= ov.end;
   const curLines = [
@@ -250,7 +297,6 @@ export default function OverviewStrip() {
       </span>
     );
   });
-  const picked = (r: StripRow, label: string) => sel?.rid === rid && !!sel.picks[keyOf(r)]?.includes(label);
   const selText = sel && sel.rid === rid ? rows.filter((r) => sel.picks[keyOf(r)]?.length).map((r) => {
     const vals = sel.picks[keyOf(r)];
     return r.kind === "cond" ? rowName(r) : `${r.name} = ${vals.join(" ∨ ")}`;
@@ -359,19 +405,16 @@ export default function OverviewStrip() {
             <button key={`l${i}`} className="ov-label linklike" dir="auto" title={`${rowName(r)} · ${t("ovRowMenu")}`} onContextMenu={(e) => rowMenu(e, i)} onClick={(e) => rowMenu(e, i)}>
               {r.kind === "cond" ? "⧉ " : ""}{rowName(r)}</button>,
             <div key={`t${i}`} className="ov-track ov-row" data-row={keyOf(r)}>
-              {ov && segsOf(r).map((p, k) => {
-                // the same colour as the state's lane on the plots (by its code)
-                const bg = cond?.color ?? (p.v !== undefined ? stateColor(p.v, theme) : hue(p.label));
-                const rowPicked = sel?.rid === rid && !!sel.picks[keyOf(r)]?.length;
-                return (
-                  <button key={k} className={`ov-phase${picked(r, p.label) ? " picked" : rowPicked ? " dim" : ""}${curLines.some((l) => l.x >= p.a && l.x < p.b) ? " at" : ""}`}
-                    style={{ left: pct(p.a), width: width(p.a, p.b), background: bg, color: inkOn(bg) }}
-                    title={`${rowName(r)}${r.kind === "state" ? `: ${p.label}` : ""} · ${fmtNum(p.a, lang, 5)} – ${fmtNum(p.b, lang, 5)} s`}
-                    onClick={(e) => { used(); pick(r, p.label, e.ctrlKey || e.metaKey || e.shiftKey); }} onDoubleClick={() => go(p.a, p.b)}>
-                    <span>{r.kind === "state" ? p.label : ""}</span>
-                  </button>
-                );
-              })}
+              {ov && (() => {
+                const segs = packedRows.get(keyOf(r)) ?? [];
+                const h = rowHandlers(keyOf(r));
+                const at = curLines.map((l) => segIndexAt(segs, l.x)).filter((k) => k >= 0).join(",");
+                return <SegTrack segs={segs} start={ov.start} end={ov.end} name={rowName(r)} isState={r.kind === "state"}
+                  color={cond?.color} theme={theme} lang={lang} at={at} manyWord={t("ovMany", { n: "{n}" })}
+                  picked={sel?.rid === rid ? (sel.picks[keyOf(r)] ?? []).join("\u0000") : ""}
+                  rowPicked={sel?.rid === rid && !!sel.picks[keyOf(r)]?.length}
+                  onPick={h.pick} onGo={h.go} />;
+              })()}
               {rowMarks(r)}
               {flagsOver && i === 0 && flagsTrack}
             </div>,
