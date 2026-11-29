@@ -138,7 +138,6 @@ export function RawCenter({ study }: { study: Study }) {
       <div className="sw-center-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "table"} className={tab === "table" ? "on" : ""} onClick={() => useSweeps.setState({ dataTab: "table" })}>{t("swRawTable")}</button>
         <button role="tab" aria-selected={tab === "plot"} className={tab === "plot" ? "on" : ""} onClick={() => useSweeps.setState({ dataTab: "plot" })}>{t("swRawPlot")}</button>
-        <span className="sw-tabs-name sw-ellipsis" title={tb.name}>{tb.merged && <Icon.Merge width={13} height={13} />} {tb.name}</span>
       </div>
       {tab === "table" ? <RawTable key={tb.id} study={study} tb={tb} /> : <RawPlot key={tb.id} study={study} tb={tb} />}
     </>
@@ -187,6 +186,8 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
     setTicked(next);
   };
   const pageRows = data.rows.map((_, i) => i).filter((i) => pathAt(i));
+  // UR11: a column of numbers has its name over them, at the end (as the numbers are)
+  const numCol = (j: number) => data.rows.some((r) => typeof r[j] === "number") && data.rows.every((r) => r[j] === null || typeof r[j] === "number");
   const allOnPage = pageRows.length > 0 && pageRows.every((i) => ticked.has(data.index[i]));
   const pages = Math.max(1, Math.ceil(data.total / PAGE));
   // the columns to show: all of them (as read, the removed ones too), or those picked
@@ -203,18 +204,19 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
           <button className="linklike" onClick={() => setPage(Math.floor(pickedRun / PAGE))}>{t("swGoToPicked")}</button>)}
         <ColumnPicker options={rawOptions(t, study, tb, data.columns)} value={shownNames} onChange={setPicked}
           presets={presetChoices(t, study, data.columns, PRESET_KEY, ["params-goal"])} />
-        {recCol >= 0 && <>
-          <button className="btn primary sm sw-open-ticked" disabled={!ticked.size} title={t("swOpenTickedHint")}
-            onClick={() => openRecordings([...ticked.values()])}>{ticked.size ? t("swOpenTicked", { n: ticked.size }) : t("swTickToOpen")}</button>
-          {ticked.size > 0 && <button className="linklike" onClick={() => setTicked(new Map())}>{t("swUntickAll")}</button>}
-        </>}
+        {/* UR11: a muted line until rows are ticked (a grey button looked like one that does not work), then the button */}
+        {recCol >= 0 && (ticked.size ? <>
+          <button className="btn primary sm sw-open-ticked" title={t("swOpenTickedHint")}
+            onClick={() => openRecordings([...ticked.values()])}>{t("swOpenTicked", { n: ticked.size })}</button>
+          <button className="linklike" onClick={() => setTicked(new Map())}>{t("swUntickAll")}</button>
+        </> : <span className="hint sw-tick-hint">{t("swTickToOpen")}</span>)}
       </div>
       <div className="sw-table-wrap">
         <table className="sw-table sw-sticky-first">
           <thead><tr>{recCol >= 0 && <th className="sw-tick"><input type="checkbox" checked={allOnPage} aria-label={t("swTickPage")}
             onChange={(e) => { const next = new Map(ticked); for (const i of pageRows) { if (e.target.checked) next.set(data.index[i], pathAt(i)!); else next.delete(data.index[i]); } setTicked(next); }} /></th>}
             {show.map((j) => data.columns[j]).map((c) => (
-            <th key={c} className={`sw-th-${role.get(c) ?? "output"}`} title={c} onClick={() => setSort(sort?.c === c ? { c, desc: !sort.desc } : { c, desc: false })}>
+            <th key={c} className={`sw-th-${role.get(c) ?? "output"}${numCol(data.columns.indexOf(c)) ? " sw-num-h" : ""}`} title={c} onClick={() => setSort(sort?.c === c ? { c, desc: !sort.desc } : { c, desc: false })}>
               <span className="sw-ellipsis">{c}</span>{sort?.c === c ? (sort.desc ? " ▼" : " ▲") : ""}</th>
           ))}</tr></thead>
           <tbody>{data.rows.map((r, i) => (

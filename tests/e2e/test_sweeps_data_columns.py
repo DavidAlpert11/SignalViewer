@@ -36,7 +36,8 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.wait_for_selector(".sw-merge-preview:has-text('6 rows')")                 # an outer join: every key once
     pg.locator(".sw-merge .btn", has_text="Create merged table").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
-    assert "merged (2 tables)" in pg.locator(".sw-tabs-name").inner_text()     # shown in the middle at once
+    # shown at once (UR11: in the Tables list - the copy beside the Table / Parallel tabs is gone)
+    assert "merged (2 tables)" in pg.locator(".sw-table-item").nth(2).inner_text()
     # the tables merged stay as they were; the next steps still work on the first
     assert "6 runs" in pg.locator(".sw-step-btn").nth(0).inner_text()
     pg.locator(".sw-table-item .sw-table-name").nth(2).click()                 # C7: the navigator's list (was Continue with)

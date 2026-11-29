@@ -22,7 +22,10 @@ def test_the_card_sums_up_the_folder_and_opens_ticked_rows_together(pg):
     assert [h.strip() for h in pg.locator(".sw-raw thead th").all_inner_texts()][1:] == \
         ["recording", "vehicle", "date", "vibration_max", "battery_min_V"]
     assert rows.nth(0).locator("td").nth(1).inner_text() == "X8-A_2026-09-02.bin"  # the file's name, its folder in the tooltip
-    assert pg.locator(".sw-open-ticked").is_disabled()
+    # UR11: a muted line until a row is ticked, then the button
+    assert pg.locator(".sw-open-ticked").count() == 0 and pg.locator(".sw-tick-hint").count() == 1
+    assert pg.evaluate("getComputedStyle(document.querySelector('.sw-raw thead th.sw-num-h')).textAlign") in ("end", "right")
+    assert pg.locator(".sw-page-title, .sw-tabs-name").count() == 0                 # the table's name: the chip and the list
     rows.nth(0).locator("input[type=checkbox]").check()
     rows.nth(5).locator("input[type=checkbox]").check()                              # X8-A's last flight: vibration 67
     assert pg.locator(".sw-open-ticked").inner_text() == "Open 2 in Recordings"

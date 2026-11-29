@@ -91,6 +91,7 @@
 .sw-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); font-weight: 600; }
 .sw-table th.goal { color: var(--sw-output); }
 .sw-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.sw-table th.sw-num-h { text-align: end; }   /* UR11: a numbers column's name over its numbers */
 .sw-table tbody tr { cursor: pointer; }
 .sw-table tbody tr:hover { background: var(--panel-2); }
 .sw-table tr.pinned { background: color-mix(in srgb, var(--focus) 14%, transparent); }

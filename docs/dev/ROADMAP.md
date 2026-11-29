@@ -1506,7 +1506,11 @@ cached after) is the next candidate (PF4, open).
   (d) The demo's step 1 no longer says "nothing readable yet"; *Make one channel* is not offered for a TX + RX pair
   already listed as one stream. e2e test_messages (2 new tests, the example's tab asserted), test_channel,
   test_welcome_cards.
-- [ ] UR11 - Sweeps: the table name once (+ the Tables list), a muted hint until rows are ticked, numeric headers right.
+- [x] UR11 - Sweeps: the table's name was shown four times - the page head's title (FlowNav, `useStudyName` removed)
+  and the copy right of the Table / Parallel plot tabs (RawStep `.sw-tabs-name`) are gone; the top row's chip and the
+  Tables list stay. *Tick rows to open their recordings* is a muted line (`.sw-tick-hint`) until rows are ticked, then
+  the button *Open N in Recordings*. A column of numbers has its header at the end (`th.sw-num-h`). e2e
+  test_folder_of_recordings, test_sweeps_data_columns (adjusted), every test_sweeps_* and test_study_* file.
 - [ ] UR12 - Report: one undo / redo pair; the editor toolbar on one row.
 - [ ] UR13 - the Files panel's count says what it counts.
 - [ ] UR14 - "Apply to all open plots" out of Settings: StageBar ⋯ *Restyle all lines* + Ctrl+K.

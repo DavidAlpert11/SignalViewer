@@ -55,6 +55,9 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **Sweeps, calmer (UR11).** The table's name once in the top row and once in the Tables list (not four times); *Tick
+  rows to open their recordings* is a quiet line until you tick one, then the button; number columns' names sit over
+  their numbers, on the right.
 - **Messages, smoother (UR10).** *Add a stream* no longer proposes a signal that is not bytes (it asks you to choose);
   with one file the page opens its first stream; the serial-link example leaves no empty tab before its plots; *Make
   one channel* is not offered again for a pair already read as one link.
