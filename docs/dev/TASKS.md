@@ -428,6 +428,9 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 - 2026-11-29 · Release 1.40.0 prepared: PF2b, PF4b, PF6-PF9 (owner: an empty start, decoding templates, analyses apart from the
   screen, decide the open questions). Decided: Clear work takes all the work; no Python inside the report - a Python *measure* of
   a folder summary instead. quick_check green; e2e results in the next line.
+- 2026-11-29 · The whole e2e for 1.40.0, one file per process: 106 files, 578 passed, 1 failed - test_setpoint_pairs (the
+  Ctrl+K path waited 30 s for its tab) failed in the suite and once right after, then passed 7 times in a row alone (base commit:
+  passes); not reproduced - watch it in the next full run. mkdocs --strict green.
 - 2026-11-29 · PF4 (part) + PF5: the scan 10.7 -> ~6 s (same results, tests per checksum); a closed file / Clear everything
   takes every panel's result with it (runGone.ts). Profiled a 1500-signal file too (open 2.5 s, mouse move / zoom /
   search without a long task) - nothing to fix there. quick_check green; e2e listed in Current state.
