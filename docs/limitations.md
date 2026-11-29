@@ -105,3 +105,10 @@
 * The report's `[[requirements]]` plots the first four failures (`| top N` for more, `| table` for none); a checks file
   is found beside each recording (`<name>.checks.json`, else `checks.json` in its folder) - it cannot be chosen from
   elsewhere in the app (the command line takes `--checks FILE`).
+* Decoding templates (1.40) are matched by signal names in one file: a stream whose TX and RX were in two files is not
+  saved as a template (define it again in each file).
+* The analyses run in worker processes since 1.40 (messages, channels, decoding): the first one after the app starts
+  waits about a second while its process starts; computations made of NumPy calls (statistics, FFT, comparisons) still
+  run in the server's threads - they leave Python's lock to the screen's requests while NumPy works.
+* A Python measure of a folder summary runs in the same process as the Python operations, one file at a time; a slow
+  one is stopped after 2 minutes per file (that file named, the rest go on).

@@ -17,6 +17,7 @@ from svcore.atomic import atomic_write
 router = APIRouter()
 
 STRUCT_SUFFIX = ".svmsg.json"
+DECODE_SUFFIX = ".svdecode.json"          # 1.40: a decoding template - a whole stream's set-up, by signal names
 
 
 def structures_dir() -> str:
@@ -233,7 +234,8 @@ def messages_nmea():
 
 def _entries(folder: str, suffixes, source: str) -> List[Dict[str, Any]]:
     try:
-        names = sorted(fn for fn in os.listdir(folder) if fn.lower().endswith(suffixes) and not fn.startswith((".", "_")))
+        names = sorted(fn for fn in os.listdir(folder) if fn.lower().endswith(suffixes) and not fn.startswith((".", "_"))
+                       and not fn.lower().endswith(DECODE_SUFFIX))      # decoding templates are listed apart
     except OSError:
         return []
     out = []
@@ -295,6 +297,106 @@ def messages_library_save(req: LibrarySave):
         fail(409, f"{base + STRUCT_SUFFIX} is already in the library ({folder}). Save it again to replace it.")
     atomic_write(path, json.dumps(st, indent=1, ensure_ascii=False) + "\n")
     return {"path": path, "key": path}
+
+
+# ----------------------------------------------------------------------------- decoding templates (1.40)
+# The owner (2026-11-29): "allow a template for decoding messages, and for the messages' structure". A structure is
+# the library above; a decoding template keeps a whole stream's set-up - which signals carry the bytes (by name), TX /
+# RX or a direction column and its values, each direction's structure, the messages left out - and is offered for
+# every open file that has those signal names, to decode it in one click.
+
+def _check_decoding(d: Any) -> Dict[str, Any]:
+    from svcore.protocol import ProtocolError, check
+    if not isinstance(d, dict) or d.get("kind") != "signalviewer-decoding":
+        raise ValueError('A decoding template has "kind": "signalviewer-decoding".')
+    src = d.get("sources")
+    if not isinstance(src, list) or not src or not all(isinstance(x, str) and x for x in src):
+        raise ValueError('A decoding template names the signals that carry the bytes ("sources": ["tx_byte", ...]).')
+    if d.get("carries") not in ("tx", "rx", "both", "pair"):
+        raise ValueError('"carries" is one of tx, rx, both, pair.')
+    st = d.get("structures")
+    if not isinstance(st, dict) or not st:
+        raise ValueError('A decoding template has a structure for each direction ("structures": {"TX": {...}}).')
+    out = dict(d)
+    try:
+        out["structures"] = {str(k): check(v) for k, v in st.items()}
+    except ProtocolError as e:
+        raise ValueError(f"The structure: {e}")
+    if out.get("dir") is not None and not isinstance(out["dir"], str):
+        raise ValueError('"dir" is the direction column\'s name, or null.')
+    return out
+
+
+def _decodings() -> List[Dict[str, Any]]:
+    folder = structures_dir()
+    try:
+        names = sorted(fn for fn in os.listdir(folder) if fn.lower().endswith(DECODE_SUFFIX) and not fn.startswith((".", "_")))
+    except OSError:
+        return []
+    out = []
+    for fn in names:
+        path = os.path.join(folder, fn)
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = _check_decoding(json.load(f))
+            out.append({"key": path, "path": path, "file": fn, "name": d.get("name") or fn[:-len(DECODE_SUFFIX)], "template": d})
+        except Exception as e:
+            out.append({"key": path, "path": path, "file": fn, "name": fn, "error": str(e)})
+    return out
+
+
+@router.get("/api/messages/decodings")
+def messages_decodings():
+    """The decoding templates in the library's folder (<name>.svdecode.json)."""
+    return {"folder": structures_dir(), "items": _decodings()}
+
+
+class DecodingSave(BaseModel):
+    template: dict
+    name: Optional[str] = None
+    overwrite: bool = False
+
+
+@router.post("/api/messages/decodings/save")
+def messages_decodings_save(req: DecodingSave):
+    """A stream's set-up as a decoding template, <name>.svdecode.json in the library's folder (a file to share too)."""
+    try:
+        d = _check_decoding({**req.template, "kind": "signalviewer-decoding", "version": 1,
+                             **({"name": req.name.strip()} if req.name and req.name.strip() else {})})
+    except ValueError as e:
+        fail(400, str(e))
+    base = re.sub(r"[^\w-]+", "_", str(d.get("name") or "decoding").strip()).strip("_") or "decoding"
+    folder = structures_dir()
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, base + DECODE_SUFFIX)
+    if os.path.exists(path) and not req.overwrite:
+        fail(409, f"{base + DECODE_SUFFIX} is already in the library ({folder}). Save it again to replace it.")
+    atomic_write(path, json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+    return {"path": path, "key": path}
+
+
+class DecodingMatch(BaseModel):
+    runs: Optional[List[str]] = None              # the files to look in (default: every open file)
+
+
+@router.post("/api/messages/decodings/match")
+def messages_decodings_match(req: DecodingMatch):
+    """Which open files a decoding template fits: every signal it names (and its direction column) is in the file -
+    with the ids to decode them by. A file and a template once each, the template saved last first."""
+    items = [x for x in _decodings() if "template" in x]
+    out = []
+    for rid in (req.runs or list(store.order)):
+        try:
+            names = set(store.get(rid).run.signals)
+        except KeyError:
+            continue
+        for x in items:
+            d = x["template"]
+            need = list(d["sources"]) + ([d["dir"]] if d.get("dir") else [])
+            if all(n in names for n in need):
+                out.append({"key": x["key"], "name": x["name"], "run": rid, "sources": [f"{rid}/{n}" for n in d["sources"]],
+                            "dir": f"{rid}/{d['dir']}" if d.get("dir") else None, "template": d})
+    return {"matches": out}
 
 
 @router.post("/api/messages/library/reveal")

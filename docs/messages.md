@@ -204,6 +204,19 @@ cause (*Whose:* above the strip; a click shows only that cause):
 The list gives each anomaly's cause and why; the chips say how many of each kind are likely the capture's; the
 Messages list, *Compare with similar files* and the report's table count the three causes.
 
+## Decoding templates (1.40)
+
+A structure says what is inside each message; a **decoding template** keeps a whole stream's set-up, so the next
+recording is decoded in one click: which signals carry the bytes (by name), TX / RX or a direction column and its
+values, each direction's structure, and the messages left out.
+
+- **Save:** a defined stream's ⋯ → *Save as a decoding template…* (its structures made, its signals in one file). It is
+  written as `<name>.svdecode.json` in the structure library's folder - a file to copy to a colleague.
+- **Use:** a file with the same signal names is offered the template as it opens (a note with **Decode**) and at the
+  top of the Messages page. *Decode* defines the stream (one Undo) and makes a recording for each direction.
+- The library lists the decoding templates under the structures (*Decoding templates*); a broken file is listed with
+  what is wrong.
+
 ## The structure file
 
 ### A binary structure

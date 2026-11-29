@@ -1,7 +1,7 @@
 import { countRender } from "../perf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
-import { api, isAborted, type Series } from "../api";
+import { api, isAborted, type Series, latest } from "../api";
 import { joinTables } from "../joinTables";
 import { actions, DEFAULT_LINE_WIDTH, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
 import { labelsOf, labelText, runsDataKey } from "../values";
@@ -133,7 +133,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     let cancelled = false;
     const h = window.setTimeout(async () => {
       try {
-        const r = await api.states(stateIds, range?.[0] ?? null, range?.[1] ?? null, Math.max(200, Math.round(size.w)));
+        const r = await latest(`states:${plot.id}`, () => api.states(stateIds, range?.[0] ?? null, range?.[1] ?? null, Math.max(200, Math.round(size.w))));
         if (!cancelled) setStates(r.states);
       } catch { /* non-fatal: line still drawn */ }
     }, 80);

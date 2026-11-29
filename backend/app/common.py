@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import weakref
+from contextvars import ContextVar
 from typing import Any, Callable, List, NoReturn, Optional, TypeVar
 
 import numpy as np
@@ -201,12 +202,31 @@ _HEAVY: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]
 _T = TypeVar("_T")
 
 
+# 1.40: the request being answered (its ASGI scope and receive, set by app.main's middleware) - a heavy job whose
+# asker has gone (the page replaced it with a newer one: api.ts latest) is not started at all
+CURRENT_HTTP: "ContextVar[Optional[tuple]]" = ContextVar("CURRENT_HTTP", default=None)
+
+
+async def asker_gone() -> bool:
+    cur = CURRENT_HTTP.get()
+    if not cur:
+        return False
+    from starlette.requests import Request
+    try:
+        return await Request(cur[0], cur[1]).is_disconnected()
+    except Exception:                                  # no way to tell: do the work
+        return False
+
+
 async def heavy(fn: Callable[..., _T], *args: Any) -> _T:
     """Run `fn(*args)` in a worker thread, at most HEAVY_JOBS of them at once (one semaphore per event loop: the
-    tests run several)."""
+    tests run several). A job whose asker left while it waited for its turn is dropped, so given-up requests never
+    pile up in front of the ones the screen waits on (1.40)."""
     loop = asyncio.get_running_loop()
     sem = _HEAVY.get(loop)
     if sem is None:
         sem = _HEAVY[loop] = asyncio.Semaphore(HEAVY_JOBS)
     async with sem:
+        if await asker_gone():
+            raise HTTPException(status_code=499, detail="Given up: a newer request replaced it.")
         return await asyncio.to_thread(fn, *args)

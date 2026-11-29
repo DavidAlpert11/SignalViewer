@@ -30,6 +30,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.offload import offloaded
+
 MAX_TYPES = 32
 SCHEMES_1 = ("sum8", "xor8", "negsum8", "notsum8")
 SCHEMES_2 = ("crc16ccitt", "crc16modbus", "fletcher16")
@@ -297,6 +299,23 @@ def _len_at(b: np.ndarray, p: int, rule: Dict) -> int:
     return int(rule["lens"].get(v, -1))
 
 
+def _lens_at(b: np.ndarray, P: np.ndarray, rule: Dict) -> np.ndarray:
+    """_len_at for every header position at once (-1: no length there)."""
+    n = len(b)
+    if rule["how"] == "fixed":
+        return np.full(len(P), int(rule["len"]), dtype=np.int64)
+    at = P + int(rule["off"])
+    inside = at < n
+    v = np.where(inside, b[np.minimum(at, n - 1)].astype(np.int64), -1) if n else np.full(len(P), -1, dtype=np.int64)
+    if rule["how"] == "length":
+        return np.where(inside, v + int(rule["add"]), -1)
+    lut = np.full(256, -1, dtype=np.int64)
+    for k, L in rule["lens"].items():
+        if 0 <= int(k) < 256:
+            lut[int(k)] = int(L)
+    return np.where(inside, lut[np.clip(v, 0, 255)], -1)
+
+
 def _walk(b: np.ndarray, P: np.ndarray, rule: Dict, h: Tuple[int, int], check: Optional[Tuple[str, int]], maxlen: int):
     """From header to header. Returns the frames [(start, length, ok)], the resyncs (where each broken frame
     started, a byte index), bytes outside frames."""
@@ -305,24 +324,37 @@ def _walk(b: np.ndarray, P: np.ndarray, rule: Dict, h: Tuple[int, int], check: O
     frames: List[Tuple[int, int, Optional[bool]]] = []
     resyncs: List[int] = []
     outside = 0
+    # 1.40: each header's frame length and whether the next header follows it, for all headers at once - the walk
+    # below only decides which of them chain (it was a Python loop doing all of it, seconds on a long stream)
+    P = np.asarray(P, dtype=np.int64)
+    Ls = _lens_at(b, P, rule)
+    ends = P + Ls
+    good = (Ls >= 3) & (Ls <= maxlen) & (ends <= n)
+    e0 = np.minimum(ends, max(n - 1, 0))
+    e1 = np.minimum(ends + 1, max(n - 1, 0))
+    nxt = (ends + 1 < n) & (b[e0] == h[0]) & (b[e1] == h[1]) if n else np.zeros(len(P), dtype=bool)
+    onh = (ends == n) | nxt | (ends + 1 == n)
+    Pl, Ll, gl, ol = P.tolist(), Ls.tolist(), good.tolist(), onh.tolist()
+    okl: Optional[List[bool]] = None
+    if check and check[0] in SCHEMES_1 and len(P):         # every frame's one-byte checksum at once
+        cs, cx = _sums(b)
+        okl = _one_byte_ok(b, cs, cx, P, np.where(good, Ls, 0), check[0], check[1]).tolist()
+    m = len(Pl)
     j, i = 0, 0                                         # j: the next header index at or after i
     while True:
-        while j < len(P) and P[j] < i:
+        while j < m and Pl[j] < i:
             j += 1
-        if j >= len(P):
+        if j >= m:
             outside += n - i
             break
-        p = int(P[j])
+        p = Pl[j]
         outside += p - i
-        L = _len_at(b, p, rule)
-        end = p + L
-        good = 3 <= L <= maxlen and end <= n
-        if good:
-            on_header = end == n or (end + 1 < n and b[end] == h[0] and b[end + 1] == h[1]) or end + 1 == n
-            ok = checksum_ok(raw[p:end], check[0], check[1]) if check else None
-            if on_header or ok:
+        if gl[j]:
+            L = Ll[j]
+            ok = (okl[j] if okl is not None else checksum_ok(raw[p:p + L], check[0], check[1])) if check else None
+            if ol[j] or ok:
                 frames.append((p, L, ok))
-                i = end
+                i = p + L
                 continue
         resyncs.append(p)                               # a broken frame: its bytes up to the next header are lost
         i = p + 1
@@ -338,23 +370,13 @@ def _find_checksum(raw: bytes, frames: Sequence[Tuple[int, int]], rule: Dict) ->
     best = None
     # the one-byte sums for every frame at once (cumulative sum / xor), the same test as checksum_ok (1.40)
     u = np.frombuffer(raw, dtype=np.uint8)
-    cs = np.r_[0, np.cumsum(u, dtype=np.int64)]
-    cx = np.r_[0, np.bitwise_xor.accumulate(u)] if len(u) else np.zeros(1, dtype=np.uint8)
+    cs, cx = _sums(u)
     ps = np.array([p for p, _L in sample], dtype=np.int64)
     ls = np.array([L for _p, L in sample], dtype=np.int64)
     for scheme in SCHEMES:
         for skip in (2, 0):
             if scheme in SCHEMES_1:
-                end = ps + ls - 1                            # the tail byte; the body is [p + skip, end)
-                fits = ls >= skip + 2
-                e, a0 = np.where(fits, end, 0), np.where(fits, ps + skip, 0)
-                body = cs[e] - cs[a0]
-                tail = u[np.clip(e, 0, len(u) - 1)].astype(np.int64)
-                if scheme == "xor8":
-                    v = (cx[e] ^ cx[a0]).astype(np.int64)
-                else:
-                    v = body if scheme == "sum8" else -body if scheme == "negsum8" else ~body
-                f = float(np.mean(fits & ((v & 0xFF) == tail)))
+                f = float(np.mean(_one_byte_ok(u, cs, cx, ps, ls, scheme, skip)))
             elif scheme == "crc16modbus" and len(ls) and int(ls.max()) <= 64:
                 f = float(np.mean(_batch_two_byte(u, ps, ls, scheme, skip)))     # no C one: the frames side by side
             else:                                            # CCITT and Fletcher are C-fast frame by frame
@@ -362,6 +384,27 @@ def _find_checksum(raw: bytes, frames: Sequence[Tuple[int, int]], rule: Dict) ->
             if f >= 0.8 and (best is None or f > best[2] + 1e-9):
                 best = (scheme, skip, f)
     return best
+
+
+def _one_byte_ok(u: np.ndarray, cs: np.ndarray, cx: np.ndarray, ps: np.ndarray, ls: np.ndarray, scheme: str,
+                 skip: int) -> np.ndarray:
+    """checksum_ok for a one-byte scheme on many frames at once, from the stream's cumulative sum / xor (1.40)."""
+    end = ps + ls - 1                                    # the tail byte; the body is [p + skip, end)
+    fits = ls >= skip + 2
+    e, a0 = np.where(fits, end, 0), np.where(fits, ps + skip, 0)
+    tail = u[np.clip(e, 0, max(len(u) - 1, 0))].astype(np.int64) if len(u) else np.zeros(len(ps), dtype=np.int64)
+    if scheme == "xor8":
+        v = (cx[e] ^ cx[a0]).astype(np.int64)
+    else:
+        body = cs[e] - cs[a0]
+        v = body if scheme == "sum8" else -body if scheme == "negsum8" else ~body
+    return fits & ((v & 0xFF) == tail)
+
+
+def _sums(u: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    cs = np.r_[0, np.cumsum(u, dtype=np.int64)]
+    cx = np.r_[0, np.bitwise_xor.accumulate(u)] if len(u) else np.zeros(1, dtype=np.uint8)
+    return cs, cx
 
 
 _CCITT_NP = np.array(_CCITT, dtype=np.int64)
@@ -485,6 +528,15 @@ def decode(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
     if key in _CACHE:
         _CACHE.move_to_end(key)
         return _CACHE[key]
+    out = _decode(t, b, params)                         # 1.40: in a worker process (svcore/offload.py)
+    _CACHE[key] = out
+    while len(_CACHE) > 32:                           # 1.40: the Messages page, the report and a session reopening share it
+        _CACHE.popitem(last=False)
+    return out
+
+
+@offloaded
+def _decode(t: np.ndarray, b: np.ndarray, params: Dict) -> Dict:
     force = parse_options(params)
     n = len(b)
     raw = b.tobytes()
@@ -551,9 +603,6 @@ def decode(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
            "inFrames": int(ln.sum()), "raw": b,
            "ckLen": 0 if not check else (1 if check[0] in SCHEMES_1 else 2)}
     out.update(characterise(tm, ty, ln, ok, bool(check)))
-    _CACHE[key] = out
-    while len(_CACHE) > 8:
-        _CACHE.popitem(last=False)
     return out
 
 
@@ -709,6 +758,7 @@ def _echo(ra: Dict, ia: np.ndarray, rb: Dict, ib: np.ndarray) -> Optional[Tuple[
     return best
 
 
+@offloaded
 def exchange(ra: Dict, rb: Dict, names: Tuple[str, str] = ("TX", "RX"), timeout: float = 0.5) -> Dict:
     """Two directions of one link: which message answers which (owner, 2026-11-19: "a handshake, answers, reply
     packets"), how fast, what went unanswered, retries; the handshake and where it repeats.

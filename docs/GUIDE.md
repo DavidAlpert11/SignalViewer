@@ -401,7 +401,7 @@ shown change together – on the axis, in the list, in the legend – and it can
 
 - **Save session** (*File ▾ → Save session*, Ctrl+S; opening one: *File ▾ → Open session…*, Ctrl+Shift+O) keeps everything – files, tabs, plots, zoom, notes. The app keeps your
   last work too: it starts empty (quicker) and the start page offers **Continue where you left off** - one click opens
-  it again. *Settings → When the app starts → Open the last work* opens it by itself.
+  it again (also *File ▾* and Ctrl+K: *Open the last work*; Sweeps offers its last studies the same way).
 - **Templates** (the top bar): save a tab or a whole set of tabs as a template, and open it later on
   other files with the same signals.
 - **Send it as one page** (Report, at the top: *HTML*; Ctrl+K: *Send this view as a replay

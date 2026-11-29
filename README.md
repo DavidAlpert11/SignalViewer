@@ -51,6 +51,11 @@ simulation engineers, and it runs entirely on your machine: no account, no cloud
   themselves, the one that stands out marked.
 - **Found in this file** – what the app can do by itself with a file, found from its signal names (command and
   response, objects on a map, truth vs navigation, modes, sensors in copies), said in one line as it opens.
+- **Always answering** – zoom, the cursor and the report never wait behind an analysis: the heavy ones run in processes
+  of their own, and a request for a view that moved on is dropped, not queued. The app starts empty and offers the last
+  work in one click.
+- **Decoding templates** – a stream's whole set-up kept as a file; the next recording with the same signal names is
+  decoded in one click.
 - **Runs side by side** – different clocks and rates aligned; every shared signal ranked by how much it differs.
 - **What changed?** – the signals that left their usual range, in time order, and which one led which.
 - **Pass / fail you can defend** – limits and requirements (settling, overshoot, rise time, tracking a reference,
@@ -60,7 +65,7 @@ simulation engineers, and it runs entirely on your machine: no account, no cloud
   commanded / measured pair (how far it stays from its command, how its steps settle); a flight log adds its health
   check; your own rules apply to every file they match.
 - **Sweeps** – the parameter sets that hold in every scenario, and a loop that runs your simulation until the best
-  stops changing.
+  stops changing; a folder of runs measured file by file - with the built-in measures or your own Python.
 - **No point left out** – numbers always use all the data; plots are reduced only so that every spike is still drawn.
 - **One file to send** – one click writes a ready report made of parts (the requirements' verdict, commanded vs actual, navigation errors between objects, the scenario and its special moments, and the main differences between files with the central region of the change), or write it like Markdown, with `[[tab.plot]]` for a plot and `{{ max(Roll) }}` for a value of every sample, a live preview beside it; an offline HTML page that opens with how the conclusion was reached, PDF and Word from the same text - or **in LaTeX, as in Overleaf, offline** (a PDF preview from your own TeX, a project for Overleaf); a plot or a tab sent live onto a Confluence page (every sample, one click).
 - **English and Hebrew** (right to left), light and dark themes.
@@ -238,6 +243,9 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **שופטים ריצה:** מגבלות ודרישות (התייצבות, חריגה, זמן עלייה, מעקב אחרי ייחוס, קצב, סדר אירועים), טולרנסים מול ריצת ייחוס ואיכות נתונים – פסיקה אחת לכל קובץ, דוח אימות עם פסק דין לכל דרישה ולכל ריצה, עמודת פסק דין לכל ריצה בתיקיית מונטה־קרלו, ואותן בדיקות גם ב־CI.
 - **מסתכלת בעצמה:** בכל קובץ האפליקציה מחפשת ערכים שאינם מספרים, תנודות וכל זוג של פקודה ומדידה (כמה רחוק מהפקודה, איך המדרגות מתייצבות); ללוג טיסה יש גם בדיקת תקינות; כללים משלכם חלים על כל קובץ שמתאים להם.
 - **בוחרים פרמטרים (Sweeps):** אילו סטים עומדים בכל תרחיש, סט אחד לכמה מערכות, ולולאה שמריצה את הקוד שלכם עד התכנסות.
+- **תמיד מגיבה:** זום, סמן ודוח לא מחכים לאנליזה – הכבדות רצות בתהליכים נפרדים, ובקשה למבט שכבר השתנה מבוטלת ולא נכנסת לתור. האפליקציה עולה ריקה ומציעה את העבודה האחרונה בקליק.
+- **תבניות פענוח:** ההגדרה המלאה של זרם הודעות נשמרת כקובץ; הקלטה הבאה עם אותם שמות סיגנלים מפוענחת בקליק.
+- **תיקייה של ריצות:** כל קובץ נמדד בתורו – במדדים המובנים או בפייתון משלכם – בלי לטעון את כל הריצות.
 - **אף נקודה לא נעלמת:** המספרים תמיד על כל הנתונים, והגרף מוקטן רק כך שכל קפיצה עדיין מצוירת.
 - **מבתים לסיגנלים:** קו תקשורת שהוקלט בית אחר בית, או NMEA גולמי של מקלט: ההודעות נמצאות לבד (כותרת, אורך, סוג, checksum, סיומת), האפליקציה מציעה מבנה – 16 ביט LSB או MSB קודם, עם סימן, 32 ביט, float, double, טקסט – או שמגדירים אותו בארבעה שלבים מודרכים – הבתים כ־hex, מספרים או ASCII, ולחיצה על בית אומרת מה הוא (כותרת, אורך, סוג, ערך), עם נוסחת המרה – כל הודעה נספרת ומוצגת לפי הסדר, והערכים הופכים להקלטה שנשמרת גם ל־CSV. אפשר גם להאזין חי לפורט טורי, UDP או TCP. חלונית *הודעות* אחת מרכזת הכול: זרמי הבתים, סוגי ההודעות של הלוגים (גם MAVLink), הקווים הפעילים וספריית מבנים.
 - **ערוץ תקשורת:** TX ו-RX, בקובץ אחד או בשניים, מוגדרים כערוץ אחד של בקשות ותשובות; כל חריגה נספרת על כל הודעה (checksum שגוי, הודעות שאבדו ונשברו, תשובות חסרות או מאוחרות, דילוג במונה, שקט, התחברות מחדש) – ולכל אחת אם היא של הקו או כנראה של הסניפר; הקלטות דומות מושוות מעצמן, וזו שבולטת מסומנת.

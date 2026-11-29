@@ -8,7 +8,7 @@ import { getPrefValue, offlineForcedByEnv, setPref } from "./prefs";
 const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
   "clickPlacesCursor",
-  "askBeforeClose", "startWith", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
+  "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -26,7 +26,6 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   lineStyle: (v) => v === "solid" || v === "dash" || v === "dot" || v === "dashdot",
   clickPlacesCursor: (v) => typeof v === "boolean",
   askBeforeClose: (v) => typeof v === "boolean",
-  startWith: (v) => v === "empty" || v === "last",
   bandInCard: (v) => typeof v === "boolean",
   sweepLines: (v) => typeof v === "number" && Number.isInteger(v) && v >= 0,
   sweepOver: (v) => v === "density" || v === "sample",

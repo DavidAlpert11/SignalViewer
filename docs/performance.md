@@ -47,3 +47,18 @@ spectrogram, a new signal) now run a few at a time (2–4 by the cores; `SV_HEAV
 | 48 statistics requests at once | 12 GB | 1.6 GB |
 | Everything mixed | 9.2 GB | 4.2 – 4.8 GB |
 | Plot data during the FFT load (median / 95 %) | about 1 s, the server then stopped | 4 / 34 ms |
+
+## Never waiting behind an analysis (1.40)
+
+The Python-heavy analyses (`svcore/offload.py`: a byte stream's messages, a channel's anomalies, decoding by a
+structure, the guided Messages steps) run in worker processes (as many as `SV_HEAVY_JOBS`, default half the cores, 2-4);
+`SV_INPROC=1` keeps them in the server's process. Two 1.2 M-byte TX / RX recordings, six analyses at once, a data
+request (a zoom) every few ms meanwhile:
+
+| | data request, median | p95 | max | the six analyses |
+|---|---|---|---|---|
+| 1.39 (threads in the server) | 21 ms | 105 ms | 256 ms | 7.7 - 11.8 s |
+| 1.40 (worker processes) | 3.5 ms | 10 ms | 60 ms | 4.9 - 7.8 s |
+
+Idle, a data request takes ~6 ms. The page gives up a request made for a view that moved on (`api.ts latest`), and an
+analysis waiting for its turn whose asker left is not started (`app/common.heavy`).

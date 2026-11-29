@@ -13,7 +13,7 @@ import { AREAS, areaDef } from "../areas";
 import { pageOnScreen } from "./rail";
 import { useT } from "../i18n";
 import { BrandMark, Icon } from "../icons";
-import { openPaths, openSession, recentToOpen, refreshRecent, saveSession } from "../files";
+import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, saveSession } from "../files";
 import { copyErrorDetails, reportProblem } from "../errorReport";
 import type { MenuItem, MoreTabs } from "../store";
 import { openMenu } from "./Overlays";
@@ -153,6 +153,7 @@ function RecordingsTools() {
     openMenu(pos, [
       { label: `${t("openFiles")}…`, keys: "Ctrl+O", run: () => useApp.setState({ browserOpen: true }) },
       { label: `${t("openSession")}…`, keys: "Ctrl+Shift+O", run: () => { void openSession(); } },
+      ...(useApp.getState().lastWork ? [{ label: t("lastWorkMenu"), run: () => { void openLastWork(); } }] : []),
       { label: t("recentFiles"), run: () => {}, disabled: !recent.length,
         items: recent.map((x) => ({ label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,
           run: () => { void openPaths([x.path]); }, disabled: !x.exists })) },

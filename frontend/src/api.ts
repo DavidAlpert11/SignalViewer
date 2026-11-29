@@ -304,10 +304,49 @@ export interface Template {
   builtin?: boolean; saved?: number; file?: string; broken?: boolean;
 }
 
+/** 1.40: a decoding template - which signals carry the bytes (by name), how (TX / RX / a direction column), each
+ *  direction's structure and the messages left out; applied to any file with those signal names */
+export interface DecodingTemplate {
+  kind?: "signalviewer-decoding"; version?: 1; name?: string;
+  sources: string[]; carries: "tx" | "rx" | "both" | "pair"; dir?: string | null; txValue?: number | null; rxValue?: number | null;
+  header?: string; checksum?: string; skip?: Record<string, string[]>; structures: Record<string, import("./store").Structure>;
+}
+export interface DecodingItem { key: string; name: string; path: string; file: string; template?: DecodingTemplate; error?: string }
+export interface DecodingMatch { key: string; name: string; run: string; sources: string[]; dir: string | null; template: DecodingTemplate }
+
 /** P3: a request given up on purpose (a newer one replaced it: the plot moved on) - not an error to show. */
 export const isAborted = (e: unknown) => (e as { name?: string } | null)?.name === "AbortError";
 
+/* 1.40 (owner, 2026-11-29: "no requests piling up behind each other"): a request made for a view that moves - a zoom,
+   the cursor, the definition being edited - replaces the one of its slot still on its way: the older one is given up
+   (the browser drops it; the server drops a queued analysis whose asker left, app/common.heavy) and its caller never
+   hears back - the newer answer is the one to show. */
+const slots = new Map<string, AbortController>();
+let nextSlot: string | null = null;
+const NEVER = new Promise<never>(() => {});
+/** `run` makes ONE api call; a newer call in the same slot cancels it (then this promise stays pending, quietly). */
+export function latest<T>(slot: string, run: () => Promise<T>): Promise<T> {
+  nextSlot = slot;
+  let p: Promise<T>;
+  try { p = run(); } finally { nextSlot = null; }
+  return p.catch((e) => (isAborted(e) ? NEVER : Promise.reject(e)));
+}
+
 async function send(url: string, body: unknown, method: string, signal?: AbortSignal): Promise<Response> {
+  const slot = nextSlot;
+  nextSlot = null;
+  let mine: AbortController | null = null;
+  if (slot && !signal) {
+    slots.get(slot)?.abort();
+    mine = new AbortController();
+    slots.set(slot, mine);
+    signal = mine.signal;
+  }
+  try { return await sendNow(url, body, method, signal); }
+  finally { if (mine && slots.get(slot!) === mine) slots.delete(slot!); }
+}
+
+async function sendNow(url: string, body: unknown, method: string, signal?: AbortSignal): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(url, {
@@ -423,6 +462,11 @@ export const api = {
   // MSG3: the structure library and the open files' byte streams (the Messages panel)
   messagesLibrary: () => call<{ folder: string; items: LibraryItem[] }>("/api/messages/library"),
   messagesLibraryGet: (key: string) => call<{ structure: Structure }>("/api/messages/library/get", { key }),
+  /** 1.40: decoding templates - a stream's whole set-up by signal names (<name>.svdecode.json in the library folder) */
+  decodings: () => call<{ folder: string; items: DecodingItem[] }>("/api/messages/decodings"),
+  decodingSave: (template: DecodingTemplate, name: string, overwrite = false) =>
+    call<{ path: string; key: string }>("/api/messages/decodings/save", { template, name, overwrite }),
+  decodingMatch: (runs?: string[]) => call<{ matches: DecodingMatch[] }>("/api/messages/decodings/match", { runs: runs ?? null }),
   messagesLibrarySave: (structure: Structure, name?: string, overwrite = false) =>
     call<{ path: string; key: string }>("/api/messages/library/save", { structure, name, overwrite }),
   messagesLibraryReveal: () => call<{ folder: string }>("/api/messages/library/reveal", {}),

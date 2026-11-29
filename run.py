@@ -217,6 +217,13 @@ def main():
 
     import uvicorn
     from app.main import app
+    # 1.40: the Python-heavy analyses (messages, a channel's anomalies) in worker processes - never in the way of
+    # the requests the screen waits on (svcore/offload.py)
+    import atexit as _atexit
+    from app.common import HEAVY_JOBS
+    from svcore import offload
+    offload.enable(HEAVY_JOBS)
+    _atexit.register(offload.shutdown)
 
     port = args.port or free_port()
     url = f"http://127.0.0.1:{port}"

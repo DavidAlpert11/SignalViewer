@@ -41,6 +41,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.offload import offloaded
 from svcore import bytestream as bs
 
 BIN_TYPES = {"u8": ("u", 1), "i8": ("i", 1), "u16": ("u", 2), "i16": ("i", 2), "u24": ("u", 3), "i24": ("i", 3),
@@ -490,6 +491,7 @@ def stream_of(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional
     return bs.join_stream(signals)
 
 
+@offloaded
 def parse(signals: Sequence[Tuple[np.ndarray, np.ndarray]], proto: Dict, params: Optional[Dict] = None) -> Dict:
     """A byte stream (one signal, columns, or one direction of a signal with a direction column) by a structure."""
     t, raw = stream_of(signals, params)

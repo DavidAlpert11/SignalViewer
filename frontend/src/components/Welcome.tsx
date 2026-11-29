@@ -6,7 +6,7 @@ import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { addDataExts } from "../values";
-import { applyState, openPaths, startRetarget } from "../files";
+import { applyState, openLastWork, openPaths, startRetarget } from "../files";
 import { requestStudy } from "../sweeps/studyOpen";
 import { requestAreaExample } from "../areaExample";
 import { summarizeFolder } from "../folderSummary";
@@ -123,12 +123,6 @@ export default function Welcome() {
   );
   const hasRuns = useApp((s) => s.runs.length > 0);
   const lastWork = useApp((s) => s.lastWork);
-  const openLastWork = async () => {
-    if (!lastWork) return;
-    useApp.setState({ lastWork: null, startOpen: false });
-    try { await applyState(lastWork.state, { announce: true }); }
-    catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
-  };
   const lastNames = lastWork ? lastWork.files.slice(0, 3).join(", ") + (lastWork.files.length > 3 ? ", …" : "") : "";
   return (
     <div className="welcome">
@@ -148,7 +142,7 @@ export default function Welcome() {
           <Icon.Folder /> {t("openFiles")}
         </button>
         {/* 1.40: the app starts empty - the last work is one click away, first */}
-        {lastWork && !hasRuns && (
+        {lastWork && (
           <div className="last-work">
             <h3 className="eyebrow">{t("lastWorkTitle")}</h3>
             <button className="btn outline last-work-open" onClick={openLastWork} title={lastWork.files.join("\n")}>

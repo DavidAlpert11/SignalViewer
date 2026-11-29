@@ -157,6 +157,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     // 26.U7: each file's data quality, checked in the background (a note when there is something to say)
     void checkQuality(res.opened.filter((o) => o?.id).map((o) => o.id as string));
     opened = res.opened.filter((o) => o?.id).map((o) => o.id as string);
+    // 1.40: a file a decoding template fits - said once, Decode in the toast (in the background)
+    void import("./messages").then((m) => m.offerDecodings(opened));
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView);   // in the background
     refreshRecent();
     for (const err of res.errors) {
@@ -413,6 +415,21 @@ export async function applyState(state: any, opts: { announce?: boolean } = {}) 
   } finally {
     useApp.setState({ busy: Math.max(0, useApp.getState().busy - 1) });
   }
+}
+
+/** 1.40: the work of the previous start (kept in memory when the app started empty), opened again. Files open now
+ *  stay open; the tabs on screen are replaced (asked first when there are any). */
+export async function openLastWork() {
+  const st = useApp.getState();
+  const lw = st.lastWork;
+  if (!lw) return;
+  if (st.runs.some((r) => r.format !== "derived")) {
+    const { confirmAsk } = await import("./components/Overlays");
+    if (!await confirmAsk(translate(st.lang, "lastWorkOpen"), translate(st.lang, "lastWorkReplace"), translate(st.lang, "lastWorkOpen"))) return;
+  }
+  useApp.setState({ lastWork: null, startOpen: false });
+  try { await applyState(lw.state, { announce: true }); }
+  catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }
 
 export async function saveSession(): Promise<boolean> {

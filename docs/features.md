@@ -108,8 +108,10 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - *File ▾ → Clear ▸* (Ctrl+K; the ⋯ above the plots: *Clear all plots* of this tab, and *Back* to the previous zoom): this tab's plots
 - The other tabs
 - All tabs (one empty tab)
-- All tabs + notes + derived signals + in-place edits, the files stay open - each undone by the toast's Undo or Ctrl+Z
-- Clear everything (with confirmation): closes all files too — files on disk are never touched
+- All the work (1.40): tabs, notes, conditions, message streams, lanes, the investigation's steps, derived signals and in-place edits; the files stay open - each undone by the toast's Undo or Ctrl+Z
+- Clear everything (with confirmation): closes all files too, and every panel's results about them (1.40) — files on disk are never touched
+- Closing one file takes its byte streams, its lanes and every panel's result about it with it (1.40)
+- The app starts completely empty (1.40); *Continue where you left off* (the start page, *File ▾*, Ctrl+K; Sweeps' start page) opens the last work in one click; a reload of the window keeps the work
 
 ## File formats { #formats }
 
@@ -217,6 +219,7 @@ One kind of recording among the others - with its own ready views, its health ch
 - Right-click: add, new plot, use as X, Create signal ▸ (derivative, integral, other operations… – Create signals opens with the signal chosen)
 - **Messages in a byte stream** (MSG1): a signal of bytes (or byte columns, one message per row) in the Messages panel, or right-click it ▸ *Decode as messages…* - the header, length, type and checksum found by themselves, broken messages resynced; a tab with the message type, length, interval and checksum good / bad; a stream recorded both ways is split by its direction column (TX / RX); the report part `[[messages]]` ([Reports](reports.md#messages-in-a-byte-stream))
 - **The Messages panel** (MSG3): one place for messages - the open files' byte streams with their messages at a glance (count, header, checksum, types and rates; each opens into its definition, structure and actions), the message types of logs and recordings (MAVLink `.tlog`, `.bin`, `.ulg`, link recordings: fields, count, rate; a click plots them), the links running now, and the structure library (NMEA built in, your `.svmsg.json`, the readers folder's ICD layouts) - also offered in *Live ▾ → Listen to a link* ([Messages](messages.md))
+- **Decoding templates** (1.40): a stream's whole set-up (signals by name, TX / RX or a direction column, structures, messages left out) saved as `<name>.svdecode.json`; a file with the same signal names is offered it as it opens and on the Messages page - one click decodes it ([Messages](messages.md))
 - **From raw bytes to variables, in four steps** (1.33, [Messages](messages.md#from-the-raw-signal-to-the-variables-four-steps)): a stream opened in the Messages panel shows 1 what it carries (TX, RX, both with a direction signal, a TX and an RX signal), 2 the byte patterns that repeat (header, a message's start, footer - a click uses one) and the first messages byte by byte, each byte coloured by its role - a click on a byte says what it is (the header ends here, the length / type byte, the footer, a value of 8 / 16 / 32 bits, signed, LSB or MSB first, float), 3 each message's values in the first messages as the template changes, 4 the recording - made, saved as CSV / Parquet / MAT / HDF5, plotted, in the report; the whole stream counted by the template
 - **A communication channel** (CH, [Messages](messages.md#a-communication-channel-patterns-anomalies-similar-files)): every stream's anomaly count in the Messages list at once; TX and RX made one channel of requests and replies in one click - offered by their names, or because one answers the other, in one file or two, even with the two loggers' clocks apart (*Move <file> by … s*); *The channel* counts every anomaly by kind on every message - bad checksum, broken frame, wrong length, unknown type, counter skip, silence, no reply, sent again, late reply, reconnect, handshake differs - and says whose each most likely is (the link's, likely the sniffer's, no effect seen), on a time strip (a click goes there), in a list and as an *Anomalies* plot; what repeats beyond the content in one line; the same channel in the other open files compared by itself (a strip and bars per file, what stands out, what changed in the patterns); the same in `[[messages]]`
 - **A stream added or taken away**: *Add a stream* defines any signal of the open files (another TX, another link); each stream's ⋯ - *Start over*, *Forget the definition*, *Remove from the list* (asked first, one Undo). In the structure form each field is one row with its own ✕ (Undo in the notice) and its conversion folded under it; a whole message is removed only from its own button, after a question
@@ -400,6 +403,8 @@ One kind of recording among the others - with its own ready views, its health ch
 - A plain XYZ plot (any three signals, no earth) can be placed on the map
 
 ### Python operations
+
+- A folder summary's measure can be one of your operations (1.40): its number, or a statistic of the signal it returns, file by file - the runs are never all loaded ([command line](command-line.md))
 
 - *Create signals ▸ Python*: your own operations as Python files in your operations folder (`~/.signalviewer/operations`, or one you choose): every function marked `@operation(name=…, inputs=…, params={…})` is listed with its description and parameters; it gets the time and the signal(s) as numpy arrays (several inputs aligned onto the first one's time) and returns the new values, or new times and values
 - Make an example writes a file with three operations to start from; *Reload* after editing; files that do not load are listed with the line
@@ -725,6 +730,8 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 - `info`, `export` (.csv / .mat), `report` (one per file from a template), `check` (limits as pass / fail: whole run, time window or a state's stretches; the limits saved in a template; exit code 0 / 1 / 2; JUnit XML), `compare` (each run against a golden run, tolerances per signal, a share of samples allowed outside, alignment by cross-correlation, JUnit XML), `sweep` (a run envelope's results table: how many parameter sets hold in every scenario, the best of them; a study saved by the app; exit code 0 / 1 / 2), `validate` (the numerical validation), `readers`, `templates`
 
 ## Everything else { #general }
+
+- **Always answering (1.40):** the heavy analyses (a byte stream's messages, a channel's anomalies, decoding) run in worker processes, so zoom, the cursor, the report and the file list never wait behind them; a request for a view that moved on is given up and an analysis whose asker left is not started (no queue of stale requests)
 
 ### General
 

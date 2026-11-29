@@ -81,6 +81,16 @@ def run(op_id: str, signals: List[Tuple[np.ndarray, np.ndarray]], args: Dict[str
     return res[1], res[2]
 
 
+def measure(op_id: str, signals: List[Tuple[np.ndarray, np.ndarray]], args: Dict[str, Any], op: str,
+            at: Optional[float]) -> Optional[float]:
+    """1.40: a folder summary's Python measure, in the operations worker (svcore/summary.measure_run's `pyop`)."""
+    sig = [(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)) for t, y in signals]
+    res = _call(("measure", op_id, sig, args, op, at), TIMEOUT)
+    if res[0] == "err":
+        raise OpError(res[1])
+    return res[1]
+
+
 EXAMPLE = '''"""Your own Signal Viewer operations (Create signals > Python).
 
 Every function marked with @operation is listed in the app. It gets the time t and the signal(s)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
-import { api, type AnomalyKind, type ChannelCompare as Cmp, type ChannelSide, type RunInfo } from "../api";
+import { api, type AnomalyKind, type ChannelCompare as Cmp, type ChannelSide, type RunInfo, latest } from "../api";
 
 /* CH4 / CH10 (owner, 2026-11-27: "a comparison with other similar files - whether there are anomalies between them -
    with graphical indications, and on the whole automatically"): the same channel in every other open file with the
@@ -36,7 +36,7 @@ export default function ChannelCompare({ sides, home, reread, kindKey }: {
   const go = () => {
     if (!self) return;
     setBusy(true);
-    api.messagesChannelCompare([{ name: self.name, sides }, ...similar.map((x) => ({ name: x.run.name, sides: x.sides }))])
+    latest("ch-compare", () => api.messagesChannelCompare([{ name: self.name, sides }, ...similar.map((x) => ({ name: x.run.name, sides: x.sides }))]))
       .then((r) => setRes({ key, r })).catch(() => setRes(null)).finally(() => setBusy(false));
   };
   useEffect(() => {

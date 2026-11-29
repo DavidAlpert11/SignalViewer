@@ -133,8 +133,9 @@ def start_job(req: JobRequest):
 
         def work(job):
             from app.checks import verdict_columns     # CC13: each run's requirements, a column each
+            from app import pyops                      # 1.40: Python measures run in the operations worker
             cols, rows, skipped = summary.summarize_files(files, measures, pattern, open_one,
-                                                          job.report, job.cancelled, more=verdict_columns)
+                                                          job.report, job.cancelled, more=verdict_columns, pyop=pyops.measure)
             if job.cancelled():
                 raise JobCancelled()
             return {"columns": cols, "rows": rows, "skipped": skipped}

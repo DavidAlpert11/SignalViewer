@@ -1,7 +1,7 @@
 import { countRender } from "../perf";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { api } from "../api";
+import { api, latest } from "../api";
 import { actions, activeTab, onTimeAxis, signalName, tabBandLanes, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { inkOn, labelsOf, labelText, stateColor } from "../values";
@@ -80,7 +80,7 @@ export default function TabBand() {
     let gone = false;
     const h = window.setTimeout(async () => {
       try {
-        const r = await api.states(lanes, view[0], view[1], Math.max(200, Math.round(box?.width ?? 800)));
+        const r = await latest(`band:${first?.id ?? ""}`, () => api.states(lanes, view[0], view[1], Math.max(200, Math.round(box?.width ?? 800))));
         if (!gone) setMarks(r.states);
       } catch { /* the plots still work without it */ }
     }, 80);

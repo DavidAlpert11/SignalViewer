@@ -669,7 +669,10 @@ let savePending = false;
 let lastSaved = "";
 let saveTimer = 0;
 useSweeps.subscribe((st, prev) => {
-  if (!restored || (st.studies === prev.studies && st.active === prev.active)) return;
+  if (st.studies === prev.studies && st.active === prev.active) return;
+  // 1.40: the area starts empty - a study opened by other means is this start's work, and the last one gives way
+  if (!restored && !restoreStarted && st.studies.length) restored = true;
+  if (!restored) return;
   window.clearTimeout(saveTimer);
   savePending = true;
   saveTimer = window.setTimeout(() => {
@@ -682,6 +685,17 @@ useSweeps.subscribe((st, prev) => {
     sweepApi.autosaveSave(doc).catch(() => { lastSaved = ""; }).finally(() => { savePending = false; });
   }, 800);
 });
+
+/** 1.40 (owner, 2026-11-29: "a completely empty start, with a way to load the last work"): the studies of the last
+ *  run, by name, without opening them - the area's start page offers them. A reload of the window (this tab already
+ *  started the app) opens them again by itself, as before. */
+export async function lastStudies(): Promise<string[]> {
+  if (restoreStarted || restored) return [];
+  try {
+    const { state } = await sweepApi.autosave();
+    return ((state as AutosaveDoc | null)?.studies ?? []).map((s) => s.path.split(/[\\/]/).pop() || s.path);
+  } catch { return []; }
+}
 
 /* W11: what the e2e tests wait on instead of a sleep - an answer asked for (the 200 ms debounce
    before evaluate, when `evaluating` is still false) or on its way, and the autosave written. */

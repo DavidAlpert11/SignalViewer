@@ -99,41 +99,64 @@ def params_from_name(pattern: str, path: str) -> Dict[str, object]:
     return out
 
 
+PyMeasure = Callable[[str, List[Tuple[np.ndarray, np.ndarray]], Dict, str, Optional[float]], Optional[float]]
+
+
 def measure_run(read: Callable[[str], Optional[Tuple[np.ndarray, np.ndarray]]], measures: Sequence[dict],
-                where: Callable[[str], Optional[List[Tuple[float, float]]]] = lambda _w: None) -> Dict[str, object]:
+                where: Callable[[str], Optional[List[Tuple[float, float]]]] = lambda _w: None,
+                pyop: Optional[PyMeasure] = None) -> Dict[str, object]:
     """{measure name: value | None} for one run. read(signal name) -> (t, y) or None (not in this file);
-    where(condition) -> its stretches in this run (None: the condition cannot be read here)."""
+    where(condition) -> its stretches in this run (None: the condition cannot be read here). A measure with
+    "python": "<file.py:function>" (1.40) gives its signals - "signals": [...] or "signal" - to that operation of the
+    user's operations folder: pyop(id, signals, params, op, t) -> the number it returns, or op of the signal it returns."""
     out: Dict[str, object] = {}
     for m in measures:
-        name = str(m.get("name") or f"{m.get('op')} {m.get('signal')}")
-        got = read(str(m.get("signal") or ""))
-        if got is None:
+        py = str(m.get("python") or "").strip()
+        names = [str(x) for x in m.get("signals") or []] or [str(m.get("signal") or "")]
+        name = str(m.get("name") or (f"{py} {', '.join(names)}" if py else f"{m.get('op')} {m.get('signal')}"))
+        gots = [read(n) for n in names]
+        if any(g is None for g in gots):
             out[name] = None
             continue
-        t, y = np.asarray(got[0], dtype=np.float64), np.asarray(got[1], dtype=np.float64)
+        sigs = [(np.asarray(g[0], dtype=np.float64), np.asarray(g[1], dtype=np.float64)) for g in gots if g is not None]
         cond = str(m.get("where") or "").strip()
         if cond:
             iv = where(cond)
             if not iv:
                 out[name] = None
                 continue
-            keep = np.zeros(len(t), bool)
-            for a, b in iv:
-                keep |= (t >= a) & (t <= b)
-            t, y = t[keep], y[keep]
+            kept = []
+            for t, y in sigs:
+                keep = np.zeros(len(t), bool)
+                for a, b in iv:
+                    keep |= (t >= a) & (t <= b)
+                kept.append((t[keep], y[keep]))
+            sigs = kept
+        if py:
+            if pyop is None:
+                raise SummaryError(f"{name}: a Python measure needs the operations folder (the app, or the command line).")
+            out[name] = pyop(py, sigs, dict(m.get("params") or {}), str(m.get("op") or "value"), m.get("t"))
+            continue
+        t, y = sigs[0]
         out[name] = take(t, y, str(m.get("op") or "max"), m.get("t"))
     return out
 
 
 def check(measures: Sequence[dict]) -> None:
     for m in measures:
+        if str(m.get("python") or "").strip():                 # 1.40: the user's own operation
+            if str(m.get("op") or "value") not in OPS + ("value",):
+                raise SummaryError(f"Unknown measure '{m.get('op')}' - use value, or one of {', '.join(OPS)}.")
+            if not (str(m.get("signal") or "").strip() or m.get("signals")):
+                raise SummaryError("Each measure needs a signal (or \"signals\": [...]).")
+            continue
         if str(m.get("op")) not in OPS:
             raise SummaryError(f"Unknown measure '{m.get('op')}' - use one of {', '.join(OPS)}.")
         if not str(m.get("signal") or "").strip():
             raise SummaryError("Each measure needs a signal.")
 
 
-def summarize_run(st, rid: str, measures: Sequence[dict], pattern: str) -> dict:
+def summarize_run(st, rid: str, measures: Sequence[dict], pattern: str, pyop: Optional[PyMeasure] = None) -> dict:
     """One open run's measures and name parameters (the app's Store or a script's) - also `cli.py summarize`, one file at a time."""
     from svcore.naming import resolve_signal_name
     lr = st.get(rid)
@@ -149,7 +172,7 @@ def summarize_run(st, rid: str, measures: Sequence[dict], pattern: str) -> dict:
         got = st.evaluate_condition(text, run_ids=[rid]).get(rid) or {}
         return [tuple(iv) for iv in got.get("intervals") or []] or None
     return {"params": params_from_name(pattern, lr.run.file_path),
-            "values": measure_run(read, measures, where)}
+            "values": measure_run(read, measures, where, pyop)}
 
 
 DATA_EXTS = (".csv", ".txt", ".tsv", ".mat", ".parquet", ".pq", ".h5", ".hdf5", ".bin", ".tlog", ".ulg", ".mcap")
@@ -195,7 +218,8 @@ def folder_files(paths: Sequence[str]) -> List[str]:
 
 def summarize_files(paths: Sequence[str], measures: Sequence[dict], pattern: str, open_file,
                     progress=lambda _f, _name: None, cancelled=lambda: False,
-                    more: Optional[Callable[[object, str, str], Dict[str, Optional[float]]]] = None) -> Tuple[List[str], List[list], List[str]]:
+                    more: Optional[Callable[[object, str, str], Dict[str, Optional[float]]]] = None,
+                    pyop: Optional[PyMeasure] = None) -> Tuple[List[str], List[list], List[str]]:
     """M2: (columns, rows, skipped) for recordings that are NOT open - one at a time: open_file(path) -> (store,
     run id) reads it into a store of its own, it is measured and closed, so memory stays one file's (measured
     flat over 50 files of 2 M rows: tools/measure_summary_memory.py). A file that cannot be read is named in
@@ -213,8 +237,11 @@ def summarize_files(paths: Sequence[str], measures: Sequence[dict], pattern: str
             skipped.append(f"{os.path.basename(path)}: {e}")
             continue
         try:
-            r = summarize_run(st, rid, measures, pattern)
+            r = summarize_run(st, rid, measures, pattern, pyop)
             extra = more(st, rid, path) if more else {}
+        except Exception as e:                        # noqa: BLE001 - 1.40: a Python measure that fails on this file
+            skipped.append(f"{os.path.basename(path)}: {e}")
+            continue
         finally:
             st.remove(rid)
         got.append({"recording": os.path.abspath(path), **r["params"], **r["values"], **extra})

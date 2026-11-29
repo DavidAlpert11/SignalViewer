@@ -88,14 +88,24 @@ export async function clearWork() {
   for (const s of derived) await api.deleteDerived(s.name).catch(() => {});
   let previous: Awaited<ReturnType<typeof api.setTransformSpecs>>["previous"] = {};
   if (edited.length) previous = (await api.setTransformSpecs(Object.fromEntries(edited.map((id) => [id, null])))).previous;
-  st.commit((ws) => { const t = freshTab(); ws.tabs = [t]; ws.activeTab = t.id; ws.notes = []; return ws; });
+  // 1.40 (decided with the owner's "decide it yourself", 2026-11-29): the work made on the data is all of it - the
+  // tabs and notes, the conditions, the message streams' definitions, the lanes on every plot, the investigation's
+  // steps; the files (and recordings already made from messages) stay open. One Undo puts it all back.
+  const journal = st.journal;
+  st.commit((ws) => {
+    const t = freshTab(); ws.tabs = [t]; ws.activeTab = t.id; ws.notes = [];
+    ws.conditions = []; ws.messageStreams = []; ws.globalStates = []; delete ws.overviewRows;
+    return ws;
+  });
   forgetViews();
+  useApp.setState({ journal: [], condResults: {}, stripSel: null, whatChanged: null, wcEarlier: [], changeMarks: null, condFocus: null });
   useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
   tabsClearedToast(translate(st.lang, "clearWorkDone", { d: items.length, e: edited.length }), refs, async () => {
     if (items.length) await api.restoreDerived(items);
     if (edited.length) await api.setTransformSpecs(previous);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().commit(() => structuredClone(wsBefore));
+    useApp.setState({ journal });
   });
 }
 

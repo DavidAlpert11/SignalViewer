@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
-import { api, type AnomalyKind, type LibraryItem, type StreamLink, type StreamRow } from "../api";
-import { forgetStream, isMessageLog, keepChannels, messageTypes } from "../messages";
+import { api, type AnomalyKind, type DecodingItem, type DecodingMatch, type LibraryItem, type StreamLink, type StreamRow, latest } from "../api";
+import { applyDecoding, canTemplate, forgetStream, isMessageLog, keepChannels, messageTypes, saveDecodingTemplate } from "../messages";
 import { Icon } from "../icons";
 import { confirmAsk, openMenu } from "./Overlays";
 import StreamEditor from "./StreamEditor";
@@ -46,10 +46,22 @@ export default function MessagesPanel() {
     let live = true;
     if (!scan.length) { setRows([]); return; }
     setRows((r) => r ?? null);
-    api.messagesStreams(defs ?? [], scan.map((r) => r.id)).then((r) => { if (live) { setRows(r.streams); setLinks(r.links ?? []); } }).catch(() => { if (live) setRows([]); });
+    latest("msg-streams", () => api.messagesStreams(defs ?? [], scan.map((r) => r.id))).then((r) => { if (live) { setRows(r.streams); setLinks(r.links ?? []); } }).catch(() => { if (live) setRows([]); });
     return () => { live = false; };
   }, [seen]);                                  // eslint-disable-line react-hooks/exhaustive-deps
-  const loadLib = () => { api.messagesLibrary().then(setLib).catch(() => {}); };
+  const [decs, setDecs] = useState<DecodingItem[]>([]);
+  const loadLib = () => { api.messagesLibrary().then(setLib).catch(() => {}); api.decodings().then((r) => setDecs(r.items)).catch(() => {}); };
+  // 1.40: the decoding templates that fit an open file - offered like a channel, one click decodes the file
+  const [fits, setFits] = useState<DecodingMatch[]>([]);
+  const runIds = files.map((r) => r.id).join(",");
+  useEffect(() => {
+    let live = true;
+    const ask = () => { api.decodingMatch(files.map((r) => r.id)).then((r) => { if (live) setFits(r.matches); }).catch(() => { if (live) setFits([]); }); };
+    ask();
+    const both = () => { ask(); loadLib(); };
+    window.addEventListener("sv-decodings", both);
+    return () => { live = false; window.removeEventListener("sv-decodings", both); };
+  }, [runIds]);                                // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(loadLib, []);
   // a signal's right-click: its editor open, at the top of the view
   useEffect(() => {
@@ -102,8 +114,10 @@ export default function MessagesPanel() {
     const isDef = defined.has(key), isFound = found.has(key);
     const made = (defs ?? []).find((d) => d.sources.join(",") === key)?.made ?? [];
     const restart = () => { setGen((g) => ({ ...g, [key]: (g[key] ?? 0) + 1 })); };
+    const kept = (defs ?? []).find((d) => d.sources.join(",") === key);
     openMenu(e, [
       { label: t(open.includes(key) ? "msgpFold" : "msgpOpen"), run: () => toggle(key) },
+      { label: `${t("dtSaveMenu")}…`, disabled: !canTemplate(kept), run: () => { if (canTemplate(kept)) void saveDecodingTemplate(kept); } },
       { label: t("msgpStartOver"), disabled: !open.includes(key) && !isDef, run: async () => {
         if (isDef && !await confirmAsk(t("msgpStartOver"), t("msgpStartOverAsk", { name: title }) + (made.length ? " " + t("msgpMadeStays") : ""), t("msgpStartOver"), true)) return;
         forgetStream(ids); restart(); setOpen((o) => (o.includes(key) ? o : [...o, key]));
@@ -178,6 +192,11 @@ export default function MessagesPanel() {
       {rows === null && !groups.length && <p className="hint">{t("msgpLooking")}</p>}
       {rows !== null && !groups.length && <p className="hint msgp-none">{t("msgpNoStreams")}</p>}
       {!page && addForm}
+      {fits.filter((m) => !defined.has(m.sources.join(","))).map((m) => (
+        <div key={`${m.key}|${m.run}`} className="card info ch-offer dt-offer" data-template={m.name} data-run={m.run}>
+          <span>{t("dtOffer", { file: fileName(m.sources[0]), name: m.name })}</span>
+          <button className="btn primary sm dt-decode" onClick={() => { void applyDecoding(m); }}>{t("dtDecode")}</button>
+        </div>))}
       {offers.map((ls) => { const l = ls[0]; return (
         <div key={l.tx} className="card info ch-offer" data-tx={l.tx} data-rx={l.rx} data-files={ls.length}>
           <span>{ls.length > 1 ? t("chOfferMany", { tx: bare(l.tx), rx: bare(l.rx), n: ls.length, files: ls.map((x) => fileName(x.tx)).join(", ") })
@@ -246,6 +265,16 @@ export default function MessagesPanel() {
           </li>
         ))}
       </ul>
+      {decs.length > 0 && <>
+        <h4 className="alist-head dt-head">{t("dtLib")}</h4>
+        <ul className="msgp-lib-list dt-list">
+          {decs.map((d) => (
+            <li key={d.key} title={d.path}>
+              <span className="msgp-name" dir="ltr">{d.name}</span>
+              {d.error ? <span className="msgp-bad">⚠ {d.error}</span>
+                : <span className="msgp-file" dir="ltr">{(d.template?.sources ?? []).join(" + ")}</span>}
+            </li>))}
+        </ul></>}
       {lib && <p className="hint msgp-folder"><bdi dir="ltr">{lib.folder}</bdi>{" "}
         <button className="linklike" onClick={() => api.messagesLibraryReveal().catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }))}>{t("msgpOpenFolder")}</button></p>}
     </section>

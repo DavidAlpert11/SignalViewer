@@ -1,5 +1,5 @@
 """1.40 (owner, 2026-11-29): the app starts empty - reopening every file of the last work made the start slow - and
-the start page offers the last work in one click; Settings can open it by itself again. A reload of the window
+the start page, File ▾ and Ctrl+K offer the last work in one click. A reload of the window
 (its files still open) keeps the work as it was (test_features: test_N05_autosave_restore).
 
     python -m pytest tests/e2e/test_start_empty.py -q
@@ -10,7 +10,7 @@ import urllib.request
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from test_features import S, autosaved, chips, env, open_files, pg, sig, until  # noqa: E402,F401
+from test_features import S, autosaved, chips, env, file_menu, open_files, pg, sig  # noqa: E402,F401
 
 
 def _new_start(pg):
@@ -38,12 +38,31 @@ def test_starts_empty_and_offers_the_last_work(pg):
     assert chips(pg) == ["Speed"] and S(pg, "s.lastWork") is None
 
 
-def test_settings_can_open_the_last_work_by_itself(pg):
-    pg.evaluate("window.__sv.setState({ startWith: 'last' })")
-    until(pg, "async () => (await (await fetch('/api/settings')).json()).settings.startWith === 'last'")
+def test_the_last_work_from_the_file_menu_beside_open_files(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     autosaved(pg)
     _new_start(pg)
-    pg.wait_for_selector(".plot .chip")
-    assert chips(pg) == ["Speed"] and pg.locator(".last-work").count() == 0
+    pg.locator(".last-work").wait_for()
+    open_files(pg, "run_b.csv")                   # this start's work: the last one is still offered, not written over
+    file_menu(pg, "Open the last work")
+    pg.click(".dialog-foot .btn.primary")        # it replaces the tabs on screen (asked)
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.some(s => s.sig.endsWith('/Speed'))")
+    assert S(pg, "s.lastWork") is None and S(pg, "s.runs.filter(r => r.format !== 'derived').length") == 2
+
+
+def test_sweeps_start_empty_and_offer_the_last_studies(pg):
+    from test_sweeps_flow import _fresh, _saved, _to_sweeps
+    _fresh(pg)
+    _saved(pg)
+    # a new start of the app: another page with its own session storage (the app gets a new address each start)
+    page = pg.context.browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US").new_page()
+    page.goto(pg.env["url"])
+    page.wait_for_selector(".app")
+    _to_sweeps(page)
+    offer = page.locator(".sw-last-work .last-work-open")
+    offer.wait_for()
+    assert page.locator(".sw-steps").count() == 0
+    offer.click()
+    page.wait_for_selector(".sw-steps")
+    page.context.close()

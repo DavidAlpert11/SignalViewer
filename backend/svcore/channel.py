@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.offload import offloaded
 from svcore.bytestream import _payload, exchange
 
 KINDS = ("checksum", "broken", "length", "unknown", "counter", "gap", "unanswered", "retry", "late", "reconnect", "handshake")
@@ -322,6 +323,7 @@ def _id_columns(r: Dict, typ: int) -> List[Tuple[int, np.ndarray, bool]]:
     return out
 
 
+@offloaded
 def clock_offset(ra: Dict, rb: Dict) -> Optional[Dict]:
     """CH9 (owner, 2026-11-27: "TX from one file, RX from another"): two loggers' clocks apart. A request type of A and
     a reply type of B carrying the same id byte: every pair of the same id gives a delay (reply - request); when most
@@ -364,6 +366,7 @@ def clock_offset(ra: Dict, rb: Dict) -> Optional[Dict]:
     return {"shift": fastest - 0.001, "pairs": n, "of": of, "request": x, "reply": y}
 
 
+@offloaded
 def anomalies(sides: Sequence[Tuple[str, Dict]], known: Optional[Dict[str, Sequence[int]]] = None,
               timeout: float = 0.5) -> Dict:
     """The anomalies of a channel: one or two directions [(name, decode result)] - two are paired with

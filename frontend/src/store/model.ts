@@ -271,4 +271,7 @@ export function initialWorkspace(): Workspace {
 /** M1: one number per run (svcore/summary.py): `op` of `signal` (by name, in every file), only where `where` holds. */
 export type MeasureOp = "max" | "min" | "mean" | "rms" | "std" | "range" | "first" | "final" | "at" | "argmax" | "argmin" | "overshoot" | "settle";
 export const MEASURE_OPS: MeasureOp[] = ["max", "min", "mean", "rms", "std", "range", "first", "final", "at", "argmax", "argmin", "overshoot", "settle"];
-export interface Measure { id: string; name: string; signal: string; op: MeasureOp; where?: string; t?: number }
+export interface Measure { id: string; name: string; signal: string; op: MeasureOp; where?: string; t?: number;
+  /** 1.40: the user's own Python operation ("file.py:function" in the operations folder) - its number, or `op` of the
+   *  signal it returns; `signals` for an operation of several inputs; `params` its parameters (measures.json) */
+  python?: string; signals?: string[]; params?: Record<string, number | string | boolean> }

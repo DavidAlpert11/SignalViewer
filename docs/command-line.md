@@ -35,6 +35,23 @@ final, at (with `"t"`), argmax, argmin, overshoot, settle). The files are read o
 file. A file that cannot be read is named on stderr and left out. A recording with a checks file (`<name>.checks.json`,
 or `checks.json` in its folder) gets its verdict too: a column per requirement (1 met, 0 not) and `requirements met`.
 
+### Your own Python as a measure (1.40)
+
+A measure can be an operation of your operations folder (*Create signals ▸ Python*, `~/.signalviewer/operations`):
+
+```json
+{"measures": [
+  {"name": "peak to peak", "signal": "ATT.Roll", "python": "mine.py:p2p"},
+  {"name": "max filtered", "signal": "ATT.Roll", "python": "mine.py:lowpass", "op": "max", "params": {"hz": 5}},
+  {"name": "worst gap", "signals": ["ATT.Roll", "ATT.DesRoll"], "python": "mine.py:gap"}
+]}
+```
+
+The operation gets the time and the signal(s) (several inputs aligned onto the first one's time) and returns one
+number - the measure - or a signal, of which `op` (max, rms, final...) is taken. `where` limits it to a condition, as
+for the built-in measures. The files are read one at a time and the code runs in its own process; a file it fails on is
+named on stderr (in the app: in the table's notes) and the rest go on.
+
 ## Reports
 
 ```bash

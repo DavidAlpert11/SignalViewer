@@ -295,3 +295,56 @@ def test_the_checksum_found_for_frames_at_once_is_the_one_checked_frame_by_frame
         got = bs._find_checksum(raw, frames, {})
         assert got is not None and got[0] == scheme and got[1] == 2
         assert got[2] == pytest.approx(np.mean([bs.checksum_ok(raw[p:p + L], scheme, 2) for p, L in frames[::1]]))
+
+
+def _walk_reference(b, P, rule, h, check, maxlen):
+    """_walk as it was before 1.40 (one header at a time) - what the quicker one must give, frame for frame."""
+    n = len(b)
+    raw = b.tobytes()
+    frames, resyncs, outside = [], [], 0
+    j, i = 0, 0
+    while True:
+        while j < len(P) and P[j] < i:
+            j += 1
+        if j >= len(P):
+            outside += n - i
+            break
+        p = int(P[j])
+        outside += p - i
+        L = bs._len_at(b, p, rule)
+        end = p + L
+        if 3 <= L <= maxlen and end <= n:
+            on_header = end == n or (end + 1 < n and b[end] == h[0] and b[end + 1] == h[1]) or end + 1 == n
+            ok = bs.checksum_ok(raw[p:end], check[0], check[1]) if check else None
+            if on_header or ok:
+                frames.append((p, L, ok))
+                i = end
+                continue
+        resyncs.append(p)
+        i = p + 1
+        outside += 1
+    return frames, resyncs, outside
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_the_quicker_walk_gives_the_same_frames(seed):
+    rng = np.random.default_rng(seed)
+    out = bytearray()
+    for _ in range(3000):
+        typ = int(rng.integers(0, 3))
+        body = bytes(rng.integers(0, 256, 2 + typ * 3, dtype=np.uint8))
+        fr = b"\xaa\x55" + bytes([len(body), typ]) + body
+        fr += bytes([sum(fr[2:]) & 0xFF])
+        if rng.random() < 0.03:                         # a broken frame, junk, a lost byte
+            fr = fr[:int(rng.integers(1, len(fr)))]
+        if rng.random() < 0.02:
+            fr += bytes(rng.integers(0, 256, 3, dtype=np.uint8))
+        out += fr
+    b = np.frombuffer(bytes(out), dtype=np.uint8)
+    P = bs._starts(b, (0xAA, 0x55))
+    rules = [{"how": "length", "off": 2, "add": 5}, {"how": "fixed", "len": 9},
+             {"how": "type", "off": 3, "lens": {0: 7, 1: 10, 2: 13}}]
+    for rule in rules:
+        for check in (None, ("sum8", 2)):
+            for maxlen in (8, 1024):
+                assert bs._walk(b, P, rule, (0xAA, 0x55), check, maxlen) == _walk_reference(b, P, rule, (0xAA, 0x55), check, maxlen)

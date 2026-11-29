@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type SpecData } from "../api";
+import { api, type SpecData, latest } from "../api";
 import { actions, rangeKey, shownSpan, useApp, type Plot, type Tab } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { PLOT_THEME, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
@@ -67,8 +67,8 @@ export default function SpecChart({ tab, plot, index, onLoading }: Props) {
     const h = window.setTimeout(async () => {
       onLoading(true);
       try {
-        const r = await api.spectrogram(ps.sig, range ? range[0] - tOff : null, range ? range[1] - tOff : null, nfft,
-          Math.round(plotW), Math.round(plotH), plot.specFmax ?? null);
+        const r = await latest(`spec:${plot.id}`, () => api.spectrogram(ps.sig, range ? range[0] - tOff : null, range ? range[1] - tOff : null, nfft,
+          Math.round(plotW), Math.round(plotH), plot.specFmax ?? null));
         if (!cancelled) { setData(r); setErr(""); }
       } catch (e) {
         if (!cancelled) { setData(null); setErr(String((e as Error).message)); }

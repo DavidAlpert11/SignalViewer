@@ -1,7 +1,7 @@
 import { runsDataKey } from "../values";
 import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
-import { api, type FilterSetup, type SpectrumGrid } from "../api";
+import { api, type FilterSetup, type SpectrumGrid, latest } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { actions, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
@@ -37,7 +37,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
     const h = window.setTimeout(async () => {
       onLoading(true);
       try {
-        const r = (await api.fft(ids, plot.fftWindow ?? "hanning", region?.[0] ?? null, region?.[1] ?? null, 4000, plot.fftMethod ?? "fft")).filter((s) => !s.missing && s.n > 0);
+        const r = (await latest(`fft:${plot.id}`, () => api.fft(ids, plot.fftWindow ?? "hanning", region?.[0] ?? null, region?.[1] ?? null, 4000, plot.fftMethod ?? "fft"))).filter((s) => !s.missing && s.n > 0);
         if (!cancelled) { setData(r); onPeaks(Object.fromEntries(r.map((s) => [s.id, s.peak]))); }
       } catch (e) {
         if (!cancelled) useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
@@ -52,7 +52,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
   useEffect(() => {
     if (!ord?.sig) { setOrderHz(null); return; }
     let off = false;
-    api.stats([ord.sig], region?.[0] ?? null, region?.[1] ?? null).then((r) => {
+    latest(`fftord:${plot.id}`, () => api.stats([ord.sig], region?.[0] ?? null, region?.[1] ?? null)).then((r) => {
       const m = r.stats[ord.sig]?.mean;
       if (!off) setOrderHz(typeof m === "number" && Number.isFinite(m) && m > 0 ? (ord.unit === "rpm" ? m / 60 : m) : null);
     }).catch(() => { if (!off) setOrderHz(null); });

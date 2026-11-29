@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { pickPath, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
-import { api, type LibraryItem, type MessagesInspect } from "../api";
+import { api, type LibraryItem, type MessagesInspect, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
 import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor from "./StructureEditor";
@@ -91,7 +91,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
     const id = window.setTimeout(async () => {
       setLooking(true);
       try {
-        const r = withFieldNames(await api.messagesInspect(stream.sources, stream.params, structure ?? null, 12));
+        const r = withFieldNames(await latest(`inspect:${stream.sources.join(",")}`, () => api.messagesInspect(stream.sources, stream.params, structure ?? null, 12)));
         if (!live) return;
         setInfo(r);
         if (!structure && r.suggested && r.structure) setStructure(r.structure);

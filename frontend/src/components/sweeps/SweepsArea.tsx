@@ -30,7 +30,7 @@ import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
 import { sweepApi } from "../../sweeps/api";
-import { drawOf, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
+import { drawOf, lastStudies, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
 import { notify, notifyError, say } from "../../sweeps/notify";
 import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showMask, shownAxes } from "../../sweeps/view";
 import { hasFilter } from "../../sweeps/filters";
@@ -117,16 +117,23 @@ registerArea("sweeps", {
   },
 });
 
+/** The studies open when the app last ran, opened again (the start page's offer, or a reload of the window). */
+function reopenLastStudies() {
+  const lang = useApp.getState().lang;
+  void useSweeps.getState().reopenLast().then((failed) => {
+    for (const f of failed) notify(f.why === "damaged" ? translate(lang, "swAutosaveDamaged", { path: f.name })
+      : translate(lang, "swReopenFailed", { name: f.name, why: f.why }), "error", 15000);
+  });
+}
+
 /** The whole area: its bar (the app's second row) and what is under it (the third). */
 export default function SweepsScreen() {
   const study = useStudy();
-  // the studies open when the app last ran, opened again the first time the area is shown
+  // 1.40: the studies of the last run are offered on the start page; a reload of the window opens them by itself
   useEffect(() => {
-    const lang = useApp.getState().lang;
-    useSweeps.getState().reopenLast().then((failed) => {
-      for (const f of failed) notify(f.why === "damaged" ? translate(lang, "swAutosaveDamaged", { path: f.name })
-        : translate(lang, "swReopenFailed", { name: f.name, why: f.why }), "error", 15000);
-    });
+    let reload = false;
+    try { reload = sessionStorage.getItem("sv-sweeps-started") === "1"; sessionStorage.setItem("sv-sweeps-started", "1"); } catch { /* none */ }
+    if (reload) reopenLastStudies();
   }, []);
   // W14 / W18: a study asked for from outside the area (the welcome screen's cards)
   useEffect(() => {
@@ -242,6 +249,8 @@ function SweepsWelcome() {
   const busy = useSweeps((s) => s.busy);
   const error = useSweeps((s) => s.error);
   const restoring = useSweeps((s) => s.restoring);
+  const [last, setLast] = useState<string[]>([]);
+  useEffect(() => { void lastStudies().then(setLast); }, []);
   const example = async () => { const { path } = await sweepApi.example(); await useSweeps.getState().open(path); };
   // the example's second sweep - finer where the first looked good - as a second table, both
   // merged into a third one, and the steps after Data on it
@@ -261,6 +270,15 @@ function SweepsWelcome() {
       <div className="welcome-card sw-welcome-card">
         <h1>{t("swWelcomeTitle")}</h1>
         <p className="tagline">{t("swWelcomeTagline")}</p>
+        {last.length > 0 && !restoring && (
+          <div className="last-work sw-last-work">
+            <h3 className="eyebrow">{t("swLastTitle")}</h3>
+            <button className="btn outline last-work-open" disabled={busy} title={last.join("\n")}
+              onClick={() => { setLast([]); reopenLastStudies(); }}>
+              <Icon.Open /> {t("swLastOpen")}<span className="muted"> · {last.slice(0, 3).join(", ")}{last.length > 3 ? ", …" : ""}</span>
+            </button>
+          </div>
+        )}
         <div className="sw-sample" aria-label={t("swSampleTitle")}>
           <div className="sw-sample-head"><b>{t("swSampleTitle")}</b><span className="hint">{t("swSampleHint")}</span></div>
           <div className="sw-sample-wrap">

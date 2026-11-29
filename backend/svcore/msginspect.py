@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.offload import offloaded
 from svcore import bytestream as bs
 from svcore import protocol as P
 
@@ -188,6 +189,7 @@ def _text(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dic
     return shown, summary
 
 
+@offloaded
 def inspect(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dict] = None,
             structure: Optional[Dict] = None, n: int = 10) -> Dict[str, Any]:
     """What steps 2 and 3 show: the patterns, the structure (given or proposed), the first frames with each byte's role

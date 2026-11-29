@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
 import { plotHasContent, actions, onTimeAxis, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
-import { api } from "../api";
+import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
 import { signalUnit, withUnit } from "../units";
 import { labelsOf, labelText } from "../values";
@@ -438,7 +438,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       // a line moved in time (its own offset) is read over its own stretch of the shown window
       const groups = new Map<number, string[]>();
       plot.signals.filter((s) => !s.state).forEach((s) => { const o = s.tOffset ?? 0; groups.set(o, [...(groups.get(o) ?? []), s.sig]); });
-      Promise.all(Array.from(groups, ([o, ids]) => api.windowStats(ids, xView[0] - o, xView[1] - o)))
+      Promise.all(Array.from(groups, ([o, ids]) => latest(`win:${plot.id}:${o}`, () => api.windowStats(ids, xView[0] - o, xView[1] - o))))
         .then((rs) => { if (!gone) setWinStats(Object.assign({}, ...rs.map((r) => r.stats))); })
         .catch(() => { if (!gone) setWinStats({}); });
     }, 150);

@@ -73,11 +73,11 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
         const open = await api.listRuns();
         const files: string[] = (state?.ws && Array.isArray(state.runs) ? state.runs : [])
           .map((r: { name?: string; path?: string }) => r.name || String(r.path || "").split(/[\\/]/).pop() || "?");
-        // 1.40 (owner, 2026-11-29: "the app should start empty, with a restore"): reopening every file of the last
-        // work (and remaking its messages) made the start slow - by default it starts empty and the start page
-        // offers the last work. It is put back by itself when asked in Settings, when the window was only reloaded
-        // (its files are still open), or when the last work had no files (a layout only: nothing to wait for).
-        if (state?.ws && (useApp.getState().startWith === "last" || open.some((r) => r.format !== "derived") || !files.length)) await applyState(state);
+        // 1.40 (owner, 2026-11-29: "the app starts completely empty, with a way to load the last work"): reopening
+        // every file of the last work (and remaking its messages) made the start slow. The last work is offered
+        // (start page, File ▾, Ctrl+K); it is put back by itself only when the window was reloaded (its files are
+        // still open in the app).
+        if (state?.ws && open.some((r) => r.format !== "derived")) await applyState(state);
         else useApp.setState({ runs: open, lastWork: files.length ? { state, files } : null });
       } finally {
         restored.current = true;
@@ -97,10 +97,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   useEffect(() => {
     if (!restored.current) return;
     // started empty: nothing is written over the last work until there is work of this start (files open)
-    if (useApp.getState().lastWork) {
-      if (!runs.length) return;
-      useApp.setState({ lastWork: null });       // this start's work is now the last work
-    }
+    if (useApp.getState().lastWork && !runs.length) return;
     const h = window.setTimeout(() => { api.putAutosave(currentState()).catch(() => {}); }, 800);
     return () => window.clearTimeout(h);
   }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders]);

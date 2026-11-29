@@ -1402,3 +1402,31 @@ cached after) is the next candidate (PF4, open).
   (forgetRuns / forgetAllRunState), `removeSignalRefs` drops streams and lanes of the signals gone, the Messages list
   shows open files' streams only. e2e test_clear_follows.py. *Clear work* (files stay) keeps stream definitions,
   conditions and the journal as before - the owner to say if they should go too.
+
+- [x] PF4b - the walk on all headers at once (`_lens_at`, the next header and one-byte checksums for every frame at once),
+  the decode cache 8 -> 32. Done 2026-11-29: test_bytestream `test_the_quicker_walk_gives_the_same_frames` (the old walk
+  kept in the test as the reference, random streams with broken frames, three rules, with / without a checksum).
+- [x] PF6 - the screen never waits behind an analysis (owner, 2026-11-29: "background computations must run apart; no
+  requests piling up"). Done 2026-11-29: `svcore/offload.py` (`@offloaded`: bytestream `_decode`, `exchange`, channel
+  `anomalies` / `clock_offset`, protocol `parse`, msginspect `inspect`) in a spawn process pool of HEAVY_JOBS, enabled by
+  run.py (SV_INPROC=1: in place); `app.common.heavy` drops a queued job whose asker left (CURRENT_HTTP set by the
+  middleware, HTTP 499); `api.ts latest(slot, ...)` - states, window stats, Inspector statistics, spectrogram, envelope,
+  FFT, the Messages page's scans - a newer request in the slot aborts the older. Data request p95 105 -> 10 ms with six
+  analyses running (docs/performance.md). tests: test_heavy_given_up.
+- [x] PF2b - completely empty start (owner): the startWith setting removed; *Open the last work* in File ▾ and Ctrl+K
+  (asks before replacing the tabs); Sweeps starts empty too (`lastStudies`, its start page's offer; a reload - this tab's
+  sessionStorage - reopens by itself). e2e test_start_empty (3).
+- [x] PF7 - decoding templates. Done 2026-11-29: routes/messages `/api/messages/decodings` (+ save, match), `.svdecode.json`
+  beside the structures (not listed as structures), messages.ts `saveDecodingTemplate` / `applyDecoding` /
+  `offerDecodings` (a toast after opening), the Messages page's offers and its library list. tests:
+  test_decoding_templates (backend), e2e test_decoding_templates.
+- [x] PF8 - a Python measure in a folder summary (owner's question: "many runs - read the files, compute, keep the
+  result, without loading every run"). Decided: no free Python inside the report (a report is a document to share; code
+  in it would run on every reader's machine and hide the computation) - the user's Python is a *measure* of the folder
+  summary, beside readers and operations. Done 2026-11-29: summary `"python": "file.py:fn"` (+ signals, params, op),
+  pyworker `measure` (its number, or op of the signal it returns), app pyops.measure in the operations worker, the CLI
+  the same; a file it fails on is skipped and named. tests: test_python_measures.
+- [x] PF9 - *Clear → All the work* takes all of it (decided): conditions, message streams, lanes, the journal too; Undo
+  puts it back (the journal with it). e2e test_clear_follows (3).
+- [x] Release 1.40.0 prepared: version in the five files + install.md, CITATION date, CHANGELOG 1.40.0 with highlights,
+  README (en + he), features, messages, command-line, performance, limitations, GUIDE + he, validation page.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
-import { api } from "../api";
+import { api, latest } from "../api";
 import { actions, rangeKey, signalName, TRACE_COLORS, useApp, type Plot, type Range, type Tab } from "../store";
 import { useT } from "../i18n";
 import { axisStyle, reportGutter, tickValues, useGutter, useSize, attachBoxZoom, boxZoomSelect, zoomRange, type BoxZoom } from "./chartUtil";
@@ -41,8 +41,8 @@ export default function EnvelopeChart({ tab, plot, index, onLoading }: Props) {
     const h = window.setTimeout(async () => {
       onLoading(true);
       try {
-        const r = await api.envelope(plot.signals.map((s) => ({ id: s.sig, scale: s.scale, offset: s.offset, tOffset: s.tOffset ?? 0 })),
-          region?.[0] ?? null, region?.[1] ?? null, 2000);
+        const r = await latest(`env:${plot.id}`, () => api.envelope(plot.signals.map((s) => ({ id: s.sig, scale: s.scale, offset: s.offset, tOffset: s.tOffset ?? 0 })),
+          region?.[0] ?? null, region?.[1] ?? null, 2000));
         if (!cancelled) setEnv(r);
       } catch { if (!cancelled) setEnv(null); }
       finally { if (!cancelled) onLoading(false); }

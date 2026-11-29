@@ -2,23 +2,53 @@
 
 ## Next – unreleased
 
+## 1.40.0 – 2026-11-29
+
+**Highlights:** a quick app that always answers. Zoom, cursor and editing never wait behind an analysis: the heavy
+analyses run in processes of their own, and a request the screen gave up on is dropped instead of queued. The app
+starts completely empty and offers the last work in one click; decoding templates decode a new file's messages in one
+click; a folder of runs can be measured with your own Python, file by file; Clear and closing a file take every
+panel's results with them.
+
+- **The screen never waits behind an analysis (PF6).** The Python-heavy analyses - a byte stream's messages, a
+  channel's anomalies, decoding by a structure, the guided Messages steps - run in worker processes; the requests of a
+  zoom, the cursor, the report or the file list are answered by the app's own process, free of them. Measured with six
+  analyses running on two 1.2 M-byte recordings: a data request 105 ms (p95) before, 10 ms now - and the analyses
+  themselves finish sooner (4.9-7.8 s instead of 7.7-11.8 s), side by side. A request made for a view that moved on
+  (a newer zoom, cursor or edit) replaces the one still on its way: the page gives it up, and an analysis whose asker
+  left is not started - no queue of stale requests.
 - **Quick zoom on decoded messages (PF1).** A recording made from messages has a `message` signal that changes at every
   message; the overview strip took it for the run's phases and drew one button per message (50 000+), drawn again at
   every zoom step and cursor move - a zoom took 2-3 s. A signal that changes more than 300 times is no longer taken
   for the phases, and a row with more stretches than the strip can show draws the tiny ones as one block (*N short
-  stretches*, a double-click zooms in). Measured on two 1.2 M-byte recordings decoded: a zoom step 2-3.5 s → 0.13 s.
-- **The app starts empty (PF2).** Reopening every file of the last work (and making its messages again) made the start
-  slow. The start page now offers **Continue where you left off** - the last work in one click; *Settings → When the
-  app starts* can open it by itself as before. A reload of the window keeps the work as it was.
+  stretches*, a double-click zooms in). A zoom step: 2-3.5 s → 0.13 s.
+- **The app starts completely empty (PF2).** Reopening every file of the last work (and making its messages again)
+  made the start slow. Recordings and Sweeps start empty; **Continue where you left off** opens the last work in one
+  click - on the start page, in *File ▾* and Ctrl+K (Sweeps: on its start page). The last work is not written over
+  until this start has work of its own; a reload of the window keeps the work as it was.
+- **Decoding templates (PF7).** A stream's whole set-up - which signals carry the bytes, TX / RX or a direction column,
+  each direction's structure, the messages left out - saved from its ⋯ menu as a decoding template (`<name>.svdecode.json`
+  in the structure library's folder, a file to share). A file with the same signal names is offered it as it opens
+  (a note with **Decode**) and on the Messages page: one click defines the stream and makes its recordings. The
+  structures themselves stay in the structure library, as before.
+- **Your own Python as a measure of a folder of runs (PF8).** In a folder summary (*Sweeps → From a folder of
+  recordings*, the Runs matrix, `signalviewer-cli summarize`), a measure can be an operation of your operations folder:
+  `{"name": "p2p", "signal": "ATT.Roll", "python": "mine.py:p2p"}` - the number it returns, or a statistic of the
+  signal it returns (`"op": "max"`); `"signals": [...]` for several inputs, `"params"` for its parameters. The files
+  are read one at a time (the runs are never all loaded) and your code runs in its own process; a file it fails on is
+  named and the rest go on.
 - **The Messages page works on the stream chosen (PF3).** With two files holding the same stream names, choosing the
   second file's stream showed its title over the first one's definition and results; the editor now follows the
   choice, and its title names the file.
-- **A closed file takes its results with it (PF5).** Closing a file now also drops its byte-stream definitions on the
-  Messages page, the state lanes it gave to every plot, and what the panels kept about it (data quality, the log,
-  the strip's selection, a condition's results, a comparison table); *Clear everything* also empties the
-  investigation's steps and every condition's results. Before, a closed file's stream stayed listed on the Messages page.
-- **The Messages page finds its streams sooner (PF4).** The checksum search runs on all the frames at once (and the
-  CRC-16 in the standard library's C code): the first scan of two 1.2 M-byte TX / RX files took 10.7 s, now about 6 s.
+- **Clear and close follow everywhere (PF5).** Closing a file drops its byte-stream definitions, the state lanes it gave
+  to every plot, and what the panels kept about it (data quality, the log, the strip's selection, condition results, a
+  comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
+  All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
+  investigation's steps, derived signals and edits - one Undo puts it all back.
+- **The Messages page finds its streams sooner (PF4).** The checksum search runs on all the frames at once, the CRC-16
+  in the standard library's C code, the frame walk on all headers at once: the first scan of two 1.2 M-byte TX / RX
+  files took 10.7 s, now about 6 s in one process (and in parallel with the others since PF6). A session with recordings
+  made from messages makes them again side by side, not one after another.
 
 ## 1.39.0 – 2026-11-27
 

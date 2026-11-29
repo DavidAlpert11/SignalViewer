@@ -1,4 +1,4 @@
-import { api, type ChannelSide, type InspectFrame, type MessagesInspect, type SignalInfo } from "./api";
+import { api, type DecodingMatch, type DecodingTemplate, type ChannelSide, type InspectFrame, type MessagesInspect, type SignalInfo } from "./api";
 import { findDerived } from "./peers";
 import { translate } from "./i18n";
 import { actions, useApp } from "./store";
@@ -263,12 +263,9 @@ export async function plotMessage(def: MessageStream, label: string, msg: string
 
 /** A session reopened: its recordings made from messages are made again, with the ids its plots refer to. */
 export async function remakeRecordings(streams: MessageStream[] | undefined): Promise<string[]> {
-  const ids: string[] = [];
-  for (const def of streams ?? []) for (const m of def.made ?? []) {
-    const id = await makeRecording(def, m.label, { plot: false, id: m.run });
-    if (id) ids.push(id);
-  }
-  return ids;
+  // 1.40: all at once - each is decoded in an analysis worker of its own (svcore/offload.py), not one after another
+  const jobs = (streams ?? []).flatMap((def) => (def.made ?? []).map((m) => makeRecording(def, m.label, { plot: false, id: m.run })));
+  return (await Promise.all(jobs)).filter((id): id is string => !!id);
 }
 
 /* ---- MSG3: the Messages panel's other actions --------------------------------------------------- */
@@ -420,4 +417,72 @@ export function withFieldNames(info: MessagesInspect): MessagesInspect {
     const at = f.parts ? f.parts.map((_p, i) => { const k = (m?.fields ?? []).findIndex((x) => x.index === i); return k < 0 ? null : k; }) : undefined;
     return { ...f, fieldNames: names, ...(at ? { fieldAt: at } : {}) };
   }) };
+}
+
+/* ---- 1.40: decoding templates (owner, 2026-11-29: "a template for decoding messages and for their structure") ---- */
+
+const nameOf = (id: string) => id.slice(id.indexOf("/") + 1);
+
+/** Can this stream be kept as a decoding template? Its structures made, its signals in one file. */
+export function canTemplate(def: MessageStream | undefined): def is MessageStream {
+  if (!def || !Object.keys(def.structures ?? {}).length) return false;
+  const files = new Set([...def.sources, ...(def.dir ? [def.dir] : [])].map((id) => id.slice(0, id.indexOf("/"))));
+  return files.size === 1;
+}
+
+/** The stream's set-up as a template (signals by name), saved in the library folder (asks before replacing one). */
+export async function saveDecodingTemplate(def: MessageStream) {
+  const st = useApp.getState();
+  const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
+  const name = await prompt(tr("dtSaveTitle"), tr("dtSaveLabel"), def.sources.map(nameOf).join(" + "));
+  if (!name?.trim()) return;
+  const tpl: DecodingTemplate = { name: name.trim(), sources: def.sources.map(nameOf), carries: def.carries,
+    dir: def.dir ? nameOf(def.dir) : null, txValue: def.txValue ?? null, rxValue: def.rxValue ?? null,
+    ...(def.header ? { header: def.header } : {}), ...(def.checksum ? { checksum: def.checksum } : {}),
+    ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
+  try {
+    let r;
+    try { r = await api.decodingSave(tpl, name.trim()); }
+    catch (e) {
+      if (!/already in the library/.test(String((e as Error).message))) throw e;
+      if (!await confirmAsk(tr("dtSaveTitle"), tr("dtReplaceAsk", { name: name.trim() }), tr("dtReplace"))) return;
+      r = await api.decodingSave(tpl, name.trim(), true);
+    }
+    st.toast({ kind: "info", text: tr("dtSaved", { name: name.trim(), path: r.path }) });
+    window.dispatchEvent(new Event("sv-decodings"));
+  } catch (e) { st.toast({ kind: "error", text: String((e as Error).message) }); }
+}
+
+/** A file decoded by a template: the stream defined (one Undo step) and a recording made for each direction. */
+export async function applyDecoding(m: DecodingMatch): Promise<string[]> {
+  const d = m.template;
+  const def: MessageStream = { id: uid(), sources: m.sources, carries: d.carries, dir: m.dir, txValue: d.txValue ?? null,
+    rxValue: d.rxValue ?? null, ...(d.header ? { header: d.header } : {}), ...(d.checksum ? { checksum: d.checksum } : {}),
+    ...(d.skip ? { skip: d.skip } : {}), structures: d.structures };
+  const key = def.sources.join(",");
+  useApp.getState().commit((ws) => {
+    ws.messageStreams = [...(ws.messageStreams ?? []).filter((x) => x.sources.join(",") !== key), def];
+    return ws;
+  });
+  const made: string[] = [];
+  for (const label of Object.keys(d.structures)) {
+    const cur = (useApp.getState().ws.messageStreams ?? []).find((x) => x.sources.join(",") === key) ?? def;
+    const id = await makeRecording(cur, label);
+    if (id) made.push(id);
+  }
+  return made;
+}
+
+/** After files open: a file a decoding template fits is said once, with Decode in the toast. */
+export async function offerDecodings(runIds: string[]) {
+  if (!runIds.length) return;
+  let ms: DecodingMatch[] = [];
+  try { ms = (await api.decodingMatch(runIds)).matches; } catch { return; }
+  const st = useApp.getState();
+  const defined = new Set((st.ws.messageStreams ?? []).map((x) => x.sources.join(",")));
+  for (const m of ms.filter((x) => !defined.has(x.sources.join(","))).slice(0, 3)) {
+    const file = st.runs.find((r) => r.id === m.run)?.name ?? "";
+    st.toast({ kind: "info", ms: 20000, text: translate(st.lang, "dtOffer" as never, { file, name: m.name }),
+      action: { label: translate(st.lang, "dtDecode" as never), run: () => { void applyDecoding(m); } } });
+  }
 }

@@ -798,7 +798,8 @@ def runs_summary(req: SummaryRequest):
         summary.check(req.measures)
     except summary.SummaryError as e:
         fail(400, str(e))
-    return {"rows": {rid: summary.summarize_run(store, rid, req.measures, req.pattern)
+    from app import pyops
+    return {"rows": {rid: summary.summarize_run(store, rid, req.measures, req.pattern, pyops.measure)
                      for rid in (req.runs or list(store.order)) if rid in store.runs and rid != "derived"}}
 
 

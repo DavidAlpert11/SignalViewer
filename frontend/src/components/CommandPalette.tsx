@@ -10,7 +10,7 @@ import { isMapPlot } from "../mapObjects";
 import { useT } from "../i18n";
 import { newCollection, openTemplates, saveAsTemplate } from "../templateMenu";
 import { Icon } from "../icons";
-import { clearEverything, openPaths, openSession, pickSessionForRetarget, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
+import { clearEverything, openLastWork, openPaths, openSession, pickSessionForRetarget, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
 import { api, type FsPlaces } from "../api";
 import { tieredSort } from "../fuzzy";
 import { areaCommands, type AreaCommand } from "../areaCommands";
@@ -69,6 +69,7 @@ export default function CommandPalette() {
       { id: "savesession", label: t("saveSession"), group: t("files"), icon: <Icon.Save />, run: saveSession, keys: "Ctrl S" },
       { id: "exportrec", label: t("xrMenu"), group: t("files"), icon: <Icon.Download />, run: () => useApp.setState({ exportRecOpen: true }) },
       { id: "opensession", label: t("openSession"), group: t("files"), icon: <Icon.Open />, run: () => openSession(), keys: "Ctrl ⇧ O" },
+      ...(st().lastWork ? [{ id: "lastwork", label: t("lastWorkMenu"), group: t("files"), icon: <Icon.Open />, run: () => { void openLastWork(); } }] : []),
       { id: "retarget-current", label: t("replaceInputFiles"), group: t("files"), icon: <Icon.Replace />, run: () => startRetarget() },
       { id: "retarget-session", label: t("openSessionNewFiles"), group: t("files"), icon: <Icon.Replace />, run: pickSessionForRetarget },
       { id: "templates", label: t("tplMenuOpen"), group: t("templates"), icon: <Icon.Layout />, run: () => openTemplates() },

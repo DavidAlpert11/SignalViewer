@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.common import CURRENT_HTTP
 from app import crashlog
 from app import storage  # noqa: F401  (the CSV cache must know which entries open files read)
 from app import userreaders
@@ -126,6 +127,8 @@ class LocalOnlyMiddleware:
         if bad is None:
             if scope["type"] == "http" and scope.get("path", "") not in ("/api/bye",):
                 seen_page()                     # any request of the page: a tab is open (watchdog)
+            if scope["type"] == "http":
+                CURRENT_HTTP.set((scope, receive))      # app.common.heavy: is the asker still there?
             return await self.inner(scope, receive, send)
         if scope["type"] == "websocket":
             return await send({"type": "websocket.close", "code": 1008})

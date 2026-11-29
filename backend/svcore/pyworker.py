@@ -133,6 +133,34 @@ def run(ops: Dict[str, Callable], op_id: str, signals: List[Tuple[np.ndarray, np
     return t2, y2
 
 
+def measure(ops: Dict[str, Callable], op_id: str, signals: List[Tuple[np.ndarray, np.ndarray]], args: Dict[str, Any],
+            op: str = "value", at: Optional[float] = None) -> Optional[float]:
+    """1.40: an operation as a folder summary's measure - the number it returns, or (it returns a signal) the
+    statistic `op` of that signal (max, rms, final... as the built-in measures)."""
+    from svcore.summary import SummaryError, take
+    f = ops.get(op_id)
+    if f is None:
+        raise LookupError(f"The Python operation {op_id} is not in your operations folder "
+                          "(Create signals > Python shows the folder).")
+    meta = getattr(f, MARK)
+    t = np.asarray(signals[0][0], dtype=np.float64)
+    ys = [np.asarray(signals[0][1], dtype=np.float64)]
+    for ts, y in signals[1:]:
+        ys.append(np.interp(t, np.asarray(ts, dtype=np.float64), np.asarray(y, dtype=np.float64), left=np.nan, right=np.nan))
+    kwargs = {k: _coerce(args.get(k, d), d) for k, d in meta["params"].items()}
+    res = f(t.copy(), *[y.copy() for y in ys], **kwargs)
+    if res is None:
+        return None
+    if np.ndim(res) == 0:
+        v = float(res)
+        return v if np.isfinite(v) else None
+    if op == "value":
+        raise SummaryError(f"{meta['name']} returns a signal: give the measure an op (max, rms, final...) "
+                           "or return one number.")
+    t2, y2 = (res if isinstance(res, tuple) and len(res) == 2 else (t, res))
+    return take(np.asarray(t2, dtype=np.float64).ravel(), np.asarray(y2, dtype=np.float64).ravel(), op, at)
+
+
 def main(conn, folder: str) -> None:
     """The worker's loop (multiprocessing target)."""
     ops, errors = load(folder)
@@ -151,6 +179,13 @@ def main(conn, folder: str) -> None:
                     conn.send(("ok", t, y))
                 except Exception as e:
                     path = getattr(ops.get(op_id), "__globals__", {}).get("__file__")   # the user's file
+                    conn.send(("err", f"{op_id}: {_short(e, path)}"))
+            elif msg[0] == "measure":
+                _, op_id, signals, args, op, at = msg
+                try:
+                    conn.send(("ok", measure(ops, op_id, signals, args or {}, op, at)))
+                except Exception as e:
+                    path = getattr(ops.get(op_id), "__globals__", {}).get("__file__")
                     conn.send(("err", f"{op_id}: {_short(e, path)}"))
             else:
                 conn.send(("err", f"unknown request {msg[0]!r}"))

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { actions, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
-import { api, type AnomalyCause, type AnomalyKind, type ChannelInfo } from "../api";
+import { api, type AnomalyCause, type AnomalyKind, type ChannelInfo, latest } from "../api";
 import type { MessageStream } from "../store/model";
 import { channelSides } from "../messages";
 import { applySyncOffset } from "../sync";
@@ -37,7 +37,7 @@ export default function ChannelView({ def }: { def: MessageStream }) {
   useEffect(() => {
     let live = true;
     const id = window.setTimeout(() => {
-      api.messagesChannel(sides).then((r) => { if (live) { setInfo(r); setErr(""); } }).catch((e) => { if (live) { setInfo(null); setErr(String((e as Error).message)); } });
+      latest(`channel:${def.sources.join(",")}`, () => api.messagesChannel(sides)).then((r) => { if (live) { setInfo(r); setErr(""); } }).catch((e) => { if (live) { setInfo(null); setErr(String((e as Error).message)); } });
     }, 300);
     return () => { live = false; window.clearTimeout(id); };
   }, [key]);                                     // eslint-disable-line react-hooks/exhaustive-deps

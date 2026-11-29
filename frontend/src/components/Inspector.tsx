@@ -3,7 +3,7 @@ import type { RunInfo } from "../api";
 import { restoreView, setFindingStatus } from "../investigation";
 import type { FindingStatus } from "../store";
 import { useEffect, useState } from "react";
-import { api, type LimitResult, type Stats } from "../api";
+import { api, type LimitResult, type Stats, latest } from "../api";
 import { fileMark, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
 import { setpointsIn } from "../desired";
 import { fmtInt, fmtNum, useT, type TKey } from "../i18n";
@@ -209,8 +209,8 @@ export default function Inspector() {
       const groups = new Map<number, string[]>();
       (activePlot?.signals ?? []).forEach((ps) => { const o = ps.tOffset ?? 0; groups.set(o, [...(groups.get(o) ?? []), ps.sig]); });
       const stOff = where ? (activePlot?.signals.find((p) => p.sig === where.sig)?.tOffset ?? 0) : 0;
-      Promise.all(Array.from(groups, ([off, sigs]) => api.stats(sigs, region ? region[0] - off : null, region ? region[1] - off : null,
-        where ? { state: where.sig, values: [where.value], offset: stOff - off } : null)))
+      Promise.all(Array.from(groups, ([off, sigs]) => latest(`insp:${off}`, () => api.stats(sigs, region ? region[0] - off : null, region ? region[1] - off : null,
+        where ? { state: where.sig, values: [where.value], offset: stOff - off } : null))))
         .then((rs) => { if (!cancel) setStats(Object.assign({}, ...rs.map((r) => r.stats))); })
         .catch(() => {}).finally(() => { if (!cancel) setStatsLoading(false); });
     }, 150);
