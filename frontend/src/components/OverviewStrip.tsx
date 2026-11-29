@@ -198,6 +198,12 @@ export default function OverviewStrip() {
   // in the tooltip (it stays for this view; the next file or start no longer shows it)
   const hintShown = !hintSeen && !demoUp && (clusters.length > 0 || rows.length > 0);
   useEffect(() => { if (hintShown && !getPrefValue<boolean>("ovHintSeen")) setPref("ovHintSeen", true); }, [hintShown]);
+  // UR15: the line is read once - it goes after 15 s too (it stood for the whole first session), then the tooltip
+  useEffect(() => {
+    if (!hintShown) return;
+    const id = window.setTimeout(() => setHintSeen(true), 15000);
+    return () => window.clearTimeout(id);
+  }, [hintShown]);
 
   // the selection's stretches: "or" within a row, "and" across rows
   const computeIv = (picks: Record<string, string[]>): [number, number][] => {

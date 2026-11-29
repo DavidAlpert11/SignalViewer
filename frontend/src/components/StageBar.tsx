@@ -121,6 +121,7 @@ export default function StageBar() {
         onClick={(e) => openMenu(e, [
           { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack },
           { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY },
+          { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); } },     // UR14 (was in Settings)
           { label: t("clearAll"), run: actions.clearAllPlots },
         ])}><Icon.More /></button>
       {streaming && <>

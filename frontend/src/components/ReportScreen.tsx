@@ -535,7 +535,7 @@ function ValueForm({ put }: { put: (s: string) => void }) {
     <div className="rd-value">
       <h3 className="eyebrow">{t("rdValue")}</h3>
       <label className="afield"><span>{t("rdValueSignal")}</span>
-        <input list="rd-sigs" value={sig} onChange={(e) => setSig(e.target.value)} className="rd-value-sig" /></label>
+        <input list="rd-sigs" value={sig} onChange={(e) => setSig(e.target.value)} className="rd-value-sig" aria-label={t("rdValueSignal")} /></label>
       <datalist id="rd-sigs">{names.map((n) => <option key={n} value={n} />)}</datalist>
       <div className="arow">
         <label className="afield"><span>{t("rdValueStat")}</span>

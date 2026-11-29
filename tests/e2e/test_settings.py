@@ -71,7 +71,7 @@ def test_settings_kept_and_one_time_format(pg):
 
 def test_line_defaults_and_apply_to_all(pg):
     """N3: Settings → New lines: the width and style of the lines added from now on (kept in the app
-    folder); Apply to all open plots gives them to the lines already drawn - one Undo."""
+    folder); *Restyle all lines* (the plots' ⋯, UR14) gives them to the lines already drawn - one Undo."""
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
@@ -87,10 +87,13 @@ def test_line_defaults_and_apply_to_all(pg):
     pg.wait_for_selector(".legend .sw.ls-dot")                              # the legend shows it dotted (W11: waited for)
     saved = _settings_file_when(pg, lambda d: d.get("lineWidth") == 3 and d.get("lineStyle") == "dot")
     assert saved["lineWidth"] == 3 and saved["lineStyle"] == "dot"
+    # UR14: an action, not a setting - the plots' ⋯ (and Ctrl+K), no longer in Settings
     pg.click(".topbar [aria-label='Settings']")
-    pg.locator(".set-lines-apply").click()
+    assert pg.locator(".set-lines-apply").count() == 0
+    pg.keyboard.press("Escape")
+    pg.click(".stage-bar .stage-more")
+    pg.locator(".menu.ctx button", has_text="Restyle all lines").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.flatMap((p) => p.signals).every((s) => s.width === 3 && s.lineStyle === 'dot')")
     pg.wait_for_selector(".toast:has-text('restyled')")
-    pg.keyboard.press("Escape")
     pg.keyboard.press("Control+z")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.flatMap((p) => p.signals).find((s) => s.sig.endsWith('/Speed')).width === 1.5")

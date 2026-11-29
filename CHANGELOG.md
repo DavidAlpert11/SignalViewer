@@ -55,6 +55,10 @@ panel's results with them.
   comparison table). *Clear everything* also empties the investigation's steps and the conditions' results. *Clear →
   All the work* (the files stay) now takes all the work: tabs, notes, conditions, message streams, lanes, the
   investigation's steps, derived signals and edits - one Undo puts it all back.
+- **Smaller things (UR13-UR17).** The file panel's count says *73 signals*; *Restyle all lines* (the width and style of
+  Settings → New lines given to every line drawn) moved from Settings to the plots' ⋯ and Ctrl+K; the overview strip's
+  how-to line goes by itself after a few seconds (then in its tooltip); every input of Create and of the report's *A
+  value* has its name for screen readers, and a line's × says *Remove <its name>*; the *+N views* count is quiet.
 - **The report editor (UR12):** one undo / redo (the top row's, and Ctrl+Z in the text) - the editor's own pair is
   gone; its tools stay on one row, those that do not fit in its ⋯.
 - **Sweeps, calmer (UR11).** The table's name once in the top row and once in the Tables list (not four times); *Tick

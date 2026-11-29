@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
 import { api, type ConfluenceInfo, type StorageInfo, type StorageKind } from "../api";
-import { actions, LINE_STYLES, useApp, type LineStyle } from "../store";
+import { LINE_STYLES, useApp, type LineStyle } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { fmtSize } from "../values";
@@ -136,14 +136,13 @@ export default function SettingsDialog() {
             {seg(theme, [["light", t("light")], ["dark", t("dark")]], (v) => useApp.setState({ theme: v }), t("theme"))}</div>
           <div className="set-row"><span>{t("hTextSize")}</span>
             {seg(uiScale, [[1, "100%"], [1.12, "112%"], [1.25, "125%"]], (v) => useApp.setState({ uiScale: v }), t("hTextSize"))}</div>
-          {/* N3: the width and style of new lines, and a button to give them to the lines already drawn */}
+          {/* N3: the width and style of new lines (UR14: giving them to the lines drawn is an action - the plots' ⋯ and Ctrl+K) */}
           <div className="set-row set-lines"><span>{t("setLines")}<small>{t("setLinesHint")}</small></span>
             <span className="set-lines-ctl">
               <label>{t("setLineWidth")} <input type="number" className="set-line-width" min={0.5} max={6} step={0.5} value={lineWidth}
                 onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0.5 && v <= 6) useApp.setState({ lineWidth: v }); }} /></label>
               <label>{t("setLineStyle")} <select className="set-line-style" value={lineStyle} onChange={(e) => useApp.setState({ lineStyle: e.target.value as LineStyle })}>
                 {LINE_STYLES.map((k) => <option key={k} value={k}>{t(`lineStyle_${k}` as TKey)}</option>)}</select></label>
-              <button className="btn sm outline set-lines-apply" onClick={() => actions.applyLineDefaults()}>{t("setLinesApply")}</button>
             </span></div>
           {/* CP7: the pictures copied - as on the screen, or drawn again at 2 / 3 times the pixels */}
           <div className="set-row set-copy-scale"><span>{t("setCopyScale")}<small>{t("setCopyScaleHint")}</small></span>

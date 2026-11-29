@@ -70,8 +70,8 @@ export default function PyOpsSection({ choice, onChange }: { choice: PyChoice | 
         {Object.entries(op.params).map(([k, d]) => (
           <label key={k} className="afield"><span>{k}</span>
             {typeof d === "boolean"
-              ? <input type="checkbox" checked={!!choice!.args[k]} onChange={(e) => onChange({ op, args: { ...choice!.args, [k]: e.target.checked } })} />
-              : <input type={typeof d === "number" ? "number" : "text"} step="any" value={String(choice!.args[k] ?? d)}
+              ? <input type="checkbox" aria-label={k} checked={!!choice!.args[k]} onChange={(e) => onChange({ op, args: { ...choice!.args, [k]: e.target.checked } })} />
+              : <input type={typeof d === "number" ? "number" : "text"} step="any" aria-label={k} value={String(choice!.args[k] ?? d)}
                   onChange={(e) => onChange({ op, args: { ...choice!.args, [k]: e.target.value } })} />}
           </label>
         ))}

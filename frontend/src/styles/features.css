@@ -91,7 +91,7 @@
 @container (max-width: 230px) { .sig .sig-spark { display: none; } }
 /* RV3: a narrow list keeps the file's name - its format is in the tooltip and the name's extension */
 @container (max-width: 380px) { .run-head .badge-fmt { display: none; } }
-@container (max-width: 330px) { .side-head .ph-word { display: none; } }
+@container (max-width: 330px) { .side-head .ph-title { display: none; } }
 
 /* T15 video mode */
 .video-view { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; min-height: 0; }

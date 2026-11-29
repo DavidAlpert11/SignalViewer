@@ -526,7 +526,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
                   return <span className="wstat" title={t("winStatsHint")}>{t("winMin")} <b>{f(lo)}</b> · {t("winMean")} <b>{f(w.mean)}</b> · {t("winMax")} <b>{f(hi)}</b></span>;
                 })()}
                 {dlt && <span className="dlt" style={{ minWidth: `${valW.current[`${wkey}|d`]}ch` }} title={t("deltaHint")}>Δ {dlt}</span>}
-                <span className="rm" role="button" aria-label={t("remove")}
+                <span className="rm" role="button" aria-label={t("removeSigNamed", { name: shownName })} title={t("removeSigNamed", { name: shownName })}
                   onClick={(e) => { e.stopPropagation(); actions.removeSignal(plot.id, s.sig); }}><Icon.X width={11} height={11} /></span>
               </span>
             );

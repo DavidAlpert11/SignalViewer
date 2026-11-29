@@ -1515,11 +1515,19 @@ cached after) is the next candidate (PF4, open).
   editor's tools are one row (`ToolRow` in ReportScreen.tsx: each tool's width measured once drawn, those past the
   row's width in a ⋯ menu *More tools*; the text direction and Help keep the end). e2e test_report_parts (new test at
   1411 and 1024 px), test_report_doc (its LaTeX test needs a TeX - none here), test_live_report, test_findings_report.
-- [ ] UR13 - the Files panel's count says what it counts.
-- [ ] UR14 - "Apply to all open plots" out of Settings: StageBar ⋯ *Restyle all lines* + Ctrl+K.
-- [ ] UR15 - the tab band's instruction line once, then a tooltip.
-- [ ] UR16 - a11y: labels for the Report's value input and Create's number input; "Remove <signal>" on chips' ×.
-- [ ] UR17 - the "+N views" pill muted.
+- [x] UR13 - the Files panel's head: "Files 73" (the word *signals* hidden under 330 px) - now the count keeps its word
+  and a narrow panel drops *Files* instead (the rail's pressed Files names it): "73 signals". e2e test_name_tree.
+- [x] UR14 - *Apply to all open plots* left Settings (an action, not a choice made once): the plots' ⋯ → *Restyle all
+  lines* and Ctrl+K (same action, `applyLineDefaults`); Settings' New lines hint says where it is. e2e test_settings.
+- [x] UR15 - the overview strip's how-to line (*Click: pick · Ctrl or Shift+click…*): already taught once (RV7) but it stood
+  for the whole first session until the strip was clicked; it now also goes after 15 s, then lives in the strip's
+  tooltip. e2e test_less_clutter, test_flat_line_solo.
+- [x] UR16 - a11y: the Report's *A value* signal input, Create's number inputs (window, k, c, cutoff, the reference, a
+  Python operation's parameters) carry their names (aria-label, beside the visible label); a plot chip's × says
+  *Remove <signal>* (aria-label and tooltip). Checked headless: no unnamed input in Create over every operation.
+- [x] UR17 - the *+N views* count on the views menu: a muted outline (it was a filled accent pill, the loudest thing on
+  the bar). e2e test_template_tabs, test_less_clutter (now measured on the ArduPilot example's Attitude tab - the
+  example opens on Flight since UR2: 56 controls, the limit).
 - [ ] UR18 - speed: Settings, Sweeps -> Recordings, map examples.
 - LATER (not now): start-up JS 1770 KB (load only the active language's dictionary); Settings search / section list;
   one "Confluence…" entry in Ctrl+K; report toolbar icons / Insert ▾; Messages "The channel" after the steps.

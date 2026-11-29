@@ -3,9 +3,9 @@
 export const en = {
   // N3: line styles and the defaults for new lines
   lineStyle_solid: "Solid", lineStyle_dash: "Dashed", lineStyle_dot: "Dotted", lineStyle_dashdot: "Dash-dot",
-  setLines: "New lines", setLinesHint: "The width and style of every line added from now on (lines already drawn keep theirs).",
+  setLines: "New lines", setLinesHint: "The width and style of every line added from now on (lines already drawn keep theirs - the plots' ⋯ → Restyle all lines gives it to them).",
   setLineWidth: "Width", setLineStyle: "Style",
-  setLinesApply: "Apply to all open plots", setLinesApplied: "{n} lines restyled.", setLinesNone: "No lines to restyle.",
+  setLinesApply: "Restyle all lines", setLinesApplyHint: "Give every line of the open plots the width and style of Settings → New lines", setLinesApplied: "{n} lines restyled.", setLinesNone: "No lines to restyle.",
   // P: commanded / measured pairs in one click
   spPairs: "Plot the commanded / measured pairs", spPairsTab: "Commanded / measured",
   spPairsNone: "No commanded / measured pairs in {what}: a pair is two names that differ by a word such as des, cmd, sp, target or ref (DesRoll / Roll, roll_sp / roll).",
@@ -259,9 +259,9 @@ export const en = {
 export const he: typeof en = {
   // N3: line styles and the defaults for new lines
   lineStyle_solid: "רציף", lineStyle_dash: "מקווקו", lineStyle_dot: "מנוקד", lineStyle_dashdot: "קו-נקודה",
-  setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם).",
+  setLines: "קווים חדשים", setLinesHint: "העובי והסגנון של כל קו שיתווסף מעכשיו (קווים שכבר מצוירים נשארים כמו שהם - ⋯ של הגרפים ← עיצוב מחדש של כל הקווים נותן להם אותם).",
   setLineWidth: "עובי", setLineStyle: "סגנון",
-  setLinesApply: "החל על כל הגרפים הפתוחים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
+  setLinesApply: "עיצוב מחדש של כל הקווים", setLinesApplyHint: "לתת לכל קו בגרפים הפתוחים את העובי והסגנון של הגדרות ← קווים חדשים", setLinesApplied: "{n} קווים עוצבו מחדש.", setLinesNone: "אין קווים לעצב.",
   // P: commanded / measured pairs in one click
   spPairs: "גרף לכל זוג פקודה / מדידה", spPairsTab: "פקודה / מדידה",
   spPairsNone: "אין זוגות פקודה / מדידה ב{what}: זוג הוא שני שמות שנבדלים במילה כמו des, cmd, sp, target או ref (DesRoll / Roll, roll_sp / roll).",

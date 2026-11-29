@@ -204,8 +204,9 @@ button, input, select { font: inherit; color: inherit; }
    their number on it) */
 .add-view { display: inline-flex; align-items: center; flex: none; }
 .more-tabs { min-width: 22px; width: auto; padding: 0 4px; gap: var(--sp-0_5); }
-.more-tabs .more-count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-l); font-size: var(--fs-3xs); line-height: 16px;
-  background: var(--select); color: var(--select-ink); font-weight: 600; }
+/* UR17: a muted outline - it was the loudest thing on the bar (a filled accent pill) for a quiet offer */
+.more-tabs .more-count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-l); font-size: var(--fs-3xs); line-height: 14px;
+  background: none; color: var(--muted); border: 1px solid var(--line-strong); font-weight: 500; }
 .tabs-count { font-size: var(--fs-s); color: var(--muted); font-variant-numeric: tabular-nums; }
 .tab {
   display: flex; align-items: center; gap: var(--sp-1_5); padding-inline: 12px 6px; height: 100%;

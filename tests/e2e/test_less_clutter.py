@@ -20,6 +20,10 @@ COUNT = """(dataToo) => { const vis = (e) => { const r = e.getBoundingClientRect
 def test_fewer_buttons_and_clearer_words(pg):
     open_ardupilot_example(pg)
     pg.wait_for_selector(".findings-dock")
+    # UR2: the example opens on Flight (a map, with its own camera controls, beside three plots); U7's count was made
+    # on the attitude view - measured there, like for like
+    pg.locator(".stage-bar .tab", has_text="Attitude").click()
+    pg.wait_for_function("!document.querySelector('.plot .globe3d, .plot .geo')")
     settled(pg)
     pg.evaluate("document.querySelectorAll('.toast button[aria-label]').forEach(b => b.click())")
     # RV5's demo line (what to do next, its button and x) is the demo's, not the screen's: closed like the notices

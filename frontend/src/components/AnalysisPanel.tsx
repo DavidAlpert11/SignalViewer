@@ -414,17 +414,17 @@ export default function AnalysisPanel() {
                 : <p className="hint fx-help">{batch && many.length > 1 ? t("tfExprHintMany", { n: many.length }) : t("tfExprHint")}</p>}</div>}
             {(op === "smooth" || op === "rms") && (
               <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span>
-                <input type="number" className="win-sec" min={0} step="any" value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>
+                <input type="number" className="win-sec" aria-label={t("smoothWindowSec")} min={0} step="any" value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>
             )}
             {op === "affine" && (
               <div className="arow">
-                <label className="afield"><span>k</span><input type="number" step="any" value={gain} onChange={(e) => setGain(+e.target.value)} /></label>
-                <label className="afield"><span>c</span><input type="number" step="any" value={bias} onChange={(e) => setBias(+e.target.value)} /></label>
+                <label className="afield"><span>k</span><input type="number" step="any" aria-label="k" value={gain} onChange={(e) => setGain(+e.target.value)} /></label>
+                <label className="afield"><span>c</span><input type="number" step="any" aria-label="c" value={bias} onChange={(e) => setBias(+e.target.value)} /></label>
               </div>
             )}
             {(op === "lowpass" || op === "highpass") && (
               <label className="afield" title={t("cutoffHint")}><span>{t("cutoffHz")}</span>
-                <input type="number" min={0} step="any" value={cutoff} onChange={(e) => setCutoff(+e.target.value)} /></label>
+                <input type="number" min={0} step="any" aria-label={t("cutoffHz")} value={cutoff} onChange={(e) => setCutoff(+e.target.value)} /></label>
             )}
             {updOp && <div className="afield upd-field"><span>{t("updTitle")}</span>
               <select aria-label={t("updTitle")} value={upd} onChange={(e) => setUpd(e.target.value as typeof upd)} title={t("updHint")}>
@@ -446,7 +446,7 @@ export default function AnalysisPanel() {
           {kind === "many" && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
           {kind === "many" && op === "vecsmooth" && <>
             <label className="afield"><span>{t("smoothWindowSec")}</span>
-              <input type="number" className="vs-window" min={0} step="any" value={smoothSec} onChange={(e) => setSmoothSec(+e.target.value)} /></label>
+              <input type="number" className="vs-window" aria-label={t("smoothWindowSec")} min={0} step="any" value={smoothSec} onChange={(e) => setSmoothSec(+e.target.value)} /></label>
             <label className="check"><input type="checkbox" className="vs-lla" checked={smoothLla} onChange={(e) => setSmoothLla(e.target.checked)} />{t("smoothLla")}</label>
             <p className="hint">{many.length > 3 || (many.length > 0 && many.length < 2) ? t("smoothNeeds") : t("smoothHint")}</p>
           </>}
@@ -502,7 +502,7 @@ export default function AnalysisPanel() {
               {refFromSigs && LLA_KEYS.map((k, i) => <div key={`r${i}`}>{sigSelect(refSigs[i], setAt(refSigs, setRefSigs, i), t(k))}</div>)}
               {refManual && LLA_KEYS.map((k, i) => (
                 <label key={k} className="afield"><span>{t(k)}{i < 2 ? " (°)" : " (m)"}</span>
-                  <input type="number" step="any" value={refLla[i]} onChange={(e) => setAt(refLla, setRefLla, i)(e.target.value)} /></label>))}
+                  <input type="number" step="any" aria-label={t(k)} value={refLla[i]} onChange={(e) => setAt(refLla, setRefLla, i)(e.target.value)} /></label>))}
               <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t(refManual ? "refManualHint" : refFromSigs ? "refSignalsHint" : "refFirstHint")}</p>
             </>}
             <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("frameHint")}</p>
