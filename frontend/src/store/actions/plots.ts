@@ -23,6 +23,9 @@ function sameNameByFile(plot: Plot, sig: string) {
   }
 }
 
+/** UR8: an offer about a line goes after 12 s (time to read it and choose), not before, never stays */
+const OFFER_MS = 12000;
+
 /** T47: a signal in other units than the plot's lines (km/h and V) is a flat line on a shared axis -
  *  offer the right axis once per plot and unit (a toast with the action; nothing moves by itself).
  *  No such difference in the units: the values' ranges are asked (offerRightAxisByRange). */
@@ -41,7 +44,8 @@ function offerRightAxis(plotId: string, sig: string) {
   if (!rightUsed && u && others.size === 1 && !others.has(null) && !others.has(u)) {
     if (offeredRight.has(`${plotId}|${u}`)) return;
     offeredRight.add(`${plotId}|${u}`);
-    st.toast({ kind: "info", text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }), action: toRight });
+    st.toast({ kind: "info", text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }), action: toRight,
+      ms: OFFER_MS, plots: true });
     return;
   }
   void offerRightAxisByRange(plotId, sig, toRight);
@@ -69,7 +73,7 @@ async function offerRightAxisByRange(plotId: string, sig: string, toRight: { lab
   // one offered when the right axis is taken
   const ownPlot = { label: translate(st.lang, "toOwnPlot"), run: () => plotActions.splitPlot(plotId, sig, "bottom", plotId) };
   const rightUsed = plot.signals.some((s) => s.axis === "right");
-  st.toast({ kind: "info", key: `flat|${plotId}`, ...(rightUsed ? { action: ownPlot } : { action: toRight, action2: ownPlot }),
+  st.toast({ kind: "info", key: `flat|${plotId}`, ms: OFFER_MS, plots: true, ...(rightUsed ? { action: ownPlot } : { action: toRight, action2: ownPlot }),
     text: translate(st.lang, flat === "added" ? "rightAxisOfferSmall" : "rightAxisOfferLarge", { name: ps.label || signalName(st.runs, sig, false) }) });
 }
 

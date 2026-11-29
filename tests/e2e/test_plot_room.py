@@ -20,7 +20,10 @@ AREA = """() => { const o = [...document.querySelectorAll('.plot .u-over')].map(
 def ardupilot_demo(pg):
     pg.locator(".examples-line button", has_text="ArduPilot").click()
     pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'bin')")
-    pg.wait_for_function("document.querySelectorAll('.plot .u-over').length === 3 && !!window.__sv.state().demoGuide")
+    # UR2: it opens on Flight (the map beside three plots); the room is measured on Attitude's three plots
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2 && !!window.__sv.state().demoGuide")
+    pg.locator(".stage-bar .tab").nth(1).click()
+    pg.wait_for_function("document.querySelectorAll('.plot .u-over').length === 3 && !document.querySelector('.plot .globe3d, .plot .geo')")
     assert not S(pg, "s.inspectorOpen")
 
 

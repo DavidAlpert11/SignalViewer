@@ -1491,7 +1491,11 @@ cached after) is the next candidate (PF4, open).
   opens the same; the MAVLink pill, shown only while a link runs, opens it to stop the link). msgpRunningHint,
   msgpLibHint (en + he), MessagesPanel's comment, docs/messages.md and features.md point to it. e2e test_file_help_menus,
   test_live_report, test_messages, test_features -k "live or link or mav".
-- [ ] UR8 - the "small beside the other lines" toast: a timeout, gone on a page, off the axis.
+- [x] UR8 - the right-axis / own-plot offers (store/actions/plots.ts): 12 s (`OFFER_MS`) and marked `plots` (a Toast
+  field: about the plots on screen) - `usePlotNoticesGo` (shell/effects.ts) drops them when a page takes the plots'
+  place (they followed to the Report); the notices' dock moved clear of the bottom plot's axes (inset-inline-start
+  64 px, bottom 100 px). e2e test_flat_line_solo (new test), test_workflows, test_first_minute; test_plot_room now
+  measures the ArduPilot demo's Attitude tab (UR2 opens it on Flight).
 - [ ] UR9 - the overview strip's "Auto flags" only with flags, never cut.
 - [ ] UR10 - Messages: no fallback signal in Add a stream; the first stream opened; no empty Tab 1; step 1's words.
 - [ ] UR11 - Sweeps: the table name once (+ the Tables list), a muted hint until rows are ticked, numeric headers right.

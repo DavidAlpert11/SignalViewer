@@ -37,7 +37,7 @@ import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
   useConditions, useDocumentLook, useFileDrop, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
-  usePanelChosen, usePlayback, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
+  usePanelChosen, usePlayback, usePlotNoticesGo, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
 } from "./shell/effects";
 const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"));
 const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"));
@@ -75,6 +75,7 @@ export default function App() {
   const dropping = useFileDrop();
 
   usePanelChosen();
+  usePlotNoticesGo();
   const { panel, place } = usePanelPlace(hasFiles);
   // every panel keeps its own remembered width (rail.ts); the hooks are called for all, in a fixed order
   const [sideW0, setSideW0] = usePanelWidth("side", 280);

@@ -189,3 +189,21 @@ def test_second_pass_go_to_worst_menu_corner_lines_wording(pg):
     pg.wait_for_selector(".cmpobj", state="detached")
     cur = S(pg, "[s.cursor.on, s.cursor.t1]")
     assert cur[0] is True and abs(cur[1] - t) < 0.06, (cur, t)
+
+
+def test_the_offer_goes_by_itself_and_with_a_page(pg):
+    """UR8 (two reviewers, 2026-11-29): the offer went on standing over the plot's time axis and followed to the Report.
+    Now it goes after 12 s, at once when a page takes the plots' place, and stands clear of the axes."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    sig(pg, "RPM").click()
+    toast = pg.locator(".toast", has_text="much larger")
+    toast.wait_for()
+    assert S(pg, "s.toasts.find((x) => x.plots)?.ms") == 12000
+    box, plot = toast.bounding_box(), pg.locator(".plot").first.bounding_box()
+    axis_top = plot["y"] + plot["height"] - 34                         # the time axis' labels: the plot's last ~34 px
+    assert box["y"] + box["height"] <= axis_top, (box, plot)
+    pg.click("nav.rail button[aria-label='Report']")
+    pg.wait_for_function("!window.__sv.state().toasts.some((x) => x.plots)")
+    assert pg.locator(".toast", has_text="much larger").count() == 0

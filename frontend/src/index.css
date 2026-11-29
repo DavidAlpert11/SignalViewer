@@ -641,7 +641,8 @@ table.preview th { position: sticky; top: 0; background: var(--panel-2); font-we
 table.preview th.time { color: var(--amber); }
 
 /* no z-index on the dock itself: the start card stays under a dialog (40), the messages above it (60) */
-.notices { position: absolute; inset-inline-start: 16px; bottom: 64px; width: min(400px, calc(100% - 32px));
+/* UR8: clear of the bottom plot's time axis and of its value axis (they were covered by a message) */
+.notices { position: absolute; inset-inline-start: 64px; bottom: 100px; width: min(400px, calc(100% - 32px));
   max-height: calc(100% - 150px); display: flex; flex-direction: column; gap: var(--sp-2); pointer-events: none; }
 .notices > * { pointer-events: auto; }
 /* Q123: when the file on the row was saved; amber (a button) when a newer version is on the disk */

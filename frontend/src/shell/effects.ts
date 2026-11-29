@@ -3,6 +3,7 @@
    files dropped on the window, the named conditions and the flight-log data. Each hook is mounted once,
    by App. */
 import { useEffect, useRef, useState } from "react";
+import { pageOnScreen } from "../components/rail";
 import { api } from "../api";
 import { evaluateAll } from "../conditions";
 import { applyState, currentState, explainCopy, openDropped, openPaths, openSession } from "../files";
@@ -291,5 +292,12 @@ export function useFileDrop(): boolean {
 export function usePanelChosen() {
   useEffect(() => useApp.subscribe((s, prev) => {
     if (s.panel !== prev.panel && !s.panelChosen) useApp.setState({ panelChosen: true });
+  }), []);
+}
+
+/** UR8: a page (the Report, Messages...) in the plots' place takes the messages about the plots with it */
+export function usePlotNoticesGo() {
+  useEffect(() => useApp.subscribe((s, prev) => {
+    if (pageOnScreen(s) && !pageOnScreen(prev) && s.toasts.some((x) => x.plots)) useApp.setState({ toasts: s.toasts.filter((x) => !x.plots) });
   }), []);
 }

@@ -18,7 +18,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | Next step |
 |---|---|---|
-| UR - two reviewers of 1.40.0, 18 fixes folded into 1.40.0 (manager session, 2026-11-29; ROADMAP "UR") | IN PROGRESS (fixer session, push to main): done UR1-UR7 | next UR8 (the flat-line toast), then UR9-UR18 in order; at the end: build, quick_check, mkdocs --strict, the whole e2e, pictures, CHANGELOG / README / docs |
+| UR - two reviewers of 1.40.0, 18 fixes folded into 1.40.0 (manager session, 2026-11-29; ROADMAP "UR") | IN PROGRESS (fixer session, push to main): done UR1-UR8 | next UR9 (Auto flags label), then UR10-UR18 in order; at the end: build, quick_check, mkdocs --strict, the whole e2e, pictures, CHANGELOG / README / docs |
 | PF + Release 1.40.0 - a quick app that always answers (owner, 2026-11-29: "close everything, decide, the whole e2e before the version") | ON MAIN 2026-11-29 (61878bf4, push session): PF1-PF12 (ROADMAP PF), version in the five files, CHANGELOG 1.40.0, README en + he, docs, validation page; quick_check; mkdocs --strict; the whole e2e (see the Log). The real Windows window NOT checked yet (no Windows machine in the push session) | the owner, on the Windows package: (1) the splash (PF10) opens at once and the app replaces it; a file dropped from Explorer opens from its real path; (2) examples/serial_link/link_tx_rx.csv -> Messages finds the streams (PF6 workers), and after Task Manager's *End task* no SignalViewer.exe worker stays. Fallbacks if not: the old start order (server first, `create_window(url)`) keeping only the page's splash; `SV_INPROC=1` in the launcher. Then the owner tags v1.40.0 |
 | Release 1.39.0 - AU (automatic finds made visible) + CH (a communication channel: patterns, anomalies, whose they are, similar files) (owner, 2026-11-27: "continue up to a stable release") | READY 2026-11-27: version in the five files + install.md, CITATION date, CHANGELOG 1.39.0 with highlights, README (en + he), GUIDE + GUIDE.he, features, limitations, validation page, pictures 55 56 58; the whole e2e one file at a time - 104 files: 555 passed, 7 failed in 5 files - 4 files stale since 1.38 / AU fixed in their tests (6 / 6, 1 / 1, 1 / 1, 3 / 3 alone), test_report_doc's LaTeX test fails only for want of a TeX; quick_check green, mkdocs --strict | the owner tags v1.39.0 (1.38.0 was never tagged: skip it, or tag v1.38.0 at cab7050 first) |
 | CH - a communication channel: patterns, anomalies, compare files (owner, 2026-11-26; plan in Open specs "CH"; ROADMAP "CH") | DONE 2026-11-27 - CH1-CH13 on main, in 1.39.0 (quick_check, the whole e2e - see the Log) | the owner looks: Help → Examples → one link recorded twice; later: a timeout per link (0.5 s now), anomalies the user names (a field out of range), the channel across a folder in Sweeps, a drifting clock |
@@ -425,6 +425,9 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
   docs/index.md and the welcome screen's groups.
 
 ## Log
+
+- 2026-11-29 · UR8 (the offer toast: 12 s, gone with a page, off the axes). e2e test_flat_line_solo 11 / 11, test_workflows 28 / 28,
+  test_first_minute 5 / 5, test_plot_room 8 / 8 (now on the Attitude tab).
 
 - 2026-11-29 · UR7 (Live settings: one place). e2e test_file_help_menus 2 / 2, test_live_report 6 / 6, test_messages 17 / 17,
   test_features -k live/link/mav (V06 adjusted for UR5: opens a file first). quick_check: a 9px font size -> the token.
