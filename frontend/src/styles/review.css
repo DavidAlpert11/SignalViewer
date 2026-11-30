@@ -88,3 +88,9 @@
 .wc-how > summary:hover { color: var(--ink); }
 .wc-how[open] > summary { margin-bottom: var(--sp-1); }
 .wc-chain-label { fill: var(--muted); }
+/* UR22: Settings' filter and its sections, kept at the top while the dialog scrolls */
+.settings-body > .set-filter { position: sticky; top: -8px; z-index: 2; background: var(--raised); padding: var(--sp-1) 0 var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1_5); border-bottom: 1px solid var(--line); }
+.set-filter-q { width: 100%; }
+.set-sections { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.settings-body:not([data-none="1"]) .set-filter-none { display: none; }
+.settings-body > .set-filter + .set-group-title { margin-top: var(--sp-2); }

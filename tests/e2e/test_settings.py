@@ -97,3 +97,25 @@ def test_line_defaults_and_apply_to_all(pg):
     pg.wait_for_selector(".toast:has-text('restyled')")
     pg.keyboard.press("Control+z")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.flatMap((p) => p.signals).find((s) => s.sig.endsWith('/Speed')).width === 1.5")
+
+
+def test_settings_filter_and_sections(pg):
+    """UR22: a filter field finds a setting by its words (the rest hidden, an empty heading too; nothing found is
+    said), and the sections are a list to jump to."""
+    open_files(pg, "run_a.csv")
+    pg.click(".topbar [aria-label='Settings']")
+    pg.wait_for_selector(".dialog.settings .set-filter-q")
+    assert pg.locator(".set-sections .set-section").count() >= 5
+    pg.fill(".set-filter-q", "line width")
+    pg.wait_for_function("(() => { const r = [...document.querySelectorAll('.settings-body .set-row')].filter((x) => !x.hidden && x.offsetParent); return r.length >= 1 && r.every((x) => /line/i.test(x.textContent)); })()")
+    assert pg.locator(".set-line-width").is_visible()
+    assert not pg.locator(".set-filter-none").is_visible()
+    pg.fill(".set-filter-q", "zzqqxx")
+    pg.wait_for_selector(".set-filter-none", state="visible")
+    pg.keyboard.press("Escape")                                   # the first Escape clears the field, not the dialog
+    pg.wait_for_function("document.querySelector('.set-filter-q').value === ''")
+    assert pg.locator(".dialog.settings").count() == 1
+    assert pg.locator(".set-line-width").is_visible()
+    pg.locator(".set-sections .set-section").last.click()
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".dialog.settings", state="detached")

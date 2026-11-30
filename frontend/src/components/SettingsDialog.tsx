@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
 import { api, type ConfluenceInfo, type StorageInfo, type StorageKind } from "../api";
 import { LINE_STYLES, useApp, type LineStyle } from "../store";
@@ -118,6 +118,39 @@ export default function SettingsDialog() {
   const sweepOver = useApp((s) => s.sweepOver);
   const close = () => useApp.setState({ settingsOpen: false });
   useEscape(close, true);
+  // UR22: a long dialog - a filter field (a choice found by any word of its name or its hint) and the sections as a
+  // list to jump to. The filter hides the rows that do not match and the headings left with nothing under them.
+  const body = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState("");
+  const [heads, setHeads] = useState<string[]>([]);
+  const headsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(".set-group-title, .set-map h3, .set-fold > summary")];
+  useLayoutEffect(() => { if (body.current) setHeads(headsOf(body.current).map((h) => h.textContent ?? "")); }, [lang]);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = (x: Element) => { const s = (x.textContent ?? "").toLowerCase(); return words.every((w) => s.includes(w)); };
+    let any = false;
+    // a row hides when it does not match; a section heading that matches keeps its whole section
+    let sectionHit = false;
+    for (const x of el.querySelectorAll<HTMLElement>(".settings-body > *, .set-map > *")) {
+      if (x.classList.contains("set-map") || x.classList.contains("set-filter")) continue;
+      const head = x.matches(".set-group-title, .set-group-head");
+      if (head) sectionHit = !!words.length && hit(x);
+      const show = !words.length || sectionHit || hit(x);
+      x.hidden = !show && !head;
+      if (show && !head && words.length) any = true;
+      if (x.matches("details.set-fold") && words.length && show) (x as HTMLDetailsElement).open = true;
+    }
+    // a heading with no row shown under it hides too
+    for (const h of el.querySelectorAll<HTMLElement>(".set-group-title, .set-group-head")) {
+      let n = h.nextElementSibling as HTMLElement | null, seen = false;
+      while (n && !n.matches(".set-group-title, .set-group-head, .set-map")) { if (!n.hidden) { seen = true; break; } n = n.nextElementSibling as HTMLElement | null; }
+      h.hidden = !!words.length && !seen;
+    }
+    el.dataset.none = words.length && !any ? "1" : "";
+  }, [q, lang]);
+  const jump = (i: number) => { const h = body.current && headsOf(body.current)[i]; if (h) { setQ(""); h.scrollIntoView({ block: "start" }); } };
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
       {opts.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => set(v)}>{l}</button>)}
@@ -128,7 +161,15 @@ export default function SettingsDialog() {
       <div className="dialog settings" role="dialog" aria-label={t("settings")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("settings")}</h2>
           <button className="iconbtn" autoFocus onClick={close} aria-label={t("close")}><Icon.X /></button></div>
-        <div className="dialog-body settings-body">
+        <div className="dialog-body settings-body" ref={body}>
+          <div className="set-filter">
+            <input type="search" className="set-filter-q" value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
+              onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} />
+            <nav className="set-sections" aria-label={t("setSections")}>
+              {heads.map((h, i) => <button key={h} className="chip-s set-section" onClick={() => jump(i)}>{h}</button>)}
+            </nav>
+            {q.trim() && <p className="hint set-filter-none">{t("setFilterNone")}</p>}
+          </div>
           <h3 className="set-group-title">{t("setGrpLook")}</h3>
           <div className="set-row"><span>{t("setLanguage")}</span>
             {seg(lang, [["en", "English"], ["he", "עברית"]], (v) => useApp.setState({ lang: v }), t("setLanguage"))}</div>

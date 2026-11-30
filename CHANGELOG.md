@@ -101,6 +101,9 @@ panel's results with them.
 - **The report editor's toolbar in words (UR21).** What goes into the text - a table, math, a LaTeX block, a callout,
   a page break, a picture, a comment - is one **Insert ▾** menu, first on the row, instead of the glyphs ! ↧ </> ∑ TeX;
   the direction button says **RTL** / **LTR**.
+- **Settings: find a setting (UR22).** A field at the top finds a choice by any word of its name or its hint (the
+  rest hidden; Escape empties the field first), and the sections are a row to jump to - both stay at the top while
+  the dialog scrolls.
 
 ## 1.39.0 – 2026-11-27
 
