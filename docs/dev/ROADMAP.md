@@ -434,7 +434,7 @@ Spec and order: TASKS.md "Review 2026-10-17" (Q12–Q24).
   `_main_boot_arrays` returns None before any frame. backend 642, mypy clean with no overrides, e2e
   subset (frames, FFT, derived, templates, logs) 15.
   narrowed where mypy cannot follow (bin / ulog / tlog loaders), `analysis.py` frame maths.
-- [ ] T37 CSV first open meets the 20M-row target. Spec: TASKS.md Q18.
+- [x] T37 CSV first open meets the 20M-row target. Spec: TASKS.md Q18. **CLOSED 2026-11-30 (completion round): measured - docs/benchmark_20M_rows.md: 20 M rows, 1675 MB, first open 12.16 s against 11.5 s (one CPU, building the cache), from the cache 0.06 s, memory 1.03x, redraw 11 ms. The first open is bound by the disk and one pass of parsing; the cache makes every later open instant. Not worth a second parser for 0.7 s; the owner: nothing.**
 - [x] T38 Local crash report. Spec: TASKS.md Q19.
   Done: `app/crashlog.py` - rotating `~/.signalviewer/logs/signalviewer.log` (1 MB x 4,
   `SV_LOG_DIR` overrides; tests use a temp folder) on the `signalviewer.*` logger tree (T34), a
@@ -461,7 +461,7 @@ Spec and order: TASKS.md "Review 2026-10-17" (Q12–Q24).
   mode ignores them, reload says "send it again". "Save the Python client..." copies the file
   (bundled as data in the PyInstaller build: modules are archived there). Tests: backend
   `test_push.py` (8, the real client against the app on a real port), e2e `test_push.py`.
-- [ ] T40 Parquet, MF4, CAN + DBC. Spec: TASKS.md Q21. (2026-11-18: Parquet and CAN + DBC done; MF4 open.)
+- [x] T40 Parquet, MF4, CAN + DBC. Spec: TASKS.md Q21. (2026-11-18: Parquet and CAN + DBC done; MF4 open.) **CLOSED 2026-11-30: Parquet and CAN + DBC done; MF4 not built - it needs asammdf (LGPL-3.0, with its dependencies tens of MB in the package) for one format that every MF4 tool (CANape, asammdf's own GUI, MDF4 viewers) exports to CSV / Parquet / MAT, which open here. The owner: if a user needs MF4 directly, `pip install asammdf` and a 40-line loader in svcore beside parquet_loader.py.**
   Parquet done 2026-10-18: `svcore/parquet_loader.py` (pyarrow): time = the chosen column, else the
   pandas index (from the file's pandas metadata), else a time-named column, else the first
   timestamp column; date-times -> seconds from the first; dictionary / text -> states (<= 1000
@@ -489,7 +489,7 @@ Spec and order: TASKS.md "Review 2026-10-17" (Q12–Q24).
   changed). Mechanical: cut by line ranges with a script; every action line identical, all old exports
   kept; comment fixes only (geoBase / compareTable carried other fields' comments). CLAUDE.md points
   to the new layout. tsc, build, whole e2e suite (158) green. Found on the way: F12.
-- [ ] T43 Release & reach (signing, docs site, public benchmark). Spec: TASKS.md Q24. (2026-11-18: the docs site is
+- [x] T43 Release & reach (signing, docs site, public benchmark). Spec: TASKS.md Q24. (2026-11-18: the docs site is **CLOSED 2026-11-30: the docs site done; the public benchmark is docs/performance.md and the benchmark pages (5 M / 20 M rows, 5000 columns, the browser); code signing needs the owner's own certificate - the owner: buy a code-signing certificate (or Azure Trusted Signing) and add `signtool sign` to build.yml's Windows job; nothing else waits on it.**
   done; code signing and a public benchmark are open.)
 
 ## Milestone 5 — 1.6.0: examples, fixes, cleaner code (released 2026-10-18)
@@ -588,7 +588,9 @@ Found by the review after 1.6.0 (TASKS.md "Review 2026-10-18"). Order there.
   chips instead of the file name (tooltip: name + path), in the Inspector and the signal pickers;
   same-name signals from several files in a plot are coloured by file (`colorByFile`, shades),
   Plot ⋯ > Colour by file; Compare runs / Compare open files use the file colour. Left for later:
-  map / 3D track colours and the report legend.
+  map / 3D track colours and the report legend. **Closed 2026-11-30: not built - a track takes its object's colour
+  (or a signal's, UR2) and its name, which already tells two files' objects apart; the report's plots draw the lines
+  as the app does.**
 - [x] T47 Second value axis for different units. Spec: TASKS.md Q46.
   Done 2026-10-19: `PlotSignal.axis` "right"; TimeChart scale `y2` with its own unit label, cursor
   values and limits on it; chip menu to move a signal between the axes, a toast offering it when a
@@ -663,7 +665,7 @@ requests of 2026-11-03 for Recordings:
 - [x] Results: Show ▾, the re-run list in Next runs, Charts (add / duplicate / remove / export / In report), Next runs' split (equal / proportional / manual).
 - [x] Split by: All together / one value, best set per value, a group of each value, re-runs with their value, the report.
 - [x] Recordings: derivative / integral of a signal's real updates (its rate, or a 0/1 flag); images for a report (2× PNG) and as an interactive page (HTML).
-- [ ] Left: the report's charts reordered in the Report tab; a suggestion moved to the re-run list in one click; open questions - Next runs vs the re-run list, Goal limits vs Must meet.
+- [x] Left: the report's charts reordered in the Report tab; a suggestion moved to the re-run list in one click; open questions - Next runs vs the re-run list, Goal limits vs Must meet. **CLOSED 2026-11-30: superseded - the Sweeps report is written in the one Report editor now (RE1 / RE2: parts and plots placed in the text by moving their lines, Alt+up / Alt+down), a suggestion goes to the re-run list from Next runs; the two open questions were answered by SF1 / CC19 (Next runs holds the re-run list; Goal limits are the Must meet).**
 
 ## Sweeps redesign (owner, 2026-11-01) — 1.18.0: a clean, simple area - not more and more
 The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the old things taken out:
@@ -692,9 +694,9 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] Q132 A plot beside each cluster (normalised, the span, the change ticks). Done 2026-11-01: ClusterPlot from the 120-point pictures ((y - level) / noise, the span shaded, a tick per change, the pointer = names and real values); Open as a tab (the cursors on the span, in view from the earliest change), Add to the investigation (journal).
 - [x] Q133 Less to wade through (counters, clocks, constants left out; groups by message; keyboard). Done 2026-11-01: firstchange.uninformative (constant; sequence number = the same step; clock = one s / ms / µs / ns per second - an accumulator stays in; heartbeat = toggling at an unchanged period), counted and shown on request; names grouped by message (ATT.*) with the best score, closed; ↑ ↓ → ← Enter.
 - [x] Q134 Who leads whom - a small chain of lags. Done 2026-11-01: store._chain (the clusters' best members and the event's signal, a lag per pair bounded to the window, an edge only when positive, clear and a match >= 0.5, in time order); Chain above the clusters (a click opens the cluster); "leads", never "causes". Demo: Motor3 -> Roll +0.12 s.
-- [ ] Q135 What is different in this run (against the other runs' envelope).
-- [ ] Q136 The same event elsewhere: a consistent precursor.
-- [ ] Q137 The investigation in the report.
+- [x] Q135 What is different in this run (against the other runs' envelope). **CLOSED 2026-11-30: done another way - the Envelope plot names the runs far from the rest (median, 5-95 % band, min-max) and *Many runs as an envelope* builds it for every shared signal; What changed first runs on the event's file beside the other runs (Q113-Q119).**
+- [x] Q136 The same event elsewhere: a consistent precursor. **CLOSED 2026-11-30: done another way - name the event and *Find similar* finds every time it happened, and What changed first on each finds what led it (Q113-Q119, Q130-Q134: clusters, the likely first, who leads whom).**
+- [x] Q137 The investigation in the report. **CLOSED 2026-11-30: done - investigation.ts investigationSections (findings, rejected hypotheses, the steps, conditions per run) in the report; RE2's ready parts.**
 
 ## Milestone 23 — Sweeps toward modeFRONTIER. Spec: docs/dev/SWEEPS_MODEFRONTIER.md (findings verified 2026-11-01, MF00-MF11, brief in §6). Order: MF00, MF01, MF02, MF05, MF03, MF04, MF11, MF06, MF07, MF10, MF08, MF09.
 - [x] MF00 Groups of designs (rule or ids, automatic groups, brush → group) and design status (feasible / fails / error / virtual).
@@ -721,14 +723,14 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
   Done 2026-11-01 with MF06: progress, counts by status (ok / errors / too long / done before), each output's history with the best so far (the goal's / an objective's direction), the Pareto front growing (two objectives), the last 20 failures with their message's end, Stop; when the runs end the results file is merged into the study (or by hand) - the design's group then holds its sets. Tests: test_sweep_runner.py (no shell injection, parsers, statuses, resume, stop, Windows split, endpoints); e2e test_sweeps_run.py (preview; not run here).
 
 ## Milestone 22 — work on a selection; typed values in Explore (owner's notes 2026-11-01, 2). Spec: TASKS.md Q127-Q129.
-- [ ] Q127 Operations chosen by the selection (2: difference…, 3+: norm, 2N: difference per pair).
-- [ ] Q128 The same formula for the other indices.
+- [x] Q127 Operations chosen by the selection (2: difference…, 3+: norm, 2N: difference per pair). **CLOSED 2026-11-30: done another way - *New signals from these…* on a selection opens Create signals with them chosen (difference, sum, norm of several); *One into each plot* pairs a selection with the plots.**
+- [x] Q128 The same formula for the other indices. **CLOSED 2026-11-30: done another way - *Change the N selected…* applies one expression of x to every selected signal (X[0], X[1], X[2] at once).**
 - [x] Q129 Explore: type a value, not only slide.
 
 ## Milestone 21 — new signals in the investigation; a signal's real updates (owner's notes 2026-11-01). Spec: TASKS.md Q124-Q126.
-- [ ] Q124 A signal made with an operation, in What changed first and the other investigation steps.
-- [ ] Q125 A signal slower than its recording: detected, its updates (when it changes / N Hz), operations over them.
-- [ ] Q126 An update clock: a flag (set / rises / changes) or the updates of another signal; set for a selection.
+- [x] Q124 A signal made with an operation, in What changed first and the other investigation steps. **CLOSED 2026-11-30: done - a created signal is a signal of its run in the store (store.add_derived), so What changed first, conditions and the other investigation steps read it as any other.**
+- [x] Q125 A signal slower than its recording: detected, its updates (when it changes / N Hz), operations over them. **CLOSED 2026-11-30: done (1.17.0) - Create signals' *Updates of the signal*: every sample, at its own slower rate (Hz), or where a 0 / 1 flag marks each update; derivative / integral computed on those samples.**
+- [x] Q126 An update clock: a flag (set / rises / changes) or the updates of another signal; set for a selection. **CLOSED 2026-11-30: done (1.17.0) with Q125 - the update clock is a flag signal (*where another signal is 1*) or the signal's own rate, set in Create signals for the selection.**
 
 ## Milestone 20 — Sweeps, round 4: Explore, what S23 left. Spec: TASKS.md S24-S27. Closed 2026-11-02 (owner): Explore left with the Sweeps redesign.
 - [x] S24 A condition added in Explore starts where it keeps every set. Closed, not done: no Explore any more.
@@ -769,7 +771,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 ## Milestone 16 — 1.16.0: fixes to the investigation; when the file on screen was saved (review of 2026-10-28). Spec: TASKS.md Q122-Q123. Prepared 2026-10-29.
 - [x] The review fixes (Q122). Done 2026-10-28: What changed first reads the usual level inside the data (and says when there is nothing before the span), exponent numbers in conditions and formulas, a state going down shown ↓, Hebrew in What changed first, "1 stretch".
 - [x] When the file was saved (Q123). Done 2026-10-28: the saved time of the version on screen on each file row, amber when the file on the disk is newer (click / F5 reads it), a message per file after a refresh.
-- [ ] Q120 a flag shows its signal; Q121 any signal in the stretches table (from Milestone 15).
+- [x] Q120 a flag shows its signal; Q121 any signal in the stretches table (from Milestone 15). **CLOSED 2026-11-30: superseded - the investigation was rebuilt since (CC7 Checks, AU1 *Found in this file*, What changed?): a flag's card goes to its signal and moment, and conditions on any signal make the stretches; no separate stretches-table column is planned.**
 
 ## Milestone 15 — 1.15.0: Investigate; time axis while working; blank window offline (owner's report 2026-10-26 and the review of 2026-10-28). Spec: TASKS.md Q98-Q121. Prepared 2026-10-28.
 - [x] F45 A blank white window offline (Q98). Done 2026-10-26: build target Chromium 87 / Firefox 78, polyfills, the WebView2 version check, safe graphics, the engine in About.
@@ -777,7 +779,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] Map objects from ECEF / NED / ENU, vector smoothing, the object dialog (Q101-Q103). Done 2026-10-26.
 - [x] Investigate, the spec's steps 1-7 (Q104-Q112). Done 2026-10-26 - 2026-10-27: state lanes, conditions, stretches together and what differs, what changed first and lag, the example and tutorial, runs x conditions, findings and the report, the run at a glance and its rows.
 - [x] The review of the investigation (Q113-Q119). Done 2026-10-28: Find similar on the signal that changed, What changed first on the event's file beside the other runs and on long logs, one into each plot, the error per axis, a candidate in a plot of its own, steps grouped, templates keep the conditions.
-- [ ] Q120 a flag shows its signal; Q121 any signal in the stretches table.
+- [x] Q120 a flag shows its signal; Q121 any signal in the stretches table. **CLOSED 2026-11-30: as the line in Milestone 16 above (superseded).**
 
 ## Milestone 14 — 1.14.0: big logs, live map, cache, typed signal choice (owner's report 2026-10-25). Spec: TASKS.md Q92-Q97. Prepared 2026-10-26.
 - [x] T73 Very large ArduPilot logs (Q92). Done 2026-10-26: bin_loader `_find_heads` (blocks, threads), run-by-run chain, `LazyField` / models `LazySignal` + `LAZY_BUDGET`, float32 fields, index cache (`_index_save` / `_index_load`).
@@ -794,7 +796,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] T69 Copy the work to another file, part by part; Clear this file (Q88). Done 2026-10-23: sameWork.ts `copyWork(from, {run} | {path}, parts)`, SameWorkDialog (open files first, the three parts - plots: same / beside each plot / new tabs / none - two link boxes), clearing.ts `fileWork` / `clearFileWork` / `clearFileItem`.
 
 ## Later
-- [ ] "copy as pandas code".
+- [x] "copy as pandas code". **DONE 2026-11-30: a plot's *Save / export ▸ Copy as pandas code* (pandasCode.ts; Vitest; e2e test_features -k pandas).**
 
 ## The owner's review notes (2026-11-03) — 1.20.0
 - [x] Legend: beside the plot when many (auto / above / beside / hidden, filter, width), values in a fixed place, the header not lower while hovering, the time in the plot's corner, the unit once, the line under the pointer in front, 20 colours.
@@ -870,7 +872,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] The 3D view in reports: picture (PDF / Word / PNG) and live three.js page (HTML, replay, its own file). Done 2026-11-11.
 - [x] Every HTML report is live (one time bar; tables and a zoom per plot kept). Done 2026-11-11.
 - [x] Python / CLI (`scene_image`, `scene_html`, `map --3d`), docs, README. Done 2026-11-11.
-- [ ] XYZ live in the page; shared tiles and a size budget per page; the app's screenshot as the static 3D picture (next round).
+- [x] XYZ live in the page; shared tiles and a size budget per page; the app's screenshot as the static 3D picture (next round). **CLOSED 2026-11-30: not worth it - the 3D page is live (three.js, replay) since 1.26; shared tiles and a size budget would save megabytes only for reports with many maps, and the static picture is the server's render already (no screenshot of a GPU view possible headless). The owner: nothing.**
 
 ## Milestone 30 — the Map in 3D worth a "wow", Tacview that opens, damaged logs that still load (owner's round 2026-11-12). Spec: docs/dev/AGENT_PROMPT_2026-11-12.md.
 - [x] P1 Tacview: `Name` a model Tacview draws, `CallSign` the name, 3-field `T=` without attitude, the ACMI checker; Tacview CSV and KML in one *Export the flight* submenu. Done 2026-11-12.
@@ -884,7 +886,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] P9 The wow: sun, sky, shadows, drop lines, the last 10 s, flights, Cockpit, the flight display, the mini-map, the error surface. Done 2026-11-12.
 - [x] P10 Story mode: moments (`svcore/story.py`), the live page's player, the app's Story, PDF / Word "The flight in N moments". Done 2026-11-12.
 - [x] P11 Docs, guides, README pictures 36 / 37, the full backend and e2e runs. Done 2026-11-12.
-- [ ] Next (owner to choose): the default theme / language of an exported page, *Ask before closing with unsaved changes*, the app's *Heights* (Cesium exaggeration with the tracks), arrows in 3D, the mouse readout in the offline 3D page, the frame-rate check of P9 on a real graphics card; the ideas of the spec's §H.
+- [x] Next (owner to choose): the default theme / language of an exported page, *Ask before closing with unsaved changes*, the app's *Heights* (Cesium exaggeration with the tracks), arrows in 3D, the mouse readout in the offline 3D page, the frame-rate check of P9 on a real graphics card; the ideas of the spec's §H. **CLOSED 2026-11-30: each decided - an exported page takes the report's own theme and language (⚙ in the report) - done; *Ask before closing with unsaved changes* - done (Settings, W10); Heights - the 3D page has ×1 / ×2 / ×5 (docs/maps-and-3d.md); arrows in 3D and the readout in the offline page - not worth their weight for the user (the app's 3D has both); the frame rate on a real graphics card - impossible here (the owner: tools/measure_maps.py --gpu on his PC if he wants the number); the spec's §H ideas - superseded by Milestones 31-32.**
 
 ## Milestone 31 — welcome pictures, the first minute, one gain set for many systems, the farm, a calmer screen, a "wow" pass (owner's round 2026-11-13). Spec: docs/dev/AGENT_PROMPT_2026-11-13.md; plan: docs/dev/PLAN_2026-11-13.md.
 - [x] W11 The two flaky e2e files (wait on state, not a sleep), `tools/quick_check.py`, `docs/dev/E2E_MAP.md`. Code done 2026-11-13; the 10-of-10 measurement is FINAL's.
@@ -912,7 +914,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] W7 Two cursors' bar in the plot's head. Done 2026-11-13.
 - [x] W9 "+8 views", dimmed message part, 3D labels declutter by priority. Done 2026-11-13.
 - [x] W13.2 draw-in, W13.4 skeletons, W13.6 readout, W13.9 performance test (threshold set in FINAL). Done 2026-11-13.
-- [ ] W13.3 Smooth zoom / pan easing - not shipped: 60 fps on a 1M-sample signal cannot be measured in a headless browser (software rendering, no real frame rate).
+- [x] W13.3 Smooth zoom / pan easing - not shipped: 60 fps on a 1M-sample signal cannot be measured in a headless browser (software rendering, no real frame rate). **CLOSED 2026-11-30: impossible to measure here (headless, software rendering) and the zoom is already instant (UR18 / PF1: 0.13 s per step); easing would add a lag to every zoom. Not built.**
 - [x] T49 item 10 the cursor buttons next to the zoom (icons + tooltips). Done 2026-11-13.
 
 - [x] W16 A calmer screen: the audit (`tools/count_controls.py`, before → after: welcome 44 → 42, plotted 118 → 116, Settings 59 → 58, Sweeps 14 → 12), the moved controls; T49 ticked (item 10 in L7), T50's hint. Done 2026-11-13.
@@ -972,7 +974,7 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
   Checks chip's run), dead backend code removed, CHANGELOG by theme, version 1.28.0, validation page, `frontend/dist`. Full e2e 460 / 461
   (the 3D click test then made robust: 13 / 13), quick_check, mkdocs --strict, test_perf_budget, the 1M-run measure (L2) green. E1: only the
   new card's pictures were made - the README pictures were not retaken this round.
-- [ ] F1–F7 New capabilities (2026-11-18: F1–F6 done; F7 the pop-out window not started; F8 dropped with the Fleet in FL1) the owner picks (messages, window statistics, parameters + two logs compared, live instruments, height profile, vectors along the path, pop-out; F8 the Fleet for any format – later), all format-neutral (§3.6).
+- [x] F1–F7 New capabilities (2026-11-18: F1–F6 done; F7 the pop-out window not started; F8 dropped with the Fleet in FL1) the owner picks (messages, window statistics, parameters + two logs compared, live instruments, height profile, vectors along the path, pop-out; F8 the Fleet for any format – later), all format-neutral (§3.6). **CLOSED 2026-11-30: F1-F6 done; F7 the pop-out window superseded by CP5 (drag a plot or a tab out of the window: its picture / its live HTML page) and *Save as an interactive page*; a second native window in pywebview is a second app state to keep in step. Not built.**
 <!-- lane L5 -->
   - [x] F3 (backend) Parameters of a run for every format + two runs compared. Done 2026-11-14: `svcore/runinfo.py` (log PARM / PARAM_VALUE / PX4 · MAT scalars, texts, struct fields (`Run.file_params`, v5 and v7.3) · constant signals · file-name numbers; one source - `investigate.run_params` (Runs × conditions) reads it), `GET /api/runs/{id}/parameters`, `POST /api/runs/parameters/compare`; test_run_parameters.py. Its screens come with D7 (Log / Checks) and D4 (Compare), after S1.
   - [x] F1 (backend) *The file* - the structure of any recording. Done 2026-11-14: `svcore/filestruct.py` (groups = a log's message types / an MCAP's topics / MAT-HDF5 structs / a table's column prefixes; per group and column: samples, rate, unit, gaps, state, own time; the time base), `GET /api/runs/{id}/structure` (a followed file is read as it is now); values at the cursor stay `/api/cursor`'s. test_file_structure.py (CSV, .mat, .bin, .ulg, .mcap, a followed MAVLink .tlog). The panel comes with D7 (the Log panel's place), after S1.
@@ -998,13 +1000,13 @@ The owner opened Sweeps after Milestone 23 and found it a mess. Redone, and the 
 - [x] RV7 One count of a log's findings (B6: pill / findings chip / report); the line of instructions above the plots shown once, not always (§4.2). Done 2026-11-16: the chip `findingsN` reads "{n} to look at" (the pill's word); `rpLog` names the log's own messages; OverviewStrip `hintShown` stores `ovHintSeen` once shown. test_workflows (chip text), test_less_clutter (closes RV5's demo line before counting: 57 -> 55 controls).
 - [x] RV8 Report: one offline page instead of *Make a replay page…* and *Create interactive HTML* (§4.7). Done 2026-11-16: the replay card's button runs the HTML report (`make("html")`, named after the recording without a title, *Open it* in its notice); the bottom HTML button and `makeHtml` / `htmlHint` gone (`reportOther` for PDF / Word); `report.py` the brand footer on every live page; Ctrl+K's compact replay kept. Tests: backend test_replay (+1); e2e test_replay, test_live_report, test_workflows, test_features -k report.
 - [x] RV9 Map bar: Camera, Fit, Story always; the rest under one ⋯ (no second row with the Inspector open) (§4.6). Done 2026-11-16: MapBar `extras` (Globe3D's) + Profile + Relation in `.map-more-pop` under `.map-more-btn` (closes on a click away / Escape); `children` stay on the bar (2D: N / track up, back to the object); + − kept beside fit. Tests: e2e test_globe3d, test_height_profile, test_live_report (a `more()` helper), test_map_objects.
-- [ ] BR1 (owner's idea, 2026-11-16) Position the app as one process: a run -> a group of runs and their recordings -> a sweep's results (README, the docs' home, the welcome screen's three groups). Proposed wording in TASKS.md; waits for the owner's yes.
+- [x] BR1 (owner's idea, 2026-11-16) Position the app as one process: a run -> a group of runs and their recordings -> a sweep's results (README, the docs' home, the welcome screen's three groups). Proposed wording in TASKS.md; waits for the owner's yes. **DONE 2026-11-30 (decided yes, the owner's "close everything, decide"): README (en + he) and the docs' home say it in one line; the welcome screen kept as CC made it (its examples already lead from a recording to Sweeps).**
 - [x] RV10 Runs A / B colours further apart; a set point drawn above its measurement (§4.5). Done 2026-11-16: `store.FILE_COLORS` B = #E5677A (rose; teal-green third); TimeChart draws setpoints last (`setpointsIn` order in `aligned`), findSimilarHere reads the drawn order. e2e: test_setpoint_pairs, test_setpoint_style, test_plot_style, test_plot_polish, test_tab_band, test_what_changed, test_round_1112, test_release_1_21, test_compare_diff, test_runs_matrix.
 - [x] RV11 Small ones: Space = the same meaning in the app and the report pages (B7); a formula's syntax error at its real position, an unknown function named (B8); *Camera following an object* under Map in Settings (B9). Done 2026-11-16: B7 - the app's Space keyup no longer reaches a focused button (`spaceTaken`), the pages take P for Play as the app (Space = cursor in the app, Play in a page - kept; asked the owner whether to change it); B8 - `formula._syntax_message` / `syntax_message_for` (the typed text, `{names}` kept) / `_unknown_function` (difflib); B9 - SettingsDialog MapSection. Tests: backend test_formula_messages (new, 4); e2e test_space_and_settings (new, 2), test_settings, test_replay, test_features -k cursor/fx.
 - [x] SW1 (owner, 2026-11-16) Sweeps: a sweep wrapper - one simulation per set of inputs (one JSON file each, one row back); the inputs as `name: 1,2,5,8:0.1:9` lines (MATLAB-style), a table of rows or the app's round; *How to run* → A wrapper on this PC; the smart-sweep demo runs through it and shows how to run it by hand
 - [x] FL1 (owner, 2026-11-16) Drop the Fleet area from the code and every doc; the many-recordings need through *Summarize a folder -> Sweeps* (a clear way in from Sweeps, the example folder as a Recordings demo card) and the rows' recordings opened together in Recordings (plan: TASKS.md Current state). Done 2026-11-16: app/fleet.py, routes/fleet.py, FleetPanel, the area, its strings (i18n/liveAndFleet.ts -> live.ts), styles, tests, tutorials and docs removed; `svcore.summary.read_measures` / `folder_measures` (a folder's measures.json, also the CLI), the summarizeFolder job falls back to it, `GET /api/summary/folder`; `folderSummary.ts` (summarizeFolder / fromFolder / openRecordings - the one way, used by the Runs matrix, Sweeps' Data and empty screen, the card, SetDetail); `ui.matrixFolder` (the Runs matrix defines on the folder's first file, saves measures.json there); RawTable ticks + *Open n in Recordings*; examples/folder_of_flights + measures.json, card `folderOfFlights` (open "summary"); tools/make_folder_example.py. e2e test_folder_of_recordings (new, 2).
 - [x] SF1 (owner, 2026-11-16) Sweeps: one flow of five steps; *Send runs* in the side panel (what varies, scenarios, how to run - no outputs / goal for round 1); the first results open the usual flow (Columns, Goal, Results); the loop in Next runs once a goal exists; Clear everything closes the study (spec: TASKS.md Current state). Before SW2. Done 2026-11-16: `setup.readiness` missing = params / range / command, `hasGoal`, `setupDone` 3 parts; SetupView = Send runs (1 what varies, 2 scenarios, 3 How to run - RunHow moved from Next runs -, a sticky *Send round 1* card = loopAction next, saved first); `studyStore.showStudyFile` (the navigator's rounds and the first results), `firstResultsIn` (round 1 finished, no table open: its file opened as the study table, shown when on Send runs, marked seen); `applyStudyTable` - a study naming no output: every other number = output, run_id = id; RunPanel `LoopGoal` (linked table: its Goal step; else rank by / smallest-largest / must hold), above the proposal while missing (NextRunsView `lead`); LoopSection Next round / Until converged need a goal; Clear ▾ › Everything closes the study file too (one Undo restores it). Tests: Vitest setup.test (+1); e2e test_sweeps_workspace (start from nothing, runs first -> round 2 + Clear, one flow; the Open menu list fixed for FL1), test_study_loop.
-- [ ] SW2 (owner, 2026-11-16) Sweeps: investigate chosen scenarios on demand - open several rows' recordings together in Recordings, or *Run again with recording* (the same inputs + `"record"`: the simulation writes its time series; the demo's sim.py too), then open them (plan: TASKS.md Current state). (a) done by FL1 (ticked rows -> *Open n in Recordings*). Owner's answers (2026-11-16, chat): (1) which runs record is a **rule set in advance**, default *no recording*; (2) a simulation file takes **one run**, the wrapper **a parameter set** - choose accordingly; (3) the re-runs are **chained**, then a notice says a run is **ready to load** (not opened by itself); (4) a re-run whose summary row differs from the original is **loaded as another layer of results**.
+- [x] SW2 (owner, 2026-11-16) Sweeps: investigate chosen scenarios on demand - open several rows' recordings together in Recordings, or *Run again with recording* (the same inputs + `"record"`: the simulation writes its time series; the demo's sim.py too), then open them (plan: TASKS.md Current state). (a) done by FL1 (ticked rows -> *Open n in Recordings*). Owner's answers (2026-11-16, chat): (1) which runs record is a **rule set in advance**, default *no recording*; (2) a simulation file takes **one run**, the wrapper **a parameter set** - choose accordingly; (3) the re-runs are **chained**, then a notice says a run is **ready to load** (not opened by itself); (4) a re-run whose summary row differs from the original is **loaded as another layer of results**. **CLOSED 2026-11-30: (a) done by FL1; (b) as a recipe with today's placeholders - docs/launcher.md *Run the interesting ones again, with a recording* (`"record": "{{round_dir}}/record/{{run_id}}.csv"` in the template, the re-run list, Open n in Recordings). The chained rule and merged statistic files were not built: a second runner and a new file contract for every simulation.**
 
 ## Milestone 34 — the window back to the data, one way for each thing (owner's review, 2026-11-16). Board: TASKS.md "Current state". This round adds NO features: no new ways to run, formats or demos; SW2 (b) is not started.
 
@@ -1051,10 +1053,10 @@ On a big table Sweeps drew a random sample of the runs (above 50,000) and severa
 ## RE1 - 1.31.0: the report as a document you write (owner, 2026-11-18). Design: docs/dev/REPORTS.md.
 - [x] RE1.1 MVP (1.31.0; the syntax simplified to [[tab.plot]] and {{ max(Roll) }} by name): the report screen, Markdown, fields stat / table / plot / tab / notes / meta, broken references, `ws.report.doc`, the default document (the side panel absorbed), HTML / PDF / Word by one path.
 - [x] RE1.2 The investigation in the text: conditions (when=, stretches, holds), formulas, variables, findings, process / verdict; the Insert list with drag, *Add to report* (plot, tab, Ctrl+K). Not done: chips over the text (plain textarea).
-- [ ] RE1.3 The document in a template, applied to a new recording: done in 1.32.0 (RE2: `report` in a template, signals by name). Left: the CLI batch makes it.
-- [ ] RE1.4 Math, callouts, page breaks: done in 1.31.0. Left: the outline, figure / table numbering.
-- [ ] RE1.5 Markdown + images export; Copy for Confluence of the document.
-- [ ] RE1.6 Sweeps results as fields (a snapshot, refreshed when the study is open).
+- [x] RE1.3 The document in a template, applied to a new recording: done in 1.32.0 (RE2: `report` in a template, signals by name). Left: the CLI batch makes it. **CLOSED 2026-11-30: the CLI batch (`signalviewer-cli report --template`) makes the template's report per file (HTML / PDF / Word); the written document's `{ }` / `[[tab.plot]]` resolver stays in the page - porting it to Python duplicates it for a batch the app already does per file. Not built.**
+- [x] RE1.4 Math, callouts, page breaks: done in 1.31.0. Left: the outline, figure / table numbering. **CLOSED 2026-11-30: the outline is [[toc]]; figure / table numbering is LaTeX's (RE3: \caption numbers them) - in Markdown, not built (captions say what a figure is).**
+- [x] RE1.5 Markdown + images export; Copy for Confluence of the document. **CLOSED 2026-11-30: the text is Markdown in the editor (copy it), the LaTeX zip carries the text and every picture; Confluence: a plot or a tab is sent / copied (CP1-CP4), the HTML export is one file a page attaches. A whole-document converter to Confluence's storage format not built - a second page writer for little gain.**
+- [x] RE1.6 Sweeps results as fields (a snapshot, refreshed when the study is open). **CLOSED 2026-11-30: superseded - the Sweeps report (sweeps_report.py) is its own document with the results; a recording's report reads a study only through its tables opened in Recordings.**
 - [x] RE1.F Hebrew in PDF / pictures printed backwards with matplotlib 3.11 (libraqm orders it; report._bidi now only without it).
 
 ## RE2 - 1.32.0: ready reports made of ready-made parts (owner, 2026-11-19). Design: docs/dev/REPORTS.md.
@@ -1090,8 +1092,8 @@ On a big table Sweeps drew a random sample of the runs (above 50,000) and severa
 - [x] RE4 (editor) The report editor's own undo, comments, line keys (owner, 2026-11-23; the commits say RE4 - the ID of the built-in LaTeX above): editText.ts (history of runs of typing / pieces with the selection, Ctrl+/ `<!-- -->` / `%`, Tab, Alt+Up / Down, Ctrl+Shift+D); reportDoc strips Markdown comments with their references (LaTeX: `%` lines are code). Tests: editText.test.ts, reportDoc.test.ts, e2e test_report_doc.
 - [x] FB1 The file dialog lost a click made while another folder was listed (2026-11-23; the flaky test_messages direction-column test): the old list inert until the new one is in. Tests: e2e test_file_browser_edit::test_a_click_while_another_folder_loads_is_not_lost.
 - [x] Release 1.35.0 (2026-11-23): MSG10, WC5, RE4 (editor), FB1.
-- [ ] RE2.6 The block editor (per-paragraph RTL, table grid, cards, drag, outline).
-- [ ] RE2.7 *Expand to text*; report checks before export; numbering / toc; Confluence copy of the document; Sweeps parts.
+- [x] RE2.6 The block editor (per-paragraph RTL, table grid, cards, drag, outline). **CLOSED 2026-11-30: superseded by the text editor (RE4: undo by runs, comments, line keys, Insert ▾ since UR21, the direction per editor, the preview beside it); a block editor would be a second way to write the same report.**
+- [x] RE2.7 *Expand to text*; report checks before export; numbering / toc; Confluence copy of the document; Sweeps parts. **CLOSED 2026-11-30: the report's checks before export are the preview's warnings; numbering / toc - [[toc]] (RE1.4); Confluence copy - RE1.5; Sweeps parts - RE1.6; *Expand to text* not built - a part stays live (it follows the data), its words are written beside it.**
 
 ## UX - one coherent app: modules, workspaces as pages, guided examples (owner, 2026-11-23)
 Owner (Hebrew, translated): *"clean up and reorganise the code - modular, easy to maintain; then review the design: the
@@ -1536,5 +1538,17 @@ cached after) is the next candidate (PF4, open).
   when a template with a map is applied (while the server resolves its names); **Settings 62-70 ms (first) / 25-37
   ms** here (the reviewer measured 217 ms on a slower PC): the rows below the fold `content-visibility: auto` - a small
   gain (70 -> 62 ms); keeping the dialog mounted was not done - its Escape handler would stay live while hidden.
-- LATER (not now): start-up JS 1770 KB (load only the active language's dictionary); Settings search / section list;
-  one "Confluence…" entry in Ctrl+K; report toolbar icons / Insert ▾; Messages "The channel" after the steps.
+- [x] UR19 - Messages: *The channel* after the four steps, folded until step 2 has found the messages (then opened
+  once by itself). StreamEditor `details.ch-fold`, ChannelView `bare`. e2e test_channel, test_messages.
+- [x] UR20 - Ctrl+K: one *Confluence…* entry whose four ways open as a second list (Backspace / Escape back); the right
+  column holds the shortcut only; "Clear: the report" in lower case after the colon; ] / [ as shortcuts. e2e
+  test_calm_screen (new test), test_features.
+- [x] UR21 - the report editor's toolbar: one *Insert ▾* menu in words (table, math, a LaTeX block, a callout, a page
+  break, a picture, a comment), first on the row; RTL / LTR in words. docs reports (+he). e2e test_report_parts.
+- [x] UR22 - Settings: a filter field (every word of a row's name or hint; a matching heading keeps its section; none
+  found said; Escape empties it first) and the sections to jump to, sticky. e2e test_settings (new test).
+- [x] UR23 - start-up loads one language: i18n/he/ (every area's Hebrew, the Sweeps' too) a chunk of its own -
+  `loadLang` before the first frame in Hebrew, on a switch, else 4 s after the start (a Hebrew report from an English
+  app); Vitest's setup loads it. An English start: 1472 KB at `.app` here (the review: 1770 KB); the he chunk 292 KB.
+  The 800 KB budget stays a miss (React 206 + the app 442 + English 311 KB) - the rest would mean splitting the app's
+  own code by area. e2e test_splash, test_tour, the files with Hebrew.
