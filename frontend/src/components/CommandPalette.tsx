@@ -25,7 +25,7 @@ const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
 /** what the palette offers in every area: help, settings, text size, theme, language */
 const EVERYWHERE = new Set(["settings", "guide", "help", "text1", "text2", "text3", "theme", "lang"]);
 
-interface Cmd { id: string; label: string; group: string; icon?: React.ReactNode; run: () => void; keys?: string }
+interface Cmd { id: string; label: string; group: string; icon?: React.ReactNode; run: () => void; keys?: string; sub?: () => Cmd[] }
 
 /* W8: the last commands run, newest first (kept in the app folder), shown first when nothing is typed */
 const RECENT_KEY = "paletteRecent";
@@ -59,10 +59,13 @@ export default function CommandPalette() {
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const close = () => { useApp.setState({ paletteOpen: false, paletteMode: "all" }); setQ(""); setSel(0); };
+  const [sub, setSub] = useState<{ head: string; cmds: Cmd[] } | null>(null);
+  const close = () => { useApp.setState({ paletteOpen: false, paletteMode: "all" }); setQ(""); setSel(0); setSub(null); };
 
   const cmds = useMemo<Cmd[]>(() => {
     const st = () => useApp.getState();
+    // "Clear: the report" - the item's own words go on after the colon, so not with a capital (English)
+    const cl = (x: string) => `${t("clearMenu")}: ${st().lang === "en" ? x.charAt(0).toLowerCase() + x.slice(1) : x}`;
     const base: Cmd[] = [
       { id: "open", label: t("openFiles"), group: t("files"), icon: <Icon.Folder />, run: () => useApp.setState({ browserOpen: true }), keys: "Ctrl O" },
       { id: "quickopen", label: t("quickOpen"), group: t("files"), icon: <Icon.Folder />, run: () => window.setTimeout(() => useApp.setState({ paletteOpen: true, paletteMode: "open" }), 0), keys: "Ctrl P" },
@@ -74,8 +77,8 @@ export default function CommandPalette() {
       { id: "retarget-session", label: t("openSessionNewFiles"), group: t("files"), icon: <Icon.Replace />, run: pickSessionForRetarget },
       { id: "templates", label: t("tplMenuOpen"), group: t("templates"), icon: <Icon.Layout />, run: () => openTemplates() },
       { id: "tplSave", label: t("tplMenuSave"), group: t("templates"), icon: <Icon.Save />, run: saveAsTemplate },
-      { id: "evNext", label: `${t("evNext")}  ]`, group: t("logEvents"), run: () => { void stepEvent(1); } },
-      { id: "evPrev", label: `${t("evPrev")}  [`, group: t("logEvents"), run: () => { void stepEvent(-1); } },
+      { id: "evNext", label: t("evNext"), group: t("logEvents"), run: () => { void stepEvent(1); }, keys: "]" },
+      { id: "evPrev", label: t("evPrev"), group: t("logEvents"), run: () => { void stepEvent(-1); }, keys: "[" },
       { id: "tplCollection", label: t("tplMenuCollection"), group: t("templates"), icon: <Icon.Layout />, run: newCollection },
       { id: "clearall", label: t("clearEverything"), group: t("files"), icon: <Icon.Trash />, run: clearEverything },
       { id: "compare", label: t("compare"), group: t("compare"), icon: <Icon.Compare />, run: () => useApp.setState({ panel: "compare" }) },
@@ -93,15 +96,20 @@ export default function CommandPalette() {
       { id: "tab", label: t("addTab"), group: t("tab"), icon: <Icon.Plus />, run: actions.addTab },
       { id: "duptab", label: t("duplicateTab"), group: t("tab"), icon: <Icon.Copy />, run: () => actions.duplicateTab(st().ws.activeTab) },
       { id: "clearplots", label: t("clearAll"), group: t("tab"), icon: <Icon.Eraser />, run: actions.clearAllPlots },
-      { id: "clearothertabs", label: `${t("clearMenu")}: ${t("clearOtherTabs", { n: Math.max(0, useApp.getState().ws.tabs.length - 1) })}`, group: t("tab"), icon: <Icon.Eraser />, run: closeOtherTabs },
-      { id: "clearalltabs", label: `${t("clearMenu")}: ${t("clearAllTabs", { n: useApp.getState().ws.tabs.length })}`, group: t("tab"), icon: <Icon.Eraser />, run: clearAllTabs },
-      { id: "clearwork", label: `${t("clearMenu")}: ${t("clearWork", { d: useApp.getState().runs.find((r) => r.format === "derived")?.signals.length ?? 0, e: useApp.getState().runs.reduce((n, r) => n + r.signals.filter((s) => s.transform).length, 0) })}`, group: t("files"), icon: <Icon.Trash />, run: () => { clearWork(); } },
-      { id: "clearreport", label: `${t("clearMenu")}: ${t("clearReportItem")}`, group: t("report"), icon: <Icon.Eraser />, run: () => { void clearReport(); } },
-      // CP1: the active plot / the tab for a Confluence page
-      { id: "clipplot", label: t("clipPlot"), group: t("report"), icon: <Icon.Copy />, run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (tb && p) void copyForConfluence(tb, p); } },
-      { id: "cfplot", label: t("cfSendPlot"), group: t("report"), icon: <Icon.Copy />, run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (tb && p) void sendToConfluence(tb, p); } },
-      { id: "cftab", label: t("cfSendTab"), group: t("report"), icon: <Icon.Copy />, run: () => { const tb = activeTab(st().ws); if (tb) void sendToConfluence(tb); } },
-      { id: "cliptab", label: t("clipTab"), group: t("report"), icon: <Icon.Copy />, run: () => { const tb = activeTab(st().ws); if (tb) void copyForConfluence(tb); } },
+      { id: "clearothertabs", label: cl(t("clearOtherTabs", { n: Math.max(0, useApp.getState().ws.tabs.length - 1) })), group: t("tab"), icon: <Icon.Eraser />, run: closeOtherTabs },
+      { id: "clearalltabs", label: cl(t("clearAllTabs", { n: useApp.getState().ws.tabs.length })), group: t("tab"), icon: <Icon.Eraser />, run: clearAllTabs },
+      { id: "clearwork", label: cl(t("clearWork", { d: useApp.getState().runs.find((r) => r.format === "derived")?.signals.length ?? 0, e: useApp.getState().runs.reduce((n, r) => n + r.signals.filter((s) => s.transform).length, 0) })), group: t("files"), icon: <Icon.Trash />, run: () => { clearWork(); } },
+      { id: "clearreport", label: cl(t("clearReportItem")), group: t("report"), icon: <Icon.Eraser />, run: () => { void clearReport(); } },
+      // CP1 / CP4, UR20: one "Confluence…" entry; its four ways (copy / send, the plot / the tab) as a short second list
+      { id: "confluence", label: "Confluence…", group: t("report"), icon: <Icon.Copy />, run: () => {}, sub: () => {
+        const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0];
+        return [
+          { id: "cfplot", label: t("cfSendPlot"), group: "Confluence", icon: <Icon.Send />, run: () => { if (tb && p) void sendToConfluence(tb, p); } },
+          { id: "cftab", label: t("cfSendTab"), group: "Confluence", icon: <Icon.Send />, run: () => { if (tb) void sendToConfluence(tb); } },
+          { id: "clipplot", label: t("clipPlot"), group: "Confluence", icon: <Icon.Copy />, run: () => { if (tb && p) void copyForConfluence(tb, p); } },
+          { id: "cliptab", label: t("clipTab"), group: "Confluence", icon: <Icon.Copy />, run: () => { if (tb) void copyForConfluence(tb); } },
+        ];
+      } },
       { id: "rdplot", label: `${t("rdAddToReport")}: ${t("plotTitle", { n: "" }).trim()}`, group: t("report"), icon: <Icon.Report />, run: () => { const tb = activeTab(st().ws); if (tb?.plots.length) addToReport(tb, tb.active ?? 0); } },
       { id: "rdtab", label: `${t("rdAddToReport")}: ${t("tab")}`, group: t("report"), icon: <Icon.Report />, run: () => { const tb = activeTab(st().ws); if (tb) addToReport(tb); } },
       { id: "closetab", label: t("closeTab"), group: t("tab"), icon: <Icon.X />, run: () => actions.closeTab(st().ws.activeTab) },
@@ -231,9 +239,9 @@ export default function CommandPalette() {
     for (const r of recentToOpen(12)) if (r.exists) quick.push({ id: `file:${r.path}`, label: r.name, group: r.folder, icon: <Icon.File />, run: () => { openPaths([r.path]); } });
     for (const f of places?.recent ?? []) if (f.exists && once(f.path)) quick.push({ id: `dir:${f.path}`, label: f.path, group: t("placesRecent"), icon: <Icon.Folder />, run: folder(f.path) });
   }
-  const items0 = tieredSort(mode === "open" ? quick : cmds, (c) => `${c.label} ${c.group}`, q).slice(0, 60);
+  const items0 = tieredSort(sub ? sub.cmds : mode === "open" ? quick : cmds, (c) => `${c.label} ${c.group}`, q).slice(0, 60);
   // W8: nothing typed - the recent commands first, then every command under its group's header
-  const grouped = mode !== "open" && !q.trim();
+  const grouped = mode !== "open" && !q.trim() && !sub;
   const rows: Row[] = [];
   let items: Cmd[] = items0;
   if (grouped) {
@@ -245,13 +253,22 @@ export default function CommandPalette() {
     const add = (head: string, cs: Cmd[]) => { if (!cs.length) return; rows.push({ head }); for (const c of cs) { rows.push({ cmd: c, n: items.length }); items.push(c); } };
     add(t("palRecent"), recent);
     for (const [g, cs] of groups) add(g, cs);
-  } else items.forEach((c, n) => rows.push({ cmd: c, n }));
+  } else {
+    if (sub) rows.push({ head: sub.head });
+    items.forEach((c, n) => rows.push({ cmd: c, n }));
+  }
   const groupIcon: Record<string, React.ReactNode> = {
     [t("layout")]: <Icon.Layout />, [t("logEvents")]: <Icon.Log />, [t("plot")]: <Icon.Chart />, [t("objects")]: <Icon.Globe />,
     [t("files")]: <Icon.File />, [t("tab")]: <Icon.Layout />, [t("cursor")]: <Icon.Cursor />, [t("theme")]: <Icon.Settings />,
   };
   const iconOf = (c: Cmd) => c.icon ?? groupIcon[c.group] ?? <Icon.Chevron />;
-  const runCmd = (c: Cmd) => { if (mode !== "open") rememberCommand(c.id); c.run(); };
+  // a command with a second list (UR20: Confluence…) shows it in place; Backspace on an empty field goes back
+  const runCmd = (c: Cmd) => {
+    if (mode !== "open") rememberCommand(c.id);
+    if (c.sub) { setSub({ head: c.label, cmds: c.sub() }); setQ(""); setSel(0); return false; }
+    c.run();
+    return true;
+  };
 
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { listRef.current?.querySelector(".pal-item.on")?.scrollIntoView({ block: "nearest" }); }, [sel]);
@@ -264,12 +281,13 @@ export default function CommandPalette() {
         <input className="palette-input" autoFocus value={q} placeholder={mode === "open" ? t("quickOpen") : t("commands")} aria-label={mode === "open" ? t("quickOpen") : t("commands")}
           onChange={(e) => { setQ(e.target.value); setSel(0); }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") close();
+            if (e.key === "Escape") { if (sub) setSub(null); else close(); }
+            else if (e.key === "Backspace" && sub && !q) { e.preventDefault(); setSub(null); }
             else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             // 1.40: the row picked, or the first - a row the pointer rested on in the longer list before the typing
             // (sel left past the end of the filtered list) made a quick Enter do nothing
-            else if (e.key === "Enter" && (items[sel] ?? items[0])) { runCmd(items[sel] ?? items[0]); close(); }
+            else if (e.key === "Enter" && (items[sel] ?? items[0])) { if (runCmd(items[sel] ?? items[0])) close(); }
           }} />
         <div className="dialog-body" ref={listRef} role="listbox">
           {!items.length && <p className="empty-note">{mode === "open" ? t("quickOpenNone") : t("noCommands")}</p>}
@@ -277,10 +295,11 @@ export default function CommandPalette() {
             const c = r.cmd, i = r.n;
             return (
               <button key={`${c.id}-${i}`} role="option" aria-selected={i === sel} className={`pal-item${i === sel ? " on" : ""}`} data-cmd={c.id}
-                onMouseEnter={() => setSel(i)} onClick={() => { runCmd(c); close(); }}>
+                onMouseEnter={() => setSel(i)} onClick={() => { if (runCmd(c)) close(); }}>
                 {iconOf(c)}<span>{c.label}</span>
-                <span className="grp">{!grouped && c.group}
-                  {runs.some((rn) => rn.name === c.group) && ` → ${tab.plots[tab.active] ? t("plotTitle", { n: tab.active + 1 }) : ""}`}</span>
+                {/* UR20: the right column is for the shortcut; a category is the list's header, not repeated per row -
+                    only a signal says its file (and the plot it goes to) */}
+                <span className="grp">{runs.some((rn) => rn.name === c.group) && `${c.group} → ${tab.plots[tab.active] ? t("plotTitle", { n: tab.active + 1 }) : ""}`}</span>
                 <span className="pal-keys">{c.keys && <span className="kbd">{c.keys}</span>}</span>
               </button>
             );

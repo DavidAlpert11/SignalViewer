@@ -95,3 +95,25 @@ def test_the_top_rows_middle_is_the_works_name_and_the_search(pg):
     name.click()                                                       # Save session: the file dialog
     pg.wait_for_selector(".crumbs input")
     pg.keyboard.press("Escape")
+
+
+def test_palette_one_confluence_entry_and_shortcuts_on_the_right(pg):
+    """UR20: Ctrl+K has one *Confluence…* entry whose four ways open as a second list (Backspace goes back); the
+    right column holds the shortcut, not the category; "Clear: the report" goes on in lower case."""
+    open_files(pg, "run_a.csv")
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "Confluence")
+    assert pg.locator(".pal-item[data-cmd=confluence]").count() == 1
+    assert pg.locator(".pal-item[data-cmd=cfplot], .pal-item[data-cmd=cliptab]").count() == 0
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".pal-item[data-cmd=cfplot]")
+    assert pg.locator(".pal-item[data-cmd^=c][data-cmd$=tab], .pal-item[data-cmd^=c][data-cmd$=plot]").count() == 4
+    assert pg.locator(".pal-head", has_text="Confluence…").count() == 1
+    pg.keyboard.press("Backspace")
+    pg.wait_for_selector(".pal-item[data-cmd=confluence]")
+    pg.fill(".palette-input", "Settings")
+    row = pg.locator(".pal-item[data-cmd=settings]")
+    assert row.locator(".grp").inner_text().strip() == ""                         # no category beside it
+    assert row.locator(".pal-keys").inner_text().strip() == "Ctrl ,"
+    pg.fill(".palette-input", "Clear the report")
+    assert "Clear: the report" in pg.locator(".pal-item[data-cmd=clearreport]").inner_text()
+    pg.keyboard.press("Escape")

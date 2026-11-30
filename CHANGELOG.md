@@ -95,6 +95,9 @@ panel's results with them.
 - **Messages: *The channel* after the steps (UR19).** A stream's page starts with the four steps you work through;
   the channel's checks (patterns, anomalies, files compared) follow them, folded until step 2 has found the messages,
   then opened by themselves - fold them away and they stay folded.
+- **Ctrl+K reads quicker (UR20).** One *Confluence…* entry instead of four - Enter shows its four ways (send or copy,
+  the plot or the tab; Backspace goes back); the right column holds the shortcut only (the category is the list's
+  header); "Clear: the report" no longer has a capital after the colon.
 
 ## 1.39.0 – 2026-11-27
 
