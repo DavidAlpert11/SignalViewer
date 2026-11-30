@@ -21,8 +21,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| Completion round - every open item built or closed (the plan below) | IN PROGRESS 2026-11-30 (completion session): items 1-15 done and pushed; 16: build, quick_check, mkdocs --strict green, CHANGELOG / README / docs updated, validation page 29 / 29; the whole e2e running; then the pictures of the changed screens (48 50 55 56 58) | - |
-| Release 1.40.0 - PF, UR1-UR23, the completion round (everything goes into 1.40.0) | prepared on main (PF, UR1-UR18); the completion round adds UR19-UR23, BR1, Copy as pandas code | on the Windows package (not possible here): the splash in his language and theme with no dark-light flash; Back never returns to the splash; a file dropped from Explorer opens from its real path; after Task Manager's *End task* no SignalViewer.exe worker stays. Then he tags v1.40.0 |
+| Completion round - every open item built or closed (the plan below) | DONE 2026-11-30 (completion session): items 1-16; build, quick_check, mkdocs --strict green; the whole e2e one file per process - 107 files, 587 passed, 3 failed: test_workflows::test_quick_open (UR20 had hidden the folder column of Ctrl+P - fixed, 28 / 28), test_sweeps_data_columns (load: 12 / 12 alone), test_report_doc's LaTeX test (no TeX here); validation page 29 / 29; pictures 48 50 55 56 58 | - |
+| Release 1.40.0 - PF, UR1-UR23, the completion round (everything goes into 1.40.0) | **READY - the owner tags v1.40.0** (2026-11-30): version in the five files, CITATION date 2026-11-30, CHANGELOG 1.40.0 with its highlights, README (en + he), features, GUIDE (+ he), messages, reports (+ he), launcher (+ he), command-line, validation page, pictures | on the Windows package (not possible here): the splash in his language and theme with no dark-light flash; Back never returns to the splash; a file dropped from Explorer opens from its real path; after Task Manager's *End task* no SignalViewer.exe worker stays. Then he tags v1.40.0 |
 | Releases 1.32.0 - 1.39.0 | READY / tagged (1.38.0 was never tagged - folded into 1.39.0) | tag what he wants published; nothing waits on it |
 | UR, PF, CH, AU, CC, RW, UX1-UX5, MSG1-MSG10, LINK1, CLR1, CP1-CP7, HL1, RE1-RE4, FB1, WC5 | DONE (ROADMAP per item) | - |
 | CH later: a timeout per link, anomalies the user names, the channel across a folder in Sweeps, a drifting clock | CLOSED 2026-11-30: not built - the 0.5 s timeout is the median-based late-reply rule (a timeout is a late reply), a range check on a field is a Checks limit on the decoded signal (the one way to judge a value), a folder of streams is CH4's *Compare with similar files*, a drift shows as CH9's clock shift | - |
@@ -62,7 +62,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 13 | RE1.3-RE1.6, RE2.6, RE2.7 (report leftovers) | close | done in RE3 / RE4 / CP4 or superseded by the text editor (see ROADMAP) | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 14 | W13.3, F7, the 3D / exported-page items, M30 "Next", Sweeps leftovers (ROADMAP ~666) | close | impossible here (frame rate), superseded (CP5 drag out, HTML pages) or not worth it (see ROADMAP) | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | DONE (closed; reasons in ROADMAP / Current state) |
-| 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | open |
+| 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
 
 ## Specs (none open: every one below is built or closed - kept as the record of what the owner asked)
 
@@ -433,6 +433,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-11-30 (completion session): the completion plan, items 1-16 - UR19-UR23, BR1, Copy as pandas code built; every other open item of ROADMAP / TASKS closed with its reason; the whole e2e 107 files 587 passed (3 failed: quick open fixed, one under load, LaTeX without TeX); 1.40.0 READY.
 - 2026-11-30 · UR pictures made again: 01 05 25 31 38 48 and the welcome cards (the map scenes with the internet reachable here).
 
 - 2026-11-30 · UR end of round: frontend build, quick_check all green, mkdocs --strict green, validation page unchanged (29 / 29).
