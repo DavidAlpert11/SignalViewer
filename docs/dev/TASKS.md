@@ -60,6 +60,30 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 | test_study_loop - a copy of the demo runs the loop: after a round, Results did not open (found 2026-11-20) | fixed 2026-11-21 (studyStore firstResultsIn put the screen back over the user's click; flowAsked) | - |
 | Load: the e2e under heavy parallel load (5 browsers on 4 cores) still time out now and then (open_files > 30 s) | known | only under that load; the suite one file at a time is green |
 
+## Completion plan (owner, 2026-11-30: "every task closed - no open tasks; user experience is the most important")
+
+Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for the user and testable here) or
+**close** (written reason; what the owner would have to do, if anything). Order: what the user sees daily first.
+
+| # | Item | Decision | Why | Effort | Status |
+|---|---|---|---|---|---|
+| 1 | UR19 Messages: *The channel* after the steps, folded until step 2 is done | build | the first thing on a stream page is the steps the user works through | S | open |
+| 2 | UR20 Ctrl+K: one *Confluence…* entry, the shortcut (not the category) in the right column, "Clear: the report" | build | the palette is the fast way in; four near-same entries and a category column slow the eye | S | open |
+| 3 | UR21 Report editor toolbar: one *Insert ▾* menu with words instead of the glyphs ! ↧ ⇥ </> ∑ TeX | build | glyphs had to be guessed from tooltips | M | open |
+| 4 | UR22 Settings: a filter field and a section list | build | a long dialog; a filter finds a choice by its name | M | open |
+| 5 | UR23 Start-up JS: only the active language's dictionary loaded (the other on a switch) | build | speed of the first screen (tools/browser_benchmark.py budget) | M | open |
+| 6 | BR1 one process (a run -> runs -> a sweep) in the README, the docs' home, the welcome groups | build (decided: yes) | it tells a new user what the app is for in one line; wording only | S | open |
+| 7 | "copy as pandas code" (ROADMAP Later) | build | a signal's data in Python in one paste, for the simulation engineers | S | open |
+| 8 | SW2 (b) *Run again with recording* | build the by-hand part (rows -> re-run with `record`) if room; else close with the design | the owner's answers exist; a chained rule is a second runner | L | open |
+| 9 | T37 CSV 20M rows first open | close | measured in PF (lazy columns, the cache); the target depends on the disk - tools/bench | - | open |
+| 10 | T40 MF4 | close | needs asammdf (LGPL, a large dependency); MF4 exports to CSV / Parquet / MAT, which open | - | open |
+| 11 | T43 signing, public benchmark | close | signing needs the owner's certificate; the benchmark is docs/performance.md | - | open |
+| 12 | Q120 / Q121, Q124-Q128, Q135-Q137 (old investigation notes) | close | done in later rounds or superseded (see ROADMAP per item) | - | open |
+| 13 | RE1.3-RE1.6, RE2.6, RE2.7 (report leftovers) | close | done in RE3 / RE4 / CP4 or superseded by the text editor (see ROADMAP) | - | open |
+| 14 | W13.3, F7, the 3D / exported-page items, M30 "Next", Sweeps leftovers (ROADMAP ~666) | close | impossible here (frame rate), superseded (CP5 drag out, HTML pages) or not worth it (see ROADMAP) | - | open |
+| 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | open |
+| 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | open |
+
 ## Open specs (waiting for the owner)
 
 - **CH - a communication channel: patterns, anomalies, compare files (owner, 2026-11-26, Hebrew, translated):**
