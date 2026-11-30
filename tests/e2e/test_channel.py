@@ -45,6 +45,8 @@ def test_the_channel_block_counts_and_shows_the_anomalies(pg):
     pg.locator(".ch-offer .ch-make").click()
     view = pg.locator(".ch-view[data-total]")
     view.wait_for(timeout=30000)
+    # UR19: the channel comes after the four steps, opened once step 2 found the messages
+    assert pg.evaluate("!!document.querySelector('.msg-steps ~ details.ch-fold[open] .ch-view')")
     # the patterns beyond the content: one line, its details on a click - both framings, the command answered by its
     # ACK, the handshake
     assert "header AA 55 / EB 90" in view.locator(".ch-patterns-d summary").inner_text()

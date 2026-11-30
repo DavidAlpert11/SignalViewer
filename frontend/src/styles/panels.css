@@ -158,6 +158,10 @@ table.data.cmp2 tbody + tbody tr.name-row td { border-top: 1px solid var(--line)
 /* CH3: the channel - patterns, anomaly chips, the time strip (a lane per kind), the list */
 .messages .ch-view { padding: 10px 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
 .messages .ch-view h4 { margin: 0; }
+.messages .ch-fold { padding: 8px 12px; margin: 10px 0; }
+.messages .ch-fold > summary { cursor: pointer; display: flex; align-items: baseline; gap: 4px; }
+.messages .ch-fold > summary h4 { margin: 0; display: inline; }
+.messages .ch-fold .ch-view { border: 0; padding: 6px 0 0; margin: 0; box-shadow: none; background: transparent; }
 .messages .ch-patterns-d summary { cursor: pointer; font-size: 12.5px; }
 .messages .ch-patterns-d[open] summary { margin-bottom: 4px; }
 .messages .ch-patterns { margin: 0; padding-inline-start: 16px; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }

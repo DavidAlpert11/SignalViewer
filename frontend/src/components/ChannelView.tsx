@@ -21,7 +21,7 @@ const KIND_KEY: Record<AnomalyKind, string> = {
   checksum: "chK_checksum", broken: "chK_broken", length: "chK_length", unknown: "chK_unknown", counter: "chK_counter", gap: "chK_gap",
   unanswered: "chK_unanswered", retry: "chK_retry", late: "chK_late", reconnect: "chK_reconnect", handshake: "chK_handshake" };
 
-export default function ChannelView({ def }: { def: MessageStream }) {
+export default function ChannelView({ def, bare }: { def: MessageStream; bare?: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
@@ -42,8 +42,8 @@ export default function ChannelView({ def }: { def: MessageStream }) {
     return () => { live = false; window.clearTimeout(id); };
   }, [key]);                                     // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (err) return <section className="ch-view card"><h4>{t("chTitle")}</h4><p className="hint">⚠ {err}</p></section>;
-  if (!info) return <section className="ch-view card"><h4>{t("chTitle")}</h4><p className="hint">{t("msgpLooking")}</p></section>;
+  if (err) return <section className="ch-view card">{!bare && <h4>{t("chTitle")}</h4>}<p className="hint">⚠ {err}</p></section>;
+  if (!info) return <section className="ch-view card">{!bare && <h4>{t("chTitle")}</h4>}<p className="hint">{t("msgpLooking")}</p></section>;
   const ev = info.events;
   const kinds = info.kinds.filter((k) => info.counts[k] > 0);
   const [t0, t1] = info.span;
@@ -65,7 +65,7 @@ export default function ChannelView({ def }: { def: MessageStream }) {
 
   return (
     <section className="ch-view card" data-total={info.total}>
-      <h4>{t("chTitle")}</h4>
+      {!bare && <h4>{t("chTitle")}</h4>}
       <p className="hint">{t("chHint")}</p>
       {info.clock && (() => {
         // CH9: two loggers' clocks apart - every request would read as unanswered; RX's file moved by the shift (its

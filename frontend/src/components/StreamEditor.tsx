@@ -147,11 +147,13 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const byMsg = useMemo(() => (structure?.messages ?? []).map((m) => ({ m, frames: (info?.frames ?? []).filter((f) => f.message === m.name && f.status === "ok").slice(0, 4) })), [structure, info]);
   const sum = info?.summary;
   const unknownN = sum ? Object.values(sum.unknown).reduce((a, b) => a + b, 0) : 0;
+  const step2Done = !!sum && sum.messages > 0;
+  const [chOpen, setChOpen] = useState(false);
+  useEffect(() => { if (step2Done) setChOpen(true); }, [step2Done]);
   const fmtV = (v: number | string | null) => (v === null || v === undefined ? "—" : typeof v === "string" ? v : fmtNum(v, lang, 6));
 
   return (
     <div className="msgp-edit" data-sources={def.sources.join(",")}>
-      {can && <ChannelView def={{ ...eff, made: kept?.made }} />}
       <ol className="msg-steps">
         <li className="msg-step msg-step-1">
           <h4><span className="msg-n">1</span>{t("msgStep1")}</h4>
@@ -324,6 +326,14 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
           <p className="hint">{t("msgDlgHint")}</p>
         </li>
       </ol>
+      {can && (
+        // UR19: the channel's checks come after the steps the user works through, folded until step 2 has found the
+        // messages (then opened once by itself; the user's own fold stays) - read only while open
+        <details className="ch-fold card" open={chOpen} onToggle={(e) => setChOpen(e.currentTarget.open)}>
+          <summary><h4>{t("chTitle")}</h4>{!step2Done && <span className="hint"> · {t("chAfterStep2")}</span>}</summary>
+          {chOpen && <ChannelView def={{ ...eff, made: kept?.made }} bare />}
+        </details>
+      )}
     </div>
   );
 }

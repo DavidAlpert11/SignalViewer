@@ -92,6 +92,9 @@ panel's results with them.
   in the standard library's C code, the frame walk on all headers at once: the first scan of two 1.2 M-byte TX / RX
   files took 10.7 s, now about 6 s in one process (and in parallel with the others since PF6). A session with recordings
   made from messages makes them again side by side, not one after another.
+- **Messages: *The channel* after the steps (UR19).** A stream's page starts with the four steps you work through;
+  the channel's checks (patterns, anomalies, files compared) follow them, folded until step 2 has found the messages,
+  then opened by themselves - fold them away and they stay folded.
 
 ## 1.39.0 – 2026-11-27
 
