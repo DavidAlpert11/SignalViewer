@@ -10,6 +10,11 @@
   x64 Python). Hebrew in reports needs no python-bidi there (matplotlib orders it). 32-bit Python on Windows is still
   not supported (numpy, pandas and scipy have no 32-bit builds) - the install page says so. Exporting a selection as
   `.h5` or `.parquet` without its library now says what to install instead of failing with a Python error.
+- **The app works with every version `requirements.txt` allows (the lowest included).** Tested with each library at
+  its lowest allowed version: with an older FastAPI (0.110-0.115) already installed, every request of the app
+  failed - fixed. Parquet files did not open with pyarrow 12, Word reports needed python-docx 1.1, and mcap before
+  1.2.1 / mcap-ros2-support before 0.5.5 installed a stray `tests` package into Python: the lowest versions are now
+  pyarrow 13, python-docx 1.1, mcap 1.2.1 and mcap-ros2-support 0.5.5.
 
 ## 1.40.0 – 2026-11-30
 
