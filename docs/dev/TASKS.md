@@ -433,6 +433,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-11-30 · PY15 - `pip install signalviewer` on every Python 3.9-3.15: on 3.15 it failed with no C compiler (h5py, lz4, zstandard have no wheels for it; mcap needs the last two). requirements.txt installs them only below 3.15 (`svcore/extras.py` NO_WHEEL_FROM, make_pypi.py checks the two agree, adds 3.9-3.15 classifiers); their readers say the Python is too new; the .h5 / .parquet export names its extra. Checked: the wheel installed with pip and no compiler on 3.9-3.15, the CLI reads a CSV on each, the app starts on 3.15; backend pytest 1590 passed, mypy clean. No e2e (no UI change). When h5py / lz4 / zstandard publish cp315 wheels: remove their lines in NO_WHEEL_FROM and the markers.
 - 2026-11-30 (completion session): the completion plan, items 1-16 - UR19-UR23, BR1, Copy as pandas code built; every other open item of ROADMAP / TASKS closed with its reason; the whole e2e 107 files 587 passed (3 failed: quick open fixed, one under load, LaTeX without TeX); 1.40.0 READY.
 - 2026-11-30 · UR pictures made again: 01 05 25 31 38 48 and the welcome cards (the map scenes with the internet reachable here).
 

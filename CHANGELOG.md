@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **`pip install signalviewer` works on every Python from 3.9 to 3.15.** On Python 3.15 the install failed on a
+  computer with no C compiler (most Windows PCs): h5py, lz4 and zstandard have no ready-made builds for it yet, so
+  pip tried to compile them. They are now left out on 3.15 only; the app installs and runs, and an HDF5 / MATLAB v7.3
+  or `.mcap` file says why it cannot be read there (use Python 3.14 or earlier for those). Exporting a selection as
+  `.h5` or `.parquet` without its library now says what to install instead of failing with a Python error.
+
 ## 1.40.0 – 2026-11-30
 
 **Highlights:** a quick app that always answers. Zoom, cursor and editing never wait behind an analysis: the heavy

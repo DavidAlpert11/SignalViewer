@@ -60,7 +60,7 @@ if __name__ == "__main__":
 # without it the app opens in the browser
 # T59: the optional parts (backend/svcore/extras.py) - package -> its extra; "all" gets every one
 sys.path.insert(0, os.path.join(ROOT, "backend"))
-from svcore.extras import ALWAYS_OPTIONAL, EXTRAS  # noqa: E402
+from svcore.extras import ALWAYS_OPTIONAL, EXTRAS, marker  # noqa: E402
 from svcore.example_data import ignore_generated  # noqa: E402
 OPTIONAL = {pkg: extra for extra, pkgs in EXTRAS.items() for pkg in pkgs}
 
@@ -73,13 +73,21 @@ def requirements():
         spec = line.split("#")[0].strip()
         if not spec:
             continue
-        name = re.split(r"[<>=!~ ]", spec)[0]
+        name = re.split(r"[<>=!~ ;]", spec)[0]
+        # a package with no ready-made build for the newest Python is installed only below it (svcore/extras.py)
+        mark = spec.split(";", 1)[1].strip() if ";" in spec else ""
+        if mark != marker(name):
+            sys.exit(f"requirements.txt: {name} must carry the marker of svcore/extras.py NO_WHEEL_FROM "
+                     f"({marker(name) or 'none'}), not ({mark or 'none'})")
         if name in OPTIONAL:
             extra.setdefault(OPTIONAL[name], []).append(spec)
         else:
             req.append(spec)
     return req, extra
 
+
+# the Python versions it installs on (requires-python >= 3.9; for the newest, NO_WHEEL_FROM leaves out what has no build)
+PY_CLASSIFIERS = "\n".join(f'  "Programming Language :: Python :: 3.{m}",' for m in range(9, 16))
 
 REPO = "https://github.com/DavidAlpert11/SignalViewer"
 DOCS = "https://davidalpert11.github.io/SignalViewer/"     # the documentation site (docs/, mkdocs)
@@ -167,6 +175,7 @@ keywords = ["time series", "measurement data", "data analysis", "validation", "t
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
+{PY_CLASSIFIERS}
   "Operating System :: OS Independent",
   "Environment :: Web Environment",
   "Framework :: FastAPI",

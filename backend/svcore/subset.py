@@ -19,6 +19,7 @@ import numpy as np
 
 from svcore.analysis import align_to, hold_to
 from svcore.atomic import atomic_path
+from svcore.extras import missing
 
 FORMATS = (".csv", ".parquet", ".mat", ".h5")
 MAX_ROWS = 50_000_000          # a typo in the rate (1e6 Hz over an hour) is said, not written
@@ -177,8 +178,11 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
                 np.savetxt(f, np.column_stack([sub.t, *sub.cols.values(), *extra.values()]) if len(sub.t)
                            else np.zeros((0, len(header))), delimiter=",", fmt="%.10g")
         elif ext == ".parquet":
-            import pyarrow as pa
-            import pyarrow.parquet as pq
+            try:
+                import pyarrow as pa
+                import pyarrow.parquet as pq
+            except ImportError:
+                raise SubsetError(missing("Writing Parquet", "parquet")) from None
             fields = [pa.field("Time", pa.float64())] + [
                 pa.field(n, pa.float64(), metadata={"unit": sub.units[n]} if n in sub.units else None) for n in names
             ] + [pa.field(n, pa.float64()) for n in extra]
@@ -192,7 +196,10 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
             with open(tmp, "wb") as f:
                 savemat(f, data, do_compression=True)
         else:
-            import h5py
+            try:
+                import h5py
+            except ImportError:
+                raise SubsetError(missing("Writing HDF5 (.h5)", "hdf5")) from None
             with h5py.File(tmp, "w") as f:
                 f.create_dataset("Time", data=sub.t)
                 for n, v in [*sub.cols.items(), *extra.items()]:

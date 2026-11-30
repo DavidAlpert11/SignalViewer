@@ -85,3 +85,45 @@ def test_extras_cover_requirements():
     req = "".join(open(os.path.join(root, f), encoding="utf-8").read() for f in ("requirements.txt",))
     names = {re.split(r"[<>=!~ ]", line.split("#")[0].strip())[0] for line in req.splitlines() if line.split("#")[0].strip()}
     assert {p for ps in EXTRAS.values() for p in ps} <= names
+
+
+def test_requirements_markers_follow_no_wheel_from():
+    """A package with no ready-made build for the newest Python carries its marker in requirements.txt (pip
+    leaves it out there instead of compiling it and failing); no other package carries one."""
+    from svcore.extras import NO_WHEEL_FROM, marker
+    import re
+    root = os.path.join(os.path.dirname(__file__), "..", "..")
+    marks = {}
+    for line in open(os.path.join(root, "requirements.txt"), encoding="utf-8"):
+        spec = line.split("#")[0].strip()
+        if spec:
+            marks[re.split(r"[<>=!~ ;]", spec)[0]] = spec.split(";", 1)[1].strip() if ";" in spec else ""
+    assert set(NO_WHEEL_FROM) <= set(marks)
+    for name, mark in marks.items():
+        assert mark == marker(name), name
+
+
+def test_too_new_python_says_so(tmp_path, monkeypatch):
+    """On a Python a package has no build for, the reader says that - not "install signalviewer" (it is)."""
+    import svcore.extras as ex
+    import sys
+    monkeypatch.setitem(ex.NO_WHEEL_FROM, "h5py", sys.version_info[:2])
+    p = tmp_path / "v73.mat"
+    p.write_bytes(b"MATLAB 7.3 MAT-file, Platform: GLNXA64" + b" " * 90 + b"\x00" * 512)
+    hide(monkeypatch, "h5py")
+    with pytest.raises(LoadError) as e:
+        Store().open_file(str(p))
+    m = str(e.value)
+    assert f"not available for Python {sys.version_info[0]}.{sys.version_info[1]}" in m and "h5py" in m
+    assert f"Python {sys.version_info[0]}.{sys.version_info[1] - 1} or earlier" in m and "lite" not in m
+    assert "not available" not in ex.missing("Reading Parquet", "parquet")      # other parts as before
+
+
+def test_h5_export_names_its_extra(tmp_path, monkeypatch):
+    import numpy as np
+    from svcore.subset import Subset, SubsetError, write
+    hide(monkeypatch, "h5py")
+    sub = Subset(t=np.arange(3.0), cols={"x": np.ones(3)}, units={})
+    with pytest.raises(SubsetError, match=r'signalviewer-lite\[hdf5\]'):
+        write(str(tmp_path / "o.h5"), sub, sidecar=False)
+    assert not (tmp_path / "o.h5").exists()
