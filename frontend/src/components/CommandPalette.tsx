@@ -299,7 +299,8 @@ export default function CommandPalette() {
                 {iconOf(c)}<span>{c.label}</span>
                 {/* UR20: the right column is for the shortcut; a category is the list's header, not repeated per row -
                     only a signal says its file (and the plot it goes to) */}
-                <span className="grp">{runs.some((rn) => rn.name === c.group) && `${c.group} → ${tab.plots[tab.active] ? t("plotTitle", { n: tab.active + 1 }) : ""}`}</span>
+                {/* (quick open, Ctrl+P: the group is where the file is - a folder, Recent folders - kept) */}
+                <span className="grp">{mode === "open" ? c.group : runs.some((rn) => rn.name === c.group) && `${c.group} → ${tab.plots[tab.active] ? t("plotTitle", { n: tab.active + 1 }) : ""}`}</span>
                 <span className="pal-keys">{c.keys && <span className="kbd">{c.keys}</span>}</span>
               </button>
             );
