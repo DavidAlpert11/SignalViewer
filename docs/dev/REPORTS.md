@@ -78,7 +78,10 @@ review of any recording (signals, rate, quality, statistics, plots), first in th
 | 7 | Packages | Only what basic TeX Live / MiKTeX carry; the app's needs loaded when the user's preamble has not (`NEEDS`, on the `\begin{document}` line so the lines stay) | offline: nothing to fetch |
 | 8 | Exports | *PDF (LaTeX)* (typeset here) and *LaTeX (.zip)* (Overleaf) beside HTML / PDF / Word; a LaTeX report keeps only those two | a LaTeX report is a PDF document |
 
-## Open
+## Closed (2026-11-30, the completion round)
+
+None of the items below is open: each was closed with its reason in ROADMAP (RE1.3-RE1.6, RE2.6, RE2.7) and TASKS
+(RE3 next). Kept as the record.
 
 - RE3: a LaTeX editor with syntax colours (no dependency so far); SyncTeX (click in the PDF -> the line); the CLI making
   the LaTeX report.
