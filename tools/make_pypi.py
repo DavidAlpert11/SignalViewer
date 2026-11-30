@@ -74,10 +74,10 @@ def requirements():
         if not spec:
             continue
         name = re.split(r"[<>=!~ ;]", spec)[0]
-        # a package with no ready-made build for the newest Python is installed only below it (svcore/extras.py)
+        # a package with no ready-made build somewhere is installed only where it has one (svcore/extras.py NO_WHEEL)
         mark = spec.split(";", 1)[1].strip() if ";" in spec else ""
         if mark != marker(name):
-            sys.exit(f"requirements.txt: {name} must carry the marker of svcore/extras.py NO_WHEEL_FROM "
+            sys.exit(f"requirements.txt: {name} must carry the marker of svcore/extras.py NO_WHEEL "
                      f"({marker(name) or 'none'}), not ({mark or 'none'})")
         if name in OPTIONAL:
             extra.setdefault(OPTIONAL[name], []).append(spec)
@@ -86,7 +86,7 @@ def requirements():
     return req, extra
 
 
-# the Python versions it installs on (requires-python >= 3.9; for the newest, NO_WHEEL_FROM leaves out what has no build)
+# the Python versions it installs on (requires-python >= 3.9; NO_WHEEL leaves out what has no build somewhere)
 PY_CLASSIFIERS = "\n".join(f'  "Programming Language :: Python :: 3.{m}",' for m in range(9, 16))
 
 REPO = "https://github.com/DavidAlpert11/SignalViewer"

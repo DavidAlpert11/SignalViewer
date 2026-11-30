@@ -2,10 +2,13 @@
 
 ## Next – unreleased
 
-- **`pip install signalviewer` works on every Python from 3.9 to 3.15.** On Python 3.15 the install failed on a
-  computer with no C compiler (most Windows PCs): h5py, lz4 and zstandard have no ready-made builds for it yet, so
-  pip tried to compile them. They are now left out on 3.15 only; the app installs and runs, and an HDF5 / MATLAB v7.3
-  or `.mcap` file says why it cannot be read there (use Python 3.14 or earlier for those). Exporting a selection as
+- **`pip install signalviewer` works on every Python from 3.9 to 3.15, and on Windows on ARM.** The install
+  failed on a computer with no C compiler (most Windows PCs) wherever a library had no ready-made build, because pip
+  then tried to compile it: on Python 3.15 (h5py, lz4, zstandard) and, on every Python, on Windows on ARM (pyarrow,
+  python-bidi). Those libraries are now left out there only; the app installs and runs, and a file that needs one
+  says why (HDF5 / MATLAB v7.3 and `.mcap` on 3.15: use Python 3.14 or earlier; Parquet on Windows on ARM: use the
+  x64 Python). Hebrew in reports needs no python-bidi there (matplotlib orders it). 32-bit Python on Windows is still
+  not supported (numpy, pandas and scipy have no 32-bit builds) - the install page says so. Exporting a selection as
   `.h5` or `.parquet` without its library now says what to install instead of failing with a Python error.
 
 ## 1.40.0 – 2026-11-30

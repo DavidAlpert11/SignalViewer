@@ -3,11 +3,11 @@
 The installer, the portable packages, `pip install signalviewer` and `pip install -r requirements.txt`
 have everything (T62); `pip install signalviewer-lite` is the core (CSV, MATLAB v5, ArduPilot .bin,
 CAN, binary layouts, the analysis) and the rest as extras. A reader or a report that needs a missing
-part says what to install. On a Python newer than a package's ready-made builds (NO_WHEEL_FROM) that
-package is left out of every install, so `pip install signalviewer` works on it, and its reader says why.
+part says what to install. Where a package has no ready-made build (NO_WHEEL: the newest Python, Windows on ARM) it is left out of
+every install, so `pip install signalviewer` works there, and its reader says why.
 """
 
-from typing import List
+from typing import NamedTuple, Optional, Tuple
 
 # extra -> the packages it adds (tools/make_pypi.py builds the package's extras from this)
 EXTRAS = {
@@ -23,30 +23,53 @@ EXTRAS = {
 # extras that stay optional in the full package too (heavy, or need system parts)
 ALWAYS_OPTIONAL = ("desktop",)
 
-# Packages with no ready-made build (wheel) yet from this Python on: pip would compile them and fail on a computer
-# with no C compiler (most Windows PCs), so the whole install failed. requirements.txt installs them only below
-# it (`; python_version < '3.15'`, tools/make_pypi.py checks the two agree); the app runs without them and their
-# reader says why. When a package publishes builds for the new Python, remove its line here and its marker there.
-# mcap and mcap-ros2-support are pure Python, but mcap needs lz4 and zstandard.
-NO_WHEEL_FROM = {
-    "h5py": (3, 15),
-    "lz4": (3, 15),
-    "zstandard": (3, 15),
-    "mcap": (3, 15),
-    "mcap-ros2-support": (3, 15),
+class Gap(NamedTuple):
+    """Where a package has no ready-made build (wheel): pip would compile it there and fail on a computer with
+    no C compiler (most Windows PCs), so the whole install failed."""
+    python: Optional[Tuple[int, int]] = None   # from this Python on
+    win_arm: bool = False                      # Windows on ARM (native ARM64 Python; x64 Python there has them)
+
+
+# requirements.txt installs these only where they have builds (its markers come from marker(), tools/make_pypi.py
+# checks the two agree); the app runs without them and their reader says why. When a package publishes builds
+# for the new Python / for Windows on ARM, change its line here and its marker there.
+# mcap and mcap-ros2-support are pure Python, but mcap needs lz4 and zstandard. python-bidi is not needed with
+# matplotlib 3.11+ (it orders Hebrew itself), which Windows on ARM gets.
+# Not covered (their core libraries, numpy / pandas / scipy, have no builds there): 32-bit Python on Windows,
+# Python 3.9 / 3.10 on Windows on ARM, Linux older than glibc 2.28.
+NO_WHEEL = {
+    "h5py": Gap(python=(3, 15)),
+    "lz4": Gap(python=(3, 15)),
+    "zstandard": Gap(python=(3, 15)),
+    "mcap": Gap(python=(3, 15)),
+    "mcap-ros2-support": Gap(python=(3, 15)),
+    "pyarrow": Gap(win_arm=True),
+    "python-bidi": Gap(win_arm=True),
 }
+# Windows reports a native ARM64 Python as "ARM64"; macOS and Linux as arm64 / aarch64 (they have the builds)
+WIN_ARM = "ARM64"
 
 
 def marker(pkg: str) -> str:
-    """The environment marker requirements.txt carries for a package of NO_WHEEL_FROM ("" for any other)."""
-    v = NO_WHEEL_FROM.get(pkg)
-    return f"python_version < '{v[0]}.{v[1]}'" if v else ""
+    """The environment marker requirements.txt carries for a package of NO_WHEEL ("" for any other)."""
+    g = NO_WHEEL.get(pkg)
+    if not g:
+        return ""
+    parts = ([f"python_version < '{g.python[0]}.{g.python[1]}'"] if g.python else []) + \
+            ([f"platform_machine != '{WIN_ARM}'"] if g.win_arm else [])
+    return " and ".join(parts)
 
 
-def _too_new(extra: str) -> List[str]:
-    """The extra's packages this Python is too new for (requirements.txt did not install them)."""
+def _left_out(pkg: str) -> str:
+    """What this computer is ("Python 3.15", "Windows on ARM") when requirements.txt left the package out, else ""."""
+    import platform
     import sys
-    return [p for p in EXTRAS.get(extra, []) if p in NO_WHEEL_FROM and sys.version_info[:2] >= NO_WHEEL_FROM[p]]
+    g = NO_WHEEL.get(pkg)
+    if g and g.python and sys.version_info[:2] >= g.python:
+        return f"Python {sys.version_info[0]}.{sys.version_info[1]}"
+    if g and g.win_arm and platform.machine() == WIN_ARM:
+        return "Windows on ARM"
+    return ""
 
 
 def _lite() -> bool:
@@ -63,14 +86,17 @@ def _lite() -> bool:
 
 
 def install_hint(extra: str) -> str:
-    new = _too_new(extra)
-    if new:
-        import sys
-        major, minor = sys.version_info[:2]
-        last = min(NO_WHEEL_FROM[p] for p in new)
-        return (f"It is not available for Python {major}.{minor} yet ({', '.join(new)}: no ready-made build for it), so "
-                f"it was not installed. Use Python {last[0]}.{last[1] - 1} or earlier for it, or install it yourself if "
-                f"this computer has a C compiler: pip install {' '.join(EXTRAS[extra])}")
+    gone = [(p, _left_out(p)) for p in EXTRAS.get(extra, []) if _left_out(p)]
+    if gone:
+        where = gone[0][1]
+        if where == "Windows on ARM":
+            use = "Use the 64-bit x64 Python from python.org for it (it runs on Windows on ARM too)"
+        else:
+            last = min(NO_WHEEL[p].python or (99, 0) for p, _ in gone)
+            use = f"Use Python {last[0]}.{last[1] - 1} or earlier for it"
+        return (f"It is not available for {where} yet ({', '.join(p for p, _ in gone)}: no ready-made build for it), "
+                f"so it was not installed. {use}, or install it yourself if this computer can build it: "
+                f"pip install {' '.join(EXTRAS[extra])}")
     if _lite():
         return (f'Install it with: pip install "signalviewer-lite[{extra}]" (or "signalviewer-lite[all]", '
                 "or the full package: pip install signalviewer).")

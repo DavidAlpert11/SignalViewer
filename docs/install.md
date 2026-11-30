@@ -25,10 +25,16 @@ telemetry; the map and the 3D terrain work offline too.
     pip install "signalviewer[desktop]"      # ... or in its own window
     ```
 
-    The package name is one word (`signalviewer`). It installs on Python 3.9 to 3.15 with no C compiler. On
-    Python 3.15, HDF5 / MATLAB v7.3 and `.mcap` are left out until their libraries (h5py, lz4, zstandard) publish
-    ready-made builds for it - such a file says so; use Python 3.14 or earlier for them. Python 3.8 and older
-    are not supported.
+    The package name is one word (`signalviewer`). It installs with no C compiler on Python 3.9 to 3.15
+    (Windows, macOS, Linux), and on Windows on ARM with Python 3.11 or newer. A few parts are left out where
+    their libraries have no ready-made builds yet, and such a file says so:
+
+    - Python 3.15: HDF5 / MATLAB v7.3 and `.mcap` (h5py, lz4, zstandard) - use Python 3.14 or earlier for them.
+    - Windows on ARM: Parquet (pyarrow) - the 64-bit x64 Python from python.org runs there too and has it.
+
+    Not supported: Python 3.8 and older, **32-bit Python on Windows** (numpy, pandas and scipy publish no 32-bit
+    builds: install the 64-bit Python), Linux older than glibc 2.28. On those, use a
+    [release package](https://github.com/DavidAlpert11/SignalViewer/releases/latest), which needs no Python.
 
 === "From source"
 

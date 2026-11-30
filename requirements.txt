@@ -4,11 +4,11 @@ uvicorn>=0.27
 python-multipart>=0.0.9
 numpy>=1.24
 pandas>=2.0
-pyarrow>=12.0        # fast CSV parsing for large files
+pyarrow>=12.0; platform_machine != 'ARM64'        # fast CSV parsing for large files
 scipy>=1.10          # MATLAB v5 files
 h5py>=3.8; python_version < '3.15'            # MATLAB v7.3 files, HDF5 (.h5 / .hdf5, T27)
 pywebview>=5.0       # native desktop window (optional; falls back to the browser)
-python-bidi>=0.4      # Hebrew text in PDF/PNG reports
+python-bidi>=0.4; platform_machine != 'ARM64'      # Hebrew text in PDF/PNG reports
 matplotlib>=3.7       # PDF / Word / image export
 python-docx>=1.0      # Word reports
 pymavlink>=2.4.40     # MAVLink telemetry logs (.tlog): message definitions
@@ -20,5 +20,6 @@ lz4>=4.0; python_version < '3.15'              # compressed MCAP chunks (used by
 zstandard>=0.21; python_version < '3.15'       # compressed MCAP chunks (used by mcap)
 latex2mathml>=3.77    # RE4: a formula with no TeX on the computer drawn by the browser (MathML); MIT, pure Python
 openpyxl>=3.1         # Sweeps: export the table as Excel (.xlsx, S2) and read .xlsx tables; MIT, pure Python
-# `; python_version < '3.15'`: no ready-made build (wheel) for that Python yet - pip would compile it and
-# fail on a computer with no C compiler. The app runs without it; the reader says why (svcore/extras.py NO_WHEEL_FROM).
+# The markers (`; python_version < '3.15'`, `; platform_machine != 'ARM64'` = not Windows on ARM): no ready-made
+# build (wheel) there yet - pip would compile it and fail on a computer with no C compiler. The app runs without
+# it; the reader says why (svcore/extras.py NO_WHEEL).

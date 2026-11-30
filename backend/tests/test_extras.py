@@ -88,9 +88,9 @@ def test_extras_cover_requirements():
 
 
 def test_requirements_markers_follow_no_wheel_from():
-    """A package with no ready-made build for the newest Python carries its marker in requirements.txt (pip
-    leaves it out there instead of compiling it and failing); no other package carries one."""
-    from svcore.extras import NO_WHEEL_FROM, marker
+    """A package with no ready-made build somewhere (the newest Python, Windows on ARM) carries its marker in
+    requirements.txt (pip leaves it out there instead of compiling it and failing); no other package carries one."""
+    from svcore.extras import NO_WHEEL, marker
     import re
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     marks = {}
@@ -98,7 +98,8 @@ def test_requirements_markers_follow_no_wheel_from():
         spec = line.split("#")[0].strip()
         if spec:
             marks[re.split(r"[<>=!~ ;]", spec)[0]] = spec.split(";", 1)[1].strip() if ";" in spec else ""
-    assert set(NO_WHEEL_FROM) <= set(marks)
+    assert set(NO_WHEEL) <= set(marks)
+    assert marks["pyarrow"] == "platform_machine != 'ARM64'" and marks["h5py"] == "python_version < '3.15'"
     for name, mark in marks.items():
         assert mark == marker(name), name
 
@@ -107,7 +108,7 @@ def test_too_new_python_says_so(tmp_path, monkeypatch):
     """On a Python a package has no build for, the reader says that - not "install signalviewer" (it is)."""
     import svcore.extras as ex
     import sys
-    monkeypatch.setitem(ex.NO_WHEEL_FROM, "h5py", sys.version_info[:2])
+    monkeypatch.setitem(ex.NO_WHEEL, "h5py", ex.Gap(python=sys.version_info[:2]))
     p = tmp_path / "v73.mat"
     p.write_bytes(b"MATLAB 7.3 MAT-file, Platform: GLNXA64" + b" " * 90 + b"\x00" * 512)
     hide(monkeypatch, "h5py")
@@ -127,3 +128,23 @@ def test_h5_export_names_its_extra(tmp_path, monkeypatch):
     with pytest.raises(SubsetError, match=r'signalviewer-lite\[hdf5\]'):
         write(str(tmp_path / "o.h5"), sub, sidecar=False)
     assert not (tmp_path / "o.h5").exists()
+
+
+def test_windows_on_arm_says_so(tmp_path, monkeypatch):
+    """Windows on ARM (a native ARM64 Python) gets no pyarrow: Parquet says why and which Python has it; CSV
+    still reads (the pandas parser)."""
+    import platform
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import svcore.extras as ex
+    p = tmp_path / "t.parquet"
+    pq.write_table(pa.table({"time": [0.0, 1.0], "x": [1.0, 2.0]}), str(p))
+    monkeypatch.setattr(platform, "machine", lambda: "ARM64")
+    hide(monkeypatch, "pyarrow", "pyarrow.parquet", "pyarrow.csv")
+    with pytest.raises(LoadError) as e:
+        Store().open_file(str(p))
+    m = str(e.value)
+    assert "not available for Windows on ARM" in m and "pyarrow" in m and "x64 Python" in m
+    assert "Windows on ARM" not in ex.missing("Reading MATLAB v7.3 files", "hdf5")    # h5py has ARM builds
+    lr = Store().open_file(os.path.join(EX, "run_012.csv"))
+    assert any(n.startswith("Speed") for n in lr.run.signals)
