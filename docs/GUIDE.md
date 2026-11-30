@@ -44,7 +44,7 @@ are told apart by them.
 - **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - a run
   envelope's results table), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
   session, export a recording, the live links, *Clear ▸*), *Templates* and *Live* (once files are open), undo / redo -
-  and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K).
+  and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
 - **Left:** the panels – *Data* (the open files and their signals), *Create signals*, *Compare runs*,
   *Investigate*, *Report* and *Checks* (the verdict, structure and parameters of any file - section 10).
 - **Middle:** the plots of the current tab. The plot tabs are in the bar above the plots: **+** makes one, **▾** opens a
@@ -528,7 +528,7 @@ newest values as big readouts while live.
 
 A signal of bytes (whole numbers 0..255, or columns `byte_0…byte_N`) opens in **Messages** (the left rail, or
 right-click → *Decode as messages…*): the app finds the messages by itself (header, length, type, checksum) and four
-steps turn them into a recording. For a link, **The channel** on top shows what repeats beyond the content - the
+steps turn them into a recording. For a link, **The channel** after the steps (folded until step 2 has found the messages) shows what repeats beyond the content - the
 framing of each direction, which reply answers which request and how fast, the handshake - and every **anomaly**
 counted by kind and drawn on a time strip: bad checksums, broken frames, wrong lengths, unknown types, counter skips,
 silences, missing / late replies, retries, reconnects, a handshake out of order - each with **whose** it most likely

@@ -2,13 +2,15 @@
 
 ## Next – unreleased
 
-## 1.40.0 – 2026-11-29
+## 1.40.0 – 2026-11-30
 
 **Highlights:** a quick app that always answers. Zoom, cursor and editing never wait behind an analysis: the heavy
 analyses run in processes of their own, and a request the screen gave up on is dropped instead of queued. The app
 starts with a splash and completely empty, and offers the last work in one click; decoding templates decode a new file's messages in one
 click; a folder of runs can be measured with your own Python, file by file; Clear and closing a file take every
-panel's results with them.
+panel's results with them. And the last open tasks closed: Settings finds a setting as you type, Ctrl+K and the report
+editor's toolbar speak in words, the app loads only your language at the start, and a plot copies itself as pandas
+code.
 
 - **The screen never waits behind an analysis (PF6).** The Python-heavy analyses - a byte stream's messages, a
   channel's anomalies, decoding by a structure, the guided Messages steps - run in worker processes; the requests of a

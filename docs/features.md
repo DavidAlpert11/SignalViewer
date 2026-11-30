@@ -261,6 +261,7 @@ One kind of recording among the others - with its own ready views, its health ch
 
 ### Plot menus
 
+- *Save / export ▸ Copy as pandas code* (1.40): Python that reads the plot's signals from their files into a pandas DataFrame (`signalviewer.load(...).to_dataframe`)
 - The plot's type is one button with its name (*Time ▾*: Time, X-Y, XYZ, Map, 3D, FFT, Step response, Spectrogram, Envelope, Video); right-click in a plot: cursor here, second cursor here, note here, previous zoom, show everything, export data, save / copy image, axis limits, clear plot (the ⋯ button has the plot's part)
 
 ### Top bar
@@ -659,6 +660,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 ### Reports
 
 - **A report you write** (since 1.31, [Writing a report](reports.md)): *Report* on the rail opens an editor in place of the plots - Markdown (headings, lists, tables, callouts, pictures, `$math$`) with `[[tab.plot]]` for a plot or a whole tab and `{{ max(Roll) }}` / `{{ rms(Roll - DesRoll, when="Gust") :.2f }}` / variables for values computed on every sample; a live preview beside it; an *Insert* list (tabs and plots, a value form, the investigation's parts, conditions), suggestions after `[[` and `{{`, *Add to report* on a plot or a tab; what cannot be filled is said in place; HTML, PDF and Word from the same text; an older session's report opens as the document its form made
+- **The report editor's toolbar** (1.40): heading, bold, italic, lists and a link as buttons; **Insert ▾** puts in a table, math, a LaTeX block, a callout, a page break, a picture or a comment.
 - **The report editor's keys** ([Writing](reports.md#writing)): Ctrl+Z / Ctrl+Y undo and redo a run of typing or a piece put in (with the cursor), Ctrl+/ a comment (`<!-- -->`, `%` in LaTeX - left out of the report, references too), Tab / Shift+Tab, Alt+↑ / ↓, Ctrl+Shift+D on lines
 - **LaTeX in the report** (1.33, [Writing a report → LaTeX](reports.md#latex-as-in-overleaf-offline)): *Written in → LaTeX* makes the report a LaTeX document (your preamble and packages) in which `[[plots]]`, ready-made `[[parts]]` and `{{ values }}` still work - a figure as vector PDF, the part's sections and tables, the number on every sample; the preview is the PDF the computer's own TeX makes (TeX Live / MiKTeX / MacTeX - offline), an error at the line of the text; a ` ```latex ` block or a formula matplotlib cannot read (matrices, `aligned`, `align`) drawn by TeX in the page, the PDF and Word of a Markdown report; *PDF (LaTeX)* typeset here and *LaTeX (.zip)* for Overleaf (`main.tex`, figures, `latexmkrc`)
 - **Ready reports and ready-made parts** (1.32, [Writing a report](reports.md#ready-reports-and-ready-made-parts-132)): beside the text, what the open files have - commanded / measured pairs, objects with the guessed reference, states, files to compare; one click writes an *Automatic report*, a *Control review*, a *Navigation review* or a *Comparison of the files*, made of parts the user edits: `[[tracking]]` (error, delay, overshoot, settling, pass / fail), `[[navigation]]` (position / velocity / attitude errors against the reference), `[[states]]`, `[[trajectory]]`, `[[moments]]`, `[[differences]]` (signals ranked by how much they differ overall and in their own region, the central region of the change, the first to diverge, zoomed plots, states and parameters that differ), `[[summary]]` (what to look at), `[[plot A, B]]`; tables pasted from Word / Excel and pictures kept in the session; the user's own report templates; a session template carries its report; demo recordings in `examples/report_demo`
@@ -740,7 +742,9 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 - Progress + cancel for long operations
 - Undo/Redo
-- Command palette
+- Command palette (Ctrl+K): every command under its group, the shortcut on the right; *Confluence…* opens its four ways as a second list (1.40)
+- Settings: a field finds a setting by any word of its name or hint, the sections a row to jump to (1.40)
+- Only the app's own language is loaded at the start; the other arrives when the language is switched (1.40)
 - Hebrew/English with RTL
 - Light/dark
 - WCAG AA contrast

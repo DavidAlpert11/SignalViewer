@@ -149,7 +149,7 @@ requests and replies:
 **Make one channel** keeps the pair in the session at once (one *Undo*); the same pair of names in several files is
 offered once - **Make one channel in each**. Any other two signals, from any open files: **Add a stream → TX and RX**.
 
-**The channel** opens above the four steps of a stream. It leads with what breaks the link's patterns:
+**The channel** follows the four steps of a stream (folded until step 2 has found the messages, then open). It leads with what breaks the link's patterns:
 
 - **The anomalies**, counted on **every** message, with *Whose:* (below) and a chip per kind with its count:
 
