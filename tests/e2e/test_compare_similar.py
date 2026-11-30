@@ -44,7 +44,9 @@ def test_group_menu_makes_the_tab(pg):
     n0 = len(S(pg, "s.ws.tabs"))
     dlg.locator(".sim-make").click()
     dlg.locator(".cmpobj-stats").wait_for()
-    tab = S(pg, "s.ws.tabs")[n0]
+    tab = S(pg, "s.ws.tabs.find((t) => t.id === s.ws.activeTab)")           # UR10: it may take the empty start tab's place
+    n1 = len(S(pg, "s.ws.tabs"))
+    assert n1 in (n0, n0 + 1)
     assert tab["cols"] == 2 and [p["title"] for p in tab["plots"]] == ["*.att.roll", "*.att.roll: − phys", "*.att.pitch", "*.att.pitch: − phys", "*.att.yaw", "*.att.yaw: − phys"]
     assert [len(p["signals"]) for p in tab["plots"]] == [2, 1, 2, 1, 2, 1]
     subs = [d for d in _derived(pg) if d["op"] == "sub"]
@@ -53,7 +55,7 @@ def test_group_menu_makes_the_tab(pg):
     # again: the same signals are reused
     n = len(_derived(pg))
     dlg.locator(".sim-make").click()
-    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {n0 + 2}")
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {n1 + 1}")
     assert len(_derived(pg)) == n
 
 

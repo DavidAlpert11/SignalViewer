@@ -60,10 +60,13 @@ def tab_names(pg):
     return pg.evaluate("window.__sv.state().ws.tabs.map((t) => t.name)")
 
 
-def open_ardupilot_example(pg):
+def open_ardupilot_example(pg, attitude=False):
     pg.locator(".examples-line button", has_text="ArduPilot").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=30000)
     pg.wait_for_selector(".more-tabs.has", timeout=10000)                 # U9: the views menu "▾" with their number
+    if attitude:            # UR2: it opens on Flight (the map first) - the tests written for Attitude's three plots go there
+        pg.locator(".stage-bar .tab", has_text="Attitude").click()
+        pg.wait_for_function("window.__sv.state().ws.tabs.find((t) => t.id === window.__sv.state().ws.activeTab).name === 'Attitude'")
 
 
 def test_auto_open_takes_the_default_tabs_and_offers_the_rest(pg):

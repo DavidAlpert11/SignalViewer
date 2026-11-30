@@ -49,7 +49,7 @@ are told apart by them.
   *Investigate*, *Report* and *Checks* (the verdict, structure and parameters of any file - section 10).
 - **Middle:** the plots of the current tab. The plot tabs are in the bar above the plots: **+** makes one, **▾** opens a
   template or collection - and a template's other tabs: a template may open only its default ones
-  (the ArduPilot full review: Attitude and Flight) and keep the rest there, their number on the ▾.
+  (the ArduPilot full review: Flight - the map beside altitude, roll and vibration - and Attitude) and keep the rest there, their number on the ▾.
   The layout button (1 × 1) splits a tab into rows and columns. When a tab's plots share the time,
   its flight-mode lane (or any state signal) is a thin coloured band inside the top plot, lined up with its
   time axis (*Settings → Look → Mode band* puts it above the plots instead). The timeline shows the same
@@ -487,7 +487,8 @@ signalviewer-cli check examples/bench/pump_run_07.parquet --checks examples/benc
 
 ## 11. Flight logs
 
-ArduPilot and PX4 logs open with ready views (attitude, rates, vibration, battery, GPS, the map and
+ArduPilot and PX4 logs open with ready views (an ArduPilot log first on *Flight*: the map, its track coloured by the
+flight mode, beside altitude, roll and vibration on one time axis; attitude, rates, vibration, battery, GPS, and
 the flight modes as coloured lanes; a setpoint such as DesRoll is drawn dashed beside its measured
 value) and a **health check** that points at what is worth a look - its findings wait beside the
 timeline (*3 to look at*) and are ◆ marks on it; a click plots the signals behind one. *Checks* lists

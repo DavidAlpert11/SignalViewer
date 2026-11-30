@@ -7,14 +7,17 @@ template left out.
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_template_tabs import pg  # noqa: E402,F401
+from test_template_tabs import open_ardupilot_example, pg  # noqa: E402,F401
 
 
 def test_areas_rail_and_views_menu(pg):
     assert pg.locator(".areas .area-btn").all_inner_texts() == ["Recordings", "Sweeps"]
     log = pg.locator("nav.rail .rail-log")
     assert log.is_disabled() and "Open a file to check it" in log.get_attribute("title")     # D7: Checks, once a file is open
-    # the views menu with nothing left out: new tab, open a template
+    # UR5: an empty start has no plots' bar; with a file, the views menu with nothing left out: new tab, open a template
+    assert pg.locator(".more-tabs").count() == 0
+    open_ardupilot_example(pg)
+    pg.evaluate("window.__sv.setState({ ws: { ...window.__sv.state().ws, moreTabs: [] } })")   # nothing left out
     pg.locator(".more-tabs").click()
     items = pg.locator(".menu.ctx button").all_inner_texts()
     assert items[:2] == ["New tab", "Open a template or collection…"]

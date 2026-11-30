@@ -565,6 +565,7 @@ def test_S07_drag_chip_to_other_plot(pg):
 
 # =========================================================== V: views & plots
 def test_V01_tabs(pg):
+    open_files(pg, "run_a.csv")                                                # UR5: no plots' bar on an empty start
     pg.click("[aria-label='New tab']"); pg.click("[aria-label='New tab']")
     assert pg.locator(".tab").count() == 3
     pg.locator(".tab").first.click(button="right"); menu_item(pg, "Close other tabs")
@@ -606,6 +607,7 @@ def test_V02b_shrinking_layout_removes_plots_with_undo(pg):
 
 
 def test_V03_active_plot_keys(pg):
+    open_files(pg, "run_a.csv")                                                # UR5: no plots' bar on an empty start
     set_layout(pg, 2, 2)
     pg.keyboard.press("3")
     assert S(pg, "s.ws.tabs[0].active") == 2
@@ -1412,6 +1414,7 @@ def test_play_draw_mode_and_clear_everything(pg):
 
 
 def test_layout_picker_not_clipped(pg):
+    open_files(pg, "run_a.csv")                                                # UR5: no plots' bar on an empty start
     pg.click(".stage-bar .pick-wrap .btn")
     box = pg.locator(".gridpick").bounding_box()
     assert pg.locator(".gridpick-type input").first.is_visible() and box["height"] > 120

@@ -426,6 +426,16 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-11-30 · UR end of round: frontend build, quick_check all green, mkdocs --strict green, validation page unchanged (29 / 29).
+  The whole e2e one file per process: 107 files, 563 passed, 13 failed, 11 errors in 13 files. The 11 errors (test_aligned_plots,
+  test_any_data_templates, test_calm_screen): the server's start timed out while run.py rebuilt the UI once (a test file under
+  frontend/src changed after the build) - alone: 1 / 1, 3 / 3, 7 / 7. The 13 failures: tests written for what UR changed on
+  purpose - an empty start has no plots' bar (UR5: test_features V01 / V03 / layout picker, test_navigation, test_tour - its
+  Open step now points at the welcome's Open files), the ArduPilot example opens on Flight (UR2: test_event_navigation,
+  test_setpoint_style, test_tab_band x2 - the helper `open_ardupilot_example(pg, attitude=True)`), a new tab takes the empty
+  starting tab's place (UR10: test_compare_similar, test_setpoint_pairs), a removal raced the next count (test_object_templates)
+  - all fixed and green alone; test_report_doc's LaTeX test needs a TeX (none here, as in earlier releases).
+
 - 2026-11-29 · UR18 (speed: Recordings kept under Sweeps, the map's code preloaded, Settings' rows content-visibility; numbers in
   ROADMAP UR18 and docs/performance.md). e2e test_sweeps_workspace 12 / 12, test_sweeps_flow 35 / 35 (one check: the rail is
   kept hidden under Sweeps), test_folder_of_recordings, test_needle, test_start_empty, test_study_demo, test_sweeps_big_table,

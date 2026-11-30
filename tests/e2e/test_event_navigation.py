@@ -30,7 +30,7 @@ def test_step_through_events_and_one_list(pg):
     pg.wait_for_function(f"window.__sv.state().cursor.t1 === {first}")
     # a limit on a plotted signal: its violations are events too
     pg.evaluate("""window.__sv.state().commit((ws) => { const t = ws.tabs.find(x => x.id === ws.activeTab);
-        t.plots[0].signals[0].limits = { lo: -5, hi: 5 }; return ws; })""")
+        t.plots.find((p) => p.signals.length).signals[0].limits = { lo: -5, hi: 5 }; return ws; })""")   # UR2: plot 0 is the map
     pg.locator(".rail button[aria-label='Checks']").click()
     pg.locator(".log-tabs button", has_text="Events").click()
     chips = pg.locator(".log-chips")

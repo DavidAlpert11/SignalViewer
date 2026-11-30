@@ -144,7 +144,8 @@ export default function Welcome() {
         <h1>{t("dropTitle")}</h1>
         <p className="tagline">{t("welcomeTagline")}</p>
         <p>{t("dropHint")}</p>
-        <button className="btn primary lg" onClick={() => useApp.setState({ browserOpen: true })}>
+        {/* UR5: the side panel is closed on an empty start - the tour's "Open files" step points here (the panel's, once open) */}
+        <button className="btn primary lg" onClick={() => useApp.setState({ browserOpen: true })} data-tour={hasRuns ? undefined : "open"}>
           <Icon.Folder /> {t("openFiles")}
         </button>
         {/* 1.40: the app starts empty - the last work is one click away, first */}

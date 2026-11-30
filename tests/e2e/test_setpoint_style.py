@@ -10,7 +10,7 @@ from test_template_tabs import open_ardupilot_example, pg  # noqa: E402,F401
 
 
 def test_desired_dashed_until_styled_by_hand(pg):
-    open_ardupilot_example(pg)
+    open_ardupilot_example(pg, attitude=True)
     roll = pg.locator(".plot").first
     des = roll.locator(".chip", has_text="ATT.DesRoll")
     act = roll.locator(".chip", has_text="ATT.Roll [deg]").filter(has_not_text="Des")
@@ -18,12 +18,12 @@ def test_desired_dashed_until_styled_by_hand(pg):
     assert des.locator(".sw.dashed").count() == 1 and act.locator(".sw.dashed").count() == 0
     des.click()                                                        # the Inspector opens on it
     pg.locator(".seg button", has_text="Solid").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.find((s) => s.sig.includes('DesRoll')).dash === false")
+    pg.wait_for_function("window.__sv.state().ws.tabs[1].plots[0].signals.find((s) => s.sig.includes('DesRoll')).dash === false")
     assert des.locator(".sw.dashed").count() == 0
     pg.locator(".seg button", has_text="Auto").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.find((s) => s.sig.includes('DesRoll')).dash === undefined")
+    pg.wait_for_function("window.__sv.state().ws.tabs[1].plots[0].signals.find((s) => s.sig.includes('DesRoll')).dash === undefined")
     assert des.locator(".sw.dashed").count() == 1
     # alone in a plot (its measured value removed) it is an ordinary line
     act.locator(".rm").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    pg.wait_for_function("window.__sv.state().ws.tabs[1].plots[0].signals.length === 1")
     assert des.locator(".sw.dashed").count() == 0

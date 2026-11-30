@@ -15,12 +15,13 @@ def test_pairs_in_one_click_and_one_undo(pg):
     shutil.copy(os.path.join(ROOT, "examples", "copter_flight.bin"), os.path.join(pg.env["data"], "copter_flight.bin"))
     open_files(pg, "copter_flight.bin")
     tabs = S(pg, "s.ws.tabs.length")
+    # UR10: a workspace that is only the empty starting tab has it replaced by the new tab (as a template does)
+    grown = tabs if S(pg, "s.ws.tabs.length === 1 && s.ws.tabs[0].plots.every((p) => !p.signals.length && !(p.objects || []).length)") else tabs + 1
     pg.locator(".run-head").first.click(button="right")
     # AU1 (1.39): the file's menu lists it under *Found in this file ▸*
     pg.locator(".menu.ctx button", has_text="Found in this file").first.hover()
     pg.locator(".menu.ctx.sub button", has_text="command / response pairs").click()
-    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
-    assert S(pg, "s.ws.tabs.at(-1).name") == "Commanded / measured"
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {grown} && window.__sv.state().ws.tabs.at(-1).name === 'Commanded / measured'")
     assert S(pg, "s.ws.tabs.at(-1).plots.length") == 6                  # ATT Roll / Pitch / Yaw, RATE R / P / Y
     assert S(pg, "s.ws.tabs.at(-1).plots[0].signals.map((x) => x.sig.split('/')[1]).join()") == "ATT.Roll [deg],ATT.DesRoll [deg]"
     pg.wait_for_function("document.querySelectorAll('.plot').length >= 6")
@@ -30,4 +31,4 @@ def test_pairs_in_one_click_and_one_undo(pg):
     pg.keyboard.press("Control+k")
     pg.fill(".palette-input", "commanded / measured")
     pg.keyboard.press("Enter")
-    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {grown}")

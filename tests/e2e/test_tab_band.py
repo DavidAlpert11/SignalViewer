@@ -24,7 +24,7 @@ def _lane_title(pg, n=0):
 def test_one_mode_row_with_cursors_and_hover(pg):
     """1.22.0 fix (owner): the strip's mode row and the band showed the same MODE.Mode twice - the
     strip shows it (with the cursors, the mode under each named), the band only what it does not."""
-    open_ardupilot_example(pg)
+    open_ardupilot_example(pg, attitude=True)
     strip = pg.locator(".ov-strip")
     strip.locator(".ov-phase").first.wait_for(timeout=20000)
     settled(pg); frames(pg)
@@ -64,14 +64,14 @@ def test_one_mode_row_with_cursors_and_hover(pg):
 
 
 def test_a_plot_shows_the_lane_again_and_single_plot_tabs_keep_theirs(pg):
-    open_ardupilot_example(pg)
+    open_ardupilot_example(pg, attitude=True)
     pg.locator(".ov-strip .ov-phase").first.wait_for(timeout=20000)
     pg.locator(".plot").first.locator(".plot-more").click()
     pg.locator(".menu.ctx button", has_text="State lanes in this plot too").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].ownBand === true")
+    pg.wait_for_function("window.__sv.state().ws.tabs[1].plots[0].ownBand === true")
     assert "MODE" in _lane_title(pg, 0) and "MODE" not in _lane_title(pg, 1)
     # X not linked: no band, every plot its lane again (as before U3)
     pg.evaluate("""(() => { const s = window.__sv.state(); const ws = structuredClone(s.ws);
-        ws.tabs[0].linkX = false; window.__sv.setState({ ws }); })()""")
+        ws.tabs[1].linkX = false; window.__sv.setState({ ws }); })()""")
     frames(pg, 3)
     assert "MODE" in _lane_title(pg, 1)
