@@ -1246,7 +1246,7 @@ def img_58_channel(b, app):
     pg.locator(".demo-guide .demo-next").click()
     pg.wait_for_selector(".ch-compare-t tr[data-file='link_run2.csv']", timeout=60000)
     pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")
-    pg.evaluate("() => document.querySelector('.msgp-current').scrollIntoView({block: 'start'})")
+    pg.evaluate("() => document.querySelector('.ch-fold').scrollIntoView({block: 'start'})")   # UR19: after the steps
     pg.wait_for_timeout(1200)
     shot(pg, "58_channel"); ctx.close()
 

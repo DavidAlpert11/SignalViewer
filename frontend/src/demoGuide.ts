@@ -244,6 +244,14 @@ function openChannel(run: string) {
   if (!tx || !rx) throw new Error("no tx_byte / rx_byte");
   keepChannel(tx, rx);
   useApp.setState({ panel: "messages", msgFocus: { ids: [tx, rx], carries: "pair" } });
+  // UR19: the channel follows the four steps - the next step speaks of it, so it is brought into view once read
+  const t0 = Date.now();
+  const show = () => {
+    const el = document.querySelector(".ch-fold[open] .ch-view[data-total]");
+    if (el) el.closest(".ch-fold")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    else if (Date.now() - t0 < 30000) window.setTimeout(show, 300);
+  };
+  window.setTimeout(show, 300);
 }
 
 /** The link's two structure files (beside it in the example's folder) as the structures of TX and RX - one Undo step;
