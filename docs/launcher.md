@@ -62,6 +62,23 @@ python sweep_wrapper.py --inputs runs.csv --out sweep.csv      # or a table, one
 
 The smart-sweep demo runs its rounds this way; its folder's README says how to run it by hand.
 
+## Run the interesting ones again, with a recording
+
+Most runs of a sweep write only their summary row. To look inside a few of them, run those again with a recording:
+
+1. **Let your simulation write one when asked.** Add a field to the parameters template, e.g. in JSON
+   `"record": "{{round_dir}}/record/{{run_id}}.csv"`; your simulation writes its whole time series there when the
+   field is not empty (CSV or any format the app opens), besides its summary row as always.
+2. **Pick the runs** - the rows, a group or a set - into *Next runs → the re-run list* and send that round the
+   usual way (this PC, the wrapper or the farm). The template fills `{{run_id}}` per run, so each recording is named
+   after its row.
+3. **Open them together**: *Recordings → Open* on the round's `record` folder, or tick their rows in Sweeps' data
+   table → *Open n in Recordings* (or a set's details → *Open its n recordings*) when the table has a column with
+   each run's recording path - have the simulation write that path into its summary row too.
+
+A summary row that comes back different (noise, another version of the simulation) is a new round's row - the
+first one is kept, as every round's rows are.
+
 ## In the app and on the command line
 
 Open the study (*Sweeps → File ▾ → Open a saved study*): the **Run** column on its right says what the next round
