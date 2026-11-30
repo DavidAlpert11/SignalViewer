@@ -954,6 +954,17 @@ def test_N05_autosave_restore(pg):
     assert chips(pg) == ["Speed"]
 
 
+def test_copy_as_pandas_code(pg):
+    """ROADMAP Later "copy as pandas code": the plot's signals as Python that reads them from their file."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.locator(".plot-more").first.click(); pg.locator(".menu.ctx button", has_text="Save / export").hover(); pg.click("text=Copy as pandas code")
+    pg.wait_for_selector(".toast:has-text('pandas DataFrame')")
+    clip = pg.evaluate("navigator.clipboard.readText()")
+    assert clip.startswith("import signalviewer as sv")
+    assert 'run_a.csv").to_dataframe(["Speed"])' in clip
+
+
 def test_N06_export_csv(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()

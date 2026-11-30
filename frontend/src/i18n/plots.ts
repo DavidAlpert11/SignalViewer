@@ -195,6 +195,7 @@ export const en = {
   duplicateNewPlot: "Copy to a new plot",
   clearPlot: "Clear plot",
   clearAll: "Clear all plots",
+  copyPandas: "Copy as pandas code", copyPandasDone: "Copied: Python that reads these signals into a pandas DataFrame (pip install signalviewer)", copyPandasFail: "The clipboard refused the copy - try again with the window in front.",
   clearMenu: "Clear",
   clearMenuHint: "Clear: this tab, the other tabs, all tabs, all the work on the data, the report, or everything",
   clearThisTab: "This tab's plots",

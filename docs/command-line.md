@@ -257,6 +257,8 @@ own recorded time (no offset), the compared object read onto the reference's sam
 
 ## Python
 
+In the app, a plot's *Save / export ▸ Copy as pandas code* writes the first lines below for its own signals and span.
+
 ```python
 import signalviewer as sv
 rec = sv.load("flight.bin")

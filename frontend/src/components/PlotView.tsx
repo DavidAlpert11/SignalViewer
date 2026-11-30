@@ -1,3 +1,5 @@
+import { pandasCode } from "../pandasCode";
+import { copyText } from "../errorReport";
 import { RingIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
 import { countRender } from "../perf";
@@ -191,6 +193,12 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   // the plot's every way to be saved or exported, one submenu (below)
   const saveExportItems = (): MenuItem[] => [
     { label: t("exportData"), run: exportCsv, disabled: !plot.signals.length },
+    // the same signals and span as Export CSV, as Python that reads them from their files (pandasCode.ts)
+    { label: t("copyPandas"), disabled: !plot.signals.length, run: () => {
+      const r = exportRange(tab, plot);
+      void copyText(pandasCode(plot.signals.map((s) => s.sig), runs, r ? [r[0], r[1]] : null)).then((ok) =>
+        useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyPandasDone" : "copyPandasFail") }));
+    } },
     // the 3D view's picture is Cesium's (globeBridge); every other plot's comes from the server
     ...(map3d ? [
       { label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },

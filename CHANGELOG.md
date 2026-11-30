@@ -108,6 +108,10 @@ panel's results with them.
   of its own, fetched before the first frame when the app starts in Hebrew (no English flash), at once when you switch
   to Hebrew, and otherwise a few seconds after the start (for a report written in Hebrew). An English start loads
   about 1470 KB of JavaScript before its first frame, where the 1.40.0 review measured 1770 KB.
+- **Copy as pandas code.** A plot's *Save / export ▸ Copy as pandas code* puts a few lines of Python on the clipboard
+  that read the plot's signals from their files into a pandas DataFrame with the app's own reader
+  (`sv.load(path).to_dataframe([...], t0, t1)` - the same table and span as *Export data*); one DataFrame per file, a
+  signal made in the app named in a comment.
 
 ## 1.39.0 – 2026-11-27
 
