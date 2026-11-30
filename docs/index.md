@@ -15,6 +15,10 @@ hide:
 
 ## From a question to an answer you can defend
 
+**From one run to a whole sweep, in one place, offline:** **1. a run** - open it, look, find what went wrong;
+**2. runs** - a folder of recordings or simulations becomes one table, a row each, a click back to the recording;
+**3. a sweep** - which parameters hold in every scenario, and what to run next.
+
 <div class="sv-row" markdown>
 <div class="sv-row__text" markdown>
 

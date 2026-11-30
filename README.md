@@ -34,6 +34,10 @@ pip install signalviewer && signalviewer        # the app, with its examples - n
 
 ## Why Signal Viewer
 
+**From one run to a whole sweep, in one place, offline:** **1. a run** - open it, look, find what went wrong;
+**2. runs** - a folder of recordings or simulations becomes one table, a row each, a click back to the recording;
+**3. a sweep** - which parameters hold in every scenario, and what to run next.
+
 Open a recording or a simulation's output and see every signal on one time axis. Compare it with the run it
 should match, find what changed and why, check it against your limits, choose parameters from a sweep of
 runs – and send a report anyone can open. It is made for test engineers (flight, vehicle, bench) and
@@ -236,6 +240,8 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 ## בעברית בקצרה
 
 <div dir="rtl">
+
+**מריצה אחת ועד סריקה שלמה, במקום אחד, בלי רשת:** **1. ריצה** – פותחים, מסתכלים, מוצאים מה השתבש; **2. ריצות** – תיקייה של הקלטות או סימולציות הופכת לטבלה אחת, שורה לכל ריצה, קליק בחזרה להקלטה; **3. סריקה** – אילו פרמטרים עומדים בכל תרחיש, ומה להריץ אחר כך.
 
 **Signal Viewer** – סביבת עבודה הנדסית לניתוח ואימות של נתוני מדידה וסדרות זמן מכל מקור: ניסויי טיסה, רכב וספסל, פלט סימולציות, ROS 2 ו־CAN, וסריקות פרמטרים. הכול על המחשב שלכם, בלי חשבון ובלי אינטרנט.
 
