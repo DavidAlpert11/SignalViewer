@@ -1,0 +1,18 @@
+/* UR23: every area's Hebrew, merged as en is (i18n/index.ts) - one chunk, fetched only for Hebrew */
+import { swHe } from "./sweeps";
+import { he as templates } from "./templates";
+import { he as flightlog } from "./flightlog";
+import { he as investigate } from "./investigate";
+import { he as compare } from "./compare";
+import { he as mapsAnd3d } from "./mapsAnd3d";
+import { he as files } from "./files";
+import { he as live } from "./live";
+import { he as app } from "./app";
+import { he as signals } from "./signals";
+import { he as plots } from "./plots";
+import { he as common } from "./common";
+import { he as welcome } from "./welcome";
+import { he as study } from "./study";
+import type { Dict } from "..";
+
+export const he: Dict = { ...swHe, ...templates, ...flightlog, ...investigate, ...compare, ...mapsAnd3d, ...files, ...live, ...app, ...signals, ...plots, ...common, ...welcome, ...study };

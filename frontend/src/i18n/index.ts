@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { useApp } from "../store";
-import { swEn, swHe } from "../sweeps/i18n";
+import { swEn } from "../sweeps/i18n";
 import * as templates from "./templates";
 import * as flightlog from "./flightlog";
 import * as investigate from "./investigate";
@@ -22,10 +22,20 @@ export type Lang = "en" | "he";
    area's own (sweeps/i18n.ts) first, as before. */
 const en = { ...swEn, ...templates.en, ...flightlog.en, ...investigate.en, ...compare.en, ...mapsAnd3d.en, ...files.en, ...live.en, ...app.en, ...signals.en, ...plots.en, ...common.en,
   ...welcome.en, ...study.en };
-const he: typeof en = { ...swHe, ...templates.he, ...flightlog.he, ...investigate.he, ...compare.he, ...mapsAnd3d.he, ...files.he, ...live.he, ...app.he, ...signals.he, ...plots.he, ...common.he,
-  ...welcome.he, ...study.he };
+export type Dict = typeof en;
 
-export const dictionaries = { en, he };
+/* UR23: start-up loads one language. English is in the main bundle (every key's fallback); the Hebrew words (i18n/he/)
+   are a chunk of their own - fetched before the first paint when the app starts in Hebrew, at once when the language
+   is switched to Hebrew, and otherwise a few seconds after the start (a report or an export can be written in Hebrew
+   while the app is in English - translate("he", ...) must have them). */
+export const dictionaries: { en: Dict; he?: Dict } = { en };
+let heLoading: Promise<void> | null = null;
+export function loadLang(lang: Lang): Promise<void> {
+  if (lang === "en" || dictionaries.he) return Promise.resolve();
+  heLoading ??= import("./he").then((m) => { dictionaries.he = m.he; useApp.setState({ heLoaded: true }); });
+  return heLoading;
+}
+
 export type TKey = keyof typeof en;
 
 /** Phase 3 (a first user read "1 files", "1 plots"): in English a count of 1 takes the singular of the plain plural
@@ -35,7 +45,7 @@ const PLURALS: Record<string, string> = { files: "file", plots: "plot", runs: "r
   stretches: "stretch", changes: "change", times: "time", steps: "step", rows: "row", columns: "column", conditions: "condition", pairs: "pair", objects: "object" };
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
-  let s = dictionaries[lang][key] ?? dictionaries.en[key] ?? key;
+  let s = (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) {
     if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} (\\w+)\\b`, "g"), (m, w: string) => (PLURALS[w] ? `{${k}} ${PLURALS[w]}` : m));
     s = s.replace(`{${k}}`, String(v));
@@ -52,6 +62,7 @@ export const Words = createContext<Partial<Record<TKey, TKey>> | null>(null);
 
 export function useT(): TFn {
   const lang = useApp((s) => s.lang);
+  useApp((s) => s.heLoaded);                    // UR23: drawn again once the Hebrew words have arrived
   const words = useContext(Words);
   return (key: TKey, vars?: Record<string, string | number>) => translate(lang, words?.[key] ?? key, vars);
 }

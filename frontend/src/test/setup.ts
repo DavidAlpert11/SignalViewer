@@ -11,3 +11,7 @@ g.localStorage ??= {
 (g.window as Record<string, unknown>).matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 g.document ??= { documentElement: { style: {}, dataset: {} }, body: {}, addEventListener() {}, removeEventListener() {} };
 g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontFamily: "sans-serif" });
+
+// UR23: the Hebrew words are a chunk loaded on demand in the app; the tests read both languages at once
+// (imported here, after the globals above - a static import would be hoisted before them)
+await (await import("../i18n")).loadLang("he");

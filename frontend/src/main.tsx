@@ -28,6 +28,7 @@ import { watchNewerOnDisk } from "./fileTimes";
 import { watchReadAs } from "./readAs";
 import { installClosePrompt } from "./unsaved";
 import { maybeStartTour } from "./components/Tour";
+import { loadLang } from "./i18n";
 
 installErrorReporting();             // T38: UI errors into the local log
 installClosePrompt();                // W10: ask before closing with unsaved work
@@ -36,8 +37,13 @@ installClosePrompt();                // W10: ask before closing with unsaved wor
 (window as unknown as { __sv: unknown }).__sv = { state: () => useApp.getState(), setState: useApp.setState };   // for the end-to-end tests
 
 // T18 / F30: the user's settings first (the UI reads them while it starts)
-loadPrefs().finally(() => {
+loadPrefs().finally(async () => {
   applySettings();
+  // UR23: a Hebrew start waits for its words (a local chunk, milliseconds) - no English first frame; a switch to Hebrew
+  // fetches them at once; an English start fetches them a few seconds later, for a Hebrew report or export
+  await loadLang(useApp.getState().lang).catch(() => undefined);
+  useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
+  window.setTimeout(() => { void loadLang("he"); }, 4000);
   maybeStartTour();                  // W13.8: once, for a new user
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it
   watchReadAs();               // 26.A5: the user's "read as a state / a value" -> the backend

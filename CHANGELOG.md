@@ -104,6 +104,10 @@ panel's results with them.
 - **Settings: find a setting (UR22).** A field at the top finds a choice by any word of its name or its hint (the
   rest hidden; Escape empties the field first), and the sections are a row to jump to - both stay at the top while
   the dialog scrolls.
+- **A lighter start (UR23).** The app loads only its own language's words: the Hebrew dictionary (290 KB) is a part
+  of its own, fetched before the first frame when the app starts in Hebrew (no English flash), at once when you switch
+  to Hebrew, and otherwise a few seconds after the start (for a report written in Hebrew). An English start loads
+  about 1470 KB of JavaScript before its first frame, where the 1.40.0 review measured 1770 KB.
 
 ## 1.39.0 – 2026-11-27
 
