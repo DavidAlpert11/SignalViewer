@@ -140,3 +140,12 @@ def test_the_editors_tools_one_row_and_one_undo(pg):
         more.click()
         assert pg.locator(".menu.ctx button").count() >= 1
         pg.keyboard.press("Escape")
+    # UR21: what is put into the text is one Insert ▾ menu in words, first on the row (never cut into the ⋯)
+    pg.set_viewport_size({"width": 1411, "height": 800})
+    for glyph in ("↧", "⇥", "∑", "TeX", "<!>"):
+        assert pg.locator(".rd-toolbar > .rd-tool", has_text=glyph).count() == 0, glyph
+    pg.locator(".rd-toolbar .rd-insert").click()
+    words = pg.locator(".menu.ctx button").all_inner_texts()
+    assert any("Table" in w for w in words) and any("Page break" in w for w in words) and any("Comment" in w for w in words)
+    pg.locator(".menu.ctx button", has_text="Page break").click()
+    pg.wait_for_function("(document.querySelector('.rd-editor textarea')?.value || '').includes('\\\\newpage')")

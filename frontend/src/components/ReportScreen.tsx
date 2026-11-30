@@ -353,7 +353,7 @@ export default function ReportScreen() {
       onDragStart={(e) => { e.dataTransfer.setData("application/x-sv-report", insert); e.dataTransfer.setData("text/plain", insert); }}
       onClick={() => (isBlock ? block(insert) : put(insert))}>{label}</button>
   );
-  const T = (label: string, title: string, run: () => void, cls = ""): Tool => ({ label, title, run, cls });
+  const T = (label: string, title: string, run: (e?: React.MouseEvent) => void, cls = ""): Tool => ({ label, title, run, cls });
 
   return (
     <div className="rd" role="region" aria-label={t("report")}>
@@ -429,17 +429,31 @@ export default function ReportScreen() {
           <section className="rd-editor">
             {/* UR12: one row - the tools that do not fit go into its ⋯ (Ctrl+Z / Ctrl+Y undo in the text; the top row's
                 ↶ ↷ undo the work - no second pair here) */}
+            {/* UR21: the text's own marks (heading, bold, italic, lists, a link) as buttons; everything put into the text
+                (a table, math, a LaTeX block, a callout, a page break, a picture, a comment) in one Insert ▾ menu, in
+                words - the glyphs (! ↧ </> ∑ TeX) had to be guessed from their tooltips */}
             <ToolRow label={t("rdLibrary")} more={t("rdMoreTools")} main={[
+              T(`${t("rdInsert")} ▾`, t("rdInsert"), (e) => { if (e) openMenu(e, (latex ? [
+                [t("rdTable"), () => block("\\begin{tabular}{ll}\n\\toprule\n a & b \\\\\n\\midrule\n 1 & 2 \\\\\n\\bottomrule\n\\end{tabular}")],
+                [t("rdMath"), () => put("x", ["$", "$"])],
+                [t("rdEquation"), () => block("\\begin{align}\n  y &= x\n\\end{align}")],
+                [t("rdPageBreak"), () => block("\\newpage")],
+              ] as [string, () => void][] : [
+                [t("rdTable"), () => block("| | |\n|---|---|\n| | |")],
+                [t("rdMath"), () => put("x", ["$", "$"])],
+                [t("rdInsTex"), () => block("```latex\n\\begin{align}\n  y &= x\n\\end{align}\n```")],
+                [t("rdCallout"), () => block("> [!NOTE]\n> ")],
+                [t("rdPageBreak"), () => block("\\newpage")],
+              ] as [string, () => void][]).concat([
+                [t("rpPicture"), () => pictureInput.current?.click()],
+                [t("rdComment"), () => { const el = ed.current; if (el) show(toggleComment(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, latex)); }],
+              ]).map(([label, run]) => ({ label, run }))); }, "rd-insert"),
               ...(latex ? [
                 T("H", t("rdHeading"), () => put(t("rdHeading"), ["\\section{", "}"])),
                 T("B", t("rdBold"), () => put("", ["\\textbf{", "}"]), "rd-b"),
                 T("I", t("rdItalic"), () => put("", ["\\emph{", "}"]), "rd-i"),
                 T("•", t("rdBullets"), () => block("\\begin{itemize}\n  \\item \n\\end{itemize}")),
                 T("1.", t("rdNumbers"), () => block("\\begin{enumerate}\n  \\item \n\\end{enumerate}")),
-                T("▦", t("rdTable"), () => block("\\begin{tabular}{ll}\n\\toprule\n a & b \\\\\n\\midrule\n 1 & 2 \\\\\n\\bottomrule\n\\end{tabular}")),
-                T("∑", t("rdMath"), () => put("x", ["$", "$"])),
-                T("≡", t("rdEquation"), () => block("\\begin{align}\n  y &= x\n\\end{align}")),
-                T("↧", t("rdPageBreak"), () => block("\\newpage")),
                 T("🔗", t("rdLink"), () => put("text", ["\\href{https://}{", "}"])),
               ] : [
                 T("H", t("rdHeading"), () => linePrefix("## ")),
@@ -447,17 +461,10 @@ export default function ReportScreen() {
                 T("I", t("rdItalic"), () => put("", ["*", "*"]), "rd-i"),
                 T("•", t("rdBullets"), () => linePrefix("- ")),
                 T("1.", t("rdNumbers"), () => linePrefix("1. ")),
-                T("▦", t("rdTable"), () => block("| | |\n|---|---|\n| | |")),
-                T("∑", t("rdMath"), () => put("x", ["$", "$"])),
-                T("TeX", t("rdTexBlock"), () => block("```latex\n\\begin{align}\n  y &= x\n\\end{align}\n```"), "rd-texblock"),
-                T("!", t("rdCallout"), () => block("> [!NOTE]\n> ")),
-                T("↧", t("rdPageBreak"), () => block("\\newpage")),
                 T("🔗", t("rdLink"), () => put("text", ["[", "](https://)"])),
               ]),
-              T("🖼", t("rpPicture"), () => pictureInput.current?.click(), "rd-picture"),
-              T(latex ? "%" : "<!>", t("rdComment"), () => { const el = ed.current; if (el) show(toggleComment(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, latex)); }, "rd-comment"),
             ]} end={[
-              T(dir === "rtl" ? "⇤" : "⇥", t("rdDirection"), () => setDir(dir === "rtl" ? "ltr" : "rtl")),
+              T(dir === "rtl" ? "RTL" : "LTR", t("rdDirection"), () => setDir(dir === "rtl" ? "ltr" : "rtl"), "rd-dir"),
               T("?", t("rdHelp"), () => setHelp(!help), help ? "on" : ""),
             ]} />
             <input ref={pictureInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden
@@ -554,7 +561,7 @@ function ValueForm({ put }: { put: (s: string) => void }) {
   );
 }
 
-type Tool = { label: string; title: string; run: () => void; cls: string };
+type Tool = { label: string; title: string; run: (e?: React.MouseEvent) => void; cls: string };
 
 /** UR12: the editor's tools on one row; those past its width go into a ⋯ menu (they wrapped - "?" alone on a row at
  *  1411 px). Each tool's width is measured once drawn, so the row is cut again on every resize without a flash. */
@@ -582,7 +589,7 @@ function ToolRow({ label, more, main, end }: { label: string; more: string; main
     return () => ro.disconnect();
   }, [count]);
   const btn = (x: Tool, cls: string) => (
-    <button key={x.title} className={`iconbtn rd-tool ${cls} ${x.cls}`} title={x.title} aria-label={x.title} onMouseDown={(e) => e.preventDefault()} onClick={x.run}>{x.label}</button>
+    <button key={x.title} className={`iconbtn rd-tool ${cls} ${x.cls}`} title={x.title} aria-label={x.title} onMouseDown={(e) => e.preventDefault()} onClick={(e) => x.run(e)}>{x.label}</button>
   );
   const rest = main.slice(fit);
   return (

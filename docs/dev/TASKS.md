@@ -69,7 +69,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 |---|---|---|---|---|---|
 | 1 | UR19 Messages: *The channel* after the steps, folded until step 2 is done | build | the first thing on a stream page is the steps the user works through | S | DONE (StreamEditor: `details.ch-fold` after the steps; e2e test_channel, test_messages) |
 | 2 | UR20 Ctrl+K: one *Confluence…* entry, the shortcut (not the category) in the right column, "Clear: the report" | build | the palette is the fast way in; four near-same entries and a category column slow the eye | S | DONE (CommandPalette `sub` list; e2e test_calm_screen, test_features) |
-| 3 | UR21 Report editor toolbar: one *Insert ▾* menu with words instead of the glyphs ! ↧ ⇥ </> ∑ TeX | build | glyphs had to be guessed from tooltips | M | open |
+| 3 | UR21 Report editor toolbar: one *Insert ▾* menu with words instead of the glyphs ! ↧ ⇥ </> ∑ TeX | build | glyphs had to be guessed from tooltips | M | DONE (ReportScreen `rd-insert`; docs reports (+he); e2e test_report_parts; test_report_doc 4 / 5 - its LaTeX test needs a TeX, none here) |
 | 4 | UR22 Settings: a filter field and a section list | build | a long dialog; a filter finds a choice by its name | M | open |
 | 5 | UR23 Start-up JS: only the active language's dictionary loaded (the other on a switch) | build | speed of the first screen (tools/browser_benchmark.py budget) | M | open |
 | 6 | BR1 one process (a run -> runs -> a sweep) in the README, the docs' home, the welcome groups | build (decided: yes) | it tells a new user what the app is for in one line; wording only | S | open |

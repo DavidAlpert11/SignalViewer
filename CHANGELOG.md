@@ -98,6 +98,9 @@ panel's results with them.
 - **Ctrl+K reads quicker (UR20).** One *Confluence…* entry instead of four - Enter shows its four ways (send or copy,
   the plot or the tab; Backspace goes back); the right column holds the shortcut only (the category is the list's
   header); "Clear: the report" no longer has a capital after the colon.
+- **The report editor's toolbar in words (UR21).** What goes into the text - a table, math, a LaTeX block, a callout,
+  a page break, a picture, a comment - is one **Insert ▾** menu, first on the row, instead of the glyphs ! ↧ </> ∑ TeX;
+  the direction button says **RTL** / **LTR**.
 
 ## 1.39.0 – 2026-11-27
 

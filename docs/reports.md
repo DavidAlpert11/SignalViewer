@@ -204,11 +204,11 @@ mathtext, the same in the page, the PDF and Word). A formula mathtext cannot rea
 right-to-left when it starts in Hebrew, left-to-right in English.
 
 **A comment** - `<!-- … -->`, on one line or several - stays in the text and is left out of the report, with any
-`[[ ]]` or `{{ }}` in it. **Ctrl+/** (or `<!>` in the toolbar) makes the selected lines comments and back (`%` in a
+`[[ ]]` or `{{ }}` in it. **Ctrl+/** (or the toolbar's **Insert ▾ → Comment**) makes the selected lines comments and back (`%` in a
 LaTeX document).
 
 **Keys in the editor:** **Ctrl+Z** goes back a whole run of typing, or a piece the app put in (bold, a plot from the
-list, a paste), with the cursor where it was; **Ctrl+Y** (or Ctrl+Shift+Z) forward again - also ↶ ↷ in the toolbar.
+list, a paste), with the cursor where it was; **Ctrl+Y** (or Ctrl+Shift+Z) forward again - the app's ↶ ↷ in the top row undo the work.
 **Ctrl+B** / **Ctrl+I** bold, italic; **Tab** / **Shift+Tab** indent the selected lines; **Alt+↑** / **Alt+↓** move
 them; **Ctrl+Shift+D** duplicates them.
 
@@ -227,7 +227,8 @@ page itself.
 
 - **A LaTeX block in Markdown**: ` ```latex ` … ` ``` ` - anything LaTeX writes (`align`, matrices, a `tabular`, TikZ
   when installed) is drawn by TeX in the preview, the PDF and Word, and goes as it is into the LaTeX export. The
-  toolbar's **TeX** button puts one in.
+  toolbar's **Insert ▾ → A LaTeX block** puts one in (*Insert ▾* also holds a table, math, a callout, a page
+  break, a picture and a comment).
 - **Written in → LaTeX** (the Report screen's head): the report becomes a LaTeX document (`\documentclass…`) - your
   preamble, your packages, `\section`, `tabular`, `align`, `\includegraphics`. The app's references still work in it:
   `[[Attitude.Roll]]` is a figure (the plot as a vector PDF, every point counted), `[[Attitude]]` the whole tab, a
