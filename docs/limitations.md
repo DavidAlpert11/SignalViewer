@@ -11,6 +11,10 @@
 * In a web browser (not the desktop window) Ctrl+PageUp / Ctrl+PageDown and Ctrl+Tab switch the browser's own tabs; use the *All tabs* list or *Go to tab* (Ctrl+K) there.
 * The right value axis follows its data: zooming the values (Shift+drag), panning, the axis limits dialog and linked value axes act on the left axis.
 * *Open with* (Explorer) is set up by the installer; with the portable packages, open files from the app or `SignalViewer file…`.
+* `pip install signalviewer` (1.40.1): Python 3.9 to 3.15, 64-bit. On Python 3.15 HDF5 / MATLAB v7.3 and `.mcap` are
+  left out (h5py, lz4, zstandard have no ready-made builds for it yet), on Windows on ARM Parquet (pyarrow) - such a
+  file says so. 32-bit Python on Windows is not supported (numpy, pandas, scipy have no 32-bit builds): use a release
+  package or the 64-bit Python. Python 3.14 "free-threaded" (3.14t) fails on lz4 / zstandard - use the normal 3.14.
 * Installed with pip it opens in the browser (with `signalviewer-lite`, only the core readers are there until their extras are added - the app says which); `pip install "signalviewer[desktop]"` gives it its own window (on Linux that needs GTK or Qt).
 * With `signalviewer-lite` the *pump on a test bench* example (Parquet) is offered only once the `[parquet]` extra is installed: its recording is written on first use (1.30.0), which needs it.
 * Heavy computations - an FFT, statistics, a spectrogram, a new signal - run a few at a time (2–4, `SV_HEAVY_JOBS`): with many such plots of long recordings on screen, some are drawn a moment after the others.

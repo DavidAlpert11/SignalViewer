@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+## 1.40.1 – 2026-11-30
+
+**Highlights:** `pip install signalviewer` installs everywhere it should. On Python 3.15 and on Windows on ARM the
+install failed on a computer with no C compiler; a library with no ready-made build there is now left out there only,
+and the file that needs it says why. And the app works with the oldest library versions it allows - with an older
+FastAPI already installed, every request used to fail.
+
 - **`pip install signalviewer` works on every Python from 3.9 to 3.15, and on Windows on ARM.** The install
   failed on a computer with no C compiler (most Windows PCs) wherever a library had no ready-made build, because pip
   then tried to compile it: on Python 3.15 (h5py, lz4, zstandard) and, on every Python, on Windows on ARM (pyarrow,
