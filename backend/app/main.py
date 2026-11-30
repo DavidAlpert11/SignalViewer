@@ -109,8 +109,10 @@ def _allowed_names() -> set:
 class LocalOnlyMiddleware:
     """Plain ASGI middleware (no buffering, so downloads and long jobs are unaffected)."""
 
-    def __init__(self, inner):
-        self.inner = inner
+    def __init__(self, app):
+        # named `app`: Starlette before 0.37 passes it by that keyword (fastapi>=0.110 allows those) - with any
+        # other name every request failed there
+        self.inner = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):

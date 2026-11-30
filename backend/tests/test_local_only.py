@@ -47,3 +47,14 @@ def test_same_origin_and_dev_server_origin_are_served():
 def test_extra_names_can_be_allowed_on_purpose(monkeypatch):
     monkeypatch.setenv("SV_ALLOWED_HOSTS", "testserver,myhost")
     assert client.get("/api/runs", headers={"Host": "myhost:1"}).status_code == 200
+
+
+def test_middleware_takes_the_app_by_keyword():
+    """Starlette before 0.37 (fastapi>=0.110 allows it) builds middleware as cls(app=...): with any other
+    parameter name every request failed there (found 2026-11-30, the tests on the lowest versions)."""
+    from app.main import LocalOnlyMiddleware
+
+    async def inner(scope, receive, send):
+        pass
+    assert LocalOnlyMiddleware(app=inner).inner is inner
+    assert LocalOnlyMiddleware(inner).inner is inner

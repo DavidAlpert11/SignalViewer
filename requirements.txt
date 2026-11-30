@@ -4,18 +4,18 @@ uvicorn>=0.27
 python-multipart>=0.0.9
 numpy>=1.24
 pandas>=2.0
-pyarrow>=12.0; platform_machine != 'ARM64'        # fast CSV parsing for large files
+pyarrow>=13.0; platform_machine != 'ARM64'        # fast CSV parsing for large files
 scipy>=1.10          # MATLAB v5 files
 h5py>=3.8; python_version < '3.15'            # MATLAB v7.3 files, HDF5 (.h5 / .hdf5, T27)
 pywebview>=5.0       # native desktop window (optional; falls back to the browser)
 python-bidi>=0.4; platform_machine != 'ARM64'      # Hebrew text in PDF/PNG reports
 matplotlib>=3.7       # PDF / Word / image export
-python-docx>=1.0      # Word reports
+python-docx>=1.1      # Word reports
 pymavlink>=2.4.40     # MAVLink telemetry logs (.tlog): message definitions
 pyserial>=3.5         # live MAVLink from a serial telemetry radio (T12); pure Python, used by pymavlink
 pyulog>=1.0           # PX4 flight logs (.ulg)
-mcap>=1.1; python_version < '3.15'             # ROS 2 / Foxglove recordings (.mcap, T27): MIT, Foxglove, pure Python
-mcap-ros2-support>=0.5; python_version < '3.15'   # decodes ROS 2 messages from the file's own definitions (no ROS install); MIT
+mcap>=1.2.1; python_version < '3.15'             # ROS 2 / Foxglove recordings (.mcap, T27): MIT, Foxglove, pure Python
+mcap-ros2-support>=0.5.5; python_version < '3.15'   # decodes ROS 2 messages from the file's own definitions (no ROS install); MIT
 lz4>=4.0; python_version < '3.15'              # compressed MCAP chunks (used by mcap)
 zstandard>=0.21; python_version < '3.15'       # compressed MCAP chunks (used by mcap)
 latex2mathml>=3.77    # RE4: a formula with no TeX on the computer drawn by the browser (MathML); MIT, pure Python
