@@ -181,7 +181,7 @@ out marked.
 
 ```python
 import signalviewer as sv
-rec = sv.load("examples/bench/pump_run_07.parquet")   # any supported format
+rec = sv.load("examples/bench/pump_run_07.parquet")   # in a clone; any file of yours, any supported format
 t, p = rec.signal("Pressure")                          # numpy arrays; the unit may be left out of the name
 df = rec.to_dataframe(["Pressure", "MotorTemp"], t0=100, t1=500)
 ```
