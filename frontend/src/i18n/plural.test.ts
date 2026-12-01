@@ -8,3 +8,11 @@ test("a count of 1 takes the singular in English, any other count and Hebrew unc
   expect(translate("en", "mxOpen", { n: 1 })).toContain("(1 file)");
   expect(translate("en", "tplPlotsN", { n: 1 })).toBe("1 plot");
 });
+
+test("UX-3: also after a describing word or two, never across a little word", () => {
+  expect(translate("en", "fndPairs", { n: 1 })).toBe("1 command / response pair");
+  expect(translate("en", "derivedAllDeleted", { n: 1 })).toBe("1 derived signal deleted");
+  expect(translate("en", "derivedAllDeleted", { n: 3 })).toBe("3 derived signals deleted");
+  expect(translate("en", "ovSummary2", { d: 12, f: 1 })).toBe("12 s · 1 flag");
+  expect(translate("en", "swAcrossSetsSome", { what: "x", n: 2, r: 1 })).toContain("1 of their runs");   // "of" ends the phrase
+});

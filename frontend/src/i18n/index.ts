@@ -39,15 +39,32 @@ export function loadLang(lang: Lang): Promise<void> {
 export type TKey = keyof typeof en;
 
 /** Phase 3 (a first user read "1 files", "1 plots"): in English a count of 1 takes the singular of the plain plural
- *  right after it - only these words, so nothing else is cut. */
+ *  right after it - only these words, so nothing else is cut. UX-3: also after up to two describing words ("1 derived
+ *  signal", "1 command / response pair"), never across a little word ("1 of their runs" stays). */
 const PLURALS: Record<string, string> = { files: "file", plots: "plot", runs: "run", signals: "signal", tabs: "tab", sets: "set",
   recordings: "recording", requirements: "requirement", streams: "stream", messages: "message", samples: "sample",
-  stretches: "stretch", changes: "change", times: "time", steps: "step", rows: "row", columns: "column", conditions: "condition", pairs: "pair", objects: "object" };
+  stretches: "stretch", changes: "change", times: "time", steps: "step", rows: "row", columns: "column", conditions: "condition", pairs: "pair", objects: "object",
+  values: "value", parts: "part", bytes: "byte", flags: "flag", events: "event", stamps: "stamp", gaps: "gap", points: "point", frames: "frame", lines: "line" };
+
+/* the words that end a count's noun phrase: a plural after one of them is not the counted thing */
+const LITTLE = new Set(["of", "the", "their", "its", "a", "an", "in", "on", "at", "to", "from", "with", "by", "for", "and", "or", "but",
+  "vs", "is", "are", "was", "has", "have", "be", "s", "ms", "hz", "than", "per", "each", "every", "all", "both"]);
+
+/** " derived signals ..." after a count of 1: the first known plural within three words, its words before it describing it. */
+function singularTail(k: string, tail: string): string | null {
+  const ws = tail.slice(1).split(" ");
+  for (let i = 0; i < Math.min(ws.length, 4); i++) {
+    const w = ws[i];
+    if (PLURALS[w]) { ws[i] = PLURALS[w]; return `{${k}} ${ws.join(" ")}`; }
+    if (LITTLE.has(w) || i === 3) return null;
+  }
+  return null;
+}
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
   let s = (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) {
-    if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} (\\w+)\\b`, "g"), (m, w: string) => (PLURALS[w] ? `{${k}} ${PLURALS[w]}` : m));
+    if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m);
     s = s.replace(`{${k}}`, String(v));
   }
   return s;
