@@ -16,7 +16,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - :material-clipboard-check: [Checks and the file](#checks)
 - :material-airplane: [Flight logs](#flight)
 - :material-map: [Map and 3D](#map)
-- :material-tune-variant: [Sweeps: a run envelope's results](#sweeps)
+- :material-tune-variant: [Sweeps: a sweep's results](#sweeps)
 - :material-file-chart: [Reports, sessions and templates](#reports)
 - :material-console: [Command line and automation](#cli)
 - :material-cog: [Everything else](#general)
@@ -618,14 +618,14 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 - **Height profile** (*Profile* under the map bar's ⋯): the object's height and the ground under it along the distance, for any recording with positions; the cursor's moment marked, a click moves the cursor; coarse ground data is said, with how to get finer (`.hgt`, or keep the area offline)
 - **Arrows along the path**: any two signals (north and east components - a wind, a velocity, a force) drawn as arrows along an object's track on the map and in 3D; the file's own pair is offered (an ArduPilot log's estimated wind, a CSV's velocity)
 
-## Sweeps: a run envelope's results { #sweeps }
+## Sweeps: a sweep's results { #sweeps }
 
 A second work area (the top bar: *Recordings* · *Sweeps*) for a table with a row per run - the
 parameters and scenarios first, the outputs last (CSV, Parquet or Excel, or a folder of them) - and
 the question *which parameters hold in every scenario, and which of them is best?* Try it on the
 example: a drone's roll controller (kp_roll, ki_roll, filter_hz; wind, payload, gusts; roll error,
 overshoot, energy...), with a second, finer sweep to merge. The same answer on the command line:
-[`signalviewer-cli sweep`](command-line.md#a-run-envelopes-results-sweep).
+[`signalviewer-cli sweep`](command-line.md#a-sweeps-results-sweep).
 
 ### The steps
 
@@ -732,7 +732,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 ### Command line
 
-- `info`, `export` (.csv / .mat), `report` (one per file from a template), `check` (limits as pass / fail: whole run, time window or a state's stretches; the limits saved in a template; exit code 0 / 1 / 2; JUnit XML), `compare` (each run against a golden run, tolerances per signal, a share of samples allowed outside, alignment by cross-correlation, JUnit XML), `sweep` (a run envelope's results table: how many parameter sets hold in every scenario, the best of them; a study saved by the app; exit code 0 / 1 / 2), `validate` (the numerical validation), `readers`, `templates`
+- `info`, `export` (.csv / .mat), `report` (one per file from a template), `check` (limits as pass / fail: whole run, time window or a state's stretches; the limits saved in a template; exit code 0 / 1 / 2; JUnit XML), `compare` (each run against a golden run, tolerances per signal, a share of samples allowed outside, alignment by cross-correlation, JUnit XML), `sweep` (a sweep's results table: how many parameter sets hold in every scenario, the best of them; a study saved by the app; exit code 0 / 1 / 2), `validate` (the numerical validation), `readers`, `templates`
 
 ## Everything else { #general }
 

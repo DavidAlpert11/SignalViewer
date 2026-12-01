@@ -189,7 +189,7 @@ cross-correlation (`--align-on NAME` to choose the signal, `--align SECONDS` to 
 names match with or without their unit, and `{"as": "name in the run"}` in the tolerances pairs
 signals named differently. A worked example: [Simulation against flight](sim-vs-flight.md).
 
-## A run envelope's results: `sweep`
+## A sweep's results: `sweep`
 
 ```bash
 signalviewer-cli sweep results.csv --question question.json         # how many sets hold, the best five

@@ -71,7 +71,7 @@ nav:
       - "Launcher mode: the study on your farm": launcher.md
       - "מצב Launcher": launcher.he.md
       - The smart-sweep demo: smart-sweep-demo.md
-      - "הדגמת הסריקה החכמה": smart-sweep-demo.he.md
+      - "הדגמת מעטפת הריצה החכמה": smart-sweep-demo.he.md
   - Quality:
       - Validation: validation.md
       - Performance: performance.md

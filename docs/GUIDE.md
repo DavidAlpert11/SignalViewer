@@ -540,7 +540,7 @@ Details: [Messages](messages.md).
 
 ## 13. Sweeps: which parameters hold
 
-**Sweeps** (the top bar, next to *Recordings*) is for the results of a run envelope: a table with a
+**Sweeps** (the top bar, next to *Recordings*) is for the results of a sweep: a table with a
 row per run – the parameters you choose, the scenarios you don't (wind, payload, seed), and the
 outputs. It answers *which parameter sets hold in every scenario, and which of them is best?* Try
 *Try an example* on its first screen: a drone's roll controller swept over wind, payload and gusts.
