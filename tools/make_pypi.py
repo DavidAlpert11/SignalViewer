@@ -182,10 +182,12 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = [{q(req)}]
-keywords = ["time series", "measurement data", "data analysis", "validation", "test data", "simulation", "parameter sweep",
-            "signals", "plotting", "flight test", "flight log", "can bus", "ardupilot", "px4", "mavlink", "ulog", "ros2",
-            "mcap", "csv", "parquet", "hdf5", "matlab", "offline"]
+keywords = ["time series", "measurement data", "data analysis", "signal analysis", "data visualization", "validation",
+            "requirements", "test data", "test automation", "simulation", "simulink", "monte carlo", "parameter sweep",
+            "signals", "plotting", "telemetry", "flight test", "flight log", "can bus", "dbc", "ardupilot", "px4",
+            "mavlink", "ulog", "ros2", "mcap", "csv", "parquet", "hdf5", "matlab", "offline"]
 classifiers = [
+  "Development Status :: 5 - Production/Stable",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
 {PY_CLASSIFIERS}
@@ -193,9 +195,11 @@ classifiers = [
   "Environment :: Web Environment",
   "Framework :: FastAPI",
   "Topic :: Scientific/Engineering",
+  "Topic :: Scientific/Engineering :: Information Analysis",
   "Topic :: Scientific/Engineering :: Visualization",
   "Intended Audience :: Science/Research",
   "Intended Audience :: Developers",
+  "Intended Audience :: Manufacturing",
   "Natural Language :: English",
   "Natural Language :: Hebrew",
 ]
