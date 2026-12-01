@@ -72,6 +72,21 @@ def _fresh(pg):
 
 
 
+def _sweep_report(pg, name, fmt="HTML"):
+    """COH-5: Sweeps' Report… puts [[sweep]] in the one report document; the Report screen makes the file."""
+    pg.locator(".sw-report-page .sw-to-report").click()
+    pg.wait_for_function("(document.querySelector('.rd-text')?.value || '').includes('[[sweep]]')", timeout=30000)
+    if fmt == "HTML":
+        pg.locator(".replay-make").click()
+    else:
+        pg.locator(".rd-export").click()
+        pg.locator(".menu.ctx button", has_text=fmt).click()
+    save_as(pg, name)
+    pg.wait_for_selector(f".toast:has-text('{name}')", timeout=90000)
+    path = os.path.join(pg.env["out"], name)
+    return open(path, encoding="utf-8").read() if name.endswith(".html") else path
+
+
 def _step(pg, name):
     """A step (the four of the 2026-11-01 redesign); the report and running sets are tools of the results."""
     pg.locator(f".sw-step-btn[data-step='{NAV[name]}']").click()
@@ -287,22 +302,14 @@ def test_report_of_the_process(pg):
     pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
     _step(pg, "report")
     preview = pg.locator(".sw-report-preview").inner_text()
-    # the map and the point plots are those on screen (Charts' first pane: points; next runs' map);
-    # "which parameter matters" is not part of a sweep's report any more (owner, 2026-11-02)
-    boxes = pg.locator(".sw-report-inc").inner_text()
-    assert "Which parameter matters" not in boxes and "Map (1)" in boxes and "Points (1)" in boxes, boxes
-    pg.locator(".sw-report-format", has_text="Interactive HTML").click()
-    pg.locator(".sw-report-page .btn", has_text="Make the report").click()
-    save_as(pg, "process.html")
-    pg.wait_for_selector(".toast:has-text('process.html')", timeout=60000)
-    html = open(os.path.join(pg.env["out"], "process.html"), encoding="utf-8").read()
-    assert "Goal 2" in html and "<canvas" in html
-    assert "<h2>Map: " in html and "<h2>Points: " in html
     assert "filters" in preview.lower() or "every parameter set" in preview.lower() or "shown:" in preview.lower()
-    pg.locator(".sw-report-format", has_text="Word").click()
-    pg.locator(".sw-report-page .btn", has_text="Make the report").click()
-    save_as(pg, "process.docx")
-    pg.wait_for_selector(".toast:has-text('process.docx')", timeout=60000)
+    # the map and the point plots are those on screen (Charts' first pane: points; next runs' map)
+    html = _sweep_report(pg, "process.html")
+    assert "Goal 2" in html and "<img" in html
+    assert "Which parameter matters" not in html
+    _to_sweeps(pg)
+    _step(pg, "report")
+    assert os.path.getsize(_sweep_report(pg, "process.docx", "Word")) > 0
 
 
 def test_save_reopen_and_close(pg):
@@ -790,15 +797,13 @@ def test_the_whole_process_in_the_report(pg):
     text = j.inner_text()
     assert "Opened" not in text and "Merged" in text and "drone_tuning_refine.csv" in text      # S20: opening is not a step
     assert "Goal 1: roll_error_deg <= 5 & overshoot_pct <= 15 · ↓energy_wh" in text
-    pg.locator(".sw-report-format", has_text="Interactive HTML").click()
-    pg.locator(".sw-report-page .btn", has_text="Make the report").click()
-    save_as(pg, "process.html")
-    pg.wait_for_selector(".toast:has-text('process.html')", timeout=60000)
-    html = open(os.path.join(pg.env["out"], "process.html"), encoding="utf-8").read()
+    html = _sweep_report(pg, "process.html")
     sha = hashlib.sha256(open(os.path.join(ex, "drone_tuning_refine.csv"), "rb").read()).hexdigest()
     for want in ("The journal: what was done, in order", "Iterations: each table merged in", "Where it comes from", sha, "Signal Viewer "):
         assert want in html, want
     # the report itself is in the journal now, and the journal survives a restart
+    _to_sweeps(pg)
+    _step(pg, "report")
     pg.wait_for_function("document.querySelector('.sw-journal').innerText.includes('Report made')")
     _saved(pg)
     pg.reload(); pg.wait_for_selector(".app"); _to_sweeps(pg)
@@ -987,11 +992,7 @@ def test_the_journal_tells_the_final_story(pg):
     pg.locator(".sw-seg button", has_text="The final story").click()
     pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 lines in the report)')")
     # the report tells the same
-    pg.locator(".sw-report-format", has_text="Interactive HTML").click()
-    pg.locator(".sw-report-page .btn", has_text="Make the report").click()
-    save_as(pg, "story.html")
-    pg.wait_for_selector(".toast:has-text('story.html')", timeout=60000)
-    html = open(os.path.join(pg.env["out"], "story.html"), encoding="utf-8").read()
+    html = _sweep_report(pg, "story.html")
     story = html.split("The journal: what was done, in order")[1]
     assert "settle_time_s &lt;= 3" in story or "settle_time_s <= 3" in story
     assert "Robust to" not in story and "Opened" not in story

@@ -573,7 +573,8 @@ Four steps, left to right:
    as in HiPlot; Keep, Exclude, undo; zoom), *Why it fails* for any set, **Charts** (as many as you
    like, each exported as PNG or HTML, in the report or not), **Next runs** (where to run more, the
    budget shared equally, in proportion or by hand; and the re-run list you collect) and the
-   **Report** (HTML, Word or PDF with the whole process). *File ▾ → Clear ▸* empties the charts and lists, the
+   **Report** (the whole process into the report document as `[[sweep]]` - saved from the Report screen as HTML, PDF
+   or Word). *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
 
    **A big table.** The plot draws every run as a line up to *Settings → Sweeps: most lines to draw*
@@ -616,7 +617,7 @@ write the files* (for a launcher of your own), the loop's *Next round*, *Run unt
 progress and how it converges. *File ▾ → Clear ▸ → Everything* closes the tables and the study file (the notice's Undo
 opens them again).
 Finished rounds come back as new tables in Data. *File ▾* saves the study (undo / redo beside it in the top row), and
-*Report of the study…* writes one HTML page of the whole study. One Ctrl+Z undoes the last change anywhere
+*Report…* puts the study (its set-up, shared answer and rounds) into the report document as `[[sweep]]`. One Ctrl+Z undoes the last change anywhere
 in Sweeps.
 
 The open tables are pills in the top row, beside the area names (a click shows one, its × closes it). A round

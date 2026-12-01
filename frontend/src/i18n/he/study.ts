@@ -256,8 +256,6 @@ export const he: typeof en = {
   glNow: "דירוג לפי: {goal}",
   lpNeedsGoal: "קודם קבעו את המטרה של הלולאה (למעלה).",
   nvAbout: "על המחקר הזה",
-  srMenu: "דוח של המחקר…",
-  srDone: "הדוח של המחקר נכתב אל {path}",
   srTitle: "דוח מחקר", srSetup: "הגדרה: מה משתנה", srParam: "פרמטר", srStep: "צעד", srConstraints: "אילוצים",
   srTables: "טבלאות", srTable: "טבלה", srGoal: "מטרה", srLimits: "חייב להתקיים", srOver: "על פני התרחישים",
   srAnswer: "התשובה המשותפת", srHolds: "{n} מתוך {of} ערכים עומדים בכל הטבלאות.", srNoAnswer: "עוד אין תוצאות.",

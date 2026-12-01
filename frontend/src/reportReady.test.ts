@@ -16,7 +16,7 @@ const ONE: ReportScan = { files: [{ id: "a", name: "bench.csv" }], pairs: [], ob
 
 test("the categories: each part one insert, a pair once however many files have it, the choices written only when changed", () => {
   const c = partCategories(SCAN, "en");
-  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "summary"]);
+  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "sweep", "summary"]);
   expect(c[5].empty).toBeTruthy();                                  // no byte stream: the category says so
   const trk = c[1].parts.map((p) => p.insert);
   expect(trk).toContain("[[tracking]]");
@@ -81,4 +81,14 @@ test("CC15: a checks file with the files - the Requirements category and the Ver
   expect(text.indexOf("[[requirements]]")).toBeLessThan(text.indexOf("[[overview | table]]"));
   expect(text).toContain("signalviewer-cli check bench.csv");
   expect(readyText("verification", scan, "he")).toContain("# דוח אימות");
+});
+
+test("COH-5: the Sweeps category - the open answer's name, or empty", () => {
+  const none = partCategories(ONE, "en").find((x) => x.id === "sweep")!;
+  expect(none.empty).toBeTruthy();
+  expect(none.parts).toEqual([]);
+  const open = partCategories(ONE, "he", { sweep: "wing_sweep" }).find((x) => x.id === "sweep")!;
+  expect(open.empty).toBeUndefined();
+  expect(open.found).toContain("wing_sweep");
+  expect(open.parts.map((p) => p.insert)).toEqual(["[[sweep]]", "[[sweep | table]]"]);
 });

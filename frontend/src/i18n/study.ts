@@ -257,8 +257,6 @@ export const en = {
   glNow: "Ranked by: {goal}",
   lpNeedsGoal: "Set the loop's goal first (above).",
   nvAbout: "About this study",
-  srMenu: "Report of the study…",
-  srDone: "The study's report was written to {path}",
   srTitle: "Study report", srSetup: "Set up: what varies", srParam: "Parameter", srStep: "step", srConstraints: "Constraints",
   srTables: "Tables", srTable: "Table", srGoal: "Goal", srLimits: "Must hold", srOver: "Over the scenarios",
   srAnswer: "The shared answer", srHolds: "{n} of {of} values hold in every table.", srNoAnswer: "No results yet.",

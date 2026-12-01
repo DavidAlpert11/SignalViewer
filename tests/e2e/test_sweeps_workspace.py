@@ -191,8 +191,9 @@ def test_one_open_menu_and_each_command_once(pg):
     assert pg.locator(".cp-head button").count() == 0                           # no Undo / Redo / Save / × of its own
     assert pg.locator(".topbar .area-tools [aria-label='Undo']").count() == 1
     assert "Study: " in pg.locator("footer.status").inner_text()                 # one sentence for the study
-    pg.locator(".topbar .file-menu-btn").click()                                 # one report: the study's
-    assert pg.locator(".menu button", has_text="Report of the study…").count() == 1
+    pg.locator(".topbar .file-menu-btn").click()                                 # COH-5: one Report…, into the report document
+    assert pg.locator(".menu button", has_text="Report…").count() == 1
+    assert pg.locator(".menu button", has_text="Report of the study").count() == 0
     pg.keyboard.press("Escape")
     pg.keyboard.press("Control+k")
     pg.wait_for_selector(".palette-input")

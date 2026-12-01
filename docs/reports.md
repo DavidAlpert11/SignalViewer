@@ -86,6 +86,7 @@ recording brings the report (only when that session has no report of its own yet
 | `[[moments]]` | **special moments** on one time line: the phases, every change of a state (*gps.status OK → LOST*), leaving and returning to the ground, highest, farthest, the largest tracking errors, a signal stuck or at its limit, a gap, a spike |
 | `[[differences]]` | **the files compared** (two or more open): see below |
 | `[[messages]]` | **the messages of a byte stream** (a serial link, a radio, a bus recorded byte by byte): see below |
+| `[[sweep]]` | **the answer of Sweeps** (1.41): what is open there - a table's question, how the answer was reached, the journal, the figures on screen, the best parameter sets and where it comes from; with a study file open, the study's set-up, shared answer and rounds. Sweeps' *File ▾ → Report…* puts it here; `[[sweep \| table]]`: the best sets only |
 | `[[summary]]` | **what to look at**: the most important things the other parts found, worst first - put it at the top |
 | `[[toc]]` | **a table of contents**: the report's headings (`##`, `###`) - those the parts write too - as links that jump to them in the page |
 | `[[plot Roll, DesRoll \| 10..60]]` | a plot made from names, in no tab; a name in several files is drawn from each; `[[plot xy Lon, Lat]]` |
