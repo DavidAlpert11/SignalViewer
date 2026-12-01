@@ -1,6 +1,7 @@
 """T13: limits (pass / fail). A signal passes when every sample of the checked window is within
 [lo, hi] (either may be None = no limit). The values checked are the ones on the plot
-(scale and offset applied) - what the engineer set the limit against."""
+(scale and offset applied) - what the engineer set the limit against. A missing value (NaN) is not
+checked; +inf is above any hi and -inf below any lo."""
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -15,7 +16,7 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
     if t0 is not None and t1 is not None:
         i0, i1 = np.searchsorted(t, min(t0, t1), "left"), np.searchsorted(t, max(t0, t1), "right")
         t, y = t[i0:i1], y[i0:i1]
-    ok = np.isfinite(y)
+    ok = ~np.isnan(y)                                 # AUTO-2: an infinite value (an overflow) is outside, not skipped
     t, y = t[ok], y[ok]
     res: Dict[str, Any] = {"lo": lo, "hi": hi, "samples": int(len(y)), "pass": True, "violations": 0,
            "timeOutside": 0.0, "first": None, "worst": None, "worstT": None, "spans": []}
