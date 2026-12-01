@@ -99,3 +99,44 @@ def test_old_session_keeps_its_numbers_new_recipes_hold(tmp_path):
     assert s.add_derived("derivative", [x], {}).params.get("hold") is None          # no alignment
     for op in ("add", "sum"):
         assert s.add_derived(op, [x, m], {}, f"{op}_old", legacy=True).params["hold"] is False
+
+
+def test_a_state_is_never_the_time_base_nor_ends_the_result():
+    """AUTO-1: the order of the operands does not matter, and a state lasts to the end of the other signal."""
+    fast, mode = _mode_and_fast()
+    t1, y1 = compute("expr", [fast, mode], {"expr": "v0 * (v1 == 3)"}, [False, True])
+    t2, y2 = compute("expr", [mode, fast], {"expr": "v1 * (v0 == 3)"}, [True, False])
+    assert np.array_equal(t1, t2) and np.allclose(y1, y2, equal_nan=True)
+    assert t1[-1] == pytest.approx(fast[0][-1])                       # not cut at the last change (30 s)
+    assert np.allclose(y1[t1 > 30], np.sin(t1[t1 > 30]))
+
+
+def test_states_only_see_every_change_and_last_to_the_end():
+    """AUTO-1: two states - the times either changes; a condition still true at the last change lasts to the end."""
+    mode = (np.array([0.0, 10.0, 20.0]), np.array([1.0, 2.0, 1.0]))
+    armed = (np.array([0.0, 5.0, 25.0]), np.array([0.0, 1.0, 0.0]))
+    sig = {"Mode": mode, "Armed": armed}
+    from svcore.analysis import align_to
+    near = lambda t, ts, ys: align_to(t, ts, ys, "nearest")    # noqa: E731
+    r = evaluate_condition("{Mode} == 1 and {Armed} == 1", sig.get, lambda n: None, near, is_state=lambda n: True)
+    assert r["intervals"] == [[5.0, 10.0], [20.0, 25.0]]
+    r = evaluate_condition("{Mode} == 1", sig.get, lambda n: None, near, is_state=lambda n: True, end=40.0)
+    assert r["intervals"] == [[0.0, 10.0], [20.0, 40.0]]
+    r = evaluate_condition("{Mode} == 1", sig.get, lambda n: None, near, is_state=lambda n: True)   # end unknown
+    assert r["intervals"][-1] == [20.0, 20.0]
+
+
+@pytest.mark.skipif(not os.path.exists(EX), reason="examples/copter_flight.bin not here")
+def test_copter_last_mode_and_operand_order():
+    import dataclasses
+    import svcore.investigate as inv
+    from app.store import Store
+    s = Store()
+    r = s.open_file(os.path.abspath(EX))
+    a = s.evaluate_condition("{ATT.Roll [deg]} > 5 and {MODE.Mode} == 6")[r.id]
+    b = s.evaluate_condition("{MODE.Mode} == 6 and {ATT.Roll [deg]} > 5")[r.id]
+    assert a["count"] == b["count"] == 3 and a["total"] == pytest.approx(b["total"])
+    lr = s.runs[r.id].run
+    src = dataclasses.replace(s._source(), end=lambda rid: float(lr.end_time) + float(lr.time_offset or 0))
+    (a, b), = inv.evaluate_condition(src, "{MODE.Mode} == 9")[r.id]["intervals"]    # LAND: to the end of the log
+    assert a == pytest.approx(218.412, abs=0.01) and b == pytest.approx(246.372, abs=0.01)

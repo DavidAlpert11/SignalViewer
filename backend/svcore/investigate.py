@@ -20,13 +20,15 @@ class Source:
     applied) and raises KeyError / ValueError when it cannot; `signals(run_id)` the run's signal
     names with their state texts (None when the file is not open); `discrete(id)` whether a signal
     takes a few whole values; `derived` the new signals made in Create signals (by name, read as
-    "derived/<name>"); `runs` the open data files in order."""
+    "derived/<name>"); `runs` the open data files in order; `end(run_id)` where a file ends as shown (None:
+    unknown) - a condition on states only that still holds at their last change lasts to it."""
     signal: Callable[[str], Tuple[np.ndarray, np.ndarray]]
     signals: Callable[[str], Optional[Dict[str, Labels]]]
     discrete: Callable[[str], bool] = lambda _sid: False
     derived: Iterable[str] = field(default_factory=list)
     runs: List[str] = field(default_factory=list)
     derived_run: str = "derived"
+    end: Callable[[str], Optional[float]] = lambda _rid: None
 
 
 class InvestigateError(ValueError):
@@ -70,7 +72,7 @@ def evaluate_condition(src: Source, text: str, exit_text: str = "", min_dur: flo
             return name in derived and bool(src.discrete(f"{src.derived_run}/{name}"))
         try:
             out[rid] = evaluate(text, read, labels, lambda t, ts, ys: align_to(t, ts, ys, "nearest"), exit_text, min_dur, merge_gap,
-                                is_state)
+                                is_state, src.end(rid))
         except ConditionError as e:
             out[rid] = {"error": str(e)}
         except KeyError as e:

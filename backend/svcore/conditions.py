@@ -73,14 +73,16 @@ def resolve(text: str, labels: Callable[[str], Optional[Dict[str, str]]]) -> Tup
 
 
 def stretches(t: np.ndarray, on: np.ndarray, off: Optional[np.ndarray] = None,
-              min_dur: float = 0.0, merge_gap: float = 0.0) -> List[Tuple[float, float]]:
-    """[(start, end)] where `on` holds - or, with `off`, from where `on` holds until `off` does."""
+              min_dur: float = 0.0, merge_gap: float = 0.0, end: Optional[float] = None) -> List[Tuple[float, float]]:
+    """[(start, end)] where `on` holds - or, with `off`, from where `on` holds until `off` does. `end`: where a
+    stretch still holding at the last sample ends (a condition on states only: the end of the file)."""
     t = np.asarray(t, dtype=np.float64)
     n = len(t)
     if n == 0:
         return []
     on = np.asarray(on, dtype=bool)
-    end_t = lambda j: float(t[j]) if j < n else float(t[-1])         # noqa: E731
+    last = float(t[-1]) if end is None or not end > t[-1] else float(end)
+    end_t = lambda j: float(t[j]) if j < n else last                  # noqa: E731
     out: List[Tuple[float, float]] = []
     if off is None:
         d = np.diff(np.r_[False, on, False].astype(np.int8))
@@ -112,10 +114,12 @@ def stretches(t: np.ndarray, on: np.ndarray, off: Optional[np.ndarray] = None,
 def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
                        labels: Callable[[str], Optional[Dict[str, str]]], align,
                        exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
-                       is_state: Optional[Callable[[str], bool]] = None) -> dict:
+                       is_state: Optional[Callable[[str], bool]] = None, end: Optional[float] = None) -> dict:
     """The condition in one file. `read(name)` -> (time, data) as shown (None: not in this file).
     is_state(name): a state signal (mode, gear, text) - aligned with the value in force (C2): a
-    condition on a mode starts when the mode was entered, not halfway to the previous change."""
+    condition on a mode starts when the mode was entered, not halfway to the previous change.
+    end: the end of the file (as shown) - a condition on states only that still holds at their last change
+    lasts to it (AUTO-1: the last mode of a flight is not of zero length)."""
     def holds(ns: List[str]) -> Optional[List[bool]]:
         return [bool(is_state(n)) for n in ns] if is_state is not None else None
     expr, names = resolve(text, labels)
@@ -136,7 +140,8 @@ def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
     except FormulaError as e:
         raise ConditionError(str(e)) from None
     on = np.isfinite(v) & (v != 0)
-    iv = stretches(t, on, off, float(min_dur or 0), float(merge_gap or 0))
+    states_only = is_state is not None and bool(names) and all(holds(names) or [False])
+    iv = stretches(t, on, off, float(min_dur or 0), float(merge_gap or 0), end if states_only else None)
     ranges = {}
     for n, (_ts, ys) in zip(names, sigs):
         y = np.asarray(ys, dtype=np.float64)
