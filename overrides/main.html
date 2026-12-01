@@ -1,0 +1,25 @@
+{#- MKT-6: a link to the site shared in a chat or a post shows a title, a line and the social preview picture
+    (docs/images/social-preview.png, tools/make_social_preview.py). Every page extends this one. -#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  {%- set sv_title = config.site_name if page.is_homepage else (page.title ~ " - " ~ config.site_name) %}
+  {%- set sv_desc = page.meta.description if page.meta and page.meta.description else config.site_description %}
+  {%- set sv_image = config.site_url ~ "images/social-preview.png" %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ sv_title | striptags }}">
+  <meta property="og:description" content="{{ sv_desc }}">
+  {%- if page.canonical_url %}
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  {%- endif %}
+  <meta property="og:image" content="{{ sv_image }}">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Signal Viewer: a flight judged against its simulation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ sv_title | striptags }}">
+  <meta name="twitter:description" content="{{ sv_desc }}">
+  <meta name="twitter:image" content="{{ sv_image }}">
+{% endblock %}
