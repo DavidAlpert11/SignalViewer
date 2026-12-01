@@ -108,3 +108,23 @@ def test_envelope_band():
     runs.append((t, spiky))
     r = envelope(runs, points=2000)
     assert len(r["t"]) <= 2000 and abs(np.nanmax(r["max"]) - SPIKE) < 1e-6
+
+
+def _geo(rid):
+    o = {"id": "N", "name": "N", "kind": "aircraft", "color": "#e5677a", "lat": f"{rid}/lat", "lon": f"{rid}/lon"}
+    return {"mode": "geo", "title": "Needle", "signals": [], "geo": {"objects": [o], "base": "offline", "cursor": None},
+            "scene": {"objects": [o]}}
+
+
+def test_map_picture_track(rid):
+    """PERF-1: the map drawn by the server (export picture, report map, standalone map page)."""
+    from app import mapimage
+    o = mapimage.map_data(store, _geo(rid))["objects"][0]
+    assert len(o["lat"]) <= 3500 and abs(np.nanmax(o["lat"]) - 32.5) < 1e-9
+
+
+def test_offline_3d_page_track(rid):
+    """PERF-1: the 3D scene (offline page, report picture): the jump north is in the track."""
+    from app import scene3d
+    o = scene3d.scene_data(store, _geo(rid))["objects"][0]
+    assert len(o["t"]) <= scene3d.POINTS + 500 and np.nanmax(o["n"]) - np.nanmin(o["n"]) > 50_000   # half a degree north: ~55 km

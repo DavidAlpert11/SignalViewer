@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, tiles
+from svcore.decimate import path_thin
 
 TILE = 256
 LAT_MAX = 85.05112878
@@ -46,9 +47,12 @@ def my(lat):
 
 
 def _decimate(t: np.ndarray, *cols: np.ndarray, n: int = 3000):
+    """About n samples of a track (t, lat, lon[, alt, ...]) to draw. PERF-1: thinned along the path by its
+    position (lat, lon, alt), keeping every excursion (CLAUDE.md: no point left out of a picture) - a plain
+    stride dropped a one-sample jump; other columns (attitude) are taken at the same samples."""
     if len(t) <= n:
         return (t, *cols)
-    idx = np.unique(np.linspace(0, len(t) - 1, n).astype(int))
+    idx = path_thin(list(cols[:3]), n)
     return (t[idx], *(c[idx] for c in cols))
 
 
