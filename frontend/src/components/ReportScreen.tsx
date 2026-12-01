@@ -14,7 +14,7 @@ import { clearReport } from "../clearing";
 import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
-import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, tabRef } from "../reportDoc";
+import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
 import { readyInsert } from "../reportReady";
@@ -243,6 +243,8 @@ export default function ReportScreen() {
     setBusy(format);
     try {
       const r = await runJob<{ path: string }>("report", { ...body, path }, translate(lang, "creatingReport"));
+      // COH-5: a report with the Sweeps answer in it is a step of that study's journal
+      if (r && prepared.items.some((it) => it.kind === "part" && it.part === "sweep")) sweepForReport()?.made(r.path);
       if (r) st.toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }), ms: format === "html" ? 12000 : undefined,
         ...(format === "html" ? { action: { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch(() => {}); } } } : {}) });
     } catch (e) {

@@ -37,7 +37,7 @@ import { hasFilter } from "../../sweeps/filters";
 import { acrossFilters, filterParts, modeKeep, ownFilters, runsTabAsk, setFilterColumns, setKeep } from "../../sweeps/tabs";
 import { filterText } from "../../sweeps/scales";
 import { runSelection } from "../../sweeps/selection";
-import ReportDialog from "./ReportDialog";
+import { exportAnswer, putInReport } from "../../sweeps/reportPart";
 import TemplatesDialog from "./TemplatesDialog";
 import { RawCenter, ZoomButtons } from "./RawStep";
 import Navigator from "./Navigator";
@@ -56,7 +56,7 @@ import ParallelPlot from "./ParallelPlot";
 import PlotToolbar from "./PlotToolbar";
 import SetDetail from "./SetDetail";
 import SetsTable from "./SetsTable";
-import StudyPanel, { studyReportDialog } from "./StudyPanel";
+import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import NewStudy from "./NewStudy";
 import SetupView from "./SetupView";
@@ -104,12 +104,13 @@ registerArea("sweeps", {
       ...open,
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closePanel },
-        { id: "sw-report", label: t("srMenu"), group: g, icon: "report" as const, run: () => { void studyReportDialog(t); } }] : []),
+        { id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
     if (!study) return both;
     return [
       ...both,
-      ...(common ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => useSweeps.setState({ reportOpen: true }) }]),
+      ...(common ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
+        { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-templates", label: t("swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
       ...FLOW.map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), run: () => goFlow(s) })),
@@ -207,16 +208,14 @@ export function SweepsUndo() {
   </>;
 }
 
-/** The study's dialogs (its report, its templates) - opened from File ▾. */
+/** The study's dialogs (its templates) - opened from File ▾. */
 function SweepsDialogs() {
   const studies = useSweeps((s) => s.studies);
   const active = useSweeps((s) => s.active);
   const study = studies[active];
   useEffect(() => { useSweeps.getState().loadTemplates(); }, []);
-  const reportOpen = useSweeps((s) => s.reportOpen);
   const templatesOpen = useSweeps((s) => s.templatesOpen);
   return <>
-    {reportOpen && study?.answer && <ReportDialog study={study} onClose={() => useSweeps.setState({ reportOpen: false })} />}
     {templatesOpen && study && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
   </>;
 }

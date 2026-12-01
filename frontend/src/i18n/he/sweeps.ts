@@ -822,4 +822,8 @@ export const swHe: typeof swEn = {
   swExploreNone: "לא נשאר אף סט: שחררו תנאי, מגבלה או סף.",
   swStudyUnsaved: "המחקר {name} השתנה מאז שנשמר לאחרונה. הטבלאות שלו נשמרות להפעלה הבאה, קובץ המחקר לא.",
   swSaveStudyHint: "לחיצה שומרת את המחקר",
+  swRepHl: "מעטפות ריצה - {name}: {h} מתוך {n} סטי פרמטרים עומדים",
+  swReportToDocHint: "התשובה נכנסת לדוח (הקלטות ▸ דוח) כ-[[sweep]] - לצד שאר העבודה; שם שומרים אותו כדף, PDF או Word",
+  swExportAnswer: "ייצוא התשובה (CSV)…",
+  swExportAnswerHint: "כל סט פרמטרים עם כל מה שחושב לו, בסדר של הטבלה",
 };

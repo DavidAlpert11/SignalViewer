@@ -6,6 +6,7 @@ import { api, type ReportScan } from "../api";
 import { useApp } from "../store";
 import { useT } from "../i18n";
 import { prompt } from "./Overlays";
+import { sweepForReport } from "../reportDoc";
 import { deleteMyPart, deleteMyReport, myParts, myReports, saveMyPart, type MyPart, partCategories, readyReports, readyText, saveMyReport, type Choice, type MyReport } from "../reportReady";
 
 export default function ReportParts({ block, ready, text, selected }: { block: (s: string) => void; ready: (s: string) => void; text: string;
@@ -45,7 +46,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     setOwn(saveMyPart(name.trim(), sel));
     useApp.getState().toast({ kind: "info", text: t("rpMyPartSaved", { name: name.trim() }) });
   };
-  const cats = partCategories(scan, lang, choice);
+  const cats = partCategories(scan, lang, { ...choice, sweep: sweepForReport()?.name() || null });
   return (
     <div className="rd-parts">
       <h3 className="eyebrow">{t("rpReady")}</h3>

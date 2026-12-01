@@ -840,6 +840,9 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
             summary(p, highlights, o)
         elif part == "messages":
             messages(p, rids, str(it.get("arg") or ""), o, it.get("streams"))
+        elif part == "sweep":                            # COH-5: the Sweeps area's answer, sent by the page
+            from app.reportparts_sweep import sweep
+            sweep(p, it.get("sweep"), o)
         else:
             RUN[part](p, rids, str(it.get("arg") or ""), o)
     except PartError as e:

@@ -823,6 +823,11 @@ export const swEn = {
   // COH-7: the study file's unsaved state in the top row and the close prompt
   swStudyUnsaved: "The study {name} changed since it was last saved. Its tables are kept for the next start, the study file is not.",
   swSaveStudyHint: "Click to save the study",
+  // COH-5: the [[sweep]] part's finding for the report's "What to look at"
+  swRepHl: "Sweeps - {name}: {h} of {n} parameter sets hold",
+  swReportToDocHint: "The answer goes into the report (Recordings ▸ Report) as [[sweep]] - beside the rest of the work; save it there as a page, PDF or Word",
+  swExportAnswer: "Export the answer (CSV)…",
+  swExportAnswerHint: "Every parameter set with everything computed for it, in the table's order",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

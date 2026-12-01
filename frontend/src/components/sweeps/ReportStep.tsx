@@ -1,10 +1,11 @@
-/* Step 6 - the report of the whole process, and the plot alone to play with. */
+/* Step 6 - the report of the whole process (COH-5: it goes into the one report document as [[sweep]] - Recordings ▸
+   Report makes the page, PDF or Word), and the plot alone to play with. */
 import { pickPath, useApp } from "../../store";
 import { useT } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { colLabel, setColumns, shownAxes } from "../../sweeps/view";
-import { ReportForm } from "./ReportDialog";
+import { processLines, putInReport } from "../../sweeps/reportPart";
 import { say } from "../../sweeps/notify";
 import { journalLine, reportJournal } from "../../sweeps/journal";
 import { fmtValue } from "../../sweeps/scales";
@@ -45,7 +46,12 @@ export function ReportCenter({ study }: { study: Study }) {
   return (
     <div className="sw-report-page">
       <h2>{t("swReport")}</h2>
-      <ReportForm study={study} />
+      <p className="hint">{t("swReportToDocHint")}</p>
+      <div className="sw-report-preview">
+        <b>{t("swRepProcess")}</b>
+        <ul>{processLines(t, study).map((x, i) => <li key={i}>{x}</li>)}</ul>
+      </div>
+      <div className="sw-row"><button className="btn primary sw-to-report" onClick={() => { void putInReport(); }}>{t("swReportMenu")}</button></div>
       <div className="sw-hide-box">
         <b>{t("swExportPlot")}</b>
         <span className="hint">{t("swExportPlotHint")}</span>

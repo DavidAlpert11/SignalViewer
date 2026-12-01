@@ -10,7 +10,8 @@ import { TABLE_EXTS, fileKind } from "./studyFile";
 import { chooseNewStudy, closePanel, openStudyFile, refreshLoop, useStudyPanel } from "./studyStore";
 import { fromFolder } from "../folderSummary";
 import { confirmAsk, prompt } from "../components/Overlays";
-import { saveStudyDialog, studyReportDialog } from "../components/sweeps/StudyPanel";
+import { saveStudyDialog } from "../components/sweeps/StudyPanel";
+import { exportAnswer, putInReport } from "./reportPart";
 
 export const STUDY_EXT = ".svsweep";
 const STUDY_FILE_EXT = ".svstudy.json";
@@ -87,8 +88,9 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("swFromFolder"), run: () => { void fromFolder(); } },
     { label: t("swOpenStudy"), run: () => say(openStudy(t("swOpenStudy")).then((m) => { if (m) throw new Error(m); })) },
   ];
-  // what is kept of the study: the study itself, a template, a report (C10: with a study file open, its report)
-  const studyReport: MenuItem = { label: t("srMenu"), run: () => { void studyReportDialog(t); } };
+  // what is kept of the study: the study itself, a template, a report - COH-5: one Report…, into the report document
+  // ([[sweep]]: a study file's answer while one is open, else the table's)
+  const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
   const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, studyReport] : []) : [
     { label: t("swSaveStudy"), run: () => saveStudy(t) },
     { label: t("swSaveTemplate"), run: async () => {
@@ -98,7 +100,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
       say(st.saveTemplate(name).then(() => t("swTemplateSaved", { n: name })));
     } },
     { label: t("swTemplatesMenu"), run: () => useSweeps.setState({ templatesOpen: true }) },
-    common ? studyReport : { label: t("swReportMenu"), disabled: !study.answer, run: () => useSweeps.setState({ reportOpen: true }) },
+    common ? studyReport : { ...studyReport, disabled: !study.answer },
+    ...(common ? [] : [{ label: t("swExportAnswer"), disabled: !study.answer, run: () => { void exportAnswer(); } }]),
   ];
   // the table's file: read again now, or follow it as it grows
   const file: MenuItem[] = study?.path ? [

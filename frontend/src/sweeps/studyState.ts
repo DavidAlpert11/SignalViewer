@@ -208,8 +208,6 @@ export interface SweepsState {
   busy: boolean;
   error: string;
   open: (path: string, saved?: SavedStudy) => Promise<void>;
-  /** the report dialog is open (the Study menu, Ctrl+K) */
-  reportOpen: boolean;
   /** the templates dialog is open */
   templatesOpen: boolean;
   /** the steps' side panel is hidden (more room for the plot); remembered */

@@ -1,0 +1,84 @@
+"""COH-5: the report's [[sweep]] part - the Sweeps area's answer (a table's, or a study file's) in the one report
+document, from what the page sends; the same numbers as the Sweeps reports, its figures as pictures in every format."""
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.reportdoc import build_doc_docx, build_doc_html, build_doc_pdf
+from app.reportparts import expand_all
+from app.store import Store
+
+HERE = os.path.dirname(__file__)
+EXAMPLE = os.path.join(HERE, "data", "sweep_payload.csv")
+DRONES = os.path.join(HERE, "..", "..", "examples", "drones", "drones.svstudy.json")
+client = TestClient(app, base_url="http://127.0.0.1")
+
+
+def _table_payload():
+    r = client.post("/api/sweep/open", json={"path": EXAMPLE}).json()
+    roles = {col["name"]: col["role"] for col in r["columns"]}
+    q = {"roles": roles, "goal": {"column": "range_m"}, "conditions": [{"column": "max_roll_deg", "op": "<=", "value": 25}]}
+    return {"id": r["id"], "question": q, "title": "Payload sweep",
+            "sections": [{"title": "The question", "items": ["max_roll_deg <= 25 in every combination"]},
+                         {"title": "The process", "items": ["Kept 12 sets (payload 0.5 - 1.0)"]}],
+            "summary": [["Parameter sets", 150], ["Hold", 43]],
+            "labels": {"#best": "The best parameter sets", "#provenance": "Where it comes from", "#plot": "Parallel plot",
+                       "#hl": "Sweeps: {h} of {n} parameter sets hold"},
+            "columns": ["#rank", "payload_kg", "kp_roll", "#goal", "#holds"], "axes": ["payload_kg", "kp_roll", "range_m"]}
+
+
+def _expand(sweep, opts=None, lang="en"):
+    items = [{"kind": "part", "part": "sweep", "arg": "", "opts": opts or [], "runs": [], "sweep": sweep},
+             {"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": []}]
+    out, _ = expand_all(Store(), "⟦0⟧\n\n⟦1⟧", items, lang)
+    return out, items
+
+
+def test_the_tables_answer_in_the_report():
+    out, _ = _expand({"table": _table_payload()})
+    assert "### The question" in out and "Kept 12 sets" in out and "| Parameter sets | 150 |" in out
+    assert "### The best parameter sets" in out and "✓" in out                     # the table, the sets that hold marked
+    assert "### Where it comes from" in out and "SHA-256" in out and "Signal Viewer " in out
+    assert "Sweeps: " in out and " parameter sets hold" in out                     # its finding in [[summary]]
+    try:
+        import matplotlib  # noqa: F401
+        assert "](data:image/png;base64," in out                                  # the figures, as pictures
+    except ImportError:
+        pass
+
+
+def test_table_only_and_top():
+    out, _ = _expand({"table": _table_payload()}, ["table", "top 3"])
+    assert "### The question" not in out and "data:image" not in out
+    rows = [x for x in out.split("### The best parameter sets")[1].splitlines() if x.startswith("| ") and "---" not in x]
+    assert len(rows) == 1 + 3                                                       # the head and three sets
+
+
+def test_nothing_open_or_a_closed_table_says_so():
+    out, _ = _expand(None)
+    assert "Nothing open in Sweeps" in out
+    out, _ = _expand({"table": {**_table_payload(), "id": "no-such-table"}})
+    assert "could not be made now" in out
+    out, _ = _expand(None, lang="he")
+    assert "מעטפות ריצה" in out
+
+
+def test_a_study_files_answer_in_the_report():
+    labels = {"answer": "The shared answer", "holds": "{n} of {of} hold", "setup": "Set-up", "rounds": "Rounds"}
+    out, _ = _expand({"study": {"study_path": DRONES, "labels": labels}})
+    assert "### Set-up" in out and "### The shared answer" in out and "14 of 150 hold" in out and "### Rounds" in out
+    assert "| # | Kp | Ki | Kd | A | B | C |" in out                                # a column per table, as the panel
+
+
+def test_the_part_goes_into_every_format(tmp_path):
+    pytest.importorskip("matplotlib")
+    pytest.importorskip("docx")
+    items = [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "runs": [], "sweep": {"table": _table_payload()}}]
+    req = {"text": "# Sweep\n\n⟦0⟧", "items": items, "lang": "en"}
+    page = build_doc_html(Store(), dict(req, items=[dict(x) for x in items]))
+    assert "The best parameter sets" in page and "data:image/png;base64," in page
+    build_doc_pdf(Store(), dict(req, items=[dict(x) for x in items]), str(tmp_path / "r.pdf"))
+    build_doc_docx(Store(), dict(req, items=[dict(x) for x in items]), str(tmp_path / "r.docx"))
+    assert (tmp_path / "r.pdf").stat().st_size > 20000 and (tmp_path / "r.docx").stat().st_size > 20000

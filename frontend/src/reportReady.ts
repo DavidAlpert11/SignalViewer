@@ -11,8 +11,9 @@ import { translate, type TKey } from "./i18n";
 
 type Lang = "en" | "he";
 export interface PartEntry { label: string; insert: string; title?: string }
-export interface PartCategory { id: "requirements" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
-export interface Choice { reference?: string; base?: string }
+export interface PartCategory { id: "requirements" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
+/** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing */
+export interface Choice { reference?: string; base?: string; sweep?: string | null }
 
 /** The library's categories for what was found. A category with nothing found says so and has no parts. */
 export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}): PartCategory[] {
@@ -62,6 +63,12 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpMsgAll"), insert: "[[messages]]", title: t("rpMsgHint") },
         { label: t("rpMsgTable"), insert: "[[messages | table]]" },
         ...(scan.streams ?? []).map((s) => ({ label: `${s.name} (${s.count})`, insert: `[[messages ${s.name}]]` })),
+      ] : [] },
+    // COH-5: the Sweeps area's answer (a table's, or a study file's) - what is open there now
+    { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),
+      parts: choice.sweep ? [
+        { label: t("rpSweepAll"), insert: "[[sweep]]", title: t("rpSweepHint") },
+        { label: t("rpSweepTable"), insert: "[[sweep | table]]" },
       ] : [] },
     { id: "summary", title: t("rpCatSummary"), found: "", parts: [{ label: t("rpSummary"), insert: "[[summary]]", title: t("rpSummaryHint") },
       { label: t("rpToc"), insert: "[[toc]]", title: t("rpTocHint") }] },

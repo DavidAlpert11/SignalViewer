@@ -27,8 +27,16 @@ const DOC_FUNCS = [...DOC_STATS, "stretches", "holds", "abs", "sqrt", "round", "
 export const SPECIALS = ["notes", "findings", "investigation", "process", "verdict"] as const;
 /** RE2: the ready-made parts - each finds what it needs in the open files by the signals' names and writes its
  *  sentence, tables and plots on the server (backend/app/reportparts.py). `[[tracking]]`, `[[tracking roll | tol 2]]`. */
-export const PARTS = ["toc", "requirements", "overview", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "summary"] as const;
+export const PARTS = ["toc", "requirements", "overview", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "summary"] as const;
 export type PartName = typeof PARTS[number];
+
+/** COH-5: what the Sweeps area puts in `[[sweep]]` - registered by the area when it loads (sweeps/reportPart.ts), so
+ *  the report does not pull the area into the main bundle. `data` is what only the page knows, in the report's
+ *  language (the server makes the numbers and figures: app/reportparts_sweep.py); `made` is told a saved report. */
+export interface SweepSource { data: (lang: Lang) => Record<string, unknown> | null; name: () => string; made: (path: string) => void }
+let sweepSource: SweepSource | null = null;
+export const registerSweepSource = (s: SweepSource | null) => { sweepSource = s; };
+export const sweepForReport = (): SweepSource | null => sweepSource;
 const MARK = (n: number) => `\u27e6${n}\u27e7`;
 
 export const metaOf = (ws: Workspace, lang: Lang): ReportMeta => ({ ...REPORT_DEFAULT, lang, ...(ws.report ?? {}) });
@@ -119,7 +127,8 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
       mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
-      ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}) };
+      ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
+      ...(head === "sweep" ? { sweep: sweepSource?.data(lang) ?? null } : {}) };
   }
   if (head === "plot" && name.length > 5 && !findTab(ws, name)) return plotRefItem(name.slice(5).trim(), opts, raw, lang);
   const plotLabel = translate(lang, "plotTitle", { n: "{n}" });

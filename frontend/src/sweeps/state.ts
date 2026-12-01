@@ -153,7 +153,6 @@ export const useSweeps = create<SweepsState>((set, get) => {
       try { await openOne(path, saved); if (get().part === "new" || get().part === "setup") set({ part: get().common.open ? "table" : "" }); }
       catch (e) { set({ busy: false, error: (e as Error).message }); }
     },
-    reportOpen: false,
     templatesOpen: false,
     leftHidden: getPrefValue<boolean>("sv3.swLeftHidden") === true,
     goalMore: false,

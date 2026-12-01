@@ -3,7 +3,7 @@
    state.ts), so no action has to remember to write; what leaves the study (a file written, a report,
    suggestions) is written by the action. Consecutive changes of one kind to one thing (typing a
    limit, dragging...) are one line. Undo is not a change of its own. Words are rendered in the
-   report's language (ReportDialog), from the kind and its arguments. */
+   report's language (the [[sweep]] part, reportPart.ts), from the kind and its arguments. */
 import type { TFn, TKey } from "../i18n";
 import type { Iteration, LogEntry, LogKind } from "./model";
 import type { Study } from "./state";
