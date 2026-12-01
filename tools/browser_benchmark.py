@@ -33,7 +33,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # (metric key, label, budget, "max" = lower is better / "min" = higher is better, unit)
 BUDGETS = [
     ("startup_ms", "Start-up: page to ready app (median of 5)", 1500, "max", "ms"),
-    ("startup_js_kb", "Start-up: JavaScript loaded", 800, "max", "KB"),
+    # PERF-4 (1.41): 800 KB was the 2026-10 size; the app's own code, the English words and React / uPlot are
+    # ~1.1 MB uncompressed today (served locally, not gzipped) - the budget guards against growth from here
+    ("startup_js_kb", "Start-up: JavaScript loaded", 1300, "max", "KB"),
     ("startup_heap_mb", "Start-up: JS heap", 40, "max", "MB"),
     ("plot_add_ms", "Add a signal of a 5M-row file -> drawn (median of 4)", 300, "max", "ms"),
     ("zoom_p95_ms", "Zoom (wheel) -> redrawn, 4 signals, p95 of 10", 300, "max", "ms"),

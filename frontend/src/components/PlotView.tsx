@@ -3,6 +3,7 @@ import { copyText } from "../errorReport";
 import { RingIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
 import { countRender } from "../perf";
+import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
@@ -19,7 +20,6 @@ import SignalPicker from "./SignalPicker";
 import { createSignalItem } from "../createSignalMenu";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
-import GeoChart from "./GeoChart";
 import { hasWebGL } from "../webgl";
 import { isMapPlot } from "../mapObjects";
 import { mapObjectAt } from "../globeBridge";
@@ -28,10 +28,12 @@ import { iconSvg } from "./mapIcons";
 // the 3D view (CesiumJS, a few MB) loads only when a plot is switched to 3D
 const Globe3D = lazy(loadGlobe);                     // UR18: the same chunk the preload fetched
 const VideoView = lazy(() => import("./VideoView"));
+// PERF-4: the flat map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
+const GeoChart = lazyPreload(() => import("./GeoChart"));
+const XYZChart = lazyPreload(() => import("./XYZChart"));
 import FFTChart from "./FFTChart";
 import EnvelopeChart from "./EnvelopeChart";
 import StepChart from "./StepChart";
-import XYZChart from "./XYZChart";
 import SpecChart from "./SpecChart";
 import PlotBoundary from "./PlotBoundary";
 import { ink, useSize } from "./chartUtil";
@@ -720,12 +722,12 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             <Globe3D plot={plot} index={index} onLoading={setLoading} emptyText={t("globeNeedsObject")} onFlat={setFlatWhy} /></Suspense>}
           {isMap && flatWhy && <div className="map-flat-note" role="status" title={flatWhy}>{t("mapFlat")}</div>}
           {isMap && placesOpen && <Suspense fallback={null}><PlacesPanel plotId={plot.id} /></Suspense>}
-          {((isMap && flat) || (mode === "geo" && !isMap)) && <GeoChart plot={plot} index={index} onLoading={setLoading}
-            emptyText={!plot.xSignal ? t("geoNeedsLon") : t("emptyPlot")} notDegrees={t("geoNotDegrees")} />}
+          {((isMap && flat) || (mode === "geo" && !isMap)) && <Suspense fallback={null}><GeoChart plot={plot} index={index} onLoading={setLoading}
+            emptyText={!plot.xSignal ? t("geoNeedsLon") : t("emptyPlot")} notDegrees={t("geoNotDegrees")} /></Suspense>}
           {mode === "env" && <EnvelopeChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
           {mode === "step" && <StepChart plot={plot} index={index} onLoading={setLoading} />}
           {mode === "occ" && <OccChart plot={plot} index={index} onLoading={setLoading} />}
-          {mode === "xyz" && <XYZChart plot={plot} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} />}
+          {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={plot} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
           {mode === "fft" && <FFTChart plot={plot} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
           {mode === "spec" && <SpecChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
           {mode === "video" && <Suspense fallback={null}><VideoView plot={plot} /></Suspense>}
