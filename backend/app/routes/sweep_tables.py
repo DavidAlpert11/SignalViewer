@@ -114,7 +114,7 @@ def sweep_export_rows(req: ExportRowsReq):
     else:
         p = _prepared(req.id, req.question)
         keep = set(req.sets or [])
-        rows = sorted(int(r) for r, s in zip(p.row_id, p.set_id) if int(s) in keep)
+        rows = sorted(int(r) for r in p.row_id[np.isin(p.set_id, list(keep))])
     path = os.path.abspath(os.path.expanduser(req.path))
     try:
         t["df"].loc[rows].to_csv(path, index=False)

@@ -75,12 +75,23 @@ def run_mask(p: Prepared, filters: Optional[Dict[str, Dict[str, Any]]], sets: Op
     return m
 
 
-def selection(p: Prepared, filters: Optional[Dict[str, Dict[str, Any]]], sets: Optional[List[int]] = None) -> Dict[str, Any]:
+def selection(p: Prepared, filters: Optional[Dict[str, Dict[str, Any]]], sets: Optional[List[int]] = None,
+              rows: bool = True) -> Dict[str, Any]:
     """The runs and the parameter sets a description selects, of the whole table: the sets that have at
-    least one selected run (as the lines on screen meant), the runs' rows in the table."""
+    least one selected run (as the lines on screen meant), the runs' rows in the table (`rows=False`: left
+    out - the brush's count does not need them)."""
     m = run_mask(p, filters, sets)
-    chosen = np.unique(p.set_id[m]) if m.any() else np.zeros(0, dtype=np.int64)
-    return {"mask": m, "sets": [int(x) for x in chosen], "rows": [int(x) for x in p.row_id[m]], "runs": int(m.sum())}
+    sid = np.asarray(p.set_id[m], dtype=np.int64)
+    # PERF-3: the sets marked, not sorted out of every run (np.unique: ~0.2 s on 2 M runs; this ~15 ms)
+    chosen = np.zeros(0, dtype=np.int64)
+    if len(sid):
+        hit = np.zeros(max(int(p.n_sets), int(sid.max()) + 1), dtype=bool)
+        hit[sid] = True
+        chosen = np.flatnonzero(hit)
+    out: Dict[str, Any] = {"mask": m, "sets": chosen.tolist(), "runs": int(m.sum())}
+    if rows:
+        out["rows"] = np.asarray(p.row_id[m]).astype(np.int64).tolist()
+    return out
 
 
 # a sample above the cap keeps this share for the lines the filters leave out: drawn faint, they show
