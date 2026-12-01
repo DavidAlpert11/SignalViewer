@@ -12,8 +12,8 @@ from test_features import S, env, open_files, pg  # noqa: E402,F401
 
 
 def _write(folder):
-    with open(os.path.join(folder, "fast.csv"), "w") as f:
-        f.write("time,X\n" + "".join(f"{i / 100:.2f},{i % 7}\n" for i in range(600)))
+    with open(os.path.join(folder, "fast.csv"), "w") as f:      # not whole numbers: a state is never the time base (AUTO-1)
+        f.write("time,X\n" + "".join(f"{i / 100:.2f},{(i % 7) * 0.37 + i / 1000:.3f}\n" for i in range(600)))
     with open(os.path.join(folder, "slow.csv"), "w") as f:      # another rate and other sample times
         f.write("time,Y\n" + "".join(f"{0.005 + i * 0.03:.3f},{i / 10:.1f}\n" for i in range(200)))
 
