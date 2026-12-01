@@ -245,7 +245,7 @@ def range_changed(pg, before, timeout=5000):
 
 def clear_plots(pg):
     """The stage bar's eraser empties this tab's plots (the other scopes: the top bar's Clear)."""
-    pg.click(".stage-more"); pg.locator(".menu.ctx button", has_text="Clear all plots").click()     # U7: in the stage bar's ⋯
+    pg.click(".stage-more"); pg.locator(".menu.ctx button", has_text="Clear this tab's plots").click()     # U7: in the stage bar's ⋯
 
 
 def clear_everything(pg):

@@ -116,7 +116,7 @@ export default function StageBar() {
       <span className="sep" />
       <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (Space)`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
       <button className="btn cursor-btn" aria-pressed={cursor.on && cursor.dual} onClick={actions.toggleDual} title={`${t("dualCursor")} (D)`}><Icon.Dual /><span className="hide-narrow">{t("dualCursor")}</span></button>
-      {/* U7: the two icon-only buttons (zoom back, clear the plots) in one labelled menu */}
+      {/* U7: the two icon-only buttons (zoom back, clear the plots) in one labelled menu; UX-4: the clear is named as in File ▾ → Clear ▸ and Ctrl+K */}
       <button className="iconbtn stage-more" aria-haspopup="menu" aria-label={t("stageMore")} title={t("stageMore")}
         onClick={(e) => openMenu(e, [
           { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack },

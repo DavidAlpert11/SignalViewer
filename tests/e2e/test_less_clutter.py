@@ -48,7 +48,7 @@ def test_fewer_buttons_and_clearer_words(pg):
     pg.wait_for_selector(".ov-hint", state="detached")
     # the stage bar's icon-only buttons are in one menu
     pg.locator(".stage-more").click()
-    assert pg.locator(".menu.ctx button", has_text="Clear all plots").count() == 1
+    assert pg.locator(".menu.ctx button", has_text="Clear this tab's plots").count() == 1
 
 
 def test_what_does_not_apply_is_hidden(pg):
