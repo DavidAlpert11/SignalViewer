@@ -982,7 +982,7 @@ def test_the_journal_tells_the_final_story(pg):
     # the analysis starts at the trial with the tolerance: the goal's first version is out
     pg.locator(".sw-journal-lines li", has_text="Robust to").locator("button[aria-label^='The analysis starts here']").click()
     pg.locator(".sw-seg button", has_text="The final story").click()
-    pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 lines in the report)')")
+    pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 line in the report)')")
     assert "settle_time_s <= 3" in lines()[0]
     # and that line hidden by hand: nothing is left - its older version does not come back
     pg.locator(".sw-journal-lines li", has_text="Goal 1:").locator("button[aria-label='Leave this line out of the report']").click()
@@ -990,7 +990,7 @@ def test_the_journal_tells_the_final_story(pg):
     pg.locator(".sw-seg button", has_text="Everything").click()
     pg.locator(".sw-journal-lines li.hidden").locator("button[aria-label='Put this line back in the report']").click()
     pg.locator(".sw-seg button", has_text="The final story").click()
-    pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 lines in the report)')")
+    pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 line in the report)')")
     # the report tells the same
     html = _sweep_report(pg, "story.html")
     story = html.split("The journal: what was done, in order")[1]

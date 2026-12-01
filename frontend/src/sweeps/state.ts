@@ -19,6 +19,9 @@ export * from "./studyState";
 
 // the store's own clocks: the debounce, the answers on their way (an older one is dropped)
 let timer = 0;
+// the last evaluate asked for, per table: an older answer is dropped, an answer for a table that is no longer the
+// active one still lands on its own study (else that study stays `evaluating` - the spinner, idle() - for ever)
+const evalSeq = new Map<string, number>();
 let seq = 0;
 let runsSeq = 0;           // the last refreshRuns asked for (an older answer is dropped)
 let runsPending = false;   // ... and still on its way (the e2e tests wait for it: __svSweeps.idle)
@@ -605,10 +608,12 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const s = get().studies[get().active];
       if (!s) return;
       const my = ++seq;
+      evalSeq.set(s.tableId, my);
       patch((x) => ({ ...x, evaluating: true }), false);
+      const onItsTable = (f: (x: Study) => Study) => set((st) => ({ studies: st.studies.map((x) => (x.tableId === s.tableId ? f(x) : x)) }));
       const draw = s.view.mode === "runs" ? drawOf(s) : undefined;
       sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw).then((w) => {
-        if (my !== seq) return;
+        if (evalSeq.get(s.tableId) !== my) return;
         const answer: Answer = { counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds,
           sets: w.sets.map((c) => decodeCol(c)),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
@@ -616,13 +621,13 @@ export const useSweeps = create<SweepsState>((set, get) => {
         const rank = answer.sets.find((c) => c.name === "#rank")?.values, goalCol = answer.sets.find((c) => c.name === "#goal")?.values;
         let best: number | null = null;
         if (rank && goalCol) { let r0 = Infinity; for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; best = goalCol[i]; } }
-        patch((x) => (x.tableId !== s.tableId ? x : { ...x, answer, evaluating: false, evalError: "",
+        onItsTable((x) => ({ ...x, answer, evaluating: false, evalError: "",
           // one value of a split condition is not an iteration of the study
           iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, answer.counts.holding, answer.counts.sets, best),
-          view: x.view.axes.length ? { ...x.view, axes: withNewOptAxes(x.view.axes, x.answer, answer) } : { ...x.view, axes: defaultAxes(answer) } }), false);
+          view: x.view.axes.length ? { ...x.view, axes: withNewOptAxes(x.view.axes, x.answer, answer) } : { ...x.view, axes: defaultAxes(answer) } }));
       }).catch((e) => {
-        if (my !== seq) return;
-        patch((x) => ({ ...x, evaluating: false, evalError: (e as Error).message }), false);
+        if (evalSeq.get(s.tableId) !== my) return;
+        onItsTable((x) => ({ ...x, evaluating: false, evalError: (e as Error).message }));
       });
     },
     refreshRuns: () => {
