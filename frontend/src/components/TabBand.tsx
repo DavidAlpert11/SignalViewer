@@ -25,6 +25,16 @@ const at = (segs: Seg[], t: number) => segs.find((s) => t >= s.a && t < s.b) ?? 
  *  edges, Shift+click zooms to it (as a lane in a plot does); right-click: where the lane is shown.
  *  A plot can show the lanes again itself (its ⋯ menu). */
 export default function TabBand() {
+  // PERF-5: most tabs have no lanes - then nothing here follows the cursor, the hover or the data (the band
+  // subscribed to them all and re-rendered on every cursor frame only to draw nothing)
+  const show = useApp((s) => {
+    const tab = activeTab(s.ws);
+    return tabBandLanes(s.ws.globalStates, tab).some((id) => !s.stripLanes.includes(id) && s.runs.some((r) => r.signals.some((x) => x.id === id)));
+  });
+  return show ? <Band /> : null;
+}
+
+function Band() {
   countRender("TabBand");
   const t = useT();
   const lang = useApp((s) => s.lang);
