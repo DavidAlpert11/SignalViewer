@@ -1657,7 +1657,7 @@ def test_edit_original_steps_and_undo_all(pg):
     pg.wait_for_function("window.__sv.state().runs[0].signals.every(x => !x.transform)")
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 0")
-    pg.locator(".toast", has_text="derived signals deleted").locator("button:has-text('Undo')").click()
+    pg.locator(".toast", has_text="derived signal").locator("button:has-text('Undo')").click()
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 2")
 
 
@@ -1676,16 +1676,16 @@ def test_delete_all_derived_undo_never_overwrites_later_changes(pg):
     # 1) Undo right away: the derived signal is back in its plot, and Ctrl+Z takes that back
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
     pg.wait_for_function(f"!({in_plots})")
-    pg.locator(".toast", has_text="derived signals deleted").locator("button:has-text('Undo')").click()
+    pg.locator(".toast", has_text="derived signal").locator("button:has-text('Undo')").click()
     pg.wait_for_function(in_plots)
     # 2) a change after the delete: the Undo is gone, the change stays
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
     pg.wait_for_function(f"!({in_plots})")
-    pg.wait_for_function("window.__sv.state().toasts.some(t => t.text.includes('derived signals deleted'))")
+    pg.wait_for_function("window.__sv.state().toasts.some(t => t.text.includes('derived signal'))")
     # the change and the check in ONE call: toasts also go by themselves after a few seconds
     still = pg.evaluate("""() => { const st = window.__sv.state();
         st.commit(ws => { ws.tabs[0].name = 'after'; return ws; });
-        return window.__sv.state().toasts.some(t => t.text.includes('derived signals deleted')); }""")
+        return window.__sv.state().toasts.some(t => t.text.includes('derived signal')); }""")
     assert not still, "the Undo of the delete must go with the next workspace change"
     assert S(pg, "s.ws.tabs[0].name") == "after"
 
@@ -1885,7 +1885,7 @@ def test_open_with_new_files(pg):
     pg.locator(".rt-pick select").select_option(os.path.join(folder, "run_013.csv"))
     pg.wait_for_selector(".rt-status.ok")
     pg.click(".rt-dialog .btn.primary")
-    pg.wait_for_selector(".toast:has-text('Opened with 1 new files')")
+    pg.wait_for_selector(".toast:has-text('Opened with 1 new file')")
     run = S(pg, "s.runs.find(r => r.format !== 'derived')")
     assert run["path"].endswith("run_013.csv") and run["name"] == "run_013.csv" and run["id"] == rid
     assert len(chips(pg)) == len(chips_before) == 3                                    # layout kept (incl. the formula)
