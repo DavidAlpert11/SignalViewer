@@ -21,6 +21,21 @@ Sources, in this order:
 Without a GPS the place on Earth is params.ref "manual" (ref_lat, ref_lon, ref_alt) or "none" (a local track
 only: metres from the start, in NED / ENU); with one, its first valid sample.
 
+Simulation data (owner, 2026-12-01: "some values come from a simulation, not a flight"): params.acc_kind
+"kinematic" - the acceleration itself, without gravity (a model's output) - instead of "specific" (what an
+accelerometer measures, the default); "auto": specific when the median |a| is near g (an accelerometer always
+feels gravity), else kinematic - the report says which; params.acc_frame "ned" / "enu" - already in the navigation frame, so
+params.att "none" and no attitude sources (default "body").
+
+Stops (params.zupt, dead reckoning only): stretches of at least params.zupt_min s (default 1) where the
+acceleration is flat (its deviation from rest, averaged over 0.5 s, under params.zupt_acc m/s^2, default 0.2; with
+gyros also under 0.05 rad/s) AND the speed integrated since the last stop is small (so steady motion of a noise-free
+simulation is not taken for a stop) are held at zero velocity; the velocity drift before each stop is removed in a
+straight line (an accelerometer bias gives exactly that). All O(n), from one cumulative integral.
+
+A GPS outage (params.gps_off [from, to] s): the GPS samples inside are left out, to see how far the IMU alone drifts
+- the report gives the drift at the first GPS sample after it (from the filter, before that sample corrects it).
+
 Initial conditions (owner, 2026-12-01: an integration is only as good as where it starts):
   - params.t_start (s, optional): the solution starts here (e.g. on the pad before take-off), not at the
     first sample; params.still (s): that many seconds from the start are known to be at rest - they give the
@@ -48,7 +63,8 @@ import numpy as np
 
 Signal = Tuple[np.ndarray, np.ndarray]
 
-ATT_KINDS = ("euler", "quat", "gyro")
+ATT_KINDS = ("euler", "quat", "gyro", "none")
+ACC_FRAMES = ("body", "ned", "enu")
 AIDS = ("none", "gps", "gpsvel")
 POS_FRAMES = ("ned", "enu", "ecef", "lla")
 VEL_FRAMES = ("ned", "enu", "body", "ecef")
@@ -65,7 +81,8 @@ class InsError(ValueError):
 def ins_sources(params: Dict) -> int:
     """How many sources the solver takes: 3 accelerometers + the attitude (+ GPS position) (+ GPS velocity)."""
     aid = params.get("aid", "none")
-    return 3 + (4 if params.get("att") == "quat" else 3) + (3 if aid in ("gps", "gpsvel") else 0) + (3 if aid == "gpsvel" else 0)
+    n_att = 0 if params.get("att") == "none" else 4 if params.get("att") == "quat" else 3
+    return 3 + n_att + (3 if aid in ("gps", "gpsvel") else 0) + (3 if aid == "gpsvel" else 0)
 
 
 AXES = {"ned": ("N", "E", "D"), "enu": ("E", "N", "U"), "body": ("X", "Y", "Z"), "ecef": ("X", "Y", "Z"),
@@ -183,7 +200,17 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
     if len(signals) != need:
         raise InsError(f"The IMU solver needs {need} signals here: three accelerometers, the attitude"
                        + (" and the GPS" if aid != "none" else "") + ".")
-    n_att = 4 if att == "quat" else 3
+    acc_frame = params.get("acc_frame", "body")
+    if acc_frame not in ACC_FRAMES:
+        raise InsError("The acceleration's axes are body, NED or ENU.")
+    if (acc_frame == "body") == (att == "none"):
+        raise InsError("Body-axis accelerations need the attitude; NED / ENU ones need none." if acc_frame == "body"
+                       else "Accelerations already in NED / ENU need no attitude.")
+    acc_kind = params.get("acc_kind", "specific")
+    if acc_kind not in ("specific", "kinematic", "auto"):
+        raise InsError("The acceleration is measured by an accelerometer (specific), the motion's own (kinematic) or auto.")
+    kinematic = acc_kind == "kinematic"
+    n_att = 0 if att == "none" else 4 if att == "quat" else 3
     imu = [(_f64(ts), _f64(ys)) for ts, ys in signals[:3 + n_att]]
     t_acc = imu[0][0]
     t0, t1 = max(ts[0] for ts, _ in imu), min(ts[-1] for ts, _ in imu)
@@ -200,15 +227,22 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
     f = np.vstack([_lin(t, ts, ys) for ts, ys in imu[:3]])
     if params.get("acc_unit") == "g":
         f = f * G0
-    flu = params.get("axes") == "flu"
+    flu = params.get("axes") == "flu" and acc_frame == "body"
     if flu:
         f = f * np.array([[1.0], [-1.0], [-1.0]])
+    if acc_frame == "enu":
+        f = np.vstack([f[1], f[0], -f[2]])
+    if acc_kind == "auto":                                       # an accelerometer feels g all the time
+        norm = np.sqrt(np.nansum(f * f, axis=0))
+        kinematic = bool(abs(float(np.nanmedian(norm)) - G0) > 3.0) if np.isfinite(norm).any() else False
 
     rows = imu[3:]
     if att == "euler":
         unit = params.get("unit", "deg")
         full = 360.0 if unit != "rad" else 2 * np.pi
         a = np.vstack([_lin(t, ts, _unwrap(ys, full)) for ts, ys in rows])
+    elif att == "none":
+        a = np.zeros((0, len(t)))
     elif att == "quat":
         same_base = len({len(ts) for ts, _ in rows}) == 1
         q = _continuous_quat(np.vstack([ys for _, ys in rows])) if same_base else [ys for _, ys in rows]
@@ -228,19 +262,21 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
     still = max(float(params.get("still") or 0), 0.0)
     in_still = t <= t[0] + still if still > 0 else np.zeros(len(t), dtype=bool)
     lead = in_still if in_still.sum() >= 2 else (np.arange(len(t)) < min(20, len(t)))
-    info: Dict = {"samples": int(len(t))}
+    info: Dict = {"samples": int(len(t)), "acc_kind": "kinematic" if kinematic else "specific"}
 
     if att == "gyro":
         if still > 0:                                            # a gyro at rest reads its bias
             gb = a[:, in_still].mean(axis=1) if in_still.sum() >= 2 else np.zeros(3)
             a = a - gb[:, None]
             info["gyro_bias"] = [float(x) for x in gb]
-        fm = f[:, lead].mean(axis=1)
-        roll0 = _deg_param(params, "roll0", math.degrees(math.atan2(-fm[1], -fm[2])))
-        pitch0 = _deg_param(params, "pitch0", math.degrees(math.atan2(fm[0], math.hypot(fm[1], fm[2]))))
+        fm = f[:, lead].mean(axis=1)                             # level: only an accelerometer feels gravity
+        roll0 = _deg_param(params, "roll0", 0.0 if kinematic else math.degrees(math.atan2(-fm[1], -fm[2])))
+        pitch0 = _deg_param(params, "pitch0", 0.0 if kinematic else math.degrees(math.atan2(fm[0], math.hypot(fm[1], fm[2]))))
         info["roll0"], info["pitch0"] = roll0, pitch0
         roll0, pitch0 = math.radians(roll0), math.radians(pitch0)
         R = _quat_rotation(_integrate_gyro(t, a, roll0, pitch0))
+    elif att == "none":                                          # already NED: no rotation (a view, no memory)
+        R = np.broadcast_to(np.eye(3)[:, :, None], (3, 3, len(t)))
     else:
         R = _rotation(att, a, params.get("unit", "deg"))
 
@@ -258,6 +294,14 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
         if good.sum() < 2:
             raise InsError("The GPS has fewer than two valid samples while the IMU records.")
         tg, m = tg[good], m[:, good]
+        off = _gps_off(params)
+        if off:
+            keep = (tg < off[0]) | (tg > off[1])
+            keep[0] = True                                       # the first sample is the starting point
+            info["gps_off"] = [off[0], off[1], int((~keep).sum())]
+            tg, m = tg[keep], m[:, keep]
+            if len(tg) < 2:
+                raise InsError("Without the GPS of the outage there are fewer than two GPS samples left.")
         ref = (float(m[0, 0]), float(m[1, 0]), float(m[2, 0]))
         ref_ecef, Ren = lla_to_ecef(*ref), _ecef_to_ned(ref[0], ref[1])
         gps = {"t": tg, "p": Ren @ (lla_to_ecef(*m[:3]) - ref_ecef[:, None]), "v": m[3:6] if aid == "gpsvel" else None}
@@ -270,7 +314,7 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
             raise InsError("The starting latitude must be between -90 and 90 degrees.")
 
     g = _normal_gravity(ref[0]) if ref else G0
-    gvec = np.array([0.0, 0.0, g])[:, None]
+    gvec = np.array([0.0, 0.0, 0.0 if kinematic else g])[:, None]
 
     if att == "gyro" and gps is not None and params.get("yaw0", "auto") in ("auto", None, ""):
         psi = _heading_from_gps(t, np.einsum("ijn,jn->in", R, f) + gvec, gps)
@@ -285,7 +329,7 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
 
     v0 = _v0(params)
     if gps is None:
-        p, v = _dead_reckoning(t, f, R, gvec, in_still, info, v0)
+        p, v = _dead_reckoning(t, f, R, gvec, in_still, info, v0, params, a if att == "gyro" else None)
     else:
         p, v, t, R = _aided(t, f, R, gvec, gps, params, info, v0)
     sol = {"t": t, "p": p, "v": v, "R": R, "ref": ref, "info": info}
@@ -316,7 +360,66 @@ def _v0(params: Dict) -> Optional[np.ndarray]:
     return out
 
 
-def _dead_reckoning(t, f, R, gvec, in_still, info, v0=None) -> Tuple[np.ndarray, np.ndarray]:
+def _gps_off(params: Dict) -> Optional[Tuple[float, float]]:
+    v = params.get("gps_off")
+    if v in (None, "", []):
+        return None
+    try:
+        a, b = (float(x) for x in v)
+    except (TypeError, ValueError):
+        raise InsError("The GPS outage is two times in seconds: from and to.") from None
+    if not b > a:
+        raise InsError("The GPS outage must end after it starts.")
+    return a, b
+
+
+def _stop_candidates(t, a, w, params) -> np.ndarray:
+    """Where the vehicle may stand still: the navigation-frame acceleration (gravity removed) small over 0.5 s,
+    and the gyros quiet. A mask; the speed test is in _zupt."""
+    from svcore.analysis import time_moving_average
+    try:
+        thr = float(params.get("zupt_acc", 0.2))
+    except (TypeError, ValueError):
+        raise InsError("The stop threshold is a number of m/s².") from None
+    ok = time_moving_average(t, np.sqrt(np.sum(a * a, axis=0)), 0.5) < thr
+    if w is not None and w.shape[0] == 3:
+        ok &= time_moving_average(t, np.sqrt(np.sum(w * w, axis=0)), 0.5) < 0.05
+    return ok
+
+
+def _zupt(t, a, v0, cand, min_dur, info) -> np.ndarray:
+    """Velocity with zero at the stops: each candidate stretch is a stop only when the speed integrated since the
+    last stop is small there (under 1 m/s, or 0.1 m/s per second of motion) - steady motion has a flat
+    acceleration too. The drift before an accepted stop is removed in a straight line."""
+    VA = _cumtrapz(t, a)
+    v = VA + (v0[:, None] if v0 is not None else 0.0)
+    edges = np.flatnonzero(np.diff(np.r_[0, cand.astype(np.int8), 0]))
+    runs = [(int(s), int(e) - 1) for s, e in zip(edges[::2], edges[1::2]) if t[int(e) - 1] - t[int(s)] >= min_dur]
+    i, vi = 0, (v0 if v0 is not None else np.zeros(3))
+    stops, rejected, still_s = 0, 0, 0.0
+    for s, e in runs:
+        s = max(s, i)
+        # the stop starts where the speed since the last stop is small (a flat stretch may begin while cruising)
+        speed = np.linalg.norm(vi[:, None] + VA[:, s:e + 1] - VA[:, i:i + 1], axis=0)
+        slow = np.flatnonzero(speed <= np.maximum(1.0, 0.1 * (t[s:e + 1] - t[i])))
+        if not len(slow) or t[e] - t[s + int(slow[0])] < min_dur:
+            rejected += 1
+            continue
+        s += int(slow[0])
+        vs = vi + VA[:, s] - VA[:, i]
+        seg = slice(i, s + 1)
+        frac = (t[seg] - t[i]) / (t[s] - t[i]) if t[s] > t[i] else np.zeros(s + 1 - i)
+        v[:, seg] = vi[:, None] + VA[:, seg] - VA[:, i:i + 1] - vs[:, None] * frac
+        v[:, s:e + 1] = 0.0
+        i, vi = e, np.zeros(3)
+        stops += 1
+        still_s += float(t[e] - t[s])
+    v[:, i:] = vi[:, None] + VA[:, i:] - VA[:, i:i + 1]
+    info["stops"] = {"count": stops, "seconds": round(still_s, 2), "rejected": rejected}
+    return v
+
+
+def _dead_reckoning(t, f, R, gvec, in_still, info, v0=None, params=None, w=None) -> Tuple[np.ndarray, np.ndarray]:
     """From the starting point with the starting velocity (default at rest). A still stretch at the start gives the bias (in body axes, so it stays right
     when the vehicle turns afterwards)."""
     if in_still.sum() >= 2:
@@ -327,7 +430,15 @@ def _dead_reckoning(t, f, R, gvec, in_still, info, v0=None) -> Tuple[np.ndarray,
         info["still_residual"] = float(np.sqrt(np.mean(an ** 2)))
         f = f - b[:, None]
     a = np.einsum("ijn,jn->in", R, f) + gvec
-    v = _cumtrapz(t, a) + (v0[:, None] if v0 is not None else 0.0)
+    if (params or {}).get("zupt"):
+        stops = _stop_candidates(t, a, w, params or {})
+        try:
+            min_dur = float((params or {}).get("zupt_min", 1.0))
+        except (TypeError, ValueError):
+            raise InsError("The shortest stop is a number of seconds.") from None
+        v = _zupt(t, a, v0, stops, min_dur, info)
+    else:
+        v = _cumtrapz(t, a) + (v0[:, None] if v0 is not None else 0.0)
     p = _cumtrapz(t, v)
     info["mode"] = "dead-reckoning"
     return p, v
@@ -399,6 +510,8 @@ def _aided(t, f, R, gvec, gps, params, info, v0=None):
     xf[0], Pf[0], xp[0], Pp[0] = x, P, x, P
     used, rejected = 1, 0
     resid: List[float] = []
+    off = _gps_off(params)
+    after = int(np.searchsorted(t[idx], off[1], "right")) if off else -1   # the first GPS sample after an outage
     for k in range(1, K):
         i, j, dt = idx[k - 1], idx[k], T[k - 1]
         dVR = VR[:, :, k] - VR[:, :, k - 1]
@@ -421,6 +534,8 @@ def _aided(t, f, R, gvec, gps, params, info, v0=None):
             H = np.hstack([I3, np.zeros((3, 6))])
             z, Rm = zp[:, k], Rm_p
         y = z - H @ x
+        if k == after:
+            info["outage_drift_m"] = round(float(np.linalg.norm(y[:3])), 2)
         S = H @ P @ H.T + Rm
         Si = np.linalg.inv(S)
         d2 = float(y @ Si @ y)

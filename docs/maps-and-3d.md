@@ -254,13 +254,22 @@ takeoff or a landing) and give the reader's camera back at the end.
 accelerometers and the attitude, alone or corrected by a GPS. The fields are filled from the names of the active
 plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw or quaternion, its GPS); check them.
 
-- **Accelerometers**: what an accelerometer measures (specific force) on the body axes - at rest and level it reads
-  −g on the down axis. Forward-right-down (ArduPilot, PX4) or forward-left-up (ROS); m/s² or g.
+- **Acceleration**: on the body axes - forward-right-down (ArduPilot, PX4) or forward-left-up (ROS) - or already in
+  NED / ENU (a simulation's output: then no attitude is needed); m/s² or g. *The acceleration is*: measured by an
+  accelerometer (it feels gravity: at rest and level it reads −g on the down axis), the motion's own (a simulation,
+  no gravity), or *found by itself* (default: an accelerometer's |a| stays near g) - the message after *Compute*
+  says which it took.
 - **Attitude**: the log's roll / pitch / yaw or quaternion (body → NED), or **the gyros**, integrated here.
 - **Aiding**: none (dead reckoning), a GPS position, or a GPS position and velocity. With a GPS, a Kalman filter
   corrects the track at each GPS sample and estimates the accelerometer bias; *Smooth backwards* (default) uses the
   whole recording for every moment (a better track; not what the vehicle knew at the time). Between GPS samples, and
   after the GPS stops, the IMU carries the track. A GPS sample that jumps is left out; the signal's details count them.
+  *GPS outage from / to* leaves the GPS out of a stretch on purpose and says how far the IMU alone drifted by its end
+  (untick *Smooth backwards* to see the drift as the vehicle would have).
+- **Stops** (without a GPS): where the vehicle stands still for at least a second - its acceleration flat at rest
+  and the speed since the last stop small, so steady cruising is not taken for a stop - the velocity is held at
+  zero and the drift before the stop removed. A car, a person, a robot that stops now and then keeps its track; a
+  vehicle that never stops gains nothing.
 - **Initial conditions** - an integration is only as good as where it starts:
     - *Start at*: the solution starts here (e.g. on the pad), not at the first sample;
     - *Still for the first … s*: the vehicle stands still - this gives the accelerometer (and gyro) bias and levels the

@@ -12,6 +12,8 @@ import SignalField from "./SignalField";
    with its files and is kept in sessions like any made signal. */
 
 type Att = "euler" | "quat" | "gyro";
+type Axes = "frd" | "flu" | "ned" | "enu";       // body axes, or already the navigation frame (a simulation's output)
+type AccKind = "auto" | "specific" | "kinematic";
 type Aid = "none" | "gps" | "gpsvel";
 const POS: (Frame | "none")[] = ["ned", "enu", "ecef", "lla", "none"];
 const VEL: (Frame | "none")[] = ["none", "ned", "enu", "body", "ecef"];
@@ -41,7 +43,11 @@ export default function InsSection() {
 
   const [acc, setAcc] = useState<string[]>(sug.acc ?? ["", "", ""]);
   const [accUnit, setAccUnit] = useState(sug.accUnit);
-  const [axes, setAxes] = useState<"frd" | "flu">("frd");
+  const [axes, setAxes] = useState<Axes>("frd");
+  const [accKind, setAccKind] = useState<AccKind>("auto");
+  const [zupt, setZupt] = useState(false);
+  const [offFrom, setOffFrom] = useState("");
+  const [offTo, setOffTo] = useState("");
   const [att, setAtt] = useState<Att>(sug.att ? sug.att.kind : sug.gyro ? "gyro" : "euler");
   const [attSigs, setAttSigs] = useState<string[]>(sug.att?.sigs ?? ["", "", "", ""]);
   const [unit, setUnit] = useState<"deg" | "rad">(sug.att?.unit ?? "deg");
@@ -71,19 +77,24 @@ export default function InsSection() {
 
   const aided = aid !== "none";
   const placed = aided || startAt === "manual";               // a place on Earth: LLA / ECEF / a map
-  const attRows = att === "gyro" ? gyro : att === "quat" ? attSigs.slice(0, 4) : attSigs.slice(0, 3);
+  const body = axes === "frd" || axes === "flu";
+  const attRows = !body ? [] : att === "gyro" ? gyro : att === "quat" ? attSigs.slice(0, 4) : attSigs.slice(0, 3);
   const sources = [...acc, ...attRows, ...(aided ? gps : []), ...(aid === "gpsvel" ? gpsVel : [])];
   const icOk = (!tStart || num(tStart)) && num(still || "0") && v0.every(num)
     && (startAt !== "manual" || aided || (ref.every(num) && Math.abs(Number(ref[0])) <= 90))
-    && [roll0, pitch0, yaw0].every((x) => !x || num(x));
+    && [roll0, pitch0, yaw0].every((x) => !x || num(x))
+    && (!aided || (!offFrom && !offTo) || (num(offFrom) && num(offTo) && Number(offTo) > Number(offFrom)));
   const wants = posFrame !== "none" || velFrame !== "none" || (onMap && placed);
-  const needsPlace = !placed && (posFrame === "lla" || posFrame === "ecef" || velFrame === "ecef");
+  const needsPlace = (!placed && (posFrame === "lla" || posFrame === "ecef" || velFrame === "ecef")) || (!body && velFrame === "body");
   const ok = sources.every((x) => !!x) && icOk && wants && !needsPlace;
 
   const params = (): Record<string, unknown> => {
-    const p: Record<string, unknown> = { att, aid, acc_unit: accUnit, axes, still: Number(still || 0), smooth };
-    if (att === "euler") p.unit = unit;
-    if (att === "gyro") {
+    const p: Record<string, unknown> = { att: body ? att : "none", aid, acc_unit: accUnit, acc_kind: accKind,
+      axes: body ? axes : "frd", acc_frame: body ? "body" : axes, still: Number(still || 0), smooth };
+    if (body && att === "euler") p.unit = unit;
+    if (!aided && zupt) p.zupt = true;
+    if (aided && offFrom && offTo) p.gps_off = [Number(offFrom), Number(offTo)];
+    if (body && att === "gyro") {
       p.gyro_unit = gyroUnit;
       if (roll0) p.roll0 = Number(roll0);
       if (pitch0) p.pitch0 = Number(pitch0);
@@ -120,7 +131,13 @@ export default function InsSection() {
         else actions.addObject(target, o);
       }
       if (made.length && !(onMap && placed)) actions.addSignalsToNewPlots(made.slice(0, 3));
-      useApp.getState().toast({ kind: "info", text: t("insDone") });
+      // what the solver found (the derived signal's report): stops, the drift over a GPS outage
+      const q = useApp.getState().runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === (lla ?? made)[0])?.quality as
+        { ins?: { acc_kind?: string; stops?: { count: number }; outage_drift_m?: number } } | undefined;
+      const said = [t(q?.ins?.acc_kind === "kinematic" ? "insSaidKinematic" : "insSaidSpecific"),
+        ...(q?.ins?.stops ? [t("insSaidStops", { n: q.ins.stops.count })] : []),
+        ...(q?.ins?.outage_drift_m != null ? [t("insSaidDrift", { m: q.ins.outage_drift_m })] : [])];
+      useApp.getState().toast({ kind: "info", text: `${t("insDone")} · ${said.join(" · ")}` });
     } catch (e) {
       useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
     } finally { setBusy(false); }
@@ -140,18 +157,26 @@ export default function InsSection() {
       <p className="hint">{t("insIntro")}</p>
 
       <h3 className="alist-head">{t("insAcc")}</h3>
-      {ACC_KEYS.map((k, i) => field(acc[i], set3(acc, setAcc, i), t(k)))}
+      {(body ? ACC_KEYS : axes === "ned" ? VEL_KEYS : [VEL_KEYS[1], VEL_KEYS[0], "insUp" as TKey]).map((k, i) => field(acc[i], set3(acc, setAcc, i), t(k)))}
       <div className="arow wrap">
         <label className="afield"><span>{t("insAccUnit")}</span>
           <select value={accUnit} onChange={(e) => setAccUnit(e.target.value as "mps2" | "g")}>
             <option value="mps2">m/s²</option><option value="g">g</option>
           </select></label>
         <label className="afield"><span>{t("insAxes")}</span>
-          <select value={axes} onChange={(e) => setAxes(e.target.value as "frd" | "flu")}>
+          <select value={axes} onChange={(e) => setAxes(e.target.value as Axes)}>
             <option value="frd">{t("insAxesFrd")}</option><option value="flu">{t("insAxesFlu")}</option>
+            <option value="ned">{t("frameNed")}</option><option value="enu">{t("frameEnu")}</option>
           </select></label>
       </div>
+      <label className="afield"><span>{t("insAccKind")}</span>
+        <select aria-label={t("insAccKind")} value={accKind} onChange={(e) => setAccKind(e.target.value as AccKind)}>
+          <option value="auto">{t("insKindAuto")}</option>
+          <option value="specific">{t("insKindSpecific")}</option>
+          <option value="kinematic">{t("insKindKinematic")}</option>
+        </select></label>
 
+      {body && <>
       <h3 className="alist-head">{t("frameAttitude")}</h3>
       <div className="seg wide small" role="group" aria-label={t("frameAttitude")}>
         <button className={att === "euler" ? "on" : ""} onClick={() => setAtt("euler")}>{t("attEuler")}</button>
@@ -173,6 +198,7 @@ export default function InsSection() {
             <option value="rad">rad/s</option><option value="deg">°/s</option>
           </select></label>
       </>}
+      </>}
 
       <h3 className="alist-head">{t("insAid")}</h3>
       <label className="afield"><span>{t("insAidWith")}</span>
@@ -184,6 +210,12 @@ export default function InsSection() {
       {aided && LLA_KEYS.map((k, i) => field(gps[i], set3(gps, setGps, i), t(k)))}
       {aid === "gpsvel" && VEL_KEYS.map((k, i) => field(gpsVel[i], set3(gpsVel, setGpsVel, i), t(k)))}
       {aided && <label className="acheck"><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} />{t("insSmooth")}</label>}
+      {aided && <div className="arow wrap">
+        {numField(offFrom, setOffFrom, t("insOffFrom"))}
+        {numField(offTo, setOffTo, t("insOffTo"))}
+      </div>}
+      {aided && (offFrom || offTo) && <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insOffHint")}</p>}
+      {!aided && <label className="acheck"><input type="checkbox" className="ins-zupt" checked={zupt} onChange={(e) => setZupt(e.target.checked)} />{t("insZupt")}</label>}
       <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t(aided ? "insAidHint" : "insDriftHint")}</p>
 
       <h3 className="alist-head">{t("insInit")}</h3>
@@ -199,7 +231,7 @@ export default function InsSection() {
       </>}
       {aided && <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insStartGps")}</p>}
       {aid !== "gpsvel" && VEL_KEYS.map((k, i) => numField(v0[i], (v) => setV0(v0.map((x, j) => (j === i ? v : x))), `${t("insV0")} ${t(k)} (m/s)`))}
-      {att === "gyro" && <>
+      {body && att === "gyro" && <>
         {numField(roll0, setRoll0, `${t("insRoll0")} (°)`, t("insLevelled"))}
         {numField(pitch0, setPitch0, `${t("insPitch0")} (°)`, t("insLevelled"))}
         {numField(yaw0, setYaw0, `${t("insYaw0")} (°)`, aided ? t("insYawAuto") : "0")}

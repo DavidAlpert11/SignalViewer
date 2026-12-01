@@ -47,3 +47,29 @@ def test_imu_track_on_a_new_map(pg):
     names = pg.evaluate("window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)")
     for n in ("ins_pos_ned.N", "ins_pos_ned.E", "ins_pos_ned.D", "ins_vel_body.X", "ins_pos_lla.lat", "ins_pos_lla.alt"):
         assert n in names
+
+
+def test_simulation_acceleration_with_stops(pg):
+    """A simulation's own acceleration in NED (no gravity, no attitude): found as such, the stops held at zero."""
+    hz = 50
+    one = np.r_[np.zeros(3 * hz), np.full(5 * hz, 2.0), np.zeros(4 * hz), np.full(5 * hz, -2.0)]
+    an = np.r_[np.tile(one, 2), np.zeros(3 * hz)] + 0.05
+    t = np.arange(len(an)) / hz
+    np.savetxt(os.path.join(pg.env["data"], "sim.csv"), np.column_stack([t, an, 0 * t, 0 * t]), delimiter=",",
+               comments="", fmt="%.9g", header="time,acc_n,acc_e,acc_d")
+    open_files(pg, "sim.csv")
+    pg.click("[aria-label='Create signals']")
+    pg.locator(".analysis select.kind-select").select_option("ins")
+    sec = pg.locator(".ins-section")
+    sec.wait_for()
+    sec.locator(".afield:has-text('Axes') select").select_option("ned")
+    assert sec.locator("text=Roll / pitch / yaw").count() == 0                   # no attitude for NED
+    for i, name in enumerate(("acc_n", "acc_e", "acc_d")):
+        sec.locator(".picker-btn").nth(i).click()
+        pg.click(f".picker-list [role=option]:has-text('{name}')")
+    sec.locator("input.ins-zupt").check()
+    sec.locator("button.ins-create").click()
+    pg.wait_for_selector(".toast:has-text('IMU track made')")
+    text = pg.inner_text(".toast:has-text('IMU track made')")
+    assert "acceleration without gravity" in text and "3 stops" in text
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'derived' && r.signals.some(s => s.name === 'ins_pos_ned.N'))")

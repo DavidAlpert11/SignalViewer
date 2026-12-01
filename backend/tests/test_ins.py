@@ -186,3 +186,94 @@ def test_one_solution_for_every_axis(monkeypatch):
     for out, frame in (("pos", "ned"), ("vel", "enu")):
         track(s, {"att": "euler", "out": out, "frame": frame, "v0": [1, 0, 0]})
     assert len(calls) == 1
+
+
+# ------------------------------------------------------------------ simulation data, stops, a GPS outage
+def stop_and_go(hz=100.0, bias=(0.05, -0.04, 0.0), noise=0.02, seed=2):
+    """Drive north 0 -> 10 m/s -> 0 three times, standing 3 s between (a kinematic NED acceleration)."""
+    rng = np.random.default_rng(seed)
+    one = np.r_[np.zeros(int(3 * hz)), np.full(int(5 * hz), 2.0), np.zeros(int(4 * hz)), np.full(int(5 * hz), -2.0)]
+    an = np.r_[np.tile(one, 3), np.zeros(int(3 * hz))]
+    t = np.arange(len(an)) / hz
+    vt = np.r_[0, np.cumsum(0.5 * (an[1:] + an[:-1]) / hz)]
+    pt = np.r_[0, np.cumsum(0.5 * (vt[1:] + vt[:-1]) / hz)]
+    meas = np.vstack([an, 0 * t, 0 * t]) + np.array(bias)[:, None] + rng.normal(0, noise, (3, len(t)))
+    return t, meas, vt, pt
+
+
+def test_simulation_acceleration_in_ned_needs_no_attitude():
+    t, p, v, fb, yaw, _ = circle()
+    a = np.vstack([-40 * (2 * np.pi / 30) ** 2 * np.sin(yaw), 40 * (2 * np.pi / 30) ** 2 * np.cos(yaw), 0 * t])
+    s = sigs(t, list(a))
+    got = track(s, {"att": "none", "acc_frame": "ned", "acc_kind": "kinematic", "out": "pos", "frame": "ned",
+                    "v0": list(v[:, 0])})
+    assert np.max(np.abs(np.vstack([g[1] for g in got]) - p)) < 0.5
+    # ENU in, the same track
+    got = track(sigs(t, [a[1], a[0], -a[2]]), {"att": "none", "acc_frame": "enu", "acc_kind": "kinematic",
+                                               "out": "pos", "frame": "ned", "v0": list(v[:, 0])})
+    assert np.max(np.abs(np.vstack([g[1] for g in got]) - p)) < 0.5
+    # body accelerations of a simulation (no gravity) with its attitude
+    an = a
+    c, s_ = np.cos(yaw), np.sin(yaw)
+    fbk = np.vstack([c * an[0] + s_ * an[1], -s_ * an[0] + c * an[1], an[2]])
+    got = track(sigs(t, [*fbk, 0 * t, 0 * t, np.degrees(yaw)]), {"att": "euler", "acc_kind": "kinematic",
+                                                                "out": "pos", "frame": "ned", "v0": list(v[:, 0])})
+    assert np.max(np.abs(np.vstack([g[1] for g in got]) - p)) < 0.5
+    with pytest.raises(OpError, match="need no attitude|need the attitude"):
+        compute("ins", sigs(t, [*a, 0 * t, 0 * t, 0 * t]), {"att": "euler", "acc_frame": "ned", "out": "pos", "frame": "ned", "axis": 0})
+
+
+def test_stops_hold_the_velocity_at_zero():
+    t, meas, vt, pt = stop_and_go()
+    s = sigs(t, list(meas))
+    base = {"att": "none", "acc_frame": "ned", "acc_kind": "kinematic", "out": "pos", "frame": "ned", "axis": 0}
+    plain = compute("ins", s, base)[1]
+    rep: dict = {}
+    held = compute("ins", s, {**base, "zupt": True}, report=rep)[1]
+    assert abs(plain[-1] - pt[-1]) > 20                                        # a 0.05 m/s^2 bias over 54 s
+    assert abs(held[-1] - pt[-1]) < 2.0
+    assert rep["ins"]["stops"]["count"] == 4                                   # the start, two between, the end
+    # steady motion is not a stop: a noise-free cruise at 10 m/s (flat acceleration, but moving)
+    tc = np.arange(0, 20, 0.01)
+    cruise = sigs(tc, [0 * tc, 0 * tc, 0 * tc])
+    rep2: dict = {}
+    got = compute("ins", cruise, {**base, "zupt": True, "v0": [10, 0, 0]}, report=rep2)[1]
+    assert got[-1] == pytest.approx(10 * tc[-1], rel=1e-6)
+    assert rep2["ins"]["stops"]["count"] == 0 and rep2["ins"]["stops"]["rejected"] >= 1
+
+
+def test_stops_from_an_accelerometer_at_rest():
+    t, meas, vt, pt = stop_and_go(bias=(0.05, 0, 0))
+    f = meas.copy()
+    f[2] -= insmod.G0                                                          # what a level accelerometer reads
+    s = sigs(t, [*f, 0 * t, 0 * t, 0 * t])
+    rep: dict = {}
+    held = compute("ins", s, {"att": "euler", "zupt": True, "out": "pos", "frame": "ned", "axis": 0}, report=rep)[1]
+    assert rep["ins"]["stops"]["count"] == 4
+    assert abs(held[-1] - pt[-1]) < 2.0
+
+
+def test_gps_outage_says_the_drift():
+    t, p, v, fb, yaw, _ = circle(hz=100, dur=120)
+    f = fb + np.array([[0.05], [0.05], [0.0]])
+    zero = np.zeros_like(t)
+    tg, lla, _ = gps_of(t, p, v, noise=0.5)
+    s = sigs(t, [*f, zero, zero, np.degrees(yaw)]) + [(tg, lla[0]), (tg, lla[1]), (tg, lla[2])]
+    rep: dict = {}
+    compute("ins", s, {"att": "euler", "aid": "gps", "gps_off": [60, 90], "smooth": False,
+                       "out": "pos", "frame": "ned", "axis": 0}, report=rep)
+    assert rep["ins"]["gps_off"][2] > 100
+    assert rep["ins"]["outage_drift_m"] > 0.5
+    with pytest.raises(OpError, match="outage must end"):
+        compute("ins", s, {"att": "euler", "aid": "gps", "gps_off": [90, 60], "out": "pos", "frame": "ned", "axis": 0})
+
+
+def test_auto_tells_an_accelerometer_from_a_simulation():
+    t, meas, vt, pt = stop_and_go()
+    rep: dict = {}
+    compute("ins", sigs(t, list(meas)), {"att": "none", "acc_frame": "ned", "acc_kind": "auto", "out": "pos", "frame": "ned", "axis": 0}, report=rep)
+    assert rep["ins"]["acc_kind"] == "kinematic"
+    f = meas.copy()
+    f[2] -= insmod.G0
+    compute("ins", sigs(t, list(f)), {"att": "none", "acc_frame": "ned", "acc_kind": "auto", "out": "pos", "frame": "ned", "axis": 0}, report=rep)
+    assert rep["ins"]["acc_kind"] == "specific"

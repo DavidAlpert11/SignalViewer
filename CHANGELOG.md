@@ -10,6 +10,11 @@
   (heading found from the GPS with gyros). Outputs in NED, ENU, ECEF or LLA (position) and NED, ENU, body or ECEF
   (velocity), and the track put on a map or the 3D view as an object. The signals are found by their names
   (`IMU.AccX`, `GyrX`, `xacc`, the log's attitude and GPS).
+- **IMU → track for simulation data, stops and a GPS outage**: the acceleration may be a simulation's own (without
+  gravity) and already in NED / ENU (no attitude needed) - found by itself (an accelerometer always feels g) and said
+  when the track is made. *Stops* holds the velocity at zero where the vehicle stands still (found by itself; steady
+  motion is not taken for a stop), which keeps dead reckoning from drifting between stops. *GPS outage from / to*
+  leaves the GPS out of a stretch and says how far the IMU alone drifted.
 
 ## 1.41.0 – 2026-12-01
 

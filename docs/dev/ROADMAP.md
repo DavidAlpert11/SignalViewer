@@ -1614,3 +1614,10 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   `test_ins.py` (8: initial velocity, start time + still bias, gyros + start heading / levelling, GPS-aided accuracy
   and bias, a GPS jump, heading from the GPS, messages, one solve per solver); e2e `test_ins.py`. Not modelled: the
   Earth's rotation, gravity with height, lever arm, misalignment (docs/limitations.md).
+- [x] INS2 (owner, 2026-12-01: "some values come from a simulation, not a flight; keep it simple and fast") -
+  `acc_kind` specific / kinematic / auto (median |a| near g = an accelerometer), `acc_frame` body / NED / ENU with
+  `att` "none" (no attitude sources; R an identity view, no memory); stops (`zupt`: candidates from the gravity-free
+  acceleration over 0.5 s (+ quiet gyros), accepted where the speed integrated since the last stop is small, the
+  drift before a stop removed in a line - O(n) from one cumulative integral: 1.4 M samples 0.7 s); a GPS outage
+  (`gps_off`) with the drift at its end in the report; the toast says what the solver found. UI: two selects, a
+  checkbox, two numbers in the same form. Tests: backend test_ins.py 13, e2e test_ins.py 2.
