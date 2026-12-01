@@ -219,7 +219,7 @@ def _held_base(signals: List[Tuple[np.ndarray, np.ndarray]], states: Optional[Se
                no_overlap: str) -> Tuple[np.ndarray, int, int, int]:
     """AUTO-1, as svcore/formula.evaluate: the output time base of an operation on several sources - the samples of
     the first source that is not a held state (all states: the times any of them changes, few samples), inside the
-    time they share, where a state lasts to the end. Returns (t, base source or -1, i0, i1 into the base)."""
+    time they share, where a state lasts to the end of the sampled sources. Returns (t, base source or -1, i0, i1 into the base)."""
     hold = params.get("hold", True) is not False
     held = [hold and states is not None and k < len(states) and bool(states[k]) for k in range(len(signals))]
     sampled = [k for k in range(len(signals)) if not held[k]]
@@ -231,7 +231,8 @@ def _held_base(signals: List[Tuple[np.ndarray, np.ndarray]], states: Optional[Se
         base = -1
         t_base = np.unique(np.concatenate([_f64(s[0]) for s in signals]))
         t_base = t_base[np.isfinite(t_base)]
-        t1 = float(t_base[-1]) if len(t_base) else -np.inf
+        # states only: no end of the run here - the time they share, as before (two files apart do not overlap)
+        t1 = min(float(s[0][-1]) for s in signals)
     t0 = max(float(s[0][0]) for s in signals)
     if t1 <= t0:
         raise OpError(no_overlap)
