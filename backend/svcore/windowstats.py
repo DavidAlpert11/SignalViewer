@@ -94,5 +94,6 @@ def glance_value(t: np.ndarray, y: np.ndarray, stat: str) -> Optional[Dict[str, 
     if stat == "range":
         return {"value": s["max"] - s["min"], "t": None}
     a = np.asarray(y, dtype=np.float64)
+    a = np.where(np.isfinite(a), a, np.nan)            # AUTO-6: as the value (finite samples) - not an inf's time
     i = int(np.nanargmax(a) if stat == "max" else np.nanargmin(a))
     return {"value": s[stat], "t": float(t[i])}

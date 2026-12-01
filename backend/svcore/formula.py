@@ -348,6 +348,9 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
     if not signals:
         raise FormulaError("Use at least one signal in the formula.")
     tree = parse(expr, len(signals))
+    # AUTO-6: said, not an IndexError / "do not overlap"
+    if any(not len(s[0]) for s in signals):
+        raise FormulaError("A signal in the formula has no samples (in this file or this time range) - choose another.")
     held = [holds is not None and k < len(holds) and bool(holds[k]) for k in range(len(signals))]
     # AUTO-1: the time base is the first signal that is not a state (so {Mode} == 5 and {Roll} > 5 is the same as
     # {Roll} > 5 and {Mode} == 5), and a state does not end the overlap - its last value holds to the end. When
@@ -365,6 +368,9 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
     lo = max(float(s[0][0]) for s in signals)
     hi = min(float(e[-1]) for e in ends)
     if hi <= lo:
+        if any(len(signals[k][0]) < 2 for k in sampled):
+            raise FormulaError("A signal in the formula has a single sample - a formula needs a stretch of time "
+                               "(a value logged once, such as a parameter, can be used as a number instead).")
         raise FormulaError("The signals in the formula do not overlap in time.")
     i0, i1 = np.searchsorted(t0, lo, "left"), np.searchsorted(t0, hi, "right")
     t = t0[i0:i1]

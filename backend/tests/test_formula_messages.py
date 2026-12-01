@@ -34,3 +34,26 @@ def test_the_message_points_into_the_text_as_typed():
     assert "'{ATT.Roll} +'" in syntax_message_for("{ATT.Roll} +")
     assert "character 14" in syntax_message_for("{ATT.Roll} + )")
     assert syntax_message_for("2 ^ {A}") is None
+
+
+def test_an_empty_or_single_sample_signal_is_said():
+    """AUTO-6: an empty signal was an IndexError; a single sample said "do not overlap"."""
+    import numpy as np
+    from svcore.analysis import align_to
+    from svcore.formula import FormulaError, evaluate
+    al = lambda t, ts, ys: align_to(t, ts, ys, "linear")      # noqa: E731
+    t = np.arange(5.0)
+    with pytest.raises(FormulaError, match="no samples"):
+        evaluate("v0 + v1", [(t, t), (np.array([]), np.array([]))], al)
+    with pytest.raises(FormulaError, match="single sample"):
+        evaluate("v0 + v1", [(t, t), (np.array([2.0]), np.array([1.0]))], al)
+    tt, y = evaluate("v0 + v1", [(t, t), (np.array([2.0]), np.array([1.0]))], al, holds=[False, True])   # a state: held
+    assert list(tt) == [2.0, 3.0, 4.0] and list(y) == [3.0, 4.0, 5.0]
+
+
+def test_glance_max_time_is_where_the_finite_max_is():
+    import numpy as np
+    from svcore.windowstats import glance_value
+    t = np.arange(5.0)
+    assert glance_value(t, np.array([1, 3, np.inf, 2, 1.0]), "max") == {"value": 3.0, "t": 1.0}
+    assert glance_value(t, np.array([1, -np.inf, 0, 2, 1.0]), "min") == {"value": 0.0, "t": 2.0}
