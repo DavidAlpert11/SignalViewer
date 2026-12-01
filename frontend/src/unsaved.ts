@@ -7,7 +7,32 @@
      page shows Save / Don't save / Cancel and closes the window itself through /api/window/close. */
 import { useApp } from "./store";
 
-export const isDirty = (s = useApp.getState()) => s.askBeforeClose && s.wsRev !== s.savedRev;
+/** COH-7: unsaved work outside the Recordings workspace (the Sweeps area's study file), registered by its area when it
+ *  loads - the close prompt counts it without pulling the area into the main bundle. */
+export interface OtherWork { dirty: () => boolean; save: () => Promise<boolean>; /** what is unsaved, in a sentence (the close prompt) */ what: () => string }
+const others = new Set<OtherWork>();
+let pushDirty = () => {};
+export function registerWork(w: OtherWork): () => void {
+  others.add(w);
+  pushDirty();
+  return () => { others.delete(w); pushDirty(); };
+}
+/** an area's own unsaved state changed: the window's copy follows */
+export const workChanged = () => pushDirty();
+
+const wsDirty = (s = useApp.getState()) => s.wsRev !== s.savedRev;
+export const isDirty = (s = useApp.getState()) => s.askBeforeClose && (wsDirty(s) || [...others].some((o) => o.dirty()));
+
+/** What the close prompt says is unsaved: the workspace, and each area's own work in its words. */
+export const unsavedParts = () => ({ ws: wsDirty(), others: [...others].filter((o) => o.dirty()).map((o) => o.what()) });
+
+/** Save everything unsaved: the workspace (with `saveWs`, its session file) and each area's own work; false when one
+ *  was not saved (cancelled or failed) - the window stays open. */
+export async function saveAll(saveWs: () => Promise<boolean>): Promise<boolean> {
+  if (wsDirty() && !(await saveWs())) return false;
+  for (const o of others) if (o.dirty() && !(await o.save())) return false;
+  return true;
+}
 
 let allowClose = false;
 /** what the window's close asks for; set by the dialog */
@@ -38,10 +63,11 @@ export function installClosePrompt(): void {
   };
   // the window keeps its own copy, so a close needs no round trip to the page while nothing is unsaved
   let last: boolean | null = null;
-  useApp.subscribe((s) => {
-    const d = isDirty(s);
+  pushDirty = () => {
+    const d = isDirty();
     if (d === last) return;
     last = d;
     fetch("/api/window/dirty", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dirty: d }) }).catch(() => {});
-  });
+  };
+  useApp.subscribe(() => pushDirty());
 }

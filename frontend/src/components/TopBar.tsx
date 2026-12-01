@@ -28,6 +28,7 @@ import { getPref, setPref } from "../prefs";
 // the Sweeps area's open tables and its File ▾ / undo (its own code stays out of the main bundle, loaded with the area)
 const SweepsTables = lazy(() => import("./sweeps/SweepsTables"));
 const SweepsTools = lazy(() => import("./sweeps/SweepsTools"));
+const SweepsWorkName = lazy(() => import("./sweeps/SweepsWorkName"));
 
 
 /** Where a menu opens under its button (left-aligned, or right-aligned in Hebrew). */
@@ -94,6 +95,8 @@ export default function TopBar() {
           one sanctioned second way to every action - centred and wide; no buttons that repeat the rail or File ▾ */}
       <div className="top-center">
         {area === "recordings" && <WorkName />}
+        {/* COH-7: the same place for the Sweeps study file */}
+        {area === "sweeps" && <Suspense fallback={null}><SweepsWorkName /></Suspense>}
         <button className="search-trigger" data-tour="palette" onClick={() => useApp.setState({ paletteOpen: true, paletteMode: "all" })}>
           <Icon.Search width={14} height={14} /> <span>{t("commands")}</span><span className="kbd">Ctrl K</span>
         </button>

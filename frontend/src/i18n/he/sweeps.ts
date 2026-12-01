@@ -820,4 +820,6 @@ export const swHe: typeof swEn = {
   swJournalHide: "להשאיר את השורה מחוץ לדוח",
   swJournalShow: "להחזיר את השורה לדוח",
   swExploreNone: "לא נשאר אף סט: שחררו תנאי, מגבלה או סף.",
+  swStudyUnsaved: "המחקר {name} השתנה מאז שנשמר לאחרונה. הטבלאות שלו נשמרות להפעלה הבאה, קובץ המחקר לא.",
+  swSaveStudyHint: "לחיצה שומרת את המחקר",
 };

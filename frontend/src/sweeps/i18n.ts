@@ -820,6 +820,9 @@ export const swEn = {
   swJournalHide: "Leave this line out of the report",
   swJournalShow: "Put this line back in the report",
   swExploreNone: "Nothing is left: loosen a condition, a limit or a threshold.",
+  // COH-7: the study file's unsaved state in the top row and the close prompt
+  swStudyUnsaved: "The study {name} changed since it was last saved. Its tables are kept for the next start, the study file is not.",
+  swSaveStudyHint: "Click to save the study",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

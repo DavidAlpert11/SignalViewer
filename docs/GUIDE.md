@@ -683,6 +683,8 @@ for the numbers.
 When the window closes and your plots changed since the session was last saved, Signal Viewer asks
 *Save / Don't save / Cancel* (in a browser tab the browser asks in its own words). The work is kept for the
 next start either way (autosave); this is about a session file. Undo back to what was saved counts as saved.
+In Sweeps a study file (`.svstudy.json`: more than one table, a Set up, rounds) is not autosaved - its name and
+the unsaved dot are in the same place in the top row (a click saves it), and closing asks about it too.
 *Settings → Ask before closing with unsaved changes* turns it off.
 
 **The command palette** (Ctrl+K): with nothing typed it lists your last 5 commands, then every command by group,

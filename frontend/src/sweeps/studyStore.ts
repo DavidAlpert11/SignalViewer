@@ -12,7 +12,9 @@ import { newSetupStudy, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
 import { flowAsked } from "./goFlow";
 import { useApp } from "../store";
-import { translate } from "../i18n";
+import { translate, type TFn } from "../i18n";
+import { registerWork, workChanged } from "../unsaved";
+import { STUDY_EXT, fileKind } from "./studyFile";
 import type { DemoProgress, LauncherSubmitResult, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
 
 export type { StudyPanelState };
@@ -309,3 +311,20 @@ export function closePanel(): void {
 
 // W14: what the e2e tests wait on
 (window as unknown as { __svStudy: unknown }).__svStudy = { state: () => get() };
+
+/* COH-7: the study file is the Sweeps area's own unsaved work - the tables are autosaved (state.ts), the study file
+   is not. It counts while it needs a file of its own (opened from one, or more than one table / a Set up): the top
+   row shows its name with the unsaved dot, and closing the window asks, as for the session. */
+export const studyNeedsFile = (s = get()): boolean =>
+  !!s.study && !s.demo && (!!s.path || fileKind(s.study, useSweeps.getState().studies.length) === "svstudy");
+export function studyFileName(s = get()): string {
+  const base = s.path ? s.path.replace(/\\/g, "/").split("/").pop()! : "";
+  return (base.toLowerCase().endsWith(STUDY_EXT) ? base.slice(0, -STUDY_EXT.length) : base) || s.study?.name || "";
+}
+const tr: TFn = (k, v) => translate(useApp.getState().lang, k, v);
+registerWork({
+  dirty: () => studyNeedsFile() && isUnsaved(),
+  what: () => tr("swStudyUnsaved", { name: studyFileName() || tr("wsUntitled") }),
+  save: async () => (await import("../components/sweeps/StudyPanel")).saveStudyDialog(tr),
+});
+useSweeps.subscribe((st, prev) => { if (st.common !== prev.common || st.studies.length !== prev.studies.length) workChanged(); });
