@@ -233,7 +233,7 @@ export const he: typeof en = {
   mxSignal: "אות (לפי שם, בכל קובץ)",
   mxWhere: "רק היכן ש… (רשות)",
   mxAdd: "הוספה",
-  mxOp_max: "מקסימום", mxOp_min: "מינימום", mxOp_mean: "ממוצע", mxOp_rms: "RMS", mxOp_std: "סטיית תקן", mxOp_range: "טווח",
+  mxOp_max: "מקסימום", mxOp_min: "מינימום", mxOp_mean: "ממוצע (משוקלל לפי זמן)", mxOp_rms: "RMS (משוקלל לפי זמן)", mxOp_std: "סטיית תקן (משוקללת לפי זמן)", mxOp_range: "טווח",
   mxOp_first: "ערך ראשון", mxOp_final: "ערך סופי", mxOp_at: "ערך בזמן t", mxOp_argmax: "זמן המקסימום", mxOp_argmin: "זמן המינימום",
   mxOp_overshoot: "חריגה (%)", mxOp_settle: "זמן התייצבות (2%)",
   mxToSweeps: "פתיחה במעטפות ריצה",

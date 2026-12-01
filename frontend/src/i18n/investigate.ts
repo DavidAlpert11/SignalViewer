@@ -233,7 +233,7 @@ export const en = {
   mxSignal: "signal (by name, in every file)",
   mxWhere: "only where… (optional)",
   mxAdd: "Add",
-  mxOp_max: "Max", mxOp_min: "Min", mxOp_mean: "Mean", mxOp_rms: "RMS", mxOp_std: "Std dev", mxOp_range: "Range",
+  mxOp_max: "Max", mxOp_min: "Min", mxOp_mean: "Mean (time-weighted)", mxOp_rms: "RMS (time-weighted)", mxOp_std: "Std dev (time-weighted)", mxOp_range: "Range",
   mxOp_first: "First value", mxOp_final: "Final value", mxOp_at: "Value at t", mxOp_argmax: "Time of max", mxOp_argmin: "Time of min",
   mxOp_overshoot: "Overshoot (%)", mxOp_settle: "Settling time (2 %)",
   mxToSweeps: "Open in Sweeps",
