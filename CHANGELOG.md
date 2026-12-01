@@ -7,7 +7,8 @@
 **Highlights:** `pip install signalviewer` installs everywhere it should. On Python 3.15 and on Windows on ARM the
 install failed on a computer with no C compiler; a library with no ready-made build there is now left out there only,
 and the file that needs it says why. And the app works with the oldest library versions it allows - with an older
-FastAPI already installed, every request used to fail.
+FastAPI already installed, every request used to fail. And installed with pip it opens in its own window on Windows
+and macOS, as the installer does.
 
 - **`pip install signalviewer` works on every Python from 3.9 to 3.15, and on Windows on ARM.** The install
   failed on a computer with no C compiler (most Windows PCs) wherever a library had no ready-made build, because pip
@@ -22,6 +23,10 @@ FastAPI already installed, every request used to fail.
   failed - fixed. Parquet files did not open with pyarrow 12, Word reports needed python-docx 1.1, and mcap before
   1.2.1 / mcap-ros2-support before 0.5.5 installed a stray `tests` package into Python: the lowest versions are now
   pyarrow 13, python-docx 1.1, mcap 1.2.1 and mcap-ros2-support 0.5.5.
+- **`pip install signalviewer` opens the app in its own window on Windows and macOS** (it brings pywebview there), as
+  the installer and the portable packages do; `signalviewer --browser` opens it in the browser, and the app falls
+  back to the browser by itself when the window cannot open (no WebView2 on Windows). On Linux the window stays
+  `pip install "signalviewer[desktop]"` (it needs GTK or Qt from the system).
 
 ## 1.40.0 – 2026-11-30
 

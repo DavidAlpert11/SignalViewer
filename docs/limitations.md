@@ -15,7 +15,7 @@
   left out (h5py, lz4, zstandard have no ready-made builds for it yet), on Windows on ARM Parquet (pyarrow) - such a
   file says so. 32-bit Python on Windows is not supported (numpy, pandas, scipy have no 32-bit builds): use a release
   package or the 64-bit Python. Python 3.14 "free-threaded" (3.14t) fails on lz4 / zstandard - use the normal 3.14.
-* Installed with pip it opens in the browser (with `signalviewer-lite`, only the core readers are there until their extras are added - the app says which); `pip install "signalviewer[desktop]"` gives it its own window (on Linux that needs GTK or Qt).
+* Installed with pip it opens in its own window on Windows and macOS (1.40.1; in the browser with `--browser`, or by itself when the window cannot open - no WebView2 on Windows) and in the browser on Linux, where `pip install "signalviewer[desktop]"` gives it its own window (that needs GTK or Qt). With `signalviewer-lite`, only the core readers are there until their extras are added - the app says which - and the window is the `[desktop]` extra.
 * With `signalviewer-lite` the *pump on a test bench* example (Parquet) is offered only once the `[parquet]` extra is installed: its recording is written on first use (1.30.0), which needs it.
 * Heavy computations - an FFT, statistics, a spectrogram, a new signal - run a few at a time (2–4, `SV_HEAVY_JOBS`): with many such plots of long recordings on screen, some are drawn a moment after the others.
 * The interactive HTML report lists the notes under its summary; it does not draw them on its plots (the PDF and Word reports do).

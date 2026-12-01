@@ -21,8 +21,9 @@ telemetry; the map and the 3D terrain work offline too.
 
     ```bash
     pip install signalviewer                 # every reader and report
-    signalviewer                             # the app (in the browser)
-    pip install "signalviewer[desktop]"      # ... or in its own window
+    signalviewer                             # the app, in its own window (Windows, macOS)
+    signalviewer --browser                   # ... or in the browser
+    pip install "signalviewer[desktop]"      # Linux: its own window too (needs GTK or Qt)
     ```
 
     The package name is one word (`signalviewer`). It installs with no C compiler on Python 3.9 to 3.15

@@ -148,3 +148,20 @@ def test_windows_on_arm_says_so(tmp_path, monkeypatch):
     assert "Windows on ARM" not in ex.missing("Reading MATLAB v7.3 files", "hdf5")    # h5py has ARM builds
     lr = Store().open_file(os.path.join(EX, "run_012.csv"))
     assert any(n.startswith("Speed") for n in lr.run.signals)
+
+
+def test_full_package_opens_its_own_window_on_windows_and_macos():
+    """1.40.1: `pip install signalviewer` brings pywebview on Windows and macOS (its own window by default, the
+    browser with --browser); on Linux it stays the [desktop] extra (GTK / Qt). The lite package keeps it an extra."""
+    import importlib.util
+    root = os.path.join(os.path.dirname(__file__), "..", "..")
+    spec = importlib.util.spec_from_file_location("make_pypi", os.path.join(root, "tools", "make_pypi.py"))
+    mp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mp)
+    req, extra = mp.requirements()
+    deps, opt = mp.flavour_metadata("signalviewer", req, extra)
+    web = [d for d in deps if d.startswith("pywebview")]
+    assert web == ["pywebview>=5.0; sys_platform == 'win32' or sys_platform == 'darwin'"]
+    assert opt["desktop"] == ["pywebview>=5.0"]                       # Linux: pip install "signalviewer[desktop]"
+    deps, opt = mp.flavour_metadata("signalviewer-lite", req, extra)
+    assert not any(d.startswith("pywebview") for d in deps) and opt["desktop"] == ["pywebview>=5.0"]

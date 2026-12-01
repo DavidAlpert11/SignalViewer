@@ -107,12 +107,19 @@ def version():
     return re.search(r'__version__\s*=\s*"([^"]+)"', src).group(1)
 
 
+# 1.40.1 (owner, 2026-12-01: "its own window by default, the browser only when asked"): the full package brings
+# pywebview on Windows and macOS (ready-made builds everywhere there; the app falls back to the browser by itself
+# when the window cannot open, e.g. no WebView2). Linux keeps it an extra: it needs GTK / Qt from the system.
+DESKTOP_DEFAULT = "sys_platform == 'win32' or sys_platform == 'darwin'"
+
+
 def flavour_metadata(name, req, extra):
-    """(dependencies, extras) of a flavour. Full: every reader and report is a dependency; only the
-    desktop window (pywebview needs GTK / Qt on Linux) stays an extra. Lite: the core + extras."""
+    """(dependencies, extras) of a flavour. Full: every reader and report is a dependency, and the desktop
+    window on Windows / macOS (DESKTOP_DEFAULT); on Linux the window stays an extra. Lite: the core + extras."""
     extra = dict(extra)
     if name == "signalviewer":
         deps = req + [x for k, xs in extra.items() if k not in ALWAYS_OPTIONAL for x in xs]
+        deps += [f"{x}; {DESKTOP_DEFAULT}" for x in extra.get("desktop", [])]
         opt = {k: extra.get(k, []) for k in ALWAYS_OPTIONAL}
         opt["all"] = sorted({x for xs in opt.values() for x in xs})   # "[all]": everything optional here too
         return deps, opt

@@ -20,7 +20,8 @@ EXTRAS = {
     "excel": ["openpyxl"],                                    # Sweeps tables as .xlsx (export, open)
     "desktop": ["pywebview"],                                 # its own window instead of the browser
 }
-# extras that stay optional in the full package too (heavy, or need system parts)
+# extras that stay optional in the full package too (need system parts): the desktop window is optional on Linux
+# only (GTK / Qt) - on Windows and macOS the full package brings it (tools/make_pypi.py DESKTOP_DEFAULT)
 ALWAYS_OPTIONAL = ("desktop",)
 
 class Gap(NamedTuple):
