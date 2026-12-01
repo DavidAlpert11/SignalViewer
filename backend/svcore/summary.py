@@ -4,7 +4,7 @@ it), plus parameters read from the file's name by a pattern. The Runs matrix sho
 measures to a folder, one file at a time (the memory of one file).
 
 A measure: {"name": "max roll", "signal": "ATT.Roll", "op": "max", "where": "", "t": None}
-ops: max, min, mean, rms, std, range, first, final, at (the value at time t), argmax / argmin (when it peaks),
+ops: max, min, mean, rms, std (mean, rms, std weighted by time on uneven sampling, as the Inspector), range, first, final, at (the value at time t), argmax / argmin (when it peaks),
 overshoot (% above the final value, of the step from the first), settle (s until it stays within 2 % of the
 final value). `where`: a condition (Investigate's language) - only the samples where it holds."""
 import os
@@ -20,10 +20,23 @@ class SummaryError(ValueError):
     pass
 
 
-def take(t: np.ndarray, y: np.ndarray, op: str, at: Optional[float] = None) -> Optional[float]:
-    """One number of a signal; None when there is nothing to take (no samples, all NaN)."""
+TIME_WEIGHTED = ("mean", "rms", "std")
+
+
+def take(t: np.ndarray, y: np.ndarray, op: str, at: Optional[float] = None,
+         mask: Optional[np.ndarray] = None) -> Optional[float]:
+    """One number of a signal; None when there is nothing to take (no samples, all NaN). mask: the samples a
+    `where` keeps. mean / rms / std are TIME statistics, as the Inspector's (AUTO-5, ops.compute_signal_stats): on
+    uneven sampling each sample counts for the time it stands for - weighted on the whole signal, then the mask, so
+    the time between two kept stretches is never given to their edge samples."""
     t = np.asarray(t, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
+    if op in TIME_WEIGHTED:
+        from svcore.ops import compute_signal_stats
+        st = compute_signal_stats(t, y, mask=mask)
+        return float(st[op]) if st else None
+    if mask is not None:
+        t, y = t[mask], y[mask]
     ok = np.isfinite(y)
     t, y = t[ok], y[ok]
     if not len(y):
@@ -32,12 +45,6 @@ def take(t: np.ndarray, y: np.ndarray, op: str, at: Optional[float] = None) -> O
         return float(y.max())
     if op == "min":
         return float(y.min())
-    if op == "mean":
-        return float(y.mean())
-    if op == "rms":
-        return float(np.sqrt(np.mean(y * y)))
-    if op == "std":
-        return float(y.std())
     if op == "range":
         return float(y.max() - y.min())
     if op == "first":
@@ -119,23 +126,24 @@ def measure_run(read: Callable[[str], Optional[Tuple[np.ndarray, np.ndarray]]], 
             out[name] = None
             continue
         sigs = [(np.asarray(g[0], dtype=np.float64), np.asarray(g[1], dtype=np.float64)) for g in gots if g is not None]
+        masks: List[Optional[np.ndarray]] = [None] * len(sigs)
         cond = str(m.get("where") or "").strip()
         if cond:
             iv = where(cond)
             if not iv:
                 out[name] = None
                 continue
-            kept = []
-            for t, y in sigs:
+            masks = []
+            for t, _y in sigs:
                 keep = np.zeros(len(t), bool)
                 for a, b in iv:
                     keep |= (t >= a) & (t <= b)
-                kept.append((t[keep], y[keep]))
-            sigs = kept
+                masks.append(keep)
         if py:
             if pyop is None:
                 raise SummaryError(f"{name}: a Python measure needs the operations folder (the app, or the command line).")
-            v = pyop(py, sigs, dict(m.get("params") or {}), str(m.get("op") or "value"), m.get("t"))
+            kept = [(t, y) if k is None else (t[k], y[k]) for (t, y), k in zip(sigs, masks)]
+            v = pyop(py, kept, dict(m.get("params") or {}), str(m.get("op") or "value"), m.get("t"))
             if isinstance(v, dict):                  # several results: a column each ("<name> · <key>" when named)
                 for k, x in v.items():
                     out[f"{m['name']} · {k}" if m.get("name") else str(k)] = x
@@ -143,7 +151,7 @@ def measure_run(read: Callable[[str], Optional[Tuple[np.ndarray, np.ndarray]]], 
                 out[name] = v
             continue
         t, y = sigs[0]
-        out[name] = take(t, y, str(m.get("op") or "max"), m.get("t"))
+        out[name] = take(t, y, str(m.get("op") or "max"), m.get("t"), masks[0])
     return out
 
 

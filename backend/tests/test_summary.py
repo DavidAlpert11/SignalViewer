@@ -140,3 +140,24 @@ def test_a_folder_with_a_checks_file_gets_a_verdict_column_per_requirement():
     assert len(met) == 24 and set(met) == {0.0, 1.0} and 0 < met.count(0.0) < 24
     for r in res["rows"]:                                    # every requirement met <=> the run is met
         assert r[k] == float(all(r[cols.index(c)] == 1.0 for c in reqs))
+
+
+def test_mean_rms_std_are_time_statistics_as_the_inspector():
+    """AUTO-5: 10 for 1 s (1000 samples) then 0 for 99 s (99 samples) - the mean is 0.1, not 9.1."""
+    from svcore.ops import compute_signal_stats
+    from svcore.summary import measure_run, take
+    t = np.r_[np.arange(0, 1, 0.001), np.arange(1, 100, 1.0)]
+    y = np.r_[np.full(1000, 10.0), np.zeros(99)]
+    st = compute_signal_stats(t, y)
+    for op in ("mean", "rms", "std"):
+        assert take(t, y, op) == pytest.approx(st[op])
+    assert take(t, y, "mean") == pytest.approx(0.101, abs=0.001)
+    even = np.arange(0, 10, 0.1)
+    assert take(even, np.sin(even), "mean") == pytest.approx(np.sin(even).mean())       # even sampling: as before
+    # where: weights from the whole signal, then the stretches - the 1-99 s part at 1 Hz keeps its own weights
+    got = measure_run(lambda n: (t, y), [{"name": "m", "signal": "x", "op": "mean", "where": "w"}],
+                      where=lambda _w: [(0.5, 0.999), (50.0, 99.0)])
+    keep = ((t >= 0.5) & (t <= 0.999)) | ((t >= 50) & (t <= 99))
+    assert got["m"] == pytest.approx(compute_signal_stats(t, y, mask=keep)["mean"])
+    assert got["m"] < 1.0
+    assert take(t, np.full(len(t), np.nan), "mean") is None
