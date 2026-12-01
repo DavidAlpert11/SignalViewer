@@ -15,7 +15,6 @@ import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { notifyError } from "../../sweeps/notify";
 import { confirmAsk } from "../Overlays";
 import { MergeBox, exportTable } from "./RawStep";
-import { fromFolder } from "../../folderSummary";
 
 /** the open table read from this file (a tab's own file, or one of its tables'), or -1 */
 const openIndex = (studies: Study[], file: string) =>
@@ -216,12 +215,11 @@ function AddTable({ first }: { first: boolean }) {
     (first ? st.open(p).then(() => showData(useSweeps.getState().active)) : st.addTable(p)).catch(notifyError);
   };
   // M1: a table from the open recordings - defined in the Runs matrix (measures, parameters from the names);
-  // FL1: or from a folder of recordings, read one at a time (its measures.json, else defined on its first file)
+  // (a folder of recordings, FL1, is File ▾ / Ctrl+K only - COH-4: one place, the area's file actions)
   const hasRuns = useApp((s) => s.runs.length > 0);
   const fromRecordings = () => useApp.setState({ area: "recordings", matrixOpen: true, panel: "investigate", matrixFolder: null });
   return <>
     <button className="btn ghost sm sw-nav-add" onClick={() => { void add(); }}><Icon.Plus width={14} height={14} /> {t("swAddTable")}</button>
-    <button className="btn ghost sm sw-nav-folder" onClick={() => { void fromFolder(); }} title={t("swFromFolderHint")}>{t("swFromFolder")}</button>
     {hasRuns && <button className="btn ghost sm sw-nav-recordings" onClick={fromRecordings} title={t("swFromRecordingsHint")}>{t("swFromRecordings")}</button>}
   </>;
 }

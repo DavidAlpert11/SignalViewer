@@ -576,7 +576,7 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 
 ### A folder of recordings
 
-- **Sweeps ▸ Data ▸ *From a folder of recordings…*** (also *File ▾* in Sweeps, Ctrl+K and *Investigate ▸ Runs matrix ▸ Summarize a folder*): one row per recording of a folder - the same measures in each (max / min / mean / rms / final… of a signal, optionally only *where* a condition holds) and parameters from the file name (`{vehicle}_{date}`); read one file at a time (memory: one file's), any format, sub-folders not included
+- **Sweeps ▸ *File ▾* ▸ *From a folder of recordings…*** (also Ctrl+K and *Investigate ▸ Runs matrix ▸ Summarize a folder*): one row per recording of a folder - the same measures in each (max / min / mean / rms / final… of a signal, optionally only *where* a condition holds) and parameters from the file name (`{vehicle}_{date}`); read one file at a time (memory: one file's), any format, sub-folders not included
 - A `checks.json` beside the recordings (1.38, CC13) judges each run as *Checks* does: a column per requirement (`req: <name>`, 1 met / 0 not / empty: not judged) and `requirements met` - in Sweeps and in `signalviewer-cli summarize`
 - A `measures.json` beside the recordings (the Runs matrix's *Save measures*: `{"measures": [...], "pattern": "..."}`) is used at once; without one, the folder's first recording opens with the Runs matrix to define the measures on it, and its *Summarize a folder* remembers the folder. The same file runs from the command line: `signalviewer-cli summarize <folder> --measures measures.json`
 - The table opens in Sweeps with a *recording* column: tick rows and *Open in Recordings* opens them together (Compare-ready); a set's detail opens its runs' recordings
@@ -681,7 +681,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 ### A Sweeps table from recordings
 
-- The **Runs matrix** (Investigate › *Runs matrix*; Sweeps › Data › *From the open recordings…*; a folder: *From a folder of recordings…*): a row per open run with
+- The **Runs matrix** (Investigate › *Runs matrix*; Sweeps › Data › *From the open recordings…*; a folder: Sweeps ▸ *File ▾* ▸ *From a folder of recordings…*): a row per open run with
   its **measures** - a signal by name and max / min / mean / RMS / std / range / first / final / the value at a time /
   time of max or min / overshoot / settling time, optionally only where a condition holds - the values shown at
   once for every open run (define them on one run, see them right), **parameters from the file names**

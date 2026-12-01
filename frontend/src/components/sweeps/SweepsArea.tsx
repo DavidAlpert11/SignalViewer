@@ -315,7 +315,7 @@ function SweepsWelcome() {
             </div>
           </div>
           <div className="sw-way" data-start="folder">
-            <button className="btn primary sw-start" disabled={busy} onClick={() => { void fromFolder(); }}>{t("swStartFolder")}</button>
+            <button className="btn primary sw-start" disabled={busy} onClick={() => { void fromFolder(); }} title={t("swFromFolderHint")}>{t("swStartFolder")}</button>
             <p className="hint">{t("swStartFolderHint")}</p>
             <div className="sw-welcome-actions">
               {folderEx && <button className="btn outline sm sw-try-folder" onClick={() => openExample(folderEx)}>{t("swTryFolder")}</button>}
