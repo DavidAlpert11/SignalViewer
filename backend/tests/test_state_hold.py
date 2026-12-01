@@ -109,6 +109,17 @@ def test_a_state_is_never_the_time_base_nor_ends_the_result():
     assert np.array_equal(t1, t2) and np.allclose(y1, y2, equal_nan=True)
     assert t1[-1] == pytest.approx(fast[0][-1])                       # not cut at the last change (30 s)
     assert np.allclose(y1[t1 > 30], np.sin(t1[t1 > 30]))
+    for op in ("add", "max"):                                          # AUTO-1b: the operations too
+        t, y = compute(op, [fast, mode], {}, [False, True])
+        t2, y2 = compute(op, [mode, fast], {}, [True, False])
+        assert t[-1] == pytest.approx(fast[0][-1]) and np.array_equal(t, t2) and np.allclose(y, y2)
+        assert np.allclose(y[t > 30], (np.sin(t) + 3.0 if op == "add" else np.maximum(np.sin(t), 3.0))[t > 30])
+    t, y = compute("sub", [mode, fast], {}, [True, False])
+    assert t[-1] == pytest.approx(fast[0][-1]) and np.allclose(y, _held(t, mode) - np.sin(t))
+
+
+def _held(t, sig):
+    return hold_to(t, sig[0], sig[1])
 
 
 def test_states_only_see_every_change_and_last_to_the_end():
@@ -136,7 +147,9 @@ def test_copter_last_mode_and_operand_order():
     a = s.evaluate_condition("{ATT.Roll [deg]} > 5 and {MODE.Mode} == 6")[r.id]
     b = s.evaluate_condition("{MODE.Mode} == 6 and {ATT.Roll [deg]} > 5")[r.id]
     assert a["count"] == b["count"] == 3 and a["total"] == pytest.approx(b["total"])
-    lr = s.runs[r.id].run
-    src = dataclasses.replace(s._source(), end=lambda rid: float(lr.end_time) + float(lr.time_offset or 0))
-    (a, b), = inv.evaluate_condition(src, "{MODE.Mode} == 9")[r.id]["intervals"]    # LAND: to the end of the log
+    (a, b), = s.evaluate_condition("{MODE.Mode} == 9")[r.id]["intervals"]           # LAND: to the end of the log
     assert a == pytest.approx(218.412, abs=0.01) and b == pytest.approx(246.372, abs=0.01)
+    lr = s.runs[r.id].run
+    src = dataclasses.replace(s._source(), end=lambda rid: None)                       # end unknown: as before
+    assert inv.evaluate_condition(src, "{MODE.Mode} == 9")[r.id]["intervals"][0][1] == pytest.approx(218.412, abs=0.01)
+    assert lr.end_time is not None

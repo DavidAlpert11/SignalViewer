@@ -375,8 +375,11 @@ class Store:
         def signals(rid: str):
             lr = self.runs.get(rid)
             return None if lr is None else {n: sg.labels for n, sg in lr.run.signals.items()}
+        def end(rid: str):                    # AUTO-1: where a file ends as shown (as routes/data._stretches)
+            lr = self.runs.get(rid)
+            return None if lr is None or lr.run.end_time is None else float(lr.run.end_time) + float(lr.run.time_offset or 0)
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
-                          runs=list(self.order), derived_run=DERIVED_ID)
+                          runs=list(self.order), derived_run=DERIVED_ID, end=end)
 
     def evaluate_condition(self, text: str, exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
                            run_ids: Optional[List[str]] = None) -> Dict[str, dict]:

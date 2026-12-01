@@ -215,6 +215,30 @@ def _aligner(params: Dict, states: Optional[Sequence[bool]], rep: Optional[Dict]
     return align
 
 
+def _held_base(signals: List[Tuple[np.ndarray, np.ndarray]], states: Optional[Sequence[bool]], params: Dict,
+               no_overlap: str) -> Tuple[np.ndarray, int, int, int]:
+    """AUTO-1, as svcore/formula.evaluate: the output time base of an operation on several sources - the samples of
+    the first source that is not a held state (all states: the times any of them changes, few samples), inside the
+    time they share, where a state lasts to the end. Returns (t, base source or -1, i0, i1 into the base)."""
+    hold = params.get("hold", True) is not False
+    held = [hold and states is not None and k < len(states) and bool(states[k]) for k in range(len(signals))]
+    sampled = [k for k in range(len(signals)) if not held[k]]
+    if sampled:
+        base = sampled[0]
+        t_base = _f64(signals[base][0])
+        t1 = min(float(signals[k][0][-1]) for k in sampled)
+    else:
+        base = -1
+        t_base = np.unique(np.concatenate([_f64(s[0]) for s in signals]))
+        t_base = t_base[np.isfinite(t_base)]
+        t1 = float(t_base[-1]) if len(t_base) else -np.inf
+    t0 = max(float(s[0][0]) for s in signals)
+    if t1 <= t0:
+        raise OpError(no_overlap)
+    i0, i1 = int(np.searchsorted(t_base, t0, "left")), int(np.searchsorted(t_base, t1, "right"))
+    return t_base[i0:i1], base, i0, i1
+
+
 def nan_policy(params: Optional[Dict]) -> str:
     """C3: the missing-data policy of an operation; an unknown value is an error, not a guess."""
     v = (params or {}).get("nan", "propagate")
@@ -357,13 +381,9 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
         period = wrap_period(params.get("wrap")) if op == "sub" else None
         if period:                                    # L9: angles - B read between its samples the short way round
             yb = _unwrap(_f64(yb), period)
-        t0, t1 = max(ta[0], tb[0]), min(ta[-1], tb[-1])
-        if t1 <= t0:
-            raise OpError("The two signals do not overlap in time.")
-        i0, i1 = np.searchsorted(ta, t0, "left"), np.searchsorted(ta, t1, "right")
-        t = ta[i0:i1]
-        a = ya[i0:i1]
-        b = align(t, tb, yb, 1)
+        t, base, i0, i1 = _held_base([(ta, ya), (tb, yb)], states, params, "The two signals do not overlap in time.")
+        a = ya[i0:i1] if base == 0 else align(t, ta, ya, 0)
+        b = _f64(yb)[i0:i1] if base == 1 else align(t, tb, yb, 1)
         with np.errstate(divide="ignore", invalid="ignore"):
             r = {"add": lambda: a + b, "sub": lambda: a - b, "mul": lambda: a * b,
                  "div": lambda: np.where(b != 0, a / np.where(b == 0, 1, b), np.nan),
@@ -374,14 +394,8 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
 
     if len(signals) < 2:
         raise OpError("Choose at least two signals.")
-    t_base = _f64(signals[0][0])
-    t0 = max(s[0][0] for s in signals)
-    t1 = min(s[0][-1] for s in signals)
-    if t1 <= t0:
-        raise OpError("The signals do not overlap in time.")
-    i0, i1 = np.searchsorted(t_base, t0, "left"), np.searchsorted(t_base, t1, "right")
-    t = t_base[i0:i1]
-    stack = np.vstack([align(t, ts, ys, k) for k, (ts, ys) in enumerate(signals)])
+    t, base, i0, i1 = _held_base(signals, states, params, "The signals do not overlap in time.")
+    stack = np.vstack([_f64(ys)[i0:i1] if k == base else align(t, ts, ys, k) for k, (ts, ys) in enumerate(signals)])
     if policy == "propagate":                         # C3: a missing input makes the sample missing
         with np.errstate(invalid="ignore"):
             r = {"mean": lambda: np.mean(stack, axis=0), "sum": lambda: np.sum(stack, axis=0),
