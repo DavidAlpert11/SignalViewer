@@ -116,6 +116,9 @@ def test_pypi_readme_links_are_absolute():
     assert not re.search(r'(src|href)="(?!https?:|#|mailto:|data:)', out)
     assert not re.search(r"\]\((?!https?:|#|mailto:)", out)
     assert "raw.githubusercontent.com/DavidAlpert11/SignalViewer/v1.2.3/docs/images/" in out
+    # MKT-2: PyPI drops dir="rtl" - the Hebrew section becomes one line of links
+    assert 'dir="rtl"' not in out and "בעברית בקצרה" not in out.split("README.md#")[0]
+    assert "GUIDE.he/" in out and "## Contributing" in out
 
 
 def test_cli_check_reads_each_recordings_own_checks_file(tmp_path, capsys):

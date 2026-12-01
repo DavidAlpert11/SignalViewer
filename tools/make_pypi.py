@@ -93,10 +93,16 @@ REPO = "https://github.com/DavidAlpert11/SignalViewer"
 DOCS = "https://davidalpert11.github.io/SignalViewer/"     # the documentation site (docs/, mkdocs)
 
 
+HE_LINK = ("## בעברית\n\n[המדריך למשתמש בעברית]({docs}GUIDE.he/) · "
+           "[הסקירה בעברית ב-GitHub]({repo}/blob/v{ver}/README.md#בעברית-בקצרה)\n")
+
+
 def pypi_readme(text, ver):
     """F32: the README's pictures and links are relative to the repository, and PyPI shows them
     broken. Point them at the release's tag (the wheel is published from it)."""
     raw = f"https://raw.githubusercontent.com/DavidAlpert11/SignalViewer/v{ver}/"
+    # MKT-2: PyPI drops dir="rtl", so the Hebrew section would read left to right there - a link to it instead
+    text = re.sub(r"## בעברית בקצרה\n.*?</div>\n", HE_LINK.format(repo=REPO, docs=DOCS, ver=ver), text, count=1, flags=re.S)
     text = re.sub(r'src="(?!https?:|data:)([^"]+)"', lambda m: f'src="{raw}{m.group(1)}"', text)
     text = re.sub(r'href="(?!https?:|#|mailto:)([^"]+)"', lambda m: f'href="{REPO}/blob/v{ver}/{m.group(1)}"', text)
     return re.sub(r"\]\((?!https?:|#|mailto:)([^)\s]+)\)", lambda m: f"]({REPO}/blob/v{ver}/{m.group(1)})", text)
