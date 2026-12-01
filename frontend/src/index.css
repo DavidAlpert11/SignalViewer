@@ -1033,3 +1033,10 @@ body.resizing { cursor: col-resize; user-select: none; }
 .chip .rm::after, .lrow .rm::after { content: ""; position: absolute; inset: -4px; }
 .tab .x::after { content: ""; position: absolute; inset: -3px; }
 .plot-grip::after { content: ""; position: absolute; inset: -6px -6px; }
+
+/* UX-2: a field no rule styles took the browser's own look - light grey boxes in the dark theme (Settings' search and
+   New lines, the run picker above the plots). A base in the theme's colours; :where() keeps it at zero specificity,
+   so every field that has its own rule keeps it. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea) {
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-s);
+}
