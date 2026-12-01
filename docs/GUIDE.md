@@ -98,7 +98,7 @@ are told apart by them.
   does not explain it alone. On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
   Try it all on the example *find out what went wrong*: [the tutorial](investigate-tutorial.md).
-- **Runs × conditions** (button under the conditions): every open run against every condition, with
+- **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole Monte-Carlo set.
 - **The run at a glance**: the strip above the plots - flags (a frozen or saturated signal, a gap, a
@@ -448,7 +448,7 @@ shown change together – on the axis, in the list, in the legend – and it can
   MATLAB file's scalars, texts and struct fields, signals that hold one value the whole run, numbers in the
   file name; each says where it came from. **Compare with** another open file shows only what differs
   (a parameter changed during the run counts by its value at the start and at the end). *Compare runs ›
-  Runs × conditions* shows the same settings when they differ between the runs.
+  Runs matrix* shows the same settings when they differ between the runs.
 - **The file** – the structure of any recording: a log's message types, a ROS bag's topics, a MATLAB
   file's structs, a table's column groups - each with its rate, samples, units and gaps, the time base and
   the values at the cursor; a live file as it grows. Click a column to plot it. Under it, folded:

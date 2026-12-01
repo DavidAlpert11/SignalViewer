@@ -419,7 +419,7 @@ export const swEn = {
   swTickRow: "Tick {name}",
   swBestSets: "The best parameter sets",
   swBudget: "Sets to suggest",
-  swCannotSaveRows: "This table came from Runs × conditions, not a file: save it there as CSV first.",
+  swCannotSaveRows: "This table came from the Runs matrix, not a file: save it there as CSV first.",
   swCenterLines: "Lines",
   swCenterMap: "Map",
   swCenterNext: "Next runs",

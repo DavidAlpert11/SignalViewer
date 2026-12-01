@@ -1,4 +1,4 @@
-"""Investigation step 5: runs x conditions - parameters that tell runs apart, counts per condition,
+"""Investigation step 5: the Runs matrix - parameters that tell runs apart, counts per condition,
 the odd one marked, a click opens that run's stretch, two columns against each other.
 
     python -m pytest tests/e2e/test_runs_matrix.py -q

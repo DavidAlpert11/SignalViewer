@@ -419,7 +419,7 @@ export const swHe: typeof swEn = {
   swTickRow: "סימון {name}",
   swBestSets: "סטי הפרמטרים הטובים ביותר",
   swBudget: "כמה סטים להציע",
-  swCannotSaveRows: "הטבלה הגיעה מריצות × תנאים ולא מקובץ: שמרו אותה קודם כ-CSV.",
+  swCannotSaveRows: "הטבלה הגיעה ממטריצת הריצות ולא מקובץ: שמרו אותה קודם כ-CSV.",
   swCenterLines: "קווים",
   swCenterMap: "מפה",
   swCenterNext: "הריצות הבאות",
