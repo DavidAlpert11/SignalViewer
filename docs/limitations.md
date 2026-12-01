@@ -1,5 +1,9 @@
 # Known limitations
 
+* *IMU → track* (1.42) is for short, low-grade recordings: it does not model the Earth's rotation, gravity changing
+  with height, the lever arm between the IMU and the GPS antenna, or a misaligned IMU; the attitude is taken as given
+  (or integrated from the gyros without correction). Without a GPS an accelerometer error grows with the square of
+  time (0.01 g is ~50 m after 30 s); with gyros alone the heading drifts too.
 * Interactive HTML reports embed signals longer than 150,000 samples as three min/max levels, so very deep zoom inside the report shows less detail than the app.
 * Copying an image to the clipboard depends on the window's clipboard support; Save image always works.
 * A derived signal whose source file was closed stays in the list, marked, until you remove it.

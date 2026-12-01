@@ -247,3 +247,33 @@ moment within 3 s of a stronger one is dropped; at most 12. The live page's play
 recording takes about the Settings' length (×1 to ×60), at ×1 from 3 s before a moment to 2 s after, and
 stops 4 s on it; the map frames fly to its object (the offline pages: Around it ~400 m; Behind it for a bank, an error, a
 takeoff or a landing) and give the reader's camera back at the end.
+
+## IMU → track { #imu-track }
+
+*Create signals ▸ What to make ▸ IMU → track* turns an IMU into a track on the map: position and velocity from three
+accelerometers and the attitude, alone or corrected by a GPS. The fields are filled from the names of the active
+plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw or quaternion, its GPS); check them.
+
+- **Accelerometers**: what an accelerometer measures (specific force) on the body axes - at rest and level it reads
+  −g on the down axis. Forward-right-down (ArduPilot, PX4) or forward-left-up (ROS); m/s² or g.
+- **Attitude**: the log's roll / pitch / yaw or quaternion (body → NED), or **the gyros**, integrated here.
+- **Aiding**: none (dead reckoning), a GPS position, or a GPS position and velocity. With a GPS, a Kalman filter
+  corrects the track at each GPS sample and estimates the accelerometer bias; *Smooth backwards* (default) uses the
+  whole recording for every moment (a better track; not what the vehicle knew at the time). Between GPS samples, and
+  after the GPS stops, the IMU carries the track. A GPS sample that jumps is left out; the signal's details count them.
+- **Initial conditions** - an integration is only as good as where it starts:
+    - *Start at*: the solution starts here (e.g. on the pad), not at the first sample;
+    - *Still for the first … s*: the vehicle stands still - this gives the accelerometer (and gyro) bias and levels the
+      attitude. Without it, a gyro attitude is levelled from the first samples, which is wrong if the vehicle is
+      already accelerating;
+    - *Starting point*: typed in (latitude, longitude, altitude) or, with a GPS, its first sample. Without one the
+      track is in metres from the start (NED / ENU) and cannot go on a map;
+    - *Starting velocity* north / east / down (default at rest; with a GPS velocity, its first sample);
+    - with gyros: *starting roll / pitch* (default levelled) and *heading* (with a GPS: found from the turns the GPS
+      sees).
+- **Make**: the position in NED, ENU, ECEF or LLA, the velocity in NED, ENU, body or ECEF - each a group of three
+  derived signals (`ins_pos_ned.N/E/D`...) that update with their files and are kept in sessions - and the track as an
+  object on a map or the 3D view (dashed: a navigation solution).
+
+Without aiding, the errors grow fast: an accelerometer bias of 0.01 g is about 50 m after 30 s, and a heading error
+turns the whole track. See also the [limitations](limitations.md).

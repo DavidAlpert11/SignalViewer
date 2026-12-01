@@ -1,0 +1,188 @@
+"""IMU navigation ("ins"): dead reckoning with initial conditions, gyro attitude, GPS-aided filter / smoother."""
+import math
+
+import numpy as np
+import pytest
+
+from svcore import ins as insmod
+from svcore.analysis import OpError, compute, ecef_to_lla, lla_to_ecef, _ecef_to_ned
+
+G = insmod._normal_gravity(32.0)
+REF = (32.0, 34.8, 50.0)
+
+
+def circle(hz=100.0, dur=60.0, r=40.0, period=30.0, speed_up=False):
+    """A car on flat ground going round a circle (NED), heading along the velocity, level."""
+    t = np.arange(0, dur, 1 / hz)
+    w = 2 * math.pi / period
+    th = w * t
+    p = np.vstack([r * np.sin(th), r * (1 - np.cos(th)), np.zeros_like(t)])
+    v = np.vstack([r * w * np.cos(th), r * w * np.sin(th), np.zeros_like(t)])
+    a = np.vstack([-r * w * w * np.sin(th), r * w * w * np.cos(th), np.zeros_like(t)])
+    yaw = th                                                     # heading = direction of travel
+    # specific force in body (FRD): R^T (a - g)
+    c, s = np.cos(yaw), np.sin(yaw)
+    an = a - np.array([[0.0], [0.0], [G]])
+    fb = np.vstack([c * an[0] + s * an[1], -s * an[0] + c * an[1], an[2]])
+    return t, p, v, fb, yaw, w
+
+
+def sigs(t, rows):
+    return [(t, np.asarray(r, dtype=float)) for r in rows]
+
+
+def lla_of(p):
+    ecef = lla_to_ecef(*REF)[:, None] + _ecef_to_ned(REF[0], REF[1]).T @ p
+    return np.vstack(ecef_to_lla(*ecef))
+
+
+def track(signals, params):
+    return [compute("ins", signals, {**params, "axis": k}) for k in range(3)]
+
+
+def test_dead_reckoning_needs_its_initial_velocity():
+    t, p, v, fb, yaw, _ = circle()
+    s = sigs(t, [*fb, np.zeros_like(t), np.zeros_like(t), np.degrees(yaw)])
+    base = {"att": "euler", "ref": "manual", "ref_lat": REF[0], "ref_lon": REF[1], "ref_alt": REF[2]}
+    got = track(s, {**base, "out": "pos", "frame": "ned", "v0": list(v[:, 0])})
+    err = np.max(np.abs(np.vstack([g[1] for g in got]) - p))
+    assert err < 0.5
+    # at rest is the wrong start here: the track runs away
+    wrong = track(s, {**base, "out": "pos", "frame": "ned"})
+    assert np.max(np.abs(np.vstack([g[1] for g in wrong]) - p)) > 50
+    # the velocity in the body frame: forward speed, nothing sideways
+    _, fwd = compute("ins", s, {**base, "out": "vel", "frame": "body", "axis": 0, "v0": list(v[:, 0])})
+    _, side = compute("ins", s, {**base, "out": "vel", "frame": "body", "axis": 1, "v0": list(v[:, 0])})
+    assert np.allclose(fwd, np.hypot(v[0], v[1]), atol=0.05)
+    assert np.max(np.abs(side)) < 0.05
+    # LLA through the manual starting point
+    lat = compute("ins", s, {**base, "out": "pos", "frame": "lla", "axis": 0, "v0": list(v[:, 0])})[1]
+    assert np.allclose(lat, lla_of(p)[0], atol=1e-5)
+
+
+def test_start_time_and_still_bias():
+    t, p, v, fb, yaw, _ = circle()
+    # 10 s parked before the drive (heading 0), with an accelerometer bias
+    pre = np.arange(-10, 0, 0.01)
+    bias = np.array([0.08, -0.05, 0.1])
+    tt = np.concatenate([pre, t])
+    f = np.hstack([np.vstack([np.zeros_like(pre), np.zeros_like(pre), -G * np.ones_like(pre)]), fb]) + bias[:, None]
+    yy = np.concatenate([np.zeros_like(pre), np.degrees(yaw)])
+    zero = np.zeros_like(tt)
+    s = sigs(tt, [*f, zero, zero, yy])
+    # the solution starts parked: the still stretch gives the bias (z also takes the local gravity's difference
+    # from standard g - no starting point here) and the parked stretch stays put
+    got = compute("ins", s, {"att": "euler", "out": "pos", "frame": "ned", "axis": 0, "t_start": -10, "still": 8})
+    rep: dict = {}
+    compute("ins", s, {"att": "euler", "out": "pos", "frame": "ned", "axis": 0, "t_start": -10, "still": 8}, report=rep)
+    assert np.allclose(rep["ins"]["bias"][:2], bias[:2], atol=1e-6)
+    assert rep["ins"]["bias"][2] == pytest.approx(bias[2] + insmod.G0 - G, abs=1e-6)
+    parked = got[0] < 0
+    assert np.max(np.abs(got[1][parked])) < 1e-6
+    # without the still stretch the bias drifts it away
+    raw = compute("ins", s, {"att": "euler", "out": "pos", "frame": "ned", "axis": 0, "t_start": -10})
+    assert abs(raw[1][raw[0] < 0][-1]) > 2.0
+    # t_start crops the output
+    late = compute("ins", s, {"att": "euler", "out": "pos", "frame": "ned", "axis": 0, "t_start": 5})
+    assert late[0][0] >= 5 and late[1][0] == 0
+
+
+MANUAL = {"ref": "manual", "ref_lat": REF[0], "ref_lon": REF[1], "ref_alt": REF[2]}
+
+
+def test_gyros_with_a_start_heading():
+    t, p, v, fb, yaw, w = circle(hz=200)
+    zero = np.zeros_like(t)
+    s = sigs(t, [*fb, zero, zero, np.full_like(t, w)])
+    got = track(s, {**MANUAL, "att": "gyro", "out": "pos", "frame": "ned", "v0": list(v[:, 0]), "yaw0": 0, "roll0": 0, "pitch0": 0})
+    assert np.max(np.abs(np.vstack([g[1] for g in got]) - p)) < 0.5
+    # levelled from the accelerometers while already turning: the sideways pull reads as a roll of ~10 deg -
+    # why the start attitude wants a still stretch (or roll0 / pitch0)
+    rep: dict = {}
+    compute("ins", s, {**MANUAL, "att": "gyro", "out": "pos", "frame": "ned", "axis": 0, "v0": list(v[:, 0]), "yaw0": 0}, report=rep)
+    assert abs(rep["ins"]["roll0"]) > 8
+    # a wrong start heading turns the whole track
+    off = compute("ins", s, {**MANUAL, "att": "gyro", "out": "pos", "frame": "ned", "axis": 1, "v0": list(v[:, 0]), "yaw0": 30})
+    assert np.max(np.abs(off[1] - p[1])) > 10
+
+
+def gps_of(t, p, v, every=20, noise=1.5, seed=3):
+    rng = np.random.default_rng(seed)
+    k = np.arange(0, len(t), every)
+    lla = lla_of(p[:, k] + rng.normal(0, noise, (3, len(k))))
+    return t[k], lla, v[:, k] + rng.normal(0, 0.1, (3, len(k)))
+
+
+def test_gps_aided_beats_both():
+    t, p, v, fb, yaw, _ = circle(hz=100, dur=120)
+    rng = np.random.default_rng(1)
+    bias = np.array([0.15, -0.1, 0.2])
+    f = fb + bias[:, None] + rng.normal(0, 0.05, fb.shape)
+    zero = np.zeros_like(t)
+    tg, lla, vg = gps_of(t, p, v)
+    s = sigs(t, [*f, zero, zero, np.degrees(yaw)]) + [(tg, lla[0]), (tg, lla[1]), (tg, lla[2])]
+    rep: dict = {}
+    got = [compute("ins", s, {"att": "euler", "aid": "gps", "out": "pos", "frame": "lla", "axis": k}, report=rep) for k in range(3)]
+    ecef = lla_to_ecef(*[g[1] for g in got])
+    ned = _ecef_to_ned(REF[0], REF[1]) @ (ecef - lla_to_ecef(*REF)[:, None])
+    i0 = np.searchsorted(t, got[0][0][0])
+    truth = p[:, i0:]
+    shift = lla_of(p[:, :1])        # the solution's origin is the first GPS sample, compare in absolute NED
+    del shift
+    err = np.linalg.norm((ned - truth)[:2], axis=0)
+    assert np.sqrt(np.mean(err ** 2)) < 1.0                         # GPS alone: 1.5 m per axis
+    assert rep["ins"]["mode"] == "gps-smoothed" and rep["ins"]["gps_rejected"] == 0
+    assert np.allclose(rep["ins"]["bias"][:2], bias[:2], atol=0.05)
+    # the IMU-rate track is continuous (no steps at the GPS samples)
+    assert np.max(np.abs(np.diff(ned[0]))) < 0.2
+
+
+def test_gps_jump_is_left_out_and_said():
+    t, p, v, fb, yaw, _ = circle(hz=100, dur=60)
+    zero = np.zeros_like(t)
+    tg, lla, _ = gps_of(t, p, v, noise=0.5)
+    lla = lla.copy()
+    lla[0, 40] += 0.002                                             # ~220 m north for one sample
+    s = sigs(t, [*fb, zero, zero, np.degrees(yaw)]) + [(tg, lla[0]), (tg, lla[1]), (tg, lla[2])]
+    rep: dict = {}
+    compute("ins", s, {"att": "euler", "aid": "gps", "out": "pos", "frame": "ned", "axis": 0}, report=rep)
+    assert rep["ins"]["gps_rejected"] == 1
+
+
+def test_gyros_heading_found_from_the_gps():
+    t, p, v, fb, yaw, w = circle(hz=200, dur=60)
+    zero = np.zeros_like(t)
+    tg, lla, vg = gps_of(t, p, v, every=40, noise=1.0)
+    s = (sigs(t, [*fb, zero, zero, np.full_like(t, w)]) + [(tg, lla[0]), (tg, lla[1]), (tg, lla[2])]
+         + [(tg, vg[0]), (tg, vg[1]), (tg, vg[2])])
+    rep: dict = {}
+    _, vn = compute("ins", s, {"att": "gyro", "aid": "gpsvel", "out": "vel", "frame": "ned", "axis": 0}, report=rep)
+    assert abs(rep["ins"]["yaw0"]) < 3
+    assert np.sqrt(np.mean((vn - np.interp(_, t, v[0])) ** 2)) < 0.3
+
+
+def test_messages_for_wrong_set_ups():
+    t, p, v, fb, yaw, _ = circle(dur=5)
+    zero = np.zeros_like(t)
+    s = sigs(t, [*fb, zero, zero, np.degrees(yaw)])
+    with pytest.raises(OpError, match="no place on Earth"):
+        compute("ins", s, {"att": "euler", "out": "pos", "frame": "lla", "axis": 0})
+    with pytest.raises(OpError, match="needs 9 signals"):
+        compute("ins", s, {"att": "euler", "aid": "gps", "out": "pos", "frame": "ned", "axis": 0})
+    with pytest.raises(OpError, match="starting velocity"):
+        compute("ins", s, {"att": "euler", "out": "pos", "frame": "ned", "axis": 0, "v0": [1, 2]})
+    with pytest.raises(OpError, match="frame"):
+        compute("ins", s, {"att": "euler", "out": "vel", "frame": "lla", "axis": 0})
+
+
+def test_one_solution_for_every_axis(monkeypatch):
+    t, p, v, fb, yaw, _ = circle(dur=5)
+    zero = np.zeros_like(t)
+    s = sigs(t, [*fb, zero, zero, np.degrees(yaw)])
+    calls = []
+    real = insmod._solve
+    monkeypatch.setattr(insmod, "_solve", lambda *a: calls.append(1) or real(*a))
+    insmod._CACHE.clear()
+    for out, frame in (("pos", "ned"), ("vel", "enu")):
+        track(s, {"att": "euler", "out": out, "frame": frame, "v0": [1, 0, 0]})
+    assert len(calls) == 1

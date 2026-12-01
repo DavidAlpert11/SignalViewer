@@ -405,6 +405,7 @@ One kind of recording among the others - with its own ready views, its health ch
 - Suggested from the names (GPS position → NED, a NED velocity → body, an IMU acceleration → NED with the log's attitude)
 - The three axes are created as one group (`ned_Pos_lla.N/E/D`), previewed in the active plot or a plot per axis, and go to the active plot, a new plot each, or none
 - A plain XYZ plot (any three signals, no earth) can be placed on the map
+- *Create signals ▸ IMU → track* (1.42): position and velocity from the accelerometers and the attitude (Euler, quaternion or integrated gyros), dead reckoning or GPS-aided (Kalman filter with accelerometer bias, backward smoothing, GPS jumps left out); initial conditions as fields (start time, still stretch, starting point, velocity, roll / pitch / heading); outputs in NED / ENU / ECEF / LLA / body, and on a map or the 3D view ([details](maps-and-3d.md#imu-track))
 
 ### Python operations
 

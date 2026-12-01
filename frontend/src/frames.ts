@@ -130,3 +130,49 @@ export function suggestFrames(run: RunInfo | undefined): FrameSuggestion[] {
   }
   return out;
 }
+
+/* ------------------------------------------------------------- IMU navigation ("ins", svcore/ins.py) */
+
+/** One axis group of the IMU solver's outputs ("ins_pos_ned.N"...): op "ins", one derived signal per axis. */
+export async function createInsGroup(sources: string[], params: Record<string, unknown>, group: string): Promise<string[]> {
+  return createAxesGroup("ins", sources, params, group, AXES[params.frame as Frame]);
+}
+export const insGroupName = (out: "pos" | "vel", frame: Frame) => `ins_${out}_${frame}`;
+
+/** What a file's names suggest for the IMU solver: the accelerometers (and the gyros of the same IMU), the
+ *  attitude and the GPS (position, and its NED velocity when there is one) - the user only checks. */
+export interface InsSuggestion {
+  acc?: string[]; gyro?: string[]; gyroUnit: "rad" | "deg"; accUnit: "mps2" | "g";
+  att?: FrameSuggestion["att"]; gps?: string[]; gpsVel?: string[];
+}
+const GYRO = [["gyrx", "gyry", "gyrz"], ["xgyro", "ygyro", "zgyro"], ["gyro_x", "gyro_y", "gyro_z"], ["gx", "gy", "gz"]];
+const ACC = [...BODY_ACC, ["ax", "ay", "az"]];
+export function suggestIns(run: RunInfo | undefined): InsSuggestion {
+  const out: InsSuggestion = { gyroUnit: "rad", accUnit: "mps2" };
+  if (!run || run.format === "derived") return out;
+  const names = run.signals.filter((s) => !s.labels).map((s) => s.name);
+  const id = (n: string) => `${run.id}/${n}`;
+  const acc = triples(names, ACC)[0];
+  if (acc) {
+    out.acc = acc.names.map(id);
+    if (/\[g\]/i.test(acc.names[0])) out.accUnit = "g";
+    const gy = triples(names, GYRO);
+    const gyro = gy.find((x) => x.group === acc.group) ?? gy[0];
+    if (gyro) {
+      out.gyro = gyro.names.map(id);
+      if (/\[deg\/s\]|\[°\/s\]|\[dps\]/i.test(gyro.names[0])) out.gyroUnit = "deg";
+    }
+  }
+  const g = guessRoles(run);
+  out.att = g.roll && g.pitch && g.yaw
+    ? { kind: "euler", sigs: [g.roll, g.pitch, g.yaw], unit: angleUnit(g.roll.slice(run.id.length + 1)) }
+    : g.qw && g.qx && g.qy && g.qz ? { kind: "quat", sigs: [g.qw, g.qx, g.qy, g.qz], unit: "rad" } : undefined;
+  if (g.lat && g.lon && g.alt) {
+    out.gps = [g.lat, g.lon, g.alt];
+    const gg = groupOf(g.lat.slice(run.id.length + 1));
+    const vel = triples(names, NED_VEL);
+    const v = vel.find((x) => x.group === gg) ?? vel[0];
+    if (v) out.gpsVel = v.names.map(id);
+  }
+  return out;
+}

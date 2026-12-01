@@ -1598,3 +1598,19 @@ MKT
 - [x] MKT-6 - Open Graph / Twitter tags on the docs site
 - [x] MKT-7 - current test counts on the install page; the Live card names serial, UDP and TCP
 - [x] MKT-8 - the README's Python lines say the example path is a clone's
+
+INS (owner, 2026-12-01: "a solver that turns accelerometers and an IMU into position and velocity in a frame of my
+choice, and adds it to the map as an object" + "it needs initial conditions")
+- [x] INS1 - IMU navigation: op "ins" (`svcore/ins.py`): specific force (FRD / FLU, m/s² / g) + attitude (Euler,
+  quaternion, or gyros integrated from a levelled start, heading typed or found from the GPS), dead reckoning or GPS
+  aided (9-state Kalman filter - position, velocity, accelerometer bias in body axes - stepped once per GPS sample,
+  the motion between samples in closed form from cumulative integrals of a_n and R_nb; RTS smoother; a GPS jump
+  gated out and counted in the report). Initial conditions: `t_start`, `still` (bias + levelling), starting point
+  (`ref` manual / the GPS's first sample), `v0`, `roll0` / `pitch0` / `yaw0`. One derived signal per axis
+  (`out` pos / vel, `frame`, `axis`), the solution cached by the sources' values and the parameters without the axis
+  (one solve for six outputs; 1 h at 400 Hz + 10 Hz GPS ~6 s, ~0.5 s per further axis). UI: Create signals ▸
+  *IMU → track* (`InsSection.tsx`, names suggested by `frames.ts suggestIns`), outputs as groups `ins_pos_<frame>` /
+  `ins_vel_<frame>` and an object (navigation, dashed) on an existing / new map or 3D plot. Tests: backend
+  `test_ins.py` (8: initial velocity, start time + still bias, gyros + start heading / levelling, GPS-aided accuracy
+  and bias, a GPS jump, heading from the GPS, messages, one solve per solver); e2e `test_ins.py`. Not modelled: the
+  Earth's rotation, gravity with height, lever arm, misalignment (docs/limitations.md).

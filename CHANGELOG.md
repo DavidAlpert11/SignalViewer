@@ -2,6 +2,15 @@
 
 ## Next – unreleased
 
+- **IMU → track** (Create signals): position and velocity from three accelerometers and the attitude (logged roll /
+  pitch / yaw, a quaternion, or the gyros integrated here), alone (dead reckoning) or aided by a GPS (position, or
+  position and velocity: a Kalman filter that also finds the accelerometer bias, smoothed backwards over the whole
+  recording; a GPS jump is left out and counted). The initial conditions are fields of their own: start time, a still
+  stretch at the start (bias and levelling), starting point, starting velocity, starting roll / pitch / heading
+  (heading found from the GPS with gyros). Outputs in NED, ENU, ECEF or LLA (position) and NED, ENU, body or ECEF
+  (velocity), and the track put on a map or the 3D view as an object. The signals are found by their names
+  (`IMU.AccX`, `GyrX`, `xacc`, the log's attitude and GPS).
+
 ## 1.41.0 – 2026-12-01
 
 **Highlights:** a review of the whole app before a complete release. Conditions and formulas with a mode no longer

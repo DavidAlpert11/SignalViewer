@@ -15,6 +15,7 @@ import { groupDerived, memberLabel } from "../signalGroups";
 import { rangeKey, type PreviewLine } from "../store";
 import { PREVIEW_DASH } from "./chartUtil";
 import PyOpsSection, { type PyChoice } from "./PyOpsSection";
+import InsSection from "./InsSection";
 import ErrorSegments from "./ErrorSegments";
 import { announceLinked, findDerived, homeRun, linkNewDerived } from "../peers";
 import { canonX, displayX, sharedSignalOptions } from "../xRefs";
@@ -24,9 +25,9 @@ import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 // "Expression in x": the user's own f(x) on one signal or on each of several (x = that signal)
 const X_VARS = [VAR_X, VAR_T, VAR_PI, VAR_E];
 
-type Kind = "one" | "two" | "many" | "fx" | "frame" | "py";   // py: the user's own Python operations (T31)
-const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", py: "kindOne" } as const;
-const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", py: "kindPyDesc" } as const;
+type Kind = "one" | "two" | "many" | "fx" | "frame" | "ins" | "py";   // ins: IMU navigation (svcore/ins.py)   // py: the user's own Python operations (T31)
+const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", ins: "kindIns", py: "kindOne" } as const;
+const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", ins: "kindInsDesc", py: "kindPyDesc" } as const;
 const UNARY: [string, TKey][] = [
   ["derivative", "opDerivative"], ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
   ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
@@ -159,7 +160,7 @@ export default function AnalysisPanel() {
   ];
 
   const switchKind = (k: Kind) => {
-    setKind(k); setOp(k === "one" ? "derivative" : k === "two" ? "sub" : k === "many" ? "mean" : k === "frame" ? "frame" : k === "py" ? "py" : "expr");
+    setKind(k); setOp(k === "one" ? "derivative" : k === "two" ? "sub" : k === "many" ? "mean" : k === "frame" ? "frame" : k === "ins" ? "ins" : k === "py" ? "py" : "expr");
     if (k === "frame" && vec.every((x) => !x)) {
       if (frameSugs.length) applySug(frameSugs[0]);       // what the names suggest (T30); the user confirms
       else {                                               // else the active plot's signals, in order, as a start
@@ -374,10 +375,11 @@ export default function AnalysisPanel() {
           {/* CC6 (owner, 2026-11-26: not overloaded): what to make - one list with a line each (was six tabs) - then its fields */}
           <label className="afield kind-field"><span>{t("createWhat")}</span>
             <select className="kind-select" value={kind} onChange={(e) => switchKind(e.target.value as Kind)} title={t(KIND_DESC[kind])}>
-              {(["one", "two", "many", "fx", "frame", "py"] as Kind[]).map((k) => (
+              {(["one", "two", "many", "fx", "frame", "ins", "py"] as Kind[]).map((k) => (
                 <option key={k} value={k}>{k === "py" ? "Python" : t(KIND_LABEL[k])} – {t(KIND_DESC[k])}</option>))}
             </select></label>
 
+          {kind === "ins" && <InsSection />}
           {kind === "fx" && <FormulaInput value={fx} onChange={setFx} runs={runs} error={fxRes?.error} />}
           {kind === "py" && <>
             <PyOpsSection choice={py} onChange={setPy} />
@@ -385,7 +387,7 @@ export default function AnalysisPanel() {
             {py && py.op.inputs === 2 && <>{sigSelect(a, setA, "A")}{sigSelect(b, setB, "B")}</>}
             {py && py.op.inputs > 2 && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
           </>}
-          {kind !== "fx" && kind !== "frame" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
+          {kind !== "fx" && kind !== "frame" && kind !== "ins" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
             <select value={op} onChange={(e) => setOp(e.target.value)}>
               {kind === "one" && UNARY.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}
               {kind === "two" && BINARY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -527,7 +529,7 @@ export default function AnalysisPanel() {
               </select></label>
           )}
 
-          {!(kind === "one" && (batch || output === "edit")) && (
+          {!(kind === "one" && (batch || output === "edit")) && kind !== "ins" && (
             <label className="afield"><span>{t("resultName")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)}
                 placeholder={kind === "frame" ? frameGroupName(frSrc, frDst, qty) : t("auto")} /></label>
@@ -541,7 +543,7 @@ export default function AnalysisPanel() {
               </select></label>
           )}
           {kind === "two" && (op === "sub" || op === "absdiff") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
-          {!(kind === "one" && output === "edit") && kind !== "frame" && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
+          {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
           {kind === "frame" && (
             <div className="afield"><span>{t("previewWhere")}</span>
               <div className="seg wide small" role="group" aria-label={t("previewWhere")}>
@@ -549,12 +551,12 @@ export default function AnalysisPanel() {
                 <button className={pvWhere === "separate" ? "on" : ""} onClick={() => setPvWhere("separate")}>{t("previewSeparate")}</button>
               </div></div>
           )}
-          <div className="arow" style={{ marginTop: 4 }}>
+          {kind !== "ins" && <div className="arow" style={{ marginTop: 4 }}>
             <button className="btn outline" disabled={!canCreate || busy || (kind === "one" && batch)}
               onClick={showPreview}>{t("previewOp")}</button>
             <button className="btn primary" disabled={!canCreate || busy} onClick={async () => { await create(); clearPreviews(); }}>
               {busy ? t("loading") : kind === "one" && output === "edit" ? t("applyEdit") : kind === "frame" ? t("createThree") : t("createSignal")}</button>
-          </div>
+          </div>}
           {previewOn && <p className="hint" style={{ fontSize: "var(--fs-m)", margin: "6px 0 0" }}>{t(previewNow?.separate ? "previewShownSeparate" : "previewShown")} ·{" "}
             <button className="linklike" onClick={clearPreviews}>{t("clearPreview")}</button></p>}
           {previewNow && !previewNow.separate && previewNow.lines.length > 1 && <PreviewKey lines={previewNow.lines} />}
