@@ -554,14 +554,14 @@ Four steps, left to right:
    want it; the tables merged stay. The tables' column on the left (only in Data; drag its edge to
    widen it) chooses the table the next steps work on, and *Remove from the study* (×, with Undo) takes
    one out (see *Studies* below).
-2. **Columns** – check each column's role: parameter, output, condition (what you don't choose:
+2. **Columns** – check each column's role: parameter, output, scenario (what you don't choose:
    wind, payload), identifier (a run id or a recording), not used. Above the table: undo, redo,
    *Reset to guessed roles*, *Template ▾* (save to a JSON file to share, load - it says what matched)
-   and the study's numbers. In the side panel each condition's values (search, *+N more*, a range),
+   and the study's numbers. In the side panel each scenario's values (search, *+N more*, a range),
    and new columns made from others (the formula completes names and shows the first run's value).
-   *Split results by this* on a condition studies its values apart (below).
+   *Split results by this* on a scenario studies its values apart (below).
 3. **Goal** – one table: *at least* / *at most* on any column (`roll_error_deg` at most 5 - an output
-   in every condition, judged by the worst case) and what to optimize (the least `energy_wh`).
+   in every scenario, judged by the worst case) and what to optimize (the least `energy_wh`).
    Optimize two or more (the least energy *and* the least roll error): choose how they are ranked -
    the weighted score or the Pareto front - and **Show the Pareto front** for the trade-off, the
    balanced set starred.
@@ -582,9 +582,9 @@ Four steps, left to right:
    sample, said under the plot. The count, *Keep*, *Exclude*, a group saved from the brush, *Export
    shown* and the Charts always use every run.
 
-**Split by a condition.** With *Split results by this* on, say, payload, the results show *All
+**Split by a scenario.** With *Split results by this* on, say, payload, the results show *All
 together* or one payload at a time: for one value a set must hold in every combination of the other
-conditions with it (the same goal). *Best set per value* puts them side by side; *A group of each
+scenarios with it (the same goal). *Best set per value* puts them side by side; *A group of each
 value* colours the sets that hold for each. A set added to the re-run list then runs with that
 value only.
 
