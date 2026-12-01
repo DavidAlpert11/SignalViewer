@@ -307,8 +307,14 @@ def cmd_sweep(a) -> int:
                 doc = _json.load(f)
             if "question" in doc:                             # a study saved by the app (.svsweep)
                 q = dict(doc["question"])
-                q["roles"] = {c["name"]: c["role"] for c in doc.get("columns", [])}
-                q["outputAgg"] = {}
+                # AUTO-3: as the app asks it (sweeps/studyState.ts wireQuestion) - a column removed in the
+                # cleaning step is ignored, and every output shows per set as the study chose
+                removed = set(q.get("removed") or [])
+                q["roles"] = {c["name"]: ("ignore" if c["name"] in removed else c["role"]) for c in doc.get("columns", [])}
+                agg = q.get("outputAgg")
+                q["outputAgg"] = agg if isinstance(agg, dict) else (
+                    {c: agg for c in [n for n, r in q["roles"].items() if r == "output"]
+                     + [d.get("name") for d in q.get("derived") or [] if d.get("kind") == "row"]} if isinstance(agg, str) else {})
             else:
                 q = doc
         roles = {c["name"]: c["role"] for c in cols}

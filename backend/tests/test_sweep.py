@@ -736,3 +736,25 @@ def test_the_runs_sample_keeps_every_set():
     prep = sweep.prepare(df, {"roles": {"p": "param", "s": "hold", "out": "output"}})
     r = sweep.run_rows(prep, np.ones(300, bool), max_rows=1000)
     assert r["sampled"] and len(r["index"]) == 1000 and len(np.unique(r["set"])) == 300
+
+
+def test_cli_sweep_asks_a_saved_study_as_the_app_does(tmp_path, capsys):
+    """AUTO-3: a column removed in the cleaning step is ignored (the app's wireQuestion), not a parameter."""
+    import json
+    from signalviewer.cli import main
+    ex = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "sweeps")
+    doc = json.load(open(os.path.join(ex, "drone_tuning.svsweep"), encoding="utf-8"))
+
+    def counts(d):
+        f = tmp_path / "s.svsweep"
+        f.write_text(json.dumps(d), encoding="utf-8")
+        capsys.readouterr()
+        main(["sweep", os.path.join(ex, "drone_tuning.csv"), "--question", str(f), "--json"])
+        return json.loads(capsys.readouterr().out)["counts"]
+
+    removed = json.loads(json.dumps(doc))
+    removed["question"]["removed"] = ["filter_hz"]
+    ignored = json.loads(json.dumps(doc))
+    ignored["columns"] = [{**c, "role": "ignore"} if c["name"] == "filter_hz" else c for c in ignored["columns"]]
+    a, b = counts(removed), counts(ignored)
+    assert a == b and a["sets"] == 15 and counts(doc)["sets"] == 45
