@@ -1040,3 +1040,6 @@ body.resizing { cursor: col-resize; user-select: none; }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea) {
   background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--r-s);
 }
+/* UX-7: below the desktop window's smallest width (a browser tab) the stage bar squeezed "Link time" under its word,
+   which ran over the next button; there the icon stays (with its tooltip), as the other stage buttons do */
+@media (max-width: 1023px) { .stage-bar > .link-x > span { display: none; } }

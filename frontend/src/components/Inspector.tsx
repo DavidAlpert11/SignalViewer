@@ -257,7 +257,7 @@ export default function Inspector() {
   const setT = (k: "t1" | "t2", v: number) => useApp.setState({ cursor: { ...useApp.getState().cursor, [k]: v } });
 
   return (
-    <aside className="inspector" aria-label="Inspector">
+    <aside className="inspector" aria-label={t("inspector")}>
       <div className="section">
         <h3>
           <span className="eyebrow">{t("cursorValues")}</span>
