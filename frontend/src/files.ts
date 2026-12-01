@@ -345,10 +345,9 @@ export async function applyState(state: any, opts: { announce?: boolean } = {}) 
   const st = useApp.getState();
   st.set({ busy: st.busy + 1 });
   try {
-    // T18: what the user set in Settings stays - a session (a colleague's, an old one) does not change it
-    if (state.ui?.theme && !hasSetting("theme")) useApp.setState({ theme: state.ui.theme });
-    if (state.ui?.lang && !hasSetting("lang")) useApp.setState({ lang: state.ui.lang });
-    if ([1, 1.12, 1.25].includes(state.ui?.uiScale) && !hasSetting("uiScale")) useApp.setState({ uiScale: state.ui.uiScale });
+    // T18 / UX-1: theme, language and text size are the user's (Settings, else the computer's) - a session (the
+    // autosave, a colleague's) keeps them in ui.* but never sets them: taking them would also save them as the
+    // user's choice, so the app stopped following the computer's light / dark after one restart
     if (typeof state.ui?.linkRuns === "boolean") useApp.setState({ linkRuns: state.ui.linkRuns });
     // Q87, optional: sessions saved before it have none, and operations stay unlinked
     useApp.setState({ linkEdits: state.ui?.linkEdits === true });

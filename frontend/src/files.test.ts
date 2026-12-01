@@ -44,6 +44,12 @@ describe("applyState", () => {
     expect(useApp.getState().toasts.some((t) => t.kind === "error")).toBe(true);    // "1 file not found" + Locate
     expect(useApp.getState().ws.report).toBeUndefined();               // 26.U4's verdict: optional
   });
+  test("UX-1: a session's theme, language and text size are not taken (the user's / the computer's stay)", async () => {
+    useApp.setState({ theme: "light", lang: "en", uiScale: 1 });
+    await applyState({ ws: initialWorkspace(), runs: [], ui: { theme: "dark", lang: "he", uiScale: 1.25 } }, { announce: false });
+    const s = useApp.getState();
+    expect([s.theme, s.lang, s.uiScale]).toEqual(["light", "en", 1]);
+  });
   test("what is saved is what applyState reads back", async () => {
     useApp.setState({ runs: [restored] });
     const s = currentState();
