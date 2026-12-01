@@ -15,6 +15,9 @@
   when the track is made. *Stops* holds the velocity at zero where the vehicle stands still (found by itself; steady
   motion is not taken for a stop), which keeps dead reckoning from drifting between stops. *GPS outage from / to*
   leaves the GPS out of a stretch and says how far the IMU alone drifted.
+- **IMU → track, 6DOF**: with *Gyros - 6DOF* the gyros give the attitude and the accelerometers the velocity and
+  position, from the initial conditions (attitude, velocity, starting point); the attitude is now an output too
+  (roll / pitch / yaw from the gyros) and turns the object on the map.
 
 ## 1.41.0 – 2026-12-01
 

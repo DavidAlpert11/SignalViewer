@@ -73,3 +73,32 @@ def test_simulation_acceleration_with_stops(pg):
     text = pg.inner_text(".toast:has-text('IMU track made')")
     assert "acceleration without gravity" in text and "3 stops" in text
     pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'derived' && r.signals.some(s => s.name === 'ins_pos_ned.N'))")
+
+
+def test_six_dof_from_gyros_and_accelerometers(pg):
+    """6DOF: a file with gyros, accelerometers and a GPS but no attitude - the gyros are chosen by themselves, the
+    attitude is made from them and turns the object on the map."""
+    t = np.arange(0, 60, 0.01)
+    w = 2 * math.pi / 30
+    r, g = 40.0, 9.7949
+    th = w * t
+    a = np.vstack([-r * w * w * np.sin(th), r * w * w * np.cos(th), -g + 0 * t])
+    c, s = np.cos(th), np.sin(th)
+    f = np.vstack([c * a[0] + s * a[1], -s * a[0] + c * a[1], a[2]])
+    lat = 32.0 + (r * np.sin(th)) / 111_000
+    lon = 34.8 + (r * (1 - np.cos(th))) / (111_000 * math.cos(math.radians(32)))
+    np.savetxt(os.path.join(pg.env["data"], "sixdof.csv"), np.column_stack([t, *f, 0 * t, 0 * t, w + 0 * t, lat, lon, 50 + 0 * t]),
+               delimiter=",", comments="", fmt="%.9g",
+               header="Time,IMU.AccX,IMU.AccY,IMU.AccZ,IMU.GyrX,IMU.GyrY,IMU.GyrZ,GPS.Lat,GPS.Lng,GPS.Alt")
+    open_files(pg, "sixdof.csv")
+    pg.click("[aria-label='Create signals']")
+    pg.locator(".analysis select.kind-select").select_option("ins")
+    sec = pg.locator(".ins-section")
+    sec.wait_for()
+    assert "on" in sec.locator("button:has-text('Gyros - 6DOF')").get_attribute("class")
+    assert sec.locator(".picker-btn").nth(3).inner_text().startswith("IMU.GyrX")
+    sec.locator("input[aria-label='Starting velocity North (m/s)']").fill(f"{r * w:.4f}")
+    sec.locator("input[aria-label='Starting roll (°)']").fill("0")
+    sec.locator("input[aria-label='Starting pitch (°)']").fill("0")
+    sec.locator("button.ins-create").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => (p.objects || []).some(o => o.yaw === 'derived/ins_att.yaw'))")

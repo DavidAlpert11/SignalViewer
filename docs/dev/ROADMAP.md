@@ -1621,3 +1621,8 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   drift before a stop removed in a line - O(n) from one cumulative integral: 1.4 M samples 0.7 s); a GPS outage
   (`gps_off`) with the drift at its end in the report; the toast says what the solver found. UI: two selects, a
   checkbox, two numbers in the same form. Tests: backend test_ins.py 13, e2e test_ins.py 2.
+- [x] INS3 (owner, 2026-12-01: "6DOF needs the gyros, the accelerometers and initial conditions") - att "gyro" was
+  already the strapdown 6DOF solution with its initial conditions (roll0 / pitch0 / yaw0, v0, the starting point);
+  now said so (*Gyros - 6DOF*, a hint) and the attitude is an output: `out` "att" (roll / pitch / yaw in degrees from
+  R), the group `ins_att`, and it orients the map object. Tests: backend test_six_dof_attitude_from_the_gyros, e2e
+  test_six_dof_from_gyros_and_accelerometers.

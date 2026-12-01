@@ -259,7 +259,11 @@ plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw o
   accelerometer (it feels gravity: at rest and level it reads −g on the down axis), the motion's own (a simulation,
   no gravity), or *found by itself* (default: an accelerometer's |a| stays near g) - the message after *Compute*
   says which it took.
-- **Attitude**: the log's roll / pitch / yaw or quaternion (body → NED), or **the gyros**, integrated here.
+- **Attitude**: the log's roll / pitch / yaw or quaternion (body → NED), or **Gyros - 6DOF**: the full 6DOF
+  solution - the gyros are integrated into the attitude and the accelerometers, turned by it, into velocity and
+  position. It needs the three initial conditions below (attitude, velocity, starting point); the attitude it flew
+  on can be made as signals (*Attitude from the gyros*, `ins_att.roll / pitch / yaw`, degrees) and turns the object
+  on the map.
 - **Aiding**: none (dead reckoning), a GPS position, or a GPS position and velocity. With a GPS, a Kalman filter
   corrects the track at each GPS sample and estimates the accelerometer bias; *Smooth backwards* (default) uses the
   whole recording for every moment (a better track; not what the vehicle knew at the time). Between GPS samples, and

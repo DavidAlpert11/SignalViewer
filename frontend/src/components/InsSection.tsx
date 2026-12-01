@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createInsGroup, insGroupName, suggestIns, type Frame } from "../frames";
+import { createInsGroup, INS_ATT_GROUP, insGroupName, suggestIns, type Frame } from "../frames";
 import { actions, activeTab, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
 import { useT, type TKey } from "../i18n";
 import { OBJECT_KINDS } from "./mapIcons";
@@ -69,6 +69,7 @@ export default function InsSection() {
   // outputs
   const [posFrame, setPosFrame] = useState<Frame | "none">("ned");
   const [velFrame, setVelFrame] = useState<Frame | "none">("none");
+  const [attOut, setAttOut] = useState(true);          // 6DOF: the integrated attitude as signals
   const maps = tab.plots.map((p, i) => ({ p, i })).filter(({ p }) => p.mode === "geo" || p.mode === "3d");
   const [onMap, setOnMap] = useState(true);
   const [target, setTarget] = useState<string>(maps[0]?.p.id ?? "new-geo");
@@ -84,7 +85,7 @@ export default function InsSection() {
     && (startAt !== "manual" || aided || (ref.every(num) && Math.abs(Number(ref[0])) <= 90))
     && [roll0, pitch0, yaw0].every((x) => !x || num(x))
     && (!aided || (!offFrom && !offTo) || (num(offFrom) && num(offTo) && Number(offTo) > Number(offFrom)));
-  const wants = posFrame !== "none" || velFrame !== "none" || (onMap && placed);
+  const wants = posFrame !== "none" || velFrame !== "none" || (onMap && placed) || (body && att === "gyro" && attOut);
   const needsPlace = (!placed && (posFrame === "lla" || posFrame === "ecef" || velFrame === "ecef")) || (!body && velFrame === "body");
   const ok = sources.every((x) => !!x) && icOk && wants && !needsPlace;
 
@@ -120,11 +121,17 @@ export default function InsSection() {
         if (posFrame === "lla") lla = ids;
       }
       if (velFrame !== "none") made.push(...await createInsGroup(sources, { ...p, out: "vel", frame: velFrame }, insGroupName("vel", velFrame)));
+      const sixDof = body && att === "gyro";
+      // 6DOF: the attitude from the gyros - asked for, or for the object's orientation on the map
+      const attIds = sixDof && (attOut || (onMap && placed))
+        ? await createInsGroup(sources, { ...p, out: "att", frame: "euler" }, INS_ATT_GROUP) : null;
+      if (attIds && attOut) made.push(...attIds);
       if (onMap && placed) {
         lla ??= await createInsGroup(sources, { ...p, out: "pos", frame: "lla" }, insGroupName("pos", "lla"));
         const o: MapObject = { id: uid("o"), name: t("insObject"), kind, color: nextColor(useApp.getState().ws), cls: "navigation", track: "dash", lat: lla[0], lon: lla[1], alt: lla[2],
           altRef: "msl", angleUnit: "auto", trail: true };
-        if (att !== "gyro" && attSigs[0]) Object.assign(o, att === "quat"
+        if (attIds) Object.assign(o, { roll: attIds[0], pitch: attIds[1], yaw: attIds[2], angleUnit: "deg" });
+        else if (body && att !== "gyro" && attSigs[0]) Object.assign(o, att === "quat"
           ? { qw: attSigs[0], qx: attSigs[1], qy: attSigs[2], qz: attSigs[3] }
           : { roll: attSigs[0], pitch: attSigs[1], yaw: attSigs[2] });
         if (target === "new-geo" || target === "new-3d") actions.addObjectsToNewPlot(target === "new-geo" ? "geo" : "3d", [o]);
@@ -192,6 +199,7 @@ export default function InsSection() {
       </>}
       {att === "quat" && QUAT_KEYS.map((k, i) => field(attSigs[i], set3(attSigs, setAttSigs, i), k))}
       {att === "gyro" && <>
+        <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insSixDofHint")}</p>
         {GYRO_KEYS.map((k, i) => field(gyro[i], set3(gyro, setGyro, i), t(k)))}
         <label className="afield"><span>{t("insGyroUnit")}</span>
           <select value={gyroUnit} onChange={(e) => setGyroUnit(e.target.value as "rad" | "deg")}>
@@ -246,6 +254,7 @@ export default function InsSection() {
         <select value={velFrame} onChange={(e) => setVelFrame(e.target.value as Frame | "none")}>
           {VEL.map((f) => <option key={f} value={f}>{f === "none" ? t("insNone") : t(FRAME_KEYS[f])}</option>)}
         </select></label>
+      {body && att === "gyro" && <label className="acheck"><input type="checkbox" className="ins-att-out" checked={attOut} onChange={(e) => setAttOut(e.target.checked)} />{t("insAttOut")}</label>}
       <label className="acheck"><input type="checkbox" checked={onMap && placed} disabled={!placed} onChange={(e) => setOnMap(e.target.checked)} />{t("insOnMap")}</label>
       {!placed && <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insNoPlace")}</p>}
       {onMap && placed && <div className="arow wrap">

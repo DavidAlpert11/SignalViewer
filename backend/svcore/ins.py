@@ -36,6 +36,10 @@ straight line (an accelerometer bias gives exactly that). All O(n), from one cum
 A GPS outage (params.gps_off [from, to] s): the GPS samples inside are left out, to see how far the IMU alone drifts
 - the report gives the drift at the first GPS sample after it (from the filter, before that sample corrects it).
 
+6DOF (owner, 2026-12-01: "6DOF needs the gyros, the accelerometers and initial conditions"): att "gyro" is the
+full strapdown solution - the gyros give the attitude, the accelerometers (rotated by it) the velocity and position;
+params.out "att" gives that attitude back as roll / pitch / yaw (degrees).
+
 Initial conditions (owner, 2026-12-01: an integration is only as good as where it starts):
   - params.t_start (s, optional): the solution starts here (e.g. on the pad before take-off), not at the
     first sample; params.still (s): that many seconds from the start are known to be at rest - they give the
@@ -86,13 +90,13 @@ def ins_sources(params: Dict) -> int:
 
 
 AXES = {"ned": ("N", "E", "D"), "enu": ("E", "N", "U"), "body": ("X", "Y", "Z"), "ecef": ("X", "Y", "Z"),
-        "lla": ("lat", "lon", "alt")}
+        "lla": ("lat", "lon", "alt"), "euler": ("roll", "pitch", "yaw")}
 
 
 def ins_name(n: List[str], p: Dict) -> str:
     frame = str(p.get("frame", "ned"))
     lbl = AXES.get(frame, ("?", "?", "?"))[int(p.get("axis", 0) or 0) % 3]
-    what = "vel" if p.get("out") == "vel" else "pos"
+    what = {"vel": "vel", "att": "att"}.get(str(p.get("out")), "pos")
     aid = " +GPS" if p.get("aid") in ("gps", "gpsvel") else ""
     return f"{lbl} {what} {frame.upper()} INS({', '.join(n[:3])}{aid})"
 
@@ -596,10 +600,19 @@ def ins(signals: List[Signal], params: Dict, report: Optional[Dict] = None) -> T
     from svcore.analysis import _ecef_to_ned, _swap, ecef_to_lla, lla_to_ecef
 
     out, frame, axis = params.get("out", "pos"), params.get("frame", "ned"), params.get("axis", 0)
-    if out not in ("pos", "vel"):
-        raise InsError("Choose what to make: position or velocity.")
+    if out not in ("pos", "vel", "att"):
+        raise InsError("Choose what to make: position, velocity or attitude.")
     if axis not in (0, 1, 2):
         raise InsError("The output axis must be 0, 1 or 2.")
+    if out == "att":
+        # 6DOF: the attitude the solver flew on (integrated from the gyros, or the one given), as roll / pitch / yaw
+        # in degrees (body -> NED, aerospace order: the same convention as the inputs)
+        sol = solve(signals, params)
+        if report is not None:
+            report["ins"] = sol["info"]
+        R = sol["R"]
+        ang = (np.arctan2(R[2, 1], R[2, 2]), -np.arcsin(np.clip(R[2, 0], -1, 1)), np.arctan2(R[1, 0], R[0, 0]))
+        return sol["t"], np.degrees(np.asarray(ang[axis], dtype=np.float64))
     if frame not in (POS_FRAMES if out == "pos" else VEL_FRAMES):
         raise InsError("Choose the frame: NED, ENU, ECEF or LLA for a position; NED, ENU, body or ECEF for a velocity.")
     sol = solve(signals, params)

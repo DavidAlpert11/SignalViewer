@@ -277,3 +277,17 @@ def test_auto_tells_an_accelerometer_from_a_simulation():
     f[2] -= insmod.G0
     compute("ins", sigs(t, list(f)), {"att": "none", "acc_frame": "ned", "acc_kind": "auto", "out": "pos", "frame": "ned", "axis": 0}, report=rep)
     assert rep["ins"]["acc_kind"] == "specific"
+
+
+def test_six_dof_attitude_from_the_gyros():
+    """6DOF: gyros + accelerometers + initial conditions -> attitude, velocity and position."""
+    t, p, v, fb, yaw, w = circle(hz=200)
+    zero = np.zeros_like(t)
+    s = sigs(t, [*fb, zero, zero, np.full_like(t, w)])
+    ic = {**MANUAL, "att": "gyro", "v0": list(v[:, 0]), "yaw0": 0, "roll0": 0, "pitch0": 0}
+    tt, yw = compute("ins", s, {**ic, "out": "att", "axis": 2})
+    assert np.allclose(np.unwrap(np.radians(yw)), yaw[:len(yw)], atol=1e-3)
+    assert np.max(np.abs(compute("ins", s, {**ic, "out": "att", "axis": 0})[1])) < 1e-6
+    # a start heading of 90 deg turns the attitude by the same
+    yw90 = compute("ins", s, {**ic, "yaw0": 90, "out": "att", "axis": 2})[1]
+    assert np.allclose(np.radians(yw90[:100]), yaw[:100] + np.pi / 2, atol=1e-3)
