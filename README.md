@@ -38,41 +38,38 @@ pip install signalviewer && signalviewer        # the app, with its examples - n
 **2. runs** - a folder of recordings or simulations becomes one table, a row each, a click back to the recording;
 **3. a sweep** - which parameters hold in every scenario, and what to run next.
 
-Open a recording or a simulation's output and see every signal on one time axis. Compare it with the run it
-should match, find what changed and why, check it against your limits, choose parameters from a sweep of
-runs – and send a report anyone can open. It is made for test engineers (flight, vehicle, bench) and
-simulation engineers, and it runs entirely on your machine: no account, no cloud, no telemetry, no internet.
+Made for test engineers (flight, vehicle, bench) and simulation engineers. It runs entirely on your machine: no
+account, no cloud, no telemetry, no internet.
 
-- **Any time-series data** – CSV, Parquet, HDF5, MATLAB `.mat`, CAN + `.dbc`, ROS 2 `.mcap`, flight logs, or your
-  own format through a short Python reader ([formats](#supported-formats)).
-- **Bytes to signals** – a serial link, a radio or a bus recorded byte by byte, or a receiver's raw NMEA: the
-  messages found by themselves (the byte patterns that repeat: header, footer; length, type, checksum), the template
-  proposed – 16-bit LSB or MSB first, signed, 32-bit, floats – or defined by clicking the bytes in four guided steps,
-  and the values become a recording you can save as CSV; or listen live to a serial port, UDP or TCP.
-- **A communication channel checked** – TX and RX, in one file or two, made one channel of requests and replies;
-  every anomaly counted on every message (bad checksums, lost and broken frames, missing or late replies, counter
-  skips, silences, reconnects) and whether it is the link's or likely the sniffer's; similar recordings compared by
-  themselves, the one that stands out marked.
-- **Found in this file** – what the app can do by itself with a file, found from its signal names (command and
-  response, objects on a map, truth vs navigation, modes, sensors in copies), said in one line as it opens.
-- **Always answering** – zoom, the cursor and the report never wait behind an analysis: the heavy ones run in processes
-  of their own, and a request for a view that moved on is dropped, not queued. The app starts empty and offers the last
-  work in one click, behind a splash that shows at once (in your language and theme).
-- **Decoding templates** – a stream's whole set-up kept as a file; the next recording with the same signal names is
-  decoded in one click.
-- **Runs side by side** – different clocks and rates aligned; every shared signal ranked by how much it differs.
-- **What changed?** – the signals that left their usual range, in time order, and which one led which.
-- **Pass / fail you can defend** – limits and requirements (settling, overshoot, rise time, tracking a reference,
-  rate, order of events), a golden run with tolerances, data quality; a verification report with a verdict per
-  requirement and run, a verdict column per run for a Monte-Carlo folder; the same checks headless in CI.
-- **It looks by itself** – every file is searched for numbers that are not numbers, oscillations and every
-  commanded / measured pair (how far it stays from its command, how its steps settle); a flight log adds its health
-  check; your own rules apply to every file they match.
+- **Any time-series data** – CSV, Parquet, HDF5, MATLAB / Simulink `.mat`, CAN + `.dbc`, ROS 2 `.mcap`, flight logs,
+  or your own format through a short Python reader ([formats](#supported-formats)).
+- **What changed?** – two cursors around the moment: the signals that left their usual range, in time order, and
+  which one led which.
+- **Runs side by side** – different clocks and rates aligned, every shared signal ranked by how much it differs; a
+  folder of runs measured file by file into one table, with the built-in measures or your own Python.
+- **Pass / fail you can defend** – requirements (settling, overshoot, rise time, tracking, rate, order of events),
+  limits per phase or mode, a golden run with tolerances, data quality: one verdict per file and per run, the same
+  checks headless in CI.
+- **It looks by itself** – values that are not numbers, oscillations, every commanded / measured pair, a flight log's
+  health check and your own rules; what the app can do with a file is said in one line as it opens.
 - **Sweeps** – the parameter sets that hold in every scenario, and a loop that runs your simulation until the best
-  stops changing; a folder of runs measured file by file - with the built-in measures or your own Python.
-- **No point left out** – numbers always use all the data; plots are reduced only so that every spike is still drawn.
-- **One file to send** – one click writes a ready report made of parts (the requirements' verdict, commanded vs actual, navigation errors between objects, the scenario and its special moments, and the main differences between files with the central region of the change), or write it like Markdown, with `[[tab.plot]]` for a plot and `{{ max(Roll) }}` for a value of every sample, a live preview beside it; an offline HTML page that opens with how the conclusion was reached, PDF and Word from the same text - or **in LaTeX, as in Overleaf, offline** (a PDF preview from your own TeX, a project for Overleaf); a plot or a tab sent live onto a Confluence page (every sample, one click).
-- **English and Hebrew** (right to left), light and dark themes.
+  stops changing.
+- **Bytes to signals** – a link recorded byte by byte, or heard live on a serial port, UDP or TCP: the messages found
+  by themselves and decoded into a recording; a channel's anomalies counted, each said to be the link's or the
+  sniffer's.
+- **One file to send** – a report written for you from ready-made parts, or by you in Markdown or LaTeX: an offline
+  HTML page, PDF, Word, an Overleaf project, or live on a Confluence page.
+
+Also: maps and 3D over the real terrain, decoding templates, a screen that never waits behind an analysis, and
+English and Hebrew (right to left) in light and dark themes.
+
+## Where it fits
+
+| You mostly… | Also used | What Signal Viewer adds |
+|---|---|---|
+| stream ROS topics live | PlotJuggler, Foxglove | recorded runs compared and judged, pass / fail in CI, offline reports |
+| work in MATLAB / Simulink | Simulation Data Inspector | no licence; test data, logs and CAN beside the `.mat`; sweeps of runs |
+| review one flight log online | UAV Log Viewer, PX4 Flight Review | offline, many runs side by side, a folder of logs at once, your own limits |
 
 ## Quick start
 
@@ -84,10 +81,10 @@ simulation engineers, and it runs entirely on your machine: no account, no cloud
 | **From source** | `git clone`, `pip install -r requirements.txt`, `python run.py` – the first start builds the UI (Node.js LTS, about half a minute) |
 
 Then pick an example on the welcome screen – a Simulink model judged by its requirements, a model against its
-test, many runs of a simulation, a fault to find, a smart sweep, an ArduPilot flight on the map beside its plots. Each has a known answer and is
-built in front of you in two or three steps – each step says what is on screen and its button does the next one
-(*Show the result* does the rest); every example (a process simulation in HDF5, a pump on a test bench, byte
-streams, flight logs, sweeps…) is in *Help → Examples*, by task.
+test, many runs of a simulation, a fault to find, a smart sweep, an ArduPilot flight on the map beside its plots.
+Each has a known answer and is built in front of you in two or three steps – each step says what is on screen and
+its button does the next one (*Show the result* does the rest); every example (a process simulation in HDF5, a pump
+on a test bench, byte streams, flight logs, sweeps…) is in *Help → Examples*, by task.
 The packages are not code-signed yet – [what to do the first time](docs/install.md#first-start-windows-and-macos-warnings).
 
 ## A tour
@@ -130,36 +127,24 @@ default. [Map and 3D](https://davidalpert11.github.io/SignalViewer/maps-and-3d/)
 <p align="center"><a href="docs/images/46_satellite_replay.gif"><img src="docs/images/46_satellite_replay.gif" alt="A flight in 3D over satellite photos and the terrain, played through: the vehicle moves along its track, coloured by flight mode, while the cursor moves in the altitude and roll plots under it" width="100%"></a></p>
 
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
-shows, the conclusion – then the plots, map and 3D on one time bar, the time plots zooming together. Any browser, no
-install. Or a plot or a tab **sent straight onto a Confluence page** – paste the page's link, done; it goes where the
-page says `[[signalviewer]]` or under the heading you pick – still live: zoom to every sample, the cursor, the
-statistics and the notes. Or drag it out of the window: a folder gets the interactive page, Word a sharp picture.
-*Automatic report* looks at what the files have and writes a report of ready-made parts you then edit - with
-several files, the signals that differ most and the central region of the change, zoomed. Write it in Markdown or
-in **LaTeX**, in an editor with its own undo and comments – your preamble, `align`, `tabular`, with the app's plots, parts and values still in it – previewed as a
-PDF, offline, with nothing to install (the app carries its own LaTeX), or sent as a project to Overleaf.
+shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
+writes it from ready-made parts you then edit (with several files: the signals that differ most and the central
+region of the change). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
+preview offline with nothing to install, or a project for Overleaf. A plot or a tab can also go **live onto a
+Confluence page**: paste the page's link, and it keeps its zoom to every sample, the cursor and the notes.
 [Writing a report](https://davidalpert11.github.io/SignalViewer/reports/)
 
 <p align="center"><a href="docs/images/57_report_latex.png"><img src="docs/images/57_report_latex.png" alt="The automatic report written in LaTeX: the source with the ready-made parts as references, beside the PDF the computer's own XeLaTeX made" width="80%"></a></p>
-A folder of recordings becomes one table too: the same numbers measured in each, one row per recording.
+
+<p align="center"><a href="docs/images/42_report_process.png"><img src="docs/images/42_report_process.png" alt="A report opening with 'The process in brief', then the plots with their statistics" width="80%"></a></p>
 
 **Bytes to signals.** A link recorded byte by byte – or heard live on a serial port, UDP or TCP – is decoded by
 itself: the messages, their types and order, the checksum errors, which message answers which and how fast. Four
-steps take you from the raw signal to its variables: what it carries (TX, RX, both with a direction signal), the
-byte patterns that repeat and the first messages byte by byte – as hex, numbers or ASCII; click a byte to say what it
-is – each message's values as you define them (16-bit LSB / MSB first, a double, text, a conversion formula), every
-message counted and in its order, and a recording of its own, saved as CSV like any input; a raw NMEA file opens as a track on the map at once. One *Messages* panel holds it all: the byte streams,
-the message types of the logs (MAVLink included), the links running now and a library of structures.
+guided steps take you from the raw bytes to their variables (click a byte to say what it is; 16-bit LSB / MSB first,
+floats, text, a conversion formula), and the values become a recording of their own, saved as CSV like any input. A
+raw NMEA file opens as a track on the map at once. One *Messages* panel holds it all: the byte streams, the message
+types of the logs (MAVLink included), the links running now and a library of structures.
 [Messages: from bytes to signals](https://davidalpert11.github.io/SignalViewer/messages/)
-
-**A communication channel.** Beyond each message's content the app finds what repeats - the header, the checksum,
-which reply answers which request, the handshake - and what breaks it, on every message: bad checksums, broken or
-lost frames, wrong lengths, unknown types, counter skips, silences, missing and late replies, retries, reconnects, a
-handshake out of order. Each is drawn on a time strip and said whose it most likely is: the link's, or the sniffer's
-(the link shows the bytes were fine). TX and RX may come from two files, even with two clocks apart; the same channel
-in similar recordings is compared by itself, the one that stands out marked.
-
-<p align="center"><a href="docs/images/58_channel.png"><img src="docs/images/58_channel.png" alt="The channel on the Messages page: every anomaly by kind and whose it is on a time strip, and the second recording of the same link compared by itself - what stands out" width="80%"></a></p>
 
 <table>
 <tr>
@@ -168,11 +153,13 @@ in similar recordings is compared by itself, the one that stands out marked.
 </tr>
 </table>
 
-<p align="center"><a href="docs/images/56_messages_steps.png"><img src="docs/images/56_messages_steps.png" alt="The Messages panel's steps: the byte patterns that repeat with the header first, the first messages byte by byte coloured by role - header, length, type, values, checksum" width="80%"></a></p>
+**A communication channel.** TX and RX, in one file or two (even with two clocks), made one channel of requests and
+replies. Every anomaly is counted on every message – bad checksums, broken or lost frames, wrong lengths, counter
+skips, silences, missing and late replies, retries, reconnects – drawn on a time strip and said whose it most likely
+is: the link's, or the sniffer's. The same channel in similar recordings is compared by itself, the one that stands
+out marked.
 
-<p align="center"><a href="docs/images/55_messages_panel.png"><img src="docs/images/55_messages_panel.png" alt="The Messages panel: a serial link's byte streams with their message types and rates, a flight log's message types with fields, count and rate - and a message's fields plotted" width="80%"></a></p>
-
-<p align="center"><a href="docs/images/42_report_process.png"><img src="docs/images/42_report_process.png" alt="A report opening with 'The process in brief', then the plots with their statistics" width="80%"></a></p>
+<p align="center"><a href="docs/images/58_channel.png"><img src="docs/images/58_channel.png" alt="The channel on the Messages page: every anomaly by kind and whose it is on a time strip, and the second recording of the same link compared by itself - what stands out" width="80%"></a></p>
 
 ## Supported formats
 
@@ -220,14 +207,6 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - Formulas run through a whitelist, never `eval`. The app listens on `127.0.0.1` only.
 - What it does not do yet is written down: [known limitations](docs/limitations.md).
 
-## Where it fits
-
-| You mostly… | Also used | What Signal Viewer adds |
-|---|---|---|
-| stream ROS topics live | PlotJuggler, Foxglove | recorded runs compared and judged, pass / fail in CI, offline reports |
-| work in MATLAB / Simulink | Simulation Data Inspector | no licence; test data, logs and CAN beside the `.mat`; sweeps of runs |
-| review one flight log online | UAV Log Viewer, PX4 Flight Review | offline, many runs side by side, a folder of logs at once, your own limits |
-
 ## Documentation
 
 [User guide](https://davidalpert11.github.io/SignalViewer/GUIDE/) ·
@@ -243,27 +222,22 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 
 <div dir="rtl">
 
-**מריצה אחת ועד סריקה שלמה, במקום אחד, בלי רשת:** **1. ריצה** – פותחים, מסתכלים, מוצאים מה השתבש; **2. ריצות** – תיקייה של הקלטות או סימולציות הופכת לטבלה אחת, שורה לכל ריצה, קליק בחזרה להקלטה; **3. סריקה** – אילו פרמטרים עומדים בכל תרחיש, ומה להריץ אחר כך.
+**Signal Viewer** – סביבת עבודה הנדסית לניתוח ואימות של נתוני מדידה וסדרות זמן מכל מקור: ניסויי טיסה, רכב וספסל, פלט סימולציות, ROS 2 ו־CAN. הכול על המחשב שלכם, בלי חשבון, בלי ענן ובלי אינטרנט.
 
-**Signal Viewer** – סביבת עבודה הנדסית לניתוח ואימות של נתוני מדידה וסדרות זמן מכל מקור: ניסויי טיסה, רכב וספסל, פלט סימולציות, ROS 2 ו־CAN, וסריקות פרמטרים. הכול על המחשב שלכם, בלי חשבון ובלי אינטרנט.
+**מריצה אחת ועד מעטפת ריצה שלמה, במקום אחד:** **1. ריצה** – פותחים, מסתכלים, מוצאים מה השתבש; **2. ריצות** – תיקייה של הקלטות או סימולציות הופכת לטבלה אחת, שורה לכל ריצה, קליק בחזרה להקלטה; **3. מעטפות ריצה** – אילו פרמטרים עומדים בכל תרחיש, ומה להריץ אחר כך.
 
-- **מוצאים מה השתבש:** שני סמנים סביב הרגע ו*מה השתנה?* – מה זז ראשון ומי הוביל את מי.
-- **שופטים ריצה:** מגבלות ודרישות (התייצבות, חריגה, זמן עלייה, מעקב אחרי ייחוס, קצב, סדר אירועים), טולרנסים מול ריצת ייחוס ואיכות נתונים – פסיקה אחת לכל קובץ, דוח אימות עם פסק דין לכל דרישה ולכל ריצה, עמודת פסק דין לכל ריצה בתיקיית מונטה־קרלו, ואותן בדיקות גם ב־CI.
-- **מסתכלת בעצמה:** בכל קובץ האפליקציה מחפשת ערכים שאינם מספרים, תנודות וכל זוג של פקודה ומדידה (כמה רחוק מהפקודה, איך המדרגות מתייצבות); ללוג טיסה יש גם בדיקת תקינות; כללים משלכם חלים על כל קובץ שמתאים להם.
-- **בוחרים פרמטרים (Sweeps):** אילו סטים עומדים בכל תרחיש, סט אחד לכמה מערכות, ולולאה שמריצה את הקוד שלכם עד התכנסות.
-- **תמיד מגיבה:** זום, סמן ודוח לא מחכים לאנליזה – הכבדות רצות בתהליכים נפרדים, ובקשה למבט שכבר השתנה מבוטלת ולא נכנסת לתור. האפליקציה עולה ריקה ומציעה את העבודה האחרונה בקליק.
-- **נוחה ביום־יום:** חיפוש הגדרה לפי מילה, Ctrl+K עם הקיצור בצד, סרגל הדוח במילים (*הוספה ▾*), טעינה של שפה אחת בלבד בהפעלה, והעתקת גרף כקוד pandas.
-- **תבניות פענוח:** ההגדרה המלאה של זרם הודעות נשמרת כקובץ; הקלטה הבאה עם אותם שמות סיגנלים מפוענחת בקליק.
-- **תיקייה של ריצות:** כל קובץ נמדד בתורו – במדדים המובנים או בפייתון משלכם – בלי לטעון את כל הריצות.
-- **אף נקודה לא נעלמת:** המספרים תמיד על כל הנתונים, והגרף מוקטן רק כך שכל קפיצה עדיין מצוירת.
-- **מבתים לסיגנלים:** קו תקשורת שהוקלט בית אחר בית, או NMEA גולמי של מקלט: ההודעות נמצאות לבד (כותרת, אורך, סוג, checksum, סיומת), האפליקציה מציעה מבנה – 16 ביט LSB או MSB קודם, עם סימן, 32 ביט, float, double, טקסט – או שמגדירים אותו בארבעה שלבים מודרכים – הבתים כ־hex, מספרים או ASCII, ולחיצה על בית אומרת מה הוא (כותרת, אורך, סוג, ערך), עם נוסחת המרה – כל הודעה נספרת ומוצגת לפי הסדר, והערכים הופכים להקלטה שנשמרת גם ל־CSV. אפשר גם להאזין חי לפורט טורי, UDP או TCP. חלונית *הודעות* אחת מרכזת הכול: זרמי הבתים, סוגי ההודעות של הלוגים (גם MAVLink), הקווים הפעילים וספריית מבנים.
-- **ערוץ תקשורת:** TX ו-RX, בקובץ אחד או בשניים, מוגדרים כערוץ אחד של בקשות ותשובות; כל חריגה נספרת על כל הודעה (checksum שגוי, הודעות שאבדו ונשברו, תשובות חסרות או מאוחרות, דילוג במונה, שקט, התחברות מחדש) – ולכל אחת אם היא של הקו או כנראה של הסניפר; הקלטות דומות מושוות מעצמן, וזו שבולטת מסומנת.
-- **נמצא בקובץ:** מה שהאפליקציה יכולה לעשות לבד עם קובץ, לפי שמות הסיגנלים (פקודה מול ביצוע, אובייקטים על מפה, אמת מול ניווט, מצבים, חיישנים בכמה עותקים) – בשורה אחת כשהוא נפתח.
-- **אפליקציה אחת:** חקירה, הודעות, בדיקות והדוח נפתחים כעמודים באותה מסגרת (ראש, עמודת תוכן, ומה שעובדים עליו), וחוזרים לצד הגרפים כשפעולה צריכה אותם; הדוגמאות נבנות מולכם בשניים־שלושה שלבים.
-- **מפה ותלת־ממד:** תצלומי לוויין או מפה לא מקוונת, מעל פני השטח האמיתיים, לצד הגרפים – הרגע של הסמן על המסלול ובכל הגרפים יחד.
-- **שולחים את התשובה:** לחיצה אחת כותבת דוח מוכן מחלקים (פסק הדין של הדרישות, פקודה מול ביצוע, שגיאות ניווט בין אובייקטים, התרחיש והרגעים המיוחדים, וההבדלים העיקריים בין קבצים עם האזור המרכזי של השינוי), או כותבים את הדוח כמו Markdown, או ב־LaTeX כמו ב־Overleaf – בלי אינטרנט ובלי להתקין דבר, בעורך עם ביטול והערות משלו – עם גרפים וערכים מהנתונים ותצוגה חיה; דוח HTML אחד שנפתח ב"התהליך בקצרה", וגם PDF ו־Word, או גרף ולשונית שנשלחים חיים ישר לדף Confluence – מדביקים את הקישור לדף וזהו (למקום שבו כתוב בדף <code dir="ltr">[[signalviewer]]</code> או מתחת לכותרת שבוחרים); או גוררים אותם אל מחוץ לחלון – לתיקייה דף אינטראקטיבי, ל־Word תמונה חדה. תיקייה של הקלטות – טבלה אחת, שורה לכל הקלטה.
+- **כל נתון של סדרת זמן:** CSV, Parquet, HDF5, ‏`.mat` של MATLAB / Simulink, ‏CAN עם `.dbc`, ‏ROS 2 ‏`.mcap`, לוגי טיסה – או פורמט משלכם דרך קורא קצר בפייתון.
+- **מה השתנה?** שני סמנים סביב הרגע: הסיגנלים שיצאו מהטווח הרגיל שלהם, לפי סדר הזמן, ומי הוביל את מי.
+- **ריצות זו לצד זו:** שעונים וקצבים שונים מיושרים, וכל סיגנל משותף מדורג לפי כמה הוא שונה; תיקייה של ריצות נמדדת קובץ אחר קובץ לטבלה אחת – במדדים המובנים או בפייתון משלכם.
+- **עובר / נכשל שאפשר להגן עליו:** דרישות (התייצבות, חריגה, זמן עלייה, מעקב, קצב, סדר אירועים), מגבלות לפי שלב או מצב, ריצת ייחוס עם טולרנסים ואיכות נתונים – פסק דין לכל קובץ ולכל ריצה, ואותן בדיקות גם ב־CI.
+- **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
+- **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות.
+- **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
+- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence.
 
-**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **מדריך:** [docs/GUIDE.he.md](docs/GUIDE.he.md).
+וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
+
+**התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
 
 </div>
 
