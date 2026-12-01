@@ -37,7 +37,7 @@ def test_one_report_per_file(tmp_path, capsys):
     out = tmp_path / "reports"
     rc, so, se = run(capsys, "report", "--template", "speed and rpm", "--out", str(out), "--json",
                      os.path.join(EX, "run_01[23].csv"), os.path.join(EX, "uav_flight.csv"), str(bad))
-    assert rc == 0
+    assert rc == 1                                   # AUTO-4: bad.csv could not be read - a CI step must fail
     res = {os.path.basename(r["file"]): r for r in json.loads(so)}
     assert set(res) == {"run_012.csv", "run_013.csv", "uav_flight.csv", "bad.csv"}           # the wildcard was expanded
     for n in ("run_012.csv", "run_013.csv"):
@@ -75,3 +75,13 @@ def test_errors_say_what_to_do(tmp_path, capsys):
     rc, so, _ = run(capsys, "templates", "--json")
     names = [t["name"] for t in json.loads(so)]
     assert "Speed and RPM" in names and "ArduPilot · Full review" in names
+
+
+def test_exit_code_only_skipped_or_missing_files(tmp_path, capsys):
+    """AUTO-4: a file without the template's signals is skipped (0); a file that is not there fails (1)."""
+    rc, so, _ = run(capsys, "report", "--template", "speed and rpm", "--out", str(tmp_path / "a"),
+                    os.path.join(EX, "run_012.csv"), os.path.join(EX, "uav_flight.csv"))
+    assert rc == 0 and "1 of 2" in so
+    rc, so, se = run(capsys, "report", "--template", "speed and rpm", "--out", str(tmp_path / "b"),
+                     os.path.join(EX, "run_012.csv"), str(tmp_path / "nope.csv"))
+    assert rc == 1 and "1 of 2" in so and "1 failed" in so and "nope.csv" in se

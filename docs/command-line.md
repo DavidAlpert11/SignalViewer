@@ -62,6 +62,10 @@ signalviewer-cli report --template "ArduPilot · Full review" --out reports/ log
 signalviewer-cli templates                              # what --template can name
 ```
 
+One report per file. A file with none of the template's signals is skipped and named on stderr. Exit code **0**
+every other file has its report, **1** a file could not be read or its report could not be made (or no report was
+made at all) - so a CI step fails on a broken recording.
+
 ## Disk space: `cache`
 
 ```

@@ -18,7 +18,8 @@
     python cli.py map flight.bin [--objects all] --out map.png|map.html
 
 MATLAB:  status = system('python cli.py export flight.bin --out f.mat'); d = load('f.mat');
-Exit code 0 = done, 1 = the file or a signal could not be read (the message says why).
+Exit code 0 = done, 1 = the file or a signal could not be read (the message says why). report: 1 also when any
+file could not be read or its report failed (a file with none of the template's signals is only skipped).
 compare-objects with --tolerance:  0 = every error within its tolerance, 1 = one is not, 2 = it could not be
 compared (no such object, no reference velocity...); without --tolerance 0 = done.
 check / compare:  0 = every check passed, 1 = a check failed, 2 = a check could not be made (a file or a
@@ -78,11 +79,14 @@ def cmd_report(a) -> int:
     res = batch_reports(a.template, files, a.out, a.format, a.lang, a.theme, a.title,
                         log=lambda m: print(m, file=sys.stderr))
     made = [r for r in res if r.get("report")]
+    # AUTO-4: a file that could not be read or whose report failed is exit code 1 (a CI step must see it); a file
+    # with none of the template's signals (tabs == 0: a folder of mixed recordings) is only skipped
+    failed = [r for r in res if r.get("error") and r.get("tabs") != 0]
     if a.json:
         print(json.dumps(res, ensure_ascii=False))
     else:
-        print(f"{len(made)} of {len(res)} reports in {a.out}")
-    return 0 if made else 1
+        print(f"{len(made)} of {len(res)} reports in {a.out}" + (f"; {len(failed)} failed (see above)" if failed else ""))
+    return 0 if made and not failed else 1
 
 
 def cmd_templates(a) -> int:
