@@ -97,7 +97,7 @@
 * The offline 3D page draws the ground as a flat local plane (no earth curvature) - right for a flight of tens of kilometres, increasingly off beyond ~100 km.
 * MGRS covers 80° S to 84° N; near the poles (the UPS grid) positions are shown in decimal degrees.
 * Places: KML styles, folders and time spans are not imported (the shapes and names are); a polygon's holes are left out. Lines and areas are drawn 2 m over the ground in the light mode.
-* Statistics of the shown window and the at-a-glance mean are plain means of the samples, not weighted by time: where a signal's rate changes, its faster part counts more. *The run at a glance* holds at most four numbers per run.
+* Statistics of the shown window and the at-a-glance mean are plain means of the samples, not weighted by time: where a signal's rate changes, its faster part counts more. (The Runs matrix, the folder summary and `cli summarize` weight mean, RMS and std by time since 1.41.) *The run at a glance* holds at most four numbers per run.
 * *Parameters ▸ Compare with* compares two files at a time; a parameter changed during the run is compared by its first and last value.
 * My maps take raster tiles only (PNG / JPEG / WebP MBTiles, XYZ / TMS servers); vector (pbf) MBTiles and WMS are not read. *Keep this area offline…* is offered only where the map's terms allow bulk downloads (the ground heights and your own servers), not for OpenStreetMap, Esri or OpenTopoMap.
 * The height profile's ground is as fine as the heights the app has there (the bundled grids, `.hgt` files, kept areas); where it is coarse the profile says so.

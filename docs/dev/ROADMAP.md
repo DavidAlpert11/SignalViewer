@@ -1552,3 +1552,49 @@ cached after) is the next candidate (PF4, open).
   app); Vitest's setup loads it. An English start: 1472 KB at `.app` here (the review: 1770 KB); the he chunk 292 KB.
   The 800 KB budget stays a miss (React 206 + the app 442 + English 311 KB) - the rest would mean splitting the app's
   own code by area. e2e test_splash, test_tour, the files with Hebrew.
+
+## R41 - the review round of 1.41.0 (a manager and five category reviewers, 2026-12-01; owner: a complete release)
+UX
+- [x] UX-1 (MUST) - a session or the autosave no longer sets the theme, language or text size (the fields stay in ui.*)
+- [x] UX-2 - fields and Settings' section chips in the theme's colours (a `:where` base in the theme tokens)
+- [x] UX-3 - English singular also after describing words ("1 derived signal")
+- [x] UX-4 - one name for clearing this tab's plots (StageBar ⋯ stays where U7 put it, Ctrl+K, File ▸ Clear)
+- [x] UX-5 - the Hebrew Settings hint names the commands as the Hebrew menus do
+- [x] UX-6 - CLOSED, not changed: "Save as template" in three places stays (earlier owner decisions)
+- [x] UX-7 - the RTL fold arrow, the Inspector's aria name, the narrow stage bar
+PERF
+- [x] PERF-1 (MUST) - map pictures, report maps and the offline 3D page thinned with `path_thin`, not a stride (needle tests)
+- [x] PERF-2 - plot data from the block summaries from one block per pixel (`per_bin >= BLOCK`; brute-force test)
+- [x] PERF-3 - the Sweeps brush selection 4× faster (`rows` kept for routes/sweep_tables.py)
+- [x] PERF-4 - GeoChart / XYZChart out of the start-up bundle; the browser budget re-baselined (1300 KB)
+- [x] PERF-5 - the TabBand out of the cursor's frames when the tab has no lanes
+AUTO
+- [x] AUTO-1 (MUST) - a state signal never sets a formula's / condition's / operation's time base nor ends it (operand
+  order; held onto the other input's base, no union of times); AUTO-1b: the app Store passes the run's end (the last
+  mode lasts to the end of the file), `svcore/analysis.py` BINARY / MULTI ops hold a state (test_state_hold.py)
+- [x] AUTO-2 - limit checks fail on an infinite value
+- [x] AUTO-3 - `cli sweep --question` ignores a column removed in the study's cleaning (`removed`)
+- [x] AUTO-4 - `cli report` exits 1 when a file could not be read or its report failed
+- [x] AUTO-5 - time-weighted mean / rms / std in the Runs matrix, the folder summary and `cli summarize` only (the
+  legend's windowstats stay sample-based, owner); the Runs matrix says *time-weighted* (en + he)
+- [x] AUTO-6 - formula messages for an empty / one-sample signal; at-a-glance max/min time skips inf
+COH
+- [x] COH-1 - one Hebrew name for Sweeps, מעטפות ריצה; English docs say sweep
+- [x] COH-2 - the column role is Scenarios; conditions are the goal's rules (id `hold` unchanged)
+- [x] COH-3 - one name for the Runs matrix
+- [x] COH-4 - From a folder of recordings… in one place
+- [x] COH-5 - one report mechanism: `[[sweep]]` in reportDoc PARTS (backend `app/reportparts_sweep.py` through
+  `app/sweep_report.py`, conditions through `store.evaluate_condition`, maps through `mapimage.py`); Sweeps' Report…
+  inserts it and opens the Report screen; the CSV answer is File ▾ → Export the answer (CSV)…; ReportDialog and
+  studyReportDialog removed; `/api/sweep/report`, the study report, `cli sweep` / `cli report` kept
+  (test_report_sweep_part.py, reportReady.test.ts, e2e test_sweeps_flow / test_sweeps_workspace through the Report screen)
+- [x] COH-6 - Sweeps marks and shadows from the theme
+- [x] COH-7 - the study file's name and unsaved dot in the top row; closing asks about an unsaved study
+MKT
+- [x] MKT-1 (MUST) - the docs home and the gallery name the welcome screen's six examples
+- [x] MKT-2 - the PyPI page links to the Hebrew section instead of showing it left to right
+- [x] MKT-3 / MKT-4 - the README rewritten (en + he)
+- [x] MKT-5 - PyPI classifiers and keywords (Development Status 5 - Production/Stable; the owner may prefer 4 - Beta)
+- [x] MKT-6 - Open Graph / Twitter tags on the docs site
+- [x] MKT-7 - current test counts on the install page; the Live card names serial, UDP and TCP
+- [x] MKT-8 - the README's Python lines say the example path is a clone's

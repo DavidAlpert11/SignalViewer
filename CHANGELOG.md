@@ -2,6 +2,79 @@
 
 ## Next – unreleased
 
+## 1.41.0 – 2026-12-01
+
+**Highlights:** a review of the whole app before a complete release. Conditions and formulas with a mode no longer
+depend on the order you write them in, and the last mode of a recording lasts to its end; limit checks fail on an
+infinite value; the Runs matrix's mean, RMS and std are weighted by time. One way to make a report: Sweeps' answer is
+a part of the report document (`[[sweep]]`). Sweeps has one Hebrew name (מעטפות ריצה) and its column role is
+*Scenarios*. A session no longer sets your theme, language or text size. No point is left out of a map picture, a
+report map or the offline 3D page; plots and the Sweeps brush are faster. The README and the PyPI page are rewritten.
+(1.40.1 was not tagged; its changes are part of this release.)
+
+### Automation and results
+- **Conditions and formulas with a mode (or another state): the result no longer depends on the order you write
+  them in.** `{Mode} == 6 and {Roll} > 5` used to find nothing, while `{Roll} > 5 and {Mode} == 6` found the
+  stretches. A state no longer cuts the result off at its last change: derived signals (formulas and operations such
+  as add, subtract, max), Export `--where` and measures with *where* now run to the end of the other signal.
+- **The last mode of a recording** (e.g. LAND until the log ends) now lasts to the end of the file in a condition on
+  states only.
+- **Limit checks** (Checks, `cli.py check`, reports) now fail on an infinite value (an overflow). Before, it was
+  skipped and the check passed.
+- **`cli.py sweep --question study.svsweep`** asks the same question as the app: a column removed in the study's
+  cleaning step is ignored.
+- **`cli.py report`** exits 1 when a file could not be read or its report could not be made.
+- **Runs matrix and folder-summary measures:** mean, RMS and std are weighted by time on uneven sampling, as the
+  Inspector's statistics (the Runs matrix says *time-weighted*). With a *where*, the weights are taken on the whole
+  signal before the stretches are kept. Also in `cli.py summarize`.
+- **Formulas:** an empty signal, or one with a single sample, gets a clear message. The run-at-a-glance max/min time
+  skips infinite samples.
+
+### One report
+- **Sweeps' answer is a part of the report document**: *File ▾ → Report…* (or the Report step's *Report…*) puts
+  `[[sweep]]` into the report and opens the Report screen, where it is saved as HTML, PDF or Word beside the rest of
+  the work. With a study file open the part is the study's (set-up, shared answer, rounds); else the active table's
+  (the question, how the answer was reached, the journal, the figures on screen, the best sets, where it comes from).
+  The report library lists it under *Sweeps*; `[[sweep | table]]` gives the best sets only. The two Sweeps report
+  dialogs are retired; the answer table as CSV is *File ▾ → Export the answer (CSV)…*. Old `.svsweep`, study and
+  session files open as before; `cli.py sweep` and `cli.py report` are unchanged.
+
+### Clearer
+- Sweeps has one Hebrew name, **מעטפות ריצה** (no more סריקה / סוויפ); the English docs say *sweep*.
+- The Sweeps column role for what you don't choose (wind, payload) is **Scenarios**; *conditions* are only the
+  goal's rules. Saved files are unchanged.
+- One name for the **Runs matrix** everywhere.
+- *From a folder of recordings…* in one place (Sweeps' File ▾ and Ctrl+K).
+- The Sweeps study file's name and unsaved dot are in the top row; closing the app warns about an unsaved study.
+- Sweeps' marks (best set, disagree, robust) in the theme's colours.
+- One name for clearing this tab's plots (stage bar ⋯, Ctrl+K, File ▸ Clear).
+
+### Settings and look
+- **A session or the autosave no longer sets the theme, language or text size**; they follow your Settings and
+  otherwise the computer. Before, opening a colleague's English session kept a Hebrew user in English, and the app
+  stopped following the computer's light / dark after one restart.
+- Fields and Settings' section chips in the theme's colours (dark).
+- English singular also after describing words ("1 derived signal", not "1 derived signals").
+- The Hebrew Settings hint names the commands as the Hebrew menus do.
+- The RTL fold arrow, the Inspector's name for screen readers, and the stage bar in a narrow window.
+
+### Faster, and no point left out
+- **Map pictures, report maps and the offline 3D page keep every excursion of a track**: they thinned a long track
+  with a plain stride, so a one-sample jump could vanish.
+- Faster full-view plot data for medium files (block summaries from one block per pixel).
+- The brush's selection on big Sweeps tables about 4× faster.
+- The flat map and the X-Y-Z plot load when first used (a smaller start).
+- Fewer redraws while the cursor moves.
+
+### README, PyPI and the docs site
+- The README, rewritten: *Why Signal Viewer* in eight one-line points, *Where it fits* (PlotJuggler / Foxglove,
+  Simulation Data Inspector, flight-log viewers) right after them, the tour without repeats, and the Hebrew section
+  mirroring the English.
+- The PyPI page links to the Hebrew overview and guide instead of showing the Hebrew left to right; classifiers and
+  keywords for simulation and test engineers.
+- The docs home names the welcome screen's six examples as they are; the *Live data* card names serial, UDP and TCP;
+  shared links show a title and a preview picture (Open Graph / Twitter); the install page's test counts are current.
+
 ## 1.40.1 – 2026-11-30
 
 **Highlights:** `pip install signalviewer` installs everywhere it should. On Python 3.15 and on Windows on ARM the
