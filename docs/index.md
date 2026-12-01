@@ -125,7 +125,7 @@ conclusion – then the plots, map and 3D on one time bar. Any browser, no insta
 
 -   :material-access-point: **[Live data](features.md#files)**
 
-    A file that is still being written, or a live MAVLink link, drawn as it arrives.
+    A file that is still being written, a live MAVLink link, or bytes from a serial port, UDP or TCP - drawn as they arrive.
 
 -   :material-view-dashboard-outline: **[Templates and sessions](features.md#reports)**
 
