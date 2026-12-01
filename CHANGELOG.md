@@ -38,6 +38,8 @@ report map or the offline 3D page; plots and the Sweeps brush are faster. The RE
   The report library lists it under *Sweeps*; `[[sweep | table]]` gives the best sets only. The two Sweeps report
   dialogs are retired; the answer table as CSV is *File ▾ → Export the answer (CSV)…*. Old `.svsweep`, study and
   session files open as before; `cli.py sweep` and `cli.py report` are unchanged.
+- **Sweeps: a study no longer stays "computing" for ever** when you switched to another study (or another area) while
+  its answer was on its way; the answer now lands on its own study.
 
 ### Clearer
 - Sweeps has one Hebrew name, **מעטפות ריצה** (no more סריקה / סוויפ); the English docs say *sweep*.
