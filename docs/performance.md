@@ -14,7 +14,9 @@ The first-open target is scaled by the number of values (5 s per 40 M values, th
 
 Parsing runs at about 8.5 M values per second per CPU core for both long and wide files and scales
 with cores (64 MB parts are parsed in parallel). Redraw time does not grow with file size: min/max
-summaries per 1,024-sample block are computed once per signal. Wide files: the cache is one
+summaries per 1,024-sample block are computed once per signal and answer every view whose pixels hold at
+least one block each (1.41: from one block, not two - a 3 M-sample signal's full view went from ~10 ms
+to 0.2 ms); a view with fewer samples per pixel reads its samples directly (a few ms). Wide files: the cache is one
 column-major matrix (not one file per column), discrete-signal detection runs on demand, the signal
 list is virtualized, and signal choosers are searchable instead of long dropdowns.
 

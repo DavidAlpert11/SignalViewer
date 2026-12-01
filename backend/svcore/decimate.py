@@ -125,29 +125,34 @@ def _minmax_range(y: np.ndarray, s0: int, s1: int, n_out: int) -> np.ndarray:
     n = s1 - s0
     if n <= n_out or n_out < 4:
         return np.arange(s0, s1)
-    per_bin = n / max(1, n_out // 2)
-    if per_bin < 2 * BLOCK or len(y) < 16 * BLOCK:
+    nb_out = max(1, n_out // 2)                   # display bins (a min and a max each)
+    # PERF-2: the summaries serve any bin of at least one block (they were used only from two blocks a bin,
+    # so a signal under ~3-6 M samples was scanned whole on every full view)
+    if n / nb_out < BLOCK or len(y) < 16 * BLOCK:
         return _minmax_indices(y[s0:s1], n_out) + s0
     imin, imax, vmin, vmax = _summary(y)
     b0 = -(-s0 // BLOCK)                      # first whole block
     b1 = s1 // BLOCK                          # end of whole blocks
     nbk = b1 - b0
-    g = int(np.ceil(nbk / max(1, n_out // 2)))   # blocks per display bin
-    ng = nbk // g
     parts = []
     if b0 * BLOCK > s0:                       # partial head
         parts.append(_minmax_indices(y[s0:b0 * BLOCK], 4) + s0)
-    if ng > 0:
-        e = b0 + ng * g
-        a_min = vmin[b0:e].reshape(ng, g).argmin(axis=1) + np.arange(ng) * g + b0
-        a_max = vmax[b0:e].reshape(ng, g).argmax(axis=1) + np.arange(ng) * g + b0
+    if nbk > 0:
+        # the whole blocks in nb_out bins of one or more blocks each (as even as whole blocks allow); a bin's
+        # min / max is its blocks' min / max - the same sample a scan finds (the first one on a tie)
+        ng = min(nb_out, nbk)
+        edges = (np.arange(ng + 1) * nbk) // ng
+        lens = np.diff(edges)
+        grp = np.repeat(np.arange(ng), lens)
+        def first_of(v: np.ndarray, best: np.ndarray) -> np.ndarray:
+            pos = np.flatnonzero(v == best[grp])
+            g = grp[pos]
+            return pos[np.r_[True, g[1:] != g[:-1]]] + b0
+        seg_min, seg_max = vmin[b0:b1], vmax[b0:b1]
+        a_min = first_of(seg_min, np.minimum.reduceat(seg_min, edges[:-1]))
+        a_max = first_of(seg_max, np.maximum.reduceat(seg_max, edges[:-1]))
         lo, hi = imin[a_min], imax[a_max]
         parts.append(np.column_stack([np.minimum(lo, hi), np.maximum(lo, hi)]).ravel())
-        if e < b1:                            # leftover whole blocks
-            k0, k1 = e, b1
-            j1 = vmin[k0:k1].argmin() + k0
-            j2 = vmax[k0:k1].argmax() + k0
-            parts.append(np.sort(np.array([imin[j1], imax[j2]])))
     if b1 * BLOCK < s1:                       # partial tail
         parts.append(_minmax_indices(y[b1 * BLOCK:s1], 4) + b1 * BLOCK)
     idx = np.concatenate(parts) if parts else np.arange(s0, s1)
