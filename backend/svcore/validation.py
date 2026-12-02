@@ -405,6 +405,60 @@ def _v29() -> Result:
     return Result(1.0, 1.0 if extra < 0.25 else extra, 0.0, "x")
 
 
+# ------------------------------------------------------------------ IMU navigation (INS1-INS5, 1.42)
+
+@case("V30", "Navigation", "IMU -> track, dead reckoning: 1 m/s^2 north for 10 s from rest (an acceleration without "
+      "gravity, in NED): distance", "x = a t^2 / 2 = 50 m")
+def _v30() -> Result:
+    from svcore.analysis import compute
+    t = np.arange(0, 10.0001, 0.01)
+    one, zero = np.ones_like(t), np.zeros_like(t)
+    _, n = compute("ins", [(t, one), (t, zero), (t, zero)], {"att": "none", "acc_frame": "ned", "acc_kind": "kinematic",
+                                                             "out": "pos", "frame": "ned", "axis": 0})
+    return Result(50.0, float(n[-1]), 1e-9, "m")
+
+
+@case("V31", "Navigation", "IMU -> track, 6DOF: gyros turning 10 deg/s about body Z for 9 s from heading 0: heading",
+      "10 deg/s x 9 s = 90 deg")
+def _v31() -> Result:
+    from svcore.analysis import compute
+    t = np.arange(0, 9.0001, 0.005)
+    zero = np.zeros_like(t)
+    sig = [(t, zero), (t, zero), (t, zero - 9.80665), (t, zero), (t, zero), (t, zero + np.radians(10.0))]
+    _, yaw = compute("ins", sig, {"att": "gyro", "roll0": 0, "pitch0": 0, "yaw0": 0, "out": "att", "axis": 2})
+    return Result(90.0, float(yaw[-1]), 1e-6, "deg")
+
+
+@case("V32", "Navigation", "IMU -> track, GPS-aided 15-state Kalman filter: a drive of 2 min with changing speed and "
+      "turns, gyros biased 0.2 deg/s about Z, GPS 1 m / 0.1 m/s noise at 20 Hz: the gyro bias found",
+      "the bias put into the gyros: 0.2 deg/s (within 0.02)")
+def _v32() -> Result:
+    from svcore.analysis import compute
+    from svcore.ins import _normal_gravity
+    hz, g = 100.0, _normal_gravity(32.0)
+    t = np.arange(0, 120, 1 / hz)
+    sp, dsp = 8 + 3 * np.sin(0.21 * t), 3 * 0.21 * np.cos(0.21 * t)
+    psir = 0.25 * np.sin(0.13 * t) + 0.15 * np.sin(0.37 * t + 1)
+    psi = np.r_[0, np.cumsum(0.5 * (psir[1:] + psir[:-1]) / hz)]
+    c, s = np.cos(psi), np.sin(psi)
+    an = np.vstack([dsp * c - sp * psir * s, dsp * s + sp * psir * c, 0 * t - g])
+    fb = np.vstack([c * an[0] + s * an[1], -s * an[0] + c * an[1], an[2]])
+    v = np.vstack([sp * c, sp * s, 0 * t])
+    p = np.vstack([np.r_[0, np.cumsum(0.5 * (v[k, 1:] + v[k, :-1]) / hz)] for k in range(2)])
+    rng = np.random.default_rng(5)
+    gz = psir + np.radians(0.2) + rng.normal(0, 1e-3, len(t))
+    k = np.arange(0, len(t), 5)
+    lat = 32.0 + (p[0, k] + rng.normal(0, 1.0, len(k))) / 110_900
+    lon = 34.8 + (p[1, k] + rng.normal(0, 1.0, len(k))) / (111_320 * np.cos(np.radians(32.0)))
+    tg = t[k]
+    zero = np.zeros_like(t)
+    sig = ([(t, fb[0]), (t, fb[1]), (t, fb[2]), (t, zero), (t, zero), (t, gz), (tg, lat), (tg, lon), (tg, 50 + 0 * tg)]
+           + [(tg, v[0, k] + rng.normal(0, 0.1, len(k))), (tg, v[1, k] + rng.normal(0, 0.1, len(k))), (tg, 0 * tg)])
+    rep: Dict = {}
+    compute("ins", sig, {"att": "gyro", "aid": "gpsvel", "roll0": 0, "pitch0": 0, "out": "att", "axis": 2}, report=rep)
+    return Result(0.2, float(rep["ins"]["gyro_bias_dps"][2]), 0.02, "deg/s")
+
+
 def run_all() -> List[Dict]:
     """Every case as a row: id, area, title, reference, expected, measured, error, tol, unit, ok
     (a case that raises is a failed row with the error as its reference note)."""

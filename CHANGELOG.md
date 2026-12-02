@@ -2,6 +2,15 @@
 
 ## Next – unreleased
 
+## 1.42.0 – 2026-12-02
+
+**Highlights:** *IMU → track* (Create signals) turns accelerometers and gyros - of a flight, a vehicle or a
+simulation - into position, velocity and attitude (6DOF) in a frame of your choice, alone (dead reckoning, with
+stops held at zero) or corrected by the GPS with a 15-state Kalman filter (it also finds the gyro and accelerometer
+biases). The initial conditions - of the motion and of the filter (P0, Q, R) - are fields of their own, as are the
+integration step and the update rate. Each run is a named solution on the map; *Compare…* sets them against the one
+already in the file. Three new validation cases (32 in all).
+
 - **IMU → track** (Create signals): position and velocity from three accelerometers and the attitude (logged roll /
   pitch / yaw, a quaternion, or the gyros integrated here), alone (dead reckoning) or aided by a GPS (position, or
   position and velocity: a Kalman filter that also finds the accelerometer bias, smoothed backwards over the whole
@@ -30,6 +39,8 @@
   integrating (each step's velocity and angle change are kept): an hour at 400 Hz with 15 states goes from ~16 s to
   ~4-9 s with nearly the same track. *Kalman update every … s* uses one GPS sample per interval - also a way to see
   what a slower GPS would give.
+- **Validation**: three IMU → track cases (dead reckoning against the closed form, a gyro turn, the gyro bias found
+  by the GPS-aided filter) - `signalviewer-cli validate` now runs 32.
 
 ## 1.41.0 – 2026-12-01
 

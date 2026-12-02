@@ -126,6 +126,12 @@ default. [Map and 3D](https://davidalpert11.github.io/SignalViewer/maps-and-3d/)
 
 <p align="center"><a href="docs/images/46_satellite_replay.gif"><img src="docs/images/46_satellite_replay.gif" alt="A flight in 3D over satellite photos and the terrain, played through: the vehicle moves along its track, coloured by flight mode, while the cursor moves in the altitude and roll plots under it" width="100%"></a></p>
 
+**From the IMU to a track.** Accelerometers and gyros – of a flight, a vehicle or a simulation – integrated into
+position, velocity and attitude (6DOF) in the frame you choose: alone, or corrected by the GPS with a 15-state Kalman
+filter whose initial conditions and noise you set. Run it with and without the GPS, with other filters or steps, and
+compare every solution with the one already in the file – on the map and in numbers.
+[IMU → track](https://davidalpert11.github.io/SignalViewer/maps-and-3d/#imu-track)
+
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
 writes it from ready-made parts you then edit (with several files: the signals that differ most and the central
@@ -192,7 +198,7 @@ In the app, a plot's *Save / export ▸ Copy as pandas code* writes these lines 
 signalviewer-cli check   runs/*.parquet --checks checks.json --junit results.xml   # limits and requirements
 signalviewer-cli check   runs/*.mat                                                 # each file's own <name>.checks.json
 signalviewer-cli compare golden.csv runs/*.csv --tol-pct 2                          # against a golden run
-signalviewer-cli validate                                                           # 29 passed, 0 failed
+signalviewer-cli validate                                                           # 32 passed, 0 failed
 ```
 
 Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of recordings and a sweep's answer.
@@ -200,7 +206,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 
 ## Numbers you can trust
 
-- Every computation is checked against an independent reference – [29 validation cases](docs/validation.md)
+- Every computation is checked against an independent reference – [32 validation cases](docs/validation.md)
   with expected and measured values; run them yourself with `signalviewer-cli validate`.
 - Numbers – counts, statistics, checks, exports – are always computed on all the data, never on what is drawn.
 - Raw data is never changed: derived signals, offsets and alignments are recorded and undoable.
@@ -233,6 +239,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות.
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
+- **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
 - **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence.
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.

@@ -43,8 +43,11 @@ signalviewer-cli validate --junit v.xml    # the same as JUnit XML, for a qualif
 | V27 | **Formulas** – A formula of a state signal (10 x mode; modes 0, 2, 5, 3): values the state does not have | the value in force, never an interpolation: 0 | 0 | 0 | exact | ✓ |
 | V28 | **Formulas** – Sum and norm of three signals with one missing input: values that are not missing at that sample | a missing input makes the result missing: 0 | 0 | 0 | exact | ✓ |
 | V29 | **Plots** – A plot request (a zoomed window of 5 million samples) on a run with a time offset: time relative to the same request without one | the offset shifts the window and the drawn points, not the whole time vector: the offset adds less than a quarter of what shifting the whole vector costs on the same machine (the fastest of 9 requests each; reported as 1 when so, else the offset's cost in units of that shift - so the page does not change with the machine) | 1 x | 1 x | exact | ✓ |
+| V30 | **Navigation** – IMU -> track, dead reckoning: 1 m/s^2 north for 10 s from rest (an acceleration without gravity, in NED): distance | x = a t^2 / 2 = 50 m | 50 m | 50 m | 1e-09 m | ✓ |
+| V31 | **Navigation** – IMU -> track, 6DOF: gyros turning 10 deg/s about body Z for 9 s from heading 0: heading | 10 deg/s x 9 s = 90 deg | 90 deg | 90 deg | 1e-06 deg | ✓ |
+| V32 | **Navigation** – IMU -> track, GPS-aided 15-state Kalman filter: a drive of 2 min with changing speed and turns, gyros biased 0.2 deg/s about Z, GPS 1 m / 0.1 m/s noise at 20 Hz: the gyro bias found | the bias put into the gyros: 0.2 deg/s (within 0.02) | 0.2 deg/s | 0.1989 deg/s | 0.02 deg/s | ✓ |
 
-**29 of 29 cases within tolerance** (Signal Viewer 1.41.0).
+**32 of 32 cases within tolerance** (Signal Viewer 1.42.0).
 
 *Measured* is what this version computes, rounded for the page. *Tolerance* is the largest allowed
 |measured − expected|; where a case reads a spectrum or a time from samples, it is the resolution of

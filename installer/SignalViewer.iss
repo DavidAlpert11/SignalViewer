@@ -5,7 +5,7 @@
 
 #define AppName "Signal Viewer"
 #ifndef AppVersion
-  #define AppVersion "1.41.0"
+  #define AppVersion "1.42.0"
 #endif
 
 [Setup]

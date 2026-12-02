@@ -154,7 +154,7 @@ conclusion – then the plots, map and 3D on one time bar. Any browser, no insta
 ## Checked against references that do not come from the app
 
 <div class="sv-stats" markdown>
-<div markdown><b>29</b><span>validation cases with expected and measured values – run them yourself: `signalviewer-cli validate`</span></div>
+<div markdown><b>32</b><span>validation cases with expected and measured values – run them yourself: `signalviewer-cli validate`</span></div>
 <div markdown><b>≈ 2 s</b><span>for a sweep of a million runs to open with its answer</span></div>
 <div markdown><b>All the data</b><span>in every number; a picture is reduced only so that every spike is still drawn</span></div>
 <div markdown><b>Offline</b><span>no account, no telemetry – the map and the 3D terrain too</span></div>
