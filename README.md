@@ -137,6 +137,13 @@ filled contours of one signal over two others (an engine map: fuel per kWh over 
 point and left empty where nothing was measured. The same contours in Sweeps, over two parameters. Try *Help →
 Examples → an engine map*.
 
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/images/59_engine_map.png"><img src="docs/images/59_engine_map.png" alt="The engine-map example: fuel per kWh and the exhaust temperature as filled contours over RPM and throttle, the efficient island near 3200 RPM and 80 % throttle"></a></td>
+<td width="50%" valign="top"><a href="docs/images/59_engine_spread.png"><img src="docs/images/59_engine_spread.png" alt="The same engine's spread: the vibration's histogram with two humps - calm, and a resonance band - and the exhaust temperature's"></a></td>
+</tr>
+</table>
+
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
 writes it from ready-made parts you then edit (with several files: the signals that differ most and the central

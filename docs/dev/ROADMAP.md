@@ -1718,4 +1718,6 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   `ensureInsPosition` (called by `candidateObject`) makes the LLA position and NED velocity from the same sources and
   settings when the solution has none. The object dialog lists them after the files' objects, the source column says
   *IMU → track*. Tests: e2e test_ins.py::test_gyros_never_hidden_and_a_solution_is_offered_as_an_object.
+- [x] R43 Release 1.43.0 - TB1 - TB8; validation 32 / 32; README / docs reviewed; pictures 01 09 42 59; the whole e2e
+  (597 passed; globe3d green alone, the clutter budget +1 by the owner's request, the LaTeX test needs TeX).
 

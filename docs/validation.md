@@ -47,7 +47,7 @@ signalviewer-cli validate --junit v.xml    # the same as JUnit XML, for a qualif
 | V31 | **Navigation** – IMU -> track, 6DOF: gyros turning 10 deg/s about body Z for 9 s from heading 0: heading | 10 deg/s x 9 s = 90 deg | 90 deg | 90 deg | 1e-06 deg | ✓ |
 | V32 | **Navigation** – IMU -> track, GPS-aided 15-state Kalman filter: a drive of 2 min with changing speed and turns, gyros biased 0.2 deg/s about Z, GPS 1 m / 0.1 m/s noise at 20 Hz: the gyro bias found | the bias put into the gyros: 0.2 deg/s (within 0.02) | 0.2 deg/s | 0.1989 deg/s | 0.02 deg/s | ✓ |
 
-**32 of 32 cases within tolerance** (Signal Viewer 1.42.0).
+**32 of 32 cases within tolerance** (Signal Viewer 1.43.0).
 
 *Measured* is what this version computes, rounded for the page. *Tolerance* is the largest allowed
 |measured − expected|; where a case reads a spectrum or a time from samples, it is the resolution of

@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+## 1.43.0 – 2026-12-02
+
+**Highlights:** two new plot types - a **histogram** of any signals and **filled contours** (contourf) of one signal
+over two others, in Recordings and in Sweeps, computed on every sample - with a new example, *an engine map*. The whole
+written report goes **live onto a Confluence page**, and every send says how to put it in an exact spot. Sweeps takes
+**Export…** of what you choose (table, kept runs, answer, charts, Confluence) in one go. The top row has **Refresh** and
+**Clear ▾** of its own; IMU → track keeps the gyros in reach and its solutions appear in *Add an object*.
+
 - **Refresh and Clear in the top bar**: *Refresh* (re-read every open file, F5) and *Clear ▾* (from this tab's plots to
   everything) are buttons of their own beside *File ▾* and *Templates ▾*, shown while files are open - no longer an
   icon in the side panel's head and a submenu inside *File ▾*.
