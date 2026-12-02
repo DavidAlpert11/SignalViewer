@@ -1,6 +1,6 @@
 import { clearMenuItems } from "../clearing";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { toggleLive } from "../live";
+import { refreshAll, toggleLive } from "../live";
 import { mavlinkConnect, mavlinkDisconnect } from "../mavlink";
 import { linkListen, linkStop } from "../link";
 import type { Structure } from "../store/model";
@@ -39,7 +39,7 @@ function menuAt(e: React.MouseEvent, w = 240) {
 }
 
 /** The app's top row (CC1, owner 2026-11-26: calm and clear): the name, the areas, search, the area's File ▾ (its
- *  files, session, export, links, Clear), its views, live, undo / redo, then ⚙ (language, theme, Settings) and Help.
+ *  files, session, export, links), Refresh and Clear ▾, its views, live, undo / redo, then ⚙ (language, theme, Settings) and Help.
  *  The Inspector's switch is about the plots: in the stage bar. */
 export default function TopBar() {
   const t = useT();
@@ -152,8 +152,8 @@ export function RecordingsBar() {
   return null;
 }
 
-/** The Recordings area's tools in the top row (CC1): File ▾ (open, recent, session, export, live links, Clear),
- *  Templates ▾, Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
+/** The Recordings area's tools in the top row (CC1): File ▾ (open, recent, session, export, live links),
+ *  Templates ▾, Refresh, Clear ▾ (TB1), Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
 function RecordingsTools() {
   const t = useT();
   const streaming = useApp((s) => s.streaming);
@@ -191,9 +191,6 @@ function RecordingsTools() {
       // T12 / LINK1: a MAVLink or byte link recorded to a file that opens and is followed live. UR7: the ONE place of the
       // live settings (Ctrl+K reaches it too; the Live button only starts / stops, the MAVLink pill shows its link)
       { label: `${t("liveSettings")}…`, run: () => setLiveMenu(true) },
-      SEP,
-      // T63 / F35: what to clear, from this tab to everything
-      { label: t("clearMenu"), run: () => {}, items: clearMenuItems() },
     ]);
   };
   return (
@@ -204,6 +201,16 @@ function RecordingsTools() {
       {hasRuns && <button className="btn tpl-menu-btn" aria-haspopup="menu" aria-label={t("tplMenu")} title={t("tplMenu")}
         onClick={(e) => openMenu(at(e), templateMenuItems(t))}>
         <Icon.Layout /><span className="hide-compact">{t("tplMenu")}</span> <Icon.Chevron width={12} height={12} />
+      </button>}
+      {/* TB1 (owner, 2026-12-02: "the useful buttons - clear everything, refresh - in the top bar"): Refresh and Clear ▾
+          are buttons of their own here, not an icon in the Files panel's head and a submenu in File ▾ (F5 and Ctrl+K
+          stay the second ways in) */}
+      {hasRuns && <button className="btn refresh-btn" onClick={() => { void refreshAll(); }} title={`${t("refreshAll")} (F5)`} aria-label={t("refreshAll")}>
+        <Icon.Reload /><span className="hide-compact">{t("topRefresh")}</span>
+      </button>}
+      {hasRuns && <button className="btn clear-menu-btn" aria-haspopup="menu" aria-label={t("clearMenu")} title={t("topClearHint")}
+        onClick={(e) => openMenu(at(e, 300), clearMenuItems())}>
+        <Icon.Trash /><span className="hide-compact">{t("clearMenu")}</span> <Icon.Chevron width={12} height={12} />
       </button>}
       {/* Live re-reads the open files as they grow: with none open there is nothing to follow (the links: File ▾) */}
       {(hasRuns || streaming || mavOn || !!link?.running) && <span className="live-group">

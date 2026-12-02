@@ -14,6 +14,7 @@ import { clearReport } from "../clearing";
 import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
+import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
@@ -251,6 +252,14 @@ export default function ReportScreen() {
       st.toast({ kind: "error", text: String((e as Error).message) });
     } finally { setBusy(null); }
   };
+  // TB2: the whole report to a Confluence page (the page its .html file is, every plot live)
+  const toConfluence = async () => {
+    commitText(text);
+    const { body, prepared } = await docBody("html", "");
+    if (prepared.problems.length && !await confirmAsk(t("rdProblems", { n: prepared.problems.length }),
+      translate(lang, "rdProblemsAsk", { n: prepared.problems.length, list: prepared.problems.slice(0, 8).join("\n") }), t("rdMakeAnyway"))) return;
+    await sendReportToConfluence(body, /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || meta.title);
+  };
   const reset = async () => {
     if (!await confirmAsk(t("rdReset"), t("rdResetAsk"), t("rdResetOk"), true)) return;
     const fresh = defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang);
@@ -382,6 +391,8 @@ export default function ReportScreen() {
               { label: "HTML", run: () => make("html") },
               { label: "PDF", run: () => make("pdf") },
               { label: "Word", run: () => make("docx") },
+              { label: "", sep: true, run: () => {} },
+              { label: t("rdSendConfluence"), run: () => { void toConfluence(); } },
               { label: "", sep: true, run: () => {} },
             ] : []),
             { label: t("rdTexPdf"), disabled: !tex?.best, run: () => make("texpdf") },

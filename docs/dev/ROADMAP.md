@@ -1645,3 +1645,21 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   5 Hz updates). Tests: test_integration_step_and_kalman_rate, test_a_solution_comes_back_from_a_session.
 - [x] R42 Release 1.42.0 - IMU → track (INS1 - INS5); validation V30-V32; README / docs reviewed; the whole e2e
   (591 passed; welcome_cards green alone, the LaTeX test needs TeX).
+
+## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
+
+- [x] TB1 (owner: "useful buttons like clear everything and refresh in the top bar; explain how to choose a specific
+  spot on the Confluence page; why is there File twice - on the side and at the top?") - `TopBar.tsx` RecordingsTools:
+  *Refresh* (`refreshAll`, F5) and *Clear ▾* (`clearMenuItems`) after Templates ▾, while files are open; Clear left
+  File ▾, the refresh icon left the Data panel's head (one place each; F5 / Ctrl+K stay the second ways). The rail's
+  and panel's *Files* is *Data* / נתונים (`railData`). `prompt()` takes a note: the Confluence link question says the
+  places and the `[[signalviewer]]` marker step by step (`cfPageNote`; the Hebrew markers isolated LTR). The Sweeps
+  area's File ▾ keeps its own Clear (its study's scopes). Tests: e2e test_file_help_menus (File ▾ without Clear, the
+  two buttons with files open), test_features' `open_clear_menu` helper (the button).
+- [x] TB2 (owner: "an option to export the whole report to add to Confluence") - `POST /api/export/confluence/report`
+  (the written report's body as for its .html, + page / where): `reportdoc.build_doc_html` without the play bar,
+  attached and shown by the same HTML macro (`build_clip_macro(height=)`; the frame fits the page's height); Markdown
+  only (a LaTeX report is a PDF - said). `clip.ts`: the two questions of every send in `askConfluencePlace`, the
+  report's in `sendReportToConfluence`; Report → Export ▾ → *Send the whole report to Confluence…*. Test:
+  backend test_confluence.py::test_send_the_whole_report (against the stand-in).
+

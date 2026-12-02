@@ -63,7 +63,7 @@ def test_clear_work_takes_all_the_work_and_undo_puts_it_back(pg):
     pg.evaluate("""() => { const st = window.__sv.state(); st.commit((ws) => { ws.conditions = [{ id: 'c1', name: 'fast', text: 'tx_byte > 1' }]; return ws; });
         window.__sv.setState({ journal: [{ id: 'j1', at: 0, text: 'a step', include: true }] }); }""")
     open_clear_menu(pg)
-    pg.locator(".menu.ctx.sub button", has_text="All the work").click()
+    pg.locator(".menu.ctx button", has_text="All the work").click()
     pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).length === 0 && (window.__sv.state().ws.conditions || []).length === 0")
     assert S(pg, "s.journal.length") == 0 and S(pg, "s.runs.filter(r => r.format !== 'derived').length") == 2
     pg.locator(".toast .btn", has_text="Undo").first.click()

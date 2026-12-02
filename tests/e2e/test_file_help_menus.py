@@ -1,4 +1,4 @@
-"""T49 items 2 + 13, F26, F35: the top bar's buttons (sessions, Clear, settings, day / night - no File
+"""T49 items 2 + 13, F26, F35, TB1 (Refresh, Clear ▾): the top bar's buttons (sessions, Clear, settings, day / night - no File
 menu since F35) and its Help menu; the shortcuts dialog describes the wheel as it works (Shift =
 values, Ctrl = both, Alt = time; double-click = everything)."""
 import pytest
@@ -28,29 +28,24 @@ def test_file_and_help_menus(pg):
     for gone in ("Theme", "Save session", "Clear", "Live mode settings", "Export recording…"):
         assert pg.locator(f".topbar [aria-label='{gone}']").count() == 0, gone
     assert pg.get_by_role("button", name="עברית").count() == 0
-    # File ▾: data files first, then a session, the recent files; save, export, the live links, Clear ▸
+    # File ▾: data files first, then a session, the recent files; save, export, the live links (TB1: Clear ▾ is a
+    # button of its own, shown with files open - below)
     opener = pg.locator(".area-tools .file-menu-btn")
     assert opener.inner_text().strip().startswith("File")
     opener.click()
-    pg.locator(".menu.ctx button", has_text="Clear").wait_for()          # the END state: the whole menu is open
+    pg.locator(".menu.ctx button", has_text="Live mode settings").wait_for()   # the END state: the whole menu is open
     items = [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
     assert items[0].startswith("Open files…") and items[1].startswith("Open session…") and items[2].startswith("Recent files"), items
-    for want in ("Save session", "Export recording…", "Live mode settings…", "Clear"):
+    for want in ("Save session", "Export recording…", "Live mode settings…"):
         assert any(i.startswith(want) for i in items), (want, items)
+    assert not any(i.startswith("Clear") for i in items), items
     pg.locator(".menu.ctx button", has_text="Open files…").click()
     pg.wait_for_function("window.__sv.state().browserOpen === true")
     close_dialog(pg)
     # Live follows the open files: with none open there is nothing to follow (the links are in File ▾)
     assert pg.locator(".topbar .live-btn").count() == 0
-    # Clear ▸: from this tab to everything
-    opener.click()
-    pg.locator(".menu.ctx button", has_text="Clear").hover()
-    pg.locator(".menu.ctx.sub button", has_text="Clear everything").wait_for()
-    items = [x.strip() for x in pg.locator(".menu.ctx.sub button").all_inner_texts()]
-    for want in ("This tab's plots", "The other tabs", "All tabs", "Clear everything"):
-        assert any(i.startswith(want) for i in items), items
-    assert "danger" in pg.locator(".menu.ctx.sub button", has_text="Clear everything").get_attribute("class")
-    pg.keyboard.press("Escape")
+    # TB1: Refresh and Clear ▾ follow the open files too
+    assert pg.locator(".topbar .refresh-btn").count() == 0 and pg.locator(".topbar .clear-menu-btn").count() == 0
     # language and theme: in Settings (the first group), changed at once
     before = pg.evaluate("window.__sv.state().theme")
     pg.click(".topbar [aria-label='Settings']")
@@ -76,6 +71,16 @@ def test_file_and_help_menus(pg):
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 3", timeout=20000)
     # with files open: Live in the area's tools, gone in another area
     pg.locator(".area-tools .live-btn").wait_for()
+    # TB1: Refresh and Clear ▾ in the top row; the Data panel's head has no refresh of its own any more
+    assert pg.locator(".area-tools .refresh-btn").inner_text().strip() == "Refresh"
+    assert pg.locator(".side-head [aria-label='Refresh all files']").count() == 0
+    pg.locator(".area-tools .clear-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Clear everything").wait_for()
+    items = [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
+    for want in ("This tab's plots", "The other tabs", "All tabs", "Clear everything"):
+        assert any(i.startswith(want) for i in items), items
+    assert "danger" in pg.locator(".menu.ctx button", has_text="Clear everything").get_attribute("class")
+    pg.keyboard.press("Escape")
     pg.evaluate("window.__sv.setState({ area: 'sweeps' })")
     pg.wait_for_selector(".topbar .live-btn", state="detached")
     pg.evaluate("window.__sv.setState({ area: 'recordings' })")

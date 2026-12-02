@@ -19,7 +19,6 @@ import TemplateStrip from "./TemplateStrip";
 import { tx } from "../templates";
 import FoundBar from "./FoundBar";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
-import { refreshAll } from "../live";
 import { applySyncOffset } from "../sync";
 import { openMenu, prompt } from "./Overlays";
 import { pickPath } from "../store";
@@ -671,11 +670,8 @@ export default function DataPanel() {
     <aside className="side" aria-label={t("data")}>
       <div className="side-head">
         {/* UR13: "Files 73" did not say what 73 counts - the word stays; a narrow panel keeps "73 signals" and drops
-            "Files" (the rail's pressed Files names the panel) */}
-        <h2><span className={nSignals > 0 ? "ph-title" : ""}>{t("files")}</span>{nSignals > 0 && <> <span className="ph-count" title={t("signalsOpenN", { n: nSignals })}>{nSignals.toLocaleString(lang === "he" ? "he-IL" : "en-US")}<span className="ph-word"> {t("signalsWord")}</span></span></>}</h2>
-        {runs.some((r) => r.format !== "derived") && (
-          <button className="iconbtn" onClick={() => { refreshAll(); }} title={`${t("refreshAll")} (F5)`} aria-label={t("refreshAll")}><Icon.Reload /></button>
-        )}
+            "Data" (the rail's pressed Data names the panel; TB1: "Data", not "Files" - one "File" only, the top row's menu) */}
+        <h2><span className={nSignals > 0 ? "ph-title" : ""}>{t("railData")}</span>{nSignals > 0 && <> <span className="ph-count" title={t("signalsOpenN", { n: nSignals })}>{nSignals.toLocaleString(lang === "he" ? "he-IL" : "en-US")}<span className="ph-word"> {t("signalsWord")}</span></span></>}</h2>
         {runs.some((r) => r.format !== "derived") && (
           <button className="iconbtn" onClick={() => startRetarget()} title={t("replaceInputFiles")} aria-label={t("replaceInputFiles")}><Icon.Replace /></button>
         )}

@@ -641,6 +641,8 @@ export const api = {
   confluenceSet: (body: { url?: string; user?: string; token?: string }) => call<ConfluenceInfo>("/api/confluence", body),
   confluenceTest: () => call<{ user: string }>("/api/confluence/test", {}),
   confluenceSend: (body: Record<string, unknown>) => call<{ page: string; url: string; added: boolean; updated: boolean; name: string; size: number; link?: boolean }>("/api/export/confluence", body),
+  /** TB2: the whole written report to a Confluence page */
+  confluenceSendReport: (body: Record<string, unknown>) => call<{ page: string; url: string; added: boolean; updated: boolean; name: string; size: number; link?: boolean }>("/api/export/confluence/report", body),
   /** CP7: the plot drawn again as a PNG at `scale` times the pixels, for the clipboard (Settings: Copied pictures) */
   imageBytes: async (plot: unknown, theme: string, scale: number, lang: string) =>
     (await send("/api/export/image-bytes", { plot, theme, scale, lang }, "POST")).blob(),

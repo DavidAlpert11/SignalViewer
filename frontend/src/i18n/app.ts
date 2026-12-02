@@ -74,7 +74,7 @@ export const en = {
   areaRecordings: "Recordings",
   areaSweeps: "Sweeps",
   railPanels: "Panels",
-  railData: "Files",
+  railData: "Data",
   railAnalysis: "Create",
   railCompare: "Compare",
   railInvestigate: "Investigate",

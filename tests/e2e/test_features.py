@@ -164,10 +164,9 @@ def file_menu(pg, item, sub=None):
 
 
 def open_clear_menu(pg):
-    """CC1: Clear is File ▾ → Clear ▸ (its submenu open, any language: the last item with a submenu)."""
-    pg.locator(".topbar .file-menu-btn").click()
-    pg.locator(".menu.ctx [aria-haspopup='menu']").last.hover()
-    pg.locator(".menu.ctx.sub").wait_for()
+    """TB1: Clear ▾ is a button of its own in the top row (before: File ▾ → Clear ▸)."""
+    pg.locator(".topbar .clear-menu-btn").click()
+    pg.locator(".menu.ctx").wait_for()
 
 
 def live_settings(pg):
@@ -249,7 +248,7 @@ def clear_plots(pg):
 
 
 def clear_everything(pg):
-    """F35: Clear (File ▾ → Clear ▸) > Clear everything, then confirm."""
+    """F35 / TB1: Clear ▾ (top row) > Clear everything, then confirm."""
     open_clear_menu(pg)
     pg.click(".menu.ctx button:has-text('Clear everything')")
     pg.click(".dialog-foot .btn.primary")

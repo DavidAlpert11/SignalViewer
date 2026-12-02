@@ -75,7 +75,7 @@ export const he: typeof en = {
   areaRecordings: "הקלטות",
   areaSweeps: "מעטפות ריצה",
   railPanels: "חלוניות",
-  railData: "קבצים",
+  railData: "נתונים",
   railAnalysis: "יצירה",
   railCompare: "השוואה",
   railInvestigate: "חקירה",

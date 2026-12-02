@@ -7,7 +7,7 @@ Split out of app/report.py (UX5.5); the page itself is report.build_html.
 import base64
 import html
 import json
-from typing import Dict
+from typing import Dict, Optional
 
 from app.report import STRINGS, _limit_text, _note_when, build_html, build_image, plot_data
 
@@ -58,11 +58,12 @@ def build_clip_page(store, req: Dict) -> str:
     return build_html(store, req, clip=True)
 
 
-def build_clip_macro(req: Dict, name: str) -> str:
-    """The HTML macro's few lines: a frame that shows the attachment `name` of the page they are on."""
+def build_clip_macro(req: Dict, name: str, height: Optional[int] = None) -> str:
+    """The HTML macro's few lines: a frame that shows the attachment `name` of the page they are on (`height`: the
+    frame's height before its page has measured itself; default: from the plots)."""
     return ('<div class="sv-clip" data-name="%s" data-lang="%s"><p style="color:#5a6979;font:13px sans-serif;display:none"></p>'
             '<iframe title="%s" style="width:100%%;height:%dpx;border:0;display:block"></iframe><script>%s</script></div>'
-            % (html.escape(name), html.escape(req.get("lang", "en")), html.escape(name), _clip_height(req),
+            % (html.escape(name), html.escape(req.get("lang", "en")), html.escape(name), height or _clip_height(req),
                _clip_script().replace("</", "<\\/")))
 
 

@@ -2,6 +2,20 @@
 
 ## Next – unreleased
 
+- **Refresh and Clear in the top bar**: *Refresh* (re-read every open file, F5) and *Clear ▾* (from this tab's plots to
+  everything) are buttons of their own beside *File ▾* and *Templates ▾*, shown while files are open - no longer an
+  icon in the side panel's head and a submenu inside *File ▾*.
+- **One "File" only**: the side panel of the open files and their signals is now called *Data* (Hebrew: נתונים) - it
+  was *Files*, beside the top bar's *File ▾*.
+- **Send to Confluence says how to choose the spot**: the first question (the page's link) explains the places on
+  offer - the end, the start, under one of the page's headings - and how to put a plot in an exact spot: edit the page
+  in Confluence, type `[[signalviewer]]` on a line of its own where it should go (`[[signalviewer: its title]]` for a
+  particular plot), publish, then send.
+- **The whole report to Confluence**: the Report panel's *Export ▾* → *Send the whole report to Confluence…* puts the
+  written report - its text, tables and every plot live (zoom, cursor, all the samples) - on a Confluence page, in one
+  frame that grows to the report's height; where on the page is chosen as for a plot, and a report sent again replaces
+  its earlier copy in place. A Sweeps answer put in the report (*Report…*) goes with it.
+
 ## 1.42.0 – 2026-12-02
 
 **Highlights:** *IMU → track* (Create signals) turns accelerometers and gyros - of a flight, a vehicle or a

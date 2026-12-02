@@ -74,41 +74,63 @@ export async function saveConfluenceMacro() {
  *  to a Confluence page - attached and its macro added by the app (Confluence's REST API, a token in Settings). The one
  *  question: which page (its link; the last one offered). */
 export async function sendToConfluence(tab: Tab, only?: Plot) {
-  const st = useApp.getState(), lang = st.lang;
-  const tr = (k: string, v: Record<string, string | number> = {}) => translate(lang, k as never, v);
+  const tr = trOf();
   const content = clipContent(tab, only);
   if (!content) return;
+  const to = await askConfluencePlace(content.title || tr("cfThis"), content.title);
+  if (to) await sendAndSay(to, () => api.confluenceSend({ page: to.page, ...content, where: to.where }));
+}
+
+type Tr = (k: string, v?: Record<string, string | number>) => string;
+const trOf = (): Tr => { const lang = useApp.getState().lang; return (k, v = {}) => translate(lang, k as never, v); };
+
+/** CP4 / CP6 / TB2: the two questions of every send - which page (its link; the last one offered) and where on it (a
+ *  marker the page holds wins; sent again it stays where it is; else the user says). null: not set up, or cancelled. */
+async function askConfluencePlace(what: string, title: string): Promise<{ page: string; where: string; known?: string } | null> {
+  const st = useApp.getState(), tr = trOf();
   const info = await api.confluence().catch(() => null);
   if (!info?.url || !info.hasToken) {
     st.toast({ kind: "info", text: tr("cfNotSet"), action: { label: tr("cfOpenSettings"), run: () => useApp.setState({ settingsOpen: true }) } });
-    return;
+    return null;
   }
-  const page = await prompt(tr("cfSendTitle", { what: content.title || tr("cfThis") }), tr("cfPageLabel"), info.recent[0]?.url ?? "");
-  if (!page?.trim()) return;
-  // CP6: where on the page - a marker the page holds for it wins; sent again it stays where it is; else the user says
+  // TB1 (owner, 2026-12-02): the first question already says how to put it in an exact spot (the page's marker)
+  const page = (await prompt(tr("cfSendTitle", { what }), tr("cfPageLabel"), info.recent[0]?.url ?? "", false, tr("cfPageNote")))?.trim();
+  if (!page) return null;
   let where = "end";
   try {
-    const o = await api.confluenceOutline({ page: page.trim(), title: content.title });
+    const o = await api.confluenceOutline({ page, title });
     if (!o.marker && !o.shows) {
       const options = [{ value: "end", label: tr("cfWhereEnd") }, { value: "start", label: tr("cfWhereStart") },
         ...o.headings.map((h, i) => ({ value: `after:${i}`, label: `${"   ".repeat(Math.max(0, h.level - 1))}${tr("cfWhereAfter")} “${h.text}”` }))];
       const w = await choose(tr("cfWhereTitle", { page: o.page }), tr("cfWhereLabel"), options, "end", tr("cfWhereNote"));
-      if (w === null) return;
+      if (w === null) return null;
       where = w;
     }
   } catch (e) {
-    useApp.getState().toast({ kind: "error", text: (e as Error).message });
-    return;
+    st.toast({ kind: "error", text: (e as Error).message });
+    return null;
   }
-  st.toast({ kind: "info", text: tr("cfSending", { page: info.recent.find((r) => r.url === page.trim())?.title ?? page.trim() }) });
+  return { page, where, known: info.recent.find((r) => r.url === page)?.title };
+}
+
+async function sendAndSay(to: { page: string; known?: string }, send: () => ReturnType<typeof api.confluenceSend>) {
+  const tr = trOf();
+  useApp.getState().toast({ kind: "info", text: tr("cfSending", { page: to.known ?? to.page }) });
   try {
-    const r = await api.confluenceSend({ page: page.trim(), ...content, where });
+    const r = await send();
     const kb = Math.max(1, Math.round(r.size / 1024));
     useApp.getState().toast({ kind: "info", text: tr(r.link ? "cfSentLink" : r.added ? "cfSent" : "cfSentAgain", { name: r.name, page: r.page, size: kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} kB` }),
       action: { label: tr("cfOpenPage"), run: () => { void api.confluenceOpen(); } } });
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: (e as Error).message });
   }
+}
+
+/** TB2 (owner, 2026-12-02: "export the whole report to add to Confluence"): the written report - the page its .html
+ *  file is, every plot live - sent to a Confluence page; `body`: the report's body (reportDoc.docBody("html")). */
+export async function sendReportToConfluence(body: Record<string, unknown>, title: string) {
+  const to = await askConfluencePlace(title || trOf()("report"), title || "report");
+  if (to) await sendAndSay(to, () => api.confluenceSendReport({ ...body, page: to.page, where: to.where, macro: useApp.getState().confluenceMacro }));
 }
 
 /* CP5 (owner, 2026-11-22: "hold the plot or the tab by its grip and drag it out - to Confluence or any file; HTML by

@@ -158,8 +158,8 @@ export function confirmAsk(title: string, text: string, okLabel?: string, danger
 }
 
 /* ------------------------------------------------------------ prompt dialog */
-export function prompt(title: string, label: string, value: string, multiline = false): Promise<string | null> {
-  return new Promise((resolve) => useApp.setState({ promptDialog: { title, label, value, multiline, resolve } }));
+export function prompt(title: string, label: string, value: string, multiline = false, note?: string): Promise<string | null> {
+  return new Promise((resolve) => useApp.setState({ promptDialog: { title, label, value, multiline, note, resolve } }));
 }
 
 /** CP6: one choice from a list (the dialog of prompt with a select); null when cancelled. */

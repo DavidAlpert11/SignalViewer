@@ -125,3 +125,27 @@ def test_where_on_the_page(conf, run):
     b = conf.page["body"]
     assert "[[signalviewer" not in b and b.index("<p>r</p>") < b.index('data-name="Speed.html"') < b.index("<h2>Notes</h2>")
     assert client.post("/api/confluence/outline", json={"page": "4711", "title": "Speed"}).json()["shows"]
+
+
+def test_send_the_whole_report(conf, run):
+    """TB2 (owner, 2026-12-02): the written report - text and plots, the page its .html file is - attached to the
+    Confluence page and shown in one frame there; where as for a plot (a marker wins); sent again, the page stays."""
+    client.post("/api/confluence", json={"url": conf.url, "token": TOKEN})
+    plots = {"kind": "plots", "plots": [_plot(run)["plots"][0]]}
+    body = {"page": "4711", "title": "Bench report", "text": "# Bench report\n\nThe run was calm.\n\n\u27e60\u27e7",
+            "items": [plots], "replay": {"t": 0}}
+    out = client.post("/api/export/confluence/report", json=body).json()
+    assert out["added"] and out["name"] == "Bench report.html"
+    page = conf.attachments["Bench report.html"]["data"]
+    assert page.startswith(b"<!doctype html>") and b"The run was calm." in page and b'id="sv-data"' in page
+    assert b'class="replay"' not in page and b'class="live"' not in page      # no play bar of its own inside Confluence
+    assert 'data-name="Bench report.html"' in conf.page["body"] and "height:980px" in conf.page["body"]
+    v = conf.page["version"]
+    again = client.post("/api/export/confluence/report", json=body).json()
+    assert again["updated"] and not again["added"] and conf.page["version"] == v
+    # nothing to send, a LaTeX report, no page: said what to do
+    r = client.post("/api/export/confluence/report", json={**body, "text": "  "})
+    assert r.status_code == 400 and "Report panel" in r.json()["detail"]
+    r = client.post("/api/export/confluence/report", json={**body, "text": "\\documentclass{article}\n\\begin{document}x\\end{document}"})
+    assert r.status_code == 400 and "LaTeX" in r.json()["detail"]
+    assert client.post("/api/export/confluence/report", json={**body, "page": ""}).status_code == 400

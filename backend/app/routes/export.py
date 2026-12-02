@@ -313,6 +313,49 @@ async def export_confluence(req: ConfluenceSend):
     return out
 
 
+class ConfluenceReport(ReportRequest):
+    """TB2: the whole written report sent to a Confluence page - the report's body (as for its .html file) and where."""
+    path: str = ""
+    page: str = ""                  # the Confluence page's link (or its id)
+    macro: str = "html"
+    name: str = ""
+    where: str = "end"
+
+
+@router.post("/api/export/confluence/report")
+async def export_confluence_report(req: ConfluenceReport):
+    """TB2 (owner, 2026-12-02: "export the whole report to add to Confluence"): the written report's live page - the
+    same page as its .html file, every plot interactive - attached to the Confluence page and shown in one frame
+    there (the frame grows to the page's height). Where: as for a plot (a marker in the page wins)."""
+    from app import confluence
+    from app.reportdoc import build_doc_html
+    if not req.page.strip():
+        fail(400, "Which Confluence page? Paste its link.")
+    if req.text is None or not req.text.strip():
+        fail(400, "The report is empty: write it (or add plots to it) in the Report panel, then send it.")
+    from app.reportlatex import is_latex_doc
+    if is_latex_doc(req.text):
+        fail(400, "A LaTeX report is a PDF, not a live page: write it in Markdown to send it to Confluence, or attach its PDF by hand.")
+    body = req.model_dump()
+    body.pop("replay", None)        # the page sits inside Confluence's own page: no play bar of its own
+    name = req.name.strip() or confluence.safe_name(req.title or "report")
+    if not name.lower().endswith(".html"):
+        name += ".html"
+    try:
+        page = await heavy(build_doc_html, store, body)
+    except KeyError:
+        fail(404, "One of the signals in the report is no longer open.")
+    plots = sum(len(it.get("plots") or []) for it in req.items if it.get("kind") == "plots")
+    height = min(20000, 500 + 480 * plots)
+    try:
+        out = await asyncio.to_thread(confluence.send, req.page, page, name, req.macro, height,
+                                      report_clip.build_clip_macro(body, name, height), req.where, req.title)
+    except confluence.ConfluenceError as e:
+        fail(400, str(e))
+    _last_page["url"] = out["url"]
+    return out
+
+
 class ConfluenceOutline(BaseModel):
     page: str
     title: str = ""
