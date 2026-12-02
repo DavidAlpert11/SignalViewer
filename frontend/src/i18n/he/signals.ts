@@ -234,7 +234,6 @@ export const he: typeof en = {
   insNeedsPlace: "ECEF ו-LLA צריכים מקום על כדור הארץ: תנו נקודת התחלה או GPS.",
   insCreate: "חישוב המסלול",
   insDone: "מסלול ה-IMU נוצר",
-  insObject: "מסלול IMU",
   insAccKind: "התאוצה היא",
   insKindAuto: "מזוהה לבד",
   insKindSpecific: "נמדדת במד תאוצה (מרגיש כבידה)",

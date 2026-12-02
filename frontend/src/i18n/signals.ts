@@ -233,7 +233,6 @@ export const en = {
   insNeedsPlace: "ECEF and LLA need a place on Earth: give a starting point or a GPS.",
   insCreate: "Compute the track",
   insDone: "IMU track made",
-  insObject: "IMU track",
   insAccKind: "The acceleration is",
   insKindAuto: "Found by itself",
   insKindSpecific: "Measured by an accelerometer (feels gravity)",

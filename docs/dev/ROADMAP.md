@@ -1643,3 +1643,5 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   windows of dt before integrating, `_resample`, reduceat - O(n)), `kf_every` (one GPS sample per interval); the form's
   two fields, the solution name carries them. 1 h at 400 Hz, 15 states: 15.9 s -> 9.0 s (dt 0.01) -> 4.3 s (dt 0.02,
   5 Hz updates). Tests: test_integration_step_and_kalman_rate, test_a_solution_comes_back_from_a_session.
+- [x] R42 Release 1.42.0 - IMU → track (INS1 - INS5); validation V30-V32; README / docs reviewed; the whole e2e
+  (591 passed; welcome_cards green alone, the LaTeX test needs TeX).

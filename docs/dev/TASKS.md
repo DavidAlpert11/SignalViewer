@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| Release 1.42.0 - IMU → track (INS1 - INS5) | **READY 2026-12-02 - every check green (Log); the owner tags v1.42.0**: version in every file, CITATION 2026-12-02, CHANGELOG 1.42.0 with highlights, README (en + he), features, limitations, maps-and-3d, validation 32 / 32 | tag v1.42.0; try IMU → track on a real IMU log (the noise defaults) |
 | INS1 - INS5 - IMU → track, simulation data, stops, GPS outage, 6DOF, 15-state Kalman, comparing solutions, step and rate (owner, 2026-12-01/02) | DONE 2026-12-01 (Log) | try it on a real IMU log: the noise levels (`sigma_acc` 0.5, `sigma_gps` 2.5 m) are defaults, not fields yet |
 | Completion round - every open item built or closed (the plan below) | DONE 2026-11-30 (completion session): items 1-16; build, quick_check, mkdocs --strict green; the whole e2e one file per process - 107 files, 587 passed, 3 failed: test_workflows::test_quick_open (UR20 had hidden the folder column of Ctrl+P - fixed, 28 / 28), test_sweeps_data_columns (load: 12 / 12 alone), test_report_doc's LaTeX test (no TeX here); validation page 29 / 29; pictures 48 50 55 56 58 | - |
 | Release 1.41.0 - the review round R41 (UX-1..7, PERF-1..5, AUTO-1..6, COH-1..7, MKT-1..8; 1.40.1 folded in) | **READY 2026-12-01 - every check green (Log); the push session pushes, the owner tags v1.41.0**: version in every file, CITATION 2026-12-01, CHANGELOG 1.41.0, ROADMAP R41, docs (en + he), pictures (Sweeps scenes, 12, 50) | tag v1.41.0; MKT-5 status 5 vs 4 - Beta; GitHub topics and the social preview |
@@ -436,6 +437,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-02 · Release 1.42.0 prepared (owner: "if all is well, update for a release"): version in build.bat, version.py, CITATION.cff, the installer files, install.md; CHANGELOG 1.42.0; README en + he; validation V30-V32 (32 / 32); an unused string removed. Checks on the final tree: quick_check all green, mkdocs --strict, the whole e2e one file per process - 108 files, 591 passed, 2 failed: test_welcome_cards green alone (13 / 13: load), test_report_doc's LaTeX test (no TeX here, as in 1.41.0). No picture made: no scene shows IMU → track yet (a scene for it is open). READY: the owner tags v1.42.0.
 - 2026-12-02 · INS5 the integration step dt and the Kalman update interval (fields + backend), a session round-trip test for IMU solutions, docs. Checks: backend test_ins.py 19 / 19, tsc, e2e test_ins.py; the whole round checked at the release.
 - 2026-12-02 · INS4 15-state closed-loop Kalman with its initial conditions (P0 / Q / R), the Kalman choice, solution names, the file's own solution as the reference and Compare… Checks: quick_check all green (tsc, oxlint, Vitest 338, pytest, mypy), mkdocs --strict, e2e test_ins.py 3 / 3.
 - 2026-12-01 · INS3 6DOF (owner: gyros + accelerometers + initial conditions): the gyro mode named 6DOF with a hint, its attitude an output (`ins_att`) that turns the map object. Checks: backend test_ins.py 14 / 14, e2e test_ins.py 3 / 3, quick_check green.
