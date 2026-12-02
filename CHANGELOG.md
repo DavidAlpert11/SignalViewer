@@ -18,6 +18,14 @@
 - **IMU → track, 6DOF**: with *Gyros - 6DOF* the gyros give the attitude and the accelerometers the velocity and
   position, from the initial conditions (attitude, velocity, starting point); the attitude is now an output too
   (roll / pitch / yaw from the gyros) and turns the object on the map.
+- **IMU → track: a 15-state Kalman filter and comparing solutions.** With gyros and a GPS the filter now also
+  corrects the attitude and finds the gyro bias (15 states, closed loop - it stays right on long recordings and large
+  gyro biases); 9 states (the gyro attitude as it is) can still be chosen. The filter's initial conditions and noise
+  are fields of their own (*Kalman: initial conditions and noise* - P0 per state, Q, R; empty: chosen by the case).
+  Each run has a *Solution name* (`ins_imu_only`, `ins_gps_15st`...), so runs with and without the GPS, with 15 or
+  9 states, sit side by side; without a GPS the track can start at the GPS's first sample (not used to correct). The
+  file's own solution is put on the map as the reference, and *Compare…* in the message compares positions,
+  velocities and angles of every run with it.
 
 ## 1.41.0 – 2026-12-01
 

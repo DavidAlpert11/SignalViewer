@@ -137,9 +137,9 @@ export function suggestFrames(run: RunInfo | undefined): FrameSuggestion[] {
 export async function createInsGroup(sources: string[], params: Record<string, unknown>, group: string): Promise<string[]> {
   return createAxesGroup("ins", sources, params, group, params.out === "att" ? ["roll", "pitch", "yaw"] : AXES[params.frame as Frame]);
 }
-export const insGroupName = (out: "pos" | "vel", frame: Frame) => `ins_${out}_${frame}`;
-/** 6DOF: the attitude the solver integrated from the gyros, roll / pitch / yaw in degrees */
-export const INS_ATT_GROUP = "ins_att";
+/** A solution's groups: "<name>_pos_ned", "<name>_vel_body", "<name>_att" (6DOF: roll / pitch / yaw, degrees) -
+ *  one name per solution, so several (with and without a GPS, 15 or 9 states...) sit side by side to compare. */
+export const insGroupName = (name: string, out: "pos" | "vel" | "att", frame?: Frame) => (out === "att" ? `${name}_att` : `${name}_${out}_${frame}`);
 
 /** What a file's names suggest for the IMU solver: the accelerometers (and the gyros of the same IMU), the
  *  attitude and the GPS (position, and its NED velocity when there is one) - the user only checks. */

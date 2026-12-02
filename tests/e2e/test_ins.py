@@ -43,9 +43,9 @@ def test_imu_track_on_a_new_map(pg):
     sec.locator("input[aria-label='Starting velocity North (m/s)']").fill(f"{v:.4f}")
     sec.locator(".afield:has-text('Velocity in') select").select_option("body")
     sec.locator("button.ins-create").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === 'geo' && (p.objects || []).some(o => o.lat === 'derived/ins_pos_lla.lat'))")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === 'geo' && (p.objects || []).some(o => o.lat === 'derived/ins_gps_pos_lla.lat'))")
     names = pg.evaluate("window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)")
-    for n in ("ins_pos_ned.N", "ins_pos_ned.E", "ins_pos_ned.D", "ins_vel_body.X", "ins_pos_lla.lat", "ins_pos_lla.alt"):
+    for n in ("ins_gps_pos_ned.N", "ins_gps_pos_ned.E", "ins_gps_pos_ned.D", "ins_gps_vel_body.X", "ins_gps_pos_lla.lat", "ins_gps_pos_lla.alt"):
         assert n in names
 
 
@@ -72,7 +72,7 @@ def test_simulation_acceleration_with_stops(pg):
     pg.wait_for_selector(".toast:has-text('IMU track made')")
     text = pg.inner_text(".toast:has-text('IMU track made')")
     assert "acceleration without gravity" in text and "3 stops" in text
-    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'derived' && r.signals.some(s => s.name === 'ins_pos_ned.N'))")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'derived' && r.signals.some(s => s.name === 'ins_imu_only_pos_ned.N'))")
 
 
 def test_six_dof_from_gyros_and_accelerometers(pg):
@@ -101,4 +101,18 @@ def test_six_dof_from_gyros_and_accelerometers(pg):
     sec.locator("input[aria-label='Starting roll (°)']").fill("0")
     sec.locator("input[aria-label='Starting pitch (°)']").fill("0")
     sec.locator("button.ins-create").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => (p.objects || []).some(o => o.yaw === 'derived/ins_att.yaw'))")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => (p.objects || []).some(o => o.yaw === 'derived/ins_gps_15st_att.yaw'))")
+    # the file's own GPS went on the map as the reference; the same once more without the GPS, started at it
+    objs = "window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo').objects"
+    assert pg.evaluate(f"{objs}.length") == 2
+    pg.locator(".toast button:has-text('Compare')").first.wait_for()
+    sec.locator("select[aria-label='Aiding']").select_option("none")
+    assert sec.locator(".afield:has-text('Starting point') select").input_value() == "gps"
+    sec.locator(".afield:has-text('Show on') select").select_option(index=0)                # the map made above
+    sec.locator("button.ins-create").click()
+    pg.wait_for_function(f"{objs}.length === 3 && {objs}.some(o => o.name === 'ins_imu_only')")
+    pg.locator(".toast:has-text('IMU track made') button:has-text('Compare')").last.click()
+    pg.wait_for_function("!!window.__sv.state().compareDialog")
+    # the reference is the file's own (here its GPS), the newest solution compared with it
+    pair = pg.evaluate("(() => { const p = window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo'); return [p.objects.find(o => o.id === p.primaryObject).name, p.objects.find(o => o.id === (p.relatedObjects || [])[0]).name]; })()")
+    assert pair == ["GPS", "ins_imu_only"], pair

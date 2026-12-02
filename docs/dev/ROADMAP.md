@@ -1626,3 +1626,16 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   now said so (*Gyros - 6DOF*, a hint) and the attitude is an output: `out` "att" (roll / pitch / yaw in degrees from
   R), the group `ins_att`, and it orients the map object. Tests: backend test_six_dof_attitude_from_the_gyros, e2e
   test_six_dof_from_gyros_and_accelerometers.
+- [x] INS4 (owner, 2026-12-01/02: "a 15-state filter; the Kalman matrices need initial conditions; with or without a
+  GPS, with which Kalman, and compare with the position, velocity and angles I have") - backend: 15 states (p, v,
+  attitude error, b_a, b_g), closed loop every CHUNK_S = 5 s (the gyros integrated again from the corrected attitude
+  without the bias; the feedback an input of the next step, so RTS runs over it), a second pass from the smoothed
+  start when it moved (at most PASSES_MAX); `kf_states` 15 / 9; P0 / Q / R parameters with case defaults
+  (`kalman_settings`); `ref` "signals" without aiding; the gyros integrated as a parallel prefix scan of quaternions;
+  the steps' matrices built at once, the smoother's gains batched, memory bounded per stretch. The heading from the
+  GPS uses the start only and 1 s velocity changes. UI: the Kalman choice, a folded *Kalman: initial conditions
+  and noise*, *Solution name* (groups `<name>_pos_<frame>` / `_vel_` / `_att`), *Starting point: the GPS's first
+  sample*, the file's own solution added as the reference (setObjectPair) and *Compare…* in the toast (Compare
+  objects). Tests: backend test_ins.py 17 (15 states find the gyro bias and attitude, P0 matters, 9 states drift,
+  dead reckoning from the GPS), e2e test_ins.py 3 (two solutions + the reference, Compare opens with the file's own as
+  reference).

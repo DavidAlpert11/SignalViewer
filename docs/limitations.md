@@ -5,7 +5,10 @@
   (or integrated from the gyros without correction). Without a GPS an accelerometer error grows with the square of
   time (0.01 g is ~50 m after 30 s); with gyros alone the heading drifts too. *Stops* finds a stop from a flat
   acceleration and a small integrated speed: a stop shorter than 1 s, or a slow creep under ~1 m/s, may be taken for
-  one or missed.
+  one or missed. The GPS-aided filter learns the attitude and biases from the motion: a vehicle that never changes
+  speed or turn rate (a constant circle, a straight line at constant speed) leaves some of them unobservable - a
+  tilt error can then look like an accelerometer bias. With 15 states a 10-minute 400 Hz recording takes a few
+  seconds, an hour about 20 s (computed once, then kept).
 * Interactive HTML reports embed signals longer than 150,000 samples as three min/max levels, so very deep zoom inside the report shows less detail than the app.
 * Copying an image to the clipboard depends on the window's clipboard support; Save image always works.
 * A derived signal whose source file was closed stays in the list, marked, until you remove it.

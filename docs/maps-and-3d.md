@@ -274,6 +274,15 @@ plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw o
   and the speed since the last stop small, so steady cruising is not taken for a stop - the velocity is held at
   zero and the drift before the stop removed. A car, a person, a robot that stops now and then keeps its track; a
   vehicle that never stops gains nothing.
+- **Kalman filter** (with gyros and a GPS): *15 states* (default) - position, velocity, the attitude error, the
+  accelerometer bias and the gyro bias: the GPS corrects the attitude too and the gyro bias is found (closed loop:
+  the attitude and bias are fed back every few seconds, so a long recording or a large gyro bias stays right); or
+  *9 states* - the gyro attitude as it is. *Kalman: initial conditions and noise* (folded) holds the filter's own
+  starting values: P0 - how sure each state is at the start (position, velocity, roll / pitch, heading,
+  accelerometer and gyro bias), Q - how much the IMU wanders (noise and bias walk of the accelerometers and gyros),
+  R - how far a GPS sample may be. Empty fields are chosen by the case: a still start makes the attitude and gyro bias
+  surer, a heading found from the GPS less sure than a typed one, levelling while moving less sure than a typed
+  roll / pitch.
 - **Initial conditions** - an integration is only as good as where it starts:
     - *Start at*: the solution starts here (e.g. on the pad), not at the first sample;
     - *Still for the first … s*: the vehicle stands still - this gives the accelerometer (and gyro) bias and levels the
@@ -287,6 +296,15 @@ plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw o
 - **Make**: the position in NED, ENU, ECEF or LLA, the velocity in NED, ENU, body or ECEF - each a group of three
   derived signals (`ins_pos_ned.N/E/D`...) that update with their files and are kept in sessions - and the track as an
   object on a map or the 3D view (dashed: a navigation solution).
+
+**Comparing solutions.** Each run has a *Solution name* (by default what it was made with: `ins_imu_only`,
+`ins_gps`, `ins_gps_15st`, `ins_gps_9st`, `…_filter`), and its signals and object carry it - so the same recording
+can be solved with and without the GPS, with 15 or 9 states, smoothed or not, and every solution stays. Without a GPS
+the *Starting point* can be *the GPS's first sample* (the GPS is not used to correct), so dead reckoning lands on the
+same map. *Add … (the file's own) to compare with* puts the solution already in the file - the vehicle's navigation,
+a simulation's truth, else its GPS - on the map as the reference; *Compare…* in the message opens
+[Compare objects](GUIDE.md) with it: positions, velocities and angles of every solution against it,
+their errors and statistics.
 
 Without aiding, the errors grow fast: an accelerometer bias of 0.01 g is about 50 m after 30 s, and a heading error
 turns the whole track. See also the [limitations](limitations.md).
