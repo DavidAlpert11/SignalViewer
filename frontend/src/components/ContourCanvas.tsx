@@ -47,6 +47,7 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
   const cvs = useRef<HTMLCanvasElement>(null);
   const size = useSize(wrap);
   const [hover, setHover] = useState<{ x: number; y: number; z: number } | null>(null);
+  const left = useRef(M.l);                         // the left margin the last drawing took (its Y ticks' width)
   const nLv = Math.max(2, Math.min(40, Math.round(levels)));
   const [lx, ly, lz] = labels;
 
@@ -61,7 +62,13 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     if (!ctx) return;
     ctx.setTransform(r, 0, 0, r, 0, 0);
     ctx.clearRect(0, 0, size.w, size.h);
-    const w = Math.max(10, Math.floor(size.w - M.l - M.r)), h = Math.max(10, Math.floor(size.h - M.t - M.b));
+    // the left margin as wide as the Y ticks' longest text (a latitude's 32.78425 is not under the axis name)
+    ctx.font = "11px system-ui, sans-serif";
+    const h = Math.max(10, Math.floor(size.h - M.t - M.b));
+    const ty = ticks(grid.y0, grid.y1, Math.max(2, Math.floor(h / 50)));
+    const L = Math.max(M.l, Math.ceil(Math.max(...ty.map((v) => ctx.measureText(tickText(v, ty)).width))) + 30);
+    left.current = L;
+    const w = Math.max(10, Math.floor(size.w - L - M.r));
     // the bands, pixel by pixel (in CSS pixels: enough for a smooth edge, quick on any grid)
     const img = ctx.createImageData(w, h), px = img.data;
     const band = new Int16Array(w * h).fill(-1);
@@ -92,31 +99,30 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     tmp.width = w; tmp.height = h;
     tmp.getContext("2d")!.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(tmp, M.l, M.t, w, h);
+    ctx.drawImage(tmp, L, M.t, w, h);
     // axes
     ctx.strokeStyle = th.axis; ctx.fillStyle = th.axis; ctx.lineWidth = 1;
     ctx.font = "11px system-ui, sans-serif";
-    ctx.strokeRect(M.l + 0.5, M.t + 0.5, w - 1, h - 1);
+    ctx.strokeRect(L + 0.5, M.t + 0.5, w - 1, h - 1);
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     const tx = ticks(grid.x0, grid.x1, Math.max(2, Math.floor(w / 90)));
     for (const v of tx) {
-      const x = M.l + ((v - grid.x0) / (grid.x1 - grid.x0)) * w;
+      const x = L + ((v - grid.x0) / (grid.x1 - grid.x0)) * w;
       ctx.beginPath(); ctx.moveTo(x, M.t + h); ctx.lineTo(x, M.t + h + 4); ctx.stroke();
       ctx.fillText(tickText(v, tx), x, M.t + h + 6);
     }
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    const ty = ticks(grid.y0, grid.y1, Math.max(2, Math.floor(h / 50)));
     for (const v of ty) {
       const y = M.t + h - ((v - grid.y0) / (grid.y1 - grid.y0)) * h;
-      ctx.beginPath(); ctx.moveTo(M.l - 4, y); ctx.lineTo(M.l, y); ctx.stroke();
-      ctx.fillText(tickText(v, ty), M.l - 6, y);
+      ctx.beginPath(); ctx.moveTo(L - 4, y); ctx.lineTo(L, y); ctx.stroke();
+      ctx.fillText(tickText(v, ty), L - 6, y);
     }
     ctx.fillStyle = th.label;
     ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-    ctx.fillText(lx, M.l + w / 2, size.h - 2);
+    ctx.fillText(lx, L + w / 2, size.h - 2);
     ctx.save(); ctx.translate(12, M.t + h / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText(ly, 0, 0); ctx.restore();
     // the colour scale: one block per band, its edges labelled
-    const bx = M.l + w + 14, bw = 12;
+    const bx = L + w + 14, bw = 12;
     for (let k = 0; k < nLv; k++) {
       const li = Math.round(((k + 0.5) / nLv) * 255) * 3;
       ctx.fillStyle = `rgb(${VIRIDIS[li]},${VIRIDIS[li + 1]},${VIRIDIS[li + 2]})`;
@@ -132,8 +138,8 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
 
   const onMove = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const w = size.w - M.l - M.r, h = size.h - M.t - M.b;
-    const fx = (e.clientX - r.left - M.l) / w, fy = 1 - (e.clientY - r.top - M.t) / h;
+    const w = size.w - left.current - M.r, h = size.h - M.t - M.b;
+    const fx = (e.clientX - r.left - left.current) / w, fy = 1 - (e.clientY - r.top - M.t) / h;
     if (fx < 0 || fx > 1 || fy < 0 || fy > 1) { setHover(null); return; }
     const z = at(grid, fx * (grid.nx - 1), fy * (grid.ny - 1));
     setHover({ x: grid.x0 + fx * (grid.x1 - grid.x0), y: grid.y0 + fy * (grid.y1 - grid.y0), z });
@@ -142,7 +148,7 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     <div className={`contour-wrap${className ? " " + className : ""}`} ref={wrap} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       <canvas ref={cvs} style={{ width: size.w, height: size.h, display: "block" }} role="img"
         aria-label={`${labels[2]} (${labels[0]}, ${labels[1]})`} />
-      {hover && <span className="contour-hover" role="status">
+      {hover && <span className="contour-hover" role="status" style={{ left: left.current + 8 }}>
         {labels[0]} {fmtNum(hover.x, lang, 5)} · {labels[1]} {fmtNum(hover.y, lang, 5)} · {labels[2]} {Number.isFinite(hover.z) ? fmtNum(hover.z, lang, 5) : "-"}
       </span>}
     </div>
