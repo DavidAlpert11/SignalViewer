@@ -40,6 +40,11 @@ A GPS outage (params.gps_off [from, to] s): the GPS samples inside are left out,
 full strapdown solution - the gyros give the attitude, the accelerometers (rotated by it) the velocity and position;
 params.out "att" gives that attitude back as roll / pitch / yaw (degrees).
 
+Choices to compare (owner, 2026-12-01: "with or without a GPS, with which Kalman filter, and compare"): params.aid
+none / gps / gpsvel; params.kf_states "15" (default with gyros: the attitude error and the gyro bias are states)
+or "9" (the gyro attitude is taken as it is); params.smooth; params.ref "signals" without aiding - the starting point
+from a GPS's first sample (3 more sources), so dead reckoning lands on the same map as the aided solutions.
+
 Initial conditions (owner, 2026-12-01: an integration is only as good as where it starts):
   - params.t_start (s, optional): the solution starts here (e.g. on the pad before take-off), not at the
     first sample; params.still (s): that many seconds from the start are known to be at rest - they give the
@@ -51,8 +56,8 @@ Initial conditions (owner, 2026-12-01: an integration is only as good as where i
 
 The maths (attitude given, so everything is linear): a_n = R_nb (f - b) + g in NED, with b an accelerometer
 bias in body axes. Between two GPS samples the motion is integrated in closed form from cumulative integrals
-of a_n and of R_nb, so the Kalman filter steps once per GPS sample (9 states: position, velocity, bias), not
-once per IMU sample; params.smooth (default true) runs the Rauch-Tung-Striebel smoother backwards over it.
+of a_n and of R_nb, so the Kalman filter steps once per GPS sample (9 states: position, velocity, bias - or 15 with
+the gyros: + the attitude error and the gyro bias), not once per IMU sample; params.smooth (default true) runs the Rauch-Tung-Striebel smoother backwards over it.
 Not modelled (short, low-grade recordings): the Earth's rotation (Coriolis, transport rate), gravity changing
 with height, lever arm between IMU and GPS antenna, misalignment. Pure dead reckoning drifts with the square
 of time - the docs say so and the trust report keeps the numbers.
@@ -76,6 +81,8 @@ G0 = 9.80665
 
 _CACHE: "OrderedDict[str, Dict]" = OrderedDict()
 _CACHE_MAX = 3
+PASSES_MAX = 4        # with 15 states, smoothed: forward-backward again from the start it found, at most
+CHUNK_S = 5.0          # the closed-loop filter feeds the attitude and gyro bias back this often (s)
 
 
 class InsError(ValueError):
@@ -86,7 +93,8 @@ def ins_sources(params: Dict) -> int:
     """How many sources the solver takes: 3 accelerometers + the attitude (+ GPS position) (+ GPS velocity)."""
     aid = params.get("aid", "none")
     n_att = 0 if params.get("att") == "none" else 4 if params.get("att") == "quat" else 3
-    return 3 + n_att + (3 if aid in ("gps", "gpsvel") else 0) + (3 if aid == "gpsvel" else 0)
+    start_gps = aid == "none" and params.get("ref") == "signals"        # a starting point from a GPS, not aiding
+    return 3 + n_att + (3 if start_gps else 0) + (3 if aid in ("gps", "gpsvel") else 0) + (3 if aid == "gpsvel" else 0)
 
 
 AXES = {"ned": ("N", "E", "D"), "enu": ("E", "N", "U"), "body": ("X", "Y", "Z"), "ecef": ("X", "Y", "Z"),
@@ -140,31 +148,37 @@ def _quat_rotation(q: np.ndarray) -> np.ndarray:
         [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
 
 
-def _integrate_gyro(t: np.ndarray, w: np.ndarray, roll0: float, pitch0: float) -> np.ndarray:
-    """Body rates (rad/s, (3, n)) -> w-first quaternions body -> NED, starting level at roll0 / pitch0, yaw 0.
-    One small rotation per step at the mean rate of its two ends."""
-    cr, sr, cp, sp = math.cos(roll0 / 2), math.sin(roll0 / 2), math.cos(pitch0 / 2), math.sin(pitch0 / 2)
-    qw, qx, qy, qz = cp * cr, cp * sr, sp * cr, -sp * sr          # Ry(pitch) . Rx(roll), yaw 0
+def _qmul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Hamilton products a (x) b of (4, n) w-first quaternions."""
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return np.array([aw * bw - ax * bx - ay * by - az * bz, aw * bx + ax * bw + ay * bz - az * by,
+                     aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw])
+
+
+def _gyro_turns(t: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """Body rates (rad/s, (3, n)) -> the rotation from the start, (3, 3, n): R(t) = R(0) . this (body-frame rates).
+    One small rotation per step at the mean rate of its two ends; their running product as a parallel prefix scan
+    (log2(n) vectorised rounds instead of a Python loop of n steps - speed: owner, 2026-12-01)."""
     n = w.shape[1]
-    out = np.empty((4, n))
-    out[:, 0] = qw, qx, qy, qz
-    dt = np.diff(t)
-    mid = 0.5 * (w[:, 1:] + w[:, :-1]) * dt                       # rotation vector per step
+    mid = 0.5 * (w[:, 1:] + w[:, :-1]) * np.diff(t)              # rotation vector per step
     ang = np.linalg.norm(mid, axis=0)
-    half = 0.5 * ang
-    s = np.where(ang > 1e-12, np.sin(half) / np.where(ang > 1e-12, ang, 1), 0.5)
-    dw, dx, dy, dz = np.cos(half).tolist(), (mid[0] * s).tolist(), (mid[1] * s).tolist(), (mid[2] * s).tolist()
-    ow, ox, oy, oz = [qw], [qx], [qy], [qz]
-    for k in range(n - 1):                                         # q_{k+1} = q_k (x) dq (body-frame rates)
-        a, b, c, d = dw[k], dx[k], dy[k], dz[k]
-        qw, qx, qy, qz = (qw * a - qx * b - qy * c - qz * d, qw * b + qx * a + qy * d - qz * c,
-                          qw * c - qx * d + qy * a + qz * b, qw * d + qx * c - qy * b + qz * a)
-        if k % 64 == 63:
-            m = math.sqrt(qw * qw + qx * qx + qy * qy + qz * qz)
-            qw, qx, qy, qz = qw / m, qx / m, qy / m, qz / m
-        ow.append(qw); ox.append(qx); oy.append(qy); oz.append(qz)
-    out[0], out[1], out[2], out[3] = ow, ox, oy, oz
-    return out
+    s = np.where(ang > 1e-12, np.sin(0.5 * ang) / np.where(ang > 1e-12, ang, 1), 0.5)
+    q = np.empty((4, n))
+    q[:, 0] = (1.0, 0.0, 0.0, 0.0)
+    q[0, 1:], q[1:, 1:] = np.cos(0.5 * ang), mid * s
+    d = 1
+    while d < n:                                                  # inclusive scan: q[k] = q[0] (x) ... (x) q[k]
+        q[:, d:] = _qmul(q[:, :-d], q[:, d:])
+        q /= np.linalg.norm(q, axis=0)
+        d *= 2
+    return _quat_rotation(q)
+
+
+def _level(roll0: float, pitch0: float) -> np.ndarray:
+    """Body -> NED at roll / pitch (radians), heading 0."""
+    cr, sr, cp, sp = math.cos(roll0), math.sin(roll0), math.cos(pitch0), math.sin(pitch0)
+    return np.array([[cp, sr * sp, cr * sp], [0.0, cr, -sr], [-sp, sr * cp, cr * cp]])
 
 
 def _rz(psi: float) -> np.ndarray:
@@ -278,7 +292,7 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
         pitch0 = _deg_param(params, "pitch0", 0.0 if kinematic else math.degrees(math.atan2(fm[0], math.hypot(fm[1], fm[2]))))
         info["roll0"], info["pitch0"] = roll0, pitch0
         roll0, pitch0 = math.radians(roll0), math.radians(pitch0)
-        R = _quat_rotation(_integrate_gyro(t, a, roll0, pitch0))
+        R = np.einsum("ij,jkn->ikn", _level(roll0, pitch0), _gyro_turns(t, a))
     elif att == "none":                                          # already NED: no rotation (a view, no memory)
         R = np.broadcast_to(np.eye(3)[:, :, None], (3, 3, len(t)))
     else:
@@ -309,6 +323,18 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
         ref = (float(m[0, 0]), float(m[1, 0]), float(m[2, 0]))
         ref_ecef, Ren = lla_to_ecef(*ref), _ecef_to_ned(ref[0], ref[1])
         gps = {"t": tg, "p": Ren @ (lla_to_ecef(*m[:3]) - ref_ecef[:, None]), "v": m[3:6] if aid == "gpsvel" else None}
+    elif params.get("ref") == "signals":
+        # the starting point is the GPS's first valid sample while the IMU records - the GPS does not correct
+        # anything (to compare dead reckoning with an aided solution on one map)
+        (tla, la), (tlo, lo), (tal, al) = [(_f64(ts), _f64(ys)) for ts, ys in signals[3 + n_att:6 + n_att]]
+        m = np.vstack([la, _lin(tla, tlo, lo), _lin(tla, tal, al)])
+        good = np.flatnonzero(np.isfinite(m).all(axis=0) & (tla >= t[0]) & (np.abs(m[0]) <= 90))
+        if not len(good):
+            raise InsError("The GPS has no valid sample while the IMU records - it can not give the starting point.")
+        g0 = good[0]
+        ref = (float(m[0, g0]), float(m[1, g0]), float(m[2, g0]))
+        if tla[g0] - t[0] > 1.0:
+            info["start_gps_late_s"] = round(float(tla[g0] - t[0]), 2)
     elif params.get("ref") == "manual":
         try:
             ref = (float(params["ref_lat"]), float(params["ref_lon"]), float(params["ref_alt"]))
@@ -335,7 +361,11 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
     if gps is None:
         p, v = _dead_reckoning(t, f, R, gvec, in_still, info, v0, params, a if att == "gyro" else None)
     else:
-        p, v, t, R = _aided(t, f, R, gvec, gps, params, info, v0)
+        kf = str(params.get("kf_states", "15"))
+        if kf not in ("9", "15"):
+            raise InsError("The Kalman filter has 15 states (it corrects the attitude and the gyro bias) or 9.")
+        p, v, t, R = _aided(t, f, R, gvec, gps, params, info, v0, att15=att == "gyro" and kf == "15",
+                            still_gyro="gyro_bias" in info, w=a if att == "gyro" else None)
     sol = {"t": t, "p": p, "v": v, "R": R, "ref": ref, "info": info}
     return sol
 
@@ -457,142 +487,354 @@ def _heading_from_gps(t, a_n, gps) -> float:
         vg = gps["v"][:2]
     else:
         vg = np.vstack([np.gradient(gps["p"][k], tg) for k in range(2)])
+    # velocity changes over about a second (per GPS sample they are mostly the GPS's noise)
+    step = max(1, int(round(1.0 / max(float(np.median(np.diff(tg))), 1e-6)))) if len(tg) > 1 else 1
+    tg, vg = tg[::step], vg[:, ::step]
     va = _cumtrapz(t, a_n[:2])
     vi = np.vstack([np.interp(tg, t, va[k]) for k in range(2)])
     di, dg = np.diff(vi, axis=1), np.diff(vg, axis=1)
+    # only the start: there the gyros have not drifted yet - enough to see 30 m/s of velocity change (at least 10 s)
+    seen = np.cumsum(np.hypot(dg[0], dg[1]))
+    enough = np.flatnonzero((seen >= 30.0) & (tg[1:] - tg[0] >= 10.0))
+    if len(enough):
+        di, dg = di[:, :enough[0] + 1], dg[:, :enough[0] + 1]
     cross = float(np.sum(di[0] * dg[1] - di[1] * dg[0]))
     dot = float(np.sum(di[0] * dg[0] + di[1] * dg[1]))
     return math.atan2(cross, dot) if (cross or dot) else 0.0
 
 
-def _aided(t, f, R, gvec, gps, params, info, v0=None):
-    """Kalman filter at the GPS samples (states p, v in NED, b in body), the motion between them integrated in
-    closed form; then (smooth) Rauch-Tung-Striebel backwards, and the IMU-rate track rebuilt from the states."""
+def _num(params: Dict, name: str, default: float, what: str) -> float:
+    v = params.get(name)
+    if v in (None, ""):
+        return default
+    try:
+        out = float(v)
+    except (TypeError, ValueError):
+        raise InsError(f"{what} is a number.") from None
+    if not out > 0:
+        raise InsError(f"{what} must be above 0.")
+    return out
+
+
+def kalman_settings(params: Dict, att15: bool, gps_vel: bool, v0_given: bool, still_gyro: bool) -> Dict:
+    """The filter's initial conditions and noise (owner, 2026-12-01: "the Kalman matrices need initial conditions
+    too"). P0 is diagonal - how sure each state is at the start (1 sigma); Q how much the motion may wander per
+    second; R how far a GPS sample may be. Every one has a default that fits the case (a still start levels the
+    attitude and reads the gyro bias, a typed velocity is surer than none) and may be typed in."""
+    sp = _num(params, "sigma_gps", 2.5, "The GPS position noise (m)")
+    sv = _num(params, "sigma_gpsvel", 0.3, "The GPS velocity noise (m/s)")
+    out = {
+        "sigma_acc": _num(params, "sigma_acc", 0.5, "The accelerometer noise (m/s² per √Hz)"),
+        "sigma_bias": _num(params, "sigma_bias", 0.005, "The accelerometer bias walk (m/s² per √s)"),
+        "sigma_gps": sp, "sigma_gpsvel": sv,
+        "p0_pos": _num(params, "kf_p0_pos", sp, "The starting position's uncertainty (m)"),
+        "p0_vel": _num(params, "kf_p0_vel", sv if gps_vel else 1.0 if v0_given else 5.0, "The starting velocity's uncertainty (m/s)"),
+        "p0_ba": _num(params, "kf_p0_ba", 0.3, "The accelerometer bias's uncertainty (m/s²)"),
+    }
+    if att15:
+        out.update({
+            "sigma_gyro": _num(params, "sigma_gyro", 0.05, "The gyro noise (°/s per √Hz)"),
+            "sigma_gbias": _num(params, "sigma_gbias", 0.001, "The gyro bias walk (°/s per √s)"),
+            # levelled while still: sure; typed: fairly; levelled from the first samples while maybe moving: not
+            "p0_att": _num(params, "kf_p0_att", 1.0 if still_gyro else 2.0 if params.get("roll0") not in (None, "", "auto")
+                           else 5.0, "The starting roll / pitch uncertainty (°)"),
+            # a heading found from the GPS's first turns is less sure than one typed in
+            "p0_yaw": _num(params, "kf_p0_yaw", 30.0 if params.get("yaw0", "auto") in ("auto", None, "") else 10.0,
+                           "The starting heading uncertainty (°)"),
+            "p0_bg": _num(params, "kf_p0_bg", 0.05 if still_gyro else 0.5, "The gyro bias's uncertainty (°/s)"),
+        })
+    return out
+
+
+def _local(t, f, R, gvec, att15) -> Dict:
+    """Cumulative integrals over one stretch (a few seconds): of the acceleration (VA, PA), of the rotation (VR, PR)
+    and, with the attitude a state, of the specific force in NED (VF, PF) and of [f_n x] VR (GV, GP). Kept for a
+    stretch at a time, so the memory does not grow with the recording."""
+    fn = np.einsum("ijn,jn->in", R, f)
+    VA = _cumtrapz(t, fn + gvec)
+    VR = _cumtrapz(t, R)
+    L = {"VA": VA, "PA": _cumtrapz(t, VA), "VR": VR, "PR": _cumtrapz(t, VR)}
+    if att15:
+        VF = _cumtrapz(t, fn)
+        GV = _cumtrapz(t, np.stack([np.cross(fn, VR[:, c], axis=0) for c in range(3)], axis=1))
+        L.update({"VF": VF, "PF": _cumtrapz(t, VF), "GV": GV, "GP": _cumtrapz(t, GV)})
+    return L
+
+
+def _skews(v: np.ndarray) -> np.ndarray:
+    """(K, 3, 3) cross-product matrices of the rows of v (K, 3)."""
+    z = np.zeros(len(v))
+    return np.stack([np.stack([z, -v[:, 2], v[:, 1]], -1), np.stack([v[:, 2], z, -v[:, 0]], -1),
+                     np.stack([-v[:, 1], v[:, 0], z], -1)], 1)
+
+
+def _steps(t, il, L, ks, att15):
+    """F, Q and the input U of every step between the GPS samples il (local indices) of one stretch, at once.
+    The motion between two samples is linear in the states, so the step is exact for the measured IMU:
+    v_j = v_i + dVA - dVR b_a - [dVF x] phi + dGV' b_g, p alike, phi_j = phi_i - dVR b_g."""
+    ns, ia = (15, 9) if att15 else (9, 6)
+    i, j = il[:-1], il[1:]
+    dt = t[j] - t[i]
+    VRi = np.moveaxis(L["VR"][:, :, i], 2, 0)
+    dVR = np.moveaxis(L["VR"][:, :, j], 2, 0) - VRi
+    dPR = np.moveaxis(L["PR"][:, :, j] - L["PR"][:, :, i], 2, 0) - VRi * dt[:, None, None]
+    I3 = np.eye(3)
+    m = len(dt)
+    F = np.broadcast_to(np.eye(ns), (m, ns, ns)).copy()
+    F[:, 0:3, 3:6] = dt[:, None, None] * I3
+    F[:, 0:3, ia:ia + 3] = -dPR
+    F[:, 3:6, ia:ia + 3] = -dVR
+    Q = np.zeros((m, ns, ns))
+    q = ks["sigma_acc"] ** 2
+    Q[:, 0:3, 0:3] = (q * dt ** 3 / 3)[:, None, None] * I3
+    Q[:, 0:3, 3:6] = Q[:, 3:6, 0:3] = (q * dt ** 2 / 2)[:, None, None] * I3
+    Q[:, 3:6, 3:6] = (q * dt)[:, None, None] * I3
+    Q[:, ia:ia + 3, ia:ia + 3] = (ks["sigma_bias"] ** 2 * dt)[:, None, None] * I3
+    if att15:
+        VF, PF = L["VF"], L["PF"]
+        SV = _skews((VF[:, j] - VF[:, i]).T)
+        SP = _skews((PF[:, j] - PF[:, i] - VF[:, i] * dt).T)
+        GVi = np.moveaxis(L["GV"][:, :, i], 2, 0)
+        F[:, 0:3, 6:9] = -SP
+        F[:, 3:6, 6:9] = -SV
+        F[:, 0:3, 12:15] = np.moveaxis(L["GP"][:, :, j] - L["GP"][:, :, i], 2, 0) - GVi * dt[:, None, None] - SP @ VRi
+        F[:, 3:6, 12:15] = np.moveaxis(L["GV"][:, :, j], 2, 0) - GVi - SV @ VRi
+        F[:, 6:9, 12:15] = -dVR
+        sg, sgb = math.radians(ks["sigma_gyro"]), math.radians(ks["sigma_gbias"])
+        Q[:, 6:9, 6:9] = (sg * sg * dt)[:, None, None] * I3
+        Q[:, 12:15, 12:15] = (sgb * sgb * dt)[:, None, None] * I3
+    U = np.zeros((m, ns))
+    U[:, 0:3] = (L["PA"][:, j] - L["PA"][:, i] - L["VA"][:, i] * dt).T
+    U[:, 3:6] = (L["VA"][:, j] - L["VA"][:, i]).T
+    return F, Q, U
+
+
+def _along(t, il, L, xs, att15, last):
+    """The states at every sample of one stretch, from the state at the GPS sample before it (the same closed form as
+    the step). Samples il[0] .. il[-1] - 1, and to the stretch's end when it is the last one. Returns p, v, phi."""
+    ia, ig = (9, 12) if att15 else (6, -1)
+    end = len(t) if last else il[-1]
+    s = np.arange(il[0], end)
+    seg = np.clip(np.searchsorted(il, s, "right") - 1, 0, len(il) - 1)
+    i0 = il[seg]
+    dt = t[s] - t[i0]
+    xk = xs[seg].T
+    VA, PA, VR, PR = L["VA"], L["PA"], L["VR"], L["PR"]
+    e = lambda M, x: np.einsum("ijn,jn->in", M, x)                       # noqa: E731 - (3, 3, n) times (3, n)
+    ba = xk[ia:ia + 3]
+    dVR = VR[:, :, s] - VR[:, :, i0]
+    v = xk[3:6] + VA[:, s] - VA[:, i0] - e(dVR, ba)
+    p = xk[0:3] + xk[3:6] * dt + PA[:, s] - PA[:, i0] - VA[:, i0] * dt - e(PR[:, :, s] - PR[:, :, i0] - VR[:, :, i0] * dt, ba)
+    phi = None
+    if att15:
+        bg = xk[ig:ig + 3]
+        VF, PF, GV, GP = L["VF"], L["PF"], L["GV"], L["GP"]
+        dVF = VF[:, s] - VF[:, i0]
+        dPF = PF[:, s] - PF[:, i0] - VF[:, i0] * dt
+        rb = e(VR[:, :, i0], bg)
+        phi = xk[6:9] - e(dVR, bg)
+        v += -np.cross(dVF, xk[6:9], axis=0) + e(GV[:, :, s] - GV[:, :, i0], bg) - np.cross(dVF, rb, axis=0)
+        p += -np.cross(dPF, xk[6:9], axis=0) + e(GP[:, :, s] - GP[:, :, i0] - GV[:, :, i0] * dt, bg) - np.cross(dPF, rb, axis=0)
+    return s, seg, p, v, phi
+
+
+def _attitude_offset(R_from: np.ndarray, R_to: np.ndarray) -> np.ndarray:
+    """The small rotation vector phi with exp([phi x]) R_from = R_to (NED axes)."""
+    D = R_to @ R_from.T
+    ang = math.acos(max(-1.0, min(1.0, (np.trace(D) - 1) / 2)))
+    vec = np.array([D[2, 1] - D[1, 2], D[0, 2] - D[2, 0], D[1, 0] - D[0, 1]])
+    return vec * (ang / (2 * math.sin(ang))) if ang > 1e-12 else vec / 2
+
+
+def _rotate_small(phi: np.ndarray, R: np.ndarray) -> np.ndarray:
+    """exp([phi x]) R at every sample (Rodrigues): the attitude corrected by the estimated error."""
+    th = np.linalg.norm(phi, axis=0)
+    safe = np.where(th > 1e-12, th, 1.0)
+    k = phi / safe
+    s, c = np.where(th > 1e-12, np.sin(th), 0.0), np.where(th > 1e-12, 1 - np.cos(th), 0.0)
+    z = 0 * k[0]
+    K = np.array([[z, -k[2], k[1]], [k[2], z, -k[0]], [-k[1], k[0], z]])
+    E = np.eye(3)[:, :, None] + s * K + c * np.einsum("ijn,jkn->ikn", K, K)
+    return np.einsum("ijn,jkn->ikn", E, R)
+
+
+def _aided(t, f, R, gvec, gps, params, info, v0=None, att15=False, still_gyro=False, w=None):
+    """GPS-aided: a Kalman filter stepped once per GPS sample, the motion between samples in closed form; then
+    (smooth) Rauch-Tung-Striebel backwards, and the IMU-rate track rebuilt from the states.
+    9 states (the attitude given: p, v, b_a) or 15 (6DOF from the gyros: + the attitude error phi and the gyro bias).
+    With 15 the filter is closed-loop (an error-state filter): every CHUNK_S seconds the estimated attitude error and
+    gyro bias are fed back - the gyros integrated again from the corrected attitude with the bias taken off - so the
+    linearisation never drifts far, however long the recording or large the gyro bias. The feedback is a known
+    shift of the states, carried as an input of the next step, so the smoother runs over it unchanged."""
     tg = gps["t"]
-    # one GPS sample per IMU sample: the nearest; keep the first of a run
-    near = np.clip(np.searchsorted(t, tg), 1, len(t) - 1)
+    near = np.clip(np.searchsorted(t, tg), 1, len(t) - 1)     # one GPS sample per IMU sample: the nearest
     near = np.where(np.abs(t[near - 1] - tg) <= np.abs(t[near] - tg), near - 1, near)
     near, first = np.unique(near, return_index=True)
     zp = gps["p"][:, first]
     zv = gps["v"][:, first] if gps["v"] is not None else None
-    idx = near
-    start = int(idx[0])
-    t, f, R = t[start:], f[:, start:], R[:, :, start:]
-    idx = idx - start
-    n = len(t)
-    A = np.einsum("ijn,jn->in", R, f) + gvec                     # NED acceleration without the bias
-    VA = _cumtrapz(t, A)
-    PA = _cumtrapz(t, VA)
-    VR = np.empty((3, 3, len(idx)))
-    PR = np.empty((3, 3, len(idx)))
-    for r in range(3):
-        for c in range(3):
-            vr = _cumtrapz(t, R[r, c])
-            VR[r, c] = vr[idx]
-            PR[r, c] = _cumtrapz(t, vr)[idx]
-    T = np.diff(t[idx])
-
-    sa = float(params.get("sigma_acc", 0.5))                     # m/s^2 / sqrt(Hz): velocity random walk
-    sb = float(params.get("sigma_bias", 0.005))                  # m/s^2 / sqrt(s): bias random walk
-    sp = float(params.get("sigma_gps", 2.5))                     # m, horizontal (vertical x1.5)
-    sv = float(params.get("sigma_gpsvel", 0.3))                  # m/s
-    if min(sa, sb, sp, sv) <= 0:
-        raise InsError("The noise levels must be above 0.")
-    Rm_p = np.diag([sp ** 2, sp ** 2, (1.5 * sp) ** 2])
-    I3, Z3 = np.eye(3), np.zeros((3, 3))
-    K = len(idx)
-    x = np.zeros(9)
-    x[0:3] = zp[:, 0]
-    if zv is not None:
-        x[3:6] = zv[:, 0]
-    elif v0 is not None:
-        x[3:6] = v0
-    sv0 = sv if zv is not None else 1.0 if v0 is not None else 5.0     # how sure the starting velocity is
-    P = np.diag([sp ** 2] * 2 + [(1.5 * sp) ** 2] + [sv0 ** 2] * 3 + [0.3 ** 2] * 3)
-    xf, Pf, xp, Pp, Fs = (np.zeros((K, 9)), np.zeros((K, 9, 9)), np.zeros((K, 9)), np.zeros((K, 9, 9)),
-                          np.zeros((K, 9, 9)))
-    xf[0], Pf[0], xp[0], Pp[0] = x, P, x, P
-    used, rejected = 1, 0
-    resid: List[float] = []
+    start = int(near[0])
+    t, f = t[start:], f[:, start:]
+    R = R[:, :, start:]
+    if w is not None:
+        w = w[:, start:]
+    idx = near - start
+    n, K = len(t), len(idx)
+    ks = kalman_settings(params, att15, zv is not None, v0 is not None, still_gyro)
+    ns, ia = (15, 9) if att15 else (9, 6)
+    p0 = [ks["p0_pos"]] * 2 + [1.5 * ks["p0_pos"] if params.get("kf_p0_pos") in (None, "") else ks["p0_pos"]]
+    p0 += [ks["p0_vel"]] * 3
+    if att15:
+        p0 += [math.radians(ks["p0_att"])] * 2 + [math.radians(ks["p0_yaw"])]
+    p0 += [ks["p0_ba"]] * 3
+    if att15:
+        p0 += [math.radians(ks["p0_bg"])] * 3
     off = _gps_off(params)
     after = int(np.searchsorted(t[idx], off[1], "right")) if off else -1   # the first GPS sample after an outage
-    for k in range(1, K):
-        i, j, dt = idx[k - 1], idx[k], T[k - 1]
-        dVR = VR[:, :, k] - VR[:, :, k - 1]
-        dPR = PR[:, :, k] - PR[:, :, k - 1] - VR[:, :, k - 1] * dt
-        F = np.block([[I3, dt * I3, -dPR], [Z3, I3, -dVR], [Z3, Z3, I3]])
-        u = np.concatenate([PA[:, j] - PA[:, i] - VA[:, i] * dt, VA[:, j] - VA[:, i], np.zeros(3)])
-        Q = np.zeros((9, 9))
-        Q[0:3, 0:3] = sa * sa * dt ** 3 / 3 * I3
-        Q[0:3, 3:6] = Q[3:6, 0:3] = sa * sa * dt ** 2 / 2 * I3
-        Q[3:6, 3:6] = sa * sa * dt * I3
-        Q[6:9, 6:9] = sb * sb * dt * I3
-        x = F @ x + u
-        P = F @ P @ F.T + Q
-        xp[k], Pp[k], Fs[k] = x, P, F
-        if zv is not None:
-            H = np.hstack([np.eye(6), np.zeros((6, 3))])
-            z = np.concatenate([zp[:, k], zv[:, k]])
-            Rm = np.block([[Rm_p, Z3], [Z3, sv * sv * I3]])
-        else:
-            H = np.hstack([I3, np.zeros((3, 6))])
-            z, Rm = zp[:, k], Rm_p
-        y = z - H @ x
-        if k == after:
-            info["outage_drift_m"] = round(float(np.linalg.norm(y[:3])), 2)
-        S = H @ P @ H.T + Rm
-        Si = np.linalg.inv(S)
-        d2 = float(y @ Si @ y)
-        if d2 > 9.0 * (len(y) + 8):                              # a GPS jump: left out (said in the report)
-            rejected += 1
-        else:
-            Kg = P @ H.T @ Si
-            x = x + Kg @ y
-            P = (np.eye(9) - Kg @ H) @ P
-            used += 1
-            resid.append(float(np.linalg.norm(y[:3])))
-        xf[k], Pf[k] = x, P
-
     smooth = params.get("smooth", True) is not False
-    xs = xf.copy()
-    if smooth and K > 1:
-        for k in range(K - 2, -1, -1):
-            C = Pf[k] @ Fs[k + 1].T @ np.linalg.inv(Pp[k + 1])
-            xs[k] = xf[k] + C @ (xs[k + 1] - xp[k + 1])
+    m = 6 if zv is not None else 3                               # the GPS measures the first m states
+    Z = np.vstack([zp, zv]).T if zv is not None else zp.T
+    sp, sv = ks["sigma_gps"], ks["sigma_gpsvel"]
+    Rm = np.diag([sp ** 2, sp ** 2, (1.5 * sp) ** 2] + ([sv * sv] * 3 if zv is not None else []))
+    gate = 9.0 * (m + 8)
 
-    # IMU-rate track: each stretch integrated from its starting state; smoothed: the small mismatch with the
-    # next state spread along the stretch, so the track is continuous
-    seg = np.clip(np.searchsorted(idx, np.arange(n), "right") - 1, 0, K - 1)
-    i0 = idx[seg]
-    dt = t - t[i0]
-    xk = xs[seg]
-    b = xk[:, 6:9].T
-    v = xk[:, 3:6].T + (VA - VA[:, i0])
-    p = xk[:, 0:3].T + xk[:, 3:6].T * dt + (PA - PA[:, i0] - VA[:, i0] * dt)
-    for r in range(3):
-        for c in range(3):
-            vr = _cumtrapz(t, R[r, c])
-            pr = _cumtrapz(t, vr)
-            v[r] -= (vr - vr[i0]) * b[c]
-            p[r] -= (pr - pr[i0] - vr[i0] * dt) * b[c]
-    if smooth and K > 1:
-        nxt = np.minimum(seg + 1, K - 1)
-        inside = seg < K - 1
-        j = idx[nxt]
-        frac = np.where(inside & (t[j] > t[i0]), dt / np.where(t[j] > t[i0], t[j] - t[i0], 1), 0.0)
-        miss_p = np.zeros((3, n))
-        miss_v = np.zeros((3, n))
-        ends = idx[1:]
-        miss_p_k = xs[1:, 0:3].T - p[:, ends]
-        miss_v_k = xs[1:, 3:6].T - v[:, ends]
-        miss_p[:, inside] = miss_p_k[:, seg[inside]]
-        miss_v[:, inside] = miss_v_k[:, seg[inside]]
-        p = p + miss_p * frac
-        v = v + miss_v * frac
+    # stretches of about CHUNK_S seconds between GPS samples (closed loop: the attitude fed back at their ends)
+    cuts = [0]
+    span = CHUNK_S if att15 else 60.0
+    for k in range(1, K):
+        if t[idx[k]] - t[idx[cuts[-1]]] >= span or k == K - 1:
+            cuts.append(k)
+    if len(cuts) == 1:
+        cuts.append(0)
+    chunks = list(zip(cuts[:-1], cuts[1:]))
+
+    inv = np.linalg.inv
+
+    def nominal(a, b, R_start, bh):
+        if not att15 or w is None:
+            return R[:, :, a:b]
+        return np.einsum("ij,jkn->ikn", R_start, _gyro_turns(t[a:b], w[:, a:b] - bh[:, None]))
+
+    def forward(R_init, bh_init, x0):
+        """One forward pass (closed loop with 15 states) and the smoother over it."""
+        x = x0.copy()
+        P = np.diag(np.square(p0))
+        xf, xp = np.zeros((K, ns)), np.zeros((K, ns))
+        xf[0] = xp[0] = x
+        C = np.zeros((max(K - 1, 0), ns, ns))                        # the smoother's gains, made a stretch at a time
+        R_start, bh = R_init.copy(), bh_init.copy()
+        plan = []                                                     # per stretch: its start attitude, bias, reset
+        reset = np.zeros(ns)
+        used, rejected = 1, 0
+        resid: List[float] = []
+
+
+        for ci, (k0, k1) in enumerate(chunks):
+            last = ci == len(chunks) - 1
+            a, b = idx[k0], (n if last else idx[k1] + 1)
+            Rc = nominal(a, b, R_start, bh)
+            il = idx[k0:k1 + 1] - a
+            L = _local(t[a:b], f[:, a:b], Rc, gvec, att15)
+            F, Q, U = _steps(t[a:b], il, L, ks, att15)
+            if len(U):
+                U[0] -= F[0] @ reset                                  # the feedback at the stretch's start
+            plan.append((R_start.copy(), bh.copy(), reset.copy()))
+            Pf_loc, Pp_loc = [P], []
+            for q in range(len(U)):
+                k = k0 + q + 1
+                x = F[q] @ x + U[q]
+                P = F[q] @ P @ F[q].T + Q[q]
+                xp[k] = x
+                Pp_loc.append(P)
+                y = Z[k] - x[:m]
+                if k == after:
+                    info["outage_drift_m"] = round(float(np.linalg.norm(y[:3])), 2)
+                Si = inv(P[:m, :m] + Rm)
+                if float(y @ Si @ y) > gate:                           # a GPS jump: left out (said in the report)
+                    rejected += 1
+                else:
+                    Kg = P[:, :m] @ Si
+                    x = x + Kg @ y
+                    P = P - Kg @ P[:m, :]
+                    used += 1
+                    resid.append(float(np.sqrt(y[0] ** 2 + y[1] ** 2 + y[2] ** 2)))
+                xf[k] = x
+                Pf_loc.append(P)
+            if smooth and len(U):
+                C[k0:k1] = np.array(Pf_loc[:-1]) @ np.swapaxes(F, 1, 2) @ inv(np.array(Pp_loc))
+            if att15 and w is not None and not last:                  # feed the attitude error and gyro bias back
+                reset = np.zeros(ns)
+                reset[6:9], reset[12:15] = x[6:9], x[12:15]
+                R_start = _rotate_small(x[6:9, None], Rc[:, :, -1:])[:, :, 0]
+                bh = bh + x[12:15]
+
+        xs = xf.copy()
+        if smooth:
+            for k in range(K - 2, -1, -1):
+                xs[k] = xf[k] + C[k] @ (xs[k + 1] - xp[k + 1])
+        return xs, plan, used, rejected, resid
+
+    x0 = np.zeros(ns)
+    x0[0:3] = zp[:, 0]
+    x0[3:6] = zv[:, 0] if zv is not None else v0 if v0 is not None else 0.0
+    R1, b1 = R[:, :, 0].copy(), np.zeros(3)
+    xs, plan, used, rejected, resid = forward(R1, b1, x0)
+    passes = 1
+    while att15 and w is not None and smooth and passes < PASSES_MAX and \
+            max(np.max(np.abs(xs[0, 6:9])), np.max(np.abs(xs[0, 12:15])) * 60) > math.radians(0.2):
+        # the pass started off (a wrong start attitude, a large gyro bias): again from what the smoother found at
+        # the start - its attitude and gyro bias - so the early part is linearised about a good attitude too
+        x1 = x0.copy()
+        R1 = _rotate_small(xs[0, 6:9, None], R1[:, :, None])[:, :, 0]
+        b1 = b1 + xs[0, 12:15]
+        x1[6:9] = -np.asarray(_attitude_offset(R[:, :, 0], R1))   # the same prior, about the new start
+        x1[12:15] = -b1
+        xs, plan, used, rejected, resid = forward(R1, b1, x1)
+        passes += 1
+    info["passes"] = passes
+
+    # the IMU-rate track, a stretch at a time from the same nominal; smoothed, the small mismatch between the end of
+    # one GPS interval and the next state is spread along it, so the track is continuous
+    p, v = np.zeros((3, n)), np.zeros((3, n))
+    R_out = np.empty((3, 3, n)) if att15 else R
+    for ci, (k0, k1) in enumerate(chunks):
+        last = ci == len(chunks) - 1
+        a, b = idx[k0], (n if last else idx[k1] + 1)
+        R_start, bh, reset = plan[ci]
+        Rc = nominal(a, b, R_start, bh)
+        il = idx[k0:k1 + 1] - a
+        L = _local(t[a:b], f[:, a:b], Rc, gvec, att15)
+        xl = xs[k0:k1 + 1].copy()
+        xl[0] -= reset                                            # its first state as the new nominal sees it
+        s, seg, pp, vv, phi = _along(t[a:b], il, L, xl, att15, last)
+        if smooth and k1 > k0:
+            F, _, U = _steps(t[a:b], il, L, ks, att15)
+            if ci > 0 and att15:
+                U[0] -= F[0] @ reset
+            pred = np.einsum("kij,kj->ki", F, xs[k0:k1]) + U          # each interval's end, from its start
+            miss = xs[k0 + 1:k1 + 1] - pred                             # (k1 - k0, ns)
+            inside = seg < k1 - k0
+            tl = t[a:b]
+            j = il[np.minimum(seg + 1, k1 - k0)]
+            i0 = il[seg]
+            frac = np.where(inside & (tl[j] > tl[i0]), (tl[s] - tl[i0]) / np.where(tl[j] > tl[i0], tl[j] - tl[i0], 1), 0.0)
+            mk = miss[np.minimum(seg, k1 - k0 - 1)].T * frac
+            pp, vv = pp + mk[0:3], vv + mk[3:6]
+            if phi is not None:
+                phi = phi + mk[6:9]
+        p[:, a + s], v[:, a + s] = pp, vv
+        if att15:
+            assert phi is not None
+            R_out[:, :, a + s] = _rotate_small(phi, Rc[:, :, s])
+    bias_g = None
+    if att15:
+        # the whole gyro bias at the end: read while still + fed back + the last state's own estimate
+        bias_g = np.array(info.get("gyro_bias") or [0.0, 0.0, 0.0]) + plan[-1][1] + xs[-1, 12:15]
+        info["gyro_bias_dps"] = [round(math.degrees(float(z)), 5) for z in bias_g]
     info.update({"mode": "gps-smoothed" if smooth else "gps-filter", "gps_used": used, "gps_rejected": rejected,
                  "gps_residual_rms": float(np.sqrt(np.mean(np.square(resid)))) if resid else None,
-                 "bias": [float(z) for z in xs[-1, 6:9]]})
-    return p, v, t, R
+                 "bias": [float(z) for z in xs[-1, ia:ia + 3]],
+                 "kalman": {"states": ns, **{k: round(float(v), 6) for k, v in ks.items()}}})
+    return p, v, t, R_out
 
 
 # ------------------------------------------------------------------------------------------------ one output

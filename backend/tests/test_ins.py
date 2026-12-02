@@ -156,7 +156,9 @@ def test_gyros_heading_found_from_the_gps():
     s = (sigs(t, [*fb, zero, zero, np.full_like(t, w)]) + [(tg, lla[0]), (tg, lla[1]), (tg, lla[2])]
          + [(tg, vg[0]), (tg, vg[1]), (tg, vg[2])])
     rep: dict = {}
-    _, vn = compute("ins", s, {"att": "gyro", "aid": "gpsvel", "out": "vel", "frame": "ned", "axis": 0}, report=rep)
+    # levelled right (the car turns from the first sample: levelling from it would read the sideways pull as roll)
+    ic = {"att": "gyro", "aid": "gpsvel", "roll0": 0, "pitch0": 0}
+    _, vn = compute("ins", s, {**ic, "out": "vel", "frame": "ned", "axis": 0}, report=rep)
     assert abs(rep["ins"]["yaw0"]) < 3
     assert np.sqrt(np.mean((vn - np.interp(_, t, v[0])) ** 2)) < 0.3
 
@@ -291,3 +293,81 @@ def test_six_dof_attitude_from_the_gyros():
     # a start heading of 90 deg turns the attitude by the same
     yw90 = compute("ins", s, {**ic, "yaw0": 90, "out": "att", "axis": 2})[1]
     assert np.allclose(np.radians(yw90[:100]), yaw[:100] + np.pi / 2, atol=1e-3)
+
+
+def _gyro_run(bias_dps=(0.1, -0.05, 0.2), dur=120.0, hz=100, seed=5):
+    """A drive with changing speed and turn rate (a constant circle cannot tell a tilt gyro bias from an
+    accelerometer bias - the two make the same sinusoid), gyros with a bias, a GPS with velocity."""
+    t = np.arange(0, dur, 1 / hz)
+    sp, dsp = 8 + 3 * np.sin(0.21 * t), 3 * 0.21 * np.cos(0.21 * t)
+    psir = 0.25 * np.sin(0.13 * t) + 0.15 * np.sin(0.37 * t + 1)
+    psi = np.r_[0, np.cumsum(0.5 * (psir[1:] + psir[:-1]) / hz)]
+    a = np.vstack([dsp * np.cos(psi) - sp * psir * np.sin(psi), dsp * np.sin(psi) + sp * psir * np.cos(psi), 0 * t])
+    v = np.vstack([sp * np.cos(psi), sp * np.sin(psi), 0 * t])
+    p = np.vstack([np.r_[0, np.cumsum(0.5 * (v[k, 1:] + v[k, :-1]) / hz)] for k in range(3)])
+    c, s_ = np.cos(psi), np.sin(psi)
+    an = a - np.array([[0.0], [0.0], [G]])
+    fb = np.vstack([c * an[0] + s_ * an[1], -s_ * an[0] + c * an[1], an[2]])
+    rng = np.random.default_rng(seed)
+    gyro = np.vstack([0 * t, 0 * t, psir]) + np.radians(np.array(bias_dps))[:, None] + rng.normal(0, 1e-3, (3, len(t)))
+    k = np.arange(0, len(t), 20)
+    lla = lla_of(p[:, k] + rng.normal(0, 1.0, (3, len(k))))
+    vg = v[:, k] + rng.normal(0, 0.1, (3, len(k)))
+    tg = t[k]
+    s = sigs(t, [*fb, *gyro]) + [(tg, lla[0]), (tg, lla[1]), (tg, lla[2]), (tg, vg[0]), (tg, vg[1]), (tg, vg[2])]
+    return t, p, v, psi, s
+
+
+def test_fifteen_states_find_the_gyro_bias_and_the_attitude():
+    t, p, v, yaw, s = _gyro_run()
+    ic = {"att": "gyro", "aid": "gpsvel", "roll0": 2.0, "pitch0": -1.5}          # a wrong starting attitude
+    rep: dict = {}
+    tt, yw = compute("ins", s, {**ic, "out": "att", "axis": 2}, report=rep)
+    info = rep["ins"]
+    assert info["kalman"]["states"] == 15
+    assert np.allclose(info["gyro_bias_dps"], [0.1, -0.05, 0.2], atol=0.015)
+    truth = np.degrees(np.interp(tt, t, yaw))
+    err = (yw - truth + 180) % 360 - 180
+    assert np.max(np.abs(err[len(err) // 10:])) < 1.0                           # 24 deg of gyro drift taken out
+    roll = compute("ins", s, {**ic, "out": "att", "axis": 0})[1]
+    assert np.max(np.abs(roll[len(roll) // 10:])) < 0.5                          # the 2 deg start error found
+    got = [compute("ins", s, {**ic, "out": "pos", "frame": "lla", "axis": k})[1] for k in range(3)]
+    ned = _ecef_to_ned(REF[0], REF[1]) @ (lla_to_ecef(*got) - lla_to_ecef(*REF)[:, None])   # absolute, not from the GPS's first fix
+    err = np.linalg.norm(ned[:2] - np.vstack([np.interp(tt, t, p[k]) for k in range(2)]), axis=0)
+    assert np.sqrt(np.mean(err ** 2)) < 1.0                                      # the GPS alone: 1 m per axis
+    # no roll / pitch given: levelled from the first samples while accelerating (a few degrees off), P0 follows
+    rep2: dict = {}
+    tt2, yw2 = compute("ins", s, {"att": "gyro", "aid": "gpsvel", "out": "att", "axis": 2}, report=rep2)
+    assert rep2["ins"]["kalman"]["p0_att"] == 5.0
+    err2 = (yw2 - np.degrees(np.interp(tt2, t, yaw)) + 180) % 360 - 180
+    assert np.sqrt(np.mean(err2 ** 2)) < 0.5
+    # 9 states take the gyro attitude as it is: the heading drifts with the bias
+    yw9 = compute("ins", s, {**ic, "kf_states": "9", "out": "att", "axis": 2})[1]
+    err9 = (yw9 - truth + 180) % 360 - 180
+    assert np.max(np.abs(err9)) > 10
+
+
+def test_kalman_initial_conditions_matter():
+    t, p, v, yaw, s = _gyro_run()
+    ic = {"att": "gyro", "aid": "gpsvel", "roll0": 0, "pitch0": 0}
+    rep: dict = {}
+    # "the gyro bias is known to be zero" (P0 tiny, no walk): the filter cannot take the drift out
+    compute("ins", s, {**ic, "kf_p0_bg": 1e-4, "sigma_gbias": 1e-6, "out": "att", "axis": 2}, report=rep)
+    assert np.max(np.abs(rep["ins"]["gyro_bias_dps"])) < 0.01
+    assert rep["ins"]["kalman"]["p0_bg"] == pytest.approx(1e-4)
+    # the defaults follow the case: a still start reads the gyro bias, so P0 is tighter
+    assert insmod.kalman_settings({}, True, False, False, True)["p0_bg"] < insmod.kalman_settings({}, True, False, False, False)["p0_bg"]
+    with pytest.raises(OpError, match="must be above 0"):
+        compute("ins", s, {**ic, "kf_p0_yaw": -1, "out": "att", "axis": 2})
+    with pytest.raises(OpError, match="15 states"):
+        compute("ins", s, {**ic, "kf_states": "12", "out": "att", "axis": 2})
+
+
+def test_dead_reckoning_starts_at_the_gps_without_using_it():
+    t, p, v, yaw, s = _gyro_run(bias_dps=(0, 0, 0))
+    imu, gps = s[:6], s[6:9]
+    rep: dict = {}
+    lat = compute("ins", imu + gps, {"att": "gyro", "ref": "signals", "roll0": 0, "pitch0": 0, "yaw0": 0,
+                                     "v0": list(v[:, 0]), "out": "pos", "frame": "lla", "axis": 0}, report=rep)[1]
+    assert lat[0] == pytest.approx(gps[0][1][0], abs=1e-9)
+    assert rep["ins"]["mode"] == "dead-reckoning"
