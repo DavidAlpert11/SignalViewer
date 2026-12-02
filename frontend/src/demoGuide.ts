@@ -6,7 +6,7 @@
    UI only: the line is not saved; it goes when closed, when its files close or when another demo opens. */
 import { api, type ExampleId } from "./api";
 import { actions, useApp, type AppState } from "./store";
-import type { TKey } from "./i18n";
+import { translate, type TKey } from "./i18n";
 import { applyTemplate } from "./templates";
 import { applySyncOffset } from "./sync";
 import { openAutoReport } from "./reportReady";
@@ -33,6 +33,8 @@ interface Demo {
   area?: "sweeps";
   /** the demo's own setup once its files are open, before its first step */
   setup?: (runs: string[]) => Promise<void> | void;
+  /** TB6: the setup makes the demo's tabs - the files open without the suggested view's */
+  ownView?: boolean;
 }
 
 const panel = (p: "compare" | "log" | "report" | "investigate") => () => useApp.setState({ panel: p });
@@ -63,6 +65,11 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     open("demoSimVsFlightDone", "demoCompareAct", "compare"),
   ], done: "demoSimVsFlightDone2" },
   // the cursors are this demo's own (around the first bump): placed elsewhere by hand they do not count
+  // TB6: an engine's map as contours, its vibration as a histogram - the two tabs made by its setup
+  engineMap: { setup: engineTabs, ownView: true, steps: [
+    { text: "demoEngine1", act: "demoEngine1Act", go: () => showTab(1) },
+    report("demoEngine2"),
+  ], done: "demoReportMade" },
   investigate: { steps: [
     { text: "demoInvestigate", act: "demoInvestigateAct", go: cursorsOnFirstBump },
     { text: "demoInvestigateDone", act: "demoInvestigateAct2", go: () => openWhatChanged({ a: 38.4, b: 39.3 }), done: (s) => !!s.whatChanged },
@@ -189,6 +196,32 @@ async function bothTracksOnOneMap() {
       return ws;
     });
   } catch { /* the Compare tabs stay */ }
+}
+
+/** TB6: the engine's map (contours of fuel per kWh and of the exhaust over RPM x throttle) and its spread
+ *  (histograms of the vibration and the exhaust) - two tabs, the map first. */
+function engineTabs([run]: string[]) {
+  const id = (n: string) => sigId(run, n) ?? "";
+  const tr = (k: TKey) => translate(useApp.getState().lang, k);
+  actions.plotTabs([
+    { name: tr("demoEngineMapTab"), cols: 2, plots: [
+      { title: "BSFC_g_kWh", ids: [id("RPM"), id("Throttle_pct"), id("BSFC_g_kWh")], mode: "contour", extra: { contourLevels: 15 } },
+      { title: "Exhaust_C", ids: [id("RPM"), id("Throttle_pct"), id("Exhaust_C")], mode: "contour" }] },
+    { name: tr("demoEngineSpreadTab"), cols: 2, plots: [
+      { title: "Vibration_g", ids: [id("Vibration_g")], mode: "hist", extra: { histBins: 50 } },
+      { title: "Exhaust_C", ids: [id("Exhaust_C")], mode: "hist" }] },
+  ]);
+  const ws = useApp.getState().ws;
+  const map = ws.tabs.find((t) => t.name === tr("demoEngineMapTab"));
+  if (map) actions.switchTab(map.id);
+}
+
+/** The tab `k` places after the demo's first one (its second tab). */
+function showTab(k: number) {
+  const ws = useApp.getState().ws;
+  const i = ws.tabs.findIndex((t) => t.id === ws.activeTab);
+  const t = ws.tabs[i + k];
+  if (t) actions.switchTab(t.id);
 }
 
 /** The model and its flight ran on different clocks: the best offset the server finds, with Undo. */

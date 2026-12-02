@@ -5,8 +5,8 @@ behind two pictures, computed on every point (CLAUDE.md: no point is left out of
   standard deviation and median.
 - `xyz_grid`: Z as a function of X and Y on a regular grid, for filled contours. Every point counts: they are first
   averaged per small cell (all of them, O(n)), then the cells' centres are joined by a linear interpolation over their
-  triangulation (what a contourf of scattered points does) - inside their hull and near the points only; elsewhere it
-  stays empty (NaN).
+  triangulation (what a contourf of scattered points does) - inside their hull, and not across a triangle far longer
+  than the points' own spacing (a gap with no points); there it stays empty (NaN).
 """
 from typing import Dict, List, Optional, Sequence
 
@@ -94,15 +94,20 @@ def xyz_grid(x: np.ndarray, y: np.ndarray, z: np.ndarray, n: int = 120, cells: i
             tri = Delaunay(pts)
             qx, qy = (GX - x0) / sx, (GY - y0) / sy
             grid = LinearNDInterpolator(tri, mz)(qx, qy)
-            # far from every point (a track's loop, a sweep's missing corner) is left empty, not painted as if measured:
-            # "near" is 4 % of the plot, or 1.5 x the usual distance between neighbouring cells when they are sparser
-            # (a coarse grid of parameters stays filled between its nodes)
+            # a triangle far longer than the points' own spacing bridges a gap with no points (a track's loop, a
+            # sweep's missing corner): left empty, not painted as if measured. Long = its longest side above 20 % of
+            # the plot, or 3 x the cells' usual distance to their nearest neighbour when the points are sparser (a
+            # coarse grid of parameters); a gap between two neighbouring lines of measurements (an engine swept at
+            # fixed speeds) is shorter and is filled, as a contourf of these points would
             from scipy.spatial import cKDTree
-            kd = cKDTree(pts)
-            nn = kd.query(pts, k=2)[0][:, 1] if len(pts) > 1 else np.array([0.0])
-            near = max(0.04, 1.5 * float(np.median(nn)))
-            d = kd.query(np.column_stack([qx.ravel(), qy.ravel()]))[0].reshape(qx.shape)
-            grid[d > near] = np.nan
+            nn = cKDTree(pts).query(pts, k=2)[0][:, 1] if len(pts) > 1 else np.array([0.0])
+            longest = max(0.2, 3 * float(np.median(nn)))
+            tp = pts[tri.simplices]
+            edge = np.max(np.linalg.norm(tp - np.roll(tp, 1, axis=1), axis=2), axis=1)
+            long_ = edge > longest
+            if long_.any():
+                simp = tri.find_simplex(np.column_stack([qx.ravel(), qy.ravel()])).reshape(qx.shape)
+                grid[(simp >= 0) & long_[np.maximum(simp, 0)]] = np.nan
         except Exception:                      # the points on one line (Qhull): the cells' means as they are
             grid = None
     if grid is None:

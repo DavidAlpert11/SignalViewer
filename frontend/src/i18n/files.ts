@@ -297,6 +297,7 @@ export const en = {
   topFile: "File",
   topFileHint: "Open data files, a session or a recent file; save the session, export a recording, listen to a link",
   topRefresh: "Refresh",
+  selHistOne: "Histogram of this signal", selHistMany: "Histogram of these {n}", selContour3: "Contours: X {x} · Y {y} · colour {z}",
   topClearHint: "Clear - from this tab's plots to everything (all but the last keep the files open and undo with Ctrl+Z)",
   openMenu: "Open",
   openMenuHint: "Open data files, a saved session or a recent file",

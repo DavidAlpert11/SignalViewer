@@ -120,6 +120,7 @@ export const en = {
   modeTime: "Time",
   // TB3 / TB4
   modeHist: "Histogram", modeContour: "Contours (X-Y-Z)",
+  palPlotHist: "This plot as a histogram", palPlotContour: "This plot as contours (X-Y-Z: its first three signals)",
   histCount: "count", histStatsHint: "Mean ± standard deviation · the samples counted", histBins: "Bins", histBinsHint: "How many bars - automatic chooses from the data (Freedman-Diaconis)",
   histBinsAuto: "Bins: automatic", histBinsN: "{n} bins", histPctHint: "Bars in % of each signal's samples, not counts (signals of different lengths compare)",
   contourLevels: "Bands", contourLevelsHint: "How many colour bands between the lowest and the highest Z", contourLevelsN: "{n} bands",

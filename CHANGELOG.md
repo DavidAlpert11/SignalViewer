@@ -21,11 +21,20 @@
   deviation and how many samples were counted. In reports (page, PDF, Word) as a picture.
 - **Filled contours, X-Y-Z** (a plot's type: *Contours (X-Y-Z)*): Z as colour bands over X and Y - three signals, Y and
   Z read on X's samples (an engine map: speed, load → temperature). Every sample counts: averaged per small cell, then
-  joined by a linear interpolation; where no sample is near (inside a track's loop) the plot stays empty rather than
-  invent values. 5 - 30 bands, a colour scale, the X, Y and Z under the mouse. In reports as a picture.
+  joined by a linear interpolation; across a gap far wider than the samples' own spacing (inside a track's loop) the
+  plot stays empty rather than invent values, while the space between neighbouring lines of measurements (an engine
+  swept at fixed speeds) is filled. 5 - 30 bands, a colour scale, the X, Y and Z under the mouse. In reports as a picture.
 - **Sweeps: a contour pane** (Charts → a pane's *Chart*: *Contours (X-Y-Z)*): two columns on the axes (the first two
   parameters), a third as the colour (the goal, or a result) - of the runs the brush keeps, all of them (above the
   drawing cap the server grids every run).
+- **A new example: an engine map** (Help → Examples → *an engine map - contours and a histogram*): an engine on a
+  dyno, swept over speed and load. It opens on its map - fuel per kWh and the exhaust temperature as contours over
+  RPM and throttle, the efficient island plain to see - and one click shows the spread: the vibration's histogram with
+  its two humps (calm, and a resonance band).
+- **Histogram and contours a click away**: right-click a signal → *Histogram of this signal*; several selected →
+  *Histogram of these*; three selected → *Contours: X … · Y … · colour …* (the menu names which is which); Ctrl+K →
+  *This plot as a histogram* / *as contours*. In Sweeps, *Add chart* offers contours third (two parameters on the
+  axes, the goal as the colour).
 - **Sweeps: Export… - take what you choose** (File ▾ → *Export…*): one dialog, the study's exports ticked together - the
   whole table (as the study edits it), the runs the filters keep, the answer (every parameter set, its goal and
   conditions), the charts on the Charts tab (a PNG each) and the study's report to a Confluence page (the answer, best

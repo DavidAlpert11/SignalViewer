@@ -83,6 +83,11 @@ def _simulation(root: str) -> None:
     make_simulation_examples.main(os.path.join(root, "simulation"))
 
 
+def _engine_dyno(root: str) -> None:
+    from . import make_engine_dyno
+    make_engine_dyno.main(os.path.join(root, "engine_dyno"))
+
+
 def _automations(root: str) -> None:
     from . import make_automations_example
     make_automations_example.main(root)
@@ -116,6 +121,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
       *_MC], ["scipy", "h5py"], _simulation),
     # AU4: one platform named the way the app recognises by itself - every *Found in this file* find
     (["automations/platform_run.csv"], [], _automations),
+    # TB6: an engine swept over speed and load - the contour map and the histogram's example
+    (["engine_dyno/dyno_sweep.csv"], [], _engine_dyno),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
 

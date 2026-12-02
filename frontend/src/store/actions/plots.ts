@@ -204,12 +204,13 @@ export const plotActions = {
   /** These signals together in one new plot (the same signal of several files: coloured by file).
    *  From the investigation's lists: a candidate is looked at on its own scale, not squeezed into
    *  whatever plot is active. One undo step. */
-  addSignalsToOneNewPlot(ids: string[]) {
+  addSignalsToOneNewPlot(ids: string[], mode?: PlotMode) {
     if (!ids.length) return;
     let full = false;
     useApp.getState().commit((ws) => {
       const tab = activeTab(ws);
       const p = newPlot();
+      if (mode) p.mode = mode;          // TB6: a histogram of these, contours of these three (the list's menu, Ctrl+K)
       for (const id of ids) { p.signals.push(newPlotSignal(id, ws)); sameNameByFile(p, id); }
       const at = placePlot(tab, p);
       if (at < 0) { full = true; return ws; }
@@ -598,7 +599,7 @@ export const plotActions = {
   /** L8: new time tabs, one commit (one Undo). A tab with more plots than fit (MAX_PLOTS, in whole rows of
    *  `cols`) goes on in "name (2)"...; a plot with more than PLOT_SIGNALS signals keeps the first ones and the
    *  toast says what was left out - nothing is dropped silently. Returns the number of tabs made. */
-  plotTabs(tabs: { name: string; plots: { title: string; ids: string[] }[]; cols?: number;
+  plotTabs(tabs: { name: string; plots: { title: string; ids: string[]; mode?: PlotMode; extra?: Partial<Plot> }[]; cols?: number;
     /** state signals drawn as a lane on every time plot of the tab (MSG7: which message passed when) */
     lanes?: string[];
     /** how a signal is drawn in these tabs (by its id): a comparison names each line by its object and
@@ -619,7 +620,7 @@ export const plotActions = {
         const per = Math.max(cols, Math.floor(MAX_PLOTS / cols) * cols);
         for (let k = 0; k * per < list.length; k++) {
           const ps: Plot[] = list.slice(k * per, (k + 1) * per).map((x) => {
-            const p: Plot = { id: uid("p"), title: x.title, signals: [] };
+            const p: Plot = { id: uid("p"), title: x.title, signals: [], ...(x.mode ? { mode: x.mode } : {}), ...x.extra };
             if (x.ids.length > PLOT_SIGNALS) left.push(`${x.title} (${x.ids.length - PLOT_SIGNALS})`);
             x.ids.slice(0, PLOT_SIGNALS).forEach((id, i) => p.signals.push({ ...newPlotSignal(id, ws), color: TRACE_COLORS[i % TRACE_COLORS.length], ...tb.look?.[id] }));
             return p;

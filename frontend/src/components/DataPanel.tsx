@@ -204,6 +204,7 @@ export default function DataPanel() {
       { label: made.length > 1 ? t("dsDeleteN", { n: made.length }) : t("dsDelete"), keys: "Del", danger: true, run: () => { deleteMadeSignals(made); } },
     ];
   };
+  const shortName = (id: string) => id.slice(id.indexOf("/") + 1);
   const sigMenu = (e: React.MouseEvent, sig: SignalInfo, inGroup?: string) => {
     const sel = useApp.getState().listSel;
     if (sel.length > 1 && sel.includes(sig.id)) {
@@ -214,6 +215,10 @@ export default function DataPanel() {
         { label: t("selPlotMany", { n: sel.length }), run: () => { actions.addSignals(sel); used(); } },
         { label: t("groupEachNewPlot"), run: () => { actions.addSignalsToNewPlots(sel); used(); } },
         onePerPlotItem(sel, used),
+        // TB6: the two pictures of the values themselves - their spread, and Z over X and Y (the names say which is which)
+        { label: t("selHistMany", { n: sel.length }), run: () => { actions.addSignalsToOneNewPlot(sel, "hist"); used(); } },
+        ...(sel.length === 3 ? [{ label: t("selContour3", { x: shortName(sel[0]), y: shortName(sel[1]), z: shortName(sel[2]) }),
+          run: () => { actions.addSignalsToOneNewPlot(sel, "contour"); used(); } }] : []),
         { label: "", run: () => {}, sep: true },
         { label: t("tfEditMany", { n: originals.length }), run: () => useApp.setState({ transformTargets: originals }), disabled: !originals.length },
         createSignalItem(sel),
@@ -236,6 +241,7 @@ export default function DataPanel() {
         : [{ label: t("addSigToActivePlot"), run: () => actions.addSignalLinked(sig.id) }];
     })(),
     { label: t("newPlot"), run: () => actions.addSignalToNewPlot(sig.id) },
+    { label: t("selHistOne"), run: () => actions.addSignalsToOneNewPlot([sig.id], "hist") },      // TB6
     { label: t("useAsX"), run: () => { const tb = activeTab(useApp.getState().ws); const p = tb.plots[tb.active]; if (p) actions.setAsX(p.id, sig.id); } },
     // L9: the same name but for one segment (nav1 / nav2, XKF1[0] / XKF1[1], truth / nav)
     { label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: sig.id.slice(0, sig.id.indexOf("/")), ids: [sig.id] } }) },

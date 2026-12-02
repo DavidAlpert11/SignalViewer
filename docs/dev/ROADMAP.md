@@ -1695,4 +1695,17 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   named `<study>_table / _kept / _answer / _chartN_<kind>`; a kind not possible yet is shown dimmed with why. Tests:
   backend test_sweep.py (rows as Excel), e2e test_sweeps_charts.py::test_export_dialog_takes_what_is_ticked,
   test_confluence_copy.py::test_send_a_sweeps_study_to_confluence, ::test_send_the_whole_report_to_confluence (TB2).
+- [x] TB6 (owner: "add examples, and make the histogram and contourf accessible") - example `engineMap`
+  (`svcore/example_data/make_engine_dyno.py`, `tools/make_engine_dyno.py`, `examples/engine_dyno/dyno_sweep.csv`:
+  10 Hz, RPM 1000-6000 x throttle 10-100 % serpentine, BSFC island near 3200 RPM / 80 %, a vibration resonance band at
+  4000-4500 RPM - two humps); Help → Examples (*a look*); its demo (`demoGuide.ts` `engineTabs`, `ownView`: the files
+  open without the suggested view) makes *Engine map* (two contour plots) and *Spread* (two histograms), the line goes
+  map → spread → report. Ways in: the Data list's menus (*Histogram of this signal*, *Histogram of these*, three
+  selected → *Contours: X · Y · colour* naming each), Ctrl+K *This plot as a histogram / as contours*
+  (`addSignalsToOneNewPlot(ids, mode)`, `plotTabs` plots take `mode` / `extra`), Sweeps' first charts put contours third
+  when there are two parameters. The contour grid's gap rule became a triangle's longest side (above 20 % of the plot
+  or 3 x the cells' usual spacing): the engine's columns 10 % apart are filled, a track's loop stays empty (10 M
+  points: 0.72 s, unchanged). Tests: test_plotgrid.py (+ lines of measurements filled), test_backend's example list,
+  test_example_data, e2e test_hist_contour.py::test_engine_map_example, test_welcome_cards (22 in Help),
+  test_sweeps_charts (the first charts).
 

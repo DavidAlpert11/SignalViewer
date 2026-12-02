@@ -21,12 +21,12 @@ def _charts(pg):
 def test_desk_layouts_and_kinds(pg):
     _charts(pg)
     assert pg.locator(".sw-desk .sw-pane").count() == 2
-    pg.locator(".sw-desk-bar .btn", has_text="Add chart").click()                    # as many charts as wanted
-    pg.locator(".sw-desk-bar .btn", has_text="Add chart").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 4")
+    for _ in range(3):                                                           # as many charts as wanted
+        pg.locator(".sw-desk-bar .btn", has_text="Add chart").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 5")
     pg.locator(".sw-desk-bar button[role='radio']", has_text="4").click()          # 4 in a row
-    kinds = [pg.locator(".sw-pane").nth(i).get_attribute("data-kind") for i in range(4)]
-    assert kinds == ["scatter", "histogram", "box", "matrix"]
+    kinds = [pg.locator(".sw-pane").nth(i).get_attribute("data-kind") for i in range(5)]
+    assert kinds == ["scatter", "histogram", "contour", "box", "matrix"]            # TB6: contours once two parameters
     pane = pg.locator(".sw-pane").nth(0)
     pane.locator("select[aria-label='Chart']").select_option("broken")
     pg.wait_for_selector(".sw-pane[data-kind='broken'] .sw-broken-row")
@@ -42,15 +42,15 @@ def test_desk_layouts_and_kinds(pg):
     pg.locator(".sw-pane").nth(1).locator(".sw-pane-big").click()
     pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 1")
     pg.locator(".sw-pane .sw-pane-big").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 4")
+    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 5")
     # a chart duplicated, one removed, one left out of the report
     pg.locator(".sw-pane").nth(2).locator(".sw-pane-menu").click()
     pg.locator(".menu.ctx button", has_text="Duplicate").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 5")
-    assert pg.locator(".sw-pane").nth(3).get_attribute("data-kind") == "box"
+    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 6")
+    assert pg.locator(".sw-pane").nth(3).get_attribute("data-kind") == "contour"
     pg.locator(".sw-pane").nth(3).locator(".sw-pane-menu").click()
     pg.locator(".menu.ctx button", has_text="Remove").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 4")
+    pg.wait_for_function("document.querySelectorAll('.sw-desk .sw-pane').length === 5")
     pg.locator(".sw-pane").nth(0).locator(".sw-in-report input").uncheck()
     # a chart as a PNG
     pg.locator(".sw-pane").nth(1).locator(".sw-pane-menu").click()

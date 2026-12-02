@@ -215,6 +215,9 @@ export default function CommandPalette() {
         : { id: "mav-on", label: t("mavCmdConnect"), group: t("files"), icon: <Icon.Live />, run: () => useApp.setState({ liveMenuOpen: true }) },
       { id: "refreshall", label: t("refreshAll"), group: t("files"), icon: <Icon.Reload />, run: () => { refreshAll(); }, keys: "F5" },
       { id: "soloplot", label: t("soloPlot"), group: t("plot"), icon: <Icon.Layout />, run: () => useApp.setState({ soloPlot: !st().soloPlot }), keys: "M" },
+      // TB6: the active plot as a histogram / as contours (its signals stay; the plot's type menu is the other way)
+      ...(["hist", "contour"] as const).map((m) => ({ id: `mode-${m}`, label: t(m === "hist" ? "palPlotHist" : "palPlotContour"), group: t("plot"),
+        icon: <Icon.Analysis />, run: () => { const tb = activeTab(st().ws); const p = tb?.plots[tb.active ?? 0]; if (p) actions.setPlotMode(p.id, m); } })),
     ];
     // another area: its own commands, and what is the same everywhere (areaCommands.ts)
     const area = st().area;

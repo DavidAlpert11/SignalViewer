@@ -197,6 +197,7 @@ export const en = {
   exampleArdupilot: "an ArduPilot flight log",
   exampleSimVsFlight: "a simulation against its flight",
   exampleInvestigate: "find out what went wrong (Investigate)",
+  exampleEngineMap: "an engine map - contours and a histogram",
   exampleAutomations: "what the app finds by itself (names it recognises)",
   exampleReportDemo: "a test report, step by step (ready-made parts)",
   exampleReportDemoDesc: "One test mission twice - commanded vs actual, navigation, the scenario, and what differs: a gust in the middle",
@@ -218,6 +219,7 @@ export const en = {
   exampleArdupilotDesc: "A real .bin log: the flight on the map beside its plots, and an automatic health check",
   exampleSimVsFlightDesc: "A model beside the real flight - align their time in one click",
   exampleInvestigateDesc: "A known fault - find it with Investigate",
+  exampleEngineMapDesc: "An engine on a dyno, swept over speed and load: fuel per kWh as a map, the vibration's spread",
   exampleAutomationsDesc: "6-DOF truth and an INS, commands, modes, two IMUs - every automatic find in one file",
   // D14: a profile's run-at-a-glance numbers (the built-in templates' labels) and the statistics' words
   glMaxAlt: "Max altitude", glMaxSpeed: "Max speed", glBatUsed: "Battery used", glMinVolt: "Lowest voltage",

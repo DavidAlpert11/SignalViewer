@@ -120,6 +120,7 @@ export const he: typeof en = {
   closeTab: "סגירת טאב",
   modeTime: "זמן",
   modeHist: "היסטוגרמה", modeContour: "קווי גובה (X-Y-Z)",
+  palPlotHist: "הגרף הזה כהיסטוגרמה", palPlotContour: "הגרף הזה כקווי גובה (X-Y-Z: שלושת הסיגנלים הראשונים)",
   histCount: "כמות", histStatsHint: "ממוצע ± סטיית תקן · מספר הדגימות שנספרו", histBins: "עמודות", histBinsHint: "כמה עמודות - אוטומטי בוחר לפי הנתונים (Freedman-Diaconis)",
   histBinsAuto: "עמודות: אוטומטי", histBinsN: "{n} עמודות", histPctHint: "העמודות באחוזים מהדגימות של כל סיגנל, לא בספירה (כך סיגנלים באורכים שונים ניתנים להשוואה)",
   contourLevels: "רצועות", contourLevelsHint: "כמה רצועות צבע בין ה-Z הנמוך לגבוה", contourLevelsN: "{n} רצועות",

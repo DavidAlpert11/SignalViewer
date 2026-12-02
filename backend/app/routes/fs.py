@@ -93,6 +93,9 @@ EXAMPLE_SETS = [
     {"id": "automations", "files": ["automations/platform_run.csv"]},
     {"id": "investigate", "files": ["investigate/heavy_payload.csv",                  # the Investigate tools,
                                     "investigate/light_payload.csv"]},                # with a known answer
+    # TB6: an engine swept over speed and load - its map as contours (fuel per kWh over RPM x throttle), its vibration's
+    # spread as a histogram (the demo's setup makes both tabs)
+    {"id": "engineMap", "files": ["engine_dyno/dyno_sweep.csv"]},
     # FL1: "open": "summary" = the folder of the first file summed up with its measures.json, one row per recording in Sweeps
     {"id": "folderOfFlights", "open": "summary", "files": ["folder_of_flights/measures.json", "folder_of_flights/X8-A_2026-09-02.bin"]},
     # review (owner, 2026-11-13: a clear demo for everything): the single results table opens in Sweeps -

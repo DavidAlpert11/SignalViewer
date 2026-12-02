@@ -48,6 +48,7 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
   const size = useSize(wrap);
   const [hover, setHover] = useState<{ x: number; y: number; z: number } | null>(null);
   const left = useRef(M.l);                         // the left margin the last drawing took (its Y ticks' width)
+  const [hoverLeft, setHoverLeft] = useState(M.l);  // ... for the value box, as state (not read from the ref in render)
   const nLv = Math.max(2, Math.min(40, Math.round(levels)));
   const [lx, ly, lz] = labels;
 
@@ -68,6 +69,7 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     const ty = ticks(grid.y0, grid.y1, Math.max(2, Math.floor(h / 50)));
     const L = Math.max(M.l, Math.ceil(Math.max(...ty.map((v) => ctx.measureText(tickText(v, ty)).width))) + 30);
     left.current = L;
+    setHoverLeft(L);
     const w = Math.max(10, Math.floor(size.w - L - M.r));
     // the bands, pixel by pixel (in CSS pixels: enough for a smooth edge, quick on any grid)
     const img = ctx.createImageData(w, h), px = img.data;
@@ -148,7 +150,7 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     <div className={`contour-wrap${className ? " " + className : ""}`} ref={wrap} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       <canvas ref={cvs} style={{ width: size.w, height: size.h, display: "block" }} role="img"
         aria-label={`${labels[2]} (${labels[0]}, ${labels[1]})`} />
-      {hover && <span className="contour-hover" role="status" style={{ left: left.current + 8 }}>
+      {hover && <span className="contour-hover" role="status" style={{ left: hoverLeft + 8 }}>
         {labels[0]} {fmtNum(hover.x, lang, 5)} · {labels[1]} {fmtNum(hover.y, lang, 5)} · {labels[2]} {Number.isFinite(hover.z) ? fmtNum(hover.z, lang, 5) : "-"}
       </span>}
     </div>

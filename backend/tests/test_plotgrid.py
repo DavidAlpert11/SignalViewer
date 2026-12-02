@@ -131,3 +131,11 @@ def test_xyz_grid_fills_a_coarse_grid_of_parameters():
     px, py = np.meshgrid(np.arange(5.0), np.arange(5.0) * 10)
     g = xyz_grid(px.ravel(), py.ravel(), (px + py).ravel(), n=40)
     assert np.isfinite(g["z"]).mean() > 0.95
+
+
+def test_xyz_grid_fills_between_lines_of_measurements():
+    """TB6: an engine swept at fixed speeds - dense along each speed, 10 % of the plot between speeds: filled between."""
+    rpm = np.repeat(np.arange(1000, 6001, 500), 400).astype(float)
+    thr = np.tile(np.linspace(10, 100, 400), 11)
+    g = xyz_grid(rpm, thr, rpm / 100 + thr, n=80)
+    assert np.isfinite(g["z"][5:-5, 5:-5]).all()

@@ -44,7 +44,8 @@ export function deskOf(s: Study): { layout: 1 | 2 | 4; panes: DeskPane[]; perRow
   if (d.perRow === undefined) return { layout: d.layout, perRow: d.layout, panes: first.map((p, i) => d.panes[i] ?? p).slice(0, d.layout) };
   return { layout: d.layout, perRow: d.perRow, panes: d.panes };
 }
-/** the first charts of a study: points, a histogram, a box, a matrix - from its columns */
+/** the first charts of a study: points, a histogram, (TB6) contours of the goal over the first two parameters, a box,
+ *  a matrix - from its columns; *Add chart* takes the next of them */
 function firstPanes(s: Study): DeskPane[] {
   const ch = axisChoices(s);
   const params = s.answer?.sets.filter((c) => c.group === "param").map((c) => c.name).filter((c) => ch.includes(c)) ?? [];
@@ -52,6 +53,7 @@ function firstPanes(s: Study): DeskPane[] {
   const first: DeskPane[] = [
     { kind: "scatter", x: params[0] ?? ch[0] ?? "", y: goal },
     { kind: "histogram", x: goal },
+    ...(params.length >= 2 && goal ? [{ kind: "contour" as const, x: params[0], y: params[1], z: goal }] : []),
     { kind: "box", x: goal },
     { kind: "matrix", columns: [...params.slice(0, 4), goal].filter(Boolean), corr: "pearson" },
   ];
