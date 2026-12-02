@@ -84,3 +84,31 @@ def test_ardupilot_flight_tab_is_a_map_beside_plots_with_the_track_coloured_by_m
     runs[0]["signals"] = [s for s in runs[0]["signals"] if s["name"] != "MODE.Mode"]    # no mode: the plain track
     obj = T.resolve(next(x for x in ALL if x["id"] == "bi-ap-flight"), ALL, {"main": "r1"}, runs)["tabs"][0]["plots"][0]["objects"][0]
     assert "trackColor" not in obj
+
+
+def test_guidance_loops_plane_and_copter():
+    """GL1 (owner, 2026-12-02: "the guidance loops too - L1 and the rest - not only the control"): the Guidance loops
+    collection gives a Plane log its L1 navigation and TECS tabs, a Copter log its position controller (the PSC* of 4.1+
+    or the older NTUN), each with what the log has; the tabs of the other vehicle are left out."""
+    g = next(x for x in ALL if x["id"] == "bi-ap-guidance")
+    plane = [{"id": "p", "path": "/plane.BIN", "format": "bin", "signals": [{"name": n} for n in (
+        "NTUN.XT", "NTUN.XTi", "NTUN.NavBrg", "NTUN.TBrg", "NTUN.Dist", "CTUN.NavRoll", "CTUN.Roll", "MODE.Mode",
+        "TECS.h", "TECS.hdem", "TECS.dh", "TECS.dhdem", "TECS.sp", "TECS.spdem", "TECS.th", "TECS.ph")]}]
+    r = T.resolve(g, ALL, {"main": "p"}, plane)
+    names = [t["name"] for t in r["tabs"]]
+    assert names == ["Navigation (L1)", "TECS"], names
+    l1 = r["tabs"][0]["plots"]
+    assert [s["sig"] for s in l1[0]["signals"]] == ["p/NTUN.XT", "p/NTUN.XTi"] and len(l1) == 4
+    # a newer Plane's names (WpDist, TargBrg) by the alternatives
+    newer = [{"id": "q", "path": "/p2.BIN", "format": "bin", "signals": [{"name": n} for n in ("NTUN.XT", "NTUN.WpDist", "NTUN.TargBrg", "NTUN.NavBrg")]}]
+    q = T.resolve(g, ALL, {"main": "q"}, newer)
+    sigs = [s["sig"] for p in q["tabs"][0]["plots"] for s in p["signals"]]
+    assert "q/NTUN.WpDist" in sigs and "q/NTUN.TargBrg" in sigs
+    copter = [{"id": "c", "path": "/copter.BIN", "format": "bin", "signals": [{"name": n} for n in (
+        "PSCN.TPN", "PSCN.PN", "PSCN.TVN", "PSCN.VN", "PSCE.TPE", "PSCE.PE", "PSCE.TVE", "PSCE.VE",
+        "PSCD.TPD", "PSCD.PD", "PSCD.TVD", "PSCD.VD", "CTUN.DAlt", "CTUN.Alt", "CTUN.DCRt", "CTUN.CRt")]}]
+    c = T.resolve(g, ALL, {"main": "c"}, copter)
+    assert [t["name"] for t in c["tabs"]] == ["Position controller", "Altitude"] and len(c["tabs"][0]["plots"]) == 6
+    old = [{"id": "o", "path": "/old.BIN", "format": "bin", "signals": [{"name": n} for n in ("NTUN.DPosX", "NTUN.PosX", "NTUN.DVelX", "NTUN.VelX")]}]
+    o = T.resolve(g, ALL, {"main": "o"}, old)
+    assert [s["sig"] for s in o["tabs"][0]["plots"][0]["signals"]] == ["o/NTUN.DPosX", "o/NTUN.PosX"]

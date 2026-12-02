@@ -1068,6 +1068,364 @@
  },
  {
   "version": 2,
+  "id": "bi-ap-l1",
+  "name": "ArduPilot · Navigation (L1)",
+  "description": "@tplApL1",
+  "group": "ardupilot",
+  "builtin": true,
+  "slots": [
+   {
+    "id": "main",
+    "name": "@tplSlotAp",
+    "formats": [
+     "bin"
+    ]
+   }
+  ],
+  "tabs": [
+   {
+    "name": "Navigation (L1)",
+    "rows": 2,
+    "cols": 2,
+    "linkX": true,
+    "plots": [
+     {
+      "title": "Cross-track error",
+      "signals": [
+       {
+        "name": "NTUN.XT",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "NTUN.XTi",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Bearing",
+      "signals": [
+       {
+        "name": "NTUN.NavBrg|NTUN.NavBrgD",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "NTUN.TBrg|NTUN.TargBrg|NTUN.TBrgD",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Distance to waypoint",
+      "signals": [
+       {
+        "name": "NTUN.Dist|NTUN.WpDist",
+        "color": "#3D8BFD",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Roll: demanded vs achieved",
+      "signals": [
+       {
+        "name": "CTUN.NavRoll",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "CTUN.Roll|ATT.Roll",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     }
+    ],
+    "lanes": [
+     {
+      "name": "MODE.Mode"
+     }
+    ]
+   }
+  ],
+  "glance": [
+   {
+    "name": "NTUN.XT",
+    "stat": "max",
+    "label": "@glMaxXt"
+   },
+   {
+    "name": "NTUN.XT",
+    "stat": "min",
+    "label": "@glMinXt"
+   }
+  ],
+  "searches": [
+   {
+    "q": "NTUN"
+   },
+   {
+    "q": "CTUN"
+   }
+  ]
+ },
+ {
+  "version": 2,
+  "id": "bi-ap-tecs",
+  "name": "ArduPilot · TECS",
+  "description": "@tplApTecs",
+  "group": "ardupilot",
+  "builtin": true,
+  "slots": [
+   {
+    "id": "main",
+    "name": "@tplSlotAp",
+    "formats": [
+     "bin"
+    ]
+   }
+  ],
+  "tabs": [
+   {
+    "name": "TECS",
+    "rows": 2,
+    "cols": 2,
+    "linkX": true,
+    "plots": [
+     {
+      "title": "Height",
+      "signals": [
+       {
+        "name": "TECS.hdem",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "TECS.h",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Climb rate",
+      "signals": [
+       {
+        "name": "TECS.dhdem",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "TECS.dh",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Airspeed",
+      "signals": [
+       {
+        "name": "TECS.spdem",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "TECS.sp",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Throttle and pitch demand",
+      "signals": [
+       {
+        "name": "TECS.th",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "TECS.ph",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     }
+    ],
+    "lanes": [
+     {
+      "name": "MODE.Mode"
+     }
+    ]
+   }
+  ],
+  "searches": [
+   {
+    "q": "TECS"
+   }
+  ]
+ },
+ {
+  "version": 2,
+  "id": "bi-ap-psc",
+  "name": "ArduPilot · Position controller",
+  "description": "@tplApPsc",
+  "group": "ardupilot",
+  "builtin": true,
+  "slots": [
+   {
+    "id": "main",
+    "name": "@tplSlotAp",
+    "formats": [
+     "bin"
+    ]
+   }
+  ],
+  "tabs": [
+   {
+    "name": "Position controller",
+    "rows": 3,
+    "cols": 2,
+    "linkX": true,
+    "plots": [
+     {
+      "title": "North position",
+      "signals": [
+       {
+        "name": "PSCN.TPN|NTUN.DPosX",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "PSCN.PN|NTUN.PosX",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "North velocity",
+      "signals": [
+       {
+        "name": "PSCN.TVN|NTUN.DVelX",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "PSCN.VN|NTUN.VelX",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "East position",
+      "signals": [
+       {
+        "name": "PSCE.TPE|NTUN.DPosY",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "PSCE.PE|NTUN.PosY",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "East velocity",
+      "signals": [
+       {
+        "name": "PSCE.TVE|NTUN.DVelY",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "PSCE.VE|NTUN.VelY",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Down position",
+      "signals": [
+       {
+        "name": "PSCD.TPD",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "PSCD.PD",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     },
+     {
+      "title": "Down velocity",
+      "signals": [
+       {
+        "name": "PSCD.TVD",
+        "color": "#3D8BFD",
+        "width": 1.5
+       },
+       {
+        "name": "PSCD.VD",
+        "color": "#F2A93B",
+        "width": 1.5
+       }
+      ]
+     }
+    ],
+    "lanes": [
+     {
+      "name": "MODE.Mode"
+     }
+    ]
+   }
+  ],
+  "searches": [
+   {
+    "q": "PSC"
+   },
+   {
+    "q": "NTUN"
+   }
+  ]
+ },
+ {
+  "version": 2,
+  "id": "bi-ap-guidance",
+  "name": "ArduPilot · Guidance loops",
+  "description": "@tplApGuidance",
+  "group": "ardupilot",
+  "builtin": true,
+  "slots": [
+   {
+    "id": "main",
+    "name": "@tplSlotAp",
+    "formats": [
+     "bin"
+    ]
+   }
+  ],
+  "tabs": [],
+  "includes": [
+   "bi-ap-l1",
+   "bi-ap-tecs",
+   "bi-ap-psc",
+   "bi-ap-altitude"
+  ]
+ },
+ {
+  "version": 2,
   "id": "bi-ap-flight",
   "name": "ArduPilot · Flight on the map",
   "description": "@tplApFlight",

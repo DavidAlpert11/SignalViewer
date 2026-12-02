@@ -1728,4 +1728,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   leave the timing out); `bytestream.characterise` per type `duration` / `maxDuration` -> the report's table column.
   `plotgrid.histograms`: a constant value keeps its own scale (±1 %). Tests: test_protocol (binary, text),
   test_bytestream (the framing found by itself), test_plotgrid, e2e test_messages::test_message_timing_as_histograms.
+- [x] GL1 (owner, 2026-12-02: "the ArduPilot templates: the guidance loops too - L1 and the rest, ready plots, in the
+  app's templates") - `builtin_templates.json`: `bi-ap-l1` (NTUN XT / XTi, NavBrg vs TBrg|TargBrg, Dist|WpDist, CTUN
+  NavRoll vs Roll), `bi-ap-tecs` (TECS hdem/h, dhdem/dh, spdem/sp, th/ph), `bi-ap-psc` (PSCN/E/D target vs actual
+  position and velocity, NTUN DPosX... of Copter < 4.1), the collection `bi-ap-guidance` (+ altitude). Not in *Full
+  review*: its fit is the share of its signals a log has - Plane-only loops would lower it on every Copter log and change
+  the suggested view (test_template_matching's recorded answers). Strings en + he (names, descriptions, glance: the
+  largest cross-track error each side). Test: test_template_matching::test_guidance_loops_plane_and_copter.
 

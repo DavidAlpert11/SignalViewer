@@ -575,7 +575,7 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 
 ### Built-in views
 
-- Templates (file panel or the Recordings bar): ArduPilot (attitude, rates, vibration + IMU spectrogram, battery & power, GPS with the track on a map, motors & RC, altitude, EKF), MAVLink and PX4 views. Signals matched without units / instance numbers, with alternatives (EKF3 / EKF2); plots the log cannot fill are left out. User templates match the same flexible way
+- Templates (file panel or the Recordings bar): ArduPilot guidance loops (1.43: *Guidance loops* - Plane's L1 navigation (cross-track error, bearing, distance to the waypoint, demanded vs achieved roll) and TECS (height, climb rate, airspeed demanded vs flown, throttle and pitch demand), Copter's position controller (north / east / down, target vs actual position and velocity - PSCN / PSCE / PSCD, or the NTUN of older versions) and the altitude; each also on its own), ArduPilot (attitude, rates, vibration + IMU spectrogram, battery & power, GPS with the track on a map, motors & RC, altitude, EKF), MAVLink and PX4 views. Signals matched without units / instance numbers, with alternatives (EKF3 / EKF2); plots the log cannot fill are left out. User templates match the same flexible way
 
 ### Live MAVLink
 

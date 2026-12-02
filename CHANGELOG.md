@@ -51,6 +51,12 @@ message's structure now gives each message's timing (duration, interval, the sil
 - **IMU → track solutions in *Add an object*.** A solution computed here is offered beside the objects found in the
   files (its name, position, velocity and - from the gyros - its attitude), also one made without a map: its position
   on Earth is made when it is added (a solution aided by a GPS or given a starting point).
+- **ArduPilot guidance loops, ready-made.** The templates checked the control loops (attitude, rates); now the guidance
+  loops too: *ArduPilot · Guidance loops* opens Plane's **L1 navigation** (cross-track error and its integral, bearing,
+  distance to the waypoint, demanded vs achieved roll) and **TECS** (height, climb rate and airspeed demanded vs flown,
+  the throttle and pitch it asks for), Copter's **position controller** (north, east, down - target vs actual position
+  and velocity; the older NTUN too) and the altitude - whichever the log has. Each is a template of its own as well,
+  and `signalviewer-cli report --template "ArduPilot · Guidance loops"` writes them for a folder of logs.
 - **Messages: each message's timing.** Once a message's structure is known, the recording has per message type how
   long each message took on the line (its first byte to its last), the interval since the previous one of its type,
   the line's silence before it and its length - every message. *Message timing* (step 4) opens them as histograms;
