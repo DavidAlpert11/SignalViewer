@@ -9,6 +9,7 @@ import SignalField from "./SignalField";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../frames";
 import { api, type SignalInfo } from "../api";
 import { detectAll, detectObjects, VEC_ROLES, type Candidate } from "../objectDetect";
+import { insCandidates } from "../objectIns";
 import { addable, byPosition, candidateObject, isAdded, linkAttitudes, NAMING_EXAMPLE, objectColors, objectSources, positionCounts, positionNote, whyLines, type PositionCounts } from "../objectAdd";
 import { copyText } from "../errorReport";
 
@@ -49,7 +50,11 @@ export default function ObjectDialog() {
   const [form, setForm] = useState<{ preset: Candidate | null } | null>(null);
   useEffect(() => setForm(null), [req]);
   const plot = useMemo(() => ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === req?.plotId), [ws, req]);
-  const cands = useMemo(() => detectAll(runs.filter((r) => r.format !== "derived")), [runs]);
+  // the objects found in the files, then (TB8) the IMU -> track solutions made here
+  const cands = useMemo(() => {
+    const dr = runs.find((r) => r.format === "derived");
+    return [...detectAll(runs.filter((r) => r.format !== "derived")), ...insCandidates(dr?.id, dr?.signals ?? [])];
+  }, [runs]);
   if (!req || !plot) return null;
   const derived = runs.find((r) => r.format === "derived")?.signals ?? [];
   const fresh = cands.filter((c) => !isAdded(c, plot, derived));
@@ -88,7 +93,8 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
   }, [cands]);
   const empty = (c: Candidate) => counts[c.key]?.valid === 0;
   const withAtt = cands.filter((c) => c.attitude !== "none");     // truth first: the list is sorted so
-  const fileName = (c: Candidate) => runs.find((r) => r.id === c.runId)?.name ?? "";
+  // TB8: an IMU solution's source is the solver, not "Derived"
+  const fileName = (c: Candidate) => (c.key.includes("|ins:") ? t("kindIns") : runs.find((r) => r.id === c.runId)?.name ?? "");
   const many = new Set(cands.map((c) => c.runId)).size > 1;
   const can = cands.filter((c) => addable(c) && !added0(c) && !empty(c));
   const sel = can.filter((c) => checked[c.key]);

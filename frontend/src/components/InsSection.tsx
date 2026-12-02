@@ -230,9 +230,17 @@ export default function InsSection() {
           <option value="kinematic">{t("insKindKinematic")}</option>
         </select></label>
 
+      {!body && <>
+      <h3 className="alist-head">{t("frameAttitude")}</h3>
+      <p className="hint ins-no-att" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insNoAttNav")}{" "}
+        <button className="linklike ins-to-body" onClick={() => { setAxes("frd"); setAtt("gyro"); }}>{t("insUseGyros")}</button></p>
+      </>}
       {body && <>
       <h3 className="alist-head">{t("frameAttitude")}</h3>
-      <div className="seg wide small" role="group" aria-label={t("frameAttitude")}>
+      {/* TB7: the file has gyros but its logged angles were chosen - said, with the click that takes the gyros */}
+      {att !== "gyro" && !!sug.gyro && <p className="hint ins-has-gyros" style={{ fontSize: "var(--fs-s)", margin: "0 0 6px" }}>
+        {t("insHasGyros")} <button className="linklike" onClick={() => setAtt("gyro")}>{t("insUseGyros")}</button></p>}
+      <div className="seg wide small ins-att-kind" role="group" aria-label={t("frameAttitude")}>
         <button className={att === "euler" ? "on" : ""} onClick={() => setAtt("euler")}>{t("attEuler")}</button>
         <button className={att === "quat" ? "on" : ""} onClick={() => setAtt("quat")}>{t("insQuat")}</button>
         <button className={att === "gyro" ? "on" : ""} onClick={() => setAtt("gyro")}>{t("insGyros")}</button>

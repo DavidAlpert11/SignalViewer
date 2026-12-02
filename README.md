@@ -132,12 +132,18 @@ filter whose initial conditions and noise you set. Run it with and without the G
 compare every solution with the one already in the file – on the map and in numbers.
 [IMU → track](https://davidalpert11.github.io/SignalViewer/maps-and-3d/#imu-track)
 
+**The shape of the data.** A histogram of any signals – every sample, or only those between the two cursors – and
+filled contours of one signal over two others (an engine map: fuel per kWh over RPM and throttle), drawn from every
+point and left empty where nothing was measured. The same contours in Sweeps, over two parameters. Try *Help →
+Examples → an engine map*.
+
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
 writes it from ready-made parts you then edit (with several files: the signals that differ most and the central
 region of the change). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
-preview offline with nothing to install, or a project for Overleaf. A plot or a tab can also go **live onto a
-Confluence page**: paste the page's link, and it keeps its zoom to every sample, the cursor and the notes.
+preview offline with nothing to install, or a project for Overleaf. A plot, a tab or **the whole report** can also go
+**live onto a Confluence page**: paste the page's link, choose the spot (or mark it in the page with
+`[[signalviewer]]`), and it keeps its zoom to every sample, the cursor and the notes.
 [Writing a report](https://davidalpert11.github.io/SignalViewer/reports/)
 
 <p align="center"><a href="docs/images/57_report_latex.png"><img src="docs/images/57_report_latex.png" alt="The automatic report written in LaTeX: the source with the ready-made parts as references, beside the PDF the computer's own XeLaTeX made" width="80%"></a></p>
@@ -239,8 +245,9 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות.
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
+- **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מפת מנוע.
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
-- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence.
+- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף.
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 

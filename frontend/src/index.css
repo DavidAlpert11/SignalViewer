@@ -286,6 +286,9 @@ button, input, select { font: inherit; color: inherit; }
 .seg.wide { display: flex; width: 100%; margin-bottom: 10px; }
 .seg.wide button { flex: 1; padding: 4px 4px; font-size: var(--fs-m); }
 .seg.wide.small button { font-size: var(--fs-sm); padding: 3px 4px; }
+/* TB7: the attitude's three sources wrap in a narrow panel - the gyros' button is never cut off at the edge */
+.seg.wide.ins-att-kind { flex-wrap: wrap; }
+.seg.wide.ins-att-kind button { flex: 1 1 auto; white-space: nowrap; }
 /* the "Create signals" kinds in an even grid (R4) instead of pushing a narrow panel sideways */
 .seg.wide.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; }
 .seg.wide.kinds button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

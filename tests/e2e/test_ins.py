@@ -116,3 +116,43 @@ def test_six_dof_from_gyros_and_accelerometers(pg):
     # the reference is the file's own (here its GPS), the newest solution compared with it
     pair = pg.evaluate("(() => { const p = window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo'); return [p.objects.find(o => o.id === p.primaryObject).name, p.objects.find(o => o.id === (p.relatedObjects || [])[0]).name]; })()")
     assert pair == ["GPS", "ins_imu_only"], pair
+
+
+def test_gyros_never_hidden_and_a_solution_is_offered_as_an_object(pg):
+    """TB7: a file with logged angles AND gyros says it has gyros (one click takes them); NED / ENU axes say why there is
+    no attitude and lead back to the gyros. TB8: a solution computed without a map is offered by *Add an object* -
+    its position on Earth made when it is added."""
+    path = os.path.join(pg.env["data"], "drive_gyro.csv")
+    _drive(path)
+    rows = np.loadtxt(path, delimiter=",", skiprows=1)
+    w = 2 * math.pi / 30
+    gyro = np.column_stack([0 * rows[:, 0], 0 * rows[:, 0], w + 0 * rows[:, 0]])
+    np.savetxt(path, np.column_stack([rows[:, :4], gyro, rows[:, 4:]]), delimiter=",", comments="", fmt="%.9g",
+               header="Time,IMU.AccX,IMU.AccY,IMU.AccZ,IMU.GyrX,IMU.GyrY,IMU.GyrZ,ATT.Roll,ATT.Pitch,ATT.Yaw,GPS.Lat,GPS.Lng,GPS.Alt")
+    open_files(pg, "drive_gyro.csv")
+    pg.click("[aria-label='Create signals']")
+    pg.locator(".analysis select.kind-select").select_option("ins")
+    sec = pg.locator(".ins-section")
+    sec.wait_for()
+    assert "This file has gyros too" in sec.locator(".ins-has-gyros").inner_text()        # the angles chosen, the gyros said
+    sec.locator(".afield:has-text('Axes') select").select_option("ned")
+    assert "need no attitude" in sec.locator(".ins-no-att").inner_text()                   # NED: why, and the way back
+    sec.locator(".ins-to-body").click()
+    assert "on" in sec.locator("button:has-text('Gyros - 6DOF')").get_attribute("class")
+    assert sec.locator(".picker-btn").nth(3).inner_text().startswith("IMU.GyrX")
+    # a solution in NED only, not on a map
+    sec.locator("input[aria-label='Starting velocity North (m/s)']").fill(f"{40 * w:.4f}")
+    sec.locator(".acheck:has-text('Put the track on a map') input").uncheck()
+    sec.locator("button.ins-create").click()
+    pg.wait_for_selector(".toast:has-text('IMU track made')")
+    sol = pg.evaluate("window.__sv.state().runs.find(r => r.format === 'derived').signals.find(s => s.op === 'ins').params.group.replace(/_pos_ned$/, '')")
+    # Add an object on a new map: the solution is offered beside the file's GPS, and added with its position made
+    pid = pg.evaluate("""() => { const st = window.__sv.state(); let id = 'pmap';
+        st.commit((ws) => { ws.tabs[0].plots.push({ id, title: '', mode: 'geo', signals: [] }); return ws; }); return id; }""")
+    pg.evaluate(f"window.__sv.setState({{ objectDialog: {{ plotId: '{pid}', objectId: null }} }})")
+    row = pg.locator(f".obj-found-row[data-key$='|ins:{sol}']")
+    row.wait_for()
+    pg.locator(".obj-found-row .obj-found-check").evaluate_all("els => els.forEach(e => { if (e.checked) e.click(); })")
+    row.locator(".obj-found-check").check()
+    pg.locator(".obj-add-sel, .obj-add-all").first.click()
+    pg.wait_for_function(f"window.__sv.state().ws.tabs[0].plots.find(p => p.id === '{pid}').objects?.some(o => o.name === '{sol}' && o.lat === 'derived/{sol}_pos_lla.lat')")

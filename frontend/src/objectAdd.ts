@@ -1,4 +1,5 @@
 import { translate, type TKey } from "./i18n";
+import { ensureInsPosition } from "./objectIns";
 import { newObjectLook } from "./mapDefaults";
 import { TRACE_COLORS, uid, useApp, type MapObject, type Plot } from "./store";
 import { createFrameGroup, frameGroupName } from "./frames";
@@ -69,6 +70,7 @@ export function objectColors(plot: Plot | undefined): () => string {
 /** The map object of a candidate. A position in metres is turned into lat / lon / alt by a frame group
  *  first: ECEF by itself, NED / ENU through its origin (the origin's first valid sample, "signals"). */
 export async function candidateObject(c: Candidate, color: string, name = c.name): Promise<MapObject> {
+  await ensureInsPosition(c);              // TB8: an IMU solution without its LLA position gets it now
   const id = (r: DetRole) => c.picks[r]?.id ?? null;
   let lat = id("lat"), lon = id("lon"), alt = id("alt");
   if (c.pos !== "lla") {

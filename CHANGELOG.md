@@ -35,6 +35,13 @@
   *Histogram of these*; three selected → *Contours: X … · Y … · colour …* (the menu names which is which); Ctrl+K →
   *This plot as a histogram* / *as contours*. In Sweeps, *Add chart* offers contours third (two parameters on the
   axes, the goal as the colour).
+- **IMU → track: the gyros always in reach.** A file with logged angles *and* gyros says so beside the attitude's
+  choice, with one click to integrate the gyros (6DOF); with the axes set to NED / ENU (a simulation's own
+  acceleration, which needs no attitude) the form says why the attitude is gone and leads back to body axes and the
+  gyros. The three attitude choices wrap in a narrow panel instead of being cut off.
+- **IMU → track solutions in *Add an object*.** A solution computed here is offered beside the objects found in the
+  files (its name, position, velocity and - from the gyros - its attitude), also one made without a map: its position
+  on Earth is made when it is added (a solution aided by a GPS or given a starting point).
 - **Sweeps: Export… - take what you choose** (File ▾ → *Export…*): one dialog, the study's exports ticked together - the
   whole table (as the study edits it), the runs the filters keep, the answer (every parameter set, its goal and
   conditions), the charts on the Charts tab (a PNG each) and the study's report to a Confluence page (the answer, best

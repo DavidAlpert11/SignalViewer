@@ -253,6 +253,9 @@ takeoff or a landing) and give the reader's camera back at the end.
 *Create signals ▸ What to make ▸ IMU → track* turns an IMU into a track on the map: position and velocity from three
 accelerometers and the attitude, alone or corrected by a GPS. The fields are filled from the names of the active
 plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw or quaternion, its GPS); check them.
+A file with both logged angles and gyros says so beside the attitude's choice - one click integrates the gyros (6DOF);
+with the axes set to NED / ENU (no attitude needed) the form says why, and *use the gyros* goes back to body axes. A
+solution made here is also offered by the map's *Add an object*, beside the objects found in the files (1.43).
 
 - **Acceleration**: on the body axes - forward-right-down (ArduPilot, PX4) or forward-left-up (ROS) - or already in
   NED / ENU (a simulation's output: then no attitude is needed); m/s² or g. *The acceleration is*: measured by an

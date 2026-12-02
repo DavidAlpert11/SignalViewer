@@ -1708,4 +1708,14 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   points: 0.72 s, unchanged). Tests: test_plotgrid.py (+ lines of measurements filled), test_backend's example list,
   test_example_data, e2e test_hist_contour.py::test_engine_map_example, test_welcome_cards (22 in Help),
   test_sweeps_charts (the first charts).
+- [x] TB7 (owner: "in IMU -> track the gyro option is gone - only accelerometers and GPS") - the attitude section was
+  hidden whole with NED / ENU axes (svcore/ins.py: those accelerations take no attitude) and its gyro button cut off at
+  a narrow panel's edge: `InsSection.tsx` keeps the heading with why (`insNoAttNav`) and *use the gyros* (FRD + gyros);
+  with angles chosen and gyros in the file, `insHasGyros` + the same click; `.ins-att-kind` wraps.
+- [x] TB8 (owner: "after such a solution, Add an object should offer it too") - `objectIns.ts insCandidates`: the derived
+  signals of op "ins" grouped by solution (params.group without `_pos_<frame>` / `_vel_<frame>` / `_att`) as candidates
+  (LLA, NED velocity, the gyros' attitude; class navigation; a solution not placed on Earth is left out);
+  `ensureInsPosition` (called by `candidateObject`) makes the LLA position and NED velocity from the same sources and
+  settings when the solution has none. The object dialog lists them after the files' objects, the source column says
+  *IMU → track*. Tests: e2e test_ins.py::test_gyros_never_hidden_and_a_solution_is_offered_as_an_object.
 

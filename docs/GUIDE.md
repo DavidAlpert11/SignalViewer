@@ -43,7 +43,8 @@ are told apart by them.
 
 - **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - a run
   envelope's results table), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
-  session, export a recording, the live links, *Clear ▸*), *Templates* and *Live* (once files are open), undo / redo -
+  session, export a recording, the live links), then once files are open *Templates*, **Refresh**, **Clear ▾** and
+  *Live*, undo / redo -
   and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
 - **Left:** the panels – *Data* (the open files and their signals), *Create signals*, *Compare runs*,
   *Investigate*, *Report* and *Checks* (the verdict, structure and parameters of any file - section 10).
@@ -65,7 +66,10 @@ are told apart by them.
 - Click a signal in the list to add it to the **active plot** (the one with the coloured frame), or
   drag it onto any plot. Drop on a plot's right or bottom edge to make a new plot there.
 - The button next to the plot's title (**Time ▾**) changes the plot's type: Time, X-Y, 3D (XYZ - any
-  three signals on plain axes), Map, FFT, Spectrogram, Envelope (many runs of one quantity), Video. The **Map**
+  three signals on plain axes), Map, FFT, **Histogram** (how each signal's values are spread - every sample between the
+  cursors, else all; mean ± std in the legend), **Contours (X-Y-Z)** (the third signal as colour bands over the first
+  two - an engine map; *Help → Examples → an engine map*), Spectrogram, Envelope (many runs of one quantity), Video.
+  Right-click signals in the list for *Histogram of these* or, with three selected, *Contours*. The **Map**
   is the earth with its terrain; its bar has the camera *Free · On the object* (the object chosen beside it),
   + / − / fit, *Relation* (the relation box shown or hidden), and its extras (a third object, data,
   events, measure, its own time). The mouse's position is shown in a corner: latitude, longitude, the ground
@@ -427,7 +431,7 @@ shown change together – on the axis, in the list, in the legend – and it can
   lines on and off, values under the pointer). *Copy image* is a line of its own in the menu. The 3D view's **⋯** saves its image at
   the screen's size or at twice it, and removes the 3D view. A map whose object already draws the track
   shows no Lon / Lat pickers; **⋯ ▸ Lat / lon track** brings them back.
-- **Clear** (*File ▾ → Clear ▸*): this tab's plots, the other tabs, all
+- **Clear** (*Clear ▾* in the top row): this tab's plots, the other tabs, all
   tabs, or all the work on the data - tabs, notes, derived signals and edits - while the files stay
   open. Each is undone with **Undo** in the message or Ctrl+Z. *Everything* also closes the files
   (it asks first).

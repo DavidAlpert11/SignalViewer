@@ -1251,6 +1251,23 @@ def img_58_channel(b, app):
     shot(pg, "58_channel"); ctx.close()
 
 
+def img_59_engine_map(b, app):
+    """TB6 (1.43): Help -> Examples -> an engine map - fuel per kWh and the exhaust as contours over RPM x throttle, beside
+    each other (the README's *The shape of the data*); then its spread - the vibration's histogram with its two humps."""
+    ctx, pg = page(b, app)
+    _help_example(pg, "an engine map")
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'contour'))", timeout=60000)
+    pg.wait_for_selector(".contour-wrap canvas", timeout=30000)
+    pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")
+    pg.wait_for_timeout(1500)
+    shot(pg, "59_engine_map")
+    tab = pg.locator(".tabs .tab").nth(1)
+    tab.click()
+    pg.wait_for_selector(".hist-canvas[data-bins]", timeout=30000)
+    pg.wait_for_timeout(1200)
+    shot(pg, "59_engine_spread"); ctx.close()
+
+
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
 
 
