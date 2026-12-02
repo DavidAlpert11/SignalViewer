@@ -283,6 +283,10 @@ plot's file (`IMU.AccX`, `GyrX`, `xacc`, `acc_x`, the log's roll / pitch / yaw o
   R - how far a GPS sample may be. Empty fields are chosen by the case: a still start makes the attitude and gyro bias
   surer, a heading found from the GPS less sure than a typed one, levelling while moving less sure than a typed
   roll / pitch.
+- **Step and rate**: *Integration step dt (s)* - empty: the IMU's own rate; longer: the IMU is averaged over each
+  step first (its velocity and angle change are kept, only the shape inside the step is lost) - much faster on a
+  long, fast recording. *Kalman update every (s)* - empty: every GPS sample; longer: one sample per interval (what a
+  slower GPS would give). The solution name carries both (`…_dt0.02_kf1s`).
 - **Initial conditions** - an integration is only as good as where it starts:
     - *Start at*: the solution starts here (e.g. on the pad), not at the first sample;
     - *Still for the first … s*: the vehicle stands still - this gives the accelerometer (and gyro) bias and levels the

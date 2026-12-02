@@ -371,3 +371,54 @@ def test_dead_reckoning_starts_at_the_gps_without_using_it():
                                      "v0": list(v[:, 0]), "out": "pos", "frame": "lla", "axis": 0}, report=rep)[1]
     assert lat[0] == pytest.approx(gps[0][1][0], abs=1e-9)
     assert rep["ins"]["mode"] == "dead-reckoning"
+
+
+def test_integration_step_and_kalman_rate():
+    """dt: the IMU averaged over windows before integrating - fewer samples, nearly the same track;
+    kf_every: one GPS sample per interval."""
+    t, p, v, yaw, s = _gyro_run(dur=120, hz=400)
+    ic = {"att": "gyro", "aid": "gpsvel", "roll0": 0, "pitch0": 0}
+    rep: dict = {}
+    t1, yw = compute("ins", s, {**ic, "dt": 0.02, "out": "att", "axis": 2}, report=rep)
+    assert rep["ins"]["samples"] == pytest.approx(120 / 0.02, rel=0.01)          # 48000 -> 6000
+    err = (yw - np.degrees(np.interp(t1, t, yaw)) + 180) % 360 - 180
+    assert np.sqrt(np.mean(err ** 2)) < 0.5
+    assert np.allclose(rep["ins"]["gyro_bias_dps"], [0.1, -0.05, 0.2], atol=0.02)
+    pn = compute("ins", s, {**ic, "dt": 0.02, "out": "vel", "frame": "ned", "axis": 0})[1]
+    assert np.sqrt(np.mean((pn - np.interp(t1, t, v[0])) ** 2)) < 0.1
+    # a step under the IMU's own changes nothing
+    rep2: dict = {}
+    compute("ins", s, {**ic, "dt": 0.001, "out": "att", "axis": 2}, report=rep2)
+    assert rep2["ins"]["samples"] == len(t)
+    # the filter updated once a second instead of 20 times
+    rep3: dict = {}
+    compute("ins", s, {**ic, "kf_every": 1.0, "out": "att", "axis": 2}, report=rep3)
+    assert rep3["ins"]["kf_every"][1] == pytest.approx(120, abs=2)
+    assert rep3["ins"]["gps_used"] <= 121
+    with pytest.raises(OpError, match="must be above 0"):
+        compute("ins", s, {**ic, "dt": -1, "out": "att", "axis": 2})
+
+
+def test_a_solution_comes_back_from_a_session(tmp_path):
+    """Sessions keep the recipe, not the numbers: an IMU solution made, removed and restored is the same."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    t, p, v, yaw, s = _gyro_run(dur=30, hz=100)
+    path = tmp_path / "imu.csv"
+    names = ["IMU.AccX", "IMU.AccY", "IMU.AccZ", "IMU.GyrX", "IMU.GyrY", "IMU.GyrZ"]
+    np.savetxt(path, np.column_stack([t] + [y for _, y in s[:6]]), delimiter=",", header=",".join(["Time"] + names),
+               comments="", fmt="%.10g")
+    client = TestClient(app)
+    run = client.post("/api/files/open", json={"paths": [str(path)]}).json()["opened"][0]
+    srcs = [f"{run['id']}/{n}" for n in names]
+    params = {"att": "gyro", "roll0": 0, "pitch0": 0, "yaw0": 0, "v0": list(v[:, 0]), "dt": 0.02,
+              "out": "pos", "frame": "ned", "axis": 0, "group": "sess"}
+    r = client.post("/api/derived", json={"op": "ins", "sources": srcs, "params": params, "name": "sess.N"})
+    assert r.status_code == 200, r.text
+    before = store.signal("derived/sess.N")[1].copy()
+    assert client.delete("/api/derived/sess.N").status_code == 200
+    r = client.post("/api/derived/restore", json={"items": [{"op": "ins", "sources": srcs, "params": params, "name": "sess.N"}]})
+    assert r.status_code == 200 and not r.json().get("failed"), r.text
+    assert np.allclose(store.signal("derived/sess.N")[1], before)
+    client.delete("/api/derived/sess.N")

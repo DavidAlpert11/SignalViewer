@@ -45,6 +45,9 @@ none / gps / gpsvel; params.kf_states "15" (default with gyros: the attitude err
 or "9" (the gyro attitude is taken as it is); params.smooth; params.ref "signals" without aiding - the starting point
 from a GPS's first sample (3 more sources), so dead reckoning lands on the same map as the aided solutions.
 
+Step and rate (owner, 2026-12-02): params.dt (s) integrates the IMU averaged over windows of dt (default: its own
+rate); params.kf_every (s) updates the Kalman filter with one GPS sample per interval (default: every sample).
+
 Initial conditions (owner, 2026-12-01: an integration is only as good as where it starts):
   - params.t_start (s, optional): the solution starts here (e.g. on the pad before take-off), not at the
     first sample; params.still (s): that many seconds from the start are known to be at rest - they give the
@@ -276,6 +279,7 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
     if ok.sum() < 3:
         raise InsError("The accelerometers and the attitude have too few valid samples in common.")
     t, f, a = t[ok], f[:, ok], a[:, ok]
+    t, f, a = _resample(t, f, a, params)
 
     still = max(float(params.get("still") or 0), 0.0)
     in_still = t <= t[0] + still if still > 0 else np.zeros(len(t), dtype=bool)
@@ -320,6 +324,14 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
             tg, m = tg[keep], m[:, keep]
             if len(tg) < 2:
                 raise InsError("Without the GPS of the outage there are fewer than two GPS samples left.")
+        every = _pos_param(params, "kf_every", "The Kalman update interval (s)")
+        if every:                                                # a sparser GPS: the first sample of each interval
+            slot = np.floor((tg - tg[0]) / every + 1e-9)
+            keep = np.r_[True, np.diff(slot) > 0]
+            info["kf_every"] = [every, int(keep.sum())]
+            tg, m = tg[keep], m[:, keep]
+            if len(tg) < 2:
+                raise InsError("Updating the filter that seldom leaves fewer than two GPS samples - choose a shorter interval.")
         ref = (float(m[0, 0]), float(m[1, 0]), float(m[2, 0]))
         ref_ecef, Ren = lla_to_ecef(*ref), _ecef_to_ned(ref[0], ref[1])
         gps = {"t": tg, "p": Ren @ (lla_to_ecef(*m[:3]) - ref_ecef[:, None]), "v": m[3:6] if aid == "gpsvel" else None}
@@ -368,6 +380,40 @@ def _solve(signals: List[Signal], params: Dict) -> Dict:
                             still_gyro="gyro_bias" in info, w=a if att == "gyro" else None)
     sol = {"t": t, "p": p, "v": v, "R": R, "ref": ref, "info": info}
     return sol
+
+
+def _pos_param(params: Dict, name: str, what: str) -> Optional[float]:
+    v = params.get(name)
+    if v in (None, "", 0):
+        return None
+    try:
+        out = float(v)
+    except (TypeError, ValueError):
+        raise InsError(f"{what} is a number of seconds.") from None
+    if not out > 0:
+        raise InsError(f"{what} must be above 0.")
+    return out
+
+
+def _resample(t: np.ndarray, f: np.ndarray, a: np.ndarray, params: Dict):
+    """params.dt (s): the IMU averaged over windows of dt before integrating (owner, 2026-12-02: control the step;
+    keep the app fast). An average keeps each window's velocity and angle change - only the shape inside a window
+    is lost - so the track barely moves while the work drops by the factor. A dt at or under the IMU's own step
+    changes nothing."""
+    dt = _pos_param(params, "dt", "The integration step")
+    if not dt or len(t) < 3:
+        return t, f, a
+    own = float(np.median(np.diff(t)))
+    if dt <= own * 1.01:
+        return t, f, a
+    slot = np.floor((t - t[0]) / dt + 1e-9).astype(np.int64)
+    starts = np.r_[0, np.flatnonzero(np.diff(slot)) + 1]
+    cnt = np.diff(np.r_[starts, len(t)]).astype(np.float64)
+    mean = lambda x: np.add.reduceat(x, starts, axis=-1) / cnt           # noqa: E731 - per window
+    tn = mean(t)
+    if len(tn) < 3:
+        raise InsError("The integration step is longer than the recording - choose a shorter one.")
+    return tn, mean(f), (mean(a) if a.shape[0] else np.zeros((0, len(tn))))
 
 
 def _deg_param(params: Dict, name: str, default: float) -> float:

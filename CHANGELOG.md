@@ -26,6 +26,10 @@
   9 states, sit side by side; without a GPS the track can start at the GPS's first sample (not used to correct). The
   file's own solution is put on the map as the reference, and *Compare…* in the message compares positions,
   velocities and angles of every run with it.
+- **IMU → track: the step and the update rate.** *Integration step dt* averages the IMU over each step before
+  integrating (each step's velocity and angle change are kept): an hour at 400 Hz with 15 states goes from ~16 s to
+  ~4-9 s with nearly the same track. *Kalman update every … s* uses one GPS sample per interval - also a way to see
+  what a slower GPS would give.
 
 ## 1.41.0 – 2026-12-01
 

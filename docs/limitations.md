@@ -8,7 +8,8 @@
   one or missed. The GPS-aided filter learns the attitude and biases from the motion: a vehicle that never changes
   speed or turn rate (a constant circle, a straight line at constant speed) leaves some of them unobservable - a
   tilt error can then look like an accelerometer bias. With 15 states a 10-minute 400 Hz recording takes a few
-  seconds, an hour about 20 s (computed once, then kept).
+  seconds, an hour about 16 s (computed once, then kept; *Integration step dt* makes it several times faster). A
+  saved session keeps the recipe, not the numbers: opening it computes each solution again.
 * Interactive HTML reports embed signals longer than 150,000 samples as three min/max levels, so very deep zoom inside the report shows less detail than the app.
 * Copying an image to the clipboard depends on the window's clipboard support; Save image always works.
 * A derived signal whose source file was closed stays in the list, marked, until you remove it.

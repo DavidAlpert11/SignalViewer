@@ -1639,3 +1639,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   objects). Tests: backend test_ins.py 17 (15 states find the gyro bias and attitude, P0 matters, 9 states drift,
   dead reckoning from the GPS), e2e test_ins.py 3 (two solutions + the reference, Compare opens with the file's own as
   reference).
+- [x] INS5 (owner, 2026-12-02: "control the solution, the dt; keep the app fast") - `dt` (the IMU averaged over
+  windows of dt before integrating, `_resample`, reduceat - O(n)), `kf_every` (one GPS sample per interval); the form's
+  two fields, the solution name carries them. 1 h at 400 Hz, 15 states: 15.9 s -> 9.0 s (dt 0.01) -> 4.3 s (dt 0.02,
+  5 Hz updates). Tests: test_integration_step_and_kalman_rate, test_a_solution_comes_back_from_a_session.

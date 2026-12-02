@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| INS1 - INS4 - IMU → track, simulation data, stops, GPS outage, 6DOF, 15-state Kalman, comparing solutions (owner, 2026-12-01/02) | DONE 2026-12-01 (Log) | try it on a real IMU log: the noise levels (`sigma_acc` 0.5, `sigma_gps` 2.5 m) are defaults, not fields yet |
+| INS1 - INS5 - IMU → track, simulation data, stops, GPS outage, 6DOF, 15-state Kalman, comparing solutions, step and rate (owner, 2026-12-01/02) | DONE 2026-12-01 (Log) | try it on a real IMU log: the noise levels (`sigma_acc` 0.5, `sigma_gps` 2.5 m) are defaults, not fields yet |
 | Completion round - every open item built or closed (the plan below) | DONE 2026-11-30 (completion session): items 1-16; build, quick_check, mkdocs --strict green; the whole e2e one file per process - 107 files, 587 passed, 3 failed: test_workflows::test_quick_open (UR20 had hidden the folder column of Ctrl+P - fixed, 28 / 28), test_sweeps_data_columns (load: 12 / 12 alone), test_report_doc's LaTeX test (no TeX here); validation page 29 / 29; pictures 48 50 55 56 58 | - |
 | Release 1.41.0 - the review round R41 (UX-1..7, PERF-1..5, AUTO-1..6, COH-1..7, MKT-1..8; 1.40.1 folded in) | **READY 2026-12-01 - every check green (Log); the push session pushes, the owner tags v1.41.0**: version in every file, CITATION 2026-12-01, CHANGELOG 1.41.0, ROADMAP R41, docs (en + he), pictures (Sweeps scenes, 12, 50) | tag v1.41.0; MKT-5 status 5 vs 4 - Beta; GitHub topics and the social preview |
 | Release 1.40.1 - the pip install fixes (PY15, PY15b, PY15c) | **READY - the owner tags v1.40.1** (2026-11-30): version in the five files + install.md, CITATION 2026-11-30, CHANGELOG 1.40.1 with its highlights, README (en + he) and limitations.md (which Python pip installs on), validation page 29 / 29; no picture changed (no UI change) | tag v1.40.1 (1.40.0 is on PyPI; the fixes reach pip only with this tag) |
@@ -436,6 +436,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-02 · INS5 the integration step dt and the Kalman update interval (fields + backend), a session round-trip test for IMU solutions, docs. Checks: backend test_ins.py 19 / 19, tsc, e2e test_ins.py; the whole round checked at the release.
 - 2026-12-02 · INS4 15-state closed-loop Kalman with its initial conditions (P0 / Q / R), the Kalman choice, solution names, the file's own solution as the reference and Compare… Checks: quick_check all green (tsc, oxlint, Vitest 338, pytest, mypy), mkdocs --strict, e2e test_ins.py 3 / 3.
 - 2026-12-01 · INS3 6DOF (owner: gyros + accelerometers + initial conditions): the gyro mode named 6DOF with a hint, its attitude an output (`ins_att`) that turns the map object. Checks: backend test_ins.py 14 / 14, e2e test_ins.py 3 / 3, quick_check green.
 - 2026-12-01 · INS2 (owner: simulation values too; simple; fast): the acceleration's kind (auto / accelerometer / simulation) and NED / ENU axes without attitude, stops (zero velocity, found by itself), a GPS outage with its drift; the toast says what was found. Checks: quick_check all green (Vitest 338, pytest 1638 passed / 17 skipped, mypy), mkdocs --strict, e2e test_ins.py 2 / 2.

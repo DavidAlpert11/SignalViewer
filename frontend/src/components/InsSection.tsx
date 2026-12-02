@@ -71,6 +71,8 @@ export default function InsSection() {
   const [kfStates, setKfStates] = useState<"15" | "9">("15");
   const [kfv, setKfv] = useState<Record<string, string>>({});       // the Kalman filter's P0 / Q / R (empty: automatic)
   const [solName, setSolName] = useState("");
+  const [stepDt, setStepDt] = useState("");                         // integration step (s): empty = the IMU's own
+  const [kfEvery, setKfEvery] = useState("");                       // Kalman update interval (s): empty = every GPS sample
   const [addRef, setAddRef] = useState(true);
   // outputs
   const [posFrame, setPosFrame] = useState<Frame | "none">("ned");
@@ -88,7 +90,7 @@ export default function InsSection() {
   const sixDof = body && att === "gyro";
   const startGps = !aided && startAt === "gps";
   // one name per solution: what it was made with, so the runs to compare read apart
-  const autoName = `ins_${!aided ? "imu_only" : `gps${aid === "gpsvel" ? "vel" : ""}`}${aided && sixDof ? `_${kfStates}st` : ""}${aided && !smooth ? "_filter" : ""}`;
+  const autoName = `ins_${!aided ? "imu_only" : `gps${aid === "gpsvel" ? "vel" : ""}`}${aided && sixDof ? `_${kfStates}st` : ""}${aided && !smooth ? "_filter" : ""}${num(stepDt) ? `_dt${stepDt}` : ""}${aided && num(kfEvery) ? `_kf${kfEvery}s` : ""}`;
   const name = (solName.trim() || autoName).replace(/[/\s]+/g, "_");
   // your own solution in the file (the vehicle's navigation, a simulation's truth): the reference to compare with
   const refCand = useMemo(() => {
@@ -103,7 +105,7 @@ export default function InsSection() {
     && [roll0, pitch0, yaw0].every((x) => !x || num(x))
     && (!aided || (!offFrom && !offTo) || (num(offFrom) && num(offTo) && Number(offTo) > Number(offFrom)));
   const wants = posFrame !== "none" || velFrame !== "none" || (onMap && placed) || (sixDof && attOut);
-  const kfOk = Object.values(kfv).every((x) => !x || (num(x) && Number(x) > 0));
+  const kfOk = [...Object.values(kfv), stepDt, aided ? kfEvery : ""].every((x) => !x || (num(x) && Number(x) > 0));
   const needsPlace = (!placed && (posFrame === "lla" || posFrame === "ecef" || velFrame === "ecef")) || (!body && velFrame === "body");
   const ok = sources.every((x) => !!x) && icOk && wants && !needsPlace && kfOk;
 
@@ -124,6 +126,8 @@ export default function InsSection() {
     if (aid !== "gpsvel") p.v0 = v0.map(Number);
     if (!aided && startAt === "manual") Object.assign(p, { ref: "manual", ref_lat: Number(ref[0]), ref_lon: Number(ref[1]), ref_alt: Number(ref[2]) });
     if (startGps) p.ref = "signals";
+    if (stepDt) p.dt = Number(stepDt);
+    if (aided && kfEvery) p.kf_every = Number(kfEvery);
     if (aided) {
       if (sixDof) p.kf_states = kfStates;
       for (const [k, x] of Object.entries(kfv)) if (x) p[k] = Number(x);
@@ -265,6 +269,11 @@ export default function InsSection() {
           <option value="15">{t("insKf15")}</option><option value="9">{t("insKf9")}</option>
         </select></label>}
       {aided && <label className="acheck"><input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} />{t("insSmooth")}</label>}
+      <div className="arow wrap">
+        {numField(stepDt, setStepDt, t("insDt"), t("insDtAuto"))}
+        {aided && numField(kfEvery, setKfEvery, t("insKfEvery"), t("insKfEveryAuto"))}
+      </div>
+      <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insDtHint")}</p>
       {aided && <details className="ins-kf">
         <summary>{t("insKfSettings")}</summary>
         <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("insKfHint")}</p>
