@@ -44,6 +44,8 @@ export const swHe: typeof swEn = {
   swPaneScatter: "נקודות",
   swPaneBubble: "בועות",
   swPaneHistogram: "היסטוגרמה",
+  swPaneContour: "קווי גובה (X-Y-Z)", swAxisX: "X", swAxisY: "Y", swContourZ: "צבע (Z)", swContourLevels: "רצועות", swContourLevelsN: "{n} רצועות",
+  swContourNumbers: "קווי גובה צריכים שלוש עמודות מספריות.",
   swPaneBox: "Box",
   swPaneMatrix: "מטריצת פיזור",
   swPaneBroken: "תנאים שנשברים",

@@ -165,3 +165,15 @@ def test_a_chart_spans_its_own_sets_and_shows_a_set_alone(pg, tmp_path):
     pg.wait_for_function(end, arg=[hist.element_handle(), False])
     hi = float(labels()[-2])
     assert hi == pytest.approx(float(mean[mean < 40].max()), abs=0.05)       # the holding sets' own range
+
+
+def test_contour_pane(pg):
+    """TB4: a pane of filled contours - two parameters on the axes, the goal as the colour - of the runs kept."""
+    _charts(pg)
+    pane = pg.locator(".sw-pane").nth(0)
+    pane.locator("select[aria-label='Chart']").select_option("contour")
+    pg.wait_for_selector(".sw-pane[data-kind='contour'] .sw-contour[data-points] canvas")
+    assert int(pg.locator(".sw-contour").get_attribute("data-points")) > 0
+    pane = pg.locator(".sw-pane[data-kind='contour']")
+    pane.locator("select.sw-contour-levels").select_option("5")
+    pg.wait_for_selector(".sw-pane[data-kind='contour'] .sw-contour canvas")

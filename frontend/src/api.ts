@@ -85,6 +85,11 @@ export interface InspectFrame { t: number; at: number; len?: number; id?: number
   bytes?: number[]; roles?: string[]; fields?: (number | null)[]; values: (number | string | null)[]; text?: string; parts?: string[];
   /** filled in the page: the frame's message's field names, and (text) which field each part is */
   fieldNames?: string[]; fieldAt?: (number | null)[] }
+/** TB3: one signal's histogram - its counts on the shared edges, how many samples, below / above the range */
+export interface HistSeries { id: string; counts: Float64Array; n: number; below: number; above: number; mean: number | null; std: number | null; median: number | null }
+/** TB4: Z on an nx x ny grid (row-major, y from y0 up), NaN outside the points */
+export interface ContourGrid { x0: number; x1: number; y0: number; y1: number; nx: number; ny: number; z: Float32Array; zlo: number; zhi: number;
+  points: number; cells: number; method: string }
 /** CP4: the Confluence settings the page may see */
 export interface ConfluenceInfo { url: string; user: string; hasToken: boolean; recent: { url: string; title: string }[] }
 export interface InspectPattern { hex: string; bytes: number; count: number; every: number; regular: number; first: number; role?: string;
@@ -395,7 +400,7 @@ export function unpackSeries(buf: ArrayBuffer): Series[] {
   });
 }
 
-function decode<T extends Float64Array | Float32Array>(b64: string, Ctor: { new (buf: ArrayBuffer): T }): T {
+export function decode<T extends Float64Array | Float32Array>(b64: string, Ctor: { new (buf: ArrayBuffer): T }): T {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -526,6 +531,23 @@ export const api = {
     return r.series.map((s) => (s.missing ? { id: s.id, missing: true, n: 0, peak: NaN, x: new Float64Array(), y: new Float32Array() }
       : { ...s, x: decode(s.x, Float64Array), y: decode(s.y, Float32Array) })) as
       { id: string; missing?: boolean; n: number; peak: number; x: Float64Array; y: Float32Array; grid?: SpectrumGrid }[];
+  },
+  /** TB3: each signal's samples in the stretch counted on shared bins */
+  hist: async (signals: string[], t0: number | null, t1: number | null, bins: number | null) => {
+    const r = await call<{ edges: string; nb: number; missing: string[]; series: any[] }>("/api/hist", { signals, t0, t1, bins });
+    return { edges: r.nb ? decode(r.edges, Float64Array) : new Float64Array(), missing: r.missing,
+      series: r.series.map((s) => ({ ...s, counts: decode(s.counts, Float64Array) })) as HistSeries[] };
+  },
+  /** TB4: filled contours of Z over X and Y (Recordings: three signals; Sweeps: three columns of the rows on screen) */
+  contour: async (x: string, y: string, z: string, t0: number | null, t1: number | null, alignment: string, n = 120) => {
+    const r = await call<any>("/api/contour", { x, y, z, t0, t1, alignment, n });
+    return { ...r, z: decode(r.z, Float32Array) } as ContourGrid;
+  },
+  grid: async (x: Float64Array, y: Float64Array, z: Float64Array, n = 120) => {
+    const enc = (a: Float64Array) => { let s = ""; const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+    const r = await call<any>("/api/grid", { x: enc(x), y: enc(y), z: enc(z), n });
+    return { ...r, z: decode(r.z, Float32Array) } as ContourGrid;
   },
   xy: async (x: string, ys: string[], alignment: string, t0: number | null, t1: number | null) => {
     const r = await call<{ series: any[] }>("/api/xy", { x, ys, alignment, t0, t1, relative: true });

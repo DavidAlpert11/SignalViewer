@@ -474,6 +474,10 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .chip .rm:hover { background: var(--raised); color: var(--ink); }
 .plot-body { position: relative; flex: 1; min-height: 0; display: flex; }
 .plot-canvas { position: relative; flex: 1; min-height: 0; min-width: 0; direction: ltr; }
+/* TB4: filled contours (Recordings' plot and the Sweeps pane) - the canvas fills its box; the value under the mouse in a corner */
+.contour-wrap { position: relative; flex: 1; min-height: 0; min-width: 0; width: 100%; height: 100%; direction: ltr; overflow: hidden; }
+.contour-hover { position: absolute; top: 6px; inset-inline-start: 64px; z-index: 2; padding: 1px 7px; border-radius: var(--r-s);
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); font-size: var(--fs-xs); pointer-events: none; font-variant-numeric: tabular-nums; }
 /* A3: statistics weighted by time */
 .stats-tw { margin-inline-start: 6px; color: var(--muted); cursor: help; font-size: 0.9em; }
 /* A1: "gaps bridged" on a spectrum */

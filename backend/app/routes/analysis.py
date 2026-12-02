@@ -317,6 +317,111 @@ def xyz(req: XYZRequest):
 
 
 
+class HistRequest(BaseModel):
+    signals: List[str]
+    t0: Optional[float] = None          # the stretch between the two cursors when they are on, else the whole signal
+    t1: Optional[float] = None
+    bins: Optional[int] = None          # None: chosen from the data (Freedman-Diaconis)
+    lo: Optional[float] = None
+    hi: Optional[float] = None
+
+
+@router.post("/api/hist")
+async def hist(req: HistRequest):
+    """TB3: a histogram plot - every sample of each signal in the stretch counted, on shared bins (svcore.plotgrid)."""
+    return await heavy(_hist, req)
+
+
+def _hist(req: HistRequest):
+    from svcore.plotgrid import histograms
+    ids, vals = [], []
+    missing = []
+    for sid in req.signals:
+        try:
+            t, y = store.signal(sid)
+        except KeyError:
+            missing.append(sid)
+            continue
+        t, y = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+        i0 = np.searchsorted(t, req.t0, "left") if req.t0 is not None else 0
+        i1 = np.searchsorted(t, req.t1, "right") if req.t1 is not None else len(t)
+        ids.append(sid)
+        vals.append(y[i0:i1])
+    if not ids:
+        return {"edges": "", "nb": 0, "series": [], "missing": missing}
+    try:
+        h = histograms(vals, req.bins, req.lo, req.hi)
+    except ValueError as e:
+        fail(400, str(e))
+    return {"edges": b64(h["edges"], np.float64), "nb": int(len(h["edges"]) - 1), "missing": missing,
+            "series": [{"id": sid, **{k: v for k, v in s.items() if k != "counts"}, "counts": b64(s["counts"], np.float64)}
+                       for sid, s in zip(ids, h["series"])]}
+
+
+class ContourRequest(BaseModel):
+    x: str
+    y: str
+    z: str
+    t0: Optional[float] = None
+    t1: Optional[float] = None
+    alignment: str = "linear"
+    n: int = 120
+
+
+def _grid_out(g: dict) -> dict:
+    return {**{k: v for k, v in g.items() if k != "z"}, "z": b64(g["z"], np.float32)}
+
+
+@router.post("/api/contour")
+async def contour(req: ContourRequest):
+    """TB4: filled contours of Z over X and Y - three signals, Y and Z on X's samples, every sample in the stretch."""
+    return await heavy(_contour, req)
+
+
+def _contour(req: ContourRequest):
+    from svcore.plotgrid import xyz_grid
+    from svcore.xyz import xyz_track
+    try:
+        sx, sy, sz = store.signal(req.x), store.signal(req.y), store.signal(req.z)
+    except KeyError:
+        fail(404, "One of the three signals is no longer open.")
+    r = xyz_track(sx, sy, sz, req.alignment, 0)
+    if r is None:
+        fail(400, "X, Y and Z share no time: choose signals recorded together.")
+    t = r["t"]
+    keep = np.ones(len(t), dtype=bool)
+    if req.t0 is not None:
+        keep &= t >= req.t0
+    if req.t1 is not None:
+        keep &= t <= req.t1
+    try:
+        return _grid_out(xyz_grid(r["x"][keep], r["y"][keep], r["z"][keep], req.n))
+    except ValueError as e:
+        fail(400, str(e))
+
+
+class GridRequest(BaseModel):
+    x: str                              # base64 float64 columns (a Sweeps table's kept rows)
+    y: str
+    z: str
+    n: int = 120
+
+
+@router.post("/api/grid")
+async def grid(req: GridRequest):
+    """TB4: filled contours of three columns (Sweeps: the rows on screen, as its other charts)."""
+    import base64
+    from svcore.plotgrid import xyz_grid
+    cols = [np.frombuffer(base64.b64decode(c), dtype=np.float64) for c in (req.x, req.y, req.z)]
+    if not (len(cols[0]) == len(cols[1]) == len(cols[2])):
+        fail(400, "X, Y and Z have different lengths.")
+    try:
+        return _grid_out(await asyncio.to_thread(xyz_grid, cols[0], cols[1], cols[2], req.n))
+    except ValueError as e:
+        fail(400, str(e))
+
+
+
 class ObjectTrackRequest(BaseModel):
     lat: str
     lon: str

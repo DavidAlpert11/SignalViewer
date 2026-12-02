@@ -95,6 +95,10 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         return _xyz_data(store, spec, out)
     if mode == "step":
         return _step_data(store, spec, out, for_html)
+    if mode == "hist":
+        return _hist_data(store, spec, out)
+    if mode == "contour":
+        return _contour_data(store, spec, out)
     if mode == "xy":
         xs = spec.get("xSignal")
         if not xs:
@@ -314,6 +318,92 @@ def _xyz_data(store, spec: Dict, out: Dict) -> Dict:
     return out
 
 
+def _hist_data(store, spec: Dict, out: Dict) -> Dict:
+    """TB3: a histogram plot - every sample of each signal (scale / offset as plotted) counted on shared bins."""
+    from svcore.plotgrid import histograms
+    vals, sigs = [], []
+    for s in spec.get("signals") or []:
+        try:
+            _t, y = store.signal(s["id"])
+        except KeyError:
+            continue
+        vals.append(np.asarray(y, dtype=np.float64) * float(s.get("scale", 1) or 1) + float(s.get("offset", 0) or 0))
+        sigs.append(s)
+    if not vals:
+        return out
+    try:
+        h = histograms(vals, spec.get("histBins") or None)
+    except ValueError:
+        return out
+    out["hist"] = {"edges": h["edges"], "pct": spec.get("histNorm") == "pct",
+                   "series": [{"counts": r["counts"], "n": r["n"], "color": s.get("color", "#3D8BFD"),
+                               "label": s.get("label") or s["id"].split("/", 1)[-1]} for s, r in zip(sigs, h["series"])]}
+    for s, r in zip(sigs, h["series"]):
+        out["signals"].append({"label": s.get("label") or s["id"].split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
+                               "width": 1.5, "state": False, "stats": {"mean": _f(r["mean"]), "std": _f(r["std"]), "samples": r["n"]}})
+    return out
+
+
+def _contour_data(store, spec: Dict, out: Dict) -> Dict:
+    """TB4: filled contours of Z over X and Y - the plot's first three signals (svcore.plotgrid.xyz_grid)."""
+    from svcore.plotgrid import xyz_grid
+    from svcore.xyz import xyz_track
+    trio = (spec.get("signals") or [])[:3]
+    if len(trio) < 3:
+        return out
+    try:
+        sx, sy, sz = (store.signal(s["id"]) for s in trio)
+    except KeyError:
+        return out
+    r = xyz_track(sx, sy, sz, spec.get("xyAlign") or "linear", 0)
+    if r is None:
+        return out
+    sc = [(float(s.get("scale", 1) or 1), float(s.get("offset", 0) or 0)) for s in trio]
+    try:
+        g = xyz_grid(r["x"] * sc[0][0] + sc[0][1], r["y"] * sc[1][0] + sc[1][1], r["z"] * sc[2][0] + sc[2][1], 150)
+    except ValueError:
+        return out
+    labels = [s.get("label") or s["id"].split("/", 1)[-1] for s in trio]
+    out["contour"] = {**g, "labels": labels, "levels": int(spec.get("contourLevels") or 10)}
+    out["signals"].append({"label": " / ".join(labels), "color": trio[2].get("color", "#3D8BFD"), "width": 1.5,
+                           "state": False, "stats": {}})
+    return out
+
+
+def _draw_hist(ax, pdata: Dict, th: Dict):
+    h = pdata.get("hist")
+    if not h:
+        return
+    e = h["edges"]
+    for sr in h["series"]:
+        c = sr["counts"] * (100.0 / max(1, sr["n"]) if h["pct"] else 1)
+        ax.stairs(c, e, fill=True, color=sr["color"], alpha=0.35 if len(h["series"]) > 1 else 0.6, label=_bidi(sr["label"]))
+        ax.stairs(c, e, color=sr["color"], linewidth=1)
+    ax.set_ylabel("%" if h["pct"] else "n", color=th["axis"], fontsize=8)
+    if len(h["series"]) > 1:
+        leg = ax.legend(fontsize=7, loc="upper right", facecolor=th["bg"], edgecolor=th["grid"])
+        for t in leg.get_texts():
+            t.set_color(th["fg"])
+
+
+def _draw_contour(ax, pdata: Dict, th: Dict):
+    g = pdata.get("contour")
+    if not g:
+        return
+    gx = np.linspace(g["x0"], g["x1"], g["nx"])
+    gy = np.linspace(g["y0"], g["y1"], g["ny"])
+    z = np.ma.masked_invalid(g["z"])
+    lv = np.linspace(g["zlo"], g["zhi"], max(2, int(g["levels"])) + 1) if g["zhi"] > g["zlo"] else None
+    cs = ax.contourf(gx, gy, z, levels=lv, cmap="viridis")
+    ax.contour(gx, gy, z, levels=lv, colors=th["fg"], linewidths=0.3, alpha=0.5)
+    cb = ax.figure.colorbar(cs, ax=ax, pad=0.01)
+    cb.ax.tick_params(colors=th["axis"], labelsize=6.5)
+    cb.set_label(_bidi(g["labels"][2]), color=th["axis"], fontsize=7)
+    ax.set_xlabel(_bidi(g["labels"][0]), color=th["axis"], fontsize=8)
+    ax.set_ylabel(_bidi(g["labels"][1]), color=th["axis"], fontsize=8)
+    ax.grid(False)
+
+
 def _draw_xyz(ax, pdata: Dict, th: Dict):
     """A 3D axes in place of the 2D one the caller made (same position on the page)."""
     fig, pos = ax.figure, ax.get_position()
@@ -355,7 +445,7 @@ def _draw_xyz(ax, pdata: Dict, th: Dict):
 
 
 def _spec_png(pdata: Dict, theme: str) -> str:
-    fig = render_figure(pdata, theme, size=(7.0, 5.0) if pdata.get("mode") == "xyz" else (9.0, 3.4), dpi=110)
+    fig = render_figure(pdata, theme, size=(7.0, 5.0) if pdata.get("mode") in ("xyz", "contour") else (9.0, 3.4), dpi=110)
     return base64.b64encode(figure_bytes(fig, "png")).decode()
 
 
@@ -543,10 +633,10 @@ def build_html(store, req: Dict, progress=None, clip: bool = False) -> str:
     stats_html = {}
     for ti, tab in enumerate(tabs):
         for pi, p in enumerate(tab["plots"]):
-            stats_html[(ti, pi)] = _stats_table(p["signals"], S) if p["mode"] not in ("xy", "spec", "xyz", "geo", "3d") else ""
+            stats_html[(ti, pi)] = _stats_table(p["signals"], S) if p["mode"] not in ("xy", "spec", "xyz", "geo", "3d", "contour") else ""
             for s in p["signals"]:
                 s.pop("stats", None)
-    payload_tabs = [{"name": t["name"], "plots": [{k: v for k, v in p.items() if k not in ("spec", "xyz", "geo_png", "geo_html")} for p in t["plots"]]} for t in tabs]
+    payload_tabs = [{"name": t["name"], "plots": [{k: v for k, v in p.items() if k not in ("spec", "xyz", "hist", "contour", "geo_png", "geo_html")} for p in t["plots"]]} for t in tabs]
     replay = _replay(req.get("replay"))
     if replay and (req.get("replay") or {}).get("story") is not False:
         # P10: Story mode - the moments of each tab (its first Map's objects; a tab with no Map: the marks)
@@ -605,10 +695,10 @@ def plot_section_html(p: Dict, pi: int, S: Dict, theme: str, stats: str) -> str:
         frame = ('<iframe class="mapframe" title="%s" sandbox="allow-scripts" srcdoc="%s"></iframe>' % (heading, html.escape(p["geo_html"], quote=True))) \
             if p.get("geo_html") else ""
         return '<section class="plot" data-p="%d"><h2>%s</h2>%s%s</section>' % (pi, heading, caption, frame)
-    if p["mode"] in ("spec", "xyz"):
+    if p["mode"] in ("spec", "xyz", "hist", "contour"):      # TB3 / TB4: a histogram, filled contours - pictures too
         img = '<img class="specimg%s" alt="%s" src="data:image/png;base64,%s">' % (
-            " xyzimg" if p["mode"] == "xyz" else "", heading, _spec_png(p, theme)) \
-            if p.get("spec") or p.get("xyz") else ""
+            " xyzimg" if p["mode"] in ("xyz", "contour") else "", heading, _spec_png(p, theme)) \
+            if p.get("spec") or p.get("xyz") or p.get("hist") or p.get("contour") else ""
         return '<section class="plot" data-p="%d"><h2>%s</h2>%s%s</section>' % (pi, heading, caption, img)
     return ('<section class="plot" data-p="%d"><h2>%s</h2>%s<div class="legend"></div>'
             '<div class="canvas"></div>%s</section>' % (pi, heading, caption, stats))
@@ -847,6 +937,12 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
     if mode == "xyz":
         _draw_xyz(ax, pdata, th)
         return
+    if mode == "hist":
+        _draw_hist(ax, pdata, th)
+        return
+    if mode == "contour":
+        _draw_contour(ax, pdata, th)
+        return
     if mode == "env":
         e = pdata.get("env")
         if e is not None:
@@ -997,7 +1093,7 @@ def build_image(store, spec: Dict, fmt: str, theme: str, scale: float = 1.0) -> 
     if spec.get("mode") == "3d":
         return _map_picture(store, spec, None, fmt, theme, scale)
     p = plot_data(store, spec, for_html=False, points=int(4000 * max(1.0, scale)))
-    fig = render_figure(p, theme, size=(8, 6) if p.get("mode") == "xyz" else (10, 4), dpi=int(200 * scale) if fmt == "png" else 100)
+    fig = render_figure(p, theme, size=(8, 6) if p.get("mode") in ("xyz", "contour") else (10, 4), dpi=int(200 * scale) if fmt == "png" else 100)
     if p["title"]:
         fig.suptitle(_bidi(p["title"]), fontsize=11, weight="bold", color=FIG_THEME[theme]["fg"])
         fig.subplots_adjust(top=0.88)

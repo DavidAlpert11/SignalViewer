@@ -401,6 +401,8 @@
 .sw-pane-big { margin-inline-start: auto; }
 .sw-pane .sw-map { border: 0; padding: 0; background: none; }
 .sw-chart { width: 100%; display: block; touch-action: none; }
+/* TB4: a contour pane - as wide as the pane, half as high (the other charts' 520 x 260), its canvas filling it */
+.sw-contour { display: flex; width: 100%; aspect-ratio: 2 / 1; min-height: 220px; }
 .sw-chart .sw-ax { fill: var(--muted); font-size: 11px; }
 .sw-chart .sw-ax-line { stroke: var(--muted); }
 .sw-chart .sw-brush-mark { fill: var(--focus); fill-opacity: 0.15; stroke: var(--focus); }

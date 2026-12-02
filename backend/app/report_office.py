@@ -199,7 +199,7 @@ def build_docx(store, req: Dict, path: str, progress=None):
             progress(0.65 + 0.33 * i / max(1, len(items)), "pages")
         rtlize(doc.add_heading(p["title"] or f"{S['plot']} {i + 1}", 1))
         png = base64.b64decode(p["geo_png"]) if p.get("geo_png") else \
-            figure_bytes(render_figure(p, "light", size=(7, 5) if p["mode"] == "xyz" else (9, 3.6), dpi=170), "png")
+            figure_bytes(render_figure(p, "light", size=(7, 5) if p["mode"] in ("xyz", "contour") else (9, 3.6), dpi=170), "png")
         doc.add_picture(io.BytesIO(png), width=Inches(6.3))
         if p["caption"]:
             rtlize(doc.add_paragraph(p["caption"]))

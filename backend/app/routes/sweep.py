@@ -15,7 +15,7 @@ import pandas as pd
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.common import atomic_write, fail
+from app.common import atomic_write, b64, fail
 from app.filecheck import SUPPORTED_EXTS
 from app.routes.fs import EXAMPLES
 from svcore import sweep
@@ -339,6 +339,7 @@ class RunChartsReq(BaseModel):
     corr: Optional[Dict[str, Any]] = None     # {columns, method}: the matrix - coefficients, histograms, the cells' points
     scatter: Optional[Dict[str, Any]] = None  # {x, y, xScale, yScale, size?, colourValue?}
     history: Optional[Dict[str, Any]] = None  # {column, direction?}: the runs in table order, and the best so far
+    contour: Optional[Dict[str, Any]] = None  # TB4 {x, y, z, n?}: filled contours of z over x and y (svcore/plotgrid.py)
 
 
 @router.post("/api/sweep/run-charts")
@@ -392,6 +393,14 @@ def sweep_run_charts(req: RunChartsReq):
                 lo, hi = lo - 0.5, hi + 0.5
             v = num(c, keep)
         out["hist"] = {"lo": lo, "hi": hi, "bins": bins, "counts": density.histogram(v, lo, hi, bins, series[keep], n_ser)}
+    if req.contour:
+        from svcore.plotgrid import xyz_grid
+        ck = req.contour
+        try:
+            cg = xyz_grid(num(ck["x"], keep), num(ck["y"], keep), num(ck["z"], keep), int(ck.get("n") or 120))
+            out["contour"] = {**{a: b for a, b in cg.items() if a != "z"}, "z": b64(cg["z"], np.float32)}
+        except ValueError as why:
+            out["contour"] = {"error": str(why)}
     if req.box:
         v, sk = num(req.box["column"], keep), series[keep]
         out["box"] = [density.box(v[sk == k]) for k in range(n_ser)]

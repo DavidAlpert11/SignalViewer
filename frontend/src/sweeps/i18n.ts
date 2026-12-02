@@ -44,6 +44,8 @@ export const swEn = {
   swPaneScatter: "Points",
   swPaneBubble: "Bubble",
   swPaneHistogram: "Histogram",
+  swPaneContour: "Contours (X-Y-Z)", swAxisX: "X", swAxisY: "Y", swContourZ: "Colour (Z)", swContourLevels: "Bands", swContourLevelsN: "{n} bands",
+  swContourNumbers: "Contours need three number columns.",
   swPaneBox: "Box",
   swPaneMatrix: "Scatter matrix",
   swPaneBroken: "Broken conditions",

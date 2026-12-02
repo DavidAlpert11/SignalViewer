@@ -16,7 +16,7 @@ export interface PlotSignal { sig: string; color: string; width: number; scale: 
   lineStyle?: LineStyle }  // state: drawn as state markers only (no line)
 export type LineStyle = "solid" | "dash" | "dot" | "dashdot";
 export const LINE_STYLES: LineStyle[] = ["solid", "dash", "dot", "dashdot"];
-export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step";   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
+export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step" | "hist" | "contour";   // TB3 hist: a histogram of each signal; TB4 contour: filled contours of the first three (X, Y, Z)   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
 export interface Plot {
   id: string; title: string; signals: PlotSignal[];
   mode?: PlotMode;                 // default "time"
@@ -32,6 +32,9 @@ export interface Plot {
   /** T16b: marks at 1x / 2x / 3x the mean rotation rate of this signal (and the blade-pass
    *  frequency with blades) over the spectrum's window; absent = no marks. */
   fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
+  histBins?: number;               // TB3: the histogram's bins (absent: chosen from the data)
+  histNorm?: "pct";                // TB3: bars in % of each signal's samples (absent: counts)
+  contourLevels?: number;          // TB4: the filled contours' bands (absent: 10)
   specN?: number;                  // spectrogram window (samples)
   specFmax?: number | null;        // spectrogram: highest frequency shown (null: all)
   caption?: string;                // shown under the plot in reports

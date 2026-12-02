@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type SpecData, latest } from "../api";
 import { actions, rangeKey, shownSpan, useApp, type Plot, type Tab } from "../store";
 import { fmtNum, useT } from "../i18n";
+import { VIRIDIS } from "../colormap";
 import { PLOT_THEME, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
 
 interface Props { tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void }
@@ -10,22 +11,7 @@ interface Props { tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) =
    tab's other plots: drag = zoom time, wheel = zoom time, double-click = whole signal, click = cursor.
    Colour = power in dB (viridis, from the 5th to the 99.7th percentile of what is in view). */
 
-const C = [[0.2777273272234177, 0.005407344544966578, 0.3340998053353061], [0.1050930431085774, 1.404613529898575, 1.384590162594685],
-  [-0.3308618287255563, 0.214847559468213, 0.09509516302823659], [-4.634230498983486, -5.799100973351585, -19.33244095627987],
-  [6.228269936347081, 14.17993336680509, 56.69055419421445], [4.776384997670288, -13.74514537774601, -65.35303263337234],
-  [-5.435455855934631, 4.645852612178535, 26.3124352495832]];
-const LUT = (() => {
-  const out = new Uint8ClampedArray(256 * 3);
-  for (let i = 0; i < 256; i++) {
-    const t = i / 255;
-    for (let ch = 0; ch < 3; ch++) {
-      let v = C[6][ch];
-      for (let k = 5; k >= 0; k--) v = C[k][ch] + t * v;
-      out[i * 3 + ch] = Math.round(Math.max(0, Math.min(1, v)) * 255);
-    }
-  }
-  return out;
-})();
+const LUT = VIRIDIS;
 
 function niceTicks(lo: number, hi: number, n: number): number[] {
   const span = hi - lo;

@@ -1662,4 +1662,28 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   only (a LaTeX report is a PDF - said). `clip.ts`: the two questions of every send in `askConfluencePlace`, the
   report's in `sendReportToConfluence`; Report → Export ▾ → *Send the whole report to Confluence…*. Test:
   backend test_confluence.py::test_send_the_whole_report (against the stand-in).
+- [x] TB3 (owner: "a histogram - in Recordings too") - plot mode `hist` (`HistChart.tsx`, uPlot stepped bars with
+  fill): `POST /api/hist` counts every sample in the cursors' stretch (else the whole signal) on shared edges
+  (`svcore/plotgrid.py histograms`, Freedman-Diaconis bins kept 10-200, values outside a range counted apart);
+  `histBins`, `histNorm` ("pct") on the plot (optional fields - old sessions open as before); the legend's value mean
+  ± std · n. Reports: `report._hist_data` / `_draw_hist` (matplotlib `stairs`), a picture in every format. Tests:
+  backend test_plotgrid.py (shared edges, every value counted, the needle's own bar, the endpoint, the report), e2e
+  test_hist_contour.py::test_histogram_plot.
+- [x] TB4 (owner: "plots like contourf with x-y-z - in Recordings and Sweeps") - `svcore/plotgrid.py xyz_grid`: every
+  point averaged per cell (200 x 200), the cells' centres joined by `LinearNDInterpolator` over their Delaunay
+  triangulation on a unit square, empty (NaN) farther than 4 % of the plot (or 1.5 x the cells' usual spacing) from any
+  point - a track's loop is not painted; a line of points falls back to the cells' means. Recordings: plot mode
+  `contour` (the first three signals X, Y, Z; `POST /api/contour`, Y and Z on X's samples via `xyz_track`),
+  `ContourCanvas.tsx` (bands of viridis - `colormap.ts`, shared with the spectrogram - with lines between them, axes
+  with ticks as precise as their step, a colour scale, the value under the mouse), `contourLevels`. Sweeps: pane
+  `contour` (x, y, z, levels; the page's kept rows through `POST /api/grid`, above the cap `run-charts` `contour` on
+  every kept run). Reports: `_contour_data` / `_draw_contour` (contourf + colour bar). Not in the Sweeps report part
+  (as its histogram pane: the part takes the point plots and maps). Tests: test_plotgrid.py (a plane, a hull, a gap
+  left empty, a coarse grid filled, a line), test_sweep_select.py::test_contours_of_all_runs_are_of_every_run, e2e
+  test_hist_contour.py::test_contour_plot, test_sweeps_charts.py::test_contour_pane.
+  Speed (owner, 2026-12-02: "every change keeps speed, the experience and the data's accuracy"): one O(n) pass per
+  step - cells counted with `bincount` (no sort), the histogram on numpy's equal-bins path, its automatic bin count
+  from a 4096-bin pre-count (it chooses how many bars; every count stays exact). 10 M points: contour 0.73 s (was
+  1.89), two histograms 0.63 s (was 1.11), identical results. The legend's text is written again on a language switch
+  without asking the server; the Sweeps pane's rows fingerprint only when the brush changes.
 

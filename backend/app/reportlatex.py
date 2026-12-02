@@ -213,7 +213,7 @@ def _plot_tex(it: dict, ctx: Ctx) -> str:
             cap = title + (" --- " + ctx.text(p["caption"]) if p.get("caption") else "")
             out.append("\\begin{figure}[htbp]\n\\centering\n\\includegraphics[width=\\linewidth]{%s}\n\\caption{%s}\n\\end{figure}" % (rel, cap))
         rows = [s for s in p["signals"] if s.get("stats")]
-        if rows and p["mode"] not in ("xy", "spec", "xyz", "geo", "3d") and it.get("table") != "none":
+        if rows and p["mode"] not in ("xy", "spec", "xyz", "geo", "3d", "contour") and it.get("table") != "none":
             if it.get("table") == "only":
                 out.append("\\subsubsection*{%s}" % title)
             out.append(table_tex([S["signal"], S["min"], S["max"], S["mean"], S["rms"], S["std"]],

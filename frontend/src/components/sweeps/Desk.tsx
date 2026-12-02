@@ -4,10 +4,11 @@
    holds, a column) and filters with the ONE brush (`view.filters`): a range dragged on a histogram,
    a rectangle on the points, a bar of the broken conditions - the lines, the table and every other
    pane follow. */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRunCharts } from "../../sweeps/runCharts";
-import { api } from "../../api";
-import { pickPath } from "../../store";
+import { api, decode, type ContourGrid } from "../../api";
+import ContourCanvas from "../ContourCanvas";
+import { pickPath, useApp } from "../../store";
 import { Icon } from "../../icons";
 import { openMenu } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -25,8 +26,8 @@ import ParallelPlot from "./ParallelPlot";
 import { ShapePane } from "./ShapePane";
 import { ScatterPanel } from "./ScatterView";
 
-export const PANE_KINDS: PaneKind[] = ["lines", "scatter", "bubble", "histogram", "box", "matrix", "map", "history", "pareto", "compare", "broken", "pca", "som"];
-const KIND_KEY: Record<PaneKind, TKey> = { lines: "swPaneLines", scatter: "swPaneScatter", bubble: "swPaneBubble", histogram: "swPaneHistogram", box: "swPaneBox",
+export const PANE_KINDS: PaneKind[] = ["lines", "scatter", "bubble", "histogram", "contour", "box", "matrix", "map", "history", "pareto", "compare", "broken", "pca", "som"];
+const KIND_KEY: Record<PaneKind, TKey> = { lines: "swPaneLines", scatter: "swPaneScatter", bubble: "swPaneBubble", histogram: "swPaneHistogram", contour: "swPaneContour", box: "swPaneBox",
   matrix: "swPaneMatrix", map: "swPaneMap", history: "swPaneHistory", pareto: "swPaneParetoKind", compare: "swPaneCompare", broken: "swPaneBroken", pca: "swPanePca", som: "swPaneSom" };
 const AUTO_KEYS: Record<string, TKey> = { all: "swGrpAll", holds: "swGrpHolds", pareto: "swGrpPareto", fails: "swGrpFails", error: "swGrpError", marked: "swGrpMarked" };
 const BINS = 20;
@@ -206,7 +207,7 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
   const choices = axisChoices(study);
   // a group gone (deleted) is all the sets again
   const g = pane.group && (pane.group in AUTO_KEYS || study.view.groups?.some((x) => x.id === pane.group)) ? pane.group : undefined;
-  const sel = (key: "x" | "y" | "size", label: TKey) => (
+  const sel = (key: "x" | "y" | "size" | "z", label: TKey) => (
     <label>{t(label)} <select value={pane[key] ?? ""} onChange={(e) => onChange({ [key]: e.target.value })}>
       {choices.map((c) => <option key={c} value={c}>{colLabel(t, study, c)}</option>)}
     </select></label>
@@ -215,6 +216,12 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
     const p: Partial<DeskPane> = { kind: k };
     if ((k === "scatter" || k === "bubble") && !pane.y) p.y = choices[1] ?? choices[0];
     if (k === "bubble" && !pane.size) p.size = choices[2] ?? choices[0];
+    if (k === "contour") {           // TB4: two parameters on the axes, the goal (or a result) as the colour - not another chart's axes
+      const ps = study.answer?.sets.filter((c) => c.group === "param").map((c) => c.name).filter((c) => choices.includes(c)) ?? [];
+      p.x = ps[0] ?? choices[0];
+      p.y = ps[1] ?? choices.find((c) => c !== p.x) ?? choices[0];
+      p.z = choices.find((c) => c === "#goal") ?? choices.find((c) => c !== p.x && c !== p.y && !ps.includes(c)) ?? choices.find((c) => c !== p.x && c !== p.y) ?? choices[0];
+    }
     if ((k === "matrix" || k === "pca" || k === "som") && !pane.columns?.length) p.columns = choices.slice(0, 4);
     if (k === "map") { const ps = study.answer?.sets.filter((c) => c.group === "param").map((c) => c.name) ?? []; p.x = ps[0]; p.y = ps[1]; }
     onChange(p);
@@ -226,6 +233,11 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
           {PANE_KINDS.map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
         </select>
         {(pane.kind === "histogram" || pane.kind === "box" || pane.kind === "history") && sel("x", "swPaneColumn")}
+        {pane.kind === "contour" && <>{sel("x", "swAxisX")}{sel("y", "swAxisY")}{sel("z", "swContourZ")}
+          <select className="sw-contour-levels" aria-label={t("swContourLevels")} title={t("swContourLevels")} value={pane.levels ?? 10}
+            onChange={(e) => onChange({ levels: Number(e.target.value) })}>
+            {[5, 8, 10, 15, 20].map((n) => <option key={n} value={n}>{t("swContourLevelsN", { n })}</option>)}
+          </select></>}
         <label>{t("swPaneGroup")} <select aria-label={t("swPaneGroup")} value={g ?? "all"} onChange={(e) => onChange({ group: e.target.value === "all" ? undefined : e.target.value })}>
           {Object.entries(AUTO_KEYS).map(([k, key]) => <option key={k} value={k}>{t(key)}</option>)}
           {(study.view.groups ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -255,6 +267,8 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
       {pane.kind === "history" && <History study={study} column={pane.x ?? choices[0]} group={g} />}
       {pane.kind === "compare" && <CompareSets study={study} group={g} />}
       {pane.kind === "histogram" && <Histogram study={study} column={pane.x ?? choices[0]} group={g} />}
+      {pane.kind === "contour" && <ContourPane study={study} x={pane.x ?? choices[0]} y={pane.y ?? choices[1] ?? choices[0]} z={pane.z ?? choices[2] ?? choices[0]}
+        levels={pane.levels ?? 10} group={g} />}
       {pane.kind === "box" && <BoxPlot study={study} column={pane.x ?? choices[0]} group={g} />}
       {pane.kind === "matrix" && <Matrix study={study} columns={(pane.columns ?? []).filter((c) => choices.includes(c))} corr={pane.corr ?? "pearson"} group={g} />}
       {pane.kind === "broken" && <Broken study={study} group={g} />}
@@ -295,6 +309,46 @@ function extentOf(c: Col, keep?: Uint8Array): [number, number] {
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < c.values.length; i++) if ((!keep || keep[i]) && Number.isFinite(c.values[i])) { lo = Math.min(lo, c.values[i]); hi = Math.max(hi, c.values[i]); }
   return Number.isFinite(lo) ? (lo === hi ? [lo - 0.5, hi + 0.5] : [lo, hi]) : [0, 1];
+}
+
+/** TB4: z over x and y as filled contours, of the runs the brush keeps (every one: on the page, else from the server). */
+function ContourPane({ study, x, y, z, levels, group }: { study: Study; x: string; y: string; z: string; levels: number; group?: string }) {
+  const t = useT();
+  const theme = useApp((s) => s.theme);
+  const lang = useApp((s) => s.lang);
+  const { cols, n, kept } = useRows(study, group);
+  const srv = useRunCharts(study, group, { contour: { x, y, z } });
+  const [grid, setGrid] = useState<ContourGrid | null>(null);
+  const [err, setErr] = useState("");
+  const cx = cols.get(x), cy = cols.get(y), cz = cols.get(z);
+  const local = !srv.partial && !!cx && !!cy && !!cz;
+  // the rows on the page: the kept ones' three columns, gridded by the server (svcore/plotgrid.py)
+  const keptKey = useMemo(() => kept.reduce((a, v, i) => (v ? (a * 31 + i) % 1e9 : a), 7), [kept]);
+  const key = local ? `${x}|${y}|${z}|${n}|${keptKey}` : "";
+  useEffect(() => {
+    if (!local) return;
+    const xs: number[] = [], ys: number[] = [], zs: number[] = [];
+    for (let r = 0; r < n; r++) if (kept[r]) { xs.push(cx!.values[r]); ys.push(cy!.values[r]); zs.push(cz!.values[r]); }
+    let off = false;
+    api.grid(Float64Array.from(xs), Float64Array.from(ys), Float64Array.from(zs))
+      .then((g) => { if (!off) { setGrid(g); setErr(""); } }, (e: Error) => { if (!off) { setGrid(null); setErr(e.message); } });
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const sc = srv.partial ? srv.data?.contour : undefined;
+  const shown: ContourGrid | null = srv.partial
+    ? (sc && !("error" in sc) ? { ...sc, z: decode(sc.z, Float32Array) } : null)
+    : grid;
+  const why = srv.partial ? (sc && "error" in sc ? sc.error : "") : err;
+  if (!cx || !cy || !cz) return <p className="empty-note">{t("swNoAxes")}</p>;
+  if (cx.kind === "cat" || cy.kind === "cat" || cz.kind === "cat") return <p className="empty-note">{t("swContourNumbers")}</p>;
+  if (why) return <p className="empty-note" role="alert">{why}</p>;
+  if (!shown) return <p className="empty-note">{t("swReading")}</p>;
+  return (
+    <div className="sw-contour" data-points={shown.points}>
+      <ContourCanvas grid={shown} labels={[colLabel(t, study, x), colLabel(t, study, y), colLabel(t, study, z)]} levels={levels} theme={theme} lang={lang} />
+    </div>
+  );
 }
 
 function Histogram({ study, column, group }: { study: Study; column: string; group?: string }) {

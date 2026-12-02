@@ -551,7 +551,7 @@ def _item_html(it: dict, S: Dict, theme: str, plots_out: List[dict]) -> str:
             if not p["signals"] and p["mode"] not in ("geo", "3d", "spec", "xyz", "env"):
                 parts.append('<p dir="auto">%s</p>' % _err("%s: %s" % (p["title"] or S["plot"], S["notOpen"])))
                 continue
-            table = R._stats_table(p["signals"], S) if p["mode"] not in ("xy", "spec", "xyz", "geo", "3d") and it.get("table") != "none" else ""
+            table = R._stats_table(p["signals"], S) if p["mode"] not in ("xy", "spec", "xyz", "geo", "3d", "contour") and it.get("table") != "none" else ""
             if it.get("table") == "only":
                 parts.append('<section class="tableonly"><h3 dir="auto">%s</h3>%s</section>' % (_esc(p["title"]), table))
                 continue
@@ -578,7 +578,7 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     for p in plots:
         for s in p["signals"]:
             s.pop("stats", None)
-    payload_tabs = [{"name": "", "plots": [{k: v for k, v in p.items() if k not in ("spec", "xyz", "geo_png", "geo_html")} for p in plots]}]
+    payload_tabs = [{"name": "", "plots": [{k: v for k, v in p.items() if k not in ("spec", "xyz", "hist", "contour", "geo_png", "geo_html")} for p in plots]}]
     replay = R._replay(req.get("replay")) if plots else None
     payload = {"lang": lang, "strings": {"toggle": S["toggle"], "link": S["link"], "unlink": S["unlink"], **({k: S[k] for k in ("rpPlay", "rpPause", "rpStory", "rpStoryHint", "rpStoryPrev", "rpStoryNext", "rpStoryStay")} if replay else {})},
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
@@ -932,7 +932,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                         rtlize(doc.add_heading(p["title"] or S["plot"], 3), p["title"] or "")
                         if it.get("table") != "only":
                             png = base64.b64decode(p["geo_png"]) if p.get("geo_png") else \
-                                R.figure_bytes(R.render_figure(p, "light", size=(7, 5) if p["mode"] == "xyz" else (9, 3.6), dpi=170), "png")
+                                R.figure_bytes(R.render_figure(p, "light", size=(7, 5) if p["mode"] in ("xyz", "contour") else (9, 3.6), dpi=170), "png")
                             doc.add_picture(io.BytesIO(png), width=Inches(6.3))
                             if p.get("caption"):
                                 rtlize(doc.add_paragraph(p["caption"]), p["caption"])

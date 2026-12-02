@@ -15,6 +15,17 @@
   written report - its text, tables and every plot live (zoom, cursor, all the samples) - on a Confluence page, in one
   frame that grows to the report's height; where on the page is chosen as for a plot, and a report sent again replaces
   its earlier copy in place. A Sweeps answer put in the report (*Report…*) goes with it.
+- **Histogram plot** (a plot's type: *Histogram*): how each signal's values are spread - every sample between the two
+  cursors when they are on, else of the whole signal - on shared bins so several signals compare (bars overlap,
+  see-through). Bins automatic or 10 - 200, counts or % of each signal's samples; the legend shows mean ± standard
+  deviation and how many samples were counted. In reports (page, PDF, Word) as a picture.
+- **Filled contours, X-Y-Z** (a plot's type: *Contours (X-Y-Z)*): Z as colour bands over X and Y - three signals, Y and
+  Z read on X's samples (an engine map: speed, load → temperature). Every sample counts: averaged per small cell, then
+  joined by a linear interpolation; where no sample is near (inside a track's loop) the plot stays empty rather than
+  invent values. 5 - 30 bands, a colour scale, the X, Y and Z under the mouse. In reports as a picture.
+- **Sweeps: a contour pane** (Charts → a pane's *Chart*: *Contours (X-Y-Z)*): two columns on the axes (the first two
+  parameters), a third as the colour (the goal, or a result) - of the runs the brush keeps, all of them (above the
+  drawing cap the server grids every run).
 
 ## 1.42.0 – 2026-12-02
 

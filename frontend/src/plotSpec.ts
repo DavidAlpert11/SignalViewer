@@ -77,6 +77,9 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     fftLog: plot.fftLog ?? true,
     xyzEqual: plot.xyzEqual ?? true,
     xyzFlipZ: !!plot.xyzFlipZ,
+    ...(plot.histBins ? { histBins: plot.histBins } : {}),
+    ...(plot.histNorm ? { histNorm: plot.histNorm } : {}),
+    ...(plot.contourLevels ? { contourLevels: plot.contourLevels } : {}),
     range,
     signals: plot.signals.map((s) => ({
       // N3: the line's style as drawn (by hand, or a setpoint dashed by itself) - time plots only

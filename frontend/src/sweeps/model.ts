@@ -164,8 +164,10 @@ export const MAIN_CENTERS: Center[] = ["lines", "charts", "next", "report"];
 export const normCenter = (c: Center): Center => (MAIN_CENTERS.includes(c) ? c : "lines");
 
 /** MF02: a pane of the chart desktop and what it shows. */
-export type PaneKind = "lines" | "scatter" | "bubble" | "histogram" | "box" | "matrix" | "map" | "history" | "pareto" | "compare" | "broken" | "pca" | "som";
+export type PaneKind = "lines" | "scatter" | "bubble" | "histogram" | "box" | "matrix" | "map" | "history" | "pareto" | "compare" | "broken" | "pca" | "som" | "contour";   // TB4 contour: z over x and y, filled
 export interface DeskPane { kind: PaneKind; x?: string; y?: string; size?: string; columns?: string[]; corr?: "pearson" | "spearman";
+  /** TB4 (contour): the column coloured over x and y, and how many bands (missing: 10) */
+  z?: string; levels?: number;
   /** MF09 (pca): clusters by k-means or hierarchical, or a map by distances; k clusters */
   method?: "kmeans" | "hierarchical" | "mds"; k?: number;
   /** only this group's sets (an automatic group, "marked" or a user group's id; missing: all) */

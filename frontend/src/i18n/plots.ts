@@ -118,6 +118,12 @@ export const en = {
   duplicateTab: "Duplicate tab",
   closeTab: "Close tab",
   modeTime: "Time",
+  // TB3 / TB4
+  modeHist: "Histogram", modeContour: "Contours (X-Y-Z)",
+  histCount: "count", histStatsHint: "Mean ± standard deviation · the samples counted", histBins: "Bins", histBinsHint: "How many bars - automatic chooses from the data (Freedman-Diaconis)",
+  histBinsAuto: "Bins: automatic", histBinsN: "{n} bins", histPctHint: "Bars in % of each signal's samples, not counts (signals of different lengths compare)",
+  contourLevels: "Bands", contourLevelsHint: "How many colour bands between the lowest and the highest Z", contourLevelsN: "{n} bands",
+  contourNeedsThree: "Add three signals: X, Y, then Z (the colour). Y and Z are read on X's samples; every sample between the two cursors (when on) or of the whole recording counts.",
   plotMode: "Plot type",
   xyNeedsX: "Choose the X signal above, then add Y signals",
   fftWindow: "Window",

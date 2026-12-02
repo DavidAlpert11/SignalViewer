@@ -14,6 +14,8 @@ export interface CellCounts { x: number[]; y: number[]; s: number[]; n: number[]
 export interface RunCharts {
   kept: number; total: number; series: number;
   hist?: { lo: number; hi: number; bins: number; counts: number[][] };
+  /** TB4: z over x and y on a grid of every kept run (z: base64 float32), or why not */
+  contour?: { x0: number; x1: number; y0: number; y1: number; nx: number; ny: number; z: string; zlo: number; zhi: number; points: number; cells: number; method: string } | { error: string };
   box?: (BoxNumbers | null)[]; boxRange?: [number, number];
   corr?: { columns: string[]; coef: (number | null)[][]; hists: number[][]; ranges: [number, number][];
     cells: ((CellCounts & { k: number; px: number[]; py: number[]; ps: number[] }) | null)[][] };

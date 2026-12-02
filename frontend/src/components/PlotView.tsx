@@ -32,6 +32,8 @@ const VideoView = lazy(() => import("./VideoView"));
 const GeoChart = lazyPreload(() => import("./GeoChart"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 import FFTChart from "./FFTChart";
+import HistChart from "./HistChart";
+import ContourChart from "./ContourChart";
 import EnvelopeChart from "./EnvelopeChart";
 import StepChart from "./StepChart";
 import SpecChart from "./SpecChart";
@@ -71,6 +73,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [loading, setLoading] = useState(false);
   const [peaks, setPeaks] = useState<Record<string, number>>({});
+  const [histStats, setHistStats] = useState<Record<string, string>>({});   // TB3: mean ± std · n per signal
   const theme = useApp((s) => s.theme);
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -340,7 +343,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     const spanItems = onTimeAxis(plot) ? spanMenuItems(plot.id) : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);
   };
-  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["fft", "FFT"], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
+  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
     // occ is made from the Investigate panel (it needs a condition): listed only on such a plot
     ...(plot.occ ? [["occ", t("modeOcc")] as [PlotMode, string]] : [])];
   /* T49 item 9: the plot type is one button with its name (a menu of the types), not nine buttons on
@@ -467,12 +470,13 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             let hv = false;
             let vu: string | null = null;              // B2: the value's unit, after it in its own muted span
             if (mode === "fft") val = Number.isFinite(peaks[s.sig]) ? `${fmtNum(peaks[s.sig], lang, 4)} Hz` : null;
+            if (mode === "hist") val = histStats[s.sig] || null;
             const labels = labelsOf(runs, s.sig);
             const plain = s.scale === 1 && s.offset === 0;
             const shownName = s.label || signalName(runs, s.sig);
             // the unit once: a name that already ends in [deg] does not repeat it after the value
             const u = unit && shownName.includes(`[${unit}]`) ? null : unit;
-            if (mode === "fft" || mode === "occ") { /* peak above; occ: its axis is not the recording's time */ }
+            if (mode === "fft" || mode === "occ" || mode === "hist" || mode === "contour") { /* peak / spread above; occ, hist, contour: no time axis */ }
             else if (cursor.on && raw !== undefined && raw !== null) {
               const lt = plain && labelText(labels, raw);
               val = lt || fmtNum(raw * s.scale + s.offset, lang); vu = lt ? null : u;
@@ -484,7 +488,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             }
             // while values are shown every entry keeps a place for one, as wide as the widest it had:
             // a value that grows or comes and goes no longer moves the legend (owner, 2026-11-03)
-            const showing = valuesOn && mode !== "fft" && mode !== "occ";
+            const showing = valuesOn && mode !== "fft" && mode !== "occ" && mode !== "hist" && mode !== "contour";
             const wkey = `${s.sig}|${s.scale}|${s.offset}`;
             if (val && showing) valW.current[wkey] = Math.max(valW.current[wkey] ?? 0, val.length);
             const slot = showing ? valW.current[wkey] ?? 0 : 0;
@@ -529,7 +533,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}
                 {s.axis === "right" && !s.state && mode === "time" && <span className="tag" title={t("toLeftAxis")}>{t("rightAxisTag")}</span>}
-                {val && <span className={`val${hv ? " hov" : ""}`} style={slot ? { minWidth: `${slot}ch` } : undefined} title={mode === "fft" ? t("peak") : hv ? t("hoverValue") : undefined}>{val}</span>}
+                {val && <span className={`val${hv ? " hov" : ""}`} style={slot ? { minWidth: `${slot}ch` } : undefined} title={mode === "fft" ? t("peak") : mode === "hist" ? t("histStatsHint") : hv ? t("hoverValue") : undefined}>{val}</span>}
                 {val && showing && <span className="u">{vu ?? ""}</span>}
                 {winOn && winStats[s.sig] && !s.state && (() => {
                   const w = winStats[s.sig], f = (v: number) => fmtNum(v * s.scale + s.offset, lang, 4);
@@ -627,6 +631,29 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             <button className="btn" aria-pressed={!!plot.fftFilters} title={t("fftFiltersTitle")}
               onClick={() => actions.updatePlot(plot.id, { fftFilters: !plot.fftFilters })}>{t("fftFilters")}</button>
             <OrderPicker plot={plot} />
+          </span>
+        )}
+        {mode === "hist" && (
+          <span className="xpick">
+            <select className="hist-bins" value={plot.histBins ?? 0} onChange={(e) => actions.updatePlot(plot.id, { histBins: Number(e.target.value) || undefined })}
+              aria-label={t("histBins")} title={t("histBinsHint")}>
+              <option value={0}>{t("histBinsAuto")}</option>
+              {[10, 20, 50, 100, 200].map((n) => <option key={n} value={n}>{t("histBinsN", { n })}</option>)}
+            </select>
+            <button className="btn sm hist-pct" aria-pressed={plot.histNorm === "pct"} title={t("histPctHint")}
+              onClick={() => actions.updatePlot(plot.id, { histNorm: plot.histNorm === "pct" ? undefined : "pct" })}>%</button>
+          </span>
+        )}
+        {mode === "contour" && (
+          <span className="xpick">
+            <select className="contour-levels" value={plot.contourLevels ?? 10} onChange={(e) => actions.updatePlot(plot.id, { contourLevels: Number(e.target.value) })}
+              aria-label={t("contourLevels")} title={t("contourLevelsHint")}>
+              {[5, 8, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{t("contourLevelsN", { n })}</option>)}
+            </select>
+            <select value={plot.xyAlign ?? "linear"} onChange={(e) => actions.updatePlot(plot.id, { xyAlign: e.target.value as "linear" | "nearest" })} aria-label={t("alignment")} title={t("alignment")}>
+              <option value="linear">{t("alignLinear")}</option>
+              <option value="nearest">{t("alignNearest")}</option>
+            </select>
           </span>
         )}
         {mode === "xyz" && (
@@ -729,10 +756,12 @@ export default function PlotView({ tab, plot, index, active }: Props) {
           {mode === "occ" && <OccChart plot={plot} index={index} onLoading={setLoading} />}
           {mode === "xyz" && <Suspense fallback={null}><XYZChart plot={plot} index={index} onLoading={setLoading} emptyText={t("xyzNeedsThree")} /></Suspense>}
           {mode === "fft" && <FFTChart plot={plot} index={index} onLoading={setLoading} onPeaks={setPeaks} />}
+          {mode === "hist" && <HistChart plot={plot} index={index} onLoading={setLoading} onStats={setHistStats} />}
+          {mode === "contour" && <ContourChart plot={plot} onLoading={setLoading} emptyText={t("contourNeedsThree")} />}
           {mode === "spec" && <SpecChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
           {mode === "video" && <Suspense fallback={null}><VideoView plot={plot} /></Suspense>}
         </PlotBoundary>
-        {!plot.signals.length && mode !== "xy" && mode !== "geo" && mode !== "3d" && mode !== "xyz" && mode !== "video" && (
+        {!plot.signals.length && mode !== "xy" && mode !== "geo" && mode !== "3d" && mode !== "xyz" && mode !== "contour" && mode !== "video" && (
           // W3: an empty tab's active plot offers the views that fit the open files, where the eye is
           !tab.plots.some(plotHasContent) && tab.plots[tab.active ?? 0]?.id === plot.id && hasFiles
             ? <EmptyPlotSuggestions /> : <div className="plot-empty">{t("emptyPlot")}</div>)}

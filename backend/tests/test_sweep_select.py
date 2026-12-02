@@ -289,3 +289,19 @@ def test_a_sets_filter_on_an_output_gives_every_run_of_those_sets(client, tmp_pa
     o = prep.df.out.astype(np.float32).to_numpy()
     passing = (prep.df.terrain == "sea").to_numpy() & (o >= 11)
     assert r["runs"] == int(passing.sum()) > 0 and r["sets"] == sorted(set(prep.set_id[passing].tolist()))
+
+
+def test_contours_of_all_runs_are_of_every_run(client):
+    """TB4: a Sweeps contour pane above the cap - z over x and y gridded from every run the brush keeps."""
+    from app.routes import sweep as route
+    import base64
+    df = _big()
+    tid = route._register(df, "", "big", 0.0)["id"]
+    q = {"roles": ROLES}
+    r = client.post("/api/sweep/run-charts", json={"id": tid, "question": q, "contour": {"x": "p", "y": "k", "z": "out", "n": 30}}).json()
+    c = r["contour"]
+    assert c["points"] == r["kept"] == 12_000 and c["nx"] == 30
+    z = np.frombuffer(base64.b64decode(c["z"]), dtype=np.float32)
+    assert z.size == 900 and np.nanmax(z) <= c["zhi"] + 1e-6
+    bad = client.post("/api/sweep/run-charts", json={"id": tid, "question": q, "contour": {"x": "p", "y": "p", "z": "out"}}).json()
+    assert "error" in bad["contour"] or bad["contour"]["method"] == "cells"     # x = y: on one line, never a crash
