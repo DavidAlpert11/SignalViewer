@@ -40,8 +40,9 @@ def histograms(series: Sequence[np.ndarray], bins: Optional[int] = None,
         raise ValueError("No values to count: the signals have no finite samples in this range.")
     a = min(float(v.min()) for v in vals if len(v)) if lo is None else float(lo)
     b = max(float(v.max()) for v in vals if len(v)) if hi is None else float(hi)
-    if b <= a:                                 # one value only: one bin around it
-        a, b = a - 0.5, a + 0.5
+    if b <= a:                                 # one value only: one bin around it, as wide as the value is small
+        w = abs(a) * 0.01 if a else 0.5
+        a, b = a - w, a + w
     n = int(bins) if bins else _auto_bins(vals, a, b)
     n = int(min(MAX_BINS, max(1, n)))
     edges = np.linspace(a, b, n + 1)

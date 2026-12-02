@@ -8,7 +8,8 @@
 over two others, in Recordings and in Sweeps, computed on every sample - with a new example, *an engine map*. The whole
 written report goes **live onto a Confluence page**, and every send says how to put it in an exact spot. Sweeps takes
 **Export…** of what you choose (table, kept runs, answer, charts, Confluence) in one go. The top row has **Refresh** and
-**Clear ▾** of its own; IMU → track keeps the gyros in reach and its solutions appear in *Add an object*.
+**Clear ▾** of its own; IMU → track keeps the gyros in reach and its solutions appear in *Add an object*; a
+message's structure now gives each message's timing (duration, interval, the silence before it) as signals.
 
 - **Refresh and Clear in the top bar**: *Refresh* (re-read every open file, F5) and *Clear ▾* (from this tab's plots to
   everything) are buttons of their own beside *File ▾* and *Templates ▾*, shown while files are open - no longer an
@@ -50,6 +51,11 @@ written report goes **live onto a Confluence page**, and every send says how to 
 - **IMU → track solutions in *Add an object*.** A solution computed here is offered beside the objects found in the
   files (its name, position, velocity and - from the gyros - its attitude), also one made without a map: its position
   on Earth is made when it is added (a solution aided by a GPS or given a starting point).
+- **Messages: each message's timing.** Once a message's structure is known, the recording has per message type how
+  long each message took on the line (its first byte to its last), the interval since the previous one of its type,
+  the line's silence before it and its length - every message. *Message timing* (step 4) opens them as histograms;
+  they plot, compare and take conditions like any signal. The report's table per type adds the duration (median /
+  longest).
 - **Sweeps: Export… - take what you choose** (File ▾ → *Export…*): one dialog, the study's exports ticked together - the
   whole table (as the study edits it), the runs the filters keep, the answer (every parameter set, its goal and
   conditions), the charts on the Charts tab (a PNG each) and the study's report to a Confluence page (the answer, best

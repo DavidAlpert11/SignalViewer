@@ -230,6 +230,7 @@ export async function makeRecording(def: MessageStream, label: string, opts: { p
     let seq: string | undefined;
     for (const id of r.signals) {
       if (bare(id) === "message") { seq = id; continue; }
+      if (isTiming(id)) continue;                  // MT1: the timing has its own tab (plotTiming)
       const msg = bare(id).split(".")[0];
       by.set(msg, [...(by.get(msg) ?? []), id]);
     }
@@ -250,7 +251,7 @@ export async function plotMessage(def: MessageStream, label: string, msg: string
   if (!runId) runId = await makeRecording(def, label, { plot: false });
   if (!runId) return false;
   const run = useApp.getState().runs.find((r) => r.id === runId);
-  const ids = (run?.signals ?? []).filter((s) => s.name.startsWith(msg + ".")).map((s) => s.id);
+  const ids = (run?.signals ?? []).filter((s) => s.name.startsWith(msg + ".") && !isTiming(s.id)).map((s) => s.id);
   const seq = run?.signals.find((s) => s.name === "message")?.id;
   if (!ids.length) {
     useApp.getState().toast({ kind: "info", text: tr("msgPlotNone", { msg }) });
@@ -258,6 +259,36 @@ export async function plotMessage(def: MessageStream, label: string, msg: string
   }
   actions.plotTabs([{ name: `${msg} · ${recordingName(def, label)}`, lanes: seq ? [seq] : undefined, cols: ids.length > 3 ? 2 : 1,
     plots: ids.slice(0, 12).map((id) => ({ title: bare(id).slice(msg.length + 1), ids: [id] })) }]);
+  return true;
+}
+
+/** MT1: a recording's timing signals (svcore/protocol.py _timing): "<msg>.timing.duration [s]"... */
+const isTiming = (id: string) => /\.timing\.(duration|interval|gap_before|bytes)( \[|$)/.test(bare(id));
+
+/** MT1 (owner, 2026-12-02: "how long each whole message took - shown as a histogram and more"): the messages' timing
+ *  in a tab of its own - per message type, the histogram of how long each message took (first byte to last) and of the
+ *  interval since the previous one of its type (its rate and jitter); the recording made first when it is not yet.
+ *  The silence before each message and its length are in the recording too (Data list), for any other plot. */
+export async function plotTiming(def: MessageStream, label: string): Promise<boolean> {
+  const st = useApp.getState();
+  const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
+  const made = def.made?.find((m) => m.label === label);
+  let runId = made && st.runs.some((r) => r.id === made.run) ? made.run : null;
+  if (!runId) runId = await makeRecording(def, label, { plot: false });
+  if (!runId) return false;
+  const run = useApp.getState().runs.find((r) => r.id === runId);
+  const sig = (msg: string, k: string) => run?.signals.find((s) => s.name.startsWith(`${msg}.timing.${k}`))?.id;
+  const msgs = [...new Set((run?.signals ?? []).filter((s) => isTiming(s.id)).map((s) => s.name.split(".timing.")[0]))];
+  if (!msgs.length) {
+    useApp.getState().toast({ kind: "info", text: tr("msgTimingNone") });
+    return false;
+  }
+  const plots = msgs.slice(0, 6).flatMap((msg) => [
+    { title: `${msg} · ${tr("msgTimingDuration")}`, ids: [sig(msg, "duration")!], mode: "hist" as const },
+    { title: `${msg} · ${tr("msgTimingInterval")}`, ids: [sig(msg, "interval")!], mode: "hist" as const },
+  ]).filter((p) => p.ids[0]);
+  actions.plotTabs([{ name: tr("msgTimingTab", { name: recordingName(def, label) }), cols: 2, plots }]);
+  if (msgs.length > 6) useApp.getState().toast({ kind: "info", text: tr("msgTimingMore", { n: msgs.length - 6 }) });
   return true;
 }
 

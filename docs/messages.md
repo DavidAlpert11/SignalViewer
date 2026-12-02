@@ -118,6 +118,14 @@ whole message goes only from its own 🗑, after a question that says how many f
 - **Make the recording** - the values become a recording of their own (*rx_byte - messages*), plotted one plot per
   message, in the file list like any opened file: plots, Compare, the map, the report. The definition is kept in the
   session: opening the session makes the recording again.
+- **Each message's timing (1.43)** - the recording also has, per message type, under `<message>.timing`: **duration**
+  (its first byte to its last - header to footer - the time it took on the line), **interval** (since the previous
+  message of the same type: its rate and jitter), **gap_before** (the line's silence before it, since the previous
+  frame's last byte, of any type) and **bytes** (its length) - for every message, from the bytes' own receive times
+  (a capture that stamps a block of bytes at once gives a duration of 0). **Message timing** opens a tab of
+  histograms - per message type, how long it took and its interval; the others are in the Data list for any plot, a
+  condition (`MSG_A0.timing.duration > 0.002`) or Checks. The report's table per type has the duration (median /
+  longest) beside the jitter.
 - **Save as a file (CSV, Parquet, MAT, HDF5)…** - the recording's values written as a file the app (or anything else)
   opens like any input.
 - **Plot the messages** - a tab of the stream itself: the bytes, the message type, the length, the interval,

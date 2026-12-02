@@ -139,3 +139,9 @@ def test_xyz_grid_fills_between_lines_of_measurements():
     thr = np.tile(np.linspace(10, 100, 400), 11)
     g = xyz_grid(rpm, thr, rpm / 100 + thr, n=80)
     assert np.isfinite(g["z"][5:-5, 5:-5]).all()
+
+
+def test_a_constant_tiny_value_keeps_its_scale():
+    """MT1: messages that all take 0.521 ms - one bar near 0.521 ms, not a window of a second around it."""
+    h = histograms([np.full(50, 5.21e-4)])
+    assert h["edges"][0] > 5.1e-4 and h["edges"][-1] < 5.3e-4 and h["series"][0]["counts"].sum() == 50

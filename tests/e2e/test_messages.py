@@ -529,3 +529,22 @@ def test_a_page_stays_a_page_while_it_plays(pg):
     pg.evaluate("window.__sv.setState({ playing: false })")
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 3 } })")   # moved by hand
     pg.wait_for_selector("aside.messages")
+
+
+def test_message_timing_as_histograms(pg):
+    """MT1: once the structure is known - per message, how long it took and the interval since the previous one of its
+    type, as histograms in a tab of their own; the recording keeps every timing signal (and the field plots without)."""
+    shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], "link_tx_rx.csv"))
+    open_files(pg, "link_tx_rx.csv")
+    sig(pg, "rx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    pg.locator(".msgp-stream.open .msg-timing").click()                          # the recording made by itself
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Timing'))", timeout=30000)
+    modes = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Timing')).plots.map(p => p.mode)")
+    assert modes and all(m == "hist" for m in modes) and len(modes) % 2 == 0
+    names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
+    assert "MSG_A0.timing.duration [s]" in names and "MSG_A0.timing.gap_before [s]" in names and "MSG_A0.timing.bytes [B]" in names
+    pg.wait_for_selector(".plot .hist-canvas[data-bins]")

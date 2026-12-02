@@ -95,7 +95,8 @@ def test_auto_open_takes_the_default_tabs_and_offers_the_rest(pg):
     pg.wait_for_selector(".more-tabs.has")
     set_language(pg, "he")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
-    assert "עוד" in pg.locator(".more-tabs").get_attribute("aria-label")
+    # the END state (CI: the label was read between the language's two renders - half of it Hebrew)
+    pg.wait_for_function("(document.querySelector('.more-tabs')?.getAttribute('aria-label') || '').includes('עוד')")
 
 
 def test_chip_asks_which_tabs_unless_settings_say_defaults(pg):

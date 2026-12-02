@@ -238,3 +238,40 @@ def test_the_proposal_reads_a_counter_a_double_and_text():
         assert s["type"] is None and s["size"] == 18 and not s.get("footer") and len(s["messages"]) == 1
         got = [(f["offset"], f["type"], f.get("endian"), f.get("size")) for f in s["messages"][0]["fields"]]
         assert got == [(2, "u16", en, None), (4, "f64", "be", None), (12, "ascii", None, 6)], got
+
+
+def test_each_message_timing():
+    """MT1: per message type - its duration (first to last byte), the interval since the previous of its type, the
+    line's silence before it, its length; every message, a bad one (checksum) too as the silence's edge."""
+    proto = {"kind": "binary", "header": "AA55", "type": {"offset": 2}, "length": {"offset": 3},
+             "messages": [{"id": 1, "name": "A", "fields": [{"name": "x", "offset": 4, "type": "u8"}]},
+                          {"id": 2, "name": "B", "fields": [{"name": "y", "offset": 4, "type": "u8"}]}]}
+    frames = [bytes([0xAA, 0x55, 1, 5, 7]), bytes([0xAA, 0x55, 2, 6, 9, 0]), bytes([0xAA, 0x55, 1, 5, 8])]
+    t, b, now = [], [], 0.0
+    for k, fr in enumerate(frames):
+        for byte in fr:                                   # 1 ms per byte, 10 ms of silence between frames
+            t.append(now); b.append(byte); now += 0.001
+        now += 0.010
+    out = P.parse([(np.array(t), np.array(b, dtype=np.float64))], proto)
+    s = out["signals"]
+    assert set(k for k in s if ".timing." in k) == {f"{m}.timing.{x}" for m in "AB" for x in P.TIMING}
+    assert np.allclose(s["A.timing.duration"][1], [0.004, 0.004]) and np.allclose(s["B.timing.duration"][1], [0.005])
+    assert np.allclose(s["A.timing.bytes"][1], [5, 5]) and np.allclose(s["B.timing.bytes"][1], [6])
+    assert np.isnan(s["A.timing.interval"][1][0]) and np.isclose(s["A.timing.interval"][1][1], 0.031)   # A: 5 bytes + 10 ms, B: 6 bytes + 10 ms
+    assert np.isnan(s["A.timing.gap_before"][1][0]) and np.isclose(s["A.timing.gap_before"][1][1], 0.011)
+    assert np.isclose(s["B.timing.gap_before"][1][0], 0.011)
+    assert out["units"]["A.timing.duration"] == "s" and out["units"]["A.timing.bytes"] == "B"
+    # the recording: the timing signals beside the fields, with their units
+    run = P.to_run("x", "python:x", out)
+    assert "A.timing.duration [s]" in run.signals and "B.timing.bytes [B]" in run.signals
+
+
+def test_text_message_timing():
+    """MT1: sentences with byte times - the same timing per sentence type."""
+    text = "$GPAAA,1*00\r\n$GPAAA,2*00\r\n"
+    t = np.arange(len(text)) * 0.001
+    proto = {"kind": "text", "start": "$", "messages": [{"id": "GPAAA", "name": "AAA", "fields": [{"name": "v", "index": 1}]}]}
+    out = P.parse([(t, np.frombuffer(text.encode("latin-1"), dtype=np.uint8).astype(np.float64))], proto)
+    s = out["signals"]
+    assert np.allclose(s["AAA.timing.bytes"][1], [11, 11]) and np.allclose(s["AAA.timing.duration"][1], [0.010, 0.010])
+    assert np.isclose(s["AAA.timing.interval"][1][1], 0.013)

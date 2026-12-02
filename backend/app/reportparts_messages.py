@@ -158,7 +158,9 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         p.say(table(S_["msg_struct_head"], structure(r, S_)))
         rows = [[hexb(x["type"]) if r["typeOffset"] is not None else "—", str(x["count"]), pct(x["share"]),
                  ", ".join(str(v) for v in x["lengths"]), fmt(x["rate"]), secs(x["period"]),
-                 "—" if x["jitter"] is None else "0" if x["jitter"] < 1e-9 else "%.3g" % (x["jitter"] * 1000), secs(x["maxInterval"]), secs(x["first"]), secs(x["last"]),
+                 "—" if x["jitter"] is None else "0" if x["jitter"] < 1e-9 else "%.3g" % (x["jitter"] * 1000),
+                 "—" if x.get("duration") is None else "%.3g / %.3g" % (x["duration"] * 1000, x["maxDuration"] * 1000),
+                 secs(x["maxInterval"]), secs(x["first"]), secs(x["last"]),
                  str(x["errors"]) if cs else "—"] for x in r["types"]]
         p.say(table(S_["msg_head"], rows))
         od = r["order"]

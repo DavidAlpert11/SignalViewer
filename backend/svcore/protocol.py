@@ -318,8 +318,51 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
     report["messages"] = counts
     seq = [(float(t[p]), str(by_id[mid].get("name") or by_id[mid].get("id")) if status == "ok" else "? 0x%02X" % mid)
            for p, _L, mid, status in found if status != "bad"]
-    return {"signals": signals, "labels": labels, "report": report, "units": _units(msgs),
+    units = _units(msgs)
+    # MT1: each message's timing - its first and last byte's times, the line's silence before it (any frame, bad too)
+    rows: List[Tuple[str, float, float, int]] = []
+    prev_end: Dict[int, float] = {}
+    last_end: Optional[float] = None
+    for p, L, mid, status in found:
+        end_t = float(t[min(p + L - 1, len(t) - 1)])
+        if status == "ok":
+            if last_end is not None:
+                prev_end[len(rows)] = last_end
+            rows.append((str(by_id[mid].get("name") or by_id[mid].get("id")), float(t[p]), end_t, int(L)))
+        last_end = end_t
+    _timing(rows, prev_end, signals, units)
+    return {"signals": signals, "labels": labels, "report": report, "units": units,
             "sequence": _sequence(seq, [str(m.get("name") or m.get("id")) for m in msgs])}
+
+
+TIMING = ("duration", "interval", "gap_before", "bytes")
+TIMING_UNITS = {"duration": "s", "interval": "s", "gap_before": "s", "bytes": "B"}
+
+
+def _timing(rows: List[Tuple[str, float, float, int]], prev_end: Dict[int, float], signals: Dict, units: Dict) -> None:
+    """MT1 (owner, 2026-12-02: "once a message's structure is known - how long each whole message took, as a variable
+    to show as a histogram and more"): per message type, every message (CLAUDE.md: none left out) -
+      <msg>.timing.duration    its first byte to its last (header to footer) - the time it took on the line
+      <msg>.timing.interval    since the previous message of the same type (its rate, its jitter)
+      <msg>.timing.gap_before  the line's silence before it: since the previous frame's last byte (any type)
+      <msg>.timing.bytes       its length
+    `rows`: (message, start time, end time, bytes) in the stream's order; `prev_end`: row index -> the previous frame's
+    end time. The times are the bytes' receive times: a capture that stamps a block of bytes at once gives 0 s."""
+    by: Dict[str, List[int]] = {}
+    for i, r in enumerate(rows):
+        by.setdefault(r[0], []).append(i)
+    for name, ix in by.items():
+        st = np.array([rows[i][1] for i in ix], dtype=np.float64)
+        en = np.array([rows[i][2] for i in ix], dtype=np.float64)
+        cols = {"duration": en - st,
+                "interval": np.concatenate([[np.nan], np.diff(st)]) if len(st) else st,
+                "gap_before": np.array([st[k] - prev_end[i] if i in prev_end else np.nan for k, i in enumerate(ix)], dtype=np.float64),
+                "bytes": np.array([rows[i][3] for i in ix], dtype=np.float64)}
+        for k in TIMING:
+            key = f"{name}.timing.{k}"
+            # to the nanosecond: a difference of two float64 times carries ~1e-16 s of noise, not a real spread
+            signals[key] = (st, cols[k] if k == "bytes" else np.round(cols[k], 9))
+            units[key] = TIMING_UNITS[k]
 
 
 def _sequence(seq: List[Tuple[float, str]], names: List[str]) -> Tuple[np.ndarray, np.ndarray, Dict[int, str]]:
@@ -399,13 +442,22 @@ def parse_text(text: str, proto: Dict, times: Optional[np.ndarray] = None) -> Di
     report: Dict[str, Any] = {"sentences": 0, "bad": 0, "unknown": {}, "noTime": 0}
     rows: Dict[str, List[Tuple[float, List[str]]]] = {}
     seq: List[Tuple[float, str]] = []
+    trows: List[Tuple[str, float, float, int]] = []      # MT1: (message, start, end, bytes) - with byte times only
+    tprev: Dict[int, float] = {}
+    tlast: Optional[float] = None
+    tend = str(proto.get("end") or "")
     last_t: Optional[float] = None
     day0: Optional[float] = None
     day = 0.0
     for pos, line in sentences(text, start, proto.get("end") or None):
         report["sentences"] += 1
+        if times is not None:
+            n_b = len(line) + len(tend)
+            end_t = float(times[min(pos + n_b - 1, len(times) - 1)])
         if proto.get("checksum") == "nmea" and nmea_ok(line) is False:
             report["bad"] += 1
+            if times is not None:
+                tlast = end_t
             continue
         body = line[len(start):].split("*")[0]
         parts = body.split(sep)
@@ -415,6 +467,7 @@ def parse_text(text: str, proto: Dict, times: Optional[np.ndarray] = None) -> Di
             report["unknown"][sid] = report["unknown"].get(sid, 0) + 1
             if times is not None:
                 seq.append((float(times[min(pos, len(times) - 1)]), "? " + sid))
+                tlast = end_t
             elif last_t is not None:
                 seq.append((last_t, "? " + sid))
             continue
@@ -437,6 +490,11 @@ def parse_text(text: str, proto: Dict, times: Optional[np.ndarray] = None) -> Di
                 continue
         rows.setdefault(str(m.get("name") or m["id"]), []).append((tt, parts))
         seq.append((tt, str(m.get("name") or m["id"])))
+        if times is not None:
+            if tlast is not None:
+                tprev[len(trows)] = tlast
+            trows.append((str(m.get("name") or m["id"]), tt, end_t, n_b))
+            tlast = end_t
     signals: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
     labels: Dict[str, Dict[int, str]] = {}
     counts = {}
@@ -462,7 +520,10 @@ def parse_text(text: str, proto: Dict, times: Optional[np.ndarray] = None) -> Di
                           for c, r in zip(col, rs)], dtype=np.float64)
             signals[key] = (tm, convert(f, y))
     report["messages"] = counts
-    return {"signals": signals, "labels": labels, "report": report, "units": _units(msgs),
+    units = _units(msgs)
+    if times is not None:
+        _timing(trows, tprev, signals, units)
+    return {"signals": signals, "labels": labels, "report": report, "units": units,
             "sequence": _sequence(seq, [str(m.get("name") or m["id"]) for m in msgs])}
 
 

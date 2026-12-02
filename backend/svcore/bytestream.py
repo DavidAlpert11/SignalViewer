@@ -602,7 +602,7 @@ def _decode(t: np.ndarray, b: np.ndarray, params: Dict) -> Dict:
            "broken": t[np.asarray(resyncs, dtype=np.int64)] if resyncs else np.zeros(0),       # CH2: when each frame broke
            "inFrames": int(ln.sum()), "raw": b,
            "ckLen": 0 if not check else (1 if check[0] in SCHEMES_1 else 2)}
-    out.update(characterise(tm, ty, ln, ok, bool(check)))
+    out.update(characterise(tm, ty, ln, ok, bool(check), t[np.minimum(st + ln - 1, len(t) - 1)]))
     return out
 
 
@@ -614,7 +614,8 @@ def _rule_text(rule: Dict) -> str:
     return "fixed length %d bytes" % rule["len"]
 
 
-def characterise(tm: np.ndarray, ty: np.ndarray, ln: np.ndarray, ok: np.ndarray, checked: bool) -> Dict:
+def characterise(tm: np.ndarray, ty: np.ndarray, ln: np.ndarray, ok: np.ndarray, checked: bool,
+                 te: Optional[np.ndarray] = None) -> Dict:
     """Per type: count, share, lengths, rate, period and jitter, first / last, checksum errors; the order (the
     repeating sequence, else the commonest transitions); the largest gaps between messages."""
     n = len(tm)
@@ -629,7 +630,10 @@ def characterise(tm: np.ndarray, ty: np.ndarray, ln: np.ndarray, ok: np.ndarray,
                       "rate": (len(tt) - 1) / span if span > 0 else None,
                       "period": float(np.median(d)) if len(d) else None, "jitter": float(np.std(d)) if len(d) > 1 else None,
                       "maxInterval": float(d.max()) if len(d) else None,
-                      "first": float(tt[0]), "last": float(tt[-1]), "errors": int((~ok[m]).sum()) if checked else 0})
+                      "first": float(tt[0]), "last": float(tt[-1]), "errors": int((~ok[m]).sum()) if checked else 0,
+                      # MT1: how long a whole message took on the line (its first byte to its last), median and longest
+                      **({"duration": float(np.round(np.median(te[m] - tt), 9)), "maxDuration": float(np.round(np.max(te[m] - tt), 9))}
+                         if te is not None else {})})
     types.sort(key=lambda x: -int(x["count"]))
     order: Dict = {"period": None, "sequence": [], "fit": None, "transitions": []}
     if len(np.unique(ty)) > 1 and n >= 4:

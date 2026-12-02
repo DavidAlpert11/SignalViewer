@@ -3,7 +3,7 @@ import { pickPath, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
-import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
+import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor from "./StructureEditor";
 import ChannelView from "./ChannelView";
 import ByteView, { type ByteRole } from "./ByteView";
@@ -320,6 +320,9 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             <button className="btn primary sm msg-make" disabled={busy || !can || !structure} onClick={() => run(() => makeRecording(eff, cur))}>{made ? t("msgMakeAgain") : t("msgMake")}</button>
             <button className="btn outline sm msg-savefile" disabled={busy || !madeRun} title={madeRun ? "" : t("msgSaveFileFirst")} onClick={saveFile}>{t("msgSaveFile")}</button>
             <button className="btn outline sm msg-go" disabled={busy || !can} onClick={() => run(() => decodeAsMessages(eff))}>{t("msgpPlot")}</button>
+            {/* MT1: how long each message took, the interval between them - histograms (the recording made first) */}
+            <button className="btn outline sm msg-timing" disabled={busy || !can || !structure} title={t("msgTimingHint")}
+              onClick={() => run(() => plotTiming(eff, cur))}>{t("msgTimingBtn")}</button>
             <button className="btn outline sm msg-report" disabled={busy || !can} onClick={() => addStreamToReport(eff)}>{t("msgpAddReport")}</button>
           </div>
           {madeRun && <p className="hint msg-made">✓ {t("msgMadeLine", { name: madeRun.name, k: madeRun.signals.length })}</p>}

@@ -348,3 +348,19 @@ def test_the_quicker_walk_gives_the_same_frames(seed):
         for check in (None, ("sum8", 2)):
             for maxlen in (8, 1024):
                 assert bs._walk(b, P, rule, (0xAA, 0x55), check, maxlen) == _walk_reference(b, P, rule, (0xAA, 0x55), check, maxlen)
+
+
+def test_each_type_says_how_long_its_messages_took():
+    """MT1: per type, the median and longest time from a message's first byte to its last (header to footer)."""
+    t, b = [], []
+    now = 0.0
+    for k in range(40):
+        fr = bytes([0xEB, 0x90, 1 + k % 2, 5, k, 0])                  # header, type, length 5 + 1 ... a fixed size
+        for byte in fr:
+            t.append(now); b.append(byte); now += 0.0005 if k % 2 else 0.001   # type 2's bytes twice as fast
+        now += 0.02
+    r = bs.decode([(np.array(t), np.array(b, dtype=np.float64))])          # the framing found by itself
+    d = {x["type"]: x for x in r["types"]}
+    assert set(d) == {1, 2} and r["count"] == 40
+    assert abs(d[1]["duration"] - 0.005) < 1e-9 and abs(d[2]["duration"] - 0.0025) < 1e-9
+    assert abs(d[1]["maxDuration"] - 0.005) < 1e-9
