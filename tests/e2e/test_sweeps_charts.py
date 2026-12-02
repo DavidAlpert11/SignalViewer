@@ -177,3 +177,28 @@ def test_contour_pane(pg):
     pane = pg.locator(".sw-pane[data-kind='contour']")
     pane.locator("select.sw-contour-levels").select_option("5")
     pg.wait_for_selector(".sw-pane[data-kind='contour'] .sw-contour canvas")
+
+
+def test_export_dialog_takes_what_is_ticked(pg):
+    """TB5: File ▾ Export… - the table, the runs kept, the answer and the charts ticked together, into one folder."""
+    import glob
+    from test_features import goto_folder
+    _charts(pg)
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Export…").first.click()
+    dlg = pg.locator(".sw-export-dialog")
+    dlg.wait_for()
+    for kind in ("table", "kept", "answer", "charts"):
+        box = dlg.locator(f".sw-exp-row[data-kind='{kind}'] input")
+        assert box.is_enabled(), kind
+        box.check()
+    assert not dlg.locator(".sw-exp-row[data-kind='confluence'] input").is_checked()
+    dlg.locator("select[aria-label='Tables as']").select_option("xlsx")
+    dlg.locator(".sw-exp-go").click()
+    goto_folder(pg, pg.env["out"])
+    pg.click(".dialog:has(.crumbs) .dialog-foot .btn.primary")
+    pg.wait_for_selector(".toast:has-text('files written to')", timeout=30000)
+    out = pg.env["out"]
+    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(out, "*_*")) if "_table" in p or "_kept" in p or "_answer" in p or "_chart" in p)
+    assert any(n.endswith("_table.xlsx") for n in names) and any(n.endswith("_kept.xlsx") for n in names), names
+    assert any(n.endswith("_answer.csv") for n in names) and sum(n.endswith(".png") and "_chart" in n for n in names) == 2, names

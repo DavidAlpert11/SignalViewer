@@ -39,6 +39,7 @@ import { filterText } from "../../sweeps/scales";
 import { runSelection } from "../../sweeps/selection";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
 import TemplatesDialog from "./TemplatesDialog";
+import ExportDialog from "./ExportDialog";
 import { RawCenter, ZoomButtons } from "./RawStep";
 import Navigator from "./Navigator";
 import NextStep from "./NextStep";
@@ -112,6 +113,7 @@ registerArea("sweeps", {
       ...(common ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-templates", label: t("swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
+      { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
       ...FLOW.map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), run: () => goFlow(s) })),
     ];
@@ -215,8 +217,10 @@ function SweepsDialogs() {
   const study = studies[active];
   useEffect(() => { useSweeps.getState().loadTemplates(); }, []);
   const templatesOpen = useSweeps((s) => s.templatesOpen);
+  const exportOpen = useSweeps((s) => s.exportOpen);
   return <>
     {templatesOpen && study && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
+    {exportOpen && study && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
   </>;
 }
 

@@ -1686,4 +1686,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   from a 4096-bin pre-count (it chooses how many bars; every count stays exact). 10 M points: contour 0.73 s (was
   1.89), two histograms 0.63 s (was 1.11), identical results. The legend's text is written again on a language switch
   without asking the server; the Sweeps pane's rows fingerprint only when the brush changes.
+- [x] TB5 (owner: "export the states in Sweeps - the user can choose this, that or all of it") - `ExportDialog.tsx`
+  (File ▾ *Export…* and Ctrl+K; `exportOpen` in the Sweeps store): the table (`sweeps/tableExport.ts writeTable`, moved
+  out of RawStep.tsx with `exportTable`), the runs kept (`export-rows` with the study's brush resolved on the whole
+  table; .xlsx as well as .csv), the answer (`reportPart.writeAnswer`, File ▾'s *Export the answer* uses it too), the
+  charts on screen (`sweeps/paneImage.ts`, out of Desk.tsx; 2x PNG), Confluence (`reportPart.sweepReportBody`: the
+  `[[sweep]]` part alone through TB2's `sendReportToConfluence`). One folder for every file (`pickPath` folder mode),
+  named `<study>_table / _kept / _answer / _chartN_<kind>`; a kind not possible yet is shown dimmed with why. Tests:
+  backend test_sweep.py (rows as Excel), e2e test_sweeps_charts.py::test_export_dialog_takes_what_is_ticked,
+  test_confluence_copy.py::test_send_a_sweeps_study_to_confluence, ::test_send_the_whole_report_to_confluence (TB2).
 

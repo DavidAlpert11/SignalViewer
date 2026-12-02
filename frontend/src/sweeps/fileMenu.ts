@@ -102,6 +102,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("swTemplatesMenu"), run: () => useSweeps.setState({ templatesOpen: true }) },
     common ? studyReport : { ...studyReport, disabled: !study.answer },
     ...(common ? [] : [{ label: t("swExportAnswer"), disabled: !study.answer, run: () => { void exportAnswer(); } }]),
+    // TB5: several exports at once - the table, the runs kept, the answer, the charts, Confluence - into one folder
+    { label: t("swExportMenu"), run: () => useSweeps.setState({ exportOpen: true }) },
   ];
   // the table's file: read again now, or follow it as it grows
   const file: MenuItem[] = study?.path ? [

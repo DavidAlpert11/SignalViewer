@@ -26,6 +26,11 @@
 - **Sweeps: a contour pane** (Charts → a pane's *Chart*: *Contours (X-Y-Z)*): two columns on the axes (the first two
   parameters), a third as the colour (the goal, or a result) - of the runs the brush keeps, all of them (above the
   drawing cap the server grids every run).
+- **Sweeps: Export… - take what you choose** (File ▾ → *Export…*): one dialog, the study's exports ticked together - the
+  whole table (as the study edits it), the runs the filters keep, the answer (every parameter set, its goal and
+  conditions), the charts on the Charts tab (a PNG each) and the study's report to a Confluence page (the answer, best
+  sets, maps and point plots, live). Tables as CSV or Excel. The files go into one folder chosen once, named after the
+  study; Confluence asks for its page and where on it.
 
 ## 1.42.0 – 2026-12-02
 

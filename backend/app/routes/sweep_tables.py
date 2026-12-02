@@ -117,8 +117,11 @@ def sweep_export_rows(req: ExportRowsReq):
         rows = sorted(int(r) for r in p.row_id[np.isin(p.set_id, list(keep))])
     path = os.path.abspath(os.path.expanduser(req.path))
     try:
-        t["df"].loc[rows].to_csv(path, index=False)
-    except (OSError, KeyError) as e:
+        if path.lower().endswith(".xlsx"):              # TB5: the Export dialog's tables as Excel too
+            t["df"].loc[rows].to_excel(path, index=False)
+        else:
+            t["df"].loc[rows].to_csv(path, index=False)
+    except (OSError, KeyError, ValueError) as e:
         fail(400, f"Could not write {path}: {e}")
     return {"path": path, "rows": len(rows)}
 

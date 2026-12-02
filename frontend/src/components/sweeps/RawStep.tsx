@@ -4,7 +4,7 @@
    the study's navigator (C7, Navigator.tsx): the tables (tick to merge, a click works on one, export,
    close) and the merge. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { pickPath, useApp } from "../../store";
+import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type MergeSpec } from "../../sweeps/api";
@@ -13,7 +13,7 @@ import type { Col, Density, Filter } from "../../sweeps/model";
 import { keptMask } from "../../sweeps/filters";
 import { wireFilters } from "../../sweeps/selection";
 import { fmtValue, labelOf } from "../../sweeps/scales";
-import { useSweeps, wireQuestion, type RawView, type Study, type StudyTable } from "../../sweeps/state";
+import { useSweeps, type RawView, type Study, type StudyTable } from "../../sweeps/state";
 import { groupLabel, presetChoices } from "../../sweeps/view";
 import { PRESET_KEY } from "./PlotToolbar";
 import AxisMenu from "./AxisMenu";
@@ -23,50 +23,7 @@ import { NO_ZOOM, zoomAt } from "../../sweeps/zoom";
 import { notify, notifyError } from "../../sweeps/notify";
 import { openRecordings } from "../../folderSummary";
 
-const stem = (n: string) => n.replace(/\.[^.]+$/, "");
-
-/** The roles of a table's columns: the study's for the table in use, the guess for the others. */
-function rolesOf(s: Study, tb: StudyTable) {
-  if (tb.id === s.tableId) {
-    const removed = new Set(s.question.removed);
-    return new Map(s.columns.map((c) => [c.name, removed.has(c.name) ? "ignore" as const : c.role]));
-  }
-  return new Map(tb.opened.columns.map((c) => [c.name, c.role]));
-}
-
-/** A table to a file: the OS-like save dialog at once, CSV / Parquet / Excel or HTML with the parallel
- *  plot (the one chosen first follows the tab on screen); the plot as it was left. The table in use is
- *  written as the study edits it (S2c: removed columns, new columns, the runs kept, fixed values,
- *  names and units) with its recipe in a .recipe.json beside it; another table of the study as read. */
-export async function exportTable(t: TFn, study: Study, tb: StudyTable) {
-  const st = useSweeps.getState();
-  const html = st.dataTab === "plot";
-  const p = await pickPath({ mode: "save", title: t("swExportDataHint"), exts: [".csv", ".parquet", ".xlsx", ".html"],
-    types: [{ label: "CSV (*.csv)", ext: ".csv" }, { label: "Parquet (*.parquet)", ext: ".parquet" }, { label: "Excel (*.xlsx)", ext: ".xlsx" },
-      { label: t("swHtmlWithPlot"), ext: ".html" }], type: html ? 3 : 0,
-    defaultName: stem(tb.name) + (html ? ".html" : ".csv") });
-  if (!p) return;
-  const ext = (/\.(csv|parquet|xlsx|html)$/i.exec(p)?.[1] ?? "csv").toLowerCase() as "csv" | "parquet" | "xlsx" | "html";
-  const v = st.rawViews[tb.id];
-  const q = study.question;
-  const edited = ext !== "html" && tb.id === study.tableId
-    ? { question: { ...wireQuestion(study), removed: q.removed, labels: q.labels, units: q.units },
-      recipe: { app: "Signal Viewer", table: tb.name, from: tb.recipe, question: q } }
-    : {};
-  try {
-    const r = await sweepApi.exportTable(tb.id, p, ext, ext !== "html" ? edited : {
-      title: tb.name, axes: v?.axes ?? defaultAxes(study, tb), cap: useApp.getState().sweepLines,   // as many rows as the app draws (1.29)
-      labels: { "#shown": t("swShown", { n: "{n}", of: "{of}" }), "#clear": t("swRepClear"), "#hint": t("swRepHtmlHint"), "#colour": t("swColourByThis"), "#resetZoom": t("swResetZoom") },
-      view: { colorBy: v?.colorBy ?? null, filters: v?.filters ?? {}, zoom: st.zooms[tb.id] ?? NO_ZOOM } });
-    notify(t("swExported", { n: r.rows, path: r.path }));
-    st.journal("export", { path: r.path, n: r.rows });
-  } catch (e) { notifyError(e); }
-}
-
-const defaultAxes = (s: Study, tb: StudyTable) => {
-  const role = rolesOf(s, tb);
-  return tb.opened.columns.filter((c) => !c.constant && !c.empty && role.get(c.name) !== "id" && role.get(c.name) !== "ignore").map((c) => c.name).slice(0, 12);
-};
+import { defaultAxes, rolesOf } from "../../sweeps/tableExport";
 
 /** Merge (in the navigator, C7): it answers the tables ticked there. Its result is a new table. */
 export function MergeBox({ study }: { study: Study }) {

@@ -14,7 +14,8 @@ import { studyApi, type StudyTables } from "../../sweeps/studyApi";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { notifyError } from "../../sweeps/notify";
 import { confirmAsk } from "../Overlays";
-import { MergeBox, exportTable } from "./RawStep";
+import { MergeBox } from "./RawStep";
+import { exportTable } from "../../sweeps/tableExport";
 
 /** the open table read from this file (a tab's own file, or one of its tables'), or -1 */
 const openIndex = (studies: Study[], file: string) =>

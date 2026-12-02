@@ -249,3 +249,73 @@ def test_drag_a_plot_or_a_tab_out_of_the_window(pg):
         Object.defineProperty(dt, 'dropEffect', { value: 'move' }); grip.dispatchEvent(new DragEvent('dragend', { dataTransfer: dt, bubbles: true })); }""")
     pg.wait_for_timeout(300)
     assert pg.locator(".toast", has_text="Dragged out").count() == n
+
+
+def _fake_confluence(pg):
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    from fake_confluence import TOKEN, Fake
+    conf = Fake()
+    conf.page["body"] = "<p>The bench run.</p><h2>Results</h2><p>r</p>"
+    pg.evaluate("([u, t]) => fetch('/api/confluence', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: u, token: t})})",
+                [conf.url, TOKEN])
+    return conf
+
+
+def _send_to_page(pg, conf):
+    box = pg.locator(".dialog.small input")
+    box.wait_for(timeout=15000)
+    assert "[[signalviewer]]" in pg.locator(".dialog.small .prompt-note").inner_text()   # TB1: how to choose the spot
+    box.fill(conf.url + "/pages/viewpage.action?pageId=4711")
+    pg.locator(".dialog.small .btn.primary").click()
+    pg.locator(".dialog.small .prompt-choice").wait_for(timeout=15000)
+    pg.locator(".dialog.small .btn.primary").click()                                  # at the end of the page
+    pg.locator(".toast", has_text="Sent:").wait_for(timeout=60000)
+
+
+def _page_draws(pg, conf):
+    view = pg.context.new_page()
+    view.goto(conf.url + "/display/ENG/Bench+run+7")
+    view.wait_for_function("""() => { const f = document.querySelector('.sv-clip iframe');
+        return f && f.contentDocument && f.contentDocument.querySelector('canvas, img') && f.getBoundingClientRect().height > 300; }""", timeout=20000)
+    view.close()
+
+
+def test_send_the_whole_report_to_confluence(pg):
+    """TB2: Report -> Export ▾ -> Send the whole report to Confluence…: the written report's live page on the page."""
+    conf = _fake_confluence(pg)
+    try:
+        open_files(pg, "run_a.csv")
+        sig(pg, "Speed").click()
+        pg.locator(".rail [aria-label='Report'], .rail button", has_text="Report").first.click()
+        pg.locator(".rd-export").wait_for()
+        pg.locator(".rd-export").click()
+        pg.locator(".menu.ctx button", has_text="Send the whole report to Confluence").click()
+        _send_to_page(pg, conf)
+        names = [n for n in conf.attachments if n.endswith(".html")]
+        assert len(names) == 1 and b'id="sv-data"' in conf.attachments[names[0]]["data"]
+        assert 'data-name="%s"' % names[0] in conf.page["body"]
+        _page_draws(pg, conf)
+    finally:
+        conf.close()
+
+
+def test_send_a_sweeps_study_to_confluence(pg):
+    """TB5: Sweeps File ▾ Export… -> the study's report to Confluence (its answer and charts), alone."""
+    from test_sweeps_charts import _charts
+    conf = _fake_confluence(pg)
+    try:
+        _charts(pg)
+        pg.locator(".topbar .file-menu-btn").click()
+        pg.locator(".menu.ctx button", has_text="Export…").first.click()
+        dlg = pg.locator(".sw-export-dialog")
+        for kind in ("table", "answer"):
+            dlg.locator(f".sw-exp-row[data-kind='{kind}'] input").uncheck()
+        dlg.locator(".sw-exp-row[data-kind='confluence'] input").check()
+        dlg.locator(".sw-exp-go").click()                                         # no file: no folder asked
+        _send_to_page(pg, conf)
+        names = [n for n in conf.attachments if n.endswith(".html")]
+        assert len(names) == 1
+        _page_draws(pg, conf)
+    finally:
+        conf.close()

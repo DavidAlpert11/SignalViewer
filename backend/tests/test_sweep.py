@@ -322,6 +322,10 @@ def test_routes_merge_and_export_rows(tmp_path):
     e = c.post("/api/sweep/export-rows", json={"id": r["id"], "question": {"roles": roles}, "sets": [0, 1], "path": str(out)}).json()
     lines = out.read_text().splitlines()
     assert e["rows"] == len(lines) - 1 > 0 and lines[0].startswith("scenario_terrain,")
+    xl = tmp_path / "shown.xlsx"                       # TB5: the Export dialog's tables as Excel
+    x = c.post("/api/sweep/export-rows", json={"id": r["id"], "question": {"roles": roles}, "sets": [0, 1], "path": str(xl)}).json()
+    import pandas as pd
+    assert x["rows"] == e["rows"] and len(pd.read_excel(xl)) == e["rows"]
 
 
 @pytest.mark.parametrize("fmt", ["html", "docx", "pdf", "csv"])

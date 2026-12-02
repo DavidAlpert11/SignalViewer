@@ -6,7 +6,7 @@
    sentences, the columns' names, the table as on screen, the figures on screen; the server makes the numbers and the
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
-import { appendToDoc, docText, metaOf, registerSweepSource } from "../reportDoc";
+import { appendToDoc, docBody, docText, metaOf, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -206,6 +206,24 @@ export async function exportAnswer(): Promise<void> {
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
   const p = await pickPath({ mode: "save", title: t("swExportAnswer"), exts: [".csv"], defaultName: s.name.replace(/\.[^.]+$/, "") + "_answer.csv" });
   if (!p) return;
-  say(sweepApi.report(s.tableId, wireQuestion(s), { format: "csv", path: p, lang: useApp.getState().lang, labels: reportLabels(t, s), rows: tableRows(s) })
-    .then((r) => { useSweeps.getState().journal("export", { path: r.path }); return t("swSaved", { path: r.path }); }));
+  say(writeAnswer(s, p).then((r) => t("swSaved", { path: r.path })));
+}
+
+/** The answer's CSV at `p` - File ▾ and the Export dialog (TB5). */
+export async function writeAnswer(s: Study, p: string): Promise<{ path: string }> {
+  const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
+  const r = await sweepApi.report(s.tableId, wireQuestion(s), { format: "csv", path: p, lang: useApp.getState().lang, labels: reportLabels(t, s), rows: tableRows(s) });
+  useSweeps.getState().journal("export", { path: r.path });
+  return r;
+}
+
+/** TB5: the study's report part alone - its answer, best sets, maps and point plots - as a report body for Confluence
+ *  (the same part *Report…* puts in the report document, sent without the rest of it). */
+export async function sweepReportBody(s: Study): Promise<{ body: Record<string, unknown>; title: string }> {
+  const app = useApp.getState();
+  const lang = metaOf(app.ws, app.lang).lang as Lang;
+  if (!studyOpen()) await refreshSplit(s, lang);
+  const title = partName() || s.name.replace(/\.[^.]+$/, "");
+  const { body } = await docBody("html", "", `# ${title}\n\n[[sweep]]`);
+  return { body, title };
 }

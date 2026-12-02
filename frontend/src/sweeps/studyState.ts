@@ -210,6 +210,8 @@ export interface SweepsState {
   open: (path: string, saved?: SavedStudy) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
+  /** TB5: the Export dialog (File ▾ Export…) */
+  exportOpen: boolean;
   /** the steps' side panel is hidden (more room for the plot); remembered */
   leftHidden: boolean;
   /** the goal's "More options" open (for this session) */
