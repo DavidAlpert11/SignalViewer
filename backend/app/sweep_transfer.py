@@ -6,9 +6,15 @@ One Markdown text (with its figures as pictures) is the report: it goes into the
 `[[sweep]]` (app/reportparts_sweep.py) and, from the command line or Sweeps' *Save the report…*, through the report
 document's own writers (app/reportdoc.build_doc: the page, PDF, Word), so every format reads the same.
 
+The report is a template (TR3): `opts` - the study's *Across a column* settings - carries `texts` (the report's words
+by language, {"he": {"summary": "..."}}: any key of S below, empty = the default; {c}, {goal}... are filled in) and
+`colour` (what colours the parallel plot: "#rank" - the set's rank at that value - or a column; default the goal).
+Saved with the study and its template, the same report is made for the next table (the app, `[[sweep]]`, the CLI).
+
 What the report shows is set by `include` (every part on by default):
     summary  the verdict per anchor          violins  the goal run by run at each value (figure, TR2)
     constraints  each condition run by run against its limit (figure, TR2)
+    parallel each chosen set's runs at every value as a parallel plot, coloured as asked (figure, TR3)
     goal     the loss across the values (figure)
     matrix   the loss table (figure + table) margins  each condition's margin per value (figure)
     sets     the sets chosen (table)         values   each value alone (table)
@@ -22,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.report import _bidi, _pyplot
 
-PARTS = ("summary", "violins", "constraints", "goal", "matrix", "margins", "sets", "values")
+PARTS = ("summary", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
 
 # fixed order (the data-viz palette, categorical): a value's colour follows the value, never its place
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -61,7 +67,7 @@ S: Dict[str, Dict[str, str]] = {
         "noLoss": "the best at every value it holds in",
         "limits": "limiting: {list}",
         "noneHold": "{c} = {v}: no set holds - nothing to choose for this value.",
-        "value": "Value", "sets_": "Sets", "holding": "Hold", "best": "Best {goal}", "bestSet": "The best set",
+        "value": "Value", "sets_": "Sets", "holding": "Hold every condition", "best": "Best {goal}", "bestSet": "The best set",
         "anchor": "Chosen for", "place": "#", "holdsInH": "Holds in", "worst": "Worst {goal}", "maxLoss": "Largest loss",
         "at": "at {c} = {v}", "bestEach": "best of each value", "fails": "fails", "notRunS": "not run",
         "margin": "margin (% of the limit)", "lossPct": "loss %",
@@ -75,6 +81,11 @@ S: Dict[str, Dict[str, str]] = {
                            "chosen for) at each value of {c}; the dashed line is the limit. Red dots are runs past the "
                            "limit (their count above the violin); ▲ marks the condition that limits the set there.",
         "worstBest": "worst case of each value's best", "limit": "limit", "beyond": "past the limit",
+        "parallel": "Each chosen set, run by run",
+        "parallelNote": "One parallel plot per chosen set: each line is one run - at a value of {c} (the first axis), in "
+                        "a scenario - through its conditions (the red mark: the limit, the shaded end: past it) to "
+                        "{goal}. Colour: {colour}. Every plot has the same axes and the same colours, so they compare.",
+        "rank": "the set's rank at that value (1: the best there)", "notRanked": "fails there (no rank)",
     },
     "he": {
         "title": "לאורך {c}: הסט שנבחר לערך אחד, בערכים האחרים",
@@ -107,7 +118,7 @@ S: Dict[str, Dict[str, str]] = {
         "noLoss": "הטוב ביותר בכל ערך שהוא עומד בו",
         "limits": "מגביל: {list}",
         "noneHold": "{c} = {v}: אף סט לא עומד - אין מה לבחור לערך הזה.",
-        "value": "ערך", "sets_": "סטים", "holding": "עומדים", "best": "{goal} הטוב ביותר", "bestSet": "הסט הטוב ביותר",
+        "value": "ערך", "sets_": "סטים", "holding": "עומדים בכל התנאים", "best": "{goal} הטוב ביותר", "bestSet": "הסט הטוב ביותר",
         "anchor": "נבחר עבור", "place": "#", "holdsInH": "עומד ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
         "at": "ב-{c} = {v}", "bestEach": "הטוב ביותר של כל ערך", "fails": "נכשל", "notRunS": "לא רץ",
         "margin": "מרווח (% מהגבול)", "lossPct": "הפסד %",
@@ -120,8 +131,22 @@ S: Dict[str, Dict[str, str]] = {
                            "המקווקו הוא הגבול. נקודות אדומות הן ריצות שעברו את הגבול (מספרן מעל הכינור); ▲ מסמן את "
                            "התנאי שמגביל את הסט שם.",
         "worstBest": "המקרה הגרוע של הטוב ביותר בכל ערך", "limit": "גבול", "beyond": "מעבר לגבול",
+        "parallel": "כל סט שנבחר, ריצה אחר ריצה",
+        "parallelNote": "גרף מקבילי לכל סט שנבחר: כל קו הוא ריצה אחת - בערך של {c} (הציר הראשון), בתרחיש - דרך "
+                        "התנאים שלה (הסימן האדום: הגבול, הקצה המוצלל: מעבר לו) אל {goal}. הצבע: {colour}. לכל הגרפים "
+                        "אותם צירים ואותם צבעים, כך שאפשר להשוות ביניהם.",
+        "rank": "הדירוג של הסט באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
     },
 }
+
+
+def texts_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
+    """The report's words in `lang` with the study's own over them (opts.texts[lang], or a flat {key: text})."""
+    T = dict(S.get(lang, S["en"]))
+    own = (opts or {}).get("texts") or {}
+    own = own.get(lang, {}) if isinstance(own.get(lang), dict) else {k: v for k, v in own.items() if not isinstance(v, dict)}
+    T.update({k: str(v) for k, v in own.items() if k in T and isinstance(v, str) and v.strip()})
+    return T
 
 
 def _fmt(v: Any) -> str:
@@ -429,6 +454,152 @@ def fig_constraints(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     return _png(fig)
 
 
+
+def _axes(r: Dict) -> List[str]:
+    """The parallel plot's axes: the column studied, the scenarios, the conditions' columns, the goal."""
+    out: List[str] = []
+    for c in [r["column"], *r.get("scenarios", []), *[x["column"] for x in r["conditions"]], r["goal"]["column"]]:
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+def colour_label(r: Dict, T: Dict[str, str], colour: Optional[str]) -> str:
+    key = colour or r["goal"]["column"]
+    return T["rank"] if key == "#rank" else key
+
+
+def parallel_runs(r: Dict, colour: Optional[str] = None) -> Tuple[List[str], List[Tuple[Dict, List[Dict[str, Any]]]]]:
+    """Each drawn set's runs at every value as rows {axis: value, "#colour": number or None} (the report and tests)."""
+    axes = _axes(r)
+    key = colour or r["goal"]["column"]
+    conds = {x["column"]: q for q, x in enumerate(r["conditions"])}
+    out = []
+    for c in [c for c in r["chosen"] if c["place"] == 1]:
+        rows = []
+        for a in c["at"]:
+            if not a.get("ran"):
+                continue
+            ru = a["runs"]
+            for k in range(len(ru["scenario"])):
+                row: Dict[str, Any] = {}
+                for ax in axes:
+                    if ax == r["column"]:
+                        row[ax] = a["value"]
+                    elif ax == r["goal"]["column"]:
+                        row[ax] = ru["goal"][k]
+                    elif ax in conds:
+                        row[ax] = ru["conditions"][conds[ax]][k]
+                    else:
+                        row[ax] = (ru.get("values") or {}).get(ax, [None] * (k + 1))[k]
+                if key == "#rank":
+                    row["#colour"] = a.get("rank")
+                elif key == r["column"]:
+                    row["#colour"] = a["value"]
+                else:
+                    v = row.get(key, (ru.get("values") or {}).get(key, [None] * (k + 1))[k])
+                    row["#colour"] = v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+                rows.append(row)
+        out.append((c, rows))
+    return axes, out
+
+
+def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Optional[bytes]:
+    """TR3: one parallel plot per chosen set (first place) - its runs at every value, one line each, through the same
+    axes on the same scales; colour: the rank of the set at that value, or a column (viridis, one scale for all)."""
+    import numpy as np
+    axes, sets = parallel_runs(r, colour)
+    names = {id(c): n for c, n in _drawn(r, T)}
+    sets = [(c, rows) for c, rows in sets if id(c) in names and rows]
+    if not sets or len(axes) < 2:
+        return None
+    plt = _pyplot()
+    from matplotlib import cm, colors as mcolors
+    every = [row for _, rows in sets for row in rows]
+    scale: Dict[str, Any] = {}
+    for ax in axes:                       # one scale per axis for every set: numbers min..max, text in order
+        vs = [row[ax] for row in every if row.get(ax) is not None]
+        if vs and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vs):
+            lo, hi = float(min(vs)), float(max(vs))
+            lim = next((x["limit"] for x in r["conditions"] if x["column"] == ax and x.get("limit") is not None), None)
+            if lim is not None:
+                lo, hi = min(lo, lim), max(hi, lim)
+            scale[ax] = ("num", lo, hi if hi > lo else lo + 1)
+        else:
+            cats = list(dict.fromkeys(str(v) for v in vs)) or [""]
+            if ax == r["column"]:
+                cats = [str(v) for v in r["values"]]
+            scale[ax] = ("cat", cats)
+
+    def pos(ax: str, v: Any) -> Optional[float]:
+        if v is None:
+            return None
+        sc = scale[ax]
+        if sc[0] == "num":
+            return (float(v) - sc[1]) / (sc[2] - sc[1])
+        cats = sc[1]
+        return (cats.index(str(v)) / max(len(cats) - 1, 1)) if str(v) in cats else None
+
+    cv = [row["#colour"] for row in every if row.get("#colour") is not None]
+    rank = (colour == "#rank")
+    norm = mcolors.Normalize(vmin=min(cv) if cv else 0, vmax=max(cv) if cv else 1)
+    import matplotlib
+    cmap = matplotlib.colormaps["viridis_r" if rank else "viridis"]
+    n = len(sets)
+    H = 0.9 + 2.0 * n
+    fig, grid = plt.subplots(n, 1, figsize=(8.6, H), dpi=150, squeeze=False)
+    fig.subplots_adjust(left=0.03, right=0.86, top=1 - 0.75 / H, bottom=0.15 / H, hspace=0.42)
+    xs = list(range(len(axes)))
+    for k, ((c, rows), axp) in enumerate(zip(sets, grid[:, 0])):
+        for x, ax in zip(xs, axes):
+            axp.axvline(x, color=GRID, lw=1, zorder=1)
+            q = next((q for q, cd in enumerate(r["conditions"]) if cd["column"] == ax), None)
+            y = pos(ax, r["conditions"][q].get("limit")) if q is not None else None
+            if q is not None and y is not None:
+                cd = r["conditions"][q]
+                bad_up = cd.get("op") in ("<=", "<")
+                axp.add_patch(plt.Rectangle((x - 0.06, y if bad_up else 0), 0.12, (1 - y) if bad_up else y,
+                                            fc=FAILC, alpha=0.10, lw=0, zorder=1))
+                axp.plot([x - 0.1, x + 0.1], [y, y], color=FAILC, lw=2, zorder=5)
+        order = sorted(rows, key=lambda row: (row["#colour"] is None, -(row["#colour"] or 0) if not rank else (row["#colour"] or 0)))
+        for row in reversed(order):       # the best drawn last, on top
+            pts = [(x, pos(ax, row.get(ax))) for x, ax in zip(xs, axes)]
+            pts = [(x, y) for x, y in pts if y is not None]
+            col = cmap(norm(row["#colour"])) if row["#colour"] is not None else "#b0b0b0"
+            axp.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=1.3, alpha=0.85,
+                     ls="-" if row["#colour"] is not None else (0, (3, 2)), zorder=3)
+        axp.set_xlim(-0.35, len(axes) - 0.65)
+        axp.set_ylim(-0.08, 1.08)
+        axp.set_yticks([])
+        for s_ in axp.spines.values():
+            s_.set_visible(False)
+        axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left")
+        axp.set_xticks(xs)
+        if k == 0:                        # the axes' names once, above: every plot has the same axes
+            axp.xaxis.tick_top()
+            axp.set_xticklabels([_bidi(a) for a in axes], fontsize=7.5, color=INK2)
+            axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left", pad=20)
+        else:
+            axp.set_xticklabels([])
+        axp.tick_params(length=0)
+        for x, ax in zip(xs, axes):       # each axis's ends (the same on every plot)
+            sc = scale[ax]
+            if sc[0] == "num":
+                axp.text(x + 0.04, 0, _fmt(sc[1]), fontsize=6.5, color=INK2, va="center")
+                axp.text(x + 0.04, 1, _fmt(sc[2]), fontsize=6.5, color=INK2, va="center")
+            else:
+                for i_, cat in enumerate(sc[1]):
+                    axp.text(x + 0.04, i_ / max(len(sc[1]) - 1, 1), _bidi(cat), fontsize=6.5, color=INK2, va="center")
+    sm = cm.ScalarMappable(norm=norm, cmap=cmap)
+    cax = fig.add_axes((0.89, 0.15 / H + 0.1, 0.018, 1 - 0.9 / H - 0.2))
+    bar = fig.colorbar(sm, cax=cax)
+    bar.set_label(_bidi(colour_label(r, T, colour)), fontsize=8, color=INK2)
+    bar.ax.tick_params(labelsize=7, colors=INK2)
+    if rank:
+        bar.ax.invert_yaxis()
+    return _png(fig)
+
+
 # ----------------------------------------------------------------------------- the text
 def _pic(alt: str, png: bytes) -> str:
     return "![%s](data:image/png;base64,%s)" % (alt.replace("[", "(").replace("]", ")"), base64.b64encode(png).decode("ascii"))
@@ -460,9 +631,10 @@ def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
 
 
 def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, figures: bool = True,
-             level: int = 2, title: bool = True) -> str:
+             level: int = 2, title: bool = True, opts: Optional[Dict] = None) -> str:
     """The report as Markdown (figures as pictures in it). `level`: the headings' level (3 inside [[sweep]])."""
-    T = S.get(lang, S["en"])
+    T = texts_of(lang, opts)
+    colour = (opts or {}).get("colour") or None
     inc = {k: True for k in PARTS}
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
     h = "#" * level
@@ -496,6 +668,11 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
         png = fig_constraints(r, T)
         if png:
             out.append(f"{h} {T['constraints']}\n\n{T['constraintsNote'].format(c=col)}\n\n" + _pic(T["constraints"], png))
+    if figures and inc["parallel"]:
+        png = fig_parallel(r, T, colour)
+        if png:
+            note = T["parallelNote"].format(c=col, goal=goal, colour=colour_label(r, T, colour))
+            out.append(f"{h} {T['parallel']}\n\n{note}\n\n" + _pic(T["parallel"], png))
     if figures and inc["goal"]:
         out.append(f"{h} {T['goalFig']}\n\n{T['goalNote'].format(goal=goal)}\n\n" + _pic(T["goalFig"], fig_goal(r, T)))
     if inc["matrix"]:
@@ -562,7 +739,7 @@ def rows(r: Dict) -> Tuple[List[str], List[List[Any]]]:
 
 
 def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict[str, bool]] = None,
-          title: str = "", notes: str = "") -> str:
+          title: str = "", notes: str = "", opts: Optional[Dict] = None) -> str:
     """The report into a file: html | pdf | docx (the report document's writers), md, csv, json. Returns the path."""
     fmt = fmt.lower().lstrip(".")
     ext = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "md": ".md", "csv": ".csv", "json": ".json"}.get(fmt)
@@ -583,9 +760,9 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
             w.writerow(head)
             w.writerows(body)
         return path
-    T = S.get(lang, S["en"])
+    T = texts_of(lang, opts)
     text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
-            + markdown(r, lang, include, figures=True, level=2, title=False))
+            + markdown(r, lang, include, figures=True, level=2, title=False, opts=opts))
     if fmt == "md":
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)

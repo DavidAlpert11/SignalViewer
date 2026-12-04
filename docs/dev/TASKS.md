@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR3 - Sweeps: Across a column - each set run by run (parallel plot, colour by rank or a column), the report's words editable (kept in the study and template), "Hold every condition", the example's report en + he (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 (not tagged yet) | open examples/sweeps/payload_transfer_report_he.html; in the app *Colour by* and *The report's words* |
 | TR2 - Sweeps: Across a column scenario by scenario - violins of the goal per value coloured by the value the set was chosen for, and of each condition against its limit (app + report + CLI parts) (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 (not tagged yet) | open the example *one tuning at every payload*: the two new charts under the summary |
 | Release 1.44.0 - TR1 + TR2 Sweeps across a column (owner, 2026-12-03: "advance the version if needed") | **READY 2026-12-04 - the owner tags v1.44.0** (Log): version in every file, CITATION 2026-12-04, CHANGELOG 1.44.0 with highlights, README (en + he), features, GUIDE (+ he), command-line, validation | tag v1.44.0 (1.43.0 untagged: tag it first or skip it) |
 | TR1 - Sweeps: Across a column - the set chosen for one value at the others, the limiting condition, the loss, the robust choice, a configurable report (app, report document, CLI) and the example *one tuning at every payload* (owner, 2026-12-03) | DONE 2026-12-04 (Log) | try it on his own envelope table (a column of 3 values) |
@@ -443,6 +444,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-04 · TR3 (owner, Hebrew: the parallel plot per set coloured by score or rank of the user's choosing; "עומדים"
+  unclear; the template's words editable; the report automatic for other tables): fig_parallel / Parallel, colour,
+  texts (opts) through the API, [[sweep]] and the CLI; example reports en + he with a README. Folded into the untagged
+  1.44.0. Checks: backend test_sweep_transfer (15), quick_check, e2e test_sweeps_across; the whole suite (Log below).
 - 2026-12-04 · TR2 Across a column scenario by scenario (owner, Hebrew: "the price of a weight other than planned - a
   violin plot, x the column's values, colour the value the parameters were chosen for; and the constraints' values
   at the other values, which one limits"): transfer.py `runs` per cell, report `fig_violins` / `fig_constraints`

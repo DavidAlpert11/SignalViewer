@@ -84,10 +84,10 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
         p.say("*%s*" % p.S["sweep_gone"].format(e=e))
         return
     try:
-        p.say(sweep_transfer.markdown(r, p.lang, spec.get("include"), figures=True, level=4, title=True))
+        p.say(sweep_transfer.markdown(r, p.lang, spec.get("include"), figures=True, level=4, title=True, opts=spec))
     except ReportNeedsExtra as e:                        # no matplotlib: the tables without the figures
         p.say("*%s*" % e)
-        p.say(sweep_transfer.markdown(r, p.lang, spec.get("include"), figures=False, level=4, title=True))
+        p.say(sweep_transfer.markdown(r, p.lang, spec.get("include"), figures=False, level=4, title=True, opts=spec))
 
 
 def _table_df(tid: str):

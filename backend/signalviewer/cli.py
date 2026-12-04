@@ -362,8 +362,10 @@ def cmd_sweep_across(a) -> int:
             spec["anchors"] = [_num_or_text(x) for x in a.anchors.split(",") if x.strip()]
         if a.top:
             spec["top"] = a.top
+        if a.colour:
+            spec["colour"] = a.colour
         if a.only:
-            spec["include"] = {k: k in a.only.split(",") for k in ("summary", "violins", "constraints", "goal", "matrix", "margins", "sets", "values")}
+            spec["include"] = {k: k in a.only.split(",") for k in sweep_transfer_parts()}
         if not spec.get("column"):
             raise ValueError("Name the column to study value by value: --column (or the study's Across a column)")
         r = transfer(df, q, spec["column"], anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1),
@@ -375,7 +377,7 @@ def cmd_sweep_across(a) -> int:
         from app import sweep_transfer
         fmt = a.format or (os.path.splitext(a.out)[1].lstrip(".") or "html")
         try:
-            path = sweep_transfer.write(r, fmt, a.out, a.lang, spec.get("include"), a.title or "")
+            path = sweep_transfer.write(r, fmt, a.out, a.lang, spec.get("include"), a.title or "", opts=spec)
         except Exception as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
@@ -385,8 +387,13 @@ def cmd_sweep_across(a) -> int:
         print(_json.dumps(r, indent=1, default=str, ensure_ascii=False))
     elif not a.out:
         from app import sweep_transfer
-        print(sweep_transfer.markdown(r, a.lang, spec.get("include"), figures=False))
+        print(sweep_transfer.markdown(r, a.lang, spec.get("include"), figures=False, opts=spec))
     return 0 if robust or a.no_robust else 1
+
+
+def sweep_transfer_parts():
+    from app.sweep_transfer import PARTS
+    return PARTS
 
 
 def _num_or_text(x: str):
@@ -641,7 +648,8 @@ def main(argv=None) -> int:
     p.add_argument("--anchors", help="the values to choose a set for, comma-separated (default: every value)")
     p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")
     p.add_argument("--no-robust", action="store_true", help="leave out the robust choice (a set that holds in every value)")
-    p.add_argument("--only", help="the report's parts, comma-separated: summary, violins, constraints, goal, matrix, margins, sets, values")
+    p.add_argument("--colour", help="what colours the parallel plot: #rank (the set's rank at each value) or a column (default: the goal)")
+    p.add_argument("--only", help="the report's parts, comma-separated: summary, violins, constraints, parallel, goal, matrix, margins, sets, values")
     p.add_argument("--out", help="the report: .html, .pdf, .docx, .md, .csv or .json (default: Markdown on the screen)")
     p.add_argument("--format", help="the report's format when --out has no extension")
     p.add_argument("--title", help="the report's title")

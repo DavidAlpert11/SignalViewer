@@ -135,7 +135,8 @@ def sweep_across(req: AcrossReq):
     if not req.path:
         fail(400, "Choose where to save the report.")
     try:
-        path = sweep_transfer.write(r, req.format, req.path, req.lang, req.across.get("include"), req.title, req.notes)
+        path = sweep_transfer.write(r, req.format, req.path, req.lang, req.across.get("include"), req.title, req.notes,
+                                    opts=req.across)
     except ReportNeedsExtra as e:
         fail(400, str(e))
     except ValueError as e:
@@ -143,3 +144,10 @@ def sweep_across(req: AcrossReq):
     except OSError as e:
         fail(400, f"Could not write {req.path}: {e}")
     return {"path": path, "size": os.path.getsize(path)}
+
+
+@router.get("/api/sweep/across/texts")
+def sweep_across_texts(lang: str = "en"):
+    """TR3: the report's own words in `lang` (app/sweep_transfer.py S) - what a study may put its own words over."""
+    from app import sweep_transfer
+    return sweep_transfer.S.get(lang, sweep_transfer.S["en"])

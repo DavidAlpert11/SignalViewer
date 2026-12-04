@@ -1676,6 +1676,19 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   `--only` too). UI: `Violins` in AcrossView.tsx (SVG, KDE outline like matplotlib's, dots spread by rank, a tooltip
   per run with its scenario). Tests: backend `test_each_run_of_a_chosen_set_at_each_value`, the page's 5 figures;
   e2e test_sweeps_across (4 charts, 72 runs per chart, 10 runs past the overshoot limit). Docs: GUIDE (+ he), features.
+- [x] TR3 (owner, 2026-12-04: "add the parallel plot filtered for each parameter set, coloured by the optimization
+  result (score or ranking), the user chooses the colour; 'עומדים' on the last page is unclear - 'meet every
+  condition'; the words of this template must be editable; a report that runs and builds itself for other tables
+  too") - `transfer.py`: `runs.values` (each scenario column and output, run by run, at most 40 outputs), `scenarios`,
+  `outputs`. Report: `fig_parallel` (one plot per drawn set, shared scales, limit mark + shaded past it, viridis one
+  scale; `#rank` reversed, failing cells grey dashed), part `parallel`; `texts_of(lang, opts)` - `opts.texts[lang]`
+  over S (empty = default); `markdown` / `write` take `opts` (the spec) from the API, `[[sweep]]` and the CLI
+  (`--colour`, `--config` with `texts`). `GET /api/sweep/across/texts`. UI: *Colour by* (`question.across.colour`),
+  `Parallel` (SVG), *The report's words* (`Words`, `question.across.texts`, one undo step on blur); templates keep
+  `question.across` as it is. "Hold" -> "Hold every condition" (he: עומדים בכל התנאים). Example reports en + he in
+  examples/sweeps (`tools/make_payload_transfer.py --report`) with payload_transfer_README.md. Tests: backend
+  parallel rows / colour, words (study's, empty = default, CLI), the texts API; e2e the 4 parallel plots, colour by
+  rank, a word kept and in the saved report.
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 

@@ -3,14 +3,18 @@
    for each value the best set chosen on its own runs and that set run at every other value - a summary per choice,
    the goal across the values (% worse than each value's own best), the loss table, each condition's margin (the
    limiting one outlined) and the sets. TR2 (owner, 2026-12-04): the goal and each condition at each value scenario by
-   scenario - violins coloured by the value the set was chosen for, the price of a value other than planned. The numbers are the server's (svcore/sweep/transfer.py); the same study goes
-   into the report document ([[sweep]]) and into its own report (Save the report…: page, PDF, Word, Markdown, CSV). */
+   scenario - violins coloured by the value the set was chosen for, the price of a value other than planned. The
+   numbers are the server's (svcore/sweep/transfer.py); the same study goes into the report document ([[sweep]]) and
+   into its own report (Save the report…: page, PDF, Word, Markdown, CSV). TR3 (owner, 2026-12-04): each chosen set's
+   runs as a parallel plot coloured as asked (rank or a column), and the report's own words - kept with the study and
+   its template, so the report is made the same for the next table. */
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { sweepApi, type AcrossAnswer, type AcrossCell, type AcrossChosen } from "../../sweeps/api";
 import { ACROSS_PARTS, type AcrossSpec } from "../../sweeps/model";
 import { fmtValue } from "../../sweeps/scales";
+import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
 import { putInReport } from "../../sweeps/reportPart";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
@@ -96,9 +100,11 @@ export default function AcrossView({ study }: { study: Study }) {
       defaultName: `${study.name.replace(/\.[^.]+$/, "")}_across_${column}.html` });
     if (!p) return;
     const ext = (p.match(/\.(html|pdf|docx|md|csv)$/i)?.[1] ?? "html").toLowerCase();
-    say(sweepApi.acrossReport(study.tableId, question, { ...ask, include: spec?.include }, { format: ext, path: p, lang })
+    say(sweepApi.acrossReport(study.tableId, question, { ...ask, include: spec?.include, colour: spec?.colour, texts: spec?.texts }, { format: ext, path: p, lang })
       .then((x) => { useSweeps.getState().journal("report", { path: x.path }); return t("swSaved", { path: x.path }); }));
   };
+  const colourCols = [...(goal ? [goal] : []), ...study.columns.filter((c) => (c.role === "output" || c.role === "hold" || c.name === column) && c.name !== goal
+    && !study.question.removed.includes(c.name)).map((c) => c.name)];
   const anchors = spec?.anchors?.length ? spec.anchors.map(String) : values.map(String);
   return (
     <div className="sw-across-view" data-testid="across">
@@ -134,6 +140,11 @@ export default function AcrossView({ study }: { study: Study }) {
                 onChange={(e) => set({ include: { ...(spec?.include ?? {}), [k]: e.target.checked } })} />{t(`swAcPart_${k}`)}</label>
             ))}
           </span>
+          <label className="sw-row">{t("swAcColour")}
+            <select aria-label={t("swAcColour")} value={spec?.colour ?? goal ?? ""} onChange={(e) => set({ colour: e.target.value === goal ? undefined : e.target.value })}>
+              <option value="#rank">{t("swAcColourRank")}</option>
+              {colourCols.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select></label>
           <span className="sw-grow" />
           <button className="btn outline sm sw-across-save" disabled={!r} onClick={() => void save()}>{t("swAcSave")}</button>
           <button className="btn primary sm sw-across-report" disabled={!r} title={t("swAcToReportHint")} onClick={() => void putInReport()}>{t("swAcToReport")}</button>
@@ -143,12 +154,13 @@ export default function AcrossView({ study }: { study: Study }) {
         : !column ? <p className="empty-note">{t("swAcPick")}</p>
         : error ? <p className="empty-note sw-across-error">{error}</p>
         : !r ? <p className="hint">{t("swAcWorking")}</p>
-        : <AcrossBody t={t} r={r} lines={lines} />}
+        : <AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} />}
+      {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
     </div>
   );
 }
 
-function AcrossBody({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn> }) {
+function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn>; colour?: string }) {
   const first = r.chosen.filter((c) => c.place === 1);
   const rob = first.find((c) => c.anchor === ROBUST);
   const goal = r.goal.column;
@@ -180,6 +192,11 @@ function AcrossBody({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<
           <Violins key={cd.label} t={t} r={r} lines={lines} name={cd.label} caption={cd.label} small runs={(a) => a.runs?.conditions[q] ?? []}
             fails={(a) => !a.conditions?.[q]?.ok} limit={cd.limit} past={pastOf(cd.op, cd.limit)} mark={(a) => a.binding === q} legend={q === 0} />
         ))}
+      </section>}
+      {lines.some((l) => l.c.at.some((a) => a.runs?.scenario.length)) && <section className="sw-across-sec">
+        <h3>{t("swAcParallel")}</h3>
+        <p className="hint">{t("swAcParallelHint", { c: r.column, goal })}</p>
+        <Parallel t={t} r={r} lines={lines} colour={colour} />
       </section>}
       <section className="sw-across-sec">
         <h3>{t("swAcGoalFig", { goal })}</h3>
@@ -348,6 +365,140 @@ function Violins({ t, r, lines, name, caption, runs, fails, refs, refName, limit
     </figure>
   );
 }
+
+/** The parallel plot's axes: the column studied, the scenarios, the conditions' columns, the goal (as the report). */
+function parallelAxes(r: AcrossAnswer): string[] {
+  const out: string[] = [];
+  for (const c of [r.column, ...(r.scenarios ?? []), ...r.conditions.map((x) => x.column), r.goal.column]) if (c && !out.includes(c)) out.push(c);
+  return out;
+}
+
+type PRow = { v: Record<string, string | number | null>; colour: number | null; label: string };
+
+/** Each drawn set's runs at every value, a row per run with its colour value (app/sweep_transfer.py parallel_runs). */
+function parallelRows(r: AcrossAnswer, lines: ReturnType<typeof drawn>, axes: string[], colour: string): PRow[][] {
+  const conds = new Map(r.conditions.map((x, q) => [x.column, q] as const));
+  return lines.map((l) => l.c.at.flatMap((a) => {
+    if (!a.ran || !a.runs) return [];
+    const ru = a.runs;
+    return ru.scenario.map((sc, k) => {
+      const v: Record<string, string | number | null> = {};
+      for (const ax of axes) {
+        const q = conds.get(ax);
+        v[ax] = ax === r.column ? a.value : ax === r.goal.column ? ru.goal[k] : q !== undefined ? ru.conditions[q][k] : ru.values?.[ax]?.[k] ?? null;
+      }
+      const cv = colour === "#rank" ? a.rank ?? null : colour === r.column ? a.value : (v[colour] ?? ru.values?.[colour]?.[k] ?? null);
+      return { v, colour: typeof cv === "number" ? cv : null, label: `${r.column} = ${fmt(a.value)} · ${sc}` };
+    });
+  }));
+}
+
+const PW = 700, PH = 186, PP = { l: 30, r: 50, t: 24, b: 8 };
+type PScale = { num: true; lo: number; hi: number } | { num: false; cats: string[] };
+
+/** TR3: one parallel plot per chosen set - every run of it at every value, a line through the same axes on the same
+ *  scales; colour - the rank of the set at that value or a column (one scale for every plot); the conditions' limits
+ *  marked, past them shaded. */
+function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn>; colour?: string }) {
+  const axes = parallelAxes(r);
+  const key = colour || r.goal.column;
+  const rows = parallelRows(r, lines, axes, key);
+  const every = rows.flat();
+  const scale = new Map<string, PScale>();
+  for (const ax of axes) {
+    const vs = every.map((x) => x.v[ax]).filter((v): v is string | number => v !== null && v !== undefined);
+    if (vs.length && vs.every((v) => typeof v === "number")) {
+      const lim = r.conditions.find((x) => x.column === ax)?.limit;
+      const ns = [...(vs as number[]), ...(lim !== null && lim !== undefined ? [lim] : [])];
+      const lo = Math.min(...ns), hi = Math.max(...ns);
+      scale.set(ax, { num: true, lo, hi: hi > lo ? hi : lo + 1 });
+    } else {
+      scale.set(ax, { num: false, cats: ax === r.column ? r.values.map(String) : [...new Set(vs.map(String))] });
+    }
+  }
+  const pos = (ax: string, v: string | number | null | undefined): number | null => {
+    if (v === null || v === undefined) return null;
+    const sc = scale.get(ax);
+    if (!sc) return null;
+    if (sc.num) return typeof v === "number" ? (v - sc.lo) / (sc.hi - sc.lo) : null;
+    const i = sc.cats.indexOf(String(v));
+    return i < 0 ? null : i / Math.max(1, sc.cats.length - 1);
+  };
+  const cs = every.map((x) => x.colour).filter((v): v is number => v !== null);
+  const clo = cs.length ? Math.min(...cs) : 0, chi = cs.length ? Math.max(...cs) : 1;
+  const rank = key === "#rank";
+  const tc = (c: number) => { const u = chi > clo ? (c - clo) / (chi - clo) : 0.5; return rank ? 1 - u : u; };
+  const sx = (i: number) => PP.l + (axes.length === 1 ? 0.5 : i / (axes.length - 1)) * (PW - PP.l - PP.r);
+  const sy = (u: number) => PP.t + (1 - u) * (PH - PP.t - PP.b);
+  const ends = (ax: string): string[] => { const sc = scale.get(ax); return !sc ? [] : sc.num ? [fmt(sc.lo), fmt(sc.hi)] : sc.cats; };
+  return (
+    <div className="sw-across-parallel" data-colour={key}>
+      <div className="sw-across-legend">
+        <span>{rank ? t("swAcColourRank") : key}</span>
+        <span className="sw-across-ramp-wrap"><b>{rank ? fmt(chi) : fmt(clo)}</b><i className="sw-across-ramp" style={{ background: rampCss }} /><b>{rank ? fmt(clo) : fmt(chi)}</b></span>
+        <span><i className="sw-across-key dashed limit" />{t("swAcLimit")}</span>
+      </div>
+      {lines.map((l, k) => (
+        <figure key={l.name} className="sw-across-fig sm" data-parallel={String(l.c.anchor)}>
+          <figcaption><i className="sw-across-key box" style={{ background: l.colour }} />{l.name} <span className="mono">({params(l.c.params)})</span></figcaption>
+          <svg viewBox={`0 0 ${PW} ${PH}`} role="img" aria-label={`${t("swAcParallel")} - ${l.name}`}>
+            {axes.map((ax, i) => {
+              const cd = r.conditions.find((x) => x.column === ax);
+              const y = cd && cd.limit !== null ? pos(ax, cd.limit) : null;
+              const up = cd?.op === "<=" || cd?.op === "<";
+              const e = ends(ax);
+              return <g key={ax}>
+                <line className="cp-grid" x1={sx(i)} x2={sx(i)} y1={sy(0)} y2={sy(1)} />
+                <text className="cp-axis-name" x={sx(i)} y={11} textAnchor={i === 0 ? "start" : i === axes.length - 1 ? "end" : "middle"}>{ax}</text>
+                {y !== null && <rect className="sw-across-pastband" x={sx(i) - 5} width={10} y={up ? sy(1) : sy(y)} height={Math.max(0, up ? sy(y) - sy(1) : sy(0) - sy(y))} />}
+                {y !== null && <line className="sw-across-limitmark" x1={sx(i) - 8} x2={sx(i) + 8} y1={sy(y)} y2={sy(y)} />}
+                {e.map((txt, j) => <text key={j} className="cp-tick" x={sx(i) + 4} y={sy(e.length === 1 ? 0.5 : j / (e.length - 1)) + 3}>{txt}</text>)}
+              </g>;
+            })}
+            {[...rows[k]].sort((a, b) => (a.colour === null ? -1 : b.colour === null ? 1 : tc(a.colour) - tc(b.colour))).map((row, j) => {
+              const pts: [number, number][] = [];
+              axes.forEach((ax, i) => { const u = pos(ax, row.v[ax]); if (u !== null) pts.push([sx(i), u]); });
+              return <path key={j} className={`sw-across-pline${row.colour === null ? " none" : ""}`} d={pts.map(([x, u], q) => `${q ? "L" : "M"}${x} ${sy(u)}`).join(" ")}
+                style={row.colour === null ? undefined : { stroke: ramp(tc(row.colour)) }}><title>{`${row.label}${row.colour !== null ? ` · ${rank ? t("swAcColourRank") : key} = ${fmt(row.colour)}` : ""}`}</title></path>;
+            })}
+          </svg>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+/** TR3: the report's words - the study's own over the defaults (by language), empty = the default. */
+function Words({ t, lang, texts, onChange }: { t: T; lang: string; texts: Record<string, string>; onChange: (own: Record<string, string>) => void }) {
+  const [base, setBase] = useState<Record<string, string> | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    sweepApi.acrossTexts(lang).then((b) => live && setBase(b)).catch(() => live && setBase({}));
+    return () => { live = false; };
+  }, [open, lang]);
+  const own = Object.keys(texts).filter((k) => texts[k]?.trim()).length;
+  const put = (k: string, v: string) => { if ((texts[k] ?? "") !== v) onChange({ ...texts, [k]: v }); };
+  return (
+    <details className="sw-across-words" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>{t("swAcWords")}{own ? ` (${own})` : ""}</summary>
+      <p className="hint">{t("swAcWordsHint", { lang })}</p>
+      {own > 0 && <button className="btn outline sm" onClick={() => onChange({})}>{t("swAcWordsReset")}</button>}
+      {base && <div className="sw-across-words-grid" key={JSON.stringify(texts)}>
+        {Object.entries(base).map(([k, d]) => (
+          <label key={k} className="sw-across-word" data-key={k}>
+            <span className="mono">{k}</span>
+            {d.length > 70
+              ? <textarea rows={2} defaultValue={texts[k] ?? ""} placeholder={d} aria-label={k} onBlur={(e) => put(k, e.target.value)} />
+              : <input defaultValue={texts[k] ?? ""} placeholder={d} aria-label={k} onBlur={(e) => put(k, e.target.value)} />}
+          </label>
+        ))}
+      </div>}
+    </details>
+  );
+}
+
 
 function niceTicks(lo: number, hi: number, k: number): number[] {
   const step0 = (hi - lo) / k, mag = 10 ** Math.floor(Math.log10(step0 || 1));

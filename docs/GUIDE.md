@@ -612,7 +612,12 @@ was chosen for, in the legend) of its goal in each scenario, every run a dot; th
 case of that value's own best set, so the gap to it is what you pay for flying a set chosen for another value
 (a red outline and ✗ where the set breaks a condition there). The second: one chart per condition, the same
 violins of the condition's own value against its limit (the dashed red line) - the runs past it in red with
-their count (*2/6*), and ▲ over the condition that limits the set at that value. The report of the example is
+their count (*2/6*), and ▲ over the condition that limits the set at that value. Then *each chosen set, run by
+run*: a parallel plot per set - every run at every value through the column, the scenarios, the conditions (the
+limit marked, past it shaded) and the goal, on the same axes for every set; *Colour by* picks the colour (the goal,
+the set's *rank at that value*, or any output or scenario). *The report's words* (below) puts your own words over
+any heading or note of the report; with the rest of these settings they are kept in the study and its template,
+so the next table gets the same report. The report of the example is
 in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
 (`examples/sweeps/payload_transfer_README.md`).
 

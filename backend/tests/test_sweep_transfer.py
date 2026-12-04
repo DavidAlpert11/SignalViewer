@@ -79,6 +79,26 @@ def test_each_run_of_a_chosen_set_at_each_value(r):
     assert r["perValue"][0]["bestRuns"]["goal"] == one["at"][0]["runs"]["goal"]  # its own value: it is the best
 
 
+def test_the_parallel_plot_runs_and_its_colour(r):
+    axes, sets = sweep_transfer.parallel_runs(r)
+    assert axes == ["payload_kg", "wind_mps", "gusts", "tracking_error_deg", "overshoot_pct", "motor_temp_c", "energy_wh"]
+    assert len(sets) == 4 and all(len(rows) == 18 for _, rows in sets)            # 3 payloads x 6 scenarios each
+    assert all(row["#colour"] == row["energy_wh"] for _, rows in sets for row in rows)   # by default: the goal
+    _, by_rank = sweep_transfer.parallel_runs(r, "#rank")
+    one = by_rank[0][1]                            # chosen for 1 kg: rank 1 there, no rank where it fails
+    assert {row["#colour"] for row in one if row["payload_kg"] == 1} == {1} and all(row["#colour"] is None for row in one if row["payload_kg"] != 1)
+    pytest.importorskip("matplotlib")
+    assert sweep_transfer.fig_parallel(r, sweep_transfer.S["en"], "overshoot_pct")[:4] == b"\x89PNG"
+
+
+def test_the_words_are_the_study_s_own(r):
+    opts = {"texts": {"he": {"summary": "תמצית", "holding": ""}, "en": {"summary": "In short"}}, "colour": "#rank"}
+    he = sweep_transfer.markdown(r, "he", figures=False, opts=opts)
+    assert "## תמצית" in he and "עומדים בכל התנאים" in he               # an empty word keeps the default
+    assert "## In short" in sweep_transfer.markdown(r, "en", figures=False, opts=opts)
+    assert "## Summary" in sweep_transfer.markdown(r, "en", figures=False)
+
+
 def test_top_and_anchors():
     r = transfer(sweep.read_any(TABLE), _q(), "payload_kg", anchors=[2], top=3, robust=False)
     assert [(c["anchor"], c["place"]) for c in r["chosen"]] == [(2, 1), (2, 2), (2, 3)]
@@ -116,7 +136,7 @@ def test_the_report_in_every_format(r, tmp_path):
     assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
     pytest.importorskip("matplotlib")
     page = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
-    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 5
+    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 6
     pytest.importorskip("docx")
     for fmt in ("pdf", "docx"):
         assert os.path.getsize(sweep_transfer.write(r, fmt, str(tmp_path / "a"))) > 20000
@@ -133,6 +153,11 @@ def test_the_api_answers_and_saves():
     assert a.status_code == 200 and len(a.json()["chosen"]) == 4
     bad = client.post("/api/sweep/across", json={"id": tid, "question": q, "across": {"column": "energy_wh"}})
     assert bad.status_code == 400 and "output" in bad.json()["detail"]
+
+
+def test_the_api_gives_the_words():
+    he = client.get("/api/sweep/across/texts", params={"lang": "he"}).json()
+    assert he["holding"] == "עומדים בכל התנאים" and "{c}" in he["title"]
 
 
 def test_the_api_writes_the_report(tmp_path):
@@ -158,4 +183,8 @@ def test_the_command_line(tmp_path, capsys):
     out = tmp_path / "x.csv"
     assert main(["sweep-across", TABLE, "--question", STUDY, "--column", "payload_kg", "--anchors", "1,3", "--top", "2", "--out", str(out)]) == 0
     assert out.exists()
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({"texts": {"en": {"summary": "In short"}}}), encoding="utf-8")
+    assert main(["sweep-across", TABLE, "--question", STUDY, "--config", str(cfg), "--colour", "#rank", "--only", "summary"]) == 0
+    assert "## In short" in capsys.readouterr().out
     assert main(["sweep-across", TABLE, "--question", STUDY, "--column", "energy_wh"]) == 2

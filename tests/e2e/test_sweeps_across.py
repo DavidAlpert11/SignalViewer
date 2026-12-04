@@ -1,4 +1,4 @@
-"""TR1: Sweeps' Results ▸ Across a column - the tuning chosen for one payload, run at the others (the example
+"""TR1 - TR3: Sweeps' Results ▸ Across a column - the tuning chosen for one payload, run at the others (the example
 *a sweep: one tuning at every payload*): the summary per choice, the loss table with the condition that fails, the
 margins with the limiting one, the settings kept in the study, and its report saved."""
 import os
@@ -36,6 +36,10 @@ def test_the_example_opens_on_across_a_column(pg):
     over = v.locator("figure[data-violins='overshoot_pct <= 12']")
     assert over.locator("circle.sw-across-run.past").count() == 10       # 6 of 6 (chosen for 2) + 4 of 6 (for 3) at 1 kg
     assert any("6/6" in x for x in over.locator(".sw-across-vlabel").all_text_contents())
+    # TR3: each chosen set run by run as a parallel plot - 4 plots, 18 runs each (3 payloads x 6 scenarios)
+    assert v.locator("figure[data-parallel]").count() == 4
+    assert v.locator("figure[data-parallel] path.sw-across-pline").count() == 72
+    assert v.locator(".sw-across-parallel").get_attribute("data-colour") == "energy_wh"   # the goal by default
 
 
 def test_settings_follow_and_are_kept(pg):
@@ -55,6 +59,15 @@ def test_settings_follow_and_are_kept(pg):
 
 def test_the_report_is_saved(pg):
     _open(pg)
+    v = pg.locator("[data-testid=across]")
+    v.locator("select[aria-label='Colour by']").select_option("#rank")       # the parallel plot by the set's rank there
+    pg.wait_for_function("window.__svSweeps.doc().question.across.colour === '#rank'")
+    assert v.locator("figure[data-parallel='1'] path.sw-across-pline.none").count() == 12   # no rank where it fails (2 kg, 3 kg)
+    v.locator(".sw-across-words summary").click()                         # the report's own words, kept in the study
+    field = v.locator(".sw-across-word[data-key='summary'] input")
+    field.fill("In short")
+    pg.evaluate("document.activeElement.blur()")
+    pg.wait_for_function("window.__svSweeps.doc().question.across.texts?.en?.summary === 'In short'")
     pg.locator("[data-testid=across] .sw-across-save").click()
     save_as(pg, "across.md")
     path = os.path.join(pg.env["out"], "across.md")
@@ -63,4 +76,5 @@ def test_the_report_is_saved(pg):
             break
         pg.wait_for_timeout(100)
     text = open(path, encoding="utf-8").read()
-    assert "## Summary" in text and "Robust (every value)" in text and "data:image/png;base64," in text
+    assert "## In short" in text and "Robust (every value)" in text and "data:image/png;base64," in text
+    assert "Each chosen set, run by run" in text and "the set's rank at that value" in text

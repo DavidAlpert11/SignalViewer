@@ -96,8 +96,12 @@ export interface AcrossSpec {
   robust?: boolean;
   /** the report's parts (missing: all): summary, violins, constraints (TR2), goal, matrix, margins, sets, values */
   include?: Partial<Record<AcrossPart, boolean>>;
+  /** TR3: what colours the parallel plot: "#rank" (the set's rank at that value) or a column (missing: the goal) */
+  colour?: string;
+  /** TR3: the report's own words by language ({he: {summary: "..."}}; missing or empty: the default words) */
+  texts?: Record<string, Record<string, string>>;
 }
-export const ACROSS_PARTS = ["summary", "violins", "constraints", "goal", "matrix", "margins", "sets", "values"] as const;
+export const ACROSS_PARTS = ["summary", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values"] as const;
 export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }

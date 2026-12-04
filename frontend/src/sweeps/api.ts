@@ -9,7 +9,9 @@ export interface AcrossCell {
   /** the limiting condition's index (the smallest margin) */
   binding?: number | null;
   /** TR2: its runs there one by one (one per scenario): the goal and each condition's column as they came out */
-  runs?: { scenario: string[]; goal: (number | null)[]; conditions: (number | null)[][] };
+  runs?: { scenario: string[]; goal: (number | null)[]; conditions: (number | null)[][];
+    /** TR3: each scenario column and output, run by run (the parallel plot) */
+    values?: Record<string, (string | number | null)[]> };
 }
 export interface AcrossChosen {
   /** the value it was chosen for, or "*" - the robust choice */
@@ -17,7 +19,7 @@ export interface AcrossChosen {
   holdsIn: number; ranIn: number; worstGoal: number | null; maxLoss: number | null;
 }
 export interface AcrossAnswer {
-  column: string; values: (string | number)[]; params: string[]; goal: { column: string; direction: "min" | "max" };
+  column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
   perValue: { value: string | number; sets: number; holding: number; best: number | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
   chosen: AcrossChosen[]; top: number;
@@ -179,6 +181,8 @@ export const sweepApi = {
   /** TR1: the study across a column's values (svcore/sweep/transfer.py); with `save`, its report written instead */
   across: (id: string, question: WireQuestion, across: AcrossSpec) =>
     call<AcrossAnswer>("/api/sweep/across", { id, question, across }),
+  /** TR3: the report's own words in a language (what a study may put its own words over) */
+  acrossTexts: (lang: string) => call<Record<string, string>>(`/api/sweep/across/texts?lang=${encodeURIComponent(lang)}`),
   acrossReport: (id: string, question: WireQuestion, across: AcrossSpec, save: { format: string; path: string; lang: string; title?: string }) =>
     call<{ path: string; size: number }>("/api/sweep/across", { id, question, across, ...save }),
   saveText: (path: string, text: string) => call<{ path: string }>("/api/sweep/save-text", { path, text }),

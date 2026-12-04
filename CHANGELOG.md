@@ -19,6 +19,10 @@ PDF, Word, the report document, the command line).
   **Scenario by scenario**: at each value, a violin per chosen set (coloured by the value it was chosen for) of its
   goal in every scenario against the worst case of that value's own best - the price of a value other than planned -
   and one such chart per condition against its limit, with the runs past it and the limiting condition marked.
+  **Each chosen set, run by run**: a parallel plot per set (every run at every value through the scenarios, the
+  conditions with their limits and the goal), coloured as you choose - the goal, the set's rank at that value or any
+  column. **The report's words are yours**: any heading or note can be rewritten (kept in the study and its template,
+  so the next table's report is the same; `--config` from the command line); *Hold* is now *Hold every condition*.
   The example's report is in the repository (`examples/sweeps/payload_transfer_report.html`, how it is made beside it).
   The values to choose for, the best *k* per value (a flat optimum) and what the report shows are yours to set, and
   are kept with the study. **An automatic report**: *Save the report…* writes it as a page, PDF, Word, Markdown or its

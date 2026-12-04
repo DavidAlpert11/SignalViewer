@@ -194,7 +194,8 @@ signals named differently. A worked example: [Simulation against flight](sim-vs-
 ```bash
 signalviewer-cli sweep-across results.csv --question study.svsweep --out across.html      # the study's own settings
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --anchors 3 --top 3 --out across.pdf
-signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, violins, constraints, goal, matrix, margins, sets, values)
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, violins, constraints, parallel, goal, matrix, margins, sets, values)
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --colour '#rank' --config words.json --out across.html
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --json                  # every number
 ```
 
@@ -203,7 +204,9 @@ question's goal and conditions), then that set is looked up at every other value
 condition limits it, how much worse it is than that value's own best - and the robust choice, a set that holds
 at every value. `--out` writes a page (`.html`), PDF, Word, Markdown, the numbers as CSV or JSON; `--config`
 reads the settings from a JSON file (`{"column": "payload_kg", "anchors": [3], "top": 2, "include": {"margins":
-false}}`). A study saved by the app brings its *Across a column* settings. Exit code 0 when a set holds at every
+false}, "colour": "#rank", "texts": {"he": {"summary": "תמצית"}}}` - `colour` for the parallel plot, `texts` your
+own words by language, the keys of *The report's words* in the app). A study saved by the app brings its *Across a
+column* settings, its colour and its words. Exit code 0 when a set holds at every
 value, 1 when none does, 2 when the table or the question cannot be read. On the bundled example
 (`examples/sweeps/payload_transfer.csv`): the 1 kg tuning fails at 2 and 3 kg (tracking error), the 3 kg tuning
 fails at 1 kg (overshoot), and kp = 1.2, kd = 0.15, filter_hz = 40 holds at every payload for at most 3.3 % more

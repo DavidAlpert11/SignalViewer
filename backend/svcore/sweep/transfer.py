@@ -28,6 +28,7 @@ import pandas as pd
 from svcore.sweep.evaluate import QuestionError, _condition, _py, answer, prepare
 
 ROBUST = "*"            # the anchor "every value": the best worst case of the sets that hold in all of them
+MAX_OUTPUTS = 40        # the outputs carried run by run (a colour for the parallel plot): enough for a wide table
 
 
 def column_values(table: pd.DataFrame, column: str, q: Dict) -> List[Any]:
@@ -131,9 +132,15 @@ class _Value:
         sc = []
         for r in rows:
             sc.append(", ".join(f"{h} = {_py(self.p.df[h].iloc[r])}" for h in self.p.holds))
+        values: Dict[str, List[Any]] = {}
+        for h in self.p.holds:                               # TR3: the scenarios and the outputs, for the parallel plot
+            values[h] = [_py(self.p.df[h].iloc[r]) for r in rows]
+        for c in self.p.outputs[:MAX_OUTPUTS]:
+            values[c] = self._per_run(c, i, rows)
         return {"scenario": sc,
                 "goal": self._per_run(self.goal_col, i, rows) if self.goal_col else [],
-                "conditions": [self._per_run(c, i, rows) for c in self.cond_cols]}
+                "conditions": [self._per_run(c, i, rows) for c in self.cond_cols],
+                "values": values}
 
 
 def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequence[Any]] = None,
@@ -214,7 +221,8 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
         for place, i in enumerate(A.ranked[:top], 1):
             chosen.append(entry(A.value, A.keys[i], place, A, i))
     return {
-        "column": column, "values": vals, "params": params,
+        "column": column, "values": vals, "params": params, "scenarios": list(per[0].p.holds),
+        "outputs": list(per[0].p.outputs[:MAX_OUTPUTS]),
         "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
         "conditions": [{"label": lab, "column": col, "op": op, "limit": lim}
                        for lab, col, op, lim in zip(labels, columns, ops, per[0].limits)],
