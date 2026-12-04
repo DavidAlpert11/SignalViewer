@@ -204,6 +204,6 @@ def test_the_offer_goes_by_itself_and_with_a_page(pg):
     box, plot = toast.bounding_box(), pg.locator(".plot").first.bounding_box()
     axis_top = plot["y"] + plot["height"] - 34                         # the time axis' labels: the plot's last ~34 px
     assert box["y"] + box["height"] <= axis_top, (box, plot)
-    pg.click("nav.rail button[aria-label='Report']")
+    pg.click("nav.areas button[data-area=report]")
     pg.wait_for_function("!window.__sv.state().toasts.some((x) => x.plots)")
     assert pg.locator(".toast", has_text="much larger").count() == 0

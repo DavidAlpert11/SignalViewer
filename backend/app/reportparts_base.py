@@ -77,6 +77,8 @@ S: Dict[str, Dict[str, Any]] = {
         "ov_states": "State signals (distinct values): {list}.", "ov_hl": "{f}: {n} signals with data-quality problems ({kinds})",
         "sweep_none": "Nothing open in Sweeps - open a table of runs (or a study) there, then Sweeps' Report… puts its answer here.",
         "sweep_gone": "The Sweeps answer could not be made now: {e}",
+        "sweep_no_across": "Across a column is not set: Sweeps ▸ Results ▸ Across a column, choose the column.",
+        "sweep_across_key": "[[sweep across {k}]]: no such part - {known}.",
         "sweep_no_sets": "No parameter set to show.",
         "none_msg": "No byte stream with repeating messages in the open files (a signal of whole numbers 0..255 byte by byte, or columns byte_0..byte_N one message per row).",
         "msg_intro": "**{name}**{file} - **{n} messages** in {d} s ({bytes} bytes); header **{h}**; {cs}.",
@@ -195,6 +197,8 @@ S: Dict[str, Dict[str, Any]] = {
         "ov_states": "סיגנלי מצב (מספר ערכים): {list}.", "ov_hl": "{f}: {n} סיגנלים עם בעיות איכות נתונים ({kinds})",
         "sweep_none": "אין דבר פתוח במעטפות ריצה - פתחו שם טבלת ריצות (או מחקר), ואז דוח… של מעטפות ריצה מכניס לכאן את התשובה שלה.",
         "sweep_gone": "לא ניתן היה להכין עכשיו את התשובה של מעטפות הריצה: {e}",
+        "sweep_no_across": "לאורך עמודה לא הוגדר: מעטפות ריצה ▸ תוצאות ▸ לאורך עמודה, ובוחרים עמודה.",
+        "sweep_across_key": "[[sweep across {k}]]: אין חלק כזה - {known}.",
         "sweep_no_sets": "אין סט פרמטרים להציג.",
         "none_msg": "אין בקבצים הפתוחים זרם בתים עם הודעות חוזרות (סיגנל של מספרים שלמים 0..255 בית אחר בית, או עמודות byte_0..byte_N הודעה בשורה).",
         "msg_intro": "**{name}**{file} - **{n} הודעות** ב-{d} ש' ({bytes} בתים); כותרת **{h}**; {cs}.",
@@ -254,7 +258,7 @@ S: Dict[str, Dict[str, Any]] = {
 }
 KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "table", "moments": "top N", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "overview": "top N, plots N, table",
-         "messages": "header AA55, length N, type N, checksum NAME, table", "sweep": "top N, table"}
+         "messages": "header AA55, length N, type N, checksum NAME, table", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]"}
 
 
 class PartError(Exception):

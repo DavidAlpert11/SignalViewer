@@ -10,6 +10,8 @@ best - scenario by scenario, as violins coloured by the value the set was chosen
 fits every value - as charts, and as an **automatic, configurable report** (page,
 PDF, Word, the report document, the command line).
 
+- **The Report is beside the areas**: *Recordings · Sweeps · Report* at the top - one report document for all of them
+  (it left the Recordings rail; the same button goes back to where you were; Ctrl+K as before).
 - **Sweeps: Across a column - a set chosen for one value, at the others.** Choose the parameters for one payload (a
   mission, a scenario - any scenario or parameter column) and see how the same set behaves at its other values:
   *Results ▸ Across a column* chooses the best set that holds for each value on that value's runs alone, then runs it
@@ -25,6 +27,10 @@ PDF, Word, the report document, the command line).
   so the next table's report is the same; `--config` from the command line); *Hold* is now *Hold every condition*.
   In the saved page (HTML) that plot is **live**: choose the colour (any column or the rank), show or hide sets, and
   drag along an axis to keep only the runs in that range on every plot at once (the picture stays for printing).
+  The parallel plot has **the parameters as its first axes**, and the page can show **every set in one plot** (the
+  chosen ones bold): keep a weight, a scenario or a condition's good side and see which parameter values are left.
+  **Put in the report** puts it into the report document as **your own text** - headings and notes to edit there,
+  each chart and table a live `[[sweep across …]]` made again from the table open in Sweeps.
   The example's report is in the repository (`examples/sweeps/payload_transfer_report.html`, how it is made beside it).
   The values to choose for, the best *k* per value (a flat optimum) and what the report shows are yours to set, and
   are kept with the study. **An automatic report**: *Save the report…* writes it as a page, PDF, Word, Markdown or its

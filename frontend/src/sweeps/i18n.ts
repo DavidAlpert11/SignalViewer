@@ -844,7 +844,7 @@ export const swEn = {
   swAcPart_values: "each value alone",
   swAcSave: "Save the report…",
   swAcToReport: "Put in the report",
-  swAcToReportHint: "Recordings ▸ Report: [[sweep]] then carries this study too, beside the rest of the answer (page, PDF, Word, Confluence)",
+  swAcToReportHint: "Into the Report as your own text: its headings and notes are words you edit there, each chart and table a live [[sweep across …]] made again from the table open here (page, PDF, Word, Confluence)",
   swAcNoGoal: "Choose what to optimize in the Goal step first - a set is chosen for each value by its goal.",
   swAcPick: "Choose a column to study value by value (a scenario or a parameter column).",
   swAcWorking: "Working it out…",

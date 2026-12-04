@@ -842,7 +842,7 @@ export const swHe: typeof swEn = {
   swAcPart_values: "כל ערך לבד",
   swAcSave: "שמירת הדוח…",
   swAcToReport: "הכנסה לדוח",
-  swAcToReportHint: "הקלטות ▸ דוח: ‏[[sweep]] כולל אז גם את הניתוח הזה, לצד שאר התשובה (דף, PDF,‏ Word,‏ Confluence)",
+  swAcToReportHint: "לתוך הדוח כטקסט שלכם: הכותרות וההסברים הם מילים שעורכים שם, וכל גרף וטבלה הם ‏[[sweep across …]] חי שנבנה מחדש מהטבלה הפתוחה כאן (דף, PDF,‏ Word,‏ Confluence)",
   swAcNoGoal: "בחרו קודם מה לייעל בשלב המטרה - סט נבחר לכל ערך לפי המטרה.",
   swAcPick: "בחרו עמודה לבחינה ערך אחר ערך (עמודת תרחיש או פרמטר).",
   swAcWorking: "מחשב…",

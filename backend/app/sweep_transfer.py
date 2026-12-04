@@ -87,6 +87,8 @@ S: Dict[str, Dict[str, str]] = {
                         "{goal}. Colour: {colour}. Every plot has the same axes and the same colours, so they compare.",
         "rank": "the set's rank at that value (1: the best there)", "notRanked": "fails there (no rank)",
         "colourBy": "Colour by", "rankShort": "rank at that value", "reset": "Clear the filters",
+        "modeChosen": "the chosen sets, a plot each", "modeEvery": "every set in one plot (the chosen ones bold)",
+        "setsKept": "{n} of {all} parameter sets have a run kept", "show": "Show",
         "shown": "{n} of {all} runs shown", "sets_shown": "Sets",
         "filterHint": "Drag along an axis to keep only the runs in that range (on every plot at once); a click on the "
                       "axis clears it. Hover a line for its run.",
@@ -141,6 +143,8 @@ S: Dict[str, Dict[str, str]] = {
                         "אותם צירים ואותם צבעים, כך שאפשר להשוות ביניהם.",
         "rank": "הדירוג של הסט באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
         "colourBy": "צבע לפי", "rankShort": "דירוג באותו ערך", "reset": "ניקוי הסינונים",
+        "modeChosen": "הסטים שנבחרו, גרף לכל אחד", "modeEvery": "כל הסטים בגרף אחד (שנבחרו - מודגשים)",
+        "setsKept": "ל-{n} מתוך {all} סטי פרמטרים נשארה ריצה", "show": "הצגה",
         "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "סטים",
         "filterHint": "גוררים לאורך ציר כדי להשאיר רק את הריצות בטווח הזה (בכל הגרפים יחד); לחיצה על הציר מבטלת. "
                       "מעבר עם העכבר על קו מראה את הריצה.",
@@ -464,9 +468,10 @@ def fig_constraints(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
 
 
 def _axes(r: Dict) -> List[str]:
-    """The parallel plot's axes: the column studied, the scenarios, the conditions' columns, the goal."""
+    """The parallel plot's axes: the parameters (TR6: robustness is about them), the column studied, the scenarios, the
+    conditions' columns, the goal."""
     out: List[str] = []
-    for c in [r["column"], *r.get("scenarios", []), *[x["column"] for x in r["conditions"]], r["goal"]["column"]]:
+    for c in [*r["params"], r["column"], *r.get("scenarios", []), *[x["column"] for x in r["conditions"]], r["goal"]["column"]]:
         if c and c not in out:
             out.append(c)
     return out
@@ -492,7 +497,9 @@ def parallel_runs(r: Dict, colour: Optional[str] = None) -> Tuple[List[str], Lis
             for k in range(len(ru["scenario"])):
                 row: Dict[str, Any] = {}
                 for ax in axes:
-                    if ax == r["column"]:
+                    if ax in c["params"]:
+                        row[ax] = c["params"][ax]
+                    elif ax == r["column"]:
                         row[ax] = a["value"]
                     elif ax == r["goal"]["column"]:
                         row[ax] = ru["goal"][k]
@@ -634,10 +641,28 @@ def parallel_data(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> O
         return None
     every: List[Dict[str, Any]] = [v for s_ in out for v in s_["runs"]]
     numeric = [col for col in [*axes, *r.get("outputs", [])] if any(isinstance(v.get(col), (int, float)) and not isinstance(v.get(col), bool) for v in every)]
-    return {"axes": axes, "column": r["column"], "values": [str(v) for v in r["values"]],
+    every_d = None
+    ev = r.get("every")
+    if ev and ev.get("runs"):
+        chosen = {_key_of(c["params"]) for c, _ in sets if id(c) in names}
+        rows_e = []
+        for v in ev["runs"]:
+            row = dict(v)
+            row["#chosen"] = _key_of({p_: v.get(p_) for p_ in r["params"]}) in chosen
+            row["#label"] = f"{_params({p_: v.get(p_) for p_ in r['params']})} · {r['column']} = {_fmt(v.get(r['column']))}"
+            rows_e.append(row)
+        every_d = {"runs": rows_e}
+        numeric = list(dict.fromkeys([*numeric, *[c_ for c_ in ev.get("columns", []) if any(
+            isinstance(x.get(c_), (int, float)) and not isinstance(x.get(c_), bool) for x in ev["runs"][:200])]]))
+    return {"axes": axes, "params": r["params"], "every": every_d, "column": r["column"], "values": [str(v) for v in r["values"]],
             "limits": {x["column"]: {"limit": x["limit"], "op": x.get("op")} for x in r["conditions"] if x.get("limit") is not None},
             "colours": ["#rank", *dict.fromkeys(numeric)], "colour": colour or r["goal"]["column"], "sets": out,
-            "words": {k: T[k] for k in ("colourBy", "rankShort", "reset", "shown", "sets_shown", "filterHint", "limit")}}
+            "words": {k: T[k] for k in ("colourBy", "rankShort", "reset", "shown", "sets_shown", "filterHint", "limit",
+                                        "modeChosen", "modeEvery", "setsKept", "show")}}
+
+
+def _key_of(p: Dict[str, Any]) -> str:
+    return json.dumps([_fmt(v) for v in p.values()])
 
 
 _WIDGET = r"""<div class="svx-par" id="svx-par"><style>
@@ -649,21 +674,23 @@ _WIDGET = r"""<div class="svx-par" id="svx-par"><style>
 .svx-par .ln.none{stroke:#9a9a9a;stroke-dasharray:4 3}.svx-par .br{fill:#257de0;opacity:.15;stroke:#257de0}.svx-par .hit{fill:transparent;cursor:ns-resize}
 .svx-par .lim{stroke:#c62828;stroke-width:2.5}.svx-par .past{fill:#c62828;opacity:.1}.svx-par .ramp{width:110px;height:9px;display:inline-block;border-radius:2px}
 @media print{.svx-par{display:none}.svx-par+p img,.svx-par~.svx-png{display:block!important}}
-</style><div class="bar"><label>__COLOURBY__ <select class="cb"></select></label><span class="lg"></span>
+</style><div class="bar"><label class="md">__SHOW__ <select class="mode"></select></label><label>__COLOURBY__ <select class="cb"></select></label><span class="lg"></span>
 <span class="sets"></span><button type="button" class="rs">__RESET__</button><b class="cnt"></b></div><div class="hint">__HINT__</div><div class="plots"></div>
 <script type="application/json" class="data">__DATA__</script><script>(function(){
 var root=document.getElementById('svx-par'),D=JSON.parse(root.querySelector('.data').textContent),W=D.words;
 var png=root.nextElementSibling;if(png&&png.querySelector&&png.querySelector('img')){png.classList.add('svx-png');png.style.display='none';}
 var VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
 function ramp(t){if(!isFinite(t))return'#999';t=Math.max(0,Math.min(1,t))*(VIR.length-1);var i=Math.min(VIR.length-2,Math.floor(t)),f=t-i,c=VIR[i].map(function(a,k){return Math.round(a+(VIR[i+1][k]-a)*f)});return'rgb('+c+')';}
-var every=[];D.sets.forEach(function(s){s.runs.forEach(function(r){every.push(r)})});
+var every=[];D.sets.forEach(function(s){s.runs.forEach(function(r){every.push(r)})});if(D.every)D.every.runs.forEach(function(r){every.push(r)});
+var mode='chosen',md=root.querySelector('.mode');if(D.every){[['chosen',W.modeChosen],['every',W.modeEvery]].forEach(function(m){var o=document.createElement('option');o.value=m[0];o.textContent=m[1];md.appendChild(o)});md.onchange=function(){mode=md.value;setsEl.style.display=mode==='every'?'none':'';draw()};}else root.querySelector('.md').style.display='none';
+function pk(r){return JSON.stringify(D.params.map(function(p){return r[p]}))}
 var sc={};D.axes.forEach(function(ax){var vs=every.map(function(r){return r[ax]}).filter(function(v){return v!==null&&v!==undefined});
  if(vs.length&&vs.every(function(v){return typeof v==='number'})){var L=D.limits[ax];if(L)vs.push(L.limit);var lo=Math.min.apply(0,vs),hi=Math.max.apply(0,vs);sc[ax]={num:1,lo:lo,hi:hi>lo?hi:lo+1};}
  else{var cats=ax===D.column?D.values:[];vs.forEach(function(v){if(cats.indexOf(String(v))<0)cats.push(String(v))});sc[ax]={num:0,cats:cats};}});
 function pos(ax,v){if(v===null||v===undefined)return null;var s=sc[ax];if(s.num)return typeof v==='number'?(v-s.lo)/(s.hi-s.lo):null;var i=s.cats.indexOf(String(v));return i<0?null:i/Math.max(1,s.cats.length-1);}
 function fmt(v){if(typeof v!=='number')return String(v);var a=Math.abs(v);return a&&(a>=1e6||a<1e-3)?v.toPrecision(3):String(+v.toPrecision(4));}
-var W0=760,H0=200,PL=34,PR=56,PT=30,PB=10,n=D.axes.length,flt={},on=D.sets.map(function(){return true}),colour=D.colour;
-function X(i){return PL+(n===1?.5:i/(n-1))*(W0-PL-PR)}function Y(u){return PT+(1-u)*(H0-PT-PB)}
+var W0=760,H0=210,PL=34,PR=56,PT=40,PB=10,n=D.axes.length,flt={},on=D.sets.map(function(){return true}),colour=D.colour;
+var HC=H0;function X(i){return PL+(n===1?.5:i/(n-1))*(W0-PL-PR)}function Y(u){return PT+(1-u)*(HC-PT-PB)}
 var cb=root.querySelector('.cb');D.colours.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c==='#rank'?W.rankShort:c;cb.appendChild(o)});cb.value=colour;
 cb.onchange=function(){colour=cb.value;draw()};
 var setsEl=root.querySelector('.sets');setsEl.textContent=W.sets_shown+': ';D.sets.forEach(function(s,k){var l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=true;
@@ -671,34 +698,36 @@ var setsEl=root.querySelector('.sets');setsEl.textContent=W.sets_shown+': ';D.se
 root.querySelector('.rs').onclick=function(){flt={};draw()};
 function keep(r){for(var ax in flt){var u=pos(ax,r[ax]);if(u===null||u<flt[ax][0]||u>flt[ax][1])return false}return true}
 var NS='http://www.w3.org/2000/svg';function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function figs(){return mode==='every'?[{name:W.modeEvery,params:'',colour:'#888',runs:D.every.runs,all:1}]:D.sets.filter(function(s,k){return on[k]})}
 function draw(){var plots=root.querySelector('.plots');plots.innerHTML='';
- var cv=[];D.sets.forEach(function(s,k){if(on[k])s.runs.forEach(function(r){var v=r[colour];if(typeof v==='number'&&keep(r))cv.push(v)})});
+ var cv=[];figs().forEach(function(s){s.runs.forEach(function(r){var v=r[colour];if(typeof v==='number'&&keep(r))cv.push(v)})});
  var lo=cv.length?Math.min.apply(0,cv):0,hi=cv.length?Math.max.apply(0,cv):1,rank=colour==='#rank';
  function tc(v){var u=hi>lo?(v-lo)/(hi-lo):.5;return rank?1-u:u}
  var g=rank?'linear-gradient(90deg,'+VIR.slice().reverse().map(function(c){return'rgb('+c+')'})+')':'linear-gradient(90deg,'+VIR.map(function(c){return'rgb('+c+')'})+')';
  root.querySelector('.lg').innerHTML=(rank?W.rankShort:colour)+': '+fmt(lo)+' <i class="ramp" style="background:'+g+'"></i> '+fmt(hi)+' &nbsp; <span style="color:#c62828">▬</span> '+W.limit;
- var shown=0,all=0;
- D.sets.forEach(function(s,k){if(!on[k])return;var f=document.createElement('figure'),c=document.createElement('figcaption');
-  c.innerHTML='<i style="background:'+s.colour+'"></i><b></b> <span></span>';c.querySelector('b').textContent=s.name;c.querySelector('span').textContent='('+s.params+')';f.appendChild(c);
-  var svg=el('svg',{viewBox:'0 0 '+W0+' '+H0,role:'img'},f);
+ var shown=0,all=0,keys={},kept={};
+ figs().forEach(function(s){var f=document.createElement('figure'),c=document.createElement('figcaption');
+  c.innerHTML='<i style="background:'+s.colour+'"></i><b></b> <span></span>';c.querySelector('b').textContent=s.name;c.querySelector('span').textContent=s.params?'('+s.params+')':'';f.appendChild(c);
+  HC=s.all?H0+60:H0;var svg=el('svg',{viewBox:'0 0 '+W0+' '+HC,role:'img'},f);
   D.axes.forEach(function(ax,i){var x=X(i);el('line',{class:'ax',x1:x,x2:x,y1:Y(0),y2:Y(1)},svg);
-   var t=el('text',{class:'nm',x:x,y:12,'text-anchor':i===0?'start':i===n-1?'end':'middle'},svg);t.textContent=ax;
+   var t=el('text',{class:'nm',x:x,y:n>7&&i%2?26:12,'text-anchor':i===0?'start':i===n-1?'end':'middle'},svg);t.textContent=ax;
    var s_=sc[ax],ends=s_.num?[fmt(s_.lo),fmt(s_.hi)]:s_.cats;ends.forEach(function(e,j){var tt=el('text',{class:'tk',x:x+4,y:Y(ends.length===1?.5:j/(ends.length-1))+3},svg);tt.textContent=e});
    var L=D.limits[ax];if(L){var y=pos(ax,L.limit),up=L.op==='<='||L.op==='<';el('rect',{class:'past',x:x-5,width:10,y:up?Y(1):Y(y),height:Math.max(0,up?Y(y)-Y(1):Y(0)-Y(y))},svg);el('line',{class:'lim',x1:x-8,x2:x+8,y1:Y(y),y2:Y(y)},svg);}
   });
-  var rows=s.runs.slice().sort(function(a,b){var ka=keep(a),kb=keep(b);if(ka!==kb)return ka?1:-1;var va=a[colour],vb=b[colour];if(typeof va!=='number')return-1;if(typeof vb!=='number')return 1;return tc(va)-tc(vb)});
-  rows.forEach(function(r){all++;var ok=keep(r);if(ok)shown++;var d='',q=0;D.axes.forEach(function(ax,i){var u=pos(ax,r[ax]);if(u===null)return;d+=(q++?'L':'M')+X(i)+' '+Y(u)});
-   var v=r[colour],has=typeof v==='number',p=el('path',{d:d,class:'ln'+(ok?'':' off')+(has?'':' none')},svg);if(has&&ok)p.style.stroke=ramp(tc(v));
+  var rows=s.runs.slice().sort(function(a,b){var ka=keep(a),kb=keep(b);if(ka!==kb)return ka?1:-1;if(!!a['#chosen']!==!!b['#chosen'])return a['#chosen']?1:-1;var va=a[colour],vb=b[colour];if(typeof va!=='number')return-1;if(typeof vb!=='number')return 1;return tc(va)-tc(vb)});
+  rows.forEach(function(r){all++;var ok=keep(r);if(ok)shown++;if(s.all){keys[pk(r)]=1;if(ok)kept[pk(r)]=1;}var d='',q=0;D.axes.forEach(function(ax,i){var u=pos(ax,r[ax]);if(u===null)return;d+=(q++?'L':'M')+X(i)+' '+Y(u)});
+   var v=r[colour],has=typeof v==='number',p=el('path',{d:d,class:'ln'+(ok?'':' off')+(has?'':' none')},svg);if(has&&ok)p.style.stroke=ramp(tc(v));if(r['#chosen']&&ok)p.style.strokeWidth='3';else if(s.all)p.style.strokeWidth='1';
    var ti=el('title',{},p);ti.textContent=r['#label']+(has?' · '+(rank?W.rankShort:colour)+' = '+fmt(v):'')});
   D.axes.forEach(function(ax,i){var x=X(i);if(flt[ax])el('rect',{class:'br',x:x-7,width:14,y:Y(flt[ax][1]),height:Y(flt[ax][0])-Y(flt[ax][1])},svg);
    var h=el('rect',{class:'hit',x:x-12,width:24,y:Y(1)-4,height:Y(0)-Y(1)+8},svg);
-   h.addEventListener('mousedown',function(e){e.preventDefault();var b=svg.getBoundingClientRect(),k_=W0/b.width;function u(ev){return Math.max(0,Math.min(1,1-((ev.clientY-b.top)*k_-PT)/(H0-PT-PB)))}
+   h.addEventListener('mousedown',function(e){e.preventDefault();var b=svg.getBoundingClientRect(),k_=W0/b.width;var hc=svg.viewBox.baseVal.height;function u(ev){return Math.max(0,Math.min(1,1-((ev.clientY-b.top)*k_-PT)/(hc-PT-PB)))}
     var a0=u(e),moved=false;function mv(ev){var a1=u(ev);if(Math.abs(a1-a0)>.01){moved=true;flt[ax]=[Math.min(a0,a1),Math.max(a0,a1)];draw()}}
     function upf(){window.removeEventListener('mousemove',mv);window.removeEventListener('mouseup',upf);if(!moved){delete flt[ax];draw()}}
     window.addEventListener('mousemove',mv);window.addEventListener('mouseup',upf)});
   });
   root.querySelector('.plots').appendChild(f)});
- root.querySelector('.cnt').textContent=W.shown.replace('{n}',shown).replace('{all}',all);}
+ var txt=W.shown.replace('{n}',shown).replace('{all}',all);if(mode==='every'){var a_=Object.keys(keys).length,k_=Object.keys(kept).length;txt+=' · '+W.setsKept.replace('{n}',k_).replace('{all}',a_);}
+ root.querySelector('.cnt').textContent=txt;}
 draw();})();</script></div>"""
 
 
@@ -716,7 +745,7 @@ def _interactive(page: str, r: Dict, T: Dict[str, str], colour: Optional[str]) -
         return page
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     w = (_WIDGET.replace("__COLOURBY__", _html.escape(T["colourBy"])).replace("__RESET__", _html.escape(T["reset"]))
-         .replace("__HINT__", _html.escape(T["filterHint"])).replace("__DATA__", blob))
+         .replace("__HINT__", _html.escape(T["filterHint"])).replace("__SHOW__", _html.escape(T["show"])).replace("__DATA__", blob))
     return page[:j] + w + page[j:]
 
 
@@ -750,22 +779,12 @@ def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
     return "; ".join(bits)
 
 
-def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, figures: bool = True,
-             level: int = 2, title: bool = True, opts: Optional[Dict] = None) -> str:
-    """The report as Markdown (figures as pictures in it). `level`: the headings' level (3 inside [[sweep]])."""
-    T = texts_of(lang, opts)
-    colour = (opts or {}).get("colour") or None
-    inc = {k: True for k in PARTS}
-    inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
-    h = "#" * level
+def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, figures: bool = True) -> str:
+    """One part of the report without its heading and note (TR5: `[[sweep across KEY]]` in the report document - the
+    words around it are the writer's own): the summary list, a figure, a table. "" when there is nothing to show."""
     col, goal = r["column"], r["goal"]["column"]
-    out: List[str] = []
-    if title:
-        out.append(f"{'#' * max(1, level - 1)} {T['title'].format(c=col)}")
-    out.append(T["intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=r["goal"]["direction"], goal=goal))
-    out.append(T["conds"].format(c=", ".join(f"`{x['label']}`" for x in r["conditions"])) if r["conditions"] else T["noConds"])
-    first = [c for c in r["chosen"] if c["place"] == 1]
-    if inc["summary"]:
+    if key == "summary":
+        first = [c for c in r["chosen"] if c["place"] == 1]
         lines = []
         for pv in r["perValue"]:
             if pv["best"] is None:
@@ -779,26 +798,15 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
             lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}")
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
             lines.append("- " + T["noRobust"].format(c=col))
-        out.append(f"{h} {T['summary']}\n\n" + "\n".join(lines))
-    if figures and inc["violins"]:
-        png = fig_violins(r, T)
-        if png:
-            out.append(f"{h} {T['violins']}\n\n{T['violinsNote'].format(c=col, goal=goal)}\n\n" + _pic(T["violins"], png))
-    if figures and inc["constraints"]:
-        png = fig_constraints(r, T)
-        if png:
-            out.append(f"{h} {T['constraints']}\n\n{T['constraintsNote'].format(c=col)}\n\n" + _pic(T["constraints"], png))
-    if figures and inc["parallel"]:
-        png = fig_parallel(r, T, colour)
-        if png:
-            note = T["parallelNote"].format(c=col, goal=goal, colour=colour_label(r, T, colour))
-            out.append(f"{h} {T['parallel']}\n\n{note}\n\n" + _pic(T["parallel"], png))
-    if figures and inc["goal"]:
-        out.append(f"{h} {T['goalFig']}\n\n{T['goalNote'].format(goal=goal)}\n\n" + _pic(T["goalFig"], fig_goal(r, T)))
-    if inc["matrix"]:
-        part = [f"{h} {T['matrix']}", T["matrixNote"]]
-        if figures:
-            part.append(_pic(T["matrix"], fig_matrix(r, T)))
+        return "\n".join(lines)
+    if key in ("violins", "constraints", "parallel", "goal", "margins"):
+        if not figures:
+            return ""
+        png = {"violins": lambda: fig_violins(r, T), "constraints": lambda: fig_constraints(r, T),
+               "parallel": lambda: fig_parallel(r, T, colour), "goal": lambda: fig_goal(r, T),
+               "margins": lambda: fig_margins(r, T)}[key]()
+        return _pic(T[SECTIONS[key][0]], png) if png else ""
+    if key == "matrix":
         head = [T["anchor"], *[T["at"].format(c=col, v=_fmt(v)) for v in r["values"]]]
         body = []
         for c in r["chosen"]:
@@ -812,24 +820,79 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
                 else:
                     cells.append(f"{_fmt(a.get('goal'))} ({_pct(a.get('lossPct'))})")
             body.append(cells)
-        part.append(_table(head, body))
-        out.append("\n\n".join(part))
-    if figures and inc["margins"]:
-        png = fig_margins(r, T)
-        if png:
-            out.append(f"{h} {T['margins']}\n\n{T['marginsNote']}\n\n" + _pic(T["margins"], png))
-    if inc["sets"]:
+        return "\n\n".join(([_pic(T["matrix"], fig_matrix(r, T))] if figures else []) + [_table(head, body)])
+    if key == "sets":
         head = [T["anchor"], *([T["place"]] if r["top"] > 1 else []), *r["params"], T["holdsInH"],
                 T["worst"].format(goal=goal), T["maxLoss"]]
         body = [[_anchor_name(T, r, c["anchor"]), *([str(c["place"])] if r["top"] > 1 else []),
                  *[_fmt(c["params"].get(p)) for p in r["params"]], f"{c['holdsIn']} / {len(r['values'])}",
                  _fmt(c["worstGoal"]), _fmt(c["maxLoss"])] for c in r["chosen"]]
-        out.append(f"{h} {T['sets']}\n\n" + _table(head, body))
-    if inc["values"]:
+        return _table(head, body)
+    if key == "values":
         head = [T["value"], T["sets_"], T["holding"], T["best"].format(goal=goal), T["bestSet"]]
         body = [[_fmt(pv["value"]), str(pv["sets"]), str(pv["holding"]), _fmt(pv["best"]),
                  _params(pv["bestParams"]) if pv["bestParams"] else "–"] for pv in r["perValue"]]
-        out.append(f"{h} {T['values']}\n\n" + _table(head, body))
+        return _table(head, body)
+    raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
+
+
+# each part's heading and note (keys of S); the note filled with the column, the goal and the colour
+SECTIONS: Dict[str, Tuple[str, Optional[str]]] = {
+    "summary": ("summary", None), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
+    "parallel": ("parallel", "parallelNote"), "goal": ("goalFig", "goalNote"), "matrix": ("matrix", "matrixNote"),
+    "margins": ("margins", "marginsNote"), "sets": ("sets", None), "values": ("values", None),
+}
+
+
+def _note(r: Dict, T: Dict[str, str], key: str, colour: Optional[str]) -> str:
+    nk = SECTIONS[key][1]
+    if not nk:
+        return ""
+    return T[nk].format(c=r["column"], goal=r["goal"]["column"], colour=colour_label(r, T, colour))
+
+
+def _head(r: Dict, T: Dict[str, str], level: int, title: bool) -> List[str]:
+    col, goal = r["column"], r["goal"]["column"]
+    out = [f"{'#' * max(1, level - 1)} {T['title'].format(c=col)}"] if title else []
+    out.append(T["intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=r["goal"]["direction"], goal=goal))
+    out.append(T["conds"].format(c=", ".join(f"`{x['label']}`" for x in r["conditions"])) if r["conditions"] else T["noConds"])
+    return out
+
+
+def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, figures: bool = True,
+             level: int = 2, title: bool = True, opts: Optional[Dict] = None) -> str:
+    """The report as Markdown (figures as pictures in it). `level`: the headings' level (3 inside [[sweep]])."""
+    T = texts_of(lang, opts)
+    colour = (opts or {}).get("colour") or None
+    inc = {k: True for k in PARTS}
+    inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
+    h = "#" * level
+    out = _head(r, T, level, title)
+    for key in PARTS:
+        if not inc[key]:
+            continue
+        body = piece(r, key, T, colour, figures)
+        if not body:
+            continue
+        note = _note(r, T, key, colour)
+        out.append(f"{h} {T[SECTIONS[key][0]]}\n\n" + (note + "\n\n" if note else "") + body)
+    return "\n\n".join(out) + "\n"
+
+
+def skeleton(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, level: int = 2,
+             opts: Optional[Dict] = None) -> str:
+    """TR5: the report as the writer's own text in the report document - its headings and notes as words to edit, each
+    part's numbers and figures a live `[[sweep across KEY]]` (made again from the table open in Sweeps)."""
+    T = texts_of(lang, opts)
+    colour = (opts or {}).get("colour") or None
+    inc = {k: True for k in PARTS}
+    inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
+    h = "#" * level
+    out = _head(r, T, level, True)
+    for key in PARTS:
+        if inc[key]:
+            note = _note(r, T, key, colour)
+            out.append(f"{h} {T[SECTIONS[key][0]]}\n\n" + (note + "\n\n" if note else "") + f"[[sweep across {key}]]")
     return "\n\n".join(out) + "\n"
 
 

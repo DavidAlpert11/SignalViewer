@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR5 - the Report beside the areas (top row) and Across a column into it as editable text with live [[sweep across KEY]] parts; TR6 - the parameters on the parallel plots, every set in one plot to see robustness (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | Sweeps ▸ Across a column ▸ Put in the report; the example report's *Show: every set* |
 | TR4 - the HTML report's parallel plots live: colour by any column or rank, sets shown, filter by dragging an axis; the axes named over every plot (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | open examples/sweeps/payload_transfer_report_he.html and drag along an axis |
 | TR3 - Sweeps: Across a column - each set run by run (parallel plot, colour by rank or a column), the report's words editable (kept in the study and template), "Hold every condition", the example's report en + he (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 (not tagged yet) | open examples/sweeps/payload_transfer_report_he.html; in the app *Colour by* and *The report's words* |
 | TR2 - Sweeps: Across a column scenario by scenario - violins of the goal per value coloured by the value the set was chosen for, and of each condition against its limit (app + report + CLI parts) (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 (not tagged yet) | open the example *one tuning at every payload*: the two new charts under the summary |
@@ -445,6 +446,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-04 · TR5 + TR6 (owner: the writing in the report's usual place, the report general; robustness against the
+  parameters): piece / skeleton / [[sweep across KEY]], the Report in the top row (rail button hidden, e2e moved to
+  it), parameter axes, every set in one plot. Checks: backend test_sweep_transfer (16), e2e test_sweeps_across (4),
+  test_report_doc (the LaTeX one fails without TeX, before the change too); the whole suite below.
 - 2026-12-04 · TR4 the HTML report's parallel plots live (owner: names on every plot, colour of his choosing, filter by
   himself): `_interactive` / `parallel_data` in app/sweep_transfer.py; example reports regenerated. Checks: backend
   test_sweep_transfer, mypy; the page tried in Chromium (colour, a drag on overshoot_pct: 50 of 72 runs kept).

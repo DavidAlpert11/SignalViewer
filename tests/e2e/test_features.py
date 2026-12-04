@@ -867,7 +867,7 @@ def test_bulk_pick_without_plotting(pg):
 def test_R01_to_R06_reports(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.click("[aria-label='Report']")
+    pg.click(".areas button[data-area=report]")
     pg.wait_for_selector(".rd .rd-text")                                # RE1: the report written as a document
     pg.locator(".rd-text").fill("# Run report\n\n[[tab1]]")
     pg.wait_for_selector("iframe.rd-frame")                             # the live preview

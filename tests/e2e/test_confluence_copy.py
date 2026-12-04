@@ -287,7 +287,7 @@ def test_send_the_whole_report_to_confluence(pg):
     try:
         open_files(pg, "run_a.csv")
         sig(pg, "Speed").click()
-        pg.locator(".rail [aria-label='Report'], .rail button", has_text="Report").first.click()
+        pg.locator(".areas button[data-area=report]").click()
         pg.locator(".rd-export").wait_for()
         pg.locator(".rd-export").click()
         pg.locator(".menu.ctx button", has_text="Send the whole report to Confluence").click()

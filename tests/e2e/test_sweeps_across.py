@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as, open_example  # noqa: E402,F401
+from test_report_doc import preview_has  # noqa: E402
 
 
 def _open(pg):
@@ -78,3 +79,17 @@ def test_the_report_is_saved(pg):
     text = open(path, encoding="utf-8").read()
     assert "## In short" in text and "Robust (every value)" in text and "data:image/png;base64," in text
     assert "Each chosen set, run by run" in text and "the set's rank at that value" in text
+
+
+def test_put_in_the_report_as_the_writer_s_own_text(pg):
+    """TR5: the study goes into the one report document as text - its headings and notes words to edit there, each part
+    a live [[sweep across KEY]] - and the Report beside the areas shows it."""
+    _open(pg)
+    pg.locator("[data-testid=across] .sw-across-report").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep across violins]]')")
+    text = pg.evaluate("window.__sv.state().ws.report.doc.text")
+    assert "## Summary\n\n[[sweep across summary]]" in text and "[[sweep across parallel]]" in text
+    assert pg.locator(".areas button[data-area=report]").get_attribute("aria-current") == "page"
+    preview_has(pg, "Robust (every value)", "data:image/png;base64,")      # the live parts made from the table in Sweeps
+    pg.locator(".areas button[data-area=report]").click()                # the same button goes back
+    pg.wait_for_function("window.__sv.state().panel !== 'report'")

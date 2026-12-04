@@ -1,7 +1,7 @@
 # Writing a report
 
 Since 1.31 a report is a document you write - like Markdown - with your plots, tabs and values in it.
-**Report** on the left rail opens it in place of the plots (the same button goes back); you write on the left,
+**Report** at the top, beside the areas (*Recordings · Sweeps · Report* - one document for all of them), opens it in place of the plots (the same button goes back); you write on the left,
 the page it makes is shown on the right as you type, and **HTML**, **PDF** and **Word** save it.
 
 ```markdown

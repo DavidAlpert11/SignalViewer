@@ -16,10 +16,14 @@ def _picture(title: str, png: bytes) -> str:
     return "![%s](data:image/png;base64,%s)" % (alt, base64.b64encode(png).decode("ascii"))
 
 
-def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict) -> None:
+def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> None:
     S_ = p.S
     if not data or not (data.get("table") or data.get("study")):
         p.say("*%s*" % S_["sweep_none"])
+        return
+    words = arg.split()
+    if words and words[0].lower() == "across":           # TR5: [[sweep across]] / [[sweep across KEY]] - one part of it
+        _across_part(p, data.get("table") or {}, words[1].lower() if len(words) > 1 else "")
         return
     if data.get("study"):
         _study(p, data["study"], o)
@@ -88,6 +92,36 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
     except ReportNeedsExtra as e:                        # no matplotlib: the tables without the figures
         p.say("*%s*" % e)
         p.say(sweep_transfer.markdown(r, p.lang, spec.get("include"), figures=False, level=4, title=True, opts=spec))
+
+
+def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
+    """TR5: the across report, or one of its parts (no heading, no note: the writer's words are around it)."""
+    from app import sweep_transfer
+    from app.report import ReportNeedsExtra
+    from svcore.sweep.transfer import transfer
+    spec = req.get("across") or {}
+    if not spec.get("column"):
+        p.say("*%s*" % p.S["sweep_no_across"])
+        return
+    if key and key not in sweep_transfer.PARTS:
+        p.say("*%s*" % p.S["sweep_across_key"].format(k=key, known=", ".join(sweep_transfer.PARTS)))
+        return
+    if not key:
+        _across(p, req)
+        return
+    try:
+        r = transfer(_table_df(str(req.get("id") or "")), req.get("question") or {}, str(spec["column"]),
+                     anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False)
+    except Exception as e:
+        p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
+        return
+    T = sweep_transfer.texts_of(p.lang, spec)
+    try:
+        body = sweep_transfer.piece(r, key, T, spec.get("colour") or None, figures=True)
+    except ReportNeedsExtra as e:                        # no matplotlib: a table still, a figure said
+        body = sweep_transfer.piece(r, key, T, spec.get("colour") or None, figures=False) or "*%s*" % e
+    if body:
+        p.say(body)
 
 
 def _table_df(tid: str):

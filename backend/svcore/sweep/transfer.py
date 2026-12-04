@@ -29,6 +29,7 @@ from svcore.sweep.evaluate import QuestionError, _condition, _py, answer, prepar
 
 ROBUST = "*"            # the anchor "every value": the best worst case of the sets that hold in all of them
 MAX_OUTPUTS = 40        # the outputs carried run by run (a colour for the parallel plot): enough for a wide table
+MAX_EVERY = 6000        # every set's runs carried for the report's own parallel plot (TR6) up to this many runs
 
 
 def column_values(table: pd.DataFrame, column: str, q: Dict) -> List[Any]:
@@ -233,7 +234,36 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
                       "runs": int(len(V.p.df))} for V in per],
         "chosen": chosen,
         "top": top,
+        "every": _every(per, column, params),
     }
+
+
+def _every(per: List[_Value], column: str, params: List[str]) -> Optional[Dict[str, Any]]:
+    """TR6 (owner, 2026-12-04: "the filter is to show robustness against the parameter set"): every set's runs at every
+    value - its parameters, the value, the scenarios, the outputs, its rank and whether it holds there - for the
+    report's own parallel plot (filter a scenario or a limit, see which parameters are left). None past MAX_EVERY."""
+    total = sum(len(V.p.df) for V in per)
+    if total > MAX_EVERY:
+        return None
+    cols = [*params, *per[0].p.holds, *per[0].p.outputs[:MAX_OUTPUTS]]
+    runs: List[Dict[str, Any]] = []
+    for V in per:
+        df = V.p.df
+        sid = V.p.set_id
+        data = {c: df[c].tolist() for c in cols if c in df.columns}
+        for k in range(len(df)):
+            i = int(sid[k])
+            row = {c: _py(v[k]) for c, v in data.items()}
+            for c in V.p.outputs[:MAX_OUTPUTS]:
+                if c in V.p.set_cols:
+                    row[c] = _f(V.p.set_cols[c][i])
+                elif isinstance(row.get(c), float) and row[c] != row[c]:
+                    row[c] = None
+            row[column] = V.value
+            row["#rank"] = int(V.rank[i]) if np.isfinite(V.rank[i]) else None
+            row["#holds"] = bool(V.holds[i])
+            runs.append(row)
+    return {"columns": cols, "runs": runs}
 
 
 def _robust(per: List[_Value], maximize: bool) -> List[Tuple[Tuple[str, ...], _Value, int]]:

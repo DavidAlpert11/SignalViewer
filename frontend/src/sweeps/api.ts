@@ -181,6 +181,9 @@ export const sweepApi = {
   /** TR1: the study across a column's values (svcore/sweep/transfer.py); with `save`, its report written instead */
   across: (id: string, question: WireQuestion, across: AcrossSpec) =>
     call<AcrossAnswer>("/api/sweep/across", { id, question, across }),
+  /** TR5: the across report as text for the report document, each part a live [[sweep across KEY]] */
+  acrossSkeleton: (id: string, question: WireQuestion, across: AcrossSpec, lang: string) =>
+    call<{ text: string }>("/api/sweep/across", { id, question, across, lang, skeleton: true }),
   /** TR3: the report's own words in a language (what a study may put its own words over) */
   acrossTexts: (lang: string) => call<Record<string, string>>(`/api/sweep/across/texts?lang=${encodeURIComponent(lang)}`),
   acrossReport: (id: string, question: WireQuestion, across: AcrossSpec, save: { format: string; path: string; lang: string; title?: string }) =>

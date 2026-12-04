@@ -47,7 +47,8 @@ are told apart by them.
   *Live*, undo / redo -
   and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
 - **Left:** the panels – *Data* (the open files and their signals), *Create signals*, *Compare runs*,
-  *Investigate*, *Report* and *Checks* (the verdict, structure and parameters of any file - section 10).
+  *Investigate*, *Messages* and *Checks* (the verdict, structure and parameters of any file - section 10). The
+  **Report** is beside the areas at the top (*Recordings · Sweeps · Report*): one document for all of them.
 - **Middle:** the plots of the current tab. The plot tabs are in the bar above the plots: **+** makes one, **▾** opens a
   template or collection - and a template's other tabs: a template may open only its default ones
   (the ArduPilot full review: Flight - the map beside altitude, roll and vibration - and Attitude) and keep the rest there, their number on the ▾.
@@ -619,7 +620,14 @@ the set's *rank at that value*, or any output or scenario). *The report's words*
 any heading or note of the report; with the rest of these settings they are kept in the study and its template,
 so the next table gets the same report. In the saved page (`.html`) the parallel plots are live: *Colour by*, the
 sets to show, and a drag along any axis keeps only the runs in that range on every plot (a click on the axis
-clears it). The report of the example is
+clears it). *All the sets in one plot* (under *Show*) adds every parameter set's runs, the chosen ones bold, with the
+parameters as the first axes: keep a weight, a scenario or a condition's good side, and see which parameter values
+are left (*n of N parameter sets have a run kept*) - how robust the choice is.
+
+*Put in the report* puts the study into the one report document (*Report*, at the top beside the areas) as your
+own text: its headings and notes are words you edit there like any other, and each chart and table is a live
+`[[sweep across violins]]`, `[[sweep across parallel]]`, ... (also `summary`, `constraints`, `goal`, `matrix`,
+`margins`, `sets`, `values`; `[[sweep across]]` for all of it) made again from the table open in Sweeps. The report of the example is
 in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
 (`examples/sweeps/payload_transfer_README.md`).
 

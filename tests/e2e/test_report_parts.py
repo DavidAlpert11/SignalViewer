@@ -35,7 +35,7 @@ def demo(pg):
     for f in ("mission_ref.csv", "mission_gust.csv"):
         shutil.copy(os.path.join(DEMO, f), os.path.join(pg.env["data"], f))
     open_files(pg, "mission_ref.csv", "mission_gust.csv")
-    pg.locator(".rail button[aria-label='Report']").click()
+    pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_selector(".rd-parts .rd-cat-tracking")
     return pg
 
@@ -126,7 +126,7 @@ def test_the_editors_tools_one_row_and_one_undo(pg):
     """UR12 (2026-11-29): the editor had a second ↶ ↷ beside the top row's, and its tools wrapped ("?" alone on a row).
     Now one row - those past its width in its ⋯ - and undo is the top row's (Ctrl+Z in the text)."""
     open_files(pg, "run_a.csv")
-    pg.click("nav.rail button[aria-label='Report']")
+    pg.click("nav.areas button[data-area=report]")
     pg.wait_for_selector(".rd-toolbar .rd-tool")
     assert pg.locator(".rd-toolbar [aria-label='Undo'], .rd-toolbar .rd-undo, .rd-toolbar .rd-redo").count() == 0
     for w in (1411, 1024):

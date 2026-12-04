@@ -49,7 +49,7 @@ def test_journal_and_report_sections(pg):
     pg.locator(".notes-list li", has_text="an idea").locator(".note-status").select_option("rejected")
     _note(pg, "the cause", 6, 20)
     pg.locator(".notes-list li", has_text="the cause").locator(".note-status").select_option("open")
-    pg.click("nav.rail button[aria-label='Report']")
+    pg.click("nav.areas button[data-area=report]")
     pg.wait_for_selector(".rd .rd-text")                                      # RE1: the report as a document
     assert "[[investigation]]" in pg.locator(".rd-text").input_value()          # the investigation is in it by default
     pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('How to reproduce')", timeout=30000)

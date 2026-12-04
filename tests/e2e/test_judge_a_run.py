@@ -39,7 +39,7 @@ def test_golden_run_proposed_judged_and_reported(pg):
     v = pg.evaluate("window.__sv.state().ws.report.verdict")
     assert v["title"] == "Against run_012.csv" and len(v["head"]) == 4 and any(c.startswith("✗") for r in v["rows"] for c in r[2:])
     pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('Against run_012.csv')", timeout=30000)
-    pg.click("nav.rail button[aria-label='Report']")                            # back to the plots
+    pg.click("nav.areas button[data-area=report]")                            # back to the plots
 
     # later: only a new recording is open - the app offers its golden run
     folder = os.path.dirname(pg.evaluate("window.__sv.state().runs.find(r => r.name === 'run_014.csv').path"))

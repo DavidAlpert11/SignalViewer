@@ -46,7 +46,7 @@ def test_write_a_report_with_a_plot_and_a_value(pg):
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].name = 'Drive'; ws.tabs[0].plots[0].title = 'Speed'; "
                 "ws.report = { title: 'Old title', intro: 'Written before 1.31', summary: '', lang: 'en', theme: 'light', scope: 'tab' }; return ws; })")
-    pg.locator(".rail button[aria-label='Report']").click()
+    pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_selector(".rd .rd-text")
     assert pg.locator(".plot").count() == 0                               # the report takes the stage
     text = pg.locator(".rd-text").input_value()
@@ -104,7 +104,7 @@ def test_add_to_report_from_a_plot_and_back(pg):
     pg.locator(".rd-text").press("Control+End")
     pg.locator(".rd-value-insert").click()
     pg.wait_for_function("document.querySelector('.rd-text').value.includes('{{ mean(RPM) }}')")
-    pg.locator(".rail button[aria-label='Report']").click()                # the same button goes back to the plots
+    pg.locator(".areas button[data-area=report]").click()                # the same button goes back to the plots
     pg.wait_for_selector(".plot")
 
 
@@ -144,7 +144,7 @@ def test_clear_and_the_report(pg):
     pg.wait_for_function("window.__sv.state().ws.report.doc.text.includes('[[Drive]]')")
 
     # the Report screen: ↺ > Empty
-    pg.locator(".rail button[aria-label='Report']").click()
+    pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_selector(".rd .rd-text")
     pg.locator(".rd-options").click()                                  # CC8: in the report's ⚙
     pg.locator(".menu.ctx button", has_text="Empty").click()
@@ -164,7 +164,7 @@ def test_latex_report_written_in_latex_typeset_offline(pg):
     sig(pg, "Speed").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].name = 'Drive'; ws.tabs[0].plots[0].title = 'Speed'; return ws; })")
-    pg.locator(".rail button[aria-label='Report']").click()
+    pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_selector(".rd .rd-text")
     write(pg, "# Drive test\n\nTop speed **{{ max(Speed) }}**.\n\n[[Drive.Speed]]\n\n```latex\n\\begin{align} v &= d/t \\end{align}\n```\n")
     from svcore import latex as TX
@@ -213,7 +213,7 @@ def test_editor_undo_a_comment_and_line_keys(pg):
     """RE4 (owner, 2026-11-23): Ctrl+Z in the report undoes a run of typing at once (not letter by letter) and what the
     app put in (bold); Ctrl+Y brings it back; Ctrl+/ makes the lines a comment, left out of the report, and back."""
     open_files(pg, "run_a.csv")
-    pg.locator(".rail button[aria-label='Report']").click()
+    pg.locator(".areas button[data-area=report]").click()
     ta = pg.locator(".rd-text")
     ta.wait_for()
     write(pg, "# Title\n\nfirst line\nsecond line")

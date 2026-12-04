@@ -81,7 +81,7 @@ def test_each_run_of_a_chosen_set_at_each_value(r):
 
 def test_the_parallel_plot_runs_and_its_colour(r):
     axes, sets = sweep_transfer.parallel_runs(r)
-    assert axes == ["payload_kg", "wind_mps", "gusts", "tracking_error_deg", "overshoot_pct", "motor_temp_c", "energy_wh"]
+    assert axes == ["kp", "kd", "filter_hz", "payload_kg", "wind_mps", "gusts", "tracking_error_deg", "overshoot_pct", "motor_temp_c", "energy_wh"]
     assert len(sets) == 4 and all(len(rows) == 18 for _, rows in sets)            # 3 payloads x 6 scenarios each
     assert all(row["#colour"] == row["energy_wh"] for _, rows in sets for row in rows)   # by default: the goal
     _, by_rank = sweep_transfer.parallel_runs(r, "#rank")
@@ -142,6 +142,7 @@ def test_the_report_in_every_format(r, tmp_path):
     blob = json.loads(re.search(r'<script type="application/json" class="data">(.*?)</script>', page, re.S).group(1))
     assert blob["colour"] == "energy_wh" and blob["colours"][0] == "#rank" and "wind_mps" in blob["colours"]
     assert [len(x["runs"]) for x in blob["sets"]] == [18, 18, 18, 18] and blob["limits"]["overshoot_pct"]["limit"] == 12
+    assert len(blob["every"]["runs"]) == 1080 and sum(x["#chosen"] for x in blob["every"]["runs"]) == 72   # TR6: every set, the chosen ones marked
     pytest.importorskip("docx")
     for fmt in ("pdf", "docx"):
         assert os.path.getsize(sweep_transfer.write(r, fmt, str(tmp_path / "a"))) > 20000
@@ -179,6 +180,23 @@ def test_in_the_sweep_part_of_the_report():
               "sweep": {"table": {"id": tid, "question": q, "labels": {}, "across": {"column": "payload_kg"}}}}]
     out, _ = expand_all(Store(), "⟦0⟧", items, "en")
     assert "### Across payload_kg" in out and "#### Summary" in out
+
+
+def test_the_report_as_the_writer_s_own_text():
+    """TR5: the headings and notes as words in the report document, each part a live [[sweep across KEY]]."""
+    tid, q = _open()
+    spec = {"column": "payload_kg", "include": {"goal": False}, "texts": {"he": {"summary": "תמצית"}}}
+    text = client.post("/api/sweep/across", json={"id": tid, "question": q, "across": spec, "lang": "he", "skeleton": True}).json()["text"]
+    assert "## תמצית\n\n[[sweep across summary]]" in text and "[[sweep across parallel]]" in text and "across goal]]" not in text
+    table = {"id": tid, "question": q, "labels": {}, "across": spec}
+    def part(arg):
+        items = [{"kind": "part", "part": "sweep", "arg": arg, "opts": [], "runs": [], "sweep": {"table": table}}]
+        return expand_all(Store(), "⟦0⟧", items, "en")[0]
+    one = part("across summary")
+    assert "Robust (every value)" in one and "##" not in one                 # the part alone: the words are the writer's
+    assert "| payload_kg = 1 |" in part("across matrix") and "no such part" in part("across nope")
+    table["across"] = {}
+    assert "Across a column is not set" in part("across sets")
 
 
 def test_the_command_line(tmp_path, capsys):

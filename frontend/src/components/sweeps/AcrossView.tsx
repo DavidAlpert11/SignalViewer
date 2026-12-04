@@ -16,7 +16,7 @@ import { ACROSS_PARTS, type AcrossSpec } from "../../sweeps/model";
 import { fmtValue } from "../../sweeps/scales";
 import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
-import { putInReport } from "../../sweeps/reportPart";
+import { putAcrossInReport } from "../../sweeps/reportPart";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 
 type T = ReturnType<typeof useT>;
@@ -147,7 +147,7 @@ export default function AcrossView({ study }: { study: Study }) {
             </select></label>
           <span className="sw-grow" />
           <button className="btn outline sm sw-across-save" disabled={!r} onClick={() => void save()}>{t("swAcSave")}</button>
-          <button className="btn primary sm sw-across-report" disabled={!r} title={t("swAcToReportHint")} onClick={() => void putInReport()}>{t("swAcToReport")}</button>
+          <button className="btn primary sm sw-across-report" disabled={!r} title={t("swAcToReportHint")} onClick={() => void putAcrossInReport()}>{t("swAcToReport")}</button>
         </div>
       )}
       {!goal ? <p className="empty-note">{t("swAcNoGoal")}</p>
@@ -366,10 +366,11 @@ function Violins({ t, r, lines, name, caption, runs, fails, refs, refName, limit
   );
 }
 
-/** The parallel plot's axes: the column studied, the scenarios, the conditions' columns, the goal (as the report). */
+/** The parallel plot's axes: the parameters (TR6), the column studied, the scenarios, the conditions' columns, the
+ *  goal (as the report). */
 function parallelAxes(r: AcrossAnswer): string[] {
   const out: string[] = [];
-  for (const c of [r.column, ...(r.scenarios ?? []), ...r.conditions.map((x) => x.column), r.goal.column]) if (c && !out.includes(c)) out.push(c);
+  for (const c of [...r.params, r.column, ...(r.scenarios ?? []), ...r.conditions.map((x) => x.column), r.goal.column]) if (c && !out.includes(c)) out.push(c);
   return out;
 }
 
@@ -385,7 +386,7 @@ function parallelRows(r: AcrossAnswer, lines: ReturnType<typeof drawn>, axes: st
       const v: Record<string, string | number | null> = {};
       for (const ax of axes) {
         const q = conds.get(ax);
-        v[ax] = ax === r.column ? a.value : ax === r.goal.column ? ru.goal[k] : q !== undefined ? ru.conditions[q][k] : ru.values?.[ax]?.[k] ?? null;
+        v[ax] = ax in l.c.params ? l.c.params[ax] : ax === r.column ? a.value : ax === r.goal.column ? ru.goal[k] : q !== undefined ? ru.conditions[q][k] : ru.values?.[ax]?.[k] ?? null;
       }
       const cv = colour === "#rank" ? a.rank ?? null : colour === r.column ? a.value : (v[colour] ?? ru.values?.[colour]?.[k] ?? null);
       return { v, colour: typeof cv === "number" ? cv : null, label: `${r.column} = ${fmt(a.value)} · ${sc}` };
@@ -393,7 +394,7 @@ function parallelRows(r: AcrossAnswer, lines: ReturnType<typeof drawn>, axes: st
   }));
 }
 
-const PW = 700, PH = 186, PP = { l: 30, r: 50, t: 24, b: 8 };
+const PW = 700, PH = 196, PP = { l: 30, r: 50, t: 34, b: 8 };
 type PScale = { num: true; lo: number; hi: number } | { num: false; cats: string[] };
 
 /** TR3: one parallel plot per chosen set - every run of it at every value, a line through the same axes on the same
@@ -449,7 +450,7 @@ function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Retur
               const e = ends(ax);
               return <g key={ax}>
                 <line className="cp-grid" x1={sx(i)} x2={sx(i)} y1={sy(0)} y2={sy(1)} />
-                <text className="cp-axis-name" x={sx(i)} y={11} textAnchor={i === 0 ? "start" : i === axes.length - 1 ? "end" : "middle"}>{ax}</text>
+                <text className="cp-axis-name" x={sx(i)} y={axes.length > 7 && i % 2 ? 23 : 11} textAnchor={i === 0 ? "start" : i === axes.length - 1 ? "end" : "middle"}>{ax}</text>
                 {y !== null && <rect className="sw-across-pastband" x={sx(i) - 5} width={10} y={up ? sy(1) : sy(y)} height={Math.max(0, up ? sy(y) - sy(1) : sy(0) - sy(y))} />}
                 {y !== null && <line className="sw-across-limitmark" x1={sx(i) - 8} x2={sx(i) + 8} y1={sy(y)} y2={sy(y)} />}
                 {e.map((txt, j) => <text key={j} className="cp-tick" x={sx(i) + 4} y={sy(e.length === 1 ? 0.5 : j / (e.length - 1)) + 3}>{txt}</text>)}

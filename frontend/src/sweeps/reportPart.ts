@@ -201,6 +201,23 @@ export async function putInReport(): Promise<void> {
   useApp.setState({ area: "recordings", startOpen: false, panel: "report" });
 }
 
+/** TR5 (owner, 2026-12-04: "why is the writing not in the report's usual place?"): Across a column into the report
+ *  document as the writer's own text - its headings and notes as words to edit there, each part a live
+ *  `[[sweep across KEY]]` made again from the table open in Sweeps. Once: a document that has them is only shown. */
+export async function putAcrossInReport(): Promise<void> {
+  const app = useApp.getState();
+  const lang = metaOf(app.ws, app.lang).lang as Lang;
+  const s = active();
+  const spec = s?.question.across;
+  if (!s || !spec?.column) return;
+  if (!/\[\[\s*sweep\s+across\b/i.test(docText(app.ws, app.lang))) {
+    const q = wireQuestion({ ...s, view: { ...s.view, splitValue: null } });
+    const r = await sweepApi.acrossSkeleton(s.tableId, q, spec, lang);
+    app.commit((ws) => appendToDoc(ws, app.lang, r.text.trim()));
+  }
+  useApp.setState({ area: "recordings", startOpen: false, panel: "report", panelChosen: true });
+}
+
 /** The answer table as CSV (it was a format of the Sweeps report): every parameter set, in the table's order. */
 export async function exportAnswer(): Promise<void> {
   const s = active();

@@ -1,7 +1,8 @@
 /* RE1 (owner, 2026-11-18): the report as a document - written like Markdown, with the session's plots, tabs and
    values in it, a live preview beside it, and the same page / PDF / Word out of it. It replaces the Report side
    panel (one way to make a report): an old session's report opens as the document its form made (reportDoc.ts).
-   The rail's Report button (and Ctrl+K) shows it in place of the plots; the same button goes back. */
+   The top row's Report (TR5: beside the areas, for all of them) and Ctrl+K show it in place of the plots; the same
+   button goes back. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
 import { translate, useT } from "../i18n";

@@ -69,7 +69,7 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
   const panel = useApp((s) => shownPanel(s, hasFiles));
   return (
     <nav className="rail" aria-label={t("railPanels")}>
-      {RAIL.map((r) => {
+      {RAIL.filter((r) => !r.hidden).map((r) => {
         const I = Icon[r.icon];
         // U9: the Log tool stays in its place, disabled while no file is open (it used to vanish)
         const off = r.id === "log" && !hasFiles;     // D7: Checks for any open file

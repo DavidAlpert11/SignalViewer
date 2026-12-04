@@ -22,6 +22,8 @@ export interface PanelDef {
   /** a side panel that may take the whole stage: whether it opens that way until the user chooses with its ⤢ - always,
    *  or while it has something to read (a function of the state) */
   full?: boolean | ((s: FullState) => boolean);
+  /** opened from elsewhere, no button on the rail (TR5: the Report - the top row's, for every area) */
+  hidden?: boolean;
 }
 
 /** what decides whether a panel is on the whole stage */
@@ -37,7 +39,8 @@ export const RAIL: PanelDef[] = [
   { id: "investigate", icon: "Search", key: "investigate", short: "railInvestigate", width: ["investigate", 380], place: "side", full: (s) => !!s.whatChanged },
   // MSG3: byte streams, links, structures. MSG9: the bytes, the values and the structure form side by side
   { id: "messages", icon: "Messages", key: "msgPanel", short: "railMessages", width: ["messages", 520], place: "side", full: true },
-  { id: "report", icon: "Report", key: "report", short: "railReport", width: ["side", 280], place: "stage" },   // RE1: in place of the plots
+  // RE1: the report in place of the plots - opened from the top row's Report (TR5: for every area, not a Recordings tool)
+  { id: "report", icon: "Report", key: "report", short: "railReport", width: ["side", 280], place: "stage", hidden: true },
   { id: "log", icon: "Log", key: "chkTitle", short: "railChecks", width: ["side", 280], place: "side",
     // D7: Checks for any open file. UX5.2: beside the plots by default (a finding or an event is a click to its time),
     // a page with the ⤢ to read a long list - the file and its sections in the index column, the section beside it

@@ -112,6 +112,8 @@ class AcrossReq(BaseModel):
     lang: str = "en"
     title: str = ""
     notes: str = ""
+    skeleton: bool = False               # TR5: the report as text for the report document (its parts live)
+    level: int = 2
 
 
 def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
@@ -130,6 +132,8 @@ def sweep_across(req: AcrossReq):
     from app import sweep_transfer
     from app.report import ReportNeedsExtra
     r = across_answer(req.id, req.question, req.across)
+    if req.skeleton:
+        return {"text": sweep_transfer.skeleton(r, req.lang, req.across.get("include"), max(2, min(req.level, 4)), opts=req.across)}
     if not req.format:
         return r
     if not req.path:

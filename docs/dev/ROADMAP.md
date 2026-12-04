@@ -1696,6 +1696,18 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   (the rank or any numeric column; the scale follows the runs kept), the sets shown, a drag along an axis keeps a
   range on every plot (a click clears it), the count kept; the picture is hidden on screen and printed. Test: the
   page's data (backend).
+- [x] TR5 (owner, 2026-12-04: "why is the writing itself not in the report's usual place - there is a report in the
+  app; maybe make it general instead of under Recordings?") - `sweep_transfer.piece` (one part, no heading / note),
+  `skeleton` (headings + notes as text, each part `[[sweep across KEY]]`); `[[sweep across [KEY]]]` in
+  reportparts_sweep `_across_part` (arg passed from reportparts); `POST /api/sweep/across` `skeleton`; AcrossView's
+  *Put in the report* -> `putAcrossInReport` (once). The Report beside the areas in the top row (`AreaSwitcher`,
+  `data-area=report`, toggles back); its rail button hidden (`PanelDef.hidden`) - one place; the document stays in the
+  workspace (sessions unchanged). e2e: the tests that opened the report from the rail use the top button; new
+  test_sweeps_across test (the text, the live parts in the preview, the tab).
+- [x] TR6 (owner, 2026-12-04: "the filter per column is to show robustness against the chosen parameter set - now I
+  see it without the parameters") - the parameters are the parallel plot's first axes (report picture, page, app);
+  `transfer` carries `every` (every set's runs at every value with its rank and holds there, up to 6000 runs); the
+  page's plot *Show: every set in one plot* (the chosen bold) and *n of N parameter sets have a run kept*.
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 
