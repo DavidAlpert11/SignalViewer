@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+## 1.44.0 – 2026-12-04
+
+**Highlights:** Sweeps studies a column **value by value** - the parameter set chosen for one payload (mission,
+scenario) run at the others: where it still holds, which condition limits it, what it costs against each value's own
+best, and the one robust set that fits every value - as charts, and as an **automatic, configurable report** (page,
+PDF, Word, the report document, the command line).
+
 - **Sweeps: Across a column - a set chosen for one value, at the others.** Choose the parameters for one payload (a
   mission, a scenario - any scenario or parameter column) and see how the same set behaves at its other values:
   *Results ▸ Across a column* chooses the best set that holds for each value on that value's runs alone, then runs it
