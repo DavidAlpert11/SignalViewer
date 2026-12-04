@@ -1689,6 +1689,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   examples/sweeps (`tools/make_payload_transfer.py --report`) with payload_transfer_README.md. Tests: backend
   parallel rows / colour, words (study's, empty = default, CLI), the texts API; e2e the 4 parallel plots, colour by
   rank, a word kept and in the saved report.
+- [x] TR4 (owner, 2026-12-04: "in the exported report the parallel plots name the columns only on the first; the user
+  should choose the colour by a column of his choosing; the aim is that he filters by himself") - the picture names
+  the axes over every plot; the HTML report gets the page's own parallel plot before the picture (`_interactive`,
+  `parallel_data`: every run with every column, the limits; vanilla JS + SVG, offline, no library): *Colour by*
+  (the rank or any numeric column; the scale follows the runs kept), the sets shown, a drag along an axis keeps a
+  range on every plot (a click clears it), the count kept; the picture is hidden on screen and printed. Test: the
+  page's data (backend).
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 

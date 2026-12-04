@@ -617,7 +617,9 @@ run*: a parallel plot per set - every run at every value through the column, the
 limit marked, past it shaded) and the goal, on the same axes for every set; *Colour by* picks the colour (the goal,
 the set's *rank at that value*, or any output or scenario). *The report's words* (below) puts your own words over
 any heading or note of the report; with the rest of these settings they are kept in the study and its template,
-so the next table gets the same report. The report of the example is
+so the next table gets the same report. In the saved page (`.html`) the parallel plots are live: *Colour by*, the
+sets to show, and a drag along any axis keeps only the runs in that range on every plot (a click on the axis
+clears it). The report of the example is
 in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
 (`examples/sweeps/payload_transfer_README.md`).
 

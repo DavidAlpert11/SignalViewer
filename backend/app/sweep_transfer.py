@@ -86,6 +86,10 @@ S: Dict[str, Dict[str, str]] = {
                         "a scenario - through its conditions (the red mark: the limit, the shaded end: past it) to "
                         "{goal}. Colour: {colour}. Every plot has the same axes and the same colours, so they compare.",
         "rank": "the set's rank at that value (1: the best there)", "notRanked": "fails there (no rank)",
+        "colourBy": "Colour by", "rankShort": "rank at that value", "reset": "Clear the filters",
+        "shown": "{n} of {all} runs shown", "sets_shown": "Sets",
+        "filterHint": "Drag along an axis to keep only the runs in that range (on every plot at once); a click on the "
+                      "axis clears it. Hover a line for its run.",
     },
     "he": {
         "title": "לאורך {c}: הסט שנבחר לערך אחד, בערכים האחרים",
@@ -136,6 +140,10 @@ S: Dict[str, Dict[str, str]] = {
                         "התנאים שלה (הסימן האדום: הגבול, הקצה המוצלל: מעבר לו) אל {goal}. הצבע: {colour}. לכל הגרפים "
                         "אותם צירים ואותם צבעים, כך שאפשר להשוות ביניהם.",
         "rank": "הדירוג של הסט באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
+        "colourBy": "צבע לפי", "rankShort": "דירוג באותו ערך", "reset": "ניקוי הסינונים",
+        "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "סטים",
+        "filterHint": "גוררים לאורך ציר כדי להשאיר רק את הריצות בטווח הזה (בכל הגרפים יחד); לחיצה על הציר מבטלת. "
+                      "מעבר עם העכבר על קו מראה את הריצה.",
     },
 }
 
@@ -546,9 +554,9 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
     import matplotlib
     cmap = matplotlib.colormaps["viridis_r" if rank else "viridis"]
     n = len(sets)
-    H = 0.9 + 2.0 * n
+    H = 0.9 + 2.3 * n
     fig, grid = plt.subplots(n, 1, figsize=(8.6, H), dpi=150, squeeze=False)
-    fig.subplots_adjust(left=0.03, right=0.86, top=1 - 0.75 / H, bottom=0.15 / H, hspace=0.42)
+    fig.subplots_adjust(left=0.03, right=0.86, top=1 - 0.75 / H, bottom=0.15 / H, hspace=0.62)
     xs = list(range(len(axes)))
     for k, ((c, rows), axp) in enumerate(zip(sets, grid[:, 0])):
         for x, ax in zip(xs, axes):
@@ -575,12 +583,9 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
             s_.set_visible(False)
         axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left")
         axp.set_xticks(xs)
-        if k == 0:                        # the axes' names once, above: every plot has the same axes
-            axp.xaxis.tick_top()
-            axp.set_xticklabels([_bidi(a) for a in axes], fontsize=7.5, color=INK2)
-            axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left", pad=20)
-        else:
-            axp.set_xticklabels([])
+        axp.xaxis.tick_top()              # the axes' names over every plot (owner: each plot read alone)
+        axp.set_xticklabels([_bidi(a) for a in axes], fontsize=7.5, color=INK2)
+        axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left", pad=20)
         axp.tick_params(length=0)
         for x, ax in zip(xs, axes):       # each axis's ends (the same on every plot)
             sc = scale[ax]
@@ -598,6 +603,121 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
     if rank:
         bar.ax.invert_yaxis()
     return _png(fig)
+
+
+def parallel_data(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """TR4: what the page's own parallel plot draws (the report's HTML): the axes, the limits, every drawn set's runs
+    with every column (the colour and the filters are chosen on the page)."""
+    axes, sets = parallel_runs(r, colour)
+    names = {id(c): n for c, n in _drawn(r, T)}
+    out: List[Dict[str, Any]] = []
+    for c, rows in sets:
+        if id(c) not in names or not rows:
+            continue
+        runs: List[Dict[str, Any]] = []
+        k = 0
+        for a in c["at"]:
+            if not a.get("ran"):
+                continue
+            ru = a["runs"]
+            for j, sc in enumerate(ru["scenario"]):
+                v = dict(rows[k])
+                v.pop("#colour", None)
+                for col, vals in (ru.get("values") or {}).items():
+                    v.setdefault(col, vals[j])
+                v["#rank"] = a.get("rank")
+                v["#label"] = f"{r['column']} = {_fmt(a['value'])} · {sc}"
+                runs.append(v)
+                k += 1
+        out.append({"name": names[id(c)], "params": _params(c["params"]), "colour": _colour(r, c["anchor"]), "runs": runs})
+    if not out:
+        return None
+    every: List[Dict[str, Any]] = [v for s_ in out for v in s_["runs"]]
+    numeric = [col for col in [*axes, *r.get("outputs", [])] if any(isinstance(v.get(col), (int, float)) and not isinstance(v.get(col), bool) for v in every)]
+    return {"axes": axes, "column": r["column"], "values": [str(v) for v in r["values"]],
+            "limits": {x["column"]: {"limit": x["limit"], "op": x.get("op")} for x in r["conditions"] if x.get("limit") is not None},
+            "colours": ["#rank", *dict.fromkeys(numeric)], "colour": colour or r["goal"]["column"], "sets": out,
+            "words": {k: T[k] for k in ("colourBy", "rankShort", "reset", "shown", "sets_shown", "filterHint", "limit")}}
+
+
+_WIDGET = r"""<div class="svx-par" id="svx-par"><style>
+.svx-par{font:13px/1.4 system-ui,sans-serif;margin:8px 0}.svx-par .bar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:4px 0}
+.svx-par .hint{color:#666;font-size:12px}.svx-par figure{margin:6px 0 12px;border:1px solid #e3e6ea;border-radius:6px;padding:6px}
+.svx-par figcaption{font-size:12.5px;display:flex;gap:6px;align-items:center}.svx-par figcaption i{width:10px;height:10px;display:inline-block;border-radius:2px;opacity:.7}
+.svx-par svg{width:100%;height:auto;display:block;direction:ltr}.svx-par .ax{stroke:#d0d4da}.svx-par .nm{font-size:11px;fill:#444}
+.svx-par .tk{font-size:9.5px;fill:#777}.svx-par .ln{fill:none;stroke-width:1.4;opacity:.9}.svx-par .ln.off{stroke:#d9d9d9!important;opacity:.45;stroke-width:1}
+.svx-par .ln.none{stroke:#9a9a9a;stroke-dasharray:4 3}.svx-par .br{fill:#257de0;opacity:.15;stroke:#257de0}.svx-par .hit{fill:transparent;cursor:ns-resize}
+.svx-par .lim{stroke:#c62828;stroke-width:2.5}.svx-par .past{fill:#c62828;opacity:.1}.svx-par .ramp{width:110px;height:9px;display:inline-block;border-radius:2px}
+@media print{.svx-par{display:none}.svx-par+p img,.svx-par~.svx-png{display:block!important}}
+</style><div class="bar"><label>__COLOURBY__ <select class="cb"></select></label><span class="lg"></span>
+<span class="sets"></span><button type="button" class="rs">__RESET__</button><b class="cnt"></b></div><div class="hint">__HINT__</div><div class="plots"></div>
+<script type="application/json" class="data">__DATA__</script><script>(function(){
+var root=document.getElementById('svx-par'),D=JSON.parse(root.querySelector('.data').textContent),W=D.words;
+var png=root.nextElementSibling;if(png&&png.querySelector&&png.querySelector('img')){png.classList.add('svx-png');png.style.display='none';}
+var VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+function ramp(t){if(!isFinite(t))return'#999';t=Math.max(0,Math.min(1,t))*(VIR.length-1);var i=Math.min(VIR.length-2,Math.floor(t)),f=t-i,c=VIR[i].map(function(a,k){return Math.round(a+(VIR[i+1][k]-a)*f)});return'rgb('+c+')';}
+var every=[];D.sets.forEach(function(s){s.runs.forEach(function(r){every.push(r)})});
+var sc={};D.axes.forEach(function(ax){var vs=every.map(function(r){return r[ax]}).filter(function(v){return v!==null&&v!==undefined});
+ if(vs.length&&vs.every(function(v){return typeof v==='number'})){var L=D.limits[ax];if(L)vs.push(L.limit);var lo=Math.min.apply(0,vs),hi=Math.max.apply(0,vs);sc[ax]={num:1,lo:lo,hi:hi>lo?hi:lo+1};}
+ else{var cats=ax===D.column?D.values:[];vs.forEach(function(v){if(cats.indexOf(String(v))<0)cats.push(String(v))});sc[ax]={num:0,cats:cats};}});
+function pos(ax,v){if(v===null||v===undefined)return null;var s=sc[ax];if(s.num)return typeof v==='number'?(v-s.lo)/(s.hi-s.lo):null;var i=s.cats.indexOf(String(v));return i<0?null:i/Math.max(1,s.cats.length-1);}
+function fmt(v){if(typeof v!=='number')return String(v);var a=Math.abs(v);return a&&(a>=1e6||a<1e-3)?v.toPrecision(3):String(+v.toPrecision(4));}
+var W0=760,H0=200,PL=34,PR=56,PT=30,PB=10,n=D.axes.length,flt={},on=D.sets.map(function(){return true}),colour=D.colour;
+function X(i){return PL+(n===1?.5:i/(n-1))*(W0-PL-PR)}function Y(u){return PT+(1-u)*(H0-PT-PB)}
+var cb=root.querySelector('.cb');D.colours.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c==='#rank'?W.rankShort:c;cb.appendChild(o)});cb.value=colour;
+cb.onchange=function(){colour=cb.value;draw()};
+var setsEl=root.querySelector('.sets');setsEl.textContent=W.sets_shown+': ';D.sets.forEach(function(s,k){var l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=true;
+ i.onchange=function(){on[k]=i.checked;draw()};l.appendChild(i);l.appendChild(document.createTextNode(' '+s.name+'  '));setsEl.appendChild(l)});
+root.querySelector('.rs').onclick=function(){flt={};draw()};
+function keep(r){for(var ax in flt){var u=pos(ax,r[ax]);if(u===null||u<flt[ax][0]||u>flt[ax][1])return false}return true}
+var NS='http://www.w3.org/2000/svg';function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function draw(){var plots=root.querySelector('.plots');plots.innerHTML='';
+ var cv=[];D.sets.forEach(function(s,k){if(on[k])s.runs.forEach(function(r){var v=r[colour];if(typeof v==='number'&&keep(r))cv.push(v)})});
+ var lo=cv.length?Math.min.apply(0,cv):0,hi=cv.length?Math.max.apply(0,cv):1,rank=colour==='#rank';
+ function tc(v){var u=hi>lo?(v-lo)/(hi-lo):.5;return rank?1-u:u}
+ var g=rank?'linear-gradient(90deg,'+VIR.slice().reverse().map(function(c){return'rgb('+c+')'})+')':'linear-gradient(90deg,'+VIR.map(function(c){return'rgb('+c+')'})+')';
+ root.querySelector('.lg').innerHTML=(rank?W.rankShort:colour)+': '+fmt(lo)+' <i class="ramp" style="background:'+g+'"></i> '+fmt(hi)+' &nbsp; <span style="color:#c62828">▬</span> '+W.limit;
+ var shown=0,all=0;
+ D.sets.forEach(function(s,k){if(!on[k])return;var f=document.createElement('figure'),c=document.createElement('figcaption');
+  c.innerHTML='<i style="background:'+s.colour+'"></i><b></b> <span></span>';c.querySelector('b').textContent=s.name;c.querySelector('span').textContent='('+s.params+')';f.appendChild(c);
+  var svg=el('svg',{viewBox:'0 0 '+W0+' '+H0,role:'img'},f);
+  D.axes.forEach(function(ax,i){var x=X(i);el('line',{class:'ax',x1:x,x2:x,y1:Y(0),y2:Y(1)},svg);
+   var t=el('text',{class:'nm',x:x,y:12,'text-anchor':i===0?'start':i===n-1?'end':'middle'},svg);t.textContent=ax;
+   var s_=sc[ax],ends=s_.num?[fmt(s_.lo),fmt(s_.hi)]:s_.cats;ends.forEach(function(e,j){var tt=el('text',{class:'tk',x:x+4,y:Y(ends.length===1?.5:j/(ends.length-1))+3},svg);tt.textContent=e});
+   var L=D.limits[ax];if(L){var y=pos(ax,L.limit),up=L.op==='<='||L.op==='<';el('rect',{class:'past',x:x-5,width:10,y:up?Y(1):Y(y),height:Math.max(0,up?Y(y)-Y(1):Y(0)-Y(y))},svg);el('line',{class:'lim',x1:x-8,x2:x+8,y1:Y(y),y2:Y(y)},svg);}
+  });
+  var rows=s.runs.slice().sort(function(a,b){var ka=keep(a),kb=keep(b);if(ka!==kb)return ka?1:-1;var va=a[colour],vb=b[colour];if(typeof va!=='number')return-1;if(typeof vb!=='number')return 1;return tc(va)-tc(vb)});
+  rows.forEach(function(r){all++;var ok=keep(r);if(ok)shown++;var d='',q=0;D.axes.forEach(function(ax,i){var u=pos(ax,r[ax]);if(u===null)return;d+=(q++?'L':'M')+X(i)+' '+Y(u)});
+   var v=r[colour],has=typeof v==='number',p=el('path',{d:d,class:'ln'+(ok?'':' off')+(has?'':' none')},svg);if(has&&ok)p.style.stroke=ramp(tc(v));
+   var ti=el('title',{},p);ti.textContent=r['#label']+(has?' · '+(rank?W.rankShort:colour)+' = '+fmt(v):'')});
+  D.axes.forEach(function(ax,i){var x=X(i);if(flt[ax])el('rect',{class:'br',x:x-7,width:14,y:Y(flt[ax][1]),height:Y(flt[ax][0])-Y(flt[ax][1])},svg);
+   var h=el('rect',{class:'hit',x:x-12,width:24,y:Y(1)-4,height:Y(0)-Y(1)+8},svg);
+   h.addEventListener('mousedown',function(e){e.preventDefault();var b=svg.getBoundingClientRect(),k_=W0/b.width;function u(ev){return Math.max(0,Math.min(1,1-((ev.clientY-b.top)*k_-PT)/(H0-PT-PB)))}
+    var a0=u(e),moved=false;function mv(ev){var a1=u(ev);if(Math.abs(a1-a0)>.01){moved=true;flt[ax]=[Math.min(a0,a1),Math.max(a0,a1)];draw()}}
+    function upf(){window.removeEventListener('mousemove',mv);window.removeEventListener('mouseup',upf);if(!moved){delete flt[ax];draw()}}
+    window.addEventListener('mousemove',mv);window.addEventListener('mouseup',upf)});
+  });
+  root.querySelector('.plots').appendChild(f)});
+ root.querySelector('.cnt').textContent=W.shown.replace('{n}',shown).replace('{all}',all);}
+draw();})();</script></div>"""
+
+
+def _interactive(page: str, r: Dict, T: Dict[str, str], colour: Optional[str]) -> str:
+    """The report's HTML: the parallel plot's picture gets the page's own plot before it - the colour chosen, the runs
+    filtered by dragging on the axes (the picture stays for printing and for a page without scripts)."""
+    import html as _html
+    data = parallel_data(r, T, colour)
+    alt = f'alt="{_html.escape(T["parallel"], quote=True)}"'
+    i = page.find(alt)
+    if data is None or i < 0:
+        return page
+    j = page.rfind("<p", 0, i)
+    if j < 0:
+        return page
+    blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
+    w = (_WIDGET.replace("__COLOURBY__", _html.escape(T["colourBy"])).replace("__RESET__", _html.escape(T["reset"]))
+         .replace("__HINT__", _html.escape(T["filterHint"])).replace("__DATA__", blob))
+    return page[:j] + w + page[j:]
 
 
 # ----------------------------------------------------------------------------- the text
@@ -770,9 +890,11 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
     from app.reportdoc import build_doc
     req = {"text": text, "items": [], "lang": lang, "title": title or T["title"].format(c=r["column"])}
     if fmt == "html":
-        page = build_doc(None, req, "html", path)
+        page = build_doc(None, req, "html", path) or ""
+        if (include or {}).get("parallel", True) is not False:
+            page = _interactive(page, r, T, (opts or {}).get("colour") or None)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(page or "")
+            f.write(page)
     else:
         build_doc(None, req, fmt, path)
     return path

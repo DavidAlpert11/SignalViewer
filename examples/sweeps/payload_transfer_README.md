@@ -5,7 +5,8 @@
 - 1080 runs. `payload_transfer.svsweep` is the study: the conditions `tracking_error_deg <= 4`,
 `overshoot_pct <= 12`, `motor_temp_c <= 85`, the goal *least* `energy_wh`, and *Across a column* set on
 `payload_kg`. `payload_transfer_report.html` (and `payload_transfer_report_he.html`, in Hebrew) is the report it
-makes - open it in any browser.
+makes - open it in any browser. Its parallel plots are live there: *Colour by* (any column or the rank), the sets
+to show, and a drag along an axis keeps only the runs in that range, on every plot at once.
 
 The question: the parameters are chosen for one payload; what does it cost when the drone flies with another?
 For each payload the best set that holds is chosen on that payload's runs alone, then run at the other payloads:
