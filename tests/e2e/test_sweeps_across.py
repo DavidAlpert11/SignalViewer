@@ -93,3 +93,31 @@ def test_put_in_the_report_as_the_writer_s_own_text(pg):
     preview_has(pg, "Robust (every value)", "data:image/png;base64,")      # the live parts made from the table in Sweeps
     pg.locator(".areas button[data-area=report]").click()                # the same button goes back
     pg.wait_for_function("window.__sv.state().panel !== 'report'")
+
+
+def test_the_same_report_for_the_next_table_by_a_template(pg, tmp_path):
+    """The study as a template in the app (File ▾ ▸ Save as a template…): the next table with the same columns, opened
+    and the template applied, is on Across a column with the same settings and words - its report made again."""
+    from test_sweeps_flow import _bar_menu, _open_table
+    _open(pg)
+    v = pg.locator("[data-testid=across]")
+    v.locator("select[aria-label='Colour by']").select_option("#rank")
+    v.locator(".sw-across-words summary").click()
+    v.locator(".sw-across-word[data-key='summary'] input").fill("In short")
+    pg.evaluate("document.activeElement.blur()")
+    pg.wait_for_function("window.__svSweeps.doc().question.across.texts?.en?.summary === 'In short'")
+    _bar_menu(pg, "Study", "Save as a template")
+    pg.fill(".dialog input", "payload report"); pg.keyboard.press("Enter")
+    pg.wait_for_selector(".dialog", state="detached")
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "sweeps", "payload_transfer.csv")
+    (tmp_path / "next_flight_tests.csv").write_bytes(open(src, "rb").read())     # the next table: the same columns
+    _open_table(pg, tmp_path, "next_flight_tests.csv")
+    pg.wait_for_selector(".sw-banner:has-text('payload report')")
+    pg.locator(".sw-banner .btn", has_text="Apply").click()
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc().question.across?.column === 'payload_kg'")
+    a = pg.evaluate("window.__svSweeps.doc().question.across")
+    assert a["colour"] == "#rank" and a["texts"]["en"]["summary"] == "In short"
+    if pg.evaluate("window.__svSweeps.doc().view.center") != "across":
+        pg.locator("[role=tab][data-tab=across]").click()
+    pg.wait_for_selector("[data-testid=across] .sw-across-summary li >> nth=3", timeout=30000)
+    assert "holds at 3 of 3 values" in v.locator(".sw-across-summary li[data-anchor='*']").inner_text()
