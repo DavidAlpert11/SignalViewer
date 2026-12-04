@@ -1665,6 +1665,17 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   Example `sweepAcross` (`make_payload_transfer.py`, generated: payload 1 / 2 / 3, 60 sets x 6 scenarios). Tests:
   backend test_sweep_transfer.py (11), the example list; e2e test_sweeps_across.py (3), test_welcome_cards (the Help
   count 23). Docs: GUIDE (+ he), features, command-line.
+- [x] TR2 (owner, 2026-12-04: "for each value I choose, parameters for it alone; what if the drone's weight is
+  actually different - the price in the goal and in the constraints: a violin plot, x the column's values, colour the
+  value the parameters were chosen for, each violin the result over the scenarios; and a second graph of the
+  constraints' values at the other values - do they exceed, which one limits") - `transfer.py`: each cell carries
+  `runs` (the set's runs at that value: scenario label, the goal column, each condition's column - a per-set column
+  repeated), `perValue[].bestRuns`, `conditions[].op`. Report: `fig_violins` (dodged violins + every run a dot, the
+  dash = worst case of each value's best, ✗ / red outline where it fails) and `fig_constraints` (one panel per
+  condition, the limit line, runs past it red with k/n, ▲ the binding one); parts `violins`, `constraints` (CLI
+  `--only` too). UI: `Violins` in AcrossView.tsx (SVG, KDE outline like matplotlib's, dots spread by rank, a tooltip
+  per run with its scenario). Tests: backend `test_each_run_of_a_chosen_set_at_each_value`, the page's 5 figures;
+  e2e test_sweeps_across (4 charts, 72 runs per chart, 10 runs past the overshoot limit). Docs: GUIDE (+ he), features.
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 

@@ -15,6 +15,10 @@ PDF, Word, the report document, the command line).
   at every other value - where it still holds and where it fails (the condition that fails named), which condition
   limits it at each value (the smallest margin, as a share of its limit, outlined), and how much worse its goal is
   than each value's own best; *the robust choice* is the one set that holds at every value with the best worst case.
+  **Scenario by scenario**: at each value, a violin per chosen set (coloured by the value it was chosen for) of its
+  goal in every scenario against the worst case of that value's own best - the price of a value other than planned -
+  and one such chart per condition against its limit, with the runs past it and the limiting condition marked.
+  The example's report is in the repository (`examples/sweeps/payload_transfer_report.html`, how it is made beside it).
   The values to choose for, the best *k* per value (a flat optimum) and what the report shows are yours to set, and
   are kept with the study. **An automatic report**: *Save the report…* writes it as a page, PDF, Word, Markdown or its
   numbers as CSV; *Put in the report* carries it into the report document (`[[sweep]]`, so also Confluence); and

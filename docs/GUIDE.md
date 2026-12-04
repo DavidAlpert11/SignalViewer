@@ -606,6 +606,16 @@ report document with the rest of the answer. The example *a sweep: one tuning at
 Examples) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
 study.svsweep --out across.html`.
 
+*The price of a value other than planned, scenario by scenario.* Two charts show what a worst case hides. The
+first: the column's values along the bottom, and at each one a violin per chosen set (its colour - the value it
+was chosen for, in the legend) of its goal in each scenario, every run a dot; the short dashed line is the worst
+case of that value's own best set, so the gap to it is what you pay for flying a set chosen for another value
+(a red outline and ✗ where the set breaks a condition there). The second: one chart per condition, the same
+violins of the condition's own value against its limit (the dashed red line) - the runs past it in red with
+their count (*2/6*), and ▲ over the condition that limits the set at that value. The report of the example is
+in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
+(`examples/sweeps/payload_transfer_README.md`).
+
 Ctrl+Z undoes any step, the study is kept when the app closes, and *File ▾* saves it or makes a
 template for the next table. In CI: `signalviewer-cli sweep results.csv --question study.svsweep`.
 

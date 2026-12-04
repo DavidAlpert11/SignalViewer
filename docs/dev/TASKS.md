@@ -21,7 +21,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| Release 1.44.0 - TR1 Sweeps across a column (owner, 2026-12-03: "advance the version if needed") | **READY 2026-12-04 - the owner tags v1.44.0** (Log): version in every file, CITATION 2026-12-04, CHANGELOG 1.44.0 with highlights, README (en + he), features, GUIDE (+ he), command-line, validation | tag v1.44.0 (1.43.0 untagged: tag it first or skip it) |
+| TR2 - Sweeps: Across a column scenario by scenario - violins of the goal per value coloured by the value the set was chosen for, and of each condition against its limit (app + report + CLI parts) (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 (not tagged yet) | open the example *one tuning at every payload*: the two new charts under the summary |
+| Release 1.44.0 - TR1 + TR2 Sweeps across a column (owner, 2026-12-03: "advance the version if needed") | **READY 2026-12-04 - the owner tags v1.44.0** (Log): version in every file, CITATION 2026-12-04, CHANGELOG 1.44.0 with highlights, README (en + he), features, GUIDE (+ he), command-line, validation | tag v1.44.0 (1.43.0 untagged: tag it first or skip it) |
 | TR1 - Sweeps: Across a column - the set chosen for one value at the others, the limiting condition, the loss, the robust choice, a configurable report (app, report document, CLI) and the example *one tuning at every payload* (owner, 2026-12-03) | DONE 2026-12-04 (Log) | try it on his own envelope table (a column of 3 values) |
 | Release 1.43.0 - TB1 - TB8 (the top row, Confluence: the spot and the whole report, histogram, contours, the engine-map example, Sweeps Export…, IMU -> track: gyros and Add an object) | **READY 2026-12-02 - every check green (Log); the owner tags v1.43.0**: version in every file, CITATION, CHANGELOG 1.43.0 with highlights, README (en + he), features, guides (en + he), maps-and-3d, limitations, validation 32 / 32, pictures 01 09 42 59 | tag v1.43.0; try the whole report and a Sweeps study on his Confluence 10.2 |
 | TB1 - TB2 - Refresh and Clear ▾ in the top bar, *Data* for the side panel, the Confluence spot explained, the whole report to Confluence (owner, 2026-12-02) | DONE 2026-12-02 (Log) | try *Send the whole report to Confluence* on his Confluence 10.2 |
@@ -442,6 +443,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-04 · TR2 Across a column scenario by scenario (owner, Hebrew: "the price of a weight other than planned - a
+  violin plot, x the column's values, colour the value the parameters were chosen for; and the constraints' values
+  at the other values, which one limits"): transfer.py `runs` per cell, report `fig_violins` / `fig_constraints`
+  (parts violins, constraints), AcrossView `Violins` (SVG). Folded into the untagged 1.44.0 (CHANGELOG item). Checks:
+  backend test_sweep_transfer (12), quick_check; e2e test_sweeps_across.py, test_sweeps_flow.py.
 - 2026-12-04 · Release 1.44.0 prepared (TR1; owner: "advance the version if needed"): version in build.bat, version.py, CITATION.cff, the installer files, install.md; CHANGELOG 1.44.0 with highlights; README (en + he), features, GUIDE (+ he), command-line; validation page. Checks: quick_check all green (tsc, lint, Vitest, pytest, mypy); mkdocs --strict; the whole e2e one file per process - 110 files, 603 passed, 2 failed: test_sweeps_flow's tab list (the new *Across a column* tab - updated, green), test_report_doc's LaTeX test (no TeX here, as in 1.42.0 / 1.43.0). No new picture (the README's Sweeps scenes still true). READY: the owner tags v1.44.0.
 - 2026-12-04 · TR1 Sweeps across a column (owner, 2026-12-03, Hebrew: choose for one value of a column, see the same set at its other values - the limiting constraint and the goal, as graphs, an automatic configurable report). Checks: backend test_sweep_transfer 11, the example tests; tsc, oxlint (none new); e2e test_sweeps_across 3 / 3, test_welcome_cards; screenshots (en dark, he light) of the tab and the report page.
 - 2026-12-02 · GL1 the ArduPilot guidance loops as templates (L1, TECS, position controller, the Guidance loops collection). Checks: backend template tests 228, e2e template files (below).

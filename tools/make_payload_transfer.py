@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Runs backend/svcore/example_data/make_payload_transfer.py - writes examples/sweeps/payload_transfer.csv and .svsweep."""
+"""Runs backend/svcore/example_data/make_payload_transfer.py - writes examples/sweeps/payload_transfer.csv and .svsweep;
+with --report also the example report beside them, payload_transfer_report.html (TR2: what `sweep-across` writes)."""
 import os
 import sys
 
@@ -7,4 +8,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from svcore.example_data import make_payload_transfer  # noqa: E402
 
 if __name__ == "__main__":
-    make_payload_transfer.main(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "sweeps"))
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "sweeps")
+    make_payload_transfer.main(out)
+    if "--report" in sys.argv:
+        from signalviewer.cli import main as cli
+        sys.exit(cli(["sweep-across", os.path.join(out, "payload_transfer.csv"),
+                      "--question", os.path.join(out, "payload_transfer.svsweep"),
+                      "--out", os.path.join(out, "payload_transfer_report.html")]))

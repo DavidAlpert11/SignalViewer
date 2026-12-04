@@ -8,6 +8,8 @@ export interface AcrossCell {
   conditions?: { ok: boolean; worst: number | null; margin: number | null; norm: number | null }[];
   /** the limiting condition's index (the smallest margin) */
   binding?: number | null;
+  /** TR2: its runs there one by one (one per scenario): the goal and each condition's column as they came out */
+  runs?: { scenario: string[]; goal: (number | null)[]; conditions: (number | null)[][] };
 }
 export interface AcrossChosen {
   /** the value it was chosen for, or "*" - the robust choice */
@@ -16,7 +18,7 @@ export interface AcrossChosen {
 }
 export interface AcrossAnswer {
   column: string; values: (string | number)[]; params: string[]; goal: { column: string; direction: "min" | "max" };
-  conditions: { label: string; column: string; limit: number | null }[];
+  conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
   perValue: { value: string | number; sets: number; holding: number; best: number | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
   chosen: AcrossChosen[]; top: number;
 }

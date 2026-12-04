@@ -68,6 +68,17 @@ def test_the_robust_choice_holds_everywhere_and_its_limit_moves(r):
     assert min(norm) == norm[rob["at"][2]["binding"]] and min(norm) >= 0
 
 
+def test_each_run_of_a_chosen_set_at_each_value(r):
+    one = _first(r, 1)
+    at3 = one["at"][2]["runs"]                     # chosen for 1 kg, flown at 3 kg: one run per scenario
+    assert len(at3["scenario"]) == 6 and at3["scenario"][0] == "wind_mps = 0, gusts = none"
+    assert max(at3["goal"]) == pytest.approx(one["at"][2]["goal"])               # the goal's worst case is its worst run
+    lim = r["conditions"][0]
+    assert lim["op"] == "<=" and sum(v > lim["limit"] for v in at3["conditions"][0]) == 2   # 2 of 6 past the tracking limit
+    assert max(at3["conditions"][0]) == pytest.approx(one["at"][2]["conditions"][0]["worst"])
+    assert r["perValue"][0]["bestRuns"]["goal"] == one["at"][0]["runs"]["goal"]  # its own value: it is the best
+
+
 def test_top_and_anchors():
     r = transfer(sweep.read_any(TABLE), _q(), "payload_kg", anchors=[2], top=3, robust=False)
     assert [(c["anchor"], c["place"]) for c in r["chosen"]] == [(2, 1), (2, 2), (2, 3)]
@@ -105,7 +116,7 @@ def test_the_report_in_every_format(r, tmp_path):
     assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
     pytest.importorskip("matplotlib")
     page = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
-    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 3
+    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 5
     pytest.importorskip("docx")
     for fmt in ("pdf", "docx"):
         assert os.path.getsize(sweep_transfer.write(r, fmt, str(tmp_path / "a"))) > 20000

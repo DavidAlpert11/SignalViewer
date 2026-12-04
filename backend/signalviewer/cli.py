@@ -363,7 +363,7 @@ def cmd_sweep_across(a) -> int:
         if a.top:
             spec["top"] = a.top
         if a.only:
-            spec["include"] = {k: k in a.only.split(",") for k in ("summary", "goal", "matrix", "margins", "sets", "values")}
+            spec["include"] = {k: k in a.only.split(",") for k in ("summary", "violins", "constraints", "goal", "matrix", "margins", "sets", "values")}
         if not spec.get("column"):
             raise ValueError("Name the column to study value by value: --column (or the study's Across a column)")
         r = transfer(df, q, spec["column"], anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1),
@@ -641,7 +641,7 @@ def main(argv=None) -> int:
     p.add_argument("--anchors", help="the values to choose a set for, comma-separated (default: every value)")
     p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")
     p.add_argument("--no-robust", action="store_true", help="leave out the robust choice (a set that holds in every value)")
-    p.add_argument("--only", help="the report's parts, comma-separated: summary, goal, matrix, margins, sets, values")
+    p.add_argument("--only", help="the report's parts, comma-separated: summary, violins, constraints, goal, matrix, margins, sets, values")
     p.add_argument("--out", help="the report: .html, .pdf, .docx, .md, .csv or .json (default: Markdown on the screen)")
     p.add_argument("--format", help="the report's format when --out has no extension")
     p.add_argument("--title", help="the report's title")

@@ -634,6 +634,17 @@
 .sw-across-line { fill: none; stroke-width: 2; }
 .sw-across-pt { stroke: var(--plot-bg); stroke-width: 2; }
 .sw-across-x { fill: var(--danger); font-size: 15px; font-weight: 700; }
+.sw-across-key.box { height: 10px; width: 10px; opacity: 0.6; }
+.sw-across-key.dashed.limit { border-top-color: var(--danger); }
+.sw-across-limit { stroke: var(--danger); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.sw-across-ref { stroke-width: 1.6; }
+.sw-across-violin path { fill-opacity: 0.28; stroke-width: 1; }
+.sw-across-violin.fails path { stroke-width: 1.8; }
+.sw-across-violin line { stroke-width: 1.4; opacity: 0.6; }
+.sw-across-run { stroke: var(--plot-bg); stroke-width: 0.8; }
+.sw-across-run.past { fill: var(--danger); }
+.sw-across-vlabel { font-size: 10px; fill: var(--ink-strong); }
+.sw-across-vlabel.bad { fill: var(--danger); }
 .sw-across-col.binding { stroke: var(--ink-strong); stroke-width: 2; }
 .sw-across-hatch { stroke: var(--plot-bg); stroke-width: 2.5; }
 .sw-across-matrix td.sw-across-cell { text-align: center; font-variant-numeric: tabular-nums; }

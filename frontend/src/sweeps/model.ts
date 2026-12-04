@@ -94,10 +94,10 @@ export interface AcrossSpec {
   top?: number;
   /** the robust choice - a set that holds in every value (missing: on) */
   robust?: boolean;
-  /** the report's parts (missing: all): summary, goal, matrix, margins, sets, values */
+  /** the report's parts (missing: all): summary, violins, constraints (TR2), goal, matrix, margins, sets, values */
   include?: Partial<Record<AcrossPart, boolean>>;
 }
-export const ACROSS_PARTS = ["summary", "goal", "matrix", "margins", "sets", "values"] as const;
+export const ACROSS_PARTS = ["summary", "violins", "constraints", "goal", "matrix", "margins", "sets", "values"] as const;
 export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }

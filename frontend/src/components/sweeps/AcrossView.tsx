@@ -2,7 +2,8 @@
    see how they behave at its other values." A tab of Results: the column and what the report shows above; below,
    for each value the best set chosen on its own runs and that set run at every other value - a summary per choice,
    the goal across the values (% worse than each value's own best), the loss table, each condition's margin (the
-   limiting one outlined) and the sets. The numbers are the server's (svcore/sweep/transfer.py); the same study goes
+   limiting one outlined) and the sets. TR2 (owner, 2026-12-04): the goal and each condition at each value scenario by
+   scenario - violins coloured by the value the set was chosen for, the price of a value other than planned. The numbers are the server's (svcore/sweep/transfer.py); the same study goes
    into the report document ([[sweep]]) and into its own report (Save the report…: page, PDF, Word, Markdown, CSV). */
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../../i18n";
@@ -166,6 +167,20 @@ function AcrossBody({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<
           {!rob && r.chosen.length > 0 && <li className="sw-across-fail">{t("swAcNoRobust", { c: r.column })}</li>}
         </ul>
       </section>
+      {lines.some((l) => l.c.at.some((a) => a.runs?.goal.length)) && <section className="sw-across-sec">
+        <h3>{t("swAcViolins", { goal })}</h3>
+        <p className="hint">{t("swAcViolinsHint", { c: r.column, goal })}</p>
+        <Violins t={t} r={r} lines={lines} name={goal} runs={(a) => a.runs?.goal ?? []} fails={(a) => !a.holds}
+          refs={r.perValue.map((pv) => pv.best)} refName={t("swAcWorstBest")} />
+      </section>}
+      {r.conditions.length > 0 && <section className="sw-across-sec">
+        <h3>{t("swAcConstraints")}</h3>
+        <p className="hint">{t("swAcConstraintsHint", { c: r.column })}</p>
+        {r.conditions.map((cd, q) => (
+          <Violins key={cd.label} t={t} r={r} lines={lines} name={cd.label} caption={cd.label} small runs={(a) => a.runs?.conditions[q] ?? []}
+            fails={(a) => !a.conditions?.[q]?.ok} limit={cd.limit} past={pastOf(cd.op, cd.limit)} mark={(a) => a.binding === q} legend={q === 0} />
+        ))}
+      </section>}
       <section className="sw-across-sec">
         <h3>{t("swAcGoalFig", { goal })}</h3>
         <LossChart t={t} r={r} lines={lines} />
@@ -238,6 +253,97 @@ function LossChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<t
               : <text key={i} className="sw-across-x" x={sx(i)} y={sy(a.lossPct!) + 5} textAnchor="middle">✗<title>{`${l.name} · ${r.column} = ${fmt(a.value)}: ${t("swAcFails")} - ${condOf(r, a)}`}</title></text>)}
           </g>;
         })}
+      </svg>
+    </figure>
+  );
+}
+
+/** A run past a condition's limit (the comparison it fails). */
+function pastOf(op: string | null | undefined, lim: number | null): ((y: number) => boolean) | undefined {
+  if (lim === null || lim === undefined) return undefined;
+  if (op === "<=") return (y) => y > lim;
+  if (op === "<") return (y) => y >= lim;
+  if (op === ">=") return (y) => y < lim;
+  if (op === ">") return (y) => y <= lim;
+  return undefined;
+}
+
+/** The violin's outline: a Gaussian kernel density (Silverman's bandwidth) between the least and the most run - as
+ *  the report draws it (matplotlib's violinplot); half its width at the densest. */
+function violinPath(ys: number[], cx: number, half: number, sy: (v: number) => number): string | null {
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  if (new Set(ys).size < 3 || hi <= lo) return null;
+  const n = ys.length, mean = ys.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(ys.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) || (hi - lo) / 4;
+  const bw = 1.06 * sd * n ** -0.2;
+  const K = 40, at = Array.from({ length: K + 1 }, (_, i) => lo + (hi - lo) * i / K);
+  const d = at.map((x) => ys.reduce((a, y) => a + Math.exp(-0.5 * ((x - y) / bw) ** 2), 0));
+  const top = Math.max(...d);
+  const right = at.map((x, i) => `${cx + half * d[i] / top} ${sy(x)}`);
+  const left = at.map((x, i) => `${cx - half * d[i] / top} ${sy(x)}`).reverse();
+  return `M${right.join(" L")} L${left.join(" L")} Z`;
+}
+
+const VW = 640, VP = { l: 52, r: 12, t: 16, b: 34 };
+
+/** TR2 (owner, 2026-12-04): x - the column's values; at each, one violin per chosen set (colour: the value it was
+ *  chosen for) of what its runs gave there, scenario by scenario, every run a dot (none is left out). The goal: the
+ *  dash is the worst case of that value's own best; a condition: the dashed line is its limit, runs past it in red. */
+function Violins({ t, r, lines, name, caption, runs, fails, refs, refName, limit, past, mark, small, legend = true }: {
+  t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn>; name: string; caption?: string; runs: (a: AcrossCell) => (number | null)[];
+  fails: (a: AcrossCell) => boolean; refs?: (number | null)[]; refName?: string; limit?: number | null;
+  past?: (y: number) => boolean; mark?: (a: AcrossCell) => boolean; small?: boolean; legend?: boolean;
+}) {
+  const VH = small ? 190 : 280;
+  const n = r.values.length, k = Math.max(1, lines.length);
+  const band = (VW - VP.l - VP.r) / n, slot = (band * 0.84) / k, half = Math.min(slot * 0.46, 34);
+  const all = lines.flatMap((l) => l.c.at.flatMap((a) => (a.ran ? runs(a) : []))).filter((v): v is number => v !== null);
+  const extra = [...(refs ?? []), limit].filter((v): v is number => v !== null && v !== undefined);
+  const lo0 = Math.min(...all, ...extra), hi0 = Math.max(...all, ...extra);
+  const pad = (hi0 - lo0) * 0.1 || 1, lo = lo0 - pad, hi = hi0 + pad * 1.6;
+  const sy = (v: number) => VP.t + (hi - v) / (hi - lo) * (VH - VP.t - VP.b);
+  const cx = (j: number, q: number) => VP.l + band * j + band * 0.08 + slot * (q + 0.5);
+  const ticks = niceTicks(lo, hi, small ? 4 : 5);
+  if (!all.length) return null;
+  return (
+    <figure className={`sw-across-fig${small ? " sm" : ""}`} data-violins={name}>
+      {caption && <figcaption>{caption}</figcaption>}
+      {legend && <div className="sw-across-legend">
+        {lines.map((l) => <span key={l.name}><i className="sw-across-key box" style={{ background: l.colour }} />{l.name}</span>)}
+        {refName && <span><i className="sw-across-key dashed" />{refName}</span>}
+        {limit !== undefined && <span><i className="sw-across-key dashed limit" />{t("swAcLimit")}</span>}
+        {past && <span className="sw-across-fail">● {t("swAcBeyond")}</span>}
+        {!past && <span className="sw-across-fail">✗ {t("swAcFails")}</span>}
+      </div>}
+      <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={caption ?? name}>
+        {ticks.map((v) => <g key={v}><line className="cp-grid" x1={VP.l} x2={VW - VP.r} y1={sy(v)} y2={sy(v)} />
+          <text className="cp-tick" x={VP.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
+        {r.values.map((v, j) => <text key={String(v)} className="cp-tick" x={VP.l + band * (j + 0.5)} y={VH - VP.b + 16} textAnchor="middle">{fmt(v)}</text>)}
+        <text className="cp-axis-name" x={(VW + VP.l) / 2} y={VH - 3} textAnchor="middle">{r.column}</text>
+        {limit !== null && limit !== undefined && <line className="sw-across-limit" x1={VP.l} x2={VW - VP.r} y1={sy(limit)} y2={sy(limit)} />}
+        {refs?.map((b, j) => (b === null ? null : <line key={j} className="sw-across-zero sw-across-ref" x1={VP.l + band * j + band * 0.04} x2={VP.l + band * (j + 0.96)} y1={sy(b)} y2={sy(b)} />))}
+        {lines.map((l, q) => l.c.at.map((a, j) => {
+          if (!a.ran) return null;
+          const ys = runs(a).filter((v): v is number => v !== null);
+          if (!ys.length) return null;
+          const x = cx(j, q), bad = fails(a), path = violinPath(ys, x, half, sy);
+          const order = ys.map((y, i) => ({ y, i })).sort((u, v) => u.y - v.y).map((o) => o.i);
+          const rank: number[] = []; order.forEach((i, p) => { rank[i] = p; });
+          const nPast = past ? ys.filter(past).length : 0;
+          const label = `${nPast ? `${nPast}/${ys.length}` : ""}${mark?.(a) ? " ▲" : ""}${!past && bad ? "✗" : ""}`.trim();
+          const sc = a.runs?.scenario ?? [];
+          return <g key={`${q}-${j}`} className={`sw-across-violin${bad ? " fails" : ""}`} data-holds={a.holds ? "1" : "0"}>
+            {path ? <path d={path} style={{ fill: l.colour, stroke: bad ? "var(--danger)" : l.colour }} />
+              : <line x1={x} x2={x} y1={sy(Math.min(...ys))} y2={sy(Math.max(...ys))} style={{ stroke: l.colour }} />}
+            {ys.map((y, i) => {
+              const off = ys.length > 1 ? (rank[i] / (ys.length - 1) - 0.5) * half * 0.7 : 0;   // spread by rank: no two dots hide
+              const p = past?.(y) ?? false;
+              return <circle key={i} className={`sw-across-run${p ? " past" : ""}`} cx={x + off} cy={sy(y)} r={3} style={p ? undefined : { fill: l.colour }}>
+                <title>{`${l.name} · ${r.column} = ${fmt(a.value)}${sc[i] ? ` · ${sc[i]}` : ""}: ${name} = ${fmt(y)}`}</title></circle>;
+            })}
+            {label && <text className={`sw-across-vlabel${nPast || bad ? " bad" : ""}`} x={x} y={sy(Math.max(...ys)) - 5} textAnchor="middle">{label}</text>}
+          </g>;
+        }))}
       </svg>
     </figure>
   );

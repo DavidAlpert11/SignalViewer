@@ -29,6 +29,13 @@ def test_the_example_opens_on_across_a_column(pg):
     assert "overshoot_pct <= 12" in m.locator("tbody tr").nth(2).locator("td").first.inner_text()
     assert v.locator(".sw-across-col.binding").count() == 12             # 4 sets x 3 values: one limiting each
     assert v.locator("svg circle.sw-across-pt").count() + v.locator("svg text.sw-across-x").count() == 12
+    # TR2: the goal and each condition run by run - 4 sets x 3 values x 6 scenarios on each of the 4 charts, none left out
+    assert v.locator("figure[data-violins]").count() == 4
+    assert v.locator("figure[data-violins='energy_wh'] circle.sw-across-run").count() == 72
+    assert v.locator("figure[data-violins='energy_wh'] .sw-across-violin.fails").count() == 5
+    over = v.locator("figure[data-violins='overshoot_pct <= 12']")
+    assert over.locator("circle.sw-across-run.past").count() == 10       # 6 of 6 (chosen for 2) + 4 of 6 (for 3) at 1 kg
+    assert any("6/6" in x for x in over.locator(".sw-across-vlabel").all_text_contents())
 
 
 def test_settings_follow_and_are_kept(pg):

@@ -7,7 +7,9 @@ One Markdown text (with its figures as pictures) is the report: it goes into the
 document's own writers (app/reportdoc.build_doc: the page, PDF, Word), so every format reads the same.
 
 What the report shows is set by `include` (every part on by default):
-    summary  the verdict per anchor          goal     the goal across the values (figure)
+    summary  the verdict per anchor          violins  the goal run by run at each value (figure, TR2)
+    constraints  each condition run by run against its limit (figure, TR2)
+    goal     the loss across the values (figure)
     matrix   the loss table (figure + table) margins  each condition's margin per value (figure)
     sets     the sets chosen (table)         values   each value alone (table)
 """
@@ -20,7 +22,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.report import _bidi, _pyplot
 
-PARTS = ("summary", "goal", "matrix", "margins", "sets", "values")
+PARTS = ("summary", "violins", "constraints", "goal", "matrix", "margins", "sets", "values")
 
 # fixed order (the data-viz palette, categorical): a value's colour follows the value, never its place
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -63,6 +65,16 @@ S: Dict[str, Dict[str, str]] = {
         "anchor": "Chosen for", "place": "#", "holdsInH": "Holds in", "worst": "Worst {goal}", "maxLoss": "Largest loss",
         "at": "at {c} = {v}", "bestEach": "best of each value", "fails": "fails", "notRunS": "not run",
         "margin": "margin (% of the limit)", "lossPct": "loss %",
+        "violins": "The goal at each value, scenario by scenario",
+        "violinsNote": "At each value of {c} (across), one violin per chosen set (colour: the value it was chosen for): "
+                       "its {goal} in each scenario, every run a dot. The dash is the worst case of that value's own best "
+                       "set - the gap to it is the price of using a set chosen for another value. A red outline and ✗: "
+                       "the set fails a condition there.",
+        "constraints": "The conditions at each value, scenario by scenario",
+        "constraintsNote": "One chart per condition: its value in each run of each chosen set (colour: the value it was "
+                           "chosen for) at each value of {c}; the dashed line is the limit. Red dots are runs past the "
+                           "limit (their count above the violin); ▲ marks the condition that limits the set there.",
+        "worstBest": "worst case of each value's best", "limit": "limit", "beyond": "past the limit",
     },
     "he": {
         "title": "לאורך {c}: הסט שנבחר לערך אחד, בערכים האחרים",
@@ -99,6 +111,15 @@ S: Dict[str, Dict[str, str]] = {
         "anchor": "נבחר עבור", "place": "#", "holdsInH": "עומד ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
         "at": "ב-{c} = {v}", "bestEach": "הטוב ביותר של כל ערך", "fails": "נכשל", "notRunS": "לא רץ",
         "margin": "מרווח (% מהגבול)", "lossPct": "הפסד %",
+        "violins": "המטרה בכל ערך, תרחיש אחר תרחיש",
+        "violinsNote": "בכל ערך של {c} (לרוחב), כינור אחד לכל סט שנבחר (הצבע: הערך שעבורו נבחר): {goal} שלו בכל תרחיש, "
+                       "כל ריצה נקודה. הקו הקצר הוא המקרה הגרוע של הסט הטוב ביותר של אותו ערך - המרחק ממנו הוא המחיר של "
+                       "שימוש בסט שנבחר לערך אחר. מסגרת אדומה ו-✗: הסט נכשל שם בתנאי.",
+        "constraints": "התנאים בכל ערך, תרחיש אחר תרחיש",
+        "constraintsNote": "גרף לכל תנאי: הערך שלו בכל ריצה של כל סט שנבחר (הצבע: הערך שעבורו נבחר) בכל ערך של {c}; הקו "
+                           "המקווקו הוא הגבול. נקודות אדומות הן ריצות שעברו את הגבול (מספרן מעל הכינור); ▲ מסמן את "
+                           "התנאי שמגביל את הסט שם.",
+        "worstBest": "המקרה הגרוע של הטוב ביותר בכל ערך", "limit": "גבול", "beyond": "מעבר לגבול",
     },
 }
 
@@ -286,6 +307,128 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     return _png(fig)
 
 
+
+def _violin(ax, x: float, ys: List[float], width: float, colour: str, fails: bool, bad=None):
+    """One violin with every run on it as a dot (no run is left out of the picture); with fewer than 3 distinct
+    values a violin would be a guess - the dots and a bar from the least to the most stand alone."""
+    import numpy as np
+    ys = [y for y in ys if y is not None]
+    if not ys:
+        return
+    if len(set(ys)) >= 3:
+        part = ax.violinplot([ys], positions=[x], widths=width, showextrema=False)
+        for b in part["bodies"]:
+            b.set_facecolor(colour)
+            b.set_alpha(0.28)
+            b.set_edgecolor(FAILC if fails else colour)
+            b.set_linewidth(1.6 if fails else 0.8)
+    else:
+        ax.plot([x, x], [min(ys), max(ys)], color=colour, lw=1.2, alpha=0.6)
+    n = len(ys)
+    order = np.argsort(np.argsort(ys))
+    off = (order / max(n - 1, 1) - 0.5) * width * 0.35 if n > 1 else np.zeros(1)   # spread by rank: no two dots hide
+    for k, y in enumerate(ys):
+        b = bad(y) if bad else False
+        ax.plot(x + off[k], y, "o", ms=3.6, color=FAILC if b else colour, mec="white", mew=0.5, zorder=4)
+
+
+def _groups(r: Dict, T: Dict[str, str]):
+    drawn = _drawn(r, T)
+    k = max(len(drawn), 1)
+    w = min(0.8 / k, 0.32)
+    return drawn, w, [(-0.4 + 0.8 * (q + 0.5) / k) for q in range(k)]
+
+
+def _legend(fig_or_ax, r: Dict, drawn, extra=()):
+    plt = _pyplot()
+    hs = [plt.Rectangle((0, 0), 1, 1, fc=_colour(r, c["anchor"]), alpha=0.5) for c, _ in drawn] + [h for h, _ in extra]
+    labs = [_bidi(n) for _, n in drawn] + [_bidi(t) for _, t in extra]
+    return hs, labs
+
+
+def fig_violins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
+    """TR2: x - the column's values; at each, one violin per chosen set (colour: the value it was chosen for) of its
+    goal in each scenario; the dash - the worst case of that value's own best."""
+    plt = _pyplot()
+    drawn, w, offs = _groups(r, T)
+    if not drawn:
+        return None
+    vals = r["values"]
+    fig, ax = plt.subplots(figsize=(8.6, 4.0), dpi=150)
+    for (c, _), dx in zip(drawn, offs):
+        col = _colour(r, c["anchor"])
+        for j, a in enumerate(c["at"]):
+            if not a.get("ran"):
+                continue
+            ys = a["runs"]["goal"]
+            _violin(ax, j + dx, ys, w, col, not a["holds"])
+            if not a["holds"]:
+                top = max((y for y in ys if y is not None), default=None)
+                if top is not None:
+                    ax.text(j + dx, top, "✗", ha="center", va="bottom", color=FAILC, fontsize=9, zorder=5)
+    for j, pv in enumerate(r["perValue"]):
+        if pv["best"] is not None:
+            ax.plot([j - 0.45, j + 0.45], [pv["best"], pv["best"]], ls="--", color=INK2, lw=1.3, zorder=3)
+    ax.set_xticks(range(len(vals)))
+    ax.set_xticklabels([_fmt(v) for v in vals])
+    ax.set_xlim(-0.6, len(vals) - 0.4)
+    ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
+    ax.set_ylabel(_bidi(r["goal"]["column"]), color=INK2, fontsize=9)
+    _style(ax)
+    hs, labs = _legend(ax, r, drawn, [(plt.Line2D([], [], ls="--", color=INK2, lw=1.3), T["worstBest"])])
+    ax.legend(hs, labs, frameon=False, fontsize=8, loc="best", title=_bidi(T["chosenFor"]), title_fontsize=8)
+    fig.tight_layout()
+    return _png(fig)
+
+
+def fig_constraints(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
+    """TR2: one chart per condition - its value in each run of each chosen set at each value, against the limit."""
+    conds = r["conditions"]
+    drawn, w, offs = _groups(r, T)
+    if not conds or not drawn:
+        return None
+    import operator
+    plt = _pyplot()
+    vals = r["values"]
+    n = len(conds)
+    fig, axes = plt.subplots(n, 1, figsize=(8.6, 1.0 + 2.3 * n), dpi=150, sharex=True, squeeze=False)
+    ops = {"<=": operator.gt, "<": operator.ge, ">=": operator.lt, ">": operator.le}
+    for q, (ax, cd) in enumerate(zip(axes[:, 0], conds)):
+        lim = cd.get("limit")
+        past = (lambda y, o=ops.get(cd.get("op") or ""), L=lim: o is not None and L is not None and o(y, L))
+        for (c, _), dx in zip(drawn, offs):
+            col = _colour(r, c["anchor"])
+            for j, a in enumerate(c["at"]):
+                if not a.get("ran"):
+                    continue
+                ys = [y for y in a["runs"]["conditions"][q] if y is not None]
+                _violin(ax, j + dx, ys, w, col, not a["conditions"][q]["ok"], past)
+                if not ys:
+                    continue
+                k = sum(1 for y in ys if past(y))
+                top = max(ys)
+                label = (f"{k}/{len(ys)}" if k else "") + (" ▲" if a.get("binding") == q else "")
+                if label:
+                    ax.text(j + dx, top, _bidi(label.strip()), ha="center", va="bottom", fontsize=6.5,
+                            color=FAILC if k else INK, zorder=5)
+        if lim is not None:
+            ax.axhline(lim, ls="--", color=FAILC, lw=1.2, zorder=2)
+        ax.set_title(_bidi(cd["label"]), fontsize=8.5, color=INK, loc="left")
+        ax.margins(y=0.15)
+        _style(ax)
+    ax = axes[-1, 0]
+    ax.set_xticks(range(len(vals)))
+    ax.set_xticklabels([_fmt(v) for v in vals])
+    ax.set_xlim(-0.6, len(vals) - 0.4)
+    ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
+    hs, labs = _legend(fig, r, drawn, [(plt.Line2D([], [], ls="--", color=FAILC, lw=1.2), T["limit"]),
+                                        (plt.Line2D([], [], ls="", marker="o", color=FAILC, ms=4), T["beyond"])])
+    fig.legend(hs, labs, loc="upper center", ncol=min(len(labs), 4), frameon=False, fontsize=8)
+    top_in = 0.55 if len(labs) > 4 else 0.35
+    fig.tight_layout(rect=(0, 0, 1, 1 - top_in / (1.0 + 2.3 * n)))
+    return _png(fig)
+
+
 # ----------------------------------------------------------------------------- the text
 def _pic(alt: str, png: bytes) -> str:
     return "![%s](data:image/png;base64,%s)" % (alt.replace("[", "(").replace("]", ")"), base64.b64encode(png).decode("ascii"))
@@ -345,6 +488,14 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
             lines.append("- " + T["noRobust"].format(c=col))
         out.append(f"{h} {T['summary']}\n\n" + "\n".join(lines))
+    if figures and inc["violins"]:
+        png = fig_violins(r, T)
+        if png:
+            out.append(f"{h} {T['violins']}\n\n{T['violinsNote'].format(c=col, goal=goal)}\n\n" + _pic(T["violins"], png))
+    if figures and inc["constraints"]:
+        png = fig_constraints(r, T)
+        if png:
+            out.append(f"{h} {T['constraints']}\n\n{T['constraintsNote'].format(c=col)}\n\n" + _pic(T["constraints"], png))
     if figures and inc["goal"]:
         out.append(f"{h} {T['goalFig']}\n\n{T['goalNote'].format(goal=goal)}\n\n" + _pic(T["goalFig"], fig_goal(r, T)))
     if inc["matrix"]:

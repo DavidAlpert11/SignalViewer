@@ -10,7 +10,8 @@ is then looked up in every other value's answer:
   conditions in different units compare - the most violated one when it fails);
 * its goal there, and how far that is from the best set of that value (the loss / regret, never negative when
   it holds: the value's own best is the best that holds there);
-* its rank there.
+* its rank there;
+* its runs there one by one (TR2: each scenario's goal and condition values - the spread behind the worst case).
 
 Every value can be an anchor; the "*" anchor is the robust choice - among the sets that ran in every value and hold
 in every one, the best worst case of the goal (max-min / min-max). `top` > 1 follows the best k sets of each anchor
@@ -109,6 +110,30 @@ class _Value:
         ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i])]
         self.ranked = [int(i) for i in ranked]
         self.best = self.ranked[0] if self.ranked else None
+        self.goal_col = (qv.get("goal") or {}).get("column")
+        self.cond_cols = [c.get("column") for c in qv.get("conditions") or []]
+        order = np.argsort(self.p.set_id, kind="stable")       # the runs of each set, in table order
+        bounds = np.searchsorted(self.p.set_id[order], np.arange(self.p.n_sets + 1))
+        self._rows = [order[bounds[i]:bounds[i + 1]] for i in range(self.p.n_sets)]
+
+    def _per_run(self, col: Any, i: int, rows: np.ndarray) -> List[Optional[float]]:
+        if col in self.p.set_cols:                           # one value per set: the same in each of its runs
+            return [_f(self.p.set_cols[col][i])] * len(rows)
+        if col not in self.p.df.columns:
+            return [None] * len(rows)
+        v = pd.to_numeric(self.p.df[col].iloc[rows], errors="coerce").to_numpy(dtype=float)
+        return [_f(x) for x in v]
+
+    def runs(self, i: int) -> Dict[str, Any]:
+        """TR2: the set's runs at this value one by one (one per scenario): the goal column and each condition's column
+        as they came out - the spread a worst case hides."""
+        rows = self._rows[i]
+        sc = []
+        for r in rows:
+            sc.append(", ".join(f"{h} = {_py(self.p.df[h].iloc[r])}" for h in self.p.holds))
+        return {"scenario": sc,
+                "goal": self._per_run(self.goal_col, i, rows) if self.goal_col else [],
+                "conditions": [self._per_run(c, i, rows) for c in self.cond_cols]}
 
 
 def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequence[Any]] = None,
@@ -133,6 +158,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
     params = per[0].params
     labels = [c.get("label") or f"{c.get('column')} {c.get('op')} {c.get('value')}" for c in per[0].a["conditions"]]
     columns = [c.get("column") for c in _question_for(q, column).get("conditions") or []]
+    ops = [None if c.get("in") is not None else c.get("op") for c in _question_for(q, column).get("conditions") or []]
     top = max(1, min(int(top or 1), 20))
 
     def sign(x: float) -> float:
@@ -159,7 +185,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
                 "goal": g, "best": best, "loss": loss,
                 "lossPct": None if loss is None or not best else 100.0 * loss / abs(best),
                 "rank": int(V.rank[i]) if np.isfinite(V.rank[i]) else None, "of": len(V.ranked),
-                "conditions": conds, "binding": binding}
+                "conditions": conds, "binding": binding, "runs": V.runs(i)}
 
     def entry(anchor: Any, k: Tuple[str, ...], place: int, V: _Value, i: int) -> Dict[str, Any]:
         d = V.a["data"]
@@ -190,8 +216,10 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
     return {
         "column": column, "values": vals, "params": params,
         "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
-        "conditions": [{"label": lab, "column": col, "limit": lim} for lab, col, lim in zip(labels, columns, per[0].limits)],
+        "conditions": [{"label": lab, "column": col, "op": op, "limit": lim}
+                       for lab, col, op, lim in zip(labels, columns, ops, per[0].limits)],
         "perValue": [{"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()),
+                      "bestRuns": None if V.best is None else V.runs(V.best),
                       "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]),
                       "bestParams": None if V.best is None else {c: _py(V.a["data"][c][V.best]) for c in params},
                       "runs": int(len(V.p.df))} for V in per],
