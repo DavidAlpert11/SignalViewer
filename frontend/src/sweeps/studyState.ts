@@ -6,7 +6,7 @@ import { getPrefValue, setPref } from "../prefs";
 import type { MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
 import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selection";
 import { useApp } from "../store";
-import type { Answer, Condition, Derived, Filter, GoalVariant, Iteration, LogEntry, LogKind, Question, Tolerance, View } from "./model";
+import type { AcrossSpec, Answer, Condition, Derived, Filter, GoalVariant, Iteration, LogEntry, LogKind, Question, Tolerance, View } from "./model";
 import type { CommonResult, DemoProgress, LauncherStatusResult, LauncherSubmitResult, LoopProgress, NextRunsResult, Study as StudyFile } from "./studyTypes";
 
 /** The study file's part of the area (C4: one store) - Set up / Together / the loop / the demo, edited as the
@@ -241,6 +241,8 @@ export interface SweepsState {
   /** Split by: the condition whose values are studied apart (null: none), and the value shown */
   setSplit: (column: string | null) => void;
   setSplitValue: (v: string | number | null) => void;
+  /** TR1: Across a column's settings (null: none) - kept in the study, one undo step */
+  setAcross: (spec: AcrossSpec | null) => void;
   /** several columns' limits and what to optimize at once (the Goal step's bar) */
   setLimits: (cols: string[], p: { atLeast?: number | null; atMost?: number | null; optimize?: "" | "min" | "max" }, outputs: string[]) => void;
   /** the Data step: Table or Parallel plot - the same for every table (UI only) */

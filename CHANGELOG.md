@@ -2,6 +2,19 @@
 
 ## Next – unreleased
 
+- **Sweeps: Across a column - a set chosen for one value, at the others.** Choose the parameters for one payload (a
+  mission, a scenario - any scenario or parameter column) and see how the same set behaves at its other values:
+  *Results ▸ Across a column* chooses the best set that holds for each value on that value's runs alone, then runs it
+  at every other value - where it still holds and where it fails (the condition that fails named), which condition
+  limits it at each value (the smallest margin, as a share of its limit, outlined), and how much worse its goal is
+  than each value's own best; *the robust choice* is the one set that holds at every value with the best worst case.
+  The values to choose for, the best *k* per value (a flat optimum) and what the report shows are yours to set, and
+  are kept with the study. **An automatic report**: *Save the report…* writes it as a page, PDF, Word, Markdown or its
+  numbers as CSV; *Put in the report* carries it into the report document (`[[sweep]]`, so also Confluence); and
+  `signalviewer-cli sweep-across results.csv --question study.svsweep --out across.html` makes it in a script or CI
+  (exit 1 when no single set fits every value). A new example, *a sweep: one tuning at every payload* (Help ▸
+  Examples), opens on it.
+
 ## 1.43.0 – 2026-12-02
 
 **Highlights:** two new plot types - a **histogram** of any signals and **filled contours** (contourf) of one signal

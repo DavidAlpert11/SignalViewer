@@ -88,6 +88,11 @@ def _engine_dyno(root: str) -> None:
     make_engine_dyno.main(os.path.join(root, "engine_dyno"))
 
 
+def _payload_transfer(root: str) -> None:
+    from . import make_payload_transfer
+    make_payload_transfer.main(os.path.join(root, "sweeps"))
+
+
 def _automations(root: str) -> None:
     from . import make_automations_example
     make_automations_example.main(root)
@@ -123,6 +128,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     (["automations/platform_run.csv"], [], _automations),
     # TB6: an engine swept over speed and load - the contour map and the histogram's example
     (["engine_dyno/dyno_sweep.csv"], [], _engine_dyno),
+    # TR1: a tuning chosen for one payload, run at the others - Sweeps' Across a column
+    (["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"], [], _payload_transfer),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
 

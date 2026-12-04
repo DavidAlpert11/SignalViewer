@@ -101,6 +101,8 @@ EXAMPLE_SETS = [
     # review (owner, 2026-11-13: a clear demo for everything): the single results table opens in Sweeps -
     # "open" says where; the last file is what the area opens
     {"id": "sweepTable", "open": "sweep", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
+    # TR1: a tuning chosen for one payload, run at the others - opens on Results ▸ Across a column
+    {"id": "sweepAcross", "open": "sweep", "files": ["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"]},
     # --- lane W0 --- the 2026-11-13 round's two sets: "open": "study" = the card opens the study file
     # (the last file) in the Sweeps panel, not the tables as recordings.
     {"id": "commonGains", "open": "study",                                            # W14: one gain set, 3 drones

@@ -1,6 +1,26 @@
 /* The Sweeps area's calls (backend app/routes/sweep.py). */
 import { call } from "../api";
 
+/** TR1: one chosen set at one value of the column studied */
+export interface AcrossCell {
+  value: string | number; ran: boolean; holds?: boolean; complete?: boolean; goal?: number | null; best?: number | null;
+  loss?: number | null; lossPct?: number | null; rank?: number | null; of?: number;
+  conditions?: { ok: boolean; worst: number | null; margin: number | null; norm: number | null }[];
+  /** the limiting condition's index (the smallest margin) */
+  binding?: number | null;
+}
+export interface AcrossChosen {
+  /** the value it was chosen for, or "*" - the robust choice */
+  anchor: string | number; place: number; params: Record<string, string | number | null>; at: AcrossCell[];
+  holdsIn: number; ranIn: number; worstGoal: number | null; maxLoss: number | null;
+}
+export interface AcrossAnswer {
+  column: string; values: (string | number)[]; params: string[]; goal: { column: string; direction: "min" | "max" };
+  conditions: { label: string; column: string; limit: number | null }[];
+  perValue: { value: string | number; sets: number; holding: number; best: number | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
+  chosen: AcrossChosen[]; top: number;
+}
+
 export type Role = "param" | "hold" | "output" | "id" | "recording" | "ignore";
 export type Scale = "linear" | "log" | "category" | "ordinal";
 
@@ -32,7 +52,7 @@ export interface SweepOpened {
 
 import type { WireCol } from "./decode";
 import type { RunSelection, WireFilter } from "./selection";
-import type { CellFix, Condition, Density, Derived, Objective, SetOp, Tolerance } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Objective, SetOp, Tolerance } from "./model";
 
 /** What the server is asked: the roles of the columns and the question. */
 export interface WireQuestion {
@@ -154,6 +174,11 @@ export const sweepApi = {
   deleteTemplate: (name: string) => call<{ templates: SweepTemplate[] }>("/api/sweep/templates/delete", { name }),
   report: (id: string, question: WireQuestion, body: Record<string, unknown>) =>
     call<{ path: string; size: number }>("/api/sweep/report", { id, question, ...body }),
+  /** TR1: the study across a column's values (svcore/sweep/transfer.py); with `save`, its report written instead */
+  across: (id: string, question: WireQuestion, across: AcrossSpec) =>
+    call<AcrossAnswer>("/api/sweep/across", { id, question, across }),
+  acrossReport: (id: string, question: WireQuestion, across: AcrossSpec, save: { format: string; path: string; lang: string; title?: string }) =>
+    call<{ path: string; size: number }>("/api/sweep/across", { id, question, across, ...save }),
   saveText: (path: string, text: string) => call<{ path: string }>("/api/sweep/save-text", { path, text }),
   loadText: (path: string) => call<{ path: string; text: string }>("/api/sweep/load-text", { path }),
   autosave: () => call<{ state: unknown; damaged?: string }>("/api/sweep/autosave"),

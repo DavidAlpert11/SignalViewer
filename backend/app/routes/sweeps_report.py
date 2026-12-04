@@ -100,3 +100,46 @@ def provenance(tid: str) -> List[str]:
             out.append(f"{path} - could not be read now: {e.strerror or e}")
     out.append(f"Signal Viewer {__version__}")
     return out
+
+
+# ---------------------------------------------------------------------------------------------- TR1: across a column
+class AcrossReq(BaseModel):
+    id: str
+    question: Dict[str, Any]
+    across: Dict[str, Any]               # {column, anchors?, top?, robust?, include?} - the study's question.across
+    format: str = ""                     # empty: the answer as JSON (the page draws it); html | pdf | docx | md | csv | json
+    path: str = ""
+    lang: str = "en"
+    title: str = ""
+    notes: str = ""
+
+
+def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
+    """The study across one column's values (svcore/sweep/transfer.py) on an open table."""
+    from svcore.sweep.transfer import transfer
+    t = _get(tid)
+    try:
+        return transfer(t["df"], q, str(spec.get("column") or ""), anchors=spec.get("anchors") or None,
+                        top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False)
+    except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
+        fail(400, str(e))
+
+
+@router.post("/api/sweep/across")
+def sweep_across(req: AcrossReq):
+    from app import sweep_transfer
+    from app.report import ReportNeedsExtra
+    r = across_answer(req.id, req.question, req.across)
+    if not req.format:
+        return r
+    if not req.path:
+        fail(400, "Choose where to save the report.")
+    try:
+        path = sweep_transfer.write(r, req.format, req.path, req.lang, req.across.get("include"), req.title, req.notes)
+    except ReportNeedsExtra as e:
+        fail(400, str(e))
+    except ValueError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"Could not write {req.path}: {e}")
+    return {"path": path, "size": os.path.getsize(path)}

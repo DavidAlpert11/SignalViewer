@@ -149,6 +149,8 @@ export function tablePart(study: Study, lang: Lang): Record<string, unknown> | n
     include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, table: true, provenance: true, iterations: true },
     scatters: figs.scatters, style: study.view.style ?? null, colorBy: study.view.colorBy && setCols.has(study.view.colorBy) ? study.view.colorBy : null,
     iterations: study.iterations.length > 1 ? study.iterations : null, mapX: map.x ?? null, mapY: map.y ?? null, maps: figs.maps,
+    // TR1: Across a column, as set in its tab (the report's own words for it are the server's, in the report's language)
+    across: study.question.across?.column ? study.question.across : null,
   };
 }
 

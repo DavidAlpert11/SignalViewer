@@ -270,6 +270,11 @@ export const useSweeps = create<SweepsState>((set, get) => {
       patchV((v) => ({ ...v, splitValue: null }));
       patchQ((q) => { const n = { ...q }; if (column) n.split = column; else delete n.split; return n; });
     },
+    setAcross: (spec) => patch((x) => {
+      const question = { ...x.question };
+      if (spec) question.across = spec; else delete question.across;
+      return { ...x, question };
+    }),
     setSplitValue: (value) => patchV((v) => ({ ...v, splitValue: value, scope: { key: "", steps: [] }, pinned: null }), true),
     seeInGoal: (names) => patch((x) => ({ ...x, goalSeen: [...new Set([...(x.goalSeen ?? []), ...names])] }), false),
     setLimits: (cols, p, outputs) => {

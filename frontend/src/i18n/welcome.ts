@@ -7,6 +7,8 @@ export const en = {
   exampleSmartSweepDemoDesc: "Watch the next runs converge on your PC, and how many runs it saves against the whole grid",
   exampleSweepTable: "a sweep: which settings hold",
   exampleSweepTableDesc: "One results table of a controller sweep - the settings that hold in every wind and payload, and why the rest fail",
+  exampleSweepAcross: "a sweep: one tuning at every payload",
+  exampleSweepAcrossDesc: "The tuning chosen for one payload, run at the others - where it still holds, which limit stops it, and the one tuning that fits every payload",
   exampleGroupRecordings: "one recording or a few: plot, map, compare, find what went wrong, report",
   exampleGroupSweeps: "the results of many runs: which settings hold, and what to run next",
   // CC16: the simulation examples, and Help -> Examples by task

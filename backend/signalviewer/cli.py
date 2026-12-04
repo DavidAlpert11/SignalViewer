@@ -9,6 +9,7 @@
     python cli.py check runs/*.csv --checks checks.json [--junit results.xml]   # pass / fail (CI)
     python cli.py compare golden.csv new.csv --tol-abs 0.5     # against a golden run (CI)
     python cli.py summarize logs/ --measures m.json --pattern "kp_{kp}_wind_{wind}" --out table.csv   # a Sweeps table
+    python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --out across.html   # TR1
     python cli.py validate [--json] [--junit v.xml]        # the numerical validation, on this machine
     python cli.py objects flight.bin [--all] [--json]      # the map objects found, and why (L12)
     python cli.py compare-objects flight.bin --ref POS --objects "XKF1[0],XKF1[1]" --what position,attitude \
@@ -309,18 +310,7 @@ def cmd_sweep(a) -> int:
         if a.question:
             with open(a.question, encoding="utf-8") as f:
                 doc = _json.load(f)
-            if "question" in doc:                             # a study saved by the app (.svsweep)
-                q = dict(doc["question"])
-                # AUTO-3: as the app asks it (sweeps/studyState.ts wireQuestion) - a column removed in the
-                # cleaning step is ignored, and every output shows per set as the study chose
-                removed = set(q.get("removed") or [])
-                q["roles"] = {c["name"]: ("ignore" if c["name"] in removed else c["role"]) for c in doc.get("columns", [])}
-                agg = q.get("outputAgg")
-                q["outputAgg"] = agg if isinstance(agg, dict) else (
-                    {c: agg for c in [n for n, r in q["roles"].items() if r == "output"]
-                     + [d.get("name") for d in q.get("derived") or [] if d.get("kind") == "row"]} if isinstance(agg, str) else {})
-            else:
-                q = doc
+            q = sweep.question_of_study(doc)                  # a study saved by the app (.svsweep), or a question
         roles = {c["name"]: c["role"] for c in cols}
         roles.update(q.get("roles") or {})
         q["roles"] = roles
@@ -343,6 +333,67 @@ def cmd_sweep(a) -> int:
         for i, b in enumerate(best, 1):
             print(f"  {i}. " + ", ".join(f"{k}={v}" for k, v in b.items()))
     return 0 if n["holding"] >= a.min_holding else 1
+
+
+def cmd_sweep_across(a) -> int:
+    """TR1: the study across one column's values - the set chosen for each value, run on the others - as a report.
+    The question and the column come from a study saved by the app (its *Across a column* settings) or a JSON question;
+    the options here override them. Exit 0 when a set holds in every value (the robust choice exists), 1 when none
+    does, 2 when the table or the question cannot be read."""
+    import json as _json
+    from svcore import sweep
+    from svcore.sweep.transfer import ROBUST, transfer
+    try:
+        df = sweep.read_any(a.table)
+        q: dict = {}
+        if a.question:
+            with open(a.question, encoding="utf-8") as f:
+                q = sweep.question_of_study(_json.load(f))
+        roles = {c["name"]: c["role"] for c in sweep.describe(df)}
+        roles.update(q.get("roles") or {})
+        q["roles"] = roles
+        spec = dict(q.get("across") or {})
+        if a.config:
+            with open(a.config, encoding="utf-8") as f:
+                spec.update(_json.load(f))
+        if a.column:
+            spec["column"] = a.column
+        if a.anchors:
+            spec["anchors"] = [_num_or_text(x) for x in a.anchors.split(",") if x.strip()]
+        if a.top:
+            spec["top"] = a.top
+        if a.only:
+            spec["include"] = {k: k in a.only.split(",") for k in ("summary", "goal", "matrix", "margins", "sets", "values")}
+        if not spec.get("column"):
+            raise ValueError("Name the column to study value by value: --column (or the study's Across a column)")
+        r = transfer(df, q, spec["column"], anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1),
+                     robust=not a.no_robust)
+    except Exception as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    if a.out:
+        from app import sweep_transfer
+        fmt = a.format or (os.path.splitext(a.out)[1].lstrip(".") or "html")
+        try:
+            path = sweep_transfer.write(r, fmt, a.out, a.lang, spec.get("include"), a.title or "")
+        except Exception as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        print(path, file=sys.stderr if a.json else sys.stdout)
+    robust = [c for c in r["chosen"] if c["anchor"] == ROBUST]
+    if a.json:
+        print(_json.dumps(r, indent=1, default=str, ensure_ascii=False))
+    elif not a.out:
+        from app import sweep_transfer
+        print(sweep_transfer.markdown(r, a.lang, spec.get("include"), figures=False))
+    return 0 if robust or a.no_robust else 1
+
+
+def _num_or_text(x: str):
+    try:
+        return float(x)
+    except ValueError:
+        return x.strip()
 
 
 # ---- L12: map objects -----------------------------------------------------------------------------
@@ -582,6 +633,21 @@ def main(argv=None) -> int:
     p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets hold")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_sweep)
+    p = sub.add_parser("sweep-across", help="a Sweeps study across one column's values: the set chosen for each value, run on the others (a report)")
+    p.add_argument("table", help="the results table (CSV, Parquet, Excel) or a folder of them")
+    p.add_argument("--question", help="a study saved by the app (.svsweep: its question and Across a column settings) or a JSON question")
+    p.add_argument("--column", help="the column studied value by value (overrides the study's)")
+    p.add_argument("--config", help="a JSON file of the settings: column, anchors, top, include")
+    p.add_argument("--anchors", help="the values to choose a set for, comma-separated (default: every value)")
+    p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")
+    p.add_argument("--no-robust", action="store_true", help="leave out the robust choice (a set that holds in every value)")
+    p.add_argument("--only", help="the report's parts, comma-separated: summary, goal, matrix, margins, sets, values")
+    p.add_argument("--out", help="the report: .html, .pdf, .docx, .md, .csv or .json (default: Markdown on the screen)")
+    p.add_argument("--format", help="the report's format when --out has no extension")
+    p.add_argument("--title", help="the report's title")
+    p.add_argument("--lang", default="en", choices=("en", "he"))
+    p.add_argument("--json", action="store_true", help="the whole answer as JSON on stdout")
+    p.set_defaults(fn=cmd_sweep_across)
     p = sub.add_parser("objects", help="the map objects found in a file, and why (L12)")
     p.add_argument("file"); p.add_argument("--all", action="store_true", help="also those Add all would not add")
     p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_objects)

@@ -1,0 +1,150 @@
+"""TR1: a Sweeps study across a column's values - the set chosen for one value, run on the others (svcore/sweep/transfer.py),
+its report (app/sweep_transfer.py) in every format, the API, the [[sweep]] part and the command line."""
+import json
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import sweep_transfer
+from app.main import app
+from app.reportparts import expand_all
+from app.store import Store
+from svcore import sweep
+from svcore.sweep.evaluate import QuestionError
+from svcore.sweep.transfer import ROBUST, transfer
+
+HERE = os.path.dirname(__file__)
+EX = os.path.join(HERE, "..", "..", "examples", "sweeps")
+TABLE = os.path.join(EX, "payload_transfer.csv")
+STUDY = os.path.join(EX, "payload_transfer.svsweep")
+client = TestClient(app, base_url="http://127.0.0.1")
+
+
+def _q():
+    q = sweep.question_of_study(json.load(open(STUDY, encoding="utf-8")))
+    return q
+
+
+@pytest.fixture(scope="module")
+def r():
+    return transfer(sweep.read_any(TABLE), _q(), "payload_kg")
+
+
+def _first(r, anchor):
+    return next(c for c in r["chosen"] if c["anchor"] == anchor and c["place"] == 1)
+
+
+def test_each_value_alone_is_the_split_answer(r):
+    df, q = sweep.read_any(TABLE), _q()
+    for pv in r["perValue"]:                       # the same answer as the question asked with only that value kept
+        a = sweep.answer(sweep.prepare(df, {**q, "holdValues": {"payload_kg": [pv["value"]]}}), q)
+        assert pv["holding"] == a["counts"]["holding"] and pv["sets"] == a["counts"]["sets"]
+    assert [pv["holding"] for pv in r["perValue"]] == [6, 16, 13]
+
+
+def test_a_set_chosen_for_one_value_on_the_others(r):
+    one = _first(r, 1)
+    assert one["params"] == {"kp": 1.0, "kd": 0.1, "filter_hz": 20}
+    assert [a["holds"] for a in one["at"]] == [True, False, False]
+    labels = [c["label"] for c in r["conditions"]]
+    assert [labels[a["binding"]] for a in one["at"][1:]] == ["tracking_error_deg <= 4"] * 2      # too soft when heavier
+    three = _first(r, 3)
+    assert not three["at"][0]["holds"] and labels[three["at"][0]["binding"]] == "overshoot_pct <= 12"
+    for c in (one, three):                         # its own value: the best there, no loss, rank 1
+        own = next(a for a in c["at"] if a["value"] == c["anchor"])
+        assert own["loss"] == pytest.approx(0) and own["rank"] == 1
+    held = [a for c in r["chosen"] for a in c["at"] if a.get("ran") and a["holds"]]
+    assert all(a["loss"] >= -1e-9 for a in held)  # where it holds, never better than that value's best
+
+
+def test_the_robust_choice_holds_everywhere_and_its_limit_moves(r):
+    rob = _first(r, ROBUST)
+    assert rob["holdsIn"] == 3 and rob["params"] == {"kp": 1.2, "kd": 0.15, "filter_hz": 40}
+    labels = [c["label"] for c in r["conditions"]]
+    assert [labels[a["binding"]] for a in rob["at"]] == ["overshoot_pct <= 12", "tracking_error_deg <= 4", "motor_temp_c <= 85"]
+    assert rob["maxLoss"] == pytest.approx(1.78, abs=0.05)
+    norm = [x["norm"] for x in rob["at"][2]["conditions"]]
+    assert min(norm) == norm[rob["at"][2]["binding"]] and min(norm) >= 0
+
+
+def test_top_and_anchors():
+    r = transfer(sweep.read_any(TABLE), _q(), "payload_kg", anchors=[2], top=3, robust=False)
+    assert [(c["anchor"], c["place"]) for c in r["chosen"]] == [(2, 1), (2, 2), (2, 3)]
+    goals = [c["at"][1]["goal"] for c in r["chosen"]]
+    assert goals == sorted(goals)                  # the best first (energy: least)
+
+
+def test_a_parameter_column_studied_value_by_value():
+    r = transfer(sweep.read_any(TABLE), _q(), "filter_hz", top=1)
+    assert r["values"] == [20, 40, 80] and r["params"] == ["kp", "kd"]           # no longer a parameter of the sets
+
+
+def test_what_cannot_be_studied_says_why():
+    df, q = sweep.read_any(TABLE), _q()
+    with pytest.raises(QuestionError, match="output"):
+        transfer(df, q, "energy_wh")
+    with pytest.raises(QuestionError, match="goal"):
+        transfer(df, {**q, "goal": None}, "payload_kg")
+    with pytest.raises(QuestionError, match="No column"):
+        transfer(df, q, "nope")
+    with pytest.raises(QuestionError, match="not one of the values"):
+        transfer(df, q, "payload_kg", anchors=[7])
+
+
+def test_the_report_in_every_format(r, tmp_path):
+    md = sweep_transfer.markdown(r, "en", figures=False)
+    assert "## Summary" in md and "**Robust (every value)**" in md and "fails at payload_kg = 2" in md
+    assert "| payload_kg = 1 | 54.74 (+0.0 %) | ✗ 65.65 (tracking_error_deg <= 4) |" in md
+    only = sweep_transfer.markdown(r, "en", {"goal": False, "matrix": False, "margins": False, "sets": False, "values": False}, figures=False)
+    assert "## Summary" in only and "## The sets chosen" not in only
+    assert "לאורך payload_kg" in sweep_transfer.markdown(r, "he", figures=False)
+    p = sweep_transfer.write(r, "csv", str(tmp_path / "a"))
+    head = open(p, encoding="utf-8").readline()
+    assert p.endswith(".csv") and head.startswith("anchor,place,kp,kd,filter_hz,value,")
+    assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
+    pytest.importorskip("matplotlib")
+    page = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
+    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 3
+    pytest.importorskip("docx")
+    for fmt in ("pdf", "docx"):
+        assert os.path.getsize(sweep_transfer.write(r, fmt, str(tmp_path / "a"))) > 20000
+
+
+def _open():
+    o = client.post("/api/sweep/open", json={"path": TABLE}).json()
+    return o["id"], _q()
+
+
+def test_the_api_answers_and_saves():
+    tid, q = _open()
+    a = client.post("/api/sweep/across", json={"id": tid, "question": q, "across": {"column": "payload_kg"}})
+    assert a.status_code == 200 and len(a.json()["chosen"]) == 4
+    bad = client.post("/api/sweep/across", json={"id": tid, "question": q, "across": {"column": "energy_wh"}})
+    assert bad.status_code == 400 and "output" in bad.json()["detail"]
+
+
+def test_the_api_writes_the_report(tmp_path):
+    tid, q = _open()
+    s = client.post("/api/sweep/across", json={"id": tid, "question": q, "across": {"column": "payload_kg", "include": {"goal": False, "margins": False}},
+                                               "format": "md", "path": str(tmp_path / "rep")}).json()
+    text = open(s["path"], encoding="utf-8").read()
+    assert s["path"].endswith(".md") and "## The loss against" in text and "## Which condition limits" not in text
+
+
+def test_in_the_sweep_part_of_the_report():
+    tid, q = _open()
+    items = [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "runs": [],
+              "sweep": {"table": {"id": tid, "question": q, "labels": {}, "across": {"column": "payload_kg"}}}}]
+    out, _ = expand_all(Store(), "⟦0⟧", items, "en")
+    assert "### Across payload_kg" in out and "#### Summary" in out
+
+
+def test_the_command_line(tmp_path, capsys):
+    from signalviewer.cli import main
+    assert main(["sweep-across", TABLE, "--question", STUDY, "--only", "summary"]) == 0       # the study's column
+    assert "Robust (every value)" in capsys.readouterr().out
+    out = tmp_path / "x.csv"
+    assert main(["sweep-across", TABLE, "--question", STUDY, "--column", "payload_kg", "--anchors", "1,3", "--top", "2", "--out", str(out)]) == 0
+    assert out.exists()
+    assert main(["sweep-across", TABLE, "--question", STUDY, "--column", "energy_wh"]) == 2

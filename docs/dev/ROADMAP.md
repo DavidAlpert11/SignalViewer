@@ -1646,6 +1646,26 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R42 Release 1.42.0 - IMU → track (INS1 - INS5); validation V30-V32; README / docs reviewed; the whole e2e
   (591 passed; welcome_cards green alone, the LaTeX test needs TeX).
 
+## TR - Sweeps across a column's values (owner, 2026-12-03)
+
+- [x] TR1 (owner: "a column I would choose the parameters by one of its values, but I want to see how the parameters
+  behave at its other values - choose for 3, see 2 and 1; the constraints (which one limits) and the optimization
+  column, as graphs; a process, generic and automatic, ending in a configurable report") - `svcore/sweep/transfer.py`:
+  per value the question answered on that value's runs (the column `ignore`, its conditions dropped - Split by's
+  answer), sets matched by their parameters; each anchor's best k looked up at every value: holds, goal, loss against
+  that value's best (`lossPct`), rank, each condition's worst / margin / margin as a share of the limit (`norm`), the
+  limiting one (`binding`: the smallest norm); the robust anchor `*` = the sets holding at every value, the best worst
+  case. One answer for all (`_condition` / `answer` of evaluate.py). `app/sweep_transfer.py`: the report as Markdown
+  with three matplotlib figures (loss % across the values, the loss table, the margins per set - data-viz palette,
+  fixed order by value), en + he, written through `reportdoc.build_doc` (html / pdf / docx) or md / csv / json;
+  `include` picks the parts. `POST /api/sweep/across` (the answer, or the report with `format` + `path`); `[[sweep]]`
+  carries it when the page sends `across` (reportPart.ts); CLI `sweep-across` (exit 0 / 1 / 2;
+  `evaluate.question_of_study` now shared with `sweep`). UI: Results ▸ *Across a column* (`AcrossView.tsx`, a centre
+  tab - `Center` "across"; `question.across` optional, one undo step via `setAcross`; SVG charts LTR in Hebrew too).
+  Example `sweepAcross` (`make_payload_transfer.py`, generated: payload 1 / 2 / 3, 60 sets x 6 scenarios). Tests:
+  backend test_sweep_transfer.py (11), the example list; e2e test_sweeps_across.py (3), test_welcome_cards (the Help
+  count 23). Docs: GUIDE (+ he), features, command-line.
+
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 
 - [x] TB1 (owner: "useful buttons like clear everything and refresh in the top bar; explain how to choose a specific

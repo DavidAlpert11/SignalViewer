@@ -136,6 +136,22 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     return p
 
 
+def question_of_study(doc: Dict) -> Dict:
+    """The question of a study saved by the app (.svsweep) as the app asks it (sweeps/studyState.ts wireQuestion,
+    AUTO-3): a column removed in the cleaning step is ignored, and every output shows per set as the study chose.
+    Anything else (a plain question) is returned as it is."""
+    if "question" not in doc:
+        return dict(doc)
+    q = dict(doc["question"])
+    removed = set(q.get("removed") or [])
+    q["roles"] = {c["name"]: ("ignore" if c["name"] in removed else c["role"]) for c in doc.get("columns", [])}
+    agg = q.get("outputAgg")
+    q["outputAgg"] = agg if isinstance(agg, dict) else (
+        {c: agg for c in [n for n, r in q["roles"].items() if r == "output"]
+         + [d.get("name") for d in q.get("derived") or [] if d.get("kind") == "row"]} if isinstance(agg, str) else {})
+    return q
+
+
 def with_cells(table: pd.DataFrame, cells: Optional[List[Dict]]) -> pd.DataFrame:
     """The table with the values fixed by hand (S2) - a copy; the table itself is kept as read."""
     if not cells:

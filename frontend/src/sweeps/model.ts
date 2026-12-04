@@ -75,12 +75,30 @@ export interface Question {
   /** Split by (owner, 2026-11-02): a condition whose values are studied apart - for one value a
    *  set must hold in every combination of the other conditions with that value (missing: none) */
   split?: string;
+  /** TR1, Across a column (owner, 2026-12-03): a column studied value by value - the set chosen for one value, run on
+   *  the others (missing: not set up) */
+  across?: AcrossSpec;
   /** the active goal's ranking (see GoalVariant) */
   rankBy?: "score" | "pareto";
   /** M3 (optional): where the runs' recordings are when the table has no recording column - a folder and a file
    *  name made from the row (`flight_{run_id}.bin`; empty: the name ends with the run's number) */
   recordings?: RecordingsPlace;
 }
+
+/** TR1: what *Across a column* studies and what its report shows (svcore/sweep/transfer.py, app/sweep_transfer.py). */
+export interface AcrossSpec {
+  column: string;
+  /** the values a set is chosen for (missing / empty: every value) */
+  anchors?: (string | number)[];
+  /** the best k sets of each value (missing: 1) */
+  top?: number;
+  /** the robust choice - a set that holds in every value (missing: on) */
+  robust?: boolean;
+  /** the report's parts (missing: all): summary, goal, matrix, margins, sets, values */
+  include?: Partial<Record<AcrossPart, boolean>>;
+}
+export const ACROSS_PARTS = ["summary", "goal", "matrix", "margins", "sets", "values"] as const;
+export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }
 
@@ -157,10 +175,10 @@ export interface NextRuns {
   exported?: string;
 }
 
-export type Center = "lines" | "explore" | "charts" | "effects" | "model" | "map" | "scatter" | "next" | "health" | "compare" | "run" | "report";
+export type Center = "lines" | "explore" | "charts" | "effects" | "model" | "map" | "scatter" | "next" | "health" | "compare" | "run" | "report" | "across";
 /** The results' views (2026-11-01 redesign: the sets and the runs are both "lines"); the others of
  *  this list are from older studies and open the parameter sets (normCenter). */
-export const MAIN_CENTERS: Center[] = ["lines", "charts", "next", "report"];
+export const MAIN_CENTERS: Center[] = ["lines", "charts", "next", "report", "across"];
 export const normCenter = (c: Center): Center => (MAIN_CENTERS.includes(c) ? c : "lines");
 
 /** MF02: a pane of the chart desktop and what it shows. */

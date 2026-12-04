@@ -51,6 +51,7 @@ import ResultsSide from "./ResultsSide";
 import { ReportCenter, ReportSide, exportPlot } from "./ReportStep";
 import AxisMenu from "./AxisMenu";
 import CenterTabs, { TogetherTabs } from "./CenterTabs";
+import AcrossView from "./AcrossView";
 import SplitBar from "./SplitBar";
 import Desk from "./Desk";
 import ParallelPlot from "./ParallelPlot";
@@ -475,6 +476,7 @@ function ResultsCenter({ study }: { study: Study }) {
       {study.question.split && study.columns.some((c) => c.name === study.question.split && c.role === "hold") && <SplitBar study={study} />}
       <CenterTabs study={study} studies={useSweeps.getState().studies.length} />
       {study.answer && v.center === "charts" && <Desk study={study} />}
+      {study.answer && v.center === "across" && <AcrossView study={study} />}
       {v.center === "report" && <div className="sw-report-tab"><ReportCenter study={study} /><ReportSide study={study} /></div>}
       {v.center === "lines" && v.mode === "runs" && study.answer && !study.answer.runs && (
         // owner, 2026-11-03: "All runs" once showed the sets (the runs were still on their way) - now it says so

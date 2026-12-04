@@ -593,6 +593,19 @@ scenarios with it (the same goal). *Best set per value* puts them side by side; 
 value* colours the sets that hold for each. A set added to the re-run list then runs with that
 value only.
 
+**Across a column: a set chosen for one value, at the others.** Say the parameters are chosen for one
+payload, but the same tuning will fly with the others. *Results ▸ Across a column*: choose the column (a
+scenario or a parameter column) - for each of its values the best set that holds is chosen on that value's
+runs alone, then that set is looked up at every other value. You see, per choice, where it still holds and
+where it fails (with the condition that fails), which condition limits it at each value (the smallest margin,
+as a share of its limit), and how much worse its goal is than each value's own best; *the robust choice* is
+the set that holds at every value with the best worst case. *Choose a set for* picks the values, *Best sets
+per value* follows the best k of each (a flat optimum), and *The report shows* the parts you want. *Save the
+report…* writes a page, PDF, Word, Markdown or the numbers as CSV; *Put in the report* carries it into the
+report document with the rest of the answer. The example *a sweep: one tuning at every payload* (Help ▸
+Examples) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
+study.svsweep --out across.html`.
+
 Ctrl+Z undoes any step, the study is kept when the app closes, and *File ▾* saves it or makes a
 template for the next table. In CI: `signalviewer-cli sweep results.csv --question study.svsweep`.
 

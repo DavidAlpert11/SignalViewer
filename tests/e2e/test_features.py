@@ -302,7 +302,7 @@ def flat_maps(pg):
 EXAMPLE_MENU = {"flight": "a drone flight", "car": "three car runs", "bench": "a pump on a test bench",
                 "twoFlights": "the same mission flown twice", "simVsFlight": "a simulation against its flight",
                 "folderOfFlights": "a folder of recordings", "smartSweepDemo": "smart sweep demo",
-                "sweepTable": "a sweep: which settings hold", "commonGains": "one gain set, three drones"}
+                "sweepTable": "a sweep: which settings hold", "sweepAcross": "a sweep: one tuning at every payload", "commonGains": "one gain set, three drones"}
 
 
 def open_example(pg, ex):

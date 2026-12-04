@@ -28,6 +28,7 @@ export default function CenterTabs({ study }: { study: Study; studies?: number }
       {tab("sets", c === "lines" && v.mode === "sets", t("swTabSets") + n(k?.sets), () => st.setView({ center: "lines", mode: "sets" }))}
       {tab("runs", c === "lines" && v.mode === "runs", t("swTabRuns") + n(k?.rows), () => st.setView({ center: "lines", mode: "runs" }))}
       {tab("charts", c === "charts", t("swCenterCharts"), () => st.setView({ center: "charts" }))}
+      {tab("across", c === "across", t("swTabAcross"), () => st.setView({ center: "across" }))}
       {tab("report", c === "report", t("swToolReport"), () => st.setView({ center: "report" }))}
       {together && tab("together", false, t("flTogether"), () => useSweeps.setState({ part: "together" }))}
     </div>

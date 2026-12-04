@@ -13,6 +13,7 @@ derived.py   new columns: a formula per run, an aggregate per parameter set
 evaluate.py  the question - must hold across, goal, conditions - answered per parameter set
 encode.py    columns to the page (Float32, base64)
 export.py    the re-run list
+transfer.py  across a column's values: the set chosen for one value, run on the others (TR1)
 
 Reading a big table fast
 ------------------------
@@ -40,7 +41,7 @@ from svcore.sweep.io import SweepError, read_table  # noqa: F401
 from svcore.sweep.shape import head, summary  # noqa: F401
 from svcore.sweep.derived import SET_OPS, DerivedError  # noqa: F401,E402
 from svcore.sweep.encode import encode  # noqa: F401,E402
-from svcore.sweep.evaluate import QuestionError, answer, prepare, run_rows, set_rows, kept_runs, table_as_edited  # noqa: F401,E402
+from svcore.sweep.evaluate import QuestionError, answer, prepare, question_of_study, run_rows, set_rows, kept_runs, table_as_edited  # noqa: F401,E402
 from svcore.sweep.export import rerun_rows, rerun_rows_for, write_csv, write_rows  # noqa: F401,E402
 from svcore.sweep.analysis import KINDS, best_set, map_for, objectives, pair_map, slice_mask, suggest  # noqa: F401,E402
 from svcore.sweep.grid import Grid, stability  # noqa: F401,E402
