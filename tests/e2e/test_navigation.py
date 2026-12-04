@@ -11,7 +11,7 @@ from test_template_tabs import open_ardupilot_example, pg  # noqa: E402,F401
 
 
 def test_areas_rail_and_views_menu(pg):
-    assert pg.locator(".areas .area-btn").all_inner_texts() == ["Recordings", "Sweeps"]
+    assert pg.locator(".areas .area-btn").all_inner_texts() == ["Recordings", "Sweeps", "Report"]   # TR5: the Report beside the areas
     log = pg.locator("nav.rail .rail-log")
     assert log.is_disabled() and "Open a file to check it" in log.get_attribute("title")     # D7: Checks, once a file is open
     # UR5: an empty start has no plots' bar; with a file, the views menu with nothing left out: new tab, open a template

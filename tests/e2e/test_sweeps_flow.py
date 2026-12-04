@@ -159,7 +159,7 @@ def _variant_holding(pg, i):
 
 
 def test_area_switch_keeps_recordings(pg):
-    assert pg.locator(".areas .area-btn").count() == 2                       # Recordings, Sweeps (U9; Fleet dropped, FL1)
+    assert pg.locator(".areas .area-btn").count() == 3                       # Recordings, Sweeps (U9; Fleet dropped, FL1), Report (TR5)
     _to_sweeps(pg)
     assert not pg.locator(".rail").is_visible()                              # UR18: kept, hidden, under Sweeps
     pg.locator(".areas .area-btn", has_text="Recordings").click()

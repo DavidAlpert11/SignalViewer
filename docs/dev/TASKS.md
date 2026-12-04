@@ -446,6 +446,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-04 · Release 1.44.0 re-checked after TR2 - TR6: the whole e2e suite (110 files) - 603 passed, 3 failed: the
+  two that counted the top row's buttons (now Recordings, Sweeps, Report: test_navigation, test_sweeps_flow - fixed
+  and passing) and the LaTeX one (no TeX here, fails before the change too). quick_check green, validation unchanged.
+  Ready: the owner tags v1.44.0.
 - 2026-12-04 · TR5 + TR6 (owner: the writing in the report's usual place, the report general; robustness against the
   parameters): piece / skeleton / [[sweep across KEY]], the Report in the top row (rail button hidden, e2e moved to
   it), parameter axes, every set in one plot. Checks: backend test_sweep_transfer (16), e2e test_sweeps_across (4),
