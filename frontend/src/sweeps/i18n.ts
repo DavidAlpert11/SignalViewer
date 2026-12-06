@@ -895,6 +895,12 @@ export const swEn = {
   swAcBest: "Best {goal}",
   swAcBestSet: "The best set",
   swOpenStopped: "{name} was not opened: stopped.",
+  // TR10: the goal at every value
+  swAcPart_level: "the goal at every value",
+  swAcLevel: "{goal} at every value",
+  swAcLevelHint: "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that holds there; the dash - that value's best; each chosen set's own {goal} on it (✗: it breaks a condition there - hover for which).",
+  swAcLevelBand: "the sets that hold",
+  swAcLevelSame: "{name} (+{n} with the same set)",
   // TR9: working assumptions
   swAcPart_sensitivity: "each assumption alone wrong",
   swAcAssumptions: "Working assumptions",

@@ -136,7 +136,7 @@ def test_the_report_in_every_format(r, tmp_path):
     assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
     pytest.importorskip("matplotlib")
     page = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
-    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 6
+    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 7          # TR10: + the goal at every value
     # TR4: the page's own parallel plot - the colour chosen and the runs filtered on the page, every run in it
     import re
     blob = json.loads(re.search(r'<script type="application/json" class="data">(.*?)</script>', page, re.S).group(1))
@@ -300,3 +300,15 @@ def test_the_three_assumptions_example():
     sens = {x["column"]: x for x in planned["sensitivity"]}
     assert list(sens) == ["payload_kg", "wind_mps", "air_temp_c"]
     assert sens["payload_kg"]["fails"] == 2 and sens["air_temp_c"]["fails"] == 1   # the payload costs most; a cold day too
+
+
+def test_the_goal_at_every_value(r):
+    """TR10 (owner, 2026-12-06: "a chart of what the optimized output gets in every option"): each value's range of the
+    goal over the sets that hold, the part `level` with its picture."""
+    for pv in r["perValue"]:
+        lo, hi = pv["goalRange"]
+        assert lo <= pv["best"] <= hi                      # least energy: the best is the bottom of the band
+        assert pv["best"] == pytest.approx(lo)
+    md = sweep_transfer.markdown(r, "en", {k: k == "level" for k in sweep_transfer.PARTS})
+    assert "## energy_wh at every value" in md and md.count("data:image/png;base64,") == 1
+    assert "## energy_wh בכל ערך" in sweep_transfer.markdown(r, "he", {k: k == "level" for k in sweep_transfer.PARTS})

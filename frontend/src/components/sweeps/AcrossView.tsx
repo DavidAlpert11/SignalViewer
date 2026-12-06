@@ -271,6 +271,11 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
           {!rob && r.chosen.length > 0 && <li className="sw-across-fail">{t("swAcNoRobust", { c: r.column })}</li>}
         </ul>
       </section>
+      <section className="sw-across-sec" data-part="level">
+        <h3>{t("swAcLevel", { goal })}</h3>
+        <p className="hint">{t("swAcLevelHint", { c: r.column, goal })}</p>
+        <LevelChart t={t} r={r} lines={lines} />
+      </section>
       {r.columns && r.columns.length > 1 && <section className="sw-across-sec" data-part="sensitivity">
         <h3>{t("swAcSensitivity")}</h3>
         <p className="hint">{t("swAcSensitivityHint")}</p>
@@ -337,6 +342,61 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
 
 const W = 640, H = 260, PAD = { l: 52, r: 16, t: 12, b: 34 };
 
+/** TR10 (owner, 2026-12-06: "a chart of what the optimized output gets in every option"): the goal itself at each
+ *  value - the band of every set that holds there (worst to best), each value's best (dashed), each chosen set on it
+ *  (the values that chose the same set share one line). */
+function LevelChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn> }) {
+  const n = r.values.length;
+  const groups = new Map<string, { l: (typeof lines)[number]; n: number }>();
+  for (const l of lines) {
+    const k = JSON.stringify(Object.entries(l.c.params).sort());
+    const g = groups.get(k);
+    if (g) g.n += 1; else groups.set(k, { l, n: 0 });
+  }
+  const ys = [...r.perValue.flatMap((pv) => pv.goalRange ?? []), ...r.perValue.map((pv) => pv.best),
+    ...lines.flatMap((l) => l.c.at.map((a) => (a.ran ? a.goal : null)))].filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+  if (!ys.length) return null;
+  const lo0 = Math.min(...ys), hi0 = Math.max(...ys), pad = (hi0 - lo0) * 0.08 || 1, lo = lo0 - pad, hi = hi0 + pad;
+  const band = (W - PAD.l - PAD.r) / n;
+  const sx = (i: number) => PAD.l + band * (i + 0.5);
+  const sy = (v: number) => PAD.t + (hi - v) / (hi - lo) * (H - PAD.t - PAD.b);
+  const ticks = niceTicks(lo, hi, 5);
+  const slant = n > 8 || r.values.some((v) => String(v).length > 10);
+  const HH = H + (slant ? 30 : 0);
+  return (
+    <figure className="sw-across-fig" data-level={n}>
+      <div className="sw-across-legend">
+        <span><i className="sw-across-key box sw-across-band" />{t("swAcLevelBand")}</span>
+        <span><i className="sw-across-key dashed" />{t("swAcBestEach")}</span>
+        {[...groups.values()].map(({ l, n: more }) => <span key={l.name}><i className="sw-across-key" style={{ background: l.colour }} />
+          {more ? t("swAcLevelSame", { name: l.name, n: more }) : l.name}</span>)}
+        <span className="sw-across-fail">✗ {t("swAcFails")}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${HH}`} role="img" aria-label={t("swAcLevel", { goal: r.goal.column })}>
+        {ticks.map((v) => <g key={v}><line className="cp-grid" x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} />
+          <text className="cp-tick" x={PAD.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
+        {r.values.map((v, i) => slant
+          ? <text key={String(v)} className="cp-tick" transform={`translate(${sx(i)},${H - PAD.b + 10}) rotate(-40)`} textAnchor="end">{fmt(v)}</text>
+          : <text key={String(v)} className="cp-tick" x={sx(i)} y={H - PAD.b + 16} textAnchor="middle">{fmt(v)}</text>)}
+        <text className="cp-axis-name" x={(W + PAD.l) / 2} y={HH - 3} textAnchor="middle">{r.column}</text>
+        {r.perValue.map((pv, i) => pv.goalRange ? <rect key={i} className="sw-across-band" x={sx(i) - band * 0.32} width={band * 0.64}
+          y={sy(pv.goalRange[1])} height={Math.max(1, sy(pv.goalRange[0]) - sy(pv.goalRange[1]))}>
+          <title>{`${r.column} = ${fmt(pv.value)}: ${t("swAcLevelBand")} ${fmt(pv.goalRange[0])} – ${fmt(pv.goalRange[1])} (${pv.holding})`}</title></rect> : null)}
+        {r.perValue.map((pv, i) => (pv.best === null ? null : <line key={`b${i}`} className="sw-across-zero sw-across-ref" x1={sx(i) - band * 0.36} x2={sx(i) + band * 0.36} y1={sy(pv.best)} y2={sy(pv.best)} />))}
+        {[...groups.values()].map(({ l }) => {
+          const pts = l.c.at.map((a, i) => ({ a, i })).filter(({ a }) => a.ran && a.goal !== null && a.goal !== undefined);
+          return <g key={l.name} data-anchor={String(l.c.anchor)}>
+            <path className="sw-across-line" style={{ stroke: l.colour }} d={pts.map(({ a, i }, k) => `${k ? "L" : "M"}${sx(i)} ${sy(a.goal!)}`).join(" ")} />
+            {pts.map(({ a, i }) => a.holds
+              ? <circle key={i} className="sw-across-pt" cx={sx(i)} cy={sy(a.goal!)} r={4} style={{ fill: l.colour }}><title>{`${l.name} · ${r.column} = ${fmt(a.value)}: ${r.goal.column} = ${fmt(a.goal)}`}</title></circle>
+              : <text key={i} className="sw-across-x" x={sx(i)} y={sy(a.goal!) + 5} textAnchor="middle">✗<title>{`${l.name} · ${r.column} = ${fmt(a.value)}: ${r.goal.column} = ${fmt(a.goal)} - ${t("swAcFails")} (${condOf(r, a)})`}</title></text>)}
+          </g>;
+        })}
+      </svg>
+    </figure>
+  );
+}
+
 /** The goal across the values: each chosen set's % worse than that value's best (0: the dashed line); ✗ where it fails. */
 function LossChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn> }) {
   const n = r.values.length;
@@ -346,7 +406,7 @@ function LossChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<t
   const sy = (v: number) => PAD.t + (hi + pad - v) / (hi - lo + 2 * pad) * (H - PAD.t - PAD.b);
   const ticks = niceTicks(lo - pad, hi + pad, 5);
   return (
-    <figure className="sw-across-fig">
+    <figure className="sw-across-fig" data-loss="1">
       <div className="sw-across-legend">
         <span><i className="sw-across-key dashed" />{t("swAcBestEach")}</span>
         {lines.map((l) => <span key={l.name}><i className="sw-across-key" style={{ background: l.colour }} />{l.name}</span>)}

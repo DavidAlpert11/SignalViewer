@@ -617,7 +617,9 @@ Columns step (they are scenarios too: a set must still hold across the other sce
 Across a column* studies every combination of their values the table has, each as one value (*2 / 6 / 20*): the set chosen for
 one combination, run at all the others. *Combinations* takes every combination or pairs the values **by index** (the
 first of each together, the second...); untick a combination to leave it out (one that cannot happen - greyed: the
-table has no runs for it). *Each working assumption alone wrong* takes each chosen set and the combinations that differ
+table has no runs for it). *The goal at every value* draws what the goal gets at each value or combination: a grey band from
+the worst to the best set that holds there, that value's best, and each chosen set's own goal on it. *Each working
+assumption alone wrong* takes each chosen set and the combinations that differ
 from its own in one assumption only: in how many it still holds and the largest loss there - the assumption that costs
 most when it is wrong is the one to pin down first. The work runs in the background (the bar and *Stop*), so a big
 table does not hold the app. The example *a sweep: three working assumptions* (Help ▸ Examples) opens on it; from the

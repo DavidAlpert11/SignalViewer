@@ -125,6 +125,14 @@ def combinations(table: pd.DataFrame, columns: Sequence[str], q: Dict, pairing: 
     return [c for c in out if _key(list(c)) not in gone]
 
 
+def _range(V: "_Value") -> Optional[List[float]]:
+    if V.goal is None:
+        return None
+    g = np.asarray(V.goal, float)[np.asarray(V.holds, bool)]
+    g = g[np.isfinite(g)]
+    return [float(g.min()), float(g.max())] if len(g) else None
+
+
 def label(combo: Sequence[Any]) -> str:
     return SEP.join(_fmt_v(v) for v in combo)
 
@@ -331,6 +339,8 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         "perValue": [{"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()),
                       "bestRuns": None if V.best is None else V.runs(V.best),
                       "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]),
+                      # TR10: what the goal gets there over every set that holds (the band of the goal's chart)
+                      "goalRange": _range(V),
                       "bestParams": None if V.best is None else {c: _py(V.a["data"][c][V.best]) for c in params},
                       "runs": int(len(V.p.df))} for V in per],
         "chosen": chosen,

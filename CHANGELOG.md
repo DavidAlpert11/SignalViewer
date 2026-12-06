@@ -23,6 +23,10 @@ Cancel, and about three times faster.
   (Help → Examples): **a sweep: three working assumptions** - payload, wind and air temperature, 26 of 27 combinations
   (a 3 kg delivery in 12 m/s on a 40 °C day is not flown): the payload wrong costs most, a cold day breaks the tuning
   chosen for 20 °C. Command line: `sweep-across --column payload_kg --column wind_mps [--pairing index] [--drop 3,12]`.
+- **The goal at every value** (Sweeps ▸ Across a column, and its report): a chart of what the goal you optimize
+  actually gets at each value or combination - a grey band from the worst to the best set that holds there, that
+  value's best, and each chosen set on it (✗ where it breaks a condition; the values that chose the same set share one
+  line). The report's part `level`; the bundled example reports have it.
 - **Big tables open without holding the app** (owner: an 800 MB file took long): Sweeps opens a table as a background
   job - the progress bar with *Cancel* after a moment, the rest of the app usable meanwhile; the columns are described
   on several cores and the cache copy for the next time is written after the table is open (a 400 MB CSV of 3 million

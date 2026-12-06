@@ -660,7 +660,7 @@ def main(argv=None) -> int:
     p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")
     p.add_argument("--no-robust", action="store_true", help="leave out the robust choice (a set that holds in every value)")
     p.add_argument("--colour", help="what colours the parallel plot: #rank (the set's rank at each value) or a column (default: the goal)")
-    p.add_argument("--only", help="the report's parts, comma-separated: summary, violins, constraints, parallel, goal, matrix, margins, sets, values")
+    p.add_argument("--only", help="the report's parts, comma-separated: summary, level, sensitivity, violins, constraints, parallel, goal, matrix, margins, sets, values")
     p.add_argument("--out", help="the report: .html, .pdf, .docx, .md, .csv or .json (default: Markdown on the screen)")
     p.add_argument("--format", help="the report's format when --out has no extension")
     p.add_argument("--title", help="the report's title")

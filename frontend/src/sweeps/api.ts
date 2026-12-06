@@ -25,7 +25,9 @@ export interface AcrossSens { column: string; cells: number; ran: number; fails:
 export interface AcrossAnswer {
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
-  perValue: { value: string | number; sets: number; holding: number; best: number | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
+  perValue: { value: string | number; sets: number; holding: number; best: number | null;
+    /** TR10: the goal over every set that holds there, worst to best ([min, max]; null: none holds) */
+    goalRange?: [number, number] | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
   chosen: AcrossChosen[]; top: number;
   /** TR9: the working assumptions studied and each value's combination (their values in that order; a value is the
    *  combination's label "a / b / c") */

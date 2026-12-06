@@ -637,6 +637,9 @@
 .sw-across-key.dashed.limit { border-top-color: var(--danger); }
 .sw-across-limit { stroke: var(--danger); stroke-width: 1.4; stroke-dasharray: 6 4; }
 .sw-across-ref { stroke-width: 1.6; }
+/* TR10: the goal at every value - the band of the sets that hold */
+rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
+.sw-across-key.sw-across-band { background: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-across-violin path { fill-opacity: 0.28; stroke-width: 1; }
 .sw-across-violin.fails path { stroke-width: 1.8; }
 .sw-across-violin line { stroke-width: 1.4; opacity: 0.6; }

@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.report import _bidi, _pyplot
 
-PARTS = ("summary", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
+PARTS = ("summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
 
 # fixed order (the data-viz palette, categorical): a value's colour follows the value, never its place
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -43,6 +43,13 @@ S: Dict[str, Dict[str, str]] = {
         "conds": "Conditions: {c}.",
         "noConds": "No conditions: every set that ran every scenario holds.",
         "summary": "Summary",
+        "level": "{goal} at every value",
+        "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that holds "
+                     "there, the dashed line - that value's best; each chosen set's own {goal} on it (✗: it breaks a "
+                     "condition there).",
+        "levelAxis": "{goal}",
+        "levelBand": "the sets that hold",
+        "levelSame": "{name} (+{n} with the same set)",
         "goalFig": "The goal across the values",
         "goalNote": "How much worse each chosen set's {goal} is than the best set of each value (0: it is the best there; "
                     "below 0 only where it fails - a set that breaks a condition can look better).",
@@ -108,6 +115,12 @@ S: Dict[str, Dict[str, str]] = {
         "conds": "תנאים: {c}.",
         "noConds": "אין תנאים: כל סט שרץ בכל התרחישים עומד.",
         "summary": "סיכום",
+        "level": "{goal} בכל ערך",
+        "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שעומדים שם, הקו המקווקו - "
+                     "הטוב ביותר של אותו ערך; ועליו {goal} של כל סט שנבחר (✗: הוא שובר שם תנאי).",
+        "levelAxis": "{goal}",
+        "levelBand": "הסטים שעומדים",
+        "levelSame": "{name} (+{n} עם אותו סט)",
         "goalFig": "המטרה לאורך הערכים",
         "goalNote": "בכמה {goal} של כל סט שנבחר גרוע מהסט הטוב ביותר של כל ערך (0: הוא הטוב ביותר שם; מתחת ל-0 רק "
                     "כשהוא נכשל - סט ששובר תנאי יכול להיראות טוב יותר).",
@@ -249,6 +262,64 @@ def _png(fig) -> bytes:
     fig.savefig(buf, format="png", dpi=150, facecolor="white")
     _pyplot().close(fig)
     return buf.getvalue()
+
+
+def fig_level(r: Dict, T: Dict[str, str]) -> bytes:
+    """TR10 (owner, 2026-12-06: "a chart of what the optimized output gets in every option"): the goal itself at each
+    value - the band of every set that holds there (worst to best), each value's best, and each chosen set on it."""
+    plt = _pyplot()
+    vals = r["values"]
+    xs = list(range(len(vals)))
+    fig, ax = plt.subplots(figsize=(8.6, 3.8), dpi=150)
+    band = [(x, pv["goalRange"]) for x, pv in zip(xs, r["perValue"]) if pv.get("goalRange")]
+    for x, (lo, hi) in band:
+        ax.add_patch(_patch(x - 0.32, lo, 0.64, hi - lo))
+    if band:
+        ax.plot([], [], "s", ms=9, color=GRID, label=_bidi(T["levelBand"]))
+    best = [(x, pv["best"]) for x, pv in zip(xs, r["perValue"]) if pv.get("best") is not None]
+    if best:
+        ax.plot([x for x, _ in best], [b for _, b in best], ls="--", color=INK2, lw=1.2, marker="_", ms=14,
+                label=_bidi(T["bestEach"]), zorder=2)
+    # one line per set: the values that chose the same set share it (else they hide each other)
+    groups: Dict[str, List[Tuple[Dict, str]]] = {}
+    for c, name in _drawn(r, T):
+        groups.setdefault(repr(sorted(c["params"].items(), key=lambda kv: kv[0])), []).append((c, name))
+    for same in groups.values():
+        c, name = same[0]
+        if len(same) > 1:
+            name = T["levelSame"].format(name=name, n=len(same) - 1)
+        col = _colour(r, c["anchor"])
+        pts = [(x, a) for x, a in zip(xs, c["at"]) if a.get("ran") and a.get("goal") is not None]
+        if not pts:
+            continue
+        ax.plot([x for x, _ in pts], [a["goal"] for _, a in pts], color=col, lw=2.4 if c["anchor"] == "*" else 1.8,
+                label=_bidi(name), zorder=3)
+        for x, a in pts:
+            if a["holds"]:
+                ax.plot(x, a["goal"], "o", ms=7, color=col, mec="white", mew=1.6, zorder=4)
+            else:
+                ax.plot(x, a["goal"], "X", ms=9, color=FAILC, mec="white", mew=1.4, zorder=5)
+    ax.set_xticks(xs)
+    ax.set_xlim(-0.6, len(xs) - 0.4)
+    ax.autoscale(axis="y")
+    _xlabels(ax, [_fmt(v) for v in vals])
+    ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
+    ax.set_ylabel(_bidi(T["levelAxis"].format(goal=r["goal"]["column"])), color=INK2, fontsize=9)
+    _style(ax)
+    n = len(ax.get_legend_handles_labels()[0])
+    if n > 4:                                   # many lines: the legend under the chart, not over the points
+        fig.set_size_inches(8.6, 3.8 + 0.22 * ((n + 1) // 2))
+        ax.legend(frameon=False, fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.34), ncol=2)
+    else:
+        ax.legend(frameon=False, fontsize=8, loc="best")
+    ax.text(1.0, -0.16, _bidi("✗ = " + T["fails"]), transform=ax.transAxes, ha="right", fontsize=7.5, color=FAILC)
+    fig.tight_layout()
+    return _png(fig)
+
+
+def _patch(x: float, y: float, w: float, h: float):
+    from matplotlib.patches import Rectangle
+    return Rectangle((x, y), w, max(h, 1e-12), facecolor=GRID, edgecolor="none", alpha=0.9, zorder=1)
 
 
 def fig_goal(r: Dict, T: Dict[str, str]) -> bytes:
@@ -828,13 +899,13 @@ def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, fi
                  *[_sens_cell(x, T) for x in c["sensitivity"]]] for c in rows]
         png = fig_sensitivity(r, T) if figures else None
         return "\n\n".join(([_pic(T["sensitivity"], png)] if png else []) + [_table(head, body)])
-    if key in ("violins", "constraints", "parallel", "goal", "margins"):
+    if key in ("level", "violins", "constraints", "parallel", "goal", "margins"):
         if not figures:
             return ""
         png = {"violins": lambda: fig_violins(r, T), "constraints": lambda: fig_constraints(r, T),
-               "parallel": lambda: fig_parallel(r, T, colour), "goal": lambda: fig_goal(r, T),
+               "parallel": lambda: fig_parallel(r, T, colour), "goal": lambda: fig_goal(r, T), "level": lambda: fig_level(r, T),
                "margins": lambda: fig_margins(r, T)}[key]()
-        return _pic(T[SECTIONS[key][0]], png) if png else ""
+        return _pic(_title(r, T, key), png) if png else ""
     if key == "matrix":
         head = [T["anchor"], *[T["at"].format(c=col, v=_fmt(v)) for v in r["values"]]]
         body = []
@@ -910,10 +981,14 @@ def fig_sensitivity(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
 
 # each part's heading and note (keys of S); the note filled with the column, the goal and the colour
 SECTIONS: Dict[str, Tuple[str, Optional[str]]] = {
-    "summary": ("summary", None), "sensitivity": ("sensitivity", "sensitivityNote"), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
+    "summary": ("summary", None), "level": ("level", "levelNote"), "sensitivity": ("sensitivity", "sensitivityNote"), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
     "parallel": ("parallel", "parallelNote"), "goal": ("goalFig", "goalNote"), "matrix": ("matrix", "matrixNote"),
     "margins": ("margins", "marginsNote"), "sets": ("sets", None), "values": ("values", None),
 }
+
+
+def _title(r: Dict, T: Dict[str, str], key: str) -> str:
+    return T[SECTIONS[key][0]].replace("{goal}", str(r["goal"]["column"])).replace("{c}", str(r["column"]))
 
 
 def _note(r: Dict, T: Dict[str, str], key: str, colour: Optional[str]) -> str:
@@ -947,7 +1022,7 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
         if not body:
             continue
         note = _note(r, T, key, colour)
-        out.append(f"{h} {T[SECTIONS[key][0]]}\n\n" + (note + "\n\n" if note else "") + body)
+        out.append(f"{h} {_title(r, T, key)}\n\n" + (note + "\n\n" if note else "") + body)
     return "\n\n".join(out) + "\n"
 
 
@@ -964,7 +1039,7 @@ def skeleton(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
     for key in PARTS:
         if inc[key]:
             note = _note(r, T, key, colour)
-            out.append(f"{h} {T[SECTIONS[key][0]]}\n\n" + (note + "\n\n" if note else "") + f"[[sweep across {key}]]")
+            out.append(f"{h} {_title(r, T, key)}\n\n" + (note + "\n\n" if note else "") + f"[[sweep across {key}]]")
     return "\n\n".join(out) + "\n"
 
 

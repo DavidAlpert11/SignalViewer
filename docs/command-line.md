@@ -194,7 +194,7 @@ signals named differently. A worked example: [Simulation against flight](sim-vs-
 ```bash
 signalviewer-cli sweep-across results.csv --question study.svsweep --out across.html      # the study's own settings
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --anchors 3 --top 3 --out across.pdf
-signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, violins, constraints, parallel, goal, matrix, margins, sets, values)
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, level, sensitivity, violins, constraints, parallel, goal, matrix, margins, sets, values)
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --colour '#rank' --config words.json --out across.html
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --json                  # every number
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --drop 3,12 --only sensitivity   # working assumptions

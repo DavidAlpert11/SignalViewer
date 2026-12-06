@@ -1759,6 +1759,12 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   `acrossOf`; applyTemplate keeps `assume` by name. Example `sweepAssumptions` (make_mission_assumptions.py: payload x
   wind x air temperature, gusts a scenario, 24 sets, 1,296 runs; the study drops 3 / 12 / 40). Tests:
   test_sweep_transfer (6 new), Vitest assume.test.ts, e2e test_sweeps_assumptions (3), examples lists / count 27.
+- [x] TR10 (owner, 2026-12-06: "a chart that shows what the optimized output gets in every option") - transfer.py
+  perValue `goalRange` (the goal over the sets that hold, [min, max]); app/sweep_transfer.py part `level`
+  (`fig_level`: the band, each value's best, the chosen sets - one line per set, the legend under the chart when long;
+  headings may name {goal} - `_title`); AcrossView `LevelChart` (slanted labels for combinations); ACROSS_PARTS +
+  level; the payload example's reports made again. Tests: test_sweep_transfer (goal range, the part en + he, 7
+  pictures), e2e test_sweeps_assumptions / test_sweeps_across (the bands).
 - [x] LF1 (owner, 2026-12-06: "an 800 MB file took long - the app must not get stuck because of computations; think
   of a good plan") - measured on a 400 MB CSV (3 M rows x 15): a recording opens in 1.8 s (pyarrow, its own job with
   progress since P4; the next time from the cache in 5 ms); Sweeps took 6.5 s in ONE request (read 0.9, the Parquet

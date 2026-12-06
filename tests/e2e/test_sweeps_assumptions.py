@@ -29,6 +29,10 @@ def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
     assert planned.locator("td[data-column='payload_kg']").get_attribute("data-fails") == "2"
     assert planned.locator("td[data-column='air_temp_c']").get_attribute("data-fails") == "1"
     assert v.locator(".sw-across-matrix:not(.sw-across-sens) thead th").count() == 27     # the row's name + 26 combinations
+    # TR10: the goal at every combination - the band of the sets that hold at each, the two chosen sets on it
+    level = v.locator("[data-part=level] figure[data-level='26']")
+    assert level.locator("rect.sw-across-band").count() == 25           # 1 / 12 / 0: no set holds there
+    assert level.locator("g[data-anchor] path.sw-across-line").count() == 2
     # a combination back in: the answer has it
     v.locator(".sw-across-combo-list label[data-combo='3 / 12 / 40'] input").check()
     pg.wait_for_function("!window.__svSweeps.doc().question.across.drop")
