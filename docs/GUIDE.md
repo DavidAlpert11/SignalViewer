@@ -577,9 +577,11 @@ Four steps, left to right:
    axis, after the parameters - how the runs spread over every scenario; drag on an axis to keep a range,
    as in HiPlot; Keep, Exclude, undo; zoom), *Why it fails* for any set, **Charts** (as many as you
    like, each exported as PNG or HTML, in the report or not), **Next runs** (where to run more, the
-   budget shared equally, in proportion or by hand; and the re-run list you collect) and the
-   **Report** (the whole process into the report document as `[[sweep]]` - saved from the Report screen as HTML, PDF
-   or Word). *File ▾ → Clear ▸* empties the charts and lists, the
+   budget shared equally, in proportion or by hand; and the re-run list you collect) and **Across a column**.
+   The side panel's folded **journal** decides what the report tells of the process (the final story or
+   everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
+   report document as `[[sweep]]` - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
+   pressing it again comes back to Sweeps. *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
 
    **A big table.** The plot draws every run as a line up to *Settings → Sweeps: most lines to draw*

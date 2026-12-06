@@ -16,7 +16,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { colLabel, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows, TABLE_FIXED } from "../../sweeps/view";
 import { openMenu } from "../Overlays";
 import ColumnPicker from "./ColumnPicker";
-import { exportPlot } from "./ReportStep";
+import { exportPlot } from "./exportPlot";
 import { say } from "../../sweeps/notify";
 import { category } from "../../sweeps/colors";
 import { failedConditions, groupMask, setIds, statuses } from "../../sweeps/groups";

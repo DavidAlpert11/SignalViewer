@@ -179,7 +179,6 @@ export const swEn = {
   swKnee: "balanced",
   swFrontCol: "Pareto level",
   swKneeCol: "Balanced choice",
-  swToolReport: "Report",
   swGoalIntro2: "Set a limit on any column - at least, at most - as a filter on it; an output must stay within it in every scenario. Choose what to optimize. The count and the best set follow each change.",
   swGoalMore: "More options (conditions in some scenarios, how an output shows per set, robustness, several goals)",
   swGoalsCompare: "The goals side by side",
@@ -256,7 +255,6 @@ export const swEn = {
   swEditGoal: "change…",
   swNowShown: "Shown now",
   swResultsNextHint: "Need finer resolution or more runs? Next runs suggests where.",
-  swReportIntro: "A report of the whole process - the columns taken out, the roles, every goal, the filters and steps - with the results and figures. Or the plot alone, to play with.",
   swRepRemoved: "Columns taken out: {list}",
   swRepShownGoal: "the one shown",
   swStartOver: "Start the study over (same table)",
@@ -274,7 +272,6 @@ export const swEn = {
   swRepFilter: "Filter on {c}: {what}",
   swRepRerun: "{n} parameter sets chosen to run again",
   swRepNothing: "No filters or steps: every parameter set is shown",
-  swReport: "Report",
   swColourByAxisHint: "To colour by a column: its axis's menu",
   swColourKeyHint: "What the colours mean. To colour by a column, click its axis's name.",
   swOthers: "the others",
@@ -821,7 +818,8 @@ export const swEn = {
   swSaveStudyHint: "Click to save the study",
   // COH-5: the [[sweep]] part's finding for the report's "What to look at"
   swRepHl: "Sweeps - {name}: {h} of {n} parameter sets hold",
-  swReportToDocHint: "The answer goes into the report (Recordings ▸ Report) as [[sweep]] - beside the rest of the work; save it there as a page, PDF or Word",
+  swReportToDocHint: "The journal decides what the report's [[sweep]] tells of the process. File ▾ ▸ Report… puts the answer into the report (Report, in the top row) - beside the rest of the work; save it there as a page, PDF or Word",
+  swJournalFold: "The journal ({n} lines in the report)",
   swExportAnswer: "Export the answer (CSV)…",
   swExportAnswerHint: "Every parameter set with everything computed for it, in the table's order",
   // TR1: Across a column

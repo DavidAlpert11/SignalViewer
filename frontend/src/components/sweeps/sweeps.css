@@ -197,8 +197,6 @@
 .sw-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.846rem; color: var(--muted); }
 .sw-field input, .sw-field textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 8px; }
 .sw-report-inc { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.sw-report-preview { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font-size: 0.846rem; }
-.sw-report-preview ul { margin: 4px 0 0; padding-inline-start: 18px; }
 
 /* the steps */
 .sw-study-wrap { display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
@@ -239,8 +237,6 @@
 .sw-danger { color: var(--danger); align-self: flex-start; }
 .sw-goals-center { display: flex; flex-direction: column; gap: 10px; }
 .sw-variants td.sw-wrap { white-space: normal; max-width: 420px; }
-.sw-report-page { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
-.sw-report-page h2 { margin: 0; }
 .sw-left-body { height: 100%; box-sizing: border-box; }
 
 .sw-tag { display: inline-flex; align-items: center; gap: 4px; }
@@ -445,7 +441,6 @@
 .sw-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .sw-more[open] > summary { margin-bottom: 8px; }
 .sw-roles tr.sw-unused td { opacity: 0.6; }
-.sw-report-tab { display: flex; flex-direction: column; gap: 12px; overflow: auto; }
 .sw-sub { font-size: 0.95rem; margin: 16px 0 6px; }
 .sw-goal-count { position: static; }
 .sw-goal-count .sw-answer-n { font-size: 1.1rem; }

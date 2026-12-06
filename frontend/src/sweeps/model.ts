@@ -181,8 +181,9 @@ export interface NextRuns {
 
 export type Center = "lines" | "explore" | "charts" | "effects" | "model" | "map" | "scatter" | "next" | "health" | "compare" | "run" | "report" | "across";
 /** The results' views (2026-11-01 redesign: the sets and the runs are both "lines"); the others of
- *  this list are from older studies and open the parameter sets (normCenter). */
-export const MAIN_CENTERS: Center[] = ["lines", "charts", "next", "report", "across"];
+ *  this list are from older studies and open the parameter sets (normCenter) - "report" too (TR7: the Report tab
+ *  left Sweeps; the report is the top row's). */
+export const MAIN_CENTERS: Center[] = ["lines", "charts", "next", "across"];
 export const normCenter = (c: Center): Center => (MAIN_CENTERS.includes(c) ? c : "lines");
 
 /** MF02: a pane of the chart desktop and what it shows. */

@@ -1,5 +1,5 @@
 /* Step 5's side: which goal is answered (switch between them here too), the answer, what is
-   filtered now, and the runs left out. */
+   filtered now, the runs left out, and the journal (folded). */
 import { useT } from "../../i18n";
 import { hasFilter } from "../../sweeps/filters";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -8,6 +8,7 @@ import { goalName, goalSummary } from "./GoalsStep";
 import { StepFoot } from "./StepNav";
 import BestSet from "./BestSet";
 import GroupsPanel from "./GroupsPanel";
+import JournalFold from "./JournalFold";
 
 export default function ResultsSide({ study }: { study: Study }) {
   const t = useT();
@@ -47,6 +48,8 @@ export default function ResultsSide({ study }: { study: Study }) {
         {steps.map((s, i) => <span key={i} className="hint">{t(s.kind === "keep" ? "swRepKept" : "swRepExcluded", { i: i + 1, n: s.sets.length })}</span>)}
         {q.exclude.length > 0 && <span className="hint">{t("swLeftOutN", { n: q.exclude.length })} <button className="linklike" onClick={() => st.setQuestion({ exclude: [] })}>{t("swKeepAll")}</button></span>}
       </div>
+      {/* TR7: the journal (what the report's [[sweep]] tells of the process) - it was the Sweeps Report tab's */}
+      <JournalFold study={study} />
       {/* CC3: "Need finer resolution or more runs?" is the Next runs button's own tooltip (StepFoot), not a paragraph */}
       <StepFoot study={study} />
     </div>

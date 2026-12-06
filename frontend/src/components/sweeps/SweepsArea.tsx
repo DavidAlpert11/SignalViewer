@@ -8,7 +8,7 @@
      RawStep, RolesStep, GoalsStep  a table's steps, each with its side panel and its middle
      ResultsSide + CenterTabs       the results' views:
        PlotToolbar + ParallelPlot + SetsTable   the parameter sets / all runs as lines (+ AxisMenu)
-       Desk         charts made from the columns   ReportStep   the report
+       Desk         charts made from the columns   (the report is the top row's Report; the journal: JournalFold)
        StudyPanel   the systems together (a study file of several)
      NextStep                       Next runs: the proposal (NextRunsView) and running it (RunPanel)
      SetDetail                      one set on the right: why it fails, its runs, its recordings
@@ -48,7 +48,7 @@ import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import { GoalsCenter, GoalsSide } from "./GoalsStep";
 import ResultsSide from "./ResultsSide";
-import { ReportCenter, ReportSide, exportPlot } from "./ReportStep";
+import { exportPlot } from "./exportPlot";
 import AxisMenu from "./AxisMenu";
 import CenterTabs, { TogetherTabs } from "./CenterTabs";
 import AcrossView from "./AcrossView";
@@ -337,11 +337,11 @@ function StudyView({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
   const step = normStep(study.view.step);
-  // a study saved on an older step (clean, report, run) opens on its place in the four steps
+  // a study saved on an older step (clean, report, run) or view (TR7: the Report tab) opens on its place in the steps
   useEffect(() => {
     const old = study.view.step, center = normCenter(study.view.center);
     if (old === step && center === study.view.center) return;
-    useSweeps.getState().setView({ step, center: old === "report" ? "report" : center });
+    useSweeps.getState().setView({ step, center });
   }, [study.view.step, study.view.center, step]);
   // follow the file: is it newer than what is on screen? (every few seconds, only this study)
   useEffect(() => {
@@ -477,7 +477,6 @@ function ResultsCenter({ study }: { study: Study }) {
       <CenterTabs study={study} studies={useSweeps.getState().studies.length} />
       {study.answer && v.center === "charts" && <Desk study={study} />}
       {study.answer && v.center === "across" && <AcrossView study={study} />}
-      {v.center === "report" && <div className="sw-report-tab"><ReportCenter study={study} /><ReportSide study={study} /></div>}
       {v.center === "lines" && v.mode === "runs" && study.answer && !study.answer.runs && (
         // owner, 2026-11-03: "All runs" once showed the sets (the runs were still on their way) - now it says so
         <p className="empty-note sw-runs-loading">{study.evalError || t("swRunsLoading")}</p>

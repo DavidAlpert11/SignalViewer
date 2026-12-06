@@ -1,63 +1,24 @@
-/* Step 6 - the report of the whole process (COH-5: it goes into the one report document as [[sweep]] - Recordings ▸
-   Report makes the page, PDF or Word), and the plot alone to play with. */
-import { pickPath, useApp } from "../../store";
+/* The study's journal in Results' side panel (TR7: it was the Sweeps Report tab's side - the report itself lives in
+   one place, Report in the top row). It decides what the report's [[sweep]] tells of the process (S08 / S20). */
 import { useT } from "../../i18n";
-import { sweepApi } from "../../sweeps/api";
-import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
-import { colLabel, setColumns, shownAxes } from "../../sweeps/view";
-import { processLines, putInReport } from "../../sweeps/reportPart";
-import { say } from "../../sweeps/notify";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { journalLine, reportJournal } from "../../sweeps/journal";
 import { fmtValue } from "../../sweeps/scales";
-import { StepFoot } from "./StepNav";
 
-/** The parallel plot alone, interactive (HTML): of every set, or `only` those (the table's, S14). */
-export async function exportPlot(t: ReturnType<typeof useT>, study: Study, lang: string, only?: number[]): Promise<string> {
-  const p = await pickPath({ mode: "save", title: t("swExportPlot"), exts: [".html"], defaultName: study.name.replace(/\.[^.]+$/, "") + (only ? "_sets_plot.html" : "_plot.html") });
-  if (!p) return "";
-  const cols = setColumns(study);
-  const labels: Record<string, string> = Object.fromEntries([...cols.keys()].map((n) => [n, colLabel(t, study, n)]));
-  Object.assign(labels, { "#shown": t("swShown", { n: "{n}", of: "{of}" }), "#clear": t("swRepClear"), "#hint": t("swRepHtmlHint"), "#colour": t("swColourByThis") });
-  const r = await sweepApi.report(study.tableId, wireQuestion(study), { format: "plot", path: p, title: study.name, lang, labels, axes: shownAxes(study), ...(only ? { only } : {}) });
-  useSweeps.getState().journal("export", { path: r.path });
-  return t("swSaved", { path: r.path });
-}
-
-export function ReportSide({ study }: { study: Study }) {
+/** Folded under *Now shown*: the journal and the iterations, and where they go (File ▾ ▸ Report…, Ctrl+K). */
+export default function JournalFold({ study }: { study: Study }) {
   const t = useT();
+  const shown = reportJournal(study.log, !study.view.journalAll, study.view.journalStart);
   return (
-    <div className="sw-side-step">
-      <p className="sw-step-intro">{t("swReportIntro")}</p>
-      {/* the journal so far (S08): what the report's process will tell, newest first */}
+    <details className="sw-fold sw-journal-fold">
+      <summary>{t("swJournalFold", { n: shown.length })}</summary>
+      <p className="hint">{t("swReportToDocHint")}</p>
       <Journal study={study} />
       {study.iterations.length > 1 && <div className="sw-hide-box sw-journal sw-iterations">
         <h3>{t("swRepIterations")}</h3>
         <ul>{study.iterations.map((it) => <li key={it.n}>{t("swRepIteration", { n: it.n, label: it.label, holding: it.holding, sets: it.sets, best: it.best === null ? "–" : fmtValue(it.best) })}</li>)}</ul>
       </div>}
-      <StepFoot study={study} />
-    </div>
-  );
-}
-
-export function ReportCenter({ study }: { study: Study }) {
-  const t = useT();
-  const lang = useApp((s) => s.lang);
-  if (!study.answer) return <p className="hint">{study.evalError || t("swReading")}</p>;
-  return (
-    <div className="sw-report-page">
-      <h2>{t("swReport")}</h2>
-      <p className="hint">{t("swReportToDocHint")}</p>
-      <div className="sw-report-preview">
-        <b>{t("swRepProcess")}</b>
-        <ul>{processLines(t, study).map((x, i) => <li key={i}>{x}</li>)}</ul>
-      </div>
-      <div className="sw-row"><button className="btn primary sw-to-report" onClick={() => { void putInReport(); }}>{t("swReportMenu")}</button></div>
-      <div className="sw-hide-box">
-        <b>{t("swExportPlot")}</b>
-        <span className="hint">{t("swExportPlotHint")}</span>
-        <div className="sw-row"><button className="btn outline" onClick={() => say(exportPlot(t, study, lang))}>{t("swExportPlot")}</button></div>
-      </div>
-    </div>
+    </details>
   );
 }
 
