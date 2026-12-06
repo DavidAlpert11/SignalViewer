@@ -72,6 +72,17 @@ session; **My parts** (at the end of the list) keeps any piece you select in the
 parts with their options - under a name, one click into any report; a session template saved from the template library carries the report too, and opening it on the next
 recording brings the report (only when that session has no report of its own yet).
 
+**Report templates** (1.45): three ready reports are templates for a whole round of work - *Full flight / test
+report* (every part the open recordings have: the recording, the requirements when a checks file is beside it, the
+scenario and its moments, commanded vs actual, navigation, messages, the differences, how to reproduce the verdict),
+*Sweeps report* (the answer of the table open in Sweeps - with several tables open, a section for each,
+`[[sweep NAME]]`) and *Recordings and Sweeps together* (the tuning chosen in Sweeps, then the flight that tests it).
+A template names no file: each part fills from what is open when the report is made, and a part with nothing open
+says so in its place - so keep it (*Save as my report template…*), then on the next flight open the recordings in
+Recordings and the table in Sweeps, and pick it under Ready reports (★). A report with `[[sweep]]` opened before
+Sweeps was visited opens the last studies by itself. **Help → Examples → Report templates** opens each one on its data
+(a test mission with its requirements file; a table of tuning runs; both) and its line keeps it as your template.
+
 **Ready-made parts**, by category - each one click (or drag) into the text:
 
 | Write | Puts in |

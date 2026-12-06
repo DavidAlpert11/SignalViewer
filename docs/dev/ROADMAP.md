@@ -1729,6 +1729,19 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   after a reload (sessionStorage flag) and doubled the studies - now not once studies were opened this start
   (`restored`). Tests: Vitest sweepRef.test.ts; e2e test_report_mixed (a recording's tab + two tables by name in
   one HTML, a name not open, no doubled studies; after a reload the report opens the last studies).
+- [x] RT1 (owner, 2026-12-06: "a template for a full flight and test, one for Sweeps, one that joins them - all in the
+  examples with a way to keep the template; think how it fits with recordings and Sweeps having to be loaded").
+  Decision: a template is text of generic parts and names no file - the data comes from what is open when the report
+  is made (a part with nothing to find says so; TR8 reopens the last studies for `[[sweep]]`), so a kept template
+  serves the next flight. reportReady.ts: ReadyId `fullTest` / `sweeps` / `combined` (`templateText`; `sweepLines`:
+  plain `[[sweep]]` for one open table, `### NAME` + `[[sweep NAME]]` for several), offered by what is open
+  (`readyReports(scan, lang, sweeps)`); `openTemplateReport` (an existing report keeps its text, the template goes
+  after it once); `onMyReports` refreshes the library's ★ list. Examples (fs.py EXAMPLE_SETS, `open: "template"`):
+  reportFullTemplate (report_demo/mission_ref.csv + its new mission_ref.checks.json: 5 requirements, the bank angle
+  fails), reportSweepsTemplate (sweeps/drone_tuning.svsweep), reportCombinedTemplate (both); templateExample.ts
+  opens the recordings, the .svsweep (openStudyPath) and waits for its answer, writes the template, and the demo
+  line's one step keeps it (demoGuide `noFiles`). Help -> Examples group *Report templates*. Tests: Vitest
+  reportReady.test.ts; backend test_examples_listed; e2e test_report_templates (3), test_welcome_cards (26 examples).
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 

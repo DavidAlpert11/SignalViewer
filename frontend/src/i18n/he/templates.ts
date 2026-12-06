@@ -206,6 +206,13 @@ export const he: typeof en = {
   exampleAutomations: "מה האפליקציה מוצאת בעצמה (שמות שהיא מזהה)",
   exampleReportDemo: "דוח ניסוי, שלב אחר שלב (חלקים מוכנים)",
   exampleReportDemoDesc: "משימת ניסוי אחת פעמיים - פקודה מול ביצוע, ניווט, התרחיש, ומה שונה: משב רוח באמצע",
+  // RT1: the three report templates
+  exampleReportFull: "תבנית דוח: טיסה / ניסוי מלא",
+  exampleReportFullDesc: "משימת ניסוי שלמה עם קובץ הדרישות שלה - התבנית כותבת כל חלק שיש לה; שמרו אותה כתבנית שלכם",
+  exampleReportSweeps: "תבנית דוח: Sweeps",
+  exampleReportSweepsDesc: "טבלת ריצות כיוונון ב-Sweeps - התבנית כותבת את השאלה, איך נענתה ואת הסטים הטובים",
+  exampleReportCombined: "תבנית דוח: הקלטות ו-Sweeps יחד",
+  exampleReportCombinedDesc: "הכיוונון שנבחר ב-Sweeps והטיסה שבודקת אותו - דוח אחד של שניהם",
   exampleSerialLink: "קו תקשורת טורי, בית אחר בית (ההודעות נמצאות לבד)",
   exampleLinkStructure: "מהודעות לסיגנלים (מבנה: LSB / MSB, קנה מידה, ביטים)",
   exampleLinkStructureDesc: "קו התקשורת עם שני קבצי המבנה שלו: הערכים של כל הודעה - זוויות MSB או LSB קודם, גובה ב-32 ביט, float, ביטים של דגלים - הופכים להקלטות, עם גרפים",

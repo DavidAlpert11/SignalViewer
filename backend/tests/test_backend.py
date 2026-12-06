@@ -559,7 +559,9 @@ def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     from app.routes import fs as m
     r = client.get("/api/examples").json()
     assert [x["id"] for x in r] == ["servoStep", "processPlant", "monteCarlo", "cruiseSimVsTest",           # CC16: simulations first
-                                    "flight", "twoFlights", "car", "bench", "ardupilot", "simVsFlight", "reportDemo", "serialLink", "linkStructure", "channel", "gpsNmea", "automations", "investigate",
+                                    "flight", "twoFlights", "car", "bench", "ardupilot", "simVsFlight", "reportDemo",
+                                    "reportFullTemplate", "reportSweepsTemplate", "reportCombinedTemplate",          # RT1
+                                    "serialLink", "linkStructure", "channel", "gpsNmea", "automations", "investigate",
                                     "engineMap", "folderOfFlights", "sweepTable", "sweepAcross", "commonGains", "smartSweepDemo"] and len(r[6]["paths"]) == 3
     assert [x.get("open") for x in r[-3:]] == ["sweep", "study", "study"] and r[-1]["paths"][-1].endswith("demo.svstudy.json")
     assert all(os.path.isfile(p) for x in r for p in x["paths"])

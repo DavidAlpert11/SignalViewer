@@ -44,8 +44,8 @@ test("MSG1: byte streams found - the Messages category, the Link review, the aut
 });
 
 test("ready reports: only the ones that fit; the automatic one has only parts that found something", () => {
-  expect(readyReports(SCAN, "en").map((r) => r.id)).toEqual(["auto", "control", "navigation", "compare"]);
-  expect(readyReports(ONE, "en").map((r) => r.id)).toEqual(["auto"]);
+  expect(readyReports(SCAN, "en").map((r) => r.id)).toEqual(["auto", "control", "navigation", "compare", "fullTest"]);
+  expect(readyReports(ONE, "en").map((r) => r.id)).toEqual(["auto", "fullTest"]);
   const full = readyText("auto", SCAN, "en");
   for (const p of ["[[summary]]", "[[states]]", "[[trajectory]]", "[[moments]]", "[[tracking]]", "[[navigation]]", "[[differences]]"]) expect(full).toContain(p);
   const bare = readyText("auto", ONE, "he");
@@ -74,7 +74,7 @@ test("CC15: a checks file with the files - the Requirements category and the Ver
   const cat = partCategories(scan, "en")[0];
   expect(cat.id).toBe("requirements");
   expect(cat.parts.map((p) => p.insert)).toEqual(["[[requirements]]", "[[requirements | table]]"]);
-  expect(readyReports(scan, "en").map((r) => r.id)).toEqual(["auto", "verification"]);
+  expect(readyReports(scan, "en").map((r) => r.id)).toEqual(["auto", "verification", "fullTest"]);
   expect(readyReports(ONE, "en").map((r) => r.id)).not.toContain("verification");
   const text = readyText("verification", scan, "en");
   expect(text.startsWith("# Verification report - bench.csv")).toBe(true);
@@ -91,4 +91,25 @@ test("COH-5: the Sweeps category - the open answer's name, or empty", () => {
   expect(open.empty).toBeUndefined();
   expect(open.found).toContain("wing_sweep");
   expect(open.parts.map((p) => p.insert)).toEqual(["[[sweep]]", "[[sweep | table]]"]);
+});
+
+test("RT1: the three templates - offered by what is open, generic parts only, a section per Sweeps table when several", () => {
+  expect(readyReports(SCAN, "en").map((r) => r.id)).toContain("fullTest");
+  expect(readyReports(SCAN, "en").map((r) => r.id)).not.toContain("sweeps");
+  expect(readyReports({ ...ONE, files: [] }, "en", ["drone_tuning"]).map((r) => r.id)).toEqual(["auto", "sweeps"]);
+  expect(readyReports(SCAN, "en", ["drone_tuning"]).map((r) => r.id).slice(-2)).toEqual(["sweeps", "combined"]);
+  const full = readyText("fullTest", { ...SCAN, checks: 1 }, "en");
+  for (const p of ["[[overview]]", "[[requirements]]", "[[states]]", "[[trajectory]]", "[[moments]]", "[[tracking]]", "[[navigation]]", "[[differences]]", "signalviewer-cli check"])
+    expect(full).toContain(p);
+  expect(full).not.toContain("[[sweep");
+  expect(full).not.toContain("mission_ref.csv - ");                // no file in the title: a template for the next flight
+  // one table: plain [[sweep]] (a template kept from it works with any table); several: each by its name
+  const one = readyText("sweeps", ONE, "he", { sweeps: ["drone_tuning"] });
+  expect(one).toContain("[[sweep]]");
+  expect(one).not.toContain("[[overview]]");
+  const two = readyText("combined", SCAN, "en", { sweeps: ["drone_tuning", "drone_tuning_refine", "bad|name"] });
+  expect(two).toContain("### drone_tuning\n\n[[sweep drone_tuning]]");
+  expect(two).toContain("[[sweep drone_tuning_refine]]");
+  expect(two).not.toContain("bad|name");
+  expect(two.indexOf("[[sweep drone_tuning]]")).toBeLessThan(two.indexOf("[[overview]]"));
 });

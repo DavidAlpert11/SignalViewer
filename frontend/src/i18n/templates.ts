@@ -205,6 +205,13 @@ export const en = {
   exampleAutomations: "what the app finds by itself (names it recognises)",
   exampleReportDemo: "a test report, step by step (ready-made parts)",
   exampleReportDemoDesc: "One test mission twice - commanded vs actual, navigation, the scenario, and what differs: a gust in the middle",
+  // RT1: the three report templates
+  exampleReportFull: "Report template: a full flight / test",
+  exampleReportFullDesc: "A whole test mission with its requirements file - the template writes every part it has; keep it as your template",
+  exampleReportSweeps: "Report template: Sweeps",
+  exampleReportSweepsDesc: "A table of tuning runs in Sweeps - the template writes its question, how it was answered and the best sets",
+  exampleReportCombined: "Report template: recordings and Sweeps together",
+  exampleReportCombinedDesc: "The tuning chosen in Sweeps and the flight that tests it - one report of both",
   exampleSerialLink: "a serial link, byte by byte (messages found by themselves)",
   exampleLinkStructure: "messages to signals (a structure: LSB / MSB, scale, bits)",
   exampleLinkStructureDesc: "The serial link with its two structure files: every message's values - angles MSB or LSB first, a 32-bit altitude, a float, flag bits - become recordings, plotted",

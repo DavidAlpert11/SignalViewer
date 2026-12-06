@@ -13,6 +13,7 @@ import { openAutoReport } from "./reportReady";
 import { decodeAsMessages, keepChannel, makeRecording, streamFor } from "./messages";
 import type { MessageStream } from "./store/model";
 import { openWhatChanged } from "./investigation";
+import { keepTemplate } from "./templateExample";
 
 export interface DemoGuide { id: ExampleId; runs: string[]; step?: number; done?: boolean;
   /** review C6: the panel on screen and the files open when the demo's last line came - leaving the panel or opening
@@ -35,6 +36,8 @@ interface Demo {
   setup?: (runs: string[]) => Promise<void> | void;
   /** TB6: the setup makes the demo's tabs - the files open without the suggested view's */
   ownView?: boolean;
+  /** RT1: a demo whose line may stand with no recording open (the Sweeps report template: its line is in the Report) */
+  noFiles?: boolean;
 }
 
 const panel = (p: "compare" | "log" | "report" | "investigate") => () => useApp.setState({ panel: p });
@@ -75,6 +78,10 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoInvestigateDone", act: "demoInvestigateAct2", go: () => openWhatChanged({ a: 38.4, b: 39.3 }), done: (s) => !!s.whatChanged },
   ], done: "demoInvestigateDone2" },
   folderOfFlights: { ...one("demoFolder", "demoFolderAct", worstCopterFirst, "demoFolderDone"), area: "sweeps" },
+  // RT1: a report template written from its example's data (templateExample.ts) - the one step keeps it
+  reportFullTemplate: { ...one("demoTplFull", "demoTplSaveAct", () => keepTemplate("reportFullTemplate"), "demoTplSaved"), noFiles: true },
+  reportSweepsTemplate: { ...one("demoTplSweeps", "demoTplSaveAct", () => keepTemplate("reportSweepsTemplate"), "demoTplSaved"), noFiles: true },
+  reportCombinedTemplate: { ...one("demoTplCombined", "demoTplSaveAct", () => keepTemplate("reportCombinedTemplate"), "demoTplSaved"), noFiles: true },
   // the two runs plotted, then the report the app writes from the parts that fit them
   // review 2026-11-24: two steps like the other runs' demos - what differs, then the report written from the parts
   reportDemo: { steps: [open("demoReport1", "demoCompareAct", "compare"), report("demoReport2")], done: "demoReportDone" },
@@ -129,7 +136,7 @@ export const demoLineUp = (s: { demoGuide: DemoGuide | null; runs: { id: string 
 /** Called once a demo's files are open with their view: the demo's own setup, then its line. */
 export async function startDemoGuide(id: ExampleId, runs: string[]) {
   const d = DEMOS[id];
-  if (!d || (!runs.length && !d.area)) return;
+  if (!d || (!runs.length && !d.area && !d.noFiles)) return;
   try { await d.setup?.(runs); } catch { /* the first step stands without it */ }
   useApp.setState({ demoGuide: { id, runs, step: 0 } });
 }

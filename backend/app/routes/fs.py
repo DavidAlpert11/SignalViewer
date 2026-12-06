@@ -79,6 +79,12 @@ EXAMPLE_SETS = [
                                      "sim_vs_flight/flight_attitude_doublets.bin"]},
     # RE2: two runs of one generic test mission - "open": "report" = the Report screen with the automatic report
     {"id": "reportDemo", "open": "report", "files": ["report_demo/mission_ref.csv", "report_demo/mission_gust.csv"]},
+    # RT1 (owner, 2026-12-06): the three report templates, each on its data - "open": "template" = the data opened (the
+    # recordings in Recordings, the .svsweep in Sweeps), the template written from it in the Report, a step to keep it
+    {"id": "reportFullTemplate", "open": "template", "files": ["report_demo/mission_ref.csv", "report_demo/mission_ref.checks.json"]},
+    {"id": "reportSweepsTemplate", "open": "template", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
+    {"id": "reportCombinedTemplate", "open": "template", "files": ["report_demo/mission_ref.csv", "report_demo/mission_ref.checks.json",
+                                                                  "sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
     # MSG1: a serial link byte by byte - TX and RX as two signals, and both in one signal with a direction column;
     # "open": "messages" = the Report screen with the link review (the messages found by themselves)
     {"id": "serialLink", "open": "messages", "files": ["serial_link/link_tx_rx.csv", "serial_link/link_mixed.csv"]},

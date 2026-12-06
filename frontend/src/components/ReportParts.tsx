@@ -7,7 +7,7 @@ import { useApp } from "../store";
 import { useT } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
-import { deleteMyPart, deleteMyReport, myParts, myReports, saveMyPart, type MyPart, partCategories, readyReports, readyText, saveMyReport, type Choice, type MyReport } from "../reportReady";
+import { deleteMyPart, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, readyText, saveMyReport, type Choice, type MyReport } from "../reportReady";
 
 export default function ReportParts({ block, ready, text, selected }: { block: (s: string) => void; ready: (s: string) => void; text: string;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
@@ -21,6 +21,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   const [mine, setMine] = useState<MyReport[]>(myReports);
   const [own, setOwn] = useState<MyPart[]>(myParts);
   const streamsKey = useApp((s) => JSON.stringify(s.ws.messageStreams ?? []));
+  useEffect(() => onMyReports(() => setMine(myReports())), []);
   useEffect(() => {
     let gone = false;
     api.reportParts(undefined, useApp.getState().ws.messageStreams).then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
@@ -47,12 +48,15 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     useApp.getState().toast({ kind: "info", text: t("rpMyPartSaved", { name: name.trim() }) });
   };
   const cats = partCategories(scan, lang, { ...choice, sweep: sweepForReport()?.name() || null });
+  // RT1: the tables open in Sweeps - the Sweeps and the combined ready reports write a section for each
+  const sweeps = sweepForReport()?.names() ?? [];
+  const ch: Choice = { ...choice, sweeps };
   return (
     <div className="rd-parts">
       <h3 className="eyebrow">{t("rpReady")}</h3>
       <div className="rd-lib-tab rd-ready">
-        {readyReports(scan, lang).map((r) => item(r.label, readyText(r.id, scan, lang, choice, notes), r.hint,
-          () => ready(readyText(r.id, scan, lang, choice, notes))))}
+        {readyReports(scan, lang, sweeps).map((r) => item(r.label, readyText(r.id, scan, lang, ch, notes), r.hint,
+          () => ready(readyText(r.id, scan, lang, ch, notes))))}
         {mine.map((m) => (
           <span key={m.name} className="rd-mine">
             {item("★ " + m.name, m.text, t("rpMineHint"), () => ready(m.text))}

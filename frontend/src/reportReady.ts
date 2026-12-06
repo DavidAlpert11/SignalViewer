@@ -8,12 +8,14 @@ import { api, type ReportScan } from "./api";
 import { actions, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
+import { sweepForReport } from "./reportDoc";
 
 type Lang = "en" | "he";
 export interface PartEntry { label: string; insert: string; title?: string }
 export interface PartCategory { id: "requirements" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
-/** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing */
-export interface Choice { reference?: string; base?: string; sweep?: string | null }
+/** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing; `sweeps`: every table open there
+ *  (RT1: the Sweeps and the combined ready reports write a section for each) */
+export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[] }
 
 /** The library's categories for what was found. A category with nothing found says so and has no parts. */
 export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}): PartCategory[] {
@@ -76,10 +78,12 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
   return out;
 }
 
-export type ReadyId = "auto" | "verification" | "control" | "navigation" | "compare" | "messages";
+export type ReadyId = "auto" | "verification" | "control" | "navigation" | "compare" | "messages" | "fullTest" | "sweeps" | "combined";
 
-/** The ready reports that fit what was found (the automatic one always). */
-export function readyReports(scan: ReportScan, lang: Lang): { id: ReadyId; label: string; hint: string }[] {
+/** The ready reports that fit what was found (the automatic one always). RT1 (owner, 2026-12-06): three templates -
+ *  the whole flight / test (every part the recordings have), Sweeps (each open table's answer) and the two together;
+ *  `sweeps` = the tables open in Sweeps (Choice.sweeps). */
+export function readyReports(scan: ReportScan, lang: Lang, sweeps: string[] = []): { id: ReadyId; label: string; hint: string }[] {
   const t = (k: TKey) => translate(lang, k);
   return [
     { id: "auto" as const, label: t("rpReadyAuto"), hint: t("rpReadyAutoHint") },
@@ -88,6 +92,9 @@ export function readyReports(scan: ReportScan, lang: Lang): { id: ReadyId; label
     ...(scan.objects.length >= 2 ? [{ id: "navigation" as const, label: t("rpReadyNav"), hint: t("rpReadyNavHint") }] : []),
     ...((scan.streams ?? []).length ? [{ id: "messages" as const, label: t("rpReadyMessages"), hint: t("rpReadyMessagesHint") }] : []),
     ...(scan.files.length >= 2 ? [{ id: "compare" as const, label: t("rpReadyCompare"), hint: t("rpReadyCompareHint") }] : []),
+    ...(scan.files.length ? [{ id: "fullTest" as const, label: t("rpReadyFull"), hint: t("rpReadyFullHint") }] : []),
+    ...(sweeps.length ? [{ id: "sweeps" as const, label: t("rpReadySweeps"), hint: t("rpReadySweepsHint") }] : []),
+    ...(scan.files.length && sweeps.length ? [{ id: "combined" as const, label: t("rpReadyCombined"), hint: t("rpReadyCombinedHint") }] : []),
   ];
 }
 
@@ -95,6 +102,7 @@ export function readyReports(scan: ReportScan, lang: Lang): { id: ReadyId; label
  *  for the conclusion. Only parts that have something to find are written. */
 export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Choice = {}, notes = false): string {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
+  if (id === "fullTest" || id === "sweeps" || id === "combined") return templateText(id, scan, lang, choice, notes);
   const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
   const base = choice.base && choice.base !== (scan.base ?? scan.files[0]?.name) ? ` | base ${choice.base}` : "";
   const files = scan.files.map((f) => f.name).join(", ");
@@ -130,6 +138,43 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   return out.join("\n\n") + "\n";
 }
 
+/** RT1: Sweeps' answer - plain [[sweep]] (the active table: a template kept from it works with any table) when one
+ *  table is open, else a section per table by its name ([[sweep NAME]], TR8). `sub`: the tables' headings' level. */
+export function sweepLines(names: string[], sub = "###"): string[] {
+  const usable = names.filter((n) => n && !/[[\]|\n]/.test(n));
+  if (usable.length <= 1) return ["[[sweep]]"];
+  return usable.flatMap((n) => [`${sub} ${n}`, `[[sweep ${n}]]`]);
+}
+
+/** RT1: the three templates. Every part is generic - the data comes from what is open when the report is made (a
+ *  part with nothing to find says so in its place), so a template kept from them works with the next flight too. */
+function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, lang: Lang, choice: Choice, notes: boolean): string {
+  const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
+  const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
+  const base = choice.base && choice.base !== (scan.base ?? scan.files[0]?.name) ? ` | base ${choice.base}` : "";
+  const sweeps = choice.sweeps ?? (choice.sweep ? [choice.sweep] : []);
+  const title = { fullTest: "rpTitleFull", sweeps: "rpTitleSweeps", combined: "rpTitleCombined" }[id] as TKey;
+  const out = [`# ${t(title)}`, t(id === "sweeps" ? "rpIntroSweeps" : id === "combined" ? "rpIntroCombined" : "rpIntroFull"), "[[toc]]"];
+  if (id !== "sweeps") out.push("[[summary]]");
+  if (id !== "fullTest") out.push(`## ${t(id === "combined" ? "rpHTuning" : "rpHSweeps")}`, ...sweepLines(sweeps));
+  if (id !== "sweeps") {
+    out.push(`## ${t("rpHRecording")}`, "[[overview]]");
+    if (scan.checks) out.push(`## ${t("rpHReq")}`, "[[requirements]]");
+    out.push(`## ${t("rpHScenario")}`);
+    if (scan.states.length) out.push("[[states]]");
+    if (scan.tracks) out.push("[[trajectory]]");
+    out.push(`### ${t("rpHMoments")}`, "[[moments]]");
+    if (scan.pairs.length) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
+    if (scan.objects.length >= 2) out.push(`## ${t("rpHNav")}`, `[[navigation${ref}]]`);
+    if ((scan.streams ?? []).length) out.push(`## ${t("rpHMessages")}`, "[[messages]]");
+    if (scan.files.length >= 2) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
+  }
+  if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
+  if (id !== "sweeps" && scan.checks) out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + (scan.files.map((f) => f.name).join(" ") || "<files>") + "\n```");
+  out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
+  return out.join("\n\n") + "\n";
+}
+
 // ------------------------------------------------------------------------------------------------ the user's own
 
 export interface MyReport { name: string; text: string; at: number }
@@ -137,11 +182,16 @@ const KEY = "sv.reportTemplates";
 
 export const myReports = (): MyReport[] => getPrefValue<MyReport[]>(KEY) ?? [];
 
+/** RT1: told when the user's templates change (an example's step keeps one while the Report's library is open) */
+const mineListeners = new Set<() => void>();
+export const onMyReports = (f: () => void): (() => void) => { mineListeners.add(f); return () => { mineListeners.delete(f); }; };
+
 /** Keep the report's text under a name (the same name replaces it). */
 export function saveMyReport(name: string, text: string): MyReport[] {
   const list = myReports().filter((r) => r.name !== name);
   list.unshift({ name, text, at: Date.now() });
   setPref(KEY, list);
+  for (const f of mineListeners) f();
   return list;
 }
 
@@ -180,8 +230,28 @@ export async function openAutoReport(id: ReadyId = "auto"): Promise<void> {
   const st = useApp.getState();
   const lang = st.ws.report?.lang ?? st.lang;
   if (!st.ws.report?.doc) {
-    const text = readyText(id, scan, lang, {}, (st.ws.notes ?? []).length > 0);
+    const text = readyText(id, scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st.ws.notes ?? []).length > 0);
     st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: { v: 1, text } }; return w; });
   }
   actions.openReport();
+}
+
+/** RT1: a report template's example - the template written from what is open (a report already written keeps its
+ *  text: the template goes after it, without its title, unless it is there already), then the Report. One Undo step.
+ *  Returns the template's text (what *Save as my report template* keeps). */
+export async function openTemplateReport(id: "fullTest" | "sweeps" | "combined"): Promise<string> {
+  const scan = await api.reportParts(undefined, useApp.getState().ws.messageStreams);
+  const st = useApp.getState();
+  const lang = st.ws.report?.lang ?? st.lang;
+  const text = readyText(id, scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st.ws.notes ?? []).length > 0);
+  const now = st.ws.report?.doc?.text ?? "";
+  const add = readyInsert(text, !now.trim());
+  if (!now.includes(add.text.trim()))
+    st.commit((w) => {
+      w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}),
+        doc: { v: 1, text: add.replace ? add.text : `${now.replace(/\s+$/, "")}\n\n${add.text}` } };
+      return w;
+    });
+  actions.openReport();
+  return text;
 }

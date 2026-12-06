@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **Report templates** - three new ready reports for a whole round of work: *Full flight / test report* (every part
+  the open recordings have - the recording, the requirements, the scenario, commanded vs actual, navigation, messages,
+  the differences, how to reproduce the verdict), *Sweeps report* (each open table's answer, a section per table) and
+  *Recordings and Sweeps together*. A template names no file - each part fills from what is open when the report is
+  made - so it can be kept (*Save as my report template…*) and used on the next flight. **Help → Examples → Report
+  templates** opens each on its data (a test mission with its new requirements file, a table of tuning runs, both),
+  writes it in the Report and keeps it as your template in one click. The list of your templates now updates at once.
 - **One report of the recordings and of several Sweeps tables**: `[[sweep NAME]]` puts the answer of the table of
   that name (any table open in Sweeps, any case, the extension optional) in the report - beside a recording's plots,
   two tables in one document; Sweeps' *File ▾ → Report…* now writes the table's name, so choosing another table in

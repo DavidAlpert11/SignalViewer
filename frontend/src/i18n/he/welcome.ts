@@ -28,6 +28,13 @@ export const he: typeof en = {
   exTaskSimVsTest: "סימולציה מול ניסוי",
   exTaskManyRuns: "הרבה ריצות",
   exTaskLook: "להסתכל, להשוות, למצוא מה השתבש",
+  exTaskReports: "תבניות דוח",
+  // RT1: the report templates' examples - what is on screen, then keeping the template
+  demoTplFull: "התבנית 'דוח טיסה / ניסוי מלא', כתובה מהמשימה הזו ומקובץ הדרישות שלה - כל חלק מתמלא ממה שפתוח. שמרו אותה לטיסה הבאה.",
+  demoTplSweeps: "התבנית 'דוח Sweeps', כתובה מהטבלה הפתוחה ב-Sweeps - השאלה, איך נענתה, הסטים הטובים. שמרו אותה לטבלה הבאה.",
+  demoTplCombined: "התבנית 'הקלטות ו-Sweeps יחד': הכיוונון שנבחר ב-Sweeps, ואחריו הטיסה שבודקת אותו. שמרו אותה לסבב הבא.",
+  demoTplSaveAct: "שמירה כתבנית הדוח שלי…",
+  demoTplSaved: "נשמרה תחת דוחות מוכנים (★), בכל session. פתחו את הטיסה הבאה ו/או את הטבלה שלה ב-Sweeps ובחרו בה: כל חלק מתמלא ממה שפתוח עכשיו, וחלק שאין לו מה למצוא אומר זאת במקומו.",
   exTaskBytes: "בייטים והודעות",
   exTaskFlight: "לוגים של טיסה (ArduPilot, ‏PX4, ‏MAVLink)",
   examplesMore: "עוד דוגמאות - לוגים של טיסה, משאבה על ספסל, זרמי בייטים, מעטפות ריצה: עזרה ← דוגמאות.",

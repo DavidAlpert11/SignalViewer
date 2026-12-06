@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| RT1 - report templates: full flight / test, Sweeps, both together - three ready reports and three examples (Help -> Examples -> Report templates) whose step keeps the template (owner, 2026-12-06) | DONE 2026-12-06 (Log) - part of 1.45.0 | keep the full template, open his next flight, pick it under Ready reports ★ |
 | TR8 - one report of Recordings and several Sweeps tables: [[sweep NAME]], the report opens the last studies after a reload, putInReport pins the table's name (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | a report with [[Drive]], [[sweep A]], [[sweep B]] on his own tables |
 | TR7 - the Report in one place: the Sweeps Results' Report tab removed (the journal folded in Results' side panel); one openReport / closeReport that returns to the area it was opened from (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | Sweeps ▸ Results: the side panel's *The journal*; Report in the top row from Sweeps and back |
 | TR5 - the Report beside the areas (top row) and Across a column into it as editable text with live [[sweep across KEY]] parts; TR6 - the parameters on the parallel plots, every set in one plot to see robustness (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | Sweeps ▸ Across a column ▸ Put in the report; the example report's *Show: every set* |
@@ -448,6 +449,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · RT1 report templates (three ready reports - full flight / test, Sweeps, both - and three examples that
+  open their data, write the template and keep it). Checks: quick_check green, e2e test_report_templates 3/3,
+  test_welcome_cards 13/13, test_report_parts 4/4, test_report_mixed 2/2.
 - 2026-12-06 · TR8 one report of Recordings and several Sweeps tables ([[sweep NAME]], the last studies opened for the
   report after a reload, putInReport pins the name; found and fixed: the area mounted again after a reload doubled its
   studies). Checks: quick_check green (Vitest 350, backend 1679 passed, mypy clean), mkdocs --strict; e2e

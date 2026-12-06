@@ -28,6 +28,13 @@ export const en = {
   exTaskSimVsTest: "A simulation against a test",
   exTaskManyRuns: "Many runs",
   exTaskLook: "Look, compare, find what went wrong",
+  exTaskReports: "Report templates",
+  // RT1: the report templates' examples - what is on screen, then keeping the template
+  demoTplFull: "The Full flight / test template, written from this mission and its requirements file - every part fills from what is open. Keep it to use on the next flight.",
+  demoTplSweeps: "The Sweeps template, written from the table open in Sweeps - its question, how it was answered, the best sets. Keep it to use on the next table.",
+  demoTplCombined: "The Recordings and Sweeps template: the tuning chosen in Sweeps, then the flight that tests it. Keep it to use on the next round.",
+  demoTplSaveAct: "Save as my report template…",
+  demoTplSaved: "Kept under Ready reports (★), in any session. Open the next flight and / or its table in Sweeps, then pick it: each part fills from what is open now, and a part with nothing open says so in its place.",
   exTaskBytes: "Bytes and messages",
   exTaskFlight: "Flight logs (ArduPilot, PX4, MAVLink)",
   examplesMore: "More examples - flight logs, a pump on a bench, byte streams, sweeps: Help → Examples.",
