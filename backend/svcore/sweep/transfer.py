@@ -25,6 +25,10 @@ one combination is run at every other one, as above. Which combinations: every o
 or the i-th value of each column together ("index" - columns that move together), less those left out (`drop`).
 `sensitivity`: for each chosen set, each assumption alone wrong - the cells that differ from its combination in that
 column only - what it costs (fails, the worst loss): which wrong assumption matters.
+
+`order` (owner, 2026-12-06: "order the assumptions from the likely to the less likely"): each assumption's values from
+the most likely to the least; the values (combinations) are then studied, drawn and listed in that order - the most
+likely combination first (the sum of its values' places, then the first assumption's place...).
 """
 import json
 import math
@@ -129,6 +133,24 @@ def combinations(table: pd.DataFrame, columns: Sequence[str], q: Dict, pairing: 
     return [c for c in out if _key(list(c)) not in gone]
 
 
+def likely_order(vals: Sequence[Any], combos: Optional[Sequence[Sequence[Any]]], cols: Sequence[str],
+                 order: Optional[Dict[str, Sequence[Any]]]) -> List[int]:
+    """The values' positions, the most likely first: each column's value by its place in `order[column]` (a value not
+    listed after the listed ones, as it was); a combination by the sum of its places, then place by place. Stable."""
+    if not order:
+        return list(range(len(vals)))
+    places = []
+    for c in cols:
+        o = [_key([x]) for x in (order.get(c) or [])]
+        places.append({k: i for i, k in enumerate(o)})
+    rows = combos if combos is not None else [[v] for v in vals]
+
+    def rank(n: int) -> Tuple:
+        p = [pl.get(_key([x]), len(pl)) for pl, x in zip(places, rows[n])]
+        return (sum(p), *p)
+    return sorted(range(len(vals)), key=rank)
+
+
 def _range(V: "_Value") -> Optional[List[float]]:
     if V.goal is None:
         return None
@@ -230,7 +252,7 @@ class _Value:
 def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequence[Any]] = None,
              anchors: Optional[Sequence[Any]] = None, top: int = 1, robust: bool = True,
              pairing: str = "all", drop: Optional[Sequence[Sequence[Any]]] = None,
-             progress: Optional[Any] = None) -> Dict:
+             progress: Optional[Any] = None, order: Optional[Dict[str, Sequence[Any]]] = None) -> Dict:
     """The study of `column` value by value (module docstring); TR9: `column` a list = working assumptions, each value a
     combination (`pairing`, `drop`). `anchors`: the values a set is chosen for (default: every value), `ROBUST` among
     them for the robust choice (added by itself when `robust`). `progress(done, total)` is told after each value (a
@@ -261,6 +283,10 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         if drop:
             gone = {_key([d[0] if isinstance(d, (list, tuple)) else d]) for d in drop}
             vals = [v for v in vals if _key([v]) not in gone]
+    if order:                                            # the most likely first (module docstring)
+        at = likely_order(vals, combos, cols, order)
+        vals = [vals[n] for n in at]
+        combos = [combos[n] for n in at] if combos is not None else None
     if len(vals) < 2:
         raise QuestionError(f"{name} has {len(vals)} value(s) - at least two are needed to compare")
     limit = MAX_COMBOS if multi else 50
@@ -353,6 +379,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         "column": name, "values": vals, "params": params, "scenarios": list(per[0].p.holds),
         # TR9: the working assumptions and each value's combination (one column: [column], each value alone)
         "columns": cols, "combos": [[_py(x) for x in V.combo] for V in per], "pairing": pairing if multi else "all",
+        "order": {c: [_py(x) for x in v] for c, v in (order or {}).items() if c in cols} or None,
         "outputs": list(per[0].p.outputs[:MAX_OUTPUTS]),
         "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
         "conditions": [{"label": lab, "column": col, "op": op, "limit": lim}
@@ -426,7 +453,7 @@ def spec_columns(q: Dict, spec: Dict) -> List[str]:
 # closed table's memory goes with it
 _MEMO: "OrderedDict[str, Tuple[Any, Dict]]" = OrderedDict()
 MEMO_SIZE = 4
-_ASKS = ("columns", "column", "anchors", "top", "robust", "pairing", "drop")      # what the answer depends on
+_ASKS = ("columns", "column", "anchors", "top", "robust", "pairing", "drop", "order")      # what the answer depends on
 
 
 def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[Any] = None) -> Dict:
@@ -454,7 +481,8 @@ def _transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[
     cols = spec_columns(q, spec)
     return transfer(table, q, cols if len(cols) > 1 else (cols[0] if cols else ""), anchors=spec.get("anchors") or None,
                     top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False,
-                    pairing=str(spec.get("pairing") or "all"), drop=spec.get("drop") or None, progress=progress)
+                    pairing=str(spec.get("pairing") or "all"), drop=spec.get("drop") or None, progress=progress,
+                    order=spec.get("order") or None)
 
 
 def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[str] = ()) -> Optional[Dict[str, Any]]:

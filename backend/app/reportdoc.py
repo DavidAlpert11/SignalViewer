@@ -25,6 +25,7 @@ import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from app import report as R
+from app.live_figure import live_html
 
 log = logging.getLogger("signalviewer").getChild(__name__)
 
@@ -388,7 +389,7 @@ DOC_CSS = """
 .doc .callout-title{font-weight:600;margin:0 0 4px}
 .doc .callout-NOTE,.doc .callout-TIP{border-inline-start-color:#3d8bfd}.doc .callout-WARNING,.doc .callout-IMPORTANT{border-inline-start-color:#e3a008}
 .doc .callout-FINDING{border-inline-start-color:#c0392b}
-.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit}
+.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit}
 .doc table.md td:not(:first-child){direction:inherit;text-align:start}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
 .doc img.pic{max-width:100%;height:auto;border-radius:6px}
@@ -463,6 +464,10 @@ def inline_html(nodes: Inline, items: List[dict], base: str = "") -> str:
             out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), inline_html(nd[1], items, base)))
         elif k == "img":
             src = _img_src(nd[2], base)
+            live = live_html(src) if src else None           # TR12: a report figure the page shows live (hover, zoom)
+            if live:
+                out.append('<span class="pic-live" role="img" aria-label="%s">%s</span>' % (html.escape(nd[1], quote=True), live))
+                continue
             out.append('<img class="pic" alt="%s" src="%s">' % (html.escape(nd[1], quote=True), html.escape(src, quote=True))
                        if src else _err("picture not found: %s" % nd[2]))
         elif k == "field":
@@ -517,7 +522,8 @@ def blocks_html(blocks: List[dict], items: List[dict], S: Dict, theme: str, plot
                 return '<%s dir="auto"%s>%s</%s>' % (tag, ' style="text-align:%s"' % a if a else "", inline_html(parse_inline(c), items, base), tag)
             head = "".join(cell("th", c, j) for j, c in enumerate(b["head"]))
             rows = "".join("<tr>%s</tr>" % "".join(cell("td", c, j) for j, c in enumerate(r)) for r in b["rows"])
-            out.append('<table class="md"><thead><tr>%s</tr></thead><tbody>%s</tbody></table>' % (head, rows))
+            # a wide table (26 combinations as columns) scrolls on its own, the page keeps its width
+            out.append('<div class="md-wrap"><table class="md"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (head, rows))
         elif t == "quote":
             inner = blocks_html(b["blocks"], items, S, theme, plots_out, base, words)
             if b.get("kind"):

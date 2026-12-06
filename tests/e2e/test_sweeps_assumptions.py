@@ -46,7 +46,7 @@ def test_paired_by_index(pg):
     pg.wait_for_function("window.__svSweeps.doc().question.across.pairing === 'index'")
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-combo-list label[data-combo]').length === 3")
     assert v.locator(".sw-across-combo-list label[data-combo]").evaluate_all("ls => ls.map(l => l.dataset.combo)") == \
-        ["1 / 0 / 0", "2 / 6 / 20", "3 / 12 / 40"]
+        ["2 / 6 / 20", "1 / 0 / 0", "3 / 12 / 40"]                    # the example's likelihood order: the planned first
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-matrix:not(.sw-across-sens) thead th').length === 4", timeout=60000)
 
 
@@ -65,3 +65,25 @@ def test_the_columns_step_role(pg):
     pg.locator(".sw-step-btn[data-step='results']").click()
     pg.wait_for_selector(f"{V} .sw-across-assume b >> nth=1")
     assert pg.locator(f"{V} .sw-across-assume b").all_inner_texts() == ["payload_kg", "air_temp_c"]
+
+
+def test_from_the_most_likely_to_the_least(pg):
+    """Owner, 2026-12-06: "order the assumptions from the likely to the less likely" - each assumption's values, the
+    most likely first; the combinations and the charts follow."""
+    _open(pg)
+    v = pg.locator(V)
+    row = v.locator(".sw-across-order-row[data-order='payload_kg']")
+    assert row.locator(".sw-across-order-v").evaluate_all("vs => vs.map(x => x.dataset.v)") == ["2", "1", "3"]
+    first = "document.querySelector('[data-testid=across] .sw-across-combo-list label[data-combo]').dataset.combo"
+    assert pg.evaluate(first) == "2 / 6 / 20"                               # every assumption at its most likely
+    # 3 kg more likely than 1 kg: the order of the study and of the combinations changes, the answer follows
+    row.locator(".sw-across-order-v[data-v='3'] button").first.click()
+    pg.wait_for_function("JSON.stringify(window.__svSweeps.doc().question.across.order.payload_kg) === '[2,3,1]'")
+    order = v.locator(".sw-across-combo-list label[data-combo]").evaluate_all("ls => ls.map(l => l.dataset.combo)")
+    assert order[:3] == ["2 / 6 / 20", "2 / 6 / 0", "2 / 0 / 20"] and order.index("3 / 6 / 20") < order.index("1 / 6 / 20")
+    pg.wait_for_function("""(() => { const th = [...document.querySelectorAll('[data-testid=across] .sw-across-matrix:not(.sw-across-sens) thead th')].map(t => t.textContent.trim());
+      const at = (v) => th.findIndex(t => t.endsWith('= ' + v));
+      return at('3 / 6 / 20') > 0 && at('3 / 6 / 20') < at('1 / 6 / 20'); })()""", timeout=60000)
+    # back to the table's order
+    v.locator(".sw-across-order button.btn.outline").click()
+    pg.wait_for_function("!window.__svSweeps.doc().question.across.order")

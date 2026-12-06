@@ -68,7 +68,9 @@ def study() -> dict:
                      "goals": [{"name": "1", "conditions": CONDITIONS, "combine": "and", "optimize": [{**goal, "weight": 1}]}],
                      "assume": ASSUME,
                      "across": {"column": ASSUME[0], "columns": ASSUME, "pairing": "all", "drop": [[3, 12, 40]],
-                                "anchors": ["2 / 6 / 20", "3 / 12 / 20"], "top": 1, "robust": True}},
+                                "anchors": ["2 / 6 / 20", "3 / 12 / 20"], "top": 1, "robust": True,
+                                # the owner, 2026-12-06: the values from the most likely to the least
+                                "order": {"payload_kg": [2, 1, 3], "wind_mps": [6, 0, 12], "air_temp_c": [20, 0, 40]}}},
         "view": {"mode": "sets", "axes": ["kp", "kd", "filter_hz", "tracking_error_deg", "overshoot_pct", "motor_temp_c", "energy_wh", "#goal", "#rank"],
                  "colorBy": "#holds", "filters": {}, "reversed": {}, "scales": {}, "hideConstant": True, "hideFlat": False,
                  "rerun": [], "onlyMissing": False, "center": "across", "mapX": None, "mapY": None, "scatterX": None, "scatterY": None,

@@ -136,7 +136,8 @@ def test_the_report_in_every_format(r, tmp_path):
     assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
     pytest.importorskip("matplotlib")
     page = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
-    assert "The loss against each value" in page and page.count("data:image/png;base64,") == 7          # TR10: + the goal at every value
+    # TR12: every figure live in the page (SVG with each point's words), not a picture
+    assert "The loss against each value" in page and page.count('<div class="svl"') == 7 and '<img class="pic"' not in page
     # TR4: the page's own parallel plot - the colour chosen and the runs filtered on the page, every run in it
     import re
     blob = json.loads(re.search(r'<script type="application/json" class="data">(.*?)</script>', page, re.S).group(1))
@@ -340,3 +341,41 @@ def test_a_big_table_every_run_counted_and_asked_once(monkeypatch):
     monkeypatch.setattr(sweep_transfer, "DENSE_LINES", 10)
     assert sweep_transfer.fig_parallel(r, sweep_transfer.texts_of("en")).startswith(b"\x89PNG")
     assert sweep_transfer.piece(r, "violins", sweep_transfer.texts_of("en")) is sweep_transfer.piece(r, "violins", sweep_transfer.texts_of("en"))
+
+
+def test_assumptions_in_the_order_of_likelihood():
+    """Owner, 2026-12-06: "order the assumptions from the likely to the less likely" - each assumption's values most
+    likely first; the combinations (and so the charts and tables) follow, the most likely first."""
+    from svcore.sweep.transfer import transfer_spec, likely_order
+    study = json.load(open(os.path.join(EX, "mission_assumptions.svsweep"), encoding="utf-8"))
+    df, q = sweep.read_any(os.path.join(EX, "mission_assumptions.csv")), sweep.question_of_study(study)
+    spec = {**study["question"]["across"], "order": {"payload_kg": [2, 1, 3], "wind_mps": [6, 0, 12], "air_temp_c": [20, 0, 40]}}
+    r = transfer_spec(df, q, spec)
+    assert r["values"][0] == "2 / 6 / 20"                                  # every assumption at its most likely
+    assert set(r["values"][1:4]) == {"1 / 6 / 20", "2 / 0 / 20", "2 / 6 / 0"}  # one step from it
+    assert r["values"][-1] == "3 / 12 / 40" or "3 / 12 / 40" not in r["values"]
+    assert [p["value"] for p in r["perValue"]] == r["values"] and r["order"]["payload_kg"] == [2, 1, 3]
+    assert len(r["values"]) == len(transfer_spec(df, q, study["question"]["across"])["values"])   # the same, reordered
+    # a value not listed goes after the listed ones; one column alone
+    assert likely_order([1, 2, 3], None, ["c"], {"c": [3]}) == [2, 0, 1]
+
+
+def test_the_figures_live_in_the_page_and_pictures_elsewhere(r, tmp_path):
+    """TR12 (owner, 2026-12-06: "I want it interactive"): in the HTML page each figure is an SVG whose points carry their
+    words (the mouse shows them), its legend turns a set off; Markdown, PDF and Word keep the PNG."""
+    pytest.importorskip("matplotlib")
+    import re
+    from app import live_figure
+    md = sweep_transfer.markdown(r, "he", {k: k == "violins" for k in sweep_transfer.PARTS})
+    src = re.search(r"\((data:image/png;base64,[^)]+)\)", md).group(1)
+    live = live_figure.live_html(src)
+    assert live and "<svg" in live and 'dir="ltr"' in live
+    items = json.loads(re.search(r'class="svl-data">(.*?)</script>', live, re.S).group(1))
+    dots = [it for it in items if it.get("tips")]
+    every = sum(len(c["at"][j]["runs"]["goal"]) for c in r["chosen"] if c["place"] == 1 for j in range(len(r["values"]))
+                if c["at"][j].get("ran"))
+    assert sum(len(it["tips"]) for it in dots) >= every * 0.5               # the dots, each with its words
+    assert any("·" in t for it in dots for t in it["tips"]) and any(it.get("legend") for it in items)
+    assert all(it["set"] for it in dots)                                    # each dot names its set
+    assert re.search(r'direction: rtl[^"]*"[^>]*>[^<]*[֐-׿]', live)   # Hebrew laid out by the browser
+    assert live_figure.live_html("data:image/png;base64,AAAA") is None     # not ours: the picture stays

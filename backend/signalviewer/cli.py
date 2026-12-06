@@ -364,6 +364,10 @@ def cmd_sweep_across(a) -> int:
             spec["pairing"] = a.pairing
         if a.drop:
             spec["drop"] = [[_num_or_text(x.strip()) for x in d.split(",")] for d in a.drop]
+        if a.order:                                     # each assumption's values, the most likely first
+            spec["order"] = {**(spec.get("order") or {}), **{
+                c.split("=", 1)[0].strip(): [_num_or_text(x.strip()) for x in c.split("=", 1)[1].split(",") if x.strip()]
+                for c in a.order if "=" in c}}
         if a.anchors:
             spec["anchors"] = [_num_or_text(x) for x in a.anchors.split(",") if x.strip()]
         if a.top:
@@ -655,6 +659,8 @@ def main(argv=None) -> int:
                    "or the i-th value of each assumption together (index)")
     p.add_argument("--drop", action="append", help="TR9: a combination to leave out, its values comma-separated in the "
                    "columns' order (again for more)")
+    p.add_argument("--order", action="append", metavar="COLUMN=V1,V2,...", help="a working assumption's values from the "
+                   "most likely to the least (again for each assumption): the values and the charts in that order")
     p.add_argument("--config", help="a JSON file of the settings: column, anchors, top, include")
     p.add_argument("--anchors", help="the values to choose a set for, comma-separated (default: every value)")
     p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")

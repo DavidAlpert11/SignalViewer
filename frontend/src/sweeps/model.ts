@@ -100,6 +100,9 @@ export interface AcrossSpec {
   pairing?: "all" | "index";
   /** TR9: combinations left out by the user, each the assumptions' values in their order */
   drop?: (string | number)[][];
+  /** each working assumption's (or the one column's) values from the most likely to the least (owner, 2026-12-06):
+   *  the values and combinations are studied, drawn and listed in that order (missing: the values' own order) */
+  order?: Record<string, (string | number)[]>;
   /** the values a set is chosen for (missing / empty: every value) */
   anchors?: (string | number)[];
   /** the best k sets of each value (missing: 1) */

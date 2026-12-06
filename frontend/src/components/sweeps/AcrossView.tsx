@@ -17,7 +17,7 @@ import { fmtValue } from "../../sweeps/scales";
 import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
 import { putAcrossInReport } from "../../sweeps/reportPart";
-import { acrossOf, assumptionsOf, useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { startJob } from "../../files";
 
 type T = ReturnType<typeof useT>;
@@ -72,12 +72,13 @@ function verdict(t: T, r: AcrossAnswer, c: AcrossChosen): string {
 /** TR9: the combinations of the working assumptions' values the tab offers - each one's kept values (the Columns
  *  step's *Keep only these*), every combination or the i-th of each together; null when a column's values are not
  *  listed (too many) or there would be too many to tick one by one. */
+function keptValues(s: Study, name: string): (string | number)[] | null {
+  const c = s.columns.find((x) => x.name === name);
+  const kept = s.question.holdValues[name];
+  return c?.values ? (kept?.length ? c.values.filter((v) => kept.some((k) => String(k) === String(v))) : c.values) : null;
+}
 function combosOf(s: Study, cols: string[], pairing: "all" | "index"): (string | number)[][] | null {
-  const per = cols.map((name) => {
-    const c = s.columns.find((x) => x.name === name);
-    const kept = s.question.holdValues[name];
-    return c?.values ? (kept?.length ? c.values.filter((v) => kept.some((k) => String(k) === String(v))) : c.values) : null;
-  });
+  const per = cols.map((name) => keptValues(s, name));
   if (per.some((v) => !v)) return null;
   const vs = per as (string | number)[][];
   if (pairing === "index") return vs.every((v) => v.length === vs[0].length) ? vs[0].map((_, i) => vs.map((v) => v[i])) : null;
@@ -101,17 +102,23 @@ export default function AcrossView({ study }: { study: Study }) {
   const column = assumed.length ? assumed[0] : spec?.column && cols.some((c) => c.name === spec.column) ? spec.column : "";
   const multi = assumed.length > 1;
   const pairing = multi ? spec?.pairing ?? "all" : "all";
-  const listed = multi ? combosOf(study, assumed, pairing) : null;
+  // the owner's likelihood order: each assumption's values, the most likely first - the combinations follow (the server's)
+  const orderCols = assumed.length ? assumed : column ? [column] : [];
+  const order = Object.fromEntries(orderCols.filter((c) => spec?.order?.[c]?.length).map((c) => [c, spec!.order![c]]));
+  const hasOrder = Object.keys(order).length > 0;
+  const raw = multi ? combosOf(study, assumed, pairing) : null;
+  const listed = raw ? combosInLikelyOrder(raw, assumed, order) : null;
   const dropped = new Set((spec?.drop ?? []).map(comboLabel));
   const values: (string | number)[] = multi ? (listed ?? []).map(comboLabel).filter((l) => !dropped.has(l))
-    : cols.find((c) => c.name === column)?.values ?? [];
+    : inLikelyOrder(cols.find((c) => c.name === column)?.values ?? [], order[column]);
   const goal = study.question.goal?.column;
   const set = (p: Partial<AcrossSpec>) => st.setAcross({ ...(stored ?? {}), ...(assumed.length ? { column, columns: assumed } : { column }), ...(spec ?? {}), ...p } as AcrossSpec);
   const question = acrossQuestion(study);
   const anchorsSent = spec?.anchors?.length ? spec.anchors.filter((a) => !multi || values.some((v) => String(v) === String(a))) : undefined;
   // what the answer depends on (not the report's parts: those change only what the report shows)
   const ask: AcrossSpec | null = column ? { column, ...(assumed.length ? { columns: assumed } : {}), anchors: anchorsSent?.length ? anchorsSent : undefined,
-    top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}) } : null;
+    top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}),
+    ...(hasOrder ? { order } : {}) } : null;
   const key = JSON.stringify([study.tableId, question, ask]);
   const [res, setRes] = useState<{ key: string; r?: AcrossAnswer; error?: string; stopped?: boolean } | null>(null);
   const [progress, setProgress] = useState<{ key: string; p: number } | null>(null);
@@ -179,6 +186,34 @@ export default function AcrossView({ study }: { study: Study }) {
           <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t("swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
         {column && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
       </div>
+      {orderCols.length > 0 && (
+        <details className="sw-across-order" open={hasOrder}>
+          <summary>{t("swAcOrder")}</summary>
+          <p className="hint">{t("swAcOrderHint")}</p>
+          {orderCols.map((c) => {
+            const vs = inLikelyOrder(keptValues(study, c) ?? [], order[c]);
+            const move = (i: number, d: number) => {
+              const next = [...vs];
+              [next[i], next[i + d]] = [next[i + d], next[i]];
+              set({ order: { ...(spec?.order ?? {}), [c]: next }, anchors: undefined });
+            };
+            return <div key={c} className="sw-row sw-across-order-row" data-order={c} role="group" aria-label={c}>
+              <b>{c}</b>
+              {vs.length > 40 ? <span className="hint">{t("swAcOrderMany", { n: vs.length })}</span> : vs.map((v, i) => (
+                <span key={String(v)} className="sw-across-order-v" data-v={String(v)}>
+                  <button className="btn ghost sm" disabled={i === 0} title={t("swAcMoreLikely")} aria-label={`${t("swAcMoreLikely")}: ${v}`} onClick={() => move(i, -1)}>{lang === "he" ? "›" : "‹"}</button>
+                  <span>{i + 1}. {String(v)}</span>
+                  <button className="btn ghost sm" disabled={i === vs.length - 1} title={t("swAcLessLikely")} aria-label={`${t("swAcLessLikely")}: ${v}`} onClick={() => move(i, 1)}>{lang === "he" ? "‹" : "›"}</button>
+                </span>))}
+            </div>;
+          })}
+          {hasOrder && <button className="btn outline sm" onClick={() => {
+            const rest = { ...(spec?.order ?? {}) };
+            for (const c of orderCols) delete rest[c];
+            set({ order: Object.keys(rest).length ? rest : undefined, anchors: undefined });
+          }}>{t("swAcOrderReset")}</button>}
+        </details>
+      )}
       {multi && listed && (
         <details className="sw-across-combos" open={listed.length <= 27}>
           <summary>{t("swAcCombos", { n: values.length, m: listed.length })}</summary>

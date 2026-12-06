@@ -2,6 +2,18 @@
 
 ## Next – unreleased
 
+- **Working assumptions from the most likely to the least** (Sweeps ▸ Across a column; owner): order each
+  assumption's values (‹ ›) and the combinations are studied, drawn and listed in that order - the most likely
+  combination first, then those one step from it; the report says the order. The example *a sweep: three working
+  assumptions* opens with one (2 kg, 6 m/s, 20 °C most likely). Command line: `--order payload_kg=2,1,3`.
+- **The Across report's charts are interactive** (owner: "I want it interactive"): in the HTML page - the saved
+  report and the Report's preview and *Save as HTML* - every chart of *Across a column* is live: the mouse shows each
+  point's numbers (the value, the scenario of each run, the set it belongs to, how many runs a dot stands for on a big
+  table; a parallel line shows its run on every axis; a heat-map cell its words), a click on a legend entry hides that
+  set, Ctrl+wheel zooms, a drag moves, a double click goes back. Hebrew in the charts is laid out by the browser. PDF
+  and Word keep the pictures.
+- A report's wide table (an Across matrix of 26 combinations) scrolls on its own instead of widening the page.
+
 ## 1.46.0 – 2026-12-06
 
 **Highlights:** **Working assumptions** - mark the payload, wind or temperature you planned for in the Columns step,

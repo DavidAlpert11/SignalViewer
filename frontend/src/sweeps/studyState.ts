@@ -395,6 +395,27 @@ export function acrossOf(s: Study): AcrossSpec | null {
   return one;
 }
 
+/** A column's values from the most likely to the least: those in `order` first, in its order, then the rest as they
+ *  were (svcore/sweep/transfer.py likely_order). */
+export function inLikelyOrder<T extends string | number>(values: T[], order?: (string | number)[]): T[] {
+  if (!order?.length) return values;
+  const at = new Map(order.map((v, i) => [String(v), i]));
+  return values.map((v, i) => [v, at.get(String(v)) ?? order.length + i / values.length] as const)
+    .sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}
+
+/** Combinations (each the assumptions' values in the columns' order), the most likely first: by the sum of their
+ *  values' places in `order`, then place by place - the server's order (transfer.likely_order). */
+export function combosInLikelyOrder(combos: (string | number)[][], cols: string[], order?: Record<string, (string | number)[]>) {
+  if (!order || !cols.some((c) => order[c]?.length)) return combos;
+  const places = cols.map((c) => new Map((order[c] ?? []).map((v, i) => [String(v), i])));
+  const rank = (c: (string | number)[]) => { const p = c.map((v, j) => places[j].get(String(v)) ?? places[j].size); return [p.reduce((a, b) => a + b, 0), ...p]; };
+  return combos.map((c, i) => ({ c, i, k: rank(c) })).sort((a, b) => {
+    for (let j = 0; j < a.k.length; j++) if (a.k[j] !== b.k[j]) return a.k[j] - b.k[j];
+    return a.i - b.i;
+  }).map((x) => x.c);
+}
+
 /** A template fits a table that has every column it gives a role to (other columns may be there too). */
 export const fits = (t: SweepTemplate, cols: { name: string }[]) => {
   const have = new Set(cols.map((c) => c.name));

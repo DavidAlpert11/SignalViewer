@@ -91,7 +91,7 @@ def test_put_in_the_report_as_the_writer_s_own_text(pg):
     text = pg.evaluate("window.__sv.state().ws.report.doc.text")
     assert "## Summary\n\n[[sweep across summary]]" in text and "[[sweep across parallel]]" in text
     assert pg.locator(".areas button[data-area=report]").get_attribute("aria-current") == "page"
-    preview_has(pg, "Robust (every value)", "data:image/png;base64,")      # the live parts made from the table in Sweeps
+    preview_has(pg, "Robust (every value)", 'class="svl"')                # the live parts made from the table in Sweeps (TR12: live figures)
     pg.locator(".areas button[data-area=report]").click()                # the same button goes back
     pg.wait_for_function("window.__sv.state().panel !== 'report'")
 

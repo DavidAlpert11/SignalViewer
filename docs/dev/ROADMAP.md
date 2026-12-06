@@ -1782,6 +1782,18 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   (`scatter`), parallel lines in one `LineCollection`, deduped per pixel, a density image past `DENSE_LINES`
   (`np.bincount`), built from columns (`_parallel_cols`); `parallel_data` checks `MAX_LIVE` before building rows;
   `piece()` cached while its answer is in `_MEMO`. 2.7 M runs: transfer 53 → 1.3 s, report pictures ~5 min → 5 s.
+- [x] TR11 (owner, 2026-12-06: "order the assumptions from the likely to the less likely") - `AcrossSpec.order`
+  {column: values, most likely first}; `transfer(order=)` sorts the values / combinations by `likely_order` (the sum of
+  the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
+  report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
+  `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR12 (owner, 2026-12-06: "I want it interactive") - `app/live_figure.py`: a figure function run again while
+  `capturing()` ends in `capture(fig)` - SVG (`svg.fonttype none`: text as text; Hebrew texts `direction: rtl` with the
+  anchor swapped, the box `dir="ltr"`), every artist a gid and its points' words (generic: the x tick's word and y;
+  `live_figure.words(artist, tips / tip / set_ / cells)` for a figure's own), legend entries toggle their set; one inline
+  script (hover, Ctrl+wheel zoom, drag, double click). `_pic(alt, png, make)` registers the PNG; `reportdoc` asks
+  `live_html(src)` for each picture of the page (the CLI's page, the Report's preview and HTML). Not yet: a hover per
+  pixel on a density image.
 - [ ] LF2 - the plan for what is left (in order; each measured before and after on an 800 MB file on the owner's PC):
   (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
   the job's answer; (b) a recording CSV read in blocks with progress per block (pyarrow's streaming reader) instead of

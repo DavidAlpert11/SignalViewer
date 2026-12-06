@@ -609,6 +609,10 @@
 .sw-across-assume { gap: 6px; }
 .sw-across-assume b { padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 10px; font-weight: 600; }
 .sw-across-combos { margin: 4px 0 8px; }
+.sw-across-order { margin: 4px 0 8px; }
+.sw-across-order summary { cursor: pointer; color: var(--ink-strong); }
+.sw-across-order-row { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.sw-across-order-v { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 6px; padding: 0 2px; }
 .sw-across-combos summary { cursor: pointer; color: var(--ink-strong); }
 .sw-across-combo-list { flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .sw-across-combo-list label { gap: 4px; font-variant-numeric: tabular-nums; }

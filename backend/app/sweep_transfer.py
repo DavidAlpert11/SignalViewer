@@ -26,7 +26,13 @@ import json
 import os
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from app.report import _bidi, _pyplot
+from app import live_figure
+from app.report import _bidi as _visual_bidi, _pyplot
+
+
+def _bidi(text: str) -> str:
+    """Hebrew for a PNG in visual order; in a live figure (an SVG with its text as text) the browser orders it."""
+    return text if live_figure.capturing() else _visual_bidi(text)
 
 PARTS = ("summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
 
@@ -41,6 +47,8 @@ S: Dict[str, Dict[str, str]] = {
                  "holds was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that set was looked "
                  "up in every other value's answer. *Robust* is the set that holds in every value with the best worst case.",
         "conds": "Conditions: {c}.",
+        "runsHere": "{n} runs here",
+        "order": "From the most likely to the least: {c} - the values in that order, the most likely combination first.",
         "noConds": "No conditions: every set that ran every scenario holds.",
         "summary": "Summary",
         "level": "{goal} at every value",
@@ -113,6 +121,8 @@ S: Dict[str, Dict[str, str]] = {
                  "המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים); ואז אותו סט נבדק בתשובה של כל ערך אחר. "
                  "*רובסטי* הוא הסט שעומד בכל הערכים עם המקרה הגרוע הטוב ביותר.",
         "conds": "תנאים: {c}.",
+        "runsHere": "{n} ריצות כאן",
+        "order": "מהסביר ביותר לפחות סביר: {c} - הערכים בסדר הזה, הצירוף הסביר ביותר ראשון.",
         "noConds": "אין תנאים: כל סט שרץ בכל התרחישים עומד.",
         "summary": "סיכום",
         "level": "{goal} בכל ערך",
@@ -258,6 +268,8 @@ def _xlabels(ax, labels: List[str], fontsize: float = 8) -> None:
 
 
 def _png(fig) -> bytes:
+    if live_figure.capturing():                  # TR12: the HTML page's live copy of this figure
+        return live_figure.capture(fig)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, facecolor="white")
     _pyplot().close(fig)
@@ -296,9 +308,11 @@ def fig_level(r: Dict, T: Dict[str, str]) -> bytes:
                 label=_bidi(name), zorder=3)
         for x, a in pts:
             if a["holds"]:
-                ax.plot(x, a["goal"], "o", ms=7, color=col, mec="white", mew=1.6, zorder=4)
+                mk, = ax.plot(x, a["goal"], "o", ms=7, color=col, mec="white", mew=1.6, zorder=4)
             else:
-                ax.plot(x, a["goal"], "X", ms=9, color=FAILC, mec="white", mew=1.4, zorder=5)
+                mk, = ax.plot(x, a["goal"], "X", ms=9, color=FAILC, mec="white", mew=1.4, zorder=5)
+                live_figure.words(mk, tips=[f"{_fmt(a['value'])}: {_fmt(a['goal'])} ✗ {T['fails']}"])
+            live_figure.words(mk, set_=name)
     ax.set_xticks(xs)
     ax.set_xlim(-0.6, len(xs) - 0.4)
     ax.autoscale(axis="y")
@@ -366,7 +380,13 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
                 m[i, j] = max(0.0, a["lossPct"])
     fig, ax = plt.subplots(figsize=(min(11, 2.2 + 1.5 * len(vals)), 0.9 + 0.62 * len(rows)), dpi=150)
     top = np.nanmax(m) if np.isfinite(m).any() else 1.0
-    ax.imshow(np.nan_to_num(m, nan=0.0), cmap="Blues", vmin=0, vmax=max(top, 1e-9) * 1.4, aspect="auto")
+    im = ax.imshow(np.nan_to_num(m, nan=0.0), cmap="Blues", vmin=0, vmax=max(top, 1e-9) * 1.4, aspect="auto")
+    live_figure.words(im, cells=[[_anchor_name(T, r, c["anchor"]) + "\n" + T["at"].format(c=r["column"], v=_fmt(a["value"])) + "\n"
+                     + (T["notRunS"] if not a.get("ran") else f"{r['goal']['column']} = {_fmt(a.get('goal'))}"
+                        + (f" ({_pct(a.get('lossPct'))})" if a.get("lossPct") is not None else "")
+                        + ("" if a["holds"] else " ✗ " + (r["conditions"][a["binding"]]["label"]
+                                                          if a.get("binding") is not None and r["conditions"] else "")))
+                     for a in c["at"]] for c in rows])
     for i, c in enumerate(rows):
         for j, a in enumerate(c["at"]):
             if not a.get("ran"):
@@ -418,8 +438,11 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
                     continue
                 v = x["norm"] * 100
                 bind = a.get("binding") == q
-                ax.bar(j - 0.4 + w * (q + 0.5), v, w * 0.92, color=SERIES[q % len(SERIES)], ec=INK if bind else "white",
-                       lw=1.6 if bind else 0.6, hatch="///" if not x["ok"] else None, zorder=3)
+                bars = ax.bar(j - 0.4 + w * (q + 0.5), v, w * 0.92, color=SERIES[q % len(SERIES)], ec=INK if bind else "white",
+                              lw=1.6 if bind else 0.6, hatch="///" if not x["ok"] else None, zorder=3)
+                for b_ in bars:
+                    live_figure.words(b_, tip=f"{_fmt(a['value'])} · {conds[q]['label']}: {v:+.1f} %" + ("" if x["ok"] else " ✗"),
+                                      set_=name)
         ax.axhline(0, color=INK, lw=0.9, zorder=4)
         ax.set_ylim(lo - 0.08 * span, hi + 0.12 * span)
         ax.set_title(_bidi(name + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left")
@@ -439,11 +462,13 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
 PIXELS = 400               # a figure's height steps: past this many runs, one dot per step that has any
 
 
-def _violin(ax, x: float, ys: List[float], width: float, colour: str, fails: bool, bad=None):
+def _violin(ax, x: float, ys: List[float], width: float, colour: str, fails: bool, bad=None,
+            names: Optional[Sequence[str]] = None, who: str = "", where: str = "", runs_word: str = "{n}"):
     """One violin with every run on it as a dot (no run is left out of the picture); with fewer than 3 distinct
     values a violin would be a guess - the dots and a bar from the least to the most stand alone."""
     import numpy as np
-    ys = [y for y in ys if y is not None]
+    named = [(y, n) for y, n in zip(ys, names if names is not None else [""] * len(ys)) if y is not None]
+    ys = [y for y, _ in named]
     if not ys:
         return
     if len(set(ys)) >= 3:
@@ -457,13 +482,26 @@ def _violin(ax, x: float, ys: List[float], width: float, colour: str, fails: boo
         ax.plot([x, x], [min(ys), max(ys)], color=colour, lw=1.2, alpha=0.6)
     dots = _pixel_dots(ys)
     n = len(dots)
+    if live_figure.capturing():                  # TR12: a dot's words - its value, its scenario, the runs it stands for
+        if len(dots) == len(ys):
+            words = [f"{where}: {_fmt(y)}" + (f" · {nm}" if nm else "") for y, nm in named]
+        else:
+            lo, hi = min(ys), max(ys)
+            k = np.round((np.asarray(ys, float) - lo) / ((hi - lo) or 1.0) * (PIXELS - 1)).astype(int)
+            cnt = dict(zip(*np.unique(k, return_counts=True)))
+            words = [f"{where}: {_fmt(y)} · " + runs_word.format(n=int(cnt.get(int(round((y - lo) / ((hi - lo) or 1.0) * (PIXELS - 1))), 1)))
+                     for y in dots]
+    else:
+        words = []
     order = np.argsort(np.argsort(dots))
     off = (order / max(n - 1, 1) - 0.5) * width * 0.35 if n > 1 else np.zeros(1)   # spread by rank: no two dots hide
     bads = np.array([bool(bad(y)) if bad else False for y in dots])
     ys_ = np.asarray(dots, float)
     for mask, col in ((~bads, colour), (bads, FAILC)):    # one call per colour (thousands of runs: not one plot each)
         if mask.any():
-            ax.scatter(x + off[mask], ys_[mask], s=13, color=col, edgecolors="white", linewidths=0.5, zorder=4)
+            sc = ax.scatter(x + off[mask], ys_[mask], s=13, color=col, edgecolors="white", linewidths=0.5, zorder=4)
+            if words:
+                live_figure.words(sc, tips=[w_ for w_, m_ in zip(words, mask) if m_], set_=who)
 
 
 def _pixel_dots(ys: List[float], levels: int = PIXELS) -> List[float]:
@@ -505,13 +543,14 @@ def fig_violins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
         return None
     vals = r["values"]
     fig, ax = plt.subplots(figsize=(8.6, 4.0), dpi=150)
-    for (c, _), dx in zip(drawn, offs):
+    for (c, name), dx in zip(drawn, offs):
         col = _colour(r, c["anchor"])
         for j, a in enumerate(c["at"]):
             if not a.get("ran"):
                 continue
             ys = a["runs"]["goal"]
-            _violin(ax, j + dx, ys, w, col, not a["holds"])
+            _violin(ax, j + dx, ys, w, col, not a["holds"], names=a["runs"].get("scenario"), who=name,
+                    where=f"{_fmt(a['value'])} · {r['goal']['column']}", runs_word=T["runsHere"])
             if not a["holds"]:
                 top = max((y for y in ys if y is not None), default=None)
                 if top is not None:
@@ -546,13 +585,15 @@ def fig_constraints(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     for q, (ax, cd) in enumerate(zip(axes[:, 0], conds)):
         lim = cd.get("limit")
         past = (lambda y, o=ops.get(cd.get("op") or ""), L=lim: o is not None and L is not None and o(y, L))
-        for (c, _), dx in zip(drawn, offs):
+        for (c, name), dx in zip(drawn, offs):
             col = _colour(r, c["anchor"])
             for j, a in enumerate(c["at"]):
                 if not a.get("ran"):
                     continue
                 ys = [y for y in a["runs"]["conditions"][q] if y is not None]
-                _violin(ax, j + dx, ys, w, col, not a["conditions"][q]["ok"], past)
+                _violin(ax, j + dx, a["runs"]["conditions"][q], w, col, not a["conditions"][q]["ok"], past,
+                        names=a["runs"].get("scenario"), who=name, where=f"{_fmt(a['value'])} · {cd['column']}",
+                        runs_word=T["runsHere"])
                 if not ys:
                     continue
                 k = sum(1 for y in ys if past(y))
@@ -710,6 +751,14 @@ def _density(axp, Y, C, norm, cmap, rows: int = 300, per_gap: int = 90) -> None:
     axp.imshow(img, origin="lower", extent=(0, n_ax - 1, -0.08, 1.08), aspect="auto", interpolation="nearest", zorder=3)
 
 
+def _value_at(sc: Tuple, y: float) -> str:
+    """A parallel axis's value at height y (0..1) - the inverse of the axis's scale."""
+    if sc[0] == "num":
+        return _fmt(sc[1] + y * (sc[2] - sc[1]))
+    cats = sc[1]
+    return str(cats[int(round(y * max(len(cats) - 1, 1)))]) if cats else ""
+
+
 def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Optional[bytes]:
     """TR3: one parallel plot per chosen set (first place) - its runs at every value, one line each, through the same
     axes on the same scales; colour: the rank of the set at that value, or a column (viridis, one scale for all)."""
@@ -799,8 +848,12 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
             segs = [[(x, y) for x, y in zip(xs, Y[i]) if not np.isnan(y)] for i in sel]
             paint = ["#b0b0b0"] * len(sel) if dash else rgba[sel]
             lw = 1.3 if len(Y) < 2000 else 0.6
-            axp.add_collection(LineCollection(segs, colors=paint, linewidths=lw, alpha=0.85,
-                                              linestyles=(0, (3, 2)) if dash else "solid", zorder=3))
+            lc = LineCollection(segs, colors=paint, linewidths=lw, alpha=0.85,
+                                linestyles=(0, (3, 2)) if dash else "solid", zorder=3)
+            if live_figure.capturing():          # TR12: a line's words - its run on every axis
+                live_figure.words(lc, tips=["\n".join(f"{ax}: {_value_at(scale[ax], Y[i][q])}" for q, ax in enumerate(axes)
+                                                       if not np.isnan(Y[i][q])) for i in sel], set_=names[id(c)])
+            axp.add_collection(lc)
         axp.set_xlim(-0.35, len(axes) - 0.65)
         axp.set_ylim(-0.08, 1.08)
         axp.set_yticks([])
@@ -962,6 +1015,8 @@ def _interactive(page: str, r: Dict, T: Dict[str, str], colour: Optional[str]) -
     data = parallel_data(r, T, colour)
     alt = f'alt="{_html.escape(T["parallel"], quote=True)}"'
     i = page.find(alt)
+    if i < 0:                                   # TR12: the picture shown live
+        i = page.find(f'aria-label="{_html.escape(T["parallel"], quote=True)}"')
     if data is None or i < 0:
         return page
     j = page.rfind("<p", 0, i)
@@ -974,7 +1029,9 @@ def _interactive(page: str, r: Dict, T: Dict[str, str], colour: Optional[str]) -
 
 
 # ----------------------------------------------------------------------------- the text
-def _pic(alt: str, png: bytes) -> str:
+def _pic(alt: str, png: bytes, make=None) -> str:
+    if make is not None:                         # TR12: the page shows it live (app/live_figure.py)
+        live_figure.register(png, make)
     return "![%s](data:image/png;base64,%s)" % (alt.replace("[", "(").replace("]", ")"), base64.b64encode(png).decode("ascii"))
 
 
@@ -1051,14 +1108,15 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         body = [[_anchor_name(T, r, c["anchor"]) + (f" #{c['place']}" if r["top"] > 1 else ""),
                  *[_sens_cell(x, T) for x in c["sensitivity"]]] for c in rows]
         png = fig_sensitivity(r, T) if figures else None
-        return "\n\n".join(([_pic(T["sensitivity"], png)] if png else []) + [_table(head, body)])
+        return "\n\n".join(([_pic(T["sensitivity"], png, lambda: fig_sensitivity(r, T))] if png else []) + [_table(head, body)])
     if key in ("level", "violins", "constraints", "parallel", "goal", "margins"):
         if not figures:
             return ""
-        png = {"violins": lambda: fig_violins(r, T), "constraints": lambda: fig_constraints(r, T),
-               "parallel": lambda: fig_parallel(r, T, colour), "goal": lambda: fig_goal(r, T), "level": lambda: fig_level(r, T),
-               "margins": lambda: fig_margins(r, T)}[key]()
-        return _pic(_title(r, T, key), png) if png else ""
+        make = {"violins": lambda: fig_violins(r, T), "constraints": lambda: fig_constraints(r, T),
+                "parallel": lambda: fig_parallel(r, T, colour), "goal": lambda: fig_goal(r, T), "level": lambda: fig_level(r, T),
+                "margins": lambda: fig_margins(r, T)}[key]
+        png = make()
+        return _pic(_title(r, T, key), png, make) if png else ""
     if key == "matrix":
         head = [T["anchor"], *[T["at"].format(c=col, v=_fmt(v)) for v in r["values"]]]
         body = []
@@ -1073,7 +1131,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
                 else:
                     cells.append(f"{_fmt(a.get('goal'))} ({_pct(a.get('lossPct'))})")
             body.append(cells)
-        return "\n\n".join(([_pic(T["matrix"], fig_matrix(r, T))] if figures else []) + [_table(head, body)])
+        return "\n\n".join(([_pic(T["matrix"], fig_matrix(r, T), lambda: fig_matrix(r, T))] if figures else []) + [_table(head, body)])
     if key == "sets":
         head = [T["anchor"], *([T["place"]] if r["top"] > 1 else []), *r["params"], T["holdsInH"],
                 T["worst"].format(goal=goal), T["maxLoss"]]
@@ -1115,7 +1173,9 @@ def fig_sensitivity(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     cmap = LinearSegmentedColormap.from_list("sens", ["#f4f6f8", "#f2a600", "#f6b3b3", FAILC])
     h = max(2.6, 0.32 * len(rows) + 1.4)
     fig, ax = plt.subplots(figsize=(min(9.5, 2.2 + 2.0 * len(cols)), h), dpi=150)
-    ax.imshow(val, cmap=cmap, vmin=0, vmax=2, aspect="auto")
+    im = ax.imshow(val, cmap=cmap, vmin=0, vmax=2, aspect="auto")
+    live_figure.words(im, cells=[[_anchor_name(T, r, c["anchor"]) + "\n" + T["sensAlone"].format(c=x["column"]) + "\n"
+                                  + _sens_cell(x, T) for x in c["sensitivity"]] for c in rows])
     for i, c in enumerate(rows):
         for j, x in enumerate(c["sensitivity"]):
             ax.text(j, i, _sens_cell(x, T), ha="center", va="center", fontsize=7.5,
@@ -1156,6 +1216,8 @@ def _head(r: Dict, T: Dict[str, str], level: int, title: bool) -> List[str]:
     out = [f"{'#' * max(1, level - 1)} {T['title'].format(c=col)}"] if title else []
     out.append(T["intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=r["goal"]["direction"], goal=goal))
     out.append(T["conds"].format(c=", ".join(f"`{x['label']}`" for x in r["conditions"])) if r["conditions"] else T["noConds"])
+    if r.get("order"):                  # the owner's likelihood order (svcore/sweep/transfer.py `order`)
+        out.append(T["order"].format(c="; ".join(f"**{c}** " + " → ".join(_fmt(v) for v in vs) for c, vs in r["order"].items())))
     return out
 
 

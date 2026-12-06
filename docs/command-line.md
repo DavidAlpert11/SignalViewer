@@ -198,6 +198,7 @@ signalviewer-cli sweep-across results.csv --question q.json --column payload_kg 
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --colour '#rank' --config words.json --out across.html
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --json                  # every number
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --drop 3,12 --only sensitivity   # working assumptions
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --order payload_kg=2,1,3 --order wind_mps=6,0,12   # the most likely first
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --pairing index
 ```
 

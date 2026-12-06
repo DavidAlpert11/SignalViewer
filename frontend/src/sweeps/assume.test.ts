@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api", () => ({ call: () => new Promise(() => { /* never */ }) }));
 
 const { emptyQuestion, emptyView } = await import("./model");
-const { useSweeps, acrossOf, assumptionsOf } = await import("./state");
+const { useSweeps, acrossOf, assumptionsOf, inLikelyOrder, combosInLikelyOrder } = await import("./state");
 type Study = import("./state").Study;
 
 const col = (name: string, role: string, values?: number[]) =>
@@ -72,5 +72,18 @@ describe("working assumptions (TR9)", () => {
     useSweeps.getState().setAssume("wind", true);
     useSweeps.setState({ studies: [{ ...now(), question: { ...now().question, removed: ["wind"] } }] });
     expect(assumptionsOf(now())).toEqual(["payload"]);
+  });
+});
+
+describe("the working assumptions from the most likely to the least (owner, 2026-12-06)", () => {
+  it("orders one column's values, the unlisted after", () => {
+    expect(inLikelyOrder([1, 2, 3], [2, 1, 3])).toEqual([2, 1, 3]);
+    expect(inLikelyOrder([1, 2, 3], [3])).toEqual([3, 1, 2]);
+    expect(inLikelyOrder([1, 2, 3], undefined)).toEqual([1, 2, 3]);
+  });
+  it("orders combinations as the server does: the sum of the places, then place by place", () => {
+    const all = [1, 2, 3].flatMap((p) => [0, 6].map((w) => [p, w]));
+    const out = combosInLikelyOrder(all, ["payload", "wind"], { payload: [2, 1, 3], wind: [6, 0] });
+    expect(out.map((c) => c.join("/"))).toEqual(["2/6", "2/0", "1/6", "1/0", "3/6", "3/0"]);
   });
 });

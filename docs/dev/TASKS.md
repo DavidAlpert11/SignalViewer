@@ -22,6 +22,9 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | Release 1.46.0 - TR9 + TR10 + LF1 (working assumptions, big tables open in the background) | **READY 2026-12-06 - the owner tags v1.46.0** (Log): version in every file, CITATION, CHANGELOG 1.46.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), command-line, limitations, validation | tag v1.46.0 (v1.45.0 first if not tagged yet) |
+| TR11 - working assumptions from the most likely to the least (each assumption's values ordered; combinations, charts and tables follow) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open the example *three working assumptions* (it has an order) |
+| TR12 - the Across report's charts interactive (hover, zoom, sets on / off; a big table too) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open an Across report's HTML |
+| TR13 - the Sweeps charts (Points etc.): Y axis without numbers, the chart hard to see, also exported (owner, 2026-12-06) | IN PROGRESS | - |
 | TR10 - the goal at every value: a chart of what the optimized output gets in each value / combination (app + report part `level`) (owner, 2026-12-06) | DONE 2026-12-06 (Log) - part of 1.46.0 | open the example *three working assumptions* |
 | TR9 - working assumptions: a Columns-step role, Across over every combination (or by index, any left out), each assumption alone wrong, a background job, the example *three working assumptions* (owner, 2026-12-06) | DONE 2026-12-06 (Log) | try it on his own table: mark the planned payload / wind as working assumptions |
 | LF1 - big files: Sweeps opens a table as a job (bar + Cancel), columns described on several cores, the cache copy written after the table opens; LF2 the plan for the rest (ROADMAP) (owner, 2026-12-06: an 800 MB file) | DONE 2026-12-06 (Log); LF1b (Across + its report on millions of runs) DONE 2026-12-06; LF2 open | try Across and *Put in the report* on the 800 MB CSV again |
@@ -454,6 +457,12 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · TR12: the Across report's figures live in the HTML page (app/live_figure.py; reportdoc asks for each
+  picture's live twin). 2.7 M runs: the page 3 MB, 10 s. e2e: test_sweeps_across.
+- 2026-12-06 · TR11: `order` in the Across spec (each assumption's values, the most likely first); transfer.likely_order
+  (sum of places, then place by place) and its twin in studyState (combosInLikelyOrder); the tab's *From the most likely
+  to the least* (‹ ›, per assumption); the report states the order; CLI `--order`; the example has one. A report's wide
+  table scrolls in its own box (reportdoc). e2e: test_sweeps_assumptions, test_sweeps_across.
 - 2026-12-06 · LF1b: the owner's 800 MB CSV waited at Across a column and at the report. Whole-column reads, the
   answer memoized for the report, per-pixel pictures (every run counted), the page gets per-pixel levels past 2,000
   runs a value. 2.7 M runs: the tab 53 s → 4 s, the report's pictures ~5 min → 5 s.
