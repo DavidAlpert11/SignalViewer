@@ -2,9 +2,16 @@
 
 ## Next – unreleased
 
+## 1.46.0 – 2026-12-06
+
+**Highlights:** **Working assumptions** - mark the payload, wind or temperature you planned for in the Columns step,
+and Sweeps studies every combination of them: the set chosen for one, run at all the others, and which assumption
+costs most when it is wrong; a new example with three of them. A big Sweeps table opens in the background, with a progress bar and
+Cancel, and about three times faster.
+
 - **Working assumptions - Across several columns at once** (Sweeps): a new role in the Columns step, *Working
   assumption* - a scenario you choose the parameters for that may turn out otherwise (the payload planned, the wind
-  forecast, the air temperature). With two or more, *Results ▸ Across* studies every combination of their values: the
+  forecast, the air temperature). With two or more, *Results ▸ Across a column* studies every combination of their values: the
   set chosen for one combination, run at all the others - where it holds, which condition limits it, how much worse it
   is than each combination's own best, and the robust choice. New: **Each working assumption alone wrong** - for each
   chosen set, the combinations where only one assumption differs: in how many it still holds and the largest loss, so

@@ -1767,6 +1767,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   sweeps/api.ts `open` -> followJob with the bar after 400 ms, `quietMs`), `describe` on a thread pool from 5 M cells
   (pandas' unique releases the GIL: 3.4x on 4 cores, the same answer), the cache copy written in a daemon thread
   after the table is open (`io.wait_cache` for the tests) - 2.3 s. Tests: test_sweep (job, phases, cancel, threads).
+- [x] Release 1.46.0 (TR9 + LF1) prepared 2026-12-06 - the owner tags v1.46.0.
 - [ ] LF2 - the plan for what is left (in order; each measured before and after on an 800 MB file on the owner's PC):
   (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
   the job's answer; (b) a recording CSV read in blocks with progress per block (pyarrow's streaming reader) instead of

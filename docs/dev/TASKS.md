@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| Release 1.46.0 - TR9 + LF1 (working assumptions, big tables open in the background) | **READY 2026-12-06 - the owner tags v1.46.0** (Log): version in every file, CITATION, CHANGELOG 1.46.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), command-line, limitations, validation | tag v1.46.0 (v1.45.0 first if not tagged yet) |
 | TR9 - working assumptions: a Columns-step role, Across over every combination (or by index, any left out), each assumption alone wrong, a background job, the example *three working assumptions* (owner, 2026-12-06) | DONE 2026-12-06 (Log) | try it on his own table: mark the planned payload / wind as working assumptions |
 | LF1 - big files: Sweeps opens a table as a job (bar + Cancel), columns described on several cores, the cache copy written after the table opens; LF2 the plan for the rest (ROADMAP) (owner, 2026-12-06: an 800 MB file) | DONE 2026-12-06 (Log); LF2 open - needs the owner's file kind | say which file was 800 MB (CSV / .bin / Parquet) and where it waited |
 | Release 1.45.0 - TR7 + TR8 + RT1 (the report in one place, [[sweep NAME]], report templates) | **READY 2026-12-06 - the owner tags v1.45.0** (Log): version in every file, CITATION 2026-12-06, CHANGELOG 1.45.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), limitations, validation, pictures 23 25 26 30 41 | tag v1.45.0 |
@@ -452,6 +453,12 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · TR9 + LF1, release 1.46.0 prepared. TR9: the working-assumption role (Columns step), Across over every
+  combination (all / by index, any left out), *Each working assumption alone wrong*, the computation as the job
+  `sweepAcross` (bar + Stop), the example *a sweep: three working assumptions*. LF1 (the owner's 800 MB file): measured
+  on a 400 MB CSV - a recording opens in 1.8 s; Sweeps took 6.5 s in one request -> a job `sweepOpen` (bar after 400 ms,
+  Cancel), `describe` on threads, the cache copy after the open: 2.3 s; LF2 is the plan for the rest (ROADMAP).
+  Checks: quick_check green (1,685 backend, 356 Vitest), npm run build, mkdocs --strict; e2e - see the next line.
 - 2026-12-06 · Release 1.45.0 prepared (TR7 + TR8 + RT1; clean-up of the old Sweeps report: dead CSS, two unused strings,
   stale wording; pictures 23 25 26 30 41 without the Results' Report tab). Checks: quick_check green, npm run build,
   mkdocs build --strict green; the whole e2e one file per process - 112 files, 610 passed, 3 failed: test_report_doc's
