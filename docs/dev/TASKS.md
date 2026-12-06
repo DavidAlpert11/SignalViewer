@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR14 - the decision page for working assumptions: from the question to a choice a manager can make, Tune for…, all options, Present, for engineers (owner, 2026-12-07; design from a separate session, reviewed here) | IN PROGRESS 2026-12-07 (spec below, Log) | open the example's decision page; Present |
 | Release 1.46.0 - TR9 + TR10 + LF1 (working assumptions, big tables open in the background) | **READY 2026-12-06 - the owner tags v1.46.0** (Log): version in every file, CITATION, CHANGELOG 1.46.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), command-line, limitations, validation | tag v1.46.0 (v1.45.0 first if not tagged yet) |
 | TR11 - working assumptions from the most likely to the least (each assumption's values ordered; combinations, charts and tables follow) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open the example *three working assumptions* (it has an order) |
 | TR12 - the Across report's charts interactive (hover, zoom, sets on / off; a big table too) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open an Across report's HTML |
@@ -63,6 +64,68 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Known gap - the 2D double-click on a map object has no e2e test | CLOSED: the 2D map is the 3D view from above since P4; test_globe3d double-clicks an object | - |
 | Reports - open work (REPORTS.md "Open") | CLOSED 2026-11-30 (ROADMAP RE1.3-RE1.6, RE2.6, RE2.7 with their reasons; REPORTS.md "Open" says so) | his MiKTeX / TeX Live for a Hebrew LaTeX report (no bidi.sty here) |
 | Load: the e2e under heavy parallel load times out now and then | CLOSED: only with 5 browsers on 4 cores; the suite one file per process is green | - |
+
+## TR14 - the decision page (owner, 2026-12-07) - review and decisions
+
+The owner: the Across / working-assumptions export says what happens at each assumption but does not help a manager
+**decide**. A design session made a prototype (`TR14-decision-report/`: HANDOFF.md, a template, a filler, the example
+on `examples/sweeps/mission_assumptions.csv` across `payload_kg` 2 → 1 → 3). Reviewed 2026-12-07 before coding:
+
+**1. Is it right?** Yes for the manager: the question in one sentence → the recommendation in plain words, one line
+per case (limits met / which limit is broken and by how much / no setting works and what it would need) → *Tune for…*
+(one click shows the cost of being wrong) → all options at a glance → *For engineers* folded. Two additions so the
+page ends in a decision and not in a chart: **(a)** a *Decision needed* line under the recommendation - the two (or
+three) things the manager can say yes to, each with its price ("accept a 6.2 % tracking breach if payload is 3",
+"loosen tracking to 4.21 and overshoot to 12.2 - then one setting fits 2 and 3"), the same line closes the Present
+mode; **(b)** nothing domain-specific: every word comes from the study's column names and the words in en / he, so
+the payload example is one instance of a template for any table (a title and the words can be set by the study,
+like the Across report's `texts`). Definitions (HANDOFF "Definitions") kept as written, with two corrections of the
+prototype's *implementation* (not of the definitions): *holds* is the backend's own (`evaluate.py`): a run with an
+empty output fails its condition (the prototype took the worst over the values it had) and *every scenario ran*
+counts the case's own scenario combinations (the prototype counted only the candidate sets'). A loss is
+`(goal − best) / |best|`; with a best of 0 it is said as an absolute difference.
+
+**2. Numbers (checked on `transfer()` and pandas, 2026-12-07)** - every one as in HANDOFF: payload 2 → 1 set holds,
+70.88 (kp 1.4, kd 0.12, 60 Hz); payload 1 → none; payload 3 → 1 set, 82.05 (1.7, 0.12, 20 Hz); payload 1 alone:
+tracking 4.357 → 4.36 (+8.9 %) → (1.1, 0.12, 60); one set for 2 and 3: tracking 4.208 → 4.21 (+5.2 %), overshoot
+12.14 → 12.2 (+1.2 %) → (1.4, 0.12, 20), worst 81.11 (70.05 / 81.11), tracking margin 0.05 %; payload 3 the worst
+energy for 24 of 24 sets; tuned for 2: tracking +6.2 % at 3, overshoot +44.4 % at 1. Tests keep them (TR14 pytest).
+
+**3. Decisions on the known gaps**
+- *Where it lives* - one computation, four doors: `svcore/sweep/decision.py` (the reference: the grid of set × case
+  numbers taken from `transfer()`'s own answers, and the rules) → **(1)** the page: Sweeps ▸ Across a column ▸
+  *Decision page…* (an HTML file, next to *Save the report…*), `/api/sweep/across` `format: "decision"`;
+  **(2)** the CLI: `sweep-across --format decision --out x.html`; **(3)** the report document: a new part
+  `[[sweep across decision]]` (and `decision` in the Across report's parts) - the recommendation, the decision
+  needed and the options table as words and a table, so the page, **PDF and Word** carry it (the static parts; the
+  violins are the existing `violins` / `constraints` parts); **(4)** the page itself prints (Ctrl+P: every section
+  open, the bar hidden).
+- *What-ifs in the browser vs "heavy work in the backend"* - accepted, as the Sweeps-table exception (owner
+  2026-11-17): a saved page has no server. The default answer is the backend's (embedded; the page checks itself
+  against it and says so); a what-if recomputes in the page **from the set × case grid** (one cell per parameter set
+  and case: each column's least / largest / mean / P90 over the case's runs, every scenario ran, the conditions the
+  page cannot edit as the backend's verdict) - small and exact, not from raw rows. The same rules are written twice
+  (Python, JS) and a test runs both on the same what-ifs and compares (node).
+- *MAX_EVERY* - the page does not use `every`. It carries every run one by one up to 100 000 runs (the violins'
+  dots, leaving a scenario value out, the goal's statistic); past that, the grid (exact: every run counted in it)
+  and, for the sets the page shows by default, each violin as height steps with their counts (density per pixel -
+  no run left out, CLAUDE.md); a set picked by hand then shows its numbers, not its dots, and the page says why.
+  Fast on a big table: the grid is one vectorised pass per case over the answers `transfer()` already made.
+- *Conditions the page cannot edit* (`atLeast`, `only`, `in`, a per-set column) - carried as **fixed**: the
+  backend's pass / fail per cell, listed "fixed (from the study)", not editable; `combine: "or"`, objectives / Pareto
+  ranking and the robust tolerance (S06) change what *best* means - the page is refused with a clear message (save
+  the Across report instead).
+- *PDF / Word* - through the report document (above): `decision` part = words + table; no second PDF writer.
+- *Present* - viewer.js Story (P10) is a timeline that plays a recording; its code does not fit slides, its
+  conventions do: a *Present* button and `#present=1`, full screen, one section per slide (the 9 of HANDOFF), ← → /
+  space / PgUp PgDn, Esc ends, a speaker line and "k / n" on a card like the Story's; slide 8 runs *Apply* live and
+  ends with the decision needed. No new dependency, offline, en + he (RTL: arrows follow the reading direction).
+
+**4. Build (TR14):** `svcore/sweep/decision.py` (+ `transfer()` keeps a compact `grid` for it, dropped by
+`for_page`), `app/report_assets/decision.html` + `decision_core.js` (rules) + `decision_view.js` (drawing),
+`app/sweep_decision.py` (words en + he, the page, the Markdown part), route / CLI / part / AcrossView button,
+tests (pytest: numbers, default = `transfer()`, JS = Python; e2e `test_sweeps_decision.py`: open the saved page,
+Tune for, Apply, Present, Hebrew), the example page `examples/sweeps/mission_assumptions_decision.html`, docs.
 
 ## Completion plan (owner, 2026-11-30: "every task closed - no open tasks; user experience is the most important")
 
