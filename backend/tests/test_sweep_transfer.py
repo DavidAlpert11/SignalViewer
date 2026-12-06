@@ -211,3 +211,76 @@ def test_the_command_line(tmp_path, capsys):
     assert main(["sweep-across", TABLE, "--question", STUDY, "--config", str(cfg), "--colour", "#rank", "--only", "summary"]) == 0
     assert "## In short" in capsys.readouterr().out
     assert main(["sweep-across", TABLE, "--question", STUDY, "--column", "energy_wh"]) == 2
+
+
+# ------------------------------------------------------------------------------- TR9: working assumptions
+def test_one_column_given_as_a_list_is_the_same_answer(r):
+    """TR9: one working assumption is Across a column as before - the same numbers, the same keys."""
+    r1 = transfer(sweep.read_any(TABLE), _q(), ["payload_kg"])
+    assert r1["values"] == r["values"] and r1["column"] == "payload_kg" and r1["columns"] == ["payload_kg"]
+    assert [c["params"] for c in r1["chosen"]] == [c["params"] for c in r["chosen"]]
+    assert all(c["sensitivity"] is None for c in r1["chosen"])
+
+
+def test_two_assumptions_each_combination_against_each_other():
+    """TR9: payload x wind - every combination the table has is a value; the set chosen for one is run at every other;
+    each chosen set's sensitivity takes each assumption alone wrong."""
+    df, q = sweep.read_any(TABLE), _q()
+    r2 = transfer(df, q, ["payload_kg", "wind_mps"])
+    assert r2["column"] == "payload_kg / wind_mps" and len(r2["values"]) == 9 and r2["values"][0] == "1 / 0"
+    assert r2["combos"][0] == [1, 0]
+    c = _first(r2, "2 / 6")
+    assert len(c["at"]) == 9 and c["at"][4]["loss"] == pytest.approx(0)      # its own combination: the best there
+    sens = {x["column"]: x for x in c["sensitivity"]}
+    assert sens["payload_kg"]["cells"] == 2 and sens["wind_mps"]["cells"] == 2
+    # payload alone wrong = 1 / 6 and 3 / 6: the same cells as the matrix row says
+    want = [a for a, v in zip(c["at"], r2["values"]) if v in ("1 / 6", "3 / 6")]
+    assert sens["payload_kg"]["fails"] == sum(1 for a in want if not a["holds"])
+    rob = _first(r2, ROBUST)
+    assert rob["holdsIn"] == 9 and rob["sensitivity"] is None
+    # every run carries each assumption's own value (the parallel plot's axes)
+    assert {"payload_kg", "wind_mps", "payload_kg / wind_mps"} <= set(r2["every"]["runs"][0])
+
+
+def test_pairing_by_index_left_out_and_the_limits():
+    df, q = sweep.read_any(TABLE), _q()
+    assert transfer(df, q, ["payload_kg", "wind_mps"], pairing="index")["values"] == ["1 / 0", "2 / 6", "3 / 12"]
+    r3 = transfer(df, q, ["payload_kg", "wind_mps"], drop=[[1, 0], [3, 12]])
+    assert "1 / 0" not in r3["values"] and "3 / 12" not in r3["values"] and len(r3["values"]) == 7
+    assert len(transfer(df, q, ["payload_kg", "wind_mps", "gusts"])["values"]) == 18
+    with pytest.raises(QuestionError, match="as many values"):
+        transfer(df, q, ["payload_kg", "gusts"], pairing="index")
+    with pytest.raises(QuestionError, match="output"):
+        transfer(df, q, ["payload_kg", "energy_wh"])
+
+
+def test_the_study_s_assumptions_the_report_and_the_command_line(tmp_path, capsys):
+    """TR9: the question's `assume` (the Columns step's role) is what Across studies when no column is given; the report
+    has *Which wrong assumption costs most*; the command line takes --column twice."""
+    from svcore.sweep.transfer import transfer_spec
+    df, q = sweep.read_any(TABLE), {**_q(), "assume": ["payload_kg", "wind_mps"]}
+    r2 = transfer_spec(df, q, {})
+    assert r2["columns"] == ["payload_kg", "wind_mps"]
+    md = sweep_transfer.markdown(r2, "en", figures=False)
+    assert "Which wrong assumption costs most" in md and "payload_kg alone wrong" in md
+    assert "איזו הנחה שגויה" in sweep_transfer.markdown(r2, "he", {"sensitivity": True}, figures=False)
+    assert sweep_transfer.piece(transfer(df, _q(), "payload_kg"), "sensitivity", sweep_transfer.texts_of("en")) == ""
+    from signalviewer import cli
+    code = cli.main(["sweep-across", TABLE, "--question", STUDY, "--column", "payload_kg", "--column", "wind_mps",
+                     "--drop", "1,0", "--only", "sensitivity"])
+    out = capsys.readouterr().out
+    assert code == 0 and "wind_mps alone wrong" in out and "| payload_kg / wind_mps = 1 / 0 |" not in out
+
+
+def test_the_job_has_progress_and_its_answer():
+    """TR9: Across as a background job (a big table: seconds per combination) - progress, then the same answer."""
+    import time
+    opened = client.post("/api/sweep/open", json={"path": TABLE}).json()
+    q = {**_q(), "assume": ["payload_kg", "wind_mps"]}
+    j = client.post("/api/jobs", json={"kind": "sweepAcross", "body": {"id": opened["id"], "question": q, "across": {}}}).json()
+    for _ in range(200):
+        j = client.get(f"/api/jobs/{j['id']}").json()
+        if j["state"] != "running":
+            break
+        time.sleep(0.05)
+    assert j["state"] == "done" and len(j["result"]["values"]) == 9

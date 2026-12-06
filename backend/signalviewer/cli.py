@@ -10,6 +10,7 @@
     python cli.py compare golden.csv new.csv --tol-abs 0.5     # against a golden run (CI)
     python cli.py summarize logs/ --measures m.json --pattern "kp_{kp}_wind_{wind}" --out table.csv   # a Sweeps table
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --out across.html   # TR1
+    python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --column wind_mps   # TR9
     python cli.py validate [--json] [--junit v.xml]        # the numerical validation, on this machine
     python cli.py objects flight.bin [--all] [--json]      # the map objects found, and why (L12)
     python cli.py compare-objects flight.bin --ref POS --objects "XKF1[0],XKF1[1]" --what position,attitude \
@@ -342,7 +343,7 @@ def cmd_sweep_across(a) -> int:
     does, 2 when the table or the question cannot be read."""
     import json as _json
     from svcore import sweep
-    from svcore.sweep.transfer import ROBUST, transfer
+    from svcore.sweep.transfer import ROBUST, spec_columns, transfer_spec
     try:
         df = sweep.read_any(a.table)
         q: dict = {}
@@ -356,8 +357,13 @@ def cmd_sweep_across(a) -> int:
         if a.config:
             with open(a.config, encoding="utf-8") as f:
                 spec.update(_json.load(f))
-        if a.column:
-            spec["column"] = a.column
+        if a.column:                                    # TR9: several = working assumptions
+            spec["columns"] = list(a.column)
+            spec["column"] = a.column[0]
+        if a.pairing:
+            spec["pairing"] = a.pairing
+        if a.drop:
+            spec["drop"] = [[_num_or_text(x.strip()) for x in d.split(",")] for d in a.drop]
         if a.anchors:
             spec["anchors"] = [_num_or_text(x) for x in a.anchors.split(",") if x.strip()]
         if a.top:
@@ -366,10 +372,10 @@ def cmd_sweep_across(a) -> int:
             spec["colour"] = a.colour
         if a.only:
             spec["include"] = {k: k in a.only.split(",") for k in sweep_transfer_parts()}
-        if not spec.get("column"):
-            raise ValueError("Name the column to study value by value: --column (or the study's Across a column)")
-        r = transfer(df, q, spec["column"], anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1),
-                     robust=not a.no_robust)
+        if not spec_columns(q, spec):
+            raise ValueError("Name the column to study value by value: --column (or the study's Across a column, "
+                             "or its working assumptions)")
+        r = transfer_spec(df, q, {**spec, "robust": not a.no_robust})
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -643,7 +649,12 @@ def main(argv=None) -> int:
     p = sub.add_parser("sweep-across", help="a Sweeps study across one column's values: the set chosen for each value, run on the others (a report)")
     p.add_argument("table", help="the results table (CSV, Parquet, Excel) or a folder of them")
     p.add_argument("--question", help="a study saved by the app (.svsweep: its question and Across a column settings) or a JSON question")
-    p.add_argument("--column", help="the column studied value by value (overrides the study's)")
+    p.add_argument("--column", action="append", help="the column studied value by value (overrides the study's); "
+                   "TR9: give it again for working assumptions - each value is then a combination of theirs")
+    p.add_argument("--pairing", choices=("all", "index"), help="TR9: every combination the table has (all, the default) "
+                   "or the i-th value of each assumption together (index)")
+    p.add_argument("--drop", action="append", help="TR9: a combination to leave out, its values comma-separated in the "
+                   "columns' order (again for more)")
     p.add_argument("--config", help="a JSON file of the settings: column, anchors, top, include")
     p.add_argument("--anchors", help="the values to choose a set for, comma-separated (default: every value)")
     p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")

@@ -106,7 +106,7 @@ def provenance(tid: str) -> List[str]:
 class AcrossReq(BaseModel):
     id: str
     question: Dict[str, Any]
-    across: Dict[str, Any]               # {column, anchors?, top?, robust?, include?} - the study's question.across
+    across: Dict[str, Any]               # {column | columns (TR9), anchors?, top?, robust?, pairing?, drop?, include?}
     format: str = ""                     # empty: the answer as JSON (the page draws it); html | pdf | docx | md | csv | json
     path: str = ""
     lang: str = "en"
@@ -118,11 +118,10 @@ class AcrossReq(BaseModel):
 
 def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
     """The study across one column's values (svcore/sweep/transfer.py) on an open table."""
-    from svcore.sweep.transfer import transfer
+    from svcore.sweep.transfer import transfer_spec
     t = _get(tid)
     try:
-        return transfer(t["df"], q, str(spec.get("column") or ""), anchors=spec.get("anchors") or None,
-                        top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False)
+        return transfer_spec(t["df"], q, spec)
     except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
         fail(400, str(e))
 

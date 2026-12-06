@@ -139,6 +139,20 @@ def start_job(req: JobRequest):
             if job.cancelled():
                 raise JobCancelled()
             return {"columns": cols, "rows": rows, "skipped": skipped}
+    elif req.kind == "sweepAcross":
+        # TR9: across a column / the working assumptions - one answer per combination (a big table: seconds each); in
+        # the background with progress, and cancelled when the user changes the question meanwhile
+        from app.routes.sweep import _get
+        from svcore import sweep as _sweep
+        from svcore.sweep.transfer import transfer_spec
+        tid, q, spec = str(b.get("id") or ""), b.get("question") or {}, b.get("across") or {}
+        t = _get(tid)
+
+        def work(job):
+            try:
+                return transfer_spec(t["df"], q, spec, progress=lambda n, m: job.report(n / max(1, m), f"{n} / {m}"))
+            except (_sweep.QuestionError, _sweep.DerivedError) as e:
+                raise LoadError(str(e)) from None
     elif req.kind == "compareAll":
         ca = CompareAllRequest(**b)
         _tolerances(ca)                       # 26.U5: a wrong tolerance is said now, not as a failed job

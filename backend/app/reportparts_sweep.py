@@ -66,7 +66,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
             p.say("*%s*" % e)
         for _key, title, png in figs:
             p.say("### %s\n\n%s" % (title, _picture(title, png)) if title else _picture("", png))
-    if not only_table and req.get("across") and (req["across"] or {}).get("column"):
+    if not only_table and req.get("across") and _has_across(req):
         _across(p, req)
     if inc.get("table", True):
         head, rows = sweep_report.table(a, req.get("columns") or [], L, top, sweep_report.rows_of(a, req))
@@ -79,11 +79,10 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
     """TR1: the study across a column's values (app/sweep_transfer.py), as the Sweeps tab *Across a column* set it."""
     from app import sweep_transfer
     from app.report import ReportNeedsExtra
-    from svcore.sweep.transfer import transfer
+    from svcore.sweep.transfer import transfer_spec
     spec = req["across"]
     try:
-        r = transfer(_table_df(str(req.get("id") or "")), req.get("question") or {}, str(spec["column"]),
-                     anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False)
+        r = transfer_spec(_table_df(str(req.get("id") or "")), req.get("question") or {}, spec)
     except Exception as e:                               # a question it cannot answer: said in place
         p.say("*%s*" % p.S["sweep_gone"].format(e=e))
         return
@@ -98,9 +97,9 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
     """TR5: the across report, or one of its parts (no heading, no note: the writer's words are around it)."""
     from app import sweep_transfer
     from app.report import ReportNeedsExtra
-    from svcore.sweep.transfer import transfer
+    from svcore.sweep.transfer import transfer_spec
     spec = req.get("across") or {}
-    if not spec.get("column"):
+    if not _has_across(req):
         p.say("*%s*" % p.S["sweep_no_across"])
         return
     if key and key not in sweep_transfer.PARTS:
@@ -110,8 +109,7 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
         _across(p, req)
         return
     try:
-        r = transfer(_table_df(str(req.get("id") or "")), req.get("question") or {}, str(spec["column"]),
-                     anchors=spec.get("anchors") or None, top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False)
+        r = transfer_spec(_table_df(str(req.get("id") or "")), req.get("question") or {}, spec)
     except Exception as e:
         p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
         return
@@ -122,6 +120,12 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
         body = sweep_transfer.piece(r, key, T, spec.get("colour") or None, figures=False) or "*%s*" % e
     if body:
         p.say(body)
+
+
+def _has_across(req: Dict[str, Any]) -> bool:
+    """TR9: Across is set up - a column, or working assumptions (the question's `assume`)."""
+    from svcore.sweep.transfer import spec_columns
+    return bool(spec_columns(req.get("question") or {}, req.get("across") or {}))
 
 
 def _table_df(tid: str):

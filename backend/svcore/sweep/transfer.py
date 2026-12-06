@@ -18,6 +18,13 @@ in every one, the best worst case of the goal (max-min / min-max). `top` > 1 fol
 instead of only the first (a flat optimum: near-equal sets may behave very differently elsewhere).
 
 The numbers are those of the one answer (svcore/sweep/evaluate.py): nothing here judges a set differently.
+
+TR9 (owner, 2026-12-06): **working assumptions** - several columns at once (the study's `assume`: what a set is chosen
+for, that may turn out otherwise). A value is then a combination of their values ("1.2 / 5 / 20"): the set chosen for
+one combination is run at every other one, as above. Which combinations: every one the table has (`pairing` "all"),
+or the i-th value of each column together ("index" - columns that move together), less those left out (`drop`).
+`sensitivity`: for each chosen set, each assumption alone wrong - the cells that differ from its combination in that
+column only - what it costs (fails, the worst loss): which wrong assumption matters.
 """
 import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -27,6 +34,9 @@ import pandas as pd
 
 from svcore.sweep.evaluate import QuestionError, _condition, _py, answer, prepare
 
+SEP = " / "             # TR9: a combination's label - its columns' values in order
+MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pair of them is a cell)
+MAX_COLUMNS = 6
 ROBUST = "*"            # the anchor "every value": the best worst case of the sets that hold in all of them
 MAX_OUTPUTS = 40        # the outputs carried run by run (a colour for the parallel plot): enough for a wide table
 MAX_EVERY = 6000        # every set's runs carried for the report's own parallel plot (TR6) up to this many runs
@@ -75,25 +85,69 @@ def _f(x: Any) -> Optional[float]:
     return v if math.isfinite(v) else None
 
 
-def _question_for(q: Dict, column: str) -> Dict:
-    """The question for the runs of one value: the column no longer a parameter or a scenario (one value now)."""
-    qv = {**q, "roles": {**(q.get("roles") or {}), column: "ignore"}}
+def _cols(column: Any) -> List[str]:
+    return [column] if isinstance(column, str) else list(column)
+
+
+def _question_for(q: Dict, column: Any) -> Dict:
+    """The question for the runs of one value: the column(s) no longer a parameter or a scenario (one value now)."""
+    cols = _cols(column)
+    qv = {**q, "roles": {**(q.get("roles") or {}), **{c: "ignore" for c in cols}}}
     hv = dict(q.get("holdValues") or {})
-    hv.pop(column, None)
+    for c in cols:
+        hv.pop(c, None)
     qv["holdValues"] = hv
     qv.pop("split", None)
-    qv["conditions"] = [c for c in q.get("conditions") or [] if c.get("column") != column]
+    qv.pop("assume", None)
+    qv["conditions"] = [c for c in q.get("conditions") or [] if c.get("column") not in cols]
     return qv
+
+
+def combinations(table: pd.DataFrame, columns: Sequence[str], q: Dict, pairing: str = "all",
+                 drop: Optional[Sequence[Sequence[Any]]] = None) -> List[Tuple[Any, ...]]:
+    """TR9: the combinations of the assumption columns' values studied - those the table has (each column's kept values
+    only), in the order of the columns' sorted values; "index": the i-th value of every column together (the columns
+    must have as many values); `drop`: combinations left out by the user."""
+    per = [column_values(table, c, q) for c in columns]
+    if pairing == "index":
+        n = {len(v) for v in per}
+        if len(n) != 1:
+            raise QuestionError("Paired by index needs as many values in every assumption: "
+                                + ", ".join(f"{c} has {len(v)}" for c, v in zip(columns, per)))
+        want = list(zip(*per))
+    else:
+        want = None
+    have = table[list(columns)].dropna().drop_duplicates()
+    seen = {_key(list(r)) for r in have.itertuples(index=False, name=None)}
+    import itertools
+    out = [tuple(c) for c in (want if want is not None else itertools.product(*per)) if _key(list(c)) in seen]
+    gone = {_key(list(d)) for d in drop or []}
+    return [c for c in out if _key(list(c)) not in gone]
+
+
+def label(combo: Sequence[Any]) -> str:
+    return SEP.join(_fmt_v(v) for v in combo)
+
+
+def _fmt_v(v: Any) -> str:
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
 
 
 class _Value:
     """One value's answer, ready to be looked up by a set's parameters."""
 
-    def __init__(self, table: pd.DataFrame, q: Dict, column: str, value: Any):
+    def __init__(self, table: pd.DataFrame, q: Dict, column: Any, value: Any, combo: Optional[Sequence[Any]] = None):
         self.value = value
-        rows = table[_match(table[column], value)]
+        self.combo = list(combo) if combo is not None else [value]
+        cols = _cols(column)
+        m = np.ones(len(table), bool)
+        for c, v in zip(cols, self.combo):
+            m &= _match(table[c], v)
+        rows = table[m]
         if not len(rows):
-            raise QuestionError(f"{column} = {value}: no runs with this value")
+            raise QuestionError(f"{' / '.join(cols)} = {value}: no runs with this value")
         qv = _question_for(q, column)
         if qv.get("cells"):                                  # values fixed by hand in runs of other values
             qv["cells"] = [c for c in qv["cells"] if c.get("row") in rows.index]
@@ -144,25 +198,52 @@ class _Value:
                 "values": values}
 
 
-def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequence[Any]] = None,
-             anchors: Optional[Sequence[Any]] = None, top: int = 1, robust: bool = True) -> Dict:
-    """The study of `column` value by value (module docstring). `anchors`: the values a set is chosen for (default:
-    every value), `ROBUST` among them for the robust choice (added by itself when `robust`)."""
+def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequence[Any]] = None,
+             anchors: Optional[Sequence[Any]] = None, top: int = 1, robust: bool = True,
+             pairing: str = "all", drop: Optional[Sequence[Sequence[Any]]] = None,
+             progress: Optional[Any] = None) -> Dict:
+    """The study of `column` value by value (module docstring); TR9: `column` a list = working assumptions, each value a
+    combination (`pairing`, `drop`). `anchors`: the values a set is chosen for (default: every value), `ROBUST` among
+    them for the robust choice (added by itself when `robust`). `progress(done, total)` is told after each value (a
+    job's progress and its cancel: it may raise)."""
     roles = q.get("roles") or {}
-    if column not in table.columns:
-        raise QuestionError(f"No column named {column!r}")
-    if roles.get(column) == "output":
-        raise QuestionError(f"{column} is an output - choose a parameter or a scenario column to study value by value")
+    cols = [c for c in dict.fromkeys(_cols(column)) if c]
+    if not cols:
+        raise QuestionError("Choose a column (or mark working assumptions in the Columns step)")
+    if len(cols) > MAX_COLUMNS:
+        raise QuestionError(f"{len(cols)} working assumptions - at most {MAX_COLUMNS} at once")
+    for c in cols:
+        if c not in table.columns:
+            raise QuestionError(f"No column named {c!r}")
+        if roles.get(c) == "output":
+            raise QuestionError(f"{c} is an output - choose a parameter or a scenario column to study value by value")
+    multi = len(cols) > 1
+    name = SEP.join(cols) if multi else cols[0]
     goal = q.get("goal") or {}
     if not goal.get("column"):
         raise QuestionError("Choose what to optimize (the goal) first - a set is chosen for a value by its goal")
     maximize = goal.get("direction", "max") != "min"
-    vals = list(values) if values else column_values(table, column, q)
+    if multi:
+        combos = combinations(table, cols, q, pairing, drop)
+        vals: List[Any] = [label(c) for c in combos]
+    else:
+        combos = None
+        vals = list(values) if values else column_values(table, cols[0], q)
+        if drop:
+            gone = {_key([d[0] if isinstance(d, (list, tuple)) else d]) for d in drop}
+            vals = [v for v in vals if _key([v]) not in gone]
     if len(vals) < 2:
-        raise QuestionError(f"{column} has {len(vals)} value(s) - at least two are needed to compare")
-    if len(vals) > 50:
-        raise QuestionError(f"{column} has {len(vals)} values - choose at most 50 (Keep only these values)")
-    per = [_Value(table, q, column, v) for v in vals]
+        raise QuestionError(f"{name} has {len(vals)} value(s) - at least two are needed to compare")
+    limit = MAX_COMBOS if multi else 50
+    if len(vals) > limit:
+        raise QuestionError(f"{name} has {len(vals)} {'combinations' if multi else 'values'} - choose at most {limit} "
+                            "(Keep only these values, pair by index or leave some out)")
+    column = cols if multi else cols[0]
+    per = []
+    for n, v in enumerate(vals):
+        per.append(_Value(table, q, column, v, combos[n] if combos else None))
+        if progress:
+            progress(n + 1, len(vals))
     params = per[0].params
     labels = [c.get("label") or f"{c.get('column')} {c.get('op')} {c.get('value')}" for c in per[0].a["conditions"]]
     columns = [c.get("column") for c in _question_for(q, column).get("conditions") or []]
@@ -195,12 +276,30 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
                 "rank": int(V.rank[i]) if np.isfinite(V.rank[i]) else None, "of": len(V.ranked),
                 "conditions": conds, "binding": binding, "runs": V.runs(i)}
 
+    def sensitivity(anchor: Any, cells: List[Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
+        """TR9: each assumption alone wrong - the cells whose combination differs from the anchor's in that column only."""
+        if not multi or anchor == ROBUST:
+            return None
+        A = next((x for x in per if _key([x.value]) == _key([anchor])), None)
+        if A is None:
+            return None
+        out = []
+        for j, c in enumerate(cols):
+            near = [cell for W, cell in zip(per, cells)
+                    if W is not A and all((_key([W.combo[m]]) == _key([A.combo[m]])) == (m != j) for m in range(len(cols)))]
+            ran = [x for x in near if x.get("ran")]
+            losses = [x["loss"] for x in ran if x["holds"] and x.get("loss") is not None]     # a failed cell's loss means nothing
+            pcts = [x["lossPct"] for x in ran if x["holds"] and x.get("lossPct") is not None]
+            out.append({"column": c, "cells": len(near), "ran": len(ran), "fails": sum(1 for x in ran if not x["holds"]),
+                        "worstLoss": max(losses) if losses else None, "worstLossPct": max(pcts) if pcts else None})
+        return out
+
     def entry(anchor: Any, k: Tuple[str, ...], place: int, V: _Value, i: int) -> Dict[str, Any]:
         d = V.a["data"]
         cells = [at_value(k, W) for W in per]
         ok = [c for c in cells if c.get("ran")]
         gs = [c["goal"] for c in ok if c.get("goal") is not None]
-        return {"anchor": anchor, "place": place,
+        return {"anchor": anchor, "place": place, "sensitivity": sensitivity(anchor, cells),
                 "params": {c: _py(d[c][i]) for c in params},
                 "at": cells,
                 "holdsIn": sum(1 for c in ok if c["holds"]), "ranIn": len(ok),
@@ -222,7 +321,9 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
         for place, i in enumerate(A.ranked[:top], 1):
             chosen.append(entry(A.value, A.keys[i], place, A, i))
     return {
-        "column": column, "values": vals, "params": params, "scenarios": list(per[0].p.holds),
+        "column": name, "values": vals, "params": params, "scenarios": list(per[0].p.holds),
+        # TR9: the working assumptions and each value's combination (one column: [column], each value alone)
+        "columns": cols, "combos": [[_py(x) for x in V.combo] for V in per], "pairing": pairing if multi else "all",
         "outputs": list(per[0].p.outputs[:MAX_OUTPUTS]),
         "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
         "conditions": [{"label": lab, "column": col, "op": op, "limit": lim}
@@ -234,11 +335,30 @@ def transfer(table: pd.DataFrame, q: Dict, column: str, values: Optional[Sequenc
                       "runs": int(len(V.p.df))} for V in per],
         "chosen": chosen,
         "top": top,
-        "every": _every(per, column, params),
+        "every": _every(per, name, params, cols if multi else []),
     }
 
 
-def _every(per: List[_Value], column: str, params: List[str]) -> Optional[Dict[str, Any]]:
+def spec_columns(q: Dict, spec: Dict) -> List[str]:
+    """TR9: what a study's *Across* studies - the spec's columns, else the question's working assumptions (`assume`,
+    the Columns step), else the one column of a study saved before them."""
+    cols = [c for c in (spec.get("columns") or []) if c]
+    if not cols:
+        cols = [c for c in (q.get("assume") or []) if c]
+    if not cols and spec.get("column"):
+        cols = [str(spec["column"])]
+    return cols
+
+
+def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[Any] = None) -> Dict:
+    """`transfer` as a study's settings ask it (the app's tab, the report's parts, the command line, the job)."""
+    cols = spec_columns(q, spec)
+    return transfer(table, q, cols if len(cols) > 1 else (cols[0] if cols else ""), anchors=spec.get("anchors") or None,
+                    top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False,
+                    pairing=str(spec.get("pairing") or "all"), drop=spec.get("drop") or None, progress=progress)
+
+
+def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
     """TR6 (owner, 2026-12-04: "the filter is to show robustness against the parameter set"): every set's runs at every
     value - its parameters, the value, the scenarios, the outputs, its rank and whether it holds there - for the
     report's own parallel plot (filter a scenario or a limit, see which parameters are left). None past MAX_EVERY."""
@@ -260,6 +380,8 @@ def _every(per: List[_Value], column: str, params: List[str]) -> Optional[Dict[s
                 elif isinstance(row.get(c), float) and row[c] != row[c]:
                     row[c] = None
             row[column] = V.value
+            for c, v in zip(assume, V.combo):                  # TR9: each assumption's own value too
+                row[c] = _py(v)
             row["#rank"] = int(V.rank[i]) if np.isfinite(V.rank[i]) else None
             row["#holds"] = bool(V.holds[i])
             runs.append(row)

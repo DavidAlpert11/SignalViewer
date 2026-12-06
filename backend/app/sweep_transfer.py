@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.report import _bidi, _pyplot
 
-PARTS = ("summary", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
+PARTS = ("summary", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
 
 # fixed order (the data-viz palette, categorical): a value's colour follows the value, never its place
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -56,6 +56,13 @@ S: Dict[str, Dict[str, str]] = {
                        "condition fails). The limiting condition, outlined, is the one with the smallest margin.",
         "sets": "The sets chosen",
         "values": "Each value alone",
+        # TR9: working assumptions - several columns, a value is a combination of theirs
+        "sensitivity": "Which wrong assumption costs most",
+        "sensitivityNote": "For the set chosen for each assumed combination (a row): each assumption alone wrong - the "
+                           "combinations that differ from the row's in that column only. ✗ n/m: it fails in n of the m; "
+                           "else the largest loss against those combinations' own best. Red: a wrong assumption the set "
+                           "does not survive.",
+        "sensAlone": "{c} alone wrong", "sensFails": "✗ {n}/{m}", "sensNone": "–",
         "chosenFor": "Chosen for",
         "robust": "Robust (every value)", "robustShort": "robust",
         "sameAs": "the set chosen for {c} = {v} - it is also the best choice that holds in every value.",
@@ -113,6 +120,11 @@ S: Dict[str, Dict[str, str]] = {
                        "במסגרת, הוא זה עם המרווח הקטן ביותר.",
         "sets": "הסטים שנבחרו",
         "values": "כל ערך לבד",
+        "sensitivity": "איזו הנחה שגויה עולה הכי הרבה",
+        "sensitivityNote": "לסט שנבחר לכל צירוף של הנחות (שורה): כל הנחה שגויה לבד - הצירופים שנבדלים מהצירוף של השורה "
+                           "רק בעמודה הזו. ✗ n/m: הסט נכשל ב-n מתוך m; אחרת - ההפסד הגדול ביותר מול הטוב ביותר של אותם "
+                           "צירופים. אדום: הנחה שגויה שהסט לא שורד.",
+        "sensAlone": "{c} שגוי לבד", "sensFails": "✗ {n}/{m}", "sensNone": "–",
         "chosenFor": "נבחר עבור",
         "robust": "רובסטי (כל הערכים)", "robustShort": "רובסטי",
         "sameAs": "הסט שנבחר ל-{c} = {v} - הוא גם הבחירה הטובה ביותר שעומדת בכל הערכים.",
@@ -191,6 +203,8 @@ def _drawn(r: Dict, T: Dict[str, str]) -> List[Tuple[Dict, str]]:
     """The first-place sets to draw, with their names: the robust set only when no value chose it (else that value's
     name says it is the robust one too)."""
     first = [c for c in r["chosen"] if c["place"] == 1]
+    if len(first) > len(SERIES) + 1:            # TR9: many combinations - the robust set and the first ones (the table has all)
+        first = [c for c in first if c["anchor"] != "*"][:len(SERIES)] + [c for c in first if c["anchor"] == "*"]
     rob = next((c for c in first if c["anchor"] == "*"), None)
     out = []
     for c in first:
@@ -224,6 +238,12 @@ def _style(ax):
     ax.set_axisbelow(True)
 
 
+def _xlabels(ax, labels: List[str], fontsize: float = 8) -> None:
+    """The values under the x axis - slanted when there are many or they are long (TR9: combinations "1.2 / 5 / 20")."""
+    long = len(labels) > 8 or max((len(x) for x in labels), default=0) > 10
+    ax.set_xticklabels(labels, fontsize=fontsize if not long else 7, rotation=40 if long else 0, ha="right" if long else "center")
+
+
 def _png(fig) -> bytes:
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, facecolor="white")
@@ -252,7 +272,7 @@ def fig_goal(r: Dict, T: Dict[str, str]) -> bytes:
             else:
                 ax.plot(x, a["lossPct"], "X", ms=10, color=FAILC, mec="white", mew=1.5, zorder=5)
     ax.set_xticks(xs)
-    ax.set_xticklabels([_fmt(v) for v in vals])
+    _xlabels(ax, [_fmt(v) for v in vals])
     ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
     ax.set_ylabel(_bidi(T["lossAxis"].format(goal=r["goal"]["column"])), color=INK2, fontsize=9)
     _style(ax)
@@ -290,7 +310,7 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
                     ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fc="#fdecea", ec="white", lw=2, zorder=2))
             ax.text(j, i, _bidi(txt), ha="center", va="center", fontsize=7.5, color=colr, zorder=3)
     ax.set_xticks(range(len(vals)))
-    ax.set_xticklabels([_bidi(T["at"].format(c=r["column"], v=_fmt(v))) for v in vals], fontsize=8)
+    _xlabels(ax, [_bidi(T["at"].format(c=r["column"], v=_fmt(v))) for v in vals], fontsize=8)
     ax.set_yticks(range(len(rows)))
     ax.set_yticklabels([_bidi(_anchor_name(T, r, c["anchor"]) + (f" #{c['place']}" if r["top"] > 1 else "")) for c in rows], fontsize=8)
     ax.tick_params(length=0, colors=INK2)
@@ -335,7 +355,7 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
         _style(ax)
     ax = axes[-1, 0]
     ax.set_xticks(range(len(vals)))
-    ax.set_xticklabels([_fmt(v) for v in vals])
+    _xlabels(ax, [_fmt(v) for v in vals])
     ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
     fig.supylabel(_bidi(T["margin"]), fontsize=8.5, color=INK2)
     handles = [plt.Rectangle((0, 0), 1, 1, color=SERIES[q % len(SERIES)]) for q in range(k)]
@@ -407,7 +427,7 @@ def fig_violins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
         if pv["best"] is not None:
             ax.plot([j - 0.45, j + 0.45], [pv["best"], pv["best"]], ls="--", color=INK2, lw=1.3, zorder=3)
     ax.set_xticks(range(len(vals)))
-    ax.set_xticklabels([_fmt(v) for v in vals])
+    _xlabels(ax, [_fmt(v) for v in vals])
     ax.set_xlim(-0.6, len(vals) - 0.4)
     ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
     ax.set_ylabel(_bidi(r["goal"]["column"]), color=INK2, fontsize=9)
@@ -455,7 +475,7 @@ def fig_constraints(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
         _style(ax)
     ax = axes[-1, 0]
     ax.set_xticks(range(len(vals)))
-    ax.set_xticklabels([_fmt(v) for v in vals])
+    _xlabels(ax, [_fmt(v) for v in vals])
     ax.set_xlim(-0.6, len(vals) - 0.4)
     ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
     hs, labs = _legend(fig, r, drawn, [(plt.Line2D([], [], ls="--", color=FAILC, lw=1.2), T["limit"]),
@@ -799,6 +819,14 @@ def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, fi
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
             lines.append("- " + T["noRobust"].format(c=col))
         return "\n".join(lines)
+    if key == "sensitivity":
+        rows = [c for c in r["chosen"] if c.get("sensitivity")]
+        if not rows:
+            return ""                           # one column: nothing to take apart
+        head = [T["anchor"], *[T["sensAlone"].format(c=x["column"]) for x in rows[0]["sensitivity"]]]
+        body = [[_anchor_name(T, r, c["anchor"]) + (f" #{c['place']}" if r["top"] > 1 else ""),
+                 *[_sens_cell(x, T) for x in c["sensitivity"]]] for c in rows]
+        return "\n\n".join(([_pic(T["sensitivity"], fig_sensitivity(r, T))] if figures else []) + [_table(head, body)])
     if key in ("violins", "constraints", "parallel", "goal", "margins"):
         if not figures:
             return ""
@@ -836,9 +864,52 @@ def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, fi
     raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
 
 
+def _sens_cell(x: Dict[str, Any], T: Dict[str, str]) -> str:
+    if not x.get("ran"):
+        return T["sensNone"]
+    if x["fails"]:
+        return T["sensFails"].format(n=x["fails"], m=x["ran"])
+    return _pct(x.get("worstLossPct"))
+
+
+def fig_sensitivity(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
+    """TR9: rows - the set chosen for each assumed combination; columns - each assumption alone wrong; the cell's colour
+    the share of those combinations where the set fails (red) or, when it holds in all, its worst loss (%)."""
+    rows = [c for c in r["chosen"] if c.get("sensitivity") and c["place"] == 1]
+    if not rows:
+        return None
+    plt = _pyplot()
+    import numpy as np
+    from matplotlib.colors import LinearSegmentedColormap
+    cols = [x["column"] for x in rows[0]["sensitivity"]]
+    fail = np.array([[(x["fails"] / x["ran"]) if x.get("ran") else np.nan for x in c["sensitivity"]] for c in rows])
+    loss = np.array([[x.get("worstLossPct") or 0.0 for x in c["sensitivity"]] for c in rows])
+    lmax = max(1e-9, float(np.nanmax(np.abs(loss))) if loss.size else 1.0)
+    # one scale: 0..1 the loss (light to amber), 1..2 failing (to red)
+    val = np.where(np.nan_to_num(fail) > 0, 1.0 + np.nan_to_num(fail), np.abs(loss) / lmax)
+    cmap = LinearSegmentedColormap.from_list("sens", ["#f4f6f8", "#f2a600", "#f6b3b3", FAILC])
+    h = max(2.6, 0.32 * len(rows) + 1.4)
+    fig, ax = plt.subplots(figsize=(min(9.5, 2.2 + 2.0 * len(cols)), h), dpi=150)
+    ax.imshow(val, cmap=cmap, vmin=0, vmax=2, aspect="auto")
+    for i, c in enumerate(rows):
+        for j, x in enumerate(c["sensitivity"]):
+            ax.text(j, i, _sens_cell(x, T), ha="center", va="center", fontsize=7.5,
+                    color="white" if x.get("fails") and x["fails"] == x.get("ran") else INK)
+    ax.set_xticks(range(len(cols)))
+    ax.set_xticklabels([_bidi(T["sensAlone"].format(c=c)) for c in cols], fontsize=8)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([_fmt(c["anchor"]) for c in rows], fontsize=7.5)
+    ax.set_ylabel(_bidi(r["column"]), color=INK2, fontsize=9)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.tick_params(colors=INK2, length=0)
+    fig.tight_layout()
+    return _png(fig)
+
+
 # each part's heading and note (keys of S); the note filled with the column, the goal and the colour
 SECTIONS: Dict[str, Tuple[str, Optional[str]]] = {
-    "summary": ("summary", None), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
+    "summary": ("summary", None), "sensitivity": ("sensitivity", "sensitivityNote"), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
     "parallel": ("parallel", "parallelNote"), "goal": ("goalFig", "goalNote"), "matrix": ("matrix", "matrixNote"),
     "margins": ("margins", "marginsNote"), "sets": ("sets", None), "values": ("values", None),
 }
