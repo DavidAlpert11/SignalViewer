@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| Release 1.45.0 - TR7 + TR8 + RT1 (the report in one place, [[sweep NAME]], report templates) | **READY 2026-12-06 - the owner tags v1.45.0** (Log): version in every file, CITATION 2026-12-06, CHANGELOG 1.45.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), limitations, validation, pictures 23 25 26 30 41 | tag v1.45.0 |
 | RT1 - report templates: full flight / test, Sweeps, both together - three ready reports and three examples (Help -> Examples -> Report templates) whose step keeps the template (owner, 2026-12-06) | DONE 2026-12-06 (Log) - part of 1.45.0 | keep the full template, open his next flight, pick it under Ready reports ★ |
 | TR8 - one report of Recordings and several Sweeps tables: [[sweep NAME]], the report opens the last studies after a reload, putInReport pins the table's name (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | a report with [[Drive]], [[sweep A]], [[sweep B]] on his own tables |
 | TR7 - the Report in one place: the Sweeps Results' Report tab removed (the journal folded in Results' side panel); one openReport / closeReport that returns to the area it was opened from (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | Sweeps ▸ Results: the side panel's *The journal*; Report in the top row from Sweeps and back |
@@ -449,6 +450,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · Release 1.45.0 prepared (TR7 + TR8 + RT1; clean-up of the old Sweeps report: dead CSS, two unused strings,
+  stale wording; pictures 23 25 26 30 41 without the Results' Report tab). Checks: quick_check green, npm run build,
+  mkdocs build --strict green; the whole e2e one file per process - 112 files, 610 passed, 3 failed: test_report_doc's
+  LaTeX test (no TeX here, known), test_messages (20 / 20 alone) and test_study_loop (3 / 3 alone) - load, not the
+  change; test_report_doc's other four 4 / 4 alone, three times.
 - 2026-12-06 · RT1 report templates (three ready reports - full flight / test, Sweeps, both - and three examples that
   open their data, write the template and keep it). Checks: quick_check green, e2e test_report_templates 3/3,
   test_welcome_cards 13/13, test_report_parts 4/4, test_report_mixed 2/2.

@@ -1742,6 +1742,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   opens the recordings, the .svsweep (openStudyPath) and waits for its answer, writes the template, and the demo
   line's one step keeps it (demoGuide `noFiles`). Help -> Examples group *Report templates*. Tests: Vitest
   reportReady.test.ts; backend test_examples_listed; e2e test_report_templates (3), test_welcome_cards (26 examples).
+- [x] Release 1.45.0 (TR7 + TR8 + RT1) prepared 2026-12-06 - the owner tags v1.45.0.
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 
