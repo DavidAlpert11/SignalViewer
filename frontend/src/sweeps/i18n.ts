@@ -901,6 +901,8 @@ export const swEn = {
   swAcLevelHint: "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that holds there; the dash - that value's best; each chosen set's own {goal} on it (✗: it breaks a condition there - hover for which).",
   swAcLevelBand: "the sets that hold",
   swAcLevelSame: "{name} (+{n} with the same set)",
+  swAcRunsHere: "{n} runs here",
+  swAcParallelBig: "Too many runs to draw one by one here. The report draws every run (Save the report… or Put in the report): its parallel plot shows them as density - each run counted in the pixels it passes.",
   // TR9: working assumptions
   swAcPart_sensitivity: "each assumption alone wrong",
   swAcAssumptions: "Working assumptions",

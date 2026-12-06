@@ -134,7 +134,8 @@ def sweep_across(req: AcrossReq):
     if req.skeleton:
         return {"text": sweep_transfer.skeleton(r, req.lang, req.across.get("include"), max(2, min(req.level, 4)), opts=req.across)}
     if not req.format:
-        return r
+        from svcore.sweep.transfer import for_page
+        return for_page(r)
     if not req.path:
         fail(400, "Choose where to save the report.")
     try:

@@ -312,3 +312,31 @@ def test_the_goal_at_every_value(r):
     md = sweep_transfer.markdown(r, "en", {k: k == "level" for k in sweep_transfer.PARTS})
     assert "## energy_wh at every value" in md and md.count("data:image/png;base64,") == 1
     assert "## energy_wh בכל ערך" in sweep_transfer.markdown(r, "he", {k: k == "level" for k in sweep_transfer.PARTS})
+
+
+def test_a_big_table_every_run_counted_and_asked_once(monkeypatch):
+    """Owner, 2026-12-06 ("an 800 MB CSV - Across and Put in the report took long"): the runs read as whole columns,
+    the page gets each cell's runs as height steps with counts past PAGE_RUNS (every run counted), the same question
+    is answered once, the report's pictures keep every run (dots per pixel, lines as density)."""
+    import numpy as np
+    import pandas as pd
+    from svcore.sweep import transfer as tr
+    base = sweep.read_any(TABLE)
+    df = pd.concat([base.assign(seed=s) for s in range(4)], ignore_index=True)
+    df["energy_wh"] = df["energy_wh"] + np.repeat(np.arange(4) * 0.01, len(base))
+    q = {**_q(), "roles": {**_q()["roles"], "seed": "hold"}}
+    monkeypatch.setattr(tr, "PAGE_RUNS", 10)                       # 6 scenarios x 4 seeds = 24 runs a cell
+    r = tr.transfer_spec(df, q, {"column": "payload_kg"})
+    assert tr.transfer_spec(df, q, {"column": "payload_kg", "include": {"matrix": False}}) is r   # asked once
+    a = _first(r, 1)["at"][1]
+    assert len(a["runs"]["goal"]) == 24 and a["runs"]["scenario"][0].startswith("wind_mps = ")
+    page = tr.for_page(r, cap=10)
+    b = _first(page, 1)["at"][1]
+    assert sum(b["runs"]["w"]["goal"]) == 24 == b["runs"]["n"] and b["runs"]["values"] == {}
+    assert min(b["runs"]["goal"]) == min(a["runs"]["goal"]) and max(b["runs"]["goal"]) == max(a["runs"]["goal"])
+    assert _first(r, 1)["at"][1]["runs"]["values"]                  # the shared answer is not changed
+    dots = sweep_transfer._pixel_dots(list(np.linspace(0, 1, 5000)) + [7.0])
+    assert len(dots) <= sweep_transfer.PIXELS and dots[0] == 0 and dots[-1] == 7.0
+    monkeypatch.setattr(sweep_transfer, "DENSE_LINES", 10)
+    assert sweep_transfer.fig_parallel(r, sweep_transfer.texts_of("en")).startswith(b"\x89PNG")
+    assert sweep_transfer.piece(r, "violins", sweep_transfer.texts_of("en")) is sweep_transfer.piece(r, "violins", sweep_transfer.texts_of("en"))

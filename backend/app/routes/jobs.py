@@ -144,13 +144,13 @@ def start_job(req: JobRequest):
         # the background with progress, and cancelled when the user changes the question meanwhile
         from app.routes.sweep import _get
         from svcore import sweep as _sweep
-        from svcore.sweep.transfer import transfer_spec
+        from svcore.sweep.transfer import for_page, transfer_spec
         tid, q, spec = str(b.get("id") or ""), b.get("question") or {}, b.get("across") or {}
         t = _get(tid)
 
         def work(job):
             try:
-                return transfer_spec(t["df"], q, spec, progress=lambda n, m: job.report(n / max(1, m), f"{n} / {m}"))
+                return for_page(transfer_spec(t["df"], q, spec, progress=lambda n, m: job.report(n / max(1, m), f"{n} / {m}")))
             except (_sweep.QuestionError, _sweep.DerivedError) as e:
                 raise LoadError(str(e)) from None
     elif req.kind == "sweepOpen":

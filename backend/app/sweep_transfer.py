@@ -436,6 +436,9 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
 
 
 
+PIXELS = 400               # a figure's height steps: past this many runs, one dot per step that has any
+
+
 def _violin(ax, x: float, ys: List[float], width: float, colour: str, fails: bool, bad=None):
     """One violin with every run on it as a dot (no run is left out of the picture); with fewer than 3 distinct
     values a violin would be a guess - the dots and a bar from the least to the most stand alone."""
@@ -452,12 +455,31 @@ def _violin(ax, x: float, ys: List[float], width: float, colour: str, fails: boo
             b.set_linewidth(1.6 if fails else 0.8)
     else:
         ax.plot([x, x], [min(ys), max(ys)], color=colour, lw=1.2, alpha=0.6)
-    n = len(ys)
-    order = np.argsort(np.argsort(ys))
+    dots = _pixel_dots(ys)
+    n = len(dots)
+    order = np.argsort(np.argsort(dots))
     off = (order / max(n - 1, 1) - 0.5) * width * 0.35 if n > 1 else np.zeros(1)   # spread by rank: no two dots hide
-    for k, y in enumerate(ys):
-        b = bad(y) if bad else False
-        ax.plot(x + off[k], y, "o", ms=3.6, color=FAILC if b else colour, mec="white", mew=0.5, zorder=4)
+    bads = np.array([bool(bad(y)) if bad else False for y in dots])
+    ys_ = np.asarray(dots, float)
+    for mask, col in ((~bads, colour), (bads, FAILC)):    # one call per colour (thousands of runs: not one plot each)
+        if mask.any():
+            ax.scatter(x + off[mask], ys_[mask], s=13, color=col, edgecolors="white", linewidths=0.5, zorder=4)
+
+
+def _pixel_dots(ys: List[float], levels: int = PIXELS) -> List[float]:
+    """The dots of a violin: every run when they are few; else one per occupied height step (a pixel of the picture) -
+    each run's place is still marked (the least and the most exactly), none is left out, two in one pixel are one dot."""
+    if len(ys) <= levels:
+        return list(ys)
+    import numpy as np
+    a = np.asarray(ys, float)
+    lo, hi = float(a.min()), float(a.max())
+    if hi <= lo:
+        return [lo]
+    k = np.unique(np.round((a - lo) / (hi - lo) * (levels - 1)).astype(int))
+    out = lo + k * (hi - lo) / (levels - 1)
+    out[0], out[-1] = lo, hi
+    return out.tolist()
 
 
 def _groups(r: Dict, T: Dict[str, str]):
@@ -610,22 +632,99 @@ def parallel_runs(r: Dict, colour: Optional[str] = None) -> Tuple[List[str], Lis
     return axes, out
 
 
+def _parallel_cols(r: Dict, colour: Optional[str] = None) -> Tuple[List[str], List[Tuple[Dict, Dict[str, List[Any]]]]]:
+    """parallel_runs as columns: {axis: every run's value, "#colour": ...} per set - the same values, without a dict
+    per run (a big table's millions of runs: the picture)."""
+    axes = _axes(r)
+    key = colour or r["goal"]["column"]
+    conds = {x["column"]: q for q, x in enumerate(r["conditions"])}
+    out = []
+    for c in [c for c in r["chosen"] if c["place"] == 1]:
+        cols: Dict[str, List[Any]] = {ax: [] for ax in [*axes, "#colour"]}
+        for a in c["at"]:
+            if not a.get("ran"):
+                continue
+            ru = a["runs"]
+            n = len(ru["scenario"])
+            vals = ru.get("values") or {}
+            for ax in axes:
+                if ax in c["params"]:
+                    cols[ax] += [c["params"][ax]] * n
+                elif ax == r["column"]:
+                    cols[ax] += [a["value"]] * n
+                elif ax == r["goal"]["column"]:
+                    cols[ax] += list(ru["goal"])
+                elif ax in conds:
+                    cols[ax] += list(ru["conditions"][conds[ax]])
+                else:
+                    cols[ax] += list(vals.get(ax) or [None] * n)
+            if key == "#rank":
+                cols["#colour"] += [a.get("rank")] * n
+            elif key == r["column"]:
+                cols["#colour"] += [a["value"]] * n
+            else:
+                src = cols[key][-n:] if key in axes and n else (vals.get(key) or [None] * n)
+                cols["#colour"] += [v if isinstance(v, (int, float)) and not isinstance(v, bool) else None for v in src]
+        if cols["#colour"]:
+            out.append((c, cols))
+    return axes, out
+
+
+DENSE_LINES = 3000          # past this many runs in one parallel plot: density per pixel (each run counted in its pixels)
+
+
+def _density(axp, Y, C, norm, cmap, rows: int = 300, per_gap: int = 90) -> None:
+    """The parallel plot of many runs as an image: each pixel's count of the lines through it (opacity, log) and their
+    mean colour; a run with no colour value counts grey. Every run is in the picture (CLAUDE.md: density per pixel)."""
+    import numpy as np
+    n_ax = Y.shape[1]
+    if n_ax < 2:
+        return
+    W = per_gap * (n_ax - 1)
+    cnt = np.zeros((rows, W))
+    csum = np.zeros((rows, W))
+    gcnt = np.zeros((rows, W))
+    t = np.linspace(0, 1, per_gap, endpoint=False)
+    has_c = ~np.isnan(C)
+    cv = norm(np.nan_to_num(C))
+    cv = np.asarray(cv, float)
+    for g in range(n_ax - 1):
+        y0, y1 = Y[:, g], Y[:, g + 1]
+        ok = ~(np.isnan(y0) | np.isnan(y1))
+        yy = y0[ok, None] + (y1[ok] - y0[ok])[:, None] * t                   # (runs, columns) on 0..1
+        yi = np.clip(np.round((yy + 0.08) / 1.16 * (rows - 1)), 0, rows - 1).astype(int)   # the axes' -0.08..1.08
+        cell = yi * W + (g * per_gap + np.arange(per_gap))                    # each line's pixel in every column
+        c_ok = has_c[ok]
+        size = rows * W                       # bincount: the same sums as np.add.at, many times faster
+        cnt += np.bincount(cell[c_ok].ravel(), minlength=size).reshape(rows, W)
+        csum += np.bincount(cell[c_ok].ravel(), weights=np.repeat(cv[ok][c_ok], per_gap), minlength=size).reshape(rows, W)
+        gcnt += np.bincount(cell[~c_ok].ravel(), minlength=size).reshape(rows, W)
+    tot = cnt + gcnt
+    img = np.zeros((rows, W, 4))
+    mean = np.divide(csum, cnt, out=np.zeros_like(csum), where=cnt > 0)
+    img[...] = cmap(mean)
+    grey = (cnt == 0) & (gcnt > 0)
+    img[grey, :3] = 0.69
+    top = np.log1p(tot.max()) or 1.0
+    img[..., 3] = np.where(tot > 0, 0.25 + 0.75 * np.log1p(tot) / top, 0.0)
+    axp.imshow(img, origin="lower", extent=(0, n_ax - 1, -0.08, 1.08), aspect="auto", interpolation="nearest", zorder=3)
+
+
 def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Optional[bytes]:
     """TR3: one parallel plot per chosen set (first place) - its runs at every value, one line each, through the same
     axes on the same scales; colour: the rank of the set at that value, or a column (viridis, one scale for all)."""
     import numpy as np
-    axes, sets = parallel_runs(r, colour)
+    axes, sets = _parallel_cols(r, colour)
     names = {id(c): n for c, n in _drawn(r, T)}
-    sets = [(c, rows) for c, rows in sets if id(c) in names and rows]
+    sets = [(c, cols) for c, cols in sets if id(c) in names]
     if not sets or len(axes) < 2:
         return None
     plt = _pyplot()
     from matplotlib import cm, colors as mcolors
-    every = [row for _, rows in sets for row in rows]
     scale: Dict[str, Any] = {}
     for ax in axes:                       # one scale per axis for every set: numbers min..max, text in order
-        vs = [row[ax] for row in every if row.get(ax) is not None]
-        if vs and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vs):
+        vs = [v for _, cols in sets for v in cols[ax] if v is not None]
+        if vs and all(type(v) in (int, float) or (isinstance(v, (int, float)) and not isinstance(v, bool)) for v in vs):
             lo, hi = float(min(vs)), float(max(vs))
             lim = next((x["limit"] for x in r["conditions"] if x["column"] == ax and x.get("limit") is not None), None)
             if lim is not None:
@@ -637,6 +736,13 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
                 cats = [str(v) for v in r["values"]]
             scale[ax] = ("cat", cats)
 
+    def _positions(sc: Tuple, vs: List[Any]):      # one axis for every run at once: pos() on a column
+        if sc[0] == "num":
+            a = np.array([np.nan if v is None else v for v in vs], float)
+            return (a - sc[1]) / (sc[2] - sc[1])
+        at = {cat: i_ / max(len(sc[1]) - 1, 1) for i_, cat in enumerate(sc[1])}
+        return np.array([np.nan if v is None else at.get(str(v), np.nan) for v in vs], float)
+
     def pos(ax: str, v: Any) -> Optional[float]:
         if v is None:
             return None
@@ -646,7 +752,7 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
         cats = sc[1]
         return (cats.index(str(v)) / max(len(cats) - 1, 1)) if str(v) in cats else None
 
-    cv = [row["#colour"] for row in every if row.get("#colour") is not None]
+    cv = [v for _, cols in sets for v in cols["#colour"] if v is not None]
     rank = (colour == "#rank")
     norm = mcolors.Normalize(vmin=min(cv) if cv else 0, vmax=max(cv) if cv else 1)
     import matplotlib
@@ -656,7 +762,7 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
     fig, grid = plt.subplots(n, 1, figsize=(8.6, H), dpi=150, squeeze=False)
     fig.subplots_adjust(left=0.03, right=0.86, top=1 - 0.75 / H, bottom=0.15 / H, hspace=0.62)
     xs = list(range(len(axes)))
-    for k, ((c, rows), axp) in enumerate(zip(sets, grid[:, 0])):
+    for k, ((c, cols), axp) in enumerate(zip(sets, grid[:, 0])):
         for x, ax in zip(xs, axes):
             axp.axvline(x, color=GRID, lw=1, zorder=1)
             q = next((q for q, cd in enumerate(r["conditions"]) if cd["column"] == ax), None)
@@ -667,13 +773,34 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
                 axp.add_patch(plt.Rectangle((x - 0.06, y if bad_up else 0), 0.12, (1 - y) if bad_up else y,
                                             fc=FAILC, alpha=0.10, lw=0, zorder=1))
                 axp.plot([x - 0.1, x + 0.1], [y, y], color=FAILC, lw=2, zorder=5)
-        order = sorted(rows, key=lambda row: (row["#colour"] is None, -(row["#colour"] or 0) if not rank else (row["#colour"] or 0)))
-        for row in reversed(order):       # the best drawn last, on top
-            pts = [(x, pos(ax, row.get(ax))) for x, ax in zip(xs, axes)]
-            pts = [(x, y) for x, y in pts if y is not None]
-            col = cmap(norm(row["#colour"])) if row["#colour"] is not None else "#b0b0b0"
-            axp.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=1.3, alpha=0.85,
-                     ls="-" if row["#colour"] is not None else (0, (3, 2)), zorder=3)
+        # one collection of lines (thousands of runs: not a plot call each); runs on the same pixels at every axis and
+        # of the same colour are one line - every run still draws where it goes (owner, 2026-12-06: an 800 MB table)
+        from matplotlib.collections import LineCollection
+        C = np.array([np.nan if v is None else float(v) for v in cols["#colour"]], float)
+        # the best first (drawn last, on top): colour high to low (the rank low to high), runs with no colour last
+        order = np.argsort(np.where(np.isnan(C), np.inf, C if rank else -C), kind="stable")
+        Y = np.column_stack([_positions(scale[ax], cols[ax]) for ax in axes])[order]
+        C = C[order]
+        if len(Y) > PIXELS:
+            Q = np.column_stack([np.where(np.isnan(Y), -1, np.round(Y * PIXELS)),
+                                 np.where(np.isnan(C), -1, np.round(norm(np.nan_to_num(C)) * 64))])
+            _, first = np.unique(Q, axis=0, return_index=True)
+            keep = np.sort(first)
+            Y, C = Y[keep], C[keep]
+        if len(Y) > DENSE_LINES:
+            _density(axp, Y, C, norm, cmap)
+            Y = Y[:0]
+            C = C[:0]
+        rgba = cmap(norm(np.nan_to_num(C)))
+        for dash in (True, False):
+            sel = np.flatnonzero(np.isnan(C) == dash)[::-1]       # the best drawn last, on top
+            if not len(sel):
+                continue
+            segs = [[(x, y) for x, y in zip(xs, Y[i]) if not np.isnan(y)] for i in sel]
+            paint = ["#b0b0b0"] * len(sel) if dash else rgba[sel]
+            lw = 1.3 if len(Y) < 2000 else 0.6
+            axp.add_collection(LineCollection(segs, colors=paint, linewidths=lw, alpha=0.85,
+                                              linestyles=(0, (3, 2)) if dash else "solid", zorder=3))
         axp.set_xlim(-0.35, len(axes) - 0.65)
         axp.set_ylim(-0.08, 1.08)
         axp.set_yticks([])
@@ -703,11 +830,17 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
     return _png(fig)
 
 
+MAX_LIVE = 30000           # runs a saved page's live parallel plot carries (past it: the picture only)
+
+
 def parallel_data(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """TR4: what the page's own parallel plot draws (the report's HTML): the axes, the limits, every drawn set's runs
     with every column (the colour and the filters are chosen on the page)."""
-    axes, sets = parallel_runs(r, colour)
     names = {id(c): n for c, n in _drawn(r, T)}
+    if sum(len(a["runs"]["scenario"]) for c in r["chosen"] if c["place"] == 1 and id(c) in names
+           for a in c["at"] if a.get("ran")) > MAX_LIVE:
+        return None                     # a big table: the page keeps the picture (every run in it), not a live copy
+    axes, sets = parallel_runs(r, colour)
     out: List[Dict[str, Any]] = []
     for c, rows in sets:
         if id(c) not in names or not rows:
@@ -870,7 +1003,27 @@ def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
     return "; ".join(bits)
 
 
+# the parts drawn lately for the answers kept by transfer_spec (shared, read only): the report's preview asks again at
+# each edit, and a big table's pictures take seconds (owner, 2026-12-06). Only while that answer is kept there.
+_PIECES: Dict[Any, Tuple[Dict, str]] = {}
+
+
 def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, figures: bool = True) -> str:
+    from svcore.sweep import transfer as _tr
+    kept = [v[1] for v in _tr._MEMO.values()]
+    if not any(x is r for x in kept):
+        return _piece(r, key, T, colour, figures)
+    for k_ in [k_ for k_, v in _PIECES.items() if not any(v[0] is x for x in kept)]:
+        del _PIECES[k_]                               # its answer is gone: so are its pictures
+    k = (id(r), key, colour, figures, json.dumps(T, sort_keys=True, ensure_ascii=False))
+    hit = _PIECES.get(k)
+    if hit is not None and hit[0] is r:
+        return hit[1]
+    out = _PIECES[k] = (r, _piece(r, key, T, colour, figures))
+    return out[1]
+
+
+def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, figures: bool = True) -> str:
     """One part of the report without its heading and note (TR5: `[[sweep across KEY]]` in the report document - the
     words around it are the writer's own): the summary list, a figure, a table. "" when there is nothing to show."""
     col, goal = r["column"], r["goal"]["column"]

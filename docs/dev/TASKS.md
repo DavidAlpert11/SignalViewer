@@ -24,7 +24,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Release 1.46.0 - TR9 + TR10 + LF1 (working assumptions, big tables open in the background) | **READY 2026-12-06 - the owner tags v1.46.0** (Log): version in every file, CITATION, CHANGELOG 1.46.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), command-line, limitations, validation | tag v1.46.0 (v1.45.0 first if not tagged yet) |
 | TR10 - the goal at every value: a chart of what the optimized output gets in each value / combination (app + report part `level`) (owner, 2026-12-06) | DONE 2026-12-06 (Log) - part of 1.46.0 | open the example *three working assumptions* |
 | TR9 - working assumptions: a Columns-step role, Across over every combination (or by index, any left out), each assumption alone wrong, a background job, the example *three working assumptions* (owner, 2026-12-06) | DONE 2026-12-06 (Log) | try it on his own table: mark the planned payload / wind as working assumptions |
-| LF1 - big files: Sweeps opens a table as a job (bar + Cancel), columns described on several cores, the cache copy written after the table opens; LF2 the plan for the rest (ROADMAP) (owner, 2026-12-06: an 800 MB file) | DONE 2026-12-06 (Log); LF2 open - needs the owner's file kind | say which file was 800 MB (CSV / .bin / Parquet) and where it waited |
+| LF1 - big files: Sweeps opens a table as a job (bar + Cancel), columns described on several cores, the cache copy written after the table opens; LF2 the plan for the rest (ROADMAP) (owner, 2026-12-06: an 800 MB file) | DONE 2026-12-06 (Log); LF1b (Across + its report on millions of runs) DONE 2026-12-06; LF2 open | try Across and *Put in the report* on the 800 MB CSV again |
 | Release 1.45.0 - TR7 + TR8 + RT1 (the report in one place, [[sweep NAME]], report templates) | **READY 2026-12-06 - the owner tags v1.45.0** (Log): version in every file, CITATION 2026-12-06, CHANGELOG 1.45.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), limitations, validation, pictures 23 25 26 30 41 | tag v1.45.0 |
 | RT1 - report templates: full flight / test, Sweeps, both together - three ready reports and three examples (Help -> Examples -> Report templates) whose step keeps the template (owner, 2026-12-06) | DONE 2026-12-06 (Log) - part of 1.45.0 | keep the full template, open his next flight, pick it under Ready reports ★ |
 | TR8 - one report of Recordings and several Sweeps tables: [[sweep NAME]], the report opens the last studies after a reload, putInReport pins the table's name (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | a report with [[Drive]], [[sweep A]], [[sweep B]] on his own tables |
@@ -454,6 +454,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · LF1b: the owner's 800 MB CSV waited at Across a column and at the report. Whole-column reads, the
+  answer memoized for the report, per-pixel pictures (every run counted), the page gets per-pixel levels past 2,000
+  runs a value. 2.7 M runs: the tab 53 s → 4 s, the report's pictures ~5 min → 5 s.
 - 2026-12-06 · TR9 + LF1, release 1.46.0 prepared. TR9: the working-assumption role (Columns step), Across over every
   combination (all / by index, any left out), *Each working assumption alone wrong*, the computation as the job
   `sweepAcross` (bar + Stop), the example *a sweep: three working assumptions*. LF1 (the owner's 800 MB file): measured

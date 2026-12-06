@@ -26,7 +26,10 @@ or the i-th value of each column together ("index" - columns that move together)
 `sensitivity`: for each chosen set, each assumption alone wrong - the cells that differ from its combination in that
 column only - what it costs (fails, the worst loss): which wrong assumption matters.
 """
+import json
 import math
+import weakref
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -39,6 +42,7 @@ MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pa
 MAX_COLUMNS = 6
 ROBUST = "*"            # the anchor "every value": the best worst case of the sets that hold in all of them
 MAX_OUTPUTS = 40        # the outputs carried run by run (a colour for the parallel plot): enough for a wide table
+MAX_NAMED = 2000        # a set's runs at a value named one by one (the hover); past it the numbers only
 MAX_EVERY = 6000        # every set's runs carried for the report's own parallel plot (TR6) up to this many runs
 
 
@@ -179,25 +183,42 @@ class _Value:
         order = np.argsort(self.p.set_id, kind="stable")       # the runs of each set, in table order
         bounds = np.searchsorted(self.p.set_id[order], np.arange(self.p.n_sets + 1))
         self._rows = [order[bounds[i]:bounds[i + 1]] for i in range(self.p.n_sets)]
+        self._cache: Dict[Any, Any] = {}
+
+    def _num(self, col: Any) -> np.ndarray:
+        """A column of the value's runs as numbers, read once (a big table: millions of runs - never cell by cell)."""
+        c = self._cache.get(("n", col))
+        if c is None:
+            c = self._cache[("n", col)] = pd.to_numeric(self.p.df[col], errors="coerce").to_numpy(dtype=float)
+        return c
+
+    def _raw(self, col: Any, rows: np.ndarray) -> List[Any]:
+        """A scenario column's values in these runs, as Python values (NaN / NA -> None)."""
+        vals = self.p.df[col].iloc[rows].tolist()
+        return [None if v is None or v is pd.NA or (isinstance(v, float) and not math.isfinite(v)) else v for v in vals]
 
     def _per_run(self, col: Any, i: int, rows: np.ndarray) -> List[Optional[float]]:
         if col in self.p.set_cols:                           # one value per set: the same in each of its runs
             return [_f(self.p.set_cols[col][i])] * len(rows)
         if col not in self.p.df.columns:
             return [None] * len(rows)
-        v = pd.to_numeric(self.p.df[col].iloc[rows], errors="coerce").to_numpy(dtype=float)
-        return [_f(x) for x in v]
+        v = self._num(col)[rows]
+        out = v.tolist()
+        if not np.isfinite(v).all():
+            out = [x if math.isfinite(x) else None for x in out]
+        return out
 
     def runs(self, i: int) -> Dict[str, Any]:
         """TR2: the set's runs at this value one by one (one per scenario): the goal column and each condition's column
-        as they came out - the spread a worst case hides."""
+        as they came out - the spread a worst case hides. Whole columns, sliced (owner, 2026-12-06: an 800 MB table's
+        Across took minutes - this read every run's cells one by one)."""
         rows = self._rows[i]
-        sc = []
-        for r in rows:
-            sc.append(", ".join(f"{h} = {_py(self.p.df[h].iloc[r])}" for h in self.p.holds))
         values: Dict[str, List[Any]] = {}
         for h in self.p.holds:                               # TR3: the scenarios and the outputs, for the parallel plot
-            values[h] = [_py(self.p.df[h].iloc[r]) for r in rows]
+            values[h] = self._raw(h, rows)
+        # each run's scenario named (a hover's words): up to MAX_NAMED runs - past it the numbers still carry every run
+        sc = ([", ".join(f"{h} = {values[h][k]}" for h in self.p.holds) for k in range(len(rows))]
+              if len(rows) <= MAX_NAMED else [""] * len(rows))
         for c in self.p.outputs[:MAX_OUTPUTS]:
             values[c] = self._per_run(c, i, rows)
         return {"scenario": sc,
@@ -349,6 +370,46 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
     }
 
 
+PAGE_RUNS = 2000        # a cell's runs sent to the page one by one up to this; past it, by height step (for_page)
+PAGE_LEVELS = 400
+
+
+def _levels(vals: List[Optional[float]]) -> Tuple[List[float], List[int]]:
+    """A cell's runs of one column as the page draws them: each occupied height step (of PAGE_LEVELS between the least
+    and the most, those two exact) and how many runs are in it - every run counted, none drawn twice."""
+    a = np.asarray([np.nan if v is None else v for v in vals], float)
+    a = a[np.isfinite(a)]
+    if not len(a):
+        return [], []
+    lo, hi = float(a.min()), float(a.max())
+    if hi <= lo:
+        return [lo], [int(len(a))]
+    k = np.round((a - lo) / (hi - lo) * (PAGE_LEVELS - 1)).astype(int)
+    u, n = np.unique(k, return_counts=True)
+    ys = lo + u * (hi - lo) / (PAGE_LEVELS - 1)
+    ys[0], ys[-1] = lo, hi
+    return ys.tolist(), n.astype(int).tolist()
+
+
+def for_page(r: Dict, cap: int = PAGE_RUNS) -> Dict:
+    """The answer as the app's tab gets it (owner, 2026-12-06: an 800 MB table froze the page): a cell with more runs
+    than `cap` comes as height steps with their counts (`runs.w`, `runs.n`) instead of every run one by one - the
+    violins still count every run; the run-by-run lines (the parallel plot) are the report's. The answer itself is not
+    changed (it is shared, transfer_spec)."""
+    def cell(a: Dict) -> Dict:
+        ru = a.get("runs")
+        if not ru or len(ru.get("goal") or []) <= cap and all(len(c) <= cap for c in ru.get("conditions") or []):
+            return a
+        g, gw = _levels(ru.get("goal") or [])
+        cs = [_levels(c) for c in ru.get("conditions") or []]
+        n = max(len(ru.get("goal") or []), *(len(c) for c in ru.get("conditions") or [[]]))
+        return {**a, "runs": {"scenario": [], "goal": g, "conditions": [c[0] for c in cs], "values": {},
+                              "w": {"goal": gw, "conditions": [c[1] for c in cs]}, "n": n}}
+    chosen = [{**c, "at": [cell(a) for a in c["at"]]} for c in r["chosen"]]
+    per = [{**pv, "bestRuns": None} for pv in r["perValue"]]
+    return {**r, "chosen": chosen, "perValue": per, "every": None}
+
+
 def spec_columns(q: Dict, spec: Dict) -> List[str]:
     """TR9: what a study's *Across* studies - the spec's columns, else the question's working assumptions (`assume`,
     the Columns step), else the one column of a study saved before them."""
@@ -360,8 +421,36 @@ def spec_columns(q: Dict, spec: Dict) -> List[str]:
     return cols
 
 
+# the last answers, by table and question (owner, 2026-12-06: an 800 MB table - the tab, *Put in the report* and each
+# of the report's [[sweep across KEY]] parts asked the same question again, minutes each): the table held weakly, so a
+# closed table's memory goes with it
+_MEMO: "OrderedDict[str, Tuple[Any, Dict]]" = OrderedDict()
+MEMO_SIZE = 4
+_ASKS = ("columns", "column", "anchors", "top", "robust", "pairing", "drop")      # what the answer depends on
+
+
 def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[Any] = None) -> Dict:
-    """`transfer` as a study's settings ask it (the app's tab, the report's parts, the command line, the job)."""
+    """`transfer` as a study's settings ask it (the app's tab, the report's parts, the command line, the job) - the same
+    question on the same table answered once (the answer is shared: read it, never change it)."""
+    try:
+        key = json.dumps([id(table), table.shape, q, {k: spec.get(k) for k in _ASKS}], sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        key = ""
+    hit = _MEMO.get(key) if key else None
+    if hit is not None and hit[0]() is table:
+        _MEMO.move_to_end(key)
+        if progress:
+            progress(1, 1)
+        return hit[1]
+    r = _transfer_spec(table, q, spec, progress)
+    if key:
+        _MEMO[key] = (weakref.ref(table), r)
+        while len(_MEMO) > MEMO_SIZE:
+            _MEMO.popitem(last=False)
+    return r
+
+
+def _transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[Any] = None) -> Dict:
     cols = spec_columns(q, spec)
     return transfer(table, q, cols if len(cols) > 1 else (cols[0] if cols else ""), anchors=spec.get("anchors") or None,
                     top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False,

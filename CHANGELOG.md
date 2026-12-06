@@ -31,6 +31,13 @@ Cancel, and about three times faster.
   job - the progress bar with *Cancel* after a moment, the rest of the app usable meanwhile; the columns are described
   on several cores and the cache copy for the next time is written after the table is open (a 400 MB CSV of 3 million
   rows: 6.5 s → 2.3 s here).
+- **Across a column on a big table, and in the report** (owner: an 800 MB CSV waited at *Across a column* and at *Put
+  in the report*): the runs are read a whole column at a time, the answer is kept for the report (asked once, not
+  again for every part), and the pictures of millions of runs are drawn per pixel - every run counted, none left out
+  (violins: one dot per pixel with its count; the parallel plot: a density image past 3,000 lines). On the page, a
+  value with more than 2,000 runs carries each pixel's count instead of every run (the violins weigh them; a note
+  says so). A table of 2.7 million runs (220 MB) here: the tab 53 s → 4 s, the report's pictures about 5 minutes →
+  5 s, the page's answer 19 MB → 0.3 MB.
 
 ## 1.45.0 – 2026-12-06
 

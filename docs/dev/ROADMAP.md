@@ -1774,6 +1774,14 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   (pandas' unique releases the GIL: 3.4x on 4 cores, the same answer), the cache copy written in a daemon thread
   after the table is open (`io.wait_cache` for the tests) - 2.3 s. Tests: test_sweep (job, phases, cancel, threads).
 - [x] Release 1.46.0 (TR9 + LF1) prepared 2026-12-06 - the owner tags v1.46.0.
+- [x] LF1b (owner, 2026-12-06: "the delay was on an 800 MB CSV - not opening it, but Across a column and putting it in
+  the report") - `transfer.py`: `_Value` reads whole columns (`_num`, `_raw` sliced, not cell by cell), scenario
+  labels only up to `MAX_NAMED` runs; `transfer_spec` memoized (`_MEMO`, 4 answers by table identity + question) so
+  the report's parts reuse the tab's answer; `for_page` - a value past `PAGE_RUNS` runs goes to the page as per-pixel
+  levels with counts (`w`, `n`; min and max exact). `sweep_transfer.py`: violins one dot per pixel with its count
+  (`scatter`), parallel lines in one `LineCollection`, deduped per pixel, a density image past `DENSE_LINES`
+  (`np.bincount`), built from columns (`_parallel_cols`); `parallel_data` checks `MAX_LIVE` before building rows;
+  `piece()` cached while its answer is in `_MEMO`. 2.7 M runs: transfer 53 → 1.3 s, report pictures ~5 min → 5 s.
 - [ ] LF2 - the plan for what is left (in order; each measured before and after on an 800 MB file on the owner's PC):
   (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
   the job's answer; (b) a recording CSV read in blocks with progress per block (pyarrow's streaming reader) instead of

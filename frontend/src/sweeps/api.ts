@@ -11,7 +11,10 @@ export interface AcrossCell {
   /** TR2: its runs there one by one (one per scenario): the goal and each condition's column as they came out */
   runs?: { scenario: string[]; goal: (number | null)[]; conditions: (number | null)[][];
     /** TR3: each scenario column and output, run by run (the parallel plot) */
-    values?: Record<string, (string | number | null)[]> };
+    values?: Record<string, (string | number | null)[]>;
+    /** a big table (svcore transfer.for_page): the values above are height steps and these how many runs each holds;
+     *  `n` - the cell's runs (the run-by-run lines are the report's) */
+    w?: { goal: number[]; conditions: number[][] }; n?: number };
 }
 export interface AcrossChosen {
   /** the value it was chosen for, or "*" - the robust choice */
