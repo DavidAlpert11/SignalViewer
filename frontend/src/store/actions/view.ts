@@ -8,6 +8,18 @@ import type { Range, ZoomStep } from "../types";
 let _pendingSteps = 0, _stepping = false;
 
 export const viewActions = {
+  /** TR7: the one way to show the report document (top row, Ctrl+K, toasts, Sweeps' Report…): it lives in
+   *  Recordings' report screen; the area it was opened from is remembered so closing it goes back there. */
+  openReport() {
+    const st = useApp.getState();
+    const shown = st.area === "recordings" && st.panel === "report";
+    useApp.setState({ area: "recordings", panel: "report", panelChosen: true, startOpen: false, reportFrom: shown ? st.reportFrom : st.area });
+  },
+  /** TR7: hide the report and go back to the area it was opened from (Recordings by default). */
+  closeReport() {
+    const st = useApp.getState();
+    useApp.setState({ area: st.reportFrom ?? "recordings", panel: st.panel === "report" ? null : st.panel, reportFrom: null });
+  },
   setRange(key: string, r: Range, opts: { history?: boolean } = {}) {
     const st = useApp.getState();
     const cur = st.ranges[key] ?? null;

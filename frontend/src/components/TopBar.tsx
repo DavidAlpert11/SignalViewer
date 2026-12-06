@@ -136,7 +136,8 @@ function AreaSwitcher() {
   const t = useT();
   const area = useApp((s) => s.area);
   // TR5 (owner, 2026-12-04: "the report in a general place, not under Recordings"): the one report document is for
-  // every area - Report beside the areas shows it (it is kept with the work, as before: one document, one editor)
+  // every area - Report beside the areas shows it (it is kept with the work, as before: one document, one editor).
+  // TR7: pressing Report again goes back to the area it was opened from; an area's button while it shows goes there
   const report = useApp((s) => s.area === "recordings" && s.panel === "report");
   if (AREAS.length < 2) return <span className="area-name" aria-current="page">{t(areaDef(area).label)}</span>;
   return (
@@ -144,10 +145,10 @@ function AreaSwitcher() {
       {AREAS.map((a) => {
         const on = a.id === area && !(a.id === "recordings" && report);
         return <button key={a.id} className={`area-btn${on ? " on" : ""}`} aria-current={on ? "page" : undefined}
-          onClick={() => useApp.setState(a.id === "recordings" && report ? { area: a.id, panel: null } : { area: a.id })}>{t(a.label)}</button>;
+          onClick={() => useApp.setState(report ? { area: a.id, panel: null, reportFrom: null } : { area: a.id })}>{t(a.label)}</button>;
       })}
       <button className={`area-btn area-report${report ? " on" : ""}`} aria-current={report ? "page" : undefined} data-area="report"
-        onClick={() => useApp.setState(report ? { panel: null } : { area: "recordings", panel: "report", panelChosen: true, startOpen: false })}>{t("report")}</button>
+        onClick={() => (report ? actions.closeReport() : actions.openReport())}>{t("report")}</button>
     </nav>
   );
 }

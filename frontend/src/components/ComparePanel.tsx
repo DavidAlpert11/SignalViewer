@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry, type Tolerances } from "../api";
 import TolFields from "./TolFields";
 import { appendToDoc } from "../reportDoc";
-import { activeTab, fileLabel, fileMark, styledSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
+import { actions, activeTab, fileLabel, fileMark, styledSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
 import { isGolden, proposeBaseline, rememberTolerances, reportVerdict, setGolden, verdicts } from "../judge";
 import { fmtNum, translate, useT } from "../i18n";
 import { startJob } from "../files";
@@ -364,7 +364,7 @@ export default function ComparePanel() {
       if (ws.report.doc && !/\[\[\s*verdict\s*\]\]/i.test(ws.report.doc.text)) appendToDoc(ws, rl, "[[verdict]]");
       return ws;
     });
-    useApp.setState({ panel: "report" });
+    actions.openReport();
     useApp.getState().toast({ kind: "info", text: translate(lang, "judgeReportReady", { tab: tabName }) });
   };
   const openTols = async () => {

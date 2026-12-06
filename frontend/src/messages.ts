@@ -322,7 +322,7 @@ export function addStreamToReport(def: MessageStream) {
     ws.messageStreams = [...(ws.messageStreams ?? []).filter((m) => m.sources.join(",") !== key), { ...def, made: def.made ?? old?.made }];
     return appendToDoc(ws, st.lang, ref);
   });
-  st.toast({ kind: "info", text: translate(st.lang, "rdAdded", { ref }), action: { label: translate(st.lang, "report"), run: () => useApp.setState({ panel: "report" }) } });
+  st.toast({ kind: "info", text: translate(st.lang, "rdAdded", { ref }), action: { label: translate(st.lang, "report"), run: () => actions.openReport() } });
 }
 
 /** A structure into the library's folder (asks before replacing one of the same name). */

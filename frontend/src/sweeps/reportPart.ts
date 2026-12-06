@@ -8,7 +8,7 @@
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
 import { appendToDoc, docBody, docText, metaOf, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
-import { pickPath, useApp } from "../store";
+import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
 import { say } from "./notify";
 import { hasFilter } from "./filters";
@@ -188,7 +188,7 @@ registerSweepSource({
 });
 
 /** Sweeps' *Report…*: the answer into the report document (once - it follows what is on screen), and the report
- *  screen of Recordings shows it - the page, PDF or Word are made there. */
+ *  (Report, in the top row) shows it - the page, PDF or Word are made there; closing it comes back here (TR7). */
 export async function putInReport(): Promise<void> {
   const app = useApp.getState();
   const lang = metaOf(app.ws, app.lang).lang as Lang;
@@ -198,7 +198,7 @@ export async function putInReport(): Promise<void> {
     const name = partName();
     app.commit((ws) => appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}[[sweep]]`));
   }
-  useApp.setState({ area: "recordings", startOpen: false, panel: "report" });
+  actions.openReport();
 }
 
 /** TR5 (owner, 2026-12-04: "why is the writing not in the report's usual place?"): Across a column into the report
@@ -215,7 +215,7 @@ export async function putAcrossInReport(): Promise<void> {
     const r = await sweepApi.acrossSkeleton(s.tableId, q, spec, lang);
     app.commit((ws) => appendToDoc(ws, app.lang, r.text.trim()));
   }
-  useApp.setState({ area: "recordings", startOpen: false, panel: "report", panelChosen: true });
+  actions.openReport();
 }
 
 /** The answer table as CSV (it was a format of the Sweeps report): every parameter set, in the table's order. */

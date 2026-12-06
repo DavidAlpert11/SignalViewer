@@ -15,6 +15,8 @@ export interface UiSlice {
   /** the work area on screen (areas.ts); the panels, dialogs and tabs below are the Recordings area's */
   area: AreaId;
   panel: PanelId | null;
+  /** TR7: the area the report was opened from (openReport) - closing it goes back there (UI only) */
+  reportFrom: AreaId | null;
   /** UR6: the session file the work was last saved to or opened from (the top row's workspace name) */
   sessionPath: string | null;
   /** UR5: a rail panel chosen by the user - before it, with no file open, the side panel stays collapsed */
@@ -181,6 +183,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   heLoaded: false,
   area: DEFAULT_AREA,
   panel: "data",
+  reportFrom: null,
   panelChosen: false,
   sessionPath: null,
   panelFull: {},

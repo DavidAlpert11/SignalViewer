@@ -5,7 +5,7 @@
    templates (the app's settings: they belong to the user, not to one session) and as part of a session template
    (templates.ts: `report`). Nothing here knows a log format. */
 import { api, type ReportScan } from "./api";
-import { useApp } from "./store";
+import { actions, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
 
@@ -183,5 +183,5 @@ export async function openAutoReport(id: ReadyId = "auto"): Promise<void> {
     const text = readyText(id, scan, lang, {}, (st.ws.notes ?? []).length > 0);
     st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: { v: 1, text } }; return w; });
   }
-  useApp.setState({ panel: "report" });
+  actions.openReport();
 }

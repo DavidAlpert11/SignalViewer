@@ -9,7 +9,7 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { stripMdComments } from "./editText";
-import { activeTab, signalName, TRACE_COLORS, useApp, type ReportMeta, type Tab, type Workspace } from "./store";
+import { actions, activeTab, signalName, TRACE_COLORS, useApp, type ReportMeta, type Tab, type Workspace } from "./store";
 import { translate, type TKey } from "./i18n";
 import { pagePlot, pagePlots, plotSpec } from "./plotSpec";
 import { resolveFormula } from "./formulaRefs";
@@ -315,5 +315,5 @@ export function addToReport(tab: Tab, pi?: number) {
   const st = useApp.getState();
   const ref = `[[${pi === undefined ? tabRef(st.ws, tab) : plotRef(st.ws, tab, pi)}]]`;
   st.commit((w) => appendToDoc(w, st.lang, ref));
-  st.toast({ kind: "info", text: translate(st.lang, "rdAdded", { ref }), action: { label: translate(st.lang, "report"), run: () => useApp.setState({ panel: "report" }) } });
+  st.toast({ kind: "info", text: translate(st.lang, "rdAdded", { ref }), action: { label: translate(st.lang, "report"), run: () => actions.openReport() } });
 }
