@@ -611,6 +611,18 @@ report document with the rest of the answer. The example *a sweep: one tuning at
 Examples) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
 study.svsweep --out across.html`.
 
+**Working assumptions: several columns at once.** When the parameters are chosen for a planned mission - a payload,
+a wind forecast, an air temperature - each of them may turn out otherwise. Mark them *Working assumption* in the
+Columns step (they are scenarios too: a set must still hold across the other scenarios, such as gusts), and *Results ▸
+Across a column* studies every combination of their values the table has, each as one value (*2 / 6 / 20*): the set chosen for
+one combination, run at all the others. *Combinations* takes every combination or pairs the values **by index** (the
+first of each together, the second...); untick a combination to leave it out (one that cannot happen - greyed: the
+table has no runs for it). *Each working assumption alone wrong* takes each chosen set and the combinations that differ
+from its own in one assumption only: in how many it still holds and the largest loss there - the assumption that costs
+most when it is wrong is the one to pin down first. The work runs in the background (the bar and *Stop*), so a big
+table does not hold the app. The example *a sweep: three working assumptions* (Help ▸ Examples) opens on it; from the
+command line `--column` once per assumption (`--pairing index`, `--drop 3,12,40`).
+
 *The price of a value other than planned, scenario by scenario.* Two charts show what a worst case hides. The
 first: the column's values along the bottom, and at each one a violin per chosen set (its colour - the value it
 was chosen for, in the legend) of its goal in each scenario, every run a dot; the short dashed line is the worst

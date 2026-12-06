@@ -78,6 +78,10 @@ export interface Question {
   /** TR1, Across a column (owner, 2026-12-03): a column studied value by value - the set chosen for one value, run on
    *  the others (missing: not set up) */
   across?: AcrossSpec;
+  /** TR9 (owner, 2026-12-06): the working assumptions - the columns (role "hold", the Columns step's *Working
+   *  assumption*) a set is chosen for and that may turn out otherwise; *Across* studies their combinations (missing:
+   *  none - Across studies its one column) */
+  assume?: string[];
   /** the active goal's ranking (see GoalVariant) */
   rankBy?: "score" | "pareto";
   /** M3 (optional): where the runs' recordings are when the table has no recording column - a folder and a file
@@ -87,7 +91,15 @@ export interface Question {
 
 /** TR1: what *Across a column* studies and what its report shows (svcore/sweep/transfer.py, app/sweep_transfer.py). */
 export interface AcrossSpec {
+  /** the one column studied (a study without working assumptions; with them, the first of them) */
   column: string;
+  /** TR9: the working assumptions studied together (missing: the question's `assume`, else `column`) */
+  columns?: string[];
+  /** TR9: which combinations of their values: every one the table has ("all", missing) or the i-th value of each
+   *  together ("index") */
+  pairing?: "all" | "index";
+  /** TR9: combinations left out by the user, each the assumptions' values in their order */
+  drop?: (string | number)[][];
   /** the values a set is chosen for (missing / empty: every value) */
   anchors?: (string | number)[];
   /** the best k sets of each value (missing: 1) */
@@ -101,7 +113,7 @@ export interface AcrossSpec {
   /** TR3: the report's own words by language ({he: {summary: "..."}}; missing or empty: the default words) */
   texts?: Record<string, Record<string, string>>;
 }
-export const ACROSS_PARTS = ["summary", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values"] as const;
+export const ACROSS_PARTS = ["summary", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values"] as const;
 export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }

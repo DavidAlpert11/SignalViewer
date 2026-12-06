@@ -284,3 +284,19 @@ def test_the_job_has_progress_and_its_answer():
             break
         time.sleep(0.05)
     assert j["state"] == "done" and len(j["result"]["values"]) == 9
+
+
+def test_the_three_assumptions_example():
+    """TR9's example (owner, 2026-12-06: "an example with 3 variables as working assumptions"): the study names its
+    assumptions and leaves one combination out; each assumption alone wrong has its own cost."""
+    from svcore.sweep.transfer import transfer_spec
+    study = json.load(open(os.path.join(EX, "mission_assumptions.svsweep"), encoding="utf-8"))
+    df, q = sweep.read_any(os.path.join(EX, "mission_assumptions.csv")), sweep.question_of_study(study)
+    spec = study["question"]["across"]
+    assert study["question"]["assume"] == ["payload_kg", "wind_mps", "air_temp_c"]
+    r = transfer_spec(df, q, spec)
+    assert len(r["values"]) == 26 and "3 / 12 / 40" not in r["values"]          # 27 combinations, one left out
+    planned = _first(r, "2 / 6 / 20")
+    sens = {x["column"]: x for x in planned["sensitivity"]}
+    assert list(sens) == ["payload_kg", "wind_mps", "air_temp_c"]
+    assert sens["payload_kg"]["fails"] == 2 and sens["air_temp_c"]["fails"] == 1   # the payload costs most; a cold day too

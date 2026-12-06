@@ -197,6 +197,8 @@ signalviewer-cli sweep-across results.csv --question q.json --column payload_kg 
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, violins, constraints, parallel, goal, matrix, margins, sets, values)
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --colour '#rank' --config words.json --out across.html
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --json                  # every number
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --drop 3,12 --only sensitivity   # working assumptions
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --pairing index
 ```
 
 For each value of the column the best parameter set that holds is chosen on that value's runs alone (the
@@ -206,7 +208,11 @@ at every value. `--out` writes a page (`.html`), PDF, Word, Markdown, the number
 reads the settings from a JSON file (`{"column": "payload_kg", "anchors": [3], "top": 2, "include": {"margins":
 false}, "colour": "#rank", "texts": {"he": {"summary": "תמצית"}}}` - `colour` for the parallel plot, `texts` your
 own words by language, the keys of *The report's words* in the app). A study saved by the app brings its *Across a
-column* settings, its colour and its words. Exit code 0 when a set holds at every
+column* settings, its colour and its words.
+**Working assumptions:** `--column` given more than once (or a study whose Columns step marked them) studies every
+combination of their values the table has (`--pairing index`: the i-th value of each together - as many values in
+each), `--drop 3,12` leaves a combination out (once per combination); the part `sensitivity` is *Each working
+assumption alone wrong*. At most 64 combinations. Exit code 0 when a set holds at every
 value, 1 when none does, 2 when the table or the question cannot be read. On the bundled example
 (`examples/sweeps/payload_transfer.csv`): the 1 kg tuning fails at 2 and 3 kg (tracking error), the 3 kg tuning
 fails at 1 kg (overshoot), and kp = 1.2, kd = 0.15, filter_hz = 40 holds at every payload for at most 3.3 % more

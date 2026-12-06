@@ -17,7 +17,8 @@ import { fmtValue } from "../../sweeps/scales";
 import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
 import { putAcrossInReport } from "../../sweeps/reportPart";
-import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { acrossOf, assumptionsOf, useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { startJob } from "../../files";
 
 type T = ReturnType<typeof useT>;
 const ROBUST = "*";
@@ -68,36 +69,74 @@ function verdict(t: T, r: AcrossAnswer, c: AcrossChosen): string {
   return bits.join("; ");
 }
 
+/** TR9: the combinations of the working assumptions' values the tab offers - each one's kept values (the Columns
+ *  step's *Keep only these*), every combination or the i-th of each together; null when a column's values are not
+ *  listed (too many) or there would be too many to tick one by one. */
+function combosOf(s: Study, cols: string[], pairing: "all" | "index"): (string | number)[][] | null {
+  const per = cols.map((name) => {
+    const c = s.columns.find((x) => x.name === name);
+    const kept = s.question.holdValues[name];
+    return c?.values ? (kept?.length ? c.values.filter((v) => kept.some((k) => String(k) === String(v))) : c.values) : null;
+  });
+  if (per.some((v) => !v)) return null;
+  const vs = per as (string | number)[][];
+  if (pairing === "index") return vs.every((v) => v.length === vs[0].length) ? vs[0].map((_, i) => vs.map((v) => v[i])) : null;
+  if (vs.reduce((n, v) => n * v.length, 1) > MAX_LISTED) return null;
+  return vs.reduce<(string | number)[][]>((acc, v) => acc.flatMap((a) => v.map((x) => [...a, x])), [[]]);
+}
+const MAX_LISTED = 400;
+const MAX_COMBOS = 64;                               // svcore/sweep/transfer.py MAX_COMBOS
+/** a combination's name, as the server writes it (transfer.label: a whole number without ".0") */
+const comboLabel = (c: (string | number)[]) => c.map((v) => String(v)).join(" / ");
+
 export default function AcrossView({ study }: { study: Study }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const st = useSweeps.getState();
   const cols = acrossColumns(study);
-  const spec = study.question.across;
-  const column = spec?.column && cols.some((c) => c.name === spec.column) ? spec.column : "";
-  const values = cols.find((c) => c.name === column)?.values ?? [];
+  const assumed = assumptionsOf(study);
+  const stored = study.question.across;
+  const spec = acrossOf(study);
+  // one column chosen here when the study has no working assumptions (TR1); else the assumptions (TR9)
+  const column = assumed.length ? assumed[0] : spec?.column && cols.some((c) => c.name === spec.column) ? spec.column : "";
+  const multi = assumed.length > 1;
+  const pairing = multi ? spec?.pairing ?? "all" : "all";
+  const listed = multi ? combosOf(study, assumed, pairing) : null;
+  const dropped = new Set((spec?.drop ?? []).map(comboLabel));
+  const values: (string | number)[] = multi ? (listed ?? []).map(comboLabel).filter((l) => !dropped.has(l))
+    : cols.find((c) => c.name === column)?.values ?? [];
   const goal = study.question.goal?.column;
-  const set = (p: Partial<AcrossSpec>) => st.setAcross({ ...(spec ?? { column }), ...p } as AcrossSpec);
+  const set = (p: Partial<AcrossSpec>) => st.setAcross({ ...(stored ?? {}), ...(assumed.length ? { column, columns: assumed } : { column }), ...(spec ?? {}), ...p } as AcrossSpec);
   const question = acrossQuestion(study);
+  const anchorsSent = spec?.anchors?.length ? spec.anchors.filter((a) => !multi || values.some((v) => String(v) === String(a))) : undefined;
   // what the answer depends on (not the report's parts: those change only what the report shows)
-  const ask: AcrossSpec | null = column ? { column, anchors: spec?.anchors, top: spec?.top ?? 1, robust: spec?.robust !== false } : null;
+  const ask: AcrossSpec | null = column ? { column, ...(assumed.length ? { columns: assumed } : {}), anchors: anchorsSent?.length ? anchorsSent : undefined,
+    top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}) } : null;
   const key = JSON.stringify([study.tableId, question, ask]);
-  const [res, setRes] = useState<{ key: string; r?: AcrossAnswer; error?: string } | null>(null);
+  const [res, setRes] = useState<{ key: string; r?: AcrossAnswer; error?: string; stopped?: boolean } | null>(null);
+  const [progress, setProgress] = useState<{ key: string; p: number } | null>(null);
+  const [stop, setStop] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (!ask || !goal) return;
     let live = true;
-    sweepApi.across(study.tableId, question, ask).then((r) => live && setRes({ key, r }))
-      .catch((e) => live && setRes({ key, error: e instanceof Error ? e.message : String(e) }));
-    return () => { live = false; };
+    // TR9: a background job (a big table and many combinations take a while): the page keeps working, the bar shows
+    // how far it is, a change of the question stops the old one
+    const job = startJob<AcrossAnswer>("sweepAcross", { id: study.tableId, question, across: ask }, (p) => live && setProgress({ key, p }));
+    setStop(() => () => { job.cancel(); if (live) setRes({ key, stopped: true }); live = false; });
+    job.result.then((r) => { if (live && r) setRes({ key, r }); })
+      .catch((e) => live && setRes({ key, error: e instanceof Error ? e.message : String(e) }))
+      .finally(() => live && setStop(null));
+    return () => { live = false; job.cancel(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, goal]);
   const r = res?.key === key ? res.r : undefined;
   const error = res?.key === key ? res.error : undefined;
+  const stopped = res?.key === key && res.stopped;
   const lines = useMemo(() => (r ? drawn(r, t) : []), [r, t]);
   const save = async () => {
     if (!ask) return;
     const p = await pickPath({ mode: "save", title: t("swAcSave"), exts: [".html", ".pdf", ".docx", ".md", ".csv"],
-      defaultName: `${study.name.replace(/\.[^.]+$/, "")}_across_${column}.html` });
+      defaultName: `${study.name.replace(/\.[^.]+$/, "")}_across_${(assumed.length ? assumed.join("_") : column).replace(/[^\w.-]+/g, "_")}.html` });
     if (!p) return;
     const ext = (p.match(/\.(html|pdf|docx|md|csv)$/i)?.[1] ?? "html").toLowerCase();
     say(sweepApi.acrossReport(study.tableId, question, { ...ask, include: spec?.include, colour: spec?.colour, texts: spec?.texts }, { format: ext, path: p, lang })
@@ -105,17 +144,25 @@ export default function AcrossView({ study }: { study: Study }) {
   };
   const colourCols = [...(goal ? [goal] : []), ...study.columns.filter((c) => (c.role === "output" || c.role === "hold" || c.name === column) && c.name !== goal
     && !study.question.removed.includes(c.name)).map((c) => c.name)];
-  const anchors = spec?.anchors?.length ? spec.anchors.map(String) : values.map(String);
+  const anchors = anchorsSent?.length ? anchorsSent.map(String) : values.map(String);
+  const have = r?.combos ? new Set(r.combos.map(comboLabel)) : null;
+  const pct0 = progress?.key === key ? Math.round(progress.p * 100) : 0;
   return (
-    <div className="sw-across-view" data-testid="across">
+    <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
       <p className="sw-step-intro">{t("swAcIntro")}</p>
       <div className="sw-row sw-across-bar">
-        <label className="sw-row">{t("swAcColumn")}
-          <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(spec ?? {}), column: e.target.value, anchors: undefined } : null)}>
-            <option value="">{t("swAcNone")}</option>
-            {cols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-          </select>
-        </label>
+        {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
+          {assumed.map((c) => <b key={c}>{c}</b>)}</span>
+          : <label className="sw-row">{t("swAcColumn")}
+            <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(stored ?? {}), column: e.target.value, anchors: undefined } : null)}>
+              <option value="">{t("swAcNone")}</option>
+              {cols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </label>}
+        {multi && <label className="sw-row">{t("swAcPairing")}
+          <select aria-label={t("swAcPairing")} value={pairing} onChange={(e) => set({ pairing: e.target.value === "index" ? "index" : undefined, drop: undefined, anchors: undefined })}>
+            <option value="all">{t("swAcPairAll")}</option><option value="index">{t("swAcPairIndex")}</option>
+          </select></label>}
         {column && values.length > 0 && (
           <span className="sw-row sw-across-anchors" role="group" aria-label={t("swAcChooseFor")}>{t("swAcChooseFor")}
             {values.map((v) => {
@@ -132,10 +179,28 @@ export default function AcrossView({ study }: { study: Study }) {
           <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t("swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
         {column && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
       </div>
+      {multi && listed && (
+        <details className="sw-across-combos" open={listed.length <= 27}>
+          <summary>{t("swAcCombos", { n: values.length, m: listed.length })}</summary>
+          <p className="hint">{t("swAcCombosHint")}</p>
+          <div className="sw-row sw-across-combo-list" role="group" aria-label={t("swAcPairing")}>
+            <button className="btn outline sm" disabled={!dropped.size} onClick={() => set({ drop: undefined, anchors: undefined })}>{t("swAcAllCombos")}</button>
+            {listed.map((c) => {
+              const l = comboLabel(c), on = !dropped.has(l);
+              return <label key={l} className={`sw-row${on && have && !have.has(l) ? " sw-across-norun" : ""}`} data-combo={l}
+                title={on && have && !have.has(l) ? t("swAcNoRuns") : undefined}>
+                <input type="checkbox" checked={on} onChange={() => {
+                  const drop = on ? [...(spec?.drop ?? []), c] : (spec?.drop ?? []).filter((d) => comboLabel(d) !== l);
+                  set({ drop: drop.length ? drop : undefined, anchors: spec?.anchors?.filter((a) => String(a) !== l) });
+                }} />{l}</label>;
+            })}
+          </div>
+        </details>
+      )}
       {column && (
         <div className="sw-row sw-across-bar">
           <span className="sw-row" role="group" aria-label={t("swAcParts")}>{t("swAcParts")}
-            {ACROSS_PARTS.map((k) => (
+            {ACROSS_PARTS.filter((k) => k !== "sensitivity" || multi).map((k) => (
               <label key={k} className="sw-row"><input type="checkbox" checked={spec?.include?.[k] !== false}
                 onChange={(e) => set({ include: { ...(spec?.include ?? {}), [k]: e.target.checked } })} />{t(`swAcPart_${k}`)}</label>
             ))}
@@ -152,11 +217,38 @@ export default function AcrossView({ study }: { study: Study }) {
       )}
       {!goal ? <p className="empty-note">{t("swAcNoGoal")}</p>
         : !column ? <p className="empty-note">{t("swAcPick")}</p>
+        : multi && values.length > MAX_COMBOS ? <p className="empty-note sw-across-error">{t("swAcTooMany", { n: values.length, max: MAX_COMBOS })}</p>
         : error ? <p className="empty-note sw-across-error">{error}</p>
-        : !r ? <p className="hint">{t("swAcWorking")}</p>
+        : stopped ? <p className="hint">{t("swAcStopped")}</p>
+        : !r ? <p className="hint sw-across-working">{t("swAcProgress", { p: `${pct0} %` })}
+          <progress max={100} value={pct0} />{stop && <button className="btn outline sm" onClick={stop}>{t("swAcCancel")}</button>}</p>
         : <AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} />}
       {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
     </div>
+  );
+}
+
+/** TR9: each working assumption alone wrong, for each chosen set - a row per set, a column per assumption: in how
+ *  many of the combinations that differ only there it still holds, and the largest loss there. */
+function Sensitivity({ t, r }: { t: T; r: AcrossAnswer }) {
+  const rows = r.chosen.filter((c) => c.sensitivity?.length);
+  if (!rows.length || !r.columns || r.columns.length < 2) return null;
+  const worst = Math.max(1e-9, ...rows.flatMap((c) => c.sensitivity!.map((x) => x.worstLossPct ?? 0)));
+  return (
+    <div className="sw-table-wrap"><table className="sw-table sw-across-matrix sw-across-sens">
+      <thead><tr><th>{t("swAcChosenForH")}</th>{r.columns.map((c) => <th key={c}>{t("swAcSensCol")} {c}</th>)}</tr></thead>
+      <tbody>{rows.map((c) => (
+        <tr key={`${c.anchor}#${c.place}`} data-anchor={String(c.anchor)}>
+          <th>{`${r.column} = ${fmt(c.anchor)}`}{r.top > 1 ? ` #${c.place}` : ""}</th>
+          {c.sensitivity!.map((x) => {
+            const held = x.ran - x.fails, share = Math.max(0, x.worstLossPct ?? 0) / worst;
+            return <td key={x.column} className={`sw-across-cell${x.fails ? " fails" : ""}`} data-column={x.column} data-fails={x.fails}
+              style={x.fails ? undefined : { background: `color-mix(in srgb, var(--info) ${Math.round(share * 45)}%, transparent)` }}>
+              {`${held} / ${x.cells}`}<small>{x.fails ? `✗ ${t("swAcSensFails")} ${x.fails}` : x.worstLossPct !== null ? pct(x.worstLossPct) : "–"}</small></td>;
+          })}
+        </tr>
+      ))}</tbody>
+    </table></div>
   );
 }
 
@@ -179,6 +271,11 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
           {!rob && r.chosen.length > 0 && <li className="sw-across-fail">{t("swAcNoRobust", { c: r.column })}</li>}
         </ul>
       </section>
+      {r.columns && r.columns.length > 1 && <section className="sw-across-sec" data-part="sensitivity">
+        <h3>{t("swAcSensitivity")}</h3>
+        <p className="hint">{t("swAcSensitivityHint")}</p>
+        <Sensitivity t={t} r={r} />
+      </section>}
       {lines.some((l) => l.c.at.some((a) => a.runs?.goal.length)) && <section className="sw-across-sec">
         <h3>{t("swAcViolins", { goal })}</h3>
         <p className="hint">{t("swAcViolinsHint", { c: r.column, goal })}</p>

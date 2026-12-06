@@ -8,6 +8,8 @@ export const en = {
   exampleSweepTable: "a sweep: which settings hold",
   exampleSweepTableDesc: "One results table of a controller sweep - the settings that hold in every wind and payload, and why the rest fail",
   exampleSweepAcross: "a sweep: one tuning at every payload",
+  exampleSweepAssumptions: "a sweep: three working assumptions",
+  exampleSweepAssumptionsDesc: "A tuning chosen for the planned payload, wind and air temperature, run at every other combination - which assumption costs most when it is wrong",
   exampleSweepAcrossDesc: "The tuning chosen for one payload, run at the others - where it still holds, which limit stops it, and the one tuning that fits every payload",
   exampleGroupRecordings: "one recording or a few: plot, map, compare, find what went wrong, report",
   exampleGroupSweeps: "the results of many runs: which settings hold, and what to run next",

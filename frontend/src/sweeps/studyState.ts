@@ -283,6 +283,8 @@ export interface SweepsState {
   redo: () => void;
   // columns
   setRole: (column: string, role: Role) => void;
+  /** TR9: a column a working assumption (role "hold" too) or no longer one */
+  setAssume: (column: string, on: boolean) => void;
   setScale: (column: string, scale: Scale) => void;
   resetRoles: () => void;
   // the question
@@ -369,6 +371,28 @@ export function wireQuestion(s: Study): WireQuestion {
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}) };
+}
+
+/** TR9: the working assumptions in force - those of the question that are still scenarios (role "hold", not taken
+ *  out), in the table's order. */
+export function assumptionsOf(s: Study): string[] {
+  const want = new Set(s.question.assume ?? []), removed = new Set(s.question.removed);
+  return s.columns.filter((c) => want.has(c.name) && c.role === "hold" && !removed.has(c.name)).map((c) => c.name);
+}
+
+/** TR9: what *Across* studies, as the server takes it - the working assumptions (two or more: their combinations; one:
+ *  that column), else the one column chosen in the tab (a study saved before TR9); null: nothing set up. */
+export function acrossOf(s: Study): AcrossSpec | null {
+  const spec = s.question.across, cols = assumptionsOf(s);
+  if (cols.length) {
+    const own = spec && spec.columns?.join("\u0000") === cols.join("\u0000");
+    // the anchors and the left-out combinations name the assumptions' values: kept only while they are the same
+    return { ...(spec ?? {}), column: cols[0], columns: cols, ...(own || cols.length === 1 && spec?.column === cols[0] ? {} : { anchors: undefined, drop: undefined }) };
+  }
+  if (!spec?.column) return null;
+  const one: AcrossSpec = { ...spec };
+  delete one.columns; delete one.pairing; delete one.drop;
+  return one;
 }
 
 /** A template fits a table that has every column it gives a role to (other columns may be there too). */

@@ -74,7 +74,7 @@ def test_every_area_has_its_demo(pg):
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
     pg.locator(".topbar .menubar-btn", has_text="Help").click()          # every example is there, the six too
     pg.locator(".menu.ctx button", has_text="Examples").click()
-    assert pg.locator(".menu.ctx.sub button:not([disabled])").count() == 26   # RT1: + three report templates; AU4: + what the app finds by itself; CH5: + one link recorded twice; TB6: + the engine map; TR1: + one tuning at every payload
+    assert pg.locator(".menu.ctx.sub button:not([disabled])").count() == 27   # TR9: + three working assumptions; RT1: + three report templates; AU4: + what the app finds by itself; CH5: + one link recorded twice; TB6: + the engine map; TR1: + one tuning at every payload
     heads = [x.strip() for x in pg.locator(".menu.ctx.sub button[disabled]").all_inner_texts()]
     assert heads[0] == "Verify against requirements" and heads[-1].startswith("Flight logs"), heads
     pg.keyboard.press("Escape")

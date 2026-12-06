@@ -605,6 +605,16 @@
 .sw-across-bar label { gap: 4px; }
 .sw-across-bar input[type="number"] { width: 4em; }
 .sw-across-anchors { gap: 8px; }
+/* TR9: the working assumptions, their combinations (one left out: unticked; no runs: greyed), the job's bar */
+.sw-across-assume { gap: 6px; }
+.sw-across-assume b { padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 10px; font-weight: 600; }
+.sw-across-combos { margin: 4px 0 8px; }
+.sw-across-combos summary { cursor: pointer; color: var(--ink-strong); }
+.sw-across-combo-list { flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.sw-across-combo-list label { gap: 4px; font-variant-numeric: tabular-nums; }
+.sw-across-norun { color: var(--muted); text-decoration: line-through; }
+.sw-across-working { display: flex; gap: 10px; align-items: center; }
+.sw-across-working progress { width: 220px; }
 .sw-grow { flex: 1; }
 .sw-across-sec h3 { margin: 6px 0 4px; font-size: 1rem; }
 .sw-across-summary { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }

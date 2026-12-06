@@ -109,6 +109,8 @@ EXAMPLE_SETS = [
     {"id": "sweepTable", "open": "sweep", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
     # TR1: a tuning chosen for one payload, run at the others - opens on Results ▸ Across a column
     {"id": "sweepAcross", "open": "sweep", "files": ["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"]},
+    # TR9: three working assumptions (payload, wind, air temperature) - their combinations on Results ▸ Across
+    {"id": "sweepAssumptions", "open": "sweep", "files": ["sweeps/mission_assumptions.csv", "sweeps/mission_assumptions.svsweep"]},
     # --- lane W0 --- the 2026-11-13 round's two sets: "open": "study" = the card opens the study file
     # (the last file) in the Sweeps panel, not the tables as recordings.
     {"id": "commonGains", "open": "study",                                            # W14: one gain set, 3 drones

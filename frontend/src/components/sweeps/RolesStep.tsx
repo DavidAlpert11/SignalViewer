@@ -10,7 +10,7 @@ import { pickPath } from "../../store";
 import { useT, type TFn, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type Role } from "../../sweeps/api";
-import { useSweeps, type Study, type StudyColumn } from "../../sweeps/state";
+import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sweeps/state";
 import { templateSummary } from "../../sweeps/templates";
 import { newHoldColumns } from "../../sweeps/view";
 import { Stat } from "./Shape";
@@ -25,10 +25,12 @@ import type { Derived } from "../../sweeps/model";
 const tellsNothing = (c: { constant: boolean; empty: boolean }) => c.constant || c.empty;
 
 /** The table's role columns; Identifiers is a run id or a recording (chosen beside it). */
-type Choice = "param" | "output" | "hold" | "ident" | "ignore";
+type Choice = "param" | "output" | "hold" | "assume" | "ident" | "ignore";
 const ROLE_ORDER: { r: Choice; key: TKey; tip: TKey }[] = [
   { r: "param", key: "swRoleParam", tip: "swRoleParamTip" }, { r: "output", key: "swRoleOutput", tip: "swRoleOutputTip" },
-  { r: "hold", key: "swRoleHold", tip: "swRoleHoldTip" }, { r: "ident", key: "swRoleIdent", tip: "swRoleIdentTip" },
+  { r: "hold", key: "swRoleHold", tip: "swRoleHoldTip" },
+  // TR9: a scenario the sets are chosen for that may turn out otherwise - Results -> Across studies its combinations
+  { r: "assume", key: "swRoleAssume", tip: "swRoleAssumeTip" }, { r: "ident", key: "swRoleIdent", tip: "swRoleIdentTip" },
   { r: "ignore", key: "swRoleIgnore", tip: "swRoleIgnoreTip" },
 ];
 const choiceOf = (r: Role): Choice => (r === "id" || r === "recording" ? "ident" : r);
@@ -210,8 +212,11 @@ export function RolesCenter({ study }: { study: Study }) {
   const [tplOpen, setTplOpen] = useState(false);
   // a column taken out in the old "clean" step shows as not used; any other role brings it back
   const roleOf = (c: StudyColumn): Role => (removed.has(c.name) ? "ignore" : c.role);
+  const assumed = new Set(assumptionsOf(study));
   const choose = (c: StudyColumn, r: Choice) => {
     if (removed.has(c.name)) st.setRemoved([...removed].filter((x) => x !== c.name));
+    if (r === "assume") { st.setAssume(c.name, true); return; }
+    if (assumed.has(c.name)) st.setAssume(c.name, false);
     const role: Role = r === "ident" ? (c.guessRole === "recording" || c.paths ? "recording" : "id") : r;
     st.setRole(c.name, role);
   };
@@ -245,10 +250,10 @@ export function RolesCenter({ study }: { study: Study }) {
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       <div className="sw-table-wrap">
         <table className="sw-table sw-roles sw-sticky-first">
-          <thead><tr><th>{t("swColumn")}</th>{ROLE_ORDER.map(({ r, key, tip }) => <th key={r} className={`sw-th-${r === "ident" ? "id" : r}`} title={t(tip)}>{t(key)}</th>)}
+          <thead><tr><th>{t("swColumn")}</th>{ROLE_ORDER.map(({ r, key, tip }) => <th key={r} className={`sw-th-${r === "ident" ? "id" : r === "assume" ? "hold" : r}`} title={t(tip)}>{t(key)}</th>)}
             <th>{t("swKind")}</th><th>{t("swValuesShort")}</th></tr></thead>
           <tbody>{cols.map((c) => {
-            const role = roleOf(c), ch = choiceOf(role);
+            const role = roleOf(c), ch = assumed.has(c.name) ? "assume" : choiceOf(role);
             return (
               <tr key={c.name} className={`${role === "ignore" ? "sw-unused" : ""}${check.has(c.name) ? " sw-to-check" : ""}`}>
                 <td className="sw-col-name" title={c.name}><span className="sw-ellipsis">{c.name}</span>{c.role !== c.guessRole && <span className="sw-changed"> · {t("swYourChoice")}</span>}</td>

@@ -17,12 +17,19 @@ export interface AcrossChosen {
   /** the value it was chosen for, or "*" - the robust choice */
   anchor: string | number; place: number; params: Record<string, string | number | null>; at: AcrossCell[];
   holdsIn: number; ranIn: number; worstGoal: number | null; maxLoss: number | null;
+  /** TR9: each working assumption alone wrong - the combinations that differ from the anchor's in that column only
+   *  (null: one column, or the robust choice) */
+  sensitivity?: AcrossSens[] | null;
 }
+export interface AcrossSens { column: string; cells: number; ran: number; fails: number; worstLoss: number | null; worstLossPct: number | null }
 export interface AcrossAnswer {
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
   perValue: { value: string | number; sets: number; holding: number; best: number | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
   chosen: AcrossChosen[]; top: number;
+  /** TR9: the working assumptions studied and each value's combination (their values in that order; a value is the
+   *  combination's label "a / b / c") */
+  columns?: string[]; combos?: (string | number)[][]; pairing?: "all" | "index";
 }
 
 export type Role = "param" | "hold" | "output" | "id" | "recording" | "ignore";
@@ -113,7 +120,15 @@ export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "r
 export interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }
 
 export const sweepApi = {
-  open: (path: string) => call<SweepOpened>("/api/sweep/open", { path }),
+  /** a table opened as a background job (owner, 2026-12-06: a big file must not stall the app): the jobs bar with
+   *  Cancel when it takes a while; cancelled - an error that says so */
+  open: async (path: string): Promise<SweepOpened> => {
+    const [{ api }, { followJob }, { useApp }, { translate }] = await Promise.all([import("../api"), import("../files"), import("../store"), import("../i18n")]);
+    const label = path.split(/[\\/]/).pop() || path;
+    const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400);
+    if (!r) throw new Error(translate(useApp.getState().lang, "swOpenStopped", { name: label }));
+    return r;
+  },
   summary: (id: string, roles: Record<string, Role>, holdValues?: Record<string, (string | number)[]>,
     edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[] }) =>
     call<SweepSummary>("/api/sweep/summary", { id, roles, ...(holdValues ? { holdValues } : {}), ...(edits ?? {}) }),

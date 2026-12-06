@@ -1,0 +1,198 @@
+{
+ "kind": "signalviewer-sweep",
+ "version": 1,
+ "path": "mission_assumptions.csv",
+ "columns": [
+  {
+   "name": "payload_kg",
+   "role": "hold",
+   "scale": "ordinal"
+  },
+  {
+   "name": "wind_mps",
+   "role": "hold",
+   "scale": "ordinal"
+  },
+  {
+   "name": "air_temp_c",
+   "role": "hold",
+   "scale": "ordinal"
+  },
+  {
+   "name": "kp",
+   "role": "param",
+   "scale": "linear"
+  },
+  {
+   "name": "kd",
+   "role": "param",
+   "scale": "linear"
+  },
+  {
+   "name": "filter_hz",
+   "role": "param",
+   "scale": "ordinal"
+  },
+  {
+   "name": "gusts",
+   "role": "hold",
+   "scale": "category"
+  },
+  {
+   "name": "run_id",
+   "role": "id",
+   "scale": "linear"
+  },
+  {
+   "name": "tracking_error_deg",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "overshoot_pct",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "motor_temp_c",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "energy_wh",
+   "role": "output",
+   "scale": "linear"
+  }
+ ],
+ "question": {
+  "holdValues": {},
+  "goal": {
+   "column": "energy_wh",
+   "direction": "min"
+  },
+  "conditions": [
+   {
+    "column": "tracking_error_deg",
+    "op": "<=",
+    "value": 4,
+    "mode": "all"
+   },
+   {
+    "column": "overshoot_pct",
+    "op": "<=",
+    "value": 12,
+    "mode": "all"
+   },
+   {
+    "column": "motor_temp_c",
+    "op": "<=",
+    "value": 85,
+    "mode": "all"
+   }
+  ],
+  "derived": [],
+  "outputAgg": "mean",
+  "objectives": [],
+  "exclude": [],
+  "active": 0,
+  "combine": "and",
+  "removed": [],
+  "goals": [
+   {
+    "name": "1",
+    "conditions": [
+     {
+      "column": "tracking_error_deg",
+      "op": "<=",
+      "value": 4,
+      "mode": "all"
+     },
+     {
+      "column": "overshoot_pct",
+      "op": "<=",
+      "value": 12,
+      "mode": "all"
+     },
+     {
+      "column": "motor_temp_c",
+      "op": "<=",
+      "value": 85,
+      "mode": "all"
+     }
+    ],
+    "combine": "and",
+    "optimize": [
+     {
+      "column": "energy_wh",
+      "direction": "min",
+      "weight": 1
+     }
+    ]
+   }
+  ],
+  "assume": [
+   "payload_kg",
+   "wind_mps",
+   "air_temp_c"
+  ],
+  "across": {
+   "column": "payload_kg",
+   "columns": [
+    "payload_kg",
+    "wind_mps",
+    "air_temp_c"
+   ],
+   "pairing": "all",
+   "drop": [
+    [
+     3,
+     12,
+     40
+    ]
+   ],
+   "anchors": [
+    "2 / 6 / 20",
+    "3 / 12 / 20"
+   ],
+   "top": 1,
+   "robust": true
+  }
+ },
+ "view": {
+  "mode": "sets",
+  "axes": [
+   "kp",
+   "kd",
+   "filter_hz",
+   "tracking_error_deg",
+   "overshoot_pct",
+   "motor_temp_c",
+   "energy_wh",
+   "#goal",
+   "#rank"
+  ],
+  "colorBy": "#holds",
+  "filters": {},
+  "reversed": {},
+  "scales": {},
+  "hideConstant": true,
+  "hideFlat": false,
+  "rerun": [],
+  "onlyMissing": false,
+  "center": "across",
+  "mapX": null,
+  "mapY": null,
+  "scatterX": null,
+  "scatterY": null,
+  "left": "question",
+  "step": "results",
+  "follow": false,
+  "scope": {
+   "key": "",
+   "steps": []
+  }
+ },
+ "merged": [],
+ "log": [],
+ "iterations": []
+}

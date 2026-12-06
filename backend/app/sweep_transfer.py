@@ -826,7 +826,8 @@ def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, fi
         head = [T["anchor"], *[T["sensAlone"].format(c=x["column"]) for x in rows[0]["sensitivity"]]]
         body = [[_anchor_name(T, r, c["anchor"]) + (f" #{c['place']}" if r["top"] > 1 else ""),
                  *[_sens_cell(x, T) for x in c["sensitivity"]]] for c in rows]
-        return "\n\n".join(([_pic(T["sensitivity"], fig_sensitivity(r, T))] if figures else []) + [_table(head, body)])
+        png = fig_sensitivity(r, T) if figures else None
+        return "\n\n".join(([_pic(T["sensitivity"], png)] if png else []) + [_table(head, body)])
     if key in ("violins", "constraints", "parallel", "goal", "margins"):
         if not figures:
             return ""

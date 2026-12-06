@@ -14,7 +14,7 @@ import { say } from "./notify";
 import { hasFilter } from "./filters";
 import { filterParts, setKeep } from "./tabs";
 import { filterText, fmtValue } from "./scales";
-import { sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
+import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
 import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
@@ -151,7 +151,7 @@ export function tablePart(study: Study, lang: Lang): Record<string, unknown> | n
     scatters: figs.scatters, style: study.view.style ?? null, colorBy: study.view.colorBy && setCols.has(study.view.colorBy) ? study.view.colorBy : null,
     iterations: study.iterations.length > 1 ? study.iterations : null, mapX: map.x ?? null, mapY: map.y ?? null, maps: figs.maps,
     // TR1: Across a column, as set in its tab (the report's own words for it are the server's, in the report's language)
-    across: study.question.across?.column ? study.question.across : null,
+    across: acrossOf(study),
   };
 }
 
@@ -243,8 +243,8 @@ export async function putAcrossInReport(): Promise<void> {
   const app = useApp.getState();
   const lang = metaOf(app.ws, app.lang).lang as Lang;
   const s = active();
-  const spec = s?.question.across;
-  if (!s || !spec?.column) return;
+  const spec = s ? acrossOf(s) : null;
+  if (!s || !spec) return;
   if (!/\[\[\s*sweep\s+across\b/i.test(docText(app.ws, app.lang))) {
     const q = wireQuestion({ ...s, view: { ...s.view, splitValue: null } });
     const r = await sweepApi.acrossSkeleton(s.tableId, q, spec, lang);

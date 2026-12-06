@@ -1743,6 +1743,36 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   line's one step keeps it (demoGuide `noFiles`). Help -> Examples group *Report templates*. Tests: Vitest
   reportReady.test.ts; backend test_examples_listed; e2e test_report_templates (3), test_welcome_cards (26 examples).
 - [x] Release 1.45.0 (TR7 + TR8 + RT1) prepared 2026-12-06 - the owner tags v1.45.0.
+- [x] TR9 (owner, 2026-12-06: "a template like Across with more than one working-assumption variable"; answers: "1. a
+  new role in the Columns step 2. compute everything 3. from all combinations, with a place to filter some or relate
+  them (by index, permutations) - an example with 3 variables"). svcore/sweep/transfer.py: `combinations` (the
+  product of the kept values the table has, or `index`, minus `drop`), a combination = one value labelled
+  `a / b / c` (SEP), `_Value` matches every column, `sensitivity` per chosen set (each assumption alone wrong: cells,
+  ran, fails, worst loss among cells that hold), `MAX_COMBOS` 64, `progress(n, m)`, `spec_columns` (spec.columns ->
+  question.assume -> spec.column) / `transfer_spec`. app/sweep_transfer.py: part `sensitivity` (table + heat map),
+  slanted labels, at most 8 drawn anchors. Job `sweepAcross` (routes/jobs.py). CLI `--column` repeated, `--pairing`,
+  `--drop`. Frontend: Question.assume, AcrossSpec columns / pairing / drop, ACROSS_PARTS + sensitivity;
+  studyState `assumptionsOf` / `acrossOf` (anchors and drop reset when the assumptions change); state `setAssume`,
+  `setRole` keeps `assume` only while the role is hold; RolesStep choice `assume` (role hold + assume); AcrossView:
+  the assumptions as chips, Combinations (all / index), the combination list (untick = drop, no runs greyed), the
+  job with a progress bar and Stop (cancelled when the question changes), the Sensitivity table; reportPart uses
+  `acrossOf`; applyTemplate keeps `assume` by name. Example `sweepAssumptions` (make_mission_assumptions.py: payload x
+  wind x air temperature, gusts a scenario, 24 sets, 1,296 runs; the study drops 3 / 12 / 40). Tests:
+  test_sweep_transfer (6 new), Vitest assume.test.ts, e2e test_sweeps_assumptions (3), examples lists / count 27.
+- [x] LF1 (owner, 2026-12-06: "an 800 MB file took long - the app must not get stuck because of computations; think
+  of a good plan") - measured on a 400 MB CSV (3 M rows x 15): a recording opens in 1.8 s (pyarrow, its own job with
+  progress since P4; the next time from the cache in 5 ms); Sweeps took 6.5 s in ONE request (read 0.9, the Parquet
+  copy 1.4, `describe` 3.8 - a hash pass per column) with no sign of life. Done: Sweeps opens through the job
+  `sweepOpen` (routes/sweep.py `open_table(path, progress)`: phases read / columns, cancel between them;
+  sweeps/api.ts `open` -> followJob with the bar after 400 ms, `quietMs`), `describe` on a thread pool from 5 M cells
+  (pandas' unique releases the GIL: 3.4x on 4 cores, the same answer), the cache copy written in a daemon thread
+  after the table is open (`io.wait_cache` for the tests) - 2.3 s. Tests: test_sweep (job, phases, cancel, threads).
+- [ ] LF2 - the plan for what is left (in order; each measured before and after on an 800 MB file on the owner's PC):
+  (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
+  the job's answer; (b) a recording CSV read in blocks with progress per block (pyarrow's streaming reader) instead of
+  one read; (c) Sweeps' evaluate / runs / summary on millions of runs as jobs (the page keeps the last answer and a
+  bar); (d) the page's copy of a big table: only the columns on screen (lazy columns) and float32; (e) a memory
+  check before reading (the file's size against free memory - say so instead of swapping).
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 

@@ -88,6 +88,11 @@ def _engine_dyno(root: str) -> None:
     make_engine_dyno.main(os.path.join(root, "engine_dyno"))
 
 
+def _mission_assumptions(root: str) -> None:
+    from . import make_mission_assumptions
+    make_mission_assumptions.main(os.path.join(root, "sweeps"))
+
+
 def _payload_transfer(root: str) -> None:
     from . import make_payload_transfer
     make_payload_transfer.main(os.path.join(root, "sweeps"))
@@ -130,6 +135,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     (["engine_dyno/dyno_sweep.csv"], [], _engine_dyno),
     # TR1: a tuning chosen for one payload, run at the others - Sweeps' Across a column
     (["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"], [], _payload_transfer),
+    # TR9: a tuning chosen for a planned mission - three working assumptions, every combination of them
+    (["sweeps/mission_assumptions.csv", "sweeps/mission_assumptions.svsweep"], [], _mission_assumptions),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
 

@@ -2,6 +2,25 @@
 
 ## Next – unreleased
 
+- **Working assumptions - Across several columns at once** (Sweeps): a new role in the Columns step, *Working
+  assumption* - a scenario you choose the parameters for that may turn out otherwise (the payload planned, the wind
+  forecast, the air temperature). With two or more, *Results ▸ Across* studies every combination of their values: the
+  set chosen for one combination, run at all the others - where it holds, which condition limits it, how much worse it
+  is than each combination's own best, and the robust choice. New: **Each working assumption alone wrong** - for each
+  chosen set, the combinations where only one assumption differs: in how many it still holds and the largest loss, so
+  the assumption whose error costs most is the one to pin down first (in the tab, the report - a table and a heat map
+  - and `[[sweep across sensitivity]]`). *Combinations* picks every combination the table has or **by index** (the
+  1st value of each together, the 2nd...), and each combination can be unticked to leave it out (one that cannot
+  happen); combinations with no runs are greyed. The work runs in the background with a progress bar and *Stop*, so a
+  big table never holds the app. A Sweeps template carries the assumptions to the next table by name. New example
+  (Help → Examples): **a sweep: three working assumptions** - payload, wind and air temperature, 26 of 27 combinations
+  (a 3 kg delivery in 12 m/s on a 40 °C day is not flown): the payload wrong costs most, a cold day breaks the tuning
+  chosen for 20 °C. Command line: `sweep-across --column payload_kg --column wind_mps [--pairing index] [--drop 3,12]`.
+- **Big tables open without holding the app** (owner: an 800 MB file took long): Sweeps opens a table as a background
+  job - the progress bar with *Cancel* after a moment, the rest of the app usable meanwhile; the columns are described
+  on several cores and the cache copy for the next time is written after the table is open (a 400 MB CSV of 3 million
+  rows: 6.5 s → 2.3 s here).
+
 ## 1.45.0 – 2026-12-06
 
 **Highlights:** One report for everything: the recordings' plots and several Sweeps tables by name in one document;

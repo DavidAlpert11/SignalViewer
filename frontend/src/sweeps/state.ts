@@ -28,6 +28,16 @@ let runsPending = false;   // ... and still on its way (the e2e tests wait for i
 let tabSeq = 0, tabPending = false;   // the same for refreshRunsTab (FT9)
 let askPending = false;      // W11: an evaluate asked for, still in its debounce
 
+/** TR9: the question with `column` among the working assumptions or not (the field goes when none is left). */
+function withAssume(q: Question, column: string, on: boolean): Question {
+  const had = q.assume ?? [];
+  if (had.includes(column) === on) return q;
+  const assume = on ? [...had, column] : had.filter((x) => x !== column);
+  const n: Question = { ...q, assume };
+  if (!assume.length) delete n.assume;
+  return n;
+}
+
 export const useSweeps = create<SweepsState>((set, get) => {
   /** Change the active study. A change to its roles, question or what is shown is one undo step
    *  (consecutive changes of the same kind within UNDO_MERGE_MS are one) and goes into the journal
@@ -402,6 +412,8 @@ export const useSweeps = create<SweepsState>((set, get) => {
         if (splitGone) delete q.split;
         const question: Question = materialize({ ...q, derived, goals,
           removed: q.removed.filter((c) => have.has(c)), holdValues,
+          // TR9: the working assumptions go to the next table by name (those it has)
+          ...(q.assume ? { assume: q.assume.filter((c) => have.has(c)) } : {}),
           robust: q.robust && Object.fromEntries(Object.entries(q.robust).filter(([k]) => have.has(k))) });
         const newColumns = columns.filter((c) => !roles.has(c.name)).map((c) => c.name);
         res = { matched: columns.length - newColumns.length, of: columns.length, newColumns, skippedFormulas, skippedLimits, splitSkipped: splitGone ? raw.split : undefined };
@@ -461,7 +473,15 @@ export const useSweeps = create<SweepsState>((set, get) => {
 
     setRole: (column, role) => {
       patch((s) => { const n = { ...s, columns: s.columns.map((c) => (c.name === column ? { ...c, role } : c)),
-        toCheck: s.toCheck?.filter((x) => x !== column) }; remember(n); return n; });
+        toCheck: s.toCheck?.filter((x) => x !== column), question: withAssume(s.question, column, role === "hold" && !!s.question.assume?.includes(column)) };
+      remember(n); return n; });
+      refreshSummary();
+      ask();
+    },
+    setAssume: (column, on) => {
+      patch((s) => { const n = { ...s, columns: on ? s.columns.map((c) => (c.name === column ? { ...c, role: "hold" as const } : c)) : s.columns,
+        toCheck: s.toCheck?.filter((x) => x !== column), question: withAssume(s.question, column, on) };
+      remember(n); return n; });
       refreshSummary();
       ask();
     },
