@@ -1,0 +1,192 @@
+"""TR14: the decision across working assumptions - transfer()'s grid, the rules (svcore/sweep/decision.py) on the
+example study's verified numbers, the default answer equal to transfer()'s, and the page's rules (decision_core.js,
+run with node) equal to Python's on several what-ifs."""
+import json
+import math
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from svcore import sweep
+from svcore.sweep.decision import DecisionError, decide, nice_up
+from svcore.sweep.transfer import for_page, transfer, transfer_spec
+
+HERE = os.path.dirname(__file__)
+EX = os.path.join(HERE, "..", "..", "examples", "sweeps")
+CORE = os.path.join(HERE, "..", "app", "report_assets", "decision_core.js")
+NODE = shutil.which("node")
+
+
+def _study():
+    df = sweep.read_any(os.path.join(EX, "mission_assumptions.csv"))
+    q = sweep.question_of_study(json.load(open(os.path.join(EX, "mission_assumptions.svsweep"), encoding="utf-8")))
+    roles = {c["name"]: c["role"] for c in sweep.describe(df)}
+    roles.update(q.get("roles") or {})
+    q["roles"] = roles
+    return df, q
+
+
+@pytest.fixture(scope="module")
+def payload():
+    df, q = _study()
+    q.pop("assume")
+    return transfer(df, q, "payload_kg", order={"payload_kg": [2, 1, 3]})
+
+
+@pytest.fixture(scope="module")
+def three():
+    """The study's own Across: three working assumptions (payload, wind, air temperature), 26 combinations."""
+    df, q = _study()
+    sp = q.pop("across")
+    q.pop("assume")
+    return transfer(df, q, sp["columns"], order=sp["order"], drop=sp["drop"])
+
+
+def _params(r, i):
+    return dict(zip(r["grid"]["params"], r["grid"]["sets"][i]))
+
+
+def _same_as_transfer(r):
+    d = decide(r)
+    s = d.summary()
+    assert [r["grid"]["cases"][w]["value"] for w in s["cases"]] == r["values"]     # the order of the study
+    for w, pv in zip(s["cases"], r["perValue"]):
+        k = s["cases"].index(w)
+        assert s["holding"][k] == pv["holding"]
+        if pv["best"] is None:
+            assert s["best"][k] == -1
+        else:
+            assert s["bestGoal"][k] == pytest.approx(pv["best"])
+            assert _params(r, s["best"][k]) == pv["bestParams"]
+    return d
+
+
+def test_default_equals_transfer(payload, three):
+    _same_as_transfer(payload)
+    _same_as_transfer(three)
+
+
+def test_the_verified_numbers(payload):
+    d = _same_as_transfer(payload)
+    s = d.summary()
+    W = s["cases"]
+    assert s["bestGoal"] == [pytest.approx(70.88), None, pytest.approx(82.05)]
+    assert _params(payload, s["best"][0]) == {"kp": 1.4, "kd": 0.12, "filter_hz": 60}
+    assert _params(payload, s["best"][2]) == {"kp": 1.7, "kd": 0.12, "filter_hz": 20}
+    # payload 1 alone: tracking alone to 4.36 (+8.9 %) -> kp 1.1, kd 0.12, 60 Hz holds
+    a = d.alone[W[1]][0]
+    assert d.conds[a["k"]]["column"] == "tracking_error_deg" and a["nice"] == 4.36
+    assert a["stretch"] == pytest.approx(0.089, abs=5e-4)
+    assert _params(payload, a["set"]) == {"kp": 1.1, "kd": 0.12, "filter_hz": 60}
+    # one set for payload 2 and 3: tracking 4 -> 4.21 (+5.2 %), overshoot 12 -> 12.2 (+1.2 %) -> kp 1.4, kd 0.12, 20 Hz
+    r0 = d.relax[0]
+    assert _params(payload, r0["set"]) == {"kp": 1.4, "kd": 0.12, "filter_hz": 20}
+    needs = {d.conds[x["k"]]["column"]: x for x in r0["needs"]}
+    assert needs["tracking_error_deg"]["nice"] == 4.21 and needs["tracking_error_deg"]["stretch"] == pytest.approx(0.052, abs=5e-4)
+    assert needs["overshoot_pct"]["nice"] == 12.2 and needs["overshoot_pct"]["stretch"] == pytest.approx(0.0117, abs=5e-4)
+    # payload 3 is the worst energy for 24 of 24 sets
+    assert d.hardest == {"case": W[2], "count": 24, "of": 24}
+    # tuned for payload 2: tracking broken by 6.2 % at payload 3, overshoot by 44.4 % at payload 1
+    g = d.greedy
+    assert [(d.conds[b["k"]]["column"], round(100 * b["past"], 1)) for b in d.broken(g, W[2])] == [("tracking_error_deg", 6.2)]
+    assert [(d.conds[b["k"]]["column"], round(100 * b["past"], 1)) for b in d.broken(g, W[1])] == [("overshoot_pct", 44.4)]
+    # the recommendation: tune for the most likely, and the decision asked: accept, or loosen, and payload 1 unsolvable
+    assert s["recommended"] == "w:2" and s["decision"] == ["accept", "loosen", "unsolvable"]
+    assert d.critical(g)[0]["k"] == 0 and d.critical(g)[0]["brokenIn"] == [W[2]]
+
+
+def test_apply_the_loosened_limits(payload):
+    d = decide(payload, {"limits": [4.21, 12.2, 85]})
+    s = d.summary()
+    assert s["recommended"] == "safe" and _params(payload, d.safest) == {"kp": 1.4, "kd": 0.12, "filter_hz": 20}
+    W = s["cases"]
+    assert [d.cell(d.safest, w)["g"] for w in (W[0], W[2])] == [pytest.approx(70.05), pytest.approx(81.11)]
+    assert s["bestGoal"][0] == pytest.approx(70.05) and s["bestGoal"][2] == pytest.approx(81.11)   # the best for both
+    crit = d.critical(d.safest)[0]
+    assert d.conds[crit["k"]]["column"] == "tracking_error_deg" and 0 < crit["margin"] < 0.001        # < 0.1 % left
+
+
+def test_what_ifs(payload):
+    W = decide(payload).W
+    assert decide(payload, {"scope": "all"}).summary()["scope"] == W                    # an unsolvable case counts
+    assert decide(payload, {"offCases": [3]}).summary()["recommended"] == "safe"         # only payload 2 left solvable
+    off = decide(payload, {"on": [False, True, True]})                                   # tracking off
+    assert off.summary()["recommended"] == "safe"
+    assert decide(payload, {"plan": 3}).plan == W[2]
+    assert decide(payload, {"plan": "unknown"}).plan == W[0]                             # the best goal is possible at 2
+    assert nice_up(4.208, "<=") == 4.21 and nice_up(12.14, "<=") == 12.2 and nice_up(0.4567, ">=") == 0.456
+
+
+def test_grid_stats_and_for_page(payload):
+    g = payload["grid"]
+    assert g["carriesRuns"] and g["runs"] == 1296 and len(g["sets"]) == 24 and g["cells"] == 72
+    c = g["cases"][0]
+    runs = c["runs"]
+    j, i = 0, c["set"][0]
+    ys = sorted(v for v, s in zip(runs["values"]["energy_wh"], runs["set"]) if s == i)
+    k = math.ceil(0.9 * len(ys)) - 1
+    st = c["stats"]["energy_wh"]
+    assert (st["lo"][j], st["hi"][j], st["p90hi"][j], st["p90lo"][j]) == (ys[0], ys[-1], ys[k], ys[len(ys) - 1 - k])
+    assert st["mean"][j] == pytest.approx(sum(ys) / len(ys)) and st["nan"][j] == 0
+    assert "grid" not in for_page(payload) and "grid" in payload                       # the tab never gets it
+
+
+def test_refused_when_the_question_does_not_fit():
+    df, q = _study()
+    q.pop("assume")
+    r = transfer(df, {**q, "combine": "or"}, "payload_kg")
+    with pytest.raises(DecisionError, match="or"):
+        decide(r)
+    df2 = df.copy()
+    df2.loc[df2.index[:5], "overshoot_pct"] = float("nan")                     # an empty output fails its condition
+    r2 = transfer(df2, q, "payload_kg")
+    _same_as_transfer(r2)
+
+
+def test_memo_still_shared():
+    df, q = _study()
+    spec = {"columns": ["payload_kg"], "order": {"payload_kg": [2, 1, 3]}}
+    assert transfer_spec(df, q, spec) is transfer_spec(df, q, spec)
+
+
+WHATIFS = [{}, {"limits": [4.21, 12.2, 85]}, {"on": [False, True, True]}, {"plan": "unknown"}, {"scope": "all"},
+           {"tol": 1}, {"offLevels": {"kp": [1.4]}}, {"goal": {"column": "energy_wh", "direction": "min", "stat": "p90"}},
+           {"goal": {"column": "energy_wh", "direction": "min", "stat": "mean"}, "plan": "last"},
+           {"goal": {"column": "motor_temp_c", "direction": "max", "stat": "worst"}}]
+
+
+def _close(a, b):
+    if isinstance(a, float) or isinstance(b, float):
+        return a is not None and b is not None and math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(_close(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(_close(x, y) for x, y in zip(a, b))
+    return a == b
+
+
+@pytest.mark.skipif(not NODE, reason="node is not installed")
+@pytest.mark.parametrize("which", ["payload", "three"])
+def test_page_rules_equal_python(which, request, tmp_path):
+    r = request.getfixturevalue(which)
+    ws = [dict(w) for w in WHATIFS] + [{"offCases": [r["values"][0]]}]
+    for w in ws:
+        if w.get("plan") == "last":
+            w["plan"] = r["values"][-1]
+    script = tmp_path / "run.js"
+    script.write_text(
+        "const D=require(process.argv[2]);const I=JSON.parse(require('fs').readFileSync(0,'utf8'));"
+        "const g2=D.gridFromRuns(I.g,{});"
+        "console.log(JSON.stringify({s:I.w.map(s=>new D.Decision(I.g,Object.assign({order:I.o},s),I.c).summary()),"
+        "again:g2.cases.map(c=>({stats:c.stats,complete:c.complete}))}))", encoding="utf-8")
+    out = subprocess.run([NODE, str(script), os.path.abspath(CORE)], capture_output=True, text=True, check=True,
+                         input=json.dumps({"g": r["grid"], "o": r.get("order"), "c": r["columns"], "w": ws}))
+    js = json.loads(out.stdout)
+    for w, j in zip(ws, js["s"]):
+        py = json.loads(json.dumps(decide(r, w).summary()))
+        assert _close(py, j), (w, py, j)
+    for c, again in zip(r["grid"]["cases"], js["again"]):            # the page's own grid from the runs = Python's
+        assert again["complete"] == c["complete"]
+        assert _close(json.loads(json.dumps(c["stats"])), again["stats"])

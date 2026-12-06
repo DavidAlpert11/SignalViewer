@@ -394,6 +394,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         "chosen": chosen,
         "top": top,
         "every": _every(per, name, params, cols if multi else []),
+        "grid": _grid(per, q, column, params, maximize),
     }
 
 
@@ -434,7 +435,9 @@ def for_page(r: Dict, cap: int = PAGE_RUNS) -> Dict:
                               "w": {"goal": gw, "conditions": [c[1] for c in cs]}, "n": n}}
     chosen = [{**c, "at": [cell(a) for a in c["at"]]} for c in r["chosen"]]
     per = [{**pv, "bestRuns": None} for pv in r["perValue"]]
-    return {**r, "chosen": chosen, "perValue": per, "every": None}
+    out = {**r, "chosen": chosen, "perValue": per, "every": None}
+    out.pop("grid", None)                                # TR14: the decision page's, never the tab's
+    return out
 
 
 def spec_columns(q: Dict, spec: Dict) -> List[str]:
@@ -513,6 +516,116 @@ def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[s
             row["#holds"] = bool(V.holds[i])
             runs.append(row)
     return {"columns": cols, "runs": runs}
+
+
+# TR14 (owner, 2026-12-07): the decision page's numbers - one cell per parameter set and case, made from the answers
+# above (one vectorised pass per case and column), so the page can answer a what-if (a limit moved, a condition off, a
+# case or a parameter value left out) exactly without the server and without sending every run
+GRID_STATS = ("lo", "hi", "mean", "p90hi", "p90lo", "nan")
+GRID_RUNS = 100_000      # every run carried one by one (the violins' dots, a scenario value left out) up to this
+GRID_CELLS = 250_000     # set x case cells past which the page would be too heavy: refused with a clear message
+EDITABLE_OPS = ("<=", "<", ">=", ">")
+
+
+def _jv(x: Any) -> Any:
+    v = _py(x)
+    return None if isinstance(v, float) and not math.isfinite(v) else v
+
+
+def _stats(x: np.ndarray, sid: np.ndarray, n: int) -> Dict[str, List[Any]]:
+    """Per set: the least, the largest, the mean, both P90s (nearest rank over the finite values: k = ceil(0.9 m) - 1;
+    `p90hi` = s[k] for a column where high is bad, `p90lo` = s[m-1-k] where low is bad) and the non-finite count - the
+    finite values only, as evaluate.py's worst case (an empty output fails its condition: that is `nan`)."""
+    fin = np.isfinite(x)
+    order = np.lexsort((np.where(fin, x, np.inf), sid))          # by set, then by value, the empty ones last
+    xs, ss = x[order], sid[order]
+    start = np.searchsorted(ss, np.arange(n))
+    m = np.bincount(sid[fin], minlength=n)
+    total = np.bincount(sid, minlength=n)
+    has = m > 0
+    k = np.maximum(np.ceil(0.9 * m).astype(np.int64) - 1, 0)
+    pick = lambda off: np.where(has, xs[np.minimum(start + off, len(xs) - 1)] if len(xs) else np.nan, np.nan)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = np.bincount(sid[fin], weights=x[fin], minlength=n) / m
+    out = {"lo": pick(np.zeros(n, np.int64)), "hi": pick(np.maximum(m - 1, 0)), "mean": np.where(has, mean, np.nan),
+           "p90hi": pick(k), "p90lo": pick(np.maximum(m - 1 - k, 0))}
+    res: Dict[str, List[Any]] = {a: [_f(v) for v in b.tolist()] for a, b in out.items()}
+    res["nan"] = (total - m).astype(int).tolist()
+    return res
+
+
+def _grid(per: List[_Value], q: Dict, column: Any, params: List[str], maximize: bool) -> Dict[str, Any]:
+    """The set x case grid (see GRID_*): `sets` the union of every case's sets (first seen first), per case each of its
+    sets' place in it (`set`; its own order is the tie-break of the answer's stable ranking), whether it ran every
+    scenario, each carried column's numbers (`_stats`) and each fixed condition's verdict (the backend's own: a
+    condition the page cannot edit). Carried: the goal and the editable conditions' columns, and every other output
+    when the runs are carried one by one (`runs`: each run's set, scenario and values - up to GRID_RUNS)."""
+    V0 = per[0]
+    total = sum(len(V.p.df) for V in per)
+    carry_runs = total <= GRID_RUNS
+    cmeta = []
+    asked = _question_for(q, column).get("conditions") or []           # the conditions each case's answer has
+    for c, col, lim in zip(asked, V0.cond_cols, V0.limits):
+        editable = (c.get("in") is None and c.get("op") in EDITABLE_OPS and (c.get("mode") or "all") == "all"
+                    and col not in V0.p.set_cols and col in V0.p.df.columns and lim is not None)
+        cmeta.append({"column": col, "op": None if c.get("in") is not None else c.get("op"), "limit": lim,
+                      "mode": c.get("mode") or "all", "editable": bool(editable)})
+    cols = list(dict.fromkeys([V0.goal_col, *[c["column"] for c in cmeta if c["editable"]],
+                               *(V0.p.outputs if carry_runs else [])]))
+    cols = [c for c in cols if c and (c in V0.p.df.columns or c in V0.p.set_cols)]
+    union: Dict[Tuple[str, ...], int] = {}
+    sets: List[List[Any]] = []
+    cases = []
+    cells = 0
+    for V in per:
+        idx = []
+        for i, k in enumerate(V.keys):
+            if k not in union:
+                union[k] = len(sets)
+                sets.append([_jv(V.a["data"][c][i]) for c in params])
+            idx.append(union[k])
+        cells += len(idx)
+        n = V.p.n_sets
+        stats: Dict[str, Any] = {}
+        for c in cols:
+            if c in V.p.set_cols:
+                v = np.asarray(V.p.set_cols[c], float)
+                cnt = np.bincount(V.p.set_id, minlength=n)
+                fv = [_f(x) for x in v.tolist()]
+                stats[c] = {**{a: fv for a in GRID_STATS if a != "nan"},
+                            "nan": [0 if f is not None else int(m) for f, m in zip(fv, cnt.tolist())]}
+            else:
+                stats[c] = _stats(V._num(c), V.p.set_id, n)
+        case: Dict[str, Any] = {
+            "value": V.value, "combo": [_jv(x) for x in V.combo], "scenarios": int(V.p.n_combos),
+            "set": idx, "complete": [int(x) for x in V.complete.tolist()],
+            "stats": stats,
+            "fixed": [[int(x) for x in np.asarray(V.conds[j]["ok"], bool).tolist()]
+                      for j, m in enumerate(cmeta) if not m["editable"]]}
+        if carry_runs:
+            if V.p.holds:                                    # each run's scenario: an index into its distinct values
+                hd = V.p.df[V.p.holds]
+                codes = hd.groupby(V.p.holds, sort=False, dropna=False).ngroup().to_numpy()
+                first = np.unique(codes, return_index=True)[1]
+                names = [[_jv(x) for x in hd.iloc[int(r_)].tolist()] for r_ in first]
+            else:
+                codes, names = np.zeros(len(V.p.df), np.int64), [[]]
+            case["runs"] = {"set": [idx[i] for i in V.p.set_id.tolist()], "scen": codes.astype(int).tolist(),
+                            "scenarios": names,
+                            "values": {c: [_f(x) for x in (np.asarray(V.p.set_cols[c], float)[V.p.set_id] if c in V.p.set_cols
+                                                          else V._num(c)).tolist()] for c in cols}}
+        cases.append(case)
+    unsupported = []
+    if (q.get("combine") or "and") == "or" and len(cmeta) > 1:
+        unsupported.append("combine")
+    if len(q.get("objectives") or []) >= 2 or q.get("rankBy") == "pareto":
+        unsupported.append("objectives")
+    if any(c in V0.p.params for c in (q.get("robust") or {})):
+        unsupported.append("robust")
+    return {"params": params, "sets": sets, "columns": cols, "conditions": cmeta, "cases": cases,
+            "goal": {"column": V0.goal_col, "direction": "max" if maximize else "min"},
+            "scenarioColumns": list(V0.p.holds), "outputs": list(V0.p.outputs), "runs": total,
+            "carriesRuns": carry_runs, "cells": cells, "unsupported": unsupported}
 
 
 def _robust(per: List[_Value], maximize: bool) -> List[Tuple[Tuple[str, ...], _Value, int]]:
