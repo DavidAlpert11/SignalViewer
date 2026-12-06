@@ -459,7 +459,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   `sweepAcross` (bar + Stop), the example *a sweep: three working assumptions*. LF1 (the owner's 800 MB file): measured
   on a 400 MB CSV - a recording opens in 1.8 s; Sweeps took 6.5 s in one request -> a job `sweepOpen` (bar after 400 ms,
   Cancel), `describe` on threads, the cache copy after the open: 2.3 s; LF2 is the plan for the rest (ROADMAP).
-  Checks: quick_check green (1,685 backend, 356 Vitest), npm run build, mkdocs --strict; e2e - see the next line.
+  TR10 (the owner, the same day): the goal at every value - the tab's chart and the report part `level`.
+  Checks: quick_check green, npm run build, mkdocs --strict; the whole e2e one file per process - 113 files, 613
+  passed, 3 failed: test_report_doc's LaTeX test (no TeX here, known), test_decoding_templates (1 / 1 alone: a test
+  run beside the suite lost its temp folder to the suite's clean-up) and test_what_changed (13 / 13 alone).
 - 2026-12-06 · Release 1.45.0 prepared (TR7 + TR8 + RT1; clean-up of the old Sweeps report: dead CSS, two unused strings,
   stale wording; pictures 23 25 26 30 41 without the Results' Report tab). Checks: quick_check green, npm run build,
   mkdocs build --strict green; the whole e2e one file per process - 112 files, 610 passed, 3 failed: test_report_doc's
