@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| Release 1.47.0 - TR14 + TR11 + TR12 + TR13 (the decision page, the likelihood order, live Across charts, readable Sweeps charts) | **DONE 2026-12-07 - pushed to main and tagged v1.47.0 (the owner asked)** (Log): version in every file, CITATION, CHANGELOG 1.47.0 with highlights, README (en + he), features / limitations / command-line / GUIDE (en + he), validation page, picture 60 | publish the GitHub Release when the build workflow is done |
 | TR14 - the decision page for working assumptions: from the question to a choice a manager can make, Tune for…, all options, Present, for engineers (owner, 2026-12-07; design from a separate session, reviewed here) | DONE 2026-12-07 (spec below, Log) - in 1.47.0 | open `examples/sweeps/mission_assumptions_decision.html`; *Present*; Sweeps ▸ Across ▸ *Decision page…* |
 | Release 1.46.0 - TR9 + TR10 + LF1 (working assumptions, big tables open in the background) | **READY 2026-12-06 - the owner tags v1.46.0** (Log): version in every file, CITATION, CHANGELOG 1.46.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), command-line, limitations, validation | tag v1.46.0 (v1.45.0 first if not tagged yet) |
 | TR11 - working assumptions from the most likely to the least (each assumption's values ordered; combinations, charts and tables follow) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open the example *three working assumptions* (it has an order) |
@@ -520,6 +521,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · Release 1.47.0: quick_check green (tsc, lint, Vitest 360, pytest 1704, mypy), mkdocs --strict green,
+  the whole e2e one file per process - 114 files, 618 passed, none failed. docs/dev/tr14-prototype removed.
 - 2026-12-07 · TR14: the decision page, built as decided above. `transfer()` keeps a set x case `grid` (for_page drops
   it); `svcore/sweep/decision.py` (the rules; refuses "or" / objectives / robust tolerance); `decision_core.js` the
   same rules (node parity on 22 what-ifs, both the 1-column and the 3-assumption study); `decision_view.js` +
