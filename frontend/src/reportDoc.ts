@@ -32,11 +32,46 @@ export type PartName = typeof PARTS[number];
 
 /** COH-5: what the Sweeps area puts in `[[sweep]]` - registered by the area when it loads (sweeps/reportPart.ts), so
  *  the report does not pull the area into the main bundle. `data` is what only the page knows, in the report's
- *  language (the server makes the numbers and figures: app/reportparts_sweep.py); `made` is told a saved report. */
-export interface SweepSource { data: (lang: Lang) => Record<string, unknown> | null; name: () => string; made: (path: string) => void }
+ *  language (the server makes the numbers and figures: app/reportparts_sweep.py); `made` is told a saved report.
+ *  TR8: `[[sweep NAME]]` is the open table (or study file) of that name - `data(lang, name)`, `has`, `names` (the
+ *  editor's suggestions); `ready` opens the last studies when nothing is open and waits for their answers. */
+export interface SweepSource {
+  data: (lang: Lang, name?: string) => Record<string, unknown> | null; name: () => string; made: (path: string) => void;
+  has: (name: string) => boolean; names: () => string[]; ready: () => Promise<void>;
+}
 let sweepSource: SweepSource | null = null;
 export const registerSweepSource = (s: SweepSource | null) => { sweepSource = s; };
 export const sweepForReport = (): SweepSource | null => sweepSource;
+
+/** TR8: `[[sweep NAME across KEY]]` -> the table's name and what the server reads (`across KEY`); no name = the
+ *  active table, as before. Exported for the tests. */
+export function sweepRef(arg: string): { name: string; arg: string } {
+  const a = arg.trim();
+  if (!a || /^across\b/i.test(a)) return { name: "", arg: a };
+  const m = /^(.*?)\s+(across\b.*)$/i.exec(a);
+  return m ? { name: m[1].trim(), arg: m[2].trim() } : { name: a, arg: "" };
+}
+
+/** TR8: which of these names a reference means - the same letters in any case, its extension optional; of several
+ *  (two tables of one name) the one `prefer`red (the active table) if it is one of them, else the first exact one;
+ *  -1 when none (or several without the extension and none preferred). Exported for the tests. */
+export function matchSweepName(names: string[], want: string, prefer = -1): number {
+  const w = want.trim().toLowerCase(), bare = (n: string) => n.trim().toLowerCase().replace(/\.[^.\s]{1,8}$/, "");
+  if (!w) return -1;
+  const exact = names.flatMap((n, i) => (n.trim().toLowerCase() === w ? [i] : []));
+  const loose = exact.length ? exact : names.flatMap((n, i) => (bare(n) === bare(w) ? [i] : []));
+  if (loose.includes(prefer)) return prefer;
+  return exact.length ? exact[0] : loose.length === 1 ? loose[0] : -1;
+}
+
+/** TR8: a report that has `[[sweep` needs the Sweeps area's part (a lazy chunk) and its studies - after a reload or a
+ *  session opened before Sweeps was visited nothing would be open there. Loaded once; the last studies opened again
+ *  as the area's own start page does (reopenLast); their answers awaited. */
+export async function sweepsForReport(text: string): Promise<void> {
+  if (!/\[\[\s*sweep\b/i.test(text)) return;
+  if (!sweepSource) { try { await import("./sweeps/reportPart"); } catch { return; } }
+  try { await sweepSource?.ready(); } catch { /* the part then says nothing is open */ }
+}
 const MARK = (n: number) => `\u27e6${n}\u27e7`;
 
 export const metaOf = (ws: Workspace, lang: Lang): ReportMeta => ({ ...REPORT_DEFAULT, lang, ...(ws.report ?? {}) });
@@ -110,6 +145,12 @@ function findPlot(tab: Tab, name: string, plotLabel: string): number {
   return i;
 }
 
+/** TR8: what `[[sweep …]]` sends - the named table's part (else the active one's), and only `across KEY` as its arg. */
+function sweepItem(rest: string, lang: Lang): { sweep: Record<string, unknown> | null; arg: string } {
+  const r = sweepRef(rest);
+  return { sweep: sweepSource?.data(lang, r.name || undefined) ?? null, arg: r.arg };
+}
+
 /** [[...]] -> what to draw. Exported for the tests. */
 export interface Special { kind: "special"; special: string; opts: string[] }
 export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Special {
@@ -120,6 +161,8 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   if ((SPECIALS as readonly string[]).includes(name.toLowerCase())) return { kind: "special", special: name.toLowerCase(), opts };
   const head = name.split(/\s+/)[0].toLowerCase();
   if ((PARTS as readonly string[]).includes(head) && !findTab(ws, name)) {
+    const sw = head === "sweep" ? sweepRef(name.slice(head.length)).name : "";
+    if (sw && !sweepSource?.has(sw)) return { kind: "error", error: t("rdSweepNotOpen", { name: sw }), src: raw };
     // the options keep their case (a reference object's or a file's name)
     const raw2 = rest.join("|").split(",").map((x) => x.trim()).filter(Boolean);
     const st = useApp.getState();
@@ -128,7 +171,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
       mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
       ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
-      ...(head === "sweep" ? { sweep: sweepSource?.data(lang) ?? null } : {}) };
+      ...(head === "sweep" ? sweepItem(name.slice(head.length).trim(), lang) : {}) };
   }
   if (head === "plot" && name.length > 5 && !findTab(ws, name)) return plotRefItem(name.slice(5).trim(), opts, raw, lang);
   const plotLabel = translate(lang, "plotTitle", { n: "{n}" });
@@ -252,6 +295,7 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang): Promi
   if (!isLatexDoc(text)) { const c0 = codeRanges(text); text = stripMdComments(text, (i) => c0.some(([a, b]) => i >= a && i < b)); }
   const code = codeRanges(text);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
+  await sweepsForReport(text);
   const specials: { k: number; name: string; opts: string[] }[] = [];
   const st = useApp.getState();
   // {{ the value }}: its opening pair is the last of a run of braces - in LaTeX \textbf{{{ max(Roll) }}} is bold

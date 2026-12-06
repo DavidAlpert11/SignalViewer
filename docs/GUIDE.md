@@ -580,7 +580,8 @@ Four steps, left to right:
    budget shared equally, in proportion or by hand; and the re-run list you collect) and **Across a column**.
    The side panel's folded **journal** decides what the report tells of the process (the final story or
    everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
-   report document as `[[sweep]]` - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
+   report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
+   report) - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
    pressing it again comes back to Sweeps. *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
 

@@ -48,6 +48,8 @@ export const en = {
   rdNoTab: "There is no tab or plot \"{name}\" - write a tab's name (or tab1, tab2…), then a dot and a plot's title (or plot1…).",
   rdBadOption: "Unknown option \"{opt}\" - write a time window (10..60), all, no table or table only.",
   rdEmptyTab: "The tab \"{name}\" has no plot with signals.",
+  // TR8: [[sweep NAME]]
+  rdSweepNotOpen: "{name} is not open in Sweeps - open it there (or write [[sweep]] for the table on screen).",
   rdCombined: "The condition \"{name}\" combines others - a report value cannot use it yet; use one of its parts.",
   rdNoVerdict: "No Compare verdict yet: make one with Report… in Compare.",
   rdNote: "Note", rdTip: "Tip", rdWarning: "Warning", rdImportant: "Important", rdFinding: "Finding",

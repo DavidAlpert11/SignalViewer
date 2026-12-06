@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR8 - one report of Recordings and several Sweeps tables: [[sweep NAME]], the report opens the last studies after a reload, putInReport pins the table's name (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | a report with [[Drive]], [[sweep A]], [[sweep B]] on his own tables |
 | TR7 - the Report in one place: the Sweeps Results' Report tab removed (the journal folded in Results' side panel); one openReport / closeReport that returns to the area it was opened from (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | Sweeps ▸ Results: the side panel's *The journal*; Report in the top row from Sweeps and back |
 | TR5 - the Report beside the areas (top row) and Across a column into it as editable text with live [[sweep across KEY]] parts; TR6 - the parameters on the parallel plots, every set in one plot to see robustness (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | Sweeps ▸ Across a column ▸ Put in the report; the example report's *Show: every set* |
 | TR4 - the HTML report's parallel plots live: colour by any column or rank, sets shown, filter by dragging an axis; the axes named over every plot (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | open examples/sweeps/payload_transfer_report_he.html and drag along an axis |
@@ -447,6 +448,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · TR8 one report of Recordings and several Sweeps tables ([[sweep NAME]], the last studies opened for the
+  report after a reload, putInReport pins the name; found and fixed: the area mounted again after a reload doubled its
+  studies). Checks: quick_check green (Vitest 350, backend 1679 passed, mypy clean), mkdocs --strict; e2e
+  test_report_mixed 2 (new), test_sweeps_flow 36, test_features 127, test_sweeps_across 5, test_sweeps_big_table 6,
+  test_sweeps_charts 7, test_sweeps_groups 2, test_sweeps_workspace 12, test_report_parts 4, test_live_report 6,
+  test_findings_report 2, test_confluence_copy 6, test_navigation 1, test_start_empty 4, test_welcome_cards 13 and
+  test_sweeps_data_columns 12 (each failed once in a loaded loop and passed on re-runs; data_columns'
+  test_new_column_completion_preview_and_edit fails 1 in 4 on e132d102 too), test_report_doc 4 + the LaTeX one (no TeX).
 - 2026-12-06 · TR7 the Report in one place (the Sweeps Results' Report tab removed, the journal folded in Results' side
   panel; openReport / closeReport return to the area the report was opened from; Ctrl+K's Report in every area).
   Checks: quick_check green (Vitest 343, backend 1679 passed); e2e test_sweeps_flow 36 passed (after fixing the tab

@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **One report of the recordings and of several Sweeps tables**: `[[sweep NAME]]` puts the answer of the table of
+  that name (any table open in Sweeps, any case, the extension optional) in the report - beside a recording's plots,
+  two tables in one document; Sweeps' *File ▾ → Report…* now writes the table's name, so choosing another table in
+  Sweeps no longer changes the report. Plain `[[sweep]]` is the active table, as before; `[[sweep NAME across KEY]]`
+  one part of Across a column. A name not open says so in its place; the editor suggests `sweep <name>` for each
+  open table. A report opened before Sweeps was visited (a reload of the window, a session opened) opens the last
+  studies by itself instead of saying *Nothing open in Sweeps*. Fixed: coming back to Sweeps from another area
+  (or the report) after a reload of the window opened every study a second time.
 - **The Report has one place**: Sweeps ▸ Results no longer has a Report tab of its own - the report is *Report* in the
   top row (Sweeps' *File ▾ → Report…* and Ctrl+K put the study in it and show it). The journal (the final story or
   everything, a line left out, where the analysis starts, the iterations) is folded in Results' side panel, under

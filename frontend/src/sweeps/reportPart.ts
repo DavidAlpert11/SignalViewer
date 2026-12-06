@@ -1,12 +1,12 @@
 /* COH-5 (owner, 2026-12-01: one way to make a report): the Sweeps area's answer goes into the one report document as
-   the part `[[sweep]]` - the report screen of Recordings makes the page, PDF and Word of it, beside the rest of the
+   the part `[[sweep]]` (TR8: `[[sweep NAME]]`, a table by its name) - the report (top row) makes the page, PDF and Word of it, beside the rest of the
    work. Before, Sweeps made reports of its own (a table's: a dialog; a study file's: an HTML page).
 
    What only the page knows is sent with the part, in the report's language - the question and the process as
    sentences, the columns' names, the table as on screen, the figures on screen; the server makes the numbers and the
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
-import { appendToDoc, docBody, docText, metaOf, registerSweepSource } from "../reportDoc";
+import { appendToDoc, docBody, docText, matchSweepName, metaOf, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -14,7 +14,8 @@ import { say } from "./notify";
 import { hasFilter } from "./filters";
 import { filterParts, setKeep } from "./tabs";
 import { filterText, fmtValue } from "./scales";
-import { useSweeps, wireQuestion, type Study } from "./state";
+import { sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
+import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
 import { journalLine, reportJournal } from "./journal";
@@ -177,12 +178,40 @@ function partName(): string {
   return s?.answer ? s.name.replace(/\.[^.]+$/, "") : "";
 }
 
+/** TR8: the study file's name, then every open table's - what [[sweep NAME]] is matched against. */
+function openNames(): { names: string[]; study: boolean } {
+  const st = useSweeps.getState(), study = studyOpen();
+  return { names: [...(study ? [st.common.study?.name || st.common.path.split(/[\\/]/).pop() || ""] : []), ...st.studies.map((s) => s.name)], study };
+}
+/** TR8: the open table or study file of this name: -1 the study file, else the table's index; null when none. */
+function byName(name: string): number | null {
+  const { names, study } = openNames();
+  const i = matchSweepName(names, name, useSweeps.getState().active + (study ? 1 : 0));
+  return i < 0 ? null : study ? i - 1 : i;
+}
+
 registerSweepSource({
   name: partName,
-  data: (lang) => {
+  data: (lang, name) => {
+    if (name) {
+      const i = byName(name);
+      if (i === null) return null;
+      const part = i < 0 ? studyPart(lang) : tablePart(useSweeps.getState().studies[i], lang);
+      return part ? (i < 0 ? { study: part } : { table: part }) : null;
+    }
     const s = active();
     const part = studyOpen() ? studyPart(lang) : s ? tablePart(s, lang) : null;
     return part ? (studyOpen() ? { study: part } : { table: part }) : null;
+  },
+  has: (name) => byName(name) !== null,
+  names: () => openNames().names.map((n) => n.replace(/\.[^.\s]{1,8}$/, "")),
+  // nothing open (a reload, a session opened before the area was visited): the last studies, then their answers
+  ready: async () => {
+    const st = useSweeps.getState();
+    if (st.studies.length || st.common.open) return;          // as on screen
+    await reopenLastStudies();                                // once per start (reopenLast); each study evaluated
+    const until = Date.now() + 20000;
+    while (Date.now() < until && !sweepsIdle()) await new Promise((r) => window.setTimeout(r, 100));
   },
   made: (path) => { if (active()) useSweeps.getState().journal("report", { path }); },
 });
@@ -194,10 +223,16 @@ export async function putInReport(): Promise<void> {
   const lang = metaOf(app.ws, app.lang).lang as Lang;
   const s = active();
   if (!studyOpen() && s) await refreshSplit(s, lang);
-  if (!/\[\[\s*sweep\b/i.test(docText(app.ws, app.lang))) {
-    const name = partName();
-    app.commit((ws) => appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}[[sweep]]`));
-  }
+  // TR8: by the table's name, so another table chosen in Sweeps later does not change it (a name the reference
+  // cannot hold, or two tables of one name: the active one, as before); a document that has it - or an older plain
+  // [[sweep]] - is only shown
+  const text = docText(app.ws, app.lang), name = partName();
+  const pinned = !!name && !/[[\]|\n]/.test(name) && !/^across\b/i.test(name)
+    && openNames().names.filter((n) => matchSweepName([n], name) === 0).length === 1;
+  const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
+  const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
+  if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text))
+    app.commit((ws) => appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}${ref}`));
   actions.openReport();
 }
 

@@ -298,7 +298,9 @@ export default function ReportScreen() {
     const ref = before.lastIndexOf("[["), refEnd = before.lastIndexOf("]]");
     if (ref >= 0 && ref > refEnd && !before.slice(ref).includes("\n")) {
       const typed = before.slice(ref + 2);
-      const all = [...SPECIALS, ...PARTS, ...ws.tabs.flatMap((tb) => [tabRef(ws, tb), ...tb.plots.map((_p, i) => plotRef(ws, tb, i))])];
+      // TR8: `sweep <name>` for each table open in Sweeps (once the area has loaded)
+      const sweeps = (sweepForReport()?.names() ?? []).filter((n) => n && !/[[\]|]/.test(n)).map((n) => `sweep ${n}`);
+      const all = [...SPECIALS, ...PARTS, ...sweeps, ...ws.tabs.flatMap((tb) => [tabRef(ws, tb), ...tb.plots.map((_p, i) => plotRef(ws, tb, i))])];
       return { start: ref + 2, close: !text.slice(caret).startsWith("]]"), list: (typed ? fuzzySort(all, (x) => x, typed) : all).slice(0, 8) };
     }
     const val = before.lastIndexOf("{{"), valEnd = before.lastIndexOf("}}");

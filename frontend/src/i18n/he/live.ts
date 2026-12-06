@@ -49,6 +49,8 @@ export const he: typeof en = {
   rdNoTab: "אין לשונית או גרף \"{name}\" - כתבו שם לשונית (או tab1, tab2…), נקודה, ואז כותרת גרף (או plot1…).",
   rdBadOption: "אפשרות לא מוכרת \"{opt}\" - כתבו חלון זמן (10..60), all, no table או table only.",
   rdEmptyTab: "בלשונית \"{name}\" אין גרף עם אותות.",
+  // TR8
+  rdSweepNotOpen: "{name} אינה פתוחה במעטפות ריצה - פתחו אותה שם (או כתבו [[sweep]] לטבלה שעל המסך).",
   rdCombined: "התנאי \"{name}\" מצרף תנאים אחרים - ערך בדוח עוד לא יכול להשתמש בו; השתמשו באחד מחלקיו.",
   rdNoVerdict: "אין עדיין פסיקת השוואה: צרו אותה ב\"דוח…\" שבהשוואה.",
   rdNote: "הערה", rdTip: "טיפ", rdWarning: "אזהרה", rdImportant: "חשוב", rdFinding: "ממצא",

@@ -1718,6 +1718,17 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   swReportIntro, swReport; CSS .sw-report-page / -preview / -tab. Tests: Vitest store/reportOpen.test.ts,
   sweeps/model.test.ts; e2e test_sweeps_flow (`_sweep_report` via File ▾ ▸ Report…, `_step("report")` = the journal
   fold, new test_the_report_has_one_place_and_returns_to_sweeps).
+- [x] TR8 (owner, 2026-12-06: the one report must combine Recordings and Sweeps reliably) - `[[sweep NAME]]` /
+  `[[sweep NAME across KEY]]` (reportDoc `sweepRef`, `matchSweepName`: any case, extension optional, of two of one
+  name the active one); `SweepSource` gained `data(lang, name)`, `has`, `names` (ReportScreen's suggestions
+  `sweep <name>`), `ready`; a name not open -> `rdSweepNotOpen` (en + he) in its place. `prepareDoc` awaits
+  `sweepsForReport` when the text has `[[sweep`: loads sweeps/reportPart (the lazy chunk) and, with nothing open,
+  `reopenLastStudies` (moved to sweeps/reopen.ts, the area's own) and waits for `sweepsIdle` (exported from
+  state.ts). putInReport writes `[[sweep NAME]]` (plain when the name cannot be held or is shared; a document with
+  it or an older plain `[[sweep]]` is only shown). Fix found by it: `reopenLast` ran when the area mounted again
+  after a reload (sessionStorage flag) and doubled the studies - now not once studies were opened this start
+  (`restored`). Tests: Vitest sweepRef.test.ts; e2e test_report_mixed (a recording's tab + two tables by name in
+  one HTML, a name not open, no doubled studies; after a reload the report opens the last studies).
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 
