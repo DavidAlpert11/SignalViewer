@@ -143,7 +143,6 @@ export const swEn = {
   rcOptimizeNone: "Nothing to rank yet: choose a measure to minimize or maximize.",
   rcGoalIntro2: "Set a limit on any column - at least, at most - as a filter on it. The count follows each change.",
   rcCompareSetsHint: "The best recordings of the group; tick recordings in the table to compare those.",
-  rcRepTop: "Best recordings in the table:",
   rcSetsInTable: "{n} recordings in the table",
   rcSets: "Recordings",
   rcTabSets: "Recordings",
@@ -613,7 +612,6 @@ export const swEn = {
   swExportedSets: "{n} sets written: {path}",
   swNoneHoldShown: "No set that holds is shown: the filters or the conditions leave none.",
   swNoSetsShown: "No set is shown: the filters leave none.",
-  swRepOnlyHolding: "The table: only the sets that hold",
   swRepSorted: "The table sorted by {c}, smallest first",
   swRepSortedDesc: "The table sorted by {c}, largest first",
   swOptimizeNone: "Nothing to optimize yet: the sets that hold are not ranked.",
@@ -900,7 +898,7 @@ export const swEn = {
  *  (i18n Words, given by the Sweeps area while such a table is shown). */
 export const RECORDING_WORDS = {
   swOfSetsHold: "rcOfSetsHold", swNoGoalYet: "rcNoGoalYet", swPerSetHint: "rcPerSetHint", swRepNothing: "rcRepNothing", swCombosEach: "rcCombosEach",
-  swOptimizeNone: "rcOptimizeNone", swGoalIntro2: "rcGoalIntro2", swCompareSetsHint: "rcCompareSetsHint", swRepTop: "rcRepTop",
+  swOptimizeNone: "rcOptimizeNone", swGoalIntro2: "rcGoalIntro2", swCompareSetsHint: "rcCompareSetsHint",
   swSetsInTable: "rcSetsInTable", swSets: "rcSets", swTabSets: "rcTabSets", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
   swGrpHolds: "rcGrpHolds", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepGoal: "swStepLimits",
 } as const;

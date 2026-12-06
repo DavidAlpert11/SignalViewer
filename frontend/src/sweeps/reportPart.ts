@@ -136,7 +136,7 @@ export function tablePart(study: Study, lang: Lang): Record<string, unknown> | n
     { title: t("swRepProcess"), items: processLines(t, study) },
     ...(study.iterations.length > 1 ? [{ title: t("swRepIterations"), items: study.iterations.map((it) =>
       t("swRepIteration", { n: it.n, label: it.label, holding: it.holding, sets: it.sets, best: it.best === null ? "–" : fmtValue(it.best) })) }] : []),
-    // the journal as chosen in the Report step: the final story or everything, hidden lines out (S20)
+    // the journal as chosen in Results' journal fold: the final story or everything, hidden lines out (S20)
     ...(journal.length ? [{ title: t("swRepJournal"), items: journal.map((e) => journalLine(t, e)) }] : []),
     ...(split && split.key === splitKey(study) && split.lang === lang ? [split.section] : []),
   ];
