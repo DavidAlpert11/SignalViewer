@@ -164,7 +164,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
     setLeftHidden: (hidden) => { setPref("sv3.swLeftHidden", hidden); set({ leftHidden: hidden }); },
     restoring: false,
     reopenLast: async () => {
-      if (restoreStarted) return [];
+      // TR8: studies already opened this start (by hand, an example) are this start's work - the area mounted again
+      // (back from another area or the report) is not a reload; opening the autosave then doubled every study
+      if (restoreStarted || restored) return [];
       restoreStarted = true;
       const failed: { name: string; why: string }[] = [];
       set({ restoring: true, busy: true });
@@ -709,8 +711,9 @@ export async function lastStudies(): Promise<string[]> {
 
 /* W11: what the e2e tests wait on instead of a sleep - an answer asked for (the 200 ms debounce
    before evaluate, when `evaluating` is still false) or on its way, and the autosave written. */
+export const sweepsIdle = () => !askPending && !runsPending && !tabPending && !useSweeps.getState().studies.some((s) => s.evaluating) && !useSweeps.getState().busy;
 (window as unknown as { __svSweeps: unknown }).__svSweeps = {
-  idle: () => !askPending && !runsPending && !tabPending && !useSweeps.getState().studies.some((s) => s.evaluating) && !useSweeps.getState().busy,
+  idle: sweepsIdle,
   saved: () => !savePending,
   doc: () => useSweeps.getState().saved(),          // the active study as a .svsweep document (the examples are made from it)
   show: (part: Part) => useSweeps.setState({ part }),   // C6: a part of the study shown (the navigator's clicks, C7)

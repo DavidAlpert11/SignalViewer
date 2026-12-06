@@ -144,9 +144,6 @@
  "src/components/sweeps/RawStep.tsx": {
   "react(set-state-in-effect)": 1
  },
- "src/components/sweeps/ReportStep.tsx": {
-  "react(only-export-components)": 1
- },
  "src/components/sweeps/RunPanel.tsx": {
   "react(only-export-components)": 1
  },

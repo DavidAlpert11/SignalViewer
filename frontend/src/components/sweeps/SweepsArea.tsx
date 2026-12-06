@@ -38,6 +38,7 @@ import { acrossFilters, filterParts, modeKeep, ownFilters, runsTabAsk, setFilter
 import { filterText } from "../../sweeps/scales";
 import { runSelection } from "../../sweeps/selection";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
+import { reopenLastStudies } from "../../sweeps/reopen";
 import TemplatesDialog from "./TemplatesDialog";
 import ExportDialog from "./ExportDialog";
 import { RawCenter, ZoomButtons } from "./RawStep";
@@ -121,14 +122,6 @@ registerArea("sweeps", {
   },
 });
 
-/** The studies open when the app last ran, opened again (the start page's offer, or a reload of the window). */
-function reopenLastStudies() {
-  const lang = useApp.getState().lang;
-  void useSweeps.getState().reopenLast().then((failed) => {
-    for (const f of failed) notify(f.why === "damaged" ? translate(lang, "swAutosaveDamaged", { path: f.name })
-      : translate(lang, "swReopenFailed", { name: f.name, why: f.why }), "error", 15000);
-  });
-}
 
 /** The whole area: its bar (the app's second row) and what is under it (the third). */
 export default function SweepsScreen() {
@@ -137,7 +130,7 @@ export default function SweepsScreen() {
   useEffect(() => {
     let reload = false;
     try { reload = sessionStorage.getItem("sv-sweeps-started") === "1"; sessionStorage.setItem("sv-sweeps-started", "1"); } catch { /* none */ }
-    if (reload) reopenLastStudies();
+    if (reload) void reopenLastStudies();
   }, []);
   // W14 / W18: a study asked for from outside the area (the welcome screen's cards)
   useEffect(() => {
@@ -278,7 +271,7 @@ function SweepsWelcome() {
           <div className="last-work sw-last-work">
             <h3 className="eyebrow">{t("swLastTitle")}</h3>
             <button className="btn outline last-work-open" disabled={busy} title={last.join("\n")}
-              onClick={() => { setLast([]); reopenLastStudies(); }}>
+              onClick={() => { setLast([]); void reopenLastStudies(); }}>
               <Icon.Open /> {t("swLastOpen")}<span className="muted"> · {last.slice(0, 3).join(", ")}{last.length > 3 ? ", …" : ""}</span>
             </button>
           </div>
