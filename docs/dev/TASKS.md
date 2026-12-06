@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR7 - the Report in one place: the Sweeps Results' Report tab removed (the journal folded in Results' side panel); one openReport / closeReport that returns to the area it was opened from (owner, 2026-12-06) | DONE 2026-12-06 (Log) - not released | Sweeps ▸ Results: the side panel's *The journal*; Report in the top row from Sweeps and back |
 | TR5 - the Report beside the areas (top row) and Across a column into it as editable text with live [[sweep across KEY]] parts; TR6 - the parameters on the parallel plots, every set in one plot to see robustness (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | Sweeps ▸ Across a column ▸ Put in the report; the example report's *Show: every set* |
 | TR4 - the HTML report's parallel plots live: colour by any column or rank, sets shown, filter by dragging an axis; the axes named over every plot (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 | open examples/sweeps/payload_transfer_report_he.html and drag along an axis |
 | TR3 - Sweeps: Across a column - each set run by run (parallel plot, colour by rank or a column), the report's words editable (kept in the study and template), "Hold every condition", the example's report en + he (owner, 2026-12-04) | DONE 2026-12-04 (Log) - part of 1.44.0 (not tagged yet) | open examples/sweeps/payload_transfer_report_he.html; in the app *Colour by* and *The report's words* |
@@ -446,6 +447,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-06 · TR7 the Report in one place (the Sweeps Results' Report tab removed, the journal folded in Results' side
+  panel; openReport / closeReport return to the area the report was opened from; Ctrl+K's Report in every area).
+  Checks: quick_check green (Vitest 343, backend 1679 passed); e2e test_sweeps_flow 36 passed (after fixing the tab
+  list in test_four_steps_five_tabs_and_the_goal_as_one_table), test_sweeps_across 5, test_report_parts 4,
+  test_navigation 1, test_features 127, test_report_doc 4 passed + the LaTeX one failing (no TeX here, before too).
 - 2026-12-04 · Release 1.44.0 re-checked after TR2 - TR6: the whole e2e suite (110 files) - 603 passed, 3 failed: the
   two that counted the top row's buttons (now Recordings, Sweeps, Report: test_navigation, test_sweeps_flow - fixed
   and passing) and the LaTeX one (no TeX here, fails before the change too). quick_check green, validation unchanged.

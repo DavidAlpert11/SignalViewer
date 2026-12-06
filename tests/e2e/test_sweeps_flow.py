@@ -9,7 +9,8 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, menu_item, pg, save_as, open_example  # noqa: E402,F401
 
-# the four steps (2026-11-01 redesign); "clean" is part of the columns, "report" and "run" are tools
+# the four steps (2026-11-01 redesign); "clean" is part of the columns, "run" is a tool; "report" = Results with its
+# journal unfolded (TR7: the report itself is the top row's)
 STEP = {"raw": 0, "clean": 1, "roles": 1, "goals": 2, "results": 3, "report": 3}
 NAV = {"raw": "raw", "clean": "roles", "roles": "roles", "goals": "goals", "results": "results", "report": "results"}
 
@@ -73,9 +74,10 @@ def _fresh(pg):
 
 
 def _sweep_report(pg, name, fmt="HTML"):
-    """COH-5: Sweeps' Report… puts [[sweep]] in the one report document; the Report screen makes the file."""
-    pg.locator(".sw-report-page .sw-to-report").click()
-    pg.wait_for_function("(document.querySelector('.rd-text')?.value || '').includes('[[sweep]]')", timeout=30000)
+    """COH-5: Sweeps' File ▾ ▸ Report… puts [[sweep]] in the one report document; the Report screen makes the file
+    (TR7: the Sweeps Report tab is gone - File ▾ and Ctrl+K are the ways in)."""
+    _bar_menu(pg, "Study", "Report…")
+    pg.wait_for_function("(document.querySelector('.rd-text')?.value || '').includes('[[sweep')", timeout=30000)
     if fmt == "HTML":
         pg.locator(".replay-make").click()
     else:
@@ -88,15 +90,18 @@ def _sweep_report(pg, name, fmt="HTML"):
 
 
 def _step(pg, name):
-    """A step (the four of the 2026-11-01 redesign); the report and running sets are tools of the results."""
+    """A step (the four of the 2026-11-01 redesign); "report": Results with the side panel's journal unfolded (TR7)."""
     pg.locator(f".sw-step-btn[data-step='{NAV[name]}']").click()
     pg.wait_for_function(f"document.querySelector('.sw-step-btn.on .sw-step-n').innerText === '{STEP[name] + 1}'")
     if name == "report":
-        _tab(pg, "report")
+        fold = pg.locator("details.sw-journal-fold")
+        if not fold.evaluate("e => e.open"):
+            fold.locator("summary").click()
+        pg.locator(".sw-journal-fold .sw-journal").first.wait_for()
 
 
 def _tab(pg, name):
-    """A results tab: sets, runs, charts, report - or the Next runs step (PLAN 2026-11-16 §7a: a step of its own)."""
+    """A results tab: sets, runs, charts, across - or the Next runs step (PLAN 2026-11-16 §7a: a step of its own)."""
     if name == "next":
         pg.locator(".sw-step-btn[data-flow=next]").click()
         return
@@ -300,15 +305,11 @@ def test_report_of_the_process(pg):
     _step(pg, "roles")
     _the_goal(pg)
     pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
-    _step(pg, "report")
-    preview = pg.locator(".sw-report-preview").inner_text()
-    assert "filters" in preview.lower() or "every parameter set" in preview.lower() or "shown:" in preview.lower()
     # the map and the point plots are those on screen (Charts' first pane: points; next runs' map)
     html = _sweep_report(pg, "process.html")
-    assert "Goal 2" in html and "<img" in html
+    assert "Goal 2" in html and "<img" in html and "How the answer was reached" in html
     assert "Which parameter matters" not in html
     _to_sweeps(pg)
-    _step(pg, "report")
     assert os.path.getsize(_sweep_report(pg, "process.docx", "Word")) > 0
 
 
@@ -976,20 +977,20 @@ def test_the_journal_tells_the_final_story(pg):
     final = lines()
     assert not any("Robust to" in x for x in final) and not any("Opened" in x for x in final)
     assert sum("Goal 1:" in x for x in final) == 1 and "settle_time_s <= 3" in next(x for x in final if "Goal 1:" in x)
-    pg.locator(".sw-seg button", has_text="Everything").click()
+    pg.locator(".sw-journal-fold .sw-seg button", has_text="Everything").click()
     everything = lines()
     assert len(everything) > len(final) and any("Robust to" in x for x in everything)
     # the analysis starts at the trial with the tolerance: the goal's first version is out
     pg.locator(".sw-journal-lines li", has_text="Robust to").locator("button[aria-label^='The analysis starts here']").click()
-    pg.locator(".sw-seg button", has_text="The final story").click()
+    pg.locator(".sw-journal-fold .sw-seg button", has_text="The final story").click()
     pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 line in the report)')")
     assert "settle_time_s <= 3" in lines()[0]
     # and that line hidden by hand: nothing is left - its older version does not come back
     pg.locator(".sw-journal-lines li", has_text="Goal 1:").locator("button[aria-label='Leave this line out of the report']").click()
     pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(0 lines in the report)')")
-    pg.locator(".sw-seg button", has_text="Everything").click()
+    pg.locator(".sw-journal-fold .sw-seg button", has_text="Everything").click()
     pg.locator(".sw-journal-lines li.hidden").locator("button[aria-label='Put this line back in the report']").click()
-    pg.locator(".sw-seg button", has_text="The final story").click()
+    pg.locator(".sw-journal-fold .sw-seg button", has_text="The final story").click()
     pg.wait_for_function("document.querySelector('.sw-journal h3').innerText.includes('(1 line in the report)')")
     # the report tells the same
     html = _sweep_report(pg, "story.html")
@@ -1048,7 +1049,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     _step(pg, "results")
     tabs = pg.locator(".sw-center-tabs button").all_inner_texts()
     # the two kinds of lines say how many they draw (owner, 2026-11-03: the tabs looked the same)
-    assert tabs == ["Parameter sets · 45", "All runs · 810", "Charts", "Across a column", "Report"]   # TR1: + Across a column
+    assert tabs == ["Parameter sets · 45", "All runs · 810", "Charts", "Across a column"]   # TR1: + Across a column; TR7: no Report (the top row's)
     assert pg.locator(".sw-plotbar .sw-undo").is_enabled()
     pg.locator(".sw-plotbar .sw-undo").click()                   # the last change undone (the optimize choice with it)
     pg.wait_for_function("!document.querySelector('.sw-best')")
@@ -1117,3 +1118,32 @@ def test_no_limit_in_the_goal_nothing_holds_or_fails(pg):
     pg.wait_for_function("document.querySelector(\".sw-group[data-group='holds'] .sw-group-n\").innerText !== '–'")
     assert pg.locator(".sw-show select").input_value() == "holds"
     assert pg.locator(".sw-sets-table td.st-2.ok").count() > 0
+
+
+def test_the_report_has_one_place_and_returns_to_sweeps(pg):
+    """TR7: Sweeps ▸ Results has no Report tab (the report is the top row's); the top row's Report from Sweeps shows the
+    report and pressing it again comes back to Sweeps; Ctrl+K ▸ Report from Sweeps shows the report too; an area's
+    button while it shows goes to that area (the report does not stay behind it)."""
+    _fresh(pg)
+    _the_goal(pg)
+    _step(pg, "results")
+    pg.locator(".sw-center-tabs button[data-tab='sets']").wait_for()
+    assert pg.locator("[data-tab='report']").count() == 0
+    assert pg.locator("details.sw-journal-fold").count() == 1          # the journal moved to Results' side panel
+    report = pg.locator(".areas button[data-area=report]")
+    shown = "(() => { const s = window.__sv.state(); return s.area === 'recordings' && s.panel === 'report'; })()"
+    report.click()
+    pg.wait_for_function(shown)
+    pg.wait_for_selector(".rd")
+    report.click()                                                     # the same button goes back where it came from
+    pg.wait_for_function("window.__sv.state().area === 'sweeps' && window.__sv.state().panel !== 'report'")
+    pg.wait_for_selector(".sw-study-wrap")
+    pg.keyboard.press("Control+k")
+    pg.fill(".palette-input", "Report"); pg.keyboard.press("Enter")
+    pg.wait_for_function(shown)
+    pg.wait_for_selector(".rd")
+    # an area's button while the report shows: that area, and Recordings then shows its plots, not the report
+    pg.locator(".areas .area-btn", has_text="Sweeps").click()
+    pg.wait_for_function("window.__sv.state().area === 'sweeps' && window.__sv.state().panel === null")
+    pg.locator(".areas .area-btn", has_text="Recordings").click()
+    pg.wait_for_function("window.__sv.state().area === 'recordings' && window.__sv.state().panel !== 'report'")

@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **The Report has one place**: Sweeps ▸ Results no longer has a Report tab of its own - the report is *Report* in the
+  top row (Sweeps' *File ▾ → Report…* and Ctrl+K put the study in it and show it). The journal (the final story or
+  everything, a line left out, where the analysis starts, the iterations) is folded in Results' side panel, under
+  *Now shown*. Opened from Sweeps, the report's *Report* button (pressed again) goes back to Sweeps; Ctrl+K ▸ Report and
+  an *added to the report* notice's *Report* now show it from Sweeps too; a click on an area while the report is shown
+  goes to that area (Recordings then shows its plots, not the report). A study saved on the old tab opens on the
+  parameter sets.
+
 ## 1.44.0 – 2026-12-04
 
 **Highlights:** Sweeps studies a column **value by value** - the parameter set chosen for one payload (mission,

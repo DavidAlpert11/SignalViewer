@@ -1708,6 +1708,16 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   see it without the parameters") - the parameters are the parallel plot's first axes (report picture, page, app);
   `transfer` carries `every` (every set's runs at every value with its rank and holds there, up to 6000 runs); the
   page's plot *Show: every set in one plot* (the chosen bold) and *n of N parameter sets have a run kept*.
+- [x] TR7 (owner, 2026-12-06: the Report lives in one place - the top row; its leftover inside Sweeps removed) - the
+  Results tab `report` (CenterTabs, SweepsArea, ReportStep.tsx -> `exportPlot.ts` + `JournalFold.tsx`) is gone; the
+  journal + iterations are a folded `details.sw-journal-fold` in ResultsSide (same classes / labels); `"report"` left
+  `MAIN_CENTERS` (still a `Center` - old studies parse; `normCenter("report")` = `"lines"`). One way to open / close
+  the report: `actions.openReport()` / `closeReport()` (store/actions/view.ts) with the UI-only `reportFrom` (ui
+  slice) - TopBar's Report and area buttons, putInReport / putAcrossInReport, CommandPalette (Report offered in every
+  area), the `rdAdded` toasts (reportDoc.ts, messages.ts), ComparePanel, reportReady.ts. Removed i18n swToolReport,
+  swReportIntro, swReport; CSS .sw-report-page / -preview / -tab. Tests: Vitest store/reportOpen.test.ts,
+  sweeps/model.test.ts; e2e test_sweeps_flow (`_sweep_report` via File ▾ ▸ Report…, `_step("report")` = the journal
+  fold, new test_the_report_has_one_place_and_returns_to_sweeps).
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 
