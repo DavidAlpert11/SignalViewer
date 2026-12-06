@@ -31,13 +31,13 @@ export function filterText(f: Filter, c?: Col): string {
     : f.values.map((x) => (c ? labelOf(c, x) : String(x))).join(", ");
 }
 
-function niceTicks(lo: number, hi: number, n = 5): number[] {
+export function niceTicks(lo: number, hi: number, n = 5): number[] {
   const span = hi - lo;
   if (!(span > 0)) return [lo];
   const step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n) ?? 10 * mag;
   const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toPrecision(12));
+  for (let v = Math.ceil(lo / step - 1e-6) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toPrecision(12));   // a float32 0.1 is 0.10000000149: the first tick kept
   return out;
 }
 

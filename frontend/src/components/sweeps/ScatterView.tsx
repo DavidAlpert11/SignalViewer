@@ -13,6 +13,8 @@ import { axisChoices, colLabel, groupRows, scaleOf, scopedColumns, styleOf } fro
 
 // room for the ticks and the axes' titles (S11)
 const W = 560, H = 380, L = 72, B = 52, T = 12, R = 16;
+/** TR13 (owner, 2026-12-06: "the chart is hard to see"): the points kept off the axes - 4 % of the plot on each side */
+const PAD = 0.04, inner = (f: number) => PAD + f * (1 - 2 * PAD), outer = (u: number) => (u - PAD) / (1 - 2 * PAD);
 /** two columns; `size`: a third as the points' size (a bubble chart, MF02) */
 type Pair = { x: string; y: string; size?: string };
 
@@ -66,7 +68,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       if (v.filters[xName] || v.filters[yName]) { st.setFilter(xName, null); st.setFilter(yName, null); }
       return;
     }
-    const tx = (X: number) => (X - L) / (W - L - R), ty = (Y: number) => (H - B - Y) / (H - B - T);
+    const tx = (X: number) => outer((X - L) / (W - L - R)), ty = (Y: number) => outer((H - B - Y) / (H - B - T));
     const range = (c: typeof xc, a: number, b: number): Filter | null => {
       const s = scaleFor(c);
       const lo = Math.max(0, Math.min(a, b)), hi = Math.min(1, Math.max(a, b));
@@ -87,7 +89,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     const c = cv.current, xc = cols.get(xName ?? ""), yc = cols.get(yName ?? "");
     if (!c || !xc || !yc) return;
     const style = styleOf(study), ramp = rampOf(style.cmap);
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.max(2, window.devicePixelRatio || 1);       // sharp on screen and in a PNG
     c.width = W * dpr; c.height = H * dpr;
     const ctx = c.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -96,8 +98,8 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     const line = css.getPropertyValue("--line").trim() || "#ccc";
     const sel = css.getPropertyValue("--select").trim() || "#888";        // B7: the balanced choice in the selection ink, not amber
     const sx = scaleFor(xc), sy = scaleFor(yc);
-    const px = (val: number) => L + sx.norm(val) * (W - L - R), py = (val: number) => H - B - sy.norm(val) * (H - B - T);
-    const gx = (f: number) => L + f * (W - L - R), gy = (f: number) => H - B - f * (H - B - T);
+    const gx = (f: number) => L + inner(f) * (W - L - R), gy = (f: number) => H - B - inner(f) * (H - B - T);
+    const px = (val: number) => gx(sx.norm(val)), py = (val: number) => gy(sy.norm(val));
     // the grid: at the ticks, and (minor) half way between them
     if (style.grid) {
       const at = (ts: { t: number }[], minor: boolean) => {
@@ -117,9 +119,13 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     }
     ctx.strokeStyle = muted; ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(L, H - B); ctx.lineTo(W - R, H - B); ctx.stroke();
     ctx.fillStyle = muted; ctx.font = "11px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "center";
-    for (const tk of sx.ticks) ctx.fillText(tk.label, gx(tk.t), H - B + 14);
+    ctx.beginPath();
+    for (const tk of sx.ticks) { ctx.moveTo(gx(tk.t), H - B); ctx.lineTo(gx(tk.t), H - B + 4); }
+    for (const tk of sy.ticks) { ctx.moveTo(L - 4, gy(tk.t)); ctx.lineTo(L, gy(tk.t)); }
+    ctx.stroke();
+    for (const tk of sx.ticks) ctx.fillText(tk.label, gx(tk.t), H - B + 16);
     ctx.textAlign = "right";
-    for (const tk of sy.ticks) ctx.fillText(tk.label, L - 5, gy(tk.t) + 4);
+    for (const tk of sy.ticks) ctx.fillText(tk.label, L - 7, gy(tk.t) + 4);
     // the axes' titles (S11)
     ctx.font = "12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "center";
     ctx.fillText(colLabel(t, study, xc.name), (L + W - R) / 2, H - 8);
@@ -145,7 +151,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
         if (cxv === undefined || cyv === undefined) return;                    // the "no value" cell: not on the plot
         const X = px(cxv), Y = py(cyv);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) return;
-        ctx.globalAlpha = 0.1 + 0.6 * (Math.log1p(k) / lm);
+        ctx.globalAlpha = 0.25 + 0.65 * (Math.log1p(k) / lm);        // a cell of one run is still seen
         ctx.fillStyle = serColour(many.s[q]); ctx.fillRect(X - cw / 2, Y - chh / 2, Math.max(1, cw), Math.max(1, chh));
       });
       const P = many.points;
@@ -160,12 +166,15 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
         ctx.beginPath(); ctx.arc(X, Y, rad, 0, Math.PI * 2); ctx.fill();
       });
     } else {
-      ctx.globalAlpha = style.opacity ?? (n > 20000 ? 0.25 : n > 2000 ? 0.5 : 0.85);
+      ctx.globalAlpha = style.opacity ?? (n > 20000 ? 0.35 : n > 2000 ? 0.6 : 0.9);
+      const ring = n <= 2000;                              // few points: a thin light ring, two close ones both seen
+      ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 0.8;
       for (let r = 0; r < n; r++) {
         if (!kept[r]) continue;
         const X = px(xc.values[r]) + jitter(sx), Y = py(yc.values[r]) + jitter(sy);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
         ctx.fillStyle = colour(r); ctx.beginPath(); ctx.arc(X, Y, radius(r), 0, Math.PI * 2); ctx.fill();
+        if (ring) ctx.stroke();
       }
     }
     ctx.globalAlpha = 1;

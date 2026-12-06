@@ -18,7 +18,7 @@ import { category, FAILS, FLAG_COLS, HOLDS } from "../../sweeps/colors";
 import { hasFilter } from "../../sweeps/filters";
 import { modeKeep, ownFilters } from "../../sweeps/tabs";
 import type { Col, DeskPane, Filter, PaneKind } from "../../sweeps/model";
-import { fmtValue, labelOf } from "../../sweeps/scales";
+import { fmtValue, labelOf, niceTicks } from "../../sweeps/scales";
 import { boxStats, histogram, pearson, spearman } from "../../sweeps/stats";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { axisChoices, colLabel, groupRows, mapSpec, reorderedAxes, scaleOf, scopedColumns, shownAxes } from "../../sweeps/view";
@@ -118,7 +118,7 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
   const exportPng = async (scale = 1) => {
     const el = box.current;
     if (!el) return;
-    const p = await pickPath({ mode: "save", title: t("swExportChart"), exts: [".png"], defaultName: `${pane.kind}${scale > 1 ? "_hires" : ""}.png` });
+    const p = await pickPath({ mode: "save", title: t("swExportChart"), exts: [".png"], defaultName: `${pane.kind}${scale > 2 ? "_hires" : ""}.png` });
     if (!p) return;
     try {
       const url = await paneImage(el, scale);
@@ -143,8 +143,8 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, [
       { label: t("swDuplicateChart"), run: onDuplicate },
-      { label: t("swExportChart") + "…", run: () => exportPng(1) },
-      { label: t("swExportChartHires") + "…", run: () => exportPng(2) },
+      { label: t("swExportChart") + "…", run: () => exportPng(2) },
+      { label: t("swExportChartHires") + "…", run: () => exportPng(4) },
       { label: t("swExportChartHtml") + "…", run: exportHtml },
       { label: t("swRemoveChart"), run: onRemove },
     ]);
@@ -248,7 +248,24 @@ function useRows(study: Study, group?: string) {
   return { cols, n, kept, index, inGroup };
 }
 
-const HW = 520, HH = 260, HL = 44, HB = 34, HT = 10, HR = 10;
+const HW = 520, HH = 260, HL = 52, HB = 38, HT = 12, HR = 14;
+
+/** TR13 (owner, 2026-12-06: "the Y axis has no numbers, the chart is hard to see"): an axis's numbers and the grid -
+ *  nice steps between its ends, not only the two ends. `y`: along the left side; else along the bottom. */
+function AxisTicks({ lo, hi, y, n = 5, whole }: { lo: number; hi: number; y?: boolean; n?: number; whole?: boolean }) {
+  const ts = niceTicks(lo, hi, n).filter((v) => v >= lo - 1e-9 * Math.abs(hi - lo) && v <= hi + 1e-9 * Math.abs(hi - lo) && (!whole || Number.isInteger(v)));
+  return <g className="sw-ticks">{ts.map((v) => {
+    const f = (v - lo) / (hi - lo || 1);
+    if (y) {
+      const Y = HH - HB - f * (HH - HB - HT);
+      return <g key={v}><line x1={HL} x2={HW - HR} y1={Y} y2={Y} className="sw-grid-line" />
+        <line x1={HL - 4} x2={HL} y1={Y} y2={Y} className="sw-ax-line" /><text x={HL - 6} y={Y + 4} textAnchor="end" className="sw-ax">{fmtValue(v)}</text></g>;
+    }
+    const X = HL + f * (HW - HL - HR);
+    return <g key={v}><line x1={X} x2={X} y1={HT} y2={HH - HB} className="sw-grid-line" />
+      <line x1={X} x2={X} y1={HH - HB} y2={HH - HB + 4} className="sw-ax-line" /><text x={X} y={HH - HB + 16} textAnchor="middle" className="sw-ax">{fmtValue(v)}</text></g>;
+  })}</g>;
+}
 
 function extentOf(c: Col, keep?: Uint8Array): [number, number] {
   let lo = Infinity, hi = -Infinity;
@@ -331,13 +348,13 @@ function Histogram({ study, column, group }: { study: Study; column: string; gro
   };
   return (
     <div className="sw-hist">
-      <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" role="img" aria-label={t("swPaneHistogramOf", { c: colLabel(t, study, column) })}
+      <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneHistogramOf", { c: colLabel(t, study, column) })} data-lo={lo} data-hi={hi}
         onPointerDown={(e) => { (e.currentTarget as Element).setPointerCapture(e.pointerId); const x = at(e); setDrag([x, x]); }}
         onPointerMove={(e) => drag && setDrag([drag[0], at(e)])} onPointerUp={finish}>
+        <AxisTicks lo={0} hi={max} y n={Math.min(5, max)} whole />
+        {!cat && <AxisTicks lo={lo} hi={hi} n={6} />}
         <line x1={HL} y1={HH - HB} x2={HW - HR} y2={HH - HB} className="sw-ax-line" />
         <line x1={HL} y1={HT} x2={HL} y2={HH - HB} className="sw-ax-line" />
-        <text x={HL - 4} y={HT + 8} textAnchor="end" className="sw-ax">{max}</text>
-        <text x={HL - 4} y={HH - HB} textAnchor="end" className="sw-ax">0</text>
         {tot.map((_, b) => {
           let y = HH - HB;
           return h.map((row, s) => {
@@ -347,9 +364,7 @@ function Histogram({ study, column, group }: { study: Study; column: string; gro
             return row[b] ? <rect key={`${b}:${s}`} x={HL + b * bw + 1} y={y} width={Math.max(1, bw - 2)} height={hgt} fill={ser.colours[s]}><title>{`${ser.names[s]} ${row[b]}`}</title></rect> : null;
           });
         })}
-        {cat ? (c.labels ?? []).map((l, i) => <text key={i} x={HL + (i + 0.5) * bw} y={HH - HB + 14} textAnchor="middle" className="sw-ax">{l}</text>)
-          : <><text x={HL} y={HH - HB + 14} textAnchor="start" className="sw-ax">{fmtValue(lo)}</text>
-            <text x={HW - HR} y={HH - HB + 14} textAnchor="end" className="sw-ax">{fmtValue(hi)}</text></>}
+        {cat && (c.labels ?? []).map((l, i) => <text key={i} x={HL + (i + 0.5) * bw} y={HH - HB + 16} textAnchor="middle" className="sw-ax">{l}</text>)}
         <text x={(HL + HW - HR) / 2} y={HH - 4} textAnchor="middle" className="sw-ax">{colLabel(t, study, column)}</text>
         {!cat && filtered && own!.kind === "ranges" && own!.ranges.map(([a, b], k) => (
           <rect key={k} className="sw-brush-mark" x={X(Math.max(lo, Math.min(a, b)))} y={HT} width={Math.max(1, X(Math.min(hi, Math.max(a, b))) - X(Math.max(lo, Math.min(a, b))))} height={HH - HB - HT} />
@@ -385,13 +400,15 @@ function BoxPlot({ study, column, group }: { study: Study; column: string; group
     boxes = groups.map((g, i) => ({ i, b: boxStats(g) })).filter((x) => x.b);
     [lo, hi] = extentOf(c, kept);
   }
+  const pad = (hi - lo) * 0.05;                          // the whiskers' ends off the frame
+  lo -= pad; hi += pad;
   const Y = (v: number) => HH - HB - ((v - lo) / (hi - lo)) * (HH - HB - HT);
   const bw = (HW - HL - HR) / Math.max(1, boxes.length);
   return (
-    <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" role="img" aria-label={t("swPaneBoxOf", { c: colLabel(t, study, column) })}>
+    <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneBoxOf", { c: colLabel(t, study, column) })}>
+      <AxisTicks lo={lo} hi={hi} y />
       <line x1={HL} y1={HT} x2={HL} y2={HH - HB} className="sw-ax-line" />
-      <text x={HL - 4} y={HT + 8} textAnchor="end" className="sw-ax">{fmtValue(hi)}</text>
-      <text x={HL - 4} y={HH - HB} textAnchor="end" className="sw-ax">{fmtValue(lo)}</text>
+      <line x1={HL} y1={HH - HB} x2={HW - HR} y2={HH - HB} className="sw-ax-line" />
       {boxes.map(({ i, b }, k) => {
         const cx = HL + (k + 0.5) * bw, w = Math.min(60, bw * 0.5);
         return (
@@ -400,7 +417,7 @@ function BoxPlot({ study, column, group }: { study: Study; column: string; group
             <line x1={cx} x2={cx} y1={Y(b!.lo)} y2={Y(b!.hi)} className="sw-ax-line" />
             <rect x={cx - w / 2} y={Y(b!.q3)} width={w} height={Math.max(1, Y(b!.q1) - Y(b!.q3))} fill={ser.colours[i]} fillOpacity={0.55} stroke={ser.colours[i]} />
             <line x1={cx - w / 2} x2={cx + w / 2} y1={Y(b!.med)} y2={Y(b!.med)} stroke={ser.colours[i]} strokeWidth={2} />
-            {b!.out.slice(0, 200).map((v, j) => <circle key={j} cx={cx} cy={Y(v)} r={2} fill={ser.colours[i]} />)}
+            {b!.out.slice(0, 200).map((v, j) => <circle key={j} cx={cx} cy={Y(v)} r={2.5} fill={ser.colours[i]} />)}
             <text x={cx} y={HH - HB + 14} textAnchor="middle" className="sw-ax">{ser.names[i]}</text>
           </g>
         );
@@ -429,7 +446,7 @@ function Matrix({ study, columns, corr, group }: { study: Study; columns: string
   })), [cs.map((c) => c.name).join("|"), corr, kept, cols, sc]); // eslint-disable-line react-hooks/exhaustive-deps
   if (k < 2) return <p className="empty-note">{t("swMatrixPick")}</p>;
   if (srv.partial && !sc) return <p className="empty-note">{t("swReading")}</p>;
-  const S = 100, PAD = 4;
+  const S = 100, PAD = 7;      // a point on a cell's edge stays whole
   // a cell's points: every kept run (a cell of 100 px holds them) - never every m-th one (CLAUDE.md: no point left
   // out of a picture); above about 3,000 runs the cell is drawn as shades of how many fall in each spot plus the rare ones
   const rows: number[] = [];
@@ -468,7 +485,7 @@ function Matrix({ study, columns, corr, group }: { study: Study; columns: string
   };
   return (
     <div className="sw-matrix-wrap">
-      <svg viewBox={`0 0 ${k * S + 60} ${k * S + 60}`} className="sw-chart sw-matrix" role="img" aria-label={t("swPaneMatrix")}>
+      <svg viewBox={`0 0 ${k * S + 60} ${k * S + 60}`} className="sw-chart sw-matrix" direction="ltr" role="img" aria-label={t("swPaneMatrix")}>
         {cs.map((a, i) => cs.map((b, j) => {
           const x0 = 60 + j * S, y0 = i * S;
           if (i === j) {
@@ -490,7 +507,7 @@ function Matrix({ study, columns, corr, group }: { study: Study; columns: string
               {cd.sq.map((c, z) => <rect key={`q${z}`} x={PAD + c.x * span - q / 2} y={S - PAD - c.y * span - q / 2} width={q} height={q}
                 fill={HOLDS} fillOpacity={0.12 + 0.6 * (Math.log1p(c.n) / lm)} />)}
               {cd.pts.map((p2, z) => { const X = PAD + p2.x * span, Y = S - PAD - p2.y * span;
-                return Number.isFinite(X) && Number.isFinite(Y) ? <circle key={z} cx={X} cy={Y} r={1.4} fill={ser.colours[p2.s] ?? HOLDS} /> : null; })}</g>
+                return Number.isFinite(X) && Number.isFinite(Y) ? <circle key={z} cx={X} cy={Y} r={2.2} fill={ser.colours[p2.s] ?? HOLDS} /> : null; })}</g>
           );
         }))}
         {cs.map((c, i) => <text key={`l${i}`} x={56} y={i * S + S / 2} textAnchor="end" className="sw-ax">{short(colLabel(t, study, c.name))}</text>)}
@@ -588,16 +605,17 @@ function History({ study, column, group }: { study: Study; column: string; group
   let lo = Infinity, hi = -Infinity;
   for (const [, v] of pts) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   if (!(hi > lo)) { lo -= 0.5; hi += 0.5; }
+  { const pad = (hi - lo) * 0.05; lo -= pad; hi += pad; }            // the points off the frame
   const X = (k: number) => HL + (count > 1 ? k / (count - 1) : 0.5) * (HW - HL - HR);
   const Y = (v: number) => HH - HB - ((v - lo) / (hi - lo)) * (HH - HB - HT);
   const bestPts = bestXY.map(([k, v]) => `${X(k)},${Y(v)}`);
   return (
-    <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" role="img" aria-label={t("swPaneHistoryOf", { c: colLabel(t, study, column) })}>
+    <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneHistoryOf", { c: colLabel(t, study, column) })}>
+      <AxisTicks lo={lo} hi={hi} y />
+      <AxisTicks lo={1} hi={Math.max(2, count)} n={6} whole />
       <line x1={HL} y1={HH - HB} x2={HW - HR} y2={HH - HB} className="sw-ax-line" />
       <line x1={HL} y1={HT} x2={HL} y2={HH - HB} className="sw-ax-line" />
-      <text x={HL - 4} y={HT + 8} textAnchor="end" className="sw-ax">{fmtValue(hi)}</text>
-      <text x={HL - 4} y={HH - HB} textAnchor="end" className="sw-ax">{fmtValue(lo)}</text>
-      {pts.map(([k, v], q) => <circle key={q} cx={X(k)} cy={Y(v)} r={2} fill={FAILS} />)}
+      {pts.map(([k, v], q) => <circle key={q} cx={X(k)} cy={Y(v)} r={2.5} fill={FAILS} />)}
       {bestPts.length > 0 && <polyline points={bestPts.join(" ")} fill="none" stroke={HOLDS} strokeWidth={2} className="sw-history-best" />}
       <text x={(HL + HW - HR) / 2} y={HH - 4} textAnchor="middle" className="sw-ax">{t("swHistoryX", { c: colLabel(t, study, column) })}</text>
     </svg>

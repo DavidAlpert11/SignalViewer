@@ -350,7 +350,7 @@ export function tableRows(s: Study): number[] {
 /** The plots' style with its defaults filled in. */
 export function styleOf(s: Study): Required<Omit<PlotStyle, "opacity">> & { opacity?: number } {
   const st = s.view.style ?? {};
-  return { cmap: st.cmap ?? "viridis", size: st.size ?? 4, opacity: st.opacity, grid: st.grid ?? true, minor: st.minor ?? false, numbers: st.numbers ?? true };
+  return { cmap: st.cmap ?? "viridis", size: st.size ?? 6, opacity: st.opacity, grid: st.grid ?? true, minor: st.minor ?? false, numbers: st.numbers ?? true };
 }
 
 /** MF02: 1 for each row of the scoped columns whose set is in the group `key` (an automatic group,

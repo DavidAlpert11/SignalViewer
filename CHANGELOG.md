@@ -12,6 +12,11 @@
   table; a parallel line shows its run on every axis; a heat-map cell its words), a click on a legend entry hides that
   set, Ctrl+wheel zooms, a drag moves, a double click goes back. Hebrew in the charts is laid out by the browser. PDF
   and Word keep the pictures.
+- **The Sweeps charts are easier to read** (owner: "the Y axis has no numbers, the chart is barely visible, also
+  exported"): the histogram, the box and the History chart have numbers and grid lines on both axes; Points keep their
+  points off the frame, larger (6 px), with tick marks; the contour plot keeps its first tick (0.1); the matrix's
+  points stay whole at a cell's edge. *Export PNG* is twice as sharp (high resolution: four times). In Hebrew the
+  numbers stay beside their axis.
 - A report's wide table (an Across matrix of 26 combinations) scrolls on its own instead of widening the page.
 
 ## 1.46.0 – 2026-12-06

@@ -153,17 +153,18 @@ def test_a_chart_spans_its_own_sets_and_shows_a_set_alone(pg, tmp_path):
     pane.locator("select[aria-label='Chart']").select_option("histogram")
     hist = pane
     hist.locator("label:has-text('Column') select").select_option("error")
-    labels = lambda: hist.locator("svg.sw-chart text.sw-ax").evaluate_all("ts => ts.map((t) => t.textContent)")
     hist.locator("svg.sw-chart").wait_for()
-    # the axis ends: the last two numbers before the title
-    end = "([p, big]) => { const t = [...p.querySelectorAll('svg.sw-chart text.sw-ax')]; const v = t.length >= 4 ? Number(t[t.length - 2].textContent) : NaN; return big ? v > 100 : v < 40; }"
+    top = lambda: float(hist.locator("svg.sw-chart").get_attribute("data-hi"))
+    # the axis's end (TR13: the axis has round numbers between its ends; the range itself on the chart)
+    end = "([p, big]) => { const v = Number(p.querySelector('svg.sw-chart')?.dataset.hi); return big ? v > 100 : v < 40; }"
     pg.wait_for_function(end, arg=[hist.element_handle(), True])
-    assert float(labels()[-2]) == pytest.approx(float(np.float32(mean.max())), rel=1e-3)   # every set: up to the far set's mean
+    assert top() == pytest.approx(float(np.float32(mean.max())), rel=1e-3)   # every set: up to the far set's mean
+    assert len(hist.locator("svg.sw-chart .sw-ticks text").all()) >= 4       # numbers along both axes, not only the ends
     heights = [float(h) for h in hist.locator("svg.sw-chart rect:not(.sw-brush-mark)").evaluate_all("rs => rs.map((r) => r.getAttribute('height'))")]
     assert heights and min(heights) >= 2                                     # the bar of that one set is seen
     hist.locator("select[aria-label='Group']").select_option("holds")
     pg.wait_for_function(end, arg=[hist.element_handle(), False])
-    hi = float(labels()[-2])
+    hi = top()
     assert hi == pytest.approx(float(mean[mean < 40].max()), abs=0.05)       # the holding sets' own range
 
 

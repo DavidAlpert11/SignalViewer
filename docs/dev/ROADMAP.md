@@ -1787,6 +1787,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR13 (owner, 2026-12-06: "the Y axis has no numeric values, the chart is barely seen, also exported") -
+  `scales.niceTicks` exported (float32 tolerance); Desk.tsx `AxisTicks` (grid, tick marks, `fmtValue`) on the histogram,
+  box and History charts; ScatterView a 4% margin inside the frame, points 6 px with a white ring (n <= 2000), tick marks,
+  a 2x backing store; ContourCanvas the same tick tolerance; the matrix PAD 7; `exportPng(2)` / hires 4; every
+  `sw-chart` svg `direction="ltr"` (RTL pages laid the Y labels over the axis). Tests: scales.test.ts, test_sweeps_charts.
 - [x] TR12 (owner, 2026-12-06: "I want it interactive") - `app/live_figure.py`: a figure function run again while
   `capturing()` ends in `capture(fig)` - SVG (`svg.fonttype none`: text as text; Hebrew texts `direction: rtl` with the
   anchor swapped, the box `dir="ltr"`), every artist a gid and its points' words (generic: the x tick's word and y;
