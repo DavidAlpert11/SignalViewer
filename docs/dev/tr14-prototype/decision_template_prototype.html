@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signal Viewer · Decision</title>
+<!-- Signal Viewer decision report template (prototype).
+     The app fills the one JSON block below (id="sv-decision") from a Sweeps "Across" result; everything else is fixed.
+     Works offline: no fonts, libraries or requests from outside the file. -->
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#121417);--panel:light-dark(#f6f7f9,#1a1d22);--ink:light-dark(#191919,#e9ebee);--mut:light-dark(#666,#9aa1ab);
+ --line:light-dark(#e3e6ea,#2c3138);--acc:light-dark(#257de0,#5ea2ff);--accbg:light-dark(#eaf2fd,#16263b);
+ --ok:light-dark(#008a17,#3ccf64);--warn:light-dark(#b87400,#f2b84a);--bad:light-dark(#c62828,#ff6b6b);
+ --okbg:light-dark(#e6f4e8,#13291a);--badbg:light-dark(#fbe9e9,#341818);--warnbg:light-dark(#fdf3e1,#33280f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+h1,h2,h3{line-height:1.15;margin:0 0 .35em;text-wrap:balance}h1{font-size:clamp(20px,2.6vw,28px)}h2{font-size:clamp(18px,2vw,23px)}h3{font-size:15px;margin-top:20px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(3vw,14px)}
+header.top{border-bottom:1px solid var(--line);padding:18px 0 10px}
+.mut{color:var(--mut)}.sm{font-size:12px}.b{font-weight:600}
+.bar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding-block:8px}
+.steps{display:flex;gap:4px;flex-wrap:wrap}.steps a{display:flex;gap:6px;align-items:center;text-decoration:none;color:var(--ink);padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px}
+.steps a:hover{border-color:var(--acc)}.dot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.verdict{font-size:13px;flex:1 1 300px}
+section{padding:26px 0;border-bottom:1px solid var(--line);scroll-margin-top:56px}
+.q{color:var(--acc);font-weight:600;font-size:12px;letter-spacing:.02em;text-transform:uppercase;margin-bottom:2px}
+.take{background:var(--panel);border-inline-start:4px solid var(--acc);padding:10px 14px;margin:8px 0 14px;font-size:15px}
+.take.bad{border-color:var(--bad)}.take.ok{border-color:var(--ok)}.take.warn{border-color:var(--warn)}
+.grid{display:grid;gap:14px}.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}@media(max-width:920px){.two{grid-template-columns:1fr}}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap;vertical-align:middle}
+th{font-weight:600;font-size:12px;color:var(--mut)}td:first-child,th:first-child,td.l,th.l{text-align:start}
+.scroll{overflow-x:auto}
+button,select,input{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:30px;padding:3px 8px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=number]{width:84px}:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px;font-size:13px;cursor:pointer;user-select:none;background:var(--bg)}
+.chip.on{background:var(--accbg);border-color:var(--acc)}.chip.off{opacity:.55;text-decoration:line-through}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.warn{color:var(--warn);font-weight:600}
+.pill{display:inline-block;padding:0 7px;border-radius:999px;font-size:12px;font-weight:600}.pill.ok{background:var(--okbg)}.pill.bad{background:var(--badbg)}.pill.warn{background:var(--warnbg)}
+.hc{display:inline-block;width:11px;height:11px;border-radius:2px;margin-inline-end:2px;vertical-align:-1px}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--ink);font:11px system-ui,sans-serif}svg .mt{fill:var(--mut)}svg .ax{stroke:var(--line)}
+.rec{border:2px solid var(--acc);border-radius:10px;padding:14px 16px;margin:12px 0;background:var(--accbg)}.rec.none{border-color:var(--bad);background:var(--badbg)}
+.rec h3{margin:0 0 4px;font-size:17px}
+.rule{cursor:pointer}#mVerdict .big{font-size:22px;font-weight:700;margin:4px 0 8px}#mVerdict ul{margin:6px 0;padding-inline-start:20px}#mVerdict li{margin:3px 0;font-size:15px}
+.tb{font-size:15px;padding:8px 14px;border-radius:8px}.tb.pri{background:var(--acc);color:#fff}.tb small{display:block;font-size:11px;opacity:.85}
+.chipS{display:inline-block;padding:2px 8px;border-radius:6px;font-size:13px;font-weight:600}.chipS.ok{background:var(--okbg)}.chipS.bad{background:var(--badbg)}.chipS.warn{background:var(--warnbg)}table.expect td{vertical-align:top;padding:7px 10px}.kv{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:3px 0;font-size:13px}.rule.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.rule .big{font-weight:600;margin-top:6px}
+tr.pick td{background:var(--accbg);font-weight:600}tr.clk{cursor:pointer}tr.clk:hover td{background:var(--panel)}
+.map table{table-layout:fixed}.map td{height:30px;text-align:center;font-size:11px;border:2px solid var(--bg);padding:0}.map th{font-size:11px;padding:2px;text-align:center}
+.mx td{text-align:center;border:2px solid var(--bg);min-width:84px}.mx td small{display:block;font-size:10px;opacity:.85}.mx td.l{text-align:start}
+ol.how{margin:6px 0;padding-inline-start:20px}ol.how li{margin:2px 0}
+textarea{width:100%;font:12px ui-monospace,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px}
+.warnbox{background:var(--warnbg);border:1px solid var(--warn);border-radius:6px;padding:6px 10px;font-size:13px;margin:8px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.bar{position:static}button,.chip{border-color:#999}}
+</style></head><body>
+
+<script type="application/json" id="sv-decision">__SV_DECISION_SPEC__</script>
+
+<header class="top"><div class="wrap">
+ <div class="mut sm" id="hdrSub"></div>
+ <h1 id="hdrTitle"></h1>
+ <div id="hdrQ" class="mut"></div>
+ <div id="check"></div>
+</div></header>
+
+<div class="bar"><div class="wrap">
+ <nav class="steps" id="steps"></nav>
+ <div class="verdict" id="verdict"></div>
+ <button id="resetAll" title="Back to the study as the app sent it">Reset</button>
+</div></div>
+
+<main class="wrap">
+
+<section id="s0">
+ <div class="row" style="align-items:flex-start;justify-content:space-between"><p id="qSum" style="font-size:15px;max-width:95ch;margin:4px 0"></p><button id="editBtn"></button></div>
+ <div id="edit" hidden>
+ <div class="grid two" style="margin-top:8px">
+  <div class="card"><h3 style="margin-top:0">You choose: the parameters</h3><div id="dParams"></div><div class="mut sm" id="dParamsN"></div></div>
+  <div class="card"><h3 style="margin-top:0">Must hold in every scenario</h3><div id="dScen"></div><div class="mut sm">A crossed-out value is left out: a set no longer has to hold in it.</div></div>
+  <div class="card"><h3 style="margin-top:0">You don't know: the working assumptions</h3><div id="dAssume"></div><div class="mut sm">Each combination of their values is one <b>assumption</b> you could tune for; <b>reality</b> may turn out to be any of them. No probabilities: only an order, from the most likely to the least (use ↑ ↓). Click an assumption to leave it out.</div></div>
+  <div class="card"><h3 style="margin-top:0">The goal</h3><div id="dGoal"></div><p class="mut sm">The limits are set in Stage 2.</p></div>
+ </div>
+ <p class="mut sm">Every change works the whole page out again from all the runs. <b>Reset</b> (top right) goes back to the study as sent.</p>
+ </div>
+</section>
+
+<section id="m0"><div id="mVerdict"></div></section>
+
+<section id="m1">
+ <h2>Tune for…</h2>
+ <div class="row" id="tuneBtns"></div>
+ <h3 id="mTitle" style="margin-top:10px"></h3>
+ <svg id="mViolin" viewBox="0 0 900 360"></svg>
+ <h3 style="margin-top:18px">The limits in each case: which one is critical</h3>
+ <div class="take" id="mCrit"></div>
+ <div id="mConds" class="grid two"></div>
+ <p class="mut sm" id="mNote">Each violin: the values over that case's scenarios (every dot is a run, hover it for its scenario; the black line is the worst case). Goal chart: green dashes are the best any setting can do in that case. Limit charts: the dashed red line is the limit, the shaded side is past it; red means the limit is broken there.</p>
+</section>
+
+<section id="m2">
+ <h2>All options at a glance</h2>
+ <div class="scroll"><table id="score" class="expect"></table></div>
+ <p class="mut sm">Click a row to see it in the chart above.</p>
+</section>
+
+<section id="eng"><details id="engD"><summary class="b" style="font-size:16px">For engineers: how this was worked out <span class="mut" style="font-weight:400;font-size:13px">· the limits, each assumption alone, side by side, greedy / balanced / safest, run-by-run evidence, explore</span></summary>
+
+<section id="s1">
+ <div class="q">Stage 1 · Each assumption alone</div>
+ <h2>The best sets under each assumption, or what stops it</h2>
+ <div class="row"><label class="mut">Show the best <input type="number" id="topN" min="1" max="10" step="1" style="width:60px"> sets for each assumption</label></div>
+ <div class="take" id="t1"></div>
+ <div id="panels" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))"></div>
+ <p class="mut sm">Each dot is a set that holds (★ the best, a ring: the set selected in Stage 4); the number after it: how much worse than the best there; the small text: the condition closest to its limit and the margin left. Click a set to select it. An unsolvable assumption shows, for each condition, the limit now (black) and the value it would need on its own (red).</p>
+</section>
+
+<section id="s2">
+ <div class="q">Stage 2 · Side by side</div>
+ <h2>Under the limits you choose: which assumptions can be solved, and how well</h2>
+ <div class="grid two">
+  <div><h3 style="margin-top:0">Your limits</h3><div id="dConds" class="scroll"></div><div class="row"><select id="addCond"></select></div></div>
+  <div><div class="take" id="t2" style="margin-top:0"></div></div>
+ </div>
+ <svg id="side" viewBox="0 0 900 330"></svg>
+ <p class="mut sm">For each assumption (most likely first): the grey bar spans every set that holds, from the worst to the best; dots: the best sets (the big one is the best, with its value and how much worse it is than the best assumption's best; a ring: the selected set, ✗ beside a column: it breaks a limit there). A red column: no set holds, with the smallest change that would solve it.</p>
+</section>
+
+<section id="s3">
+ <div class="q">Stage 3 · Your plan</div>
+ <h2>Which assumption do you plan for?</h2>
+ <div class="row" id="planBtns"></div>
+ <p id="t3p" style="max-width:95ch"></p>
+ <div class="row"><span class="mut">Assumptions where no set holds:</span><span id="scopeBtns"></span></div>
+</section>
+
+<section id="s4">
+ <div class="q">Stage 4 · Choose</div>
+ <h2>Greedy, balanced or safest</h2>
+ <div class="row"><label class="mut">"Good" means it holds and is within <input type="range" id="tol" min="1" max="30" step="1" style="vertical-align:middle"> <b id="tolV"></b> of the best possible under that assumption</label></div>
+ <div class="rec" id="rec"></div>
+ <div id="hard"></div>
+ <details id="relaxD"><summary class="b">Loosen the limits just enough for one set to hold under every assumption (a safest choice)</summary>
+  <div id="relaxBox"><div class="scroll"><table id="relax"></table></div>
+  <p class="mut sm">Each row: a set, and the smallest limits it needs. Sorted by the largest loosening. <b>Try</b> puts those limits into Stage 2 and works everything out again.</p></div></details>
+</section>
+
+<section id="s5">
+ <div class="q">Evidence</div>
+ <h2 id="evTitle">The selected set, run by run</h2>
+ <div class="take" id="t6"></div>
+ <div id="ev" class="grid two"></div>
+ <details style="margin-top:14px"><summary class="b">Decision record</summary>
+ <p class="mut sm">What was chosen and under which settings, to keep with the study.</p>
+ <textarea id="record" rows="8" readonly></textarea>
+ <div class="row"><button id="copyRec">Copy</button><span id="copyMsg" class="mut sm"></span></div></details>
+</section>
+
+<section id="s6x">
+ <details id="explore"><summary><span class="q" style="display:inline">Explore</span> <span class="mut">· the price of each limit, where in the parameter space it holds, the loss table, every set</span></summary>
+ <div class="grid two" style="margin-top:12px">
+  <div><h3>Price of a limit</h3><div class="row"><span class="mut">Condition:</span><span id="pcBtns"></span></div><svg id="pc" viewBox="0 0 560 300"></svg>
+   <p class="mut sm" id="t3"></p>
+   <p class="mut sm">Best goal under each assumption as one limit moves (the others as set). A line starts where that assumption first becomes solvable; steep: this limit is the bottleneck there. Thick black: one set for every assumption in scope. Dashed: the limit now.</p></div>
+  <div><h3>Where in the parameter space it holds</h3><div class="row"><label class="mut">across <select id="mapX"></select></label><label class="mut">up <select id="mapY"></select></label><span class="mut sm">other parameters: the best of their kept values</span></div><div id="maps"></div>
+   <p class="mut sm">Green: holds (goal shown, ★ that assumption's best). Red: fails, the numbers name the conditions it breaks. The last map is every assumption in scope at once.</p></div>
+ </div>
+ <h3>Loss table: tuned for the row's assumption (its best N sets), if reality is the column's</h3>
+ <div class="take" id="t4"></div>
+ <div class="scroll"><table class="mx" id="mx"></table></div>
+ <div id="sens"></div>
+ <h3>Every set</h3><div class="scroll" style="max-height:380px;overflow-y:auto"><table id="all"></table></div>
+ </details>
+</section>
+</details></section>
+<p class="mut sm" style="padding:14px 0">Signal Viewer · decision report (prototype template)</p>
+</main>
+
+<script>
+(function(){
+"use strict";
+const SPEC=JSON.parse(document.getElementById("sv-decision").textContent);
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const K=v=>v==null?"":(typeof v==="number"?String(+v):String(v));
+const num=v=>typeof v==="number"?v:(v==null||v===""?NaN:+v);
+const fmt=x=>{if(x==null||!isFinite(x))return "–";const a=Math.abs(x);return a>=1000?x.toFixed(0):a>=100?x.toFixed(1):a>=1?(+x.toFixed(2)).toString():(+x.toPrecision(3)).toString()};
+const pct=x=>(x>=0?"+":"")+(Math.round(x*1000)/10)+"%";
+const SER=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
+if(SPEC.lang==="he"){document.documentElement.lang="he";document.documentElement.dir="rtl"}
+
+// ---------- the runs ----------
+const COLS=SPEC.columns,ROWS=SPEC.rows,CI={};COLS.forEach((c,i)=>CI[c]=i);
+const P=SPEC.params,SC=SPEC.scenarios||[],AS=SPEC.assume,OUT=SPEC.outputs;
+const v=(r,c)=>ROWS[r][CI[c]];
+const NR=ROWS.length;
+const lev={};for(const p of [...P,...SC,...AS]){const u=[...new Map(ROWS.map(r=>[K(r[CI[p]]),r[CI[p]]])).values()];
+ u.sort((a,b)=>typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b),undefined,{numeric:true}));lev[p]=u}
+const sets=[],setAt=new Map(),rowSet=new Int32Array(NR);
+const worlds=[],worldAt=new Map(),rowWorld=new Int32Array(NR),rowScen=[];
+for(let r=0;r<NR;r++){const sk=P.map(p=>K(v(r,p))).join("|");if(!setAt.has(sk)){setAt.set(sk,sets.length);sets.push({key:sk,vals:Object.fromEntries(P.map(p=>[p,v(r,p)]))})}rowSet[r]=setAt.get(sk);
+ const wk=AS.map(a=>K(v(r,a))).join("|");if(!worldAt.has(wk)){worldAt.set(wk,worlds.length);worlds.push({key:wk,vals:AS.map(a=>v(r,a))})}rowWorld[r]=worldAt.get(wk);
+ rowScen.push(SC.map(s=>K(v(r,s))).join("|"))}
+sets.sort((a,b)=>{for(const p of P){const x=a.vals[p],y=b.vals[p];if(x!==y)return typeof x==="number"?x-y:String(x).localeCompare(String(y))}return 0});
+sets.forEach((s,i)=>setAt.set(s.key,i));for(let r=0;r<NR;r++)rowSet[r]=setAt.get(P.map(p=>K(v(r,p))).join("|"));
+const NS=sets.length,NW=worlds.length;
+const cellRows=Array.from({length:NS*NW},()=>[]);for(let r=0;r<NR;r++)cellRows[rowSet[r]*NW+rowWorld[r]].push(r);
+const wName=w=>AS.length===1?`${AS[0]} = ${K(worlds[w].vals[0])}`:worlds[w].vals.map(K).join(" / ");
+const wShort=w=>AS.length===1?wName(w):worlds[w].vals.map(K).join(" / ");
+const sName=i=>P.map(p=>`${p} = ${K(sets[i].vals[p])}`).join(", ");
+const sShort=i=>P.map(p=>K(sets[i].vals[p])).join(" · ");
+const condLab=c=>c.label||`${c.column} ${c.op} ${fmt(c.limit)}`;
+
+// ---------- the settings (everything the page lets you change) ----------
+function defaults(){return{
+ offLev:Object.fromEntries(P.map(p=>[p,[]])),offScen:Object.fromEntries(SC.map(s=>[s,[]])),offW:[],
+ order:Object.fromEntries(AS.map(a=>[a,(SPEC.order&&SPEC.order[a]?SPEC.order[a].map(K):[]).concat(lev[a].map(K).filter(x=>!(SPEC.order&&SPEC.order[a]||[]).map(K).includes(x)))])),
+ goal:{column:SPEC.goal.column,direction:SPEC.goal.direction||"min",stat:"worst"},
+ conds:SPEC.conditions.map(c=>({column:c.column,op:c.op,limit:c.limit,on:true,orig:c.limit})),
+ scope:"solvable",plan:null,planMode:"likely",tol:5,hide:[],edit:false,pick:null,pcon:0,mapX:P[0],mapY:P[1]||P[0],topN:3}}
+const STORE="sv-decision:"+(SPEC.id||SPEC.title||"")+":"+NR;
+let S=defaults();
+try{const s=JSON.parse(localStorage.getItem(STORE)||"null");if(s&&s.conds&&s.conds.length>=1)S=Object.assign(defaults(),s)}catch(e){}
+
+// ---------- the answer ----------
+const LOWER_WORSE=op=>op===">="||op===">";
+function statOf(a,dirMin){if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y);
+ if(S.goal.stat==="mean")return a.reduce((x,y)=>x+y,0)/a.length;
+ if(S.goal.stat==="p90"){const n=s.length,k=Math.min(n-1,Math.ceil(.9*n)-1);return dirMin?s[k]:s[n-1-k]}
+ return dirMin?s[s.length-1]:s[0]}
+function passOne(c,worst,lim){if(!isFinite(worst))return false;switch(c.op){case"<=":return worst<=lim;case"<":return worst<lim;case">=":return worst>=lim;case">":return worst>lim;case"==":return worst===lim;case"!=":return worst!==lim}return true}
+function normMargin(c,worst,lim){const s=Math.abs(lim)||1;return LOWER_WORSE(c.op)?(worst-lim)/s:(lim-worst)/s}
+
+function compute(){
+ const dirMin=S.goal.direction==="min",cost=g=>dirMin?g:-g;
+ const offS={};for(const s of SC)offS[s]=new Set(S.offScen[s]||[]);
+ const keepRow=r=>SC.every(s=>!offS[s].size||!offS[s].has(K(v(r,s))));
+ // the assumptions, most likely first (sum of places, then place by place - as svcore likely_order)
+ const place=w=>AS.map((a,j)=>{const i=S.order[a].indexOf(K(worlds[w].vals[j]));return i<0?999:i});
+ const ord=worlds.map((_,w)=>w).sort((a,b)=>{const pa=place(a),pb=place(b),sa=pa.reduce((x,y)=>x+y,0),sb=pb.reduce((x,y)=>x+y,0);if(sa!==sb)return sa-sb;for(let j=0;j<pa.length;j++)if(pa[j]!==pb[j])return pa[j]-pb[j];return 0});
+ const Wl=ord.filter(w=>!S.offW.includes(worlds[w].key));
+ const offL={};for(const p of P)offL[p]=new Set(S.offLev[p]||[]);
+ const cand=sets.map((_,i)=>i).filter(i=>P.every(p=>!offL[p].has(K(sets[i].vals[p]))));
+ const nCombo={};for(const w of Wl){const u=new Set();for(let r=0;r<NR;r++)if(rowWorld[r]===w&&offL&&keepRow(r)&&cand.includes(rowSet[r]))u.add(rowScen[r]);nCombo[w]=u.size}
+ const conds=S.conds;
+ const cell=(i,w)=>{const rr=cellRows[i*NW+w].filter(keepRow);const u=new Set(rr.map(r=>rowScen[r]));const complete=rr.length>0&&u.size===nCombo[w];
+  const gs=rr.map(r=>num(v(r,S.goal.column))).filter(isFinite);const g=statOf(gs,dirMin);
+  const worst=conds.map(c=>{const xs=rr.map(r=>num(v(r,c.column))).filter(isFinite);if(!xs.length)return NaN;return LOWER_WORSE(c.op)?Math.min(...xs):Math.max(...xs)});
+  return{i,w,rows:rr,complete,g,c:cost(g),worst}};
+ const C={};for(const i of cand){C[i]={};for(const w of Wl)C[i][w]=cell(i,w)}
+ const evalCell=(x,lims)=>{let ok=x.complete&&isFinite(x.g),lm=Infinity,lim=-1;const pass=conds.map((c,k)=>{if(!c.on)return true;const p=passOne(c,x.worst[k],lims[k]);const m=isFinite(x.worst[k])?normMargin(c,x.worst[k],lims[k]):-Infinity;if(m<lm){lm=m;lim=k}if(!p)ok=false;return p});return{ok,pass,lm,lim}};
+ const lims=conds.map(c=>c.limit);
+ for(const i of cand)for(const w of Wl)Object.assign(C[i][w],evalCell(C[i][w],lims));
+ const best={},hold={};for(const w of Wl){let b=-1,n=0;for(const i of cand){const x=C[i][w];if(x.ok){n++;if(b<0||x.c<C[b][w].c)b=i}}best[w]=b;hold[w]=n}
+ const solv=Wl.filter(w=>best[w]>=0);
+ const D=S.scope==="all"?Wl:solv;              // the assumptions the choice must cover
+ const pm=S.planMode||"likely";let plan=Wl[0];
+ if(pm==="unknown"){let b=null;for(const w of solv){if(b==null||C[best[w]][w].c<C[best[b]][b].c)b=w}if(b!=null)plan=b}
+ else if(pm!=="likely"){const w=Wl.find(w=>worlds[w].key===pm);if(w!=null)plan=w}
+ S.plan=plan;
+ return{dirMin,cost,Wl,cand,C,best,hold,solv,D,conds,lims,evalCell,keepRow,nCombo,planKnown:pm!=="unknown"}}
+
+// per set over the assumptions in scope: the numbers every rule reads
+function profile(A){const {cand,C,best,D,Wl}=A;return cand.map(i=>{const r=C[i];const held=D.filter(w=>r[w].ok);const fails=D.length-held.length;
+ const cs=held.map(w=>r[w].c),regs=held.map(w=>r[w].c-C[best[w]][w].c);
+ const cover=D.map(w=>r[w].ok?1:0);
+ return{i,held,fails,cover,worst:cs.length?Math.max(...cs):Infinity,bestc:cs.length?Math.min(...cs):Infinity,mean:cs.length?cs.reduce((a,b)=>a+b,0)/cs.length:Infinity,
+  mreg:regs.length?Math.max(...regs):Infinity,planOk:r[S.plan]?r[S.plan].ok:false,planC:r[S.plan]?r[S.plan].c:NaN,
+  allFails:Wl.filter(w=>!r[w].ok).length,minMargin:Math.min(...Wl.map(w=>r[w].lm))}})}
+
+const RULES={
+ robust:{name:"Robust · best worst case",how:"holds in every assumption in scope; the best worst case (Wald's maximin). The app's own robust choice.",need:true,score:x=>x.worst},
+ regret:{name:"Least regret",how:"holds everywhere; the smallest largest loss against each assumption's own best (Savage).",need:true,score:x=>x.mreg},
+ equal:{name:"Equal weight",how:"holds everywhere; the mean over the assumptions, each counted once (Laplace).",need:true,score:x=>x.mean},
+ likely:{name:"Likely first",how:"no set needs to hold everywhere: holds in the most likely assumption first, then the next… ties by the worst case where it holds.",need:false,score:x=>x.worst}};
+function rank(Pf,k){const R=RULES[k];
+ if(R.need)return Pf.filter(x=>x.fails===0).sort((a,b)=>R.score(a)-R.score(b));
+ return [...Pf].sort((a,b)=>{for(let j=0;j<a.cover.length;j++)if(a.cover[j]!==b.cover[j])return b.cover[j]-a.cover[j];return a.worst-b.worst||b.minMargin-a.minMargin})}
+
+// the smallest limits under which set i holds in every assumption of ws
+function needed(A,i,ws){const {C,conds}=A;const out=[];for(let k=0;k<conds.length;k++){const c=conds[k];if(!c.on||!["<=","<",">=",">"].includes(c.op)){out.push(null);continue}
+ const xs=ws.map(w=>C[i][w].worst[k]);if(xs.some(x=>!isFinite(x))){out.push(NaN);continue}
+ const nd=LOWER_WORSE(c.op)?Math.min(...xs):Math.max(...xs);const s=Math.abs(c.limit)||1;const stretch=Math.max(0,LOWER_WORSE(c.op)?(c.limit-nd)/s:(nd-c.limit)/s);out.push({need:nd,stretch})}return out}
+function relaxList(A,ws,n){const rows=[];for(const i of A.cand){if(!ws.every(w=>A.C[i][w].complete))continue;const nd=needed(A,i,ws);if(nd.some(x=>typeof x==="number"))continue;
+ const st=Math.max(0,...nd.map(x=>x?x.stretch:0));const cs=ws.map(w=>A.C[i][w].c);rows.push({i,nd,st,worst:Math.max(...cs)})}
+ rows.sort((a,b)=>a.st-b.st||a.worst-b.worst);return rows.slice(0,n)}
+const niceUp=(x,op)=>{if(!isFinite(x)||x===0)return x;const st=Math.pow(10,Math.floor(Math.log10(Math.abs(x)))-2);return LOWER_WORSE(op)?Math.floor(x/st+1e-9)*st:Math.ceil(x/st-1e-9)*st};
+const shownG=(A,c)=>A.dirMin?c:-c;
+
+// ---------- drawing helpers ----------
+function axisY(y0,y1,py,X0,X1,n=4){let h="";for(let t=0;t<=n;t++){const val=y0+(y1-y0)*t/n;h+=`<line class="ax" x1="${X0}" x2="${X1}" y1="${py(val)}" y2="${py(val)}" opacity=".55"/><text class="mt" x="${X0-6}" y="${py(val)+4}" text-anchor="end">${fmt(val)}</text>`}return h}
+const pad=(a,b)=>{const d=(b-a)||Math.abs(a)*.05||1;return[a-d*.08,b+d*.08]};
+
+// ---------- render ----------
+function render(){
+ const A=compute(),{Wl,cand,C,best,hold,solv,D,conds,dirMin}=A;
+ const Pf=profile(A);const PfAt={};Pf.forEach(x=>PfAt[x.i]=x);
+ const adm=Pf.filter(x=>x.fails===0);
+ const nUns=Wl.length-solv.length;
+ const goalLab=`${S.goal.direction} ${S.goal.column}`,statLab={worst:"worst case",p90:"P90",mean:"mean"}[S.goal.stat];
+ const N=Math.max(1,Math.min(10,S.topN||1)),T=(S.tol||5)/100;
+ const G=esc(S.goal.column);
+ // every loss is against the best possible under that assumption, as a share of it (regret): an assumption that is
+ // harder for every set must not decide alone
+ const rel=(i,w)=>best[w]>=0?(C[i][w].c-C[best[w]][w].c)/(Math.abs(C[best[w]][w].g)||1):null;
+ const good=(i,w)=>C[i][w].ok&&best[w]>=0&&rel(i,w)<=T+1e-12;
+ const maxRel=i=>{let m=0;for(const w of D)if(C[i][w].ok){const r=rel(i,w);if(r!=null&&r>m)m=r}return m};
+ const topOf={};Wl.forEach(w=>{topOf[w]=cand.filter(i=>C[i][w].ok).sort((p,q)=>C[p][w].c-C[q][w].c)});
+ const plan=S.plan,planKnown=A.planKnown;
+ // the hardest assumption: the worst goal for (nearly) every set
+ const hardest=(()=>{if(D.length<2)return null;const cnt={};let n=0;for(const i of cand){const xs=D.map(w=>C[i][w]).filter(x=>isFinite(x.c));if(xs.length<D.length)continue;n++;const h=xs.reduce((a,b)=>b.c>a.c?b:a).w;cnt[h]=(cnt[h]||0)+1}
+  const e=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];return e&&n&&e[1]>=.9*n?{w:+e[0],k:e[1],n}:null})();
+ const bestW=solv.length?solv.reduce((a,b)=>C[best[b]][b].c<C[best[a]][a].c?b:a):null;   // where the best goal is possible
+
+ // ---- the three choices (Stage 4), needed early: the selected set is drawn in every stage ----
+ const greedy=best[plan]>=0?PfAt[best[plan]]:null;
+ const order4=D.includes(plan)?[plan,...D.filter(w=>w!==plan)]:D;
+ const pool=planKnown&&best[plan]>=0?Pf.filter(x=>C[x.i][plan].ok):Pf;
+ const nGood=i=>D.filter(w=>good(i,w)).length;
+ const balanced=[...pool].sort((a,b)=>{const d=nGood(b.i)-nGood(a.i);if(d)return d;if(planKnown)for(const w of order4){const x=good(a.i,w),y=good(b.i,w);if(x!==y)return y-x}
+  return maxRel(a.i)-maxRel(b.i)||b.held.length-a.held.length||a.planC-b.planC})[0]||null;
+ const safest=adm.length?[...adm].sort((a,b)=>maxRel(a.i)-maxRel(b.i)||a.planC-b.planC)[0]:null;
+ const ranked=[...Pf].sort((a,b)=>a.fails-b.fails||a.mreg-b.mreg||a.planC-b.planC);
+ // ---- for the manager: "tune for X" options and one recommendation ----
+ const opts=[];Wl.forEach(w=>{if(best[w]>=0)opts.push({key:"w:"+worlds[w].key,label:`Tune for ${wName(w)}`,sub:w===Wl[0]?"most likely":"",i:best[w],w})});
+ const everyL=nUns&&S.scope==="solvable"?"every solvable case":"every case";
+ if(safest)opts.push({key:"safe",label:`Works for ${everyL}`,sub:"safest",i:safest.i});
+ if(balanced&&!opts.some(o=>o.i===balanced.i))opts.push({key:"bal",label:"Balanced",sub:"good in the most cases",i:balanced.i});
+ const planOpt=opts.find(o=>o.w===plan);
+ const recO=safest&&(best[plan]<0||rel(safest.i,plan)<=T)?opts.find(o=>o.key==="safe"):planOpt||opts[0]||null;
+ const auto=recO?PfAt[recO.i]:(balanced||greedy||safest||ranked[0]);
+ const top=S.pick!=null&&PfAt[S.pick]?PfAt[S.pick]:auto;
+ const topKind=S.pick!=null?(opts.find(o=>o.key===S.tune&&o.i===S.pick)||{label:"selected by hand"}).label:recO&&top&&recO.i===top.i?"recommended":top===balanced?"balanced":top===greedy?"greedy":top===safest?"safest":"";
+
+ // header
+ $("hdrTitle").textContent=SPEC.title||`Choosing ${P.join(", ")} under uncertain ${AS.join(", ")}`;
+ $("hdrSub").textContent=[SPEC.source,SPEC.generated].filter(Boolean).join(" · ");
+ $("hdrQ").innerHTML=`Goal: <b>${esc(goalLab)}</b> (${statLab} over the scenarios) · ${NS} parameter sets · ${NW} assumptions · ${NR} runs`;
+
+ // self-check against the app's own answer (only meaningful with the settings as sent)
+ const pristine=JSON.stringify({o:S.offLev,s:S.offScen,w:S.offW,c:S.conds.map(c=>[c.limit,c.on,c.op,c.column]),g:S.goal})===JSON.stringify((()=>{const d=defaults();return{o:d.offLev,s:d.offScen,w:d.offW,c:d.conds.map(c=>[c.limit,c.on,c.op,c.column]),g:d.goal}})());
+ if(SPEC.check&&SPEC.check.length){let bad=[];for(const ch of SPEC.check){const w=worldAt.get(AS.map((a,j)=>K(Array.isArray(ch.world)?ch.world[j]:ch.world)).join("|"));if(w==null||!pristine)continue;const b=best[w];
+   const mine=b>=0?C[b][w].g:null;if(hold[w]!==ch.holding||(mine==null)!==(ch.best==null)||(mine!=null&&Math.abs(mine-ch.best)>1e-6*Math.max(1,Math.abs(ch.best))))bad.push(wName(w))}
+  $("check").innerHTML=!pristine?`<div class="mut sm">Settings changed from the study as sent: the numbers below are this page's what-if.</div>`:bad.length?`<div class="warnbox">This page's answer differs from Signal Viewer's in: ${esc(bad.join(", "))}.</div>`:`<div class="sm ok">✓ Same answer as Signal Viewer for every assumption.</div>`}
+ // ---- 1: the question ----
+ const onC=conds.filter(c=>c.on);
+ $("qSum").innerHTML=`Choose <b>${esc(P.join(", "))}</b> (${cand.length} sets) to <b>${S.goal.direction==="min"?"minimise":"maximise"} ${esc(S.goal.column)}</b> (${statLab} over the scenarios)${onC.length?`, so that <b>${onC.map(c=>esc(`${c.column} ${c.op} ${fmt(c.limit)}`)).join(", ")}</b>`:""} in every scenario${SC.length?` (${esc(SC.join(" × "))}: ${Object.values(A.nCombo)[0]||0})`:""}, not knowing <b>${esc(AS.join(" / "))}</b>: ${orderedAll(A).filter(w=>!S.offW.includes(worlds[w].key)).map(w=>esc(wShort(w).replace(AS[0]+" = ",""))).join(" → ")} <span class="mut">(most likely first)</span>.${conds.some(c=>c.orig!=null&&c.limit!==c.orig)||S.offW.length||Object.values(S.offLev).some(a=>a.length)||Object.values(S.offScen).some(a=>a.length)?` <span class="pill warn">changed from the study</span>`:""}`;
+ $("edit").hidden=!S.edit;$("editBtn").textContent=S.edit?"Done":"Edit the question";
+ $("dParams").innerHTML=P.map(p=>`<div class="row"><span class="b" style="min-width:90px">${esc(p)}</span>${lev[p].map(x=>`<span class="chip ${S.offLev[p].includes(K(x))?"off":"on"}" data-lev="${esc(p)}" data-v="${esc(K(x))}">${esc(K(x))}</span>`).join("")}</div>`).join("");
+ $("dParamsN").textContent=`${cand.length} of ${NS} parameter sets are candidates.`;
+ $("dScen").innerHTML=SC.length?SC.map(s=>`<div class="row"><span class="b" style="min-width:90px">${esc(s)}</span>${lev[s].map(x=>`<span class="chip ${S.offScen[s].includes(K(x))?"off":"on"}" data-scen="${esc(s)}" data-v="${esc(K(x))}">${esc(K(x))}</span>`).join("")}</div>`).join("")+`<div class="mut sm">${Object.values(A.nCombo)[0]||0} scenario combinations per assumption.</div>`:`<span class="mut">No scenario columns.</span>`;
+ $("dAssume").innerHTML=AS.map(a=>`<div class="row"><span class="b" style="min-width:90px">${esc(a)}</span>${S.order[a].map((x,k)=>`<span class="chip on" title="place ${k+1}">${k+1}. ${esc(x)} <button data-up="${esc(a)}" data-k="${k}" ${k?"":"disabled"} style="min-height:20px;padding:0 4px" aria-label="more likely">↑</button><button data-dn="${esc(a)}" data-k="${k}" ${k<S.order[a].length-1?"":"disabled"} style="min-height:20px;padding:0 4px" aria-label="less likely">↓</button></span>`).join(" ")}</div>`).join("")
+  +`<div class="mut sm" style="margin-top:6px">Assumptions, most likely first:</div><div>${(()=>{const all=compute.ordAll||null;return ""})()}${orderedAll(A).map(w=>`<span class="chip ${S.offW.includes(worlds[w].key)?"off":"on"}" data-w="${esc(worlds[w].key)}">${esc(wShort(w))}</span>`).join("")}</div>`;
+ const numOuts=OUT.filter(c=>c!==S.goal.column);
+ $("dGoal").innerHTML=`<div class="row"><select id="gDir"><option value="min">minimise</option><option value="max">maximise</option></select><select id="gCol">${OUT.map(c=>`<option>${esc(c)}</option>`).join("")}</select><span class="mut">its</span><select id="gStat"><option value="worst">worst case</option><option value="p90">P90</option><option value="mean">mean</option></select><span class="mut">over each assumption's scenarios</span></div>`;
+ $("gDir").value=S.goal.direction;$("gCol").value=S.goal.column;$("gStat").value=S.goal.stat;
+ $("dConds").innerHTML=`<table><tr><th class="l">on</th><th class="l">condition</th><th>limit</th><th>as sent</th><th></th></tr>`+conds.map((c,k)=>`<tr><td class="l"><input type="checkbox" data-con="${k}" ${c.on?"checked":""}></td><td class="l">${esc(c.column)} ${esc(c.op)}</td><td><input type="number" step="any" data-lim="${k}" value="${c.limit}"></td><td class="mut">${c.orig==null?"new":fmt(c.orig)}${c.orig!=null&&c.limit!==c.orig?` <span class="warn">${pct((c.limit-c.orig)/(Math.abs(c.orig)||1))}</span>`:""}</td><td>${c.orig==null?`<button data-del="${k}">✕</button>`:""}</td></tr>`).join("")+`</table>`;
+ $("addCond").innerHTML=`<option value="">＋ add a condition on…</option>`+numOuts.filter(c=>!conds.some(x=>x.column===c)).map(c=>`<option>${esc(c)}</option>`).join("");
+
+ // ---- Stage 1: each assumption alone ----
+ $("topN").value=N;
+ // one condition loosened alone: the value it would need for some set to hold (the others as set)
+ const alone=w=>conds.map((c,k)=>{if(!c.on||!["<=","<",">=",">"].includes(c.op))return null;let need=null,who=-1;
+  for(const i of cand){const x=C[i][w];if(!x.complete||!isFinite(x.worst[k]))continue;if(!conds.every((q,j)=>j===k||!q.on||x.pass[j]))continue;
+   if(need==null||(LOWER_WORSE(c.op)?x.worst[k]>need:x.worst[k]<need)){need=x.worst[k];who=i}}
+  return need==null?{k,none:true,stretch:Infinity}:{k,need,who,stretch:Math.abs(need-c.limit)/(Math.abs(c.limit)||1)}}).filter(Boolean).sort((a,b)=>a.stretch-b.stretch);
+ const ALONE={};Wl.forEach(w=>{if(best[w]<0)ALONE[w]=alone(w)});
+ const fixText=w=>{const a=ALONE[w]&&ALONE[w][0];if(a&&!a.none){const c=conds[a.k];return `${c.column} ${c.op} ${fmt(niceUp(a.need,c.op))} (${pct(a.stretch)})`}const r=relaxList(A,[w],1)[0];return r?changes(r.nd,conds).replace(/<[^>]+>/g,""):"several limits loosened"};
+ {const okN=Wl.filter(w=>best[w]>=0).length;
+  $("t1").className="take "+(nUns?"bad":"ok");
+  $("t1").innerHTML=`${okN} of ${Wl.length} assumptions have a set that holds in every scenario.`+(nUns?` <b>No set holds under ${esc(Wl.filter(w=>best[w]<0).map(wName).join(", "))}</b>: ${Wl.filter(w=>best[w]<0).map(w=>`it needs ${esc(fixText(w))}`).join("; ")}.`:"");
+  const panel=(w,k)=>{const head=`<div class="row" style="justify-content:space-between;margin:0 0 4px"><b>${esc(wName(w))}</b><span class="sm mut">${k===0?"most likely · ":k===Wl.length-1&&Wl.length>1?"least likely · ":""}${best[w]>=0?`<span class="pill ok">${hold[w]} of ${cand.length} sets hold</span>`:`<span class="pill bad">no set holds</span>`}</span></div>`;
+   if(best[w]>=0){const L=topOf[w].slice(0,N),vals=L.map(i=>C[i][w].g);let [lo,hi]=[Math.min(...vals),Math.max(...vals)];if(hi-lo<1e-9){lo-=Math.abs(lo)*.01||1;hi+=Math.abs(hi)*.01||1}const pd=(hi-lo)*.12;lo-=pd;hi+=pd;
+    const X0=118,X1=228,RH=30,px=x=>X0+(x-lo)/(hi-lo)*(X1-X0),b0=C[L[0]][w];
+    let h=`<line x1="${X0}" x2="${X1}" y1="${L.length*RH+4}" y2="${L.length*RH+4}" class="ax"/><text class="mt" x="${X0}" y="${L.length*RH+17}" text-anchor="middle">${fmt(lo+pd)}</text><text class="mt" x="${X1}" y="${L.length*RH+17}" text-anchor="middle">${fmt(hi-pd)}</text><text class="mt" x="${(X0+X1)/2}" y="${L.length*RH+17}" text-anchor="middle">${G}</text>`;
+    L.forEach((i,r)=>{const x=C[i][w],y=r*RH+14,d=x.c-b0.c,sel=top&&i===top.i,tight=x.lim>=0?`${conds[x.lim].column} ${pct(x.lm)}`:"";
+     h+=`<g data-pick="${i}" style="cursor:pointer"><rect x="0" y="${y-13}" width="370" height="${RH-2}" fill="${sel?"var(--accbg)":"transparent"}" rx="4"/><title>${esc(sName(i))}</title>
+      <text x="4" y="${y+1}" style="${r?"":"font-weight:600"}">${r?"#"+(r+1):"★"} ${esc(sShort(i))}</text><line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="var(--line)"/>
+      <circle cx="${px(x.g)}" cy="${y}" r="${r?5:7}" fill="${r?"var(--acc)":"var(--ok)"}" ${sel?'stroke="var(--ink)" stroke-width="2.5"':""}/>
+      <text x="${X1+10}" y="${y+4}"><tspan style="font-weight:600">${fmt(x.g)}</tspan> <tspan class="mt">${r?(d<1e-12?"same":"+"+pct(d/(Math.abs(b0.g)||1)).slice(1)):"best"}</tspan></text>
+      <text x="14" y="${y+15}" class="mt" style="font-size:9.5px;fill:${x.lm<.05?"var(--warn)":"var(--mut)"}">closest: ${esc(tight)}</text></g>`});
+    const more=hold[w]>N?`<div class="mut sm">+${hold[w]-N} more set${hold[w]-N>1?"s hold":" holds"} (raise N to see them)</div>`:hold[w]<N?`<div class="mut sm">only ${hold[w]} set${hold[w]>1?"s hold":" holds"} here</div>`:"";
+    return `<div class="card">${head}<svg viewBox="0 0 370 ${L.length*RH+22}" style="font-size:12px">${h}</svg>${more}</div>`}
+   // unsolvable: each condition, the limit now and the value it would need on its own
+   const al=ALONE[w]||[];let h="";const rows=al.filter(a=>!a.none),RH=46;
+   rows.forEach((a,r)=>{const c=conds[a.k],y=r*RH+18,lim=c.limit,nd=a.need,span=Math.abs(nd-lim)||Math.abs(lim)*.05||1;const lo=Math.min(lim,nd)-span*.6,hi=Math.max(lim,nd)+span*.6,X0=118,X1=355,px=x=>X0+(x-lo)/(hi-lo)*(X1-X0);
+    const okSide=LOWER_WORSE(c.op)?[px(lim),X1]:[X0,px(lim)];
+    h+=`<text x="4" y="${y+4}" style="${r?"":"font-weight:600"}">${esc(c.column)}</text>${r?"":`<text x="4" y="${y+17}" style="font-size:10px;fill:var(--bad)">the limiting one</text>`}
+     <rect x="${okSide[0]}" y="${y-5}" width="${Math.max(0,okSide[1]-okSide[0])}" height="10" fill="var(--ok)" opacity=".18" rx="2"/><line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="var(--line)"/>
+     <line x1="${px(lim)}" x2="${px(lim)}" y1="${y-9}" y2="${y+9}" stroke="var(--ink)" stroke-width="2.5"/><text x="${px(lim)}" y="${y-12}" text-anchor="middle" style="font-size:10px">now ${fmt(lim)}</text>
+     <line x1="${px(lim)}" x2="${px(nd)}" y1="${y}" y2="${y}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="3 2"/><circle cx="${px(nd)}" cy="${y}" r="5.5" fill="var(--bad)"/>
+     <text x="${px(nd)}" y="${y+19}" text-anchor="middle" style="font-size:10px;fill:var(--bad)">needs ${fmt(niceUp(nd,c.op))} (${pct(a.stretch)})</text>`});
+   const no=al.filter(a=>a.none).map(a=>conds[a.k].column);
+   const r0=relaxList(A,[w],1)[0];const a0=rows[0];
+   return `<div class="card" style="border-color:var(--bad)">${head}${rows.length?`<svg viewBox="0 0 370 ${rows.length*RH+10}">${h}</svg>`:""}${no.length?`<div class="mut sm">${esc(no.join(", "))}: loosening ${no.length>1?"them":"it"} alone is not enough (another condition blocks).</div>`:""}
+    <div class="sm" style="margin-top:4px">${a0?`Loosen <b>${esc(conds[a0.k].column)}</b> to ${fmt(niceUp(a0.need,conds[a0.k].op))} and <b>${esc(sShort(a0.who))}</b> holds here. <button data-tryk="${a0.k}" data-v="${niceUp(a0.need,conds[a0.k].op)}">Try</button>`:r0?`Together: ${changes(r0.nd,conds)} → <b>${esc(sShort(r0.i))}</b> holds. <button data-try="${r0.i}" data-ws="${w}">Try</button>`:"No set ran every scenario here."}</div></div>`};
+  $("panels").innerHTML=Wl.map(panel).join("")}
+
+ // ---- Stage 2: side by side ----
+ {const X0=72,X1=880,Y0=262,Y1=40,vals=[];Wl.forEach(w=>{if(best[w]>=0)cand.forEach(i=>{if(C[i][w].ok)vals.push(C[i][w].g)})});
+  const [y0,y1]=vals.length?pad(Math.min(...vals),Math.max(...vals)):[0,1];const cw=(X1-X0)/Math.max(1,Wl.length),px=k=>X0+cw*(k+.5),py=y=>Y0-(y-y0)/((y1-y0)||1)*(Y0-Y1);
+  const bb=bestW!=null?C[best[bestW]][bestW]:null;
+  let h=axisY(y0,y1,py,X0,X1)+`<text class="mt" x="${X0-60}" y="${Y1-22}">${G} (${statLab} over the scenarios) · ${dirMin?"lower":"higher"} is better</text>`;
+  Wl.forEach((w,k)=>{const x=px(k);h+=`<text x="${x}" y="${Y0+16}" text-anchor="middle" style="font-weight:600">${esc(wShort(w))}</text><text class="mt" x="${x}" y="${Y0+30}" text-anchor="middle">${k===0?"most likely":k===Wl.length-1&&Wl.length>1?"least likely":""}</text>`;
+   if(best[w]<0){h+=`<rect x="${x-cw*.38}" y="${Y1-6}" width="${cw*.76}" height="${Y0-Y1+6}" fill="var(--bad)" opacity=".1" rx="6"/><text x="${x}" y="${(Y0+Y1)/2-16}" text-anchor="middle" style="fill:var(--bad);font-weight:700">no set holds</text>${(()=>{const t=fixText(w),m=t.match(/^(.*?) (<=|<|>=|>) (\S+) (\(.*\))$/);return (m?["needs "+m[1],m[2]+" "+m[3],m[4]]:["needs",t]).map((l,j)=>`<text x="${x}" y="${(Y0+Y1)/2+2+j*14}" text-anchor="middle" style="fill:var(--bad);font-size:10.5px">${esc(l)}</text>`).join("")})()}`;return}
+   const gs=cand.filter(i=>C[i][w].ok).map(i=>C[i][w].g),L=topOf[w].slice(0,N);
+   h+=`<rect x="${x-9}" y="${py(Math.max(...gs))}" width="18" height="${Math.max(3,py(Math.min(...gs))-py(Math.max(...gs)))}" fill="var(--mut)" opacity=".2" rx="4"><title>${gs.length} sets hold: ${fmt(Math.min(...gs))} – ${fmt(Math.max(...gs))}</title></rect>`;
+   L.slice(1).forEach(i=>h+=`<circle cx="${x}" cy="${py(C[i][w].g)}" r="4" fill="var(--acc)" opacity=".7"><title>${esc(sName(i))}: ${fmt(C[i][w].g)}</title></circle>`);
+   const b=C[best[w]][w],gap=bb?(b.c-bb.c)/(Math.abs(bb.g)||1):0;
+   h+=`<circle cx="${x}" cy="${py(b.g)}" r="7.5" fill="var(--ok)"><title>${esc(sName(best[w]))}</title></circle><text x="${x+14}" y="${py(b.g)+4}" style="font-weight:600">${fmt(b.g)}</text>
+    <text x="${x+14}" y="${py(b.g)+17}" class="mt" style="font-size:10.5px">${w===bestW?"best":pct(gap)}</text>`;
+   if(top&&C[top.i][w]){const t=C[top.i][w];if(isFinite(t.g))h+=t.ok?`<circle cx="${x}" cy="${py(t.g)}" r="10" fill="none" stroke="var(--ink)" stroke-width="2"><title>selected: ${esc(sName(top.i))}</title></circle>`:`<text x="${x-22}" y="${Math.max(Y1,Math.min(Y0,py(t.g)))+5}" text-anchor="middle" style="fill:var(--bad);font-weight:700">✗</text>`}
+   if(hardest&&hardest.w===w)h+=`<text x="${x}" y="${Y1-6}" text-anchor="middle" style="fill:var(--warn);font-size:10.5px;font-weight:600">harder whatever you choose</text>`});
+  $("side").innerHTML=h;
+  const bs=solv.map(w=>[w,C[best[w]][w]]);let t2="";
+  t2+=nUns?`<b>${nUns} of ${Wl.length} assumptions cannot be solved</b> under these limits (${esc(Wl.filter(w=>best[w]<0).map(wShort).join(", "))}). `:`<b>Every assumption can be solved</b> under these limits. `;
+  if(bs.length>1){const wo=bs.reduce((a,b)=>b[1].c>a[1].c?b:a);t2+=`The best ${G} goes from ${fmt(bb.g)} (${esc(wShort(bestW))}) to ${fmt(wo[1].g)} (${esc(wShort(wo[0]))}), ${pct((wo[1].c-bb.c)/(Math.abs(bb.g)||1))}. `}
+  if(hardest)t2+=`<b>${esc(wShort(hardest.w))}</b> gives the worst ${G} for ${hardest.k===hardest.n?"every set":hardest.k+" of "+hardest.n+" sets"}: it is harder whatever you choose. `;
+  t2+=`<span class="mut sm">Change a limit here: every stage follows.</span>`;
+  $("t2").className="take "+(nUns?"bad":"ok");$("t2").innerHTML=t2}
+
+ // ---- Stage 3: the plan ----
+ {const pm=S.planMode||"likely";
+  $("planBtns").innerHTML=`<button data-plan="likely" class="${pm==="likely"?"pri":""}">The most likely (${esc(wShort(Wl[0]))})</button>`+Wl.map(w=>`<button data-plan="${esc(worlds[w].key)}" class="${pm===worlds[w].key?"pri":""}">${esc(wShort(w))}</button>`).join("")+`<button data-plan="unknown" class="${pm==="unknown"?"pri":""}">I really don't know</button>`;
+  $("t3p").innerHTML=!Wl.length?"":planKnown?`You plan for <b>${esc(wName(plan))}</b>. Greedy tunes for it alone; Balanced must hold under it first, then be good under as many others as possible; Safest ignores the plan and holds under every assumption.${best[plan]<0?` <span class="bad">No set holds under ${esc(wName(plan))}: Greedy has nothing to offer until a limit is loosened (Stage 1 says which).</span>`:""}`
+   :`You don't know which assumption will be reality. Greedy then bets on <b>${esc(wName(plan))}</b>, where the best ${G} is possible (the optimistic bet); Balanced counts every assumption the same; Safest holds under all of them.`;
+  $("scopeBtns").innerHTML=[["solvable",`leave them out (${nUns})`],["all","count them as failures"]].map(([k,l])=>`<button data-scope="${k}" class="${S.scope===k?"pri":""}">${l}</button>`).join(" ")}
+
+ // ---- Stage 4: the three choices ----
+ $("tol").value=Math.round(T*100);$("tolV").textContent=Math.round(T*100)+"%";
+ const broken=(i,w)=>{const x=C[i][w];return conds.map((c,k)=>c.on&&!x.pass[k]?{k,past:-normMargin(c,x.worst[k],c.limit)}:null).filter(Boolean)};
+ const brText=(i,ws)=>ws.map(w=>[w,broken(i,w),C[i][w].complete]).filter(([w,b,cm])=>b.length||!cm).map(([w,b,cm])=>(!cm?"not every scenario ran":b.map(z=>`${esc(conds[z.k].column)} by ${pct(z.past)}`).join(", "))+` in ${esc(wShort(w))}`);
+ const outW=Wl.filter(w=>!D.includes(w));
+ const ifWrong=x=>{const oth=D.filter(w=>w!==plan);const br=brText(x.i,oth),bo=brText(x.i,outW);let t;
+  if(!oth.length)t="–";else if(br.length)t=`<span class="bad">breaks ${br.join("; ")}</span>`;
+  else{const ls=oth.map(w=>[w,rel(x.i,w)]).filter(([w,l])=>l!=null).sort((a,b)=>b[1]-a[1]);
+   t=ls.length&&ls[0][1]>1e-12?`<span class="${ls[0][1]<=T?"ok":"warn"}">limits hold; loses up to ${pct(ls[0][1])} ${G} in ${esc(wShort(ls[0][0]))}</span>`:`<span class="ok">limits hold, and it is the best possible in every assumption</span>`}
+  return t+(bo.length?`<br><span class="mut sm">where no set holds: breaks ${bo.join("; ")}</span>`:"")};
+ {const el=$("rec");const seen={};
+  const card=(x,title,how,none)=>{if(!x)return `<div class="card"><b>${title}</b><div class="mut sm">${how}</div><div class="big bad" style="margin-top:8px">${none}</div></div>`;
+   const same=seen[x.i];seen[x.i]=seen[x.i]||title;const sel=top&&top.i===x.i;
+   const pc=C[x.i][plan]&&C[x.i][plan].ok?C[x.i][plan].g:null,vs=greedy&&pc!=null&&x.i!==greedy.i?rel(x.i,plan):null;
+   return `<div class="card rule ${sel?"sel":""}" data-pick="${x.i}" tabindex="0" role="button"><b>${title}</b>${sel?` <span class="pill ok">${S.pick!=null?"selected":"shown"}</span>`:""}<div class="mut sm">${how}</div>
+    <div class="big">${esc(sName(x.i))}</div>${same?`<div class="mut sm">same set as ${same}</div>`:`<div style="margin-top:6px">
+    <div class="kv"><span class="mut">under ${esc(wName(plan))}${planKnown?" (planned)":" (the bet)"}</span><span>${pc==null?`<span class="bad">fails</span>`:fmt(pc)+(vs!=null?` <span class="${vs<=T?"ok":"warn"}">${pct(vs)}</span>`:x===greedy?` <span class="ok">best</span>`:"")}</span></div>
+    <div class="kv"><span class="mut">good (within ${Math.round(T*100)}%) under</span><span>${nGood(x.i)} of ${D.length}</span></div>
+    <div class="kv"><span class="mut">if the assumption is wrong</span><span style="text-align:end">${ifWrong(x)}</span></div></div>`}</div>`};
+  let h="";
+  if(!D.length)h=`<h3>No assumption can be solved</h3><p>Loosen a limit (Stage 1 says which, and to what value).</p>`;
+  else{h=`<div class="grid cards">
+   ${card(greedy,"Greedy",planKnown?`the best set if ${esc(wName(plan))} is reality; no protection if it is not.`:`the best set for ${esc(wName(plan))}, where the best ${G} is possible.`,`no set holds under ${esc(wName(plan))}`)}
+   ${card(balanced,"Balanced",`good under the most assumptions${planKnown?`, holding under ${esc(wName(plan))} first`:", each counted the same"}; ties: the smaller largest loss.`,"–")}
+   ${card(safest,"Safest","holds under every assumption in scope; among those, the smallest largest loss.","none under these limits: see “Loosen the limits” below.")}</div>`;
+   // what to expect from each choice in each reality
+   const cols=[];for(const [n,x] of [["Greedy",greedy],["Balanced",balanced],["Safest",safest]]){if(!x)continue;const c=cols.find(c=>c.x.i===x.i);if(c)c.n+=" = "+n;else cols.push({n,x})}
+   if(top&&!cols.some(c=>c.x.i===top.i))cols.push({n:"Selected",x:top});
+   const cell=(i,w)=>{const x=C[i][w],b=broken(i,w),l=rel(i,w),okL=x.ok&&l!=null;
+    const g=`<b>${fmt(x.g)}</b> <span class="sm ${!okL?"mut":l<=1e-12?"ok":l<=T?"ok":"warn"}">${!okL?(best[w]<0?"no set holds here":""):l<=1e-12?"best possible":pct(l)+(l<=T?" · good":"")}</span>`;
+    const lim=!x.complete?`<span class="bad">not every scenario ran</span>`:b.length?`<span class="bad">✗ ${b.map(z=>`${esc(conds[z.k].column)} ${pct(z.past)} past`).join(", ")}</span>`:`<span class="ok">✓ limits hold</span> <span class="mut">${x.lim>=0?`closest: ${esc(conds[x.lim].column)} ${pct(x.lm)}`:""}</span>`;
+    return `<td class="l" style="white-space:normal;background:${!x.ok?"color-mix(in srgb,var(--bad) 12%,transparent)":okL&&l<=T?"color-mix(in srgb,var(--ok) 8%,transparent)":"transparent"}">${g}<br><span class="sm">${lim}</span></td>`};
+   h+=`<h3 style="margin-top:14px">What to expect from each choice, in each reality</h3><div class="scroll"><table class="expect"><tr><th class="l">if reality is</th>${cols.map(c=>`<th class="l">${esc(c.n)}<br><span class="mut" style="font-weight:400">${esc(sShort(c.x.i))}</span></th>`).join("")}</tr>`
+    +Wl.map((w,k)=>`<tr><td class="l">${esc(wName(w))}${w===plan?` <span class="pill ok">${planKnown?"planned":"the bet"}</span>`:""}${!D.includes(w)?` <span class="pill warn">no set holds</span>`:""}<br><span class="mut sm">${k===0?"most likely":k===Wl.length-1?"least likely":""}</span></td>${cols.map(c=>cell(c.x.i,w)).join("")}</tr>`).join("")
+    +`<tr style="border-top:2px solid var(--line)"><td class="l b">in short</td>${cols.map(c=>{const fw=D.filter(w=>!C[c.x.i][w].ok);const m=maxRel(c.x.i);return `<td class="l" style="white-space:normal">${fw.length?`<span class="bad">breaks a limit under ${fw.length} of ${D.length}</span>`:`<span class="ok">never breaks a limit</span>`}<br><span class="sm">good under ${nGood(c.x.i)} of ${D.length} · largest loss where it holds ${pct(m)}</span></td>`}).join("")}</tr></table></div>
+    <p class="mut sm">The goal is the ${esc(statLab)} over that reality's scenarios. The %: how much worse than the best possible set in that reality; "good": within ${Math.round(T*100)}%. Closest: the condition with the least margin left, as a share of its limit. Click a choice to select it; every stage and the evidence follow.</p>`;
+   if(S.pick!=null&&![greedy,balanced,safest].some(x=>x&&x.i===S.pick))h+=`<p class="sm">Selected by hand: <b>${esc(sName(top.i))}</b>. <button id="unpick">Back to the three choices</button></p>`;
+   else if(S.pick!=null)h+=`<p class="sm"><button id="unpick">Clear the selection</button></p>`}
+  el.className="rec"+(safest?"":" none");el.innerHTML=h}
+ // the special case: an assumption that is poor whatever you choose - is it worth tuning for?
+ {let h="";if(hardest&&D.length>1){const H=hardest.w,W=(planKnown&&plan!==H&&D.includes(plan))?plan:D.find(w=>w!==H);const bH=best[H],bW=best[W];
+   if(bH>=0&&bW>=0&&bH!==bW){const cellT=(i,w)=>{const x=C[i][w],b=broken(i,w),l=rel(i,w);return `<td>${fmt(x.g)} <span class="sm ${!x.ok?"bad":l<=1e-12?"ok":l<=T?"ok":"warn"}">${!x.ok?`✗ ${b.map(z=>`${esc(conds[z.k].column)} ${pct(z.past)} past`).join(", ")||"fails"}`:l<=1e-12?"best":pct(l)}</span></td>`};
+    const atH=C[bW][H],atW=C[bH][W],lH=rel(bW,H),lW=rel(bH,W);
+    const gapH=(C[bH][H].c-C[best[bestW]][bestW].c)/(Math.abs(C[best[bestW]][bestW].g)||1);
+    let verdict;
+    if(!atH.ok)verdict=`<span class="bad">But the set tuned for ${esc(wShort(W))} breaks ${esc(broken(bW,H).map(z=>`${conds[z.k].column} by ${pct(z.past)}`).join(", ")||"a limit")} under ${esc(wShort(H))}</span>: that is not a small penalty. Tuning for ${esc(wShort(W))} only makes sense if you accept that ${esc(wShort(H))} will not happen, or loosen that limit.`;
+    else if(lH<=T)verdict=`<span class="ok">Tuning for ${esc(wShort(W))} costs only ${pct(lH)} under ${esc(wShort(H))}, which is poor anyway</span>${atW.ok?`, while tuning for ${esc(wShort(H))} costs ${pct(lW)} under ${esc(wShort(W))}`:`, while the set tuned for ${esc(wShort(H))} breaks a limit under ${esc(wShort(W))}`}. Worth considering: you keep a chance of good ${G}.`;
+    else verdict=`Tuning for ${esc(wShort(W))} costs ${pct(lH)} under ${esc(wShort(H))}${atW.ok?` and tuning for ${esc(wShort(H))} costs ${pct(lW)} under ${esc(wShort(W))}`:`; the set tuned for ${esc(wShort(H))} breaks a limit under ${esc(wShort(W))}`}.`;
+    h=`<div class="card" style="margin-top:14px;border-color:var(--warn)"><b>${esc(wName(H))} is poor whatever you choose</b> <span class="mut sm">(its best is ${pct(gapH)} from the best assumption)</span>
+     <p class="sm" style="margin:6px 0">Is it worth tuning for? Compare the two sets:</p>
+     <div class="scroll"><table style="max-width:720px"><tr><th class="l">tuned for</th><th>if reality is ${esc(wShort(H))}</th><th>if reality is ${esc(wShort(W))}</th></tr>
+     <tr><td class="l">${esc(wShort(H))} <span class="mut sm">${esc(sShort(bH))}</span></td>${cellT(bH,H)}${cellT(bH,W)}</tr>
+     <tr><td class="l">${esc(wShort(W))} <span class="mut sm">${esc(sShort(bW))}</span></td>${cellT(bW,H)}${cellT(bW,W)}</tr></table></div>
+     <p class="sm" style="margin:6px 0 0">${verdict}</p></div>`}}
+  $("hard").innerHTML=h}
+ // relax: only needed when no set fits every assumption; the per-assumption fixes only when one is unsolvable
+ 
+ const RL=D.length?relaxList(A,D,6):[];
+ $("relax").innerHTML=RL.length?`<tr><th class="l">set</th>${conds.map(c=>c.on?`<th>${esc(c.column)}</th>`:"").join("")}<th>largest</th><th>worst ${esc(S.goal.column)}</th><th></th></tr>`+RL.map(r=>`<tr><td class="l">${esc(sName(r.i))}</td>${r.nd.map((x,k)=>!conds[k].on?"":x==null?`<td class="mut">–</td>`:x.stretch>0?`<td class="warn">${fmt(niceUp(x.need,conds[k].op))}<br><span class="sm">${pct(x.stretch)}</span></td>`:`<td class="ok">ok</td>`).join("")}<td class="${r.st>0?"warn":"ok"}">${r.st>0?pct(r.st):"none"}</td><td>${fmt(shownG(A,r.worst))}</td><td>${r.st>0?`<button data-try="${r.i}" data-ws="scope">Try</button>`:""}</td></tr>`).join(""):`<tr><td class="mut">No set ran every scenario in every assumption in scope.</td></tr>`;
+ $("relaxD").open=!safest&&D.length>0&&!S.relaxClosed;
+
+ // ---- step 3: limits ----
+ $("pcBtns").innerHTML=conds.map((c,k)=>c.on&&["<=","<",">=",">"].includes(c.op)?`<button data-pc="${k}" class="${S.pcon===k?"pri":""}">${esc(c.column)}</button>`:"").join(" ");
+ if(!conds[S.pcon]||!conds[S.pcon].on)S.pcon=conds.findIndex(c=>c.on);
+ if(S.pcon>=0){const k=S.pcon,c=conds[k],base=c.limit,lo=base-Math.abs(base)*.4,hi=base+Math.abs(base)*.6||1,xs=[];for(let t=0;t<=40;t++)xs.push(lo+(hi-lo)*t/40);
+  const okAt=(i,w,x)=>{const L=A.lims.slice();L[k]=x;return A.evalCell(C[i][w],L).ok};
+  const lines=Wl.map(w=>xs.map(x=>{let b=Infinity;for(const i of cand)if(C[i][w].c<b&&okAt(i,w,x))b=C[i][w].c;return isFinite(b)?b:null}));
+  const rob=xs.map(x=>{let b=Infinity;if(!D.length)return null;for(const i of cand){if(D.every(w=>okAt(i,w,x))){const m=Math.max(...D.map(w=>C[i][w].c));if(m<b)b=m}}return isFinite(b)?b:null});
+  const all=[...lines.flat(),...rob].filter(x=>x!=null);const [y0,y1]=all.length?pad(Math.min(...all),Math.max(...all)):[0,1];
+  const X0=52,X1=500,Y0=262,Y1=18,px=x=>X0+(x-lo)/(hi-lo)*(X1-X0);
+  const pyv=val=>Y0-(val-(dirMin?y0:-y1))/((y1-y0)||1)*(Y0-Y1);
+  let h=axisY(dirMin?y0:-y1,dirMin?y1:-y0,pyv,X0,X1);
+  for(let t=0;t<=4;t++){const x=lo+(hi-lo)*t/4;h+=`<text class="mt" x="${px(x)}" y="${Y0+15}" text-anchor="middle">${fmt(x)}</text>`}
+  h+=`<text class="mt" x="${(X0+X1)/2}" y="${Y0+30}" text-anchor="middle">${esc(c.column)} ${esc(c.op)} limit</text><text class="mt" x="${X0}" y="${Y1-6}">${esc(S.goal.column)} (${statLab})</text>`;
+  h+=`<line x1="${px(base)}" x2="${px(base)}" y1="${Y1}" y2="${Y0}" stroke="var(--ink)" stroke-dasharray="4 4" opacity=".6"/>`;
+  const path=(ln,col,wd,lab)=>{let d="";ln.forEach((y,t)=>{if(y==null)return;d+=(d&&ln[t-1]!=null?"L":"M")+px(xs[t]).toFixed(1)+","+pyv(shownG(A,y)).toFixed(1)});if(!d)return "";const f=ln.findIndex(y=>y!=null),l=ln.length-1-[...ln].reverse().findIndex(y=>y!=null);
+   return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${wd}"/>`+(f>0?`<circle cx="${px(xs[f])}" cy="${pyv(shownG(A,ln[f]))}" r="4" fill="${col}"/>`:"");labs.push([pyv(shownG(A,ln[l]))+4,col,lab])};const labs=[];
+  Wl.forEach((w,j)=>h+=path(lines[j],SER[j%8],2,wShort(w)));h+=path(rob,"var(--ink)",3.5,"one set");
+  labs.sort((p,q)=>p[0]-q[0]);for(let t=1;t<labs.length;t++)if(labs[t][0]<labs[t-1][0]+12)labs[t][0]=labs[t-1][0]+12;
+  labs.forEach(([y,col,lab])=>h+=`<text x="${X1+6}" y="${y}" style="fill:${col}">${esc(lab)}</text>`);
+  $("pc").innerHTML=h;
+  let exact=null;if(D.length&&rob[xs.findIndex(x=>x>=base-1e-12)]==null){for(const i of cand){if(!D.every(w=>C[i][w].complete))continue;const nd=needed(A,i,D);if(nd.some((x,j)=>j!==k&&x&&x.stretch>0)||nd.some(x=>typeof x==="number")||!nd[k])continue;if(exact==null||(LOWER_WORSE(c.op)?nd[k].need>exact:nd[k].need<exact))exact=nd[k].need}}
+  const first=rob.findIndex(y=>y!=null),i0=xs.findIndex(x=>x>=base-1e-12);
+  const slopes=Wl.map((w,j)=>{const a=lines[j][Math.max(0,i0-2)],b=lines[j][i0];return a!=null&&b!=null?Math.abs((a-b)/(xs[i0]-xs[Math.max(0,i0-2)]||1)):null});
+  const st=slopes.map((s,j)=>[s,j]).filter(x=>x[0]!=null).sort((a,b)=>b[0]-a[0])[0];
+  let t3=st&&st[0]>1e-9?`Near the limit now, <b>${esc(c.column)}</b> costs most in ${esc(wName(Wl[st[1]]))}: about ${fmt(st[0])} ${esc(S.goal.column)} per unit of limit. `:`Near the limit now, ${esc(c.column)} costs little or nothing in the solvable assumptions. `;
+  if(D.length)t3+=rob[i0]!=null?`One set already holds in every assumption in scope at this limit.`:exact!=null?`One set for every assumption in scope needs ${esc(c.column)} ${esc(c.op)} ${fmt(niceUp(exact,c.op))} (${pct(Math.abs(exact-base)/(Math.abs(base)||1))}) with the other limits as set.`:`Moving ${esc(c.column)} alone does not give one set for every assumption in scope: another condition blocks.`;
+  $("t3").innerHTML=t3}
+ const pOpt=P.map(p=>`<option>${esc(p)}</option>`).join("");$("mapX").innerHTML=pOpt;$("mapY").innerHTML=pOpt;$("mapX").value=S.mapX;$("mapY").value=S.mapY;
+ {const X=S.mapX,Y=S.mapY,xs=lev[X].filter(x=>!S.offLev[X].includes(K(x))),ys=lev[Y].filter(x=>!S.offLev[Y].includes(K(x))).reverse();
+  const grid=(okF,valF,failF,starF,title)=>{let t=`<div class="map"><b class="sm">${esc(title)}</b><table><tr><th>${esc(Y)} \\ ${esc(X)}</th>${xs.map(x=>`<th>${esc(K(x))}</th>`).join("")}</tr>`;
+   for(const y of ys){t+=`<tr><th>${esc(K(y))}</th>`;for(const x of xs){const idx=cand.filter(i=>K(sets[i].vals[X])===K(x)&&K(sets[i].vals[Y])===K(y));const okI=idx.filter(okF).sort((a,b)=>valF(a)-valF(b));
+     if(!idx.length)t+=`<td class="mut">·</td>`;else if(okI.length){const i=okI[0];t+=`<td style="background:color-mix(in srgb,var(--ok) 28%,transparent)" title="${esc(sName(i))}">${starF(i)?"★":""}${fmt(shownG(A,valF(i)))}</td>`}
+     else t+=`<td style="background:color-mix(in srgb,var(--bad) 20%,transparent)" title="${esc(failF(idx))}">${esc(failF(idx))}</td>`}t+="</tr>"}return t+"</table></div>"};
+  const fl=(w)=>idx=>[...new Set(idx.flatMap(i=>conds.map((c,k)=>k).filter(k=>conds[k].on&&!C[i][w].pass[k]).map(k=>k+1)))].join(",")||"incomplete";
+  let h=Wl.map(w=>grid(i=>C[i][w].ok,i=>C[i][w].c,fl(w),i=>i===best[w],wName(w))).join("");
+  if(D.length>1)h+=grid(i=>PfAt[i].fails===0,i=>PfAt[i].worst,idx=>"✗",i=>adm.length&&i===rank(Pf,"robust")[0].i,`every assumption in scope (worst case)`);
+  $("maps").innerHTML=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${h}</div><div class="mut sm">${conds.map((c,k)=>`${k+1} = ${esc(c.column)}`).join(" · ")}</div>`}
+ // ---- Explore: the loss table ----
+ let nfAll=0;
+ const chosenRows=[...new Set(Wl.map(w=>best[w]).filter(b=>b>=0))];
+ const lossTop={};Wl.forEach(w=>{lossTop[w]=cand.filter(i=>C[i][w].ok).sort((p,q)=>C[p][w].c-C[q][w].c).slice(0,N)});
+ // a set tuned for `home`: if reality is another assumption - how often it still holds, and its worst loss there
+ const hedge=(i,home)=>{const oth=Wl.filter(w=>w!==home),held=oth.filter(w=>C[i][w].ok),ls=held.filter(w=>best[w]>=0).map(w=>C[i][w].c-C[best[w]][w].c);
+  return{held:held.length,of:oth.length,fails:oth.length-held.length,mloss:ls.length?Math.max(...ls):0,own:C[i][home].c-C[best[home]][home].c}};
+ const better=(x,y)=>x.fails<y.fails||(x.fails===y.fails&&x.mloss<y.mloss-1e-9);
+ const hedgeBest={};Wl.forEach(w=>{let s0=null;lossTop[w].forEach((i,r)=>{const h=hedge(i,w);if(!s0||better(h,s0.h))s0={i,r:r+1,h}});hedgeBest[w]=s0});
+ const entries=[];Wl.forEach(w=>lossTop[w].forEach((i,r)=>entries.push({w,r:r+1,i})));
+ {let nf=0,nt=0;let h=`<tr><th class="l">tuned for ↓ · reality →</th>${Wl.map(w=>`<th>${esc(wShort(w))}</th>`).join("")}<th>holds if wrong</th><th>worst loss if wrong</th></tr>`;
+  const cellH=(i,w)=>{const x=C[i][w];if(!x.ok){const why=x.lim>=0&&!x.pass[x.lim]?`${conds[x.lim].column} ${pct(-x.lm)} past`:x.complete?"fails":"not every scenario";return `<td style="background:color-mix(in srgb,var(--bad) 22%,transparent)">✗ ${fmt(x.g)}<small>${esc(why)}</small></td>`}
+   if(best[w]<0)return `<td>${fmt(x.g)}</td>`;const rg=x.c-C[best[w]][w].c,rp=rg/(Math.abs(C[best[w]][w].g)||1);return `<td style="background:color-mix(in srgb,var(--acc) ${Math.min(50,rp*600)}%,transparent)">${fmt(x.g)}<small>${rg<1e-12?"best possible":"+"+fmt(rg)+" ("+pct(rp)+")"}</small></td>`};
+  for(const a of Wl){const tl=lossTop[a];
+   if(!tl.length){h+=`<tr style="border-top:2px solid var(--line)"><td class="l"><b>${esc(wName(a))}</b><br><span class="mut sm">unsolvable: no set holds</span></td>${Wl.map(()=>`<td style="background:var(--panel)">–</td>`).join("")}<td></td><td></td></tr>`;continue}
+   tl.forEach((i,r)=>{const hg=hedge(i,a),sf=hedgeBest[a]&&hedgeBest[a].i===i&&tl.length>1&&hedgeBest[a].r>1;
+    if(r===0)Wl.forEach(w=>{if(w!==a){nt++;if(!C[i][w].ok)nf++}});
+    h+=`<tr class="clk ${top&&i===top.i?"pick":""}" data-pick="${i}" ${r===0?'style="border-top:2px solid var(--line)"':""}><td class="l"><b>${esc(wName(a))}</b> · #${r+1}${sf?` <span class="pill ok">safest of its ${tl.length}</span>`:""}<br><span class="mut sm">${esc(sName(i))}${r===tl.length-1&&tl.length<N?` · only ${tl.length} set${tl.length>1?"s hold":" holds"} here`:""}</span></td>${Wl.map(w=>cellH(i,w)).join("")}<td class="${hg.fails?"bad":"ok"}">${hg.held} / ${hg.of}</td><td>${hg.held?"+"+fmt(hg.mloss):"–"}</td></tr>`})}
+  if(top&&!entries.some(e=>e.i===top.i))h+=`<tr class="pick" style="border-top:2px solid var(--line)"><td class="l"><b>selected</b><br><span class="mut sm">${esc(sName(top.i))}</span></td>${Wl.map(w=>cellH(top.i,w)).join("")}<td></td><td></td></tr>`;
+  $("mx").innerHTML=h;nfAll=nf;
+  const tips=Wl.filter(w=>hedgeBest[w]&&hedgeBest[w].r>1).map(w=>{const sf=hedgeBest[w],b=hedge(lossTop[w][0],w);return `For <b>${esc(wName(w))}</b>, #${sf.r} (${esc(sShort(sf.i))}) costs +${fmt(sf.h.own)} more there, but if reality differs it holds in ${sf.h.held} of ${sf.h.of} (the best set: ${b.held} of ${b.of})${sf.h.fails===b.fails?`, with a worst loss of +${fmt(sf.h.mloss)} instead of +${fmt(b.mloss)}`:""}.`});
+  const few=Wl.filter(w=>lossTop[w].length&&lossTop[w].length<N).map((w,k)=>`${lossTop[w].length}${k?"":lossTop[w].length>1?" sets":" set"} for ${wName(w)}`);
+  $("t4").className="take "+(nf?"bad":"ok");
+  $("t4").innerHTML=(nt?`Tuning for one assumption when reality is another <b>breaks a condition in ${nf} of ${nt} cases</b>${nf?`: being wrong does not just cost some ${esc(S.goal.column)}, the set stops meeting its conditions.`:`; where it holds, the price is only the extra ${esc(S.goal.column)}.`}`:"Only one assumption has a best set: nothing to cross-check.")
+   +(N>1?(tips.length?`<br>A runner-up can lower the penalty of being wrong. ${tips.join(" ")}`:`<br>No runner-up in the best ${N} of any assumption breaks less often or loses less than its best set: a runner-up buys nothing here.`)+(few.length?` <span class="mut sm">Under these limits only ${esc(few.join(" and "))} hold; loosen one to see more.</span>`:""):`<br><span class="mut sm">Show more than the best set per assumption (in the loss table) to look for a runner-up that breaks less often if reality differs.</span>`);
+ }
+ if(AS.length>1){const rowsS=chosenRows.map(i=>{const home=Wl.find(w=>best[w]===i);return `<tr><td class="l">${esc(sName(i))}<br><span class="mut sm">chosen for ${esc(wName(home))}</span></td>`+AS.map((a,j)=>{const near=Wl.filter(w=>w!==home&&AS.every((_,m)=>(K(worlds[w].vals[m])===K(worlds[home].vals[m]))===(m!==j)));const f=near.filter(w=>!C[i][w].ok).length;const ls=near.filter(w=>C[i][w].ok&&best[w]>=0).map(w=>C[i][w].c-C[best[w]][w].c);return `<td>${f?`<span class="bad">fails ${f}/${near.length}</span>`:`<span class="ok">holds</span>`}${ls.length?` · +${fmt(Math.max(...ls))}`:""}</td>`}).join("")+"</tr>"}).join("");
+  $("sens").innerHTML=`<h3>Which wrong assumption matters: each one alone wrong</h3><div class="scroll"><table><tr><th class="l">set</th>${AS.map(a=>`<th>${esc(a)} wrong</th>`).join("")}</tr>${rowsS}</table></div>`}else $("sens").innerHTML="";
+ // all sets
+ {const list=[...ranked,...Pf.filter(x=>!ranked.includes(x))];
+  $("all").innerHTML=`<tr><th class="l">#</th><th class="l">set</th><th class="l">holds (assumptions by likelihood)</th><th>in planned</th><th>worst</th><th>largest loss</th><th>tightest margin</th></tr>`+list.map((x,k)=>`<tr class="clk ${top&&x.i===top.i?"pick":""}" data-pick="${x.i}"><td class="l">${ranked.includes(x)?k+1:""}</td><td class="l">${esc(sShort(x.i))}</td><td class="l">${Wl.map(w=>`<span class="hc" title="${esc(wName(w))}" style="background:${C[x.i][w].ok?"var(--ok)":"var(--bad)"}"></span>`).join("")}</td><td>${x.planOk?fmt(shownG(A,x.planC)):"✗"}</td><td>${isFinite(x.worst)?fmt(shownG(A,x.worst)):"–"}</td><td>${isFinite(x.mreg)?"+"+fmt(x.mreg):"–"}</td><td class="${x.minMargin<0?"bad":""}">${pct(x.minMargin)}</td></tr>`).join("")}
+ // ---- step 6: evidence ----
+ if(top){const i=top.i;$("evTitle").textContent=`${sName(i)}, run by run`;
+  const fW=Wl.filter(w=>!C[i][w].ok);
+  $("t6").className="take "+(fW.length?"bad":"ok");
+  $("t6").innerHTML=fW.length?`Fails in ${esc(fW.map(wShort).join(", "))}. A red violin: that condition fails there; red dots: the runs past its limit - hover one to see its scenario.`:`Holds in every assumption shown. Each violin is the spread of the runs over the scenarios (grey dash: the median, black line: the worst case); every run is a dot on it - hover one to see its scenario.`;
+  const meas=[{col:S.goal.column,lab:`${S.goal.column} (goal)`,lim:null},...conds.map((c,k)=>c.on?{col:c.column,lab:condLab({...c,limit:c.limit}),lim:c.limit,op:c.op,k}:null).filter(Boolean)];
+  $("ev").innerHTML=meas.map(m=>{const X0=50,X1=540,Y0=200,Y1=14;const vals=[];Wl.forEach(w=>C[i][w].rows.forEach(r=>{const y=num(v(r,m.col));if(isFinite(y))vals.push(y)}));if(m.lim!=null)vals.push(m.lim);
+   const [y0,y1]=vals.length?pad(Math.min(...vals),Math.max(...vals)):[0,1];const bw=(X1-X0)/Math.max(1,Wl.length),px=k=>X0+bw*(k+.5),py=y=>Y0-(y-y0)/((y1-y0)||1)*(Y0-Y1);
+   let h=axisY(y0,y1,py,X0,X1);Wl.forEach((w,k)=>{h+=`<text class="mt" x="${px(k)}" y="${Y0+15}" text-anchor="middle">${esc(wShort(w))}</text>`;const rr=C[i][w].rows;let worstR=null,wy=null;
+    const ys=rr.map(r=>num(v(r,m.col))).filter(isFinite),kd=kde(ys),half=bw*.36,cellBad=m.k==null?!C[i][w].ok:!C[i][w].pass[m.k];
+    if(kd){let d="";kd.forEach(([y,f],t)=>d+=(t?"L":"M")+(px(k)+f*half).toFixed(1)+","+py(y).toFixed(1));[...kd].reverse().forEach(([y,f])=>d+="L"+(px(k)-f*half).toFixed(1)+","+py(y).toFixed(1));
+     h+=`<path d="${d}Z" fill="${cellBad?"var(--bad)":"var(--acc)"}" fill-opacity=".14" stroke="${cellBad?"var(--bad)":"var(--acc)"}" stroke-width="${cellBad?1.8:1.2}"/>`;
+     const qs=[...ys].sort((p,q)=>p-q),med=qs[Math.floor((qs.length-1)/2)];h+=`<line x1="${px(k)-half*.35}" x2="${px(k)+half*.35}" y1="${py(med)}" y2="${py(med)}" stroke="var(--mut)" stroke-width="2"><title>median ${fmt(med)}</title></line>`}
+    if(cellBad)h+=`<text x="${px(k)}" y="${Y1+4}" text-anchor="middle" style="fill:var(--bad);font-weight:700">✗</text>`;
+    rr.forEach((r,q)=>{const y=num(v(r,m.col));if(!isFinite(y))return;const past=m.lim!=null&&!passOne(m,y,m.lim);const jx=px(k)+((q*0.6180339887)%1-.5)*2*half*(kd?kdAt(kd,y):.5)*.85;
+     if(worstR==null||(m.lim==null?(A.dirMin?y>wy:y<wy):(LOWER_WORSE(m.op)?y<wy:y>wy))){worstR=r;wy=y}
+     h+=`<circle cx="${jx.toFixed(1)}" cy="${py(y).toFixed(1)}" r="2.6" fill="${past?"var(--bad)":"var(--acc)"}" opacity=".8" stroke="var(--bg)" stroke-width=".6"><title>${esc(SC.map(s=>`${s} = ${K(v(r,s))}`).join(", "))}: ${fmt(y)}</title></circle>`});
+    if(worstR!=null)h+=`<line x1="${px(k)-bw*.32}" x2="${px(k)+bw*.32}" y1="${py(wy)}" y2="${py(wy)}" stroke="var(--ink)" stroke-width="1.5"/><text x="${px(k)+bw*.34}" y="${py(wy)+4}" class="mt" style="font-size:10px">${fmt(wy)}</text>`});
+   if(m.lim!=null)h+=`<line x1="${X0}" x2="${X1}" y1="${py(m.lim)}" y2="${py(m.lim)}" stroke="var(--bad)" stroke-dasharray="5 4"/><text x="${X1}" y="${py(m.lim)-4}" text-anchor="end" style="fill:var(--bad)">limit ${fmt(m.lim)}</text>`;
+   // which scenario value drives the worst runs of this measure
+   const drive=[];if(SC.length){const all=[];Wl.forEach(w=>C[i][w].rows.forEach(r=>{const y=num(v(r,m.col));if(isFinite(y))all.push([r,y])}));
+    const bad=m.lim!=null?all.filter(([r,y])=>!passOne(m,y,m.lim)):[...all].sort((a,b)=>A.dirMin?b[1]-a[1]:a[1]-b[1]).slice(0,Math.max(1,Math.ceil(all.length*.1)));
+    if(bad.length)for(const s of SC){const cnt={};bad.forEach(([r])=>{const k=K(v(r,s));cnt[k]=(cnt[k]||0)+1});const [kv,n]=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(n/bad.length>=.7&&lev[s].length>1)drive.push(`${s} = ${kv} (${n} of ${bad.length})`)}
+    if(bad.length&&m.lim!=null)drive.unshift(`${bad.length} run${bad.length>1?"s":""} past the limit`)}
+   return `<div><b class="sm">${esc(m.lab)}</b><svg viewBox="0 0 560 222">${h}</svg>${drive.length?`<div class="mut sm">${m.lim!=null?"":"Worst 10% of runs: "}${esc(drive.join(" · "))}</div>`:""}</div>`}).join("")}
+ // record
+ const rec={chosen:top?sets[top.i].vals:null,choice:topKind,
+  holdsIn:top?top.held.map(wName):[],failsIn:top?D.filter(w=>!C[top.i][w].ok).map(wName):[],
+  goal:{column:S.goal.column,direction:S.goal.direction,statistic:S.goal.stat},
+  conditions:conds.filter(c=>c.on).map(c=>({column:c.column,op:c.op,limit:c.limit,asSent:c.orig})),
+  assumptions:Wl.map(wName),scope:S.scope,likelyOrder:S.order,
+  leftOut:{parameterValues:S.offLev,scenarioValues:S.offScen,assumptions:S.offW},source:SPEC.source||null,decidedAt:new Date().toISOString().slice(0,16)};
+ $("record").value=JSON.stringify(rec,null,1);
+
+ // ---- for the manager ----
+ {const shown=top;const statusOf=(i,w)=>{const x=C[i][w],b=broken(i,w),l=rel(i,w);
+   if(!x.complete)return{cls:"bad",t:"not every scenario ran"};
+   if(b.length)return{cls:"bad",t:"✗ "+b.map(z=>`${conds[z.k].column} limit broken by ${pct(z.past).slice(1)}`).join(", ")};
+   if(best[w]<0)return{cls:"warn",t:"–"};
+   return{cls:"ok",t:l<=1e-12?"✓ limits met · the best possible":`✓ limits met · ${pct(l)} vs the best`}};
+  // the recommendation
+  {let h="";if(!recO)h=`<div class="rec none"><div class="q">Recommendation</div><div class="big">No setting meets the limits in any case</div><p>${Wl.map(w=>`${esc(wName(w))} would need ${esc(fixText(w))}`).join("; ")}.</p></div>`;
+   else{const ri=recO.i,fw=D.filter(w=>!C[ri][w].ok);
+    const lines=Wl.map((w,k)=>{const x=C[ri][w],st=statusOf(ri,w);const tag=k===0?" (most likely)":"";
+     if(best[w]<0)return `<li>If ${esc(wName(w))}${tag}: <span class="bad">no setting meets the limits</span> <span class="mut">(it would need ${esc(fixText(w))})</span>.</li>`;
+     return `<li>If ${esc(wName(w))}${tag}: <b>${fmt(x.g)}</b> ${G}, <span class="${st.cls}">${esc(st.t.replace(/^[✓✗] /,"").replace(" · ",", "))}</span>.</li>`}).join("");
+    let extra="";
+    if(safest&&recO.key!=="safe")extra=`<p style="margin:8px 0 0">A setting that works for ${everyL} exists (${esc(sShort(safest.i))}): it costs ${pct(rel(safest.i,plan))} when ${esc(wName(plan))}. <button data-pick="${safest.i}" data-tune="safe">Show it</button></p>`;
+    else if(fw.length&&RL[0])extra=`<p style="margin:8px 0 0">To have <b>one setting that works for ${esc(D.map(wShort).join(" and "))}</b>: ${changes(RL[0].nd,conds)}. <button class="pri" data-try="${RL[0].i}" data-ws="scope">Apply</button></p>`;
+    h=`<div class="rec ${fw.length?"none":""}"><div class="q">Recommendation</div><div class="big">${recO.key==="safe"?`Use the setting that works for ${everyL}`:esc(recO.label)}: ${esc(sName(ri))}</div>
+     <ul>${lines}</ul>${extra}${nUns&&S.scope==="solvable"?"":""}</div>`}
+   $("mVerdict").innerHTML=h}
+  // tune-for buttons
+  const selKey=S.pick!=null?(opts.find(o=>o.key===S.tune&&o.i===S.pick)||opts.find(o=>o.i===S.pick)||{}).key:recO&&recO.key;
+  $("tuneBtns").innerHTML=opts.map(o=>`<button class="tb ${o.key===selKey?"pri":""}" data-pick="${o.i}" data-tune="${esc(o.key)}">${esc(o.label)}${recO&&o.key===recO.key?" ★":""}<small>${esc(o.sub||sShort(o.i))}${o.sub?" · "+esc(sShort(o.i)):""}</small></button>`).join("")
+   +Wl.filter(w=>best[w]<0).map(w=>`<button class="tb" disabled title="no setting meets the limits here">Tune for ${esc(wName(w))}<small>no setting meets the limits</small></button>`).join("");
+  // the violin charts: the shown setting in every case - the goal, then each limit
+  const vchart=(i,m,W,H)=>{const X0=74,X1=W-20,Y1=26,Y0=H-(m.lim==null?84:58);const vals=[];
+   Wl.forEach(w=>{C[i][w].rows.forEach(r=>{const y=num(v(r,m.col));if(isFinite(y))vals.push(y)});if(m.lim==null&&best[w]>=0)vals.push(C[best[w]][w].g)});if(m.lim!=null)vals.push(m.lim);
+   const [y0,y1]=vals.length?pad(Math.min(...vals),Math.max(...vals)):[0,1];const bw=(X1-X0)/Math.max(1,Wl.length),px=k=>X0+bw*(k+.5),py=y=>Y0-(y-y0)/((y1-y0)||1)*(Y0-Y1);
+   let h=axisY(y0,y1,py,X0,X1)+`<text transform="rotate(-90)" x="${-(Y0+Y1)/2}" y="14" text-anchor="middle" style="font-weight:600;font-size:12px">${esc(m.col)}${m.unit?" "+esc(m.unit):""}</text>`
+    +`<text class="mt" x="${X1}" y="${Y1-10}" text-anchor="end">${m.lim==null?(dirMin?"lower is better":"higher is better"):`limit: ${esc(m.op)} ${fmt(m.lim)}`}</text>`;
+   if(m.lim!=null){const pastUp=!LOWER_WORSE(m.op);h+=`<rect x="${X0}" y="${pastUp?Y1:py(m.lim)}" width="${X1-X0}" height="${Math.max(0,pastUp?py(m.lim)-Y1:Y0-py(m.lim))}" fill="var(--bad)" opacity=".07"/><line x1="${X0}" x2="${X1}" y1="${py(m.lim)}" y2="${py(m.lim)}" stroke="var(--bad)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${X0+4}" y="${py(m.lim)-4}" style="fill:var(--bad);font-size:11px">limit ${fmt(m.lim)}</text>`}
+   Wl.forEach((w,k)=>{const x=C[i][w],cx=px(k),half=Math.min(m.lim==null?70:46,bw*.32);
+    const bad=m.lim==null?!x.ok:!x.pass[m.k];
+    const ys=x.rows.map(r=>num(v(r,m.col))).filter(isFinite),kd=kde(ys);
+    if(kd){let d="";kd.forEach(([y,f],t)=>d+=(t?"L":"M")+(cx+f*half).toFixed(1)+","+py(y).toFixed(1));[...kd].reverse().forEach(([y,f])=>d+="L"+(cx-f*half).toFixed(1)+","+py(y).toFixed(1));
+     h+=`<path d="${d}Z" fill="${bad?"var(--bad)":"var(--acc)"}" fill-opacity=".16" stroke="${bad?"var(--bad)":"var(--acc)"}" stroke-width="${bad?2:1.4}"/>`}
+    let wv=null;x.rows.forEach((r,q)=>{const y=num(v(r,m.col));if(!isFinite(y))return;const past=m.lim!=null&&!passOne(m,y,m.lim);
+     if(wv==null||(m.lim==null?(dirMin?y>wv:y<wv):(LOWER_WORSE(m.op)?y<wv:y>wv)))wv=y;
+     const jx=cx+((q*0.6180339887)%1-.5)*2*half*(kd?kdAt(kd,y):.5)*.8;h+=`<circle cx="${jx.toFixed(1)}" cy="${py(y).toFixed(1)}" r="${m.lim==null?2.4:2.1}" fill="${past||(m.lim==null&&bad)?"var(--bad)":"var(--acc)"}" opacity=".75"><title>${esc(SC.map(s=>`${s} = ${K(v(r,s))}`).join(", "))}: ${fmt(y)}</title></circle>`});
+    if(wv!=null)h+=`<line x1="${cx-half*.9}" x2="${cx+half*.9}" y1="${py(wv)}" y2="${py(wv)}" stroke="var(--ink)" stroke-width="2"/><text x="${cx+half*.95}" y="${py(wv)+4}" style="font-weight:600;font-size:11px">${fmt(wv)}</text>`;
+    if(m.lim==null&&best[w]>=0&&best[w]!==i)h+=`<line x1="${cx-half}" x2="${cx+half}" y1="${py(C[best[w]][w].g)}" y2="${py(C[best[w]][w].g)}" stroke="var(--ok)" stroke-width="2.5" stroke-dasharray="5 3"><title>the best possible here: ${fmt(C[best[w]][w].g)}</title></line>`;
+    h+=`<text x="${cx}" y="${Y0+17}" text-anchor="middle" style="font-weight:600;font-size:12px">If ${esc(wShort(w))}</text>`;
+    if(m.lim==null){h+=`<text x="${cx}" y="${Y0+31}" text-anchor="middle" class="mt">${k===0?"most likely":k===Wl.length-1&&Wl.length>1?"least likely":""}</text>`;
+     const st=statusOf(i,w);(best[w]<0?"✗ no setting meets the limits here":st.t).split(" · ").forEach((t,j)=>h+=`<text x="${cx}" y="${Y0+49+j*14}" text-anchor="middle" style="font-size:11.5px;font-weight:${j?400:600};fill:${st.cls==="ok"&&best[w]>=0?"var(--ok)":"var(--bad)"}">${esc(t)}</text>`)}
+    else{const mg=normMargin(m,x.worst[m.k],m.lim);h+=`<text x="${cx}" y="${Y0+32}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:${bad?"var(--bad)":mg<.05?"var(--warn)":"var(--ok)"}">${bad?`✗ ${pct(-mg).slice(1)} over`:mg<.001?"✓ at the limit":`✓ ${pct(mg).slice(1)} margin`}</text>`}});
+   return `<svg viewBox="0 0 ${W} ${H}">${h}</svg>`};
+  if(shown){const i=shown.i,so=opts.find(o=>o.key===selKey);$("mTitle").innerHTML=`${so?esc(so.label):"Selected"} (${esc(sName(i))}): what you get in each case`;
+   $("mViolin").outerHTML=`<div id="mViolin">${vchart(i,{col:S.goal.column,lim:null},900,360)}</div>`;
+   // each limit: its tightest margin over the cases; the critical one first
+   const WS=D.length?D:Wl;   // the cases that can be solved decide which limit is critical
+   const cs=conds.map((c,k)=>c.on?{c,k,mg:Math.min(...WS.map(w=>normMargin(c,C[i][w].worst[k],c.limit)).filter(isFinite)),brokenIn:WS.filter(w=>!C[i][w].pass[k])}:null).filter(Boolean).sort((a,b)=>a.mg-b.mg);
+   const unsW=Wl.filter(w=>!WS.includes(w));
+   const crit=cs[0];
+   $("mCrit").className="take "+(crit&&crit.mg<0?"bad":crit&&crit.mg<.05?"warn":"ok");
+   $("mCrit").innerHTML=(!crit?"No limits are set.":crit.mg<0?`<b>${esc(crit.c.column)}</b> is the critical limit: it is broken ${crit.brokenIn.length===1?"if "+esc(wName(crit.brokenIn[0])):"in "+esc(crit.brokenIn.map(wShort).join(", "))} (up to ${pct(-crit.mg).slice(1)} over ${fmt(crit.c.limit)}).${cs.filter(x=>x!==crit&&x.mg<0).length?` Also broken: ${esc(cs.filter(x=>x!==crit&&x.mg<0).map(x=>x.c.column).join(", "))}.`:""}`
+    :`Every limit is met in every case that can be solved. The closest is <b>${esc(crit.c.column)}</b>, with ${crit.mg<.001?"almost no margin (under 0.1%)":pct(crit.mg).slice(1)+" margin"} left${crit.mg<.05?": little room if conditions get worse":""}.`)
+    +(unsW.length?` <span class="mut sm">Not counted: ${esc(unsW.map(wName).join(", "))}, where no setting meets the limits.</span>`:"");
+   $("mConds").innerHTML=cs.map((x,n)=>`<div class="card" style="${n===0&&x.mg<.05?"border-color:"+(x.mg<0?"var(--bad)":"var(--warn)"):""}"><div class="row" style="justify-content:space-between;margin:0"><b>${esc(x.c.column)} ${esc(x.c.op)} ${fmt(x.c.limit)}</b>${n===0?`<span class="pill ${x.mg<0?"bad":x.mg<.05?"warn":"ok"}">critical</span>`:`<span class="sm mut">tightest margin ${pct(x.mg)}</span>`}</div>${vchart(i,{col:x.c.column,lim:x.c.limit,op:x.c.op,k:x.k},560,260)}</div>`).join("")}
+  // all options at a glance
+  {const sel=selKey;let h=`<tr><th class="l">option</th>${Wl.map((w,k)=>`<th class="l">if ${esc(wShort(w))}<br><span class="mut" style="font-weight:400">${k===0?"most likely":k===Wl.length-1&&Wl.length>1?"least likely":""}</span></th>`).join("")}<th class="l">works in</th></tr>`;
+   for(const o of opts){const n=Wl.filter(w=>C[o.i][w].ok).length;
+    h+=`<tr class="clk ${o.key===sel?"pick":""}" data-pick="${o.i}" data-tune="${esc(o.key)}"><td class="l"><b>${esc(o.label)}</b>${recO&&o.key===recO.key?` <span class="pill ok">recommended</span>`:""}<br><span class="mut sm">${esc(sShort(o.i))}</span></td>`
+     +Wl.map(w=>{const x=C[o.i][w],b=broken(o.i,w),l=rel(o.i,w);return x.ok?`<td class="l"><span class="chipS ok">✓ ${fmt(x.g)}</span> <span class="sm ${l<=1e-12?"ok":l<=T?"ok":"warn"}">${l<=1e-12?"best":pct(l)}</span></td>`
+      :`<td class="l"><span class="chipS bad">✗ ${b.length?esc(b.map(z=>`${conds[z.k].column} ${pct(z.past)}`).join(", ")):"fails"}</span></td>`}).join("")
+     +`<td class="l ${n===Wl.length?"ok":n?"warn":"bad"}">${n} of ${Wl.length}</td></tr>`}
+   $("score").innerHTML=h}}
+ // the bar
+ const dot=(c,t,h)=>`<a href="${h}"><span class="dot ${c}"></span>${t}</a>`;
+ $("steps").innerHTML=dot(recO&&!D.some(w=>!C[recO.i][w].ok)?"ok":"warn","Recommendation","#m0")+dot("ok","Tune for…","#m1")+dot("ok","All options","#m2")+`<a href="#eng" onclick="document.getElementById('engD').open=true"><span class="dot"></span>For engineers</a>`;
+ $("verdict").innerHTML=!D.length?`<span class="bad">No assumption solvable.</span>`:`Showing <b>${esc(topKind||"set")}</b>: ${esc(sShort(top.i))} · ${top.fails?`<span class="bad">breaks a limit under ${top.fails} of ${D.length}</span>`:`<span class="ok">holds under all ${D.length}</span>`}`;
+ try{localStorage.setItem(STORE,JSON.stringify(S))}catch(e){}
+}
+function orderedAll(A){const place=w=>AS.map((a,j)=>{const i=S.order[a].indexOf(K(worlds[w].vals[j]));return i<0?999:i});return worlds.map((_,w)=>w).sort((a,b)=>{const pa=place(a),pb=place(b),sa=pa.reduce((x,y)=>x+y,0),sb=pb.reduce((x,y)=>x+y,0);if(sa!==sb)return sa-sb;for(let j=0;j<pa.length;j++)if(pa[j]!==pb[j])return pa[j]-pb[j];return 0})}
+// violin: a Gaussian kernel density (Silverman's bandwidth), scaled to 1 at its widest; the runs are drawn on it as dots
+function kde(ys){if(ys.length<2)return null;const n=ys.length,mu=ys.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(ys.reduce((a,b)=>a+(b-mu)*(b-mu),0)/(n-1)),lo=Math.min(...ys),hi=Math.max(...ys);
+ const bwk=1.06*(sd||((hi-lo)||Math.abs(mu)*.01||1))*Math.pow(n,-.2);if(!(bwk>0))return null;const out=[];for(let t=0;t<=48;t++){const y=lo+(hi-lo)*t/48;let f=0;for(const x of ys){const z=(y-x)/bwk;f+=Math.exp(-.5*z*z)}out.push([y,f])}
+ const mx=Math.max(...out.map(p=>p[1]));return out.map(([y,f])=>[y,Math.max(.04,f/mx)])}
+function kdAt(kd,y){let b=kd[0];for(const p of kd)if(Math.abs(p[0]-y)<Math.abs(b[0]-y))b=p;return b[1]}
+function bar(n,of,col){return `<div style="position:relative;height:18px;background:var(--panel);border-radius:3px;min-width:70px"><i style="position:absolute;inset:0 auto 0 0;width:${of?n/of*100:0}%;background:${col};border-radius:3px;opacity:.85"></i><span style="position:absolute;inset-inline-end:4px;top:0;font-size:11px">${n}</span></div>`}
+function changes(nd,conds){const parts=nd.map((x,k)=>x&&x.stretch>0?`${esc(conds[k].column)} ${esc(conds[k].op)} ${fmt(conds[k].limit)} → <b>${fmt(niceUp(x.need,conds[k].op))}</b> (${pct(x.stretch)})`:null).filter(Boolean);return parts.length?parts.join(", "):"no change"}
+
+// ---------- events ----------
+const re=()=>render();
+document.addEventListener("click",e=>{const t=e.target.closest("[data-plan],[data-tryk],[data-hide],[data-lev],[data-scen],[data-w],[data-up],[data-dn],[data-del],[data-pc],[data-scope],[data-rule],[data-pick],[data-dot],[data-try],#unpick");if(!t)return;const d=t.dataset;
+ if(d.plan!=null){S.planMode=d.plan;S.pick=null}
+ else if(d.tryk!=null){S.conds[+d.tryk].limit=+(+d.v).toPrecision(6);S.pick=null}
+ else if(d.hide!=null){const i=+d.hide,h=S.hide||(S.hide=[]),k=h.indexOf(i);if(k>=0)h.splice(k,1);else h.push(i)}
+ else if(d.lev!=null){const a=S.offLev[d.lev];const i=a.indexOf(d.v);if(i>=0)a.splice(i,1);else if(a.length<lev[d.lev].length-1)a.push(d.v);S.pick=null}
+ else if(d.scen!=null){const a=S.offScen[d.scen];const i=a.indexOf(d.v);if(i>=0)a.splice(i,1);else if(a.length<lev[d.scen].length-1)a.push(d.v)}
+ else if(d.up!=null||d.dn!=null){const a=d.up??d.dn,k=+d.k,o=S.order[a],j=d.up!=null?k-1:k+1;[o[k],o[j]]=[o[j],o[k]];S.plan=null}
+ else if(d.w!=null){const i=S.offW.indexOf(d.w);if(i>=0)S.offW.splice(i,1);else if(S.offW.length<NW-1)S.offW.push(d.w);S.plan=null}
+ else if(d.del!=null){S.conds.splice(+d.del,1);S.pcon=0}
+ else if(d.pc!=null)S.pcon=+d.pc;
+ else if(d.scope)S.scope=d.scope;
+ else if(d.pick!=null||d.dot!=null){S.pick=+(d.pick??d.dot);S.tune=d.tune||null}
+ else if(d.try!=null){const A=compute();const ws=d.ws==="scope"?A.D:[+d.ws];const nd=needed(A,+d.try,ws);nd.forEach((x,k)=>{if(x&&x.stretch>0)S.conds[k].limit=+niceUp(x.need,S.conds[k].op).toPrecision(6)});S.pick=null;if(d.ws!=="scope")S.scope="all";render();$("s2").scrollIntoView({behavior:"smooth"});return}
+ else if(t.id==="unpick")S.pick=null;
+ re()});
+document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".rule[data-pick]");if(t&&(e.key==="Enter"||e.key===" ")){e.preventDefault();S.pick=+t.dataset.pick;re()}});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.lim!=null){const x=parseFloat(t.value);if(isFinite(x))S.conds[+d.lim].limit=x;S.pick=null}
+ else if(d.con!=null){S.conds[+d.con].on=t.checked;S.pick=null}
+ else if(t.id==="gDir")S.goal.direction=t.value;else if(t.id==="gCol")S.goal.column=t.value;else if(t.id==="gStat")S.goal.stat=t.value;
+ else if(t.id==="addCond"&&t.value){const xs=ROWS.map(r=>num(r[CI[t.value]])).filter(isFinite).sort((a,b)=>a-b);S.conds.push({column:t.value,op:"<=",limit:+xs[Math.floor(xs.length*.75)].toPrecision(4),on:true,orig:null})}
+ else if(t.id==="topN"){const n=parseInt(t.value,10);if(n>=1)S.topN=Math.min(10,n)}else if(t.id==="plan")S.plan=+t.value;else if(t.id==="mapX")S.mapX=t.value;else if(t.id==="mapY")S.mapY=t.value;else return;
+ re()});
+$("tol").addEventListener("input",e=>{S.tol=+e.target.value;re()});
+$("relaxD").addEventListener("toggle",e=>{if(e.target.open!==(S.relaxClosed?false:true))S.relaxClosed=!e.target.open});
+$("editBtn").onclick=()=>{S.edit=!S.edit;re()};
+$("resetAll").onclick=()=>{S=defaults();re()};
+$("copyRec").onclick=()=>{const t=$("record");t.select();try{navigator.clipboard.writeText(t.value).then(()=>$("copyMsg").textContent="Copied.",()=>{document.execCommand("copy");$("copyMsg").textContent="Copied."})}catch(e){document.execCommand("copy");$("copyMsg").textContent="Copied."}};
+render();
+})();
+</script>
+</body></html>
