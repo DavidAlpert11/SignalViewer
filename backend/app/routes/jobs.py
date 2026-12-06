@@ -153,6 +153,18 @@ def start_job(req: JobRequest):
                 return transfer_spec(t["df"], q, spec, progress=lambda n, m: job.report(n / max(1, m), f"{n} / {m}"))
             except (_sweep.QuestionError, _sweep.DerivedError) as e:
                 raise LoadError(str(e)) from None
+    elif req.kind == "sweepOpen":
+        # a Sweeps table opened in the background (owner, 2026-12-06: "an 800 MB file took long - the app must not get
+        # stuck"): its phases on the bar, Stop between them
+        from app.routes.sweep import open_table
+        from svcore import sweep as _sweep
+        path = str(b.get("path") or "")
+
+        def work(job):
+            try:
+                return open_table(path, progress=job.report)
+            except _sweep.SweepError as e:
+                raise LoadError(str(e)) from None
     elif req.kind == "compareAll":
         ca = CompareAllRequest(**b)
         _tolerances(ca)                       # 26.U5: a wrong tolerance is said now, not as a failed job

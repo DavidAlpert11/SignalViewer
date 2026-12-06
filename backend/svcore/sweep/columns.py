@@ -1,4 +1,5 @@
 """Describing the columns and guessing their roles and scales (see svcore/sweep/__init__.py)."""
+import os
 import re
 from typing import Dict, List
 
@@ -7,6 +8,7 @@ import pandas as pd
 
 ROLES = ("param", "hold", "output", "id", "recording", "ignore")
 SCALES = ("linear", "log", "category", "ordinal")
+PARALLEL_CELLS = 5_000_000            # from here the columns are described on several cores
 
 _HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|condition|תרחיש|מקרה", re.I)
 _PATH_NAME = re.compile(r"path|file|record|log|הקלטה|קובץ", re.I)
@@ -97,7 +99,14 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
 
 def describe(df: pd.DataFrame) -> List[Dict]:
     rows = len(df)
-    cols = [describe_column(df[c], rows) for c in df.columns]
+    if rows * df.shape[1] >= PARALLEL_CELLS and (os.cpu_count() or 1) > 1:
+        # a big table (owner, 2026-12-06: an 800 MB file took long): the columns' hash passes on several cores -
+        # pandas' unique releases the GIL (3.4x on 4 cores for 3M rows x 15); the same answer, column by column
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as ex:
+            cols = list(ex.map(lambda c: describe_column(df[c], rows), df.columns))
+    else:
+        cols = [describe_column(df[c], rows) for c in df.columns]
     for c, role in zip(cols, guess_roles(cols, rows)):
         c["role"] = role
         c["scale"] = guess_scale(c)

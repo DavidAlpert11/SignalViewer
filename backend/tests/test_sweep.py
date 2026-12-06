@@ -64,11 +64,13 @@ def test_big_csv_is_cached_as_parquet(tmp_path, monkeypatch):
     f = tmp_path / "t.csv"
     _table(5).to_csv(f, index=False)
     a = sweep.read_table(str(f))
+    sweep.io.wait_cache()                                # written beside the work, after the table opened
     assert len(os.listdir(tmp_path / "cache")) == 1
     b = sweep.read_table(str(f))                         # from the copy
     assert a.shape == b.shape and list(a.columns) == list(b.columns)
     os.utime(f, (1, 1))                                  # the file changed: a new copy, not the old one
     sweep.read_table(str(f))
+    sweep.io.wait_cache()
     assert len(os.listdir(tmp_path / "cache")) == 2
 
 
@@ -762,3 +764,44 @@ def test_cli_sweep_asks_a_saved_study_as_the_app_does(tmp_path, capsys):
     ignored["columns"] = [{**c, "role": "ignore"} if c["name"] == "filter_hz" else c for c in ignored["columns"]]
     a, b = counts(removed), counts(ignored)
     assert a == b and a["sets"] == 15 and counts(doc)["sets"] == 45
+
+
+def test_a_table_opens_as_a_job_with_its_phases(tmp_path):
+    """Owner, 2026-12-06 ("an 800 MB file took long - the app must not get stuck"): Sweeps opens a table as a background
+    job - the same answer as the plain call, a missing file an error that says so, a cancel stops it."""
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.routes.sweep import open_table
+    client = TestClient(app, base_url="http://127.0.0.1")
+
+    def wait(j):
+        for _ in range(400):
+            j = client.get(f"/api/jobs/{j['id']}").json()
+            if j["state"] != "running":
+                return j
+            time.sleep(0.02)
+        return j
+
+    j = wait(client.post("/api/jobs", json={"kind": "sweepOpen", "body": {"path": EXAMPLE}}).json())
+    assert j["state"] == "done" and j["result"]["rows"] == len(sweep.read_table(EXAMPLE))
+    assert [c["name"] for c in j["result"]["columns"]] == [c["name"] for c in client.post("/api/sweep/open", json={"path": EXAMPLE}).json()["columns"]]
+    j = wait(client.post("/api/jobs", json={"kind": "sweepOpen", "body": {"path": str(tmp_path / "none.csv")}}).json())
+    assert j["state"] == "error" and "not found" in j["error"]
+    phases = []
+
+    def stop(f, phase):
+        phases.append(phase)
+        if phase == "columns":
+            raise KeyboardInterrupt                       # what a cancel raises between the phases
+    with pytest.raises(KeyboardInterrupt):
+        open_table(EXAMPLE, progress=stop)
+    assert phases == ["read", "columns"]
+
+
+def test_a_big_table_is_described_the_same_on_several_cores(monkeypatch):
+    from svcore.sweep import columns as C
+    df = sweep.read_table(EXAMPLE)
+    one = C.describe(df)
+    monkeypatch.setattr(C, "PARALLEL_CELLS", 1)
+    assert C.describe(df) == one

@@ -1,6 +1,7 @@
 """Reading a results table fast (see svcore/sweep/__init__.py)."""
 import hashlib
 import os
+import threading
 
 import pandas as pd
 
@@ -63,14 +64,34 @@ def read_table(path: str, use_cache: bool = True) -> pd.DataFrame:
     if df.shape[1] == 0 or df.shape[0] == 0:
         raise SweepError("The table is empty.")
     if big:
-        try:
-            os.makedirs(CACHE_DIR, exist_ok=True)
-            tmp = _cache_path(path) + ".part"
-            pq.write_table(pa.Table.from_pandas(df, preserve_index=False), tmp, compression="zstd")
-            os.replace(tmp, _cache_path(path))
-        except OSError:
-            pass                        # no room for the copy: the table still opens
+        # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
+        # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
+        th = threading.Thread(target=_write_cache, args=(df, _cache_path(path)), daemon=True, name="sweep-cache")
+        th.start()
+        _WRITING[:] = [x for x in _WRITING if x.is_alive()] + [th]
     return df
+
+
+_WRITING: list = []
+
+
+def wait_cache(timeout: float = 60.0) -> None:
+    """The Parquet copies being written, finished (the tests; a copy is never needed to open a table)."""
+    while _WRITING:
+        _WRITING.pop().join(timeout)
+
+
+def _write_cache(df: pd.DataFrame, target: str) -> None:
+    tmp = f"{target}.{threading.get_ident()}.part"
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        pq.write_table(pa.Table.from_pandas(df, preserve_index=False), tmp, compression="zstd")
+        os.replace(tmp, target)
+    except Exception:                   # no room for the copy (or the app closing): the table is open all the same
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
 
 
 

@@ -54,15 +54,21 @@ export async function runJob<T = any>(kind: string, body: unknown, label: string
   return followJob<T>(await api.startJob(kind, body, label), label);
 }
 
-/** Follow a job some endpoint started (progress in the jobs bar, like runJob). */
-export async function followJob<T = any>(job: JobInfo, label: string): Promise<T | null> {
-  const upd = (j: JobInfo) => useApp.setState({
-    jobs: useApp.getState().jobs.filter((x) => x.id !== j.id).concat(j.state === "running" ? [{ id: j.id, label, progress: j.progress, phase: j.phase }] : []),
-  });
-  let j = job;
+/** Follow a job some endpoint started (progress in the jobs bar, like runJob). `quietMs`: the bar only for a job
+ *  still running after that long (a small table opens without a flash of it). */
+export async function followJob<T = any>(job: JobInfo, label: string, quietMs = 0): Promise<T | null> {
+  const t0 = Date.now();
+  const upd = (j: JobInfo) => {
+    const show = j.state === "running" && Date.now() - t0 >= quietMs;
+    const had = useApp.getState().jobs.some((x) => x.id === j.id);
+    if (!show && !had) return;
+    useApp.setState({ jobs: useApp.getState().jobs.filter((x) => x.id !== j.id).concat(show ? [{ id: j.id, label, progress: j.progress, phase: j.phase }] : []) });
+  };
+  let j = job, wait = quietMs ? 50 : 200;
   upd(j);
   while (j.state === "running") {
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, wait));
+    wait = Math.min(200, wait * 2);
     try { j = await api.job(job.id); } catch { continue; }
     upd(j);
   }

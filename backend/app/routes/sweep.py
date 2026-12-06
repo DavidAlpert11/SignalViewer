@@ -88,14 +88,28 @@ def _get(tid: str) -> Dict:
 
 @router.post("/api/sweep/open")
 def sweep_open(req: OpenReq):
-    path = os.path.abspath(os.path.expanduser(req.path))
-    t0 = time.perf_counter()
     try:
-        df = sweep.read_any(path)       # a table, or a folder of statistics files
+        return open_table(req.path)
     except sweep.SweepError as e:
         fail(400, str(e))
+
+
+def open_table(path: str, progress=None) -> Dict:
+    """A table (or a folder of statistics files) opened: read, its columns described and guessed. The app opens it as
+    a background job (`sweepOpen`: a big file takes a while - the page goes on, the bar shows the phase, Stop cancels);
+    `progress(fraction, phase)` may raise to cancel between the phases."""
+    path = os.path.abspath(os.path.expanduser(path))
+    t0 = time.perf_counter()
+    if progress:
+        progress(0.02, "read")
+    try:
+        df = sweep.read_any(path)       # a table, or a folder of statistics files
+    except sweep.SweepError:
+        raise
     except Exception as e:              # a parser's own message says what is wrong in the file
-        fail(400, f"Could not read the table: {e}")
+        raise sweep.SweepError(f"Could not read the table: {e}") from None
+    if progress:
+        progress(0.6, "columns")
     return _register(df, path, os.path.basename(path.rstrip("/\\")), t0)
 
 
