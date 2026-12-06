@@ -56,7 +56,8 @@ account, no cloud, no telemetry, no internet.
   stops changing. *Across a column*: the set chosen for one payload (or mission, or scenario) run at the others -
   where it still holds, which limit stops it, what it costs scenario by scenario, the one set that fits them all - as
   a report ([an example](examples/sweeps/payload_transfer_README.md)); with several *working assumptions* (payload,
-  wind, temperature) every combination of them, and which one costs most when it is wrong; and a **decision page**
+  wind, temperature) every combination of them, the most likely first, and which one costs most when it is wrong
+  (the report's charts live: hover, zoom); and a **decision page**
   for a manager - the recommendation, the decision needed and its price, each case one click away, *Present* as
   slides ([an example](examples/sweeps/mission_assumptions_decision.html)).
 - **Bytes to signals** – a link recorded byte by byte, or heard live on a serial port, UDP or TCP: the messages found
@@ -257,7 +258,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **ריצות זו לצד זו:** שעונים וקצבים שונים מיושרים, וכל סיגנל משותף מדורג לפי כמה הוא שונה; תיקייה של ריצות נמדדת קובץ אחר קובץ לטבלה אחת – במדדים המובנים או בפייתון משלכם.
 - **עובר / נכשל שאפשר להגן עליו:** דרישות (התייצבות, חריגה, זמן עלייה, מעקב, קצב, סדר אירועים), מגבלות לפי שלב או מצב, ריצת ייחוס עם טולרנסים ואיכות נתונים – פסק דין לכל קובץ ולכל ריצה, ואותן בדיקות גם ב־CI.
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
-- **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; ו**דף החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, ומצב הצגה כשקפים ([דוגמה](examples/sweeps/mission_assumptions_decision.html)).
+- **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; ו**דף החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, ומצב הצגה כשקפים ([דוגמה](examples/sweeps/mission_assumptions_decision.html)).
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מפת מנוע.
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.

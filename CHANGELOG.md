@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+## 1.47.0 – 2026-12-07
+
+**Highlights:** a **decision page** for working assumptions - one page from the question to a choice a manager can
+make (the recommendation, the decision needed and its price, each case one click away, *Present* as slides), with
+the engineers' detail folded under it; working assumptions ordered from the most likely; the Across report's charts
+interactive; the Sweeps charts easier to read.
+
 - **A decision page for working assumptions** (Sweeps ▸ Across ▸ *Decision page…*; owner: "help a manager decide"):
   one HTML file that goes from the question to a choice - the question in one sentence, the **recommendation** in plain
   words (one line per case: limits met, which limit breaks and by how much, or no setting works there and what it
