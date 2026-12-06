@@ -47,6 +47,9 @@
   compares the files on their recorded time (no automatic time alignment - align them first in Compare when their
   clocks differ); `[[navigation]]` compares objects with a latitude / longitude or a local position with its origin
   (as *Compare objects…*); `[[trajectory]]` reads a latitude / longitude track. The parts are not offered in Sweeps.
+* Report templates (1.45): your templates are kept in this computer's settings, not as a file to send a colleague
+  (a session template carries its report); a template made with several Sweeps tables open names them
+  (`[[sweep NAME]]`) - with other tables, write `[[sweep]]` for the one on screen.
 * Reports: "Stretches together" (occurrences) plots are not drawn in reports yet; a finding's plot is the time plots of the tab it was found in (up to two) at its view. The journal keeps the last 200 steps; it is saved with the session, not with templates.
 * The Runs matrix works on the open files: a folder of runs is opened (up to 200 files at a time, each read into memory) - for a folder of hundreds, *Summarize a folder* reads one file at a time into a Sweeps table instead. Parameters come from signals that hold one value and from numbers in file names; a side file of parameters is not read yet.
 * What changed first finds a change in level (beyond 4 times the usual noise, 3 samples in a row); a change only in how a signal oscillates (same level, more shaking) shows only when it pushes samples that far. It reads the usual level well before the span - an event that has been building for longer than that is measured against its own start. Near the start of the file it reads it from whatever is there before the span; with nothing before it, it says so instead of answering. The earlier spans under *Asked before* (1.35) are not saved with the session.

@@ -582,7 +582,8 @@ Four steps, left to right:
    everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
    report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
    report) - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
-   pressing it again comes back to Sweeps. *File ▾ → Clear ▸* empties the charts and lists, the
+   pressing it again comes back to Sweeps. Its *Ready reports* add *Sweeps report* and *Recordings and Sweeps
+   together* - templates you keep as your own for the next round (Help → Examples → Report templates). *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
 
    **A big table.** The plot draws every run as a line up to *Settings → Sweeps: most lines to draw*

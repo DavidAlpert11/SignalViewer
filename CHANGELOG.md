@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+## 1.45.0 – 2026-12-06
+
+**Highlights:** One report for everything: the recordings' plots and several Sweeps tables by name in one document;
+the Report has one place and returns to where you were; and **report templates** - a full flight / test, Sweeps, and
+both together - opened on their data from Help → Examples and kept as your own in one click.
+
 - **Report templates** - three new ready reports for a whole round of work: *Full flight / test report* (every part
   the open recordings have - the recording, the requirements, the scenario, commanded vs actual, navigation, messages,
   the differences, how to reproduce the verdict), *Sweeps report* (each open table's answer, a section per table) and

@@ -60,7 +60,8 @@ account, no cloud, no telemetry, no internet.
   by themselves and decoded into a recording; a channel's anomalies counted, each said to be the link's or the
   sniffer's.
 - **One file to send** – a report written for you from ready-made parts, or by you in Markdown or LaTeX: an offline
-  HTML page, PDF, Word, an Overleaf project, or live on a Confluence page.
+  HTML page, PDF, Word, an Overleaf project, or live on a Confluence page. One report holds the recordings and the
+  Sweeps tables together; templates for a full flight / test, for Sweeps and for both are kept as your own.
 
 Also: maps and 3D over the real terrain, decoding templates, a screen that never waits behind an analysis, and
 English and Hebrew (right to left) in light and dark themes.
@@ -149,7 +150,8 @@ Examples → an engine map*.
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
 writes it from ready-made parts you then edit (with several files: the signals that differ most and the central
-region of the change). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
+region of the change); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
+and kept as your own they serve the next flight (Help → Examples → Report templates). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
 preview offline with nothing to install, or a project for Overleaf. A plot, a tab or **the whole report** can also go
 **live onto a Confluence page**: paste the page's link, choose the spot (or mark it in the page with
 `[[signalviewer]]`), and it keeps its zoom to every sample, the cursor and the notes.
@@ -256,7 +258,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מפת מנוע.
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
-- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף.
+- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 
