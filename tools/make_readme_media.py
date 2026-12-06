@@ -1268,6 +1268,20 @@ def img_59_engine_map(b, app):
     shot(pg, "59_engine_spread"); ctx.close()
 
 
+
+def img_60_decision_page(b, app):
+    """TR14 (1.47): the decision page of the example study (examples/sweeps/mission_assumptions_decision.html) - the
+    recommendation, the decision needed and *Tune for…* - as a manager opens it (a file by itself, dark theme)."""
+    ctx = b.new_context(viewport={"width": W, "height": H}, color_scheme="dark")
+    pg = ctx.new_page()
+    pg.goto("file://" + os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_decision.html"))
+    pg.wait_for_function("window.__svDecision && document.querySelector('#mViolin svg')")
+    pg.evaluate("document.querySelector('#rec').scrollIntoView()")
+    pg.wait_for_timeout(400)
+    path = os.path.join(IMAGES, "60_decision_page.png")
+    pg.screenshot(path=path)
+    print("image", os.path.relpath(path, ROOT)); ctx.close()
+
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
 
 

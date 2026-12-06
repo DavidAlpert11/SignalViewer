@@ -841,6 +841,10 @@ export const swEn = {
   swAcPart_sets: "the sets chosen",
   swAcPart_values: "each value alone",
   swAcSave: "Save the report…",
+  // TR14: the decision page
+  swAcDecision: "Decision page…",
+  swAcDecisionHint: "One page from the question to a choice: the recommendation, the decision needed and its price, Tune for… each case, all options at a glance, and the engineers' detail - with Present (slides). An HTML file that works offline.",
+  swAcPart_decision: "the decision (recommendation, decision needed, options)",
   swAcToReport: "Put in the report",
   swAcToReportHint: "Into the Report as your own text: its headings and notes are words you edit there, each chart and table a live [[sweep across …]] made again from the table open here (page, PDF, Word, Confluence)",
   swAcNoGoal: "Choose what to optimize in the Goal step first - a set is chosen for each value by its goal.",

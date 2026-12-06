@@ -1,0 +1,106 @@
+"""TR14 (owner, 2026-12-07): the decision page - saved from Sweeps ▸ Across (*Decision page…*), then opened as a file
+by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (9 slides, the keys, Esc),
+and the Hebrew page right to left."""
+import os
+import subprocess
+import sys
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import env, pg, save_as, open_example  # noqa: E402,F401
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+EXAMPLE = os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_decision.html")
+
+
+def _page(browser, path, hash_=""):
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto("file://" + path + hash_)
+    page.wait_for_function("window.__svDecision && document.querySelector('#mVerdict .big')")
+    page.errors = errors
+    return page
+
+
+def test_saved_from_sweeps(pg, browser):
+    open_example(pg, "sweepAssumptions")
+    pg.wait_for_function("window.__svSweeps && window.__svSweeps.idle() && window.__svSweeps.doc()?.view.center === 'across'")
+    btn = pg.locator("[data-testid=across] .sw-across-decision")
+    btn.wait_for(state="visible", timeout=60000)
+    pg.wait_for_function("!document.querySelector('[data-testid=across] .sw-across-decision').disabled", timeout=60000)
+    btn.click()
+    save_as(pg, "decision.html")
+    path = os.path.join(pg.env["out"], "decision.html")
+    for _ in range(200):
+        if os.path.exists(path) and os.path.getsize(path) > 10000:
+            break
+        pg.wait_for_timeout(100)
+    page = _page(browser, path)
+    assert "Same answer as Signal Viewer for every case" in page.locator("#check").inner_text()
+    assert page.locator("#mVerdict .big").inner_text().startswith("Tune for 2 / 6 / 20")   # the study's 3 assumptions
+    assert page.locator("#tuneBtns button.tb").count() == 26
+    assert not page.errors
+
+
+def test_tune_for_apply_and_present(browser):
+    page = _page(browser, EXAMPLE)
+    rec = page.locator("#mVerdict")
+    assert "Tune for payload_kg = 2: kp = 1.4, kd = 0.12, filter_hz = 60" in rec.locator(".big").inner_text()
+    assert "tracking_error_deg limit broken by 6.2%" in rec.inner_text()
+    items = page.locator("#mDecide li")
+    assert items.count() == 3 and "4.21 (+5.2%)" in items.nth(1).inner_text() and "12.2 (+1.2%)" in items.nth(1).inner_text()
+    # Tune for the least likely case: the chart follows, the cost of being wrong in one click
+    page.locator("#tuneBtns button.tb", has_text="Tune for payload_kg = 3").click()
+    page.wait_for_function("document.querySelector('#mTitle').textContent.startsWith('Tune for payload_kg = 3')")
+    assert "overshoot_pct" in page.locator("#mViolin").inner_text() or page.locator("#mViolin circle.dot").count() > 0
+    assert page.locator("#mViolin circle.dot").count() == 3 * 18                      # every run of the set a dot
+    # Apply the loosened limits: one setting for 2 and 3
+    page.locator("#mDecide button[data-act=apply]").click()
+    page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the setting')")
+    assert "kp = 1.4, kd = 0.12, filter_hz = 20" in rec.locator(".big").inner_text()
+    assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85]
+    assert "what-if" in page.locator("#check").inner_text()
+    # Present: 9 slides with the keys, slide 8 applies the limits and asks for the decision, Esc gives the page back
+    page.locator("#resetAll").click()
+    page.locator("#presentBtn").click()
+    page.wait_for_selector("#present:not([hidden])")
+    assert page.locator("#pNum").inner_text() == "1 / 9" and page.locator("#pTitle").inner_text() == "The question"
+    for _ in range(7):
+        page.keyboard.press("ArrowRight")
+    assert page.locator("#pNum").inner_text() == "8 / 9"
+    body = page.locator("#pBody").inner_text()
+    assert "Use the setting that works" in body and "decision needed" in body.lower()
+    page.keyboard.press("PageDown")
+    assert page.locator("#pNum").inner_text() == "9 / 9" and '"kp": 1.4' in page.locator("#pBody").inner_text()
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#present", state="hidden")
+    assert page.evaluate("window.__svDecision.state().limits") == [4, 12, 85]             # the talk changed nothing
+    assert not page.errors
+
+
+def test_present_from_the_link_and_hebrew(browser, tmp_path):
+    page = _page(browser, EXAMPLE, "#present=1")
+    page.wait_for_selector("#present:not([hidden])")
+    assert page.locator("#pNum").inner_text() == "1 / 9"
+    # the Hebrew page: right to left, the arrows follow the reading direction
+    out = tmp_path / "he.html"
+    code = ("import sys; from signalviewer.cli import main; sys.exit(main(sys.argv[1:]))")
+    ex = os.path.join(ROOT, "examples", "sweeps")
+    conf = tmp_path / "c.json"
+    conf.write_text('{"anchors": [], "drop": []}', encoding="utf-8")
+    subprocess.run([sys.executable, "-c", code, "sweep-across", os.path.join(ex, "mission_assumptions.csv"), "--question",
+                    os.path.join(ex, "mission_assumptions.svsweep"), "--config", str(conf), "--column", "payload_kg",
+                    "--order", "payload_kg=2,1,3", "--format", "decision", "--lang", "he", "--out", str(out)],
+                   cwd=os.path.join(ROOT, "backend"), check=False, capture_output=True)
+    he = _page(browser, str(out))
+    assert he.evaluate("document.documentElement.dir") == "rtl"
+    assert "המלצה" in he.locator("#mVerdict").inner_text() and "ההחלטה הנדרשת" in he.locator("#mDecide").inner_text()
+    box = he.locator("#qSum").bounding_box(), he.locator("#editBtn").bounding_box()
+    assert box[1]["x"] < box[0]["x"]                                                  # the button on the left in RTL
+    he.locator("#presentBtn").click()
+    he.keyboard.press("ArrowLeft")
+    assert he.locator("#pNum").inner_text() == "2 / 9"
+    assert not he.errors

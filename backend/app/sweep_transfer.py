@@ -34,7 +34,11 @@ def _bidi(text: str) -> str:
     """Hebrew for a PNG in visual order; in a live figure (an SVG with its text as text) the browser orders it."""
     return text if live_figure.capturing() else _visual_bidi(text)
 
-PARTS = ("summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values")
+PARTS = ("summary", "decision", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets",
+         "values")
+# TR14: off unless asked (`include: {decision: true}`, or `[[sweep across decision]]`) - reports saved before stay as
+# they were; the decision page itself is Sweeps' *Decision page…* (app/sweep_decision.py)
+OFF_BY_DEFAULT = ("decision",)
 
 # fixed order (the data-viz palette, categorical): a value's colour follows the value, never its place
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -71,6 +75,7 @@ S: Dict[str, Dict[str, str]] = {
                        "condition fails). The limiting condition, outlined, is the one with the smallest margin.",
         "sets": "The sets chosen",
         "values": "Each value alone",
+        "decisionH": "The decision",
         # TR9: working assumptions - several columns, a value is a combination of theirs
         "sensitivity": "Which wrong assumption costs most",
         "sensitivityNote": "For the set chosen for each assumed combination (a row): each assumption alone wrong - the "
@@ -143,6 +148,7 @@ S: Dict[str, Dict[str, str]] = {
                        "במסגרת, הוא זה עם המרווח הקטן ביותר.",
         "sets": "הסטים שנבחרו",
         "values": "כל ערך לבד",
+        "decisionH": "ההחלטה",
         "sensitivity": "איזו הנחה שגויה עולה הכי הרבה",
         "sensitivityNote": "לסט שנבחר לכל צירוף של הנחות (שורה): כל הנחה שגויה לבד - הצירופים שנבדלים מהצירוף של השורה "
                            "רק בעמודה הזו. ✗ n/m: הסט נכשל ב-n מתוך m; אחרת - ההפסד הגדול ביותר מול הטוב ביותר של אותם "
@@ -193,6 +199,7 @@ def texts_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
     own = (opts or {}).get("texts") or {}
     own = own.get(lang, {}) if isinstance(own.get(lang), dict) else {k: v for k, v in own.items() if not isinstance(v, dict)}
     T.update({k: str(v) for k, v in own.items() if k in T and isinstance(v, str) and v.strip()})
+    T["@lang"] = lang if lang in S else "en"            # not a word: the language, for the parts that have their own
     return T
 
 
@@ -1139,6 +1146,9 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
                  *[_fmt(c["params"].get(p)) for p in r["params"]], f"{c['holdsIn']} / {len(r['values'])}",
                  _fmt(c["worstGoal"]), _fmt(c["maxLoss"])] for c in r["chosen"]]
         return _table(head, body)
+    if key == "decision":                              # TR14: the words and the table (svcore/sweep/decision.py)
+        from app import sweep_decision
+        return sweep_decision.part(r, T.get("@lang", "en"))
     if key == "values":
         head = [T["value"], T["sets_"], T["holding"], T["best"].format(goal=goal), T["bestSet"]]
         body = [[_fmt(pv["value"]), str(pv["sets"]), str(pv["holding"]), _fmt(pv["best"]),
@@ -1197,6 +1207,7 @@ SECTIONS: Dict[str, Tuple[str, Optional[str]]] = {
     "summary": ("summary", None), "level": ("level", "levelNote"), "sensitivity": ("sensitivity", "sensitivityNote"), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
     "parallel": ("parallel", "parallelNote"), "goal": ("goalFig", "goalNote"), "matrix": ("matrix", "matrixNote"),
     "margins": ("margins", "marginsNote"), "sets": ("sets", None), "values": ("values", None),
+    "decision": ("decisionH", None),
 }
 
 
@@ -1226,7 +1237,7 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
     """The report as Markdown (figures as pictures in it). `level`: the headings' level (3 inside [[sweep]])."""
     T = texts_of(lang, opts)
     colour = (opts or {}).get("colour") or None
-    inc = {k: True for k in PARTS}
+    inc = {k: k not in OFF_BY_DEFAULT for k in PARTS}
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
     h = "#" * level
     out = _head(r, T, level, title)
@@ -1247,7 +1258,7 @@ def skeleton(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
     part's numbers and figures a live `[[sweep across KEY]]` (made again from the table open in Sweeps)."""
     T = texts_of(lang, opts)
     colour = (opts or {}).get("colour") or None
-    inc = {k: True for k in PARTS}
+    inc = {k: k not in OFF_BY_DEFAULT for k in PARTS}
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
     h = "#" * level
     out = _head(r, T, level, True)

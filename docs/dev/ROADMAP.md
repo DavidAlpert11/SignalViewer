@@ -1787,6 +1787,21 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR14 (owner, 2026-12-07: "help a manager decide"; review and decisions in TASKS.md) - the decision page across
+  working assumptions. `transfer()` keeps a set x case `grid` (`_grid`/`_stats`: per carried column lo / hi / mean /
+  P90 both ways / empty-output count, complete, the fixed conditions' verdicts, every run up to `GRID_RUNS` 100 000;
+  `for_page` drops it). `svcore/sweep/decision.py` (`Decision`: holds, relative loss, good with T, plan, scope,
+  greedy / balanced / safest, recommendation, decision needed, needed limits alone / together with `nice_up`, hardest
+  case, critical limit; refuses "or", objectives / Pareto, robust tolerance). `report_assets/decision_core.js` the same
+  rules (pytest runs both with node on 22 what-ifs), `decision_view.js` the drawing (violins with every run a dot,
+  density per pixel past 1 500 in a cell, the chosen sets' height steps past `GRID_RUNS`), `decision.html` (one JSON
+  slot, light / dark, print, Present: 9 slides). `app/sweep_decision.py`: WORDS en + he (the study's `texts` over
+  them), `spec` / `page` / `write`, `part` = `[[sweep across decision]]` (`PARTS` "decision", off by default:
+  `OFF_BY_DEFAULT`). Doors: `/api/sweep/across` `format: "decision"`, CLI `--format decision`, AcrossView *Decision
+  page…*, the part checkbox. Example `examples/sweeps/mission_assumptions_decision.html`
+  (`tools/make_mission_assumptions.py --decision`). Tests: test_sweep_decision.py, e2e test_sweeps_decision.py.
+  Not carried (said in docs/limitations.md): the prototype's *Explore* extras (the price-of-a-limit curve, the
+  parameter maps, the loss table with best N per case).
 - [x] TR13 (owner, 2026-12-06: "the Y axis has no numeric values, the chart is barely seen, also exported") -
   `scales.niceTicks` exported (float32 tolerance); Desk.tsx `AxisTicks` (grid, tick marks, `fmtValue`) on the histogram,
   box and History charts; ScatterView a 4% margin inside the frame, points 6 px with a white ring (n <= 2000), tick marks,

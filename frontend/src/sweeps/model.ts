@@ -116,7 +116,9 @@ export interface AcrossSpec {
   /** TR3: the report's own words by language ({he: {summary: "..."}}; missing or empty: the default words) */
   texts?: Record<string, Record<string, string>>;
 }
-export const ACROSS_PARTS = ["summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values"] as const;
+export const ACROSS_PARTS = ["summary", "decision", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values"] as const;
+/** TR14: parts off unless ticked (the reports saved before stay as they were) */
+export const ACROSS_OFF: readonly string[] = ["decision"];
 export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }

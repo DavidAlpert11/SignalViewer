@@ -190,3 +190,68 @@ def test_page_rules_equal_python(which, request, tmp_path):
     for c, again in zip(r["grid"]["cases"], js["again"]):            # the page's own grid from the runs = Python's
         assert again["complete"] == c["complete"]
         assert _close(json.loads(json.dumps(c["stats"])), again["stats"])
+
+
+# ------------------------------------------------------------------ the page and its doors (app/sweep_decision.py)
+def test_the_page_is_one_offline_file(payload, tmp_path):
+    from app import sweep_decision
+    p = sweep_decision.write(payload, str(tmp_path / "d"), "en", source="mission_assumptions.csv")
+    html = open(p, encoding="utf-8").read()
+    assert p.endswith(".html") and "__SV_DECISION" not in html and "SVDecision" in html
+    assert "http://" not in html and "https://" not in html                     # nothing loaded from anywhere
+    spec = json.loads(html.split('id="sv-decision">', 1)[1].split("</script>", 1)[0])
+    assert spec["recommended"] == "w:2" and spec["check"][0] == {"holding": 1, "best": 70.88}
+    assert spec["title"] == "Choosing kp, kd, filter_hz when payload_kg is uncertain"
+    he = open(sweep_decision.write(payload, str(tmp_path / "h.html"), "he"), encoding="utf-8").read()
+    assert '<html lang="he" dir="rtl">' in he and "בחירת kp" in he
+    own = sweep_decision.spec(payload, "en", opts={"texts": {"en": {"recommendation": "Our advice"}}})
+    assert own["words"]["recommendation"] == "Our advice"                  # the study's own words over the page's
+
+
+def test_the_words_are_in_both_languages():
+    import re
+    from app.sweep_decision import WORDS
+    assert set(WORDS["en"]) == set(WORDS["he"])
+    for k, v in WORDS["en"].items():
+        assert set(re.findall(r"\{(\w+)\}", v)) == set(re.findall(r"\{(\w+)\}", WORDS["he"][k])), k
+    view = open(os.path.join(HERE, "..", "app", "report_assets", "decision_view.js"), encoding="utf-8").read()
+    used = set(re.findall(r'\bt\("([A-Za-z0-9_]+)"', view))
+    assert used - set(WORDS["en"]) == {"stat_"}                             # stat_ + worst / p90 / mean
+
+
+def test_the_report_part(payload):
+    from app import sweep_decision, sweep_transfer
+    md = sweep_decision.part(payload)
+    assert "**Recommendation: Tune for payload_kg = 2: kp = 1.4, kd = 0.12, filter_hz = 60.**" in md
+    assert "tracking_error_deg <= 4 → 4.21 (+5.2%), overshoot_pct <= 12 → 12.2 (+1.2%)" in md
+    assert "| Tune for payload_kg = 2 (1.4 · 0.12 · 60) | ✓ 70.88 (best) |" in md
+    assert "ההחלטה הנדרשת" in sweep_decision.part(payload, "he")
+    T = sweep_transfer.texts_of("he")
+    assert sweep_transfer.piece(payload, "decision", T, figures=False).startswith("**המלצה")
+    plain = sweep_transfer.markdown(payload, "en", figures=False)
+    assert "The decision" not in plain                                       # off unless asked: old reports unchanged
+    assert "## The decision" in sweep_transfer.markdown(payload, "en", {"decision": True}, figures=False)
+
+
+def test_the_api_and_the_command_line(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from signalviewer import cli
+    client = TestClient(app, base_url="http://127.0.0.1")
+    table = os.path.join(EX, "mission_assumptions.csv")
+    tid = client.post("/api/sweep/open", json={"path": table}).json()["id"]
+    df, q = _study()
+    q.pop("assume")
+    s = client.post("/api/sweep/across", json={"id": tid, "question": q, "format": "decision", "lang": "he",
+                                               "across": {"column": "payload_kg", "order": {"payload_kg": [2, 1, 3]}},
+                                               "path": str(tmp_path / "page")})
+    assert s.status_code == 200 and s.json()["path"].endswith("page.html")
+    assert 'dir="rtl"' in open(s.json()["path"], encoding="utf-8").read()
+    bad = client.post("/api/sweep/across", json={"id": tid, "question": {**q, "combine": "or"}, "format": "decision",
+                                                 "across": {"column": "payload_kg"}, "path": str(tmp_path / "x")})
+    assert bad.status_code == 400 and "Save the Across report instead" in bad.json()["detail"]
+    out, conf = tmp_path / "cli.html", tmp_path / "one.json"
+    conf.write_text(json.dumps({"anchors": [], "drop": []}), encoding="utf-8")     # the study's are for 3 columns
+    code = cli.main(["sweep-across", table, "--question", os.path.join(EX, "mission_assumptions.svsweep"), "--config",
+                     str(conf), "--column", "payload_kg", "--order", "payload_kg=2,1,3", "--format", "decision", "--out", str(out)])
+    assert code in (0, 1) and out.exists() and "mission_assumptions.csv" in out.read_text(encoding="utf-8")

@@ -2,6 +2,17 @@
 
 ## Next – unreleased
 
+- **A decision page for working assumptions** (Sweeps ▸ Across ▸ *Decision page…*; owner: "help a manager decide"):
+  one HTML file that goes from the question to a choice - the question in one sentence, the **recommendation** in plain
+  words (one line per case: limits met, which limit breaks and by how much, or no setting works there and what it
+  would take), the **decision needed** with its price (accept a breach, take the setting that works everywhere, or
+  loosen named limits - *Apply* shows the result at once), *Tune for…* each case (the goal and every limit as violins,
+  every run a dot, the critical limit named), all options at a glance, and a folded part for engineers (the limits,
+  each case alone, side by side, the plan, greedy / balanced / safest, loosen the limits, every set, a decision
+  record). **Present** shows it as 9 slides (arrows, Esc). What-ifs work in the page without the app, the default
+  answer is checked against Signal Viewer's own; English and Hebrew, light and dark, offline. Also `signalviewer-cli
+  sweep-across --format decision` and the report part `[[sweep across decision]]` (PDF and Word get the words and the
+  table). Example: `examples/sweeps/mission_assumptions_decision.html`.
 - **Working assumptions from the most likely to the least** (Sweeps ▸ Across a column; owner): order each
   assumption's values (‹ ›) and the combinations are studied, drawn and listed in that order - the most likely
   combination first, then those one step from it; the report says the order. The example *a sweep: three working

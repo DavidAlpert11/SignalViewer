@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| TR14 - the decision page for working assumptions: from the question to a choice a manager can make, Tune for…, all options, Present, for engineers (owner, 2026-12-07; design from a separate session, reviewed here) | IN PROGRESS 2026-12-07 (spec below, Log) | open the example's decision page; Present |
+| TR14 - the decision page for working assumptions: from the question to a choice a manager can make, Tune for…, all options, Present, for engineers (owner, 2026-12-07; design from a separate session, reviewed here) | DONE 2026-12-07 (spec below, Log) - in 1.47.0 | open `examples/sweeps/mission_assumptions_decision.html`; *Present*; Sweeps ▸ Across ▸ *Decision page…* |
 | Release 1.46.0 - TR9 + TR10 + LF1 (working assumptions, big tables open in the background) | **READY 2026-12-06 - the owner tags v1.46.0** (Log): version in every file, CITATION, CHANGELOG 1.46.0 with highlights, README (en + he), features, GUIDE (+ he), reports (+ he), command-line, limitations, validation | tag v1.46.0 (v1.45.0 first if not tagged yet) |
 | TR11 - working assumptions from the most likely to the least (each assumption's values ordered; combinations, charts and tables follow) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open the example *three working assumptions* (it has an order) |
 | TR12 - the Across report's charts interactive (hover, zoom, sets on / off; a big table too) (owner, 2026-12-06) | DONE 2026-12-06 (Log) | open an Across report's HTML |
@@ -520,6 +520,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · TR14: the decision page, built as decided above. `transfer()` keeps a set x case `grid` (for_page drops
+  it); `svcore/sweep/decision.py` (the rules; refuses "or" / objectives / robust tolerance); `decision_core.js` the
+  same rules (node parity on 22 what-ifs, both the 1-column and the 3-assumption study); `decision_view.js` +
+  `decision.html` (violins every run a dot, many cases grouped and scrolled, RTL with bidi isolates, light / dark,
+  print, Present 9 slides); `app/sweep_decision.py` (WORDS en + he, page, part); doors: API `format: "decision"`,
+  CLI `--format decision`, AcrossView *Decision page…*, part `decision` (off by default). Verified numbers kept by
+  test_sweep_decision.py (70.88 / none / 82.05, 4.36 +8.9 %, 4.21 +5.2 % / 12.2 +1.2 % -> 81.11, 70.05, 24 of 24,
+  6.2 %, 44.4 %). Not carried: the prototype's Explore extras (limitations.md). Example page and picture 60.
 - 2026-12-06 · TR13: the Sweeps charts readable - numbers and grids on the histogram / box / History axes, Points off the
   frame and larger, contour first tick, matrix points whole, PNG export 2x (hires 4x), LTR axes in Hebrew. Vitest 360, e2e
   test_sweeps_charts, test_sweeps_big_table, test_needle, test_hist_contour, test_runs_matrix green.

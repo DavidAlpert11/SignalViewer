@@ -651,6 +651,19 @@ own text: its headings and notes are words you edit there like any other, and ea
 in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
 (`examples/sweeps/payload_transfer_README.md`).
 
+**The decision page.** *Decision page…* (beside *Save the report…*) saves the same study as one page for whoever has
+to choose: the question in one sentence; the recommendation in plain words with one line per case; the *decision
+needed* - accept a named limit broken by so much in a named case, take the setting that works in every case, or
+loosen named limits (*Apply* shows the result at once); *Tune for…* each case, with the goal and every limit as
+violins (every run a dot) and the critical limit named; all options at a glance; and, folded, the engineers' detail
+(the limits, each case alone, side by side, the plan, greedy / balanced / safest, loosen the limits, every set, a
+decision record). A loss is always against the best possible in that case, so a case that is hard for every setting
+does not decide alone. *Present* shows it as 9 slides (arrows, space, Esc to end). The page works offline: any change
+on it is answered there, and the first answer is checked against the app's. Example:
+`examples/sweeps/mission_assumptions_decision.html`.
+
+![The decision page: the recommendation, the decision needed and Tune for…](images/60_decision_page.png)
+
 Ctrl+Z undoes any step, the study is kept when the app closes, and *File ▾* saves it or makes a
 template for the next table. In CI: `signalviewer-cli sweep results.csv --question study.svsweep`.
 

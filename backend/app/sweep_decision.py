@@ -1,0 +1,541 @@
+"""TR14 (owner, 2026-12-07): the decision page - a Sweeps study across working assumptions as one page that goes from
+the question to a choice a manager can make (the recommendation, the decision needed and its price, *Tune for…*, all
+options at a glance) and that an engineer can check (the limits, each case alone, side by side, the plan, greedy /
+balanced / safest, loosen the limits, every set, the decision record). *Present* shows it as 9 slides.
+
+One computation, four doors: `svcore/sweep/decision.py` (the rules on transfer()'s grid) -> the page here (Sweeps ▸
+Across ▸ *Decision page…*, `/api/sweep/across` `format: "decision"`, the CLI `sweep-across --format decision`), and
+the report document's part `[[sweep across decision]]` (`part`: the recommendation, the decision needed and the
+options as words and a table, so PDF and Word carry it too).
+
+The page is a template (`report_assets/decision.html`): one JSON slot (the grid, the words, the study's order and
+names) and two scripts - `decision_core.js` (the rules, the same as decision.py: a test compares them) and
+`decision_view.js` (the drawing). Generic: every word is in WORDS (en, he) and the study's own `texts` go over them;
+nothing names a domain. Offline, no library, light and dark.
+"""
+import json
+import math
+import os
+from typing import Any, Dict, List, Optional
+
+from svcore.sweep.decision import Decision, DecisionError, check, decide
+from svcore.sweep.transfer import _levels
+
+HERE = os.path.join(os.path.dirname(__file__), "report_assets")
+SLOT = "__SV_DECISION_SPEC__"
+
+WORDS: Dict[str, Dict[str, str]] = {
+    "en": {
+        "title": "Choosing {params} when {assume} is uncertain",
+        "footer": "Signal Viewer · decision page. Every number comes from the study's runs; a change on this page is a "
+                  "what-if on the same runs and is not saved back.",
+        "headerLine": "Goal: {goal} ({stat} over the scenarios) · {sets} parameter sets · {cases} cases · {runs} runs",
+        "checkOk": "Same answer as Signal Viewer for every case.",
+        "checkBad": "This page's answer differs from Signal Viewer's in: {c}.",
+        "whatIf": "Settings changed from the study as sent: the numbers below are this page's what-if.",
+        "navRec": "Recommendation", "navTune": "Tune for…", "navAll": "All options", "navEng": "For engineers",
+        "showing": "Showing", "breaksIn": "breaks a limit in {n} of {of}", "holdsAll": "holds in all {n}",
+        "noneSolvable": "No case can be solved under these limits.",
+        "present": "Present", "reset": "Reset", "endPresent": "End (Esc)",
+        "question": "Choose {params} ({n} sets) to {goal} ({stat} over the scenarios), so that {conds} in every "
+                    "scenario ({scen}), not knowing {assume}: {order} (most likely first).",
+        "noLimits": "no limits", "noScenarios": "no scenario columns", "changed": "changed from the study",
+        "editQuestion": "Edit the question", "done": "Done",
+        "youChoose": "You choose: the parameters", "mustHold": "Must hold in every scenario",
+        "youDontKnow": "You don't know: the working assumptions", "theGoal": "The goal",
+        "candidates": "{n} of {of} parameter sets are candidates (click a value to leave it out).",
+        "scenHint": "A crossed-out value is left out: a set no longer has to hold in it.",
+        "scenNoRuns": "Too many runs to carry one by one: scenario values cannot be left out on this page.",
+        "casesHint": "Each case is one value (or combination) you could tune for; reality may be any of them. "
+                     "Click a case to leave it out; ↑ ↓ set the order from the most likely.",
+        "moreLikely": "more likely", "lessLikely": "less likely",
+        "direction": "direction", "goalColumn": "goal column", "statistic": "statistic",
+        "minimise": "minimise", "maximise": "maximise", "min": "min", "max": "max",
+        "overScenarios": "over each case's scenarios",
+        "stat_worst": "worst case", "stat_p90": "P90", "stat_mean": "mean",
+        "recommendation": "Recommendation", "noSettingAny": "No setting meets the limits in any case",
+        "caseNeeds": "{c} would need {x}", "wouldNeed": "it would need {x}",
+        "needsAlone": "{c} ({p})", "needsSeveral": "several limits loosened",
+        "ifCase": "If {c}", "mostLikely": "most likely", "leastLikely": "least likely",
+        "noSettingHere": "no setting meets the limits here", "notRun": "not run here",
+        "notEveryScenario": "not every scenario ran", "metBest": "limits met · the best possible",
+        "metLoss": "limits met · {p} vs the best", "brokenBy": "{c} limit broken by {p}",
+        "brokenFixed": "{c} not met", "emptyRun": "✗ a run has no value",
+        "recSafe": "Use the setting that works for {every}", "everySolvable": "every solvable case",
+        "everyCase": "every case", "tuneFor": "Tune for {c}", "worksSolvable": "Works for every solvable case",
+        "worksEvery": "Works for every case", "balanced": "Balanced", "balancedSub": "good in the most cases",
+        "safest": "safest", "safestName": "Safest", "greedy": "Greedy",
+        "decisionNeeded": "Decision needed",
+        "dUse": "Use {s}: the limits hold in every case in scope; it costs {p} if {c}.",
+        "dAccept": "Go with {o}, and accept: {x}.", "dAcceptClean": "Go with {o}.",
+        "dBreakIn": "{x} if {c}",
+        "brokenInN": "{c} limit broken in {n} cases (up to {p}, if {w})",
+        "incompleteInN": "not every scenario ran in {n} cases", "casesN": "every case in scope ({n})",
+        "metInN": "Limits met in {n} of {of} cases ({b} of them the best possible).",
+        "noSettingIn": "No setting meets the limits if {c}.",
+        "dSafest": "Or use {s}, which holds in every case in scope: it costs {p} if {c}.",
+        "dLoosen": "Or loosen the limits: {x}; then one setting ({s}) fits {c}.",
+        "dUnsolvable": "And accept that no setting meets the limits if {c} (it would need {x}).",
+        "loosenTo": "{c} → {b} ({p})", "showIt": "Show it", "apply": "Apply",
+        "whatYouGet": "{o} ({s}): what you get in each case", "selected": "Selected",
+        "limitsTitle": "The limits in each case: which one is critical",
+        "critBroken": "{c} is the critical limit: it is broken if {w} (up to {p} past {l}).",
+        "critBrokenN": "{c} is the critical limit: it is broken in {n} cases (up to {p} past {l}, if {w}).",
+        "critOk": "Every limit is met in every case that can be solved. The closest is {c}, with {p} margin left.",
+        "critTight": "Every limit is met in every case that can be solved, but {c} has almost no margin ({p}): little "
+                     "room if conditions get worse.",
+        "notCounted": "Not counted: {c}, where no setting meets the limits.", "noLimitsSet": "No limits are set.",
+        "critical": "critical", "tightest": "tightest margin {p}",
+        "fixedTitle": "Conditions from the study this page cannot change", "fixed": "fixed (from the study)",
+        "limit": "limit", "limitIs": "limit: {v}", "over": "✗ {p} over", "atLimit": "✓ at the limit",
+        "margin": "✓ {p} margin", "lowerBetter": "lower is better", "higherBetter": "higher is better",
+        "bestHere": "the best possible here: {v}", "runs": "runs",
+        "numbersOnly": "Too many runs to draw for a set picked by hand: its least and largest value.",
+        "violinNote": "Each violin: the values over that case's scenarios - every run is a dot (hover it for its "
+                      "scenario); the black line is the worst case. Goal chart: the green dashes are the best any "
+                      "setting can do in that case. Limit charts: the dashed red line is the limit, the shaded side is "
+                      "past it; red means the limit is broken there.",
+        "option": "option", "worksIn": "works in", "recommended": "recommended", "best": "best", "fails": "fails",
+        "nOf": "{n} of {of}", "allNote": "Click a row to see it in the charts above.",
+        "engTitle": "For engineers: how this was worked out",
+        "limitsYours": "Your limits", "on": "on", "condition": "condition", "asSent": "as sent",
+        "s1Title": "Each case alone: the best sets, or what stops it", "topN": "Sets shown per case:",
+        "solvableN": "{n} of {of} cases have a set that holds in every scenario.",
+        "unsolvableList": "No set holds if {c}.",
+        "setsHold": "{n} of {of} sets hold", "noSetHolds": "no set holds", "same": "same",
+        "closest": "closest: {c} {p}", "moreHold": "+{n} more hold",
+        "aloneRow": "{c} → needs {b} ({p})", "aloneNone": "{c}: loosening it alone is not enough",
+        "aloneTry": "Loosen {c} to {v} and {s} holds here.", "try": "Try",
+        "s2Title": "Side by side: which cases can be solved, and how well",
+        "t2Uns": "{n} of {of} cases cannot be solved under these limits.", "t2All": "Every case can be solved.",
+        "t2Range": "The best {g} goes from {a} ({ca}) to {b} ({cb}), {p}.",
+        "t2Hard": "gives the worst {g} for {n} of {of} sets: it is harder whatever you choose.",
+        "harder": "harder whatever you choose",
+        "s3Title": "Which case do you plan for?", "planLikely": "The most likely ({c})",
+        "planUnknown": "I really don't know",
+        "planKnownText": "You plan for {c}. Greedy tunes for it alone; Balanced must hold there first, then be good in "
+                         "as many other cases as possible; Safest holds in every case.",
+        "planUnknownText": "You don't know which case will be reality. Greedy then bets on {c}, where the best {g} is "
+                           "possible; Balanced counts every case the same; Safest holds in all of them.",
+        "unsolvableAre": "Cases no set can solve:", "scopeSolvable": "leave them out ({n})",
+        "scopeAll": "count them as failures",
+        "s4Title": "Greedy, balanced or safest", "tolerance": "Good = within",
+        "greedyHow": "the best set if {c} is reality; no protection if it is not.",
+        "balancedHow": "holds in the planned case, then good in the most cases; ties: the smaller largest loss.",
+        "safestHow": "holds in every case in scope; among those, the smallest largest loss.",
+        "noneHere": "none under these limits", "sameAs": "the same set as {x}",
+        "underPlan": "if {c}", "goodUnder": "good (within {t}%) in", "ifWrong": "if the plan is wrong",
+        "lossUpTo": "limits hold; loses up to {p}",
+        "expectTitle": "What to expect from each choice, in each reality", "ifReality": "if reality is",
+        "planned": "planned", "theBet": "the bet", "limitsHold": "limits hold",
+        "hardTitle": "{c} is poor whatever you choose (the worst goal for {n} of {of} sets)", "tunedFor": "tuned for",
+        "hardBreaks": "But the set tuned for {w} breaks {x} if {h}: that is not a small penalty. Tuning for {w} only "
+                      "makes sense if you accept that {h} will not happen, or loosen that limit.",
+        "hardCheap": "Tuning for {w} costs only {p} if {h}, which is poor anyway.",
+        "hardOther": "Tuning for {h} costs {p} if {w}.",
+        "hardCost": "Tuning for {w} costs {p} if {h}.",
+        "relaxTitle": "Loosen the limits just enough for one set to hold in every case in scope",
+        "set": "set", "limitsNeeded": "limits it needs", "largest": "largest change", "worstGoal": "worst {g}",
+        "noChange": "holds as it is", "noRelax": "No set ran every scenario in every case in scope.",
+        "everySet": "Every set", "holdsCases": "holds (cases by likelihood)", "inPlan": "in the planned case",
+        "largestLoss": "largest loss", "recordTitle": "Decision record", "copy": "Copy", "copied": "Copied.",
+        "p1": "The question", "p1Say": "What we choose, what it must meet, and what we do not know.",
+        "p2": "What is possible in each case", "p2Say": "The best each case allows, and the cases no setting can meet.",
+        "p3": "The recommendation", "p3Say": "The setting to use, and what happens in each case.",
+        "p4": "Tuned as recommended", "p4Say": "Every run of every case: the black line is the worst case.",
+        "p5": "The limits", "p5Say": "Which limit is critical, and by how much.",
+        "p6": "If we tune for another case", "p6Say": "One click: the cost of being wrong.",
+        "p7": "All options at a glance", "p7Say": "Each option in each case: met, and at what cost, or which limit breaks.",
+        "p8": "What it takes", "p8Say": "The choice, then the limits loosened just enough: one setting for every case in "
+                                       "scope. The decision is yours.",
+        "p9": "The decision record", "p9Say": "What was chosen, under which limits and assumptions.",
+    },
+    "he": {
+        "title": "בחירת {params} כש-{assume} אינו ידוע",
+        "footer": "Signal Viewer · דף החלטה. כל מספר מחושב מהריצות של המחקר; שינוי בדף הוא תרחיש \"מה אם\" על אותן ריצות "
+                  "ואינו נשמר בחזרה.",
+        "headerLine": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} סטים של פרמטרים · {cases} מקרים · {runs} ריצות",
+        "checkOk": "אותה תשובה כמו Signal Viewer בכל מקרה.",
+        "checkBad": "התשובה בדף שונה מזו של Signal Viewer ב: {c}.",
+        "whatIf": "ההגדרות שונו מהמחקר כפי שנשלח: המספרים כאן הם \"מה אם\" של הדף.",
+        "navRec": "המלצה", "navTune": "כוונון עבור…", "navAll": "כל האפשרויות", "navEng": "למהנדסים",
+        "showing": "מוצג", "breaksIn": "חורג ממגבלה ב-{n} מתוך {of}", "holdsAll": "עומד בכל {n}",
+        "noneSolvable": "אף מקרה אינו פתיר במגבלות האלה.",
+        "present": "הצגה", "reset": "איפוס", "endPresent": "סיום (Esc)",
+        "question": "לבחור {params} ({n} סטים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש "
+                    "({scen}), בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
+        "noLimits": "אין מגבלות", "noScenarios": "אין עמודות תרחיש", "changed": "שונה מהמחקר",
+        "editQuestion": "עריכת השאלה", "done": "סיום",
+        "youChoose": "אתה בוחר: הפרמטרים", "mustHold": "חייב לעמוד בכל תרחיש",
+        "youDontKnow": "אינך יודע: הנחות העבודה", "theGoal": "המטרה",
+        "candidates": "{n} מתוך {of} סטים מועמדים (לחיצה על ערך מוציאה אותו).",
+        "scenHint": "ערך מחוק הוצא: סט כבר אינו צריך לעמוד בו.",
+        "scenNoRuns": "יותר מדי ריצות כדי לשאת אחת-אחת: לא ניתן להוציא ערכי תרחיש בדף הזה.",
+        "casesHint": "כל מקרה הוא ערך (או צירוף) שאפשר לכוונן עבורו; המציאות יכולה להיות כל אחד מהם. "
+                     "לחיצה על מקרה מוציאה אותו; ↑ ↓ קובעים את הסדר מהסביר ביותר.",
+        "moreLikely": "סביר יותר", "lessLikely": "סביר פחות",
+        "direction": "כיוון", "goalColumn": "עמודת המטרה", "statistic": "סטטיסטיקה",
+        "minimise": "להקטין", "maximise": "להגדיל", "min": "מינימום", "max": "מקסימום",
+        "overScenarios": "על פני התרחישים של כל מקרה",
+        "stat_worst": "המקרה הגרוע", "stat_p90": "P90", "stat_mean": "ממוצע",
+        "recommendation": "המלצה", "noSettingAny": "אף כוונון אינו עומד במגבלות באף מקרה",
+        "caseNeeds": "{c} היה צריך {x}", "wouldNeed": "היה צריך {x}",
+        "needsAlone": "{c} ({p})", "needsSeveral": "הרחבה של כמה מגבלות",
+        "ifCase": "אם {c}", "mostLikely": "הסביר ביותר", "leastLikely": "הכי פחות סביר",
+        "noSettingHere": "אף כוונון אינו עומד במגבלות כאן", "notRun": "לא רץ כאן",
+        "notEveryScenario": "לא כל התרחישים רצו", "metBest": "עומד במגבלות · הטוב ביותר האפשרי",
+        "metLoss": "עומד במגבלות · {p} מול הטוב ביותר", "brokenBy": "חריגה ממגבלת {c} ב-{p}",
+        "brokenFixed": "{c} לא מתקיים", "emptyRun": "✗ לריצה אין ערך",
+        "recSafe": "להשתמש בכוונון שעובד עבור {every}", "everySolvable": "כל מקרה פתיר",
+        "everyCase": "כל מקרה", "tuneFor": "כוונון עבור {c}", "worksSolvable": "עובד בכל מקרה פתיר",
+        "worksEvery": "עובד בכל מקרה", "balanced": "מאוזן", "balancedSub": "טוב ברוב המקרים",
+        "safest": "הבטוח ביותר", "safestName": "הבטוח ביותר", "greedy": "חמדן",
+        "decisionNeeded": "ההחלטה הנדרשת",
+        "dUse": "להשתמש ב-{s}: המגבלות מתקיימות בכל מקרה בתחום; המחיר {p} אם {c}.",
+        "dAccept": "ללכת עם {o}, ולקבל: {x}.", "dAcceptClean": "ללכת עם {o}.",
+        "dBreakIn": "{x} אם {c}",
+        "brokenInN": "חריגה ממגבלת {c} ב-{n} מקרים (עד {p}, אם {w})",
+        "incompleteInN": "לא כל התרחישים רצו ב-{n} מקרים", "casesN": "כל מקרה בתחום ({n})",
+        "metInN": "המגבלות מתקיימות ב-{n} מתוך {of} מקרים (ב-{b} מהם הטוב ביותר האפשרי).",
+        "noSettingIn": "אף כוונון אינו עומד במגבלות אם {c}.",
+        "dSafest": "או להשתמש ב-{s}, שעומד בכל מקרה בתחום: המחיר {p} אם {c}.",
+        "dLoosen": "או להרחיב את המגבלות: {x}; אז כוונון אחד ({s}) מתאים ל-{c}.",
+        "dUnsolvable": "ולקבל שאף כוונון אינו עומד במגבלות אם {c} (היה צריך {x}).",
+        "loosenTo": "{c} ← {b} ({p})", "showIt": "הצג", "apply": "החל",
+        "whatYouGet": "{o} ({s}): מה מקבלים בכל מקרה", "selected": "נבחר",
+        "limitsTitle": "המגבלות בכל מקרה: איזו קריטית",
+        "critBroken": "{c} היא המגבלה הקריטית: יש חריגה ממנה אם {w} (עד {p} מעבר ל-{l}).",
+        "critBrokenN": "{c} היא המגבלה הקריטית: יש חריגה ממנה ב-{n} מקרים (עד {p} מעבר ל-{l}, אם {w}).",
+        "critOk": "כל המגבלות מתקיימות בכל מקרה פתיר. הקרובה ביותר היא {c}, עם מרווח של {p}.",
+        "critTight": "כל המגבלות מתקיימות בכל מקרה פתיר, אבל ל-{c} כמעט אין מרווח ({p}): מעט מקום אם התנאים יחמירו.",
+        "notCounted": "לא נספר: {c}, שבו אף כוונון אינו עומד במגבלות.", "noLimitsSet": "לא נקבעו מגבלות.",
+        "critical": "קריטית", "tightest": "המרווח הצר ביותר {p}",
+        "fixedTitle": "תנאים מהמחקר שהדף אינו יכול לשנות", "fixed": "קבוע (מהמחקר)",
+        "limit": "מגבלה", "limitIs": "מגבלה: {v}", "over": "✗ חריגה {p}", "atLimit": "✓ על המגבלה",
+        "margin": "✓ מרווח {p}", "lowerBetter": "נמוך יותר עדיף", "higherBetter": "גבוה יותר עדיף",
+        "bestHere": "הטוב ביותר האפשרי כאן: {v}", "runs": "ריצות",
+        "numbersOnly": "יותר מדי ריצות לציור עבור סט שנבחר ידנית: הערך הקטן והגדול שלו.",
+        "violinNote": "כל כינור: הערכים על פני התרחישים של המקרה - כל ריצה היא נקודה (ריחוף מציג את התרחיש שלה); "
+                      "הקו השחור הוא המקרה הגרוע. בגרף המטרה: המקפים הירוקים הם הטוב ביותר שכוונון כלשהו משיג במקרה. "
+                      "בגרפי המגבלות: הקו האדום המקווקו הוא המגבלה, הצד המוצלל הוא מעבר לה; אדום פירושו חריגה.",
+        "option": "אפשרות", "worksIn": "עובד ב", "recommended": "מומלץ", "best": "הטוב ביותר", "fails": "נכשל",
+        "nOf": "{n} מתוך {of}", "allNote": "לחיצה על שורה מציגה אותה בגרפים למעלה.",
+        "engTitle": "למהנדסים: איך זה חושב",
+        "limitsYours": "המגבלות שלך", "on": "פעיל", "condition": "תנאי", "asSent": "כפי שנשלח",
+        "s1Title": "כל מקרה לבד: הסטים הטובים ביותר, או מה עוצר", "topN": "סטים לכל מקרה:",
+        "solvableN": "ל-{n} מתוך {of} מקרים יש סט שעומד בכל תרחיש.",
+        "unsolvableList": "אף סט אינו עומד אם {c}.",
+        "setsHold": "{n} מתוך {of} סטים עומדים", "noSetHolds": "אף סט אינו עומד", "same": "זהה",
+        "closest": "הקרוב ביותר: {c} {p}", "moreHold": "עוד {n} עומדים",
+        "aloneRow": "{c} ← צריך {b} ({p})", "aloneNone": "{c}: הרחבה שלה לבדה אינה מספיקה",
+        "aloneTry": "להרחיב את {c} ל-{v} ואז {s} עומד כאן.", "try": "נסה",
+        "s2Title": "זה לצד זה: אילו מקרים פתירים, ועד כמה טוב",
+        "t2Uns": "{n} מתוך {of} מקרים אינם פתירים במגבלות האלה.", "t2All": "כל המקרים פתירים.",
+        "t2Range": "ה-{g} הטוב ביותר נע מ-{a} ({ca}) עד {b} ({cb}), {p}.",
+        "t2Hard": "נותן את ה-{g} הגרוע ביותר עבור {n} מתוך {of} סטים: הוא קשה יותר מה שלא תבחר.",
+        "harder": "קשה יותר מה שלא תבחר",
+        "s3Title": "לאיזה מקרה מתכננים?", "planLikely": "הסביר ביותר ({c})",
+        "planUnknown": "באמת שאינני יודע",
+        "planKnownText": "מתכננים עבור {c}. החמדן מכוונן עבורו בלבד; המאוזן חייב לעמוד בו קודם, ואז להיות טוב בכמה "
+                         "שיותר מקרים אחרים; הבטוח ביותר עומד בכל מקרה.",
+        "planUnknownText": "לא ידוע איזה מקרה יהיה המציאות. החמדן מהמר אז על {c}, שבו ה-{g} הטוב ביותר אפשרי; המאוזן "
+                           "סופר כל מקרה באותו משקל; הבטוח ביותר עומד בכולם.",
+        "unsolvableAre": "מקרים שאף סט אינו פותר:", "scopeSolvable": "להשאיר אותם בחוץ ({n})",
+        "scopeAll": "לספור אותם ככישלון",
+        "s4Title": "חמדן, מאוזן או הבטוח ביותר", "tolerance": "טוב = בטווח",
+        "greedyHow": "הסט הטוב ביותר אם {c} הוא המציאות; אין הגנה אם לא.",
+        "balancedHow": "עומד במקרה המתוכנן, ואז טוב ברוב המקרים; בשוויון: ההפסד הגדול הקטן יותר.",
+        "safestHow": "עומד בכל מקרה בתחום; מביניהם, ההפסד הגדול הקטן ביותר.",
+        "noneHere": "אין במגבלות האלה", "sameAs": "אותו סט כמו {x}",
+        "underPlan": "אם {c}", "goodUnder": "טוב (בטווח {t}%) ב", "ifWrong": "אם התכנון שגוי",
+        "lossUpTo": "המגבלות מתקיימות; הפסד עד {p}",
+        "expectTitle": "מה לצפות מכל בחירה, בכל מציאות", "ifReality": "אם המציאות היא",
+        "planned": "מתוכנן", "theBet": "ההימור", "limitsHold": "המגבלות מתקיימות",
+        "hardTitle": "{c} גרוע מה שלא תבחר (המטרה הגרועה ביותר עבור {n} מתוך {of} סטים)", "tunedFor": "מכוונן עבור",
+        "hardBreaks": "אבל הסט שמכוונן עבור {w} חורג מ-{x} אם {h}: זה לא מחיר קטן. כוונון עבור {w} הגיוני רק אם "
+                      "מקבלים ש-{h} לא יקרה, או מרחיבים את המגבלה.",
+        "hardCheap": "כוונון עבור {w} עולה רק {p} אם {h}, שגרוע בכל מקרה.",
+        "hardOther": "כוונון עבור {h} עולה {p} אם {w}.",
+        "hardCost": "כוונון עבור {w} עולה {p} אם {h}.",
+        "relaxTitle": "להרחיב את המגבלות בדיוק כדי שסט אחד יעמוד בכל מקרה בתחום",
+        "set": "סט", "limitsNeeded": "המגבלות שהוא צריך", "largest": "השינוי הגדול", "worstGoal": "{g} הגרוע",
+        "noChange": "עומד כמו שהוא", "noRelax": "אף סט לא הריץ כל תרחיש בכל מקרה בתחום.",
+        "everySet": "כל הסטים", "holdsCases": "עומד (מקרים לפי סבירות)", "inPlan": "במקרה המתוכנן",
+        "largestLoss": "ההפסד הגדול", "recordTitle": "תיעוד ההחלטה", "copy": "העתק", "copied": "הועתק.",
+        "p1": "השאלה", "p1Say": "מה בוחרים, במה זה חייב לעמוד, ומה אנחנו לא יודעים.",
+        "p2": "מה אפשרי בכל מקרה", "p2Say": "הטוב ביותר שכל מקרה מאפשר, והמקרים שאף כוונון אינו עומד בהם.",
+        "p3": "ההמלצה", "p3Say": "הכוונון לשימוש, ומה קורה בכל מקרה.",
+        "p4": "מכוונן כמומלץ", "p4Say": "כל ריצה בכל מקרה: הקו השחור הוא המקרה הגרוע.",
+        "p5": "המגבלות", "p5Say": "איזו מגבלה קריטית, ובכמה.",
+        "p6": "אם מכווננים למקרה אחר", "p6Say": "לחיצה אחת: המחיר של טעות.",
+        "p7": "כל האפשרויות במבט אחד", "p7Say": "כל אפשרות בכל מקרה: עומדת, ובאיזה מחיר, או איזו מגבלה נשברת.",
+        "p8": "מה זה דורש", "p8Say": "הבחירה, ואז המגבלות מורחבות בדיוק כמה שצריך: כוונון אחד לכל מקרה בתחום. ההחלטה שלך.",
+        "p9": "תיעוד ההחלטה", "p9Say": "מה נבחר, תחת אילו מגבלות והנחות.",
+    },
+}
+
+# the report part's own words (the Markdown of [[sweep across decision]]: PDF, Word)
+PART_WORDS = {"en": {"case": "case", "options": "Options at a glance", "decision": "Decision needed",
+                     "reco": "Recommendation"},
+              "he": {"case": "מקרה", "options": "האפשרויות במבט אחד", "decision": "ההחלטה הנדרשת",
+                     "reco": "המלצה"}}
+
+
+def words_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
+    """The page's words in `lang` with the study's own over them (opts.texts[lang]: any key of WORDS)."""
+    W = dict(WORDS["en"])
+    W.update(WORDS.get(lang, {}))
+    own = (opts or {}).get("texts") or {}
+    own = own.get(lang, {}) if isinstance(own.get(lang), dict) else {}
+    W.update({k: str(v) for k, v in own.items() if k in W and isinstance(v, str) and v.strip()})
+    return W
+
+
+def _fv(v: Any) -> str:
+    if isinstance(v, float) and math.isfinite(v) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None) -> Dict[str, Any]:
+    """The page's one JSON block from an Across answer (`transfer()` with its grid)."""
+    grid = r.get("grid")
+    if not grid:
+        raise DecisionError("This Across answer has no decision grid")
+    check(grid)
+    if grid["cells"] > 250_000:
+        raise DecisionError(f"{grid['cells']} parameter set x case cells: too many for one page - keep fewer parameter "
+                            "values or fewer cases (Keep only these values, leave some combinations out)")
+    W = words_of(lang, opts)
+    cols = r.get("columns") or [r["column"]]
+    d = decide(r)
+    levels: Dict[str, Any] = {}
+    if not grid["carriesRuns"]:
+        # past the runs carried one by one: the sets the page shows by default (the answer's chosen sets, each at
+        # every case) as height steps with their counts - every run counted (CLAUDE.md: no point left out)
+        at = {tuple(s): i for i, s in enumerate(grid["sets"])}
+        for c in r["chosen"]:
+            i = at.get(tuple(c["params"].get(p) for p in grid["params"]))
+            if i is None:
+                continue
+            for w, a in enumerate(c["at"]):
+                ru = a.get("runs") if a.get("ran") else None
+                if ru:
+                    levels[f"{i}|{w}"] = {"goal": list(_levels(ru.get("goal") or [])),
+                                          "conditions": [list(_levels(x)) for x in ru.get("conditions") or []]}
+    return {
+        "version": 1, "lang": lang, "words": W, "source": source,
+        "title": title or W["title"].format(params=", ".join(grid["params"]), assume=" / ".join(cols)),
+        "columns": cols, "order": r.get("order"), "grid": grid,
+        "conditionLabels": [c.get("label") for c in r.get("conditions") or []],
+        "check": [{"holding": pv["holding"], "best": pv["best"]} for pv in r["perValue"]],
+        "levels": levels or None,
+        "recommended": d.rec["key"] if d.rec else None,
+    }
+
+
+def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None) -> str:
+    """The page: the template with the study's JSON and the two scripts in it (offline: nothing loaded)."""
+    def read(name: str) -> str:
+        with open(os.path.join(HERE, name), encoding="utf-8") as f:
+            return f.read()
+    html = read("decision.html")
+    data = json.dumps(spec(r, lang, title, source, opts), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    data = data.replace("</", "<\\/")
+    if SLOT not in html:
+        raise DecisionError("decision.html has no data slot")
+    html = html.replace("/*__SV_DECISION_CORE__*/", read("decision_core.js").replace("</", "<\\/"), 1)
+    html = html.replace("/*__SV_DECISION_VIEW__*/", read("decision_view.js").replace("</", "<\\/"), 1)
+    rtl = ' dir="rtl"' if lang == "he" else ""
+    html = html.replace('<html lang="en">', f'<html lang="{lang}"{rtl}>', 1)
+    return html.replace(SLOT, data, 1)
+
+
+def write(r: Dict[str, Any], path: str, lang: str = "en", title: str = "", opts: Optional[Dict] = None,
+          source: str = "") -> str:
+    """The page into a file (.html added when missing). Returns the path."""
+    path = os.path.abspath(os.path.expanduser(path))
+    if not path.lower().endswith((".html", ".htm")):
+        path += ".html"
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    text = page(r, lang, title, source, opts)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+# ------------------------------------------------------------------------------------------ the report document's part
+def _fmt(x: Any) -> str:
+    if x is None or (isinstance(x, float) and not math.isfinite(x)):
+        return "–"
+    a = abs(x)
+    if a >= 1000:
+        return f"{x:.0f}"
+    if a >= 100:
+        return f"{x:.1f}"
+    if a >= 1:
+        return _fv(float(f"{x:.2f}"))
+    return _fv(float(f"{x:.3g}"))
+
+
+def _pct(x: Optional[float]) -> str:
+    if x is None or not math.isfinite(x):
+        return "–"
+    return ("+" if x >= 0 else "−") + _fv(round(abs(x) * 1000) / 10) + "%"
+
+
+def _pa(x: Optional[float]) -> str:
+    return "–" if x is None or not math.isfinite(x) else _fv(round(abs(x) * 1000) / 10) + "%"
+
+
+def _esc(s: str) -> str:
+    return str(s).replace("|", "\\|")
+
+
+def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None) -> str:
+    """`[[sweep across decision]]`: the recommendation, the decision needed and the options at a glance as Markdown
+    (words and a table: the page, PDF and Word read the same)."""
+    W, PW = words_of(lang, opts), PART_WORDS.get(lang, PART_WORDS["en"])
+    try:
+        d = decide(r)
+    except DecisionError as e:
+        return f"*{e}*"
+    g = d.g
+    cols = r.get("columns") or [r["column"]]
+    ops = g["conditions"]
+
+    def case_name(w: int) -> str:
+        v = g["cases"][w]["value"]
+        return f"{cols[0]} = {_fv(v)}" if len(cols) == 1 else str(v)     # several: the question names the columns
+
+    def breaks_text(br: List[Dict[str, Any]]) -> str:
+        if len(br) <= 3:
+            return "; ".join(W["dBreakIn"].format(x=", ".join(broken(z) for z in b["broken"]) if b["complete"]
+                                                  else W["notEveryScenario"], c=case_name(b["case"])) for b in br)
+        by: Dict[int, Dict[str, Any]] = {}
+        inc = 0
+        for b in br:
+            if not b["complete"]:
+                inc += 1
+                continue
+            for z in b["broken"]:
+                e = by.setdefault(z["k"], {"n": 0, "past": -math.inf, "w": None})
+                e["n"] += 1
+                if z["past"] is not None and z["past"] > e["past"]:
+                    e["past"], e["w"] = z["past"], b["case"]
+        out = [W["brokenInN"].format(c=ops[k]["column"], n=e["n"], p=_pa(e["past"]) if e["w"] is not None else "–",
+                                     w=case_name(e["w"]) if e["w"] is not None else "–") for k, e in by.items()]
+        if inc:
+            out.append(W["incompleteInN"].format(n=inc))
+        return "; ".join(out)
+
+    def case_short(w: int) -> str:
+        return _fv(g["cases"][w]["value"])
+
+    def set_name(i: int) -> str:
+        return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
+
+    def set_short(i: int) -> str:
+        return " · ".join(_fv(v) for v in g["sets"][i])
+
+    def broken(z: Dict[str, Any]) -> str:
+        if z["past"] is None:
+            return W["brokenFixed"].format(c=ops[z["k"]]["column"])
+        return W["brokenBy"].format(c=ops[z["k"]]["column"], p=_pa(z["past"]))
+
+    def alone(a: Optional[Dict[str, Any]]) -> str:
+        if not a or a.get("none"):
+            return W["needsSeveral"]
+        c = ops[a["k"]]
+        return W["needsAlone"].format(c=f"{c['column']} {c['op']} {_fmt(a['nice'])}", p=_pct(a["stretch"]))
+
+    def opt_label(o: Dict[str, Any]) -> str:
+        if o["kind"] == "case":
+            return W["tuneFor"].format(c=case_name(o["case"]))
+        if o["kind"] == "safe":
+            return W["worksSolvable"] if len(d.solv) < len(d.W) else W["worksEvery"]
+        return W["balanced"]
+
+    def status(i: int, w: int) -> str:
+        x = d.cell(i, w)
+        if d.best[w] < 0:
+            return W["noSettingHere"]
+        if x is None:
+            return W["notRun"]
+        if not x["complete"]:
+            return W["notEveryScenario"]
+        b = d.broken(i, w)
+        if b:
+            return ", ".join(broken(z) for z in b)
+        rel = d.rel(i, w)
+        return W["metBest"] if rel is not None and rel <= 1e-12 else W["metLoss"].format(p=_pct(rel))
+
+    out: List[str] = []
+    rec = d.rec
+    if rec is None:
+        out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
+    else:
+        head = (W["recSafe"].format(every=W["everySolvable"] if len(d.solv) < len(d.W) else W["everyCase"])
+                if rec["kind"] == "safe" else opt_label(rec))
+        out.append(f"**{PW['reco']}: {head}: {set_name(rec['set'])}.**")
+        lines = []
+        if len(d.W) > 8:
+            ok = [w for w in d.W if d.ok(rec["set"], w)]
+            lines.append("- " + W["metInN"].format(n=len(ok), of=len(d.W), b=sum(1 for w in ok if (d.rel(rec["set"], w) or 0) <= 1e-12)))
+            br_ = [{"case": w, "broken": d.broken(rec["set"], w), "complete": bool(d.cell(rec["set"], w) and d.cell(rec["set"], w)["complete"])}
+                   for w in d.W if d.best[w] >= 0 and not d.ok(rec["set"], w)]
+            if br_:
+                lines.append("- " + breaks_text(br_) + ".")
+            uns = [case_name(w) for w in d.W if d.best[w] < 0]
+            if uns:
+                lines.append("- " + W["noSettingIn"].format(c=", ".join(uns)))
+        for k, w in (enumerate(d.W) if len(d.W) <= 8 else []):
+            tag = f" ({W['mostLikely']})" if k == 0 else ""
+            if d.best[w] < 0:
+                lines.append(f"- {W['ifCase'].format(c=case_name(w))}{tag}: {W['noSettingHere']} "
+                             f"({W['wouldNeed'].format(x=alone(next((a for a in d.alone[w] if not a.get('none')), None)))}).")
+            else:
+                x = d.cell(rec["set"], w)
+                lines.append(f"- {W['ifCase'].format(c=case_name(w))}{tag}: **{_fmt(x and x['g'])}** "
+                             f"{g['goal']['column']}, {status(rec['set'], w)}.")
+        out.append("\n".join(lines))
+    items = []
+    for n, it in enumerate(d.decision, 1):
+        k = it["kind"]
+        if k == "use":
+            items.append(W["dUse"].format(s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
+        elif k == "accept":
+            br = breaks_text(it["breaks"])
+            items.append((W["dAccept"] if br else W["dAcceptClean"]).format(o=f"**{opt_label(rec)}**", x=br))
+        elif k == "safest":
+            items.append(W["dSafest"].format(s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
+        elif k == "loosen":
+            x = ", ".join(W["loosenTo"].format(c=f"{ops[y['k']]['column']} {ops[y['k']]['op']} {_fmt(d.lims[y['k']])}",
+                                               b=_fmt(y["nice"]), p=_pct(y["stretch"])) for y in it["needs"])
+            cs = W["casesN"].format(n=len(it["cases"])) if len(it["cases"]) > 4 else ", ".join(case_short(w) for w in it["cases"])
+            items.append(W["dLoosen"].format(x=x, s=f"**{set_short(it['set'])}**", c=cs))
+        elif k == "unsolvable":
+            items.append(W["dUnsolvable"].format(c=case_name(it["case"]), x=alone(it.get("alone"))))
+    if items:
+        out.append(f"**{PW['decision']}**\n\n" + "\n".join(f"{n}. {x}" for n, x in enumerate(items, 1)))
+    heads = [W["option"], *[W["ifCase"].format(c=case_short(w)) for w in d.W], W["worksIn"]]
+    rows = []
+    for o in d.options:
+        cells = []
+        for w in d.W:
+            x = d.cell(o["set"], w)
+            if x is not None and x["ok"]:
+                rel = d.rel(o["set"], w)
+                cells.append(f"✓ {_fmt(x['g'])} ({W['best'] if rel is not None and rel <= 1e-12 else _pct(rel)})")
+            else:
+                b = d.broken(o["set"], w)
+                cells.append("✗ " + (W["notRun"] if x is None else W["notEveryScenario"] if not x["complete"]
+                                     else ", ".join(ops[z["k"]]["column"] + ("" if z["past"] is None else " " + _pct(z["past"])) for z in b) or W["fails"]))
+        n = sum(1 for w in d.W if d.ok(o["set"], w))
+        rows.append([f"{opt_label(o)} ({set_short(o['set'])})", *cells, W["nOf"].format(n=n, of=len(d.W))])
+    out.append(f"**{PW['options']}**\n\n" + "\n".join(["| " + " | ".join(_esc(x) for x in heads) + " |", "|" + "---|" * len(heads)]
+                                                      + ["| " + " | ".join(_esc(x) for x in r_) + " |" for r_ in rows]))
+    return "\n\n".join(out)
+
+
+__all__ = ["WORDS", "Decision", "DecisionError", "page", "part", "spec", "write", "words_of"]

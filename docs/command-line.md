@@ -194,12 +194,13 @@ signals named differently. A worked example: [Simulation against flight](sim-vs-
 ```bash
 signalviewer-cli sweep-across results.csv --question study.svsweep --out across.html      # the study's own settings
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --anchors 3 --top 3 --out across.pdf
-signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, level, sensitivity, violins, constraints, parallel, goal, matrix, margins, sets, values)
+signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --only summary,matrix   # Markdown on the screen (parts: summary, decision, level, sensitivity, violins, constraints, parallel, goal, matrix, margins, sets, values)
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --colour '#rank' --config words.json --out across.html
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --json                  # every number
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --drop 3,12 --only sensitivity   # working assumptions
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --order payload_kg=2,1,3 --order wind_mps=6,0,12   # the most likely first
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --pairing index
+signalviewer-cli sweep-across results.csv --question study.svsweep --format decision --out decision.html   # the decision page (--lang he)
 ```
 
 For each value of the column the best parameter set that holds is chosen on that value's runs alone (the
@@ -218,6 +219,16 @@ value, 1 when none does, 2 when the table or the question cannot be read. On the
 (`examples/sweeps/payload_transfer.csv`): the 1 kg tuning fails at 2 and 3 kg (tracking error), the 3 kg tuning
 fails at 1 kg (overshoot), and kp = 1.2, kd = 0.15, filter_hz = 40 holds at every payload for at most 3.3 % more
 energy.
+
+**The decision page** (`--format decision`, an `.html` file): the same study as one page that goes from the question
+to a choice - the recommendation, the decision needed and its price, *Tune for…* each case, all options, the
+engineers' detail and *Present* (9 slides; open the file with `#present=1` to start there). It works offline; a
+change on the page (a limit, a case or a parameter value left out, the likelihood order, the plan) is answered in the
+page itself, and the default answer is checked against the app's. The part `decision` (`--only decision`, or
+`[[sweep across decision]]` in a report) is the same recommendation, decision and options as words and a table, so a
+PDF or Word report carries it; it is off unless asked. A question whose conditions are combined with "or", that ranks
+by several objectives, or that asks for a robust tolerance is refused (exit 2) - save the Across report instead.
+Example: `examples/sweeps/mission_assumptions_decision.html` (`python tools/make_mission_assumptions.py --decision`).
 
 ## A sweep's results: `sweep`
 

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision</title>
+<!-- TR14: the decision page (app/sweep_decision.py fills the one JSON slot and the two scripts; offline, no library) -->
+<style>
+:root{color-scheme:light dark;
+ --bg:#ffffff;--panel:#f4f6f8;--ink:#191919;--mut:#5f6b76;--line:#dde2e7;--acc:#257de0;--accbg:#e8f1fc;
+ --ok:#1b7f3a;--okbg:#e6f4ea;--bad:#c62828;--badbg:#fbe9e9;--warn:#a66300;--warnbg:#fff4e0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#16191d;--panel:#1f242a;--ink:#e8eaed;--mut:#9aa5b1;--line:#333a42;--acc:#6aa9f0;--accbg:#1d3550;
+ --ok:#5cc27a;--okbg:#1c3324;--bad:#f07575;--badbg:#3a1f1f;--warn:#e0a44a;--warnbg:#3a2d17}}
+:root[data-theme="dark"]{--bg:#16191d;--panel:#1f242a;--ink:#e8eaed;--mut:#9aa5b1;--line:#333a42;--acc:#6aa9f0;--accbg:#1d3550;
+ --ok:#5cc27a;--okbg:#1c3324;--bad:#f07575;--badbg:#3a1f1f;--warn:#e0a44a;--warnbg:#3a2d17}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Hebrew",Arial,sans-serif}
+main,header .in,.bar .in{max-width:1220px;margin:0 auto;padding:0 16px}
+header{padding:18px 0 10px}
+h1{font-size:24px;margin:2px 0 6px;line-height:1.25}
+h2{font-size:21px;margin:0 0 10px}
+h3{font-size:15px;margin:16px 0 8px}
+section{padding:20px 0;border-top:1px solid var(--line);scroll-margin-top:56px}
+.mut{color:var(--mut)}.sm{font-size:12.5px}.b{font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;padding-bottom:8px}
+.bar a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:13px}
+.bar a:hover{background:var(--panel)}
+.grow{flex:1}
+button,select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-height:30px}
+button{cursor:pointer}button:hover:not(:disabled){background:var(--panel)}button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=number]{width:90px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.spread{justify-content:space-between}
+.lab{min-width:110px}
+.chip{border-radius:999px;padding:2px 10px;min-height:26px;font-size:13px}
+.chip.on{background:var(--accbg);border-color:var(--acc)}.chip.off{text-decoration:line-through;opacity:.6}
+.mini{min-height:20px;padding:0 4px;font-size:11px}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.warn{background:var(--warnbg);color:var(--warn)}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);min-width:0}
+.card.bad{border-color:var(--bad)}.card.warn{border-color:var(--warn)}.card.sel{outline:2px solid var(--acc)}
+.grid{display:grid;gap:12px}.grid.cards{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.grid.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.rec{border:2px solid var(--ok);background:var(--okbg);border-radius:10px;padding:14px 18px}
+.rec.bad{border-color:var(--bad);background:var(--badbg)}
+.kicker{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);font-weight:700}
+.big{font-size:19px;font-weight:700;margin:4px 0 6px}
+.decide{margin-top:12px;border-inline-start:4px solid var(--acc);padding:6px 14px;background:var(--panel);border-radius:0 8px 8px 0}
+.decide ol{margin:6px 0;padding-inline-start:20px}.decide li{margin:4px 0}
+.take{border-inline-start:4px solid var(--line);background:var(--panel);padding:8px 12px;margin:8px 0;border-radius:0 6px 6px 0}
+.take.ok{border-color:var(--ok)}.take.bad{border-color:var(--bad)}.take.warn{border-color:var(--warn)}
+.tb{display:inline-flex;flex-direction:column;align-items:flex-start;margin:0 6px 6px 0;padding:6px 14px}
+.tb small{font-size:11px;opacity:.8}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:end;vertical-align:top}
+th{font-weight:600;color:var(--mut)}.l{text-align:start}
+tr.clk{cursor:pointer}tr.clk:hover{background:var(--panel)}tr.pick{background:var(--accbg)}
+.cell{display:inline-block;border-radius:6px;padding:1px 8px;font-weight:600}.cell.ok{background:var(--okbg)}.cell.bad{background:var(--badbg);color:var(--bad)}
+.okbg{background:var(--okbg)}.badbg{background:var(--badbg)}
+.hc{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:2px}.hc.ok{background:var(--ok)}.hc.bad{background:var(--bad)}
+.kv{display:flex;justify-content:space-between;gap:12px;border-top:1px dashed var(--line);padding:4px 0;font-size:13px}
+.scroll{overflow-x:auto}
+textarea{width:100%;min-height:180px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+details>summary{cursor:pointer;font-weight:600;font-size:16px}
+/* charts: SVG text ordered left to right (Hebrew words keep their own order) */
+svg.chart{width:100%;height:auto;direction:ltr;font-size:12px;overflow:visible}
+svg .grid{stroke:var(--line)}svg .tick{fill:var(--mut);font-size:11px}svg .yname{fill:var(--ink);font-weight:600}
+svg .cname{fill:var(--ink);font-weight:600}svg .val{fill:var(--ink);font-weight:600;font-size:11.5px}
+svg .violin{fill-opacity:.15;stroke-width:1.4}svg .violin.acc{fill:var(--acc);stroke:var(--acc)}svg .violin.bad{fill:var(--bad);stroke:var(--bad);stroke-width:2}
+svg .dot.acc{fill:var(--acc);opacity:.8}svg .dot.bad{fill:var(--bad);opacity:.85}
+svg .step.acc,svg .range.acc{fill:var(--acc);opacity:.6}svg .step.bad,svg .range.bad{fill:var(--bad);opacity:.6}svg .range{fill:var(--mut);opacity:.25}
+svg .worst{stroke:var(--ink);stroke-width:2}svg .bestline{stroke:var(--ok);stroke-width:2.5;stroke-dasharray:5 3}
+svg .limit{stroke:var(--bad);stroke-width:1.5;stroke-dasharray:6 4}svg .limtext{fill:var(--bad);font-size:11px}svg .past{fill:var(--bad);opacity:.07}
+svg .status{font-size:11.5px;font-weight:600}svg .status.sub{font-weight:400}svg .status.ok{fill:var(--ok)}svg .status.bad{fill:var(--bad)}svg .status.warn{fill:var(--warn)}
+svg .nohold{fill:var(--bad);opacity:.1}svg .bestdot{fill:var(--ok)}svg .ring{fill:none;stroke:var(--ink);stroke-width:2}
+table.mini td{padding:3px 6px}table.mini td:first-child{white-space:nowrap}
+html[dir=rtl] svg .cname,html[dir=rtl] svg .status{direction:rtl}
+/* Present: one slide on the whole screen */
+#present{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+#present[hidden]{display:none}
+#present .ptop{display:flex;align-items:center;gap:10px;padding:12px 24px;border-bottom:1px solid var(--line)}
+#present .ptop h2{margin:0;flex:1;font-size:24px}
+#pBody{flex:1;overflow:auto;padding:18px 32px;font-size:16px}
+#pBody .big{font-size:24px}#pBody button{display:none}
+#present .pfoot{display:flex;align-items:center;gap:12px;padding:10px 24px;border-top:1px solid var(--line);background:var(--panel)}
+#pSay{flex:1;font-size:15px}
+pre.record{direction:ltr;text-align:left;white-space:pre-wrap;background:var(--panel);padding:12px;border-radius:8px;font-size:13px}
+body.presenting{overflow:hidden}
+@media (max-width:640px){.grid.two{grid-template-columns:1fr}h1{font-size:20px}}
+@media print{.bar,#present,button,#edit,#copyRec{display:none!important}section{break-inside:avoid-page;padding:10px 0}
+ :root{--bg:#fff;--panel:#f4f6f8;--ink:#000}body{font-size:12px}}
+</style>
+</head>
+<body>
+<script type="application/json" id="sv-decision">__SV_DECISION_SPEC__</script>
+<header><div class="in">
+ <div class="mut sm" id="hdrSub"></div>
+ <h1 id="hdrTitle"></h1>
+ <div class="mut" id="hdrQ"></div>
+ <div class="sm" id="check"></div>
+</div></header>
+<div class="bar"><div class="in"><span id="steps"></span><span id="verdict" class="sm"></span><span class="grow"></span>
+ <button id="presentBtn" data-w="present"></button><button id="resetAll" data-w="reset"></button></div></div>
+<main>
+<section id="q">
+ <div class="row spread"><div id="qSum" style="max-width:900px"></div><button id="editBtn"></button></div>
+ <div id="edit" hidden><div class="grid cards">
+  <div class="card"><h3 data-w="youChoose"></h3><div id="dParams"></div></div>
+  <div class="card"><h3 data-w="mustHold"></h3><div id="dScen"></div></div>
+  <div class="card"><h3 data-w="youDontKnow"></h3><div id="dAssume"></div></div>
+  <div class="card"><h3 data-w="theGoal"></h3><div id="dGoal"></div></div>
+ </div></div>
+</section>
+<section id="rec"><div id="mVerdict"></div><div id="mDecide"></div></section>
+<section id="tune">
+ <h2 data-w="navTune"></h2>
+ <div id="tuneBtns"></div>
+ <h3 id="mTitle"></h3>
+ <div id="mViolin"></div>
+ <h3 data-w="limitsTitle"></h3>
+ <div id="mCrit" class="take"></div>
+ <div id="mConds" class="grid two"></div>
+ <p class="mut sm" data-w="violinNote"></p>
+</section>
+<section id="all">
+ <h2 data-w="navAll"></h2>
+ <div class="scroll"><table id="score"></table></div>
+ <p class="mut sm" data-w="allNote"></p>
+</section>
+<section id="eng"><details id="engD"><summary data-w="engTitle"></summary>
+ <h3 data-w="limitsYours"></h3><div class="scroll" id="dConds"></div>
+ <h3 data-w="s1Title"></h3>
+ <div class="row"><span class="mut" data-w="topN"></span><input id="topN" type="number" min="1" max="10" style="width:60px"></div>
+ <div id="t1" class="take"></div><div id="panels" class="grid cards"></div>
+ <h3 data-w="s2Title"></h3><div id="side"></div><div id="t2" class="take"></div>
+ <h3 data-w="s3Title"></h3><div class="row" id="planBtns"></div><p class="sm" id="t3p"></p>
+ <div class="row"><span class="mut" data-w="unsolvableAre"></span><span id="scopeBtns"></span></div>
+ <h3 data-w="s4Title"></h3>
+ <div class="row"><label class="mut" for="tol" data-w="tolerance"></label><input id="tol" type="range" min="0" max="30" step="1"><b id="tolV"></b></div>
+ <div id="rules"></div><div id="hard"></div>
+ <h3 data-w="relaxTitle"></h3><div class="scroll"><table id="relax"></table></div>
+ <h3 data-w="everySet"></h3><div class="scroll" style="max-height:380px;overflow-y:auto"><table id="allSets"></table></div>
+ <h3 data-w="recordTitle"></h3><textarea id="record" dir="ltr" readonly></textarea>
+ <div class="row"><button id="copyRec" data-w="copy"></button><span id="copyMsg" class="mut sm"></span></div>
+</details></section>
+<footer class="mut sm" style="padding:16px 0 32px" data-w="footer"></footer>
+</main>
+<div id="present" hidden role="dialog" aria-modal="true">
+ <div class="ptop"><h2 id="pTitle"></h2><span id="pNum" class="mut"></span><button id="pEnd" data-w="endPresent"></button></div>
+ <div id="pBody"></div>
+ <div class="pfoot"><span id="pSay"></span><button id="pPrev" aria-label="prev">‹</button><button id="pNext" aria-label="next">›</button></div>
+</div>
+<script>/*__SV_DECISION_CORE__*/</script>
+<script>(function(){var W=JSON.parse(document.getElementById("sv-decision").textContent).words||{};document.querySelectorAll("[data-w]").forEach(function(e){var k=e.getAttribute("data-w");if(W[k]!=null)e.textContent=W[k];});})();</script>
+<script>/*__SV_DECISION_VIEW__*/</script>
+</body>
+</html>
