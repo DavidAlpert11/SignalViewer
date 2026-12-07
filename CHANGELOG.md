@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Decide: one colour meaning** (R48-B3): green - holds every limit in scope; red - breaks one; amber - the recommended
+  offer that breaks one (a risk taken knowingly). The recommended offer carries a *★ recommended* badge instead of
+  being told by green.
 - **Report tables: numbers written one way per column** - no more 0.833333 beside 0.4 or 132.556 beside 47.86: each
   column of the Sweeps tables has one number of decimals, enough for its values (exact ones such as 0.01 stay so).
   The CSV export keeps every digit.

@@ -303,7 +303,7 @@
         return `<li>${esc(t("ifCase", { c: caseName(w) }))}${esc(tag)}: <b>${fmt(x && x.g)}</b> ${esc(S.goal.column)}, <span class="${st.cls}">${esc(st.t)}</span>.</li>`;
       }).join("");
       const head = recO.kind === "safe" ? t("recSafe", { every: t(A.solv.length < A.W.length && S.scope === "solvable" ? "everySolvable" : "everyCase") }) : optLabel(A, recO);
-      h = `<div class="rec ${fw.length ? "bad" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ★</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
+      h = `<div class="rec ${fw.length ? "warn" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ★</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
     }
     if (WHOLE) { $("props").innerHTML = wholeHTML(A); $("mVerdict").innerHTML = ""; $("mDecide").innerHTML = ""; return; }
     $("props").innerHTML = propsHTML(A);
@@ -331,8 +331,11 @@
       const fails = p.fails - (c && c.ok ? 0 : 1);
       const rest = fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>`
         : p.y == null ? esc(t("propHoldsAll")) : `${esc(t("propHoldsAll"))} · ${esc(t("propLosesUpTo", { p: pa(p.y) }))}`;
-      return `<div class="prop ${rec ? "rec" : ""} ${p.fails ? "risk" : ""}" data-kind="${p.kind}" data-set="${p.set}">`
-        + `<div class="kicker">${title}${rec ? " ★" : ""}</div><div class="mut sm">${esc(t("prop_" + kinds[kinds.length - 1] + "Sub", { c: cn }))}</div>`
+      // R48-B3: one colour meaning - green holds every limit in scope, red breaks one, amber the recommended one that
+      // breaks one (its risk taken knowingly); the recommendation is marked by the accent badge, not by a colour
+      const tone = !p.fails ? "t-ok" : rec ? "t-warn" : "t-bad";
+      return `<div class="prop ${tone}${rec ? " rec" : ""}${p.fails ? " risk" : ""}" data-kind="${p.kind}" data-set="${p.set}">`
+        + (rec ? `<span class="recb">★ ${esc(t("recommended"))}</span>` : "") + `<div class="kicker">${title}</div><div class="mut sm">${esc(t("prop_" + kinds[kinds.length - 1] + "Sub", { c: cn }))}</div>`
         + `<div class="pset">${esc(setShort(p.set))}</div>`
         + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
         + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
@@ -343,7 +346,7 @@
   // what each gives up (a click shows it below)
   function wholeHTML(A) {
     const w = A.W[0], b = w == null ? -1 : A.best[w];
-    if (b < 0) return `<div class="prop bad" data-kind="whole"><div class="kicker">${esc(t("wholeBest"))}</div><div class="b bad">${esc(t("wholeNone"))}</div></div>`;
+    if (b < 0) return `<div class="prop t-bad" data-kind="whole"><div class="kicker">${esc(t("wholeBest"))}</div><div class="b bad">${esc(t("wholeNone"))}</div></div>`;
     const x = A.cell(b, w), on = ops.map((c, k) => k).filter(k => S.on[k]);
     const marg = on.map(k => {
       if (!editable(k)) return `<li><span class="ok">✓</span> ${esc(condLabel(k))}</li>`;
@@ -356,7 +359,7 @@
     const runners = L.length > 1 ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
       + L.slice(1, N + 1).map((i, r) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${r + 2}</td><td class="l">${esc(setNamed(i))}</td><td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l mut">${esc(tight(i))}</td></tr>`).join("") + `</table>`
       : `<p class="mut sm">${esc(t("wholeNoRunners"))}</p>`;
-    return `<div class="prop rec ok" data-kind="whole" data-set="${b}"><div class="kicker">${esc(t("wholeBest"))} ★</div><div class="mut sm">${esc(t("wholeBestSub", { g: S.goal.column }))}</div>`
+    return `<div class="prop rec t-ok" data-kind="whole" data-set="${b}"><span class="recb">★ ${esc(t("recommended"))}</span><div class="kicker">${esc(t("wholeBest"))}</div><div class="mut sm">${esc(t("wholeBestSub", { g: S.goal.column }))}</div>`
       + `<div class="pset">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)} <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span></div>`
       + `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>`
       + (top !== b ? `<button class="sm" data-act="pick" data-i="${b}">${esc(t("showIt"))}</button>` : "") + `</div>`

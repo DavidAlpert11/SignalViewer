@@ -54,6 +54,9 @@ def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
     assert _cases(pg)[0] == "If 2 / 6 / 20" and len(_cases(pg)) == 26
     kinds = pg.evaluate(f"[...{D}.querySelectorAll('#props .prop')].map(p => p.dataset.kind)")
     assert kinds == ["greedy", "compromise", "safe"]                   # the compromise: good in the most cases
+    # R48-B3: the recommended best result breaks a limit elsewhere - amber with the badge (not green); the other red
+    assert pg.evaluate(f"[...{D}.querySelectorAll('#props .prop.t-warn.rec .recb, #props .prop.t-bad[data-kind=compromise]')].length") == 2
+    assert pg.evaluate(f"{D}.querySelector('#mVerdict .rec').className") == "rec warn"
     assert "No setting holds in every case" in pg.evaluate(f"{D}.querySelector('#props .prop[data-kind=safe]').textContent")
     assert pg.evaluate(f"{D}.querySelector('#tradeTitle').textContent") == "What it would take"
     # a combination back in: the answer has it
