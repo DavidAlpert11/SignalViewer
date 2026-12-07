@@ -2121,3 +2121,4 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-E3 the data box through `fmtHud` (mapDefaults.ts, next to `fmtDistance`): one decimal per kind, feet with the imperial
   setting. Vitest mapDefaults.test.ts.
 - [x] R48-E4 `.globe3d-light` on `--amber` / `--amber-ink`, 11.5 px; the data box's name in `--overlay-ink` with the object's colour as a dot (`.hud-dot`).
+- [x] R48-G2 Messages page: nothing chosen -> the first stream opens (any number of files / streams); the empty sentence is gone, the logs' message types moved to the index. e2e test_messages (21 passed).

@@ -142,8 +142,9 @@ export default function MessagesPanel() {
 
   const page = place === "stage";
   // on the page one stream is worked on at a time (the main column); beside the plots each opens in place.
-  // UR10: one file and a few streams - the first is open at once, not three quarters of the page asking to choose one
-  const current = page ? groups.find(([k]) => k === open[0]) ?? (files.length === 1 && groups.length <= 3 && !open.length ? groups[0] : undefined) : undefined;
+  // UR10 / R48-G2: nothing chosen yet - the first stream is open at once, never a page asking to choose one; a stream the
+  // user chose (open[0]) is never overridden
+  const current = page ? groups.find(([k]) => k === open[0]) ?? (!open.length ? groups[0] : undefined) : undefined;
   const pick = (k: string) => { setAdding(false); setOpen(page ? [k] : open.includes(k) ? open.filter((x) => x !== k) : [...open, k]); };
   // keyed by the stream too (1.40, owner 2026-11-29): on the page one editor is shown at a time - with the same key
   // for every stream, choosing another stream (the same name in a second file) kept the first one's definition
@@ -284,7 +285,7 @@ export default function MessagesPanel() {
   );
 
   // the page: what there is in the index (streams, the library), the thing worked on in the main column - the form
-  // that adds a stream, the stream chosen, or (nothing chosen) what is running and the logs' messages
+  // that adds a stream, or the stream chosen (the first, until the user picks another); the logs' messages sit in the index
   const main = page ? <div className="msgp-body" ref={body}>
     {running}
     {formOpen ? addForm : current ? <div className="msgp-stream open msgp-current" data-key={current[0]}>
@@ -293,8 +294,8 @@ export default function MessagesPanel() {
           <span className="msgp-current-file"> · {fileOf(current[0].split(","), current[1])}</span></h3></div>
         {editor(current[0], current[0].split(","))}
       </div>
-      : <>{groups.length > 0 && <p className="hint msgp-choose">{t("msgpChoose")}</p>}{logList}</>}
+      : null}
   </div> : null;
-  const index = page ? <>{streams}{library}</> : <div ref={body} className="msgp-side">{running}{streams}{logList}{library}</div>;
+  const index = page ? <>{streams}{logList}{library}</> : <div ref={body} className="msgp-side">{running}{streams}{logList}{library}</div>;
   return <PanelFrame id="messages" title={t("msgPanel")} className="messages" bodyClass="msgp-body" main={main} index={index} />;
 }

@@ -641,6 +641,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-G2: Messages opens the first stream by itself (two files: the example); logs listed in the index.
+  e2e test_messages whole file (21 passed); quick_check up to mypy (other session's reportparts_sweep.py).
 - 2026-12-07 · R48-F4 + F5: Checks rail item focusable with a reason, the skip link. Checks: tsc, e2e test_navigation (2).
 - 2026-12-07 · R48-F2: file-tag letter chosen by contrast (`tagInk.ts`), ✓ of `.hicon.ok` on `--bg`. Checks: vitest tagInk (3),
   e2e test_file_colours (6, incl. computed contrast in both themes), test_trust_badges.

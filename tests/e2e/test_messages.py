@@ -195,6 +195,23 @@ def test_one_file_opens_its_first_stream(pg):
     assert pg.locator(".msgp-choose").count() == 0
 
 
+def test_two_files_open_the_first_stream_and_keep_the_users_choice(pg):
+    """R48-G2: the serial-link example has two files - Messages still opens a stream by itself (it was the sentence
+    "Choose a stream on the left" over a big empty area); a stream the user picked stays picked."""
+    example(pg, "a serial link")
+    pg.wait_for_selector(".demo-guide[data-demo=serialLink]", timeout=30000)
+    pg.locator(".rail button[aria-label=Messages]").click()
+    pg.wait_for_selector(".page.messages .msgp-current .msgp-edit", timeout=30000)
+    assert pg.locator(".msgp-choose").count() == 0
+    first = pg.locator(".msgp-current").get_attribute("data-key")
+    heads = pg.locator(".page.messages .msgp-stream-head")
+    assert heads.count() >= 2
+    heads.nth(1).click()
+    pg.wait_for_function("(k) => document.querySelector('.msgp-current')?.getAttribute('data-key') !== k", arg=first)
+    pg.wait_for_timeout(500)
+    assert pg.locator(".msgp-current").get_attribute("data-key") != first
+
+
 def test_propose_a_binary_structure_rename_and_make(pg):
     shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], "link_tx_rx.csv"))
     open_files(pg, "link_tx_rx.csv")

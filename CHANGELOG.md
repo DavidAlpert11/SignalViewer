@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Messages opens on a stream** (R48-G2): with two files open (the serial-link example) the page no longer shows only
+  "Choose a stream on the left" - the first stream is open at once; a stream you pick stays. A log's message types
+  now sit in the left column beside the streams.
 - **Skip to content** (R48-F5): the first Tab stop is a *Skip to content* link (seen only while focused) that jumps past
   the top bar to the area's own content.
 - **Checks says why it is off** (R48-F4): with no file open the Checks item in the rail can be reached with the keyboard
