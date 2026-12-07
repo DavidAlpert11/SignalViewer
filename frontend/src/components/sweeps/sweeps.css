@@ -627,6 +627,14 @@
 .sw-across-order summary { cursor: pointer; color: var(--ink-strong); }
 .sw-across-order-row { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .sw-across-order-v { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 6px; padding: 0 2px; }
+/* R48-B2: the setup as one line (it unfolds); a value's place in the likelihood order as a badge before the value */
+.sw-across-setup { margin: 2px 0 8px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+.sw-across-setup > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; list-style: none; }
+.sw-across-setup > summary::-webkit-details-marker { display: none; }
+.sw-across-setup-line { flex: 1; min-width: 0; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.sw-across-setup[open] > summary { margin-bottom: 6px; }
+.sw-across-rank { font-size: 0.75em; color: var(--muted); background: var(--panel); border-radius: 4px; padding: 0 3px; }
+.sw-across-order-v b { padding: 0 2px; }
 .sw-across-combos summary { cursor: pointer; color: var(--ink-strong); }
 .sw-across-combo-list { flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .sw-across-combo-list label { gap: 4px; font-variant-numeric: tabular-nums; }

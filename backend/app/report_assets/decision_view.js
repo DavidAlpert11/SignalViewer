@@ -281,7 +281,7 @@
     $("dAssume").closest(".card").hidden = WHOLE;
     $("dAssume").innerHTML = AS.map((c, j) => {
       const vs = (ord[c] && ord[c].length ? ord[c] : assumeLevels(j));
-      return `<div class="row"><span class="b lab">${esc(c)}</span>${vs.map((v, k) => `<span class="chip on">${k + 1}. ${esc(fmtV(v))} <button class="mini" data-act="up" data-c="${esc(c)}" data-k="${k}" ${k ? "" : "disabled"} aria-label="${esc(t("moreLikely"))}">↑</button><button class="mini" data-act="dn" data-c="${esc(c)}" data-k="${k}" ${k < vs.length - 1 ? "" : "disabled"} aria-label="${esc(t("lessLikely"))}">↓</button></span>`).join(" ")}</div>`;
+      return `<div class="row"><span class="b lab">${esc(c)}</span>${vs.map((v, k) => `<span class="chip on"><small class="rank">#${k + 1}</small> <b>${esc(fmtV(v))}</b> <button class="mini" data-act="up" data-c="${esc(c)}" data-k="${k}" ${k ? "" : "disabled"} aria-label="${esc(t("moreLikely"))}">↑</button><button class="mini" data-act="dn" data-c="${esc(c)}" data-k="${k}" ${k < vs.length - 1 ? "" : "disabled"} aria-label="${esc(t("lessLikely"))}">↓</button></span>`).join(" ")}</div>`;
     }).join("") + `<div class="mut sm">${esc(t("casesHint"))}</div><div>${A.all.map(w => `<button class="chip ${(S.offCases || []).map(K).includes(K(caseVal(w))) ? "off" : "on"}" data-act="case" data-v="${esc(K(caseVal(w)))}">${esc(caseShort(w))}</button>`).join("")}</div>`;
     $("dGoal").innerHTML = `<div class="row"><select id="gDir" aria-label="${esc(t("direction"))}"><option value="min">${esc(t("minimise"))}</option><option value="max">${esc(t("maximise"))}</option></select>`
       + `<select id="gCol" aria-label="${esc(t("goalColumn"))}">${G.columns.map(c => `<option>${esc(c)}</option>`).join("")}</select>`

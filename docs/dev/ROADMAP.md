@@ -1822,6 +1822,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
   reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
   Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
+- [x] R48-B2 (design review) - AcrossView: the assumptions bar, *From the most likely* and the combinations inside one
+  `details.sw-across-setup` (closed; its summary `setupLine`: assumptions · n of m combinations · most likely); the
+  order chips `#rank` badge + value (the app and the page's dAssume). e2e test_sweeps_assumptions (`_setup`).
 - [x] R48-B1 (design review, 2026-12-07) - Decide on a plain sweep opens on the study's own answer: `transfer(whole=True)`
   (spec `whole`, no column) = one case of every run (`_whole`, kind "whole"); the page's `WHOLE` view: the best set by
   name, its goal and margin to each limit, the runners-up and what each gives up (`wholeHTML`); no trade-off / all

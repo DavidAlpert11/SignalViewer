@@ -648,6 +648,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-A1: Sweeps ▸ Columns - the five counts one compact row. e2e test_sweeps_data_columns (-k condition_cards, narrow) green.
 - 2026-12-07 · R48-C2 (round R48, the reports): unreplaced ready-report prompts left out of every saved output, dim in
   the preview. Checks: tsc, Vitest editText, e2e test_report_doc -k write_a_report.
+- 2026-12-07 · R48-B2: Decide - the setup folded to one summary line, rank and value apart. Checks: e2e
+  test_sweeps_assumptions (4 passed); screenshots light / dark, en / he, 420 px.
 - 2026-12-07 · R48-B1: Decide on a plain sweep - the study's own answer first (`transfer(whole=True)`, the page's
   one-case view), the column chooser below. Checks: test_sweep_decision, e2e test_sweeps_across -k "plain or options".
 - 2026-12-07 · The round TR17-TR23 closed: the whole e2e, one file per process (116 files) - 623 passed, 1 failed

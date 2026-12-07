@@ -27,9 +27,22 @@ def _open(pg):
     pg.wait_for_function(f"{D}?.querySelector('#props .prop')", timeout=60000)
 
 
+def _setup(pg):
+    """R48-B2: the setup (assumptions, order, combinations) is one folded line - unfold it."""
+    pg.locator(f"{V} .sw-across-setup > summary").click()
+    pg.wait_for_selector(f"{V} .sw-across-setup[open]")
+
+
 def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
     _open(pg)
     v = pg.locator(V)
+    # R48-B2: folded to one line, the decision first; the order's chips say rank and value apart
+    assert pg.evaluate(f"!document.querySelector('{V} .sw-across-setup').open")
+    assert v.locator(".sw-across-setup-line").inner_text() == \
+        "3 assumptions: payload_kg / wind_mps / air_temp_c · 26 of 27 combinations · most likely 2 / 6 / 20"
+    _setup(pg)
+    assert v.locator(".sw-across-setup .sw-across-assume b").all_inner_texts() == ["payload_kg", "wind_mps", "air_temp_c"]
+    assert v.locator(".sw-across-order-row[data-order='payload_kg'] .sw-across-order-v").first.inner_text().split() == ["‹", "#1", "2", "›"]
     assert v.locator(".sw-across-assume b").all_inner_texts() == ["payload_kg", "wind_mps", "air_temp_c"]
     # 27 combinations listed, one left out by the study (a 3 kg delivery in 12 m/s on a 40 °C day is not flown)
     combos = v.locator(".sw-across-combo-list label[data-combo]")
@@ -51,6 +64,7 @@ def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
 
 def test_paired_by_index(pg):
     _open(pg)
+    _setup(pg)
     v = pg.locator(V)
     v.locator("select[aria-label='Combinations']").select_option("index")
     pg.wait_for_function("window.__svSweeps.doc().question.across.pairing === 'index'")
@@ -73,14 +87,15 @@ def test_the_columns_step_role(pg):
     pg.locator("input[aria-label='wind_mps: param']").check()               # another role: out of the assumptions
     pg.wait_for_function("JSON.stringify(window.__svSweeps.doc().question.assume) === '[\"payload_kg\",\"air_temp_c\"]'")
     pg.locator(".sw-step-btn[data-step='results']").click()
-    pg.wait_for_selector(f"{V} .sw-across-assume b >> nth=1")
-    assert pg.locator(f"{V} .sw-across-assume b").all_inner_texts() == ["payload_kg", "air_temp_c"]
+    pg.wait_for_selector(f"{V} .sw-across-assume b >> nth=1", state="attached")
+    assert pg.locator(f"{V} .sw-across-assume b").all_text_contents() == ["payload_kg", "air_temp_c"]
 
 
 def test_from_the_most_likely_to_the_least(pg):
     """Owner, 2026-12-06: "order the assumptions from the likely to the less likely" - each assumption's values, the
     most likely first; the combinations and the charts follow."""
     _open(pg)
+    _setup(pg)
     v = pg.locator(V)
     row = v.locator(".sw-across-order-row[data-order='payload_kg']")
     assert row.locator(".sw-across-order-v").evaluate_all("vs => vs.map(x => x.dataset.v)") == ["2", "1", "3"]

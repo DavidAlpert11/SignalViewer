@@ -187,6 +187,13 @@ export default function AcrossView({ study }: { study: Study }) {
   const anchors = anchorsSent?.length ? anchorsSent.map(String) : values.map(String);
   const have = r?.combos ? new Set(r.combos.map(comboLabel)) : null;
   const pct0 = progress?.key === key ? Math.round(progress.p * 100) : 0;
+  // R48-B2: the setup (assumptions, likelihood order, combinations) as one line that unfolds
+  const setupOn = !isOptions && (assumed.length > 0 || orderCols.length > 0) && !whole;
+  const [setupOpen, setSetupOpen] = useState(false);
+  const ltr = (x: string) => (lang === "he" ? `\u2066${x}\u2069` : x);         // "2 / 6 / 20" keeps its order in Hebrew
+  const setupLine = [assumed.length ? (assumed.length > 1 ? t("swAcSetupN", { n: assumed.length }) : assumed[0]) + `: ${ltr(assumed.join(" / "))}` : column,
+    multi && listed ? t("swAcSetupCombos", { n: values.length, m: listed.length }) : t("swAcSetupValues", { n: values.length }),
+    values.length ? t(hasOrder ? "swAcSetupLikely" : "swAcSetupFirst", { v: ltr(String(values[0])) }) : ""].filter(Boolean).join(" · ");
   const chooser = (
     <label className="sw-row">{t("swAcColumn")}
       <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(stored ?? {}), column: e.target.value, anchors: undefined } : null)}>
@@ -202,7 +209,35 @@ export default function AcrossView({ study }: { study: Study }) {
   return (
     <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
       <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>
-      {!whole && <div className="sw-row sw-across-bar">
+      {!whole && !assumed.length && <div className="sw-row sw-across-bar">
+        {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
+          {assumed.map((c) => <b key={c}>{c}</b>)}</span>
+          : chooser}
+        {multi && <label className="sw-row">{t("swAcPairing")}
+          <select aria-label={t("swAcPairing")} value={pairing} onChange={(e) => set({ pairing: e.target.value === "index" ? "index" : undefined, drop: undefined, anchors: undefined })}>
+            <option value="all">{t("swAcPairAll")}</option><option value="index">{t("swAcPairIndex")}</option>
+          </select></label>}
+        {column && !isOptions && values.length > 0 && view?.html === null && (
+          <span className="sw-row sw-across-anchors" role="group" aria-label={t("swAcChooseFor")}>{t("swAcChooseFor")}
+            {values.map((v) => {
+              const on = anchors.includes(String(v));
+              return <label key={String(v)} className="sw-row"><input type="checkbox" checked={on} onChange={() => {
+                const next = on ? anchors.filter((x) => x !== String(v)) : [...anchors, String(v)];
+                const keep = values.filter((x) => next.includes(String(x)));
+                set({ anchors: keep.length === values.length || !keep.length ? undefined : keep });
+              }} />{String(v)}</label>;
+            })}
+          </span>
+        )}
+        {column && (isOptions || view?.html === null) && <label className="sw-row">{t(isOptions ? "swAcOptTop" : "swAcTop")}
+          <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t(isOptions ? "swAcOptTop" : "swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
+        {column && !isOptions && view?.html === null && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
+      </div>}
+      {setupOn && (
+        <details className="sw-across-setup" open={setupOpen} onToggle={(e) => { if (e.target === e.currentTarget) setSetupOpen(e.currentTarget.open); }}>
+          {/* R48-B2: the setup folded to one line - the decision is the first thing seen */}
+          <summary><span className="sw-across-setup-line">{setupLine}</span> <span className="btn ghost sm sw-across-edit">{t(setupOpen ? "swAcSetupDone" : "swAcSetupEdit")}</span></summary>
+          {assumed.length > 0 && <div className="sw-row sw-across-bar">
         {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
           {assumed.map((c) => <b key={c}>{c}</b>)}</span>
           : chooser}
@@ -227,49 +262,51 @@ export default function AcrossView({ study }: { study: Study }) {
         {column && !isOptions && view?.html === null && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
       </div>}
       {orderCols.length > 0 && !isOptions && (
-        <details className="sw-across-order" open={hasOrder}>
-          <summary>{t("swAcOrder")}</summary>
-          <p className="hint">{t("swAcOrderHint")}</p>
-          {orderCols.map((c) => {
-            const vs = inLikelyOrder(keptValues(study, c) ?? [], order[c]);
-            const move = (i: number, d: number) => {
-              const next = [...vs];
-              [next[i], next[i + d]] = [next[i + d], next[i]];
-              set({ order: { ...(spec?.order ?? {}), [c]: next }, anchors: undefined });
-            };
-            return <div key={c} className="sw-row sw-across-order-row" data-order={c} role="group" aria-label={c}>
-              <b>{c}</b>
-              {vs.length > 40 ? <span className="hint">{t("swAcOrderMany", { n: vs.length })}</span> : vs.map((v, i) => (
-                <span key={String(v)} className="sw-across-order-v" data-v={String(v)}>
-                  <button className="btn ghost sm" disabled={i === 0} title={t("swAcMoreLikely")} aria-label={`${t("swAcMoreLikely")}: ${v}`} onClick={() => move(i, -1)}>{lang === "he" ? "›" : "‹"}</button>
-                  <span>{i + 1}. {String(v)}</span>
-                  <button className="btn ghost sm" disabled={i === vs.length - 1} title={t("swAcLessLikely")} aria-label={`${t("swAcLessLikely")}: ${v}`} onClick={() => move(i, 1)}>{lang === "he" ? "‹" : "›"}</button>
-                </span>))}
-            </div>;
-          })}
-          {hasOrder && <button className="btn outline sm" onClick={() => {
-            const rest = { ...(spec?.order ?? {}) };
-            for (const c of orderCols) delete rest[c];
-            set({ order: Object.keys(rest).length ? rest : undefined, anchors: undefined });
-          }}>{t("swAcOrderReset")}</button>}
-        </details>
-      )}
-      {multi && listed && (
-        <details className="sw-across-combos" open={listed.length <= 27}>
-          <summary>{t("swAcCombos", { n: values.length, m: listed.length })}</summary>
-          <p className="hint">{t("swAcCombosHint")}</p>
-          <div className="sw-row sw-across-combo-list" role="group" aria-label={t("swAcPairing")}>
-            <button className="btn outline sm" disabled={!dropped.size} onClick={() => set({ drop: undefined, anchors: undefined })}>{t("swAcAllCombos")}</button>
-            {listed.map((c) => {
-              const l = comboLabel(c), on = !dropped.has(l);
-              return <label key={l} className={`sw-row${on && have && !have.has(l) ? " sw-across-norun" : ""}`} data-combo={l}
-                title={on && have && !have.has(l) ? t("swAcNoRuns") : undefined}>
-                <input type="checkbox" checked={on} onChange={() => {
-                  const drop = on ? [...(spec?.drop ?? []), c] : (spec?.drop ?? []).filter((d) => comboLabel(d) !== l);
-                  set({ drop: drop.length ? drop : undefined, anchors: spec?.anchors?.filter((a) => String(a) !== l) });
-                }} />{l}</label>;
+          <details className="sw-across-order" open>
+            <summary>{t("swAcOrder")}</summary>
+            <p className="hint">{t("swAcOrderHint")}</p>
+            {orderCols.map((c) => {
+              const vs = inLikelyOrder(keptValues(study, c) ?? [], order[c]);
+              const move = (i: number, d: number) => {
+                const next = [...vs];
+                [next[i], next[i + d]] = [next[i + d], next[i]];
+                set({ order: { ...(spec?.order ?? {}), [c]: next }, anchors: undefined });
+              };
+              return <div key={c} className="sw-row sw-across-order-row" data-order={c} role="group" aria-label={c}>
+                <b>{c}</b>
+                {vs.length > 40 ? <span className="hint">{t("swAcOrderMany", { n: vs.length })}</span> : vs.map((v, i) => (
+                  <span key={String(v)} className="sw-across-order-v" data-v={String(v)}>
+                    <button className="btn ghost sm" disabled={i === 0} title={t("swAcMoreLikely")} aria-label={`${t("swAcMoreLikely")}: ${v}`} onClick={() => move(i, -1)}>{lang === "he" ? "›" : "‹"}</button>
+                    <span className="sw-across-rank" title={t("swAcRankHint", { n: i + 1 })}>#{i + 1}</span><b>{String(v)}</b>
+                    <button className="btn ghost sm" disabled={i === vs.length - 1} title={t("swAcLessLikely")} aria-label={`${t("swAcLessLikely")}: ${v}`} onClick={() => move(i, 1)}>{lang === "he" ? "‹" : "›"}</button>
+                  </span>))}
+              </div>;
             })}
-          </div>
+            {hasOrder && <button className="btn outline sm" onClick={() => {
+              const rest = { ...(spec?.order ?? {}) };
+              for (const c of orderCols) delete rest[c];
+              set({ order: Object.keys(rest).length ? rest : undefined, anchors: undefined });
+            }}>{t("swAcOrderReset")}</button>}
+          </details>
+        )}
+        {multi && listed && (
+          <details className="sw-across-combos" open={listed.length <= 27}>
+            <summary>{t("swAcCombos", { n: values.length, m: listed.length })}</summary>
+            <p className="hint">{t("swAcCombosHint")}</p>
+            <div className="sw-row sw-across-combo-list" role="group" aria-label={t("swAcPairing")}>
+              <button className="btn outline sm" disabled={!dropped.size} onClick={() => set({ drop: undefined, anchors: undefined })}>{t("swAcAllCombos")}</button>
+              {listed.map((c) => {
+                const l = comboLabel(c), on = !dropped.has(l);
+                return <label key={l} className={`sw-row${on && have && !have.has(l) ? " sw-across-norun" : ""}`} data-combo={l}
+                  title={on && have && !have.has(l) ? t("swAcNoRuns") : undefined}>
+                  <input type="checkbox" checked={on} onChange={() => {
+                    const drop = on ? [...(spec?.drop ?? []), c] : (spec?.drop ?? []).filter((d) => comboLabel(d) !== l);
+                    set({ drop: drop.length ? drop : undefined, anchors: spec?.anchors?.filter((a) => String(a) !== l) });
+                  }} />{l}</label>;
+              })}
+            </div>
+          </details>
+        )}
         </details>
       )}
       {column && (
