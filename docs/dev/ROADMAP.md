@@ -1648,6 +1648,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C1 the Sweeps part opens with the answer in words, computed from the study (`reportparts_sweep.verdict`):
+  "12 of 45 parameter sets hold every limit in all 18 combinations. The best, kp_roll 0.2 · ki_roll 0.02 · filter_hz 10,
+  gives energy_wh 47.86 in its worst combination - the lowest of the sets that hold. Its margin to each limit: ..."; none
+  holding: the limit no set meets (or the one met by fewest) and the closest set with its shortfall; no goal: said; a
+  study file: the best set after the count. en + he (`sv_*` in reportparts_base). Test: test_report_sweep_part.
 - [x] R48-C7 the "Drag to zoom ..." line is no longer printed at the top of every report: a written report shows it
   once, small, just above its first live plot, and a report with none has none (`reportdoc._with_hint`,
   `report.hint_html`). Test: test_report_doc (backend) test_the_zoom_hint_only_beside_the_first_live_plot.

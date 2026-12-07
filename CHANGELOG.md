@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **The Sweeps report states the answer** - it opens with a sentence, not a table of counts: how many parameter sets
+  hold of how many, the best set with its parameters, its goal value and its margin to each limit; when nothing holds,
+  which limit blocks and the closest set. Then the counts. In Hebrew too.
 - **Reports: the zoom hint where the plots are** - *Drag to zoom · wheel to zoom…* is no longer printed at the top of
   every report before its first word: it stands small above the first live plot, and a report without plots has none.
 - **Reports: the ready reports' prompts stay out of the saved report** - *Write the conclusion here.* and the other

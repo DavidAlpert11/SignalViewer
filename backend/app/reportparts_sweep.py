@@ -49,6 +49,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
     top = int(o.get("top") or req.get("top") or 25)
     if req.get("notes"):
         p.say(str(req["notes"]))
+    p.say(" ".join(verdict(a, req.get("question") or {}, L, S_)))   # R48-C1: the answer in words first, then the counts
     if req.get("summary"):
         p.say(table([L.get("#what", ""), L.get("#value", "")], [[str(a_), str(b)] for a_, b in req["summary"]]))
     holding, sets = int(a["counts"]["holding"]), int(a["counts"]["sets"])
@@ -73,6 +74,77 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
         p.say("### %s\n\n%s" % (L.get("#best", ""), table(head, rows)) if rows else "### %s\n\n*%s*" % (L.get("#best", ""), S_["sweep_no_sets"]))
     if not only_table and inc.get("provenance", True):
         p.say("### %s\n\n%s" % (L.get("#provenance", ""), "\n".join("- " + x for x in provenance(str(req.get("id"))))))
+
+
+def _limit(label: str) -> str:
+    return label.replace("<=", "≤").replace(">=", "≥")
+
+
+def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[str, Any]) -> List[str]:
+    """R48-C1: the answer as sentences, from the study's answer (svcore/sweep/evaluate.answer) - how many sets hold
+    of how many; the best with its parameters, its goal and its margin to each limit; when none holds, the limit that
+    blocks and the closest set. The numbers are those of the table below it."""
+    from app.sweep_report import _fmt
+    import numpy as np
+    d, c = a["data"], a["counts"]
+    n, h, combos = int(c["sets"]), int(c["holding"]), int(c["combos"])
+    params = [m["name"] for m in a["columns"] if m["group"] == "param" and not m.get("constant")]
+    conds = a.get("conditions") or []
+
+    def set_text(i: int) -> str:
+        return " · ".join("%s %s" % (L.get(k, k), _fmt(d[k][i].item() if hasattr(d[k][i], "item") else d[k][i])) for k in params)
+
+    if not conds:
+        return [S_["sv_nolimits"].format(h=h, n=n, c=combos)]
+    if h:
+        out = [(S_["sv_hold1"] if h == 1 else S_["sv_hold"]).format(h=h, n=n, c=combos)]
+        rank = np.asarray(d["#rank"], dtype=float)
+        if "#goal" not in d or not np.isfinite(rank).any():
+            return out + [S_["sv_nogoal"]]
+        b = int(np.nanargmin(rank))
+        g = next((m for m in a["columns"] if m["name"] == "#goal"), {})
+        out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=_fmt(float(d["#goal"][b])), dir=S_["sv_dir"][g.get("direction", "max")]))
+        margins = ["%s: %s" % (_limit(cd["label"]), _fmt(float(d["#c%d.margin" % k][b]))) for k, cd in enumerate(conds)
+                   if np.isfinite(float(d["#c%d.margin" % k][b])) and not cd["label"].count("∈")]
+        if margins:
+            out.append(S_["sv_margins"].format(list=" · ".join(margins)))
+        return out
+    out = [S_["sv_none"].format(c=combos)]
+    zero = [_limit(cd["label"]) for cd in conds if not cd["met"]]
+    if zero:
+        out.append(S_["sv_blocks_all"].format(lim=", ".join(zero)))
+    else:
+        k = min(range(len(conds)), key=lambda j: conds[j]["met"])
+        out.append(S_["sv_blocks"].format(lim=_limit(conds[k]["label"]), k=conds[k]["met"], n=n))
+    # the closest set: the most limits met, then the smallest shortfall against the limits' own size
+    q_conds = q.get("conditions") or []
+    complete = np.asarray(d.get("#complete", np.ones(n)), dtype=float) > 0
+    best, key = -1, (-1, np.inf)
+    for i in range(n):
+        if not complete[i]:
+            continue
+        met, short = 0, 0.0
+        for k in range(len(conds)):
+            m = float(d["#c%d.margin" % k][i])
+            if np.isfinite(m) and m >= 0:
+                met += 1
+                continue
+            lim = q_conds[k].get("value") if k < len(q_conds) else None
+            size = abs(float(lim)) if isinstance(lim, (int, float)) and lim else 1.0
+            short += (-m / size) if np.isfinite(m) else 1.0
+        if (met, -short) > (key[0], -key[1]):
+            best, key = i, (met, short)
+    if best >= 0:
+        worst_k, worst = None, -1.0
+        for k in range(len(conds)):
+            m = float(d["#c%d.margin" % k][best])
+            if not (np.isfinite(m) and m >= 0) and (-m if np.isfinite(m) else np.inf) > worst:
+                worst_k, worst = k, (-m if np.isfinite(m) else np.inf)
+        if worst_k is not None:
+            lim = _limit(conds[worst_k]["label"])
+            out.append(S_["sv_closest"].format(set=set_text(best), lim=lim, d=_fmt(worst)) if np.isfinite(worst) and "∈" not in lim
+                       else S_["sv_closest_in"].format(set=set_text(best), lim=lim))
+    return out
 
 
 def _across(p: Part, req: Dict[str, Any]) -> None:
@@ -179,7 +251,11 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
             p.hl("fail", 1.0, lab("noAnswer"))
     else:
         c = result["counts"]
-        p.say(lab("holds", n=c["feasible"], of=c["values"]))
+        best = result["rows"][0]
+        said = lab("holds", n=c["feasible"], of=c["values"])
+        if c["feasible"] and best.get("rank"):                # R48-C1: the best set in words, beside the count
+            said += " " + S_["sv_study_best"].format(set=" · ".join("%s %s" % (k, e(best["values"].get(k))) for k in result["shared"]))
+        p.say(said)
         if L.get("#hl"):
             p.hl("info" if c["feasible"] else "fail", 0.2 if c["feasible"] else 1.0, L["#hl"].replace("{h}", str(c["feasible"])).replace("{n}", str(c["values"])))
         head = ["#", *[str(k) for k in result["shared"]], *[str(t["id"]) for t in result["tables"]]]

@@ -49,6 +49,28 @@ def test_the_tables_answer_in_the_report():
         pass
 
 
+def test_the_answer_is_said_in_words_first():
+    """R48-C1: the part opens with the verdict - how many hold, the best set, its goal and its margins; when none
+    holds, the limit that blocks and the closest set - in English and Hebrew."""
+    out, _ = _expand({"table": _table_payload()}, ["table"])
+    out = out.strip()
+    first = out.split("\n\n")[0]
+    assert first.startswith("**43 of 150 parameter sets hold** every limit in all 18 combinations.")
+    assert "The best, **payload_kg 0.5 · kp_roll 0.1 · cruise_mps 14 · controller LQR**, gives range_m 1717.4" in first
+    assert "the highest of the sets that hold" in first and "Its margin to each limit: max_roll_deg ≤ 25: 2.75." in first
+    assert out.index(first) < out.index("| Parameter sets | 150 |")                  # then the counts
+    he, _ = _expand({"table": _table_payload()}, ["table"], lang="he")
+    assert he.strip().startswith("**43 מתוך 150 סטי פרמטרים עומדים** בכל הגבולות, בכל 18 הצירופים.") and "הגבוה מבין הסטים שעומדים" in he
+    p = _table_payload()
+    p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 5}, {"column": "battery_end_pct", "op": ">=", "value": 30}]
+    out, _ = _expand({"table": p}, ["table"])
+    assert out.strip().startswith("**No parameter set holds** every limit in all 18 combinations. No set meets max_roll_deg ≤ 5, battery_end_pct ≥ 30")
+    assert "The closest, **" in out and "misses max_roll_deg ≤ 5 by 15.4." in out
+    p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 23}]
+    out, _ = _expand({"table": p}, ["table"])
+    assert "parameter sets hold**" in out or "holds**" in out or "The limit that blocks most" in out
+
+
 def test_table_only_and_top():
     out, _ = _expand({"table": _table_payload()}, ["table", "top 3"])
     assert "### The question" not in out and "data:image" not in out
@@ -69,6 +91,7 @@ def test_a_study_files_answer_in_the_report():
     labels = {"answer": "The shared answer", "holds": "{n} of {of} hold", "setup": "Set-up", "rounds": "Rounds"}
     out, _ = _expand({"study": {"study_path": DRONES, "labels": labels}})
     assert "### Set-up" in out and "### The shared answer" in out and "14 of 150 hold" in out and "### Rounds" in out
+    assert "14 of 150 hold The best: **Kp " in out                                  # R48-C1: the best set said
     assert "| # | Kp | Ki | Kd | A | B | C |" in out                                # a column per table, as the panel
 
 
