@@ -20,6 +20,7 @@
   const pa = x => (x == null || !isFinite(x) ? "–" : iso((Math.round(Math.abs(x) * 1000) / 10) + "%"));
   if (RTL) { document.documentElement.lang = "he"; document.documentElement.dir = "rtl"; }
   if (SPEC.embedded) document.body.classList.add("embedded");          // a block of a report's page (TR16)
+  if (SPEC.inApp) document.body.classList.add("inapp");                // the app's Decide tab (R48-B7)
   // R48-B1: a plain sweep - the study as asked, one case: its best set, its margins and the runners-up first
   const WHOLE = !!SPEC.whole;
   if (WHOLE) document.body.classList.add("whole");
@@ -82,9 +83,16 @@
 
   // ---------- drawing helpers
   const pad = (a, b) => { const d = (b - a) || Math.abs(a) * 0.05 || 1; return [a - d * 0.08, b + d * 0.08]; };
+  // R48-B7: round ticks (1, 2, 2.5, 5 x 10^k) - 84.7, 75.1, 65.49... read as noise
+  const niceStep = r => { const e = Math.pow(10, Math.floor(Math.log10(r || 1))), f = (r || 1) / e; return e * (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10); };
+  const ticksOf = (y0, y1, n) => {
+    const st = niceStep((y1 - y0) / (n || 4)), out = [], dp = Math.max(0, -Math.floor(Math.log10(st)) + (st / Math.pow(10, Math.floor(Math.log10(st))) === 2.5 ? 1 : 0));
+    for (let v = Math.ceil(y0 / st - 1e-9) * st; v <= y1 + st * 1e-9; v += st) out.push(+v.toFixed(Math.min(12, dp)));
+    return out;
+  };
   function axisY(y0, y1, py, X0, X1) {
     let h = "";
-    for (let k = 0; k <= 4; k++) { const v = y0 + (y1 - y0) * k / 4; h += `<line class="grid" x1="${X0}" x2="${X1}" y1="${py(v)}" y2="${py(v)}"/><text class="tick" x="${X0 - 6}" y="${py(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
+    for (const v of ticksOf(y0, y1, 4)) h += `<line class="grid" x1="${X0}" x2="${X1}" y1="${py(v)}" y2="${py(v)}"/><text class="tick" x="${X0 - 6}" y="${py(v) + 4}" text-anchor="end">${iso(String(v))}</text>`;
     return h;
   }
   function kde(ys) {
@@ -439,15 +447,18 @@
     // its own (top) - never on the axes, where its loss would read as "nothing lost"
     const tr = A.trade, W = 920, H = 390, X0 = 74, X1 = W - 150, Y0 = H - 56, Y1 = 76, XF = W - 70, YF = 42;
     const pts = tr.points, inPlan = pts.filter(p => p.x != null), held = pts.filter(p => !p.fails);
-    const mx = Math.max(0.01, ...inPlan.map(p => p.x)), my = Math.max(0.01, ...held.map(p => p.y));
-    const px = x => X0 + x / (mx * 1.08) * (X1 - X0), py = y => Y0 - y / (my * 1.12) * (Y0 - Y1);
+    const mx0 = Math.max(0.01, ...inPlan.map(p => p.x)), my0 = Math.max(0.01, ...held.map(p => p.y));
+    // R48-B7: the axes end on a round percentage, their ticks round
+    const xt = ticksOf(0, mx0 * 1.08, 4), yt = ticksOf(0, my0 * 1.12, 4);
+    const sx = xt[xt.length - 1] < mx0 * 1.08 ? xt[xt.length - 1] + niceStep(mx0 * 1.08 / 4) : xt[xt.length - 1];
+    const sy = yt[yt.length - 1] < my0 * 1.12 ? yt[yt.length - 1] + niceStep(my0 * 1.12 / 4) : yt[yt.length - 1];
+    if (xt[xt.length - 1] < sx) xt.push(+sx.toPrecision(6));
+    if (yt[yt.length - 1] < sy) yt.push(+sy.toPrecision(6));
+    const px = x => X0 + x / sx * (X1 - X0), py = y => Y0 - y / sy * (Y0 - Y1);
     const me = Math.max(1e-9, ...pts.map(p => p.exp || 0)), rad = p => 5 + 7 * Math.sqrt((p.exp || 0) / me);
     let h = `<svg class="chart trade" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("tradeTitle"))}">`;
-    for (let k = 0; k <= 4; k++) {
-      const y = my * 1.12 * k / 4, x = mx * 1.08 * k / 4;
-      h += `<line class="grid" x1="${X0}" x2="${X1}" y1="${py(y)}" y2="${py(y)}"/><text class="tick" x="${X0 - 6}" y="${py(y) + 4}" text-anchor="end">${esc(pa(y))}</text>`;
-      h += `<text class="tick" x="${px(x)}" y="${Y0 + 16}" text-anchor="middle">${esc(pa(x))}</text>`;
-    }
+    for (const y of yt) h += `<line class="grid" x1="${X0}" x2="${X1}" y1="${py(y)}" y2="${py(y)}"/><text class="tick" x="${X0 - 6}" y="${py(y) + 4}" text-anchor="end">${esc(pa(y))}</text>`;
+    for (const x of xt) h += `<text class="tick" x="${px(x)}" y="${Y0 + 16}" text-anchor="middle">${esc(pa(x))}</text>`;
     h += `<text class="yname lbl" x="${(X0 + X1) / 2}" y="${H - 18}" text-anchor="middle">${esc(t("tradeX", { c: caseRaw(tr.plan) }))}</text>`;
     h += `<text class="yname lbl" transform="translate(16,${(Y0 + Y1) / 2}) rotate(-90)" text-anchor="middle">${esc(t("tradeY"))}</text>`;
     // the settings that break a limit in the planned case: a column of their own, at their loss elsewhere
@@ -489,7 +500,7 @@
     $("mCrit").className = "take " + (!crit ? "ok" : crit.margin < 0 || crit.brokenIn.length ? "bad" : crit.margin < 0.05 ? "warn" : "ok");
     $("mCrit").innerHTML = ct + (unsW.length ? ` <span class="mut sm">${esc(t("notCounted", { c: unsW.map(caseName).join(", ") }))}</span>` : "");
     const fixed = ops.map((c, k) => k).filter(k => !editable(k));
-    const card = (x, n) => `<div class="card ${n === 0 && (x.margin < 0.05 || x.brokenIn.length) ? (x.margin < 0 || x.brokenIn.length ? "bad" : "warn") : ""}"><div class="row spread"><b>${esc(condName(x.k))}</b>${n === 0 ? `<span class="pill ${x.margin < 0 || x.brokenIn.length ? "bad" : x.margin < 0.05 ? "warn" : "ok"}">${esc(t("critical"))}</span>` : `<span class="sm mut">${esc(t("tightest", { p: pct(x.margin) }))}</span>`}</div>${vchart(A, top, { col: ops[x.k].column, k: x.k }, 560, 260)}</div>`;
+    const card = (x, n) => `<div class="card ${n === 0 && (x.margin < 0.05 || x.brokenIn.length) ? (x.margin < 0 || x.brokenIn.length ? "bad" : "warn") : ""}"><div class="row spread"><b>${esc(condName(x.k))}</b>${n === 0 ? `<span class="pill ${x.margin < 0 || x.brokenIn.length ? "bad" : x.margin < 0.05 ? "warn" : "ok"}">${esc(t("critical"))}</span>` : `<span class="sm mut">${esc(t("tightest", { p: pct(x.margin) }))}</span>`}</div>${n === 0 ? vchart(A, top, { col: ops[x.k].column, k: x.k }, 920, 300) : vchart(A, top, { col: ops[x.k].column, k: x.k }, 560, 260)}</div>`;
     $("mConds").innerHTML = (cs.length ? card(cs[0], 0) : "") + (cs.length > 1 ? `<details class="more"><summary>${esc(t("everyLimit", { n: cs.length - 1 }))}</summary><div class="grid two">${cs.slice(1).map((x, n) => card(x, n + 1)).join("")}</div></details>` : "")
       + (fixed.length ? `<div class="card"><b>${esc(t("fixedTitle"))}</b><ul>${fixed.map(k => `<li>${esc(condLabel(k))}: ${A.W.map(w => { const c = A.cell(top, w); return `${esc(caseShort(w))} ${c && c.pass[k] ? "<span class=ok>✓</span>" : "<span class=bad>✗</span>"}`; }).join(" · ")}</li>`).join("")}</ul></div>` : "");
   }

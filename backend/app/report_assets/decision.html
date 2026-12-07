@@ -113,6 +113,9 @@ body.presenting{overflow:hidden}
 /* TR16: a block of a report's page - the report's heading is its title */
 body.embedded #hdrTitle,body.embedded #hdrSub,body.embedded footer{display:none}
 body.embedded header{padding-top:6px}
+/* R48-B7: in the app's Decide tab the side panel says the goal and the tab has its own margins: no header, tight */
+body.inapp header{display:none}body.inapp main,body.inapp .bar .in{padding:0 6px}body.inapp section{padding:12px 0}
+body.inapp .bar .in{padding-top:6px;padding-bottom:6px}
 @media (max-width:640px){.grid.two{grid-template-columns:1fr}h1{font-size:20px}}
 @media print{.bar,#present,button,#edit,#copyRec{display:none!important}section{break-inside:avoid-page;padding:10px 0}
  :root{--bg:#fff;--panel:#f4f6f8;--ink:#000}body{font-size:12px}}
@@ -124,7 +127,6 @@ body.embedded header{padding-top:6px}
  <div class="mut sm" id="hdrSub"></div>
  <h1 id="hdrTitle"></h1>
  <div class="mut" id="hdrQ"></div>
- <div class="sm" id="check"></div>
 </div></header>
 <div class="bar"><div class="in"><span id="steps"></span><span id="verdict" class="sm"></span><span class="grow"></span>
  <button id="presentBtn" data-w="present"></button><button id="resetAll" data-w="reset"></button></div></div>
@@ -161,6 +163,7 @@ body.embedded header{padding-top:6px}
  <p class="mut sm" data-w="allNote"></p>
 </section>
 <section id="eng"><details id="engD"><summary data-w="engTitle"></summary>
+ <p class="sm" id="check"></p>
  <h3 data-w="limitsYours"></h3><div class="scroll" id="dConds"></div>
  <h3 data-w="s1Title"></h3>
  <div class="row"><span class="mut" data-w="topN"></span><input id="topN" type="number" min="1" max="10" style="width:60px"></div>

@@ -1837,6 +1837,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
   reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
   Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
+- [x] R48-B7 (design review) - `#check` inside `#engD`; `page(in_app=True)` (the route's `format: "page"`) -> `body.inapp`
+  (no header, 6 px gutters, 12 px sections); `ticksOf` / `niceStep` (1, 2, 2.5, 5 x 10^k) for `axisY` and the
+  trade-off's % axes (ending on a round value); the critical limit's `vchart` 920 x 300. e2e test_sweeps_across.
 - [x] R48-B6 (design review) - the page's `setShort` and the part's `set_short` carry the names (compact); the All
   options table's *recommended* mark the accent badge (B3). Tests: test_sweep_decision (the part), e2e
   test_sweeps_across, test_sweeps_decision.

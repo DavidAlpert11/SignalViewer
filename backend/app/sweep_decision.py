@@ -427,14 +427,14 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
 
 
 def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None,
-         embedded: bool = False) -> str:
+         embedded: bool = False, in_app: bool = False) -> str:
     """The page: the template with the study's JSON and the two scripts in it (offline: nothing loaded). `embedded`:
     the block of a report's page (TR16) - no title of its own (the report's heading is), the rest the same."""
     def read(name: str) -> str:
         with open(os.path.join(HERE, name), encoding="utf-8") as f:
             return f.read()
     html = read("decision.html")
-    data = json.dumps({**spec(r, lang, title, source, opts), "embedded": embedded}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    data = json.dumps({**spec(r, lang, title, source, opts), "embedded": embedded, "inApp": in_app}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     data = data.replace("</", "<\\/")
     if SLOT not in html:
         raise DecisionError("decision.html has no data slot")

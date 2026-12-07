@@ -638,6 +638,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-B7: Decide - the self-check under For engineers, the app's frame without its header, round
+  ticks, one text size. Checks: e2e test_sweeps_across + _assumptions + _flow (48 passed), test_sweep_decision.
 - 2026-12-07 · R48-B6: Decide - sets always with their parameters' names. Checks: test_sweep_decision +
   test_sweep_transfer (50 passed), e2e test_sweeps_across + _assumptions (11 passed).
 - 2026-12-07 · R48-B5: Decide - loosening the limits said once (the decision links to What it would take, one

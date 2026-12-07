@@ -143,7 +143,7 @@ def sweep_across(req: AcrossReq):
         from app import sweep_decision
         from svcore.sweep.decision import DecisionError
         try:
-            return {"html": sweep_decision.page(r, req.lang, opts={**req.across}, embedded=True)}
+            return {"html": sweep_decision.page(r, req.lang, opts={**req.across}, embedded=True, in_app=True)}
         except DecisionError as e:
             return {"html": None, "why": str(e)}
     if not req.path:

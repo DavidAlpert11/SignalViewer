@@ -38,6 +38,12 @@ def test_the_example_opens_on_the_decision(pg):
     items = pg.evaluate(f"[...{D}.querySelectorAll('#mDecide li')].map(l => l.textContent)")
     assert items[0].startswith("Use kp 1.2 · kd 0.15 · filter_hz 40") and items[1].startswith("Or take the best result if payload_kg = 1")
     assert pg.evaluate(f"{D}.querySelectorAll('#tradeChart text.star').length") == 1
+    # R48-B7: in the app no header of its own (the side panel says the goal), the self-check under For engineers, the
+    # charts' ticks round
+    assert pg.evaluate(f"getComputedStyle({D}.querySelector('header')).display") == "none"
+    assert pg.evaluate(f"!!{D}.querySelector('#engD #check')")
+    ticks = pg.evaluate(f"[...{D}.querySelectorAll('#mViolin text.tick')].map(t => t.textContent).filter(x => /^[0-9.]+$/.test(x))")
+    assert ticks and all(float(x) % 5 == 0 for x in ticks), ticks
     assert v.locator(".sw-across-sec").count() == 0                       # the old charts are not on the tab
     # Show on an offer: that setting in Tune for…, every run of it a dot
     pg.evaluate(f"{D}.querySelector('#props .prop[data-kind=greedy] button').click()")

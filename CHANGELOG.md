@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Decide: tighter, calmer charts** (R48-B7): *Same answer as Signal Viewer* (an internal check) moves under *For
+  engineers*; in the app the decision view drops its own header (the side panel says the goal) and its wide margins -
+  the saved page keeps them; the charts' axes have round ticks, and the critical limit's chart is drawn at the goal
+  chart's scale (one text size).
 - **Decide: every set with its parameters' names** (R48-B6): the offers, the *Showing* line, the *Tune for…* buttons,
   the tables and the report's decision part write a set as *kp 1.4 · kd 0.12 · filter_hz 60*, never bare values.
 - **Decide: the way out said once** (R48-B5): *Decision needed* no longer repeats how far each limit must move; it
