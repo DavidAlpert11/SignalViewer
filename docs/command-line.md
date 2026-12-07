@@ -200,7 +200,7 @@ signalviewer-cli sweep-across results.csv --question q.json --column payload_kg 
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --drop 3,12 --only sensitivity   # working assumptions
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --order payload_kg=2,1,3 --order wind_mps=6,0,12   # the most likely first
 signalviewer-cli sweep-across results.csv --question q.json --column payload_kg --column wind_mps --pairing index
-signalviewer-cli sweep-across results.csv --question study.svsweep --format decision --out decision.html   # the decision page (--lang he)
+signalviewer-cli sweep-across results.csv --question study.svsweep --out report.html --lang he   # the one report, in Hebrew
 ```
 
 For each value of the column the best parameter set that holds is chosen on that value's runs alone (the
@@ -220,15 +220,16 @@ value, 1 when none does, 2 when the table or the question cannot be read. On the
 fails at 1 kg (overshoot), and kp = 1.2, kd = 0.15, filter_hz = 40 holds at every payload for at most 3.3 % more
 energy.
 
-**The decision page** (`--format decision`, an `.html` file): the same study as one page that goes from the question
-to a choice - the recommendation, the decision needed and its price, *Tune for…* each case, all options, the
-engineers' detail and *Present* (9 slides; open the file with `#present=1` to start there). It works offline; a
-change on the page (a limit, a case or a parameter value left out, the likelihood order, the plan) is answered in the
-page itself, and the default answer is checked against the app's. The part `decision` (`--only decision`, or
-`[[sweep across decision]]` in a report) is the same recommendation, decision and options as words and a table, so a
-PDF or Word report carries it; it is off unless asked. A question whose conditions are combined with "or", that ranks
-by several objectives, or that asks for a robust tolerance is refused (exit 2) - save the Across report instead.
-Example: `examples/sweeps/mission_assumptions_decision.html` (`python tools/make_mission_assumptions.py --decision`).
+**One report** (`.html`): the page opens on the decision - the recommendation, the decision needed and its price,
+*Tune for…* each case, all options, the engineers' detail and *Present* (9 slides; open the file with `#present=1`
+to start there) - and folds the whole report under it (*The full report*: every chart and table above). It works
+offline; a change on the page (a limit, a case or a parameter value left out, the likelihood order, the plan) is
+answered in the page itself, and the default answer is checked against the app's. PDF, Word and Markdown start with
+the part `decision` - the same recommendation, decision and options as words and a table (`[[sweep across
+decision]]` in a report document; `--only` without it leaves it out). A question whose conditions are combined with
+"or", that ranks by several objectives, or that asks for a robust tolerance gets the report alone, saying why.
+`--format decision` is still accepted (the same page). Example: `examples/sweeps/mission_assumptions_report.html`
+(`python tools/make_mission_assumptions.py --report`).
 
 ## A sweep's results: `sweep`
 

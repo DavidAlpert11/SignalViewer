@@ -1787,6 +1787,18 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR16 (owner, 2026-12-07: "the Across report and the decision page describe the same problem with two reports" -
+  "as recommended, one report, which can be brought to the Reports area and edited") - `sweep_transfer.write(html)`
+  -> `sweep_decision.report_page`: the decision page with the whole Across report (`html_page`, without its decision
+  part) in a `<script type="text/plain" id="sv-full">` (its `</script` / `<!--` escaped) shown in an iframe `srcdoc`
+  when *The full report* is opened (or printed), as tall as its page; a question the decision refuses gets the report
+  alone with the reason as its first line. `PARTS` "decision" first and on by default (`OFF_BY_DEFAULT` empty), so
+  PDF / Word / Markdown / *Put in the report* (the Report's editable text) start with it. AcrossView: one *Save the
+  report…* (the *Decision page…* button and `ACROSS_OFF` gone). API / CLI: html = the one report, "decision" an alias.
+  Example renamed `mission_assumptions_report.html` (`tools/make_mission_assumptions.py --report`); payload reports
+  remade. Legends of the violins / level / loss figures above the axes (never on the data). Tests: test_sweep_decision,
+  test_sweep_transfer, e2e test_sweeps_decision (save -> the full report opens; Put in the report -> decision first,
+  live in the preview).
 - [x] TR15 (owner, 2026-12-07: "a violin chart's legend has more entries than the chart has colours - only red and
   blue; nothing may overlap; every Sweeps chart readable") - report (`sweep_transfer.py`): `_colour` by the set's place
   among the first-place sets, `SERIES` without red, `COND_SERIES` for the conditions; `fig_constraints` marks only

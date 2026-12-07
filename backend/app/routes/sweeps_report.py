@@ -108,7 +108,8 @@ class AcrossReq(BaseModel):
     question: Dict[str, Any]
     across: Dict[str, Any]               # {column | columns (TR9), anchors?, top?, robust?, pairing?, drop?, include?}
     format: str = ""                     # empty: the answer as JSON (the page draws it); html | pdf | docx | md | csv | json
-                                         # | decision (TR14: the decision page, an HTML file)
+                                         # (html: TR16 the one report - the decision page, the report in it;
+                                         # "decision" is accepted for it)
     path: str = ""
     lang: str = "en"
     title: str = ""
@@ -139,19 +140,11 @@ def sweep_across(req: AcrossReq):
         return for_page(r)
     if not req.path:
         fail(400, "Choose where to save the report.")
-    if req.format == "decision":                         # TR14: the decision page (app/sweep_decision.py)
-        from app import sweep_decision
-        src = os.path.basename(str(_get(req.id).get("path") or ""))
-        try:
-            path = sweep_decision.write(r, req.path, req.lang, req.title, opts=req.across, source=src)
-        except ValueError as e:
-            fail(400, str(e))
-        except OSError as e:
-            fail(400, f"Could not write {req.path}: {e}")
-        return {"path": path, "size": os.path.getsize(path)}
+    fmt = "html" if req.format == "decision" else req.format       # TR16: one report - "decision" its old name
+    src = os.path.basename(str(_get(req.id).get("path") or ""))
     try:
-        path = sweep_transfer.write(r, req.format, req.path, req.lang, req.across.get("include"), req.title, req.notes,
-                                    opts=req.across)
+        path = sweep_transfer.write(r, fmt, req.path, req.lang, req.across.get("include"), req.title, req.notes,
+                                    opts={**req.across, "source": src})
     except ReportNeedsExtra as e:
         fail(400, str(e))
     except ValueError as e:

@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { sweepApi, type AcrossAnswer, type AcrossCell, type AcrossChosen } from "../../sweeps/api";
-import { ACROSS_OFF, ACROSS_PARTS, type AcrossSpec } from "../../sweeps/model";
+import { ACROSS_PARTS, type AcrossSpec } from "../../sweeps/model";
 import { fmtValue } from "../../sweeps/scales";
 import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
@@ -161,15 +161,6 @@ export default function AcrossView({ study }: { study: Study }) {
     say(sweepApi.acrossReport(study.tableId, question, { ...ask, include: spec?.include, colour: spec?.colour, texts: spec?.texts }, { format: ext, path: p, lang })
       .then((x) => { useSweeps.getState().journal("report", { path: x.path }); return t("swSaved", { path: x.path }); }));
   };
-  // TR14: the decision page - one HTML file from the question to a choice (app/sweep_decision.py), with Present
-  const saveDecision = async () => {
-    if (!ask) return;
-    const p = await pickPath({ mode: "save", title: t("swAcDecision"), exts: [".html"],
-      defaultName: `${study.name.replace(/\.[^.]+$/, "")}_decision_${(assumed.length ? assumed.join("_") : column).replace(/[^\w.-]+/g, "_")}.html` });
-    if (!p) return;
-    say(sweepApi.acrossReport(study.tableId, question, { ...ask, texts: spec?.texts }, { format: "decision", path: p, lang })
-      .then((x) => { useSweeps.getState().journal("report", { path: x.path }); return t("swSaved", { path: x.path }); }));
-  };
   const colourCols = [...(goal ? [goal] : []), ...study.columns.filter((c) => (c.role === "output" || c.role === "hold" || c.name === column) && c.name !== goal
     && !study.question.removed.includes(c.name)).map((c) => c.name)];
   const anchors = anchorsSent?.length ? anchorsSent.map(String) : values.map(String);
@@ -257,7 +248,7 @@ export default function AcrossView({ study }: { study: Study }) {
         <div className="sw-row sw-across-bar">
           <span className="sw-row" role="group" aria-label={t("swAcParts")}>{t("swAcParts")}
             {ACROSS_PARTS.filter((k) => k !== "sensitivity" || multi).map((k) => (
-              <label key={k} className="sw-row"><input type="checkbox" checked={ACROSS_OFF.includes(k) ? spec?.include?.[k] === true : spec?.include?.[k] !== false}
+              <label key={k} className="sw-row"><input type="checkbox" checked={spec?.include?.[k] !== false}
                 onChange={(e) => set({ include: { ...(spec?.include ?? {}), [k]: e.target.checked } })} />{t(`swAcPart_${k}`)}</label>
             ))}
           </span>
@@ -267,8 +258,7 @@ export default function AcrossView({ study }: { study: Study }) {
               {colourCols.map((c) => <option key={c} value={c}>{c}</option>)}
             </select></label>
           <span className="sw-grow" />
-          <button className="btn outline sm sw-across-save" disabled={!r} onClick={() => void save()}>{t("swAcSave")}</button>
-          <button className="btn outline sm sw-across-decision" disabled={!r} title={t("swAcDecisionHint")} onClick={() => void saveDecision()}>{t("swAcDecision")}</button>
+          <button className="btn outline sm sw-across-save" disabled={!r} title={t("swAcSaveHint")} onClick={() => void save()}>{t("swAcSave")}</button>
           <button className="btn primary sm sw-across-report" disabled={!r} title={t("swAcToReportHint")} onClick={() => void putAcrossInReport()}>{t("swAcToReport")}</button>
         </div>
       )}

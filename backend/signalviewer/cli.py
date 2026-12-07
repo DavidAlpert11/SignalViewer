@@ -11,7 +11,7 @@
     python cli.py summarize logs/ --measures m.json --pattern "kp_{kp}_wind_{wind}" --out table.csv   # a Sweeps table
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --out across.html   # TR1
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --column wind_mps   # TR9
-    python cli.py sweep-across table.csv --question study.svsweep --format decision --out decision.html   # TR14
+    python cli.py sweep-across table.csv --question study.svsweep --out report.html   # TR16: the decision first, the report in it
     python cli.py validate [--json] [--junit v.xml]        # the numerical validation, on this machine
     python cli.py objects flight.bin [--all] [--json]      # the map objects found, and why (L12)
     python cli.py compare-objects flight.bin --ref POS --objects "XKF1[0],XKF1[1]" --what position,attitude \
@@ -388,12 +388,9 @@ def cmd_sweep_across(a) -> int:
         from app import sweep_transfer
         fmt = a.format or (os.path.splitext(a.out)[1].lstrip(".") or "html")
         try:
-            if fmt == "decision":                       # TR14: the decision page
-                from app import sweep_decision
-                path = sweep_decision.write(r, a.out, a.lang, a.title or "", opts=spec,
-                                            source=os.path.basename(a.table.rstrip("/\\")))
-            else:
-                path = sweep_transfer.write(r, fmt, a.out, a.lang, spec.get("include"), a.title or "", opts=spec)
+            fmt = "html" if fmt == "decision" else fmt   # TR16: one report - the decision page with the report in it
+            path = sweep_transfer.write(r, fmt, a.out, a.lang, spec.get("include"), a.title or "",
+                                        opts={**spec, "source": os.path.basename(a.table.rstrip("/\\"))})
         except Exception as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
@@ -674,8 +671,8 @@ def main(argv=None) -> int:
     p.add_argument("--colour", help="what colours the parallel plot: #rank (the set's rank at each value) or a column (default: the goal)")
     p.add_argument("--only", help="the report's parts, comma-separated: summary, decision, level, sensitivity, violins, constraints, parallel, goal, matrix, margins, sets, values")
     p.add_argument("--out", help="the report: .html, .pdf, .docx, .md, .csv or .json (default: Markdown on the screen)")
-    p.add_argument("--format", help="the report's format when --out has no extension; decision: the decision page (an "
-                   "HTML page from the question to a choice, with Present - TR14)")
+    p.add_argument("--format", help="the report's format when --out has no extension (html: the decision page with the "
+                   "whole report folded in it; decision is the same)")
     p.add_argument("--title", help="the report's title")
     p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="the whole answer as JSON on stdout")

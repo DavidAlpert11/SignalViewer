@@ -46,7 +46,8 @@ def test_hebrew_is_mirrored_and_pictures_stay(pg):
     second = pg.locator(".ex-card").nth(1).bounding_box()
     assert first["x"] > second["x"]                                    # the first card on the right
     assert pg.locator(".ex-card").count() == 6
-    assert pg.eval_on_selector_all(".ex-card.pic img", "els => els.every((e) => /[\\u0590-\\u05FF]/.test(e.alt))")
+    # the Hebrew words arrive with their own chunk (UR23): wait for the end state, the pictures named in Hebrew
+    pg.wait_for_function("[...document.querySelectorAll('.ex-card.pic img')].every((e) => /[\\u0590-\\u05FF]/.test(e.alt))")
 
 
 def test_a_missing_picture_falls_back_to_the_icon_card(pg):

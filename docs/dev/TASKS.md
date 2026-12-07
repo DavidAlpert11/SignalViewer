@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR16 - one Across report, the decision first (the whole report folded in the page), editable in the Report (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/mission_assumptions_report.html`; Across ▸ Put in the report |
 | TR15 - Sweeps charts readable: each set its own colour (none red), nothing overlapping with many values, the desk's Lines / bubbles / map numbers (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open the example *three working assumptions* ▸ Across; Charts ▸ Lines |
 | Release 1.47.0 - TR14 + TR11 + TR12 + TR13 (the decision page, the likelihood order, live Across charts, readable Sweeps charts) | **READY 2026-12-07 - pushed to main; the owner tags v1.47.0 (the tag push was refused from this session)** (Log): version in every file, CITATION, CHANGELOG 1.47.0 with highlights, README (en + he), features / limitations / command-line / GUIDE (en + he), validation page, picture 60 | `git tag v1.47.0 && git push origin v1.47.0`, then publish the GitHub Release |
 | TR14 - the decision page for working assumptions: from the question to a choice a manager can make, Tune for…, all options, Present, for engineers (owner, 2026-12-07; design from a separate session, reviewed here) | DONE 2026-12-07 (spec below, Log) - in 1.47.0 | open `examples/sweeps/mission_assumptions_decision.html`; *Present*; Sweeps ▸ Across ▸ *Decision page…* |
@@ -522,13 +523,21 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · TR16: one Across report - the decision page with the whole report folded in it (iframe, made when
+  opened); decision part first and on by default (PDF, Word, the Report's text); one *Save the report…*; example
+  renamed mission_assumptions_report.html; figure legends above the axes. quick_check green; e2e test_sweeps_decision,
+  _across, _assumptions, _flow, test_report_parts, test_report_templates, test_welcome_cards green; test_report_doc 4 / 5
+  (its LaTeX test needs a TeX, none here).
 - 2026-12-07 · TR15: Sweeps charts readable (the owner saw a violin legend with more entries than colours) - set
   colours by place without red, conditions' own colours, slanted values, no crowded words, the loss table a row per
   combination, parallel plots thinned and over the lines; desk Lines / bubbles / map numbers / matrix names. Every chart
   kind captured in both themes and checked by eye. quick_check green; e2e test_sweeps_across, _assumptions, _charts,
   _big_table, _flow, _decision, _groups, _workspace, _data_columns, test_needle green. Example reports remade.
 - 2026-12-07 · Release 1.47.0: quick_check green (tsc, lint, Vitest 360, pytest 1704, mypy), mkdocs --strict green,
-  the whole e2e one file per process - 114 files, 618 passed, none failed. docs/dev/tr14-prototype removed.
+  the whole e2e one file per process - 114 files, 618 passed, 2 failed (corrected 2026-12-07: the first count missed
+  them): test_report_doc's LaTeX test (needs a TeX, none here, as in earlier releases) and test_welcome_cards' Hebrew
+  test (a race with the lazily loaded Hebrew words - green alone; fixed in TR16: it waits for the end state).
+  docs/dev/tr14-prototype removed.
 - 2026-12-07 · TR14: the decision page, built as decided above. `transfer()` keeps a set x case `grid` (for_page drops
   it); `svcore/sweep/decision.py` (the rules; refuses "or" / objectives / robust tolerance); `decision_core.js` the
   same rules (node parity on 22 what-ifs, both the 1-column and the 3-assumption study); `decision_view.js` +

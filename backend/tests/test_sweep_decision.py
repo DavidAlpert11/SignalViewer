@@ -3,6 +3,7 @@ example study's verified numbers, the default answer equal to transfer()'s, and 
 run with node) equal to Python's on several what-ifs."""
 import json
 import math
+import re
 import os
 import shutil
 import subprocess
@@ -198,7 +199,8 @@ def test_the_page_is_one_offline_file(payload, tmp_path):
     p = sweep_decision.write(payload, str(tmp_path / "d"), "en", source="mission_assumptions.csv")
     html = open(p, encoding="utf-8").read()
     assert p.endswith(".html") and "__SV_DECISION" not in html and "SVDecision" in html
-    assert "http://" not in html and "https://" not in html                     # nothing loaded from anywhere
+    assert not re.search(r'(src|href)="https?:', html)                       # nothing loaded from anywhere
+    assert "Across payload_kg: the set chosen" in html and "sv-full" in html    # TR16: the whole report folded in it
     spec = json.loads(html.split('id="sv-decision">', 1)[1].split("</script>", 1)[0])
     assert spec["recommended"] == "w:2" and spec["check"][0] == {"holding": 1, "best": 70.88}
     assert spec["title"] == "Choosing kp, kd, filter_hz when payload_kg is uncertain"
@@ -228,9 +230,9 @@ def test_the_report_part(payload):
     assert "ההחלטה הנדרשת" in sweep_decision.part(payload, "he")
     T = sweep_transfer.texts_of("he")
     assert sweep_transfer.piece(payload, "decision", T, figures=False).startswith("**המלצה")
-    plain = sweep_transfer.markdown(payload, "en", figures=False)
-    assert "The decision" not in plain                                       # off unless asked: old reports unchanged
-    assert "## The decision" in sweep_transfer.markdown(payload, "en", {"decision": True}, figures=False)
+    plain = sweep_transfer.markdown(payload, "en", figures=False)                # TR16: one report - the decision first
+    assert plain.index("## The decision") < plain.index("## Summary")
+    assert "## The decision" not in sweep_transfer.markdown(payload, "en", {"decision": False}, figures=False)
 
 
 def test_the_api_and_the_command_line(tmp_path):
@@ -249,7 +251,9 @@ def test_the_api_and_the_command_line(tmp_path):
     assert 'dir="rtl"' in open(s.json()["path"], encoding="utf-8").read()
     bad = client.post("/api/sweep/across", json={"id": tid, "question": {**q, "combine": "or"}, "format": "decision",
                                                  "across": {"column": "payload_kg"}, "path": str(tmp_path / "x")})
-    assert bad.status_code == 400 and "Save the Across report instead" in bad.json()["detail"]
+    assert bad.status_code == 200                       # TR16: a question the decision cannot answer - the report alone, why said
+    alone = open(bad.json()["path"], encoding="utf-8").read()
+    assert "Save the Across report instead" in alone and 'id="sv-decision"' not in alone
     out, conf = tmp_path / "cli.html", tmp_path / "one.json"
     conf.write_text(json.dumps({"anchors": [], "drop": []}), encoding="utf-8")     # the study's are for 3 columns
     code = cli.main(["sweep-across", table, "--question", os.path.join(EX, "mission_assumptions.svsweep"), "--config",

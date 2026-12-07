@@ -135,7 +135,9 @@ def test_the_report_in_every_format(r, tmp_path):
     assert p.endswith(".csv") and head.startswith("anchor,place,kp,kd,filter_hz,value,")
     assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
     pytest.importorskip("matplotlib")
-    page = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
+    one = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
+    assert 'id="sv-decision"' in one and 'id="sv-full"' in one       # TR16: one report - the decision page, this in it
+    page = sweep_transfer.html_page(r, "en")
     # TR12: every figure live in the page (SVG with each point's words), not a picture
     assert "The loss against each value" in page and page.count('<div class="svl"') == 7 and '<img class="pic"' not in page
     # TR4: the page's own parallel plot - the colour chosen and the runs filtered on the page, every run in it

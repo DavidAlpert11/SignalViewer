@@ -9,9 +9,10 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, save_as, open_example  # noqa: E402,F401
+from test_report_doc import preview_has  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-EXAMPLE = os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_decision.html")
+EXAMPLE = os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_report.html")
 
 
 def _page(browser, path, hash_=""):
@@ -28,9 +29,9 @@ def _page(browser, path, hash_=""):
 def test_saved_from_sweeps(pg, browser):
     open_example(pg, "sweepAssumptions")
     pg.wait_for_function("window.__svSweeps && window.__svSweeps.idle() && window.__svSweeps.doc()?.view.center === 'across'")
-    btn = pg.locator("[data-testid=across] .sw-across-decision")
+    btn = pg.locator("[data-testid=across] .sw-across-save")          # TR16: one report - the decision page with it in
     btn.wait_for(state="visible", timeout=60000)
-    pg.wait_for_function("!document.querySelector('[data-testid=across] .sw-across-decision').disabled", timeout=60000)
+    pg.wait_for_function("!document.querySelector('[data-testid=across] .sw-across-save').disabled", timeout=60000)
     btn.click()
     save_as(pg, "decision.html")
     path = os.path.join(pg.env["out"], "decision.html")
@@ -42,7 +43,17 @@ def test_saved_from_sweeps(pg, browser):
     assert "Same answer as Signal Viewer for every case" in page.locator("#check").inner_text()
     assert page.locator("#mVerdict .big").inner_text().startswith("Tune for 2 / 6 / 20")   # the study's 3 assumptions
     assert page.locator("#tuneBtns button.tb").count() == 26
+    # the whole Across report folded under it, opened in place (its own frame), as tall as its page
+    page.locator("#steps a[data-to=full]").click()
+    page.wait_for_function("(document.getElementById('fullFrame').contentDocument?.body?.innerText || '').includes('Across payload_kg / wind_mps / air_temp_c')", timeout=30000)
+    page.wait_for_function("parseInt(document.getElementById('fullFrame').style.height) > 2000")
     assert not page.errors
+    # Put in the report: the same report as the writer's own text in the Report, the decision first
+    pg.locator("[data-testid=across] .sw-across-report").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep across decision]]')")
+    text = pg.evaluate("window.__sv.state().ws.report.doc.text")
+    assert text.index("[[sweep across decision]]") < text.index("[[sweep across summary]]")
+    preview_has(pg, "Recommendation", "Decision needed")                    # the part made live in the Report
 
 
 def test_tune_for_apply_and_present(browser):

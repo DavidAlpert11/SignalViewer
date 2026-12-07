@@ -841,9 +841,8 @@ export const swEn = {
   swAcPart_sets: "the sets chosen",
   swAcPart_values: "each value alone",
   swAcSave: "Save the report…",
-  // TR14: the decision page
-  swAcDecision: "Decision page…",
-  swAcDecisionHint: "One page from the question to a choice: the recommendation, the decision needed and its price, Tune for… each case, all options at a glance, and the engineers' detail - with Present (slides). An HTML file that works offline.",
+  // TR16: one report - the page saved is the decision page with the whole report in it
+  swAcSaveHint: "The report: as a page (.html) it opens on the recommendation and the decision needed, Tune for… each case, all options, the engineers' detail and Present (slides), with every chart and table below it; also PDF, Word, Markdown or CSV. Put in the report brings it to the Report as text you edit.",
   swAcPart_decision: "the decision (recommendation, decision needed, options)",
   swAcToReport: "Put in the report",
   swAcToReportHint: "Into the Report as your own text: its headings and notes are words you edit there, each chart and table a live [[sweep across …]] made again from the table open here (page, PDF, Word, Confluence)",

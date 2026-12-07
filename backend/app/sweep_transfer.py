@@ -34,11 +34,10 @@ def _bidi(text: str) -> str:
     """Hebrew for a PNG in visual order; in a live figure (an SVG with its text as text) the browser orders it."""
     return text if live_figure.capturing() else _visual_bidi(text)
 
-PARTS = ("summary", "decision", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets",
+PARTS = ("decision", "summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets",
          "values")
-# TR14: off unless asked (`include: {decision: true}`, or `[[sweep across decision]]`) - reports saved before stay as
-# they were; the decision page itself is Sweeps' *Decision page…* (app/sweep_decision.py)
-OFF_BY_DEFAULT = ("decision",)
+# TR16 (owner, 2026-12-07: "one report"): the decision first, in every report (the page, PDF, Word, the document)
+OFF_BY_DEFAULT: Tuple[str, ...] = ()
 
 # the sets drawn, in the order the answer chose them (owner, 2026-12-07: "the legend has more than two entries, the
 # chart only red and blue"): the colour follows the set's place among those drawn, so two sets never share a hue, and
@@ -339,7 +338,7 @@ def fig_level(r: Dict, T: Dict[str, str]) -> bytes:
         fig.set_size_inches(8.6, 3.8 + 0.22 * ((n + 1) // 2))
         ax.legend(frameon=False, fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.34), ncol=2)
     else:
-        ax.legend(frameon=False, fontsize=8, loc="best")
+        ax.legend(frameon=False, fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3, borderaxespad=0)   # above: never on the data
     ax.text(1.0, -0.16, _bidi("✗ = " + T["fails"]), transform=ax.transAxes, ha="right", fontsize=7.5, color=FAILC)
     fig.tight_layout()
     return _png(fig)
@@ -375,7 +374,7 @@ def fig_goal(r: Dict, T: Dict[str, str]) -> bytes:
     ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
     ax.set_ylabel(_bidi(T["lossAxis"].format(goal=r["goal"]["column"])), color=INK2, fontsize=9)
     _style(ax)
-    ax.legend(frameon=False, fontsize=8, loc="best")
+    ax.legend(frameon=False, fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3, borderaxespad=0)   # above: never on the data
     ax.text(1.0, -0.16, _bidi("✗ = " + T["fails"]), transform=ax.transAxes, ha="right", fontsize=7.5, color=FAILC)
     fig.tight_layout()
     return _png(fig)
@@ -609,7 +608,8 @@ def fig_violins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     ax.set_ylabel(_bidi(r["goal"]["column"]), color=INK2, fontsize=9)
     _style(ax)
     hs, labs = _legend(ax, r, drawn, [(plt.Line2D([], [], ls="--", color=INK2, lw=1.3), T["worstBest"])])
-    ax.legend(hs, labs, frameon=False, fontsize=8, loc="best", title=_bidi(T["chosenFor"]), title_fontsize=8)
+    ax.legend(hs, labs, frameon=False, fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.01),
+              ncol=2 if max((len(x) for x in labs), default=0) > 28 else 3, borderaxespad=0, title=_bidi(T["chosenFor"]), title_fontsize=8, alignment="left")   # above the data
     fig.tight_layout()
     return _png(fig)
 
@@ -1369,6 +1369,12 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
             w.writerows(body)
         return path
     T = texts_of(lang, opts)
+    if fmt == "html":                            # TR16: one report - the decision page with this report folded in it
+        from app import sweep_decision
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(sweep_decision.report_page(r, lang, title, opts=opts, include=include, notes=notes,
+                                               source=(opts or {}).get("source") or ""))
+        return path
     text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
             + markdown(r, lang, include, figures=True, level=2, title=False, opts=opts))
     if fmt == "md":
@@ -1377,12 +1383,20 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
         return path
     from app.reportdoc import build_doc
     req = {"text": text, "items": [], "lang": lang, "title": title or T["title"].format(c=r["column"])}
-    if fmt == "html":
-        page = build_doc(None, req, "html", path) or ""
-        if (include or {}).get("parallel", True) is not False:
-            page = _interactive(page, r, T, (opts or {}).get("colour") or None)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(page)
-    else:
-        build_doc(None, req, fmt, path)
+    build_doc(None, req, fmt, path)
     return path
+
+
+def html_page(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, title: str = "", notes: str = "",
+              opts: Optional[Dict] = None) -> str:
+    """The Across report as one HTML page (the report document's page: live figures, the page's own parallel plot) -
+    TR16: folded into the decision page as its full detail (app/sweep_decision.py report_page)."""
+    from app.reportdoc import build_doc
+    T = texts_of(lang, opts)
+    text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
+            + markdown(r, lang, include, figures=True, level=2, title=False, opts=opts))
+    page = build_doc(None, {"text": text, "items": [], "lang": lang, "title": title or T["title"].format(c=r["column"])},
+                     "html", "") or ""
+    if (include or {}).get("parallel", True) is not False:
+        page = _interactive(page, r, T, (opts or {}).get("colour") or None)
+    return page

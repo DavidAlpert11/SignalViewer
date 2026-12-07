@@ -16,6 +16,7 @@ nothing names a domain. Offline, no library, light and dark.
 import json
 import math
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from svcore.sweep.decision import Decision, DecisionError, check, decide
@@ -148,6 +149,9 @@ WORDS: Dict[str, Dict[str, str]] = {
         "p7": "All options at a glance", "p7Say": "Each option in each case: met, and at what cost, or which limit breaks.",
         "p8": "What it takes", "p8Say": "The choice, then the limits loosened just enough: one setting for every case in "
                                        "scope. The decision is yours.",
+        "navFull": "Full report", "fullTitle": "The full report: every chart and table, value by value",
+        "fullHint": "The study across each value: the goal and every condition run by run, the parallel plots, the loss "
+                    "table, the margins, the sets chosen and each value alone.",
         "p9": "The decision record", "p9Say": "What was chosen, under which limits and assumptions.",
     },
     "he": {
@@ -270,6 +274,9 @@ WORDS: Dict[str, Dict[str, str]] = {
         "p6": "אם מכווננים למקרה אחר", "p6Say": "לחיצה אחת: המחיר של טעות.",
         "p7": "כל האפשרויות במבט אחד", "p7Say": "כל אפשרות בכל מקרה: עומדת, ובאיזה מחיר, או איזו מגבלה נשברת.",
         "p8": "מה זה דורש", "p8Say": "הבחירה, ואז המגבלות מורחבות בדיוק כמה שצריך: כוונון אחד לכל מקרה בתחום. ההחלטה שלך.",
+        "navFull": "הדוח המלא", "fullTitle": "הדוח המלא: כל גרף וטבלה, ערך אחר ערך",
+        "fullHint": "המחקר לאורך כל ערך: המטרה וכל תנאי ריצה אחר ריצה, הגרפים המקבילים, טבלת ההפסד, המרווחים, הסטים "
+                    "שנבחרו וכל ערך לבד.",
         "p9": "תיעוד ההחלטה", "p9Say": "מה נבחר, תחת אילו מגבלות והנחות.",
     },
 }
@@ -334,8 +341,11 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     }
 
 
-def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None) -> str:
-    """The page: the template with the study's JSON and the two scripts in it (offline: nothing loaded)."""
+def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None,
+         full: str = "") -> str:
+    """The page: the template with the study's JSON and the two scripts in it (offline: nothing loaded). `full`: the
+    Across report's own page (TR16), folded in at the end - its every part, shown when opened (an iframe of its own:
+    its styles and scripts stay its own)."""
     def read(name: str) -> str:
         with open(os.path.join(HERE, name), encoding="utf-8") as f:
             return f.read()
@@ -344,6 +354,8 @@ def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     data = data.replace("</", "<\\/")
     if SLOT not in html:
         raise DecisionError("decision.html has no data slot")
+    # the full report as text in a script block: its own "</script" written so that it cannot end this one
+    html = html.replace("__SV_FULL__", re.sub(r"</(script)", r"<svx:/\1", full, flags=re.I).replace("<!--", "<svx:!--"), 1)
     html = html.replace("/*__SV_DECISION_CORE__*/", read("decision_core.js").replace("</", "<\\/"), 1)
     html = html.replace("/*__SV_DECISION_VIEW__*/", read("decision_view.js").replace("</", "<\\/"), 1)
     rtl = ' dir="rtl"' if lang == "he" else ""
@@ -351,14 +363,28 @@ def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     return html.replace(SLOT, data, 1)
 
 
+def report_page(r: Dict[str, Any], lang: str = "en", title: str = "", opts: Optional[Dict] = None,
+                include: Optional[Dict[str, bool]] = None, notes: str = "", source: str = "") -> str:
+    """TR16 (owner, 2026-12-07: "one report"): the Across report's HTML - the decision page, with the report's every
+    part (the violins, the parallel plots, the loss table...) folded in it as the full detail. A question the decision
+    cannot answer ("or", objectives, a robust tolerance) gets the report alone, saying why."""
+    from app import sweep_transfer
+    try:
+        check(r.get("grid") or {})
+    except DecisionError as e:
+        return sweep_transfer.html_page(r, lang, include, title, f"*{e}*\n\n{notes}", opts)
+    full = sweep_transfer.html_page(r, lang, {**(include or {}), "decision": False}, "", notes, opts)
+    return page(r, lang, title, source, opts, full=full)
+
+
 def write(r: Dict[str, Any], path: str, lang: str = "en", title: str = "", opts: Optional[Dict] = None,
           source: str = "") -> str:
-    """The page into a file (.html added when missing). Returns the path."""
+    """The report page into a file (.html added when missing). Returns the path."""
     path = os.path.abspath(os.path.expanduser(path))
     if not path.lower().endswith((".html", ".htm")):
         path += ".html"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    text = page(r, lang, title, source, opts)
+    text = report_page(r, lang, title, opts, source=source)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     return path
