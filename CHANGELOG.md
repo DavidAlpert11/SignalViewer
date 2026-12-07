@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Skip to content** (R48-F5): the first Tab stop is a *Skip to content* link (seen only while focused) that jumps past
+  the top bar to the area's own content.
+- **Checks says why it is off** (R48-F4): with no file open the Checks item in the rail can be reached with the keyboard
+  and pressing it says "Open a file to check it…" (it was a disabled button no key could reach).
 - **File tags readable** (R48-F2): the letter on a file's coloured tag is dark on a light colour and white on a dark one
   (at least 4.5:1, also for a colour you picked); the green ✓ in the Checks rows reads on its dot in the dark theme.
 - **Checks: no console error on a file with nothing to judge** (R48-G1): opening a simulation / HDF5 example no longer

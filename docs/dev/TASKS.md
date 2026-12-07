@@ -639,6 +639,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-F4 + F5: Checks rail item focusable with a reason, the skip link. Checks: tsc, e2e test_navigation (2).
 - 2026-12-07 · R48-F2: file-tag letter chosen by contrast (`tagInk.ts`), ✓ of `.hicon.ok` on `--bg`. Checks: vitest tagInk (3),
   e2e test_file_colours (6, incl. computed contrast in both themes), test_trust_badges.
 - 2026-12-07 · R48-G1: the health route answers an empty report (was 404 "Nothing to check" = a console error on the

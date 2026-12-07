@@ -76,8 +76,9 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
         return (
           <button key={r.id} className={`${panel === r.id ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={off ? t("chkNone") : t(r.key)}
             data-tour={r.id === "compare" ? "compare" : undefined}
-            aria-label={t(r.key)} aria-pressed={panel === r.id} disabled={off}
-            onClick={() => useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
+            aria-label={t(r.key)} aria-pressed={panel === r.id}
+            aria-disabled={off || undefined}   // R48-F4: not `disabled`: it stays in the Tab order and says why when pressed
+            onClick={() => off ? useApp.getState().toast({ kind: "info", text: t("chkNone") }) : useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
             {r.id === "log" && !!logErrors && <span className="rail-badge" aria-label={t("logErrorsN", { n: logErrors })} />}
           </button>
         );

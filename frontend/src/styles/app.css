@@ -34,3 +34,10 @@
 .inspector .name-row .stats-pin { float: inline-end; opacity: 0; }
 .inspector .name-row:hover .stats-pin, .inspector .stats-pin:focus-visible { opacity: 1; }
 .tl-event, .tl-finding { background: var(--warn); }
+
+/* R48-F5: the skip link - the first Tab stop, seen only while it has the focus */
+.skip-link { position: fixed; inset-block-start: 6px; inset-inline-start: 6px; z-index: 1000; padding: var(--sp-1_5) var(--sp-3); border-radius: var(--r-m);
+  background: var(--panel); color: var(--ink-strong); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); font-size: var(--fs-m); text-decoration: none;
+  transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+main.stage:focus, .stage-panel:focus, .sw-center:focus, .rd:focus, .cp-main:focus { outline: none; }

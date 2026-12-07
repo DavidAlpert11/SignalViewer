@@ -44,6 +44,20 @@ const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"
 /* resizable side panels: components/PanelResizer.tsx */
 const MIN_STAGE = 380;
 
+/** R48-F5: the first Tab stop - past the top bar to the area's own content (the first visible main part) */
+function SkipLink() {
+  const t = useT();
+  const go = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const target = Array.from(document.querySelectorAll<HTMLElement>("main.stage, .stage-panel, .sw-center, .rd, .cp-main"))
+      .find((el) => el.getClientRects().length > 0);
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus();
+  };
+  return <a className="skip-link" href="#main" onClick={go}>{t("skipToContent")}</a>;
+}
+
 export default function App() {
   countRender("App");
   useEffect(() => { preloadAll(); }, []);          // panels / dialogs: ready before their first open
@@ -90,6 +104,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <SkipLink />
       <TopBar />
       {/* the area on screen: its bar, then its body (areas.ts). A Record over AreaId, so a new area
           does not compile until it has a view here */}

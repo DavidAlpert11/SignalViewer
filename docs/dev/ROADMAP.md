@@ -1657,6 +1657,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   >= 4.58:1) sets `--tag-ink` beside `--tag` at the five places a tag is drawn; `.hicon.ok` uses `--bg` for its ✓ (dark 2.2 -> ~8:1).
   Tests: `tagInk.test.ts` (palette + a sweep of the colour cube), e2e `test_file_colours` (computed contrast, both themes).
 
+- [x] R48-F4 the Checks rail item with no file: `aria-disabled` (not `disabled`), focusable; a press says `chkNone` in a notice.
+  e2e `test_navigation` (the old `is_disabled` line now checks `aria-disabled`; Playwright counts it as disabled, so `force=True`).
+- [x] R48-F5 `<SkipLink>` in App.tsx, the first Tab stop (position: fixed - no grid cell - parked above the window until focused);
+  Enter focuses the first visible `main.stage / .stage-panel / .sw-center / .rd / .cp-main`. en + he `skipToContent`. e2e `test_navigation`.
+
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
 - [x] R48-C3 one visual language in the Sweeps report: the app's colours for the same meanings (holds = the app's
