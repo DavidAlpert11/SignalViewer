@@ -22,12 +22,12 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app.report import ReportNeedsExtra, _bidi, _pyplot, missing
+from app.sweep_transfer import GRID, INK, INK2          # R48-Z5: ink and grid are defined once, in the Across report
 from svcore import sweep
 
 # R48-C3: the app's colours for the same meanings (frontend/src/sweeps/colors.ts HOLDS / FAILS) and the Across
 # report's ink and grid (app/sweep_transfer.py), so a set that holds is green on screen and on paper
 HOLDS, FAILS, FAINT = "#2f9e68", "#7f8b9a", "#d5dbe3"
-INK, INK2, GRID = "#191919", "#666666", "#e3e6ea"
 
 
 def _style(ax) -> None:

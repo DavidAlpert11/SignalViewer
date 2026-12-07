@@ -123,3 +123,11 @@ def test_the_part_goes_into_every_format(tmp_path):
     build_doc_pdf(Store(), dict(req, items=[dict(x) for x in items]), str(tmp_path / "r.pdf"))
     build_doc_docx(Store(), dict(req, items=[dict(x) for x in items]), str(tmp_path / "r.docx"))
     assert (tmp_path / "r.pdf").stat().st_size > 20000 and (tmp_path / "r.docx").stat().st_size > 20000
+    # R48-Z2: the page draws the figures live (SVG) but PDF and Word keep every one as a picture - none is lost
+    out, _ = _expand({"table": _table_payload()})
+    n = out.count("](data:image/png;base64,")
+    assert n >= 1 and page.count('class="svl"') >= 1
+    import zipfile
+    media = [x for x in zipfile.ZipFile(tmp_path / "r.docx").namelist() if x.startswith("word/media/")]
+    assert len(media) >= n
+    assert (tmp_path / "r.pdf").read_bytes().count(b"/Subtype /Image") >= n
