@@ -108,6 +108,28 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   empty logo = today's header). Tests: backend (the header in HTML / PDF / Word), e2e (Settings -> logo -> the
   preview shows it). Docs (reports, GUIDE en + he), CHANGELOG.
 
+- **TR21 - Split by a parameter: the options side by side, in the app and the report** (owner, 2026-12-07, Hebrew:
+  "Split by results - how is it seen in the report? Usually it is a parameter we hesitate to choose: we want the set
+  of the other parameters that is best for one option and the set for another. Like a working assumption, but
+  without 'what if we are wrong' - just another choice of a parameter"). Found: *Split results by this* exists only
+  for a scenario (`hold`) column (`sweeps/split.ts splitColumn`); the report gets one text section (`swRepSplit`:
+  "v: h of n sets hold · best b · set"), no chart. Proposal: one mechanism, not a third one - *Across a column* on a
+  **parameter** becomes *Compare the options*: per value, the best set of the OTHER parameters (top N), its goal and
+  each condition's margin side by side (one violin / bar per option, the limiting condition named), the price of
+  each option against the best one; no "chosen for one, run at the others" (it has no meaning for a choice). The
+  Split-by bar keeps working for a scenario and its report section becomes the same part (`[[sweep across …]]`
+  parts: `options`). Waits for the owner's yes on the shape.
+- **TR22 - the decision: choose wisely between the top sets, with a picture** (owner, 2026-12-07: "taking the best
+  for the first case of each assumption can cost a lot if reality differs; the 2nd or 3rd best in one assumption may
+  fall less in the other and be better overall - the report lets you pick out of N, maybe a visual chart to decide").
+  Proposal: on the decision page (and as a report part) a **trade-off chart** - every candidate set (the top N of
+  each case, and the robust ones) a point: x = how much it gives up in the planned (most likely) case against that
+  case's best, y = the worst loss in the other cases (or a limit broken: drawn apart, red ring), size / colour = the
+  likelihood-weighted loss (the order of TR11); the Pareto front drawn; hover = the set and its numbers; click =
+  *Tune for* that set (the page's what-if shows its cost case by case). The words under it say the knee: "the 3rd
+  best for payload 2 gives up 1.2 % there and loses at most 4 % elsewhere instead of 18 %". The numbers from the
+  grid the page already carries (no new server work). Waits for the owner's yes.
+
 ## TR14 - the decision page (owner, 2026-12-07) - review and decisions
 
 The owner: the Across / working-assumptions export says what happens at each assumption but does not help a manager
