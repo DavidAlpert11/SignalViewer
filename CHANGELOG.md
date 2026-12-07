@@ -11,6 +11,8 @@
 - **Offline map: a missing tile is quiet** (R48-E5): with no internet a map tile that is not on the disk is answered
   "none" (HTTP 204) instead of a 404 - the console stays clean and the map draws its offline state; an unknown source
   or a tile off the grid is still an error.
+- **Welcome screen on a short window** (R48-F6): on a laptop screen (1280 x 720) the start page shows all six example
+  cards in two rows of three, with the "More examples" line, without scrolling.
 - **Skip to content** (R48-F5): the first Tab stop is a *Skip to content* link (seen only while focused) that jumps past
   the top bar to the area's own content.
 - **Checks says why it is off** (R48-F4): with no file open the Checks item in the rail can be reached with the keyboard

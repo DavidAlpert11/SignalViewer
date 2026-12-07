@@ -33,8 +33,10 @@ def test_columns_follow_the_window(pg):
     pg.set_viewport_size({"width": 1920, "height": 1080})
     pg.wait_for_selector(".ex-card.pic")
     assert _cols(pg) == 3
-    pg.set_viewport_size({"width": 1280, "height": 720})
+    pg.set_viewport_size({"width": 1280, "height": 900})
     pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 2")
+    pg.set_viewport_size({"width": 1280, "height": 720})      # R48-F6: a short window takes three across
+    pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 3")
     pg.set_viewport_size({"width": 700, "height": 720})
     pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 1")
 
@@ -208,3 +210,20 @@ def test_the_simulation_examples_open_where_they_promise(pg):
     pg.locator("footer.status", has_text="24 recordings").wait_for(timeout=90000)         # a row per run
     # CC13: the folder's checks.json judged on every run - a column per requirement and "requirements met"
     pg.wait_for_function("(() => { const s = window.__svSweeps.doc(); return JSON.stringify(s).includes('requirements met'); })()", timeout=60000)
+
+
+@pytest.mark.parametrize("lang,theme", [("en", "dark"), ("he", "light")])
+def test_a_short_window_shows_both_rows_and_the_hint(pg, lang, theme):
+    """R48-F6: at 1280 x 720 the six cards (two rows of three) and the "More examples" line are on screen at once."""
+    pg.set_viewport_size({"width": 1280, "height": 720})
+    pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', lang: '{lang}' }})")
+    pg.wait_for_selector(".ex-card.pic img")
+    assert _cols(pg) == 3
+    pg.wait_for_function("document.querySelector('.examples-more').getBoundingClientRect().bottom > 0")
+    r = pg.evaluate("""() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const cards = [...document.querySelectorAll('.ex-card')];
+      const fold = document.querySelector('.status')?.getBoundingClientRect().top ?? innerHeight;
+      return { cards: cards.length, block: q('.examples-more').bottom - q('.examples-title').top, hint: q('.examples-more').bottom, fold,
+               recents: document.querySelectorAll('.recent, .last-work').length }; }""")
+    assert r["cards"] == 6 and r["block"] <= 450, r              # the examples' own block: two rows and the line
+    if not r["recents"]:                                         # a first start (no recent files above them): all of it fits
+        assert r["hint"] <= r["fold"], r

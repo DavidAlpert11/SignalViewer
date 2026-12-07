@@ -647,6 +647,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   e2e test_messages whole file (21 passed); quick_check up to mypy (other session's reportparts_sweep.py).
 - 2026-12-07 · R48-E5: a missing offline tile is a 204 (quiet), not a 404. Checks: backend tile / map tests (47), e2e
   test_offline_map + test_map_memory (12 passed); headless run with OSM and no internet: 101 tile requests, 0 console errors.
+- 2026-12-07 · R48-F6: welcome on a short window - six cards in two rows of three + the hint at 1280x720. Checks: e2e
+  test_welcome_cards (15), start_empty, first_minute, fresh_user.
 - 2026-12-07 · R48-F4 + F5: Checks rail item focusable with a reason, the skip link. Checks: tsc, e2e test_navigation (2).
 - 2026-12-07 · R48-F2: file-tag letter chosen by contrast (`tagInk.ts`), ✓ of `.hicon.ok` on `--bg`. Checks: vitest tagInk (3),
   e2e test_file_colours (6, incl. computed contrast in both themes), test_trust_badges.

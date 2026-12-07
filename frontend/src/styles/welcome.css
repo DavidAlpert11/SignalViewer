@@ -50,6 +50,20 @@
 .ex-title::first-letter { text-transform: uppercase; }
 .ex-desc { font-size: var(--fs-s); color: var(--muted); line-height: 1.35; }
 
+/* R48-F6: a short window (a 1280 x 720 laptop): three cards across, a flatter picture, no trace over the title - the two rows of
+   six cards and the "More examples" line fit without scrolling */
+@media (max-height: 800px) and (min-width: 1000px) {
+  .welcome { padding-block: var(--sp-3); }
+  .welcome-card.with-examples { width: min(1040px, 100%); }
+  .welcome-card .examples-line { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ex-pic { aspect-ratio: 16 / 5; }
+  .ex-card.pic .ex-text { padding: var(--sp-2) var(--sp-2_5) var(--sp-2_5); }
+  .welcome-card svg.trace { display: none; }
+  .welcome-card h1 { margin-bottom: var(--sp-1); }
+  .welcome-card p { margin-bottom: var(--sp-2); }
+  .welcome-card .examples-title { margin-top: var(--sp-4); }
+}
+
 /* review: the examples grouped by area */
 .welcome-card .examples-group { margin-top: var(--sp-4); text-align: start; }
 .welcome-card .examples-group-title { margin: 0 0 var(--sp-2); display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }

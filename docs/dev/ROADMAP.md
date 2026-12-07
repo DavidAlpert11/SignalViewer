@@ -1662,6 +1662,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-F5 `<SkipLink>` in App.tsx, the first Tab stop (position: fixed - no grid cell - parked above the window until focused);
   Enter focuses the first visible `main.stage / .stage-panel / .sw-center / .rd / .cp-main`. en + he `skipToContent`. e2e `test_navigation`.
 
+- [x] R48-F6 welcome at <= 800 px high and >= 1000 wide: 3 cards across, `.ex-pic` 16:5, no trace over the title, tighter
+  margins (welcome.css, one media block after the card rules) - 1280x720 shows six cards + the hint (was 2). The light thumbnails'
+  pale strokes are not touched (they are the pictures themselves: `make_readme_media.py --only examples` - owner's call).
+  e2e `test_welcome_cards` (a short window; the columns test now 2 at 1280x900, 3 at 1280x720).
+
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
 - [x] R48-C3 one visual language in the Sweeps report: the app's colours for the same meanings (holds = the app's
