@@ -103,7 +103,7 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
             return out + [S_["sv_nogoal"]]
         b = int(np.nanargmin(rank))
         shown = among if among and b in among else [int(i) for i in np.where(np.isfinite(rank))[0]]
-        g = next((m for m in a["columns"] if m["name"] == "#goal"), {})
+        g: Dict[str, Any] = next((m for m in a["columns"] if m["name"] == "#goal"), {})
         out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=cell(a, "#goal", b, shown), dir=S_["sv_dir"][g.get("direction", "max")]))
         margins = ["%s: %s" % (_limit(cd["label"]), cell(a, "#c%d.margin" % k, b, shown)) for k, cd in enumerate(conds)
                    if np.isfinite(float(d["#c%d.margin" % k][b])) and not cd["label"].count("∈")]

@@ -829,7 +829,7 @@ def img_32_replay(b, app):
     _example(pg, "car", ".grid canvas", 1500)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 18, t2: 31, active: 2 } })")
     shot(pg, "33_send_replay_delta")
-    pg.click("nav.rail button[aria-label='Report']")
+    pg.click(".areas button[data-area=report]")
     pg.wait_for_selector(".rd .replay-make", timeout=30000); pg.wait_for_timeout(1500)
     pg.locator(".replay-make").click()
     pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''")
@@ -898,7 +898,7 @@ def img_42_report_process(b, app):
     in the text, the roll plot."""
     ctx, pg = page(b, app)
     _what_changed(pg)
-    pg.click("nav.rail button[aria-label='Report']")
+    pg.click(".areas button[data-area=report]")
     pg.wait_for_selector(".rd .rd-text", timeout=30000)
     pg.locator(".rd-text").fill("# Heavy payload: the roll in gusts\n\nThe roll peaked at **{{ max({heavy_payload.csv:Roll}) :.1f }}°** at "
                                 "{{ tmax({heavy_payload.csv:Roll}) :.1f }} s; motor 3 reached {{ max({heavy_payload.csv:Motor3}) :.0f }}.\n\n[[process]]\n\n[[tab1]]\n")
@@ -1062,7 +1062,7 @@ def _report_parts(pg, app, he=False):
     if he:
         pg.evaluate("() => window.__sv.setState({ lang: 'he' })")
     open_api(pg, app, "report_demo/mission_ref.csv", "report_demo/mission_gust.csv")
-    pg.click("nav.rail button[aria-label='%s']" % ("דוח" if he else "Report"))
+    pg.click(".areas button[data-area=report]")
     pg.wait_for_selector(".rd-parts .rd-cat-tracking", timeout=30000)
     pg.locator(".rd-ready .rd-lib-item").first.click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[differences]]')", timeout=20000)

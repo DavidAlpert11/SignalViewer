@@ -362,16 +362,16 @@ def fig_level(r: Dict, T: Dict[str, str]) -> bytes:
             name = T["levelSame"].format(name=name, n=len(same) - 1)
         col = _colour(r, c["anchor"])
         dx = (g_i - (k_sets - 1) / 2) * min(0.08, 0.5 / max(k_sets, 1)) if k_sets > 1 else 0.0
-        pts = [(x + dx, a) for x, a in zip(xs, c["at"]) if a.get("ran") and a.get("goal") is not None]
+        pts = [(float(x) + dx, a) for x, a in zip(xs, c["at"]) if a.get("ran") and a.get("goal") is not None]
         if not pts:
             continue
-        ax.plot([x for x, _ in pts], [a["goal"] for _, a in pts], color=col, lw=(2.4 if c["anchor"] == "*" else 1.8) if trend else 0,
+        ax.plot([px for px, _ in pts], [a["goal"] for _, a in pts], color=col, lw=(2.4 if c["anchor"] == "*" else 1.8) if trend else 0,
                 marker=None if trend else "o", ms=0 if trend else 7, label=_bidi(name), zorder=3)
-        for x, a in pts:
+        for px, a in pts:
             if a["holds"]:
-                mk, = ax.plot(x, a["goal"], "o", ms=7, color=col, mec="white", mew=1.6, zorder=4)
+                mk, = ax.plot(px, a["goal"], "o", ms=7, color=col, mec="white", mew=1.6, zorder=4)
             else:
-                mk, = ax.plot(x, a["goal"], "X", ms=9, color=FAILC, mec="white", mew=1.4, zorder=5)
+                mk, = ax.plot(px, a["goal"], "X", ms=9, color=FAILC, mec="white", mew=1.4, zorder=5)
                 live_figure.words(mk, tips=[f"{_fmt(a['value'])}: {_fmt(a['goal'])} ✗ {T['fails']}"])
             live_figure.words(mk, set_=name)
     ax.set_xticks(xs)
