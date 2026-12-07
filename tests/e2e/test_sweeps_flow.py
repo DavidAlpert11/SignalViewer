@@ -82,7 +82,7 @@ def _sweep_report(pg, name, fmt="HTML"):
         pg.locator(".replay-make").click()
     else:
         pg.locator(".rd-export").click()
-        pg.locator(".menu.ctx button", has_text=fmt).click()
+        pg.locator(".menu.ctx button", has_text=fmt).first.click()
     save_as(pg, name)
     pg.wait_for_selector(f".toast:has-text('{name}')", timeout=90000)
     path = os.path.join(pg.env["out"], name)
@@ -307,10 +307,16 @@ def test_report_of_the_process(pg):
     pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
     # the map and the point plots are those on screen (Charts' first pane: points; next runs' map)
     html = _sweep_report(pg, "process.html")
-    assert "Goal 2" in html and "<img" in html and "How the answer was reached" in html
+    # R48-C3: the page draws the charts live (SVG, as the Across charts); PDF and Word still carry them as pictures
+    assert "Goal 2" in html and 'class="svl"' in html and "How the answer was reached" in html
     assert "Which parameter matters" not in html
     _to_sweeps(pg)
-    assert os.path.getsize(_sweep_report(pg, "process.docx", "Word")) > 0
+    import zipfile
+    docx = _sweep_report(pg, "process.docx", "Word")
+    assert len([n for n in zipfile.ZipFile(docx).namelist() if n.startswith("word/media/")]) >= 2      # the Lines, the points...
+    _to_sweeps(pg)
+    pdf = open(_sweep_report(pg, "process.pdf", "PDF"), "rb").read()
+    assert pdf.count(b"/Subtype /Image") >= 2
 
 
 def test_save_reopen_and_close(pg):

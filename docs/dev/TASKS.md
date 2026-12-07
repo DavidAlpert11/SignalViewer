@@ -643,6 +643,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-C3 fix forward: test_sweeps_flow test_report_of_the_process asserted `<img` in the Sweeps page - now
+  the live charts there, and that Word (word/media) and PDF (images) still carry the figures. e2e test_sweeps_flow 40
+  passed; mypy clean (59232aa had fixed the two errors B reported).
 - 2026-12-07 · R48-C closed (C1-C8 + C4b). quick_check: tsc ok, lint stopped on a new warning in
   components/sweeps/GoalsStep.tsx (session A's file, not this round's C work); then by hand: backend pytest 1730 passed,
   mypy clean, Vitest 377. e2e: test_report_parts 5, test_report_doc 4 (+ LaTeX: no TeX), test_live_report 6,
