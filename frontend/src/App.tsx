@@ -99,7 +99,10 @@ export default function App() {
   const [wKey, wDef] = panel ? panelDef(panel).width : ["side", 280] as [string, number];
   const [sideW, setSideW] = widths[wKey] ?? widths.side;
   const side = place === "side";
-  const cols = [RAIL_W, side ? sideW : 0, "1fr", inspectorOpen ? inspW : 0].map((c) => (typeof c === "number" ? `${c}px` : c)).join(" ");
+  // R48-C8: the Report is an area of its own in the top row - Recordings' tool rail (Data, Create, Compare...) does not
+  // act on it, so it is not beside it (the top row's Recordings goes back to them)
+  const reportShown = panel === "report" && place === "stage";
+  const cols = [reportShown ? 0 : RAIL_W, side ? sideW : 0, "1fr", inspectorOpen ? inspW : 0].map((c) => (typeof c === "number" ? `${c}px` : c)).join(" ");
   const View = panel ? PANEL_VIEW[panel] : null;
 
   return (
@@ -116,7 +119,7 @@ export default function App() {
           grow={+1} def={wDef} max={() => window.innerWidth - RAIL_W - (inspectorOpen ? inspW : 0) - MIN_STAGE} />}
         {inspectorOpen && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: inspW - 3 }} width={inspW} setWidth={setInspW}
           grow={-1} def={320} max={() => window.innerWidth - RAIL_W - (side ? sideW : 0) - MIN_STAGE} />}
-        <Rail hasFiles={hasFiles} logErrors={logErrors} />
+        {!reportShown && <Rail hasFiles={hasFiles} logErrors={logErrors} />}
         {/* the panel, in ONE place in the tree whether beside the plots or on the whole stage (its grid column moves):
             moving it does not remount it, so what it had open stays open */}
         {View ? (

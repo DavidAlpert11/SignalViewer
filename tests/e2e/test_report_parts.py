@@ -157,3 +157,27 @@ def test_the_editors_tools_one_row_and_one_undo(pg):
     assert any("Table" in w for w in words) and any("Page break" in w for w in words) and any("Comment" in w for w in words)
     pg.locator(".menu.ctx button", has_text="Page break").click()
     pg.wait_for_function("(document.querySelector('.rd-editor textarea')?.value || '').includes('\\\\newpage')")
+
+
+def test_from_sweeps_the_sweeps_report_is_offered_first(pg):
+    """R48-C8: the Report opened from Sweeps with a table open, on the report nobody wrote, offers the Sweeps report
+    in one click (one Undo back); Recordings' tool rail is not beside the Report; a report already written is kept."""
+    from test_features import open_example
+    from test_sweeps_flow import _idle
+    open_example(pg, "sweepTable")
+    pg.wait_for_selector(".sw-study-wrap", timeout=30000)
+    _idle(pg)
+    pg.locator(".areas button[data-area=report]").click()
+    pg.wait_for_selector(".rd .rd-text")
+    assert not pg.locator("nav.rail").is_visible()                       # the rail's tools do not act on a report
+    pg.locator(".rd-start-sweeps").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep]]')")
+    preview_has(pg, "parameter sets hold")                               # R48-C1: the answer in words
+    pg.locator(".rd-text").press("Tab")
+    pg.evaluate("() => window.__sv.state().undo()")                       # one Undo: the empty report again
+    pg.wait_for_function("!(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep]]')")
+    pg.locator(".rd-text").fill("# Mine\n\nMy own words.")
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('My own words')", timeout=10000)
+    assert pg.locator(".rd-start-sweeps").count() == 0                    # a report written is never replaced
+    pg.locator(".areas .area-btn", has_text="Recordings").click()
+    pg.wait_for_selector("nav.rail", state="visible")                    # back in Recordings: its rail

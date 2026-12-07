@@ -45,6 +45,8 @@ export const he: typeof en = {
   reportOpenHere: "פתחו את {url} בדפדפן (במחשב עם אינטרנט, אם לזה אין); פרטי השגיאה הועתקו - הדביקו אותם בטופס.",
   // RE1
   rdSummaryHint: "כתבו כאן את המסקנה.",
+  rdStartSweeps: "ממעטפות ריצה ({name}): להתחיל מדוח Sweeps - התשובה במילים, השאלה, איך הגיעו אליה, סטי הפרמטרים הטובים.",
+  rdStartSweepsGo: "להתחיל מדוח Sweeps", rdStartNo: "לכתוב בעצמי",
   rdNoPlot: "אין גרף \"{plot}\" בלשונית \"{tab}\" - כתבו את כותרתו או plot1, plot2…",
   rdNoTab: "אין לשונית או גרף \"{name}\" - כתבו שם לשונית (או tab1, tab2…), נקודה, ואז כותרת גרף (או plot1…).",
   rdBadOption: "אפשרות לא מוכרת \"{opt}\" - כתבו חלון זמן (10..60), all, no table או table only.",

@@ -82,6 +82,9 @@ says so in its place - so keep it (*Save as my report template…*), then on the
 Recordings and the table in Sweeps, and pick it under Ready reports (★). A report with `[[sweep]]` opened before
 Sweeps was visited opens the last studies by itself. **Help → Examples → Report templates** opens each one on its data
 (a test mission with its requirements file; a table of tuning runs; both) and its line keeps it as your template.
+Opened from Sweeps (the top row's *Report*) on a report nobody wrote yet, the Report offers the Sweeps report first -
+*Start with the Sweeps report*, one click, one Undo back; a report you wrote is never replaced. The Report is an
+area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside it - *Recordings* in the top row goes back.
 
 **Ready-made parts**, by category - each one click (or drag) into the text:
 

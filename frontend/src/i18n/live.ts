@@ -44,6 +44,8 @@ export const en = {
   reportOpenHere: "Open {url} in a browser (on a computer with internet if this one has none); the error details are copied - paste them into the form.",
   // RE1: the report written as a document
   rdSummaryHint: "Write the conclusion here.",
+  rdStartSweeps: "From Sweeps ({name}): start with the Sweeps report - the answer in words, the question, how it was reached, the best parameter sets.",
+  rdStartSweepsGo: "Start with the Sweeps report", rdStartNo: "Write my own",
   rdNoPlot: "There is no plot \"{plot}\" in the tab \"{tab}\" - write its title or plot1, plot2…",
   rdNoTab: "There is no tab or plot \"{name}\" - write a tab's name (or tab1, tab2…), then a dot and a plot's title (or plot1…).",
   rdBadOption: "Unknown option \"{opt}\" - write a time window (10..60), all, no table or table only.",

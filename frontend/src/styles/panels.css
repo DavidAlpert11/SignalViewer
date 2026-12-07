@@ -234,3 +234,6 @@ table.data.cmp2 tbody + tbody tr.name-row td { border-top: 1px solid var(--line)
 .page-index .log-tabs.vertical button { justify-content: flex-start; text-align: start; }
 .page-index.log-panel-index .afield, .page-index.log-panel-index .log-fw, .page-index.log-panel-index .log-actions { margin-inline: 0; }
 .page-main.log-panel-main { padding-inline: 14px; }
+/* R48-C8: the Report opened from Sweeps on an empty report - the Sweeps report offered first, one row */
+.rd-start.card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 14px 0; }
+.rd-start > span { flex: 1 1 320px; }

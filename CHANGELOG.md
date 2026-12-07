@@ -19,6 +19,9 @@
   and pressing it says "Open a file to check it…" (it was a disabled button no key could reach).
 - **File tags readable** (R48-F2): the letter on a file's coloured tag is dark on a light colour and white on a dark one
   (at least 4.5:1, also for a colour you picked); the green ✓ in the Checks rows reads on its dot in the dark theme.
+- **The Report from Sweeps starts with the Sweeps report** - opened from Sweeps on a report nobody wrote yet, the Report
+  offers *Start with the Sweeps report* in one click (one Undo back) instead of the empty generic report; a report you
+  wrote is never replaced. Recordings' tool rail no longer stands beside the Report, whose tools it does not act on.
 - **Checks: no console error on a file with nothing to judge** (R48-G1): opening a simulation / HDF5 example no longer
   logs a failed request; the health check answers an empty result for such a file (a file that is no longer open is
   still an error).

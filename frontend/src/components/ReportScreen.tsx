@@ -19,7 +19,7 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { readyInsert } from "../reportReady";
+import { readyInsert, readyText } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
@@ -187,6 +187,17 @@ export default function ReportScreen() {
     const r = readyInsert(doc, untouched);
     if (r.replace) { typing.current = false; setText(r.text); commitText(r.text); }
     else block(r.text.trim());
+  };
+  // R48-C8: opened from Sweeps with a table or study open, on the report nobody wrote yet - the Sweeps report is the
+  // first thing offered, one click (ready(): one Undo); a report already written is never replaced
+  const reportFrom = useApp((s) => s.reportFrom);
+  const [startGone, setStartGone] = useState(false);
+  const sweepNames = reportFrom === "sweeps" ? sweepForReport()?.names() ?? [] : [];
+  const untouchedNow = !latex && (!ws.report?.doc || !text.trim() || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
+  const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
+  const startSweeps = async () => {
+    const scan = await api.reportParts(undefined, ws.messageStreams);
+    ready(readyText("sweeps", scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0));
   };
   // RE2: a picture kept in the session (downscaled), written ![name](asset:<id>) where the cursor is
   const addPictures = async (files: File[]) => {
@@ -418,6 +429,13 @@ export default function ReportScreen() {
           ])}><Icon.Settings /></button>
       </div>
       <DemoGuide />
+      {offerSweeps && (
+        <div className="rd-start card info" role="region" aria-label={t("rdStartSweepsGo")}>
+          <span>{t("rdStartSweeps", { name: sweepNames.join(", ") })}</span>
+          <button className="btn primary rd-start-sweeps" onClick={() => { void startSweeps(); }}>{t("rdStartSweepsGo")}</button>
+          <button className="btn ghost rd-start-no" onClick={() => setStartGone(true)}>{t("rdStartNo")}</button>
+        </div>
+      )}
       <div className={`rd-body rd-${view}`}>
         {view !== "show" && (
           <aside className="rd-lib" aria-label={t("rdLibrary")}>

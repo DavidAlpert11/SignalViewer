@@ -1669,6 +1669,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C8 the Report opened from Sweeps with a table / study open, on the untouched default report, offers the
+  Sweeps report first (`ReportScreen` `.rd-start`: *Start with the Sweeps report* - `ready()`, one Undo; *Write my
+  own* hides it; a written report is never replaced). Where the Recordings rail belongs (CLAUDE.md "where a control
+  belongs"): the Report is an area of the top row and the rail's tools (Data, Create, Compare, Investigate, Messages,
+  Checks) act on Recordings, not on a report - the rail is not beside the Report (`App.tsx` `reportShown`), the top
+  row's *Recordings* brings it back. en + he; docs reports (en + he). e2e test_report_parts
+  test_from_sweeps_the_sweeps_report_is_offered_first.
 - [x] R48-C3 one visual language in the Sweeps report: the app's colours for the same meanings (holds = the app's
   green #2f9e68, the others its grey; they were orange); the Lines, Map, Points and iterations drawn in the Across
   charts' style (no box, light grid, grey ticks, the column's width) and live in the page through `live_figure`
