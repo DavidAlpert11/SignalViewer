@@ -318,13 +318,12 @@
     const plan = A.plan, cn = plan == null ? "" : caseName(plan);
     const keyOf = i => ((A.options.find(o => o.set === i) || {}).key || "");
     // one card per setting: an offer that is the same setting as an earlier one joins its card (Compromise = Safest)
-    return A.proposals.filter(p => !p.same).map(p => {
+    // R48-B4: an offer that does not exist is one line under the cards - the real offers take the room
+    const none = A.proposals.filter(p => !p.same && p.set == null)
+      .map(p => `<p class="pnone mut sm" data-kind="${p.kind}"><b>${esc(t("prop_" + p.kind))}:</b> ${esc(p.kind === "safe" ? t("propNoSafe") : t("noSettingAny"))}</p>`).join("");
+    return A.proposals.filter(p => !p.same && p.set != null).map(p => {
       const kinds = [p.kind, ...A.proposals.filter(q => q.same === p.kind).map(q => q.kind)];
       const title = kinds.map(k => esc(t("prop_" + k))).join(" = ");
-      if (p.set == null) {
-        const sub = p.kind === "safe" ? t("propNoSafe") : t("noSettingAny");
-        return `<div class="prop none" data-kind="${p.kind}"><div class="kicker">${title}</div><div class="mut">${esc(sub)}</div></div>`;
-      }
       const rec = A.rec && A.rec.set === p.set, c = plan == null ? null : A.cell(p.set, plan);
       const inPlan = c && c.ok ? `<b>${fmt(c.g)}</b> ${esc(S.goal.column)} ${esc(t("propIfPlan", { c: cn }))} · ${esc(p.x != null && p.x <= 1e-12 ? t("propBest") : t("propGivesUp", { p: pa(p.x) }))}`
         : `<span class="bad">${esc(t("propBreaksPlan", { c: cn }))}</span>`;
@@ -339,7 +338,7 @@
         + `<div class="pset">${esc(setShort(p.set))}</div>`
         + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
         + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
-    }).join("");
+    }).join("") + none;
   }
 
   // R48-B1: the study as asked (one case) - the best set by name, its goal, its margin to each limit; the runners-up and

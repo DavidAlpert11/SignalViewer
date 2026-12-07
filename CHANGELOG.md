@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Decide: no empty card** (R48-B4): an offer that does not exist (*Safest: no setting holds in every case*) is one
+  line under the offers; the real offers take the room.
 - **Decide: one colour meaning** (R48-B3): green - holds every limit in scope; red - breaks one; amber - the recommended
   offer that breaks one (a risk taken knowingly). The recommended offer carries a *★ recommended* badge instead of
   being told by green.

@@ -1828,6 +1828,8 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
   reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
   Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
+- [x] R48-B4 (design review) - `propsHTML`: an offer with no setting is a `.pnone` line under the cards (flex row:
+  the cards share the width). e2e test_sweeps_assumptions.
 - [x] R48-B3 (design review) - the offers' tone by what they do (`t-ok` / `t-bad` / `t-warn` = recommended with a
   risk), the recommendation an accent badge `.recb` and a 2 px border; `#mVerdict .rec` amber when it breaks. e2e
   test_sweeps_across, test_sweeps_assumptions.

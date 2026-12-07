@@ -638,6 +638,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-B4: Decide - a missing offer is one line, the real ones take the row. Checks: e2e
+  test_sweeps_assumptions (4 passed), test_sweep_decision; screenshots en / he, 420 px.
 - 2026-12-07 · R48-B3: Decide - one colour meaning (green holds, red breaks, amber recommended with a risk; ★ badge).
   Checks: e2e test_sweeps_across + test_sweeps_assumptions (11 passed); screenshots light / dark.
 - 2026-12-07 · R48-C4: one width for text (75ch) and figures / tables (960 px) on every report page; the best-sets
