@@ -62,7 +62,11 @@
 :lang(he) .globe3d-readout > b, [dir="rtl"] .globe3d-readout > b { text-transform: none; letter-spacing: 0; }
 .globe3d-readout .mi-k { color: color-mix(in srgb, var(--overlay-ink) 62%, transparent); font-size: var(--fs-xs); }
 .globe3d-readout .num { color: var(--overlay-ink); font-size: var(--fs-s); }
-.globe3d-light { border-radius: var(--r-l); }
+/* R48-E4: the object's colour is a dot, the name is the overlay's ink (a colour of any lightness cannot be text on the glass);
+   the quality note takes the theme's amber pair (white on the dark amber of the light theme, dark on the bright one) */
+.globe3d-readout > b { color: var(--overlay-ink); display: inline-flex; align-items: center; gap: var(--sp-1_5); }
+.hud-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.globe3d-light { border-radius: var(--r-l); background: var(--amber); color: var(--amber-ink); font-size: var(--fs-sm); }
 
 /* M1: the map's background - a glass button top-end, its picker under it */
 .map-layers { position: absolute; top: var(--sp-2); inset-inline-end: var(--sp-2); z-index: 4; }
@@ -135,3 +139,15 @@
 .obj-vectors { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5) var(--sp-3); }
 .obj-vec-title { flex-basis: 100%; font-size: var(--fs-s); color: var(--muted); }
 .obj-vec-field { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1_5); align-items: center; font-size: var(--fs-s); min-width: 220px; flex: 1; }
+
+/* R48-E1: a dock never grows past the pane under the camera bar (it used to climb over the bar and the chip row);
+   on a small pane (measured on the pane: MapDock.tsx) its cards are one-line chips that open on click, one at a time */
+.map-dock { max-height: calc(100% - var(--mapbar-bottom, 48px) - var(--sp-5) - var(--sp-2)); overflow-y: auto; overscroll-behavior: contain; }
+.map-dock.small { max-width: min(78%, 300px); }
+.dock-chip { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-1_5); max-width: 100%;
+  padding: var(--sp-0_5) var(--sp-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; border-radius: var(--r-card);
+  background: var(--overlay-bg); color: var(--overlay-ink); border: 1px solid color-mix(in srgb, var(--overlay-ink) 14%, transparent);
+  box-shadow: var(--shadow-md); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.dock-chip.on { border-color: color-mix(in srgb, var(--overlay-ink) 40%, transparent); }
+.dock-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-dock.small .g3-cam-hint, .plot:has(.map-dock.small) .g3-cam-hint { display: none; }

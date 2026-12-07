@@ -80,10 +80,31 @@ def test_model_heading_pitch_roll_and_place(g3):
 def test_readout_and_nothing_from_the_internet(g3):
     pg, external = g3
     txt = pg.locator(".globe3d-readout").inner_text()
-    assert "Alt 300" in txt and "AGL 300" in txt                   # over the sea: ground 0
-    assert "Hdg 90°" in txt and "Pitch 20°" in txt and "Roll 30°" in txt
+    assert "Alt 300.0 m" in txt and "AGL 300.0 m" in txt                  # over the sea: ground 0
+    assert "Hdg 90.0°" in txt and "Pitch 20.0°" in txt and "Roll 30.0°" in txt   # R48-E3: one decimal per kind
     pg.wait_for_timeout(1500)
     assert external == []
+
+
+def test_small_pane_cards_are_chips_clear_of_the_bar(g3):
+    """R48-E1: on a small pane the docks' cards are one-line chips that open on click (one at a time) and nothing
+    lies over the camera bar; every value stays reachable."""
+    pg, _ = g3
+    pg.set_viewport_size({"width": 700, "height": 560})
+    pg.wait_for_selector(".map-dock .dock-chip", timeout=15000)
+    assert pg.locator(".globe3d-readout").count() == 0                       # collapsed to its chip
+    box = lambda sel: pg.locator(sel).first.bounding_box()
+    bar = box(".map-bar")
+    for dock in pg.locator(".map-dock").all():
+        d = dock.bounding_box()
+        if d and d["height"]:
+            assert d["y"] >= bar["y"] + bar["height"] - 1, (d, bar)            # the dock starts under the bar
+    pg.locator(".map-dock-start .dock-chip").first.click()
+    pg.wait_for_selector(".globe3d-readout")
+    assert "Roll 30.0°" in pg.locator(".globe3d-readout").inner_text()
+    pg.set_viewport_size({"width": 1100, "height": 800})                      # big again: the card is back as it was
+    pg.wait_for_selector(".globe3d-readout")
+    assert pg.locator(".map-dock .dock-chip").count() == 0
 
 
 def test_follow_centres_the_camera_on_the_object(g3):

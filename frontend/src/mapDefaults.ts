@@ -118,6 +118,20 @@ export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = 
   return Math.abs(m) < 1000 ? `${Math.round(m).toLocaleString(loc)} m` : `${(m / 1000).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} km`;
 }
 
+/** R48-E3: the data box's numbers - one precision per kind, so two files never read "-198.07 m" and "-200 m":
+ *  height 0.1 m (feet: whole), speed / climb 0.1 m/s (feet per second: 0.1), angles 0.1 degree. A value that rounds to
+ *  zero is "0.0", never "-0.0". The units setting is the one `fmtDistance` follows. */
+export function fmtHud(v: number, kind: "height" | "speed" | "angle", lang: string, units: MapPrefs["units"] = mapPrefs().units): string {
+  if (!Number.isFinite(v)) return "—";
+  const loc = lang === "he" ? "he-IL" : "en-US";
+  const imp = units === "imperial" && kind !== "angle";
+  const x = imp ? v / 0.3048 : v;
+  const dec = kind === "height" && imp ? 0 : 1;
+  const r = Number(x.toFixed(dec));
+  const text = (r === 0 ? 0 : r).toLocaleString(loc, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return `${text}${kind === "angle" ? "°" : kind === "height" ? (imp ? " ft" : " m") : (imp ? " ft/s" : " m/s")}`;
+}
+
 /* ---- positions: decimal degrees, degrees-minutes-seconds, MGRS */
 function dms(v: number, pos: string, neg: string, prec: number): string {
   const a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, mi = Math.floor(mf);

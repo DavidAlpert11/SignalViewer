@@ -26,6 +26,13 @@
 - **Readable text everywhere** (R48-F1): nothing on screen is set smaller than 11 px at the default text size - the
   rail's names, the small captions (AUTO, IDLE), units, key hints, file tags and chips. The three smallest sizes are
   now one size; the tool rail's names still fit (*Investigate*).
+- **Map: cards no longer cover a small map** (R48-E1): on a small map pane (under about 560 x 320 px, measured on the
+  pane) the colour key, the data box and the relation box are one-line chips that open on click, one at a time; nothing
+  lies over the camera bar. Every value is still there.
+- **Map data box: one precision per unit** (R48-E3): height 0.1 m, speed and climb 0.1 m/s, angles 0.1 degree, the same
+  on every file (feet and ft/s with the imperial setting) - not "-198.07 m" on one file and "-200 m" on another.
+- **Map, light theme: readable note and name** (R48-E4): *Reduced quality* and the data box's object name pass 4.5:1
+  (the object's colour is a dot beside its name); the note is 11.5 px.
 - **Decide: no empty card** (R48-B4): an offer that does not exist (*Safest: no setting holds in every case*) is one
   line under the offers; the real offers take the room.
 - **The Across report in plain words** - its title asks the question (*Which setting to choose when payload_kg is not

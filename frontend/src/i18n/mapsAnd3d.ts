@@ -69,6 +69,7 @@ export const en = {
   globeAlt: "Alt",
   globeLight: "Reduced quality: no graphics acceleration",
   globeLightHint: "This computer draws 3D without a graphics card (e.g. a virtual machine or remote desktop): the 3D view uses lighter settings and may still be slow.",
+  mapKeysCard: "Colours",
   globeAgl: "AGL",
   objAltRef: "Altitude is",
   objAltMsl: "above sea level",

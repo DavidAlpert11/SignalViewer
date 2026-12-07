@@ -13,7 +13,7 @@ import { actions, activeTab, pickPath, shownSpan, useApp, type MapObject, type P
 import { useMapBase } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
-import { fmtCoord } from "../mapDefaults";
+import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
 import { indexSpan } from "./chartUtil";
 import { pairOf, relation, type At } from "../relation";
@@ -22,6 +22,8 @@ import MapBar from "./MapBar";
 import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen } from "../mapObjects";
 import { labelsOf, stateColor } from "../values";
 import TrackKeys from "./TrackKeys";
+import { DockCard } from "./MapDock";
+import { useSmallPane } from "./useSmallPane";
 import { hasWebGL } from "../webgl";
 import { reportError } from "../errorReport";
 import { markNoPosition } from "../noPosition";
@@ -1005,6 +1007,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     e.preventDefault(); e.stopPropagation();
   };
   const rootRef = useRef<HTMLDivElement>(null);
+  const small = useSmallPane(rootRef);
+  const [dockOpen, setDockOpen] = useState<string | null>(null);   // R48-E1: the one card open on a small pane
   const rootFocus = useRef(() => rootRef.current?.focus({ preventScroll: true }));
   // N6: a change of camera mode or of the object it is on flies there (FLY_MS) instead of jumping
   const flyRef = useRef<{ t0: number; fresh: boolean; raf: number; start: { pos: import("cesium").Cartesian3; dir: import("cesium").Cartesian3; up: import("cesium").Cartesian3 } | null } | null>(null);
@@ -1241,21 +1245,21 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         return <HeightProfile key={o.id} obj={o} />; })()}
       {/* B6: the corners - the data box and the track keys bottom-start (an instrument: muted labels, mono values),
           the relation box and the attitude indicator bottom-end; each dock stacks what it holds, so nothing overlaps */}
-      <div className="map-dock map-dock-start">
-        <TrackKeys objects={objects} colors={objColors} />
-        {readout && showBox && (
-          // in the UI's direction; every number set left-to-right on its own (Hebrew names around them)
+      <div className={`map-dock map-dock-start${small ? " small" : ""}`}>
+        {objects.some((o) => objColors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} small={small} openId={dockOpen} setOpenId={setDockOpen}><TrackKeys objects={objects} colors={objColors} /></DockCard>}
+        {/* in the UI's direction; every number set left-to-right on its own (Hebrew names around them) */}
+        {readout && showBox && (<DockCard id="data" label={readout.primary.name} small={small} openId={dockOpen} setOpenId={setDockOpen}>
           <div className="globe3d-readout" dir={lang === "he" ? "rtl" : "ltr"} aria-live="off">
-            <b style={{ color: readout.primary.color }}>{readout.primary.name}</b>
+            <b><i className="hud-dot" style={{ background: readout.primary.color }} />{readout.primary.name}</b>
             <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
-            <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtNum(readout.primary.alt, lang, 5)} m</bdi>
-              {readout.primary.agl !== null && <> · <span className="mi-k">{t("globeAgl")}</span> <bdi dir="ltr" className="num">{fmtNum(readout.primary.agl, lang, 5)} m</bdi></>}</span>
-            {readout.primary.hdg !== null && <span><span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtNum((readout.primary.hdg + 360) % 360, lang, 4)}°</bdi>
-              {readout.primary.pitch !== null && <> · <span className="mi-k">{t("g3Pitch")}</span> <bdi dir="ltr" className="num">{fmtNum(readout.primary.pitch, lang, 3)}°</bdi></>}
-              {readout.primary.roll !== null && <> · <span className="mi-k">{t("g3Roll")}</span> <bdi dir="ltr" className="num">{fmtNum(readout.primary.roll, lang, 3)}°</bdi></>}</span>}
+            <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.alt, "height", lang)}</bdi>
+              {readout.primary.agl !== null && <> · <span className="mi-k">{t("globeAgl")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi></>}</span>
+            {readout.primary.hdg !== null && <span><span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtHud((readout.primary.hdg + 360) % 360, "angle", lang)}</bdi>
+              {readout.primary.pitch !== null && <> · <span className="mi-k">{t("g3Pitch")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.pitch, "angle", lang)}</bdi></>}
+              {readout.primary.roll !== null && <> · <span className="mi-k">{t("g3Roll")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.roll, "angle", lang)}</bdi></>}</span>}
             {(readout.primary.gs !== null || readout.primary.vs !== null) && <span>
-              {readout.primary.gs !== null && <><span className="mi-k">{t("g3Gs")}</span> <bdi dir="ltr" className="num">{fmtNum(readout.primary.gs, lang, 4)} m/s</bdi></>}
-              {readout.primary.vs !== null && <> · <span className="mi-k">{t("g3Vs")}</span> <bdi dir="ltr" className="num">{fmtNum(readout.primary.vs, lang, 3)} m/s</bdi></>}</span>}
+              {readout.primary.gs !== null && <><span className="mi-k">{t("g3Gs")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.gs, "speed", lang)}</bdi></>}
+              {readout.primary.vs !== null && <> · <span className="mi-k">{t("g3Vs")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.vs, "speed", lang)}</bdi></>}</span>}
             {/* 1.26: the compared object is in the relation box; a third one stays here */}
             {readout.rel.filter((r) => r.name !== secondaryName).map((r) => (
               <span key={r.name} className="g3-rel">
@@ -1267,10 +1271,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
               </span>
             ))}
           </div>
-        )}
+        </DockCard>)}
         {lightMode && <div className="globe3d-light" title={t("globeLightHint")}>{t("globeLight")}</div>}
       </div>
-      <div className="map-dock map-dock-end">
+      <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
         {mouseAt && (
           <div className="geo-readout g3-readout" role="status">
             {fmtCoord(mouseAt.lat, mouseAt.lon, mouseAt.prec)}
@@ -1279,8 +1283,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
             {mouseAt.place && <> · {t("plFrom", { d: fmtDistance(mouseAt.place.d, lang), name: mouseAt.place.name })}</>}
           </div>
         )}
-        {dispState && <div className="g3-fd"><FlightDisplay s={dispState} /></div>}
-        {(allObjs.length > 1 || (allObjs.length > 0 && places.length > 0)) && <RelationPanel plot={plot} objects={allObjs} tracks={tracks} />}
+        {dispState && <DockCard id="fd" label={t("g3Display")} small={small} openId={dockOpen} setOpenId={setDockOpen}><div className="g3-fd"><FlightDisplay s={dispState} /></div></DockCard>}
+        {(allObjs.length > 1 || (allObjs.length > 0 && places.length > 0)) && <DockCard id="rel" label={t("relPanel")} small={small} openId={dockOpen} setOpenId={setDockOpen}><RelationPanel plot={plot} objects={allObjs} tracks={tracks} /></DockCard>}
       </div>
     </div>
   );

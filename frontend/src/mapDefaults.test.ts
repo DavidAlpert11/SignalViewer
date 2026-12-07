@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { useApp } from "./store";
 import { setPref } from "./prefs";
-import { fmtCoord, fmtDistance, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref } from "./mapDefaults";
+import { fmtCoord, fmtDistance, fmtHud, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref } from "./mapDefaults";
 
 /* P8: Settings > Map and objects - read through one module; a bad value falls back; new things only */
 
@@ -70,5 +70,24 @@ describe("formatters", () => {
   test("MGRS: shorter, and none at the poles", () => {
     expect(mgrs(38.889467, -77.035239, 3)).toBe("18S UJ 234 064");
     expect(mgrs(85, 0)).toBeNull();
+  });
+});
+
+describe("the data box's numbers (R48-E3)", () => {
+  test("one precision per kind, whatever the file's values", () => {
+    expect(fmtHud(-198.07, "height", "en", "metric")).toBe("-198.1 m");
+    expect(fmtHud(0.012283, "height", "en", "metric")).toBe("0.0 m");
+    expect(fmtHud(-200, "height", "en", "metric")).toBe("-200.0 m");
+    expect(fmtHud(0.2425, "speed", "en", "metric")).toBe("0.2 m/s");
+    expect(fmtHud(-0.18, "speed", "en", "metric")).toBe("-0.2 m/s");
+    expect(fmtHud(199.6, "angle", "en", "metric")).toBe("199.6°");
+  });
+  test("no negative zero, units follow the setting, Hebrew digits stay plain", () => {
+    expect(fmtHud(-0.004, "height", "en", "metric")).toBe("0.0 m");
+    expect(fmtHud(100, "height", "en", "imperial")).toBe("328 ft");
+    expect(fmtHud(10, "speed", "en", "imperial")).toBe("32.8 ft/s");
+    expect(fmtHud(90, "angle", "en", "imperial")).toBe("90.0°");
+    expect(fmtHud(NaN, "height", "en")).toBe("—");
+    expect(fmtHud(1234.56, "height", "he", "metric")).toBe("1,234.6 m");
   });
 });

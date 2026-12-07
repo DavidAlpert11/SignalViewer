@@ -104,8 +104,8 @@
 .globe3d-credits img { display: none; }
 .globe3d-readout { position: absolute; left: 8px; top: 50px; display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border-radius: var(--r-m);
   background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); font-variant-numeric: tabular-nums; pointer-events: none; }
-.globe3d-light { position: absolute; left: 8px; bottom: 22px;   /* (top: the camera bar and the data box) */ padding: 3px 8px; border-radius: var(--r-l); font-size: var(--fs-2xs);
-  background: rgba(242, 169, 59, .9); color: var(--amber-ink); cursor: help; }
+.globe3d-light { position: absolute; left: 8px; bottom: 22px;   /* (top: the camera bar and the data box) */ padding: 3px 8px; border-radius: var(--r-l); font-size: var(--fs-sm);
+  background: var(--amber); color: var(--amber-ink); cursor: help; }
 .globe3d-bar { position: absolute; right: 8px; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
   padding: 5px 8px; border-radius: var(--r-l); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); justify-content: flex-end; }
 .globe3d-bar label { display: inline-flex; gap: var(--sp-1); align-items: center; }

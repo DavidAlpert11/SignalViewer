@@ -12,6 +12,8 @@ import HeightProfile from "./HeightProfile";
 import { drawObjectIcon } from "./mapIcons";
 import { altAt, angleUnitOf, colorRuns, fmtDistance as fmtDistanceShort, derivedAttitude, objectAt, trackColors, trackKey, trackRequest, trackTime, type ObjTrack, type TrackColors, shownObjects } from "../mapObjects";
 import TrackKeys from "./TrackKeys";
+import { DockCard } from "./MapDock";
+import { useSmallPane } from "./useSmallPane";
 import RelationPanel, { RingIcon } from "./RelationPanel";
 import MapBar from "./MapBar";
 import { markNoPosition } from "../noPosition";
@@ -60,6 +62,8 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
   // satellite photos (owner's request, 2026-11-04); the street maps draw their own
   const borders = useApp((s) => s.geoBorders);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const small = useSmallPane(wrapRef);
+  const [dockOpen, setDockOpen] = useState<string | null>(null);   // R48-E1: the one card open on a small pane
   const cvRef = useRef<HTMLCanvasElement>(null);
   const size = useSize(wrapRef);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -996,13 +1000,13 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       {plot.showProfile && objects.length > 0 && (() => { const pid = pairOf(plot).primary; const o = objects.find((x) => x.id === pid) ?? objects[0];
         return <HeightProfile key={o.id} obj={o} />; })()}
       {/* B6: the corners as in 3D - the track keys bottom-start, the pointer's position and the relation box bottom-end */}
-      <div className="map-dock map-dock-start">
-        <TrackKeys objects={objects} colors={objColors} />
+      <div className={`map-dock map-dock-start${small ? " small" : ""}`}>
+        {objects.some((o) => objColors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} small={small} openId={dockOpen} setOpenId={setDockOpen}><TrackKeys objects={objects} colors={objColors} /></DockCard>}
       </div>
-      <div className="map-dock map-dock-end">
+      <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
         {mouse && <div className="geo-readout">{fmtCoord(mouse.lat, mouse.lon, prec)}
           {(() => { const np = nearestPlace(mouse.lat, mouse.lon, userPlaces); return np ? <> · {t("plFrom", { d: fmtDistanceShort(np.d, lang), name: np.place.name })}</> : null; })()}</div>}
-        {(allObjs.length > 1 || (allObjs.length > 0 && userPlaces.length > 0)) && <RelationPanel plot={plot} objects={allObjs} tracks={objTracks} />}
+        {(allObjs.length > 1 || (allObjs.length > 0 && userPlaces.length > 0)) && <DockCard id="rel" label={t("relPanel")} small={small} openId={dockOpen} setOpenId={setDockOpen}><RelationPanel plot={plot} objects={allObjs} tracks={objTracks} /></DockCard>}
       </div>
       {ringTip && (
         <div className="ring-tip" role="tooltip" style={{ left: ringTip.x + 14, top: ringTip.y + 14 }}>

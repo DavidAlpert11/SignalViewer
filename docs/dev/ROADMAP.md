@@ -2111,3 +2111,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-G1 `GET /api/runs/<id>/health` answers an empty report (not 404 "Nothing to check") for a file with nothing to judge;
   `api.runHealth` returns null for it. A run that is not open is still a 404. Test: backend + e2e test_checks_view (no console error).
 - [x] R48-A4 Charts: `sweeps/limits.ts` `limitsOn` (the active goal's plain limits on a column, or on its condition's `#cN.worst`; Vitest) drawn by Desk `LimitMarks` (Histogram vertical, Box horizontal; beyond the axis at its end, dashed, with ← / →) and on the Points canvas; the card head `.sw-pane-top` (kind | In report, ⤢, ⋯) and `.sw-pane-fields` (Group, columns; the Points panel's axes row after it); `ScatterPanel` sized by a ResizeObserver (width of its card, height 260-460 px, text the same size; canvas `direction: ltr`); `Legend present=` (series with a count). e2e test_sweeps_charts::test_limits_on_the_charts_one_head_and_the_legend.
+
+
+### R48-E - the map and geo views, a design review (supervisor round R48, session E, 2026-12-07)
+
+- [x] R48-E1 a small map pane (< 560 x 320, measured on the pane by `useSmallPane`, MapDock.tsx): the colour key, the data box,
+  the flight display and the relation box are one-line chips (`DockCard`) that open on click, one at a time; a dock never
+  grows past the camera bar (`max-height` from `--mapbar-bottom`, scrolls). e2e test_globe3d::test_small_pane_cards_are_chips_clear_of_the_bar.
+- [x] R48-E3 the data box through `fmtHud` (mapDefaults.ts, next to `fmtDistance`): one decimal per kind, feet with the imperial
+  setting. Vitest mapDefaults.test.ts.
+- [x] R48-E4 `.globe3d-light` on `--amber` / `--amber-ink`, 11.5 px; the data box's name in `--overlay-ink` with the object's colour as a dot (`.hud-dot`).
