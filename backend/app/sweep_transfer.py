@@ -1200,7 +1200,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         return _table(head, body)
     if key == "decision":                              # TR14: the words and the table (svcore/sweep/decision.py)
         from app import sweep_decision
-        return sweep_decision.part(r, T.get("@lang", "en"))
+        return sweep_decision.part(r, T.get("@lang", "en"), figures=figures)
     if key == "values":
         head = [T["value"], T["sets_"], T["holding"], T["best"].format(goal=goal), T["bestSet"]]
         body = [[_fmt(pv["value"]), str(pv["sets"]), str(pv["holding"]), _fmt(pv["best"]),
@@ -1369,11 +1369,9 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
             w.writerows(body)
         return path
     T = texts_of(lang, opts)
-    if fmt == "html":                            # TR16: one report - the decision page with this report folded in it
-        from app import sweep_decision
+    if fmt == "html":                            # TR16: one report - the Report document's own page (html_page)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(sweep_decision.report_page(r, lang, title, opts=opts, include=include, notes=notes,
-                                               source=(opts or {}).get("source") or ""))
+            f.write(html_page(r, lang, include, title, notes, opts))
         return path
     text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
             + markdown(r, lang, include, figures=True, level=2, title=False, opts=opts))
@@ -1389,8 +1387,9 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
 
 def html_page(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, title: str = "", notes: str = "",
               opts: Optional[Dict] = None) -> str:
-    """The Across report as one HTML page (the report document's page: live figures, the page's own parallel plot) -
-    TR16: folded into the decision page as its full detail (app/sweep_decision.py report_page)."""
+    """The Across report as one HTML page - the report document's own page (TR16, owner: "Save the report and Put in the
+    report made two reports"): the same text *Put in the report* writes, the same writer; live figures, the page's own
+    parallel plot, and the decision part live (app/sweep_decision.py: the decision page in its place)."""
     from app.reportdoc import build_doc
     T = texts_of(lang, opts)
     text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")

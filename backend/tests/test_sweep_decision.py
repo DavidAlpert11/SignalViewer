@@ -197,14 +197,18 @@ def test_page_rules_equal_python(which, request, tmp_path):
 def test_the_page_is_one_offline_file(payload, tmp_path):
     from app import sweep_decision
     p = sweep_decision.write(payload, str(tmp_path / "d"), "en", source="mission_assumptions.csv")
-    html = open(p, encoding="utf-8").read()
-    assert p.endswith(".html") and "__SV_DECISION" not in html and "SVDecision" in html
-    assert not re.search(r'(src|href)="https?:', html)                       # nothing loaded from anywhere
-    assert "Across payload_kg: the set chosen" in html and "sv-full" in html    # TR16: the whole report folded in it
+    doc = open(p, encoding="utf-8").read()
+    # TR16: one report - the report document's page (the same writer as Put in the report), the decision page live in
+    # its decision part, the part's printed words hidden by the block's script
+    assert p.endswith(".html") and "Across payload_kg: the set chosen" in doc and 'class="sv-dec"' in doc
+    assert doc.index('class="sv-dec"') < doc.index("Summary") and "sv-dec-static" in doc
+    assert not re.search(r'(src|href)="https?:', doc)                        # nothing loaded from anywhere
+    html = sweep_decision.page(payload, "en", source="mission_assumptions.csv")
+    assert "__SV_DECISION" not in html and "SVDecision" in html
     spec = json.loads(html.split('id="sv-decision">', 1)[1].split("</script>", 1)[0])
     assert spec["recommended"] == "w:2" and spec["check"][0] == {"holding": 1, "best": 70.88}
     assert spec["title"] == "Choosing kp, kd, filter_hz when payload_kg is uncertain"
-    he = open(sweep_decision.write(payload, str(tmp_path / "h.html"), "he"), encoding="utf-8").read()
+    he = sweep_decision.page(payload, "he")
     assert '<html lang="he" dir="rtl">' in he and "בחירת kp" in he
     own = sweep_decision.spec(payload, "en", opts={"texts": {"en": {"recommendation": "Our advice"}}})
     assert own["words"]["recommendation"] == "Our advice"                  # the study's own words over the page's
@@ -253,9 +257,9 @@ def test_the_api_and_the_command_line(tmp_path):
                                                  "across": {"column": "payload_kg"}, "path": str(tmp_path / "x")})
     assert bad.status_code == 200                       # TR16: a question the decision cannot answer - the report alone, why said
     alone = open(bad.json()["path"], encoding="utf-8").read()
-    assert "Save the Across report instead" in alone and 'id="sv-decision"' not in alone
+    assert "Save the Across report instead" in alone and 'class="sv-dec"' not in alone
     out, conf = tmp_path / "cli.html", tmp_path / "one.json"
     conf.write_text(json.dumps({"anchors": [], "drop": []}), encoding="utf-8")     # the study's are for 3 columns
     code = cli.main(["sweep-across", table, "--question", os.path.join(EX, "mission_assumptions.svsweep"), "--config",
                      str(conf), "--column", "payload_kg", "--order", "payload_kg=2,1,3", "--format", "decision", "--out", str(out)])
-    assert code in (0, 1) and out.exists() and "mission_assumptions.csv" in out.read_text(encoding="utf-8")
+    assert code in (0, 1) and out.exists() and 'class="sv-dec"' in out.read_text(encoding="utf-8")

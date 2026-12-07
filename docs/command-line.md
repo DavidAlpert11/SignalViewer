@@ -220,9 +220,10 @@ value, 1 when none does, 2 when the table or the question cannot be read. On the
 fails at 1 kg (overshoot), and kp = 1.2, kd = 0.15, filter_hz = 40 holds at every payload for at most 3.3 % more
 energy.
 
-**One report** (`.html`): the page opens on the decision - the recommendation, the decision needed and its price,
-*Tune for…* each case, all options, the engineers' detail and *Present* (9 slides; open the file with `#present=1`
-to start there) - and folds the whole report under it (*The full report*: every chart and table above). It works
+**One report** (`.html`): the same page the Report writes for the study's text (*Put in the report*) - its decision
+part is the live decision page: the recommendation, the decision needed and its price, *Tune for…* each case, all
+options, the engineers' detail and *Present* (9 slides, the whole window; open the file with `#present=1` to start
+there) - then every chart and table. It works
 offline; a change on the page (a limit, a case or a parameter value left out, the likelihood order, the plan) is
 answered in the page itself, and the default answer is checked against the app's. PDF, Word and Markdown start with
 the part `decision` - the same recommendation, decision and options as words and a table (`[[sweep across

@@ -1275,8 +1275,9 @@ def img_60_decision_page(b, app):
     ctx = b.new_context(viewport={"width": W, "height": H}, color_scheme="dark")
     pg = ctx.new_page()
     pg.goto("file://" + os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_report.html"))
-    pg.wait_for_function("window.__svDecision && document.querySelector('#mViolin svg')")
-    pg.evaluate("document.querySelector('#rec').scrollIntoView()")
+    pg.wait_for_selector("iframe.sv-dec")                     # TR16b: the report's page, the decision live in it
+    pg.wait_for_function("parseInt(document.querySelector('iframe.sv-dec').style.height) > 1000")
+    pg.evaluate("document.querySelector('iframe.sv-dec').scrollIntoView()")
     pg.wait_for_timeout(400)
     path = os.path.join(IMAGES, "60_decision_page.png")
     pg.screenshot(path=path)

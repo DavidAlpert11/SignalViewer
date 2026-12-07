@@ -651,8 +651,9 @@ own text: its headings and notes are words you edit there like any other, and ea
 in the repository, `examples/sweeps/payload_transfer_report.html`, with how it is made
 (`examples/sweeps/payload_transfer_README.md`).
 
-**One report: the decision first.** *Save the report…* as a page (`.html`) opens on the decision, for whoever has
-to choose, with the whole report folded under it (*The full report*: the violins, the parallel plots, the tables): the question in one sentence; the recommendation in plain words with one line per case; the *decision
+**One report: the decision first.** *Save the report…* as a page (`.html`) and *Put in the report* make the same
+report - the page is the one the Report writes for the study's text. Its first part, the decision, is live on the page
+for whoever has to choose, and every chart and table follows: the question in one sentence; the recommendation in plain words with one line per case; the *decision
 needed* - accept a named limit broken by so much in a named case, take the setting that works in every case, or
 loosen named limits (*Apply* shows the result at once); *Tune for…* each case, with the goal and every limit as
 violins (every run a dot) and the critical limit named; all options at a glance; and, folded, the engineers' detail

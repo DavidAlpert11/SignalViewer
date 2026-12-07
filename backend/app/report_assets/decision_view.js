@@ -19,6 +19,7 @@
   const pct = x => (x == null || !isFinite(x) ? "–" : iso((x >= 0 ? "+" : "−") + (Math.round(Math.abs(x) * 1000) / 10) + "%"));
   const pa = x => (x == null || !isFinite(x) ? "–" : iso((Math.round(Math.abs(x) * 1000) / 10) + "%"));
   if (RTL) { document.documentElement.lang = "he"; document.documentElement.dir = "rtl"; }
+  if (SPEC.embedded) document.body.classList.add("embedded");          // a block of a report's page (TR16)
   const P = G.params, AS = SPEC.columns, SC = G.scenarioColumns || [], NS = G.sets.length, NC = G.cases.length;
   const ops = G.conditions;
   const editable = k => ops[k].editable;
@@ -242,7 +243,7 @@
     renderTune(A, top, selKey);
     renderAll(A, selKey);
     renderEng(A, top, statLab);
-    $("steps").innerHTML = [["rec", "navRec"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"], ...(FULL.trim() ? [["full", "navFull"]] : [])].map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
+    $("steps").innerHTML = [["rec", "navRec"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"]].map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
     const fails = top == null ? 0 : A.D.filter(w => !A.ok(top, w)).length;
     $("verdict").innerHTML = top == null ? `<span class="bad">${esc(t("noneSolvable"))}</span>`
       : `${esc(t("showing"))} <b>${esc(setShort(top))}</b> · ${fails ? `<span class="bad">${esc(t("breaksIn", { n: fails, of: A.D.length }))}</span>` : `<span class="ok">${esc(t("holdsAll", { n: A.D.length }))}</span>`}`;
@@ -505,7 +506,7 @@
   }
   function act(el) {
     const d = el.dataset, a = d.act;
-    if (a === "nav") { const to = $(d.to); if (d.to === "eng") $("engD").open = true; if (d.to === "full") $("fullD").open = true; if (to) to.scrollIntoView({ behavior: "smooth" }); return false; }
+    if (a === "nav") { const to = $(d.to); if (d.to === "eng") $("engD").open = true;  if (to) to.scrollIntoView({ behavior: "smooth" }); return false; }
     if (a === "pick") { S.pick = +d.i; S.tune = d.tune || null; }
     else if (a === "apply") { if (A.relax[0]) applyRelax(A.relax[0].set, A.D); }
     else if (a === "try") { applyRelax(+d.i, A.D); }
@@ -543,27 +544,6 @@
   $("copyRec").onclick = () => { const el = $("record"); el.select(); const ok = () => ($("copyMsg").textContent = t("copied")); try { navigator.clipboard.writeText(el.value).then(ok, () => { document.execCommand("copy"); ok(); }); } catch (e) { document.execCommand("copy"); ok(); } };
   window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(x => (x.open = true)));
 
-  // ---------- TR16: the full report folded in (the Across report's own page, in a frame of its own: its styles and
-  // scripts stay its own); made when first opened, as tall as its page
-  const FULL = (document.getElementById("sv-full") || {}).textContent || "";
-  if (FULL.trim()) {
-    $("full").hidden = false;
-    const frame = $("fullFrame");
-    let made = false;
-    const fit = () => { try { const d = frame.contentDocument; if (d && d.documentElement) frame.style.height = d.documentElement.scrollHeight + "px"; } catch (e) { /* not ours */ } };
-    const make = () => {
-      if (made) return;
-      made = true;
-      frame.addEventListener("load", () => {
-        fit();
-        try { new ResizeObserver(fit).observe(frame.contentDocument.body); } catch (e) { setInterval(fit, 1000); }
-      });
-      frame.srcdoc = FULL.replace(/<svx:\/(script)/gi, "</$1").replace(/<svx:!--/g, "<!--");
-    };
-    $("fullD").addEventListener("toggle", () => { if ($("fullD").open) make(); });
-    window.addEventListener("beforeprint", make);
-  }
-
   // ---------- Present: the page as 9 slides (HANDOFF "Presentation flow"); the settings come back when it ends
   let P0 = null, slide = 0;
   const SLIDES = [
@@ -589,7 +569,10 @@
     $("pNum").textContent = `${slide + 1} / ${SLIDES.length}`;
     $("pBody").querySelectorAll("[data-act]").forEach(x => x.removeAttribute("data-act"));
   }
+  // in a report's page (embedded) the block asks its page to give it the whole window while the talk lasts
+  const tellPage = on => { if (SPEC.embedded) try { parent.postMessage({ svPresent: on }, "*"); } catch (e) { /* alone */ } };
   function present(on) {
+    tellPage(!!on);
     if (on && !P0) {
       P0 = JSON.stringify(S);
       document.body.classList.add("presenting"); $("present").hidden = false;

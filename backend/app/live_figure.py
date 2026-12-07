@@ -44,6 +44,17 @@ def register(png: bytes, make: Callable[[], Any]) -> None:
             _LIVE.popitem(last=False)
 
 
+def register_html(png: bytes, make: Callable[[], Optional[str]]) -> None:
+    """TR16: the picture `png` has a live twin that is not a figure - `make` returns its HTML (the decision page's
+    block in the report's page; PDF and Word keep the picture)."""
+    k = _key(base64.b64encode(png).decode("ascii"))
+    with _lock:
+        _LIVE[k] = make
+        _LIVE.move_to_end(k)
+        while len(_LIVE) > LIVE_SIZE:
+            _LIVE.popitem(last=False)
+
+
 def live_html(src: str) -> Optional[str]:
     """The live twin of a picture's data URL, or None (not ours, or it could not be made: the picture stays)."""
     if not src.startswith("data:image/png;base64,"):

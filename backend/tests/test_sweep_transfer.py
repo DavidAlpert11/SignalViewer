@@ -136,7 +136,7 @@ def test_the_report_in_every_format(r, tmp_path):
     assert json.load(open(sweep_transfer.write(r, "json", str(tmp_path / "a")), encoding="utf-8"))["column"] == "payload_kg"
     pytest.importorskip("matplotlib")
     one = open(sweep_transfer.write(r, "html", str(tmp_path / "a")), encoding="utf-8").read()
-    assert 'id="sv-decision"' in one and 'id="sv-full"' in one       # TR16: one report - the decision page, this in it
+    assert 'class="sv-dec"' in one and "## " not in one          # TR16: one report - the document's page, the decision live
     page = sweep_transfer.html_page(r, "en")
     # TR12: every figure live in the page (SVG with each point's words), not a picture
     assert "The loss against each value" in page and page.count('<div class="svl"') == 7 and '<img class="pic"' not in page

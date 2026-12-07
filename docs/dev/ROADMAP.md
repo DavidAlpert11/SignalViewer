@@ -1787,6 +1787,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR16b (owner, 2026-12-07: "Save the report makes one report, Put in the report another") - one writer:
+  `sweep_transfer.write(html)` = `html_page` (the report document's page for the study's text, as the Report makes
+  it); the fold (`report_page`, `sv-full`) removed. The `decision` part = a picture (`fig_decision`: the recommended
+  setting's goal per case) + words + table; `live_figure.register_html` gives the picture a live twin,
+  `sweep_decision.embedded` - the decision page (`embedded` spec: no title) in an iframe `srcdoc`, sized to its
+  content, whose script hides the part's printed words after it; Present asks the page (postMessage) for the whole
+  window; `#present=1` on the report starts it. e2e through the frame.
 - [x] TR16 (owner, 2026-12-07: "the Across report and the decision page describe the same problem with two reports" -
   "as recommended, one report, which can be brought to the Reports area and edited") - `sweep_transfer.write(html)`
   -> `sweep_decision.report_page`: the decision page with the whole Across report (`html_page`, without its decision

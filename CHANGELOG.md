@@ -3,10 +3,11 @@
 ## Next – unreleased
 
 - **One Across report, the decision first** (owner: "the Across report and the decision page describe the same
-  problem with two reports"): *Save the report…* as a page opens on the decision - the recommendation, the decision
-  needed and its price, *Tune for…*, all options, the engineers' detail, *Present* - with the whole report (every
-  violin, parallel plot and table) folded under it. *Put in the report* brings it to the Report as text you edit, the
-  decision first; PDF and Word open with it too. The separate *Decision page…* button is gone (one way to save); a
+  problem with two reports"; then "Save the report and Put in the report make two reports"): *Save the report…* as a
+  page and *Put in the report* now make the same report - the page is the one the Report writes for the study's text
+  (which you edit there), and its decision part is live in it: the recommendation, the decision needed and its price,
+  *Tune for…*, all options, the engineers' detail, *Present* (the whole window) - then every chart and table. PDF and
+  Word carry the decision as a picture, words and a table. The separate *Decision page…* button is gone (one way to save); a
   question the decision cannot answer gets the report alone, saying why. Command line: `--out report.html`
   (`--format decision` still works). Example: `examples/sweeps/mission_assumptions_report.html`.
 

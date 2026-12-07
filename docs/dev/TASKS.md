@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| TR16 - one Across report, the decision first (the whole report folded in the page), editable in the Report (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/mission_assumptions_report.html`; Across ▸ Put in the report |
+| TR16 - one Across report, the decision first, editable in the Report; TR16b: Save the report and Put in the report one and the same (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/mission_assumptions_report.html`; Across ▸ Put in the report |
 | TR15 - Sweeps charts readable: each set its own colour (none red), nothing overlapping with many values, the desk's Lines / bubbles / map numbers (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open the example *three working assumptions* ▸ Across; Charts ▸ Lines |
 | Release 1.47.0 - TR14 + TR11 + TR12 + TR13 (the decision page, the likelihood order, live Across charts, readable Sweeps charts) | **READY 2026-12-07 - pushed to main; the owner tags v1.47.0 (the tag push was refused from this session)** (Log): version in every file, CITATION, CHANGELOG 1.47.0 with highlights, README (en + he), features / limitations / command-line / GUIDE (en + he), validation page, picture 60 | `git tag v1.47.0 && git push origin v1.47.0`, then publish the GitHub Release |
 | TR14 - the decision page for working assumptions: from the question to a choice a manager can make, Tune for…, all options, Present, for engineers (owner, 2026-12-07; design from a separate session, reviewed here) | DONE 2026-12-07 (spec below, Log) - in 1.47.0 | open `examples/sweeps/mission_assumptions_decision.html`; *Present*; Sweeps ▸ Across ▸ *Decision page…* |
@@ -523,6 +523,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · TR16b: Save the report = the Report document's page for the study's text (one writer); the decision
+  part live in it (an iframe of the decision page, the printed words hidden on the page, a picture + words + table in
+  PDF / Word); Present takes the whole window. *Put in the report* unchanged (the Report's editable text - owner: keep
+  it). quick_check green; e2e test_sweeps_decision, _across, _assumptions, _flow, test_report_parts, _templates,
+  test_welcome_cards, test_confluence_copy green; test_report_doc 4 / 5 (its LaTeX test needs a TeX, none here).
 - 2026-12-07 · TR16: one Across report - the decision page with the whole report folded in it (iframe, made when
   opened); decision part first and on by default (PDF, Word, the Report's text); one *Save the report…*; example
   renamed mission_assumptions_report.html; figure legends above the axes. quick_check green; e2e test_sweeps_decision,

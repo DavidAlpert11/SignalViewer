@@ -16,7 +16,6 @@ nothing names a domain. Offline, no library, light and dark.
 import json
 import math
 import os
-import re
 from typing import Any, Dict, List, Optional
 
 from svcore.sweep.decision import Decision, DecisionError, check, decide
@@ -149,9 +148,6 @@ WORDS: Dict[str, Dict[str, str]] = {
         "p7": "All options at a glance", "p7Say": "Each option in each case: met, and at what cost, or which limit breaks.",
         "p8": "What it takes", "p8Say": "The choice, then the limits loosened just enough: one setting for every case in "
                                        "scope. The decision is yours.",
-        "navFull": "Full report", "fullTitle": "The full report: every chart and table, value by value",
-        "fullHint": "The study across each value: the goal and every condition run by run, the parallel plots, the loss "
-                    "table, the margins, the sets chosen and each value alone.",
         "p9": "The decision record", "p9Say": "What was chosen, under which limits and assumptions.",
     },
     "he": {
@@ -274,9 +270,6 @@ WORDS: Dict[str, Dict[str, str]] = {
         "p6": "אם מכווננים למקרה אחר", "p6Say": "לחיצה אחת: המחיר של טעות.",
         "p7": "כל האפשרויות במבט אחד", "p7Say": "כל אפשרות בכל מקרה: עומדת, ובאיזה מחיר, או איזו מגבלה נשברת.",
         "p8": "מה זה דורש", "p8Say": "הבחירה, ואז המגבלות מורחבות בדיוק כמה שצריך: כוונון אחד לכל מקרה בתחום. ההחלטה שלך.",
-        "navFull": "הדוח המלא", "fullTitle": "הדוח המלא: כל גרף וטבלה, ערך אחר ערך",
-        "fullHint": "המחקר לאורך כל ערך: המטרה וכל תנאי ריצה אחר ריצה, הגרפים המקבילים, טבלת ההפסד, המרווחים, הסטים "
-                    "שנבחרו וכל ערך לבד.",
         "p9": "תיעוד ההחלטה", "p9Say": "מה נבחר, תחת אילו מגבלות והנחות.",
     },
 }
@@ -342,20 +335,17 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
 
 
 def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None,
-         full: str = "") -> str:
-    """The page: the template with the study's JSON and the two scripts in it (offline: nothing loaded). `full`: the
-    Across report's own page (TR16), folded in at the end - its every part, shown when opened (an iframe of its own:
-    its styles and scripts stay its own)."""
+         embedded: bool = False) -> str:
+    """The page: the template with the study's JSON and the two scripts in it (offline: nothing loaded). `embedded`:
+    the block of a report's page (TR16) - no title of its own (the report's heading is), the rest the same."""
     def read(name: str) -> str:
         with open(os.path.join(HERE, name), encoding="utf-8") as f:
             return f.read()
     html = read("decision.html")
-    data = json.dumps(spec(r, lang, title, source, opts), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    data = json.dumps({**spec(r, lang, title, source, opts), "embedded": embedded}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     data = data.replace("</", "<\\/")
     if SLOT not in html:
         raise DecisionError("decision.html has no data slot")
-    # the full report as text in a script block: its own "</script" written so that it cannot end this one
-    html = html.replace("__SV_FULL__", re.sub(r"</(script)", r"<svx:/\1", full, flags=re.I).replace("<!--", "<svx:!--"), 1)
     html = html.replace("/*__SV_DECISION_CORE__*/", read("decision_core.js").replace("</", "<\\/"), 1)
     html = html.replace("/*__SV_DECISION_VIEW__*/", read("decision_view.js").replace("</", "<\\/"), 1)
     rtl = ' dir="rtl"' if lang == "he" else ""
@@ -363,18 +353,76 @@ def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     return html.replace(SLOT, data, 1)
 
 
-def report_page(r: Dict[str, Any], lang: str = "en", title: str = "", opts: Optional[Dict] = None,
-                include: Optional[Dict[str, bool]] = None, notes: str = "", source: str = "") -> str:
-    """TR16 (owner, 2026-12-07: "one report"): the Across report's HTML - the decision page, with the report's every
-    part (the violins, the parallel plots, the loss table...) folded in it as the full detail. A question the decision
-    cannot answer ("or", objectives, a robust tolerance) gets the report alone, saying why."""
-    from app import sweep_transfer
-    try:
-        check(r.get("grid") or {})
-    except DecisionError as e:
-        return sweep_transfer.html_page(r, lang, include, title, f"*{e}*\n\n{notes}", opts)
-    full = sweep_transfer.html_page(r, lang, {**(include or {}), "decision": False}, "", notes, opts)
-    return page(r, lang, title, source, opts, full=full)
+def embedded(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None) -> str:
+    """TR16 (owner, 2026-12-07: "Save the report and Put in the report made two reports"): the decision page as a block
+    of the report's own page - in a frame of its own (its styles and scripts stay its own), as tall as its content,
+    Present allowed full screen. The part's words and table that follow it in the text (for PDF and Word) are hidden
+    on the page: the block says them, live."""
+    import html as _html
+    doc = page(r, lang, opts=opts, embedded=True)
+    return ('<iframe class="sv-dec" name="sv-decision" title="decision" allow="fullscreen" allowfullscreen '
+            'style="width:min(1100px,calc(100vw - 48px));max-width:none;border:0;min-height:480px;display:block" srcdoc="' + _html.escape(doc, quote=True) + '"></iframe>'
+            + _EMBED_JS)
+
+
+# the block's own script: fits the frame to its page, and hides the part's printed words that follow it (up to its
+# options table, or the next heading) - on the page they are the live block's
+_EMBED_JS = """<script>(function(s){var f=s.previousElementSibling;if(!f||f.tagName!=='IFRAME')return;var on=false,keep='';
+var fit=function(){if(on)return;try{var d=f.contentDocument;if(d&&d.documentElement)f.style.height=d.documentElement.scrollHeight+'px'}catch(e){}};
+var theme=function(){try{var t=document.documentElement.getAttribute('data-theme');if(t)f.contentDocument.documentElement.setAttribute('data-theme',t)}catch(e){}};
+try{new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
+f.addEventListener('load',function(){theme();fit();try{new ResizeObserver(fit).observe(f.contentDocument.body)}catch(e){setInterval(fit,1000)}
+if(/present=1/.test(location.hash))try{f.contentWindow.__svDecision.present(true)}catch(e){}});
+window.addEventListener('message',function(m){if(m.source!==f.contentWindow||!m.data||!('svPresent' in m.data))return;
+if(m.data.svPresent&&!on){on=true;keep=f.style.cssText;f.style.cssText=keep+';position:fixed;inset:0;width:100vw;height:100vh;z-index:9999'}
+else if(!m.data.svPresent&&on){on=false;f.style.cssText=keep;fit()}});
+var hide=function(){var b=f.parentElement;while(b&&b.parentElement&&!b.nextElementSibling&&b.parentElement.tagName!=='BODY')b=b.parentElement;
+var e=b?b.nextElementSibling:null;while(e&&!/^H[1-6]$/.test(e.tagName)){var t=e.tagName==='TABLE'||e.querySelector('table');
+e.classList.add('sv-dec-static');e.style.display='none';if(t)break;e=e.nextElementSibling}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hide);else hide()})(document.currentScript)</script>"""
+
+
+def fig_decision(r: Dict[str, Any], d: Decision, W: Dict[str, str]) -> Optional[bytes]:
+    """The recommended setting's goal in each case (for PDF and Word; the page shows the live block in its place):
+    each case's runs as a violin when the answer carries them, the worst case as a dash, the best any setting can do
+    there as a green dashed line, a case where a limit breaks outlined in red."""
+    from app import sweep_transfer as ST
+    from app.report import _pyplot
+    if d.rec is None:
+        return None
+    plt = _pyplot()
+    g = d.g
+    i = d.rec["set"]
+    cols = r.get("columns") or [r["column"]]
+    fig, ax = plt.subplots(figsize=(8.6, 3.6), dpi=150)
+    labels = []
+    for k, w in enumerate(d.W):
+        cs = g["cases"][w]
+        labels.append(ST._fmt(cs["value"]))
+        x = d.cell(i, w)
+        if x is None:
+            continue
+        R = cs.get("runs")
+        ys = ([v for v, s_ in zip(R["values"].get(d.gcol) or [], R["set"]) if s_ == i and v is not None]
+              if R and d.gcol in (R.get("values") or {}) else [])
+        colour = ST.SERIES[0]
+        if ys:
+            ST._violin(ax, k, ys, 0.6, colour, not x["ok"])
+        if x["g"] is not None:
+            ax.plot([k - 0.32, k + 0.32], [x["g"]] * 2, color=ST.INK, lw=1.8, zorder=4)
+            if not x["ok"]:
+                ax.text(k, x["g"], " ✗", color=ST.FAILC, fontsize=10, va="bottom", ha="center", zorder=5)
+        b = d.best.get(w, -1)
+        if b >= 0 and b != i:
+            ax.plot([k - 0.4, k + 0.4], [d.cell(b, w)["g"]] * 2, color="#1b7f3a", lw=1.8, ls="--", zorder=3)
+    ax.set_xticks(range(len(labels)))
+    ST._xlabels(ax, labels)
+    ax.set_xlim(-0.6, len(labels) - 0.4)
+    ax.set_xlabel(ST._bidi(" / ".join(cols)), color=ST.INK2, fontsize=9)
+    ax.set_ylabel(ST._bidi(d.gcol), color=ST.INK2, fontsize=9)
+    ST._style(ax)
+    fig.tight_layout()
+    return ST._png(fig)
 
 
 def write(r: Dict[str, Any], path: str, lang: str = "en", title: str = "", opts: Optional[Dict] = None,
@@ -384,7 +432,8 @@ def write(r: Dict[str, Any], path: str, lang: str = "en", title: str = "", opts:
     if not path.lower().endswith((".html", ".htm")):
         path += ".html"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    text = report_page(r, lang, title, opts, source=source)
+    from app import sweep_transfer
+    text = sweep_transfer.html_page(r, lang, None, title, "", opts)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     return path
@@ -418,7 +467,7 @@ def _esc(s: str) -> str:
     return str(s).replace("|", "\\|")
 
 
-def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None) -> str:
+def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figures: bool = True) -> str:
     """`[[sweep across decision]]`: the recommendation, the decision needed and the options at a glance as Markdown
     (words and a table: the page, PDF and Word read the same)."""
     W, PW = words_of(lang, opts), PART_WORDS.get(lang, PART_WORDS["en"])
@@ -498,6 +547,16 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None) -> st
 
     out: List[str] = []
     rec = d.rec
+    try:                                         # TR16: the picture (PDF, Word) whose live twin is the decision block
+        from app import live_figure
+        from app.report import ReportNeedsExtra
+        png = fig_decision(r, d, W) if figures else None
+    except ReportNeedsExtra:
+        png = None
+    if png:
+        live_figure.register_html(png, lambda: embedded(r, lang, opts))
+        import base64
+        out.append("![%s](data:image/png;base64,%s)" % (PW["reco"], base64.b64encode(png).decode("ascii")))
     if rec is None:
         out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
     else:

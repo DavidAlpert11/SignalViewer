@@ -1,6 +1,7 @@
-"""TR14 (owner, 2026-12-07): the decision page - saved from Sweeps ▸ Across (*Decision page…*), then opened as a file
-by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (9 slides, the keys, Esc),
-and the Hebrew page right to left."""
+"""TR14 / TR16 (owner, 2026-12-07): one Across report - saved from Sweeps ▸ Across (*Save the report…*) it is the
+Report document's own page (the same writer as *Put in the report*), its decision part the live decision page; opened
+as a file by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (9 slides, the
+keys, Esc, the whole window), and the Hebrew page right to left."""
 import os
 import subprocess
 import sys
@@ -15,15 +16,30 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXAMPLE = os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_report.html")
 
 
+class _Block:
+    """The report page's decision block (its own frame): its locators and scripts, the page's keyboard."""
+    def __init__(self, page, frame, errors):
+        self.page, self.frame, self.errors, self.keyboard = page, frame, errors, page.keyboard
+
+    def __getattr__(self, name):
+        return getattr(self.frame, name)
+
+
 def _page(browser, path, hash_=""):
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, locale="en-US")
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto("file://" + path + hash_)
-    page.wait_for_function("window.__svDecision && document.querySelector('#mVerdict .big')")
-    page.errors = errors
-    return page
+    page.wait_for_selector("iframe.sv-dec")
+    frame = None
+    for _ in range(100):
+        frame = page.frame(name="sv-decision")
+        if frame:
+            break
+        page.wait_for_timeout(100)
+    frame.wait_for_function("window.__svDecision && document.querySelector('#mVerdict .big')")
+    return _Block(page, frame, errors)
 
 
 def test_saved_from_sweeps(pg, browser):
@@ -43,10 +59,11 @@ def test_saved_from_sweeps(pg, browser):
     assert "Same answer as Signal Viewer for every case" in page.locator("#check").inner_text()
     assert page.locator("#mVerdict .big").inner_text().startswith("Tune for 2 / 6 / 20")   # the study's 3 assumptions
     assert page.locator("#tuneBtns button.tb").count() == 26
-    # the whole Across report folded under it, opened in place (its own frame), as tall as its page
-    page.locator("#steps a[data-to=full]").click()
-    page.wait_for_function("(document.getElementById('fullFrame').contentDocument?.body?.innerText || '').includes('Across payload_kg / wind_mps / air_temp_c')", timeout=30000)
-    page.wait_for_function("parseInt(document.getElementById('fullFrame').style.height) > 2000")
+    # the report's own page around it: the block as tall as its content, the part's printed words hidden, every part after
+    page.page.wait_for_function("parseInt(document.querySelector('iframe.sv-dec').style.height) > 1500")
+    assert page.page.locator(".sv-dec-static").count() >= 3 and page.page.locator(".sv-dec-static:visible").count() == 0
+    assert "Across payload_kg / wind_mps / air_temp_c" in page.page.locator("h1").first.inner_text()
+    assert page.page.locator("h2", has_text="Summary").count() == 1
     assert not page.errors
     # Put in the report: the same report as the writer's own text in the Report, the decision first
     pg.locator("[data-testid=across] .sw-across-report").click()
@@ -78,6 +95,7 @@ def test_tune_for_apply_and_present(browser):
     page.locator("#resetAll").click()
     page.locator("#presentBtn").click()
     page.wait_for_selector("#present:not([hidden])")
+    page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position === 'fixed'")   # the whole window
     assert page.locator("#pNum").inner_text() == "1 / 9" and page.locator("#pTitle").inner_text() == "The question"
     for _ in range(7):
         page.keyboard.press("ArrowRight")
@@ -88,6 +106,7 @@ def test_tune_for_apply_and_present(browser):
     assert page.locator("#pNum").inner_text() == "9 / 9" and '"kp": 1.4' in page.locator("#pBody").inner_text()
     page.keyboard.press("Escape")
     page.wait_for_selector("#present", state="hidden")
+    page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position !== 'fixed'")
     assert page.evaluate("window.__svDecision.state().limits") == [4, 12, 85]             # the talk changed nothing
     assert not page.errors
 
@@ -107,7 +126,7 @@ def test_present_from_the_link_and_hebrew(browser, tmp_path):
                     "--order", "payload_kg=2,1,3", "--format", "decision", "--lang", "he", "--out", str(out)],
                    cwd=os.path.join(ROOT, "backend"), check=False, capture_output=True)
     he = _page(browser, str(out))
-    assert he.evaluate("document.documentElement.dir") == "rtl"
+    assert he.evaluate("document.documentElement.dir") == "rtl" and he.page.evaluate("document.documentElement.dir") == "rtl"
     assert "המלצה" in he.locator("#mVerdict").inner_text() and "ההחלטה הנדרשת" in he.locator("#mDecide").inner_text()
     box = he.locator("#qSum").bounding_box(), he.locator("#editBtn").bounding_box()
     assert box[1]["x"] < box[0]["x"]                                                  # the button on the left in RTL

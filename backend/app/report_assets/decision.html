@@ -88,6 +88,9 @@ html[dir=rtl] svg .cname,html[dir=rtl] svg .status{direction:rtl}
 #pSay{flex:1;font-size:15px}
 pre.record{direction:ltr;text-align:left;white-space:pre-wrap;background:var(--panel);padding:12px;border-radius:8px;font-size:13px}
 body.presenting{overflow:hidden}
+/* TR16: a block of a report's page - the report's heading is its title */
+body.embedded #hdrTitle,body.embedded #hdrSub,body.embedded footer{display:none}
+body.embedded header{padding-top:6px}
 @media (max-width:640px){.grid.two{grid-template-columns:1fr}h1{font-size:20px}}
 @media print{.bar,#present,button,#edit,#copyRec{display:none!important}section{break-inside:avoid-page;padding:10px 0}
  :root{--bg:#fff;--panel:#f4f6f8;--ink:#000}body{font-size:12px}}
@@ -145,11 +148,6 @@ body.presenting{overflow:hidden}
  <h3 data-w="recordTitle"></h3><textarea id="record" dir="ltr" readonly></textarea>
  <div class="row"><button id="copyRec" data-w="copy"></button><span id="copyMsg" class="mut sm"></span></div>
 </details></section>
-<section id="full" hidden><details id="fullD"><summary data-w="fullTitle"></summary>
- <p class="mut sm" data-w="fullHint"></p>
- <iframe id="fullFrame" title="report" style="width:100%;border:0;min-height:200px;background:#fff;border-radius:8px"></iframe>
-</details></section>
-<script type="text/plain" id="sv-full">__SV_FULL__</script>
 <footer class="mut sm" style="padding:16px 0 32px" data-w="footer"></footer>
 </main>
 <div id="present" hidden role="dialog" aria-modal="true">
