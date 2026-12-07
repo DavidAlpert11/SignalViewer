@@ -1648,6 +1648,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C7 the "Drag to zoom ..." line is no longer printed at the top of every report: a written report shows it
+  once, small, just above its first live plot, and a report with none has none (`reportdoc._with_hint`,
+  `report.hint_html`). Test: test_report_doc (backend) test_the_zoom_hint_only_beside_the_first_live_plot.
 - [x] R48-C2 a ready report's prompts ("Write the conclusion here.", "Write here what the runs were for...") left
   unreplaced are not in the saved / exported report (HTML, PDF, Word, LaTeX, Confluence); the preview shows them dim
   (`editText.dropPrompts`, `reportDoc.reportPrompts` - both languages). Tests: Vitest editText, e2e test_report_doc.

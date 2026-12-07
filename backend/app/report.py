@@ -669,9 +669,10 @@ def _asset(n: str) -> str:
 
 
 def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: str, nav: str, panes: str, summary: str,
-              clip: bool = False, css: str = "") -> str:
+              clip: bool = False, css: str = "", hint: Optional[bool] = True) -> str:
     """The page around the plots (shared by the report of tabs and the written document, RE1): fonts, uPlot,
-    viewer.js, the theme button, the replay bar when there is one."""
+    viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
+    itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
     title = html.escape(req.get("title") or "Signal Viewer report")
     data_json = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
@@ -683,10 +684,15 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
         title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css + (report_brand.BRAND_CSS if b else ""), generated=S["generated"],
         date=datetime.now().strftime("%Y-%m-%d %H:%M"), theme_label=S["theme"], intro=intro,
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
-        link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=(S["rpHint"] if replay["compact"] else S["lvHint"]) if replay else S["hint"],
+        link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
         bar=_replay_bar(S) if replay else "", footer=foot + (_brand_footer(S) if replay else "" if clip else "<footer>Signal Viewer</footer>"),   # RV8: the one page sent carries the brand line
         uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
+
+
+def hint_html(S: Dict, replay: Optional[Dict]) -> str:
+    """How to use the live plots: a line of small print, once on the page."""
+    return '<p class="hint">%s</p>' % ((S["rpHint"] if replay["compact"] else S["lvHint"]) if replay else S["hint"])
 
 
 def plot_section_html(p: Dict, pi: int, S: Dict, theme: str, stats: str) -> str:
@@ -874,7 +880,7 @@ TEMPLATE = """<!doctype html>
 <header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{generated} {date}{author}</div></div>
 {link_btn}<button id="theme" title="{theme_label}">&#9680;</button></header>
 {intro}
-<p class="hint">{hint}</p>
+{hint}
 {nav}{panes}
 {summary}
 {footer}

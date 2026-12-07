@@ -405,6 +405,7 @@ DOC_CSS = """
 [data-theme=dark] .doc .tex-ink{filter:invert(1)}
 .doc .tex-src{opacity:.85}
 .doc .plot h2{margin:0 0 6px;font-size:16px}
+.doc .hint{margin:0 0 4px;font-size:11.5px}
 @media print{.doc .pagebreak{border:0}}
 """
 
@@ -590,7 +591,16 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     payload = {"lang": lang, "strings": {"toggle": S["toggle"], "link": S["link"], "unlink": S["unlink"], **({k: S[k] for k in ("rpPlay", "rpPause", "rpStory", "rpStoryHint", "rpStoryPrev", "rpStoryNext", "rpStoryStay")} if replay else {})},
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
     return R.fill_page({**req, "title": title}, S, payload, replay, intro="", nav="",
-                       panes='<div class="tabpane doc">%s</div>' % body, summary="", css=DOC_CSS)
+                       panes='<div class="tabpane doc">%s</div>' % _with_hint(body, S, replay), summary="", css=DOC_CSS, hint=False)
+
+
+def _with_hint(body: str, S: Dict, replay: Optional[Dict]) -> str:
+    """R48-C7: the zoom hint once, just above the first live plot - a report with none has no hint."""
+    at = body.find('<div class="canvas"></div>')
+    if at < 0:
+        return body
+    start = body.rfind('<section class="plot"', 0, at)
+    return body[:start] + R.hint_html(S, replay) + body[start:] if start >= 0 else body
 
 
 # ------------------------------------------------------------------------------------------------ text (PDF / Word)

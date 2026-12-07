@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Reports: the zoom hint where the plots are** - *Drag to zoom · wheel to zoom…* is no longer printed at the top of
+  every report before its first word: it stands small above the first live plot, and a report without plots has none.
 - **Reports: the ready reports' prompts stay out of the saved report** - *Write the conclusion here.* and the other
   prompts a ready report starts with are shown dim in the preview until you replace them, and are no longer written
   into the HTML, PDF, Word or Confluence page.

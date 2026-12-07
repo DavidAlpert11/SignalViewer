@@ -111,6 +111,17 @@ def test_markup_is_escaped(st):
     assert "<script>alert(1)" not in page and "javascript:" not in page
 
 
+def test_the_zoom_hint_only_beside_the_first_live_plot(st):
+    """R48-C7: a report with no plot has no 'Drag to zoom' line; with plots it is once, just above the first."""
+    page = build_doc_html(st, {"text": "# R\n\nJust words.", "items": [], "lang": "en"})
+    assert 'class="hint"' not in page
+    page = build_doc_html(st, {"text": "# R\n\nWords.\n\n⟦0⟧\n\n⟦1⟧", "lang": "en",
+                               "items": [{"kind": "plots", "plots": [plot_spec(st.rid)]}, {"kind": "plots", "plots": [plot_spec(st.rid)]}]})
+    assert page.count('class="hint"') == 1
+    body = page[page.index("<main>"):]
+    assert body.index("Words.") < body.index('class="hint"') < body.index('<section class="plot"')
+
+
 def test_a_plot_whose_signals_are_not_open_is_said(st):
     spec = plot_spec(st.rid)
     spec["signals"][0]["id"] = "gone/Roll"                           # a session being reopened: the file not back yet
