@@ -133,6 +133,32 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   best for payload 2 gives up 1.2 % there and loses at most 4 % elsewhere instead of 18 %". The numbers from the
   grid the page already carries (no new server work). Waits for the owner's yes.
 
+- **TR23 - the Sweeps screen and its report for the general case: open on the answer** (owner, 2026-12-07, Hebrew:
+  "think how the sweep screen and the report should be, for the general case and the most convenient display - here
+  no assumption holds, but in other cases they do"). PROPOSAL - waits for the owner's yes and three choices.
+  *Found:* Results ▸ Across a column is 10 sections, ~5,400 px (summary, the goal at every value, two violin charts, a
+  parallel plot per set, the loss, the loss table, the margins, the sets, each value alone) - the engineer's detail
+  first; the answer a manager needs (the recommendation, the decision needed, the trade-off, Tune for…) is only in the
+  saved page / the Report (decision_view.js), drawn by a second implementation (React vs the page's JS vs matplotlib).
+  *Principle:* every study opens on its answer, then why, then the detail - the same order in the app, the page, PDF
+  and Word, drawn by one view. *Situations* (found by the app, not chosen by the user):
+  A. no uncertainty (scenarios that must all hold): the best set, the next ones and what each gives up, what limits it;
+  B. a parameter's options (TR21); C. working assumptions: C1 a setting holds in every case - the recommendation and the
+  trade-off chart (TR22) as the main picture; C2 some cases have no setting / none holds everywhere - the decision
+  needed and "what it would take" (each limit's needed value per case) as the main picture; C3 nothing holds anywhere -
+  the closest settings and how far each limit must move.
+  *Layout (app tab and report alike):* 1. the answer card (one sentence, the decision needed, its buttons); 2. the main
+  picture of the situation; 3. Tune for… / each option: ONE chart that follows the selection (the goal and each limit,
+  every run a dot) instead of four fixed ones; 4. all options at a glance (the loss table merged into it); 5. folded,
+  for engineers: run by run (parallel), margins, each value alone, each assumption wrong, the sets.
+  *How:* the app's tab shows the decision page's own view (decision_view.js, fed the grid) - one implementation for
+  the app, the saved page and the Report; React keeps only the bar (column, order, combinations, save, put in the
+  report); the matplotlib figures stay for PDF / Word in the same order; the report's part list becomes *short (the
+  decision)* / *full (with the engineers' appendix)*.
+  *Choices for the owner:* (1) the app's tab = the decision page's view (the React charts go) - yes / keep both;
+  (2) the tab's name: *Across a column* -> *Decide* (*החלטה*); (3) in C1, recommend the trade-off's best trade (★) or
+  keep today's rule (the safe setting when it costs <= 5 % in the planned case, else the plan's best).
+
 ## TR14 - the decision page (owner, 2026-12-07) - review and decisions
 
 The owner: the Across / working-assumptions export says what happens at each assumption but does not help a manager
