@@ -933,6 +933,21 @@ export const swEn = {
   swAcSensCells: "Combinations",
   swAcSensFails: "Fails in",
   swAcSensLoss: "Largest loss",
+  // TR21: a parameter's options (a choice, not an assumption)
+  swAcGroupScen: "Scenarios - what if it turns out otherwise",
+  swAcGroupOpt: "Parameters - compare the options",
+  swAcOptIntro: "A parameter you hesitate to choose: each of its options studied on its own runs - the best set of the other parameters for it, its goal, the condition that limits it, and the price of the option against the best one. A choice, not an assumption: nothing is run at the other options.",
+  swAcOptTop: "Best sets per option",
+  swAcPart_options: "the options side by side",
+  swAcOptions: "The options side by side",
+  swAcOptBest: "The best option: {c} = {v} ({goal} {g}).",
+  swAcOptNoBest: "No option has a set that holds every condition.",
+  swAcOptChanges: "What else changes with the option:",
+  swAcOptSame: "The other parameters' best values are the same for every option - only {c} itself changes.",
+  swAcOptionsHint: "Each option of {c}: its best set's {goal} in each scenario (a violin, every run a dot; the dash - its worst case) and its price against the best option. ✗: no set holds with it - the table names the closest one and what it breaks.",
+  swAcOptOption: "Option", swAcOptPrice: "Price", swAcOptBestCell: "the best", swAcOptBestSet: "Its best set",
+  swAcOptLimiting: "Limiting (margin)", swAcOptNone: "none holds", swAcOptClosest: "closest: {p}",
+  swAcOptLevelHint: "What {goal} gets with each option of {c}: the grey band - from the worst to the best set that holds there; the dash - that option's best.",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

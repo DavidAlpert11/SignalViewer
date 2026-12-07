@@ -29,6 +29,14 @@ column only - what it costs (fails, the worst loss): which wrong assumption matt
 `order` (owner, 2026-12-06: "order the assumptions from the likely to the less likely"): each assumption's values from
 the most likely to the least; the values (combinations) are then studied, drawn and listed in that order - the most
 likely combination first (the sum of its values' places, then the first assumption's place...).
+
+TR21 (owner, 2026-12-07: "a parameter we hesitate to choose - the set of the other parameters that is best for one
+option and for another; like a working assumption, but without 'what if we are wrong'"): a **parameter** studied value
+by value is a choice, not an assumption - `kind` "options". Each value (an option) gets its `top` best sets of the
+OTHER parameters (its own answer, as always), their goal, the limiting condition and its margin, and the price of the
+option against the best one (`options`); `differs` names the other parameters whose best value changes with the
+option. Nothing is "chosen for one value and run at the others" (`chosen` is empty) and there is no robust choice:
+the option is picked, not guessed.
 """
 import json
 import math
@@ -296,6 +304,9 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
                             "values in the Columns step (the column's Values)"
                             + (", pair them by index or leave combinations out (Across)" if multi else ""))
     column = cols if multi else cols[0]
+    options = not multi and roles.get(cols[0]) == "param"     # TR21: a choice, not an assumption (module docstring)
+    if options:
+        robust, anchors = False, []
     per = []
     for n, v in enumerate(vals):
         per.append(_Value(table, q, column, v, combos[n] if combos else None))
@@ -363,7 +374,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
                 "worstGoal": (min(gs) if maximize else max(gs)) if gs else None,
                 "maxLoss": max((c["loss"] for c in ok if c["holds"] and c.get("loss") is not None), default=None)}
 
-    want = list(anchors) if anchors else list(vals)
+    want = [] if options else list(anchors) if anchors else list(vals)
     if robust and ROBUST not in want:
         want.append(ROBUST)
     chosen: List[Dict[str, Any]] = []
@@ -377,7 +388,10 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
             raise QuestionError(f"{column} = {an}: not one of the values studied")
         for place, i in enumerate(A.ranked[:top], 1):
             chosen.append(entry(A.value, A.keys[i], place, A, i))
+    opts = _options(per, top, maximize, at_value) if options else None
     return {
+        "kind": "options" if options else "assume", **({"options": opts["options"], "differs": opts["differs"],
+                                                        "bestOption": opts["best"]} if opts else {}),
         "column": name, "values": vals, "params": params, "scenarios": list(per[0].p.holds),
         # TR9: the working assumptions and each value's combination (one column: [column], each value alone)
         "columns": cols, "combos": [[_py(x) for x in V.combo] for V in per], "pairing": pairing if multi else "all",
@@ -395,9 +409,48 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
                       "runs": int(len(V.p.df))} for V in per],
         "chosen": chosen,
         "top": top,
-        "every": _every(per, name, params, cols if multi else []),
-        "grid": _grid(per, q, column, params, maximize),
+        "every": None if options else _every(per, name, params, cols if multi else []),
+        **({} if options else {"grid": _grid(per, q, column, params, maximize)}),
     }
+
+
+def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any) -> Dict[str, Any]:
+    """TR21: each option's best sets of the other parameters (at its own value: its conditions, the limiting one, its
+    goal), the best option, each one's price against it, and the other parameters that change with the option."""
+    sign = (lambda x: x) if maximize else (lambda x: -x)
+    bests = [(n, _f(V.goal[V.best])) for n, V in enumerate(per) if V.best is not None and V.goal is not None]
+    bests = [(n, g) for n, g in bests if g is not None]
+    best_n, best_g = max(bests, key=lambda x: sign(x[1])) if bests else (None, None)
+    out = []
+    for n, V in enumerate(per):
+        sets = []
+        for place, i in enumerate(V.ranked[:top], 1):
+            a = at_value(V.keys[i], V)
+            a.pop("runs", None)
+            sets.append({"place": place, "params": {c: _py(V.a["data"][c][i]) for c in V.params}, **a})
+        for s in sets:                                   # each set's price against the best option's best
+            pr = None if s.get("goal") is None or best_g is None else sign(best_g) - sign(s["goal"])
+            s["price"], s["pricePct"] = pr, None if pr is None or not best_g else 100.0 * pr / abs(best_g)
+        g = sets[0]["goal"] if sets else None
+        price = None if g is None or best_g is None else sign(best_g) - sign(g)
+        closest = None
+        if not sets and V.conds:                         # none holds: the set that misses its limits by the least
+            worst = np.full(V.p.n_sets, np.inf)
+            for c, lim in zip(V.conds, V.limits):
+                scale = abs(lim) if lim not in (None, 0.0) else 1.0
+                m = np.asarray(c["margin"], float) / scale
+                worst = np.minimum(worst, np.where(np.isfinite(m), m, -np.inf))
+            if np.isfinite(worst).any():
+                i = int(np.argmax(np.where(np.isfinite(worst), worst, -np.inf)))
+                closest = {"params": {c: _py(V.a["data"][c][i]) for c in V.params}, **at_value(V.keys[i], V)}
+                closest.pop("runs", None)
+        out.append({"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "best": g, "closest": closest,
+                    "price": price, "pricePct": None if price is None or not best_g else 100.0 * price / abs(best_g),
+                    "top": sets, "bestRuns": None if V.best is None else V.runs(V.best)})
+    params = per[0].params
+    firsts = [o["top"][0]["params"] for o in out if o["top"]]
+    differs = [p for p in params if len({_key([f.get(p)]) for f in firsts}) > 1]
+    return {"options": out, "differs": differs, "best": None if best_n is None else per[best_n].value}
 
 
 PAGE_RUNS = 2000        # a cell's runs sent to the page one by one up to this; past it, by height step (for_page)
@@ -438,6 +491,14 @@ def for_page(r: Dict, cap: int = PAGE_RUNS) -> Dict:
     chosen = [{**c, "at": [cell(a) for a in c["at"]]} for c in r["chosen"]]
     per = [{**pv, "bestRuns": None} for pv in r["perValue"]]
     out = {**r, "chosen": chosen, "perValue": per, "every": None}
+    if r.get("options") is not None:                     # TR21: each option's best set - its goal, run by run or by steps
+        def best_runs(ru: Optional[Dict]) -> Optional[Dict]:
+            g = (ru or {}).get("goal") or []
+            if len(g) <= cap:
+                return {"goal": g} if ru else None
+            ys, w = _levels(g)
+            return {"goal": ys, "w": w, "n": len(g)}
+        out["options"] = [{**o, "bestRuns": best_runs(o.get("bestRuns"))} for o in r["options"]]
     out.pop("grid", None)                                # TR14: the decision page's, never the tab's
     return out
 

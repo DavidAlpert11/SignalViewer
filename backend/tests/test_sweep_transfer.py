@@ -399,3 +399,51 @@ def test_charts_readable_with_many_combinations():
     png = sweep_transfer.fig_matrix(r, sweep_transfer.texts_of("en"))
     w, h = Image.open(io.BytesIO(png)).size
     assert h > w                                    # 26 combinations: a row each, not 26 crowded columns
+
+
+# ---------------------------------------------------------------- TR21: a parameter's options (a choice, not a guess)
+def _drone():
+    df = sweep.read_any(os.path.join(EX, "drone_tuning.csv"))
+    q = sweep.question_of_study(json.load(open(os.path.join(EX, "drone_tuning.svsweep"), encoding="utf-8")))
+    q.pop("across", None)
+    q.pop("assume", None)
+    return df, q
+
+
+def test_a_parameter_is_compared_as_options():
+    """TR21 (owner: "a parameter we hesitate to choose - the set of the other parameters best for one option and for
+    another; no 'what if we are wrong'"): each option its own best sets, the price against the best option, what else
+    changes with it; nothing run at the other options, no robust choice, no decision grid."""
+    df, q = _drone()
+    r = transfer(df, q, "filter_hz", top=3)
+    assert r["kind"] == "options" and r["chosen"] == [] and "grid" not in r and r["every"] is None
+    assert r["bestOption"] == 10 and r["differs"] == ["ki_roll"] and r["params"] == ["kp_roll", "ki_roll"]
+    by = {o["value"]: o for o in r["options"]}
+    assert by[10]["best"] == pytest.approx(47.86) and by[10]["price"] == pytest.approx(0)
+    assert by[20]["pricePct"] == pytest.approx(100 * (48.41 - 47.86) / 47.86, abs=0.05)
+    assert by[40]["top"][0]["params"] == {"kp_roll": 0.2, "ki_roll": 0.04} and by[40]["pricePct"] > by[20]["pricePct"]
+    assert [s["place"] for s in by[20]["top"]] == [1, 2, 3] and by[20]["top"][1]["pricePct"] > by[20]["top"][0]["pricePct"]
+    for o in r["options"]:                         # each option's answer is the question asked on its runs alone
+        alone = transfer(df, q, "filter_hz")["perValue"]
+        assert o["best"] == next(pv["best"] for pv in alone if pv["value"] == o["value"])
+    md = sweep_transfer.markdown(r, "en", figures=False)
+    assert md.startswith("# The options of filter_hz") and "## The options side by side" in md
+    assert "The best option: **filter_hz = 10**" in md and "**ki_roll** (10: 0.02, 20: 0.02, 40: 0.04)" in md
+    for gone in ("The decision", "Summary", "The loss against", "Robust"):
+        assert gone not in md
+    assert "האפשרויות זו לצד זו" in sweep_transfer.markdown(r, "he", figures=False)
+    assert sweep_transfer.fig_options(r, sweep_transfer.texts_of("en"))[:4] == b"\x89PNG"
+    assert "[[sweep across options]]" in sweep_transfer.skeleton(r, "en")
+    # a scenario column is still an assumption (TR1): the set chosen for one value, run at the others
+    assert transfer(sweep.read_any(TABLE), _q(), "payload_kg")["kind"] == "assume"
+
+
+def test_an_option_where_nothing_holds_names_the_closest_set():
+    q = _q()
+    q.pop("across", None)
+    q.pop("assume", None)
+    r = transfer(sweep.read_any(TABLE), q, "filter_hz")
+    o = next(o for o in r["options"] if o["value"] == 20)
+    assert o["top"] == [] and o["closest"]["params"] == {"kp": 1.2, "kd": 0.15} and not o["closest"]["holds"]
+    md = sweep_transfer.markdown(r, "en", figures=False)
+    assert "✗ none holds" in md and "closest: kp = 1.2, kd = 0.15 - overshoot_pct <= 12 (-6.8 %)" in md

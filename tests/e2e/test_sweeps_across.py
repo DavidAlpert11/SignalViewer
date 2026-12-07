@@ -56,7 +56,8 @@ def test_settings_follow_and_are_kept(pg):
     pg.keyboard.press("Control+z")                                       # one undo step per change
     pg.wait_for_function("(window.__svSweeps.doc().question.across.top ?? 1) === 1")
     v.locator("select[aria-label='Column']").select_option("filter_hz")
-    pg.wait_for_selector("[data-testid=across] .sw-across-matrix th:has-text('at filter_hz = 80')")
+    # TR21: a parameter is a choice - its options side by side (no set run at the other options)
+    pg.wait_for_selector("[data-testid=across] .sw-across-options tr.sw-across-fail[data-option='80']")
 
 
 def test_the_report_is_saved(pg):
@@ -122,3 +123,29 @@ def test_the_same_report_for_the_next_table_by_a_template(pg, tmp_path):
         pg.locator("[role=tab][data-tab=across]").click()
     pg.wait_for_selector("[data-testid=across] .sw-across-summary li >> nth=3", timeout=30000)
     assert "holds at 3 of 3 values" in v.locator(".sw-across-summary li[data-anchor='*']").inner_text()
+
+
+def test_a_parameter_is_compared_as_options(pg):
+    """TR21 (owner, 2026-12-07: "a parameter we hesitate to choose - the set of the other parameters best for one option
+    and for another; like an assumption but without 'what if we are wrong'"): Across on a parameter - each option's best
+    set, its price against the best option, what else changes with it; the parts that speak of a wrong guess are gone."""
+    open_example(pg, "sweepTable")
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
+    pg.locator("[role=tab][data-tab=across]").click()
+    v = pg.locator("[data-testid=across]")
+    sel = v.locator("select[aria-label='Column']")
+    assert sel.locator("optgroup[label='Parameters - compare the options'] option").all_inner_texts() == ["kp_roll", "ki_roll", "filter_hz"]
+    sel.select_option("filter_hz")
+    pg.wait_for_selector("[data-testid=across] [data-part=options] .sw-across-options", timeout=30000)
+    assert "The best option: filter_hz = 10" in v.locator(".sw-across-summary").inner_text()
+    assert "ki_roll" in v.locator(".sw-across-differs").inner_text()
+    rows = v.locator(".sw-across-options tbody tr")
+    assert rows.count() == 3
+    assert "the best" in rows.nth(0).inner_text() and "+1.1 %" in rows.nth(1).inner_text() and "+3.2 %" in rows.nth(2).inner_text()
+    assert v.locator(".sw-across-options-fig g[data-option]").count() == 3
+    for gone in (".sw-across-anchors", ".sw-across-matrix", "figure[data-parallel]", ".sw-across-order"):
+        assert v.locator(gone).count() == 0, gone
+    parts = v.locator(".sw-across-bar [role=group][aria-label='The report shows'] label").all_inner_texts()
+    assert [p.strip() for p in parts] == ["the options side by side", "the goal at every value", "each value alone"]
+    v.locator("input[aria-label='Best sets per option']").fill("2")
+    pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-options tbody tr').length === 6")

@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **A parameter's options side by side** (owner: "a parameter we hesitate to choose - the set of the other
+  parameters best for one option and for another; like a working assumption, but without 'what if we are wrong'"):
+  in *Across a column* a parameter (listed under *Parameters - compare the options*) is studied option by option -
+  the best option, what else changes with it, each option's best set scenario by scenario with its price against the
+  best, the next best sets, the condition that limits each and its margin, and where nothing holds the closest set
+  and what it breaks. The report has the same part (page, PDF, Word, `[[sweep across options]]`). Scenarios stay
+  "what if it turns out otherwise".
 - **Save the report and Put in the report make the same report** (owner: "Save the report makes one report, Put in
   the report another"): *Save the report…* as a page is now the very page the Report writes for the study's text
   (which *Put in the report* brings there to edit); its decision part is live in it - the recommendation, the decision

@@ -676,3 +676,11 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-across-matrix td.sw-across-cell small { display: block; color: var(--muted); font-size: 0.769rem; }
 .sw-across-matrix td.fails { background: var(--danger-soft); color: var(--danger); }
 .sw-across-matrix td.fails small { color: var(--danger); }
+/* TR21: a parameter's options side by side */
+.sw-across-dot { stroke: var(--panel); stroke-width: 0.6; }
+.sw-across-dash { stroke: var(--ink-strong); stroke-width: 2; }
+.sw-across-price { font-weight: 600; fill: var(--ink-strong); }
+.sw-across-price.sw-across-fail { fill: var(--danger); }
+.sw-across-summary .sw-across-best, .sw-across-options tr.sw-across-best td { font-weight: 600; }
+.sw-across-options tr.sw-across-fail td { color: var(--danger); }
+.sw-across-options tr.sw-across-fail td.mono { color: inherit; }

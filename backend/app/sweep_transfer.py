@@ -34,10 +34,18 @@ def _bidi(text: str) -> str:
     """Hebrew for a PNG in visual order; in a live figure (an SVG with its text as text) the browser orders it."""
     return text if live_figure.capturing() else _visual_bidi(text)
 
-PARTS = ("decision", "summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets",
+PARTS = ("decision", "options", "summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets",
          "values")
 # TR16 (owner, 2026-12-07: "one report"): the decision first, in every report (the page, PDF, Word, the document)
 OFF_BY_DEFAULT: Tuple[str, ...] = ()
+# TR21: a parameter's options - a choice, not an assumption: no set chosen for one value and run at the others, so only
+# the parts that speak of each option on its own
+OPTION_PARTS = ("options", "level", "values")
+
+
+def parts_of(r: Dict) -> Tuple[str, ...]:
+    """The parts that mean something for this answer: an options study's own, else every other one."""
+    return OPTION_PARTS if r.get("kind") == "options" else tuple(k for k in PARTS if k != "options")
 
 # the sets drawn, in the order the answer chose them (owner, 2026-12-07: "the legend has more than two entries, the
 # chart only red and blue"): the colour follows the set's place among those drawn, so two sets never share a hue, and
@@ -123,6 +131,22 @@ S: Dict[str, Dict[str, str]] = {
         "shown": "{n} of {all} runs shown", "sets_shown": "Sets",
         "filterHint": "Drag along an axis to keep only the runs in that range (on every plot at once); a click on the "
                       "axis clears it. Hover a line for its run.",
+        # TR21: a parameter's options (a choice, not an assumption)
+        "optTitle": "The options of {c}: the best of the other parameters for each",
+        "optIntro": "**{c}** is a choice: each option ({vals}) was studied on its own runs, and the best set of the "
+                    "other parameters ({others}) chosen for it by its goal (**{dir} {goal}**, worst case over the "
+                    "scenarios). An option's price is how much worse its best is than the best option's.",
+        "options": "The options side by side",
+        "optionsNote": "Each option of {c} (across): its best set's {goal} in each scenario - a violin, every run a dot, "
+                       "the dash its worst case - and above it the price against the best option. ✗: no set holds with "
+                       "this option; the table names the closest one and what it breaks.",
+        "optBestIs": "The best option: **{c} = {v}** ({goal} {g}).",
+        "optNoBest": "No option has a set that holds every condition.",
+        "optChanges": "What else changes with the option: {list}.",
+        "optSame": "The other parameters' best values are the same for every option - only {c} itself changes.",
+        "optOption": "Option", "optPrice": "Price", "optBestCell": "the best", "optBestSet": "Its best set",
+        "optLimiting": "Limiting (margin)", "optHolding": "Sets that hold",
+        "optNone": "none holds", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best set)",
     },
     "he": {
         "title": "לאורך {c}: הסט שנבחר לערך אחד, בערכים האחרים",
@@ -193,6 +217,21 @@ S: Dict[str, Dict[str, str]] = {
         "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "סטים",
         "filterHint": "גוררים לאורך ציר כדי להשאיר רק את הריצות בטווח הזה (בכל הגרפים יחד); לחיצה על הציר מבטלת. "
                       "מעבר עם העכבר על קו מראה את הריצה.",
+        "optTitle": "האפשרויות של {c}: הטוב ביותר של שאר הפרמטרים לכל אחת",
+        "optIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, ולכל אחת נבחר הסט הטוב ביותר של שאר "
+                    "הפרמטרים ({others}) לפי המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים). המחיר של אפשרות "
+                    "הוא בכמה הטוב ביותר שלה גרוע מזה של האפשרות הטובה ביותר.",
+        "options": "האפשרויות זו לצד זו",
+        "optionsNote": "כל אפשרות של {c} (לרוחב): {goal} של הסט הטוב ביותר שלה בכל תרחיש - כינור, כל ריצה נקודה, הקו "
+                       "הקצר הוא המקרה הגרוע - ומעליו המחיר מול האפשרות הטובה ביותר. ✗: אין סט שעומד עם האפשרות הזו; "
+                       "בטבלה - הקרוב ביותר ומה הוא שובר.",
+        "optBestIs": "האפשרות הטובה ביותר: **{c} = {v}** ({goal} {g}).",
+        "optNoBest": "לאף אפשרות אין סט שעומד בכל התנאים.",
+        "optChanges": "מה עוד משתנה עם האפשרות: {list}.",
+        "optSame": "הערכים הטובים ביותר של שאר הפרמטרים זהים בכל האפשרויות - רק {c} עצמו משתנה.",
+        "optOption": "אפשרות", "optPrice": "מחיר", "optBestCell": "הטובה ביותר", "optBestSet": "הסט הטוב ביותר שלה",
+        "optLimiting": "מגביל (מרווח)", "optHolding": "סטים שעומדים",
+        "optNone": "אף סט לא עומד", "optClosest": "הקרוב ביותר: {p} - {x}", "optAxis": "{goal} (הסט הטוב ביותר של כל אפשרות)",
     },
 }
 
@@ -1198,6 +1237,8 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
                  *[_fmt(c["params"].get(p)) for p in r["params"]], f"{c['holdsIn']} / {len(r['values'])}",
                  _fmt(c["worstGoal"]), _fmt(c["maxLoss"])] for c in r["chosen"]]
         return _table(head, body)
+    if key == "options":                               # TR21: a parameter's options side by side
+        return _options_part(r, T, figures) if r.get("kind") == "options" else ""
     if key == "decision":                              # TR14: the words and the table (svcore/sweep/decision.py)
         from app import sweep_decision
         return sweep_decision.part(r, T.get("@lang", "en"), figures=figures)
@@ -1207,6 +1248,98 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
                  _params(pv["bestParams"]) if pv["bestParams"] else "–"] for pv in r["perValue"]]
         return _table(head, body)
     raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
+
+
+def _limiting(r: Dict, a: Dict[str, Any]) -> str:
+    """The condition that limits a set at its option and its margin (% of the limit; below 0: past it)."""
+    b = a.get("binding")
+    if b is None or not r["conditions"]:
+        return "–"
+    m = (a.get("conditions") or [{}] * (b + 1))[b].get("norm")
+    return f"{r['conditions'][b]['label']} ({'–' if m is None else f'{100 * m:+.1f} %'})"
+
+
+def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
+    """TR21: the best option said, what else changes with it, the figure, and a row per option (and its next best
+    sets with `top`): its best goal, its price, how many sets hold, the set, the limiting condition - or, where none
+    holds, the closest set and what it breaks."""
+    col, goal = r["column"], r["goal"]["column"]
+    out = []
+    best = next((o for o in r["options"] if o["value"] == r.get("bestOption") and o["best"] is not None), None)
+    out.append(T["optBestIs"].format(c=col, v=_fmt(best["value"]), goal=goal, g=_fmt(best["best"])) if best else T["optNoBest"])
+    if r.get("differs"):
+        ch = []
+        for p in r["differs"]:
+            vals = [f"{_fmt(o['value'])}: {_fmt(o['top'][0]['params'].get(p))}" for o in r["options"] if o["top"]]
+            ch.append(f"**{p}** ({', '.join(vals)})")
+        out.append(T["optChanges"].format(list="; ".join(ch)))
+    elif sum(1 for o in r["options"] if o["top"]) > 1:
+        out.append(T["optSame"].format(c=col))
+    if figures:
+        png = fig_options(r, T)
+        if png:
+            out.append(_pic(T["options"], png, lambda: fig_options(r, T)))
+    head = [T["optOption"], *([T["place"]] if r["top"] > 1 else []), T["best"].format(goal=goal), T["optPrice"],
+            T["optHolding"], T["optBestSet"], T["optLimiting"]]
+    body = []
+    for o in r["options"]:
+        name = f"{col} = {_fmt(o['value'])}"
+        if not o["top"]:
+            c = o.get("closest")
+            what = T["optClosest"].format(p=_params(c["params"]), x=_limiting(r, c)) if c else "–"
+            body.append([name, *(["–"] if r["top"] > 1 else []), "✗ " + T["optNone"], "–", f"0 / {o['sets']}", what, "–"])
+            continue
+        for s in o["top"]:
+            price = T["optBestCell"] if s["place"] == 1 and o["value"] == r.get("bestOption") else _pct(s.get("pricePct"))
+            body.append([name if s["place"] == 1 else "", *([str(s["place"])] if r["top"] > 1 else []), _fmt(s["goal"]), price,
+                         f"{o['holding']} / {o['sets']}" if s["place"] == 1 else "", _params(s["params"]), _limiting(r, s)])
+    out.append(_table(head, body))
+    return "\n\n".join(out)
+
+
+def fig_options(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
+    """TR21: each option's best set, scenario by scenario (a violin, every run a dot), its worst case as a dash, the price
+    above it; an option where nothing holds - ✗ at its closest set's goal."""
+    plt = _pyplot()
+    opts = r["options"]
+    if not opts:
+        return None
+    goal = r["goal"]["column"]
+    fig, ax = plt.subplots(figsize=(8.6, 3.8), dpi=150)
+    xs = list(range(len(opts)))
+    top = []
+    for x, o in zip(xs, opts):
+        colour = SERIES[2] if o["value"] == r.get("bestOption") else SERIES[0]
+        if o["top"]:
+            ys = [y for y in ((o.get("bestRuns") or {}).get("goal") or []) if y is not None]
+            if ys:
+                _violin(ax, x, ys, 0.6, colour, False, who=f"{r['column']} = {_fmt(o['value'])}", where=f"{r['column']} = {_fmt(o['value'])}")
+            g = o["best"]
+            if g is not None:
+                ax.plot([x - 0.3, x + 0.3], [g, g], color=INK, lw=1.8, zorder=5)
+                top.append((x, max([g, *ys]) if ys else g,
+                            T["optBestCell"] if o["value"] == r.get("bestOption") else _pct(o["pricePct"])))
+        else:
+            c = o.get("closest")
+            if c and c.get("goal") is not None:
+                mk, = ax.plot(x, c["goal"], "X", ms=10, color=FAILC, mec="white", mew=1.4, zorder=5)
+                live_figure.words(mk, tips=[f"{r['column']} = {_fmt(o['value'])}: {T['optNone']} - {_limiting(r, c)}"])
+                top.append((x, c["goal"], "✗"))
+    if not top:
+        plt.close(fig)
+        return None
+    lo, hi = ax.get_ylim()
+    for x, y, words in top:
+        ax.text(x, y + (hi - lo) * 0.03, _bidi(words), ha="center", va="bottom", fontsize=8,
+                color=FAILC if words == "✗" else INK, bbox=LABEL_BOX, zorder=6)
+    ax.set_xticks(xs)
+    ax.set_xlim(-0.6, len(xs) - 0.4)
+    _xlabels(ax, [_fmt(o["value"]) for o in opts])
+    ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
+    ax.set_ylabel(_bidi(T["optAxis"].format(goal=goal)), color=INK2, fontsize=9)
+    _style(ax)
+    fig.tight_layout()
+    return _png(fig)
 
 
 def _sens_cell(x: Dict[str, Any], T: Dict[str, str]) -> str:
@@ -1259,7 +1392,7 @@ SECTIONS: Dict[str, Tuple[str, Optional[str]]] = {
     "summary": ("summary", None), "level": ("level", "levelNote"), "sensitivity": ("sensitivity", "sensitivityNote"), "violins": ("violins", "violinsNote"), "constraints": ("constraints", "constraintsNote"),
     "parallel": ("parallel", "parallelNote"), "goal": ("goalFig", "goalNote"), "matrix": ("matrix", "matrixNote"),
     "margins": ("margins", "marginsNote"), "sets": ("sets", None), "values": ("values", None),
-    "decision": ("decisionH", None),
+    "decision": ("decisionH", None), "options": ("options", "optionsNote"),
 }
 
 
@@ -1276,8 +1409,10 @@ def _note(r: Dict, T: Dict[str, str], key: str, colour: Optional[str]) -> str:
 
 def _head(r: Dict, T: Dict[str, str], level: int, title: bool) -> List[str]:
     col, goal = r["column"], r["goal"]["column"]
-    out = [f"{'#' * max(1, level - 1)} {T['title'].format(c=col)}"] if title else []
-    out.append(T["intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=r["goal"]["direction"], goal=goal))
+    opt = r.get("kind") == "options"
+    out = [f"{'#' * max(1, level - 1)} {T['optTitle' if opt else 'title'].format(c=col)}"] if title else []
+    out.append(T["optIntro" if opt else "intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=r["goal"]["direction"],
+                                                     goal=goal, others=", ".join(r["params"])))
     out.append(T["conds"].format(c=", ".join(f"`{x['label']}`" for x in r["conditions"])) if r["conditions"] else T["noConds"])
     if r.get("order"):                  # the owner's likelihood order (svcore/sweep/transfer.py `order`)
         out.append(T["order"].format(c="; ".join(f"**{c}** " + " → ".join(_fmt(v) for v in vs) for c, vs in r["order"].items())))
@@ -1293,7 +1428,7 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
     h = "#" * level
     out = _head(r, T, level, title)
-    for key in PARTS:
+    for key in parts_of(r):
         if not inc[key]:
             continue
         body = piece(r, key, T, colour, figures)
@@ -1314,7 +1449,7 @@ def skeleton(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
     h = "#" * level
     out = _head(r, T, level, True)
-    for key in PARTS:
+    for key in parts_of(r):
         if inc[key]:
             note = _note(r, T, key, colour)
             out.append(f"{h} {_title(r, T, key)}\n\n" + (note + "\n\n" if note else "") + f"[[sweep across {key}]]")

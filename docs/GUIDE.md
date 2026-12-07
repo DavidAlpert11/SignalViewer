@@ -607,7 +607,7 @@ value only.
 
 **Across a column: a set chosen for one value, at the others.** Say the parameters are chosen for one
 payload, but the same tuning will fly with the others. *Results ▸ Across a column*: choose the column (a
-scenario or a parameter column) - for each of its values the best set that holds is chosen on that value's
+scenario) - for each of its values the best set that holds is chosen on that value's
 runs alone, then that set is looked up at every other value. You see, per choice, where it still holds and
 where it fails (with the condition that fails), which condition limits it at each value (the smallest margin,
 as a share of its limit), and how much worse its goal is than each value's own best; *the robust choice* is
@@ -617,6 +617,16 @@ report…* writes a page, PDF, Word, Markdown or the numbers as CSV; *Put in the
 report document with the rest of the answer. The example *a sweep: one tuning at every payload* (Help ▸
 Examples) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
 study.svsweep --out across.html`.
+
+**A parameter's options: a choice, not a guess.** Often the question is a parameter you hesitate to choose - a
+filter's frequency, a controller type - and you want the best of the other parameters for each option. Choose it
+under *Parameters - compare the options* in the same list: each option is studied on its own runs, and you see the
+best option, **what else changes with it** (kd 0.12 with one, 0.2 with another), each option's best set scenario by
+scenario with its **price** against the best option, the condition that limits it and its margin, the next best sets
+(*Best sets per option*), and where no set holds - the closest one and what it breaks. Nothing is run at the other
+options and there is no robust choice: the option is picked, not guessed. The report has the same part
+(`[[sweep across options]]`). *Split results by this* (a scenario's card in the Columns step) stays the way to look at
+one scenario value at a time.
 
 **Working assumptions: several columns at once.** When the parameters are chosen for a planned mission - a payload,
 a wind forecast, an air temperature - each of them may turn out otherwise. Mark them *Working assumption* in the

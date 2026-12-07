@@ -25,7 +25,18 @@ export interface AcrossChosen {
   sensitivity?: AcrossSens[] | null;
 }
 export interface AcrossSens { column: string; cells: number; ran: number; fails: number; worstLoss: number | null; worstLossPct: number | null }
+/** TR21: one option of a parameter - its best sets of the other parameters (at its own value), its price against the
+ *  best option; none holds: the closest set and what it breaks; its best set's goal run by run (or by height steps). */
+export interface AcrossOption {
+  value: string | number; sets: number; holding: number; best: number | null; price: number | null; pricePct: number | null;
+  top: (AcrossCell & { place: number; params: Record<string, string | number | null>; pricePct?: number | null })[];
+  closest?: (AcrossCell & { params: Record<string, string | number | null> }) | null;
+  bestRuns?: { goal: (number | null)[]; w?: number[]; n?: number } | null;
+}
 export interface AcrossAnswer {
+  /** TR21: "options" - a parameter studied option by option (a choice: nothing chosen for one value and run at the
+   *  others); "assume" (or missing) - a scenario / working assumptions */
+  kind?: "options" | "assume"; options?: AcrossOption[]; differs?: string[]; bestOption?: string | number | null;
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
   perValue: { value: string | number; sets: number; holding: number; best: number | null;

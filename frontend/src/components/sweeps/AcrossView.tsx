@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
-import { sweepApi, type AcrossAnswer, type AcrossCell, type AcrossChosen } from "../../sweeps/api";
+import { sweepApi, type AcrossAnswer, type AcrossCell, type AcrossChosen, type AcrossOption } from "../../sweeps/api";
 import { ACROSS_PARTS, type AcrossSpec } from "../../sweeps/model";
 import { fmtValue } from "../../sweeps/scales";
 import { ramp, rampCss } from "../../sweeps/colors";
@@ -22,6 +22,8 @@ import { startJob } from "../../files";
 
 type T = ReturnType<typeof useT>;
 const ROBUST = "*";
+// TR21: a parameter's options - only the parts that speak of each option on its own (app/sweep_transfer.py OPTION_PARTS)
+const OPTION_PARTS = new Set(["options", "level", "values"]);
 const SERIES = 8;                                   // --acr-1 .. --acr-8 (sweeps.css): a value's colour follows the value
 
 /** The question as the whole table asks it: Split by's value shown does not narrow the column studied. */
@@ -113,6 +115,8 @@ export default function AcrossView({ study }: { study: Study }) {
   // one column chosen here when the study has no working assumptions (TR1); else the assumptions (TR9)
   const column = assumed.length ? assumed[0] : spec?.column && cols.some((c) => c.name === spec.column) ? spec.column : "";
   const multi = assumed.length > 1;
+  // TR21 (owner, 2026-12-07): a parameter is a choice - its options side by side, no "what if we are wrong"
+  const isOptions = !assumed.length && cols.find((c) => c.name === column)?.role === "param";
   const pairing = multi ? spec?.pairing ?? "all" : "all";
   // the owner's likelihood order: each assumption's values, the most likely first - the combinations follow (the server's)
   const orderCols = assumed.length ? assumed : column ? [column] : [];
@@ -128,9 +132,10 @@ export default function AcrossView({ study }: { study: Study }) {
   const question = acrossQuestion(study);
   const anchorsSent = spec?.anchors?.length ? spec.anchors.filter((a) => !multi || values.some((v) => String(v) === String(a))) : undefined;
   // what the answer depends on (not the report's parts: those change only what the report shows)
-  const ask: AcrossSpec | null = column ? { column, ...(assumed.length ? { columns: assumed } : {}), anchors: anchorsSent?.length ? anchorsSent : undefined,
-    top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}),
-    ...(hasOrder ? { order } : {}) } : null;
+  const ask: AcrossSpec | null = !column ? null : isOptions ? { column, top: spec?.top ?? 1, robust: false }
+    : { column, ...(assumed.length ? { columns: assumed } : {}), anchors: anchorsSent?.length ? anchorsSent : undefined,
+      top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}),
+      ...(hasOrder ? { order } : {}) };
   const key = JSON.stringify([study.tableId, question, ask]);
   const [res, setRes] = useState<{ key: string; r?: AcrossAnswer; error?: string; stopped?: boolean } | null>(null);
   const [progress, setProgress] = useState<{ key: string; p: number } | null>(null);
@@ -168,21 +173,25 @@ export default function AcrossView({ study }: { study: Study }) {
   const pct0 = progress?.key === key ? Math.round(progress.p * 100) : 0;
   return (
     <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
-      <p className="sw-step-intro">{t("swAcIntro")}</p>
+      <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : "swAcIntro")}</p>
       <div className="sw-row sw-across-bar">
         {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
           {assumed.map((c) => <b key={c}>{c}</b>)}</span>
           : <label className="sw-row">{t("swAcColumn")}
             <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(stored ?? {}), column: e.target.value, anchors: undefined } : null)}>
               <option value="">{t("swAcNone")}</option>
-              {cols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              {/* TR21: a scenario is an assumption (what if it turns out otherwise); a parameter - options to choose from */}
+              {cols.some((c) => c.role === "hold") && <optgroup label={t("swAcGroupScen")}>
+                {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+              {cols.some((c) => c.role === "param") && <optgroup label={t("swAcGroupOpt")}>
+                {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
             </select>
           </label>}
         {multi && <label className="sw-row">{t("swAcPairing")}
           <select aria-label={t("swAcPairing")} value={pairing} onChange={(e) => set({ pairing: e.target.value === "index" ? "index" : undefined, drop: undefined, anchors: undefined })}>
             <option value="all">{t("swAcPairAll")}</option><option value="index">{t("swAcPairIndex")}</option>
           </select></label>}
-        {column && values.length > 0 && (
+        {column && !isOptions && values.length > 0 && (
           <span className="sw-row sw-across-anchors" role="group" aria-label={t("swAcChooseFor")}>{t("swAcChooseFor")}
             {values.map((v) => {
               const on = anchors.includes(String(v));
@@ -194,11 +203,11 @@ export default function AcrossView({ study }: { study: Study }) {
             })}
           </span>
         )}
-        {column && <label className="sw-row">{t("swAcTop")}
-          <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t("swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
-        {column && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
+        {column && <label className="sw-row">{t(isOptions ? "swAcOptTop" : "swAcTop")}
+          <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t(isOptions ? "swAcOptTop" : "swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
+        {column && !isOptions && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
       </div>
-      {orderCols.length > 0 && (
+      {orderCols.length > 0 && !isOptions && (
         <details className="sw-across-order" open={hasOrder}>
           <summary>{t("swAcOrder")}</summary>
           <p className="hint">{t("swAcOrderHint")}</p>
@@ -247,7 +256,7 @@ export default function AcrossView({ study }: { study: Study }) {
       {column && (
         <div className="sw-row sw-across-bar">
           <span className="sw-row" role="group" aria-label={t("swAcParts")}>{t("swAcParts")}
-            {ACROSS_PARTS.filter((k) => k !== "sensitivity" || multi).map((k) => (
+            {ACROSS_PARTS.filter((k) => (isOptions ? OPTION_PARTS.has(k) : k !== "options" && (k !== "sensitivity" || multi))).map((k) => (
               <label key={k} className="sw-row"><input type="checkbox" checked={spec?.include?.[k] !== false}
                 onChange={(e) => set({ include: { ...(spec?.include ?? {}), [k]: e.target.checked } })} />{t(`swAcPart_${k}`)}</label>
             ))}
@@ -269,6 +278,7 @@ export default function AcrossView({ study }: { study: Study }) {
         : stopped ? <p className="hint">{t("swAcStopped")}</p>
         : !r ? <p className="hint sw-across-working">{t("swAcProgress", { p: `${pct0} %` })}
           <progress max={100} value={pct0} />{stop && <button className="btn outline sm" onClick={stop}>{t("swAcCancel")}</button>}</p>
+        : r.kind === "options" ? <OptionsBody t={t} r={r} />
         : <AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} />}
       {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
     </div>
@@ -377,17 +387,119 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
           ))}</tbody>
         </table></div>
       </section>
-      <section className="sw-across-sec">
-        <h3>{t("swAcValues")}</h3>
-        <div className="sw-table-wrap"><table className="sw-table">
-          <thead><tr><th>{r.column}</th><th>{t("swAcSetsN")}</th><th>{t("swAcHolding")}</th><th>{t("swAcBest", { goal })}</th><th>{t("swAcBestSet")}</th></tr></thead>
-          <tbody>{r.perValue.map((pv) => (
-            <tr key={String(pv.value)}><td>{fmt(pv.value)}</td><td className="num">{pv.sets}</td><td className="num">{pv.holding}</td>
-              <td className="num">{fmt(pv.best)}</td><td className="mono">{pv.bestParams ? params(pv.bestParams) : "–"}</td></tr>
-          ))}</tbody>
+      <ValuesTable t={t} r={r} />
+    </>
+  );
+}
+
+function ValuesTable({ t, r }: { t: T; r: AcrossAnswer }) {
+  const goal = r.goal.column;
+  return (
+    <section className="sw-across-sec">
+      <h3>{t("swAcValues")}</h3>
+      <div className="sw-table-wrap"><table className="sw-table">
+        <thead><tr><th>{r.column}</th><th>{t("swAcSetsN")}</th><th>{t("swAcHolding")}</th><th>{t("swAcBest", { goal })}</th><th>{t("swAcBestSet")}</th></tr></thead>
+        <tbody>{r.perValue.map((pv) => (
+          <tr key={String(pv.value)}><td>{fmt(pv.value)}</td><td className="num">{pv.sets}</td><td className="num">{pv.holding}</td>
+            <td className="num">{fmt(pv.best)}</td><td className="mono">{pv.bestParams ? params(pv.bestParams) : "–"}</td></tr>
+        ))}</tbody>
+      </table></div>
+    </section>
+  );
+}
+
+/** The condition that limits a set at its option, with its margin (% of the limit; below 0 - past it). */
+function limiting(r: AcrossAnswer, a: AcrossCell): string {
+  const b = a.binding;
+  if (b === null || b === undefined || !r.conditions[b]) return "–";
+  const m = a.conditions?.[b]?.norm;
+  return `${r.conditions[b].label} (${m === null || m === undefined ? "–" : pct(100 * m)})`;
+}
+
+/** TR21 (owner, 2026-12-07: "a parameter we hesitate to choose - the set of the other parameters best for one option and
+ *  for another"): the best option said, what else changes with it, each option's best set scenario by scenario with its
+ *  price, a row per option (and its next best sets) - or, where nothing holds, the closest set and what it breaks;
+ *  then the goal at every option and each option alone. As the report's `options` part (app/sweep_transfer.py). */
+function OptionsBody({ t, r }: { t: T; r: AcrossAnswer }) {
+  const goal = r.goal.column;
+  const opts = r.options ?? [];
+  const best = opts.find((o) => o.value === r.bestOption && o.best !== null);
+  const isBest = (o: AcrossOption) => o.value === r.bestOption;
+  return (
+    <>
+      <section className="sw-across-sec" data-part="options">
+        <h3>{t("swAcOptions")}</h3>
+        <ul className="sw-across-summary">
+          <li className={best ? "sw-across-best" : "sw-across-fail"}>{best ? t("swAcOptBest", { c: r.column, v: fmt(best.value), goal, g: fmt(best.best) }) : t("swAcOptNoBest")}</li>
+          {(r.differs ?? []).length > 0 ? <li className="sw-across-differs">{t("swAcOptChanges")}{" "}
+            {r.differs!.map((p) => <span key={p} className="mono"><b>{p}</b> ({opts.filter((o) => o.top.length).map((o) => `${fmt(o.value)}: ${fmt(o.top[0].params[p])}`).join(", ")}) </span>)}</li>
+            : opts.filter((o) => o.top.length).length > 1 && <li>{t("swAcOptSame", { c: r.column })}</li>}
+        </ul>
+        <p className="hint">{t("swAcOptionsHint", { c: r.column, goal })}</p>
+        <OptionsChart t={t} r={r} />
+        <div className="sw-table-wrap"><table className="sw-table sw-across-options">
+          <thead><tr><th>{t("swAcOptOption")}</th>{r.top > 1 && <th>#</th>}<th>{t("swAcBest", { goal })}</th><th>{t("swAcOptPrice")}</th>
+            <th>{t("swAcHolding")}</th><th>{t("swAcOptBestSet")}</th><th>{t("swAcOptLimiting")}</th></tr></thead>
+          <tbody>{opts.flatMap((o) => (o.top.length ? o.top.map((s) => (
+            <tr key={`${o.value}#${s.place}`} data-option={String(o.value)} className={isBest(o) && s.place === 1 ? "sw-across-best" : undefined}>
+              <td>{s.place === 1 ? `${r.column} = ${fmt(o.value)}` : ""}</td>{r.top > 1 && <td className="num">{s.place}</td>}
+              <td className="num">{fmt(s.goal)}</td>
+              <td className="num">{s.place === 1 && isBest(o) ? t("swAcOptBestCell") : pct(s.pricePct)}</td>
+              <td className="num">{s.place === 1 ? `${o.holding} / ${o.sets}` : ""}</td>
+              <td className="mono">{params(s.params)}</td><td>{limiting(r, s)}</td></tr>))
+            : [<tr key={String(o.value)} data-option={String(o.value)} className="sw-across-fail">
+              <td>{`${r.column} = ${fmt(o.value)}`}</td>{r.top > 1 && <td />}<td>✗ {t("swAcOptNone")}</td><td>–</td>
+              <td className="num">{`0 / ${o.sets}`}</td>
+              <td className="mono">{o.closest ? t("swAcOptClosest", { p: params(o.closest.params) }) : "–"}</td>
+              <td>{o.closest ? limiting(r, o.closest) : "–"}</td></tr>]))}</tbody>
         </table></div>
       </section>
+      <section className="sw-across-sec" data-part="level">
+        <h3>{t("swAcLevel", { goal })}</h3>
+        <p className="hint">{t("swAcOptLevelHint", { c: r.column, goal })}</p>
+        <LevelChart t={t} r={r} lines={[]} />
+      </section>
+      <ValuesTable t={t} r={r} />
     </>
+  );
+}
+
+/** TR21: each option's best set, scenario by scenario - a violin, every run a dot (a big table: height steps with
+ *  their counts), its worst case as a dash, the price above; nothing holds - ✗ at the closest set's goal. */
+function OptionsChart({ t, r }: { t: T; r: AcrossAnswer }) {
+  const opts = r.options ?? [];
+  const runsOf = (o: AcrossOption) => (o.bestRuns?.goal ?? []).filter((y): y is number => y !== null && Number.isFinite(y));
+  const ys = opts.flatMap((o) => [...runsOf(o), o.best, o.closest?.goal ?? null]).filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+  if (!ys.length) return null;
+  const lo0 = Math.min(...ys), hi0 = Math.max(...ys), pad = (hi0 - lo0) * 0.1 || 1, lo = lo0 - pad, hi = hi0 + pad * 1.6;
+  const n = opts.length, band = (VW - VP.l - VP.r) / n, HH = 260;
+  const sx = (i: number) => VP.l + band * (i + 0.5);
+  const sy = (v: number) => VP.t + (hi - v) / (hi - lo) * (HH - VP.t - VP.b);
+  const ticks = niceTicks(lo, hi, 5);
+  return (
+    <figure className="sw-across-fig sw-across-options-fig">
+      <svg viewBox={`0 0 ${VW} ${HH}`} role="img" aria-label={t("swAcOptions")}>
+        {ticks.map((v) => <g key={v}><line className="cp-grid" x1={VP.l} x2={VW - VP.r} y1={sy(v)} y2={sy(v)} />
+          <text className="cp-tick" x={VP.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
+        {opts.map((o, i) => {
+          const runs = runsOf(o), colour = o.value === r.bestOption ? "var(--acr-3)" : "var(--acr-1)";
+          const path = runs.length ? violinPath(runs, sx(i), band * 0.3, sy, o.bestRuns?.w) : null;
+          const top = o.best !== null ? Math.max(o.best, ...runs) : o.closest?.goal ?? null;
+          const words = o.best !== null ? (o.value === r.bestOption ? t("swAcOptBestCell") : pct(o.pricePct)) : "✗";
+          return <g key={String(o.value)} data-option={String(o.value)}>
+            {path && <path d={path} style={{ fill: colour, fillOpacity: 0.28, stroke: colour }} />}
+            {runs.length <= 400 && runs.map((y, k) => <circle key={k} className="sw-across-dot" cx={sx(i)} cy={sy(y)} r={2.2} style={{ fill: colour }} />)}
+            {o.best !== null && <line className="sw-across-dash" x1={sx(i) - band * 0.3} x2={sx(i) + band * 0.3} y1={sy(o.best)} y2={sy(o.best)} />}
+            {o.best === null && o.closest?.goal !== null && o.closest?.goal !== undefined && <text className="sw-across-x" x={sx(i)} y={sy(o.closest.goal) + 5} textAnchor="middle">✗
+              <title>{`${r.column} = ${fmt(o.value)}: ${t("swAcOptNone")} - ${limiting(r, o.closest)}`}</title></text>}
+            {top !== null && <text className={`cp-tick sw-across-price${o.best === null ? " sw-across-fail" : ""}`} x={sx(i)} y={sy(top) - 8} textAnchor="middle">{words}</text>}
+            <text className="cp-tick" x={sx(i)} y={HH - VP.b + 16} textAnchor="middle">{fmt(o.value)}</text>
+            <title>{`${r.column} = ${fmt(o.value)}: ${r.goal.column} ${fmt(o.best)}${o.top[0] ? ` · ${params(o.top[0].params)}` : ""}`}</title>
+          </g>;
+        })}
+        <text className="cp-axis-name" x={(VW + VP.l) / 2} y={HH - 3} textAnchor="middle">{r.column}</text>
+      </svg>
+    </figure>
   );
 }
 
@@ -421,7 +533,7 @@ function LevelChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<
         <span><i className="sw-across-key dashed" />{t("swAcBestEach")}</span>
         {[...groups.values()].map(({ l, n: more }) => <span key={l.name}><i className="sw-across-key" style={{ background: l.colour }} />
           {more ? t("swAcLevelSame", { name: l.name, n: more }) : l.name}</span>)}
-        <span className="sw-across-fail">✗ {t("swAcFails")}</span>
+        {lines.length > 0 && <span className="sw-across-fail">✗ {t("swAcFails")}</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${HH}`} role="img" aria-label={t("swAcLevel", { goal: r.goal.column })}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} />

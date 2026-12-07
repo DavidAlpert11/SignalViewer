@@ -1787,6 +1787,19 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR21 (owner, 2026-12-07: "Split by results - how is it seen in the report? usually a parameter we hesitate to
+  choose... like a working assumption, but without 'what if we are wrong'") - one mechanism, not a third: `transfer()`
+  on a parameter column (role param, no working assumptions) answers `kind` "options" - `_options`: per option its
+  `top` best sets of the other parameters (`at_value` at its own value: goal, conditions, binding), price / pricePct
+  against the best option (per set too), `closest` (the set whose worst normalised margin is the least bad) where none
+  holds, `differs` (the other parameters whose best value changes), `bestOption`; `chosen` empty, no robust, no grid,
+  no `every`. `for_page` sends each option's best set's goal run by run or by height steps. Report: `options` part
+  (`_options_part`, `fig_options`: violins of each option's best set, the dash its worst case, the price above;
+  ✗ at the closest set), `parts_of(r)` = options / level / values for an options answer; en + he. AcrossView: the
+  column list in two optgroups (Scenarios - what if it turns out otherwise / Parameters - compare the options),
+  `OptionsBody` + `OptionsChart`, the anchors / robust / order / the other parts hidden. Split by stays for a
+  scenario (one value at a time). Tests: test_sweep_transfer (drone_tuning filter_hz: 10 best, +1.1 %, +3.2 %, ki_roll
+  changes; the closest set), e2e test_sweeps_across.
 - [x] TR20 (owner, 2026-12-07: "let an organisation or a person add a logo that identifies them as the report's
   writer") - `app/report_brand.py`: the signature from ui_settings (`reportBrand` on, `reportOrg`, `reportAuthor` -
   empty = `getpass.getuser()`, `reportFooter`) and the logo file `~/.signalviewer/report_logo.png|jpg|svg` (512 KB,
