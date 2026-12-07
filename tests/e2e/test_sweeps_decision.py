@@ -1,6 +1,6 @@
 """TR14 / TR16 (owner, 2026-12-07): one Across report - saved from Sweeps ▸ Across (*Save the report…*) it is the
 Report document's own page (the same writer as *Put in the report*), its decision part the live decision page; opened
-as a file by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (9 slides, the
+as a file by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (10 slides, the
 keys, Esc, the whole window), and the Hebrew page right to left."""
 import os
 import subprocess
@@ -91,19 +91,26 @@ def test_tune_for_apply_and_present(browser):
     assert "kp = 1.4, kd = 0.12, filter_hz = 20" in rec.locator(".big").inner_text()
     assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85]
     assert "what-if" in page.locator("#check").inner_text()
-    # Present: 9 slides with the keys, slide 8 applies the limits and asks for the decision, Esc gives the page back
+    # Present: 10 slides with the keys (TR22: the trade-off is the 6th), slide 9 applies the limits and asks for the
+    # decision, Esc gives the page back
     page.locator("#resetAll").click()
     page.locator("#presentBtn").click()
     page.wait_for_selector("#present:not([hidden])")
     page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position === 'fixed'")   # the whole window
-    assert page.locator("#pNum").inner_text() == "1 / 9" and page.locator("#pTitle").inner_text() == "The question"
-    for _ in range(7):
+    assert page.locator("#pNum").inner_text() == "1 / 10" and page.locator("#pTitle").inner_text() == "The question"
+    for _ in range(3):
         page.keyboard.press("ArrowRight")
-    assert page.locator("#pNum").inner_text() == "8 / 9"
+    assert page.locator("#pBody svg").count() >= 1                                   # slide 4: the chart (it was empty)
+    for _ in range(2):
+        page.keyboard.press("ArrowRight")
+    assert page.locator("#pTitle").inner_text() == "The trade-off"
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+    assert page.locator("#pNum").inner_text() == "9 / 10"
     body = page.locator("#pBody").inner_text()
     assert "Use the setting that works" in body and "decision needed" in body.lower()
     page.keyboard.press("PageDown")
-    assert page.locator("#pNum").inner_text() == "9 / 9" and '"kp": 1.4' in page.locator("#pBody").inner_text()
+    assert page.locator("#pNum").inner_text() == "10 / 10" and '"kp": 1.4' in page.locator("#pBody").inner_text()
     page.keyboard.press("Escape")
     page.wait_for_selector("#present", state="hidden")
     page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position !== 'fixed'")
@@ -114,7 +121,7 @@ def test_tune_for_apply_and_present(browser):
 def test_present_from_the_link_and_hebrew(browser, tmp_path):
     page = _page(browser, EXAMPLE, "#present=1")
     page.wait_for_selector("#present:not([hidden])")
-    assert page.locator("#pNum").inner_text() == "1 / 9"
+    assert page.locator("#pNum").inner_text() == "1 / 10"
     # the Hebrew page: right to left, the arrows follow the reading direction
     out = tmp_path / "he.html"
     code = ("import sys; from signalviewer.cli import main; sys.exit(main(sys.argv[1:]))")
@@ -132,5 +139,30 @@ def test_present_from_the_link_and_hebrew(browser, tmp_path):
     assert box[1]["x"] < box[0]["x"]                                                  # the button on the left in RTL
     he.locator("#presentBtn").click()
     he.keyboard.press("ArrowLeft")
-    assert he.locator("#pNum").inner_text() == "2 / 9"
+    assert he.locator("#pNum").inner_text() == "2 / 10"
+    assert not he.errors
+
+
+def test_the_trade_off_chooses_between_the_best(browser):
+    """TR22 (owner, 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be better overall -
+    a visual chart to decide"): every candidate a point - given up in the plan against the most lost elsewhere; the best
+    trade said in words (the 4th best for payload 1 holds everywhere, the best for 1 breaks a limit in 2 others); a click
+    shows that setting in Tune for…; in the Hebrew page the block grows to the left of its column."""
+    page = _page(browser, os.path.join(ROOT, "examples", "sweeps", "payload_transfer_report.html"))
+    say = page.locator("#tradeSay").inner_text()
+    assert "The #4 setting for payload_kg = 1 (1.2 · 0.15 · 40) gives up 3.3%" in say and "loses at most 1.5%" in say
+    assert "breaks a limit in 2 other case(s)" in say
+    chart = page.locator("#tradeChart svg.trade")
+    assert chart.locator("g.tpt").count() == 9 and chart.locator("g.tpt.front").count() == 1 and chart.locator("text.star").count() == 1
+    assert chart.locator("g.tpt.bad").count() == 8
+    page.locator("#steps a[data-to=trade]").wait_for()
+    chart.locator("g.tpt[data-set='15']").click()                                  # the best for payload 1: shown below
+    page.wait_for_function("document.querySelector('#mTitle').textContent.includes('kp = 1, kd = 0.1, filter_hz = 20')")
+    assert page.locator("#tradeChart g.tpt.shown").get_attribute("data-set") == "15"
+    assert not page.errors
+    he = _page(browser, os.path.join(ROOT, "examples", "sweeps", "payload_transfer_report_he.html"))
+    assert "ההגדרה ה-" in he.locator("#tradeSay").inner_text()
+    vw = he.page.viewport_size["width"]
+    box = he.page.locator("iframe.sv-dec").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= vw + 1                       # not cut on the right
     assert not he.errors

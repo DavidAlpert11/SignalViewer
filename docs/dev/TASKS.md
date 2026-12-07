@@ -23,7 +23,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 |---|---|---|
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
-| TR22 - the decision: a trade-off chart to choose between the top sets (owner, 2026-12-07) | IN PROGRESS (owner's yes 2026-12-07) | - |
+| TR22 - the decision: a trade-off chart to choose between the top sets (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/payload_transfer_report.html`: *Choose between the best* |
 | TR19 - operations on several signals: pairs (A_i − B_i, one group, one Undo), A − B of a selection of two, RMS across; Create signal ▸ and Ctrl+K (owner, 2026-12-07) | DONE 2026-12-07 (Log) | select IMU.x/y/z of two files ▸ right-click ▸ Create signal ▸ Differences in pairs |
 | TR18 - the differences report's top N and change tolerance: two fields in the Report's library, defaults in Settings (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Report ▸ Comparing files: Signals on top, A change counts from |
 | TR17 - a big table: Save the report goes through, the page says why its decision is not live; the Across limits say what to do (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Save the report on his big table again |
@@ -122,7 +122,7 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   each option against the best one; no "chosen for one, run at the others" (it has no meaning for a choice). The
   Split-by bar keeps working for a scenario and its report section becomes the same part (`[[sweep across …]]`
   parts: `options`). Waits for the owner's yes on the shape.
-- **TR22 - the decision: choose wisely between the top sets, with a picture** (owner, 2026-12-07: "taking the best
+- **TR22 - the decision: choose wisely between the top sets, with a picture** DONE 2026-12-07 (Log, ROADMAP) (owner, 2026-12-07: "taking the best
   for the first case of each assumption can cost a lot if reality differs; the 2nd or 3rd best in one assumption may
   fall less in the other and be better overall - the report lets you pick out of N, maybe a visual chart to decide").
   Proposal: on the decision page (and as a report part) a **trade-off chart** - every candidate set (the top N of
@@ -587,6 +587,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-07 · TR22: the trade-off on the decision page (Python + JS rule, compared by the test on every what-if; the
+  chart, words en + he, a Present slide, the sentence in PDF / Word); fixed Present's empty 4th slide and the Hebrew
+  report's block cut on the right; the three example reports regenerated (their tables unchanged). pytest
+  test_sweep_decision, e2e test_sweeps_decision; quick_check green.
 
 - 2026-12-07 · TR21: a parameter in Across = its options (transfer kind "options": each option's best sets of the
   other parameters, price, closest where none holds, what changes); the report part `options`; AcrossView's two

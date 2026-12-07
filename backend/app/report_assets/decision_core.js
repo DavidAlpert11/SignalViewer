@@ -198,7 +198,40 @@
     this.relax = D.length ? this.relaxList(D, 6) : [];
     this.hardest = this._hardest();
     this.decision = this._decision();
+    this.trade = this._tradeoff(+(S.tradeTop || 3));
   }
+
+  // TR22: the trade-off between the planned case and the others (decision.py _tradeoff - the same rule)
+  Decision.prototype._tradeoff = function (n) {
+    const plan = this.plan, D = this.D;
+    if (plan == null || !(this.best[plan] >= 0) || D.length < 2) return null;
+    const others = D.filter(w => w !== plan);
+    const seen = new Set();
+    for (const w of D) {
+      const ranked = this.cand.filter(i => this.ok(i, w)).sort((a, b) => cmp(this.cost(a, w), this.cost(b, w)) || this.pos[w].get(a) - this.pos[w].get(b));
+      ranked.slice(0, n).forEach(i => seen.add(i));
+    }
+    for (const i of [this.safest, this.balanced]) if (i != null) seen.add(i);
+    const place = new Map(this.W.map((w, p) => [w, p]));
+    const pts = [...seen].sort((a, b) => a - b).map(i => {
+      const held = D.filter(w => this.ok(i, w));
+      const x = this.ok(i, plan) ? this.rel(i, plan) : null;
+      const ys = others.filter(w => this.ok(i, w)).map(w => this.rel(i, w)).filter(y => y != null);
+      const wsum = held.reduce((a, w) => a + this.W.length - place.get(w), 0);
+      const exp = wsum ? held.reduce((a, w) => a + (this.W.length - place.get(w)) * (this.rel(i, w) || 0), 0) / wsum : null;
+      return { set: i, x, y: ys.length ? Math.max(...ys) : 0, fails: others.length - others.filter(w => this.ok(i, w)).length, exp };
+    });
+    const whole = pts.filter(p => p.x != null && p.fails === 0);
+    const front = whole.filter(p => !whole.some(q => q !== p && q.x <= p.x + EPS && q.y <= p.y + EPS && (q.x < p.x - EPS || q.y < p.y - EPS))).map(p => p.set);
+    const on = whole.filter(p => front.includes(p.set));
+    const knee = on.length ? on.slice().sort((a, b) => cmp(a.x + a.y, b.x + b.y) || cmp(a.x, b.x) || a.set - b.set)[0].set : null;
+    let rank = null;
+    if (knee != null) {
+      const kc = this.cost(knee, plan), kp = this.pos[plan].get(knee);
+      rank = 1 + this.cand.filter(i => this.ok(i, plan) && (this.cost(i, plan) < kc || (this.cost(i, plan) === kc && this.pos[plan].get(i) < kp))).length;
+    }
+    return { plan, greedy: this.greedy, points: pts, front, knee, kneeRank: rank };
+  };
 
   Decision.prototype.broken = function (i, w) {
     const x = this.cell(i, w);
@@ -315,7 +348,8 @@
       alone: this.W.filter(w => w in this.alone).map(w => [w, this.alone[w].map(a => ({ k: a.k, nice: a.nice == null ? null : a.nice, stretch: fin(a.stretch) }))]),
       hardest: this.hardest,
       critical: this.rec ? this.critical(this.rec.set).map(c => ({ k: c.k, margin: fin(c.margin), brokenIn: c.brokenIn })) : [],
-      decision: this.decision.map(d => d.kind)
+      decision: this.decision.map(d => d.kind),
+      trade: this.trade == null ? null : Object.assign({}, this.trade, { points: this.trade.points.map(p => ({ set: p.set, x: fin(p.x), y: fin(p.y), fails: p.fails, exp: fin(p.exp) })) })
     };
   };
 

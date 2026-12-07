@@ -1787,6 +1787,17 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR22 (owner, 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be better overall
+  - a visual chart to decide") - `Decision._tradeoff` in decision.py and the same in decision_core.js (in `summary()`,
+  so test_page_rules_equal_python compares it on every what-if): candidates = the best `tradeTop` (3) of every case in
+  scope + Safest + Balanced; x = rel loss in the plan (None: breaks there), y = the largest rel loss in the other cases
+  it holds in, fails, exp (weighted by likelihood place n - p); the front (hold everywhere, not beaten in both), the
+  knee (min x + y) and its rank in the plan. View: `#trade` section (`renderTrade` / `tradeChart`: the plan-breakers in
+  a right column, the elsewhere-breakers in a top band, the front line, ★, sized by exp, click = pick), nav *Trade-off*,
+  a Present slide (10 now); words en + he; the decision part's sentence for PDF / Word. Fixed: slide 4 returned nothing;
+  the embedded block in an RTL report overflowed to the right (`_EMBED_JS place()`). Examples' reports regenerated.
+  Tests: test_sweep_decision (payload_transfer: knee kp 1.2 / kd 0.15 / 40 Hz, #4, 3.25 %, 1.5 %), e2e
+  test_sweeps_decision.
 - [x] TR21 (owner, 2026-12-07: "Split by results - how is it seen in the report? usually a parameter we hesitate to
   choose... like a working assumption, but without 'what if we are wrong'") - one mechanism, not a third: `transfer()`
   on a parameter column (role param, no working assumptions) answers `kind` "options" - `_options`: per option its

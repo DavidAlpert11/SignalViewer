@@ -24,6 +24,14 @@ Definitions (HANDOFF, kept as argued):
 * **Needed limit** for one condition alone in a case: the best worst case among the sets that pass every other
   condition. **Loosen the limits**: per set, the smallest limits under which it holds in every case in scope, sorted
   by the largest stretch; rounded up to 3 significant digits (`nice_up`).
+* **Trade-off** (TR22, owner 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be
+  better overall - a visual chart to decide"): the candidates are the best `tradeTop` (3) sets of each case in scope,
+  Safest and Balanced. Each is a point: x = its loss in the planned case (None: it breaks a limit there), y = its
+  largest loss in the other cases it holds in, `fails` = the other cases where it breaks a limit, `exp` = its loss
+  weighted by likelihood (the case at place p of the order weighs n - p; over the cases it holds in). The front: the
+  points that hold everywhere and that no other such point beats in both x and y. The knee: the front point with the
+  smallest x + y (then the smaller x) - the planned case's best when nothing beats it; `kneeRank` its place among the
+  sets that hold in the planned case.
 * **Hardest case**: the worst goal for >= 90 % of the sets. **Critical limit** of a set: its smallest normalised margin
   over the solvable cases.
 """
@@ -276,6 +284,42 @@ class Decision:
         self.relax = self.relax_list(D, 6) if D else []
         self.hardest = self._hardest()
         self.decision = self._decision()
+        self.trade = self._tradeoff(int(self.S.get("tradeTop") or 3))
+
+    def _tradeoff(self, n: int) -> Optional[Dict[str, Any]]:
+        """The trade-off between the planned case and the others (module docstring)."""
+        plan, D = self.plan, self.D
+        if plan is None or self.best.get(plan, -1) < 0 or len(D) < 2:
+            return None
+        others = [w for w in D if w != plan]
+        seen: Dict[int, bool] = {}
+        for w in D:
+            ranked = sorted((i for i in self.cand if self.ok(i, w)), key=lambda i: (self.cost(i, w), self.pos[w][i]))
+            for i in ranked[:n]:
+                seen[i] = True
+        for extra in (self.safest, self.balanced):
+            if extra is not None:
+                seen[extra] = True
+        place = {w: p for p, w in enumerate(self.W)}
+        pts: List[Dict[str, Any]] = []
+        for i in sorted(seen):
+            held = [w for w in D if self.ok(i, w)]
+            x = self.rel(i, plan) if self.ok(i, plan) else None
+            ys = [y for y in (self.rel(i, w) for w in others if self.ok(i, w)) if y is not None]
+            wsum = sum(len(self.W) - place[w] for w in held)
+            exp = (sum((len(self.W) - place[w]) * (self.rel(i, w) or 0.0) for w in held) / wsum) if wsum else None
+            pts.append({"set": i, "x": x, "y": max(ys) if ys else 0.0, "fails": len(others) - len([w for w in others if self.ok(i, w)]),
+                        "exp": exp})
+        whole: List[Dict[str, Any]] = [p for p in pts if p["x"] is not None and p["fails"] == 0]
+        front = [p["set"] for p in whole if not any(q is not p and q["x"] <= p["x"] + EPS and q["y"] <= p["y"] + EPS
+                                                     and (q["x"] < p["x"] - EPS or q["y"] < p["y"] - EPS) for q in whole)]
+        on = [p for p in whole if p["set"] in front]
+        knee = min(on, key=lambda p: (p["x"] + p["y"], p["x"], p["set"]))["set"] if on else None
+        rank = None
+        if knee is not None:
+            rank = 1 + sum(1 for i in self.cand if self.ok(i, plan) and (self.cost(i, plan), self.pos[plan][i])
+                           < (self.cost(knee, plan), self.pos[plan][knee]))
+        return {"plan": plan, "greedy": self.greedy, "points": pts, "front": front, "knee": knee, "kneeRank": rank}
 
     def rel(self, i: Any, w: Any) -> Optional[float]:
         b = self.best.get(w, -1)
@@ -453,6 +497,7 @@ class Decision:
             "critical": [{"k": c["k"], "margin": rnd(c["margin"]), "brokenIn": c["brokenIn"]}
                          for c in (self.critical(self.rec["set"]) if self.rec else [])],
             "decision": [d["kind"] for d in self.decision],
+            "trade": None if self.trade is None else {**self.trade, "points": [{k: rnd(v) for k, v in p.items()} for p in self.trade["points"]]},
         }
 
 

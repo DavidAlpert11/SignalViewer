@@ -240,10 +240,11 @@
     }
     renderQuestion(A, statLab);
     renderRec(A, top);
+    renderTrade(A, top);
     renderTune(A, top, selKey);
     renderAll(A, selKey);
     renderEng(A, top, statLab);
-    $("steps").innerHTML = [["rec", "navRec"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"]].map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
+    $("steps").innerHTML = [["rec", "navRec"], ["trade", "navTrade"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"]].map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
     const fails = top == null ? 0 : A.D.filter(w => !A.ok(top, w)).length;
     $("verdict").innerHTML = top == null ? `<span class="bad">${esc(t("noneSolvable"))}</span>`
       : `${esc(t("showing"))} <b>${esc(setShort(top))}</b> · ${fails ? `<span class="bad">${esc(t("breaksIn", { n: fails, of: A.D.length }))}</span>` : `<span class="ok">${esc(t("holdsAll", { n: A.D.length }))}</span>`}`;
@@ -322,6 +323,64 @@
       return "";
     }).join("");
     return `<div class="decide"><div class="kicker">${esc(t("decisionNeeded"))}</div><ol>${items}</ol></div>`;
+  }
+
+  // TR22 (owner, 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be better overall -
+  // a visual chart to decide"): every candidate a point - what it gives up in the planned case (across) against the
+  // most it loses in the others (up); the front, the best trade (★); a click shows the setting in Tune for…
+  function renderTrade(A, top) {
+    const tr = A.trade;
+    $("trade").hidden = !tr;
+    if (!tr) { $("tradeSay").innerHTML = ""; $("tradeChart").innerHTML = ""; return; }
+    const P_ = i => tr.points.find(p => p.set === i), g = P_(tr.greedy), k = tr.knee == null ? null : P_(tr.knee);
+    const cn = esc(caseName(tr.plan));
+    let say;
+    if (!tr.front.length) say = esc(t("tradeNoFront"));
+    else if (k && k.set === tr.greedy) say = t("tradeIsBest", { c: cn });
+    else {
+      const gw = g && g.fails ? t("tradeGreedyBreaks", { n: g.fails }) : t("tradeGreedyLoses", { y: esc(pa(g ? g.y : null)) });
+      say = t("tradeKnee", { n: tr.kneeRank, c: cn, x: `<b>${esc(pa(k.x))}</b>`, y: `<b>${esc(pa(k.y))}</b>`, g: gw, s: `<b>${esc(setShort(k.set))}</b>` });
+    }
+    $("tradeSay").innerHTML = say;
+    $("tradeChart").innerHTML = tradeChart(A, top);
+  }
+  function tradeChart(A, top) {
+    // a setting that breaks a limit in the plan: a column of its own (right); one that breaks one elsewhere: a band of
+    // its own (top) - never on the axes, where its loss would read as "nothing lost"
+    const tr = A.trade, W = 920, H = 390, X0 = 74, X1 = W - 150, Y0 = H - 56, Y1 = 76, XF = W - 70, YF = 42;
+    const pts = tr.points, inPlan = pts.filter(p => p.x != null), held = pts.filter(p => !p.fails);
+    const mx = Math.max(0.01, ...inPlan.map(p => p.x)), my = Math.max(0.01, ...held.map(p => p.y));
+    const px = x => X0 + x / (mx * 1.08) * (X1 - X0), py = y => Y0 - y / (my * 1.12) * (Y0 - Y1);
+    const me = Math.max(1e-9, ...pts.map(p => p.exp || 0)), rad = p => 5 + 7 * Math.sqrt((p.exp || 0) / me);
+    let h = `<svg class="chart trade" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("tradeTitle"))}">`;
+    for (let k = 0; k <= 4; k++) {
+      const y = my * 1.12 * k / 4, x = mx * 1.08 * k / 4;
+      h += `<line class="grid" x1="${X0}" x2="${X1}" y1="${py(y)}" y2="${py(y)}"/><text class="tick" x="${X0 - 6}" y="${py(y) + 4}" text-anchor="end">${esc(pa(y))}</text>`;
+      h += `<text class="tick" x="${px(x)}" y="${Y0 + 16}" text-anchor="middle">${esc(pa(x))}</text>`;
+    }
+    h += `<text class="yname lbl" x="${(X0 + X1) / 2}" y="${H - 18}" text-anchor="middle">${esc(t("tradeX", { c: caseRaw(tr.plan) }))}</text>`;
+    h += `<text class="yname lbl" transform="translate(16,${(Y0 + Y1) / 2}) rotate(-90)" text-anchor="middle">${esc(t("tradeY"))}</text>`;
+    // the settings that break a limit in the planned case: a column of their own, at their loss elsewhere
+    if (pts.some(p => p.x == null)) h += `<line class="grid" x1="${XF - 30}" x2="${XF - 30}" y1="${YF - 14}" y2="${Y0}"/><text class="tick bad lbl" x="${XF}" y="${Y0 + 16}" text-anchor="middle">${esc(t("tradeFailsPlan"))}</text>`;
+    if (pts.some(p => p.fails)) h += `<line class="grid" x1="${X0}" x2="${X1}" y1="${(YF + Y1) / 2}" y2="${(YF + Y1) / 2}"/><text class="tick bad lbl" x="${X0}" y="${YF - 22}" text-anchor="${RTL ? "end" : "start"}">${esc(t("tradeFailsElse"))}</text>`;
+    const front = pts.filter(p => tr.front.includes(p.set)).sort((a, b) => a.x - b.x);
+    if (front.length > 1) h += `<polyline class="front" points="${front.map(p => `${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`).join(" ")}"/>`;
+    const spot = new Map();                     // settings on one spot (the column, the band): side by side
+    for (const p of pts.slice().sort((a, b) => (b.exp || 0) - (a.exp || 0))) {
+      let x = p.x == null ? XF : px(p.x);
+      const y = p.fails ? YF : py(p.y), bad = p.x == null || p.fails > 0, r = rad(p);
+      const k = `${Math.round(x)}|${Math.round(y)}`, n = spot.get(k) || 0;
+      spot.set(k, n + 1);
+      x += n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 22 : 0;
+      const tip = `${setName(p.set)} — ${p.x == null ? t("tradeFailsPlan") : t("tradeX", { c: caseRaw(tr.plan) }) + " " + pa(p.x)}; ${t("tradeY")} ${pa(p.y)}${p.fails ? "; " + t("tradeGreedyBreaks", { n: p.fails }) : ""}; ${t("tradeExp")} ${pa(p.exp)}`;
+      h += `<g class="tpt ${bad ? "bad" : tr.front.includes(p.set) ? "front" : ""} ${p.set === top ? "shown" : ""}" data-act="pick" data-i="${p.set}" data-set="${p.set}" style="cursor:pointer">`
+        + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`
+        + (p.fails && p.x != null ? `<text class="tick bad" x="${(x + r + 3).toFixed(1)}" y="${(y + 4).toFixed(1)}">✗${p.fails}</text>` : "")
+        + (p.set === tr.knee && p.set !== tr.greedy ? `<text class="star" x="${x.toFixed(1)}" y="${(y - r - 4).toFixed(1)}" text-anchor="middle">★</text>` : "")
+        + (p.set === tr.greedy ? `<text class="tick lbl" x="${x.toFixed(1)}" y="${(p.fails ? y + r + 13 : y - r - 5).toFixed(1)}" text-anchor="middle">${esc(t("tradeGreedy", { c: caseShort(tr.plan) }))}</text>` : "")
+        + `<title>${esc(tip)}</title></g>`;
+    }
+    return h + `</svg>`;
   }
 
   function renderTune(A, top, selKey) {
@@ -550,8 +609,9 @@
     { title: "p1", run: () => box("qSum") },
     { title: "p2", run: () => { $("engD").open = true; return `<div class="take">${$("t2").innerHTML}</div>` + $("side").outerHTML.replace('id="side"', ""); } },
     { title: "p3", run: () => $("mVerdict").innerHTML },
-    { title: "p4", run: () => { `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
+    { title: "p4", run: () => `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML },
     { title: "p5", run: () => `<div class="take">${$("mCrit").innerHTML}</div><div class="grid two">${$("mConds").innerHTML}</div>` },
+    { title: "pTrade", run: () => (A.trade ? `<div class="take">${$("tradeSay").innerHTML}</div>` + tradeChart(A) : `<div class="take">${esc(t("tradeNoPlan"))}</div>`) },
     { title: "p6", run: () => { const o = A.options.find(o => !A.rec || o.set !== A.rec.set); if (o) { S.pick = o.set; S.tune = o.key; render(); } return `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
     { title: "p7", run: () => { return `<table class="score">${$("score").innerHTML}</table>`; } },
     { title: "p8", run: () => { const before = decisionHTML(A); if (A.relax[0] && A.rec && A.D.some(w => !A.ok(A.rec.set, w))) { applyRelax(A.relax[0].set, A.D); render(); } return before + $("mVerdict").innerHTML + `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },

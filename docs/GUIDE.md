@@ -672,11 +672,15 @@ in the repository, `examples/sweeps/payload_transfer_report.html`, with how it i
 report - the page is the one the Report writes for the study's text. Its first part, the decision, is live on the page
 for whoever has to choose, and every chart and table follows: the question in one sentence; the recommendation in plain words with one line per case; the *decision
 needed* - accept a named limit broken by so much in a named case, take the setting that works in every case, or
-loosen named limits (*Apply* shows the result at once); *Tune for…* each case, with the goal and every limit as
+loosen named limits (*Apply* shows the result at once); **choose between the best** - a chart of every candidate
+setting (the best 3 of each case, the safest, the balanced): across, what it gives up in the planned case; up, the most
+it loses in the others; red, where it breaks a limit; the line joins the settings nothing beats in both, ★ the best
+trade, said in words ("the #4 setting for payload 1 gives up 3.3 % there and loses at most 1.5 % elsewhere, while the
+best for it breaks a limit in 2 other cases"); a click shows that setting below; *Tune for…* each case, with the goal and every limit as
 violins (every run a dot) and the critical limit named; all options at a glance; and, folded, the engineers' detail
 (the limits, each case alone, side by side, the plan, greedy / balanced / safest, loosen the limits, every set, a
 decision record). A loss is always against the best possible in that case, so a case that is hard for every setting
-does not decide alone. *Present* shows it as 9 slides (arrows, space, Esc to end). The page works offline: any change
+does not decide alone. *Present* shows it as 10 slides (arrows, space, Esc to end). The page works offline: any change
 on it is answered there, and the first answer is checked against the app's. *Put in the report* brings the same report
 into the Report (the one at the top) as your own text to edit - the decision first (`[[sweep across decision]]`), then
 each part; PDF and Word carry it as words and tables. Example: `examples/sweeps/mission_assumptions_report.html`.

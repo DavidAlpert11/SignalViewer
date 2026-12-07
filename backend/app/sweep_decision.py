@@ -33,6 +33,22 @@ WORDS: Dict[str, Dict[str, str]] = {
         "checkOk": "Same answer as Signal Viewer for every case.",
         "checkBad": "This page's answer differs from Signal Viewer's in: {c}.",
         "whatIf": "Settings changed from the study as sent: the numbers below are this page's what-if.",
+        "navTrade": "Trade-off",
+        "tradeTitle": "Choose between the best: the plan against the rest",
+        "tradeHint": "Each point is a candidate setting - the best 3 of every case, Safest and Balanced: further right, more is "
+                     "given up in the planned case; higher, more is lost in the others (where it holds); dashed red - it "
+                     "breaks a limit (✗n: in n other cases). The green line joins the settings nothing beats in both; ★ the "
+                     "best trade; the size - the loss weighted by likelihood. Click a point to see it in Tune for…",
+        "tradeX": "Given up in {c} (the plan)", "tradeY": "Largest loss in the other cases",
+        "tradeExp": "weighted by likelihood", "tradeFailsPlan": "✗ breaks in the plan", "tradeFailsElse": "✗ breaks elsewhere", "tradeGreedy": "best for {c}",
+        "tradeKnee": "The #{n} setting for {c} ({s}) gives up {x} there and loses at most {y} in the other cases, holding "
+                     "every limit, while the best for it {g}.",
+        "tradeGreedyBreaks": "breaks a limit in {n} other case(s)", "tradeGreedyLoses": "loses up to {y}",
+        "tradeIsBest": "The best setting for {c} is also the best trade: nothing gives up less there for less loss elsewhere.",
+        "tradeNoFront": "No setting holds every limit in every case in scope: each point shows what it gives up and, in red, "
+                        "in how many cases it breaks a limit - the way out is in Decision needed.",
+        "tradeNoPlan": "No trade-off to show: one case, or no setting for the planned one.",
+        "pTrade": "The trade-off", "pTradeSay": "The plan against the rest: what each setting gives up, what it saves.",
         "navRec": "Recommendation", "navTune": "Tune for…", "navAll": "All options", "navEng": "For engineers",
         "showing": "Showing", "breaksIn": "breaks a limit in {n} of {of}", "holdsAll": "holds in all {n}",
         "noneSolvable": "No case can be solved under these limits.",
@@ -158,6 +174,22 @@ WORDS: Dict[str, Dict[str, str]] = {
         "checkOk": "אותה תשובה כמו Signal Viewer בכל מקרה.",
         "checkBad": "התשובה בדף שונה מזו של Signal Viewer ב: {c}.",
         "whatIf": "ההגדרות שונו מהמחקר כפי שנשלח: המספרים כאן הם \"מה אם\" של הדף.",
+        "navTrade": "פשרה",
+        "tradeTitle": "לבחור בין הטובים: התכנון מול כל השאר",
+        "tradeHint": "כל נקודה היא הגדרה מועמדת - 3 הטובות של כל מקרה, הבטוחה והמאוזנת: ככל שהיא ימינה יותר, היא מוותרת "
+                     "על יותר במקרה המתוכנן; ככל שהיא גבוהה יותר, היא מפסידה יותר באחרים (היכן שהיא עומדת); אדום מקווקו - "
+                     "היא שוברת מגבלה (✗n: ב-n מקרים אחרים). הקו הירוק מחבר את ההגדרות שאין טובה מהן בשניהם; ★ הפשרה "
+                     "הטובה ביותר; הגודל - ההפסד המשוקלל לפי הסבירות. לחיצה על נקודה מציגה אותה בכוונון עבור…",
+        "tradeX": "ויתור ב-{c} (התכנון)", "tradeY": "ההפסד הגדול במקרים האחרים",
+        "tradeExp": "משוקלל לפי הסבירות", "tradeFailsPlan": "✗ שוברת בתכנון", "tradeFailsElse": "✗ שוברת באחרים", "tradeGreedy": "הטובה ל-{c}",
+        "tradeKnee": "ההגדרה ה-{n} בטיבה עבור {c} ({s}) מוותרת על {x} שם ומפסידה לכל היותר {y} במקרים האחרים, ועומדת "
+                     "בכל המגבלות, בעוד שהטובה ביותר עבורו {g}.",
+        "tradeGreedyBreaks": "שוברת מגבלה ב-{n} מקרים אחרים", "tradeGreedyLoses": "מפסידה עד {y}",
+        "tradeIsBest": "ההגדרה הטובה ביותר עבור {c} היא גם הפשרה הטובה ביותר: אין הגדרה שמוותרת פחות שם ומפסידה פחות באחרים.",
+        "tradeNoFront": "אין הגדרה שעומדת בכל המגבלות בכל המקרים שבתחום: כל נקודה מראה על מה היא מוותרת, ובאדום - בכמה מקרים "
+                        "היא שוברת מגבלה. הדרך החוצה - בהחלטה הנדרשת.",
+        "tradeNoPlan": "אין פשרה להציג: מקרה אחד, או שאין הגדרה למקרה המתוכנן.",
+        "pTrade": "הפשרה", "pTradeSay": "התכנון מול כל השאר: על מה כל הגדרה מוותרת ומה היא חוסכת.",
         "navRec": "המלצה", "navTune": "כוונון עבור…", "navAll": "כל האפשרויות", "navEng": "למהנדסים",
         "showing": "מוצג", "breaksIn": "חורג ממגבלה ב-{n} מתוך {of}", "holdsAll": "עומד בכל {n}",
         "noneSolvable": "אף מקרה אינו פתיר במגבלות האלה.",
@@ -372,17 +404,20 @@ def embedded(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None) -
             + _EMBED_JS)
 
 
-# the block's own script: fits the frame to its page, and hides the part's printed words that follow it (up to its
+# the block's own script: fits the frame to its page (in a right-to-left page it grows to the left of its column - TR22
+# found it clipped on the right), and hides the part's printed words that follow it (up to its
 # options table, or the next heading) - on the page they are the live block's
 _EMBED_JS = """<script>(function(s){var f=s.previousElementSibling;if(!f||f.tagName!=='IFRAME')return;var on=false,keep='';
 var fit=function(){if(on)return;try{var d=f.contentDocument;if(d&&d.documentElement)f.style.height=d.documentElement.scrollHeight+'px'}catch(e){}};
 var theme=function(){try{var t=document.documentElement.getAttribute('data-theme');if(t)f.contentDocument.documentElement.setAttribute('data-theme',t)}catch(e){}};
 try{new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
-f.addEventListener('load',function(){theme();fit();try{new ResizeObserver(fit).observe(f.contentDocument.body)}catch(e){setInterval(fit,1000)}
+var place=function(){if(on||document.documentElement.dir!=='rtl')return;f.style.marginLeft='0';var p=f.parentElement.getBoundingClientRect(),r=f.getBoundingClientRect();f.style.marginLeft=Math.min(0,p.right-r.right)+'px'};
+window.addEventListener('resize',place);place();
+f.addEventListener('load',function(){theme();fit();place();try{new ResizeObserver(fit).observe(f.contentDocument.body)}catch(e){setInterval(fit,1000)}
 if(/present=1/.test(location.hash))try{f.contentWindow.__svDecision.present(true)}catch(e){}});
 window.addEventListener('message',function(m){if(m.source!==f.contentWindow||!m.data||!('svPresent' in m.data))return;
 if(m.data.svPresent&&!on){on=true;keep=f.style.cssText;f.style.cssText=keep+';position:fixed;inset:0;width:100vw;height:100vh;z-index:9999'}
-else if(!m.data.svPresent&&on){on=false;f.style.cssText=keep;fit()}});
+else if(!m.data.svPresent&&on){on=false;f.style.cssText=keep;fit();place()}});
 var hide=function(){var b=f.parentElement;while(b&&b.parentElement&&!b.nextElementSibling&&b.parentElement.tagName!=='BODY')b=b.parentElement;
 var e=b?b.nextElementSibling:null;while(e&&!/^H[1-6]$/.test(e.tagName)){var t=e.tagName==='TABLE'||e.querySelector('table');
 e.classList.add('sv-dec-static');e.style.display='none';if(t)break;e=e.nextElementSibling}};
@@ -625,6 +660,19 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             items.append(W["dUnsolvable"].format(c=case_name(it["case"]), x=alone(it.get("alone"))))
     if items:
         out.append(f"**{PW['decision']}**\n\n" + "\n".join(f"{n}. {x}" for n, x in enumerate(items, 1)))
+    tr = d.trade                                 # TR22: the best trade, in words (the page draws it)
+    if tr:
+        tpts: Dict[int, Dict[str, Any]] = {p["set"]: p for p in tr["points"]}
+        gp, kp = tpts.get(tr["greedy"]), tpts.get(tr["knee"]) if tr["knee"] is not None else None
+        if not tr["front"] or kp is None:      # a front always has its knee: kp None only without one
+            say = W["tradeNoFront"]
+        elif kp["set"] == tr["greedy"]:
+            say = W["tradeIsBest"].format(c=case_name(tr["plan"]))
+        else:
+            gw = W["tradeGreedyBreaks"].format(n=gp["fails"]) if gp and gp["fails"] else W["tradeGreedyLoses"].format(y=_pa(gp["y"] if gp else None))
+            say = W["tradeKnee"].format(n=tr["kneeRank"], c=case_name(tr["plan"]), x=f"**{_pa(kp['x'])}**", y=f"**{_pa(kp['y'])}**",
+                                        g=gw, s=f"**{set_short(kp['set'])}**")
+        out.append(f"**{W['tradeTitle']}**\n\n{say}")
     heads = [W["option"], *[W["ifCase"].format(c=case_short(w)) for w in d.W], W["worksIn"]]
     rows = []
     for o in d.options:

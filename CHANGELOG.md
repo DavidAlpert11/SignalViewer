@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **Choose between the best, with a picture** (owner: "the 2nd or 3rd best in one assumption may fall less in the
+  other and be better overall - a visual chart to decide"): the decision page has a trade-off chart - every candidate
+  setting a point, what it gives up in the planned case against the most it loses in the others, red where it breaks a
+  limit; the settings nothing beats in both joined and the best trade starred and said in words (the #4 setting for
+  payload 1 gives up 3.3 % there and loses at most 1.5 % elsewhere, while the best for it breaks a limit in 2 other
+  cases). A click shows that setting under *Tune for…*; *Present* has it as a slide; PDF and Word carry the sentence.
+  Fixed on the way: *Present*'s 4th slide was empty, and in a Hebrew report the decision block was cut on the right.
 - **A parameter's options side by side** (owner: "a parameter we hesitate to choose - the set of the other
   parameters best for one option and for another; like a working assumption, but without 'what if we are wrong'"):
   in *Across a column* a parameter (listed under *Parameters - compare the options*) is studied option by option -

@@ -295,3 +295,31 @@ def test_the_api_and_the_command_line(tmp_path):
     code = cli.main(["sweep-across", table, "--question", os.path.join(EX, "mission_assumptions.svsweep"), "--config",
                      str(conf), "--column", "payload_kg", "--order", "payload_kg=2,1,3", "--format", "decision", "--out", str(out)])
     assert code in (0, 1) and out.exists() and 'class="sv-dec"' in out.read_text(encoding="utf-8")
+
+
+def test_the_trade_off_between_the_plan_and_the_rest():
+    """TR22 (owner, 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be better
+    overall"): on the example *one tuning at every payload* (the plan: payload 1, the most likely as listed) the best
+    for 1 breaks a limit at 2 and 3; the best trade is the 4th best for 1 - 3.25 % given up there, at most 1.5 % lost at
+    the others, every limit held. Python's rule = the page's (test_page_rules_equal_python carries `trade` too)."""
+    from app import sweep_decision
+    df = sweep.read_any(os.path.join(EX, "payload_transfer.csv"))
+    q = sweep.question_of_study(json.load(open(os.path.join(EX, "payload_transfer.svsweep"), encoding="utf-8")))
+    q.pop("across", None)
+    q.pop("assume", None)
+    r = transfer(df, q, "payload_kg")
+    t = decide(r).trade
+    P = r["grid"]["params"]
+    params = lambda i: dict(zip(P, r["grid"]["sets"][i]))
+    assert r["grid"]["cases"][t["plan"]]["value"] == 1 and params(t["greedy"]) == {"kp": 1.0, "kd": 0.1, "filter_hz": 20}
+    pts = {p["set"]: p for p in t["points"]}
+    assert pts[t["greedy"]]["x"] == 0 and pts[t["greedy"]]["fails"] == 2
+    assert t["front"] == [t["knee"]] and params(t["knee"]) == {"kp": 1.2, "kd": 0.15, "filter_hz": 40} and t["kneeRank"] == 4
+    k = pts[t["knee"]]
+    assert k["x"] == pytest.approx(0.0325, abs=5e-4) and k["y"] == pytest.approx(0.015, abs=5e-4) and k["fails"] == 0
+    assert len(t["points"]) == 9 and all(p["x"] is None or p["fails"] or p["set"] in t["front"] for p in t["points"])
+    md = sweep_decision.part(r, "en", figures=False)
+    assert "The #4 setting for payload_kg = 1 (**1.2 · 0.15 · 40**) gives up **3.3%** there and loses at most **1.5%**" in md
+    assert decide(r, {"plan": 2}).trade["plan"] != t["plan"]                   # another plan, another trade
+    one = transfer(df, q, "payload_kg", values=[1, 2])
+    assert decide(one, {"offCases": [2]}).trade is None                         # one case: nothing to trade
