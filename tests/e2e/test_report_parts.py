@@ -65,6 +65,14 @@ def test_a_ready_report_made_of_parts(demo):
     lib.locator(".rd-cat-compare select").select_option("mission_gust.csv")
     lib.locator(".rd-cat-compare .rd-lib-item", has_text="tables only").click()
     committed(pg, "[[differences | base mission_gust.csv, table]]")
+    # TR18: the top N and the change tolerance - Settings' defaults in the fields, changed here for this report
+    pg.evaluate("() => window.__sv.setState({ diffTop: 9 })")
+    pg.wait_for_function("() => document.querySelector('.rd-diff-top input')?.value === '9'")
+    lib.locator(".rd-diff-top input").fill("3")
+    lib.locator(".rd-diff-small input").fill("5")
+    lib.locator(".rd-cat-compare .rd-lib-item", has_text="Main differences").click()
+    committed(pg, "[[differences | base mission_gust.csv, top 3, small 5%]]")
+    preview_has(pg, "the same (under 5 % of how much each moves)")
 
 
 def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):

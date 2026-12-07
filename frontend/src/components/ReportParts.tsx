@@ -18,6 +18,8 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   const notes = useApp((s) => (s.ws.notes ?? []).length > 0);
   const [scan, setScan] = useState<ReportScan | null>(null);
   const [choice, setChoice] = useState<Choice>({});
+  const diffTop = useApp((s) => s.diffTop);
+  const diffSmall = useApp((s) => s.diffSmall);
   const [mine, setMine] = useState<MyReport[]>(myReports);
   const [own, setOwn] = useState<MyPart[]>(myParts);
   const streamsKey = useApp((s) => JSON.stringify(s.ws.messageStreams ?? []));
@@ -47,10 +49,12 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     setOwn(saveMyPart(name.trim(), sel));
     useApp.getState().toast({ kind: "info", text: t("rpMyPartSaved", { name: name.trim() }) });
   };
-  const cats = partCategories(scan, lang, { ...choice, sweep: sweepForReport()?.name() || null });
+  // TR18: the differences' top N and tolerance - Settings' defaults, changed here for this report
+  const top = choice.top ?? diffTop, small = choice.small ?? diffSmall;
+  const cats = partCategories(scan, lang, { ...choice, top, small, sweep: sweepForReport()?.name() || null });
   // RT1: the tables open in Sweeps - the Sweeps and the combined ready reports write a section for each
   const sweeps = sweepForReport()?.names() ?? [];
-  const ch: Choice = { ...choice, sweeps };
+  const ch: Choice = { ...choice, top, small, sweeps };
   return (
     <div className="rd-parts">
       <h3 className="eyebrow">{t("rpReady")}</h3>
@@ -80,6 +84,16 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
               <select value={choice.base ?? scan.base ?? scan.files[0].name} onChange={(e) => setChoice({ ...choice, base: e.target.value })}>
                 {scan.files.map((f) => <option key={f.id} value={f.name}>{f.name}{f.name === scan.base ? ` - ${t("rpGuessed")}` : ""}</option>)}
               </select></label>
+          )}
+          {c.id === "compare" && scan.files.length >= 2 && (
+            <div className="rd-diff-opts">
+              <label className="afield rd-choice rd-diff-top" title={t("rpDiffTopHint")}><span>{t("rpDiffTopN")}</span>
+                <input type="number" min={1} max={100} step={1} value={top}
+                  onChange={(e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1 && v <= 100) setChoice({ ...choice, top: v }); }} /></label>
+              <label className="afield rd-choice rd-diff-small" title={t("rpDiffSmallHint")}><span>{t("rpDiffSmall")}</span>
+                <input type="number" min={0.1} max={100} step={0.5} value={small}
+                  onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0 && v <= 100) setChoice({ ...choice, small: v }); }} /></label>
+            </div>
           )}
           {c.empty ? <p className="hint">{c.empty}</p> : <div className="rd-lib-tab">{c.parts.map((p) => item(p.label, p.insert, p.title))}</div>}
         </details>

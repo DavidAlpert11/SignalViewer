@@ -112,6 +112,8 @@ export default function SettingsDialog() {
   const confluenceMacro = useApp((s) => s.confluenceMacro);
   const copyScale = useApp((s) => s.copyScale);
   const reportPaths = useApp((s) => s.reportPaths);
+  const diffTop = useApp((s) => s.diffTop);
+  const diffSmall = useApp((s) => s.diffSmall);
   const offlineOnly = useApp((s) => s.offlineOnly);
   const offlineForced = useApp((s) => s.offlineForced);
   const sweepLines = useApp((s) => s.sweepLines);
@@ -209,6 +211,13 @@ export default function SettingsDialog() {
             {seg(sweepOver, [["density", t("setSweepOverDensity")], ["sample", t("setSweepOverSample")]], (v) => useApp.setState({ sweepOver: v }), t("setSweepOver"))}</div>
           <div className="set-row set-report-paths"><span>{t("setReportPaths")}<small>{t("setReportPathsHint")}</small></span>
             {seg(reportPaths ? "full" : "name", [["name", t("setReportPathsName")], ["full", t("setReportPathsFull")]], (v) => useApp.setState({ reportPaths: v === "full" }), t("setReportPaths"))}</div>
+          {/* TR18: [[differences]]'s defaults - the Report's library writes them into the part */}
+          <div className="set-row set-diff-top"><span>{t("setDiffTop")}<small>{t("setDiffTopHint")}</small></span>
+            <input type="number" className="set-num" aria-label={t("setDiffTop")} min={1} max={100} step={1} value={diffTop}
+              onChange={(e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1 && v <= 100) useApp.setState({ diffTop: v }); }} /></div>
+          <div className="set-row set-diff-small"><span>{t("setDiffSmall")}<small>{t("setDiffSmallHint")}</small></span>
+            <span className="set-lines-ctl"><input type="number" className="set-num" aria-label={t("setDiffSmall")} min={0.1} max={100} step={0.5} value={diffSmall}
+              onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0 && v <= 100) useApp.setState({ diffSmall: v }); }} /> %</span></div>
           <h3 className="set-group-title">{t("cfGroup")}</h3>
           <ConfluenceSection />
           {/* CP3: how Copy for Confluence shows the page - the HTML macro, or the user macro an administrator installs once */}

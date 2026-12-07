@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR18 - the differences report's top N and change tolerance: two fields in the Report's library, defaults in Settings (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Report ▸ Comparing files: Signals on top, A change counts from |
 | TR17 - a big table: Save the report goes through, the page says why its decision is not live; the Across limits say what to do (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Save the report on his big table again |
 | TR16 - one Across report, the decision first, editable in the Report; TR16b: Save the report and Put in the report one and the same (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/mission_assumptions_report.html`; Across ▸ Put in the report |
 | TR15 - Sweeps charts readable: each set its own colour (none red), nothing overlapping with many values, the desk's Lines / bubbles / map numbers (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open the example *three working assumptions* ▸ Across; Charts ▸ Lines |
@@ -82,7 +83,7 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   ("too many sets x cases for the live page: the words and table below are the decision"). Also check the Across
   limits users meet first (`MAX_COMBOS` 64, `MAX_COLUMNS` 6) and that their messages say what to do. Consider raising
   the cell cap by sending the grid without the "other outputs" stats past the cap (decide by measuring the page size).
-- **TR18 - Compare: the differences report's top N and the change tolerance chosen by the user.** Today the ready
+- **TR18 - Compare: the differences report's top N and the change tolerance chosen by the user.** DONE 2026-12-07 (Log, ROADMAP). Today the ready
   item *Differences: top 12* inserts `[[differences | top 12]]` (`frontend/src/reportReady.ts`), and the part already
   reads `top N, small X%, large X%` (`backend/app/reportparts.py differences`, defaults small 2 %, large 10 %) - but
   only as typed text. Build: where the template / ready report is chosen (and the Compare panel's own *Add to report*
@@ -560,6 +561,12 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-07 · TR18: the library's *Comparing files* - Signals on top / A change counts from (%) beside the baseline,
+  defaults in Settings (6, 2 % - the part's own, so ready reports and templates read as before; the spec said 12);
+  every inserted `[[differences]]` carries them; the intro says the tolerance; `large` >= `small`. Vitest
+  reportReady, pytest test_report_parts, e2e test_report_parts + test_settings green; quick_check green.
+  TR17's e2e (test_sweeps_decision, test_sweeps_across) green on its pushed commit.
 
 - 2026-12-07 · TR17: on a 1.2 M-row table (300 000 set x case cells) Save the report goes through (html 30 s 11.7 MB,
   pdf, docx); the page keeps the decision as a picture + words + table and says why it is not live (`_live_block`,

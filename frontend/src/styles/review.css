@@ -81,6 +81,7 @@
 .set-lines-ctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2) var(--sp-3); }
 .set-lines-ctl label { display: inline-flex; align-items: center; gap: var(--sp-1_5); color: var(--muted); }
 .set-lines-ctl .set-line-width { width: 56px; }
+.set-row .set-num { width: 64px; }
 
 /* What changed: the how-to-read notes folded; the chain's dots named */
 .wc-how { margin: var(--sp-1) 0; font-size: var(--fs-s); }

@@ -45,6 +45,8 @@ export const he: typeof en = {
   setReportPathsHint: "\"איך לשחזר\" מציין כל קובץ. הנתיב המלא מראה גם את התיקיות במחשב הזה - השאירו אותו בחוץ בדוח שנשלח החוצה.",
   setReportPathsName: "שם בלבד",
   setReportPathsFull: "נתיב מלא",
+  setDiffTop: "דוח הבדלים: אותות בראש", setDiffTopHint: "כמה אותות דוח ההבדלים מדרג, משרטט ומגדיל - מה שספריית הדוח כותבת ב-[[differences]]",
+  setDiffSmall: "דוח הבדלים: שינוי נחשב מ-", setDiffSmallHint: "% מתוך כמה שאות זז (הטווח בין האחוזון ה-1 ל-99) - מתחת לזה האות \"זהה\"",
   rpShows: "הדוח מציג {plots} גרפים: {tabs}",
   rpConclusion: "מסקנה: {text}",
   rpNoConclusion: "מסקנה: עוד לא נכתבה",

@@ -9,6 +9,7 @@ const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
   "clickPlacesCursor",
   "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
+  "diffTop", "diffSmall",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -33,6 +34,8 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   byteShow: (v) => v === "hex" || v === "dec" || v === "ascii" || v === "both",
   copyScale: (v) => v === 1 || v === 2 || v === 3,
   reportPaths: (v) => typeof v === "boolean",
+  diffTop: (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 100,
+  diffSmall: (v) => typeof v === "number" && v > 0 && v <= 100,
 };
 
 /** True when the user has chosen this setting (a session file then leaves it alone). */

@@ -238,3 +238,21 @@ def test_the_requirements_part_judges_each_run_against_its_checks_file(tmp_path)
     md, _, _ = parts(s, [servo], "requirements", lang="he")
     assert "דרישות" in md
     assert scan(s, [servo])["checks"] == 1
+
+
+def test_the_differences_top_and_tolerance_are_the_users(demo):
+    """TR18: `top N` and `small X%` (the Report's library writes them from Settings): the tolerance is a share of how
+    much each signal moves - raised, more signals are "the same"; above 10 % nothing under it is "large"."""
+    import re
+    s, a, b = demo
+    count = lambda md: tuple(float(x) for x in re.search(r"(\d+) the same \(under ([\d.]+) %[^)]*\), (\d+) with small differences, \*\*(\d+) with large", md).groups())
+    md, items, _ = parts(s, [a, b], "differences")
+    same, tol, small, large = count(md)
+    assert tol == 2
+    md2, _, _ = parts(s, [a, b], "differences", opts={"differences": ["small 30%", "top 2"]})
+    same2, tol2, small2, large2 = count(md2)
+    assert tol2 == 30
+    assert same2 > same and small2 == 0 and same2 + large2 == same + small + large
+    _, items3, _ = parts(s, [a, b], "differences", opts={"differences": ["top 2"]})
+    zooms = lambda its: sum(1 for it in its if it.get("kind") == "plots" and it["plots"][0].get("range"))
+    assert zooms(items3) == 2 < zooms(items)                             # each top signal zoomed on its region

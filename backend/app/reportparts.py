@@ -508,7 +508,8 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
     common = [k for k in bnames if all(k in onames[r] for r in others)]
     only = sorted({st.get(base).name + ": " + bnames[k] for k in bnames if k not in common}
                   | {st.get(r).name + ": " + n for r in others for k, n in onames[r].items() if k not in bnames})
-    small, large = o.get("small", 0.02), o.get("large", 0.10)
+    small = o.get("small", 0.02)
+    large = max(o.get("large", 0.10), small)            # TR18: a tolerance above 10 % - nothing under it is "large"
     rows, skipped = [], 0
     for k in common:
         name = bnames[k]
@@ -548,7 +549,8 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
     rows.sort(key=lambda d: -max(d["peak"], d["overall"]))
     base_name = st.get(base).name
     others_name = ", ".join(st.get(r).name for r in others)
-    p.say(S_["diff_intro"].format(others=others_name, base=base_name, n=len(rows), same=lv["same"], small=lv["small"], large=lv["large"]))
+    p.say(S_["diff_intro"].format(others=others_name, base=base_name, n=len(rows), same=lv["same"], small=lv["small"], large=lv["large"],
+                           tol="%g %%" % round(small * 100, 3)))
     notes = []
     if only:
         notes.append(S_["diff_only"].format(list=", ".join(only[:12]) + (" …" if len(only) > 12 else "")))

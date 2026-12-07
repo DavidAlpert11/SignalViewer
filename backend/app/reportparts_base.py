@@ -48,7 +48,7 @@ S: Dict[str, Dict[str, Any]] = {
         "tr_hl": "{o}: {d} travelled, {far} from the start at most",
         "none_diff": "One file is open - open two or more to compare them.",
         "diff_intro": "Compared **{others}** with **{base}** (the baseline), on the baseline's samples in their common time: "
-                      "**{n} signals** in both - {same} the same (under 2 %), {small} with small differences, **{large} with large ones**.",
+                      "**{n} signals** in both - {same} the same (under {tol} of how much each moves), {small} with small differences, **{large} with large ones**.",
         "diff_only": "Only in one file: {list}.", "diff_skip": "Not compared: {n} time / counter signals.",
         "diff_region": "**The central region of the change: {a} – {b} s.**", "diff_first": " First to diverge: **{name}** at {t} s.",
         "diff_how": "*How it is measured:* the difference on every sample as a share of how much the signal moves "
@@ -169,7 +169,7 @@ S: Dict[str, Dict[str, Any]] = {
         "tr_hl": "{o}: עבר {d}, התרחק עד {far} מההתחלה",
         "none_diff": "פתוח קובץ אחד - פתח שניים או יותר כדי להשוות.",
         "diff_intro": "**{others}** הושוו מול **{base}** (הבסיס), על הדגימות של הבסיס בזמן המשותף: "
-                      "**{n} סיגנלים** בשני הקבצים - {same} זהים (פחות מ-2 %), {small} בהבדל קטן, **{large} בהבדל גדול**.",
+                      "**{n} סיגנלים** בשני הקבצים - {same} זהים (פחות מ-{tol} מכמה שכל אחד זז), {small} בהבדל קטן, **{large} בהבדל גדול**.",
         "diff_only": "רק בקובץ אחד: {list}.", "diff_skip": "לא הושוו: {n} סיגנלי זמן / מונה.",
         "diff_region": "**האזור המרכזי של השינוי: {a} – {b} ש'.**", "diff_first": " הראשון שסטה: **{name}** בזמן {t} ש'.",
         "diff_how": "*איך זה נמדד:* ההפרש על כל דגימה ביחס לכמה שהסיגנל זז (טווח האחוזונים 1–99); *כולל* על כל הזמן המשותף, "

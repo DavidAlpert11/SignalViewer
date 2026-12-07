@@ -156,6 +156,9 @@ export interface UiSlice {
   copyScale: 1 | 2 | 3;
   /** Review C11: a report's How to reproduce names each file by its name (false) or its full path (true) */
   reportPaths: boolean;
+  /** TR18: [[differences]]'s defaults - how many signals on top, and the % of a signal's range a change counts from */
+  diffTop: number;
+  diffSmall: number;
   /** O1: "Never use the network" (a setting): online map layers fall back to the offline map */
   offlineOnly: boolean;
   /** O1: SV_OFFLINE=1 for the app - the same, and the setting is locked on (from /api/settings; UI only) */
@@ -276,6 +279,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   byteShow: "hex",
   copyScale: 2,
   reportPaths: false,
+  diffTop: 6,
+  diffSmall: 2,
   offlineOnly: false,
   offlineForced: false,
   tabChoice: null,

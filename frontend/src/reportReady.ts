@@ -15,13 +15,28 @@ export interface PartEntry { label: string; insert: string; title?: string }
 export interface PartCategory { id: "requirements" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
 /** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing; `sweeps`: every table open there
  *  (RT1: the Sweeps and the combined ready reports write a section for each) */
-export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[] }
+export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[];
+  /** TR18: [[differences]] - how many signals on top, and from what % of a signal's range a change counts */
+  top?: number; small?: number }
+
+/** TR18: [[differences]]'s own defaults (backend/app/reportparts.py differences): top 6, the same under 2 % */
+export const DIFF_TOP = 6, DIFF_SMALL = 2;
+
+/** TR18 (owner, 2026-12-07): [[differences]]'s options from the choice - the baseline when another than the guessed
+ *  one, how many signals and the change tolerance when other than the part's own; `more` after them (table). */
+export function diffOptions(scan: ReportScan, choice: Choice, ...more: string[]): string {
+  const o: string[] = [];
+  if (choice.base && choice.base !== (scan.base ?? scan.files[0]?.name)) o.push(`base ${choice.base}`);
+  if (choice.top && choice.top !== DIFF_TOP) o.push(`top ${Math.round(choice.top)}`);
+  if (choice.small != null && Number.isFinite(choice.small) && choice.small !== DIFF_SMALL) o.push(`small ${+choice.small.toFixed(3)}%`);
+  o.push(...more);
+  return o.length ? ` | ${o.join(", ")}` : "";
+}
 
 /** The library's categories for what was found. A category with nothing found says so and has no parts. */
 export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}): PartCategory[] {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   const refOpt = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
-  const baseOpt = choice.base && choice.base !== (scan.base ?? scan.files[0]?.name) ? ` | base ${choice.base}` : "";
   const pairs = [...new Map(scan.pairs.map((p) => [p.measured, p])).values()];
   const out: PartCategory[] = [
     // CC15: each run against its checks file - the verification's table and a plot of each failure
@@ -55,9 +70,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
       ] },
     { id: "compare", title: t("rpCatCompare"), found: t("rpFoundFiles", { n: scan.files.length }), empty: scan.files.length >= 2 ? undefined : t("rpNoFiles"),
       parts: scan.files.length >= 2 ? [
-        { label: t("rpDiffMain"), insert: `[[differences${baseOpt}]]`, title: t("rpDiffHint") },
-        { label: t("rpDiffTable"), insert: `[[differences${baseOpt ? baseOpt + ", table" : " | table"}]]` },
-        { label: t("rpDiffTop"), insert: `[[differences${baseOpt ? baseOpt + ", top 12" : " | top 12"}]]` },
+        { label: t("rpDiffMain"), insert: `[[differences${diffOptions(scan, choice)}]]`, title: t("rpDiffHint") },
+        { label: t("rpDiffTable"), insert: `[[differences${diffOptions(scan, choice, "table")}]]` },
       ] : [] },
     { id: "messages", title: t("rpCatMessages"), found: t("rpFoundStreams", { n: (scan.streams ?? []).length }),
       empty: (scan.streams ?? []).length ? undefined : t("rpNoStreams"),
@@ -104,7 +118,7 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   if (id === "fullTest" || id === "sweeps" || id === "combined") return templateText(id, scan, lang, choice, notes);
   const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
-  const base = choice.base && choice.base !== (scan.base ?? scan.files[0]?.name) ? ` | base ${choice.base}` : "";
+  const base = diffOptions(scan, choice);
   const files = scan.files.map((f) => f.name).join(", ");
   const has = { pairs: scan.pairs.length > 0, nav: scan.objects.length >= 2, states: scan.states.length > 0, tracks: scan.tracks > 0, many: scan.files.length >= 2,
     streams: (scan.streams ?? []).length > 0 };
@@ -151,7 +165,7 @@ export function sweepLines(names: string[], sub = "###"): string[] {
 function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, lang: Lang, choice: Choice, notes: boolean): string {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
-  const base = choice.base && choice.base !== (scan.base ?? scan.files[0]?.name) ? ` | base ${choice.base}` : "";
+  const base = diffOptions(scan, choice);
   const sweeps = choice.sweeps ?? (choice.sweep ? [choice.sweep] : []);
   const title = { fullTest: "rpTitleFull", sweeps: "rpTitleSweeps", combined: "rpTitleCombined" }[id] as TKey;
   const out = [`# ${t(title)}`, t(id === "sweeps" ? "rpIntroSweeps" : id === "combined" ? "rpIntroCombined" : "rpIntroFull"), "[[toc]]"];

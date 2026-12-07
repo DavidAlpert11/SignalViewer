@@ -1787,6 +1787,15 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR18 (owner, 2026-12-07: the differences report's top N and change tolerance chosen by the user) -
+  `reportReady.diffOptions` writes `base`, `top N`, `small X%` (only what is not the part's own: top 6, 2 %) into every
+  `[[differences]]` the library and the ready reports insert; ReportParts' *Comparing files*: two number fields
+  (`rd-diff-top`, `rd-diff-small`) beside the baseline, starting from Settings (`diffTop` 6, `diffSmall` 2 - ui slice,
+  settings.ts); the *top 12* item removed. "The same" = `rp.level`: max(peak, overall) of RMS(d) / the signal's
+  1st-99th percentile span under `small` - relative to the signal's range, as the field says; `large` raised to
+  `small` when below it; the intro says the tolerance used (`{tol}`, en + he). Defaults kept at the part's own (6, not
+  the spec's 12) so the ready reports and templates read as before. No Compare-panel insert exists for differences
+  (its *Report* is the verdict). Tests: Vitest reportReady, pytest test_report_parts, e2e test_report_parts.
 - [x] TR17 (owner, 2026-12-07: "with a file too large, Save the report said it does not work") - verified on a
   1.2 M-row table (6 000 sets x 50 payloads = 300 000 cells): html 30 s / 11.7 MB, pdf 11 s, docx 1 s - the save goes
   through since TR16b. `sweep_decision._live_block`: the decision picture's live twin, or past `GRID_CELLS` (or any

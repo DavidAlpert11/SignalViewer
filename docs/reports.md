@@ -170,7 +170,7 @@ of how much the signal moves** (its 1st–99th percentile span - one spike does 
 - its **region** (where the difference is above a quarter of its peak) and when it **first diverged** (left its
   own usual difference and stayed out).
 
-Signals are *the same* under 2 %, *small* to 10 %, *large* above (`small 1%, large 5%` to change). Then: **the
+Signals are *the same* under 2 % of how much they move, *small* to 10 %, *large* above (`small 1%, large 5%` to change). The library's *Comparing files* has two fields beside the baseline - **Signals on top** (`top N`) and **A change counts from (%)** (`small X%`) - written into the part it inserts and into the ready reports; their defaults (6 and 2 %) are in Settings. Then: **the
 central region of the change** - the window where the top signals' differences are largest together - and the
 first signal to diverge; a table of the top signals (one per family: *IMU.AccX/Y/Z* is one row); a plot of
 *where the files differ* over the whole time; each top signal **zoomed on its own region** with every file's line;

@@ -11,6 +11,11 @@
   report said it does not work"): past 250,000 parameter sets × cases the page keeps the decision's picture, words and
   table and says in one line why the live block (Tune for…, Present) is left out and how to get it (fewer parameter
   values or cases). The Across limits (values, combinations, working assumptions) now say which control lifts them.
+- **The differences report: how many signals and from what change** (owner): in the Report's library, *Comparing
+  files* has *Signals on top* and *A change counts from (%)* beside the baseline - the part it inserts and the ready
+  reports carry them (`[[differences | top 10, small 5%]]`); the defaults are in Settings (6 signals, 2 % of how much a
+  signal moves). The report's first line says the tolerance it used. The *Differences - top 12* item is gone (the field
+  does it).
 
 ## 1.47.0 – 2026-12-07
 

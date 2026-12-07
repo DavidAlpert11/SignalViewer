@@ -44,6 +44,8 @@ export const en = {
   setReportPathsHint: "How to reproduce names each file. The full path also shows the folders on this computer - leave it out for a report sent outside.",
   setReportPathsName: "Name only",
   setReportPathsFull: "Full path",
+  setDiffTop: "Differences report: signals on top", setDiffTopHint: "How many signals the differences report ranks, plots and zooms on - what the Report's library writes into [[differences]]",
+  setDiffSmall: "Differences report: a change counts from", setDiffSmallHint: "% of how much a signal moves (its 1st-99th percentile range) - below it the signal is \"the same\"",
   rpShows: "The report shows {plots} plots: {tabs}",
   rpConclusion: "Conclusion: {text}",
   rpNoConclusion: "Conclusion: not written yet",

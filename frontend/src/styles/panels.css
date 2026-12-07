@@ -101,6 +101,9 @@ table.data.cmp2 tbody + tbody tr.name-row td { border-top: 1px solid var(--line)
 .rd-cat > .hint { margin: 2px 6px 6px; }
 .rd-choice { margin: 2px 6px 4px; }
 .rd-choice select { width: 100%; }
+.rd-diff-opts { display: flex; gap: 4px; }
+.rd-diff-opts .rd-choice { flex: 1; min-width: 0; }
+.rd-diff-opts input { width: 100%; }
 .rd-value { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; display: flex; flex-direction: column; gap: 6px; }
 .rd-value .arow { gap: 6px; }
 .rd-value select, .rd-value input { width: 100%; min-width: 0; }

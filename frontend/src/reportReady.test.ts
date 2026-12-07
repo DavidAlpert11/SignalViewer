@@ -24,6 +24,11 @@ test("the categories: each part one insert, a pair once however many files have 
   expect(c[2].parts[0].insert).toBe("[[navigation]]");
   expect(partCategories(SCAN, "en", { reference: "nav" })[2].parts.map((p) => p.insert)).toContain("[[navigation | ref nav, position]]");
   expect(partCategories(SCAN, "en", { base: "mission_gust.csv" })[4].parts[0].insert).toBe("[[differences | base mission_gust.csv]]");
+  // TR18: the top N and the tolerance written only when not the part's own (top 6, 2 %); the table after them
+  expect(partCategories(SCAN, "en", { top: 6, small: 2 })[4].parts.map((p) => p.insert)).toEqual(["[[differences]]", "[[differences | table]]"]);
+  expect(partCategories(SCAN, "en", { base: "mission_gust.csv", top: 12, small: 0.5 })[4].parts[1].insert)
+    .toBe("[[differences | base mission_gust.csv, top 12, small 0.5%, table]]");
+  expect(readyText("compare", SCAN, "en", { top: 10, small: 5 })).toContain("[[differences | top 10, small 5%]]");
   const none = partCategories(ONE, "he");
   expect(none[1].empty).toBeTruthy();
   expect(c[0].empty).toBeTruthy();                                  // no checks file: no requirements part
