@@ -875,6 +875,27 @@ def test_the_next_runs_map_fills_its_place(pg):
     assert r["font"] >= 12, r
 
 
+def test_nothing_holds_leads_somewhere(pg):
+    """R48-A6: with no set holding, the best set's box is not a dead end - it names the limit that blocks most and leads
+    to the Goal step's line of what blocks, and to Decide's "what it would take"."""
+    _fresh(pg)
+    _the_goal(pg)
+    _condition(pg, "roll_error_deg", "<=", 1.5)
+    pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
+    assert pg.locator("[data-testid=sw-best-none] button[data-go=goals]").count() == 0     # on the Goal step: the line is there
+    _step(pg, "results")
+    box = pg.locator(".sw-left [data-testid=sw-best-none]")
+    box.wait_for()
+    assert "roll_error_deg <= 1.5" in box.inner_text() and "would hold without it" in box.inner_text()
+    box.locator("button[data-go=goals]").click()
+    pg.wait_for_function("document.querySelector('.sw-step-btn.on')?.dataset.step === 'goals'")
+    pg.locator("[data-testid=sw-blockers]").wait_for()
+    _step(pg, "results")
+    pg.locator(".sw-left [data-testid=sw-best-none] button[data-go=decide]").click()
+    pg.wait_for_function("window.__svSweeps.doc().view.center === 'across'")
+    assert pg.locator(".sw-center-tabs [data-tab=across]").get_attribute("aria-selected") == "true"
+
+
 def test_the_side_panel_scrolls_wholly_above_its_buttons(pg):
     """R48-A2: the step's buttons are the side panel's foot, outside its scrolling body - scrolled to its end, the
     last block (the journal, opened) is wholly above them, not under them."""

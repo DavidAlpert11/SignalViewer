@@ -1,6 +1,6 @@
 /* R48-A4: the goal's limits that belong on a chart's axis - a chart of a column the goal limits (an output, a
    parameter, a new column) or of a condition's worst case (#cN.worst) draws each limit there as a line. */
-import type { Col, Condition } from "./model";
+import type { Answer, Col, Condition, GoalVariant } from "./model";
 
 export interface AxisLimit { value: number; op: "<=" | "<" | ">=" | ">"; text: string }
 
@@ -16,4 +16,15 @@ export function limitsOn(conditions: Condition[], name: string, col?: Col): Axis
     if (mine) out.push({ value: c.value, op: c.op as AxisLimit["op"], text: `${c.op} ${c.value}` });
   });
   return out;
+}
+
+export interface Blocker { i: number; label: string; op?: string; drop: number; at: number | null }
+
+/** R48-A3 / A6: when no set holds the goal's limits together, the limits that block - each with how many sets would
+ *  hold were it the only one dropped and the value at which the first of them holds (the server's, on every set),
+ *  the most freeing first. Empty while a set holds, with no limit, or with "any one of" the limits. */
+export function blockers(g: GoalVariant, a: Answer | null | undefined): Blocker[] {
+  if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return [];
+  return a.conditions.map((c, i) => ({ i, label: c.label, op: g.conditions[i]?.op, drop: c.dropHolds ?? 0, at: c.firstAt ?? null }))
+    .filter((b) => b.drop > 0).sort((x, y) => y.drop - x.drop);
 }

@@ -457,6 +457,9 @@
 .sw-dist .sw-dist-limit.off { stroke-dasharray: 2 2; }
 .sw-blockers { margin: 0; color: var(--ink); line-height: 1.5; }
 .sw-blockers .sw-blocker { white-space: normal; }
+/* R48-A6: the best set's box when none holds - the most blocking limit, then the ways on */
+.sw-best-block { font-size: 0.846rem; }
+.sw-best-ways { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.846rem; }
 .sw-more { border-top: 1px solid var(--line); padding-top: 6px; }
 .sw-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .sw-more[open] > summary { margin-bottom: 8px; }

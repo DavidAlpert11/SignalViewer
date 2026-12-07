@@ -14,6 +14,7 @@ import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { OUTPUT_AGGS, condText, type GoalVariant, type SetOp } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
 import DistSpark from "./DistSpark";
+import { blockers } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
@@ -236,23 +237,15 @@ function GoalTable({ study }: { study: Study }) {
   );
 }
 
-/** R48-A3: the limits that block, when no set holds them together - each with how many sets hold without it, worked
- *  out by the server on every set; the value at which the first of those holds is a button that moves the limit
- *  there (one Undo step). The most freeing first. Empty while a set holds, or the limits are "any one of". */
-export function blockers(study: Study) {
-  const q = study.question, g = q.goals[q.active], a = study.answer;
-  if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return [];
-  return a.conditions.map((c, i) => ({ i, label: c.label, op: g.conditions[i]?.op, drop: c.dropHolds ?? 0, at: c.firstAt ?? null }))
-    .filter((b) => b.drop > 0).sort((x, y) => y.drop - x.drop);
-}
-
+/** R48-A3: the limits that block, when no set holds them together (sweeps/limits.ts blockers) - the value at which
+ *  the first set holds is a button that moves the limit there (one Undo step). */
 const BLOCKERS_SHOWN = 3;
 
 function Blockers({ study }: { study: Study }) {
   const t = useT();
   const a = study.answer, g = study.question.goals[study.question.active];
   if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return null;
-  const list = blockers(study);
+  const list = blockers(g, a);
   if (!list.length) return <p className="sw-blockers" role="status" data-testid="sw-blockers">{t("swBlockNone")}</p>;
   const shown = list.slice(0, BLOCKERS_SHOWN), more = list.slice(BLOCKERS_SHOWN);
   return (
