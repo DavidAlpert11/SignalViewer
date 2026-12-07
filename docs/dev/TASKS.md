@@ -588,6 +588,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · End of the round TR21-TR22: the whole e2e one file per process - 116 files, 623 passed, 1 failed:
+  test_report_doc's LaTeX test (no TeX here); mkdocs --strict green.
+
 - 2026-12-07 · TR22: the trade-off on the decision page (Python + JS rule, compared by the test on every what-if; the
   chart, words en + he, a Present slide, the sentence in PDF / Word); fixed Present's empty 4th slide and the Hebrew
   report's block cut on the right; the three example reports regenerated (their tables unchanged). pytest
