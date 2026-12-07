@@ -22,6 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
+| R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-F lines) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
 | R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 (Log: R48-C lines) | - |
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
@@ -652,6 +653,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-B5: Decide - loosening the limits said once (the decision links to What it would take, one
   Apply). Checks: e2e test_sweeps_assumptions (4 passed), test_sweep_decision. test_sweeps_decision's
   example-page test follows when the example reports are made again (last commit of the round).
+- 2026-12-07 · R48-F1: no text under 11 px at 100 % (tokens 3xs / 2xs / xs -> 0.847rem; rail stays 64 px). Measured with
+  Playwright in en / he, dark / light at 1600x900 and 1280x720: 0 elements under 11 px on Recordings. Checks: quick_check
+  (tsc, lint, vitest, pytest green; mypy red in `reportparts_sweep.py:106`, not mine), e2e test_calm_screen, welcome_cards,
+  space_and_settings, plot_room (a 72 px rail failed it - back to 64), first_minute, less_clutter, file_colours,
+  trust_badges, start_empty, fresh_user.
 - 2026-12-07 · R48-B4: Decide - a missing offer is one line, the real ones take the row. Checks: e2e
   test_sweeps_assumptions (4 passed), test_sweep_decision; screenshots en / he, 420 px.
 - 2026-12-07 · R48-C6: the Across report - a plain title, no trend line in likelihood order, series apart, a readable

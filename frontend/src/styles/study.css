@@ -57,7 +57,7 @@
 .cp-space-z { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .cp-space-svg, .dm-chart svg { width: 100%; height: auto; max-height: 300px; display: block; }
 .cp-grid { stroke: var(--line); stroke-width: 1; }
-.cp-tick { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.cp-tick { fill: var(--muted); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
 .cp-axis-name { fill: var(--muted); font-size: 11px; }
 .cp-pt.ok { stroke-width: 1; }
 .cp-pt.no { fill: none; stroke-width: 1.2; opacity: .7; }

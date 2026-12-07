@@ -85,14 +85,15 @@
 
 /* 26.U1: one scale for each thing a panel is made of - text, corners, spacing - used everywhere
    (no literal sizes in rules). The type scale is in rem (it follows Settings > Text size); at the
-   default 13 px root: 10, 10.5, 11, 11.5, 12, 12.5, 13, 14, 15 px. */
+   default 13 px root: 11, 11.5, 12, 12.5, 13, 14, 15 px. R48-F1: nothing is under 11 px at the default size,
+   so the three smallest tokens (3xs, 2xs, xs) are one size now - keep it that way. */
 :root {
-  --fs-2xs: 0.769rem; --fs-xs: 0.808rem; --fs-s: 0.846rem; --fs-sm: 0.885rem; --fs-m: 0.923rem;
+  --fs-2xs: 0.847rem; --fs-xs: 0.847rem; --fs-s: 0.847rem; --fs-sm: 0.885rem; --fs-m: 0.923rem;
   --fs-ml: 0.962rem; --fs-base: 1rem; --fs-l: 1.077rem; --fs-xl: 1.154rem;
   --err-lo: #2da44e; --err-mid: #f2a93b; --err-hi: #e5534b;   /* P9: the error surface's scale (both themes) */
   --r-xs: 2px; --r-s: 4px; --r-m: 6px; --r-l: 8px; --r-xl: 12px; --r-round: 999px;
   --sp-0_5: 2px; --sp-1: 4px; --sp-1_5: 6px; --sp-2: 8px; --sp-2_5: 10px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
-  --fs-3xs: 0.692rem; --fs-2xl: 1.25rem; --fs-3xl: 1.385rem; --fs-4xl: 1.692rem;
+  --fs-3xs: 0.847rem; --fs-2xl: 1.25rem; --fs-3xl: 1.385rem; --fs-4xl: 1.692rem;
   --fs-readout: 1.846rem;           /* A1: a big number (24 px at the default size) */
   --r-card: 10px;                   /* A1: plot cards, panels' cards */
   /* A1: a small label over a value or a section (eyebrow). Hebrew has no capitals: the size and weight stay. */
@@ -174,7 +175,7 @@ button, input, select { font: inherit; color: inherit; }
 .areas .area-btn:last-child { border-start-end-radius: 14px; border-end-end-radius: 14px; }
 .areas .area-btn.on { background: var(--select); color: var(--select-ink); border-color: var(--select); font-weight: 600; }
 .areas .area-btn.on + .area-btn { border-inline-start-color: var(--select); }
-.rail button:disabled { opacity: 0.35; cursor: default; }
+.rail button:disabled, .rail button[aria-disabled=true] { opacity: 0.35; cursor: default; }
 .areabar { display: flex; align-items: center; gap: var(--sp-1); padding-inline: 8px; min-width: 0;
   background: var(--panel); border-bottom: 1px solid var(--line); }
 .areabar > :not(.tabs-wrap):not(.spacer) { flex-shrink: 0; }
@@ -403,7 +404,7 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 
 /* --------------------------------- rail --------------------------------- */
 .rail { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding-top: 8px; background: var(--panel); border-inline-end: 1px solid var(--line); }
-.rail button { width: 56px; min-height: 44px; padding: 6px 2px 5px; border-radius: var(--r-l); border: 0; background: none; color: var(--muted); cursor: pointer;
+.rail button { width: 62px; min-height: 44px; padding: 6px 0 5px; border-radius: var(--r-l); border: 0; background: none; color: var(--muted); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); position: relative; }
 .rail-label { font-size: var(--fs-2xs); line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail button:hover { color: var(--ink); background: var(--panel-2); }
@@ -826,7 +827,7 @@ table.vals.dualtbl th:first-child { width: 26%; }
 .sw-mode legend { padding: 0 4px; color: var(--muted); font-size: var(--fs-sm); }
 .sw-mode label { display: flex; align-items: center; gap: var(--sp-2); }
 .tf-linked { margin-top: 8px; }
-.link-edits .lk-f { position: absolute; inset-inline-end: 1px; bottom: 0; font: italic 700 0.75rem/1 Georgia, "Times New Roman", serif; }
+.link-edits .lk-f { position: absolute; inset-inline-end: 1px; bottom: 0; font: italic 700 var(--fs-s)/1 Georgia, "Times New Roman", serif; }
 .link-note { margin: 0 10px 6px; padding: 6px 8px; border-radius: var(--r-m); background: var(--panel-2); color: var(--ink); font-size: var(--fs-sm); line-height: 1.4; }
 .cmp-dialog { width: min(1180px, 96vw); max-height: 88vh; }
 .cmp-dialog .dialog-head h2 .muted { color: var(--muted); font-weight: 400; font-size: var(--fs-ml); }

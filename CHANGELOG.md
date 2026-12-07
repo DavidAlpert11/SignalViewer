@@ -17,6 +17,9 @@
   the tables and the report's decision part write a set as *kp 1.4 · kd 0.12 · filter_hz 60*, never bare values.
 - **Decide: the way out said once** (R48-B5): *Decision needed* no longer repeats how far each limit must move; it
   links to *What it would take*, which keeps the bars and the one *Apply*.
+- **Readable text everywhere** (R48-F1): nothing on screen is set smaller than 11 px at the default text size - the
+  rail's names, the small captions (AUTO, IDLE), units, key hints, file tags and chips. The three smallest sizes are
+  now one size; the tool rail's names still fit (*Investigate*).
 - **Decide: no empty card** (R48-B4): an offer that does not exist (*Safest: no setting holds in every case*) is one
   line under the offers; the real offers take the room.
 - **The Across report in plain words** - its title asks the question (*Which setting to choose when payload_kg is not

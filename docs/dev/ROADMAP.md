@@ -1646,6 +1646,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R42 Release 1.42.0 - IMU → track (INS1 - INS5); validation V30-V32; README / docs reviewed; the whole e2e
   (591 passed; welcome_cards green alone, the LaTeX test needs TeX).
 
+## R48-F - the app shell: legibility, access, welcome (design review round R48, session F, 2026-12-07)
+
+- [x] R48-F1 no text under 11 px at the 100 % text size: `--fs-3xs`, `--fs-2xs`, `--fs-xs` are all 0.847rem (11 px at 13 px;
+  the tokens were 9 / 10 / 10.5 px), `.cp-tick` and `.lk-f` use tokens; the rail keeps 64 px (button 62, no side padding) so
+  "Investigate" fits - a 72 px rail cost `test_plot_room` 0.15 % of the window (the space rule). Sweeps' own CSS uses
+  `0.846rem` literals (10.998 px - not edited here). `--fs-glyph` (a sign inside an 8 px dot) is a glyph, not text.
+
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
 - [x] R48-C3 one visual language in the Sweeps report: the app's colours for the same meanings (holds = the app's
