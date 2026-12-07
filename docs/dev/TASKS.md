@@ -587,6 +587,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · End of the round TR17-TR20: the whole e2e one file per process - 116 files, 620 passed, 2 failed:
+  test_report_doc's LaTeX test (no TeX here) and test_sweeps_data_columns (load: 12 / 12 alone); mkdocs --strict
+  green; the new parts walked through in en + he (the selection's menu, Two signals ▸ Pairs, the library's Compare
+  fields, Settings ▸ Reports) - one Hebrew string fixed. TR21 / TR22 proposed for the owner (Next round).
+
 - 2026-12-07 · TR20: report_brand.py (settings + logo file, a template's own over it), the page / Confluence, PDF and
   Word headers; Settings ▸ Reports (the signature, the report rows moved there); en + he; checked by eye in Hebrew
   (page and PDF). pytest test_report_brand, e2e test_report_brand + test_settings, test_report_doc, test_report_parts,
