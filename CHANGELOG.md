@@ -7,6 +7,10 @@
   (which *Put in the report* brings there to edit); its decision part is live in it - the recommendation, the decision
   needed, *Tune for…*, all options, *Present* over the whole window - in the report's own theme. PDF and Word carry the
   decision as a picture, words and a table.
+- **A big table's report saves, and says why its decision is not live** (owner: "with a file too large, Save the
+  report said it does not work"): past 250,000 parameter sets × cases the page keeps the decision's picture, words and
+  table and says in one line why the live block (Tune for…, Present) is left out and how to get it (fewer parameter
+  values or cases). The Across limits (values, combinations, working assumptions) now say which control lifts them.
 
 ## 1.47.0 – 2026-12-07
 

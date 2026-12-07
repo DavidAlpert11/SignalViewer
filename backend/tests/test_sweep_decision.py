@@ -134,6 +134,38 @@ def test_grid_stats_and_for_page(payload):
     assert "grid" not in for_page(payload) and "grid" in payload                       # the tab never gets it
 
 
+def test_a_big_table_saves_and_says_why_no_live_block(payload, tmp_path, monkeypatch):
+    """TR17 (owner: "with a file too large, Save the report said it does not work"): past GRID_CELLS the page has no
+    live block - the save goes through, the picture stays and a line says why; the words and the table are the decision."""
+    from app import sweep_decision, sweep_transfer
+    monkeypatch.setattr(sweep_decision, "GRID_CELLS", 10)
+    with pytest.raises(DecisionError, match="at most 10"):
+        sweep_decision.spec(payload)
+    for lang, why in (("en", "too many for the live decision block"), ("he", "יותר מדי לחלק החי")):
+        p = sweep_transfer.write(payload, "html", str(tmp_path / f"big_{lang}"), lang)
+        doc = open(p, encoding="utf-8").read()
+        assert 'class="sv-dec"' not in doc and "sv-dec-note" in doc and why in doc
+        assert doc.index("sv-dec-note") < doc.index("<table")                # the options table follows, shown
+    assert os.path.getsize(sweep_transfer.write(payload, "pdf", str(tmp_path / "big"), "en")) > 0
+
+
+def test_the_limits_say_what_to_do():
+    """TR17: the Across limits a user meets first name the control that lifts them."""
+    from svcore.sweep import transfer as T
+    df, q = _study()
+    sp = q.pop("across")
+    q.pop("assume")
+    with pytest.raises(sweep.QuestionError, match="Working assumption in the Columns step"):
+        transfer(df, q, [f"c{i}" for i in range(T.MAX_COLUMNS + 1)])
+    old = T.MAX_COMBOS
+    T.MAX_COMBOS = 10
+    try:
+        with pytest.raises(sweep.QuestionError, match=r"at most 10: keep fewer values in the Columns step .*leave combinations out"):
+            transfer(df, q, sp["columns"])
+    finally:
+        T.MAX_COMBOS = old
+
+
 def test_refused_when_the_question_does_not_fit():
     df, q = _study()
     q.pop("assume")

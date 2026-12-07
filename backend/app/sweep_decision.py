@@ -19,7 +19,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from svcore.sweep.decision import Decision, DecisionError, check, decide
-from svcore.sweep.transfer import _levels
+from svcore.sweep.transfer import GRID_CELLS, _levels
 
 HERE = os.path.join(os.path.dirname(__file__), "report_assets")
 SLOT = "__SV_DECISION_SPEC__"
@@ -276,9 +276,16 @@ WORDS: Dict[str, Dict[str, str]] = {
 
 # the report part's own words (the Markdown of [[sweep across decision]]: PDF, Word)
 PART_WORDS = {"en": {"case": "case", "options": "Options at a glance", "decision": "Decision needed",
-                     "reco": "Recommendation"},
+                     "reco": "Recommendation",
+                     "noLive": "{n} parameter sets × cases - too many for the live decision block of this page (at most "
+                               "{max}): the picture, the words and the table below are the decision. For the live block "
+                               "keep fewer parameter values or fewer cases (Columns step: a column's Values; Across: leave combinations "
+                               "out)."},
               "he": {"case": "מקרה", "options": "האפשרויות במבט אחד", "decision": "ההחלטה הנדרשת",
-                     "reco": "המלצה"}}
+                     "reco": "המלצה",
+                     "noLive": "{n} סטים של פרמטרים × מקרים - יותר מדי לחלק החי של ההחלטה בדף הזה (לכל היותר {max}): "
+                               "התמונה, המילים והטבלה שלמטה הן ההחלטה. לחלק החי השאירו פחות ערכי פרמטרים או פחות "
+                               "מקרים (שלב העמודות: הערכים של עמודה; לאורך עמודה: השמטת צירופים)."}}
 
 
 def words_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
@@ -303,9 +310,9 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     if not grid:
         raise DecisionError("This Across answer has no decision grid")
     check(grid)
-    if grid["cells"] > 250_000:
-        raise DecisionError(f"{grid['cells']} parameter set x case cells: too many for one page - keep fewer parameter "
-                            "values or fewer cases (Keep only these values, leave some combinations out)")
+    if grid["cells"] > GRID_CELLS:          # measured (TR17): ~285 bytes a cell - 300 000 cells are an 85 MB page
+        raise DecisionError(f"{grid['cells']} parameter set x case cells: too many for one page (at most {GRID_CELLS}) - "
+                            "keep fewer parameter values or fewer cases (Columns step: a column's Values; Across: leave combinations out)")
     W = words_of(lang, opts)
     cols = r.get("columns") or [r["column"]]
     d = decide(r)
@@ -467,6 +474,20 @@ def _esc(s: str) -> str:
     return str(s).replace("|", "\\|")
 
 
+def _live_block(r: Dict[str, Any], lang: str, opts: Optional[Dict], PW: Dict[str, str], b64: str) -> str:
+    """The report page's live decision block, or - when it cannot be made (TR17, owner: "with a file too large, Save the
+    report said it does not work") - the picture with a line that says why: the words and the table after it stay."""
+    import html as _html
+    try:
+        return embedded(r, lang, opts)
+    except DecisionError as e:
+        cells = (r.get("grid") or {}).get("cells") or 0
+        why = PW["noLive"].format(n=f"{cells:,}", max=f"{GRID_CELLS:,}") if cells > GRID_CELLS else str(e)
+    return ('<img class="pic" alt="%s" src="data:image/png;base64,%s"><span class="sv-dec-note" role="note" '
+            'style="display:block;font-size:.9em;opacity:.8;margin:.3em 0 1em">%s</span>'
+            % (_html.escape(PW["reco"], quote=True), b64, _html.escape(why)))
+
+
 def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figures: bool = True) -> str:
     """`[[sweep across decision]]`: the recommendation, the decision needed and the options at a glance as Markdown
     (words and a table: the page, PDF and Word read the same)."""
@@ -554,9 +575,10 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
     except ReportNeedsExtra:
         png = None
     if png:
-        live_figure.register_html(png, lambda: embedded(r, lang, opts))
         import base64
-        out.append("![%s](data:image/png;base64,%s)" % (PW["reco"], base64.b64encode(png).decode("ascii")))
+        b64 = base64.b64encode(png).decode("ascii")
+        live_figure.register_html(png, lambda: _live_block(r, lang, opts, PW, b64))
+        out.append("![%s](data:image/png;base64,%s)" % (PW["reco"], b64))
     if rec is None:
         out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
     else:

@@ -1787,6 +1787,14 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR17 (owner, 2026-12-07: "with a file too large, Save the report said it does not work") - verified on a
+  1.2 M-row table (6 000 sets x 50 payloads = 300 000 cells): html 30 s / 11.7 MB, pdf 11 s, docx 1 s - the save goes
+  through since TR16b. `sweep_decision._live_block`: the decision picture's live twin, or past `GRID_CELLS` (or any
+  `DecisionError`) the picture + a line `PART_WORDS.noLive` (en + he) saying why; the words and the options table stay
+  shown. Cap kept at 250 000: measured ~285 bytes a cell (the grid carries only the goal and the editable conditions -
+  the other outputs only with the runs, up to 100 000), 240 000 cells = a 78 MB page that opens in ~6 s in Chromium;
+  more would be heavier, not lighter. The limits' messages name the control (Columns step: a column's Values /
+  Working assumption; Across: leave combinations out). Tests: test_sweep_decision (`GRID_CELLS` patched to 10).
 - [x] TR16b (owner, 2026-12-07: "Save the report makes one report, Put in the report another") - one writer:
   `sweep_transfer.write(html)` = `html_page` (the report document's page for the study's text, as the Report makes
   it); the fold (`report_page`, `sv-full`) removed. The `decision` part = a picture (`fig_decision`: the recommended

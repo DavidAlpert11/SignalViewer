@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR17 - a big table: Save the report goes through, the page says why its decision is not live; the Across limits say what to do (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Save the report on his big table again |
 | TR16 - one Across report, the decision first, editable in the Report; TR16b: Save the report and Put in the report one and the same (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/mission_assumptions_report.html`; Across ▸ Put in the report |
 | TR15 - Sweeps charts readable: each set its own colour (none red), nothing overlapping with many values, the desk's Lines / bubbles / map numbers (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open the example *three working assumptions* ▸ Across; Charts ▸ Lines |
 | Release 1.47.0 - TR14 + TR11 + TR12 + TR13 (the decision page, the likelihood order, live Across charts, readable Sweeps charts) | **TAGGED v1.47.0 by the owner (2026-12-07, at TR16: TR15 and TR16 are in it; TR16b and later go to the next version)** (Log): version in every file, CITATION, CHANGELOG 1.47.0 with highlights, README (en + he), features / limitations / command-line / GUIDE (en + he), validation page, picture 60 | `git tag v1.47.0 && git push origin v1.47.0`, then publish the GitHub Release |
@@ -72,7 +73,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 Read with the code; each is one task (sv-flow), small commits, pushed to main, checks as CLAUDE.md says.
 
-- **TR17 - a big table: *Save the report…* must not fail.** Owner: "with a file too large, Save the report said it
+- **TR17 - a big table: *Save the report…* must not fail.** DONE 2026-12-07 (Log, ROADMAP). Owner: "with a file too large, Save the report said it
   does not work - too many parameters or something". Found: `app/sweep_decision.py spec()` refused past `GRID_CELLS`
   250 000 set x case cells ("... too many for one page"); before TR16b that refusal stopped the save. Since TR16b the
   decision block is a live twin (`live_figure.live_html` swallows its failure: the picture and words stay), so the save
@@ -559,6 +560,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-07 · TR17: on a 1.2 M-row table (300 000 set x case cells) Save the report goes through (html 30 s 11.7 MB,
+  pdf, docx); the page keeps the decision as a picture + words + table and says why it is not live (`_live_block`,
+  en + he); cap kept at 250 000 (measured: 240 000 cells = a 78 MB page, ~6 s to open); the limits' messages name
+  the control. pytest test_sweep_decision + test_sweep_transfer green; quick_check green.
 
 - 2026-12-07 · TR16b: Save the report = the Report document's page for the study's text (one writer); the decision
   part live in it (an iframe of the decision page, the printed words hidden on the page, a picture + words + table in

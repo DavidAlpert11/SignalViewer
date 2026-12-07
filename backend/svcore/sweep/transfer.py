@@ -262,7 +262,8 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
     if not cols:
         raise QuestionError("Choose a column (or mark working assumptions in the Columns step)")
     if len(cols) > MAX_COLUMNS:
-        raise QuestionError(f"{len(cols)} working assumptions - at most {MAX_COLUMNS} at once")
+        raise QuestionError(f"{len(cols)} working assumptions - at most {MAX_COLUMNS} at once: mark fewer columns as a "
+                            "Working assumption in the Columns step")
     for c in cols:
         if c not in table.columns:
             raise QuestionError(f"No column named {c!r}")
@@ -291,8 +292,9 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         raise QuestionError(f"{name} has {len(vals)} value(s) - at least two are needed to compare")
     limit = MAX_COMBOS if multi else 50
     if len(vals) > limit:
-        raise QuestionError(f"{name} has {len(vals)} {'combinations' if multi else 'values'} - choose at most {limit} "
-                            "(Keep only these values, pair by index or leave some out)")
+        raise QuestionError(f"{name} has {len(vals)} {'combinations' if multi else 'values'} - at most {limit}: keep fewer "
+                            "values in the Columns step (the column's Values)"
+                            + (", pair them by index or leave combinations out (Across)" if multi else ""))
     column = cols if multi else cols[0]
     per = []
     for n, v in enumerate(vals):
