@@ -9,6 +9,8 @@
   becomes a row per combination, and a parallel plot shows a few of an axis's names, evenly, its values over the
   lines. In the charts desk the *Lines* chart gives each axis room (a slider for the rest) and its values a halo,
   bubbles are see-through with the small ones on top, and the map's numbers are dark on light cells and white on dark.
+  The Sweeps report (`[[sweep]]`) the same: its *Lines* figure with names and values large enough to read, its map's
+  numbers by the cell's shade, its points ringed.
 
 ## 1.47.0 – 2026-12-07
 

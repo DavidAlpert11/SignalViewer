@@ -1795,7 +1795,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   rule (`--acr-*` without red, `--acc-cond-*`), `XLabels` slanted past 8 values or long ones (violins, conditions,
   loss, margins), violin words dropped when crowded, the parallel plot's thinned names drawn over the lines. Desk:
   Lines no longer squeezed (`fit` off: 110 px an axis, a slider), tick halo; bubbles 55 % with rings, largest first;
-  the map's numbers by the cell's luminance; the scatter matrix's row names fit. Every chart kind captured in both
+  the map's numbers by the cell's luminance; the scatter matrix's row names fit. The Sweeps report (`sweep_report.py`):
+  `fig_parallel` 8.6 in wide (the page's column), names 9.5 pt on two rows, values boxed over the lines; `fig_map`
+  numbers by the cell's luminance; `fig_scatter` points ringed. Every chart kind captured in both
   themes and looked at. Tests: test_sweep_transfer (colours, tall matrix), e2e test_sweeps_assumptions.
 - [x] TR14 (owner, 2026-12-07: "help a manager decide"; review and decisions in TASKS.md) - the decision page across
   working assumptions. `transfer()` keeps a set x case `grid` (`_grid`/`_stats`: per carried column lo / hi / mean /

@@ -83,35 +83,45 @@ def _norm(values) -> np.ndarray:
 
 
 def fig_parallel(a: Dict, axes: List[str], labels: Dict[str, str], shown: Optional[List[int]]):
+    """The sets as lines through every axis (each axis min..max). Owner, 2026-12-07 (every chart readable): the names
+    over the axes, shortened and on two rows when they would touch; each axis's least and largest value beside it, on
+    a light box over the lines; the sets that hold drawn last, on top."""
     plt = _pyplot()
     axes = [x for x in axes if x in a["data"]][:12]
-    fig, ax = plt.subplots(figsize=(10, 4.2), dpi=150)
-    if len(axes) < 2:
+    n = len(axes)
+    fig, ax = plt.subplots(figsize=(8.6, 4.4), dpi=150)    # the page shows it at its column: wider = smaller words
+    if n < 2:
         ax.axis("off"); return fig
     ys = np.vstack([_norm(a["data"][x]) for x in axes])
-    xs = np.arange(len(axes))
+    xs = np.arange(n)
     holds = a["data"]["#holds"] == 1
     show = np.zeros(ys.shape[1], bool)
     show[list(shown) if shown is not None else slice(None)] = True
     alpha = 0.25 if ys.shape[1] > 2000 else 0.6
     for i in np.where(~show)[0]:
-        ax.plot(xs, ys[:, i], color=FAINT, lw=0.6, alpha=0.5)
+        ax.plot(xs, ys[:, i], color=FAINT, lw=0.6, alpha=0.5, zorder=1)
     for i in np.where(show & ~holds)[0]:
-        ax.plot(xs, ys[:, i], color=FAILS, lw=0.8, alpha=alpha)
+        ax.plot(xs, ys[:, i], color=FAILS, lw=0.8, alpha=alpha, zorder=2)
     for i in np.where(show & holds)[0]:
-        ax.plot(xs, ys[:, i], color=HOLDS, lw=1.0, alpha=alpha + 0.2)
+        ax.plot(xs, ys[:, i], color=HOLDS, lw=1.2, alpha=min(1.0, alpha + 0.3), zorder=3)
     for x in xs:
-        ax.axvline(x, color="#556", lw=0.8)
+        ax.plot([x, x], [0, 1], color="#556", lw=0.8, zorder=4)          # the axis from its least to its largest
+    box = {"fc": "white", "ec": "none", "alpha": 0.85, "boxstyle": "round,pad=0.15"}
     for k, name in enumerate(axes):
         v = np.asarray(a["data"][name])
         if v.dtype.kind in "fiu" and np.isfinite(v.astype(float)).any():
-            ax.text(k, -0.04, _fmt(np.nanmin(v.astype(float))), ha="center", va="top", fontsize=6.5, color="#556")
-            ax.text(k, 1.04, _fmt(np.nanmax(v.astype(float))), ha="center", va="bottom", fontsize=6.5, color="#556")
-    ax.set_xticks(xs)
-    ax.set_xticklabels([_bidi(labels.get(x, x)) for x in axes], fontsize=7, rotation=20, ha="right")
-    ax.set_yticks([]); ax.set_ylim(-0.1, 1.1)
-    for s in ax.spines.values():
-        s.set_visible(False)
+            for y, val in ((0.0, np.nanmin(v.astype(float))), (1.0, np.nanmax(v.astype(float)))):
+                ax.text(k + 0.05, y, _fmt(val), ha="left", va="center", fontsize=9, color="#334", bbox=box, zorder=6)
+    room = (fig.get_size_inches()[0] * 72 * 0.9 / n) / 5.2           # about how many characters fit over one axis
+    names = [labels.get(x, x) for x in axes]
+    names = [t if len(t) <= max(2 * room - 2, 8) else t[:int(max(2 * room - 3, 7))] + "…" for t in names]
+    two = any(len(t) > room for t in names)
+    for k, t in enumerate(names):
+        ax.text(k, 1.1 + (0.1 if two and k % 2 else 0), _bidi(t), ha="center", va="bottom", fontsize=9.5, color="#223")
+    ax.set_xticks([])
+    ax.set_yticks([]); ax.set_ylim(-0.08, 1.32 if two else 1.22); ax.set_xlim(-0.3, n - 0.3)
+    for s_ in ax.spines.values():
+        s_.set_visible(False)
     fig.tight_layout()
     return fig
 
@@ -151,8 +161,9 @@ def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color
         fig.colorbar(sc, ax=ax, fraction=0.05, pad=0.02).set_label(_bidi(labels.get(color_by or "", color_by or "")), fontsize=7)
     else:
         h = np.asarray(d["#holds"]) == 1
-        ax.scatter(xs[~h], ys[~h], s=size, alpha=alpha, lw=0, color="#7f8b9a", label=_bidi(labels.get("#others", "the others")))
-        ax.scatter(xs[h], ys[h], s=size, alpha=alpha, lw=0, color="#f2a93b", label=_bidi(labels.get("#holdsKey", "holds")))
+        # a thin white ring: two sets on almost the same spot are both seen
+        ax.scatter(xs[~h], ys[~h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color="#7f8b9a", label=_bidi(labels.get("#others", "the others")))
+        ax.scatter(xs[h], ys[h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color="#f2a93b", label=_bidi(labels.get("#holdsKey", "holds")))
         ax.legend(fontsize=7, frameon=False)
     ax.set_xlabel(_bidi(labels.get(x, x)), fontsize=8); ax.set_ylabel(_bidi(labels.get(y, y)), fontsize=8)
     ax.tick_params(labelsize=7)
@@ -201,7 +212,10 @@ def fig_map(m: Dict, color: str = "share", labels: Optional[Dict[str, str]] = No
     for j, r in enumerate(m["best"]):
         for i, b in enumerate(r):
             if b is not None and (st or {}).get("numbers", True):
-                ax.text(i, j, _fmt(b), ha="center", va="center", fontsize=6, color="white")
+                rgba = im.cmap(im.norm(best[j, i] if by_goal else share[j, i]))      # dark on a light cell
+                lum = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2]
+                ax.text(i, j, _fmt(b), ha="center", va="center", fontsize=7, fontweight="bold",
+                        color="#111" if lum > 0.55 else "white")
     if m.get("bestAt"):
         bi, bj = m["bestAt"]
         ax.text(bi + 0.42, bj + 0.38, "★", ha="right", va="top", fontsize=9, color="#ffb000")
