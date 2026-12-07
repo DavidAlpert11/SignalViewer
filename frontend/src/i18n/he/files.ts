@@ -163,6 +163,7 @@ export const he: typeof en = {
   opMin: "מינימום",
   opMax: "מקסימום",
   opNorm: "גודל וקטור (‖·‖)",
+  opRmsOf: "RMS על פני האותות (√ ממוצע הריבועים)",
   unitDeg: "מעלות",
   unitRad: "רדיאנים",
   fileName: "שם קובץ",

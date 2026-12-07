@@ -1787,6 +1787,15 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR19 (owner, 2026-12-07: operations on several signals at once) - `frontend/src/pairs.ts`: `pairSignals` (by order;
+  by names - the same bare name, then a last part that is one of a kind on both sides, A's order), `splitSelection`
+  (two files, or two prefixes of one file, that pair fully), `pairNames` / `sideNames` (group "A − B" by the sides,
+  file names without extension, members by A's last part), `createPairGroup` (all or nothing, `params.group`, one
+  `addSignals` = one Undo), `selectionOps` (A − B of two, pairs, magnitude, RMS across) used by createSignalMenu and
+  CommandPalette (from `listSel`). AnalysisPanel: Two signals ▸ One pair / Pairs (two MultiSignalPickers, Pair by,
+  the pairs listed, the ones left named). Backend `rmsof` in MULTI / NAN_OPS / HOLD_OPS (peers.ts likewise). (a) was
+  not one step before (a selection of 2 opened *Each of several*); (b) the magnitude existed, RMS across is new.
+  Tests: Vitest pairs, pytest test_missing_policy, e2e test_signal_pairs.
 - [x] TR18 (owner, 2026-12-07: the differences report's top N and change tolerance chosen by the user) -
   `reportReady.diffOptions` writes `base`, `top N`, `small X%` (only what is not the part's own: top 6, 2 %) into every
   `[[differences]]` the library and the ready reports insert; ReportParts' *Comparing files*: two number fields

@@ -15,6 +15,7 @@ import { api, type FsPlaces } from "../api";
 import { tieredSort } from "../fuzzy";
 import { areaCommands, type AreaCommand } from "../areaCommands";
 import { makeReplay } from "../replay";
+import { selectionOps } from "../pairs";
 import { copyForConfluence, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
 import { getPrefValue, setPref } from "../prefs";
@@ -87,6 +88,9 @@ export default function CommandPalette() {
       { id: "report", label: t("report"), group: t("report"), icon: <Icon.Report />, run: () => actions.openReport() },
       { id: "replay", label: t("replayCmd"), group: t("report"), icon: <Icon.Send />, run: () => { makeReplay(); } },
       { id: "analysis", label: t("analysis"), group: t("analysis"), icon: <Icon.Analysis />, run: () => useApp.setState({ panel: "analysis" }) },
+      // TR19: the signals selected in the list, together (A − B, pairs, magnitude, RMS across)
+      ...selectionOps(st().listSel, (k, p) => t(k, p)).map((o) => ({ id: `sel-${o.id}`, label: o.label,
+        group: t("palSelOps", { n: new Set(st().listSel).size }), icon: <Icon.Analysis />, run: o.run })),
       { id: "settings", label: t("settings"), group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ settingsOpen: true }), keys: "Ctrl ," },
       { id: "startpage", label: t("startPage"), group: t("hHelp"), run: () => useApp.setState({ area: "recordings", startOpen: true }) },
       { id: "guide", label: t("menuGuide"), group: t("hHelp"), icon: <Icon.Keyboard />, run: () => useApp.setState({ guideOpen: true }), keys: "F1" },

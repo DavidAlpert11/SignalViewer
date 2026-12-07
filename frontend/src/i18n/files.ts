@@ -164,6 +164,7 @@ export const en = {
   opMin: "Minimum",
   opMax: "Maximum",
   opNorm: "Vector magnitude (‖·‖)",
+  opRmsOf: "RMS across (√ mean of squares)",
   unitDeg: "degrees",
   unitRad: "radians",
   fileName: "File name",

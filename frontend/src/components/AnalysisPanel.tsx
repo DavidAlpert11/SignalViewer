@@ -1,4 +1,5 @@
 import TrustBadge from "./TrustBadge";
+import { createPairGroup, pairSignals, sideNames, signalName, type PairBy } from "../pairs";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { showFileTags, actions, activeTab, useApp } from "../store";
@@ -26,6 +27,8 @@ import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 const X_VARS = [VAR_X, VAR_T, VAR_PI, VAR_E];
 
 type Kind = "one" | "two" | "many" | "fx" | "frame" | "ins" | "py";   // ins: IMU navigation (svcore/ins.py)   // py: the user's own Python operations (T31)
+// TR19: several pairs at once (pairs.ts)
+const PAIR_OPS = new Set(["sub", "add", "mul", "div", "absdiff"]);
 const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", ins: "kindIns", py: "kindOne" } as const;
 const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", ins: "kindInsDesc", py: "kindPyDesc" } as const;
 const UNARY: [string, TKey][] = [
@@ -35,9 +38,9 @@ const UNARY: [string, TKey][] = [
 ];
 const BINARY: [string, string][] = [["sub", "A − B"], ["add", "A + B"], ["mul", "A × B"], ["div", "A ÷ B"], ["absdiff", "|A − B|"]];
 const MULTI: [string, TKey][] = [["mean", "opMean"], ["sum", "opSum"], ["min", "opMin"], ["max", "opMax"], ["norm", "opNorm"],
-  ["vecsmooth", "opVecSmooth"]];      // Q102: 2-3 components of one vector, a window in seconds, one signal each
+  ["rmsof", "opRmsOf"], ["vecsmooth", "opVecSmooth"]];      // TR19: RMS across the signals      // Q102: 2-3 components of one vector, a window in seconds, one signal each
 // C3b: the several-signal operations with a missing-data choice (svcore/analysis.py NAN_OPS)
-const NAN_MANY = new Set(["mean", "sum", "min", "max", "norm"]);
+const NAN_MANY = new Set(["mean", "sum", "min", "max", "norm", "rmsof"]);
 // Frame conversion (svcore/analysis.py "frame"): one derived signal per output axis, the three
 // made as one nested group (frames.ts). A vector (velocity...) only rotates; a position also moves
 // its origin, so the frames differ.
@@ -74,6 +77,11 @@ export default function AnalysisPanel() {
   const setMany = (ids: string[]) => { setManyRaw(ids); setManyUsed(false); };
   const [xexpr, setXexpr] = useState("x * 8");
   const [batch, setBatch] = useState(false);
+  // TR19: Two signals - one pair, or pairs: A_i with B_i for every i
+  const [paired, setPaired] = useState(false);
+  const [sideA, setSideA] = useState<string[]>([]);
+  const [sideB, setSideB] = useState<string[]>([]);
+  const [pairBy, setPairBy] = useState<PairBy>("names");
   // 26.A3: smooth / RMS windows in seconds - null = about 10 samples of the chosen signal (until typed)
   const [windowSecRaw, setWindowSec] = useState<number | null>(null);
   const [cutoff, setCutoff] = useState(10);
@@ -229,7 +237,18 @@ export default function AnalysisPanel() {
   const pyParams = py ? { op: py.op.id, args: py.args } : {};
   const batchSigs = many;
 
+  const pairing = kind === "two" && paired ? pairSignals(sideA, sideB, pairBy, signalName(runs)) : null;
   const create = async () => {
+    if (pairing) {
+      if (!pairing.pairs.length) return;
+      setBusy(true);
+      try {
+        await createPairGroup(op, pairing.pairs, sideNames(sideA, sideB, runs), { alignment }, name, addToPlot);
+        setName("");
+      } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+      finally { setBusy(false); }
+      return;
+    }
     if (kind === "one" && output === "edit") {
       const step = opToStep(op, { ...params, hz: update?.hz });
       const ids = batch ? many : [a];
@@ -365,7 +384,7 @@ export default function AnalysisPanel() {
     : kind === "fx" ? !!fxRes && !fxRes.error
     : kind === "one" ? (batch ? batchSigs.length > 0 : !!a) && (!isX || xProblem === null)
       && !(updOp && upd === "flag" && (!updFlag || output === "edit")) && !(updOp && upd === "hz" && !(updHz > 0))
-    : kind === "two" ? !!a && !!b : many.length >= 2;
+    : kind === "two" ? (pairing ? pairing.pairs.length > 0 : !!a && !!b) : many.length >= 2;
 
   return (
     <aside className="side" aria-label={t("analysis")}>
@@ -441,8 +460,24 @@ export default function AnalysisPanel() {
           </>}
 
           {kind === "two" && <>
-            {sigSelect(a, setA, "A")}
-            {sigSelect(b, setB, "B")}
+            <div className="seg wide small pair-mode" role="group">
+              <button className={!paired ? "on" : ""} onClick={() => setPaired(false)}>{t("pairOne")}</button>
+              <button className={paired ? "on" : ""} onClick={() => setPaired(true)} title={t("pairsHint")}>{t("pairMany")}</button>
+            </div>
+            {!paired && <>{sigSelect(a, setA, "A")}{sigSelect(b, setB, "B")}</>}
+            {paired && <>
+              <div className="afield pair-a"><span>{t("pairA")}</span><MultiSignalPicker options={options} value={sideA} onChange={setSideA} quick={quick} /></div>
+              <div className="afield pair-b"><span>{t("pairB")}</span><MultiSignalPicker options={options} value={sideB} onChange={setSideB} quick={quick} /></div>
+              <label className="afield"><span>{t("pairBy")}</span>
+                <select className="pair-by" value={pairBy} onChange={(e) => setPairBy(e.target.value as PairBy)}>
+                  <option value="names">{t("pairByNames")}</option><option value="order">{t("pairByOrder")}</option>
+                </select></label>
+              {pairing && (sideA.length > 0 || sideB.length > 0) && <div className="hint pair-list">
+                <b>{t("pairsFound", { n: pairing.pairs.length })}</b>
+                <ul>{pairing.pairs.map(([x, y]) => <li key={x + y}>{signalName(runs)(x)} {PAIR_OPS.has(op) ? BINARY.find((o) => o[0] === op)?.[1].replace(/A|B/g, "").trim() : op} {signalName(runs)(y)}</li>)}</ul>
+                {pairing.left.length > 0 && <p className="hint err">{t("pairsLeft", { list: pairing.left.map(signalName(runs)).join(", ") })}</p>}
+              </div>}
+            </>}
           </>}
 
           {kind === "many" && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
@@ -542,7 +577,7 @@ export default function AnalysisPanel() {
                 <option value="none">{t("frameAddNone")}</option>
               </select></label>
           )}
-          {kind === "two" && (op === "sub" || op === "absdiff") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
+          {kind === "two" && !paired && (op === "sub" || op === "absdiff") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
           {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
           {kind === "frame" && (
             <div className="afield"><span>{t("previewWhere")}</span>
@@ -552,7 +587,7 @@ export default function AnalysisPanel() {
               </div></div>
           )}
           {kind !== "ins" && <div className="arow" style={{ marginTop: 4 }}>
-            <button className="btn outline" disabled={!canCreate || busy || (kind === "one" && batch)}
+            <button className="btn outline" disabled={!canCreate || busy || (kind === "one" && batch) || !!pairing}
               onClick={showPreview}>{t("previewOp")}</button>
             <button className="btn primary" disabled={!canCreate || busy} onClick={async () => { await create(); clearPreviews(); }}>
               {busy ? t("loading") : kind === "one" && output === "edit" ? t("applyEdit") : kind === "frame" ? t("createThree") : t("createSignal")}</button>

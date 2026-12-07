@@ -6,6 +6,7 @@ import { api } from "./api";
 import { translate } from "./i18n";
 import { actions, useApp, type MenuItem } from "./store";
 import { announceLinked, findDerived, linkNewDerived } from "./peers";
+import { selectionOps } from "./pairs";
 
 const QUICK = [["derivative", "opDerivative"], ["integral", "opIntegral"]] as const;
 
@@ -36,6 +37,8 @@ export function createSignalItem(sig: string | string[], plotId?: string): MenuI
     label: ids.length > 1 ? translate(L, "createSignalMenuMany", { n: ids.length }) : translate(L, "createSignalMenu"), run: () => {},
     items: [
       ...QUICK.map(([op, key]) => ({ label: translate(L, key), run: () => { void make(op); } })),
+      // TR19: of the selection together - A − B, pairs, magnitude, RMS across
+      ...(ids.length > 1 ? [{ label: "", run: () => {}, sep: true }, ...selectionOps(ids, (k, p) => translate(L, k, p)).map((o) => ({ label: o.label, run: o.run }))] : []),
       { label: "", run: () => {}, sep: true },
       { label: translate(L, "createSignalMore"), run: () => useApp.setState({ analysisSeed: ids, panel: "analysis" }) },
     ],

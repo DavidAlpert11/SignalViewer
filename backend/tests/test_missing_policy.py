@@ -26,7 +26,7 @@ def nan_at(y, i):
     return bool(np.isnan(y[i]))
 
 
-@pytest.mark.parametrize("op", ["sum", "norm", "mean", "min", "max"])
+@pytest.mark.parametrize("op", ["sum", "norm", "rmsof", "mean", "min", "max"])
 def test_several_signals_propagate_by_default(op):
     _, y = compute(op, [ONE, HOLE, THREE], {})
     assert nan_at(y, 1) and np.isfinite(y[[0, 2, 3, 4]]).all()
@@ -35,6 +35,9 @@ def test_several_signals_propagate_by_default(op):
 def test_sum_and_norm_values():
     assert compute("sum", [ONE, HOLE, THREE], {})[1][0] == 6.0
     assert abs(compute("norm", [ONE, HOLE], {})[1][0] - np.sqrt(5)) < 1e-12
+    # TR19: RMS across - sqrt of the mean of the squares; skipping a missing input means over the others
+    assert compute("rmsof", [ONE, HOLE, THREE], {})[1][0] == pytest.approx(np.sqrt(14 / 3))
+    assert compute("rmsof", [ONE, HOLE, THREE], {"nan": "skip"})[1][1] == pytest.approx(np.sqrt(5))
 
 
 def test_skip_is_the_old_skipping_and_is_reported():

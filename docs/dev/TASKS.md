@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR19 - operations on several signals: pairs (A_i − B_i, one group, one Undo), A − B of a selection of two, RMS across; Create signal ▸ and Ctrl+K (owner, 2026-12-07) | DONE 2026-12-07 (Log) | select IMU.x/y/z of two files ▸ right-click ▸ Create signal ▸ Differences in pairs |
 | TR18 - the differences report's top N and change tolerance: two fields in the Report's library, defaults in Settings (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Report ▸ Comparing files: Signals on top, A change counts from |
 | TR17 - a big table: Save the report goes through, the page says why its decision is not live; the Across limits say what to do (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Save the report on his big table again |
 | TR16 - one Across report, the decision first, editable in the Report; TR16b: Save the report and Put in the report one and the same (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/mission_assumptions_report.html`; Across ▸ Put in the report |
@@ -91,7 +92,7 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   below it "the same"; `large` stays) - written into the part's options; Settings for the defaults (a choice made
   once); en + he; the docs' report parts page. Check what "the same" uses today (`rp.level`) so the tolerance means
   what the user expects (relative to the signal's range).
-- **TR19 - operations on several signals at once.** Today *Create signals*: *Two signals* (difference, ratio, error
+- **TR19 - operations on several signals at once.** DONE 2026-12-07 (Log, ROADMAP). Today *Create signals*: *Two signals* (difference, ratio, error
   between two), *Several* (mean, sum, largest), *Each of several* (one operation on each). Missing (owner): (a) pick
   2 signals -> a - b (check: is *Two signals* reachable from a selection of 2 in one step?); (b) pick N -> their
   magnitude sqrt(sum of squares) (a "Several" operation: magnitude / norm, RMS across); (c) **paired groups**: pick 3 as
@@ -561,6 +562,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-07 · TR19: pairs.ts (pairing by names / order, a selection split into two files or two prefixes, group
+  names), Two signals ▸ Pairs in Create signals, *Create signal ▸* of a selection and Ctrl+K: A − B, differences in
+  pairs, magnitude, RMS across (new backend op `rmsof`). Vitest pairs, pytest test_missing_policy, e2e
+  test_signal_pairs + test_error_segments, test_missing_choice, test_pyops, test_object_frames; quick_check green.
 
 - 2026-12-07 · TR18: the library's *Comparing files* - Signals on top / A change counts from (%) beside the baseline,
   defaults in Settings (6, 2 % - the part's own, so ready reports and templates read as before; the spec said 12);

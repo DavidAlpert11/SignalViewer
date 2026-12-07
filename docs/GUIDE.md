@@ -302,6 +302,10 @@ are told apart by them.
   over that many seconds (centred, never across a gap). Both make new signals when you save (they are
   in *Create signals* and the session); the recorded ones do not change. Any vector (a velocity, say)
   can be smoothed the same way: *Create signals → Several → Smooth a vector*.
+- **Several signals at once**: select signals in the file list, right-click → *Create signal ▸*, or Ctrl+K.
+  Two signals: *A − B* in one step. The same names in two files (or `IMU.x/y/z` and `IMU2.x/y/z`):
+  *Differences in pairs* - one group of A₁ − B₁, A₂ − B₂…, one Undo. Two or more: their magnitude ‖·‖ or
+  their RMS. For other operations on pairs: *Create signals → Two signals → Pairs* (pair by names or order).
 
 ## 5. Zoom and move
 

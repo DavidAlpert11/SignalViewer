@@ -20,13 +20,13 @@ from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, c
 
 # C3: the operations a missing-data policy (`params.nan`) applies to, and the policies. A recipe saved
 # before 1.23 has no `nan` and is restored as "legacy" (its numbers unchanged); new ones get "propagate".
-NAN_OPS = {"sum", "mean", "min", "max", "norm", "integral", "expr"}
+NAN_OPS = {"sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"}
 NAN_POLICIES = ("propagate", "skip", "legacy")
 
 UNARY = {"derivative", "integral", "abs", "negate", "normalize", "smooth", "rms", "lowpass", "highpass", "affine"}
 FORMULA = {"expr"}
 BINARY = {"add", "sub", "mul", "div", "absdiff"}
-MULTI = {"mean", "sum", "min", "max", "norm"}
+MULTI = {"mean", "sum", "min", "max", "norm", "rmsof"}     # rmsof (TR19): RMS across the signals
 FRAME = {"frame"}
 VECSMOOTH = {"vecsmooth"}
 RELATE = {"relate"}         # N7: two map objects compared (svcore/relate.py)
@@ -102,6 +102,7 @@ class DerivedDef:
             "min": lambda: f"min({', '.join(n)})",
             "max": lambda: f"max({', '.join(n)})",
             "norm": lambda: f"‖{', '.join(n)}‖",
+            "rmsof": lambda: f"rms({', '.join(n)})",
             "frame": lambda: frame_name(n[:3], p),
             "vecsmooth": lambda: vecsmooth_name(n, p),
             "relate": lambda: _relate_name(n, p),
@@ -415,14 +416,16 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
         with np.errstate(invalid="ignore"):
             r = {"mean": lambda: np.mean(stack, axis=0), "sum": lambda: np.sum(stack, axis=0),
                  "min": lambda: np.min(stack, axis=0), "max": lambda: np.max(stack, axis=0),
-                 "norm": lambda: np.sqrt(np.sum(stack * stack, axis=0))}[op]()
+                 "norm": lambda: np.sqrt(np.sum(stack * stack, axis=0)),
+                 "rmsof": lambda: np.sqrt(np.mean(stack * stack, axis=0))}[op]()
         return t, r
     # "skip" / "legacy": the missing inputs are left out (all missing: missing) - the rule before 1.23
     with np.errstate(invalid="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)          # all-NaN columns: NaN, said below
         r = {"mean": lambda: np.nanmean(stack, axis=0), "sum": lambda: np.nansum(stack, axis=0),
              "min": lambda: np.nanmin(stack, axis=0), "max": lambda: np.nanmax(stack, axis=0),
-             "norm": lambda: np.sqrt(np.nansum(stack * stack, axis=0))}[op]()
+             "norm": lambda: np.sqrt(np.nansum(stack * stack, axis=0)),
+             "rmsof": lambda: np.sqrt(np.nanmean(stack * stack, axis=0))}[op]()
     fin = np.isfinite(stack)
     if op in ("sum", "norm") and policy == "skip":    # nansum of nothing is 0: keep it missing (legacy: as it was)
         r = np.where(fin.any(axis=0), r, np.nan)

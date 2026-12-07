@@ -16,6 +16,11 @@
   reports carry them (`[[differences | top 10, small 5%]]`); the defaults are in Settings (6 signals, 2 % of how much a
   signal moves). The report's first line says the tolerance it used. The *Differences - top 12* item is gone (the field
   does it).
+- **Operations on several signals at once** (owner): *Create signals ▸ Two signals ▸ Pairs* - three chosen as A and
+  three as B (or the same names in two files, `IMU.x/y/z` and `IMU2.x/y/z`) give A₁ − B₁, A₂ − B₂… at once, paired by
+  name or by order, one group named by the pair, one Undo. A selection offers them in *Create signal ▸* and Ctrl+K:
+  two signals - A − B in one step; the same names in two files - the differences in pairs; two or more - their
+  magnitude ‖·‖ or the new *RMS across* (√ mean of the squares, also under *Several*).
 
 ## 1.47.0 – 2026-12-07
 
