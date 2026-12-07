@@ -20,6 +20,9 @@
   const pa = x => (x == null || !isFinite(x) ? "–" : iso((Math.round(Math.abs(x) * 1000) / 10) + "%"));
   if (RTL) { document.documentElement.lang = "he"; document.documentElement.dir = "rtl"; }
   if (SPEC.embedded) document.body.classList.add("embedded");          // a block of a report's page (TR16)
+  // R48-B1: a plain sweep - the study as asked, one case: its best set, its margins and the runners-up first
+  const WHOLE = !!SPEC.whole;
+  if (WHOLE) document.body.classList.add("whole");
   const P = G.params, AS = SPEC.columns, SC = G.scenarioColumns || [], NS = G.sets.length, NC = G.cases.length;
   const ops = G.conditions;
   const editable = k => ops[k].editable;
@@ -27,16 +30,17 @@
 
   // ---------- names
   const caseVal = w => G.cases[w].value;
-  const caseShort = w => iso(String(AS.length === 1 ? fmtV(caseVal(w)) : caseVal(w)));
+  const caseShort = w => (WHOLE ? t("allRuns") : iso(String(AS.length === 1 ? fmtV(caseVal(w)) : caseVal(w))));
   const caseRaw = w => (AS.length === 1 ? `${AS[0]} = ${fmtV(caseVal(w))}` : `${AS.join(" / ")} = ${caseVal(w)}`);
-  const caseName = w => (AS.length === 1 ? iso(caseRaw(w)) : caseShort(w));    // several: the question names the columns
+  const caseName = w => (WHOLE ? t("allRuns") : AS.length === 1 ? iso(caseRaw(w)) : caseShort(w));    // several: the question names the columns
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
   const fmtV = v => (typeof v === "number" ? String(+v) : String(v));
   const setName = i => iso(P.map((p, j) => `${p} = ${fmtV(G.sets[i][j])}`).join(", "));
   const setShort = i => iso(G.sets[i].map(fmtV).join(" · "));
+  const setNamed = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
   const condName = k => iso(editable(k) ? `${ops[k].column} ${ops[k].op} ${fmt0(S.limits[k])}` : condLabel(k));
   const condLabel = k => (SPEC.conditionLabels && SPEC.conditionLabels[k]) || `${ops[k].column} ${ops[k].op || ""} ${fmt(ops[k].limit)}`;
-  const likely = (k, n) => (k === 0 ? t("mostLikely") : k === n - 1 && n > 1 ? t("leastLikely") : "");
+  const likely = (k, n) => (WHOLE ? "" : k === 0 ? t("mostLikely") : k === n - 1 && n > 1 ? t("leastLikely") : "");
   const levelsOf = c => { const out = [], seen = new Set(); for (const s of G.sets) { const v = s[P.indexOf(c)]; if (!seen.has(K(v))) { seen.add(K(v)); out.push(v); } } return out.sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)))); };
   const scenLevels = j => { const seen = new Map(); for (const cs of G.cases) if (cs.runs) for (const v of cs.runs.scenarios) seen.set(K(v[j]), v[j]); return [...seen.values()].sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)))); };
   const assumeLevels = j => { const seen = new Map(); for (const cs of G.cases) seen.set(K(cs.combo[j]), cs.combo[j]); return [...seen.values()]; };
@@ -165,7 +169,7 @@
           + `<text class="tick" transform="translate(${cx + 4},${Y0 + 26}) rotate(40)">${esc(caseShort(p.w))}</text>`;
         return;
       }
-      h += `<text class="cname" x="${cx}" y="${Y0 + 17}" text-anchor="middle">${esc(t("ifCase", { c: caseLabel(p.w) }))}</text>`;
+      h += `<text class="cname" x="${cx}" y="${Y0 + 17}" text-anchor="middle">${esc(WHOLE ? t("allRuns") : t("ifCase", { c: caseLabel(p.w) }))}</text>`;
       if (goal) {
         h += `<text class="tick" x="${cx}" y="${Y0 + 31}" text-anchor="middle">${esc(likely(k, per.length))}</text>`;
         const s = status(A, i, p.w);
@@ -226,7 +230,7 @@
     document.title = SPEC.title;
     $("hdrTitle").textContent = SPEC.title;
     $("hdrSub").textContent = SPEC.source || "";
-    $("hdrQ").innerHTML = t("headerLine", { goal: `<b>${esc(t(A.dirMin ? "min" : "max"))} ${esc(S.goal.column)}</b>`, stat: esc(statLab), sets: NS, cases: NC, runs: G.runs });
+    $("hdrQ").innerHTML = t(WHOLE ? "headerLineWhole" : "headerLine", { goal: `<b>${esc(t(A.dirMin ? "min" : "max"))} ${esc(S.goal.column)}</b>`, stat: esc(statLab), sets: NS, cases: NC, runs: G.runs });
     // the self-check against the app's own answer (only with the settings as sent)
     if (SPEC.check && SPEC.check.length) {
       let el;
@@ -245,9 +249,11 @@
     renderTune(A, top, selKey);
     renderAll(A, selKey);
     renderEng(A, top, statLab);
-    $("steps").innerHTML = [["rec", "navRec"], ["trade", "navTrade"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"]].map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
+    $("all").hidden = WHOLE;
+    $("steps").innerHTML = [["rec", "navRec"], ["trade", "navTrade"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"]].filter(([h]) => !$(h).hidden).map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
     const fails = top == null ? 0 : A.D.filter(w => !A.ok(top, w)).length;
     $("verdict").innerHTML = top == null ? `<span class="bad">${esc(t("noneSolvable"))}</span>`
+      : WHOLE ? `${esc(t("showing"))} <b>${esc(setNamed(top))}</b> · ${fails ? `<span class="bad">${esc(t("wholeBreaks"))}</span>` : `<span class="ok">${esc(t("wholeHolds"))}</span>`}`
       : `${esc(t("showing"))} <b>${esc(setShort(top))}</b> · ${fails ? `<span class="bad">${esc(t("breaksIn", { n: fails, of: A.D.length }))}</span>` : `<span class="ok">${esc(t("holdsAll", { n: A.D.length }))}</span>`}`;
     save();
   }
@@ -256,7 +262,7 @@
     const on = ops.map((c, k) => k).filter(k => S.on[k]);
     const nScen = A.W.length ? G.cases[A.W[0]].scenarios : 0;
     const changed = !pristine();
-    $("qSum").innerHTML = t("question", {
+    $("qSum").innerHTML = t(WHOLE ? "questionWhole" : "question", {
       params: `<b>${esc(P.join(", "))}</b>`, n: A.cand.length,
       goal: `<b>${esc(t(A.dirMin ? "minimise" : "maximise"))} ${esc(S.goal.column)}</b>`, stat: esc(statLab),
       conds: on.length ? `<b>${esc(on.map(condName).join(", "))}</b>` : esc(t("noLimits")),
@@ -272,6 +278,7 @@
       : SC.map((c, j) => `<div class="row"><span class="b lab">${esc(c)}</span>${scenLevels(j).map(v => `<button class="chip ${((S.offScen || {})[c] || []).includes(K(v)) ? "off" : "on"}" data-act="scen" data-c="${esc(c)}" data-v="${esc(K(v))}">${esc(fmtV(v))}</button>`).join("")}</div>`).join("")
         + `<div class="mut sm">${esc(t("scenHint"))}</div>`;
     const ord = S.order || {};
+    $("dAssume").closest(".card").hidden = WHOLE;
     $("dAssume").innerHTML = AS.map((c, j) => {
       const vs = (ord[c] && ord[c].length ? ord[c] : assumeLevels(j));
       return `<div class="row"><span class="b lab">${esc(c)}</span>${vs.map((v, k) => `<span class="chip on">${k + 1}. ${esc(fmtV(v))} <button class="mini" data-act="up" data-c="${esc(c)}" data-k="${k}" ${k ? "" : "disabled"} aria-label="${esc(t("moreLikely"))}">↑</button><button class="mini" data-act="dn" data-c="${esc(c)}" data-k="${k}" ${k < vs.length - 1 ? "" : "disabled"} aria-label="${esc(t("lessLikely"))}">↓</button></span>`).join(" ")}</div>`;
@@ -298,6 +305,7 @@
       const head = recO.kind === "safe" ? t("recSafe", { every: t(A.solv.length < A.W.length && S.scope === "solvable" ? "everySolvable" : "everyCase") }) : optLabel(A, recO);
       h = `<div class="rec ${fw.length ? "bad" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ★</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
     }
+    if (WHOLE) { $("props").innerHTML = wholeHTML(A); $("mVerdict").innerHTML = ""; $("mDecide").innerHTML = ""; return; }
     $("props").innerHTML = propsHTML(A);
     $("mVerdict").innerHTML = h;
     $("mDecide").innerHTML = decisionHTML(A);
@@ -329,6 +337,30 @@
         + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
         + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
     }).join("");
+  }
+
+  // R48-B1: the study as asked (one case) - the best set by name, its goal, its margin to each limit; the runners-up and
+  // what each gives up (a click shows it below)
+  function wholeHTML(A) {
+    const w = A.W[0], b = w == null ? -1 : A.best[w];
+    if (b < 0) return `<div class="prop bad" data-kind="whole"><div class="kicker">${esc(t("wholeBest"))}</div><div class="b bad">${esc(t("wholeNone"))}</div></div>`;
+    const x = A.cell(b, w), on = ops.map((c, k) => k).filter(k => S.on[k]);
+    const marg = on.map(k => {
+      if (!editable(k)) return `<li><span class="ok">✓</span> ${esc(condLabel(k))}</li>`;
+      const m = x.margin[k], ok = x.pass[k];
+      return `<li><span class="${!ok ? "bad" : m < 0.05 ? "warn" : "ok"}">${ok ? "✓" : "✗"}</span> ${esc(condName(k))}: ${esc(t(ok ? "wholeMargin" : "wholePast", { x: fmt0(x.worst[k]), p: pa(m) }))}</li>`;
+    }).join("");
+    const L = A.cand.filter(i => A.ok(i, w)).sort((p, q) => A.cost(p, w) - A.cost(q, w) || A.cell(p, w).j - A.cell(q, w).j);
+    const N = Math.max(3, Math.min(10, S.topN || 3)), top = S.pick != null ? S.pick : b;
+    const tight = i => { const c = A.cell(i, w); return c.lim >= 0 ? `${ops[c.lim].column} ${pa(c.lm)}` : "–"; };
+    const runners = L.length > 1 ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
+      + L.slice(1, N + 1).map((i, r) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${r + 2}</td><td class="l">${esc(setNamed(i))}</td><td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l mut">${esc(tight(i))}</td></tr>`).join("") + `</table>`
+      : `<p class="mut sm">${esc(t("wholeNoRunners"))}</p>`;
+    return `<div class="prop rec ok" data-kind="whole" data-set="${b}"><div class="kicker">${esc(t("wholeBest"))} ★</div><div class="mut sm">${esc(t("wholeBestSub", { g: S.goal.column }))}</div>`
+      + `<div class="pset">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)} <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span></div>`
+      + `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>`
+      + (top !== b ? `<button class="sm" data-act="pick" data-i="${b}">${esc(t("showIt"))}</button>` : "") + `</div>`
+      + `<div class="prop runbox"><div class="kicker">${esc(t("wholeRunners"))}</div><div class="mut sm">${esc(t("wholeHold", { n: A.holding[w], of: A.cand.length }))}</div>${runners}</div>`;
   }
 
   function manyLines(A, ri) {
@@ -438,11 +470,11 @@
   }
 
   function renderTune(A, top, selKey) {
-    $("tuneBtns").innerHTML = A.options.map(o => `<button class="tb ${o.key === selKey ? "pri" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}">${esc(optLabel(A, o))}${A.rec && o.key === A.rec.key ? " ★" : ""}<small>${esc([optSub(A, o), setShort(o.set)].filter(Boolean).join(" · "))}</small></button>`).join("")
+    $("tuneBtns").innerHTML = WHOLE ? "" : A.options.map(o => `<button class="tb ${o.key === selKey ? "pri" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}">${esc(optLabel(A, o))}${A.rec && o.key === A.rec.key ? " ★" : ""}<small>${esc([optSub(A, o), setShort(o.set)].filter(Boolean).join(" · "))}</small></button>`).join("")
       + A.W.filter(w => A.best[w] < 0).map(w => `<button class="tb" disabled>${esc(t("tuneFor", { c: caseName(w) }))}<small>${esc(t("noSettingHere"))}</small></button>`).join("");
     if (top == null) { $("mTitle").textContent = ""; $("mViolin").innerHTML = ""; $("mCrit").innerHTML = ""; $("mConds").innerHTML = ""; return; }
     const so = A.options.find(o => o.key === selKey);
-    $("mTitle").textContent = t("whatYouGet", { o: so ? optLabel(A, so) : t("selected"), s: setName(top) });
+    $("mTitle").textContent = WHOLE ? t("wholeGet", { s: setName(top) }) : t("whatYouGet", { o: so ? optLabel(A, so) : t("selected"), s: setName(top) });
     $("mViolin").innerHTML = vchart(A, top, { col: S.goal.column, k: null }, 920, 370);
     const cs = A.critical(top), unsW = A.W.filter(w => !(A.D.length ? A.D : A.W).includes(w)), crit = cs[0];
     let ct;
@@ -664,15 +696,15 @@
   const SLIDES = [
     { title: "p1", run: () => box("qSum") },
     { title: "pProps", run: () => `<div class="props">${$("props").innerHTML}</div>` + $("mDecide").innerHTML },
-    { title: "pTrade", say: () => (A.trade && A.trade.front.length ? "pTradeSay" : "needsSlideSay"), name: () => (A.trade && A.trade.front.length ? "pTrade" : "needsTitle"),
+    { title: "pTrade", multi: true, say: () => (A.trade && A.trade.front.length ? "pTradeSay" : "needsSlideSay"), name: () => (A.trade && A.trade.front.length ? "pTrade" : "needsTitle"),
       run: () => ($("trade").hidden ? `<div class="take">${esc(t("tradeNoPlan"))}</div>` : `<div class="take">${$("tradeSay").innerHTML}</div>` + $("tradeChart").innerHTML) },
     { title: "p4", run: () => `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML },
     { title: "p5", run: () => `<div class="take">${$("mCrit").innerHTML}</div><div class="grid two">${$("mConds").innerHTML}</div>` },
-    { title: "p6", run: () => { const o = A.options.find(o => !A.rec || o.set !== A.rec.set); if (o) { S.pick = o.set; S.tune = o.key; render(); } return `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
-    { title: "p7", run: () => { return `<table class="score">${$("score").innerHTML}</table>`; } },
-    { title: "p8", run: () => { const before = decisionHTML(A); if (A.relax[0] && A.rec && A.D.some(w => !A.ok(A.rec.set, w))) { applyRelax(A.relax[0].set, A.D); render(); } return before + $("mVerdict").innerHTML + `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
+    { title: "p6", multi: true, run: () => { const o = A.options.find(o => !A.rec || o.set !== A.rec.set); if (o) { S.pick = o.set; S.tune = o.key; render(); } return `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
+    { title: "p7", multi: true, run: () => { return `<table class="score">${$("score").innerHTML}</table>`; } },
+    { title: "p8", multi: true, run: () => { const before = decisionHTML(A); if (A.relax[0] && A.rec && A.D.some(w => !A.ok(A.rec.set, w))) { applyRelax(A.relax[0].set, A.D); render(); } return before + $("mVerdict").innerHTML + `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
     { title: "p9", run: () => `<pre class="record">${esc($("record").value)}</pre>` }
-  ];
+  ].filter(s => !(WHOLE && s.multi));      // R48-B1: one case - no trade-off, no other case to show
   const box = id => `<div class="take">${$(id).innerHTML}</div>`;
   function showSlide(n) {
     slide = Math.max(0, Math.min(SLIDES.length - 1, n));

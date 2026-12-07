@@ -36,7 +36,7 @@ export interface AcrossOption {
 export interface AcrossAnswer {
   /** TR21: "options" - a parameter studied option by option (a choice: nothing chosen for one value and run at the
    *  others); "assume" (or missing) - a scenario / working assumptions */
-  kind?: "options" | "assume"; options?: AcrossOption[]; differs?: string[]; bestOption?: string | number | null;
+  kind?: "options" | "assume" | "whole"; options?: AcrossOption[]; differs?: string[]; bestOption?: string | number | null;
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
   perValue: { value: string | number; sets: number; holding: number; best: number | null;

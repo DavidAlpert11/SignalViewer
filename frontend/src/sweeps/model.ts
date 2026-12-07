@@ -115,6 +115,8 @@ export interface AcrossSpec {
   colour?: string;
   /** TR3: the report's own words by language ({he: {summary: "..."}}; missing or empty: the default words) */
   texts?: Record<string, Record<string, string>>;
+  /** R48-B1: no column - the study as asked, one case (the Decide tab of a plain sweep; never saved) */
+  whole?: boolean;
 }
 export const ACROSS_PARTS = ["decision", "options", "summary", "level", "sensitivity", "violins", "constraints", "parallel", "goal", "matrix", "margins", "sets", "values"] as const;
 export type AcrossPart = (typeof ACROSS_PARTS)[number];

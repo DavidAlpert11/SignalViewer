@@ -1811,6 +1811,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
   reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
   Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
+- [x] R48-B1 (design review, 2026-12-07) - Decide on a plain sweep opens on the study's own answer: `transfer(whole=True)`
+  (spec `whole`, no column) = one case of every run (`_whole`, kind "whole"); the page's `WHOLE` view: the best set by
+  name, its goal and margin to each limit, the runners-up and what each gives up (`wholeHTML`); no trade-off / all
+  options / plan; the column chooser below as the next step. Tests: test_sweep_decision (whole, rules equal), e2e
+  test_sweeps_across::test_a_plain_sweep_opens_on_its_own_answer.
 - [x] TR22 (owner, 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be better overall
   - a visual chart to decide") - `Decision._tradeoff` in decision.py and the same in decision_core.js (in `summary()`,
   so test_page_rules_equal_python compares it on every what-if): candidates = the best `tradeTop` (3) of every case in

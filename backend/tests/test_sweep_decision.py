@@ -55,6 +55,17 @@ def tuning():
     return transfer(df, q, "payload_kg")
 
 
+@pytest.fixture(scope="module")
+def whole():
+    """R48-B1: *a sweep: which settings hold* - no column studied value by value: the study as asked, one case."""
+    df = sweep.read_any(os.path.join(EX, "drone_tuning.csv"))
+    q = sweep.question_of_study(json.load(open(os.path.join(EX, "drone_tuning.svsweep"), encoding="utf-8")))
+    roles = {c["name"]: c["role"] for c in sweep.describe(df)}
+    roles.update(q.get("roles") or {})
+    q["roles"] = roles
+    return transfer_spec(df, q, {"column": "", "whole": True})
+
+
 def _params(r, i):
     return dict(zip(r["grid"]["params"], r["grid"]["sets"][i]))
 
@@ -211,7 +222,7 @@ def _close(a, b):
 
 
 @pytest.mark.skipif(not NODE, reason="node is not installed")
-@pytest.mark.parametrize("which", ["payload", "three", "tuning"])
+@pytest.mark.parametrize("which", ["payload", "three", "tuning", "whole"])
 def test_page_rules_equal_python(which, request, tmp_path):
     r = request.getfixturevalue(which)
     ws = [dict(w) for w in WHATIFS] + [{"offCases": [r["values"][0]]}]
@@ -233,6 +244,18 @@ def test_page_rules_equal_python(which, request, tmp_path):
     for c, again in zip(r["grid"]["cases"], js["again"]):            # the page's own grid from the runs = Python's
         assert again["complete"] == c["complete"]
         assert _close(json.loads(json.dumps(c["stats"])), again["stats"])
+
+
+def test_the_study_as_asked_is_one_case(whole):
+    """R48-B1: the Decide tab of a plain sweep opens on the study's own answer - one case, the best set the study's."""
+    g = whole["grid"]
+    assert whole["kind"] == "whole" and len(g["cases"]) == 1 and whole["columns"] == []
+    d = decide(whole)
+    pv = whole["perValue"][0]
+    assert pv["holding"] == 12 and d.holding[0] == 12
+    b = d.best[0]
+    assert dict(zip(g["params"], g["sets"][b])) == pv["bestParams"] == {"kp_roll": 0.2, "ki_roll": 0.02, "filter_hz": 10}
+    assert d.cell(b, 0)["g"] == pytest.approx(pv["best"]) and d.rec["set"] == b
 
 
 # ------------------------------------------------------------------ the page and its doors (app/sweep_decision.py)

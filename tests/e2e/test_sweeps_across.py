@@ -140,3 +140,21 @@ def test_a_parameter_is_compared_as_options(pg):
     assert parts == ["the options", "with the engineers' appendix"]        # TR23: the options alone, or with the rest
     v.locator("input[aria-label='Best sets per option']").fill("2")
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-options tbody tr').length === 6")
+
+
+def test_a_plain_sweep_opens_on_its_own_answer(pg):
+    """R48-B1 (design review, 2026-12-07): Decide on a sweep with no column studied value by value opened on an empty
+    page with one dropdown, though the study has an answer - now its best set by name, its goal and margin to each
+    limit, the runners-up and what each gives up; the column chooser stays, below, as the next step."""
+    open_example(pg, "sweepTable")
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
+    pg.locator("[role=tab][data-tab=across]").click()
+    pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')?.textContent === 'kp_roll 0.2 · ki_roll 0.02 · filter_hz 10'", timeout=60000)
+    props = pg.evaluate(f"{D}.querySelector('#props').textContent")
+    assert "47.86" in props and "overshoot_pct <= 15: worst 12.71 · 15.3% margin" in props
+    assert pg.evaluate(f"{D}.querySelectorAll('#props table.runners tr.clk').length") >= 3
+    assert pg.evaluate(f"{D}.querySelector('#all').hidden") and not pg.evaluate(f"{D}.querySelector('#tuneBtns').children.length")
+    nxt = pg.locator("[data-testid=across] .sw-across-next select[aria-label='Column']")
+    assert nxt.is_visible()
+    nxt.select_option("filter_hz")                                     # the next step: a column value by value
+    pg.wait_for_selector("[data-testid=across] [data-part=options] .sw-across-options", timeout=30000)

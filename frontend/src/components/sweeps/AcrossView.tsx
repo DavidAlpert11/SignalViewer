@@ -130,7 +130,9 @@ export default function AcrossView({ study }: { study: Study }) {
   const question = acrossQuestion(study);
   const anchorsSent = spec?.anchors?.length ? spec.anchors.filter((a) => !multi || values.some((v) => String(v) === String(a))) : undefined;
   // what the answer depends on (not the report's parts: those change only what the report shows)
-  const ask: AcrossSpec | null = !column ? null : isOptions ? { column, top: spec?.top ?? 1, robust: false }
+  // R48-B1: no column and no working assumptions - the study as asked, one case: its own answer first
+  const whole = !column && !assumed.length;
+  const ask: AcrossSpec | null = !column ? (whole ? { column: "", whole: true } : null) : isOptions ? { column, top: spec?.top ?? 1, robust: false }
     : { column, ...(assumed.length ? { columns: assumed } : {}), anchors: anchorsSent?.length ? anchorsSent : undefined,
       top: spec?.top ?? 1, robust: spec?.robust !== false, ...(multi ? { pairing, drop: spec?.drop?.length ? spec.drop : undefined } : {}),
       ...(hasOrder ? { order } : {}) };
@@ -185,22 +187,25 @@ export default function AcrossView({ study }: { study: Study }) {
   const anchors = anchorsSent?.length ? anchorsSent.map(String) : values.map(String);
   const have = r?.combos ? new Set(r.combos.map(comboLabel)) : null;
   const pct0 = progress?.key === key ? Math.round(progress.p * 100) : 0;
+  const chooser = (
+    <label className="sw-row">{t("swAcColumn")}
+      <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(stored ?? {}), column: e.target.value, anchors: undefined } : null)}>
+        <option value="">{t("swAcNone")}</option>
+        {/* TR21: a scenario is an assumption (what if it turns out otherwise); a parameter - options to choose from */}
+        {cols.some((c) => c.role === "hold") && <optgroup label={t("swAcGroupScen")}>
+          {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+        {cols.some((c) => c.role === "param") && <optgroup label={t("swAcGroupOpt")}>
+          {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+      </select>
+          </label>
+  );
   return (
     <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
-      <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : "swAcIntro")}</p>
-      <div className="sw-row sw-across-bar">
+      <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>
+      {!whole && <div className="sw-row sw-across-bar">
         {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
           {assumed.map((c) => <b key={c}>{c}</b>)}</span>
-          : <label className="sw-row">{t("swAcColumn")}
-            <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(stored ?? {}), column: e.target.value, anchors: undefined } : null)}>
-              <option value="">{t("swAcNone")}</option>
-              {/* TR21: a scenario is an assumption (what if it turns out otherwise); a parameter - options to choose from */}
-              {cols.some((c) => c.role === "hold") && <optgroup label={t("swAcGroupScen")}>
-                {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
-              {cols.some((c) => c.role === "param") && <optgroup label={t("swAcGroupOpt")}>
-                {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
-            </select>
-          </label>}
+          : chooser}
         {multi && <label className="sw-row">{t("swAcPairing")}
           <select aria-label={t("swAcPairing")} value={pairing} onChange={(e) => set({ pairing: e.target.value === "index" ? "index" : undefined, drop: undefined, anchors: undefined })}>
             <option value="all">{t("swAcPairAll")}</option><option value="index">{t("swAcPairIndex")}</option>
@@ -220,7 +225,7 @@ export default function AcrossView({ study }: { study: Study }) {
         {column && (isOptions || view?.html === null) && <label className="sw-row">{t(isOptions ? "swAcOptTop" : "swAcTop")}
           <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t(isOptions ? "swAcOptTop" : "swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
         {column && !isOptions && view?.html === null && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
-      </div>
+      </div>}
       {orderCols.length > 0 && !isOptions && (
         <details className="sw-across-order" open={hasOrder}>
           <summary>{t("swAcOrder")}</summary>
@@ -280,7 +285,7 @@ export default function AcrossView({ study }: { study: Study }) {
         </div>
       )}
       {!goal ? <p className="empty-note">{t("swAcNoGoal")}</p>
-        : !column ? <p className="empty-note">{t("swAcPick")}</p>
+        : !column && !whole ? <p className="empty-note">{t("swAcPick")}</p>
         : multi && values.length > MAX_COMBOS ? <p className="empty-note sw-across-error">{t("swAcTooMany", { n: values.length, max: MAX_COMBOS })}</p>
         : error ? <p className="empty-note sw-across-error">{error}</p>
         : stopped ? <p className="hint">{t("swAcStopped")}</p>
@@ -289,7 +294,9 @@ export default function AcrossView({ study }: { study: Study }) {
         : r.kind === "options" ? <OptionsBody t={t} r={r} />
         : !view ? <p className="hint sw-across-working">{t("swAcWorking")}</p>
         : view.html ? <DecisionFrame html={view.html} />
+        : whole ? <p className="hint sw-across-why">{view.why}</p>
         : <>{view.why && <p className="hint sw-across-why">{view.why}</p>}<AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} /></>}
+      {whole && <div className="sw-row sw-across-bar sw-across-next"><span className="hint">{t("swAcWhatIf")}</span>{chooser}</div>}
       {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
     </div>
   );

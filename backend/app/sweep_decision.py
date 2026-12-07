@@ -30,6 +30,18 @@ WORDS: Dict[str, Dict[str, str]] = {
         "footer": "Signal Viewer · decision page. Every number comes from the study's runs; a change on this page is a "
                   "what-if on the same runs and is not saved back.",
         "headerLine": "Goal: {goal} ({stat} over the scenarios) · {sets} parameter sets · {cases} cases · {runs} runs",
+        # R48-B1: a plain sweep (no column studied value by value) - the study as asked, one case
+        "titleWhole": "Choosing {params}",
+        "headerLineWhole": "Goal: {goal} ({stat} over the scenarios) · {sets} parameter sets · {runs} runs",
+        "questionWhole": "Choose {params} ({n} sets) to {goal} ({stat} over the scenarios), so that {conds} in every "
+                         "scenario ({scen}).",
+        "allRuns": "every scenario", "wholeBest": "The best set", "wholeBestSub": "holds every limit in every scenario - the best {g}",
+        "wholeHold": "{n} of {of} parameter sets hold every limit.", "wholeMargins": "Margin to each limit",
+        "wholeMargin": "worst {x} · {p} margin", "wholePast": "worst {x} · past by {p}",
+        "wholeRunners": "Runners-up: what each gives up", "wholeNoRunners": "No other set holds every limit.",
+        "givesUp": "Gives up", "tightestCol": "Tightest limit",
+        "wholeNone": "No parameter set holds every limit in every scenario - see What it would take.",
+        "wholeGet": "{s}: what it gets in every scenario", "wholeHolds": "holds every limit", "wholeBreaks": "breaks a limit",
         "checkOk": "Same answer as Signal Viewer for every case.",
         "checkBad": "This page's answer differs from Signal Viewer's in: {c}.",
         "whatIf": "Settings changed from the study as sent: the numbers below are this page's what-if.",
@@ -185,6 +197,16 @@ WORDS: Dict[str, Dict[str, str]] = {
         "footer": "Signal Viewer · דף החלטה. כל מספר מחושב מהריצות של המחקר; שינוי בדף הוא תרחיש \"מה אם\" על אותן ריצות "
                   "ואינו נשמר בחזרה.",
         "headerLine": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} סטים של פרמטרים · {cases} מקרים · {runs} ריצות",
+        "titleWhole": "בחירת {params}",
+        "headerLineWhole": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} סטים של פרמטרים · {runs} ריצות",
+        "questionWhole": "לבחור {params} ({n} סטים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש ({scen}).",
+        "allRuns": "כל התרחישים", "wholeBest": "הסט הטוב ביותר", "wholeBestSub": "עומד בכל מגבלה בכל תרחיש - ה-{g} הטוב ביותר",
+        "wholeHold": "{n} מתוך {of} סטים של פרמטרים עומדים בכל מגבלה.", "wholeMargins": "המרווח מכל מגבלה",
+        "wholeMargin": "הגרוע {x} · מרווח {p}", "wholePast": "הגרוע {x} · חורג ב-{p}",
+        "wholeRunners": "הבאים אחריו: מה כל אחד מוותר", "wholeNoRunners": "אין סט אחר שעומד בכל מגבלה.",
+        "givesUp": "מוותר", "tightestCol": "המגבלה הצמודה ביותר",
+        "wholeNone": "אין סט פרמטרים שעומד בכל מגבלה בכל תרחיש - ראו מה זה דורש.",
+        "wholeGet": "{s}: מה הוא מקבל בכל תרחיש", "wholeHolds": "עומד בכל מגבלה", "wholeBreaks": "חורג ממגבלה",
         "checkOk": "אותה תשובה כמו Signal Viewer בכל מקרה.",
         "checkBad": "התשובה בדף שונה מזו של Signal Viewer ב: {c}.",
         "whatIf": "ההגדרות שונו מהמחקר כפי שנשלח: המספרים כאן הם \"מה אם\" של הדף.",
@@ -391,7 +413,9 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
                                           "conditions": [list(_levels(x)) for x in ru.get("conditions") or []]}
     return {
         "version": 1, "lang": lang, "words": W, "source": source,
-        "title": title or W["title"].format(params=", ".join(grid["params"]), assume=" / ".join(cols)),
+        "title": title or (W["titleWhole"].format(params=", ".join(grid["params"])) if r.get("kind") == "whole"
+                           else W["title"].format(params=", ".join(grid["params"]), assume=" / ".join(cols))),
+        "whole": r.get("kind") == "whole",
         "columns": cols, "order": r.get("order"), "grid": grid,
         "conditionLabels": [c.get("label") for c in r.get("conditions") or []],
         "check": [{"holding": pv["holding"], "best": pv["best"]} for pv in r["perValue"]],

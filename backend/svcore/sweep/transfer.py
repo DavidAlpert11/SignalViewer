@@ -260,13 +260,17 @@ class _Value:
 def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequence[Any]] = None,
              anchors: Optional[Sequence[Any]] = None, top: int = 1, robust: bool = True,
              pairing: str = "all", drop: Optional[Sequence[Sequence[Any]]] = None,
-             progress: Optional[Any] = None, order: Optional[Dict[str, Sequence[Any]]] = None) -> Dict:
+             progress: Optional[Any] = None, order: Optional[Dict[str, Sequence[Any]]] = None,
+             whole: bool = False) -> Dict:
     """The study of `column` value by value (module docstring); TR9: `column` a list = working assumptions, each value a
     combination (`pairing`, `drop`). `anchors`: the values a set is chosen for (default: every value), `ROBUST` among
     them for the robust choice (added by itself when `robust`). `progress(done, total)` is told after each value (a
-    job's progress and its cancel: it may raise)."""
+    job's progress and its cancel: it may raise). R48-B1 (`whole`, no column): the study as asked - one case, every
+    run - so the Decide tab opens on the study's own answer (the best set, its margins, the runners-up)."""
     roles = q.get("roles") or {}
     cols = [c for c in dict.fromkeys(_cols(column)) if c]
+    if whole and not cols:
+        return _whole(table, q, progress)
     if not cols:
         raise QuestionError("Choose a column (or mark working assumptions in the Columns step)")
     if len(cols) > MAX_COLUMNS:
@@ -414,6 +418,35 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
     }
 
 
+WHOLE = "*all*"          # R48-B1: the one case of the study as asked (no column studied value by value)
+
+
+def _whole(table: pd.DataFrame, q: Dict, progress: Optional[Any] = None) -> Dict:
+    """R48-B1: the study as asked as one case (every run): the decision grid of its sets, as transfer() shapes it."""
+    goal = q.get("goal") or {}
+    if not goal.get("column"):
+        raise QuestionError("Choose what to optimize (the goal) first - a set is chosen for a value by its goal")
+    maximize = goal.get("direction", "max") != "min"
+    V = _Value(table, q, [], WHOLE, [])
+    if progress:
+        progress(1, 1)
+    asked = _question_for(q, []).get("conditions") or []
+    return {
+        "kind": "whole", "column": "", "columns": [], "values": [WHOLE], "combos": [[]], "pairing": "all", "order": None,
+        "params": V.params, "scenarios": list(V.p.holds), "outputs": list(V.p.outputs[:MAX_OUTPUTS]),
+        "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
+        "conditions": [{"label": a.get("label") or f"{c.get('column')} {c.get('op')} {c.get('value')}", "column": col,
+                        "op": None if c.get("in") is not None else c.get("op"), "limit": lim}
+                       for a, c, col, lim in zip(V.a["conditions"], asked, V.cond_cols, V.limits)],
+        "perValue": [{"value": WHOLE, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "bestRuns": None,
+                      "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]), "goalRange": _range(V),
+                      "bestParams": None if V.best is None else {c: _py(V.a["data"][c][V.best]) for c in V.params},
+                      "runs": int(len(V.p.df))}],
+        "chosen": [], "top": 1, "every": None,
+        "grid": _grid([V], q, [], V.params, maximize),
+    }
+
+
 def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any) -> Dict[str, Any]:
     """TR21: each option's best sets of the other parameters (at its own value: its conditions, the limiting one, its
     goal), the best option, each one's price against it, and the other parameters that change with the option."""
@@ -519,7 +552,7 @@ def spec_columns(q: Dict, spec: Dict) -> List[str]:
 # closed table's memory goes with it
 _MEMO: "OrderedDict[str, Tuple[Any, Dict]]" = OrderedDict()
 MEMO_SIZE = 4
-_ASKS = ("columns", "column", "anchors", "top", "robust", "pairing", "drop", "order")      # what the answer depends on
+_ASKS = ("columns", "column", "anchors", "top", "robust", "pairing", "drop", "order", "whole")      # what the answer depends on
 
 
 def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[Any] = None) -> Dict:
@@ -548,7 +581,7 @@ def _transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[
     return transfer(table, q, cols if len(cols) > 1 else (cols[0] if cols else ""), anchors=spec.get("anchors") or None,
                     top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False,
                     pairing=str(spec.get("pairing") or "all"), drop=spec.get("drop") or None, progress=progress,
-                    order=spec.get("order") or None)
+                    order=spec.get("order") or None, whole=bool(spec.get("whole")))
 
 
 def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[str] = ()) -> Optional[Dict[str, Any]]:

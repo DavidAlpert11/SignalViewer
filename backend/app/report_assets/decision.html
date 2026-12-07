@@ -52,6 +52,8 @@ input[type=number]{width:90px}
 .prop{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);display:flex;flex-direction:column;gap:4px}
 .prop.rec{border:2px solid var(--ok);background:var(--okbg)}.prop.risk .kicker{color:var(--warn)}.prop.none{opacity:.75}
 .prop .pset{font-size:17px;font-weight:700;margin:2px 0}.prop button{align-self:flex-start;margin-top:auto}
+.prop ul.marg{margin:2px 0 6px;padding-inline-start:18px}.prop ul.marg li{margin:2px 0;font-size:13px}
+table.runners td,table.runners th{padding:4px 6px}body.whole .multi{display:none}
 .rec .cases summary{cursor:pointer;color:var(--mut);font-size:13px}
 #mVerdict .rec{margin-top:10px;padding:6px 14px;border-width:1px}#mVerdict .big{font-size:15px;margin:2px 0}#mVerdict .kicker{display:none}
 .needs{display:flex;flex-direction:column;gap:6px;margin:8px 0}.nrow{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 70px;gap:10px;align-items:center}
@@ -157,12 +159,12 @@ body.embedded header{padding-top:6px}
  <h3 data-w="s1Title"></h3>
  <div class="row"><span class="mut" data-w="topN"></span><input id="topN" type="number" min="1" max="10" style="width:60px"></div>
  <div id="t1" class="take"></div><div id="panels" class="grid cards"></div>
- <h3 data-w="s2Title"></h3><div id="side"></div><div id="t2" class="take"></div>
+ <div class="multi"><h3 data-w="s2Title"></h3><div id="side"></div><div id="t2" class="take"></div>
  <h3 data-w="s3Title"></h3><div class="row" id="planBtns"></div><p class="sm" id="t3p"></p>
  <div class="row"><span class="mut" data-w="unsolvableAre"></span><span id="scopeBtns"></span></div>
  <h3 data-w="s4Title"></h3>
  <div class="row"><label class="mut" for="tol" data-w="tolerance"></label><input id="tol" type="range" min="0" max="30" step="1"><b id="tolV"></b></div>
- <div id="rules"></div><div id="hard"></div>
+ <div id="rules"></div><div id="hard"></div></div>
  <h3 data-w="relaxTitle"></h3><div class="scroll"><table id="relax"></table></div>
  <h3 data-w="everySet"></h3><div class="scroll" style="max-height:380px;overflow-y:auto"><table id="allSets"></table></div>
  <h3 data-w="recordTitle"></h3><textarea id="record" dir="ltr" readonly></textarea>

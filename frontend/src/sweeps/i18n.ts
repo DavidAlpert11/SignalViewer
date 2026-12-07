@@ -838,6 +838,8 @@ export const swEn = {
   swAcToReport: "Put in the report",
   swAcToReportHint: "Into the Report as your own text: its headings and notes are words you edit there, each chart and table a live [[sweep across …]] made again from the table open here (page, PDF, Word, Confluence)",
   swAcNoGoal: "Choose what to optimize in the Goal step first - a set is chosen for each value by its goal.",
+  swAcWholeIntro: "The study's own answer: the best parameter set, its goal and its margin to each limit, and what each runner-up gives up.",
+  swAcWhatIf: "What if it turns out otherwise - a payload, a scenario? Study a column value by value:",
   swAcPick: "Choose a column to study value by value (a scenario or a parameter column).",
   swAcWorking: "Working it out…",
   swAcSummary: "Summary",
