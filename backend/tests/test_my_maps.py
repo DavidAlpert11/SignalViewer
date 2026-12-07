@@ -142,7 +142,7 @@ def test_bad_addresses_and_routes(env):
     assert r.status_code == 200
     src = r.json()["src"]
     assert c.get(f"/api/tiles/{src}/3/4/2").status_code == 200
-    assert c.get(f"/api/tiles/{src}/3/4/3").status_code == 404
+    assert c.get(f"/api/tiles/{src}/3/4/3").status_code == 204        # outside the file's area: quiet (R48-E5)
     assert [m["src"] for m in c.get("/api/mymaps").json()["maps"]] == [src]
     assert c.post("/api/mymaps", json={"kind": "xyz", "url": "nope"}).status_code == 400
     assert c.delete(f"/api/mymaps/{src}").json()["maps"] == []

@@ -138,6 +138,22 @@ def _overzoom(src: str, z: int, x: int, y: int) -> Optional[tuple]:
         return None
 
 
+def addressable(src: str, z: int, x: int, y: int) -> bool:
+    """R48-E5: is (src, z, x, y) a tile that could exist - a known source, a zoom it has, coordinates on the grid?
+    A tile that could exist but is not at hand (offline, not kept, outside a map file's area) is an ordinary,
+    quiet "none" (HTTP 204); anything else is a real mistake of the caller (HTTP 404)."""
+    from app import basemap
+    if not (0 <= x < 2 ** z and 0 <= y < 2 ** z) or z < 0:
+        return False
+    if src in basemap.STYLES:
+        return z <= basemap.MAX_ZOOM
+    if src in COMPOSITES:
+        return all(n in SOURCES and z <= SOURCES[n]["max"] for n in COMPOSITES[src])
+    if src.startswith("my:"):
+        return True
+    return src in SOURCES and z <= SOURCES[src]["max"]
+
+
 def tile(src: str, z: int, x: int, y: int) -> Optional[tuple]:
     """(bytes, media type) of a tile, or None when it is not available (offline and not cached)."""
     global _offline_until

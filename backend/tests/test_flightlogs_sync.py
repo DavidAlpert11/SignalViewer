@@ -232,7 +232,9 @@ def test_map_tiles_cache_and_offline(tmp_path, monkeypatch):
     (d / "2.png").write_bytes(b"\\x89PNG fake tile")
     r = client.get("/api/tiles/osm/3/4/2")
     assert r.status_code == 200 and r.content == b"\\x89PNG fake tile" and r.headers["content-type"] == "image/png"
-    assert client.get("/api/tiles/osm/3/4/3").status_code == 404           # offline and not cached
+    missing = client.get("/api/tiles/osm/3/4/3")                           # R48-E5: offline and not cached - a quiet "none"
+    assert missing.status_code == 204 and missing.content == b""
+    assert client.get("/api/tiles/osm/3/9/3").status_code == 404           # off the grid: a real mistake
     assert client.get("/api/tiles/nope/3/4/2").status_code == 404
     assert client.get("/api/tiles/topo/18/0/0").status_code == 404          # beyond the source's zoom
 

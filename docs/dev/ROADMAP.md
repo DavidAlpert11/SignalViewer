@@ -2123,3 +2123,5 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-E4 `.globe3d-light` on `--amber` / `--amber-ink`, 11.5 px; the data box's name in `--overlay-ink` with the object's colour as a dot (`.hud-dot`).
 - [x] R48-G2 Messages page: nothing chosen -> the first stream opens (any number of files / streams); the empty sentence is gone, the logs' message types moved to the index. e2e test_messages (21 passed).
 - [x] R48-G3 requirement messages through `svcore.docfields.format_value` (about 4 significant digits, tiny values in plain decimals, a noise-level step start as 0); values / verdicts untouched. backend test_requirements.
+- [x] R48-E5 `/api/tiles/{src}/{z}/{x}/{y}`: a tile that could exist (`tiles.addressable`) but is not at hand answers 204, an unknown source /
+  off-grid / beyond-zoom tile 404. Backend tests test_flightlogs_sync::test_map_tiles_cache_and_offline, test_my_maps; e2e test_offline_map.

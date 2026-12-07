@@ -53,7 +53,7 @@ def test_offline_map_uses_its_own_tiles_and_names(pg):
 
 def test_offline_tiles_stand_in_for_unreachable_online_ones(pg):
     # no internet: every online tile fails - the offline map's tiles are drawn in their place
-    pg.route("**/api/tiles/osm/**", lambda route: route.fulfill(status=404, body=""))
+    pg.route("**/api/tiles/osm/**", lambda route: route.fulfill(status=204, body=""))
     asked = []
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")
