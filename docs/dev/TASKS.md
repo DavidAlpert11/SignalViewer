@@ -28,7 +28,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-F lines) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
-| R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 (Log: R48-C lines) | - |
+| R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | DONE 2026-12-07 (Log: R48-C lines) | open examples/sweeps/payload_transfer_report.html; Sweeps ▸ *a sweep: which settings hold* ▸ Report (top row) ▸ *Start with the Sweeps report* |
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
 | TR23 - Decide: the Sweeps tab and the report open on three offers (best result / compromise ★ / safest) and the decision, one view for the app, the page and the Report (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ an example with working assumptions ▸ Results ▸ Decide |
@@ -643,6 +643,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-C closed (C1-C8 + C4b). quick_check: tsc ok, lint stopped on a new warning in
+  components/sweeps/GoalsStep.tsx (session A's file, not this round's C work); then by hand: backend pytest 1730 passed,
+  mypy clean, Vitest 377. e2e: test_report_parts 5, test_report_doc 4 (+ LaTeX: no TeX), test_live_report 6,
+  test_findings_report 2, test_confluence_copy 6, test_report_xy_zoom 2, test_sweeps_across 7, test_sweeps_decision 4,
+  test_report_mixed 2, test_welcome_cards 13. The whole e2e suite not run (end of the round, the supervisor's).
 - 2026-12-07 · R48-B8: Decide - the Showing line said "holds every limit" when no set holds (empty scope); now the
   cards' rule, the broken limit named. Checks: e2e test_sweeps_across 8, _assumptions 4, _decision 4; test_sweep_decision.
   mypy clean on main (the sweep_transfer.py:370 error came from f019a1f R48-C6, fixed by 59232aa).
