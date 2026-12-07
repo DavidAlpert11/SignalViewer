@@ -62,6 +62,7 @@
   puts it in the report, so a team's template signs its reports. Settings has a *Reports* group now (with the
   differences' defaults and *How to reproduce names files by*).
 - **Sweeps ▸ Columns: the counts in one row** (R48-A1): Runs, Parameter sets, Combinations, Sets missing a combination and Runs with no result are one compact row above the roles table (they wrap only in a narrow window) - the table starts ~240 px higher.
+- **Sweeps: the side panel scrolls wholly above its buttons** (R48-A2): the step's buttons (← Goal, Next runs →) are the side panel's foot, below its scrolling part - the last block (*The journal*) is no longer hidden under them.
 
 ## 1.47.0 – 2026-12-07
 

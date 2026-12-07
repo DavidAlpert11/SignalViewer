@@ -17,7 +17,6 @@ import { Stat } from "./Shape";
 import DerivedEditor from "./DerivedEditor";
 import TableTools from "./TableTools";
 import { fmtValue } from "../../sweeps/scales";
-import { StepFoot } from "./StepNav";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
 
@@ -54,7 +53,6 @@ export function RolesSide({ study }: { study: Study }) {
       <NothingBox study={study} />
       <NewColumns study={study} />
       <TableTools study={study} />
-      <StepFoot study={study} />
     </div>
   );
 }

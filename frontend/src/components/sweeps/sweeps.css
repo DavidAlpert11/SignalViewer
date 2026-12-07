@@ -231,7 +231,7 @@
 .sw-danger { color: var(--danger); align-self: flex-start; }
 .sw-goals-center { display: flex; flex-direction: column; gap: 10px; }
 .sw-variants td.sw-wrap { white-space: normal; max-width: 420px; }
-.sw-left-body { height: 100%; box-sizing: border-box; }
+.sw-left-body { flex: 1 1 auto; box-sizing: border-box; }
 
 .sw-tag { display: inline-flex; align-items: center; gap: 4px; }
 .sw-tag-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 1rem; line-height: 1; }
@@ -458,7 +458,9 @@
 .sw-sticky-first th:first-child, .sw-sticky-first td:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--panel); max-width: 240px; }
 .sw-sticky-first th:first-child { z-index: 2; background: var(--panel-2); }
 .sw-sticky-first td:first-child { box-shadow: inset -1px 0 0 var(--line); }
-.sw-left-body > .sw-side-step > .sw-step-foot { position: sticky; bottom: -12px; background: var(--bg); padding-bottom: 12px; z-index: 2; }
+/* R48-A2: the step's buttons are the panel's foot, outside its scrolling body (they used to sit sticky over its end) */
+.sw-left > .sw-step-foot { flex: none; margin: 0; padding: 8px 12px 12px; background: var(--bg); border-top-color: var(--line-strong);
+  box-shadow: 0 -6px 8px -8px var(--line-strong); position: relative; z-index: 1; }
 .pp canvas.zoomed { cursor: grab; } .pp canvas.panning { cursor: grabbing; }
 
 /* the Data step's side panel: the tables, the merge, Continue with */

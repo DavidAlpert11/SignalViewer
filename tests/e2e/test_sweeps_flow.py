@@ -832,6 +832,22 @@ def test_a_narrow_window_nothing_overlaps(pg):
     pg.set_viewport_size({"width": 1440, "height": 900})
 
 
+def test_the_side_panel_scrolls_wholly_above_its_buttons(pg):
+    """R48-A2: the step's buttons are the side panel's foot, outside its scrolling body - scrolled to its end, the
+    last block (the journal, opened) is wholly above them, not under them."""
+    pg.set_viewport_size({"width": 1600, "height": 900})
+    _fresh(pg)
+    _the_goal(pg)
+    _step(pg, "results")
+    pg.locator(".sw-journal-fold > summary").click()
+    r = pg.evaluate("""() => { const b = document.querySelector('.sw-left-body'); b.scrollTop = 1e6;
+      const last = b.querySelector('.sw-side-step').lastElementChild.getBoundingClientRect();
+      const foot = document.querySelector('.sw-left > .sw-step-foot').getBoundingClientRect();
+      return { last: last.bottom, foot: foot.top, body: b.getBoundingClientRect().bottom, inBody: !!b.querySelector('.sw-step-foot') }; }""")
+    assert not r["inBody"] and r["last"] <= r["foot"] + 1 and r["body"] <= r["foot"] + 1, r
+    pg.set_viewport_size({"width": 1440, "height": 900})
+
+
 def test_the_optimization_in_the_plots(pg):
     """S19: the lines get the rank and the score when two objectives rank the sets."""
     _fresh(pg)

@@ -2041,3 +2041,4 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 ### R48-A - the Sweeps screens, a design review (supervisor round R48, 2026-12-07)
 
 - [x] R48-A1 Columns: the five count tiles one compact row (`.sw-shape.sw-shape-bar` a wrapping row, number beside its label; was a column of full-width tiles, ~290 px). e2e test_sweeps_data_columns::test_condition_cards_runs_and_range checks one row, < 60 px.
+- [x] R48-A2 the side panel's foot: `StepFoot` rendered once by SweepsArea after `.sw-left-body` (was the last child of RolesSide / GoalsSide / ResultsSide, sticky over the body's end). e2e test_sweeps_flow::test_the_side_panel_scrolls_wholly_above_its_buttons.

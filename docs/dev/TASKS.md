@@ -643,6 +643,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   (6), the drone example's ready Sweeps report checked in a browser.
 - 2026-12-07 · R48-C7: the zoom hint only above a written report's first live plot. Checks: backend test_report_doc /
   parts / brand / sweep_part; e2e test_live_report, test_report_xy_zoom.
+- 2026-12-07 · R48-A2: Sweeps side panel - the step's buttons below the scrolling body. e2e test_sweeps_flow green (37).
 - 2026-12-07 · R48-A1: Sweeps ▸ Columns - the five counts one compact row. e2e test_sweeps_data_columns (-k condition_cards, narrow) green.
 - 2026-12-07 · R48-C2 (round R48, the reports): unreplaced ready-report prompts left out of every saved output, dim in
   the preview. Checks: tsc, Vitest editText, e2e test_report_doc -k write_a_report.

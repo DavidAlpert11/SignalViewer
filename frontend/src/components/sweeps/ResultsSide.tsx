@@ -5,7 +5,6 @@ import { hasFilter } from "../../sweeps/filters";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { colLabel, scopeKey } from "../../sweeps/view";
 import { goalName, goalSummary } from "./GoalsStep";
-import { StepFoot } from "./StepNav";
 import BestSet from "./BestSet";
 import GroupsPanel from "./GroupsPanel";
 import JournalFold from "./JournalFold";
@@ -50,8 +49,6 @@ export default function ResultsSide({ study }: { study: Study }) {
       </div>
       {/* TR7: the journal (what the report's [[sweep]] tells of the process) - it was the Sweeps Report tab's */}
       <JournalFold study={study} />
-      {/* CC3: "Need finer resolution or more runs?" is the Next runs button's own tooltip (StepFoot), not a paragraph */}
-      <StepFoot study={study} />
     </div>
   );
 }

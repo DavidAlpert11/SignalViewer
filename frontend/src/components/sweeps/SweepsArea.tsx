@@ -49,6 +49,7 @@ import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import { GoalsCenter, GoalsSide } from "./GoalsStep";
 import ResultsSide from "./ResultsSide";
+import { StepFoot } from "./StepNav";
 import { exportPlot } from "./exportPlot";
 import AxisMenu from "./AxisMenu";
 import CenterTabs, { TogetherTabs } from "./CenterTabs";
@@ -358,7 +359,9 @@ function StudyView({ study }: { study: Study }) {
   const cols = [leftHidden ? "" : `${leftW}px`, "minmax(0, 1fr)", detail ? `${detailW}px` : ""].filter(Boolean).join(" ");
   return (
       <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols }}>
-        {!leftHidden && <aside className="side sw-left" aria-label={t("swSteps")}><div className="sw-left-body">{side}</div></aside>}
+        {!leftHidden && <aside className="side sw-left" aria-label={t("swSteps")}><div className="sw-left-body">{side}</div>
+          {/* R48-A2: the step's buttons below the panel, not over it - the panel scrolls wholly above them */}
+          <StepFoot study={study} next={step === "goals" ? t("swGoalSeeResults") : undefined} /></aside>}
         {!leftHidden && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: leftW - 3 }} width={leftW} setWidth={setLeftW}
           grow={+1} def={280} max={() => Math.min(LEFT_MAX, room(detail ? detailW : 0)())} />}
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}

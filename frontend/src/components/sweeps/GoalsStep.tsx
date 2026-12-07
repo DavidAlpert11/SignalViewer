@@ -17,7 +17,6 @@ import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
 import BestSet from "./BestSet";
-import { StepFoot } from "./StepNav";
 
 export const goalName = (t: TFn, g: GoalVariant, i: number) => (g.name && Number.isNaN(Number(g.name)) ? g.name : t("swGoalN", { n: i + 1 }));
 
@@ -107,7 +106,6 @@ export function GoalsSide({ study }: { study: Study }) {
       <RobustEditor study={study} />
       <button className="linklike sw-danger" onClick={() => st.removeGoal(q.active)}>{q.goals.length > 1 ? t("swGoalDelete") : t("swGoalClear")}</button>
       </details>
-      <StepFoot study={study} next={t("swGoalSeeResults")} />
     </div>
   );
 }
