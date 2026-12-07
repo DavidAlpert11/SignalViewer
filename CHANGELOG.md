@@ -5,6 +5,8 @@
 - **PDF reports: tables that fit, every picture drawn** - a wide table's columns take the room their content needs
   (headers wrap, the type gets smaller when needed) instead of printing over each other; fixed: now and then a chart was
   replaced by its name in brackets in PDF and Word.
+- **Decide: the Showing line agrees with the cards** (R48-B8): when no set holds every limit, the line above the
+  decision no longer says *holds every limit*; it names the limit the shown set breaks.
 - **Checks ▸ Limits has a next step** (R48-G4): with no limits set, the line carries *Set limits in the Inspector* - it opens
   the Inspector on a plotted signal of the file, where a limit is set; with nothing plotted it says to plot a signal first.
 - **Map: names of objects at one point no longer overlap** (R48-E2): two flights that start at the same place (a

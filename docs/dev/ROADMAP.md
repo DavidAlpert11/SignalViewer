@@ -1881,6 +1881,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
   reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
   Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
+- [x] R48-B8 (session A's finding) - `#verdict`: judged on the cases in scope, or on every case when none can be
+  solved (it read the empty scope as "holds"); the one-case view names the broken limit (`brokenText`). Example
+  reports made again. e2e test_sweeps_across::test_no_set_holds_the_showing_line_says_what_breaks.
 - [x] R48-B7 (design review) - `#check` inside `#engD`; `page(in_app=True)` (the route's `format: "page"`) -> `body.inapp`
   (no header, 6 px gutters, 12 px sections); `ticksOf` / `niceStep` (1, 2, 2.5, 5 x 10^k) for `axisY` and the
   trade-off's % axes (ending on a round value); the critical limit's `vchart` 920 x 300. e2e test_sweeps_across.

@@ -167,3 +167,18 @@ def test_a_plain_sweep_opens_on_its_own_answer(pg):
     assert nxt.is_visible()
     nxt.select_option("filter_hz")                                     # the next step: a column value by value
     pg.wait_for_selector("[data-testid=across] [data-part=options] .sw-across-options", timeout=30000)
+
+
+def test_no_set_holds_the_showing_line_says_what_breaks(pg):
+    """R48-B8 (session A found it): with no set holding, the Showing line said "holds every limit" next to "No parameter
+    set holds every limit" - it now follows the cards' rule and names the limit the shown set breaks."""
+    open_example(pg, "sweepTable")
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
+    pg.locator("[role=tab][data-tab=across]").click()
+    pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')", timeout=60000)
+    pg.evaluate(f"""(() => {{ const d = {D}; d.querySelector('#engD').open = true;
+      const i = [...d.querySelectorAll('#dConds input[data-act=lim]')].find(x => x.getAttribute('aria-label').endsWith('roll_error_deg'));
+      i.value = '1.5'; i.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()""")
+    pg.wait_for_function(f"{D}.querySelector('#props').textContent.includes('No parameter set holds every limit')")
+    verdict = pg.evaluate(f"{D}.querySelector('#verdict').textContent")
+    assert "holds every limit" not in verdict and "✗ roll_error_deg limit broken by" in verdict, verdict

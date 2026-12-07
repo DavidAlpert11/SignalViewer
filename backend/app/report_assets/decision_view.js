@@ -260,10 +260,12 @@
     renderEng(A, top, statLab);
     $("all").hidden = WHOLE;
     $("steps").innerHTML = [["rec", "navRec"], ["trade", "navTrade"], ["tune", "navTune"], ["all", "navAll"], ["eng", "navEng"]].filter(([h]) => !$(h).hidden).map(([h, k]) => `<a href="#${h}" data-act="nav" data-to="${h}">${esc(t(k))}</a>`).join("");
-    const fails = top == null ? 0 : A.D.filter(w => !A.ok(top, w)).length;
+    // R48-B8: the same rule as the cards - no case can be solved (scope empty): judged on every case, never "holds"
+    const scope = A.D.length ? A.D : A.W, fails = top == null ? 0 : scope.filter(w => !A.ok(top, w)).length;
+    const whyW = w => { const x = A.cell(top, w); return !x ? t("notRun") : !x.complete ? t("notEveryScenario") : A.broken(top, w).map(brokenText).join(", ") || t("wholeBreaks"); };
     $("verdict").innerHTML = top == null ? `<span class="bad">${esc(t("noneSolvable"))}</span>`
-      : WHOLE ? `${esc(t("showing"))} <b>${esc(setNamed(top))}</b> · ${fails ? `<span class="bad">${esc(t("wholeBreaks"))}</span>` : `<span class="ok">${esc(t("wholeHolds"))}</span>`}`
-      : `${esc(t("showing"))} <b>${esc(setShort(top))}</b> · ${fails ? `<span class="bad">${esc(t("breaksIn", { n: fails, of: A.D.length }))}</span>` : `<span class="ok">${esc(t("holdsAll", { n: A.D.length }))}</span>`}`;
+      : WHOLE ? `${esc(t("showing"))} <b>${esc(setNamed(top))}</b> · ${fails ? `<span class="bad">✗ ${esc(whyW(A.W[0]))}</span>` : `<span class="ok">${esc(t("wholeHolds"))}</span>`}`
+      : `${esc(t("showing"))} <b>${esc(setShort(top))}</b> · ${fails ? `<span class="bad">${esc(t("breaksIn", { n: fails, of: scope.length }))}</span>` : `<span class="ok">${esc(t("holdsAll", { n: scope.length }))}</span>`}`;
     save();
   }
 
