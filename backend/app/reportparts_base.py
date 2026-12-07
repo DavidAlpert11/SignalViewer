@@ -2,6 +2,7 @@
 part takes, the numbers' format, a Markdown table, and Part, the context a part writes into. Split out of
 app/reportparts.py (UX5.5).
 """
+import math
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -311,6 +312,41 @@ def dist(m: Optional[float], lang: str) -> str:
     if m >= 1000:
         return ("%.2f km" if lang == "en" else "%.2f ק\"מ") % (m / 1000)
     return ("%.0f m" if lang == "en" else "%.0f מ'") % m
+
+
+def fmt_column(values: Sequence[Any], sig: int = 4) -> List[str]:
+    """R48-C5: one column of a report table as text, the same way down the column - whole numbers as such; else as
+    many decimals as `sig` significant digits of the column's typical (median) value need, fewer when every value is exact
+    with fewer (parameters 0.01 / 0.02 stay so); very large or very small columns in `sig` significant digits.
+    The full values are in the CSV exports."""
+    out: List[str] = []
+    nums: List[float] = []
+    for v in values:
+        if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+            continue
+        f = float(v)
+        if math.isfinite(f):
+            nums.append(f)
+    m = max((abs(x) for x in nums), default=0.0)
+    if all(x == int(x) for x in nums) and m < 1e15:
+        dec: Optional[int] = 0
+    elif m >= 1e6 or m < 1e-3:
+        dec = None
+    else:
+        typ = float(np.median([abs(x) for x in nums if x])) if any(nums) else m
+        d_sig = max(0, sig - 1 - int(math.floor(math.log10(typ))))
+        dec = next((k for k in range(d_sig + 1) if all(abs(round(x, k) - x) <= 1e-9 * max(1.0, abs(x)) for x in nums)), d_sig)
+    for v in values:
+        if v is None:
+            out.append("–")
+        elif isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+            out.append(str(v))
+        elif not math.isfinite(float(v)):
+            out.append("–")
+        else:
+            t = f"{float(v):.{sig}g}" if dec is None else f"{float(v):.{dec}f}"
+            out.append("0" + t[2:] if t.startswith("-0") and float(t) == 0 else t)
+    return out
 
 
 def table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:

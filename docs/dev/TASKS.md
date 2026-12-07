@@ -22,9 +22,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
-| R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 - C2 C7 DONE (Log) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
-| R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 - C1 C2 C7 DONE (Log) | - |
+| R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 (Log: R48-C lines) | - |
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
 | TR23 - Decide: the Sweeps tab and the report open on three offers (best result / compromise ★ / safest) and the decision, one view for the app, the page and the Report (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ an example with working assumptions ▸ Results ▸ Decide |
@@ -639,6 +638,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-C5: one column formatter for report tables (Sweeps best sets, study answer, Across sets / values), the
+  verdict's numbers the table's. Checks: backend -k 'transfer or across or sweep_part or report' (136 passed).
 - 2026-12-07 · R48-C1: the Sweeps part opens with the verdict in words (en + he). Checks: backend test_report_sweep_part
   (6), the drone example's ready Sweeps report checked in a browser.
 - 2026-12-07 · R48-C7: the zoom hint only above a written report's first live plot. Checks: backend test_report_doc /

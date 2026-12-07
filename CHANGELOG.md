@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Report tables: numbers written one way per column** - no more 0.833333 beside 0.4 or 132.556 beside 47.86: each
+  column of the Sweeps tables has one number of decimals, enough for its values (exact ones such as 0.01 stay so).
+  The CSV export keeps every digit.
 - **The Sweeps report states the answer** - it opens with a sentence, not a table of counts: how many parameter sets
   hold of how many, the best set with its parameters, its goal value and its margin to each limit; when nothing holds,
   which limit blocks and the closest set. Then the counts. In Hebrew too.

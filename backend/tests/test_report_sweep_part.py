@@ -56,7 +56,10 @@ def test_the_answer_is_said_in_words_first():
     out = out.strip()
     first = out.split("\n\n")[0]
     assert first.startswith("**43 of 150 parameter sets hold** every limit in all 18 combinations.")
-    assert "The best, **payload_kg 0.5 · kp_roll 0.1 · cruise_mps 14 · controller LQR**, gives range_m 1717.4" in first
+    assert "The best, **payload_kg 0.5 · kp_roll 0.10 · cruise_mps 14 · controller LQR**, gives range_m 1717 " in first
+    # R48-C5: the sentence's numbers are the table's (each column with its own decimals, the same down the column)
+    best = [x for x in out.split("### The best parameter sets")[1].splitlines() if x.startswith("| 1 |")][0]
+    assert best.startswith("| 1 | 0.5 | 0.10 | 1717 |")
     assert "the highest of the sets that hold" in first and "Its margin to each limit: max_roll_deg ≤ 25: 2.75." in first
     assert out.index(first) < out.index("| Parameter sets | 150 |")                  # then the counts
     he, _ = _expand({"table": _table_payload()}, ["table"], lang="he")
@@ -69,6 +72,20 @@ def test_the_answer_is_said_in_words_first():
     p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 23}]
     out, _ = _expand({"table": p}, ["table"])
     assert "parameter sets hold**" in out or "holds**" in out or "The limit that blocks most" in out
+
+
+def test_one_number_format_down_a_column():
+    """R48-C5: a report table's column is written one way - the decimals of its typical value, exact values kept
+    (0.01 / 0.02), whole numbers whole; no 0.833333 beside 0.4, no 132.556 beside 47.86."""
+    from app.reportparts_base import fmt_column
+    assert fmt_column([47.86, 48.28, 132.556, None]) == ["47.86", "48.28", "132.56", "–"]
+    assert fmt_column([0.4, 0.5, 0.833333]) == ["0.4000", "0.5000", "0.8333"]
+    assert fmt_column([0.01, 0.02, 0.04]) == ["0.01", "0.02", "0.04"]
+    assert fmt_column([10, 20.0, 40]) == ["10", "20", "40"]
+    assert fmt_column([0.05, 0.0, -0.0]) == ["0.05", "0.00", "0.00"]
+    assert fmt_column([1.234e7, 3.4e6]) == ["12340000", "3400000"]
+    assert fmt_column([15000000.5, 3250000.25]) == ["1.5e+07", "3.25e+06"]
+    assert fmt_column(["LQR", float("nan"), "PID"]) == ["LQR", "–", "PID"]
 
 
 def test_table_only_and_top():

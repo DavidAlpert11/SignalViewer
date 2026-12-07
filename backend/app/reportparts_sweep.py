@@ -8,7 +8,7 @@ svcore/sweeps_common.py); the page sends what only it knows, already in the repo
 import base64
 from typing import Any, Dict, List, Optional
 
-from app.reportparts_base import Part, table
+from app.reportparts_base import Part, fmt_column, table
 
 
 def _picture(title: str, png: bytes) -> str:
@@ -49,7 +49,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
     top = int(o.get("top") or req.get("top") or 25)
     if req.get("notes"):
         p.say(str(req["notes"]))
-    p.say(" ".join(verdict(a, req.get("question") or {}, L, S_)))   # R48-C1: the answer in words first, then the counts
+    p.say(" ".join(verdict(a, req.get("question") or {}, L, S_, sweep_report.rows_of(a, req)[:top])))   # R48-C1: the answer in words first, then the counts
     if req.get("summary"):
         p.say(table([L.get("#what", ""), L.get("#value", "")], [[str(a_), str(b)] for a_, b in req["summary"]]))
     holding, sets = int(a["counts"]["holding"]), int(a["counts"]["sets"])
@@ -80,11 +80,11 @@ def _limit(label: str) -> str:
     return label.replace("<=", "≤").replace(">=", "≥")
 
 
-def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[str, Any]) -> List[str]:
+def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[str, Any], among: Optional[List[int]] = None) -> List[str]:
     """R48-C1: the answer as sentences, from the study's answer (svcore/sweep/evaluate.answer) - how many sets hold
     of how many; the best with its parameters, its goal and its margin to each limit; when none holds, the limit that
-    blocks and the closest set. The numbers are those of the table below it."""
-    from app.sweep_report import _fmt
+    blocks and the closest set. The numbers are written as the best-sets table writes them (`among`: its rows)."""
+    from app.sweep_report import cell
     import numpy as np
     d, c = a["data"], a["counts"]
     n, h, combos = int(c["sets"]), int(c["holding"]), int(c["combos"])
@@ -92,7 +92,7 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
     conds = a.get("conditions") or []
 
     def set_text(i: int) -> str:
-        return " · ".join("%s %s" % (L.get(k, k), _fmt(d[k][i].item() if hasattr(d[k][i], "item") else d[k][i])) for k in params)
+        return " · ".join("%s %s" % (L.get(k, k), cell(a, k, i, among)) for k in params)
 
     if not conds:
         return [S_["sv_nolimits"].format(h=h, n=n, c=combos)]
@@ -102,9 +102,10 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
         if "#goal" not in d or not np.isfinite(rank).any():
             return out + [S_["sv_nogoal"]]
         b = int(np.nanargmin(rank))
+        shown = among if among and b in among else [int(i) for i in np.where(np.isfinite(rank))[0]]
         g = next((m for m in a["columns"] if m["name"] == "#goal"), {})
-        out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=_fmt(float(d["#goal"][b])), dir=S_["sv_dir"][g.get("direction", "max")]))
-        margins = ["%s: %s" % (_limit(cd["label"]), _fmt(float(d["#c%d.margin" % k][b]))) for k, cd in enumerate(conds)
+        out.append(S_["sv_best"].format(set=set_text(b), goal=g.get("column", ""), v=cell(a, "#goal", b, shown), dir=S_["sv_dir"][g.get("direction", "max")]))
+        margins = ["%s: %s" % (_limit(cd["label"]), cell(a, "#c%d.margin" % k, b, shown)) for k, cd in enumerate(conds)
                    if np.isfinite(float(d["#c%d.margin" % k][b])) and not cd["label"].count("∈")]
         if margins:
             out.append(S_["sv_margins"].format(list=" · ".join(margins)))
@@ -142,7 +143,7 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
                 worst_k, worst = k, (-m if np.isfinite(m) else np.inf)
         if worst_k is not None:
             lim = _limit(conds[worst_k]["label"])
-            out.append(S_["sv_closest"].format(set=set_text(best), lim=lim, d=_fmt(worst)) if np.isfinite(worst) and "∈" not in lim
+            out.append(S_["sv_closest"].format(set=set_text(best), lim=lim, d=fmt_column([worst])[0]) if np.isfinite(worst) and "∈" not in lim
                        else S_["sv_closest_in"].format(set=set_text(best), lim=lim))
     return out
 
@@ -259,12 +260,14 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
         if L.get("#hl"):
             p.hl("info" if c["feasible"] else "fail", 0.2 if c["feasible"] else 1.0, L["#hl"].replace("{h}", str(c["feasible"])).replace("{n}", str(c["values"])))
         head = ["#", *[str(k) for k in result["shared"]], *[str(t["id"]) for t in result["tables"]]]
-        body = []
-        for r in result["rows"][:top]:
-            cells = [e(r["rank"] or ""), *[e(r["values"].get(k)) for k in result["shared"]]]
-            for x in r["tables"]:
-                cells.append(e(x["score"]) if x["status"] == "pass" else lab("notRun") if x["status"] == "not_run" else lab("fails"))
-            body.append(cells)
+        shown = result["rows"][:top]
+        # R48-C5: a column the same way down (its decimals); a table's score only where it holds
+        cols = [[r["rank"] or "" for r in shown]] + [fmt_column([r["values"].get(k) for r in shown]) for k in result["shared"]]
+        for j in range(len(result["tables"])):
+            sc = fmt_column([r["tables"][j]["score"] if r["tables"][j]["status"] == "pass" else None for r in shown])
+            cols.append([sc[i] if r["tables"][j]["status"] == "pass" else lab("notRun") if r["tables"][j]["status"] == "not_run" else lab("fails")
+                         for i, r in enumerate(shown)])
+        body = [[str(col[i]) for col in cols] for i in range(len(shown))]
         p.say(table(head, body))
         if len(result["rows"]) > top:
             p.say("*%s*" % lab("more", n=len(result["rows"]) - top))

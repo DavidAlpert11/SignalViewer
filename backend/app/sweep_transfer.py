@@ -1233,9 +1233,12 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
     if key == "sets":
         head = [T["anchor"], *([T["place"]] if r["top"] > 1 else []), *r["params"], T["holdsInH"],
                 T["worst"].format(goal=goal), T["maxLoss"]]
+        from app.reportparts_base import fmt_column       # R48-C5: a column the same way down
+        ch = r["chosen"]
+        pc = {p: fmt_column([c["params"].get(p) for c in ch]) for p in r["params"]}
+        wg, ml = fmt_column([c["worstGoal"] for c in ch]), fmt_column([c["maxLoss"] for c in ch])
         body = [[_anchor_name(T, r, c["anchor"]), *([str(c["place"])] if r["top"] > 1 else []),
-                 *[_fmt(c["params"].get(p)) for p in r["params"]], f"{c['holdsIn']} / {len(r['values'])}",
-                 _fmt(c["worstGoal"]), _fmt(c["maxLoss"])] for c in r["chosen"]]
+                 *[pc[p][i] for p in r["params"]], f"{c['holdsIn']} / {len(r['values'])}", wg[i], ml[i]] for i, c in enumerate(ch)]
         return _table(head, body)
     if key == "options":                               # TR21: a parameter's options side by side
         return _options_part(r, T, figures) if r.get("kind") == "options" else ""
@@ -1244,8 +1247,10 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         return sweep_decision.part(r, T.get("@lang", "en"), figures=figures)
     if key == "values":
         head = [T["value"], T["sets_"], T["holding"], T["best"].format(goal=goal), T["bestSet"]]
-        body = [[_fmt(pv["value"]), str(pv["sets"]), str(pv["holding"]), _fmt(pv["best"]),
-                 _params(pv["bestParams"]) if pv["bestParams"] else "–"] for pv in r["perValue"]]
+        from app.reportparts_base import fmt_column
+        vv, bb = fmt_column([pv["value"] for pv in r["perValue"]]), fmt_column([pv["best"] for pv in r["perValue"]])
+        body = [[vv[i], str(pv["sets"]), str(pv["holding"]), bb[i],
+                 _params(pv["bestParams"]) if pv["bestParams"] else "–"] for i, pv in enumerate(r["perValue"])]
         return _table(head, body)
     raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
 

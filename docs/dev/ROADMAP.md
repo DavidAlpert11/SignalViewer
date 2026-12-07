@@ -1648,6 +1648,12 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C5 one number formatter for report tables (`reportparts_base.fmt_column`): a column written one way down -
+  the decimals 4 significant digits of its typical (median) value need, fewer when every value is exact with fewer
+  (0.01 / 0.02), whole numbers whole, very large / small in 4 significant digits; the Sweeps best-sets table, the study
+  file's answer, the Across *sets* and *values* tables; the verdict's numbers are the table's (`sweep_report.cell`).
+  The CSV exports keep every digit. Not done: the full value as a cell's tooltip - a report table is Markdown in the one
+  document (no attribute per cell). Test: test_report_sweep_part test_one_number_format_down_a_column.
 - [x] R48-C1 the Sweeps part opens with the answer in words, computed from the study (`reportparts_sweep.verdict`):
   "12 of 45 parameter sets hold every limit in all 18 combinations. The best, kp_roll 0.2 · ki_roll 0.02 · filter_hz 10,
   gives energy_wh 47.86 in its worst combination - the lowest of the sets that hold. Its margin to each limit: ..."; none

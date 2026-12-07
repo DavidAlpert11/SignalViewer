@@ -63,11 +63,20 @@ def rows_of(a: Dict, req: Dict) -> List[int]:
 
 
 def table(a: Dict, columns: List[str], labels: Dict[str, str], top: Optional[int], order: Optional[List[int]] = None):
+    from app.reportparts_base import fmt_column
     cols = [c for c in columns if c in a["data"]]
-    rows = []
-    for i in (order if order is not None else _order(a))[: top or None]:
-        rows.append([_fmt(_value(a, c, i)) if c != "#holds" else ("✓" if a["data"][c][i] == 1 else "✗") for c in cols])
-    return [labels.get(c, c) for c in cols], rows
+    idx = list((order if order is not None else _order(a))[: top or None])
+    # R48-C5: each column formatted as one (the same decimals down a column); the CSV keeps every digit
+    text = {c: (["✓" if a["data"][c][i] == 1 else "✗" for i in idx] if c == "#holds" else fmt_column([_value(a, c, i) for i in idx]))
+            for c in cols}
+    return [labels.get(c, c) for c in cols], [[text[c][k] for c in cols] for k in range(len(idx))]
+
+
+def cell(a: Dict, name: str, i: int, among: Optional[List[int]] = None) -> str:
+    """One value as the table writes it: formatted with its column (`among`: the rows of that table, else all sets)."""
+    from app.reportparts_base import fmt_column
+    rows = among if among is not None and i in among else list(range(len(a["data"][name])))
+    return fmt_column([_value(a, name, j) for j in rows])[rows.index(i)]
 
 
 # ----------------------------------------------------------------------------- figures
