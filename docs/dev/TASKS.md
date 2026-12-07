@@ -638,6 +638,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-B5: Decide - loosening the limits said once (the decision links to What it would take, one
+  Apply). Checks: e2e test_sweeps_assumptions (4 passed), test_sweep_decision. test_sweeps_decision's
+  example-page test follows when the example reports are made again (last commit of the round).
 - 2026-12-07 · R48-B4: Decide - a missing offer is one line, the real ones take the row. Checks: e2e
   test_sweeps_assumptions (4 passed), test_sweep_decision; screenshots en / he, 420 px.
 - 2026-12-07 · R48-B3: Decide - one colour meaning (green holds, red breaks, amber recommended with a risk; ★ badge).

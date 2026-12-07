@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Decide: the way out said once** (R48-B5): *Decision needed* no longer repeats how far each limit must move; it
+  links to *What it would take*, which keeps the bars and the one *Apply*.
 - **Decide: no empty card** (R48-B4): an offer that does not exist (*Safest: no setting holds in every case*) is one
   line under the offers; the real offers take the room.
 - **Decide: one colour meaning** (R48-B3): green - holds every limit in scope; red - breaks one; amber - the recommended

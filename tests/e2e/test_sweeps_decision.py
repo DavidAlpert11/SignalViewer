@@ -79,14 +79,16 @@ def test_tune_for_apply_and_present(browser):
     assert "Tune for payload_kg = 2: kp = 1.4, kd = 0.12, filter_hz = 60" in rec.locator(".big").inner_text()
     assert "tracking_error_deg limit broken by 6.2%" in page.locator("#mDecide").inner_text()   # TR23: the risk in the decision
     items = page.locator("#mDecide li")
-    assert items.count() == 3 and "4.21 (+5.2%)" in items.nth(1).inner_text() and "12.2 (+1.2%)" in items.nth(1).inner_text()
+    # R48-B5: the loosened limits said once - in What it would take (bars, one Apply); the decision links to it
+    assert items.count() == 3 and "What it would take" in items.nth(1).inner_text() and items.nth(1).locator("button").count() == 0
+    assert "4.21" in page.locator("#trade").inner_text() and "+5.2%" in page.locator("#trade").inner_text()
     # Tune for the least likely case: the chart follows, the cost of being wrong in one click
     page.locator("#tuneBtns button.tb", has_text="Tune for payload_kg = 3").click()
     page.wait_for_function("document.querySelector('#mTitle').textContent.startsWith('Tune for payload_kg = 3')")
     assert "overshoot_pct" in page.locator("#mViolin").inner_text() or page.locator("#mViolin circle.dot").count() > 0
     assert page.locator("#mViolin circle.dot").count() == 3 * 18                      # every run of the set a dot
     # Apply the loosened limits: one setting for 2 and 3
-    page.locator("#mDecide button[data-act=apply]").click()
+    page.locator("#trade button[data-act=apply]").click()
     page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the setting')")
     assert "kp = 1.4, kd = 0.12, filter_hz = 20" in rec.locator(".big").inner_text()
     assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85]

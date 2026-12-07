@@ -386,7 +386,8 @@
         return `<li>${t("dGreedy", { c: esc(caseName(A.plan)), s: `<b>${esc(setShort(d.set))}</b>`, x: esc(x) })} <button data-act="pick" data-i="${d.set}" data-tune="${esc((A.options.find(o => o.set === d.set) || {}).key || "")}">${esc(t("showIt"))}</button></li>`;
       }
       if (d.kind === "safest") return `<li>${t("dSafest", { s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })} <button data-act="pick" data-i="${d.set}" data-tune="safe">${esc(t("showIt"))}</button></li>`;
-      if (d.kind === "loosen") return `<li>${t("dLoosen", { x: esc(needsText(d.needs)), s: `<b>${esc(setShort(d.set))}</b>`, c: esc(casesText(d.cases)) })} <button class="pri" data-act="apply">${esc(t("apply"))}</button></li>`;
+      // R48-B5: said once - the limits' moves, their bars and Apply are in What it would take; here a link to it
+      if (d.kind === "loosen") return `<li>${t("dLoosenLink", { s: `<b>${esc(setShort(d.set))}</b>`, c: esc(casesText(d.cases)), w: `<a href="#trade" data-act="nav" data-to="trade">${esc(t("needsTitle"))}</a>` })}</li>`;
       if (d.kind === "unsolvable") return `<li>${t("dUnsolvable", { c: esc(caseName(d.case)), x: esc(aloneText(d.alone)) })}</li>`;
       return "";
     }).join("");
