@@ -748,7 +748,8 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
 
     def picture(src: Optional[str]) -> bool:
         """RE2: a picture of the user's on its own line, drawn at the page's width (at most a third of a page)."""
-        if not src or not src.startswith("data:image/") or ";base64," not in src or "svg" in src:
+        # R48-C3: "svg" looked for in the type only - a PNG's base64 can hold those three letters (a picture was "[Lines]")
+        if not src or not src.startswith("data:image/") or ";base64," not in src or "svg" in src.split(",", 1)[0]:
             return False
         try:
             arr = R._png_array(src.split(",", 1)[1])
@@ -780,22 +781,35 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         return True
 
     def table_page(head: List[str], rows: List[List[str]], size: float = 8.5):
-        h = (len(rows) + 1) * size * 2.0 * PT
-        need(min(h, TOP - BOTTOM))
+        import textwrap
         rtl = any(rtl_of(c) for c in head)
         ncol = max(len(head), max((len(r) for r in rows), default=0))
         hd = (head + [""] * ncol)[:ncol]
         cells = [(r + [""] * ncol)[:ncol] for r in rows] or [[""] * ncol]
         if rtl:
             hd, cells = hd[::-1], [r[::-1] for r in cells]
+        # R48-C4: each column as wide as its content (a long header wraps, its longest word kept whole); a table
+        # too wide for the page in a smaller type, down to 6 pt - the cells no longer print over each other
+        need_ch = [max([len(str(r[j])) for r in cells] + [max((len(w) for w in str(hd[j]).split()), default=1), 3]) + 1.5 for j in range(ncol)]
+        fs = size
+        while fs > 6 and sum(need_ch) > 0.8 * 8.27 * 72 / (fs * 0.56):
+            fs -= 0.5
+        room = 0.8 * 8.27 * 72 / (fs * 0.56)
+        widths = [w / sum(need_ch) for w in need_ch]
+        hd = ["\n".join(textwrap.wrap(str(c), max(4, int(w * room) - 1))) or "" for c, w in zip(hd, widths)]
+        lines = max([c.count("\n") + 1 for c in hd] + [1])
+        h = (len(cells) + lines) * fs * 2.0 * PT
+        need(min(h, TOP - BOTTOM))
         h = min(h, st.y - BOTTOM)
         tax = st.fig.add_axes((0.1, st.y - h, 0.8, h)); tax.axis("off")
-        tbl = tax.table(cellText=[[R._bidi(c) for c in r] for r in cells], colLabels=[R._bidi(c) for c in hd], loc="upper center", cellLoc="center")
-        tbl.auto_set_font_size(False); tbl.set_fontsize(size); tbl.scale(1, 1.25)
+        tbl = tax.table(cellText=[[R._bidi(c) for c in r] for r in cells], colLabels=["\n".join(R._bidi(x) for x in c.split("\n")) for c in hd],
+                        loc="upper center", cellLoc="center", colWidths=widths)
+        tbl.auto_set_font_size(False); tbl.set_fontsize(fs); tbl.scale(1, 1.25)
         for (r, _c), cl in tbl.get_celld().items():
             cl.set_edgecolor("#d5dce4")
             if r == 0:
                 cl.set_facecolor("#eef2f5"); cl.set_text_props(weight="bold", color=ink)
+                cl.set_height(cl.get_height() * lines)
         st.y -= h + 10 * PT
 
     def plot(p: dict, with_table: str):
@@ -939,7 +953,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                     par.add_run("$%s$" % nd[1])
             elif k == "img":
                 src = _img_src(nd[2], base)
-                if src and src.startswith("data:image/") and ";base64," in src and "svg" not in src:
+                if src and src.startswith("data:image/") and ";base64," in src and "svg" not in src.split(",", 1)[0]:
                     par.add_run().add_picture(io.BytesIO(base64.b64decode(src.split(",", 1)[1])), width=Inches(6.0))
                 else:
                     par.add_run("[%s]" % (nd[1] or nd[2]))

@@ -644,6 +644,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 ## Log
 
 - 2026-12-07 · R48-A closed (handoff, owner's context rule): quick_check - tsc, oxlint (151, none new), Vitest 379, pytest 1730 green; mypy 2 errors in others' files (app/reportparts_sweep.py:106, app/sweep_transfer.py:370). e2e: every test_sweeps_*.py, test_needle, test_settings green except test_sweeps_flow::test_report_of_the_process (no <img in the saved report since 5137823 R48-C3). Not done: the pictures (23 26 30 41, Sweeps welcome cards).
+- 2026-12-07 · R48-C4b: PDF tables sized by content (they overlapped); a picture whose base64 held "svg" was "[alt]" in
+  PDF / Word. Checks: backend -k report; the drone report's PDF looked at.
 - 2026-12-07 · R48-G4: Checks > Limits empty line -> *Set limits in the Inspector* (opens the Inspector on a plotted signal).
   e2e test_checks_view whole file (9 passed, en + he). R48-G (G1-G4) done.
 - 2026-12-07 · R48-F3: not reproduced (scrollWidth == innerWidth at 900 and down to ~845, en + he, all areas). Added the e2e guard

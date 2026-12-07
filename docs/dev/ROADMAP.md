@@ -1674,6 +1674,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C4b (found checking the PDF) the PDF's tables: each column as wide as its content, a long header wrapped, a
+  table too wide in a smaller type (down to 6 pt) - the best-sets cells printed over each other; a picture whose
+  base64 held the letters "svg" was written "[Lines]" in PDF and Word (the type is checked now, not the whole URL).
 - [x] R48-C8 the Report opened from Sweeps with a table / study open, on the untouched default report, offers the
   Sweeps report first (`ReportScreen` `.rd-start`: *Start with the Sweeps report* - `ready()`, one Undo; *Write my
   own* hides it; a written report is never replaced). Where the Recordings rail belongs (CLAUDE.md "where a control
