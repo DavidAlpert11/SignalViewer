@@ -498,6 +498,11 @@
 .sw-menu button { border: 0; background: none; color: var(--ink); text-align: start; padding: 6px 10px; border-radius: 5px; font: inherit; cursor: pointer; }
 .sw-menu button:hover { background: var(--panel-2); }
 .sw-shape-bar { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+/* R48-A1: the Columns step's counts - one compact row (they wrap only when narrow), each number beside its label */
+.sw-shape.sw-shape-bar { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.sw-shape.sw-shape-bar .sw-stat { flex: 1 1 150px; display: flex; align-items: baseline; gap: 6px; padding: 4px 9px; min-width: 0; }
+.sw-shape.sw-shape-bar .sw-stat-value { font-size: 1.05rem; }
+.sw-shape.sw-shape-bar .sw-stat-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-roles tr.sw-unused td { color: var(--muted); opacity: 0.6; }
 .sw-roles tr.sw-to-check td:first-child { box-shadow: inset 3px 0 0 var(--warn), inset -1px 0 0 var(--line); }
 .sw-roles tr.sw-to-check { background: var(--warn-soft); }

@@ -2019,3 +2019,6 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the suggested view (test_template_matching's recorded answers). Strings en + he (names, descriptions, glance: the
   largest cross-track error each side). Test: test_template_matching::test_guidance_loops_plane_and_copter.
 
+### R48-A - the Sweeps screens, a design review (supervisor round R48, 2026-12-07)
+
+- [x] R48-A1 Columns: the five count tiles one compact row (`.sw-shape.sw-shape-bar` a wrapping row, number beside its label; was a column of full-width tiles, ~290 px). e2e test_sweeps_data_columns::test_condition_cards_runs_and_range checks one row, < 60 px.

@@ -50,6 +50,7 @@
   its Confluence copy, PDF and Word; in Hebrew the logo is on the right. Off by default. *Keep mine in this report*
   puts it in the report, so a team's template signs its reports. Settings has a *Reports* group now (with the
   differences' defaults and *How to reproduce names files by*).
+- **Sweeps ▸ Columns: the counts in one row** (R48-A1): Runs, Parameter sets, Combinations, Sets missing a combination and Runs with no result are one compact row above the roles table (they wrap only in a narrow window) - the table starts ~240 px higher.
 
 ## 1.47.0 – 2026-12-07
 

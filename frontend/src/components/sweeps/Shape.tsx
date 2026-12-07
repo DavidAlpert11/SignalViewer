@@ -4,7 +4,7 @@ export function Stat({ label, value, warn }: { label: string; value: number | st
   return (
     <div className={`sw-stat${warn ? " warn" : ""}`}>
       <div className="sw-stat-value">{typeof value === "number" ? value.toLocaleString() : value}</div>
-      <div className="sw-stat-label">{label}</div>
+      <div className="sw-stat-label" title={label}>{label}</div>
     </div>
   );
 }

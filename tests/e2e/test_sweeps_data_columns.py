@@ -81,6 +81,10 @@ def test_condition_cards_runs_and_range(pg):
     _step(pg, "roles")
     card = pg.locator(".sw-cond-card", has_text="scenario_wind_mps")
     card.locator("summary").click()
+    # R48-A1: the five counts are one compact row above the roles table, not five full-width tiles
+    tops = pg.locator(".sw-shape-bar .sw-stat").evaluate_all("es => es.map(e => Math.round(e.getBoundingClientRect().top))")
+    assert len(tops) == 5 and len(set(tops)) == 1, tops
+    assert pg.locator(".sw-shape-bar").evaluate("e => e.getBoundingClientRect().height") < 60
     total = pg.locator(".sw-shape-bar .sw-stat").first.locator(".sw-stat-value").inner_text()
     card.locator(".sw-pill").first.click()                                          # one value out
     pg.wait_for_function("document.querySelector('.sw-shape-bar .sw-stat').innerText.includes(' of ')")
