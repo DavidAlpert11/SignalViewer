@@ -277,7 +277,7 @@ def _page_draws(pg, conf):
     view = pg.context.new_page()
     view.goto(conf.url + "/display/ENG/Bench+run+7")
     view.wait_for_function("""() => { const f = document.querySelector('.sv-clip iframe');
-        return f && f.contentDocument && f.contentDocument.querySelector('canvas, img') && f.getBoundingClientRect().height > 300; }""", timeout=20000)
+        return f && f.contentDocument && f.contentDocument.querySelector('canvas, img, .svl svg') && f.getBoundingClientRect().height > 300; }""", timeout=20000)   # R48-C3: Sweeps' charts live (SVG)
     view.close()
 
 
