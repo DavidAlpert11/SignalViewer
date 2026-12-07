@@ -2,15 +2,24 @@
 
 ## Next – unreleased
 
-- **One Across report, the decision first** (owner: "the Across report and the decision page describe the same
-  problem with two reports"; then "Save the report and Put in the report make two reports"): *Save the report…* as a
-  page and *Put in the report* now make the same report - the page is the one the Report writes for the study's text
-  (which you edit there), and its decision part is live in it: the recommendation, the decision needed and its price,
-  *Tune for…*, all options, the engineers' detail, *Present* (the whole window) - then every chart and table. PDF and
-  Word carry the decision as a picture, words and a table. The separate *Decision page…* button is gone (one way to save); a
-  question the decision cannot answer gets the report alone, saying why. Command line: `--out report.html`
-  (`--format decision` still works). Example: `examples/sweeps/mission_assumptions_report.html`.
+- **Save the report and Put in the report make the same report** (owner: "Save the report makes one report, Put in
+  the report another"): *Save the report…* as a page is now the very page the Report writes for the study's text
+  (which *Put in the report* brings there to edit); its decision part is live in it - the recommendation, the decision
+  needed, *Tune for…*, all options, *Present* over the whole window - in the report's own theme. PDF and Word carry the
+  decision as a picture, words and a table.
 
+## 1.47.0 – 2026-12-07
+
+**Highlights:** a **decision page** for working assumptions - one page from the question to a choice a manager can
+make (the recommendation, the decision needed and its price, each case one click away, *Present* as slides), with
+the engineers' detail folded under it; working assumptions ordered from the most likely; the Across report's charts
+interactive; the Sweeps charts easier to read.
+
+- **One Across report, the decision first** (owner: "the Across report and the decision page describe the same
+  problem with two reports"): the decision part first in every Across report (the page, PDF, Word, *Put in the
+  report*), one *Save the report…* button (the separate *Decision page…* is gone); a question the decision cannot
+  answer gets the report alone, saying why. Command line: `--out report.html` (`--format decision` still works).
+  Example: `examples/sweeps/mission_assumptions_report.html`.
 - **Sweeps charts readable with many values** (owner: "the legend has more than two entries, the chart only red and
   blue; nothing may overlap"): in *Across* and its report each chosen set has its own colour (blue, orange, green…,
   never the red that means "fails"), and the conditions have colours of their own; with many values or combinations
@@ -20,14 +29,6 @@
   bubbles are see-through with the small ones on top, and the map's numbers are dark on light cells and white on dark.
   The Sweeps report (`[[sweep]]`) the same: its *Lines* figure with names and values large enough to read, its map's
   numbers by the cell's shade, its points ringed.
-
-## 1.47.0 – 2026-12-07
-
-**Highlights:** a **decision page** for working assumptions - one page from the question to a choice a manager can
-make (the recommendation, the decision needed and its price, each case one click away, *Present* as slides), with
-the engineers' detail folded under it; working assumptions ordered from the most likely; the Across report's charts
-interactive; the Sweeps charts easier to read.
-
 - **A decision page for working assumptions** (Sweeps ▸ Across ▸ *Decision page…*; owner: "help a manager decide"):
   one HTML file that goes from the question to a choice - the question in one sentence, the **recommendation** in plain
   words (one line per case: limits met, which limit breaks and by how much, or no setting works there and what it
