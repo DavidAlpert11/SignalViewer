@@ -351,6 +351,20 @@ def fmt_column(values: Sequence[Any], sig: int = 4) -> List[str]:
     return out
 
 
+def nice_ticks(lo: float, hi: float, n: int = 4) -> List[float]:
+    """R48-C6: round numbers inside [lo, hi] for an axis's labels (steps of 1, 2, 2.5 or 5 times a power of ten)."""
+    if not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+        return [lo] if math.isfinite(lo) else []
+    raw = (hi - lo) / max(n, 1)
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    out, t = [], math.ceil(lo / step - 1e-9) * step
+    while t <= hi + 1e-9 * step:
+        out.append(round(t, 12) + 0.0)
+        t += step
+    return out
+
+
 def table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     def cell(x) -> str:
         return str(x).replace("|", "\\|").replace("\n", " ")

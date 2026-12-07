@@ -8,6 +8,10 @@
   links to *What it would take*, which keeps the bars and the one *Apply*.
 - **Decide: no empty card** (R48-B4): an offer that does not exist (*Safest: no setting holds in every case*) is one
   line under the offers; the real offers take the room.
+- **The Across report in plain words** - its title asks the question (*Which setting to choose when payload_kg is not
+  known for sure*); *energy_wh at every value* no longer joins values in likelihood order with a line that looks like a
+  trend, and two sets with the same result both show; the Summary is one readable line per set; the parallel plots'
+  axes carry round numbers.
 - **Decide: one colour meaning** (R48-B3): green - holds every limit in scope; red - breaks one; amber - the recommended
   offer that breaks one (a risk taken knowingly). The recommended offer carries a *★ recommended* badge instead of
   being told by green.

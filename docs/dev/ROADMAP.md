@@ -1648,6 +1648,15 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C6 the Across report reads plainly (`sweep_transfer`): (a) the title states the question - "Which setting to
+  choose when payload_kg is not known for sure" / "Which filter_hz to choose, and the best of the other parameters for
+  each" (en + he; still the study's own words when edited); (b) *{goal} at every value* joins the values only when
+  they are in the numbers' order - in the likelihood order (2, 1, 3) points and each value's best as a dash, no line -
+  and the chosen sets sit a little apart so two with one goal both show; (c) the Summary is one line per set without
+  code marks, a condition's values together ("fails at payload_kg = 2, 3 (limited by tracking_error_deg ≤ 4)"),
+  nothing left out; (d) the parallel plots' axes show round numbers (`reportparts_base.nice_ticks`), not the raw
+  ends. Tests: test_sweep_transfer test_the_across_report_reads_plainly (+ titles in test_sweep_decision, e2e
+  test_sweeps_decision).
 - [x] R48-C4 one content width on every report page: text 75ch (~630 px: paragraphs, lists, quotes, callouts),
   figures and tables the column (960 px: `main` 1008 px with its gutters; the live charts, pictures and the decision
   block's frame - it was min(1100 px, the window) - fill it, a picture never past its own size); a wider table scrolls

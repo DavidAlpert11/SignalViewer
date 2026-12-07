@@ -58,7 +58,7 @@ INK, INK2, GRID, FAILC, ROBUSTC = "#191919", "#666666", "#e3e6ea", "#c62828", "#
 
 S: Dict[str, Dict[str, str]] = {
     "en": {
-        "title": "Across {c}: the set chosen for one value, on the others",
+        "title": "Which setting to choose when {c} is not known for sure",
         "intro": "Each value of **{c}** was studied on its own runs ({vals}). For each value the best parameter set that "
                  "holds was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that set was looked "
                  "up in every other value's answer. *Robust* is the set that holds in every value with the best worst case.",
@@ -104,7 +104,7 @@ S: Dict[str, Dict[str, str]] = {
         "notRun": "not run at {c} = {v}",
         "lossLine": "the largest loss of {goal}: {loss} ({pct})",
         "noLoss": "the best at every value it holds in",
-        "limits": "limiting: {list}",
+        "limits": "closest to its limit: {list}",
         "noneHold": "{c} = {v}: no set holds - nothing to choose for this value.",
         "value": "Value", "sets_": "Sets", "holding": "Hold every condition", "best": "Best {goal}", "bestSet": "The best set",
         "anchor": "Chosen for", "place": "#", "holdsInH": "Holds in", "worst": "Worst {goal}", "maxLoss": "Largest loss",
@@ -132,7 +132,7 @@ S: Dict[str, Dict[str, str]] = {
         "filterHint": "Drag along an axis to keep only the runs in that range (on every plot at once); a click on the "
                       "axis clears it. Hover a line for its run.",
         # TR21: a parameter's options (a choice, not an assumption)
-        "optTitle": "The options of {c}: the best of the other parameters for each",
+        "optTitle": "Which {c} to choose, and the best of the other parameters for each",
         "optIntro": "**{c}** is a choice: each option ({vals}) was studied on its own runs, and the best set of the "
                     "other parameters ({others}) chosen for it by its goal (**{dir} {goal}**, worst case over the "
                     "scenarios). An option's price is how much worse its best is than the best option's.",
@@ -149,7 +149,7 @@ S: Dict[str, Dict[str, str]] = {
         "optNone": "none holds", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best set)",
     },
     "he": {
-        "title": "לאורך {c}: הסט שנבחר לערך אחד, בערכים האחרים",
+        "title": "איזה כיוונון לבחור כש-{c} לא ידוע בוודאות",
         "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר סט הפרמטרים הטוב ביותר שעומד בתנאים, לפי "
                  "המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים); ואז אותו סט נבדק בתשובה של כל ערך אחר. "
                  "*רובסטי* הוא הסט שעומד בכל הערכים עם המקרה הגרוע הטוב ביותר.",
@@ -191,7 +191,7 @@ S: Dict[str, Dict[str, str]] = {
         "notRun": "לא רץ ב-{c} = {v}",
         "lossLine": "ההפסד הגדול ביותר ב-{goal}: {loss} ({pct})",
         "noLoss": "הטוב ביותר בכל ערך שהוא עומד בו",
-        "limits": "מגביל: {list}",
+        "limits": "הכי קרוב לגבול: {list}",
         "noneHold": "{c} = {v}: אף סט לא עומד - אין מה לבחור לערך הזה.",
         "value": "ערך", "sets_": "סטים", "holding": "עומדים בכל התנאים", "best": "{goal} הטוב ביותר", "bestSet": "הסט הטוב ביותר",
         "anchor": "נבחר עבור", "place": "#", "holdsInH": "עומד ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
@@ -217,7 +217,7 @@ S: Dict[str, Dict[str, str]] = {
         "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "סטים",
         "filterHint": "גוררים לאורך ציר כדי להשאיר רק את הריצות בטווח הזה (בכל הגרפים יחד); לחיצה על הציר מבטלת. "
                       "מעבר עם העכבר על קו מראה את הריצה.",
-        "optTitle": "האפשרויות של {c}: הטוב ביותר של שאר הפרמטרים לכל אחת",
+        "optTitle": "איזה {c} לבחור, והטוב ביותר של שאר הפרמטרים לכל אחת",
         "optIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, ולכל אחת נבחר הסט הטוב ביותר של שאר "
                     "הפרמטרים ({others}) לפי המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים). המחיר של אפשרות "
                     "הוא בכמה הטוב ביותר שלה גרוע מזה של האפשרות הטובה ביותר.",
@@ -340,24 +340,33 @@ def fig_level(r: Dict, T: Dict[str, str]) -> bytes:
         ax.add_patch(_patch(x - 0.32, lo, 0.64, hi - lo))
     if band:
         ax.plot([], [], "s", ms=9, color=GRID, label=_bidi(T["levelBand"]))
+    # R48-C6: values in the likelihood order, not the numbers' own (2, 1, 3), are not joined - a line would read as a
+    # trend that is not there; and the sets are set a little apart, so two with the same goal both show
+    try:
+        nums = [float(v) for v in vals]
+        trend = nums == sorted(nums) or nums == sorted(nums, reverse=True)
+    except (TypeError, ValueError):
+        trend = False
     best = [(x, pv["best"]) for x, pv in zip(xs, r["perValue"]) if pv.get("best") is not None]
     if best:
-        ax.plot([x for x, _ in best], [b for _, b in best], ls="--", color=INK2, lw=1.2, marker="_", ms=14,
-                label=_bidi(T["bestEach"]), zorder=2)
+        ax.plot([x for x, _ in best], [b for _, b in best], ls="--" if trend else "none", color=INK2, lw=1.2, marker="_",
+                ms=14 if trend else 30, mew=1.5, label=_bidi(T["bestEach"]), zorder=2)
     # one line per set: the values that chose the same set share it (else they hide each other)
     groups: Dict[str, List[Tuple[Dict, str]]] = {}
     for c, name in _drawn(r, T):
         groups.setdefault(repr(sorted(c["params"].items(), key=lambda kv: kv[0])), []).append((c, name))
-    for same in groups.values():
+    k_sets = len(groups)
+    for g_i, same in enumerate(groups.values()):
         c, name = same[0]
         if len(same) > 1:
             name = T["levelSame"].format(name=name, n=len(same) - 1)
         col = _colour(r, c["anchor"])
-        pts = [(x, a) for x, a in zip(xs, c["at"]) if a.get("ran") and a.get("goal") is not None]
+        dx = (g_i - (k_sets - 1) / 2) * min(0.08, 0.5 / max(k_sets, 1)) if k_sets > 1 else 0.0
+        pts = [(x + dx, a) for x, a in zip(xs, c["at"]) if a.get("ran") and a.get("goal") is not None]
         if not pts:
             continue
-        ax.plot([x for x, _ in pts], [a["goal"] for _, a in pts], color=col, lw=2.4 if c["anchor"] == "*" else 1.8,
-                label=_bidi(name), zorder=3)
+        ax.plot([x for x, _ in pts], [a["goal"] for _, a in pts], color=col, lw=(2.4 if c["anchor"] == "*" else 1.8) if trend else 0,
+                marker=None if trend else "o", ms=0 if trend else 7, label=_bidi(name), zorder=3)
         for x, a in pts:
             if a["holds"]:
                 mk, = ax.plot(x, a["goal"], "o", ms=7, color=col, mec="white", mew=1.6, zorder=4)
@@ -959,9 +968,11 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
         axp.tick_params(length=0)
         for x, ax in zip(xs, axes):       # each axis's ends (the same on every plot)
             sc = scale[ax]
-            if sc[0] == "num":
-                axp.text(x + 0.04, 0, _fmt(sc[1]), fontsize=6.5, color=INK2, va="center", bbox=LABEL_BOX, zorder=6)
-                axp.text(x + 0.04, 1, _fmt(sc[2]), fontsize=6.5, color=INK2, va="center", bbox=LABEL_BOX, zorder=6)
+            if sc[0] == "num":            # R48-C6: round numbers along the axis, not its raw ends
+                from app.reportparts_base import fmt_column, nice_ticks
+                tk = nice_ticks(float(sc[1]), float(sc[2])) if sc[2] > sc[1] else [float(sc[1])]
+                for t_, txt in zip(tk, fmt_column(tk)):
+                    axp.text(x + 0.04, (t_ - sc[1]) / ((sc[2] - sc[1]) or 1.0), txt, fontsize=6.5, color=INK2, va="center", bbox=LABEL_BOX, zorder=6)
             else:                         # at most ~8 names on an axis, evenly (the first and the last always)
                 cats = sc[1]
                 step = max(1, int(np.ceil(len(cats) / 8)))
@@ -1134,14 +1145,20 @@ def _pic(alt: str, png: bytes, make=None) -> str:
 
 
 def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
+    """One chosen set in a line: where it holds, where it fails and by which condition (the values of one condition
+    together), its largest loss, the condition that limits it - no code marks (R48-C6: readable)."""
     col, n = r["column"], len(r["values"])
+    lab = lambda k: r["conditions"][k]["label"].replace("<=", "≤").replace(">=", "≥")       # noqa: E731
     bits = [T["holdsIn"].format(h=c["holdsIn"], n=n)]
+    not_run = [_fmt(a["value"]) for a in c["at"] if not a.get("ran")]
+    if not_run:
+        bits.append(T["notRun"].format(c=col, v=", ".join(not_run)))
+    fails: Dict[str, List[str]] = {}
     for a in c["at"]:
-        if not a.get("ran"):
-            bits.append(T["notRun"].format(c=col, v=_fmt(a["value"])))
-        elif not a["holds"]:
-            cond = r["conditions"][a["binding"]]["label"] if a.get("binding") is not None and r["conditions"] else "–"
-            bits.append(T["failsAt"].format(c=col, v=_fmt(a["value"]), cond=f"`{cond}`"))
+        if a.get("ran") and not a["holds"]:
+            fails.setdefault(lab(a["binding"]) if a.get("binding") is not None and r["conditions"] else "–", []).append(_fmt(a["value"]))
+    for cond, vs in fails.items():
+        bits.append(T["failsAt"].format(c=col, v=", ".join(vs), cond=cond))
     held = [a for a in c["at"] if a.get("ran") and a["holds"] and a.get("loss") is not None]
     worst = max(held, key=lambda a: a["loss"], default=None)
     if worst is not None and worst["loss"] > 0:
@@ -1149,12 +1166,12 @@ def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
                     " " + T["at"].format(c=col, v=_fmt(worst["value"])))
     else:
         bits.append(T["noLoss"])
-    lim = []
+    lim: Dict[str, List[str]] = {}
     for a in c["at"]:
         if a.get("ran") and a["holds"] and a.get("binding") is not None and r["conditions"]:
-            lim.append(f"{_fmt(a['value'])}: `{r['conditions'][a['binding']]['label']}`")
+            lim.setdefault(lab(a["binding"]), []).append(_fmt(a["value"]))
     if lim:
-        bits.append(T["limits"].format(list=", ".join(lim)))
+        bits.append(T["limits"].format(list=", ".join(f"{k} ({', '.join(v)})" for k, v in lim.items())))
     return "; ".join(bits)
 
 
@@ -1194,7 +1211,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
             if same is not None:                       # the robust set is one already chosen: said, not repeated
                 lines.append(f"- **{who}**: {T['sameAs'].format(c=col, v=_fmt(same['anchor']))}")
                 continue
-            lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}")
+            lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}.")
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
             lines.append("- " + T["noRobust"].format(c=col))
         return "\n".join(lines)

@@ -265,7 +265,7 @@ def test_the_page_is_one_offline_file(payload, tmp_path):
     doc = open(p, encoding="utf-8").read()
     # TR16: one report - the report document's page (the same writer as Put in the report), the decision page live in
     # its decision part, the part's printed words hidden by the block's script
-    assert p.endswith(".html") and "Across payload_kg: the set chosen" in doc and 'class="sv-dec"' in doc
+    assert p.endswith(".html") and "Which setting to choose when payload_kg is not known for sure" in doc and 'class="sv-dec"' in doc
     assert doc.index('class="sv-dec"') < doc.index("Summary") and "sv-dec-static" in doc
     assert not re.search(r'(src|href)="https?:', doc)                        # nothing loaded from anywhere
     html = sweep_decision.page(payload, "en", source="mission_assumptions.csv")

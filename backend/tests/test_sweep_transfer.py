@@ -129,7 +129,7 @@ def test_the_report_in_every_format(r, tmp_path):
     assert "| payload_kg = 1 | 54.74 (+0.0 %) | ✗ 65.65 (tracking_error_deg <= 4) |" in md
     only = sweep_transfer.markdown(r, "en", {"goal": False, "matrix": False, "margins": False, "sets": False, "values": False}, figures=False)
     assert "## Summary" in only and "## The sets chosen" not in only
-    assert "לאורך payload_kg" in sweep_transfer.markdown(r, "he", figures=False)
+    assert "איזה כיוונון לבחור כש-payload_kg לא ידוע בוודאות" in sweep_transfer.markdown(r, "he", figures=False)   # R48-C6: the question, plainly
     p = sweep_transfer.write(r, "csv", str(tmp_path / "a"))
     head = open(p, encoding="utf-8").readline()
     assert p.endswith(".csv") and head.startswith("anchor,place,kp,kd,filter_hz,value,")
@@ -182,7 +182,7 @@ def test_in_the_sweep_part_of_the_report():
     items = [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "runs": [],
               "sweep": {"table": {"id": tid, "question": q, "labels": {}, "across": {"column": "payload_kg"}}}}]
     out, _ = expand_all(Store(), "⟦0⟧", items, "en")
-    assert "### Across payload_kg" in out and "#### Summary" in out
+    assert "### Which setting to choose when payload_kg is not known for sure" in out and "#### Summary" in out
 
 
 def test_the_report_as_the_writer_s_own_text():
@@ -427,7 +427,7 @@ def test_a_parameter_is_compared_as_options():
         alone = transfer(df, q, "filter_hz")["perValue"]
         assert o["best"] == next(pv["best"] for pv in alone if pv["value"] == o["value"])
     md = sweep_transfer.markdown(r, "en", figures=False)
-    assert md.startswith("# The options of filter_hz") and "## The options side by side" in md
+    assert md.startswith("# Which filter_hz to choose") and "## The options side by side" in md
     assert "The best option: **filter_hz = 10**" in md and "**ki_roll** (10: 0.02, 20: 0.02, 40: 0.04)" in md
     for gone in ("The decision", "Summary", "The loss against", "Robust"):
         assert gone not in md
@@ -447,3 +447,16 @@ def test_an_option_where_nothing_holds_names_the_closest_set():
     assert o["top"] == [] and o["closest"]["params"] == {"kp": 1.2, "kd": 0.15} and not o["closest"]["holds"]
     md = sweep_transfer.markdown(r, "en", figures=False)
     assert "✗ none holds" in md and "closest: kp = 1.2, kd = 0.15 - overshoot_pct <= 12 (-6.8 %)" in md
+
+
+def test_the_across_report_reads_plainly(r):
+    """R48-C6: the title states the question; the summary is one readable line per set - no code marks, a
+    condition's values together; an axis's labels are round numbers."""
+    md = sweep_transfer.markdown(r, "en", figures=False)
+    assert md.startswith("# Which setting to choose when payload_kg is not known for sure")
+    summary = md.split("## Summary")[1].split("\n## ")[0]
+    assert "`" not in summary and "tracking_error_deg ≤ 4" in summary
+    assert "fails at payload_kg = 2, 3 (limited by tracking_error_deg ≤ 4)" in summary
+    from app.reportparts_base import nice_ticks
+    assert nice_ticks(45.52, 80.91) == [50.0, 60.0, 70.0, 80.0]
+    assert nice_ticks(0.0523, 0.311) == [0.1, 0.2, 0.3]

@@ -62,7 +62,7 @@ def test_saved_from_sweeps(pg, browser):
     # the report's own page around it: the block as tall as its content, the part's printed words hidden, every part after
     page.page.wait_for_function("parseInt(document.querySelector('iframe.sv-dec').style.height) > 1500")
     assert page.page.locator(".sv-dec-static").count() >= 3 and page.page.locator(".sv-dec-static:visible").count() == 0
-    assert "Across payload_kg / wind_mps / air_temp_c" in page.page.locator("h1").first.inner_text()
+    assert "payload_kg / wind_mps / air_temp_c is not known" in page.page.locator("h1").first.inner_text()
     assert page.page.locator("h2", has_text="Summary").count() == 1
     assert not page.errors
     # Put in the report: the same report as the writer's own text in the Report, the decision first
