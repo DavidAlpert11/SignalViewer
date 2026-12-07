@@ -638,6 +638,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-G1: the health route answers an empty report (was 404 "Nothing to check" = a console error on the
+  Checks examples); api.runHealth null when empty. Tests: test_flightlogs_sync, e2e test_checks_view (5 + 2 passed).
+  quick_check: all green up to mypy, which fails in another session's `reportparts_sweep.py:106` (not mine).
 - 2026-12-07 · R48-B7: Decide - the self-check under For engineers, the app's frame without its header, round
   ticks, one text size. Checks: e2e test_sweeps_across + _assumptions + _flow (48 passed), test_sweep_decision.
 - 2026-12-07 · R48-B6: Decide - sets always with their parameters' names. Checks: test_sweep_decision +

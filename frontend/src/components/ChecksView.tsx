@@ -77,7 +77,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   }, [items, runKey]);
   useEffect(() => {
     let gone = false;
-    api.runHealth(runId).then((r) => { if (!gone) setHealth(r); }).catch(() => { if (!gone) setHealth("none"); });
+    api.runHealth(runId).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
     return () => { gone = true; };
   }, [runId, runKey]);
 

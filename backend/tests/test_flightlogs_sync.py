@@ -133,7 +133,9 @@ def test_health_finds_the_planted_faults(flight):
     csv = flight / "plain.csv"
     csv.write_text("Time,A\n0,1\n1,2\n", encoding="utf-8")
     c = open_(csv)
-    assert client.get(f"/api/runs/{c['id']}/health").status_code == 404
+    r = client.get(f"/api/runs/{c['id']}/health")
+    assert r.status_code == 200 and r.json()["findings"] == []       # nothing to judge: an empty report, not a 404
+    assert client.get("/api/runs/nope/health").status_code == 404    # a run that is not open is still an error
 
 
 def test_health_on_tlog(flight):

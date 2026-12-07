@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Checks: no console error on a file with nothing to judge** (R48-G1): opening a simulation / HDF5 example no longer
+  logs a failed request; the health check answers an empty result for such a file (a file that is no longer open is
+  still an error).
 - **Decide: tighter, calmer charts** (R48-B7): *Same answer as Signal Viewer* (an internal check) moves under *For
   engineers*; in the app the decision view drops its own header (the side panel says the goal) and its wide margins -
   the saved page keeps them; the charts' axes have round ticks, and the critical limit's chart is drawn at the goal

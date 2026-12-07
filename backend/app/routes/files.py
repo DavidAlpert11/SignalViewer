@@ -342,7 +342,8 @@ def run_health(run_id: str):
     """The automatic research of a file, by profile (CC12): the flight-log profile for ArduPilot / MAVLink / PX4 logs
     (vibration, GPS, battery, EKF, motors, board power, errors), the "Any data" profile for every file (holes in the
     numbers, oscillation, commanded / measured pairs and their steps - svcore/autocheck.py), and the user's own
-    profiles (JSON files in the profiles folder whose signals match). {findings, errors, warnings, profiles}."""
+    profiles (JSON files in the profiles folder whose signals match). {findings, errors, warnings, profiles}; a file with nothing to judge answers
+    an empty `findings` (not an error: only a run that is not open is a 404)."""
     from app.checks import run_checks
     from svcore import autocheck
     lr = store.runs.get(run_id)
@@ -370,8 +371,6 @@ def run_health(run_id: str):
             found.append({"code": "rule", "level": lvl, "vals": {"profile": p["name"], "name": r["name"],
                           "msg": r.get("message") or ""}, "t": r.get("first"), "spans": [],
                           "signals": [r["signal"]] if r.get("signal") else []})
-    if not found:
-        fail(404, "Nothing to check in this file.")
     rank = {"error": 0, "warning": 1, "ok": 2}
     found.sort(key=lambda r: rank[r["level"]])
     return {"findings": found, "errors": sum(r["level"] == "error" for r in found),

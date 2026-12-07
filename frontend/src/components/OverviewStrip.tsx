@@ -46,7 +46,7 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
     let gone = false;
     if (!runId || off || !isLog) { setHealth("none"); return; }
     setHealth(null);
-    api.runHealth(runId).then((r) => { if (!gone) setHealth(r); }).catch(() => { if (!gone) setHealth("none"); });
+    api.runHealth(runId).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
     return () => { gone = true; };
   }, [runId, off, isLog, dataVersion]);
   if (!runId || off || lim === null || !q || health === null || cfile === null) return null;

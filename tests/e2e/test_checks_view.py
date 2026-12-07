@@ -156,3 +156,18 @@ def test_a_logs_own_findings_come_before_the_automatic_flags(pg):
     chip = pg.locator(".ov-head .ov-checks")
     chip.wait_for()
     assert f"{n} automatic flags" in chip.inner_text() and f"{n} automatic flags" in verdict
+
+
+@pytest.mark.parametrize("text", ["a simulation and its requirements", "a process simulation (HDF5)"])
+def test_opening_a_checks_example_logs_no_console_error(pg, text):
+    """R48-G1: Checks asks the health route for a file that has nothing to judge - it answers an empty report, so the
+    browser's console stays clean (it was a 404 "Failed to load resource")."""
+    errors = []
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button", has_text="Examples").click()
+    pg.locator(".menu.ctx.sub button", has_text=text).click()
+    pg.wait_for_function("window.__sv.state().runs.length > 0", timeout=20000)
+    # the example opens Checks by itself (its verdict is the point of it)
+    pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
+    assert errors == [], errors

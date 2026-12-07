@@ -431,7 +431,8 @@ export const api = {
     opts: { feature?: { kind: string; levelPct?: number; occurrence?: number }; maxLag?: number | null } = {}) =>
     call<{ candidates: SyncCandidate[] }>("/api/sync/suggest", { ref, other, refSignal: refSignal ?? null, otherSignal: otherSignal ?? null,
       feature: opts.feature ?? null, maxLag: opts.maxLag ?? null }),
-  runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`),
+  /** null = nothing to judge in this file (the route answers an empty report, not an error) */
+  runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length ? r : null)),
   runChecksFile: (id: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file`),
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
