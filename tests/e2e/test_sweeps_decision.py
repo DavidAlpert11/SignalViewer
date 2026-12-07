@@ -56,7 +56,7 @@ def test_saved_from_sweeps(pg, browser):
             break
         pg.wait_for_timeout(100)
     page = _page(browser, path)
-    assert "Same answer as Signal Viewer for every case" in page.locator("#check").inner_text()
+    assert "Same answer as Signal Viewer for every case" in page.locator("#check").text_content()
     assert page.locator("#mVerdict .big").inner_text().startswith("Tune for 2 / 6 / 20")   # the study's 3 assumptions
     assert page.locator("#tuneBtns button.tb").count() == 26
     # the report's own page around it: the block as tall as its content, the part's printed words hidden, every part after
@@ -92,7 +92,7 @@ def test_tune_for_apply_and_present(browser):
     page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the setting')")
     assert "kp = 1.4, kd = 0.12, filter_hz = 20" in rec.locator(".big").inner_text()
     assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85]
-    assert "what-if" in page.locator("#check").inner_text()
+    assert "what-if" in page.locator("#check").text_content()
     # Present: 9 slides with the keys - the question, the three offers, the main picture (here: what it would take),
     # the recommended setting...; slide 8 applies the limits and asks for the decision; Esc gives the page back
     page.locator("#resetAll").click()
@@ -101,7 +101,8 @@ def test_tune_for_apply_and_present(browser):
     page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position === 'fixed'")   # the whole window
     assert page.locator("#pNum").inner_text() == "1 / 9" and page.locator("#pTitle").inner_text() == "The question"
     page.keyboard.press("ArrowRight")
-    assert page.locator("#pTitle").inner_text() == "Three offers" and page.locator("#pBody .prop").count() == 2   # best = compromise, no safe one
+    assert page.locator("#pTitle").inner_text() == "Three offers" and page.locator("#pBody .prop").count() == 1 \
+        and page.locator("#pBody .pnone").count() == 1        # best = compromise; no safe one - one line (R48-B4)
     page.keyboard.press("ArrowRight")
     assert page.locator("#pTitle").inner_text() == "What it would take"
     page.keyboard.press("ArrowRight")

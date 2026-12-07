@@ -24,6 +24,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
 | R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-F lines) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
+| R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
 | R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 (Log: R48-C lines) | - |
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
@@ -645,6 +646,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-G1: the health route answers an empty report (was 404 "Nothing to check" = a console error on the
   Checks examples); api.runHealth null when empty. Tests: test_flightlogs_sync, e2e test_checks_view (5 + 2 passed).
   quick_check: all green up to mypy, which fails in another session's `reportparts_sweep.py:106` (not mine).
+- 2026-12-07 · R48-B closed: the example reports and picture 60 made again; fixed forward - the Hebrew page's *Edit
+  the question* wrapped under the question (`#qSum` shrinks now), test_sweeps_decision reads the self-check under For
+  engineers and expects the missing Safest as one line (B4/B7). e2e: test_sweeps_decision 4, test_report_parts 4,
+  test_sweeps_across 7, test_sweeps_assumptions 4, test_sweeps_flow 38 - all passed; Vitest 369 passed. quick_check
+  stops at lint on a new warning in GoalsStep.tsx (R48-A3, session A's file).
 - 2026-12-07 · R48-B7: Decide - the self-check under For engineers, the app's frame without its header, round
   ticks, one text size. Checks: e2e test_sweeps_across + _assumptions + _flow (48 passed), test_sweep_decision.
 - 2026-12-07 · R48-C3: the Sweeps part's colours = the app's, its figures in the Across style and live, axis names whole
