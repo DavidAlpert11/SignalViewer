@@ -691,7 +691,7 @@ on it is answered there, and the first answer is checked against the app's. *Put
 into the Report (the one at the top) as your own text to edit - the decision first (`[[sweep across decision]]`), then
 each part; PDF and Word carry it as words and tables. Example: `examples/sweeps/mission_assumptions_report.html`.
 
-![The decision page: the recommendation, the decision needed and Tune for…](images/60_decision_page.png)
+![The decision page: the offers (best result, compromise ★, safest), the decision needed and what it would take](images/60_decision_page.png)
 
 Ctrl+Z undoes any step, the study is kept when the app closes, and *File ▾* saves it or makes a
 template for the next table. In CI: `signalviewer-cli sweep results.csv --question study.svsweep`.

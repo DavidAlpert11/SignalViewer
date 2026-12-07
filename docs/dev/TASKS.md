@@ -81,7 +81,7 @@ The previous session ran out of context after TR17 - TR23 (all DONE and pushed, 
 1. **The whole e2e suite once** (one file per process, CLAUDE.md) - TR23 changed the Sweeps tab (*Decide*) and the
    decision page; only the Sweeps / report files ran after it (test_sweeps_across, _assumptions, _decision, _flow,
    test_report_parts - green). Expect the LaTeX test of test_report_doc to fail where no TeX is installed.
-2. **Pictures**: scene 60 (the decision page) and any scene that shows Sweeps ▸ Across a column (now *Decide*, the
+2. **Pictures** (DONE 2026-12-07, only scene 60 shows it): scene 60 (the decision page) and any scene that shows Sweeps ▸ Across a column (now *Decide*, the
    decision view) - `tools/make_readme_media.py --only 60 ...` (skill sv-media); check which scenes open the tab.
 3. **README** (en + he) still says *Across a column* (line ~56 and the Hebrew section) - rename to *Decide* with the
    three offers, at the next release's README review (CLAUDE.md "Releasing").
@@ -635,6 +635,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · Handoff step 2: picture 60 (the decision page) remade - the offers, the decision needed, what it would
+  take; its captions in GUIDE en + he. No other scene opens the Decide tab (its two examples are in Help -> Examples,
+  no card picture).
 - 2026-12-07 · TR23: Decide - three offers (best result / compromise ★ recommended / safest, merged when one setting),
   the decision needed, one main picture (trade-off or what it would take), Tune for…, all options, the engineers'
   detail folded; the app's tab shows the page's own view (one implementation); the report short / with the appendix;

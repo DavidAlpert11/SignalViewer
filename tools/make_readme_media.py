@@ -1270,8 +1270,8 @@ def img_59_engine_map(b, app):
 
 
 def img_60_decision_page(b, app):
-    """TR14 (1.47): the decision page of the example study (examples/sweeps/mission_assumptions_report.html) - the
-    recommendation, the decision needed and *Tune for…* - as a manager opens it (a file by itself, dark theme)."""
+    """TR14 (1.47), TR23: the decision page of the example study (examples/sweeps/mission_assumptions_report.html) - the
+    offers (best result, compromise, safest), the decision needed and *What it would take* - as a manager opens it."""
     ctx = b.new_context(viewport={"width": W, "height": H}, color_scheme="dark")
     pg = ctx.new_page()
     pg.goto("file://" + os.path.join(ROOT, "examples", "sweeps", "mission_assumptions_report.html"))
