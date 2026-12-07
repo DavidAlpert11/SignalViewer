@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **Sweeps charts readable with many values** (owner: "the legend has more than two entries, the chart only red and
+  blue; nothing may overlap"): in *Across* and its report each chosen set has its own colour (blue, orange, green…,
+  never the red that means "fails"), and the conditions have colours of their own; with many values or combinations
+  the values under the x axis are slanted, the words over crowded violins give way to their marks, the loss table
+  becomes a row per combination, and a parallel plot shows a few of an axis's names, evenly, its values over the
+  lines. In the charts desk the *Lines* chart gives each axis room (a slider for the rest) and its values a halo,
+  bubbles are see-through with the small ones on top, and the map's numbers are dark on light cells and white on dark.
+
 ## 1.47.0 – 2026-12-07
 
 **Highlights:** a **decision page** for working assumptions - one page from the question to a choice a manager can

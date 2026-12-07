@@ -40,8 +40,13 @@ PARTS = ("summary", "decision", "level", "sensitivity", "violins", "constraints"
 # they were; the decision page itself is Sweeps' *Decision page…* (app/sweep_decision.py)
 OFF_BY_DEFAULT = ("decision",)
 
-# fixed order (the data-viz palette, categorical): a value's colour follows the value, never its place
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+# the sets drawn, in the order the answer chose them (owner, 2026-12-07: "the legend has more than two entries, the
+# chart only red and blue"): the colour follows the set's place among those drawn, so two sets never share a hue, and
+# no set is red - red is "fails / past the limit" in every chart
+SERIES = ["#257de0", "#f47230", "#00b894", "#9b5de5", "#f2a600", "#008a17", "#ee7fac", "#8c6d31"]
+LABEL_BOX = {"fc": "white", "ec": "none", "alpha": 0.8, "boxstyle": "round,pad=0.15"}   # a label over lines
+# the conditions' own colours (the margins chart): never a set's
+COND_SERIES = ["#5c6bc0", "#d4a017", "#26a69a", "#ad1457", "#795548", "#78909c"]
 INK, INK2, GRID, FAILC, ROBUSTC = "#191919", "#666666", "#e3e6ea", "#c62828", "#191919"
 
 S: Dict[str, Dict[str, str]] = {
@@ -250,10 +255,12 @@ def _drawn(r: Dict, T: Dict[str, str]) -> List[Tuple[Dict, str]]:
 
 
 def _colour(r: Dict, an: Any) -> str:
+    """A chosen set's colour: by its place among the first-place sets (the robust one in ink)."""
     if an == "*":
         return ROBUSTC
+    order = list(dict.fromkeys(str(c["anchor"]) for c in r["chosen"] if c["place"] == 1 and c["anchor"] != "*"))
     try:
-        return SERIES[[str(v) for v in r["values"]].index(str(an)) % len(SERIES)]
+        return SERIES[order.index(str(an)) % len(SERIES)]
     except ValueError:
         return INK2
 
@@ -385,15 +392,45 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
         for j, a in enumerate(c["at"]):
             if a.get("ran") and a.get("lossPct") is not None:
                 m[i, j] = max(0.0, a["lossPct"])
-    fig, ax = plt.subplots(figsize=(min(11, 2.2 + 1.5 * len(vals)), 0.9 + 0.62 * len(rows)), dpi=150)
+    tall = len(vals) > 8          # many values (owner, 2026-12-07: nothing overlaps): a row per value, a column per set
+    if tall:
+        m = m.T
+        fig, ax = plt.subplots(figsize=(min(11, 2.6 + 1.9 * len(rows)), 0.9 + 0.3 * len(vals)), dpi=150)
+    else:
+        fig, ax = plt.subplots(figsize=(min(11, 2.2 + 1.5 * len(vals)), 0.9 + 0.62 * len(rows)), dpi=150)
     top = np.nanmax(m) if np.isfinite(m).any() else 1.0
     im = ax.imshow(np.nan_to_num(m, nan=0.0), cmap="Blues", vmin=0, vmax=max(top, 1e-9) * 1.4, aspect="auto")
-    live_figure.words(im, cells=[[_anchor_name(T, r, c["anchor"]) + "\n" + T["at"].format(c=r["column"], v=_fmt(a["value"])) + "\n"
-                     + (T["notRunS"] if not a.get("ran") else f"{r['goal']['column']} = {_fmt(a.get('goal'))}"
-                        + (f" ({_pct(a.get('lossPct'))})" if a.get("lossPct") is not None else "")
-                        + ("" if a["holds"] else " ✗ " + (r["conditions"][a["binding"]]["label"]
-                                                          if a.get("binding") is not None and r["conditions"] else "")))
-                     for a in c["at"]] for c in rows])
+    words = [[_anchor_name(T, r, c["anchor"]) + "\n" + T["at"].format(c=r["column"], v=_fmt(a["value"])) + "\n"
+              + (T["notRunS"] if not a.get("ran") else f"{r['goal']['column']} = {_fmt(a.get('goal'))}"
+                 + (f" ({_pct(a.get('lossPct'))})" if a.get("lossPct") is not None else "")
+                 + ("" if a["holds"] else " ✗ " + (r["conditions"][a["binding"]]["label"]
+                                                   if a.get("binding") is not None and r["conditions"] else "")))
+              for a in c["at"]] for c in rows]
+    live_figure.words(im, cells=[list(x) for x in zip(*words)] if tall else words)
+    if tall:
+        for i, c in enumerate(rows):
+            for j, a in enumerate(c["at"]):
+                colr, txt = INK2, T["notRunS"]
+                if a.get("ran"):
+                    colr = INK if a["holds"] else FAILC
+                    txt = _fmt(a.get("goal")) + (f"  {_pct(a.get('lossPct'))}" if a["holds"] and a.get("lossPct") is not None else "")
+                    if not a["holds"]:
+                        col_ = r["conditions"][a["binding"]]["column"] if a.get("binding") is not None and r["conditions"] else ""
+                        txt = "✗ " + _fmt(a.get("goal")) + (f"  {col_}" if col_ else "")
+                        ax.add_patch(plt.Rectangle((i - 0.5, j - 0.5), 1, 1, fc="#fdecea", ec="white", lw=2, zorder=2))
+                ax.text(i, j, _bidi(txt), ha="center", va="center", fontsize=7, color=colr, zorder=3)
+        ax.set_yticks(range(len(vals)))
+        ax.set_yticklabels([_bidi(_fmt(v)) for v in vals], fontsize=7.5)
+        ax.set_ylabel(_bidi(r["column"]), color=INK2, fontsize=8.5)
+        ax.set_xticks(range(len(rows)))
+        ax.set_xticklabels([_bidi(_anchor_name(T, r, c["anchor"]).replace(" = ", "\n= ", 1) + (f" #{c['place']}" if r["top"] > 1 else ""))
+                            for c in rows], fontsize=7.5)
+        ax.xaxis.tick_top()
+        ax.tick_params(length=0, colors=INK2)
+        for s_ in ax.spines.values():
+            s_.set_visible(False)
+        fig.tight_layout()
+        return _png(fig)
     for i, c in enumerate(rows):
         for j, a in enumerate(c["at"]):
             if not a.get("ran"):
@@ -445,7 +482,7 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
                     continue
                 v = x["norm"] * 100
                 bind = a.get("binding") == q
-                bars = ax.bar(j - 0.4 + w * (q + 0.5), v, w * 0.92, color=SERIES[q % len(SERIES)], ec=INK if bind else "white",
+                bars = ax.bar(j - 0.4 + w * (q + 0.5), v, w * 0.92, color=COND_SERIES[q % len(COND_SERIES)], ec=INK if bind else "white",
                               lw=1.6 if bind else 0.6, hatch="///" if not x["ok"] else None, zorder=3)
                 for b_ in bars:
                     live_figure.words(b_, tip=f"{_fmt(a['value'])} · {conds[q]['label']}: {v:+.1f} %" + ("" if x["ok"] else " ✗"),
@@ -459,7 +496,7 @@ def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     _xlabels(ax, [_fmt(v) for v in vals])
     ax.set_xlabel(_bidi(r["column"]), color=INK2, fontsize=9)
     fig.supylabel(_bidi(T["margin"]), fontsize=8.5, color=INK2)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=SERIES[q % len(SERIES)]) for q in range(k)]
+    handles = [plt.Rectangle((0, 0), 1, 1, color=COND_SERIES[q % len(COND_SERIES)]) for q in range(k)]
     fig.legend(handles, [_bidi(x["label"]) for x in conds], loc="upper center", ncol=min(k, 4), frameon=False, fontsize=8)
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.35 / (1.0 + 1.9 * n)))
     return _png(fig)
@@ -605,7 +642,8 @@ def fig_constraints(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
                     continue
                 k = sum(1 for y in ys if past(y))
                 top = max(ys)
-                label = (f"{k}/{len(ys)}" if k else "") + (" ▲" if a.get("binding") == q else "")
+                crowded = len(vals) * len(drawn) > 12            # no room for words: the mark alone (the tip has them)
+                label = ("" if crowded else (f"{k}/{len(ys)}" if k else "")) + (" ▲" if a.get("binding") == q else "")
                 if label:
                     ax.text(j + dx, top, _bidi(label.strip()), ha="center", va="bottom", fontsize=6.5,
                             color=FAILC if k else INK, zorder=5)
@@ -816,7 +854,7 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
     n = len(sets)
     H = 0.9 + 2.3 * n
     fig, grid = plt.subplots(n, 1, figsize=(8.6, H), dpi=150, squeeze=False)
-    fig.subplots_adjust(left=0.03, right=0.86, top=1 - 0.75 / H, bottom=0.15 / H, hspace=0.62)
+    fig.subplots_adjust(left=0.03, right=0.86, top=1 - 0.95 / H, bottom=0.15 / H, hspace=0.78)
     xs = list(range(len(axes)))
     for k, ((c, cols), axp) in enumerate(zip(sets, grid[:, 0])):
         for x, ax in zip(xs, axes):
@@ -826,9 +864,9 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
             if q is not None and y is not None:
                 cd = r["conditions"][q]
                 bad_up = cd.get("op") in ("<=", "<")
-                axp.add_patch(plt.Rectangle((x - 0.06, y if bad_up else 0), 0.12, (1 - y) if bad_up else y,
+                axp.add_patch(plt.Rectangle((x - 0.08, y if bad_up else 0), 0.08, (1 - y) if bad_up else y,
                                             fc=FAILC, alpha=0.10, lw=0, zorder=1))
-                axp.plot([x - 0.1, x + 0.1], [y, y], color=FAILC, lw=2, zorder=5)
+                axp.plot([x - 0.12, x], [y, y], color=FAILC, lw=2, zorder=5)   # left of the axis: its numbers are right
         # one collection of lines (thousands of runs: not a plot call each); runs on the same pixels at every axis and
         # of the same colour are one line - every run still draws where it goes (owner, 2026-12-06: an 800 MB table)
         from matplotlib.collections import LineCollection
@@ -869,17 +907,31 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
         axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left")
         axp.set_xticks(xs)
         axp.xaxis.tick_top()              # the axes' names over every plot (owner: each plot read alone)
-        axp.set_xticklabels([_bidi(a) for a in axes], fontsize=7.5, color=INK2)
-        axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left", pad=20)
+        # names that would touch their neighbours (owner, 2026-12-07: nothing overlaps): shortened, on two rows
+        room = 8.6 * 0.83 * 72 / max(len(axes), 1) / 4.3          # about how many characters fit under one axis
+        short = [a if len(a) <= max(room * 2 - 2, 6) else a[:int(max(room * 2 - 3, 5))] + "…" for a in axes]
+        two = any(len(a) > room for a in short)
+        axp.set_xticklabels([_bidi(a) for a in short], fontsize=7.5, color=INK2)
+        if two:
+            for q, lab in enumerate(axp.get_xticklabels()):
+                lab.set_y(1.0 + (0.09 if q % 2 else 0.0))
+        axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left",
+                      pad=30 if two else 20)
         axp.tick_params(length=0)
         for x, ax in zip(xs, axes):       # each axis's ends (the same on every plot)
             sc = scale[ax]
             if sc[0] == "num":
-                axp.text(x + 0.04, 0, _fmt(sc[1]), fontsize=6.5, color=INK2, va="center")
-                axp.text(x + 0.04, 1, _fmt(sc[2]), fontsize=6.5, color=INK2, va="center")
-            else:
-                for i_, cat in enumerate(sc[1]):
-                    axp.text(x + 0.04, i_ / max(len(sc[1]) - 1, 1), _bidi(cat), fontsize=6.5, color=INK2, va="center")
+                axp.text(x + 0.04, 0, _fmt(sc[1]), fontsize=6.5, color=INK2, va="center", bbox=LABEL_BOX, zorder=6)
+                axp.text(x + 0.04, 1, _fmt(sc[2]), fontsize=6.5, color=INK2, va="center", bbox=LABEL_BOX, zorder=6)
+            else:                         # at most ~8 names on an axis, evenly (the first and the last always)
+                cats = sc[1]
+                step = max(1, int(np.ceil(len(cats) / 8)))
+                show = sorted(set(range(0, len(cats), step)) | {len(cats) - 1})
+                if len(show) > 1 and show[-1] - show[-2] < step:
+                    show.pop(-2)
+                for i_ in show:
+                    axp.text(x + 0.04, i_ / max(len(cats) - 1, 1), _bidi(cats[i_]), fontsize=6.5, color=INK2, va="center",
+                             bbox=LABEL_BOX, zorder=6)
     sm = cm.ScalarMappable(norm=norm, cmap=cmap)
     cax = fig.add_axes((0.89, 0.15 / H + 0.1, 0.018, 1 - 0.9 / H - 0.2))
     bar = fig.colorbar(sm, cax=cax)

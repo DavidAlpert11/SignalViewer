@@ -188,7 +188,7 @@ function MapSvg({ t, m, color, marks, style, onCell }: { t: TFn; m: MapAnswer; c
               fill={fillOf(s, b)} className={s === null ? "sw-cell-empty" : ""}>
               <title>{`${m.x} ${m.xs[i]}, ${m.y} ${m.ys[j]}: ${s === null ? "–" : Math.round(s * 100) + "%"}${b !== null ? ` · ${fmtValue(b)}` : ""}${s === null ? "" : ` - ${t("swMapClickCell")}`}`}</title>
             </rect>
-            {b !== null && style.numbers && cw >= 40 && <text x={cx(i) + cw / 2} y={cy(j) + ch / 2 + 4} textAnchor="middle" className="sw-cell-text">{fmtValue(b)}</text>}
+            {b !== null && style.numbers && cw >= 40 && <text x={cx(i) + cw / 2} y={cy(j) + ch / 2 + 4} textAnchor="middle" className="sw-cell-text" style={{ fill: inkOn(fillOf(s, b)) }}>{fmtValue(b)}</text>}
           </g>
         );
       }))}
@@ -210,4 +210,15 @@ function MapSvg({ t, m, color, marks, style, onCell }: { t: TFn; m: MapAnswer; c
       })}
     </svg>
   );
+}
+
+/** The number's colour on a cell (owner, 2026-12-07: every chart readable): dark on a light cell, white on a dark one -
+ *  by the cell's own luminance (an rgb(), #rrggbb or a CSS variable: white then). */
+function inkOn(fill: string): string {
+  let r = -1, g = 0, b = 0;
+  const m = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(fill), h = /^#([0-9a-f]{6})$/i.exec(fill);
+  if (m) [r, g, b] = [+m[1], +m[2], +m[3]];
+  else if (h) [r, g, b] = [0, 2, 4].map((k) => parseInt(h[1].slice(k, k + 2), 16));
+  if (r < 0) return "#fff";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150 ? "#111" : "#fff";
 }

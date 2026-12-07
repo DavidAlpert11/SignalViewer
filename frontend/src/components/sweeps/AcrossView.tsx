@@ -46,11 +46,23 @@ function drawn(r: AcrossAnswer, t: T): { c: AcrossChosen; name: string; colour: 
       if (!first.some((x) => x !== c && same(x, c))) out.push({ c, name: t("swAcRobustName"), colour: "var(--ink-strong)" });
       continue;
     }
-    const i = r.values.findIndex((v) => String(v) === String(c.anchor));
+    // the colour follows the set's place among those drawn (owner, 2026-12-07): two sets never share a hue, none is red
+    const i = out.filter((x) => x.c.anchor !== ROBUST).length;
     out.push({ c, name: t("swAcChosenFor", { c: r.column, v: fmt(c.anchor) }) + (rob && same(rob, c) ? ` = ${t("swAcRobustShort")}` : ""),
       colour: `var(--acr-${(i % SERIES) + 1})` });
   }
   return out;
+}
+
+/** The values under a chart's x axis: slanted when there are many or they are long (owner, 2026-12-07: no label
+ *  over another); `slantOf` says so, so the chart can make room (SLANT px). */
+const slantOf = (r: AcrossAnswer) => r.values.length > 8 || r.values.some((v) => String(v).length > 10);
+const SLANT = 34;
+function XLabels({ r, x, y, label }: { r: AcrossAnswer; x: (i: number) => number; y: number; label?: (v: AcrossAnswer["values"][number]) => string }) {
+  const slant = slantOf(r);
+  return <>{r.values.map((v, i) => slant
+    ? <text key={String(v)} className="cp-tick" transform={`translate(${x(i) + 3},${y - 6}) rotate(-40)`} textAnchor="end">{fmt(v)}</text>
+    : <text key={String(v)} className="cp-tick" x={x(i)} y={y} textAnchor="middle">{label ? label(v) : fmt(v)}</text>)}</>;
 }
 
 const condOf = (r: AcrossAnswer, a: AcrossCell) => (a.binding !== null && a.binding !== undefined ? r.conditions[a.binding]?.label ?? "" : "");
@@ -448,7 +460,7 @@ function LevelChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<
 
 /** The goal across the values: each chosen set's % worse than that value's best (0: the dashed line); ✗ where it fails. */
 function LossChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<typeof drawn> }) {
-  const n = r.values.length;
+  const n = r.values.length, HL = H + (slantOf(r) ? SLANT : 0);
   const ys = lines.flatMap((l) => l.c.at.map((a) => a.lossPct).filter((v): v is number => v !== null && v !== undefined));
   const lo = Math.min(0, ...ys), hi = Math.max(0, ...ys), pad = (hi - lo) * 0.12 || 1;
   const sx = (i: number) => PAD.l + (n === 1 ? 0.5 : i / (n - 1)) * (W - PAD.l - PAD.r);
@@ -461,11 +473,11 @@ function LossChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<t
         {lines.map((l) => <span key={l.name}><i className="sw-across-key" style={{ background: l.colour }} />{l.name}</span>)}
         <span className="sw-across-fail">✗ {t("swAcFails")}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("swAcGoalFig", { goal: r.goal.column })}>
+      <svg viewBox={`0 0 ${W} ${HL}`} role="img" aria-label={t("swAcGoalFig", { goal: r.goal.column })}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} />
           <text className="cp-tick" x={PAD.l - 6} y={sy(v) + 3} textAnchor="end">{v.toFixed(Math.abs(hi - lo) < 5 ? 1 : 0)} %</text></g>)}
-        {r.values.map((v, i) => <text key={String(v)} className="cp-tick" x={sx(i)} y={H - PAD.b + 16} textAnchor="middle">{fmt(v)}</text>)}
-        <text className="cp-axis-name" x={(W + PAD.l) / 2} y={H - 3} textAnchor="middle">{r.column}</text>
+        <XLabels r={r} x={sx} y={H - PAD.b + 16} />
+        <text className="cp-axis-name" x={(W + PAD.l) / 2} y={HL - 3} textAnchor="middle">{r.column}</text>
         <line className="sw-across-zero" x1={PAD.l} x2={W - PAD.r} y1={sy(0)} y2={sy(0)} />
         {lines.map((l) => {
           const pts = l.c.at.map((a, i) => ({ a, i })).filter(({ a }) => a.ran && a.lossPct !== null && a.lossPct !== undefined);
@@ -520,14 +532,17 @@ function Violins({ t, r, lines, name, caption, runs, weights, fails, refs, refNa
   fails: (a: AcrossCell) => boolean; refs?: (number | null)[]; refName?: string; limit?: number | null;
   past?: (y: number) => boolean; mark?: (a: AcrossCell) => boolean; small?: boolean; legend?: boolean;
 }) {
-  const VH = small ? 190 : 280;
+  const slant = slantOf(r);
+  const VH = (small ? 190 : 280) + (slant ? SLANT : 0);
+  const VB = VP.b + (slant ? SLANT : 0);                     // the bottom margin (the slanted values)
   const n = r.values.length, k = Math.max(1, lines.length);
   const band = (VW - VP.l - VP.r) / n, slot = (band * 0.84) / k, half = Math.min(slot * 0.46, 34);
   const all = lines.flatMap((l) => l.c.at.flatMap((a) => (a.ran ? runs(a) : []))).filter((v): v is number => v !== null);
   const extra = [...(refs ?? []), limit].filter((v): v is number => v !== null && v !== undefined);
   const lo0 = Math.min(...all, ...extra), hi0 = Math.max(...all, ...extra);
   const pad = (hi0 - lo0) * 0.1 || 1, lo = lo0 - pad, hi = hi0 + pad * 1.6;
-  const sy = (v: number) => VP.t + (hi - v) / (hi - lo) * (VH - VP.t - VP.b);
+  const sy = (v: number) => VP.t + (hi - v) / (hi - lo) * (VH - VP.t - VB);
+  const crowded = n * k > 12 || half < 9;                   // no room for words over a violin: its mark alone
   const cx = (j: number, q: number) => VP.l + band * j + band * 0.08 + slot * (q + 0.5);
   const ticks = niceTicks(lo, hi, small ? 4 : 5);
   if (!all.length) return null;
@@ -544,7 +559,7 @@ function Violins({ t, r, lines, name, caption, runs, weights, fails, refs, refNa
       <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={caption ?? name}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={VP.l} x2={VW - VP.r} y1={sy(v)} y2={sy(v)} />
           <text className="cp-tick" x={VP.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
-        {r.values.map((v, j) => <text key={String(v)} className="cp-tick" x={VP.l + band * (j + 0.5)} y={VH - VP.b + 16} textAnchor="middle">{fmt(v)}</text>)}
+        <XLabels r={r} x={(j) => VP.l + band * (j + 0.5)} y={VH - VB + 16} />
         <text className="cp-axis-name" x={(VW + VP.l) / 2} y={VH - 3} textAnchor="middle">{r.column}</text>
         {limit !== null && limit !== undefined && <line className="sw-across-limit" x1={VP.l} x2={VW - VP.r} y1={sy(limit)} y2={sy(limit)} />}
         {refs?.map((b, j) => (b === null ? null : <line key={j} className="sw-across-zero sw-across-ref" x1={VP.l + band * j + band * 0.04} x2={VP.l + band * (j + 0.96)} y1={sy(b)} y2={sy(b)} />))}
@@ -559,7 +574,7 @@ function Violins({ t, r, lines, name, caption, runs, weights, fails, refs, refNa
           const rank: number[] = []; order.forEach((i, p) => { rank[i] = p; });
           const total = w ? w.reduce((s_, k) => s_ + k, 0) : ys.length;
           const nPast = past ? ys.reduce((s_, y, i) => s_ + (past(y) ? (w ? w[i] : 1) : 0), 0) : 0;
-          const label = `${nPast ? `${nPast}/${total}` : ""}${mark?.(a) ? " ▲" : ""}${!past && bad ? "✗" : ""}`.trim();
+          const label = `${nPast && !crowded ? `${nPast}/${total}` : ""}${mark?.(a) ? " ▲" : ""}${!past && bad ? "✗" : ""}`.trim();
           const sc = a.runs?.scenario ?? [];
           return <g key={`${q}-${j}`} className={`sw-across-violin${bad ? " fails" : ""}`} data-holds={a.holds ? "1" : "0"}>
             {path ? <path d={path} style={{ fill: l.colour, stroke: bad ? "var(--danger)" : l.colour }} />
@@ -643,7 +658,17 @@ function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Retur
   const tc = (c: number) => { const u = chi > clo ? (c - clo) / (chi - clo) : 0.5; return rank ? 1 - u : u; };
   const sx = (i: number) => PP.l + (axes.length === 1 ? 0.5 : i / (axes.length - 1)) * (PW - PP.l - PP.r);
   const sy = (u: number) => PP.t + (1 - u) * (PH - PP.t - PP.b);
-  const ends = (ax: string): string[] => { const sc = scale.get(ax); return !sc ? [] : sc.num ? [fmt(sc.lo), fmt(sc.hi)] : sc.cats; };
+  // each axis's names at their places: a number axis its ends, a text axis at most ~8 of its values, evenly (owner,
+  // 2026-12-07: 26 combinations on one axis were one blot)
+  const ends = (ax: string): [string, number][] => {
+    const sc = scale.get(ax);
+    if (!sc) return [];
+    if (sc.num) return [[fmt(sc.lo), 0], [fmt(sc.hi), 1]];
+    const m = sc.cats.length, step = Math.max(1, Math.ceil(m / 8));
+    const at = [...new Set([...Array.from({ length: Math.ceil(m / step) }, (_, q) => q * step), m - 1])];
+    if (at.length > 1 && at[at.length - 1] - at[at.length - 2] < step) at.splice(at.length - 2, 1);
+    return at.map((q) => [sc.cats[q], m === 1 ? 0.5 : q / (m - 1)]);
+  };
   return (
     <div className="sw-across-parallel" data-colour={key}>
       <div className="sw-across-legend">
@@ -659,13 +684,10 @@ function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Retur
               const cd = r.conditions.find((x) => x.column === ax);
               const y = cd && cd.limit !== null ? pos(ax, cd.limit) : null;
               const up = cd?.op === "<=" || cd?.op === "<";
-              const e = ends(ax);
               return <g key={ax}>
                 <line className="cp-grid" x1={sx(i)} x2={sx(i)} y1={sy(0)} y2={sy(1)} />
                 <text className="cp-axis-name" x={sx(i)} y={axes.length > 7 && i % 2 ? 23 : 11} textAnchor={i === 0 ? "start" : i === axes.length - 1 ? "end" : "middle"}>{ax}</text>
                 {y !== null && <rect className="sw-across-pastband" x={sx(i) - 5} width={10} y={up ? sy(1) : sy(y)} height={Math.max(0, up ? sy(y) - sy(1) : sy(0) - sy(y))} />}
-                {y !== null && <line className="sw-across-limitmark" x1={sx(i) - 8} x2={sx(i) + 8} y1={sy(y)} y2={sy(y)} />}
-                {e.map((txt, j) => <text key={j} className="cp-tick" x={sx(i) + 4} y={sy(e.length === 1 ? 0.5 : j / (e.length - 1)) + 3}>{txt}</text>)}
               </g>;
             })}
             {[...rows[k]].sort((a, b) => (a.colour === null ? -1 : b.colour === null ? 1 : tc(a.colour) - tc(b.colour))).map((row, j) => {
@@ -673,6 +695,14 @@ function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Retur
               axes.forEach((ax, i) => { const u = pos(ax, row.v[ax]); if (u !== null) pts.push([sx(i), u]); });
               return <path key={j} className={`sw-across-pline${row.colour === null ? " none" : ""}`} d={pts.map(([x, u], q) => `${q ? "L" : "M"}${x} ${sy(u)}`).join(" ")}
                 style={row.colour === null ? undefined : { stroke: ramp(tc(row.colour)) }}><title>{`${row.label}${row.colour !== null ? ` · ${rank ? t("swAcColourRank") : key} = ${fmt(row.colour)}` : ""}`}</title></path>;
+            })}
+            {axes.map((ax, i) => {                         // over the lines: each axis's values and its limit's mark
+              const cd = r.conditions.find((x) => x.column === ax);
+              const y = cd && cd.limit !== null ? pos(ax, cd.limit) : null;
+              return <g key={`e-${ax}`}>
+                {y !== null && <line className="sw-across-limitmark" x1={sx(i) - 10} x2={sx(i)} y1={sy(y)} y2={sy(y)} />}
+                {ends(ax).map(([txt, u], j) => <text key={j} className="cp-tick sw-across-end" x={sx(i) + 4} y={sy(u) + 3}>{txt}</text>)}
+              </g>;
             })}
           </svg>
         </figure>
@@ -754,26 +784,28 @@ function Margins({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<typ
   const sy = (v: number) => MP.t + (hi + span * 0.08 - v) / (span * 1.16) * (MH - MP.t - MP.b);
   const band = (MW - MP.l - MP.r) / n, w = (band * 0.8) / k;
   const ticks = niceTicks(lo, hi, 3);
+  const MHs = MH + (slantOf(r) ? SLANT : 0);
+  const cond = (q: number) => `var(--acc-cond-${(q % 6) + 1})`;     // the conditions' own colours, never a set's
   return (
     <div className="sw-across-margins">
-      <div className="sw-across-legend">{r.conditions.map((c, q) => <span key={c.label}><i className="sw-across-key" style={{ background: `var(--acr-${(q % SERIES) + 1})` }} />{c.label}</span>)}</div>
+      <div className="sw-across-legend">{r.conditions.map((c, q) => <span key={c.label}><i className="sw-across-key" style={{ background: cond(q) }} />{c.label}</span>)}</div>
       <svg width="0" height="0" aria-hidden="true"><defs><pattern id="sw-across-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
         <line x1="0" y1="0" x2="0" y2="6" className="sw-across-hatch" /></pattern></defs></svg>
       {lines.map((l) => (
         <figure key={l.name} className="sw-across-fig sm">
           <figcaption><i className="sw-across-key" style={{ background: l.colour }} />{l.name} <span className="mono">({params(l.c.params)})</span></figcaption>
-          <svg viewBox={`0 0 ${MW} ${MH}`} role="img" aria-label={`${t("swAcMargins")} - ${l.name}`}>
+          <svg viewBox={`0 0 ${MW} ${MHs}`} role="img" aria-label={`${t("swAcMargins")} - ${l.name}`}>
+            <XLabels r={r} x={(j) => MP.l + band * (j + 0.5)} y={MH - 6 + (slantOf(r) ? 10 : 0)} label={(v) => `${r.column} = ${fmt(v)}`} />
             {ticks.map((v) => <g key={v}><line className="cp-grid" x1={MP.l} x2={MW - MP.r} y1={sy(v)} y2={sy(v)} />
               <text className="cp-tick" x={MP.l - 6} y={sy(v) + 3} textAnchor="end">{v.toFixed(0)} %</text></g>)}
             {l.c.at.map((a, j) => (
               <g key={j}>
-                <text className="cp-tick" x={MP.l + band * (j + 0.5)} y={MH - 6} textAnchor="middle">{`${r.column} = ${fmt(a.value)}`}</text>
                 {(a.conditions ?? []).map((x, q) => {
                   if (x.norm === null) return null;
                   const v = x.norm * 100, x0 = MP.l + band * j + band * 0.1 + w * q;
                   const y = Math.min(sy(v), sy(0)), h = Math.max(1, Math.abs(sy(v) - sy(0)));
                   return <g key={q}>
-                    <rect className={`sw-across-col${a.binding === q ? " binding" : ""}`} x={x0 + 1} width={w - 2} y={y} height={h} style={{ fill: `var(--acr-${(q % SERIES) + 1})` }} />
+                    <rect className={`sw-across-col${a.binding === q ? " binding" : ""}`} x={x0 + 1} width={w - 2} y={y} height={h} style={{ fill: cond(q) }} />
                     {!x.ok && <rect x={x0 + 1} width={w - 2} y={y} height={h} fill="url(#sw-across-hatch)" />}
                     <rect x={x0} width={w} y={MP.t} height={MH - MP.t - MP.b} fill="transparent">
                       <title>{`${r.conditions[q].label} · ${r.column} = ${fmt(a.value)}: ${t("swAcMarginTip", { m: v.toFixed(1), w: fmt(x.worst) })}${a.binding === q ? ` - ${t("swAcLimiting")}` : ""}`}</title></rect>

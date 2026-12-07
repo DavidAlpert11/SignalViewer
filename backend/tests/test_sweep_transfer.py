@@ -379,3 +379,21 @@ def test_the_figures_live_in_the_page_and_pictures_elsewhere(r, tmp_path):
     assert all(it["set"] for it in dots)                                    # each dot names its set
     assert re.search(r'direction: rtl[^"]*"[^>]*>[^<]*[֐-׿]', live)   # Hebrew laid out by the browser
     assert live_figure.live_html("data:image/png;base64,AAAA") is None     # not ours: the picture stays
+
+
+def test_charts_readable_with_many_combinations():
+    """Owner, 2026-12-07: the legend had more entries than the chart had colours, and nothing may overlap - each drawn
+    set its own colour (never the "fails" red), the loss table a row per combination when there are many."""
+    study = json.load(open(os.path.join(EX, "mission_assumptions.svsweep"), encoding="utf-8"))
+    df, q = sweep.read_any(os.path.join(EX, "mission_assumptions.csv")), sweep.question_of_study(study)
+    from svcore.sweep.transfer import transfer_spec
+    r = transfer_spec(df, q, dict(q.get("across") or {}))
+    drawn = sweep_transfer._drawn(r, sweep_transfer.texts_of("en"))
+    colours = [sweep_transfer._colour(r, c["anchor"]) for c, _ in drawn]
+    assert len(colours) == len(set(colours)) >= 2 and sweep_transfer.FAILC not in colours
+    assert not set(colours) & set(sweep_transfer.COND_SERIES)
+    from PIL import Image
+    import io
+    png = sweep_transfer.fig_matrix(r, sweep_transfer.texts_of("en"))
+    w, h = Image.open(io.BytesIO(png)).size
+    assert h > w                                    # 26 combinations: a row each, not 26 crowded columns

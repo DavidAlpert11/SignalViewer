@@ -1787,6 +1787,16 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR15 (owner, 2026-12-07: "a violin chart's legend has more entries than the chart has colours - only red and
+  blue; nothing may overlap; every Sweeps chart readable") - report (`sweep_transfer.py`): `_colour` by the set's place
+  among the first-place sets, `SERIES` without red, `COND_SERIES` for the conditions; `fig_constraints` marks only
+  when crowded; `fig_matrix` a row per value past 8; `fig_parallel` names shortened / on two rows, at most ~8 names
+  per text axis, values boxed over the lines, the limit mark left of the axis. App (`AcrossView.tsx`): the same colour
+  rule (`--acr-*` without red, `--acc-cond-*`), `XLabels` slanted past 8 values or long ones (violins, conditions,
+  loss, margins), violin words dropped when crowded, the parallel plot's thinned names drawn over the lines. Desk:
+  Lines no longer squeezed (`fit` off: 110 px an axis, a slider), tick halo; bubbles 55 % with rings, largest first;
+  the map's numbers by the cell's luminance; the scatter matrix's row names fit. Every chart kind captured in both
+  themes and looked at. Tests: test_sweep_transfer (colours, tall matrix), e2e test_sweeps_assumptions.
 - [x] TR14 (owner, 2026-12-07: "help a manager decide"; review and decisions in TASKS.md) - the decision page across
   working assumptions. `transfer()` keeps a set x case `grid` (`_grid`/`_stats`: per carried column lo / hi / mean /
   P90 both ways / empty-output count, complete, the fixed conditions' verdicts, every run up to `GRID_RUNS` 100 000;

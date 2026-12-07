@@ -310,6 +310,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     const css = getComputedStyle(cv);
     const ink = css.getPropertyValue("--ink").trim() || "#ccc";
     const muted = css.getPropertyValue("--muted").trim() || "#888";
+    const halo = css.getPropertyValue("--panel").trim() || "#fff";
     const sel = css.getPropertyValue("--select").trim() || ink, selSoft = css.getPropertyValue("--select-soft").trim() || "rgba(128,128,128,.2)";
     const xs = p.axes.map((_, i) => axisX(i));
     const path = (r: number) => { ctx.moveTo(xs[0], ys[0][r]); for (let i = 1; i < xs.length; i++) ctx.lineTo(xs[i], ys[i][r]); };
@@ -336,9 +337,11 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, PAD_TOP); ctx.lineTo(x, PAD_TOP + plotH); ctx.stroke();
       ctx.fillStyle = muted; ctx.font = "11px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (const tk of sc.ticks) {
-        const ty = PAD_TOP + (1 - tk.t) * plotH;
+        const ty = PAD_TOP + (1 - tk.t) * plotH, label = tk.label.length > 12 ? tk.label.slice(0, 11) + "…" : tk.label;
         ctx.fillRect(x - 3, ty, 3, 1);
-        ctx.fillText(tk.label.length > 12 ? tk.label.slice(0, 11) + "…" : tk.label, x - 5, ty);
+        // a halo in the panel's colour: a line passing behind does not cross the value out (owner, 2026-12-07)
+        ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = halo; ctx.strokeText(label, x - 5, ty);
+        ctx.fillText(label, x - 5, ty);
       }
       ctx.textAlign = "center";
       ctx.fillText("–", x, missingY);                                    // the band of missing values

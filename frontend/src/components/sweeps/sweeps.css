@@ -157,7 +157,7 @@
 .sw-map { display: flex; flex-direction: column; gap: 8px; }
 .sw-map svg { overflow: visible; }
 .sw-cell-empty { stroke: var(--line); stroke-dasharray: 3 3; }
-.sw-cell-text { font-size: 10px; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.45); stroke-width: 2px; }
+.sw-cell-text { font-size: 10.5px; font-weight: 600; fill: #fff; pointer-events: none; }
 .sw-legend-ramp { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(68,1,84), rgb(59,82,139), rgb(33,145,140), rgb(94,201,98), rgb(253,231,37)); }
 .sw-mark { font-size: 14px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 
@@ -599,10 +599,15 @@
 .sw-export-dialog .sw-exp-row.off { opacity: 0.6; }
 .sw-export-dialog .sw-exp-fmt { margin-top: 10px; }
 
-/* TR1: Across a column - a value's colour follows the value (the data-viz categorical order, light and dark steps) */
-.sw-across-view { --acr-1: #338ced; --acr-2: #e76624; --acr-3: #00a888; --acr-4: #d28e05; --acr-5: #e24d8b; --acr-6: #0aac23; --acr-7: #9887ef; --acr-8: #eb6263;
+/* TR1: Across a column - a chosen set's colour follows its place among the sets drawn (owner, 2026-12-07: never two
+   alike, never red - red is "fails"); the conditions have colours of their own (--acc-cond-*), never a set's */
+.sw-across-view { --acr-1: #338ced; --acr-2: #e76624; --acr-3: #00a888; --acr-4: #a98bf2; --acr-5: #d28e05; --acr-6: #0aac23; --acr-7: #e24d8b; --acr-8: #b08a4a;
+  --acc-cond-1: #7b8ce0; --acc-cond-2: #e0b23a; --acc-cond-3: #3dbbad; --acc-cond-4: #d0457f; --acc-cond-5: #a5826a; --acc-cond-6: #93a4ae;
   display: flex; flex-direction: column; gap: 10px; padding: 8px 12px 24px; overflow: auto; min-height: 0; }
-[data-theme="light"] .sw-across-view { --acr-1: #257de0; --acr-2: #f47230; --acr-3: #00b894; --acr-4: #f2a600; --acr-5: #ee7fac; --acr-6: #008a17; --acr-7: #6a4ce2; --acr-8: #ec4647; }
+[data-theme="light"] .sw-across-view { --acr-1: #257de0; --acr-2: #f47230; --acr-3: #00b894; --acr-4: #9b5de5; --acr-5: #f2a600; --acr-6: #008a17; --acr-7: #ee7fac; --acr-8: #8c6d31;
+  --acc-cond-1: #5c6bc0; --acc-cond-2: #d4a017; --acc-cond-3: #26a69a; --acc-cond-4: #ad1457; --acc-cond-5: #795548; --acc-cond-6: #78909c; }
+/* a value over the lines of a parallel plot: a halo in the page's colour so a line does not cross it out */
+.sw-across-end { paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 .sw-across-bar { flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .sw-across-bar label { gap: 4px; }
 .sw-across-bar input[type="number"] { width: 4em; }

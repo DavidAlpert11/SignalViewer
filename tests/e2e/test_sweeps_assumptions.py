@@ -33,6 +33,12 @@ def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
     level = v.locator("[data-part=level] figure[data-level='26']")
     assert level.locator("rect.sw-across-band").count() == 25           # 1 / 12 / 0: no set holds there
     assert level.locator("g[data-anchor] path.sw-across-line").count() == 2
+    # owner, 2026-12-07: each chosen set its own colour (the legend's swatches differ), the 26 values slanted - none on
+    # top of another
+    keys = v.locator("figure[data-violins] .sw-across-legend .sw-across-key.box").evaluate_all(
+        "ks => [...new Set(ks.slice(0, 2).map(k => getComputedStyle(k).backgroundColor))]")
+    assert len(keys) == 2
+    assert v.locator("figure[data-violins] svg text[transform*='rotate(-40)']").count() >= 26
     # a combination back in: the answer has it
     v.locator(".sw-across-combo-list label[data-combo='3 / 12 / 40'] input").check()
     pg.wait_for_function("!window.__svSweeps.doc().question.across.drop")

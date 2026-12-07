@@ -166,10 +166,13 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
         ctx.beginPath(); ctx.arc(X, Y, rad, 0, Math.PI * 2); ctx.fill();
       });
     } else {
-      ctx.globalAlpha = style.opacity ?? (n > 20000 ? 0.35 : n > 2000 ? 0.6 : 0.9);
-      const ring = n <= 2000;                              // few points: a thin light ring, two close ones both seen
+      // bubbles (owner, 2026-12-07: nothing hidden): see-through, ringed, the largest drawn first so a small one is on top
+      ctx.globalAlpha = style.opacity ?? (zc ? 0.55 : n > 20000 ? 0.35 : n > 2000 ? 0.6 : 0.9);
+      const ring = n <= 2000 || !!zc;                      // few points: a thin light ring, two close ones both seen
       ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 0.8;
-      for (let r = 0; r < n; r++) {
+      const order = Array.from({ length: n }, (_, r) => r);
+      if (zc) order.sort((a, b) => radius(b) - radius(a));
+      for (const r of order) {
         if (!kept[r]) continue;
         const X = px(xc.values[r]) + jitter(sx), Y = py(yc.values[r]) + jitter(sy);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;

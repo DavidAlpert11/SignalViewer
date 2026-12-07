@@ -510,13 +510,14 @@ function Matrix({ study, columns, corr, group }: { study: Study; columns: string
                 return Number.isFinite(X) && Number.isFinite(Y) ? <circle key={z} cx={X} cy={Y} r={2.2} fill={ser.colours[p2.s] ?? HOLDS} /> : null; })}</g>
           );
         }))}
-        {cs.map((c, i) => <text key={`l${i}`} x={56} y={i * S + S / 2} textAnchor="end" className="sw-ax">{short(colLabel(t, study, c.name))}</text>)}
+        {cs.map((c, i) => <text key={`l${i}`} x={56} y={i * S + S / 2} textAnchor="end" className="sw-ax">{short(colLabel(t, study, c.name), 9)}<title>{colLabel(t, study, c.name)}</title></text>)}
         {cs.map((c, j) => <text key={`b${j}`} x={60 + j * S + S / 2} y={k * S + 14} textAnchor="middle" className="sw-ax">{short(colLabel(t, study, c.name))}</text>)}
       </svg>
     </div>
   );
 }
-const short = (s: string) => (s.length > 14 ? `${s.slice(0, 13)}…` : s);
+/** a name cut to fit beside its row (the left margin holds ~9 characters) or under its column (~14) */
+const short = (s: string, n = 14) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Which condition fails how often (among the sets on screen); a bar's click keeps the sets that fail it. */
 function Broken({ study, group }: { study: Study; group?: string }) {
@@ -568,7 +569,7 @@ function LinesPane({ study, group }: { study: Study; group?: string }) {
   if (group && group !== "all" && (runs?.sampled || runs?.density)) return <p className="empty-note">{t("swPaneGroupAboveCap")}</p>;
   return (
     <ParallelPlot cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null}
-      filters={ownFilters(study)} keep={kept} highlight={null} labelOf={(a) => colLabel(t, study, a)} fit height={280}
+      filters={ownFilters(study)} keep={kept} highlight={null} labelOf={(a) => colLabel(t, study, a)} height={280}
       density={runs?.density ?? null} keptTotal={runs?.density || runs?.sampled ? runs.kept : undefined}
       onPick={(r) => st.setView({ pinned: setOf(r) })} onFilter={(name, f) => st.setFilter(name, f)} onAxisMenu={() => {}}
       onMoveAxis={(name, to) => st.setAxes(reorderedAxes(study, name, to))} />
