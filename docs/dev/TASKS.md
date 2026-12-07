@@ -639,6 +639,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-F2: file-tag letter chosen by contrast (`tagInk.ts`), ✓ of `.hicon.ok` on `--bg`. Checks: vitest tagInk (3),
+  e2e test_file_colours (6, incl. computed contrast in both themes), test_trust_badges.
 - 2026-12-07 · R48-G1: the health route answers an empty report (was 404 "Nothing to check" = a console error on the
   Checks examples); api.runHealth null when empty. Tests: test_flightlogs_sync, e2e test_checks_view (5 + 2 passed).
   quick_check: all green up to mypy, which fails in another session's `reportparts_sweep.py:106` (not mine).

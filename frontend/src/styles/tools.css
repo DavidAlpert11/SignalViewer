@@ -110,7 +110,7 @@ input.fx-input { width: 100%; }
 .health-sum.none { background: var(--select-soft); color: var(--muted); border: 1px dashed var(--line-strong); }   /* nothing judged: neither pass nor fail */
 .health-list { list-style: none; margin: 0; padding: 0 8px; display: flex; flex-direction: column; gap: var(--sp-1_5); }   /* A4: rows are cards */
 .hicon { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-s); font-weight: 700; color: var(--on-color); margin-top: 1px; }
-.hicon.ok { background: var(--ok); } .hicon.warning { background: var(--warn); color: var(--bg); } .hicon.error { background: var(--danger); }
+.hicon.ok { background: var(--ok); color: var(--bg); } .hicon.warning { background: var(--warn); color: var(--bg); } .hicon.error { background: var(--danger); }
 .hbody { flex: 1; min-width: 0; }
 .htext { color: var(--ink); font-size: var(--fs-m); }
 .hrow.ok .htext { color: var(--muted); }

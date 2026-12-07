@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **File tags readable** (R48-F2): the letter on a file's coloured tag is dark on a light colour and white on a dark one
+  (at least 4.5:1, also for a colour you picked); the green ✓ in the Checks rows reads on its dot in the dark theme.
 - **Checks: no console error on a file with nothing to judge** (R48-G1): opening a simulation / HDF5 example no longer
   logs a failed request; the health check answers an empty result for such a file (a file that is no longer open is
   still an error).

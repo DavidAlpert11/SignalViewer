@@ -1653,6 +1653,10 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   "Investigate" fits - a 72 px rail cost `test_plot_room` 0.15 % of the window (the space rule). Sweeps' own CSS uses
   `0.846rem` literals (10.998 px - not edited here). `--fs-glyph` (a sign inside an 8 px dot) is a glyph, not text.
 
+- [x] R48-F2 `.file-tag` letter by contrast: `tagInk.ts` (`tagInk` / `tagStyle`, WCAG, black or white - the better is always
+  >= 4.58:1) sets `--tag-ink` beside `--tag` at the five places a tag is drawn; `.hicon.ok` uses `--bg` for its ✓ (dark 2.2 -> ~8:1).
+  Tests: `tagInk.test.ts` (palette + a sweep of the colour cube), e2e `test_file_colours` (computed contrast, both themes).
+
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
 - [x] R48-C3 one visual language in the Sweeps report: the app's colours for the same meanings (holds = the app's

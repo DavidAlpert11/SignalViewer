@@ -1,4 +1,5 @@
 import { countRender } from "../perf";
+import { tagStyle } from "../tagInk";
 import { kindsText, signalLines } from "../quality";
 import { DATA_EXTS } from "../values";
 import { readAsItem } from "../readAs";
@@ -464,7 +465,7 @@ export default function DataPanel() {
           <Icon.Chevron className="chev" />
           {run.format !== "derived" && run.color && (
             // T46: the file's colour (with several files: its tag in that colour) - click to change the colour
-            <label className={showFileTags(runs) && run.tag ? "file-tag run-tagpick" : "run-swatch"} style={{ ["--tag" as string]: run.color }}
+            <label className={showFileTags(runs) && run.tag ? "file-tag run-tagpick" : "run-swatch"} style={tagStyle(run.color)}
               title={`${showFileTags(runs) ? t("fileTagHint") + "\n" : ""}${t("fileColor")}`} onClick={(e) => e.stopPropagation()}>
               {showFileTags(runs) && run.tag}
               <input type="color" value={run.color} aria-label={`${t("fileColor")}: ${run.name}`}

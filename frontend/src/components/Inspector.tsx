@@ -1,4 +1,5 @@
 import { countRender } from "../perf";
+import { tagStyle } from "../tagInk";
 import type { RunInfo } from "../api";
 import { restoreView, setFindingStatus } from "../investigation";
 import type { FindingStatus } from "../store";
@@ -498,5 +499,5 @@ export default function Inspector() {
 /** T46: the file's tag before a signal name when several files are open. */
 function FileTag({ runs, sig }: { runs: RunInfo[]; sig: string }) {
   const m = showFileTags(runs) ? fileMark(runs, sig) : null;
-  return m ? <span className="file-tag" style={{ ["--tag" as string]: m.color, marginInlineEnd: 4 }}>{m.tag}</span> : null;
+  return m ? <span className="file-tag" style={tagStyle(m.color, { marginInlineEnd: 4 })}>{m.tag}</span> : null;
 }

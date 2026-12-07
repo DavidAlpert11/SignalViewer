@@ -33,3 +33,20 @@ def test_a_hand_colour_stays_when_its_namesake_joins(pg):
     lines = pg.evaluate(LINES)
     assert lines[0][1] == "#123456"                                       # set by hand: kept
     assert lines[1][1] == lines[1][2]                                     # the newcomer: its file's colour
+
+
+CONTRAST = """() => {
+  const lum = (c) => { const m = c.match(/[\\d.]+/g).slice(0, 3).map((v) => { v = +v / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+  return [...document.querySelectorAll('.file-tag')].map((e) => { const cs = getComputedStyle(e); const a = lum(cs.color), b = lum(cs.backgroundColor);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }); }"""
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_a_file_tags_letter_reads_on_its_colour(pg, theme):
+    """R48-F2: dark letters on a light badge, white on a dark one - at least 4.5:1 for every colour, also a pale yellow."""
+    open_files(pg, "run_a.csv", "run_b.csv")
+    pg.evaluate(f"""window.__sv.setState({{ theme: '{theme}', runs: window.__sv.state().runs.map((r, i) => ({{ ...r, color: ['#F0E442', '#D55E00', '#004C7A'][i % 3] }})) }})""")
+    pg.wait_for_selector(".file-tag")
+    ratios = pg.evaluate(CONTRAST)
+    assert len(ratios) >= 2 and min(ratios) >= 4.5, ratios
