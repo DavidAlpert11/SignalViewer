@@ -68,6 +68,43 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Reports - open work (REPORTS.md "Open") | CLOSED 2026-11-30 (ROADMAP RE1.3-RE1.6, RE2.6, RE2.7 with their reasons; REPORTS.md "Open" says so) | his MiKTeX / TeX Live for a Hebrew LaTeX report (no bidi.sty here) |
 | Load: the e2e under heavy parallel load times out now and then | CLOSED: only with 5 browsers on 4 cores; the suite one file per process is green | - |
 
+## Next round (owner, 2026-12-07, Hebrew, translated) - specs for a new session, not started
+
+Read with the code; each is one task (sv-flow), small commits, pushed to main, checks as CLAUDE.md says.
+
+- **TR17 - a big table: *Save the report…* must not fail.** Owner: "with a file too large, Save the report said it
+  does not work - too many parameters or something". Found: `app/sweep_decision.py spec()` refused past `GRID_CELLS`
+  250 000 set x case cells ("... too many for one page"); before TR16b that refusal stopped the save. Since TR16b the
+  decision block is a live twin (`live_figure.live_html` swallows its failure: the picture and words stay), so the save
+  should go through - **verify on a big table** (e.g. `examples/sweeps` generator scaled, or a 1-2 M-row table:
+  `tools/make_big_sweep.py` if present, else write one) and make the page say why the live block is missing
+  ("too many sets x cases for the live page: the words and table below are the decision"). Also check the Across
+  limits users meet first (`MAX_COMBOS` 64, `MAX_COLUMNS` 6) and that their messages say what to do. Consider raising
+  the cell cap by sending the grid without the "other outputs" stats past the cap (decide by measuring the page size).
+- **TR18 - Compare: the differences report's top N and the change tolerance chosen by the user.** Today the ready
+  item *Differences: top 12* inserts `[[differences | top 12]]` (`frontend/src/reportReady.ts`), and the part already
+  reads `top N, small X%, large X%` (`backend/app/reportparts.py differences`, defaults small 2 %, large 10 %) - but
+  only as typed text. Build: where the template / ready report is chosen (and the Compare panel's own *Add to report*
+  if it has one), two fields - *how many signals* (default 12) and *a change counts from X %* (the `small` threshold:
+  below it "the same"; `large` stays) - written into the part's options; Settings for the defaults (a choice made
+  once); en + he; the docs' report parts page. Check what "the same" uses today (`rp.level`) so the tolerance means
+  what the user expects (relative to the signal's range).
+- **TR19 - operations on several signals at once.** Today *Create signals*: *Two signals* (difference, ratio, error
+  between two), *Several* (mean, sum, largest), *Each of several* (one operation on each). Missing (owner): (a) pick
+  2 signals -> a - b (check: is *Two signals* reachable from a selection of 2 in one step?); (b) pick N -> their
+  magnitude sqrt(sum of squares) (a "Several" operation: magnitude / norm, RMS across); (c) **paired groups**: pick 3 as
+  A and 3 as B (or the same names in two files / two prefixes) -> A_i - B_i for every pair at once, named by the pair,
+  one group, one Undo - the pairing by order or by matching leaf names (`x`/`y`/`z`). Where: the Create-signals panel
+  (sv-ui), the signal list's right-click on a selection, Ctrl+K; tests (Vitest for the pairing, e2e for the flow).
+- **TR20 - the report carries its author: an organisation's logo and name.** Owner: "so the report is something
+  people really use - let an organisation or a person add a logo that identifies them as the report's writer". Build:
+  Settings -> *Reports*: logo (an image file, kept in the app's settings folder, PNG / SVG / JPG, size-limited),
+  organisation, author (default the OS user name), an optional footer line ("Company confidential"); every report
+  writer puts them in its header (HTML page, PDF, Word, Confluence) - the logo top-left (top-right in RTL), the
+  author and date in the header line; a report template may carry its own (a team's template); off by default (an
+  empty logo = today's header). Tests: backend (the header in HTML / PDF / Word), e2e (Settings -> logo -> the
+  preview shows it). Docs (reports, GUIDE en + he), CHANGELOG.
+
 ## TR14 - the decision page (owner, 2026-12-07) - review and decisions
 
 The owner: the Across / working-assumptions export says what happens at each assumption but does not help a manager
