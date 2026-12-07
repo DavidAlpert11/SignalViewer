@@ -114,7 +114,7 @@ export const he: typeof en = {
   editSelected: "שינוי שלהם…",
   selPlotMany: "הצגת {n} הנבחרים בגרף",
   createSignalMenuMany: "סיגנלים חדשים מ-{n} הנבחרים",
-  selDiff: "{a} − {b}", selNorm: "גודל ‖·‖ של ה-{n}", selRms: "RMS על פני ה-{n}",
+  selDiff: "{a} − {b}", selNorm: "גודל ‖·‖ של {n} הסיגנלים", selRms: "RMS על פני {n} הסיגנלים",
   selPairs: "הפרשים בזוגות: {a} − {b} ({n} זוגות)",
   pairOne: "זוג אחד", pairMany: "זוגות (A₁ עם B₁…)", pairA: "A - אחד לכל זוג", pairB: "B - בני הזוג",
   pairBy: "זיווג לפי", pairByNames: "שמות (x עם x)", pairByOrder: "סדר (ראשון עם ראשון)",
