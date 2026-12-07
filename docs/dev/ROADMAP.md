@@ -1667,6 +1667,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   pale strokes are not touched (they are the pictures themselves: `make_readme_media.py --only examples` - owner's call).
   e2e `test_welcome_cards` (a short window; the columns test now 2 at 1280x900, 3 at 1280x720).
 
+- [x] R48-F3 top bar at 900 px: NOT REPRODUCED on main of 2026-12-07 - `documentElement.scrollWidth` = innerWidth at 900 (and down
+  to ~845) in en and he, with a file, the Inspector, Live, Sweeps and Report; the top bar already collapses to icons at <= 1100 px.
+  No collapse into "..." was added (it would be a second overflow for nothing). A guard e2e (`test_calm_screen`) and `limitations.md`
+  (now "about 850 px") say what is measured.
+
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
 - [x] R48-C8 the Report opened from Sweeps with a table / study open, on the untouched default report, offers the

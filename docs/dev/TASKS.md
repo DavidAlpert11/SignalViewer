@@ -643,6 +643,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 - 2026-12-07 · R48-G4: Checks > Limits empty line -> *Set limits in the Inspector* (opens the Inspector on a plotted signal).
   e2e test_checks_view whole file (9 passed, en + he). R48-G (G1-G4) done.
+- 2026-12-07 · R48-F3: not reproduced (scrollWidth == innerWidth at 900 and down to ~845, en + he, all areas). Added the e2e guard
+  `test_the_window_does_not_scroll_sideways_at_900` and corrected docs/limitations.md (930 -> about 850). Checks: e2e test_calm_screen (10).
 - 2026-12-07 · R48-G3: check messages through the existing `format_value` (svcore/requirements.py `_f`, `_y0`); display only.
   backend test_requirements (8 passed).
 - 2026-12-07 · R48-G2: Messages opens the first stream by itself (two files: the example); logs listed in the index.
