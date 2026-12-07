@@ -643,6 +643,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   quick_check: all green up to mypy, which fails in another session's `reportparts_sweep.py:106` (not mine).
 - 2026-12-07 · R48-B7: Decide - the self-check under For engineers, the app's frame without its header, round
   ticks, one text size. Checks: e2e test_sweeps_across + _assumptions + _flow (48 passed), test_sweep_decision.
+- 2026-12-07 · R48-C3: the Sweeps part's colours = the app's, its figures in the Across style and live, axis names whole
+  (Sweeps Lines, Across picture and JS widget), number cells LTR in Hebrew tables. Checks: backend report / transfer
+  tests; the drone report (en / he) and payload_transfer at 1400 / 420.
 - 2026-12-07 · R48-B6: Decide - sets always with their parameters' names. Checks: test_sweep_decision +
   test_sweep_transfer (50 passed), e2e test_sweeps_across + _assumptions (11 passed).
 - 2026-12-07 · R48-B5: Decide - loosening the limits said once (the decision links to What it would take, one

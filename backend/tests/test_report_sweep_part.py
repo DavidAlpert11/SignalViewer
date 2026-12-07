@@ -118,7 +118,8 @@ def test_the_part_goes_into_every_format(tmp_path):
     items = [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "runs": [], "sweep": {"table": _table_payload()}}]
     req = {"text": "# Sweep\n\n⟦0⟧", "items": items, "lang": "en"}
     page = build_doc_html(Store(), dict(req, items=[dict(x) for x in items]))
-    assert "The best parameter sets" in page and "data:image/png;base64," in page
+    # R48-C3: the page draws the figures live, as the Across charts (the picture stays for PDF and Word)
+    assert "The best parameter sets" in page and 'class="svl"' in page and "#2f9e68" in page
     build_doc_pdf(Store(), dict(req, items=[dict(x) for x in items]), str(tmp_path / "r.pdf"))
     build_doc_docx(Store(), dict(req, items=[dict(x) for x in items]), str(tmp_path / "r.docx"))
     assert (tmp_path / "r.pdf").stat().st_size > 20000 and (tmp_path / "r.docx").stat().st_size > 20000

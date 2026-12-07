@@ -9,6 +9,10 @@
   engineers*; in the app the decision view drops its own header (the side panel says the goal) and its wide margins -
   the saved page keeps them; the charts' axes have round ticks, and the critical limit's chart is drawn at the goal
   chart's scale (one text size).
+- **The Sweeps report looks like the app** - sets that hold are green as on screen (they were orange); the Lines, the
+  maps and the point plots are drawn like the Across charts and are live in the HTML page (hover, legend, zoom), with
+  pictures kept for PDF and Word; parallel-plot axis names are whole and never overlap; numbers in Hebrew tables read
+  the right way round.
 - **Decide: every set with its parameters' names** (R48-B6): the offers, the *Showing* line, the *Tune for…* buttons,
   the tables and the report's decision part write a set as *kp 1.4 · kd 0.12 · filter_hz 60*, never bare values.
 - **Decide: the way out said once** (R48-B5): *Decision needed* no longer repeats how far each limit must move; it

@@ -24,7 +24,20 @@ import numpy as np
 from app.report import ReportNeedsExtra, _bidi, _pyplot, missing
 from svcore import sweep
 
-HOLDS, FAILS, FAINT = "#e8961e", "#8a96a6", "#d5dbe3"
+# R48-C3: the app's colours for the same meanings (frontend/src/sweeps/colors.ts HOLDS / FAILS) and the Across
+# report's ink and grid (app/sweep_transfer.py), so a set that holds is green on screen and on paper
+HOLDS, FAILS, FAINT = "#2f9e68", "#7f8b9a", "#d5dbe3"
+INK, INK2, GRID = "#191919", "#666666", "#e3e6ea"
+
+
+def _style(ax) -> None:
+    """The Across report's look (sweep_transfer._style): no box, a light grid, grey ticks."""
+    for k in ("top", "right"):
+        ax.spines[k].set_visible(False)
+    for k in ("left", "bottom"):
+        ax.spines[k].set_color(GRID)
+    ax.tick_params(colors=INK2, labelsize=8)
+    ax.set_axisbelow(True)
 
 
 # ----------------------------------------------------------------------------- the content
@@ -112,7 +125,7 @@ def fig_parallel(a: Dict, axes: List[str], labels: Dict[str, str], shown: Option
     plt = _pyplot()
     axes = [x for x in axes if x in a["data"]][:12]
     n = len(axes)
-    fig, ax = plt.subplots(figsize=(8.6, 4.4), dpi=150)    # the page shows it at its column: wider = smaller words
+    fig, ax = plt.subplots(figsize=(8.6, 4.8), dpi=150)    # the page shows it at its column: wider = smaller words
     if n < 2:
         ax.axis("off"); return fig
     ys = np.vstack([_norm(a["data"][x]) for x in axes])
@@ -128,21 +141,25 @@ def fig_parallel(a: Dict, axes: List[str], labels: Dict[str, str], shown: Option
     for i in np.where(show & holds)[0]:
         ax.plot(xs, ys[:, i], color=HOLDS, lw=1.2, alpha=min(1.0, alpha + 0.3), zorder=3)
     for x in xs:
-        ax.plot([x, x], [0, 1], color="#556", lw=0.8, zorder=4)          # the axis from its least to its largest
+        ax.plot([x, x], [0, 1], color=INK2, lw=0.8, zorder=4)          # the axis from its least to its largest
+    from app.reportparts_base import axis_names, fmt_column, nice_ticks
     box = {"fc": "white", "ec": "none", "alpha": 0.85, "boxstyle": "round,pad=0.15"}
     for k, name in enumerate(axes):
         v = np.asarray(a["data"][name])
         if v.dtype.kind in "fiu" and np.isfinite(v.astype(float)).any():
-            for y, val in ((0.0, np.nanmin(v.astype(float))), (1.0, np.nanmax(v.astype(float)))):
-                ax.text(k + 0.05, y, _fmt(val), ha="left", va="center", fontsize=9, color="#334", bbox=box, zorder=6)
-    room = (fig.get_size_inches()[0] * 72 * 0.9 / n) / 5.2           # about how many characters fit over one axis
-    names = [labels.get(x, x) for x in axes]
-    names = [t if len(t) <= max(2 * room - 2, 8) else t[:int(max(2 * room - 3, 7))] + "…" for t in names]
-    two = any(len(t) > room for t in names)
+            lo, hi = float(np.nanmin(v.astype(float))), float(np.nanmax(v.astype(float)))
+            tk = nice_ticks(lo, hi) if hi > lo else [lo]          # R48-C6: round numbers along the axis
+            for t_, txt in zip(tk, fmt_column(tk)):
+                ax.text(k + 0.05, (t_ - lo) / ((hi - lo) or 1.0) if hi > lo else 0.5, txt, ha="left", va="center", fontsize=7.5,
+                        color=INK2, bbox=box, zorder=6)
+    # R48-C3: every name whole - broken into lines, every other one lifted when they would touch
+    room = (fig.get_size_inches()[0] * 72 * 0.9 / n) / 4.6           # about how many characters fit over one axis
+    names = axis_names([labels.get(x, x) for x in axes], room)
     for k, t in enumerate(names):
-        ax.text(k, 1.1 + (0.1 if two and k % 2 else 0), _bidi(t), ha="center", va="bottom", fontsize=9.5, color="#223")
+        ax.text(k, 1.06, "\n".join(_bidi(x) for x in t.split("\n")), ha="center", va="bottom", fontsize=8, color=INK, linespacing=1.15)
+    tall = max(t.count("\n") for t in names) + 1
     ax.set_xticks([])
-    ax.set_yticks([]); ax.set_ylim(-0.08, 1.32 if two else 1.22); ax.set_xlim(-0.3, n - 0.3)
+    ax.set_yticks([]); ax.set_ylim(-0.06, 1.12 + 0.075 * tall); ax.set_xlim(-0.3, n - 0.3)
     for s_ in ax.spines.values():
         s_.set_visible(False)
     fig.tight_layout()
@@ -162,7 +179,7 @@ def style_of(req: Dict) -> Dict:
 
 def _grid(ax, st: Dict):
     if st["grid"]:
-        ax.grid(True, which="major", alpha=0.35, lw=0.6)
+        ax.grid(True, which="major", color=GRID, lw=0.6)
         if st["minor"]:
             ax.minorticks_on()
             ax.grid(True, which="minor", alpha=0.18, lw=0.4, ls=":")
@@ -174,7 +191,7 @@ def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color
     column, with the colour map), its axes' titles, the grid."""
     plt = _pyplot()
     d = a["data"]
-    fig, ax = plt.subplots(figsize=(5.6, 3.8), dpi=150)
+    fig, ax = plt.subplots(figsize=(8.6, 3.8), dpi=150)       # R48-C3: the column's width, as the Across charts
     xs, ys = np.asarray(d[x], dtype=float), np.asarray(d[y], dtype=float)
     size = st["size"] ** 2
     alpha = st["opacity"] if st["opacity"] is not None else 0.85
@@ -185,11 +202,11 @@ def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color
     else:
         h = np.asarray(d["#holds"]) == 1
         # a thin white ring: two sets on almost the same spot are both seen
-        ax.scatter(xs[~h], ys[~h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color="#7f8b9a", label=_bidi(labels.get("#others", "the others")))
-        ax.scatter(xs[h], ys[h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color="#f2a93b", label=_bidi(labels.get("#holdsKey", "holds")))
-        ax.legend(fontsize=7, frameon=False)
-    ax.set_xlabel(_bidi(labels.get(x, x)), fontsize=8); ax.set_ylabel(_bidi(labels.get(y, y)), fontsize=8)
-    ax.tick_params(labelsize=7)
+        ax.scatter(xs[~h], ys[~h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color=FAILS, label=_bidi(labels.get("#others", "the others")))
+        ax.scatter(xs[h], ys[h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color=HOLDS, label=_bidi(labels.get("#holdsKey", "holds")))
+        ax.legend(fontsize=8, frameon=False, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, borderaxespad=0)   # above the data
+    ax.set_xlabel(_bidi(labels.get(x, x)), fontsize=9, color=INK2); ax.set_ylabel(_bidi(labels.get(y, y)), fontsize=9, color=INK2)
+    _style(ax)
     _grid(ax, st)
     fig.tight_layout()
     return fig
@@ -201,7 +218,7 @@ def fig_iterations(its: List[Dict], labels: Dict[str, str]):
     plt = _pyplot()
     x = list(range(1, len(its) + 1))
     fig, ax = plt.subplots(figsize=(7, 3.2), dpi=150)
-    ax.plot(x, [i.get("holding") or 0 for i in its], marker="o", color="#2e7d32", label=_bidi(labels.get("#itHolding", "sets that hold")))
+    ax.plot(x, [i.get("holding") or 0 for i in its], marker="o", color=HOLDS, label=_bidi(labels.get("#itHolding", "sets that hold")))
     ax.set_xticks(x, [_bidi(str(i.get("label") or n)) for n, i in zip(x, its)], fontsize=8)
     ax.set_ylabel(_bidi(labels.get("#itHolding", "sets that hold")))
     best = [i.get("best") for i in its]
@@ -209,7 +226,8 @@ def fig_iterations(its: List[Dict], labels: Dict[str, str]):
         ax2 = ax.twinx()
         ax2.plot(x, [np.nan if b is None else b for b in best], marker="s", color="#e08a00", label=_bidi(labels.get("#itBest", "best goal")))
         ax2.set_ylabel(_bidi(labels.get("#itBest", "best goal")))
-    ax.grid(alpha=0.3)
+    ax.grid(color=GRID, lw=0.6)
+    _style(ax)
     fig.tight_layout()
     return fig
 
@@ -222,38 +240,56 @@ def fig_map(m: Dict, color: str = "share", labels: Optional[Dict[str, str]] = No
     L = labels or {}
     share = np.array([[np.nan if v is None else v for v in r] for r in m["share"]], dtype=float)
     best = np.array([[np.nan if v is None else v for v in r] for r in m["best"]], dtype=float)
-    fig, ax = plt.subplots(figsize=(1.6 + 0.9 * len(m["xs"]), 1.0 + 0.6 * len(m["ys"])), dpi=150)
+    # R48-C3: the column's width, as every chart of the report (the page draws it at that width: its words the same size)
+    fig, ax = plt.subplots(figsize=(8.6, min(5.5, max(2.6, 1.2 + 0.55 * len(m["ys"])))), dpi=150)
     by_goal = color == "goal" and m.get("goal") and np.isfinite(best).any()
     base = (st or {}).get("cmap", "viridis")
     if by_goal:
         cmap = base + "_r" if m.get("direction") == "min" else base
         im = ax.imshow(best, origin="lower", cmap=cmap, aspect="auto")
-        fig.colorbar(im, ax=ax, fraction=0.05, pad=0.02).set_label(_bidi(L.get("#mapGoalKey", "best goal")), fontsize=7)
+        cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
+        cb.set_label(_bidi(L.get("#mapGoalKey", "best goal")), fontsize=8, color=INK2)
     else:
         im = ax.imshow(share, origin="lower", cmap=base, vmin=0, vmax=1, aspect="auto")
-        fig.colorbar(im, ax=ax, fraction=0.05, pad=0.02).set_label(_bidi(L.get("#mapShareKey", "share that holds")), fontsize=7)
+        cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
+        cb.set_label(_bidi(L.get("#mapShareKey", "share that holds")), fontsize=8, color=INK2)
+    cb.ax.tick_params(labelsize=7.5, colors=INK2)
+    cb.outline.set_visible(False)
     for j, r in enumerate(m["best"]):
         for i, b in enumerate(r):
             if b is not None and (st or {}).get("numbers", True):
                 rgba = im.cmap(im.norm(best[j, i] if by_goal else share[j, i]))      # dark on a light cell
                 lum = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2]
-                ax.text(i, j, _fmt(b), ha="center", va="center", fontsize=7, fontweight="bold",
+                ax.text(i, j, _fmt(b), ha="center", va="center", fontsize=8, fontweight="bold",
                         color="#111" if lum > 0.55 else "white")
     if m.get("bestAt"):
         bi, bj = m["bestAt"]
         ax.text(bi + 0.42, bj + 0.38, "★", ha="right", va="top", fontsize=9, color="#ffb000")
-    ax.set_xticks(range(len(m["xs"]))); ax.set_xticklabels([_fmt(x) for x in m["xs"]], fontsize=7)
-    ax.set_yticks(range(len(m["ys"]))); ax.set_yticklabels([_fmt(y) for y in m["ys"]], fontsize=7)
-    ax.set_xlabel(_bidi(m["x"]), fontsize=8); ax.set_ylabel(_bidi(m["y"]), fontsize=8)
+    ax.set_xticks(range(len(m["xs"]))); ax.set_xticklabels([_fmt(x) for x in m["xs"]], fontsize=8)
+    ax.set_yticks(range(len(m["ys"]))); ax.set_yticklabels([_fmt(y) for y in m["ys"]], fontsize=8)
+    ax.set_xlabel(_bidi(m["x"]), fontsize=9, color=INK2); ax.set_ylabel(_bidi(m["y"]), fontsize=9, color=INK2)
+    for k in ax.spines.values():                     # R48-C3: no heavy frame - the Across charts' look
+        k.set_visible(False)
+    ax.tick_params(colors=INK2, length=0)
     fig.tight_layout()
     return fig
 
 
 def _png(fig) -> bytes:
+    from app import live_figure
+    if live_figure.capturing():                  # R48-C3: the page's live copy, as the Across charts (live_figure)
+        return live_figure.capture(fig)
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", bbox_inches="tight")
+    fig.savefig(buf, format="png", bbox_inches="tight", facecolor="white")
     _pyplot().close(fig)
     return buf.getvalue()
+
+
+def _live(png: bytes, make) -> bytes:
+    """The picture for PDF and Word; the report page draws `make` live in its place (app/live_figure.py)."""
+    from app import live_figure
+    live_figure.register(png, lambda: _png(make()))
+    return png
 
 
 def maps_of(p, req: Dict) -> List[Dict]:
@@ -273,23 +309,27 @@ def figures(p, q: Dict, a: Dict, req: Dict) -> List[Tuple[str, str, bytes]]:
     st = style_of(req)
     try:
         if inc.get("plot", True):
-            out.append(("plot", labels.get("#plot", ""), _png(fig_parallel(a, req.get("axes") or [], labels, req.get("shown")))))
+            par = _png(fig_parallel(a, req.get("axes") or [], labels, req.get("shown")))
+            if len(a["data"]["#holds"]) <= 3000:         # a line per set in the page: past that the picture only
+                par = _live(par, lambda: fig_parallel(a, req.get("axes") or [], labels, req.get("shown")))
+            out.append(("plot", labels.get("#plot", ""), par))
         its = req.get("iterations") or []
         if inc.get("iterations", True) and len(its) >= 2:
-            out.append(("iterations", labels.get("#itTitle", ""), _png(fig_iterations(its, labels))))
+            out.append(("iterations", labels.get("#itTitle", ""), _live(_png(fig_iterations(its, labels)), lambda: fig_iterations(its, labels))))
         if inc.get("map", True):
             for k, mp in enumerate(maps_of(p, req)):
                 m = sweep.map_for(p, a, q, mp["x"], mp["y"], mp.get("rest") or "all")
                 color = mp.get("color") or ("share" if (q.get("conditions") or not m.get("goal")) else "goal")
                 at = ", ".join(f"{c} = {_fmt(v)}" for c, v in (m.get("fixed") or {}).items())
                 title = f"{labels.get('#mapTitle', '')}: {mp['x']} × {mp['y']}" + (f" ({labels.get('#mapAt', 'at')} {at})" if at else "")
-                out.append((f"map{k}", title, _png(fig_map(m, color, labels, st))))
+                out.append((f"map{k}", title, _live(_png(fig_map(m, color, labels, st)), lambda m=m, color=color: fig_map(m, color, labels, st))))
         if inc.get("points", True):
             for k, sp in enumerate(req.get("scatters") or []):
                 x, y = sp.get("x"), sp.get("y")
                 if x in a["data"] and y in a["data"]:
                     title = f"{labels.get('#pointsTitle', '')}: {labels.get(y, y)} / {labels.get(x, x)}"
-                    out.append((f"points{k}", title, _png(fig_scatter(a, x, y, labels, st, req.get("colorBy")))))
+                    out.append((f"points{k}", title, _live(_png(fig_scatter(a, x, y, labels, st, req.get("colorBy"))),
+                                                            lambda x=x, y=y: fig_scatter(a, x, y, labels, st, req.get("colorBy")))))
     except ReportNeedsExtra:
         if req.get("format") in ("docx", "pdf"):
             raise

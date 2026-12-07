@@ -956,15 +956,15 @@ def fig_parallel(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> Op
         axp.set_xticks(xs)
         axp.xaxis.tick_top()              # the axes' names over every plot (owner: each plot read alone)
         # names that would touch their neighbours (owner, 2026-12-07: nothing overlaps): shortened, on two rows
+        # R48-C3: every name whole - broken into lines, every other one lifted by its lines when they would touch
+        from app.reportparts_base import axis_names
         room = 8.6 * 0.83 * 72 / max(len(axes), 1) / 4.3          # about how many characters fit under one axis
-        short = [a if len(a) <= max(room * 2 - 2, 6) else a[:int(max(room * 2 - 3, 5))] + "…" for a in axes]
-        two = any(len(a) > room for a in short)
-        axp.set_xticklabels([_bidi(a) for a in short], fontsize=7.5, color=INK2)
-        if two:
-            for q, lab in enumerate(axp.get_xticklabels()):
-                lab.set_y(1.0 + (0.09 if q % 2 else 0.0))
+        shown_names = axis_names(axes, room)
+        axp.set_xticklabels(["\n".join(_bidi(x) for x in a.split("\n")) for a in shown_names], fontsize=7.5, color=INK2,
+                            linespacing=1.1, va="bottom")
+        tall = max(a.count("\n") for a in shown_names) + 1
         axp.set_title(_bidi(names[id(c)] + "  -  " + _params(c["params"])), fontsize=8.5, color=INK, loc="left",
-                      pad=30 if two else 20)
+                      pad=10 + 9.5 * tall)
         axp.tick_params(length=0)
         for x, ax in zip(xs, axes):       # each axis's ends (the same on every plot)
             sc = scale[ax]
@@ -1077,6 +1077,13 @@ function pos(ax,v){if(v===null||v===undefined)return null;var s=sc[ax];if(s.num)
 function fmt(v){if(typeof v!=='number')return String(v);var a=Math.abs(v);return a&&(a>=1e6||a<1e-3)?v.toPrecision(3):String(+v.toPrecision(4));}
 var W0=760,H0=210,PL=34,PR=56,PT=40,PB=10,n=D.axes.length,flt={},on=D.sets.map(function(){return true}),colour=D.colour;
 var HC=H0;function X(i){return PL+(n===1?.5:i/(n-1))*(W0-PL-PR)}function Y(u){return PT+(1-u)*(HC-PT-PB)}
+// R48-C3: every axis name whole and apart - two rows (every other one lifted) when one is wider than its room, a name
+// still too wide broken at "_" / " " near its middle; the top margin grows to hold them
+var ROOM=(W0-PL-PR)/Math.max(n-1,1)/6.2,STAG=D.axes.some(function(a){return a.length>ROOM});
+var NAMES=D.axes.map(function(a){if(a.length<=(STAG?2*ROOM:ROOM))return[a];var b=-1,bd=1e9;for(var k=1;k<a.length-1;k++)if('_ /'.indexOf(a[k])>=0&&Math.abs(a.length/2-k)<bd){bd=Math.abs(a.length/2-k);b=k}return b<0?[a]:[a.slice(0,b+1).trim(),a.slice(b+1).trim()]});
+var NL=Math.max.apply(null,NAMES.map(function(l){return l.length}));PT=14+12*NL*(STAG?2:1);
+// R48-C6: round numbers along a numeric axis (steps of 1, 2, 2.5, 5 times a power of ten)
+function nice(lo,hi){if(!(hi>lo))return[lo];var raw=(hi-lo)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(function(k){return k*m}).filter(function(v){return v>=raw})[0],o=[];for(var t=Math.ceil(lo/st-1e-9)*st;t<=hi+1e-9*st;t+=st)o.push(+t.toPrecision(12));return o}
 var cb=root.querySelector('.cb');D.colours.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c==='#rank'?W.rankShort:c;cb.appendChild(o)});cb.value=colour;
 cb.onchange=function(){colour=cb.value;draw()};
 var setsEl=root.querySelector('.sets');setsEl.textContent=W.sets_shown+': ';D.sets.forEach(function(s,k){var l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=true;
@@ -1096,8 +1103,9 @@ function draw(){var plots=root.querySelector('.plots');plots.innerHTML='';
   c.innerHTML='<i style="background:'+s.colour+'"></i><b></b> <span></span>';c.querySelector('b').textContent=s.name;c.querySelector('span').textContent=s.params?'('+s.params+')':'';f.appendChild(c);
   HC=s.all?H0+60:H0;var svg=el('svg',{viewBox:'0 0 '+W0+' '+HC,role:'img'},f);
   D.axes.forEach(function(ax,i){var x=X(i);el('line',{class:'ax',x1:x,x2:x,y1:Y(0),y2:Y(1)},svg);
-   var t=el('text',{class:'nm',x:x,y:n>7&&i%2?26:12,'text-anchor':i===0?'start':i===n-1?'end':'middle'},svg);t.textContent=ax;
-   var s_=sc[ax],ends=s_.num?[fmt(s_.lo),fmt(s_.hi)]:s_.cats;ends.forEach(function(e,j){var tt=el('text',{class:'tk',x:x+4,y:Y(ends.length===1?.5:j/(ends.length-1))+3},svg);tt.textContent=e});
+   var nl=NAMES[i],lift=STAG&&i%2?NL:0;nl.forEach(function(line,k){var t=el('text',{class:'nm',x:x,y:PT-8-12*(lift+nl.length-1-k),'text-anchor':i===0?'start':i===n-1?'end':'middle'},svg);t.textContent=line;if(k===0){var tt_=el('title',{},t);tt_.textContent=ax}});
+   var s_=sc[ax];if(s_.num){nice(s_.lo,s_.hi).forEach(function(v){var u=pos(ax,v);if(u===null)return;var tt=el('text',{class:'tk',x:x+4,y:Y(u)+3},svg);tt.textContent=fmt(v)})}
+   else{var ends=s_.cats;ends.forEach(function(e,j){var tt=el('text',{class:'tk',x:x+4,y:Y(ends.length===1?.5:j/(ends.length-1))+3},svg);tt.textContent=e})}
    var L=D.limits[ax];if(L){var y=pos(ax,L.limit),up=L.op==='<='||L.op==='<';el('rect',{class:'past',x:x-5,width:10,y:up?Y(1):Y(y),height:Math.max(0,up?Y(y)-Y(1):Y(0)-Y(y))},svg);el('line',{class:'lim',x1:x-8,x2:x+8,y1:Y(y),y2:Y(y)},svg);}
   });
   var rows=s.runs.slice().sort(function(a,b){var ka=keep(a),kb=keep(b);if(ka!==kb)return ka?1:-1;if(!!a['#chosen']!==!!b['#chosen'])return a['#chosen']?1:-1;var va=a[colour],vb=b[colour];if(typeof va!=='number')return-1;if(typeof vb!=='number')return 1;return tc(va)-tc(vb)});

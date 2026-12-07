@@ -365,6 +365,33 @@ def nice_ticks(lo: float, hi: float, n: int = 4) -> List[float]:
     return out
 
 
+def axis_names(names: Sequence[str], room: float) -> List[str]:
+    """R48-C3: the names over a parallel plot's axes, readable and apart - a name longer than `room` characters (what
+    fits over one axis) is broken (up to three lines) at " · ", a space or "_"; when a line is still too long the names stand on two
+    rows (every other one lifted by its lines' height: write it with va="bottom"), and only a line longer than two
+    axes' room is shortened with "…". Hebrew is ordered by the caller."""
+    room = max(room, 4.0)
+
+    def wrap(t: str, depth: int = 2) -> List[str]:
+        if len(t) <= room or not depth:
+            return [t]
+        cuts = [(m.start(), m.end()) for m in re.finditer(r" · | |_|/", t)]
+        if not cuts:
+            return [t]
+        # the shorter longest line wins; " · " (a name and its statistic) is the natural place, so it is preferred
+        a, b = min(cuts, key=lambda ab: max(ab[0] + (1 if t[ab[0]] in "_/" else 0), len(t) - ab[1]) - (room / 2 if t[ab[0]:ab[1]] == " · " else 0))
+        head = t[:a + 1] if t[a] in "_/" else t[:a]
+        return [head, *wrap(t[b:], depth - 1)]
+
+    lines = [wrap(str(t)) for t in names]
+    most = int(2 * room - 1)
+    lines = [[x if len(x) <= most else x[:most - 1] + "…" for x in ls] for ls in lines]
+    rows = max((len(ls) for ls in lines), default=1)
+    if any(len(x) > room for ls in lines for x in ls):
+        lines = [ls + [" "] * rows if k % 2 else ls for k, ls in enumerate(lines)]
+    return ["\n".join(ls) for ls in lines]
+
+
 def table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     def cell(x) -> str:
         return str(x).replace("|", "\\|").replace("\n", " ")

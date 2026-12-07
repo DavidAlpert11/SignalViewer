@@ -395,6 +395,7 @@ DOC_CSS = """
 .doc .callout-FINDING{border-inline-start-color:#c0392b}
 .doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit}
 .doc table.md td:not(:first-child){direction:inherit;text-align:start}
+.doc table.md td.num{direction:ltr;unicode-bidi:isolate}[dir=rtl] .doc table.md td.num{text-align:right}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
 .doc img.pic{max-width:100%;height:auto;border-radius:6px}
 .doc .val{font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;font-weight:600;color:var(--ink-strong)}
@@ -411,6 +412,9 @@ DOC_CSS = """
 .doc .hint{margin:0 0 4px;font-size:11.5px}
 @media print{.doc .pagebreak{border:0}}
 """
+
+
+_NUM_CELL = re.compile(r"^(?=.*\d)[\s\d.,:%+\-−–()/·×e]*$")
 
 
 def _esc(s: str) -> str:
@@ -524,7 +528,9 @@ def blocks_html(blocks: List[dict], items: List[dict], S: Dict, theme: str, plot
 
             def cell(tag, c, j):
                 a = al[j] if j < len(al) and al[j] else ""
-                return '<%s dir="auto"%s>%s</%s>' % (tag, ' style="text-align:%s"' % a if a else "", inline_html(parse_inline(c), items, base), tag)
+                # R48-C3: a cell of numbers only ("4.128 (0.872)") reads left to right in a Hebrew table too
+                num = ' class="num"' if tag == "td" and _NUM_CELL.match(c) else ""
+                return '<%s dir="auto"%s%s>%s</%s>' % (tag, num, ' style="text-align:%s"' % a if a else "", inline_html(parse_inline(c), items, base), tag)
             head = "".join(cell("th", c, j) for j, c in enumerate(b["head"]))
             rows = "".join("<tr>%s</tr>" % "".join(cell("td", c, j) for j, c in enumerate(r)) for r in b["rows"])
             # a wide table (26 combinations as columns) scrolls on its own, the page keeps its width

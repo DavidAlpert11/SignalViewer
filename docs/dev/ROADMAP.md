@@ -1648,6 +1648,14 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C3 one visual language in the Sweeps report: the app's colours for the same meanings (holds = the app's
+  green #2f9e68, the others its grey; they were orange); the Lines, Map, Points and iterations drawn in the Across
+  charts' style (no box, light grid, grey ticks, the column's width) and live in the page through `live_figure`
+  (hover, legend, zoom) - the picture stays for PDF and Word (`sweep_report._live`; Lines live up to 3000 sets);
+  every parallel-plot axis name whole (`reportparts_base.axis_names`: broken at " · " / "_", every other one lifted)
+  in the Sweeps Lines and the Across report's picture and its live page (the JS widget: two rows, names broken, the
+  top margin grown, round numbers on the axes); a cell of numbers reads left to right in a Hebrew table (`td.num`).
+  Tests: test_report_sweep_part (live, colour), the drone report en + he and payload_transfer looked at, 1400 / 420.
 - [x] R48-C6 the Across report reads plainly (`sweep_transfer`): (a) the title states the question - "Which setting to
   choose when payload_kg is not known for sure" / "Which filter_hz to choose, and the best of the other parameters for
   each" (en + he; still the study's own words when edited); (b) *{goal} at every value* joins the values only when
