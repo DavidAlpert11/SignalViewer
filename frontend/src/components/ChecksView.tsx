@@ -3,7 +3,7 @@
    run's parameters for files that are not flight logs. Shown in the Log panel's place. */
 import { useEffect, useMemo, useState } from "react";
 import { api, type ChecksFile, type FileStructure, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam } from "../api";
-import { actions, useApp } from "../store";
+import { actions, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
@@ -27,6 +27,12 @@ function useLimitItems(runId: string): LimitItem[] {
     }
     return [...seen.values()];
   }, [tabs, runId]);
+}
+
+/** A signal of this run plotted on the active tab - what the Inspector can be opened on (R48-G4). */
+function firstPlotted(tabs: Tab[], activeTab: string, runId: string) {
+  for (const p of tabs.find((x) => x.id === activeTab)?.plots ?? []) for (const ps of p.signals) if (ps.sig.startsWith(`${runId}/`)) return { plotId: p.id, sig: ps.sig };
+  return null;
 }
 
 /** RV2: the checks file kept with the recording (`<name>.checks.json` or the folder's `checks.json`), run on it -
@@ -59,10 +65,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const q = useApp((s) => s.quality[runId]);
   const items = useLimitItems(runId);
   const tabs = useApp((s) => s.ws.tabs), activeTab = useApp((s) => s.ws.activeTab);
-  const plotted = useMemo(() => {
-    for (const p of tabs.find((x) => x.id === activeTab)?.plots ?? []) for (const ps of p.signals) if (ps.sig.startsWith(`${runId}/`)) return { plotId: p.id, sig: ps.sig };
-    return null;
-  }, [tabs, activeTab, runId]);
+  const plotted = useMemo(() => firstPlotted(tabs, activeTab, runId), [tabs, activeTab, runId]);
   const [lim, setLim] = useState<Record<string, LimitResult> | null>(null);
   // CC12: every file has an automatic research (the "any data" profile); a log adds its health check
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
