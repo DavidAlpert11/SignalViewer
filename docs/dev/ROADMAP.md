@@ -1646,6 +1646,12 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R42 Release 1.42.0 - IMU → track (INS1 - INS5); validation V30-V32; README / docs reviewed; the whole e2e
   (591 passed; welcome_cards green alone, the LaTeX test needs TeX).
 
+## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
+
+- [x] R48-C2 a ready report's prompts ("Write the conclusion here.", "Write here what the runs were for...") left
+  unreplaced are not in the saved / exported report (HTML, PDF, Word, LaTeX, Confluence); the preview shows them dim
+  (`editText.dropPrompts`, `reportDoc.reportPrompts` - both languages). Tests: Vitest editText, e2e test_report_doc.
+
 ## TR - Sweeps across a column's values (owner, 2026-12-03)
 
 - [x] TR1 (owner: "a column I would choose the parameters by one of its values, but I want to see how the parameters

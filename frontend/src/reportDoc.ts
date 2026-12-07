@@ -8,7 +8,7 @@
    works on the next recording; they are resolved here to stable ids "<runId>/<name>" for the server, which
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
-import { stripMdComments } from "./editText";
+import { dropPrompts, stripMdComments } from "./editText";
 import { actions, activeTab, signalName, TRACE_COLORS, useApp, type ReportMeta, type Tab, type Workspace } from "./store";
 import { translate, type TKey } from "./i18n";
 import { pagePlot, pagePlots, plotSpec } from "./plotSpec";
@@ -285,14 +285,20 @@ function codeRanges(text: string): [number, number][] {
   return out;
 }
 
-/** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. */
-export async function prepareDoc(ws: Workspace, text: string, lang: Lang): Promise<Prepared> {
+/** R48-C2: the ready reports' prompts, in both languages (a report may change language after it was made). */
+const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
+export const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
+
+/** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. `preview`: a prompt the
+ *  writer did not replace stays, dim (R48-C2); in what is saved it is left out. */
+export async function prepareDoc(ws: Workspace, text: string, lang: Lang, preview = false): Promise<Prepared> {
   const meta = metaOf(ws, lang);
   const items: DocItem[] = [];
   const problems: string[] = [];
   const vars: string[] = [];
   // RE4: Markdown comments (<!-- -->, Ctrl+/ in the editor) are left out before anything is read - their references too
   if (!isLatexDoc(text)) { const c0 = codeRanges(text); text = stripMdComments(text, (i) => c0.some(([a, b]) => i >= a && i < b)); }
+  { const c1 = codeRanges(text); text = dropPrompts(text, reportPrompts(), (i) => c1.some(([a, b]) => i >= a && i < b), preview && !isLatexDoc(text)); }
   const code = codeRanges(text);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
   await sweepsForReport(text);
@@ -337,11 +343,11 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang): Promi
 }
 
 /** The body the server takes (preview, the job of a file). */
-export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf", path: string, typed?: string) {
+export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf", path: string, typed?: string, preview = false) {
   const st = useApp.getState();
   const meta = metaOf(st.ws, st.lang);
   const text = typed ?? docText(st.ws, st.lang);     // the preview: the text being typed, before it is committed
-  const p = await prepareDoc(st.ws, text, meta.lang);
+  const p = await prepareDoc(st.ws, text, meta.lang, preview);
   const tr = (k: TKey) => translate(meta.lang, k);
   const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || meta.title;
   return {

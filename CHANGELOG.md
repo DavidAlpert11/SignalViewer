@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Reports: the ready reports' prompts stay out of the saved report** - *Write the conclusion here.* and the other
+  prompts a ready report starts with are shown dim in the preview until you replace them, and are no longer written
+  into the HTML, PDF, Word or Confluence page.
 - **Decide: three offers and the decision, nothing else on the way** (owner: "a tool to decide - one greedy offer with
   a good result and sometimes a risk, one really safe with lower performance, and a compromise in between"): the
   Sweeps tab *Across a column* is now *Decide* and opens on three offers side by side - the best result for the plan,

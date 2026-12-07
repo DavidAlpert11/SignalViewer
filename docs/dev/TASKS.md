@@ -22,6 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
+| R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | IN PROGRESS 2026-12-07 - C2 DONE (Log) | - |
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
 | TR23 - Decide: the Sweeps tab and the report open on three offers (best result / compromise ★ / safest) and the decision, one view for the app, the page and the Report (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ an example with working assumptions ▸ Results ▸ Decide |
@@ -637,6 +638,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 ## Log
 
 - 2026-12-07 · R48-A1: Sweeps ▸ Columns - the five counts one compact row. e2e test_sweeps_data_columns (-k condition_cards, narrow) green.
+- 2026-12-07 · R48-C2 (round R48, the reports): unreplaced ready-report prompts left out of every saved output, dim in
+  the preview. Checks: tsc, Vitest editText, e2e test_report_doc -k write_a_report.
 - 2026-12-07 · The round TR17-TR23 closed: the whole e2e, one file per process (116 files) - 623 passed, 1 failed
   = test_report_doc -k latex (no TeX in the sandbox, as before; the other 4 of the file pass). Nothing to fix from
   TR23. mkdocs build --strict passes.

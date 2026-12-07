@@ -112,6 +112,15 @@ export function stripMdComments(text: string, inCode: (i: number) => boolean): s
   return text.replace(/^[ \t]*<!--[\s\S]*?-->[ \t]*(\n|$)|<!--[\s\S]*?-->/gm, (m, _nl, at: number) => (inCode(at) ? m : ""));
 }
 
+/** R48-C2: a ready report's prompts ("Write the conclusion here.") the writer did not replace - a line that is only
+ *  one of them - left out of what is saved (`mark` false), or shown as a dim prompt in the preview (`mark` true). */
+export function dropPrompts(text: string, prompts: string[], inCode: (i: number) => boolean, mark = false): string {
+  const set = new Set(prompts.map((p) => p.trim()).filter(Boolean));
+  if (!set.size) return text;
+  return text.replace(/^[ \t]*([^\n]+?)[ \t]*(\n|$)/gm, (m, line: string, nl: string, at: number) =>
+    !set.has(line) || inCode(at) ? m : mark ? `*${line}*${nl}` : "");
+}
+
 /** 1.40: is this clipboard HTML from PowerPoint (a slide or shapes)? Its pictures are then what was meant. */
 export function pastedFromPowerPoint(html: string): boolean {
   return /ProgId"?\s+content="?PowerPoint|urn:schemas-microsoft-com:office:powerpoint|mso-ppt|class="?ppt/i.test(html || "");

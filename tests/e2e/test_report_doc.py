@@ -73,8 +73,10 @@ def test_write_a_report_with_a_plot_and_a_value(pg):
     preview_has(pg, "field-err", "Nope")
     pg.wait_for_selector(".rd-problems")
 
-    # the .html file is the page the preview showed
-    write(pg, "# Drive test\n\nTop speed {{ max(Speed) }}.\n\n[[Drive.Speed]]")
+    # the .html file is the page the preview showed; a ready report's prompt the writer left is only a dim prompt
+    # in the preview and is not in the file (R48-C2)
+    write(pg, "# Drive test\n\nTop speed {{ max(Speed) }}.\n\n[[Drive.Speed]]\n\n## Conclusion\n\nWrite the conclusion here.")
+    preview_has(pg, "<em>Write the conclusion here.</em>")
     pg.locator(".replay-make").click()
     save_as(pg, "drive.html")
     path = os.path.join(pg.env["out"], "drive.html")
@@ -84,6 +86,7 @@ def test_write_a_report_with_a_plot_and_a_value(pg):
         pg.wait_for_timeout(200)
     page = open(path, encoding="utf-8").read()
     assert f">{want}<" in page and "<title>Drive test</title>" in page and 'class="plot"' in page
+    assert "Write the conclusion here" not in page and "Conclusion" in page
 
 
 def test_add_to_report_from_a_plot_and_back(pg):

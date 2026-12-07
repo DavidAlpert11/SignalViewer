@@ -138,7 +138,7 @@ export default function ReportScreen() {
     const id = setTimeout(async () => {
       setUpdating(true);
       try {
-        const { body, prepared } = await docBody("html", "", text);
+        const { body, prepared } = await docBody("html", "", text, true);
         const r = await api.reportPreview(body);
         if (gone) return;
         setProblems(prepared.problems);

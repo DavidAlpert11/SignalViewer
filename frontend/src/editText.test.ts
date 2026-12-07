@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicateLines, indentLines, moveLines, newHistory, record, redo, stripMdComments, toggleComment, undo } from "./editText";
+import { dropPrompts, duplicateLines, indentLines, moveLines, newHistory, record, redo, stripMdComments, toggleComment, undo } from "./editText";
 
 const snap = (text: string, a = text.length, b = a) => ({ text, a, b });
 
@@ -66,5 +66,19 @@ describe("pastedFromPowerPoint (1.40)", () => {
     expect(pastedFromPowerPoint('<meta name=ProgId content=Word.Document><p>text</p>')).toBe(false);
     expect(pastedFromPowerPoint('<meta name=ProgId content=Excel.Sheet><table></table>')).toBe(false);
     expect(pastedFromPowerPoint("")).toBe(false);
+  });
+});
+
+describe("dropPrompts (R48-C2)", () => {
+  const P = ["Write the conclusion here."];
+  const none = () => false;
+  it("leaves out a prompt line the writer did not replace, keeps the rest", () => {
+    expect(dropPrompts("# R\n\nWrite the conclusion here.\n\n## Next\n", P, none)).toBe("# R\n\n\n## Next\n");
+    expect(dropPrompts("Write the conclusion here. And more.\n", P, none)).toBe("Write the conclusion here. And more.\n");
+    expect(dropPrompts("end\nWrite the conclusion here.", P, none)).toBe("end\n");
+  });
+  it("marks it in the preview, keeps it in code", () => {
+    expect(dropPrompts("  Write the conclusion here.\n", P, none, true)).toBe("*Write the conclusion here.*\n");
+    expect(dropPrompts("Write the conclusion here.\n", P, () => true)).toBe("Write the conclusion here.\n");
   });
 });
