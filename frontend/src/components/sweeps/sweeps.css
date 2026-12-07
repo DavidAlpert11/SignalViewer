@@ -158,6 +158,8 @@
 .sw-map svg { overflow: visible; }
 .sw-cell-empty { stroke: var(--line); stroke-dasharray: 3 3; }
 .sw-cell-text { font-size: 10.5px; font-weight: 600; fill: #fff; pointer-events: none; }
+.sw-cell-text.big { font-size: 12.5px; }
+.sw-map svg .sw-ax { font-size: 12px; } .sw-map svg .sw-ax-title { font-size: 12.5px; }
 .sw-legend-ramp { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(68,1,84), rgb(59,82,139), rgb(33,145,140), rgb(94,201,98), rgb(253,231,37)); }
 .sw-mark { font-size: 14px; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 
@@ -275,7 +277,8 @@
 
 /* several maps (S05) */
 .sw-maps { display: flex; flex-direction: column; gap: 10px; }
-.sw-maps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 12px; }
+/* R48-A5: auto-fit - one map takes the whole width (auto-fill kept empty tracks beside it); several share it */
+.sw-maps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 12px; }
 .sw-maps-grid .sw-map { min-width: 0; overflow-x: auto; }
 .sw-maps-grid .sw-map { padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .sw-map-head label { display: inline-flex; align-items: center; gap: 4px; }

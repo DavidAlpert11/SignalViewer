@@ -858,6 +858,23 @@ def test_goal_distributions_and_what_blocks(pg):
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
 
 
+def test_the_next_runs_map_fills_its_place(pg):
+    """R48-A5: the Next runs map is as wide as its place allows (not a ~400 px tile in an empty middle) and drawn at
+    1:1 - its labels keep their size."""
+    _fresh(pg)
+    _the_goal(pg)
+    _tab(pg, "next")
+    svg = pg.locator(".sw-next-main .sw-map svg").first
+    svg.wait_for()
+    pg.wait_for_function("document.querySelector('.sw-next-main .sw-map svg')?.querySelectorAll('rect').length >= 15")
+    r = svg.evaluate("""s => ({ w: s.getBoundingClientRect().width, vb: s.viewBox.baseVal.width,
+      main: document.querySelector('.sw-next-main').clientWidth,
+      font: parseFloat(getComputedStyle(s.querySelector('text.sw-ax')).fontSize) })""")
+    assert abs(r["w"] - r["vb"]) < 2, r                              # not scaled down
+    assert r["w"] >= 0.6 * r["main"], r                              # 5 x 3 cells: most of the width
+    assert r["font"] >= 12, r
+
+
 def test_the_side_panel_scrolls_wholly_above_its_buttons(pg):
     """R48-A2: the step's buttons are the side panel's foot, outside its scrolling body - scrolled to its end, the
     last block (the journal, opened) is wholly above them, not under them."""

@@ -3,7 +3,7 @@
    over all of them) or a slice through the best set (they stay at its values). A line marks where
    holding begins - between a cell where some set holds and a neighbour where none does. A click on
    a cell keeps its sets on the axes of the lines. Optional marks on top (next runs' suggestions). */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { rampCssOf, rampOf, type Cmap } from "../../sweeps/colors";
@@ -57,6 +57,20 @@ export function MapPanel({ study, spec, marks, onChange, onRemove }: {
   const color: MapColor = goal ? spec.color ?? (conds ? "share" : "goal") : "share";
   const [m, setM] = useState<MapAnswer | null>(null);
   const [err, setErr] = useState("");
+  // R48-A5: the map as wide as its place - its cells grow with it, its text stays the same size
+  const boxEl = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = boxEl.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const cs = getComputedStyle(el);
+      const w = Math.round(el.clientWidth - parseFloat(cs.paddingLeft || "0") - parseFloat(cs.paddingRight || "0"));
+      setWidth((x) => (x === w ? x : w));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const qk = JSON.stringify(wireQuestion(study));
   useEffect(() => {
     let live = true;
@@ -80,15 +94,15 @@ export function MapPanel({ study, spec, marks, onChange, onRemove }: {
       {onRemove && <button className="iconbtn" aria-label={t("swRemoveMap")} title={t("swRemoveMap")} onClick={onRemove}>×</button>}
     </div>
   );
-  if (err) return <div className="sw-map">{head}<p className="sw-error">{err}</p></div>;
-  if (!m || m.x !== x || m.y !== y) return <div className="sw-map">{head}<p className="hint">{t("swReading")}</p></div>;
+  if (err) return <div className="sw-map" ref={boxEl}>{head}<p className="sw-error">{err}</p></div>;
+  if (!m || m.x !== x || m.y !== y) return <div className="sw-map" ref={boxEl}>{head}<p className="hint">{t("swReading")}</p></div>;
   const at = m.fixed ? Object.entries(m.fixed).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ") : "";
   return (
-    <div className="sw-map">
+    <div className="sw-map" ref={boxEl}>
       {head}
       {rest === "best" && <p className="hint sw-map-at">{m.fixed ? t("swMapAtBest", { at }) : t("swMapNoBest")}</p>}
       <MapKey t={t} m={m} color={color} goal={goal} cmap={styleOf(study).cmap} />
-      <MapSvg t={t} m={m} color={color} marks={marks} style={styleOf(study)} onCell={(i, j) => keepCell(t, study, m, i, j)} />
+      <MapSvg t={t} m={m} color={color} marks={marks} style={styleOf(study)} width={width} onCell={(i, j) => keepCell(t, study, m, i, j)} />
     </div>
   );
 }
@@ -142,8 +156,8 @@ function MapKey({ t, m, color, goal, cmap }: { t: TFn; m: MapAnswer; color: MapC
   );
 }
 
-function MapSvg({ t, m, color, marks, style, onCell }: { t: TFn; m: MapAnswer; color: MapColor; marks?: Mark[];
-  style: ReturnType<typeof styleOf>; onCell: (i: number, j: number) => void }) {
+function MapSvg({ t, m, color, marks, style, width, onCell }: { t: TFn; m: MapAnswer; color: MapColor; marks?: Mark[];
+  style: ReturnType<typeof styleOf>; width: number | null; onCell: (i: number, j: number) => void }) {
   const nx = m.xs.length, ny = m.ys.length;
   const r = color === "goal" ? goalRange(m) : null;
   const ramp = rampOf(style.cmap);
@@ -155,7 +169,12 @@ function MapSvg({ t, m, color, marks, style, onCell }: { t: TFn; m: MapAnswer; c
     const f = r[1] > r[0] ? (b - r[0]) / (r[1] - r[0]) : 1;
     return ramp(m.direction === "min" ? 1 - f : f);
   };
-  const L = 64, B = 40, T = 8, R = 8, cw = Math.max(26, Math.min(90, 560 / nx)), ch = Math.max(22, Math.min(60, 360 / ny));
+  // R48-A5: the cells fill the width there is (not a fixed ~560 px, scaled down in a narrow tile with its text):
+  // drawn at 1:1, so the labels keep their size; the height follows (a cell about 0.6 as tall as wide, within limits)
+  const L = 64, B = 40, T = 8, R = 8;
+  const cw = Math.max(26, Math.min(160, ((width ?? 560) - L - R) / nx));
+  const ch = Math.max(22, Math.min(90, Math.min(cw * 0.62, 480 / ny)));
+  const big = cw >= 80;
   const W = L + nx * cw + R, H = T + ny * ch + B;
   const cx = (i: number) => L + i * cw, cy = (j: number) => T + (ny - 1 - j) * ch;
   // a mark between grid values sits between the cells
@@ -188,7 +207,7 @@ function MapSvg({ t, m, color, marks, style, onCell }: { t: TFn; m: MapAnswer; c
               fill={fillOf(s, b)} className={s === null ? "sw-cell-empty" : ""}>
               <title>{`${m.x} ${m.xs[i]}, ${m.y} ${m.ys[j]}: ${s === null ? "–" : Math.round(s * 100) + "%"}${b !== null ? ` · ${fmtValue(b)}` : ""}${s === null ? "" : ` - ${t("swMapClickCell")}`}`}</title>
             </rect>
-            {b !== null && style.numbers && cw >= 40 && <text x={cx(i) + cw / 2} y={cy(j) + ch / 2 + 4} textAnchor="middle" className="sw-cell-text" style={{ fill: inkOn(fillOf(s, b)) }}>{fmtValue(b)}</text>}
+            {b !== null && style.numbers && cw >= 40 && <text x={cx(i) + cw / 2} y={cy(j) + ch / 2 + 4} textAnchor="middle" className={`sw-cell-text${big ? " big" : ""}`} style={{ fill: inkOn(fillOf(s, b)) }}>{fmtValue(b)}</text>}
           </g>
         );
       }))}

@@ -2125,3 +2125,4 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-G3 requirement messages through `svcore.docfields.format_value` (about 4 significant digits, tiny values in plain decimals, a noise-level step start as 0); values / verdicts untouched. backend test_requirements.
 - [x] R48-E5 `/api/tiles/{src}/{z}/{x}/{y}`: a tile that could exist (`tiles.addressable`) but is not at hand answers 204, an unknown source /
   off-grid / beyond-zoom tile 404. Backend tests test_flightlogs_sync::test_map_tiles_cache_and_offline, test_my_maps; e2e test_offline_map.
+- [x] R48-A5 Next runs map: `.sw-maps-grid` auto-fit (auto-fill kept empty tracks: one map in a 380 px column); `MapPanel` measures its width (ResizeObserver), `MapSvg` cells (width - margins) / n, 26-160 px wide, 0.62 as tall (22-90, the whole <= 480 px), drawn 1:1; map labels 12 px, cell numbers 12.5 px on big cells. e2e test_sweeps_flow::test_the_next_runs_map_fills_its_place.

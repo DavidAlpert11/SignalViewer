@@ -123,6 +123,7 @@
 - **Sweeps: the side panel scrolls wholly above its buttons** (R48-A2): the step's buttons (← Goal, Next runs →) are the side panel's foot, below its scrolling part - the last block (*The journal*) is no longer hidden under them.
 - **Sweeps ▸ Goal: see the data before choosing a limit, and what blocks** (R48-A3): the Range column draws each column's distribution on the whole table (every run of an output, every set of a parameter; a lone extreme run still shows) with your at-least / at-most limit on it. When no set holds, a line under the table names the limits that block - how many sets would hold without each - and *the first holds at …* moves that limit there (Undo takes it back). Worked out by the server on every set.
 - **Sweeps ▸ Charts: the limits on the charts, one layout for every card** (R48-A4): a Points, Histogram or Box chart of a column the goal limits draws each limit as a dashed red line (on a condition's worst case too). Every chart card has the same first row - the kind, then *In report*, expand and the menu at its end; its group and columns below. A Points chart fills its card. The legend names only the groups drawn (no *holds* when no set holds).
+- **Sweeps ▸ Next runs: the map as big as its place** (R48-A5): a map takes the width there is (several share it) and is drawn at its own size - its cells grow, its labels are readable (12 px) instead of a ~400 px tile scaled down to 9 px text. The same data; the Charts tab's Map too.
 
 ## 1.47.0 – 2026-12-07
 

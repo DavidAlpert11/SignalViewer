@@ -650,6 +650,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-F4 + F5: Checks rail item focusable with a reason, the skip link. Checks: tsc, e2e test_navigation (2).
 - 2026-12-07 · R48-F2: file-tag letter chosen by contrast (`tagInk.ts`), ✓ of `.hicon.ok` on `--bg`. Checks: vitest tagInk (3),
   e2e test_file_colours (6, incl. computed contrast in both themes), test_trust_badges.
+- 2026-12-07 · R48-A5: Sweeps ▸ Next runs - the map as wide as its place, drawn 1:1 (12 px labels). Checks: e2e test_sweeps_flow 38 / 39 - the one failing, test_report_of_the_process (no <img in the saved report), fails since 5137823 R48-C3 (bisected: passes at ea57cc1), passed to the supervisor; test_sweeps_charts 8.
 - 2026-12-07 · R48-G1: the health route answers an empty report (was 404 "Nothing to check" = a console error on the
   Checks examples); api.runHealth null when empty. Tests: test_flightlogs_sync, e2e test_checks_view (5 + 2 passed).
   quick_check: all green up to mypy, which fails in another session's `reportparts_sweep.py:106` (not mine).
