@@ -544,6 +544,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     //     pointing where it heads; outside its own time span it is not shown
     const span5 = shownSpan({ playMode, windowSec, cursor });
     const at5 = new Map<string, { px: number; py: number; lat: number; lon: number; alt: number | null; sz: number }>();
+    const nameBoxes: [number, number, number, number][] = [];        // R48-E2: the objects' name labels drawn so far
     for (const o of objects) {
       const tr = objTracks[o.id];
       if (!tr || !tr.t.length) continue;
@@ -602,8 +603,16 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.lineWidth = 3; ctx.strokeStyle = dark ? "rgba(14,22,32,.9)" : "rgba(255,255,255,.92)";
       if (mp.names !== "hidden") {                        // P8: Names on the Map
-        ctx.strokeText(o.name, px + sz * 0.6, py - sz * 0.45);
-        ctx.fillStyle = dark ? "#e6edf3" : "#24292f"; ctx.fillText(o.name, px + sz * 0.6, py - sz * 0.45);
+        // R48-E2: two objects at one point (a comparison's two flights at take-off) would print their names over each
+        // other and over the marker - a name that would touch an earlier one moves down a line, until it is free
+        const lh = Math.round(11.5 * uiScale()) + 4, lw = ctx.measureText(o.name).width + 6, lx = px + sz * 0.6;
+        let ly = py - sz * 0.45, box: [number, number, number, number] = [lx - 2, ly - lh / 2, lx + lw, ly + lh / 2];
+        for (let k = 0; k < 8 && nameBoxes.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3])); k++) {
+          ly += lh; box = [lx - 2, ly - lh / 2, lx + lw, ly + lh / 2];
+        }
+        nameBoxes.push(box);
+        ctx.strokeText(o.name, lx, ly);
+        ctx.fillStyle = dark ? "#e6edf3" : "#24292f"; ctx.fillText(o.name, lx, ly);
       }
     }
     // F6: the objects' arrows along their tracks (north up on the map: east = +x, north = -y), longest = 34 px

@@ -646,6 +646,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-F3: not reproduced (scrollWidth == innerWidth at 900 and down to ~845, en + he, all areas). Added the e2e guard
   `test_the_window_does_not_scroll_sideways_at_900` and corrected docs/limitations.md (930 -> about 850). Checks: e2e test_calm_screen (10).
 - 2026-12-07 · R48-A6: Sweeps ▸ Results - with no set holding, the best set's box names the most blocking limit and leads to the Goal step's line and to Decide. `blockers` moved from GoalsStep.tsx to sweeps/limits.ts (clears A3's new oxlint only-export-components warning). Checks: Vitest limits (5); e2e test_sweeps_flow -k nothing_holds_leads.
+- 2026-12-07 · R48-E2: object names at one point stack (2D and 3D). Checks: e2e test_globe3d (new test), the map e2e files.
 - 2026-12-07 · R48-G3: check messages through the existing `format_value` (svcore/requirements.py `_f`, `_y0`); display only.
   backend test_requirements (8 passed).
 - 2026-12-07 · R48-G2: Messages opens the first stream by itself (two files: the example); logs listed in the index.

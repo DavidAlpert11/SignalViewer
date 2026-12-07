@@ -385,8 +385,27 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const offDeclutter = w.scene.postRender.addEventListener(() => {     // removed with the models (one per view)
       const now = performance.now();
       const G = scene3.current;
-      if (now - lastDeclutter < 150 || !G.eventLabels || !G.eventLabels.length) return;
+      if (now - lastDeclutter < 150) return;
       lastDeclutter = now;
+      // R48-E2: two objects at one point (a comparison's two flights at take-off) print their names over each other:
+      // a name that would touch an earlier one moves down a line (screen space, so it follows the camera)
+      let moved = false;
+      const placed: { x: number; y: number; w: number; h: number }[] = [];
+      for (const d of G.drawn.values()) {
+        const l = d.label;
+        if (!l?.show) continue;
+        const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
+        if (!p) continue;
+        const wpx = l.text.length * 6.4 + 8, hpx = 15;
+        let dy = -22;
+        const rect = () => ({ x: p.x + 22, y: p.y + dy - hpx / 2, w: wpx, h: hpx });
+        let r = rect();
+        for (let k = 0; k < 8 && placed.some((b) => r.x < b.x + b.w && b.x < r.x + r.w && r.y < b.y + b.h && b.y < r.y + r.h); k++) { dy += hpx; r = rect(); }
+        placed.push(r);
+        if (l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(22, dy); moved = true; }
+      }
+      if (moved) w.scene.requestRender();
+      if (!G.eventLabels || !G.eventLabels.length) return;
       const labels: import("cesium").Label[] = [];
       const boxes: LabelBox[] = [];
       const box = (l: import("cesium").Label, prio: number) => {

@@ -107,6 +107,20 @@ def test_small_pane_cards_are_chips_clear_of_the_bar(g3):
     assert pg.locator(".map-dock .dock-chip").count() == 0
 
 
+def test_names_of_two_objects_at_one_point_do_not_overlap(g3):
+    """R48-E2: two objects starting at the same point (a comparison of two flights) - their names print on separate lines."""
+    pg, _ = g3
+    pg.evaluate("""(() => { const ws = structuredClone(window.__sv.state().ws); const p = ws.tabs[0].plots[0];
+        p.objects = [p.objects[0], { ...p.objects[0], id: 'b', name: 'Second', color: '#30a0ff' }]; window.__sv.setState({ ws }); })()""")
+    offsets = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; const out = [];
+        for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
+          if (p instanceof C.LabelCollection) for (let j = 0; j < p.length; j++) { const l = p.get(j); if (l.show && (l.text === 'Test' || l.text === 'Second')) out.push([l.text, l.pixelOffset.y]); } }
+        return out; })()"""
+    pg.wait_for_function(f"{offsets}.length === 2 && new Set({offsets}.map((o) => o[1])).size === 2", timeout=30000)
+    ys = dict(pg.evaluate(offsets))
+    assert ys["Second"] > ys["Test"] + 10                                     # the second one a line lower
+
+
 def test_follow_centres_the_camera_on_the_object(g3):
     pg, _ = g3
     pid = pg.evaluate("window.__sv.state().ws.tabs[0].plots[0].id")
