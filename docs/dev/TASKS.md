@@ -640,6 +640,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 - 2026-12-07 · R48-B3: Decide - one colour meaning (green holds, red breaks, amber recommended with a risk; ★ badge).
   Checks: e2e test_sweeps_across + test_sweeps_assumptions (11 passed); screenshots light / dark.
+- 2026-12-07 · R48-C4: one width for text (75ch) and figures / tables (960 px) on every report page; the best-sets
+  table one column per limit. Checks: backend report tests; the drone report and payload_transfer (en / he) at 1400 / 420.
 - 2026-12-07 · R48-C5: one column formatter for report tables (Sweeps best sets, study answer, Across sets / values), the
   verdict's numbers the table's. Checks: backend -k 'transfer or across or sweep_part or report' (136 passed).
 - 2026-12-07 · R48-C1: the Sweeps part opens with the verdict in words (en + he). Checks: backend test_report_sweep_part

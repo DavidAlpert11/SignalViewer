@@ -5,6 +5,9 @@
 - **Decide: one colour meaning** (R48-B3): green - holds every limit in scope; red - breaks one; amber - the recommended
   offer that breaks one (a risk taken knowingly). The recommended offer carries a *★ recommended* badge instead of
   being told by green.
+- **Reports: one width for text, one for figures** - text keeps a reading measure, every chart, table and the decision
+  block the same column width; a wide table scrolls inside its own box and a phone no longer scrolls sideways. The best
+  parameter sets show each limit as one column - worst (margin).
 - **Report tables: numbers written one way per column** - no more 0.833333 beside 0.4 or 132.556 beside 47.86: each
   column of the Sweeps tables has one number of decimals, enough for its values (exact ones such as 0.01 stay so).
   The CSV export keeps every digit.

@@ -62,14 +62,28 @@ def rows_of(a: Dict, req: Dict) -> List[int]:
     return [int(i) for i in rows if 0 <= int(i) < n]
 
 
-def table(a: Dict, columns: List[str], labels: Dict[str, str], top: Optional[int], order: Optional[List[int]] = None):
+def table(a: Dict, columns: List[str], labels: Dict[str, str], top: Optional[int], order: Optional[List[int]] = None,
+          merge: Optional[str] = None):
+    """The best-sets table. `merge` (the words for "worst (margin)"): a limit's worst and margin columns as one -
+    "4.13 (0.87)" under "roll_error_deg ≤ 5 · worst (margin)" - so its headers do not wrap to four lines (R48-C4)."""
     from app.reportparts_base import fmt_column
     cols = [c for c in columns if c in a["data"]]
     idx = list((order if order is not None else _order(a))[: top or None])
     # R48-C5: each column formatted as one (the same decimals down a column); the CSV keeps every digit
     text = {c: (["✓" if a["data"][c][i] == 1 else "✗" for i in idx] if c == "#holds" else fmt_column([_value(a, c, i) for i in idx]))
             for c in cols}
-    return [labels.get(c, c) for c in cols], [[text[c][k] for c in cols] for k in range(len(idx))]
+    head = {c: labels.get(c, c) for c in cols}
+    if merge:
+        conds = a.get("conditions") or []
+        for c in [c for c in cols if c.endswith(".worst")]:
+            m = c[:-len(".worst")] + ".margin"
+            k = int(c[2:-len(".worst")]) if c[2:-len(".worst")].isdigit() else -1
+            if m not in cols or not 0 <= k < len(conds):
+                continue
+            text[c] = [f"{w} ({g})" for w, g in zip(text[c], text[m])]
+            head[c] = "%s · %s" % (conds[k]["label"].replace("<=", "≤").replace(">=", "≥"), merge)
+            cols.remove(m)
+    return [head[c] for c in cols], [[text[c][k] for c in cols] for k in range(len(idx))]
 
 
 def cell(a: Dict, name: str, i: int, among: Optional[List[int]] = None) -> str:

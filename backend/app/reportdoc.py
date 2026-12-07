@@ -378,10 +378,13 @@ def math_png(tex: str, size: int = 13, dpi: int = 200) -> Optional[bytes]:
 # ------------------------------------------------------------------------------------------------ HTML
 
 DOC_CSS = """
-.doc{max-width:900px}
+.doc{max-width:960px}
+.doc p,.doc li{overflow-wrap:anywhere}
+.doc iframe.sv-dec:not([style*="fixed"]){width:100%!important}
+.doc p:has(> .pic-live),.doc p:has(> img.pic){max-width:none}.doc .pic-live{display:block}
 .doc h1,.doc h2,.doc h3,.doc h4{color:var(--ink-strong);line-height:1.25;margin:1.4em 0 .5em}
 .doc h1{font-size:26px}.doc h2{font-size:20px}.doc h3{font-size:16.5px}.doc h4{font-size:15px}
-.doc p,.doc li{max-width:75ch}.doc p{margin:0 0 .8em}
+.doc p,.doc li,.doc blockquote,.doc .callout{max-width:75ch}.doc p{margin:0 0 .8em}
 .doc code{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.92em;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 .doc pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto;direction:ltr;text-align:left}
 .doc pre code{border:0;padding:0;background:none}

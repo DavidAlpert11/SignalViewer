@@ -1648,6 +1648,12 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 
 ## R48-C - the reports (design review round R48, a supervisor session, 2026-12-07)
 
+- [x] R48-C4 one content width on every report page: text 75ch (~630 px: paragraphs, lists, quotes, callouts),
+  figures and tables the column (960 px: `main` 1008 px with its gutters; the live charts, pictures and the decision
+  block's frame - it was min(1100 px, the window) - fill it, a picture never past its own size); a wider table scrolls
+  in its own box; a long path or SHA-256 wraps instead of widening a phone's page (it was 560 px wide at 420). The
+  best-sets table has one column per limit, "roll_error_deg ≤ 5 · worst (margin)" = "4.128 (0.872)", so its headers
+  do not wrap to four lines (`sweep_report.table(merge=)`).
 - [x] R48-C5 one number formatter for report tables (`reportparts_base.fmt_column`): a column written one way down -
   the decimals 4 significant digits of its typical (median) value need, fewer when every value is exact with fewer
   (0.01 / 0.02), whole numbers whole, very large / small in 4 significant digits; the Sweeps best-sets table, the study

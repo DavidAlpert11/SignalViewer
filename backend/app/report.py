@@ -482,7 +482,7 @@ CSS = """
 [data-theme=light]{--bg:#eef1f4;--panel:#fff;--line:#d5dce4;--ink:#1f2a36;--ink-strong:#0f1822;--muted:#5a6979;
 --amber:#945d0b;--amber-ink:#fff;--plot:#fff;--grid:#e6ebf0;--axis:#5a6979}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "IBM Plex Sans","IBM Plex Sans Hebrew","Segoe UI",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:32px 24px 64px}
+main{max-width:1008px;margin:0 auto;padding:32px 24px 64px}
 header{display:flex;align-items:flex-start;gap:16px;margin-bottom:20px}
 h1{margin:0;font-size:26px;font-weight:600;color:var(--ink-strong);letter-spacing:-.01em;flex:1}
 .meta{color:var(--muted);font-size:13px;margin-top:4px}
@@ -490,6 +490,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #theme,#link{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 10px}
 #link[aria-pressed=false]{opacity:.45;filter:grayscale(1)}
 .text{white-space:pre-wrap;max-width:75ch;margin:0 0 20px}
+/* R48-C4: one measure for text (75ch, ~630 px) and one for figures and tables (the column, 960 px) on every report page */
 nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:24px 0 16px}
 .tabbtn{border:0;background:none;padding:8px 14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabbtn[aria-selected=true]{color:var(--ink-strong);border-bottom-color:var(--ink-strong)}
