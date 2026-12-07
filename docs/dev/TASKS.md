@@ -23,6 +23,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 |---|---|---|
 | R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-E lines) | - |
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
+| R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-E lines) | - |
+| R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | DONE 2026-12-07 - A1 6e15cf8, A2 6c40d32, A3 344b8bc, A4 45c080f, A5 c21a74d, A6 5ba58ef (Log). OPEN for the next session: refresh pictures 23, 26, 30, 41 (and the Sweeps welcome cards, `--only examples`) - the Columns, Goal, Charts and Next runs screens changed | the pictures |
 | R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-F lines) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
@@ -641,6 +643,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-A closed (handoff, owner's context rule): quick_check - tsc, oxlint (151, none new), Vitest 379, pytest 1730 green; mypy 2 errors in others' files (app/reportparts_sweep.py:106, app/sweep_transfer.py:370). e2e: every test_sweeps_*.py, test_needle, test_settings green except test_sweeps_flow::test_report_of_the_process (no <img in the saved report since 5137823 R48-C3). Not done: the pictures (23 26 30 41, Sweeps welcome cards).
 - 2026-12-07 · R48-G4: Checks > Limits empty line -> *Set limits in the Inspector* (opens the Inspector on a plotted signal).
   e2e test_checks_view whole file (9 passed, en + he). R48-G (G1-G4) done.
 - 2026-12-07 · R48-F3: not reproduced (scrollWidth == innerWidth at 900 and down to ~845, en + he, all areas). Added the e2e guard
