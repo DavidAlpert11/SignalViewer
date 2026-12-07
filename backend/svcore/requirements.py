@@ -22,6 +22,8 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from svcore.docfields import format_value
+
 KINDS = ("range", "settle", "overshoot", "rise", "sserror", "rate", "track", "order")
 
 
@@ -30,7 +32,18 @@ class RequirementError(ValueError):
 
 
 def _f(x: float) -> str:
-    return f"{x:.4g}"
+    """A value as a message shows it (R48-G3): the report formatter's about four significant digits, a tiny one in plain
+    decimals (0.00009862, not 9.862e-05). Display only - the verdict's numbers stay whole."""
+    x = float(x)
+    s = format_value(x)
+    if "e" in s and x != 0 and np.isfinite(x) and abs(x) >= 1e-9:
+        s = f"{x:.{3 - int(np.floor(np.log10(abs(x))))}f}"
+    return s
+
+
+def _y0(y0: float, step: float) -> str:
+    """The value a step starts from; one that is only noise next to the step (6e-05 of a 10 step) reads as 0."""
+    return _f(0.0 if abs(y0) <= 1e-4 * abs(step) else y0)
 
 
 def _clean(t: np.ndarray, y: np.ndarray):
@@ -80,7 +93,7 @@ def overshoot(t, y, target: float, max_pct: float) -> Dict[str, Any]:
     pct = max(0.0, float(beyond[k]) / abs(step) * 100)
     ok = pct <= max_pct
     return _verdict(ok, pct, max_pct, float(t[k]) if pct > 0 else None,
-                    f"overshoot {_f(pct)} % of the step {_f(y0)} → {_f(target)}" + (f" at {_f(t[k])} s" if pct > 0 else "")
+                    f"overshoot {_f(pct)} % of the step {_y0(y0, step)} → {_f(target)}" + (f" at {_f(t[k])} s" if pct > 0 else "")
                     + f" ({'at most' if ok else 'more than'} {_f(max_pct)} %)")
 
 
@@ -90,7 +103,7 @@ def rise(t, y, target: float, within: float) -> Dict[str, Any]:
     frac = (y - y0) / step
     lo, hi = np.flatnonzero(frac >= 0.1), np.flatnonzero(frac >= 0.9)
     if not len(hi):
-        return _verdict(False, None, within, None, f"never reaches 90 % of the step {_f(y0)} → {_f(target)}")
+        return _verdict(False, None, within, None, f"never reaches 90 % of the step {_y0(y0, step)} → {_f(target)}")
     tr = float(t[hi[0]] - t[lo[0]])
     ok = tr <= within
     return _verdict(ok, tr, within, float(t[hi[0]]), f"rise time (10 → 90 %) {_f(tr)} s "

@@ -155,3 +155,20 @@ def test_the_any_data_profile_and_a_user_profile(tmp_path, monkeypatch):
     assert ("any", None, False) in ids and ("user", "Rig", False) in ids and ("user", "broken.json", True) in ids
     assert not any(p.get("name") == "Other" for p in h["profiles"])
     assert ("flightlog", None, False) not in ids
+
+
+def test_messages_read_at_a_sensible_precision_values_stay_whole():
+    """R48-G3: a message shows about four significant digits, a tiny value in plain decimals and a step that starts at
+    noise (6e-05 of a step of 10) as 0 - the stored value and the verdict are the full numbers."""
+    t = np.linspace(0, 6, 6001)
+    y = 10 * (1 - np.exp(-3 * t)) + 6e-05
+    y = np.where(t < 3, y, y + 0.00009862123)
+    y[0] = 6e-05
+    v = req.overshoot(t, y, 10.0, 10)
+    assert "of the step 0 → 10" in v["message"] and "e-" not in v["message"]
+    s = req.sserror(t, y, 10.0, 1e-3, 0.5)
+    assert "e-" not in s["message"] and s["pass"]
+    assert s["value"] == pytest.approx(abs(float(np.mean(y[t >= 5.5])) - 10.0), rel=1e-2)
+    assert f"steady-state error {req._f(s['value'])} over" in s["message"] and s["value"] < 1e-3
+    assert req._f(10.781234) == "10.78" and req._f(1.9131) == "1.913" and req._f(9.862e-05) == "0.00009862"
+    assert req._f(0.0) == "0" and req._y0(0.5, 10.0) == "0.5"

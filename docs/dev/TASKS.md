@@ -641,6 +641,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-G3: check messages through the existing `format_value` (svcore/requirements.py `_f`, `_y0`); display only.
+  backend test_requirements (8 passed).
 - 2026-12-07 · R48-G2: Messages opens the first stream by itself (two files: the example); logs listed in the index.
   e2e test_messages whole file (21 passed); quick_check up to mypy (other session's reportparts_sweep.py).
 - 2026-12-07 · R48-F4 + F5: Checks rail item focusable with a reason, the skip link. Checks: tsc, e2e test_navigation (2).

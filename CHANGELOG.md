@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Check messages read cleanly** (R48-G3): *overshoot 10.78 % of the step 0 → 10*, *steady-state error 0.0001583* -
+  about four significant digits, no exponents, and a step that starts at noise (6e-05 of a step of 10) reads as 0. Only
+  the wording changes; the measured values and the verdicts are the same.
 - **Messages opens on a stream** (R48-G2): with two files open (the serial-link example) the page no longer shows only
   "Choose a stream on the left" - the first stream is open at once; a stream you pick stays. A log's message types
   now sit in the left column beside the streams.
