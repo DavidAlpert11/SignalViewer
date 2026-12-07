@@ -638,6 +638,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-B6: Decide - sets always with their parameters' names. Checks: test_sweep_decision +
+  test_sweep_transfer (50 passed), e2e test_sweeps_across + _assumptions (11 passed).
 - 2026-12-07 · R48-B5: Decide - loosening the limits said once (the decision links to What it would take, one
   Apply). Checks: e2e test_sweeps_assumptions (4 passed), test_sweep_decision. test_sweeps_decision's
   example-page test follows when the example reports are made again (last commit of the round).

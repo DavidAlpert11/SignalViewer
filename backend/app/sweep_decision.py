@@ -618,8 +618,8 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
     def set_name(i: int) -> str:
         return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
 
-    def set_short(i: int) -> str:
-        return " · ".join(_fv(v) for v in g["sets"][i])
+    def set_short(i: int) -> str:            # R48-B6: with the parameters' names, as the page writes it
+        return " · ".join(f"{p} {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
 
     def broken(z: Dict[str, Any]) -> str:
         if z["past"] is None:

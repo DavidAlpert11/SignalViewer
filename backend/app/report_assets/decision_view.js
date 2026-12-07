@@ -36,8 +36,9 @@
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
   const fmtV = v => (typeof v === "number" ? String(+v) : String(v));
   const setName = i => iso(P.map((p, j) => `${p} = ${fmtV(G.sets[i][j])}`).join(", "));
-  const setShort = i => iso(G.sets[i].map(fmtV).join(" · "));
-  const setNamed = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
+  // R48-B6: a set always with its parameters' names, compact ("kp 1.4 · kd 0.12 · filter_hz 60") - never bare values
+  const setShort = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
+  const setNamed = setShort;
   const condName = k => iso(editable(k) ? `${ops[k].column} ${ops[k].op} ${fmt0(S.limits[k])}` : condLabel(k));
   const condLabel = k => (SPEC.conditionLabels && SPEC.conditionLabels[k]) || `${ops[k].column} ${ops[k].op || ""} ${fmt(ops[k].limit)}`;
   const likely = (k, n) => (WHOLE ? "" : k === 0 ? t("mostLikely") : k === n - 1 && n > 1 ? t("leastLikely") : "");
@@ -497,7 +498,7 @@
     let h = `<tr><th class="l">${esc(t("option"))}</th>${A.W.map((w, k) => `<th class="l">${esc(t("ifCase", { c: caseShort(w) }))}<br><span class="mut sm">${esc(likely(k, A.W.length))}</span></th>`).join("")}<th class="l">${esc(t("worksIn"))}</th></tr>`;
     for (const o of A.options) {
       const n = A.W.filter(w => A.ok(o.set, w)).length;
-      h += `<tr class="clk ${o.key === selKey ? "pick" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}"><td class="l"><b>${esc(optLabel(A, o))}</b>${A.rec && o.key === A.rec.key ? ` <span class="pill ok">${esc(t("recommended"))}</span>` : ""}<br><span class="mut sm">${esc(setShort(o.set))}</span></td>`
+      h += `<tr class="clk ${o.key === selKey ? "pick" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}"><td class="l"><b>${esc(optLabel(A, o))}</b>${A.rec && o.key === A.rec.key ? ` <span class="recb">★ ${esc(t("recommended"))}</span>` : ""}<br><span class="mut sm">${esc(setShort(o.set))}</span></td>`
         + A.W.map(w => {
           const x = A.cell(o.set, w);
           if (x && x.ok) { const l = A.rel(o.set, w); return `<td class="l"><span class="cell ok">✓ ${fmt(x.g)}</span> <span class="sm ${l <= T() ? "ok" : "warn"}">${esc(l <= 1e-12 ? t("best") : pct(l))}</span></td>`; }

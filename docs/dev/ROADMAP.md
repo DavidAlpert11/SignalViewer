@@ -1828,6 +1828,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
   reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
   Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
+- [x] R48-B6 (design review) - the page's `setShort` and the part's `set_short` carry the names (compact); the All
+  options table's *recommended* mark the accent badge (B3). Tests: test_sweep_decision (the part), e2e
+  test_sweeps_across, test_sweeps_decision.
 - [x] R48-B5 (design review) - the decision's `loosen` item: `dLoosenLink` (the setting, the cases, a link to
   `#trade`), no Apply; `needsHTML` keeps the bars and Apply. The PDF / Word part keeps `dLoosen` (no such section
   there). e2e test_sweeps_assumptions, test_sweeps_decision (after the examples' reports are made again).

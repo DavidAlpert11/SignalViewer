@@ -152,7 +152,7 @@ def test_the_trade_off_chooses_between_the_best(browser):
     shows that setting in Tune for…; in the Hebrew page the block grows to the left of its column."""
     page = _page(browser, os.path.join(ROOT, "examples", "sweeps", "payload_transfer_report.html"))
     say = page.locator("#tradeSay").inner_text()
-    assert "The #4 setting for payload_kg = 1 (1.2 · 0.15 · 40) gives up 3.3%" in say and "loses at most 1.5%" in say
+    assert "The #4 setting for payload_kg = 1 (kp 1.2 · kd 0.15 · filter_hz 40) gives up 3.3%" in say and "loses at most 1.5%" in say
     assert "breaks a limit in 2 other case(s)" in say
     chart = page.locator("#tradeChart svg.trade")
     assert chart.locator("g.tpt").count() == 9 and chart.locator("g.tpt.front").count() == 1 and chart.locator("text.star").count() == 1

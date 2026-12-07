@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Decide: every set with its parameters' names** (R48-B6): the offers, the *Showing* line, the *Tune for…* buttons,
+  the tables and the report's decision part write a set as *kp 1.4 · kd 0.12 · filter_hz 60*, never bare values.
 - **Decide: the way out said once** (R48-B5): *Decision needed* no longer repeats how far each limit must move; it
   links to *What it would take*, which keeps the bars and the one *Apply*.
 - **Decide: no empty card** (R48-B4): an offer that does not exist (*Safest: no setting holds in every case*) is one

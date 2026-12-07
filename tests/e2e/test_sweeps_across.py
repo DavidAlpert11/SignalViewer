@@ -30,13 +30,13 @@ def test_the_example_opens_on_the_decision(pg):
     tab = pg.locator("[role=tab][data-tab=across]")
     assert tab.get_attribute("aria-selected") == "true" and tab.inner_text().strip() == "Decide"
     cards = pg.evaluate(f"[...{D}.querySelectorAll('#props .prop')].map(p => [p.dataset.kind, p.querySelector('.kicker').textContent, p.querySelector('.pset').textContent])")
-    assert cards == [["greedy", "Best result", "1 · 0.1 · 20"], ["compromise", "Compromise = Safest", "1.2 · 0.15 · 40"]]
+    assert cards == [["greedy", "Best result", "kp 1 · kd 0.1 · filter_hz 20"], ["compromise", "Compromise = Safest", "kp 1.2 · kd 0.15 · filter_hz 40"]]
     # R48-B3: one colour meaning - the recommended one holds everywhere: green, with the accent badge; the other breaks: red
     tones = pg.evaluate(f"[...{D}.querySelectorAll('#props .prop')].map(p => [p.classList.contains('t-ok') ? 'ok' : p.classList.contains('t-warn') ? 'warn' : 'bad', !!p.querySelector('.recb')])")
     assert tones == [["bad", False], ["ok", True]]
     assert "breaks a limit in 2 other case(s)" in pg.evaluate(f"{D}.querySelector('#props .prop[data-kind=greedy]').textContent")
     items = pg.evaluate(f"[...{D}.querySelectorAll('#mDecide li')].map(l => l.textContent)")
-    assert items[0].startswith("Use 1.2 · 0.15 · 40") and items[1].startswith("Or take the best result if payload_kg = 1")
+    assert items[0].startswith("Use kp 1.2 · kd 0.15 · filter_hz 40") and items[1].startswith("Or take the best result if payload_kg = 1")
     assert pg.evaluate(f"{D}.querySelectorAll('#tradeChart text.star').length") == 1
     assert v.locator(".sw-across-sec").count() == 0                       # the old charts are not on the tab
     # Show on an offer: that setting in Tune for…, every run of it a dot
@@ -116,7 +116,7 @@ def test_the_same_report_for_the_next_table_by_a_template(pg, tmp_path):
     assert a["texts"]["en"]["summary"] == "In short"
     if pg.evaluate("window.__svSweeps.doc().view.center") != "across":
         pg.locator("[role=tab][data-tab=across]").click()
-    pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')?.textContent === '1.2 · 0.15 · 40'", timeout=60000)
+    pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')?.textContent === 'kp 1.2 · kd 0.15 · filter_hz 40'", timeout=60000)
 
 
 def test_a_parameter_is_compared_as_options(pg):
