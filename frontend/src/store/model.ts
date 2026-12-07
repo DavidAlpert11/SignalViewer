@@ -129,8 +129,12 @@ export interface ReportMeta { title: string; intro: string; summary: string; lan
    *  document made from the fields above, as the Report panel made it before 1.31 */
   doc?: ReportDoc;
   /** RE2: pictures pasted or dropped into the report, kept in the session (downscaled), written ![name](asset:<id>) */
-  assets?: Record<string, ReportAsset> }
+  assets?: Record<string, ReportAsset>;
+  /** TR20: this report's own signature (a team's template carries it): over the user's from Settings ▸ Reports */
+  brand?: ReportBrand }
 export interface ReportDoc { v: 1; text: string }
+/** TR20: a report's signature - the organisation, the author, a footer line, a logo (a data URL) */
+export interface ReportBrand { org?: string; author?: string; footer?: string; logo?: string }
 /** MSG1 (owner, 2026-11-19): a signal (or byte columns) defined as a stream of messages - which way it goes: only
  *  TX, only RX, or both with a direction column that says whose each byte is (txValue: the column's code for TX).
  *  Saved with the session; *Decode as messages…* writes it, the report's [[messages]] uses it (else it guesses). */

@@ -1787,6 +1787,18 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR20 (owner, 2026-12-07: "let an organisation or a person add a logo that identifies them as the report's
+  writer") - `app/report_brand.py`: the signature from ui_settings (`reportBrand` on, `reportOrg`, `reportAuthor` -
+  empty = `getpass.getuser()`, `reportFooter`) and the logo file `~/.signalviewer/report_logo.png|jpg|svg` (512 KB,
+  checked by its bytes, an SVG with scripts refused); `req.brand` (a report's / template's own, `ReportMeta.brand`,
+  saved in session templates' `report.brand`) wins field by field, even with the user's off. Writers: `fill_page`
+  (every report page and Confluence: `{brand}` above the title, ` · author` after the date, the footer line; not the
+  one-plot clip), `build_doc_pdf` (logo + organisation at the top, mirrored in Hebrew; author · date and the footer
+  line at the foot), `build_doc_docx` (page header: logo + organisation; footer: author · date · line). Endpoints
+  GET `/api/report/brand`, PUT / DELETE `/api/report/brand/logo`. Settings ▸ Reports (`BrandSection`: on / off, the
+  three fields, the logo chosen with a file input, *Keep mine in this report* / *Remove it* via commit); the report
+  rows (How to reproduce, the differences' defaults) moved into that group. Not in the LaTeX project; SVG in PDF /
+  Word only with cairosvg. Tests: pytest test_report_brand, e2e test_report_brand.
 - [x] TR19 (owner, 2026-12-07: operations on several signals at once) - `frontend/src/pairs.ts`: `pairSignals` (by order;
   by names - the same bare name, then a last part that is one of a kind on both sides, A's order), `splitSelection`
   (two files, or two prefixes of one file, that pair fully), `pairNames` / `sideNames` (group "A − B" by the sides,

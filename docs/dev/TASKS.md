@@ -21,6 +21,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
+| TR21, TR22 - Split by a parameter as options side by side; a trade-off chart to choose between the top sets (owner, 2026-12-07) | PROPOSED (Next round) - waits for the owner's yes on the shape | read the two proposals in "Next round" |
 | TR19 - operations on several signals: pairs (A_i − B_i, one group, one Undo), A − B of a selection of two, RMS across; Create signal ▸ and Ctrl+K (owner, 2026-12-07) | DONE 2026-12-07 (Log) | select IMU.x/y/z of two files ▸ right-click ▸ Create signal ▸ Differences in pairs |
 | TR18 - the differences report's top N and change tolerance: two fields in the Report's library, defaults in Settings (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Report ▸ Comparing files: Signals on top, A change counts from |
 | TR17 - a big table: Save the report goes through, the page says why its decision is not live; the Across limits say what to do (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Save the report on his big table again |
@@ -99,7 +101,7 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   A and 3 as B (or the same names in two files / two prefixes) -> A_i - B_i for every pair at once, named by the pair,
   one group, one Undo - the pairing by order or by matching leaf names (`x`/`y`/`z`). Where: the Create-signals panel
   (sv-ui), the signal list's right-click on a selection, Ctrl+K; tests (Vitest for the pairing, e2e for the flow).
-- **TR20 - the report carries its author: an organisation's logo and name.** Owner: "so the report is something
+- **TR20 - the report carries its author: an organisation's logo and name.** DONE 2026-12-07 (Log, ROADMAP). Owner: "so the report is something
   people really use - let an organisation or a person add a logo that identifies them as the report's writer". Build:
   Settings -> *Reports*: logo (an image file, kept in the app's settings folder, PNG / SVG / JPG, size-limited),
   organisation, author (default the OS user name), an optional footer line ("Company confidential"); every report
@@ -584,6 +586,12 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-07 · TR20: report_brand.py (settings + logo file, a template's own over it), the page / Confluence, PDF and
+  Word headers; Settings ▸ Reports (the signature, the report rows moved there); en + he; checked by eye in Hebrew
+  (page and PDF). pytest test_report_brand, e2e test_report_brand + test_settings, test_report_doc, test_report_parts,
+  test_confluence_copy, test_report_templates, test_template_tabs; test_report_doc 4 / 5 (its LaTeX test needs a TeX,
+  none here); quick_check green.
 
 - 2026-12-07 · TR19: pairs.ts (pairing by names / order, a selection split into two files or two prefixes, group
   names), Two signals ▸ Pairs in Create signals, *Create signal ▸* of a selection and Ctrl+K: A − B, differences in

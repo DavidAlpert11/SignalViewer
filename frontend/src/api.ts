@@ -308,7 +308,7 @@ export interface Template {
   glance?: GlanceItem[]; searches?: PinnedSearch[]; instruments?: string[];   // + F4
   /** RE2: the written report (Markdown, signals by name - the same text fits the next recording) - set when the
    *  template opens on a session that has no written report yet */
-  report?: { v: 1; text: string; assets?: Record<string, import("./store").ReportAsset> };
+  report?: { v: 1; text: string; assets?: Record<string, import("./store").ReportAsset>; brand?: import("./store").ReportBrand };
   generator?: "quicklook" | "compare" | "objects" | "pairs" | "effort" | "spectrum" | "envelope";   // built-in templates whose tabs are made from the files themselves
   builtin?: boolean; saved?: number; file?: string; broken?: boolean;
 }
@@ -741,6 +741,10 @@ export const api = {
   getAutosave: () => call<{ state: any; damaged?: string }>("/api/autosave"),
   errorSegments: (a: string, b: string, state: string | null, alignment: string, wrap?: 360 | "2pi") => call<{
     total: ErrStat; rows: (ErrStat & { t0: number; t1: number; value: number; label: string | null; occurrence: number })[] }>("/api/error-segments", { a, b, state, alignment, ...(wrap ? { wrap: String(wrap) } : {}) }),
+  // TR20: Settings ▸ Reports - the signature's logo (a file in the settings folder) and what the reports carry
+  reportBrand: () => call<{ on: boolean; org: string; author: string; footer: string; logo: string | null; user: string }>("/api/report/brand"),
+  setReportLogo: (name: string, data: string) => call<{ logo: string }>("/api/report/brand/logo", { name, data }, "PUT"),
+  clearReportLogo: () => call<{ logo: null }>("/api/report/brand/logo", undefined, "DELETE"),
   getSettings: () => call<{ settings: Record<string, unknown>; offlineForced?: boolean }>("/api/settings"),
   putSettings: (changes: Record<string, unknown>) => call<{ settings: Record<string, unknown> }>("/api/settings", { changes }, "PUT"),
   putAutosave: (state: unknown) => call<{ ok: boolean }>("/api/autosave", state),

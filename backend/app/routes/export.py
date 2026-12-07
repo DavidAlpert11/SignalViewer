@@ -123,6 +123,7 @@ class ReportRequest(BaseModel):
     words: Dict[str, str] = {}
     base: str = ""
     assets: Dict[str, dict] = {}    # RE2: the pictures kept in the session ({id: {name, mime, data}}), written asset:<id>
+    brand: Optional[dict] = None    # TR20: a template's own signature {org, author, footer, logo} (app/report_brand.py)
 
 
 
@@ -311,6 +312,34 @@ async def export_confluence(req: ConfluenceSend):
         fail(400, str(e))
     _last_page["url"] = out["url"]
     return out
+
+
+class BrandLogo(BaseModel):
+    name: str
+    data: str                       # the file, base64
+
+
+@router.get("/api/report/brand")
+def report_brand_get():
+    """TR20: Settings ▸ Reports - on, the organisation, the author, the footer line, the logo, the computer's user."""
+    from app import report_brand
+    return report_brand.settings()
+
+
+@router.put("/api/report/brand/logo")
+def report_brand_logo(req: BrandLogo):
+    from app import report_brand
+    try:
+        return {"logo": report_brand.set_logo(req.name, req.data)}
+    except report_brand.BrandError as e:
+        fail(400, str(e))
+
+
+@router.delete("/api/report/brand/logo")
+def report_brand_logo_clear():
+    from app import report_brand
+    report_brand.clear_logo()
+    return {"logo": None}
 
 
 class ConfluenceReport(ReportRequest):

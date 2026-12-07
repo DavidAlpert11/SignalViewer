@@ -675,14 +675,17 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     lang = req.get("lang", "en")
     title = html.escape(req.get("title") or "Signal Viewer report")
     data_json = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
-    return TEMPLATE.format(
+    from app import report_brand                 # TR20: the report's signature (off by default: today's header)
+    b = None if clip else report_brand.brand(req)
+    foot = '<p class="sv-brand-foot">%s</p>' % html.escape(b["footer"]) if b and b.get("footer") else ""
+    return TEMPLATE.format(brand=report_brand.html_header(b), author=" · " + html.escape(b["author"]) if b and b.get("author") else "",
         lang=lang, dir="rtl" if lang == "he" else "ltr", theme="dark" if req.get("theme") == "dark" else "light",
-        title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css, generated=S["generated"],
+        title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css + (report_brand.BRAND_CSS if b else ""), generated=S["generated"],
         date=datetime.now().strftime("%Y-%m-%d %H:%M"), theme_label=S["theme"], intro=intro,
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=(S["rpHint"] if replay["compact"] else S["lvHint"]) if replay else S["hint"],
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
-        bar=_replay_bar(S) if replay else "", footer=_brand_footer(S) if replay else "" if clip else "<footer>Signal Viewer</footer>",   # RV8: the one page sent carries the brand line
+        bar=_replay_bar(S) if replay else "", footer=foot + (_brand_footer(S) if replay else "" if clip else "<footer>Signal Viewer</footer>"),   # RV8: the one page sent carries the brand line
         uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
 
 
@@ -868,7 +871,7 @@ TEMPLATE = """<!doctype html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{uplot_css}</style><style>{css}</style></head>
 <body{body_class}><main>
-<header><div style="flex:1"><h1>{title}</h1><div class="meta">{generated} {date}</div></div>
+<header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{generated} {date}{author}</div></div>
 {link_btn}<button id="theme" title="{theme_label}">&#9680;</button></header>
 {intro}
 <p class="hint">{hint}</p>

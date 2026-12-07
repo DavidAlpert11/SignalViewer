@@ -348,6 +348,7 @@ export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf"
     body: { path, format, title, lang: meta.lang, theme: meta.theme, text: p.text, items: p.items,
       notes: (st.ws.notes ?? []).filter((n) => n.status !== "rejected").map((n) => ({ t: n.t, ...(n.t2 !== undefined ? { t2: n.t2 } : {}), text: n.text })),
       assets: usedAssets(text, meta.assets),
+      ...(meta.brand ? { brand: meta.brand } : {}),
       words: { calloutNOTE: tr("rdNote"), calloutTIP: tr("rdTip"), calloutWARNING: tr("rdWarning"), calloutIMPORTANT: tr("rdImportant"), calloutFINDING: tr("rdFinding") },
       ...(format === "html" && p.plots ? { replay: replayInfo(meta.lang, false) } : {}) },
     prepared: p,

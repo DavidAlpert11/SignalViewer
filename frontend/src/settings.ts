@@ -9,7 +9,7 @@ const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
   "clickPlacesCursor",
   "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
-  "diffTop", "diffSmall",
+  "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -36,6 +36,10 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   reportPaths: (v) => typeof v === "boolean",
   diffTop: (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 100,
   diffSmall: (v) => typeof v === "number" && v > 0 && v <= 100,
+  reportBrand: (v) => typeof v === "boolean",
+  reportOrg: (v) => typeof v === "string" && v.length <= 200,
+  reportAuthor: (v) => typeof v === "string" && v.length <= 200,
+  reportFooter: (v) => typeof v === "string" && v.length <= 200,
 };
 
 /** True when the user has chosen this setting (a session file then leaves it alone). */

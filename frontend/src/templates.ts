@@ -128,7 +128,8 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   // D14: the run-at-a-glance numbers and the pinned searches - a template is a profile
   return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds } : {}), ...(places.length ? { places } : {}),
     ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
-      ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}) } } : {}) }, skipped, slotRuns };
+      ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}),
+      ...(st.ws.report.brand ? { brand: st.ws.report.brand } : {}) } } : {}) }, skipped, slotRuns };
 }
 
 /** The templates' conditions not in the workspace yet (by name) - new ids, combinations re-pointed;
@@ -436,7 +437,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     const rep = withIncluded.find((x) => x.report?.text)?.report;
     if (rep && !opts.rest && !ws.report?.doc) {
       ws.report = { title: "", intro: "", summary: "", lang: st.lang, theme: "light", scope: "tab", ...(ws.report ?? {}), doc: { v: 1, text: rep.text },
-        ...(rep.assets ? { assets: { ...(ws.report?.assets ?? {}), ...rep.assets } } : {}) };
+        ...(rep.assets ? { assets: { ...(ws.report?.assets ?? {}), ...rep.assets } } : {}), ...(rep.brand ? { brand: rep.brand } : {}) };
     }
     // P7: its places not in the session yet (the same name at the same position is the same place)
     const key = (p: { name: string; lat: number; lon: number }) => `${p.name}|${p.lat.toFixed(6)}|${p.lon.toFixed(6)}`;

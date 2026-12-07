@@ -209,6 +209,8 @@ export default function SettingsDialog() {
               (v) => useApp.setState({ sweepLines: v }), t("setSweepLines"))}</div>
           <div className="set-row set-sweep-over"><span>{t("setSweepOver")}<small>{t(sweepOver === "density" ? "setSweepOverDensityHint" : "setSweepOverSampleHint")}</small></span>
             {seg(sweepOver, [["density", t("setSweepOverDensity")], ["sample", t("setSweepOverSample")]], (v) => useApp.setState({ sweepOver: v }), t("setSweepOver"))}</div>
+          <h3 className="set-group-title">{t("setGrpReports")}</h3>
+          <BrandSection />
           <div className="set-row set-report-paths"><span>{t("setReportPaths")}<small>{t("setReportPathsHint")}</small></span>
             {seg(reportPaths ? "full" : "name", [["name", t("setReportPathsName")], ["full", t("setReportPathsFull")]], (v) => useApp.setState({ reportPaths: v === "full" }), t("setReportPaths"))}</div>
           {/* TR18: [[differences]]'s defaults - the Report's library writes them into the part */}
@@ -241,6 +243,67 @@ export default function SettingsDialog() {
       </div>
     </div>
   );
+}
+
+/** TR20 (owner, 2026-12-07): the report carries its author - a logo, the organisation, the author, a footer line in
+ *  the header of every report (page, PDF, Word, Confluence). Off by default. The words are settings (settings.ts); the
+ *  logo a file the app keeps in its settings folder. *Keep in this report*: the report (and a template saved from it)
+ *  carries the signature itself - a team's template. */
+function BrandSection() {
+  const t = useT();
+  const on = useApp((s) => s.reportBrand);
+  const org = useApp((s) => s.reportOrg), author = useApp((s) => s.reportAuthor), footer = useApp((s) => s.reportFooter);
+  const own = useApp((s) => s.ws.report?.brand);
+  const [logo, setLogo] = useState<string | null>(null);
+  const [user, setUser] = useState("");
+  const [err, setErr] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => { void api.reportBrand().then((b) => { setLogo(b.logo); setUser(b.user); }).catch(() => {}); }, []);
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    setErr("");
+    const r = new FileReader();
+    r.onload = () => {
+      const data = String(r.result).split(",")[1] ?? "";
+      api.setReportLogo(f.name, data).then((x) => setLogo(x.logo)).catch((e) => setErr((e as Error).message));
+    };
+    r.readAsDataURL(f);
+  };
+  const keep = () => useApp.getState().commit((w) => {
+    const brand = { ...(org ? { org } : {}), author: author || user, ...(footer ? { footer } : {}), ...(logo ? { logo } : {}) };
+    w.report = { title: "", intro: "", summary: "", lang: useApp.getState().lang, theme: "light", scope: "tab", ...(w.report ?? {}), brand };
+    return w;
+  });
+  const drop = () => useApp.getState().commit((w) => { if (w.report) delete w.report.brand; return w; });
+  const field = (cls: string, label: TKey, key: "reportOrg" | "reportAuthor" | "reportFooter", value: string, ph = "") => (
+    <label className={`set-brand-field ${cls}`}><span>{t(label)}</span>
+      <input aria-label={t(label)} placeholder={ph} value={value} maxLength={200} onChange={(e) => useApp.setState({ [key]: e.target.value } as never)} /></label>
+  );
+  return (<>
+    <div className="set-row set-brand"><span>{t("setBrand")}<small>{t("setBrandHint")}</small></span>
+      <span className="seg" role="radiogroup" aria-label={t("setBrand")}>
+        {([["off", t("setBrandOff")], ["on", t("setBrandOn")]] as const).map(([v, l]) => (
+          <button key={v} role="radio" aria-checked={(v === "on") === on} className={(v === "on") === on ? "on" : ""}
+            onClick={() => useApp.setState({ reportBrand: v === "on" })}>{l}</button>))}
+      </span></div>
+    {on && <div className="set-row set-brand-detail"><span>{t("setBrandWho")}<small>{t("setBrandLogoHint")}</small></span>
+      <span className="set-brand-ctl">
+        {field("set-brand-org", "setBrandOrg", "reportOrg", org)}
+        {field("set-brand-author", "setBrandAuthor", "reportAuthor", author, user)}
+        {field("set-brand-footer", "setBrandFooter", "reportFooter", footer, t("setBrandFooterPh"))}
+        <span className="set-brand-logo">
+          {logo ? <img src={logo} alt={t("setBrandLogo")} /> : <small>{t("setBrandNoLogo")}</small>}
+          <input ref={file} type="file" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" hidden
+            onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+          <button className="btn sm outline set-brand-pick" onClick={() => file.current?.click()}>{t("setBrandLogoPick")}</button>
+          {logo && <button className="btn sm outline set-brand-remove" onClick={() => { void api.clearReportLogo().then(() => setLogo(null)); }}>{t("setBrandLogoRemove")}</button>}
+        </span>
+        {err && <small className="set-cf-state bad" role="alert">⚠ {err}</small>}
+      </span></div>}
+    <div className="set-row set-brand-own"><span>{t(own ? "setBrandOwn" : "setBrandKeep")}<small>{t("setBrandKeepHint")}</small></span>
+      {own ? <button className="btn sm outline set-brand-drop" onClick={drop}>{t("setBrandOwnRemove")}</button>
+        : <button className="btn sm outline set-brand-keep" disabled={!on} onClick={keep}>{t("setBrandKeepBtn")}</button>}</div>
+  </>);
 }
 
 /** CP4: where Send to Confluence sends - the address, (Cloud) the e-mail, the token; Save and test says who Confluence

@@ -21,6 +21,12 @@
   name or by order, one group named by the pair, one Undo. A selection offers them in *Create signal ▸* and Ctrl+K:
   two signals - A − B in one step; the same names in two files - the differences in pairs; two or more - their
   magnitude ‖·‖ or the new *RMS across* (√ mean of the squares, also under *Several*).
+- **The report carries its author** (owner: "let an organisation or a person add a logo that identifies them as the
+  report's writer"): *Settings ▸ Reports ▸ Sign the reports* - a logo, the organisation, the author (the computer's
+  user name by default) and a footer line ("Company confidential") in the header of every written report: the page,
+  its Confluence copy, PDF and Word; in Hebrew the logo is on the right. Off by default. *Keep mine in this report*
+  puts it in the report, so a team's template signs its reports. Settings has a *Reports* group now (with the
+  differences' defaults and *How to reproduce names files by*).
 
 ## 1.47.0 – 2026-12-07
 

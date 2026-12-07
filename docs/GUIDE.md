@@ -421,6 +421,9 @@ shown change together – on the axis, in the list, in the legend – and it can
   it, a drag zooms every plot, and the log's errors, warnings, findings and your notes are marks to jump
   to. The page's address keeps the moment (`…replay.html#t=125.4`), so a link can point at a time.
   *Open it* in the message shows it in your browser before you send it.
+- **Your signature on the reports**: *Settings ▸ Reports ▸ Sign the reports* - your logo, organisation, name and a
+  footer line ("Company confidential") in the header of every report (page, PDF, Word, Confluence); *Keep mine in
+  this report* makes a team's template sign its reports ([details](reports.md#the-reports-signature-logo-organisation-author)).
 - **Report** (left): since 1.31 a report you write, like Markdown, in place of the plots – `[[tab.plot]]` puts a
   plot or a whole tab in, `{{ max(Roll) }}` a value computed on every sample, with a live preview beside it
   (see [Writing a report](reports.md); the editor has its own Ctrl+Z, Ctrl+/ comments and line keys) – saved as interactive HTML, PDF or Word. Every report opens with **The process in brief**: the data, what was

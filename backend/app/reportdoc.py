@@ -22,6 +22,7 @@ import logging
 import os
 import re
 import threading
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from app import report as R
@@ -648,13 +649,41 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         m = re.search(r"[A-Za-z\u0590-\u05FF]", text)
         return bool(m and HEB.match(m.group(0)))
 
+    from app import report_brand               # TR20: the logo and organisation top-left (right in Hebrew), the author
+    brand = report_brand.brand(req)              # and date and the footer line at the foot of every page
+    logo = report_brand.logo_png(brand) if brand else None
+    rtl_page = lang == "he"
+    stamp = datetime.now().strftime("%Y-%m-%d")
+
     def new_page():
         if st.fig is not None:
             pdf.savefig(st.fig); plt.close(st.fig)
         st.n += 1
         fig = plt.figure(figsize=(8.27, 11.69))
-        fig.text(0.1, 0.965, R._bidi(title), ha="left", fontsize=8, color=muted)
-        fig.text(0.9, 0.965, R._bidi("%s %d" % (S["page"], st.n)), ha="right", fontsize=8, color=muted)
+        near, far = (0.9, 0.1) if rtl_page else (0.1, 0.9)
+        ha_near, ha_far = ("right", "left") if rtl_page else ("left", "right")
+        at = near
+        if logo:
+            try:
+                img = plt.imread(io.BytesIO(logo), format="png")
+                h = 0.028                               # of the page's height
+                w = min(0.25, h * 11.69 / 8.27 * img.shape[1] / max(img.shape[0], 1))
+                ax = fig.add_axes((near - w if rtl_page else near, 0.952, w, h))
+                ax.imshow(img); ax.axis("off")
+                at = near - w - 0.01 if rtl_page else near + w + 0.01
+            except Exception:                           # a logo that cannot be drawn never stops the report
+                pass
+        if brand and brand.get("org"):
+            fig.text(at, 0.965, R._bidi(brand["org"]), ha=ha_near, fontsize=8, color=muted, weight="bold")
+            fig.text(0.5, 0.965, R._bidi(title), ha="center", fontsize=8, color=muted)
+        else:
+            fig.text(at, 0.965, R._bidi(title), ha=ha_near, fontsize=8, color=muted)
+        fig.text(far, 0.965, R._bidi("%s %d" % (S["page"], st.n)), ha=ha_far, fontsize=8, color=muted)
+        if brand:
+            if brand.get("author"):
+                fig.text(near, 0.035, R._bidi("%s · %s" % (brand["author"], stamp)), ha=ha_near, fontsize=7.5, color=muted)
+            if brand.get("footer"):
+                fig.text(0.5, 0.035, R._bidi(brand["footer"]), ha="center", fontsize=7.5, color=muted)
         st.fig, st.y = fig, TOP
 
     def need(h: float):
@@ -1016,6 +1045,29 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
             elif t == "pagebreak":
                 doc.add_page_break()
 
+    from app import report_brand               # TR20: the signature in the page header and footer of every page
+    brand = report_brand.brand(req)
+    if brand:
+        sec = doc.sections[0]
+        hp = sec.header.paragraphs[0]
+        logo = report_brand.logo_png(brand)
+        if logo:
+            try:
+                hp.add_run().add_picture(io.BytesIO(logo), height=Inches(0.45))
+                hp.add_run("  ")
+            except Exception:                           # a logo Word cannot take never stops the report
+                pass
+        if brand.get("org"):
+            r = hp.add_run(brand["org"]); r.bold = True; r.font.size = Pt(10)
+        if lang == "he":
+            hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            rtlize(hp, brand.get("org") or "")
+        fp = sec.footer.paragraphs[0]
+        line = " · ".join(x for x in (brand.get("author") or "", datetime.now().strftime("%Y-%m-%d"), brand.get("footer") or "") if x)
+        r = fp.add_run(line); r.font.size = Pt(8); r.font.color.rgb = RGBColor(0x5A, 0x69, 0x79)
+        fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if lang == "he":
+            rtlize(fp, line)
     if not (blocks and blocks[0]["t"] == "heading" and blocks[0]["level"] == 1) and req.get("title"):
         rtlize(doc.add_heading(req["title"], 0), req["title"])
     walk(blocks)

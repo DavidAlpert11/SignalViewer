@@ -159,6 +159,11 @@ export interface UiSlice {
   /** TR18: [[differences]]'s defaults - how many signals on top, and the % of a signal's range a change counts from */
   diffTop: number;
   diffSmall: number;
+  /** TR20: the report's signature (Settings ▸ Reports; the logo is a file the server keeps) - off by default */
+  reportBrand: boolean;
+  reportOrg: string;
+  reportAuthor: string;                 // empty: the computer's user name
+  reportFooter: string;
   /** O1: "Never use the network" (a setting): online map layers fall back to the offline map */
   offlineOnly: boolean;
   /** O1: SV_OFFLINE=1 for the app - the same, and the setting is locked on (from /api/settings; UI only) */
@@ -281,6 +286,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   reportPaths: false,
   diffTop: 6,
   diffSmall: 2,
+  reportBrand: false,
+  reportOrg: "",
+  reportAuthor: "",
+  reportFooter: "",
   offlineOnly: false,
   offlineForced: false,
   tabChoice: null,
