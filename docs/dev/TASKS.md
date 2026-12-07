@@ -646,6 +646,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-B8: Decide - the Showing line said "holds every limit" when no set holds (empty scope); now the
   cards' rule, the broken limit named. Checks: e2e test_sweeps_across 8, _assumptions 4, _decision 4; test_sweep_decision.
   mypy clean on main (the sweep_transfer.py:370 error came from f019a1f R48-C6, fixed by 59232aa).
+- 2026-12-07 · R48-C: the example reports (mission_assumptions, payload_transfer en + he) and the report pictures 42 48 49 50
+  51 made again with C1-C8 (no rail beside the Report, the hint at the first plot, the plain Across title).
 - 2026-12-07 · R48-A closed (handoff, owner's context rule): quick_check - tsc, oxlint (151, none new), Vitest 379, pytest 1730 green; mypy 2 errors in others' files (app/reportparts_sweep.py:106, app/sweep_transfer.py:370). e2e: every test_sweeps_*.py, test_needle, test_settings green except test_sweeps_flow::test_report_of_the_process (no <img in the saved report since 5137823 R48-C3). Not done: the pictures (23 26 30 41, Sweeps welcome cards).
 - 2026-12-07 · R48-C4b: PDF tables sized by content (they overlapped); a picture whose base64 held "svg" was "[alt]" in
   PDF / Word. Checks: backend -k report; the drone report's PDF looked at.
