@@ -78,7 +78,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 ## Next session - start here (handoff, 2026-12-07)
 
 The previous session ran out of context after TR17 - TR23 (all DONE and pushed, see the Log). Open from it:
-1. **The whole e2e suite once** (one file per process, CLAUDE.md) - TR23 changed the Sweeps tab (*Decide*) and the
+1. (DONE 2026-12-07: 623 passed, only the LaTeX test without a TeX) **The whole e2e suite once** (one file per process, CLAUDE.md) - TR23 changed the Sweeps tab (*Decide*) and the
    decision page; only the Sweeps / report files ran after it (test_sweeps_across, _assumptions, _decision, _flow,
    test_report_parts - green). Expect the LaTeX test of test_report_doc to fail where no TeX is installed.
 2. **Pictures** (DONE 2026-12-07, only scene 60 shows it): scene 60 (the decision page) and any scene that shows Sweeps ▸ Across a column (now *Decide*, the
@@ -635,6 +635,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · The round TR17-TR23 closed: the whole e2e, one file per process (116 files) - 623 passed, 1 failed
+  = test_report_doc -k latex (no TeX in the sandbox, as before; the other 4 of the file pass). Nothing to fix from
+  TR23. mkdocs build --strict passes.
 - 2026-12-07 · Handoff step 2: picture 60 (the decision page) remade - the offers, the decision needed, what it would
   take; its captions in GUIDE en + he. No other scene opens the Decide tab (its two examples are in Help -> Examples,
   no card picture).
