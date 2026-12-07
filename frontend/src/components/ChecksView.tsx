@@ -58,6 +58,11 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const lang = useApp((s) => s.lang);
   const q = useApp((s) => s.quality[runId]);
   const items = useLimitItems(runId);
+  const tabs = useApp((s) => s.ws.tabs), activeTab = useApp((s) => s.ws.activeTab);
+  const plotted = useMemo(() => {
+    for (const p of tabs.find((x) => x.id === activeTab)?.plots ?? []) for (const ps of p.signals) if (ps.sig.startsWith(`${runId}/`)) return { plotId: p.id, sig: ps.sig };
+    return null;
+  }, [tabs, activeTab, runId]);
   const [lim, setLim] = useState<Record<string, LimitResult> | null>(null);
   // CC12: every file has an automatic research (the "any data" profile); a log adds its health check
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
@@ -175,7 +180,12 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
       <section className="checks-sec" aria-label={t("chkLimits")}>
         <h3 className="eyebrow">{t("chkLimits")}</h3>
         {!items.length ? (
-          <p className="empty-state" title={t("chkNoLimitsHow")}><span>{t("chkNoLimits")}</span></p>
+          <p className="empty-state"><span>{t("chkNoLimits")}</span>{" "}
+            {/* R48-G4: the one place a limit is set is the Inspector (a line's Limits) - this opens it on a plotted signal
+                of the file; with none on the active tab, one sentence says what to do first */}
+            {plotted
+              ? <button className="linklike" data-testid="chk-set-limits" onClick={() => useApp.setState({ selected: plotted, inspectorOpen: true })}>{t("chkSetLimits")}</button>
+              : <span>{t("chkNoLimitsPlot")}</span>}</p>
         ) : (
           <ul className="card-list">
             {limRows.map(({ it, r }) => (

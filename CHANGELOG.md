@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Checks ▸ Limits has a next step** (R48-G4): with no limits set, the line carries *Set limits in the Inspector* - it opens
+  the Inspector on a plotted signal of the file, where a limit is set; with nothing plotted it says to plot a signal first.
 - **Check messages read cleanly** (R48-G3): *overshoot 10.78 % of the step 0 → 10*, *steady-state error 0.0001583* -
   about four significant digits, no exponents, and a step that starts at noise (6e-05 of a step of 10) reads as 0. Only
   the wording changes; the measured values and the verdicts are the same.

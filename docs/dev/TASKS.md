@@ -641,6 +641,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-07 · R48-G4: Checks > Limits empty line -> *Set limits in the Inspector* (opens the Inspector on a plotted signal).
+  e2e test_checks_view whole file (9 passed, en + he). R48-G (G1-G4) done.
 - 2026-12-07 · R48-G3: check messages through the existing `format_value` (svcore/requirements.py `_f`, `_y0`); display only.
   backend test_requirements (8 passed).
 - 2026-12-07 · R48-G2: Messages opens the first stream by itself (two files: the example); logs listed in the index.

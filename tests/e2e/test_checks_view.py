@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_example, open_files, pg  # noqa: E402,F401
+from test_features import S, env, open_example, open_files, pg, set_language  # noqa: E402,F401
 
 
 def _write(d, name, gain, gap=False):
@@ -171,3 +171,22 @@ def test_opening_a_checks_example_logs_no_console_error(pg, text):
     # the example opens Checks by itself (its verdict is the point of it)
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
     assert errors == [], errors
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_no_limits_line_opens_the_inspector_on_a_plotted_signal(pg, lang):
+    """R48-G4: "No limits set" is no dead end - one button opens the Inspector (where a limit is set) on a plotted
+    signal of the file; there is no second limits control in Checks."""
+    if lang == "he":
+        set_language(pg, "he")
+    pg.locator(".topbar .menubar-btn", has_text="Help" if lang == "en" else "עזרה").click()
+    pg.locator(".menu.ctx button", has_text="Examples" if lang == "en" else "דוגמאות").click()
+    pg.locator(".menu.ctx.sub button", has_text="a simulation and its requirements" if lang == "en" else "סימולציה").first.click()
+    pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
+    btn = pg.locator("aside.log-panel [data-testid=chk-set-limits]")
+    btn.wait_for(timeout=10000)
+    assert S(pg, "s.inspectorOpen") is False and S(pg, "s.selected") is None
+    btn.click()
+    pg.wait_for_function("window.__sv.state().inspectorOpen && window.__sv.state().selected?.sig")
+    pg.wait_for_selector(".inspector .limits", timeout=10000)
+    assert pg.locator("aside.log-panel input").count() == 0 or not pg.locator("aside.log-panel .limits").count()
