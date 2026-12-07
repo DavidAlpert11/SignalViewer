@@ -349,8 +349,13 @@ export interface DensityCells { a: number[]; b: number[]; s: number[]; n: number
 
 export interface Answer {
   counts: { sets: number; holding: number; complete: number; combos: number; rows: number };
-  conditions: { label: string; column: string; met: number; needed?: number }[];
+  conditions: { label: string; column: string; met: number; needed?: number;
+    /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to
+     *  move to for the first of them to hold (null: none would, or not a plain comparison) */
+    dropHolds?: number; firstAt?: number | null }[];
   sets: Col[];
+  /** R48-A3: each number column's histogram on the whole table (the Goal step's Range column) */
+  dist?: Record<string, { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }>;
   /** the runs drawn (1.29): every one up to the Settings cap (`cap`, 0 = none), else a sample of those the brush
    *  keeps; `kept`: how many runs of the whole table the brush keeps (sent with a sample); `selKey`: the brush
    *  the sample was taken for (sweeps/selection.ts) */

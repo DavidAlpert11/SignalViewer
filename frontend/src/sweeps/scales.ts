@@ -21,6 +21,16 @@ export function fmtValue(v: number): string {
   return String(+v.toPrecision(4));
 }
 
+/** R48-A3: a limit's value to offer, short (4 significant digits) and rounded the way that loosens it - up for "at
+ *  most", down for "at least" - so the set it is offered for still holds at the shown value. */
+export function roundOutward(v: number, op: string): number {
+  if (!Number.isFinite(v) || v === 0) return v;
+  const step = 10 ** (Math.floor(Math.log10(Math.abs(v))) - 3);
+  const up = op === "<=" || op === "<";
+  const r = (up ? Math.ceil(v / step - 1e-9) : Math.floor(v / step + 1e-9)) * step;
+  return +r.toPrecision(12);
+}
+
 /** a yes / no column of the answer (holds, Pareto...): its axis reads ✓ / ✗ (FT9) */
 export const labelOf = (col: Col, v: number) => (col.kind === "cat" ? (col.labels?.[v] ?? "–")
   : FLAG_COLS.has(col.name) && (v === 0 || v === 1) ? (v ? "✓" : "✗") : fmtValue(v));

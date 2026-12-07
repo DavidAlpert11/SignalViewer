@@ -433,6 +433,17 @@
 .sw-limit { display: inline-flex; gap: 6px; align-items: baseline; }
 .sw-limit-in { width: 90px; }
 .sw-limit-met { font-size: 0.75rem; }
+/* R48-A3: the distribution beside the range, the limit on it; the blocking limits */
+.sw-range-cell { white-space: nowrap; }
+.sw-range-cell > * { vertical-align: middle; }
+.sw-range-cell > span { margin-inline-start: 6px; }
+.sw-dist { display: inline-block; overflow: visible; }
+.sw-dist rect.in { fill: var(--sw-output); opacity: 0.75; }
+.sw-dist rect.out { fill: var(--line-strong); }
+.sw-dist .sw-dist-limit { stroke: var(--sw-bad); stroke-width: 1.5; }
+.sw-dist .sw-dist-limit.off { stroke-dasharray: 2 2; }
+.sw-blockers { margin: 0; color: var(--ink); line-height: 1.5; }
+.sw-blockers .sw-blocker { white-space: normal; }
 .sw-more { border-top: 1px solid var(--line); padding-top: 6px; }
 .sw-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
 .sw-more[open] > summary { margin-bottom: 8px; }

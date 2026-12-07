@@ -12,7 +12,8 @@ import type { Condition } from "../../sweeps/model";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { OUTPUT_AGGS, condText, type GoalVariant, type SetOp } from "../../sweeps/model";
-import { fmtValue } from "../../sweeps/scales";
+import { fmtValue, roundOutward } from "../../sweeps/scales";
+import DistSpark from "./DistSpark";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
@@ -185,7 +186,9 @@ function GoalTable({ study }: { study: Study }) {
         <td className="sw-col-name sw-pickable" title={`${c.name} - ${t("swGoalPickHint")}`} onClick={(e) => pick(c.name, e)}>
           <span className="sw-ellipsis">{c.name}</span>
           {derivedNames.has(c.name) && !seen.has(c.name) && <span className="sw-new" onClick={() => st.seeInGoal([c.name])}>{t("swNewBadge")}</span>}</td>
-        <td className="hint">{c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : ""}</td>
+        <td className="hint sw-range-cell">{a?.dist?.[c.name] && <DistSpark dist={a.dist[c.name]} col={c.name}
+          atLeast={idx(c.name, ">=") >= 0 ? g.conditions[idx(c.name, ">=")].value : null} atMost={idx(c.name, "<=") >= 0 ? g.conditions[idx(c.name, "<=")].value : null} />}
+          <span>{c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : ""}</span></td>
         <td>{Limit({ col: c.name, op: ">=" })}</td>
         <td>{Limit({ col: c.name, op: "<=" })}</td>
         <td>{out && (
@@ -214,6 +217,7 @@ function GoalTable({ study }: { study: Study }) {
         </table>
       </div>
       {others > 0 && <p className="hint">{t("swGoalOthers", { n: others })}</p>}
+      <Blockers study={study} />
       <p className="hint sw-optimize-now" aria-live="polite">{optimizeNow(t, g, a)}</p>
       {/* CC3: "More than one to optimize?" - the Optimize column's tooltip (its header), not a paragraph */}
       {g.optimize.length >= 2 && (
@@ -229,6 +233,43 @@ function GoalTable({ study }: { study: Study }) {
       )}
       {/* CC2: one way on - the side panel's "See the results →" (StepFoot) and the step cards */}
     </>
+  );
+}
+
+/** R48-A3: the limits that block, when no set holds them together - each with how many sets hold without it, worked
+ *  out by the server on every set; the value at which the first of those holds is a button that moves the limit
+ *  there (one Undo step). The most freeing first. Empty while a set holds, or the limits are "any one of". */
+export function blockers(study: Study) {
+  const q = study.question, g = q.goals[q.active], a = study.answer;
+  if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return [];
+  return a.conditions.map((c, i) => ({ i, label: c.label, op: g.conditions[i]?.op, drop: c.dropHolds ?? 0, at: c.firstAt ?? null }))
+    .filter((b) => b.drop > 0).sort((x, y) => y.drop - x.drop);
+}
+
+const BLOCKERS_SHOWN = 3;
+
+function Blockers({ study }: { study: Study }) {
+  const t = useT();
+  const a = study.answer, g = study.question.goals[study.question.active];
+  if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return null;
+  const list = blockers(study);
+  if (!list.length) return <p className="sw-blockers" role="status" data-testid="sw-blockers">{t("swBlockNone")}</p>;
+  const shown = list.slice(0, BLOCKERS_SHOWN), more = list.slice(BLOCKERS_SHOWN);
+  return (
+    <p className="sw-blockers" role="status" data-testid="sw-blockers">
+      <b>{t("swBlockLead")}</b>{" "}
+      {shown.map((b, k) => {
+        const v = b.at !== null && b.op ? roundOutward(b.at, b.op) : null;
+        return (
+          <span key={b.i} className="sw-blocker" data-cond={b.i}>{k > 0 && " · "}
+            <bdi dir="ltr">{b.label}</bdi>: {t("swBlockItem", { n: b.drop.toLocaleString() })}
+            {v !== null && <>{" "}<button className="linklike" title={t("swBlockMoveHint", { v: fmtValue(v) })}
+              onClick={() => useSweeps.getState().updateCondition(b.i, { value: v })}>{t("swBlockMove", { v: fmtValue(v) })}</button></>}
+          </span>
+        );
+      })}
+      {more.length > 0 && <span className="hint" title={more.map((b) => `${b.label}: ${t("swBlockItem", { n: b.drop.toLocaleString() })}`).join("\n")}> · {t("swNMore", { n: more.length })}</span>}
+    </p>
   );
 }
 

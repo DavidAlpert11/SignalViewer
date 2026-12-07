@@ -97,10 +97,13 @@ export interface WireQuestion {
   cells?: CellFix[];
   rowFilter?: string;
 }
+/** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
+export interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
 export interface WireAnswer {
   counts: { sets: number; holding: number; complete: number; combos: number; rows: number };
-  conditions: { label: string; column: string; met: number }[];
+  conditions: { label: string; column: string; met: number; dropHolds?: number; firstAt?: number | null }[];
   sets: WireCol[];
+  dist?: Record<string, Dist>;
   runs?: { columns: WireCol[]; sampled: boolean; total: number; n: number; cap?: number; kept?: number; density?: Density };
   seconds: number;
   newHolds?: Record<string, (string | number)[]>;

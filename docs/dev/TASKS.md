@@ -654,6 +654,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   table one column per limit. Checks: backend report tests; the drone report and payload_transfer (en / he) at 1400 / 420.
 - 2026-12-07 · R48-C5: one column formatter for report tables (Sweeps best sets, study answer, Across sets / values), the
   verdict's numbers the table's. Checks: backend -k 'transfer or across or sweep_part or report' (136 passed).
+- 2026-12-07 · R48-A3: Sweeps ▸ Goal - each column's distribution on the whole table beside its range, the limit drawn on it; with no set holding, which limit blocks (sets holding without it, the value where the first holds - one click moves it). Checks: backend test_sweep*.py (192 + 3 new), Vitest scales; e2e test_sweeps_flow (38), test_sweeps_data_columns (12). mypy: one error in app/reportparts_sweep.py:105 (not this task's file; on main already).
 - 2026-12-07 · R48-C1: the Sweeps part opens with the verdict in words (en + he). Checks: backend test_report_sweep_part
   (6), the drone example's ready Sweeps report checked in a browser.
 - 2026-12-07 · R48-C7: the zoom hint only above a written report's first live plot. Checks: backend test_report_doc /

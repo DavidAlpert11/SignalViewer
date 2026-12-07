@@ -832,6 +832,32 @@ def test_a_narrow_window_nothing_overlaps(pg):
     pg.set_viewport_size({"width": 1440, "height": 900})
 
 
+def test_goal_distributions_and_what_blocks(pg):
+    """R48-A3: the Range column draws each column's distribution on the whole table (every run of an output, every set
+    of a parameter) with the limit on it; with no set holding, the line under the table says which limit blocks -
+    how many would hold without it - and moves it to where the first set holds (one Undo step)."""
+    _fresh(pg)
+    _the_goal(pg)
+    row = pg.locator(".sw-goal-table tr[data-col='roll_error_deg']")
+    spark = row.locator("svg.sw-dist")
+    spark.wait_for()
+    assert spark.locator("line.sw-dist-limit").count() == 1                         # at most 5
+    assert pg.locator(".sw-goal-table tr[data-col='kp_roll'] svg.sw-dist rect").count() == 5   # its five values
+    assert pg.locator("[data-testid=sw-blockers]").count() == 0                     # some sets hold
+    _condition(pg, "roll_error_deg", "<=", 1.5)                                     # tighter than any set's worst run
+    pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
+    line = pg.locator("[data-testid=sw-blockers]")
+    line.wait_for()
+    first = line.locator(".sw-blocker").first
+    assert "roll_error_deg <= 1.5" in first.inner_text() and "would hold" in first.inner_text()
+    pg.wait_for_timeout(1100)              # edits of one kind within a second are one Undo step (studyState.UNDO_MERGE_MS)
+    first.locator("button").click()                                                 # move it where the first holds
+    pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('1 ')")
+    assert pg.locator("[data-testid=sw-blockers]").count() == 0
+    pg.locator(".topbar .area-tools button[aria-label='Undo']").click()
+    pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
+
+
 def test_the_side_panel_scrolls_wholly_above_its_buttons(pg):
     """R48-A2: the step's buttons are the side panel's foot, outside its scrolling body - scrolled to its end, the
     last block (the journal, opened) is wholly above them, not under them."""

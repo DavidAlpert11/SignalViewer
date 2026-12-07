@@ -267,7 +267,8 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         with np.errstate(invalid="ignore"):
             ok = _OPS[op](v, limit) & np.isfinite(v)
         margin = (v - limit) if lower_worse else (limit - v) if op in ("<=", "<") else np.full(p.n_sets, np.nan)
-        return {"ok": ok, "worst": v, "margin": margin, "passed": ok.astype(float), "needed": np.ones(p.n_sets)}
+        return {"ok": ok, "worst": v, "margin": margin, "passed": ok.astype(float), "needed": np.ones(p.n_sets),
+                "reach": np.isfinite(v)}
     if col not in p.df.columns:
         raise QuestionError(f"No column named {col!r}")
     vals = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
@@ -284,6 +285,7 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         cid = p.combo_id[scope]
         expected = int(len(np.unique(cid)))
         covered = _distinct_per_set(p.set_id, p.combo_id, p.n_sets, p.n_combos, scope)
+    reach: Optional[np.ndarray] = None
     if mode == "atLeast":
         k = int(c.get("k") or 0)
         ok = passed >= k
@@ -291,6 +293,9 @@ def _condition(p: Prepared, c: Dict) -> Dict:
     else:
         ok = (covered == expected) & (passed == rows) & (rows > 0)
         needed = np.full(p.n_sets, float(expected))
+        # R48-A3: the sets this limit alone could let through at some value - every run there, each with a result
+        finite = np.bincount(sid, weights=np.isfinite(v).astype(float), minlength=p.n_sets)
+        reach = (covered == expected) & (finite == rows) & (rows > 0)
     s = pd.Series(v).groupby(sid)
     worst_s = s.min() if lower_worse else s.max()
     worst = np.full(p.n_sets, np.nan)
@@ -301,7 +306,28 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         margin = limit - worst
     else:
         margin = np.full(p.n_sets, np.nan)
-    return {"ok": ok, "worst": worst, "margin": margin, "passed": passed, "needed": needed}
+    return {"ok": ok, "worst": worst, "margin": margin, "passed": passed, "needed": needed, "reach": reach}
+
+
+def _blockers(conds: List[Dict], results: List[Dict], qconds: List[Dict], complete: np.ndarray) -> None:
+    """R48-A3 (all limits together, "and"): for each limit, on every set - how many would hold were it the only one
+    dropped (`dropHolds`), and the value it would have to move to for the first of those to hold (`firstAt`; None
+    when no set would, or the limit is not a plain comparison)."""
+    oks = [r["ok"] for r in results]
+    for i, (cd, r, qc) in enumerate(zip(conds, results, qconds)):
+        others = complete.copy()
+        for j, ok in enumerate(oks):
+            if j != i:
+                others &= ok
+        cd["dropHolds"] = int(others.sum())
+        cd["firstAt"] = None
+        op, reach = qc.get("op"), r.get("reach")
+        if reach is None or qc.get("in") is not None or op not in _OPS:
+            continue
+        cand = others & reach & np.isfinite(r["worst"])
+        if cand.any() and op in ("<=", "<", ">=", ">"):
+            w = r["worst"][cand]                  # each set's worst run: its largest under "at most", smallest under "at least"
+            cd["firstAt"] = float(w.max() if op in _LOWER_IS_WORSE else w.min())
 
 
 def answer(p: Prepared, q: Dict) -> Dict:
@@ -328,9 +354,10 @@ def answer(p: Prepared, q: Dict) -> Dict:
     # the conditions together: all of them (and) or at least one (or); none: every complete set holds
     any_of = (q.get("combine") or "and") == "or"
     met = np.zeros(p.n_sets, bool) if any_of and q.get("conditions") else np.ones(p.n_sets, bool)
-    conds = []
+    conds, results = [], []
     for i, c in enumerate(q.get("conditions") or []):
         r = _condition(p, c)
+        results.append(r)
         met = (met | r["ok"]) if any_of else (met & r["ok"])
         label = (f"{c.get('column')} ∈ {{{', '.join(str(x) for x in c['in'])}}}" if c.get("in") is not None
                  else f"{c.get('column')} {c.get('op')} {c.get('value')}")
@@ -342,6 +369,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
                       # MF00: "fails in k of n" - the combinations a set must pass (the most any set needs)
                       "needed": int(np.nanmax(need_c)) if need_c.size and np.isfinite(need_c).any() else 0})
     holds = complete & met
+    if conds and not any_of:
+        _blockers(conds, results, q.get("conditions") or [], complete)
     goal = q.get("goal") or None
     rank = np.full(p.n_sets, np.nan)
     g: Optional[np.ndarray] = None

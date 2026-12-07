@@ -200,7 +200,8 @@ def sweep_evaluate(req: QuestionReq):
         except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
             fail(400, str(e))
         t["ans"], t["ansKey"], t["ansPrep"] = a, key, p
-    out = {"counts": a["counts"], "conditions": a["conditions"], "sets": _enc(a["columns"], a["data"])}
+    out = {"counts": a["counts"], "conditions": a["conditions"], "sets": _enc(a["columns"], a["data"]),
+           "dist": _dists(p)}
     if p.new_holds:                     # new columns used as scenarios: their values, for the kept-values pickers
         out["newHolds"] = p.new_holds
     if req.runs:
@@ -235,6 +236,36 @@ def sweep_evaluate(req: QuestionReq):
         out["runs"] = {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
                        **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
     out["seconds"] = round(time.perf_counter() - t0, 3)
+    return out
+
+
+DIST_BINS = 24
+
+
+def _dists(p) -> Dict[str, Dict[str, Any]]:
+    """R48-A3: each number column the goal can limit, as a histogram on the whole table - an output over every run, a
+    parameter or a per-set new column over every set - so a limit is not chosen blind. Kept per table version."""
+    from svcore.sweep import density
+
+    def hist(v: np.ndarray, of: str) -> Dict[str, Any]:
+        f = v[np.isfinite(v)]
+        lo, hi = (float(f.min()), float(f.max())) if len(f) else (0.0, 1.0)
+        if lo == hi:
+            lo, hi = lo - 0.5, hi + 0.5
+        counts = density.histogram(v, lo, hi, DIST_BINS, np.zeros(len(v), dtype=np.int64), 1)[0]
+        return {"lo": lo, "hi": hi, "counts": counts, "of": of, "n": int(len(f))}
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for c in p.params + p.outputs:
+        s = p.df[c]
+        if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+            continue
+        if c in p.params:
+            out[c] = _kept(p.df, "distSets", c, lambda: hist(s.to_numpy(dtype=float)[p.first_row], "sets"))
+        else:
+            out[c] = _kept(p.df, "distRuns", c, lambda: hist(pd.to_numeric(s, errors="coerce").to_numpy(dtype=float), "runs"))
+    for c, v in p.set_cols.items():
+        out[c] = hist(np.asarray(v, dtype=float), "sets")
     return out
 
 
