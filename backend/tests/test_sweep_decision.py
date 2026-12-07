@@ -45,6 +45,16 @@ def three():
     return transfer(df, q, sp["columns"], order=sp["order"], drop=sp["drop"])
 
 
+@pytest.fixture(scope="module")
+def tuning():
+    """TR22 / TR23: *one tuning at every payload* - a setting holds at every payload: a front, the best trade (★)."""
+    df = sweep.read_any(os.path.join(EX, "payload_transfer.csv"))
+    q = sweep.question_of_study(json.load(open(os.path.join(EX, "payload_transfer.svsweep"), encoding="utf-8")))
+    q.pop("across", None)
+    q.pop("assume", None)
+    return transfer(df, q, "payload_kg")
+
+
 def _params(r, i):
     return dict(zip(r["grid"]["params"], r["grid"]["sets"][i]))
 
@@ -201,7 +211,7 @@ def _close(a, b):
 
 
 @pytest.mark.skipif(not NODE, reason="node is not installed")
-@pytest.mark.parametrize("which", ["payload", "three"])
+@pytest.mark.parametrize("which", ["payload", "three", "tuning"])
 def test_page_rules_equal_python(which, request, tmp_path):
     r = request.getfixturevalue(which)
     ws = [dict(w) for w in WHATIFS] + [{"offCases": [r["values"][0]]}]
@@ -254,7 +264,7 @@ def test_the_words_are_in_both_languages():
         assert set(re.findall(r"\{(\w+)\}", v)) == set(re.findall(r"\{(\w+)\}", WORDS["he"][k])), k
     view = open(os.path.join(HERE, "..", "app", "report_assets", "decision_view.js"), encoding="utf-8").read()
     used = set(re.findall(r'\bt\("([A-Za-z0-9_]+)"', view))
-    assert used - set(WORDS["en"]) == {"stat_"}                             # stat_ + worst / p90 / mean
+    assert used - set(WORDS["en"]) == {"stat_", "prop_"}                    # stat_ + worst / p90 / mean; prop_ + a kind
 
 
 def test_the_report_part(payload):
@@ -265,7 +275,8 @@ def test_the_report_part(payload):
     assert "| Tune for payload_kg = 2 (1.4 · 0.12 · 60) | ✓ 70.88 (best) |" in md
     assert "ההחלטה הנדרשת" in sweep_decision.part(payload, "he")
     T = sweep_transfer.texts_of("he")
-    assert sweep_transfer.piece(payload, "decision", T, figures=False).startswith("**המלצה")
+    he = sweep_transfer.piece(payload, "decision", T, figures=False)
+    assert he.startswith("**שלוש הצעות**") and he.index("**המלצה") > 0        # TR23: the offers first
     plain = sweep_transfer.markdown(payload, "en", figures=False)                # TR16: one report - the decision first
     assert plain.index("## The decision") < plain.index("## Summary")
     assert "## The decision" not in sweep_transfer.markdown(payload, "en", {"decision": False}, figures=False)
@@ -323,3 +334,26 @@ def test_the_trade_off_between_the_plan_and_the_rest():
     assert decide(r, {"plan": 2}).trade["plan"] != t["plan"]                   # another plan, another trade
     one = transfer(df, q, "payload_kg", values=[1, 2])
     assert decide(one, {"offCases": [2]}).trade is None                         # one case: nothing to trade
+
+
+def test_three_proposals_and_the_best_trade_recommended(tuning):
+    """TR23 (owner, 2026-12-07: "one greedy offer with a good result and sometimes a risk, one really safe with lower
+    performance, and a compromise in between" - "★"): the recommendation is the best trade; the decision says use it,
+    or the greedy one with its risk, or the safest with its price."""
+    d = decide(tuning)
+    P = tuning["grid"]["params"]
+    params = lambda i: dict(zip(P, tuning["grid"]["sets"][i]))
+    g, c, s = d.proposals
+    assert (g["kind"], c["kind"], s["kind"]) == ("greedy", "compromise", "safe")
+    assert params(g["set"]) == {"kp": 1.0, "kd": 0.1, "filter_hz": 20} and g["x"] == 0 and g["fails"] == 2
+    assert c["set"] == d.trade["knee"] and params(c["set"]) == {"kp": 1.2, "kd": 0.15, "filter_hz": 40} and c["fails"] == 0
+    assert d.rec["set"] == c["set"]                                   # ★ recommended
+    assert s["set"] == d.safest and (s["same"] == "compromise") == (s["set"] == c["set"])
+    kinds = [x["kind"] for x in d.decision]
+    assert kinds[:2] == ["use", "greedy"] and d.decision[1]["breaks"] and len(d.decision[1]["breaks"]) == 2
+
+
+def test_without_a_front_the_rule_is_as_before(payload):
+    d = decide(payload)                                                # no setting holds at every payload
+    assert d.trade["knee"] is None and d.rec["key"] == "w:2" and [x["kind"] for x in d.decision][0] == "accept"
+    assert [p["kind"] for p in d.proposals] == ["greedy", "compromise", "safe"] and d.proposals[2]["set"] is None

@@ -1787,6 +1787,21 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   the values' places, then place by place; unlisted after) - every chart and table follows `values`; `r["order"]`, the
   report's line `order`; AcrossView *From the most likely to the least* (‹ › per value, the table's order back);
   `combosInLikelyOrder` keeps the tab's combination list in the server's order; CLI `--order COLUMN=V1,V2`.
+- [x] TR23 (owner, 2026-12-07: "yes, yes and ★" - "the decision maker likes one greedy offer with a good result and
+  sometimes a risk, one really safe with low performance and a compromise in between; nothing unnecessary - a tool to
+  decide") - rules (decision.py + decision_core.js, compared on every what-if, now also on payload_transfer): the
+  trade-off computed before the recommendation; ★ = its knee when there is a front (`knee` option when no other has
+  that set); `proposals` greedy / compromise (knee, else Balanced) / safe with x, y, fails, `same`; the decision for ★
+  or safe: use, greedy (its breaks or loss), safest. Page: `#props` cards (merged when one setting), the decision
+  needed, the recommendation one folded line, the main picture by situation (`renderTrade`: trade-off with a front,
+  else `needsHTML` - each limit's needed value as a bar, Apply, the unsolvable cases), Tune for…: the goal and the
+  critical limit (the others folded); Present 9 slides (question, offers, main picture, ...); the store key carries the
+  study's order and limits. App: the tab *Decide* shows the page's view (`/api/sweep/across` `format: "page"` ->
+  `DecisionFrame`, sized to its content, the app's theme, Present full window); React keeps the bar (column / order /
+  combinations / *The report shows*: the decision or with the engineers' appendix - `include` / save / put in the
+  report); the old charts only when the decision cannot answer (or / objectives / robust: `AcrossBody` with the
+  reason); anchors / top / robust / colour hidden there. Report part: the three offers table first, the greedy item.
+  Tests: test_sweep_decision (proposals, ★, without a front), e2e test_sweeps_across / _assumptions / _decision / _flow.
 - [x] TR22 (owner, 2026-12-07: "the 2nd or 3rd best in one assumption may fall less in the other and be better overall
   - a visual chart to decide") - `Decision._tradeoff` in decision.py and the same in decision_core.js (in `summary()`,
   so test_page_rules_equal_python compares it on every what-if): candidates = the best `tradeTop` (3) of every case in

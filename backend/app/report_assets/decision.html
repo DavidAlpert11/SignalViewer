@@ -47,6 +47,17 @@ input[type=number]{width:90px}
 .rec.bad{border-color:var(--bad);background:var(--badbg)}
 .kicker{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);font-weight:700}
 .big{font-size:19px;font-weight:700;margin:4px 0 6px}
+.props{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:6px}
+@media (max-width:760px){.props{grid-template-columns:1fr}}
+.prop{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);display:flex;flex-direction:column;gap:4px}
+.prop.rec{border:2px solid var(--ok);background:var(--okbg)}.prop.risk .kicker{color:var(--warn)}.prop.none{opacity:.75}
+.prop .pset{font-size:17px;font-weight:700;margin:2px 0}.prop button{align-self:flex-start;margin-top:auto}
+.rec .cases summary{cursor:pointer;color:var(--mut);font-size:13px}
+#mVerdict .rec{margin-top:10px;padding:6px 14px;border-width:1px}#mVerdict .big{font-size:15px;margin:2px 0}#mVerdict .kicker{display:none}
+.needs{display:flex;flex-direction:column;gap:6px;margin:8px 0}.nrow{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 70px;gap:10px;align-items:center}
+.nbar{height:10px;background:var(--panel);border-radius:5px;overflow:hidden}.nbar i{display:block;height:100%;background:var(--warn)}
+.nval{font-variant-numeric:tabular-nums;color:var(--warn);font-weight:600}
+details.more{margin-top:10px}details.more summary{cursor:pointer;color:var(--mut)}
 .decide{margin-top:12px;border-inline-start:4px solid var(--acc);padding:6px 14px;background:var(--panel);border-radius:0 8px 8px 0}
 .decide ol{margin:6px 0;padding-inline-start:20px}.decide li{margin:4px 0}
 .take{border-inline-start:4px solid var(--line);background:var(--panel);padding:8px 12px;margin:8px 0;border-radius:0 6px 6px 0}
@@ -119,12 +130,12 @@ body.embedded header{padding-top:6px}
   <div class="card"><h3 data-w="theGoal"></h3><div id="dGoal"></div></div>
  </div></div>
 </section>
-<section id="rec"><div id="mVerdict"></div><div id="mDecide"></div></section>
+<section id="rec"><div id="props" class="props"></div><div id="mDecide"></div><div id="mVerdict"></div></section>
 <section id="trade">
- <h2 data-w="tradeTitle"></h2>
+ <h2 id="tradeTitle"></h2>
  <div id="tradeSay" class="take"></div>
  <div id="tradeChart"></div>
- <p class="mut sm" data-w="tradeHint"></p>
+ <p class="mut sm" id="tradeHint"></p>
 </section>
 <section id="tune">
  <h2 data-w="navTune"></h2>
@@ -133,7 +144,7 @@ body.embedded header{padding-top:6px}
  <div id="mViolin"></div>
  <h3 data-w="limitsTitle"></h3>
  <div id="mCrit" class="take"></div>
- <div id="mConds" class="grid two"></div>
+ <div id="mConds"></div>
  <p class="mut sm" data-w="violinNote"></p>
 </section>
 <section id="all">

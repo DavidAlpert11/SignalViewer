@@ -8,7 +8,7 @@
    into its own report (Save the report…: page, PDF, Word, Markdown, CSV). TR3 (owner, 2026-12-04): each chosen set's
    runs as a parallel plot coloured as asked (rank or a column), and the report's own words - kept with the study and
    its template, so the report is made the same for the next table. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { sweepApi, type AcrossAnswer, type AcrossCell, type AcrossChosen, type AcrossOption } from "../../sweeps/api";
@@ -22,8 +22,6 @@ import { startJob } from "../../files";
 
 type T = ReturnType<typeof useT>;
 const ROBUST = "*";
-// TR21: a parameter's options - only the parts that speak of each option on its own (app/sweep_transfer.py OPTION_PARTS)
-const OPTION_PARTS = new Set(["options", "level", "values"]);
 const SERIES = 8;                                   // --acr-1 .. --acr-8 (sweeps.css): a value's colour follows the value
 
 /** The question as the whole table asks it: Split by's value shown does not narrow the column studied. */
@@ -157,6 +155,24 @@ export default function AcrossView({ study }: { study: Study }) {
   const error = res?.key === key ? res.error : undefined;
   const stopped = res?.key === key && res.stopped;
   const lines = useMemo(() => (r ? drawn(r, t) : []), [r, t]);
+  // TR23: the decision view - the saved page's own, drawn from the same answer (kept by the server: no second job)
+  const [page, setPage] = useState<{ key: string; html: string | null; why?: string } | null>(null);
+  const pageKey = `${key}|${lang}|${JSON.stringify(spec?.texts ?? null)}`;
+  useEffect(() => {
+    if (!r || r.kind === "options" || !ask) return;
+    let live = true;
+    sweepApi.acrossPage(study.tableId, question, { ...ask, texts: spec?.texts }, lang)
+      .then((x) => live && setPage({ key: pageKey, html: x.html, why: x.why }))
+      .catch((e) => live && setPage({ key: pageKey, html: null, why: e instanceof Error ? e.message : String(e) }));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r, pageKey]);
+  const view = page?.key === pageKey ? page : null;
+  // the report: the decision alone, or with the engineers' appendix (every other part)
+  const optionsMode = isOptions || r?.kind === "options";
+  const full = optionsMode ? spec?.include?.level !== false : spec?.include?.summary !== false;
+  const setFull = (on: boolean) => set({ include: on ? undefined
+    : Object.fromEntries(ACROSS_PARTS.map((k) => [k, k === (optionsMode ? "options" : "decision")])) as AcrossSpec["include"] });
   const save = async () => {
     if (!ask) return;
     const p = await pickPath({ mode: "save", title: t("swAcSave"), exts: [".html", ".pdf", ".docx", ".md", ".csv"],
@@ -166,8 +182,6 @@ export default function AcrossView({ study }: { study: Study }) {
     say(sweepApi.acrossReport(study.tableId, question, { ...ask, include: spec?.include, colour: spec?.colour, texts: spec?.texts }, { format: ext, path: p, lang })
       .then((x) => { useSweeps.getState().journal("report", { path: x.path }); return t("swSaved", { path: x.path }); }));
   };
-  const colourCols = [...(goal ? [goal] : []), ...study.columns.filter((c) => (c.role === "output" || c.role === "hold" || c.name === column) && c.name !== goal
-    && !study.question.removed.includes(c.name)).map((c) => c.name)];
   const anchors = anchorsSent?.length ? anchorsSent.map(String) : values.map(String);
   const have = r?.combos ? new Set(r.combos.map(comboLabel)) : null;
   const pct0 = progress?.key === key ? Math.round(progress.p * 100) : 0;
@@ -191,7 +205,7 @@ export default function AcrossView({ study }: { study: Study }) {
           <select aria-label={t("swAcPairing")} value={pairing} onChange={(e) => set({ pairing: e.target.value === "index" ? "index" : undefined, drop: undefined, anchors: undefined })}>
             <option value="all">{t("swAcPairAll")}</option><option value="index">{t("swAcPairIndex")}</option>
           </select></label>}
-        {column && !isOptions && values.length > 0 && (
+        {column && !isOptions && values.length > 0 && view?.html === null && (
           <span className="sw-row sw-across-anchors" role="group" aria-label={t("swAcChooseFor")}>{t("swAcChooseFor")}
             {values.map((v) => {
               const on = anchors.includes(String(v));
@@ -203,9 +217,9 @@ export default function AcrossView({ study }: { study: Study }) {
             })}
           </span>
         )}
-        {column && <label className="sw-row">{t(isOptions ? "swAcOptTop" : "swAcTop")}
+        {column && (isOptions || view?.html === null) && <label className="sw-row">{t(isOptions ? "swAcOptTop" : "swAcTop")}
           <input type="number" min={1} max={10} value={spec?.top ?? 1} aria-label={t(isOptions ? "swAcOptTop" : "swAcTop")} onChange={(e) => set({ top: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })} /></label>}
-        {column && !isOptions && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
+        {column && !isOptions && view?.html === null && <label className="sw-row"><input type="checkbox" checked={spec?.robust !== false} onChange={(e) => set({ robust: e.target.checked })} />{t("swAcRobust")}</label>}
       </div>
       {orderCols.length > 0 && !isOptions && (
         <details className="sw-across-order" open={hasOrder}>
@@ -255,16 +269,10 @@ export default function AcrossView({ study }: { study: Study }) {
       )}
       {column && (
         <div className="sw-row sw-across-bar">
-          <span className="sw-row" role="group" aria-label={t("swAcParts")}>{t("swAcParts")}
-            {ACROSS_PARTS.filter((k) => (isOptions ? OPTION_PARTS.has(k) : k !== "options" && (k !== "sensitivity" || multi))).map((k) => (
-              <label key={k} className="sw-row"><input type="checkbox" checked={spec?.include?.[k] !== false}
-                onChange={(e) => set({ include: { ...(spec?.include ?? {}), [k]: e.target.checked } })} />{t(`swAcPart_${k}`)}</label>
-            ))}
-          </span>
-          <label className="sw-row">{t("swAcColour")}
-            <select aria-label={t("swAcColour")} value={spec?.colour ?? goal ?? ""} onChange={(e) => set({ colour: e.target.value === goal ? undefined : e.target.value })}>
-              <option value="#rank">{t("swAcColourRank")}</option>
-              {colourCols.map((c) => <option key={c} value={c}>{c}</option>)}
+          <label className="sw-row">{t("swAcParts")}
+            <select aria-label={t("swAcParts")} value={full ? "full" : "short"} onChange={(e) => setFull(e.target.value === "full")}>
+              <option value="short">{t(optionsMode ? "swAcShortOptions" : "swAcShort")}</option>
+              <option value="full">{t("swAcFull")}</option>
             </select></label>
           <span className="sw-grow" />
           <button className="btn outline sm sw-across-save" disabled={!r} title={t("swAcSaveHint")} onClick={() => void save()}>{t("swAcSave")}</button>
@@ -279,10 +287,43 @@ export default function AcrossView({ study }: { study: Study }) {
         : !r ? <p className="hint sw-across-working">{t("swAcProgress", { p: `${pct0} %` })}
           <progress max={100} value={pct0} />{stop && <button className="btn outline sm" onClick={stop}>{t("swAcCancel")}</button>}</p>
         : r.kind === "options" ? <OptionsBody t={t} r={r} />
-        : <AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} />}
+        : !view ? <p className="hint sw-across-working">{t("swAcWorking")}</p>
+        : view.html ? <DecisionFrame html={view.html} />
+        : <>{view.why && <p className="hint sw-across-why">{view.why}</p>}<AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} /></>}
       {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
     </div>
   );
+}
+
+/** TR23 (owner, 2026-12-07: "the screen and the report for the general case - a tool to decide, nothing unnecessary"):
+ *  the decision view in the tab - the saved page's own (app/report_assets/decision*.js), so the app, the page and the
+ *  Report show one thing. As tall as its content; the app's theme; Present takes the whole window. */
+function DecisionFrame({ html }: { html: string }) {
+  const theme = useApp((s) => s.theme);
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [h, setH] = useState(600);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const f = ref.current;
+    if (!f) return;
+    let ro: ResizeObserver | null = null;
+    const fit = () => { const d = f.contentDocument; if (d?.documentElement) setH(d.documentElement.scrollHeight); };
+    const load = () => {
+      f.contentDocument?.documentElement.setAttribute("data-theme", useApp.getState().theme);
+      fit();
+      ro = new ResizeObserver(fit);
+      if (f.contentDocument?.body) ro.observe(f.contentDocument.body);
+    };
+    f.addEventListener("load", load);
+    if (f.contentDocument?.readyState === "complete" && f.contentDocument.body?.childElementCount) load();   // loaded before us
+    const every = window.setInterval(fit, 800);          // charts drawn later, a fold opened: the frame follows
+    const msg = (m: MessageEvent) => { if (m.source === f.contentWindow && m.data && "svPresent" in m.data) setFull(!!m.data.svPresent); };
+    window.addEventListener("message", msg);
+    return () => { f.removeEventListener("load", load); window.removeEventListener("message", msg); ro?.disconnect(); window.clearInterval(every); };
+  }, [html]);
+  useEffect(() => { ref.current?.contentDocument?.documentElement.setAttribute("data-theme", theme); }, [theme]);
+  return <iframe ref={ref} name="sv-decision-app" className={`sw-decision${full ? " present" : ""}`} title="decision" srcDoc={html}
+    style={full ? undefined : { height: h }} allow="fullscreen" />;
 }
 
 /** TR9: each working assumption alone wrong, for each chosen set - a row per set, a column per assumption: in how

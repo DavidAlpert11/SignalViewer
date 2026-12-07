@@ -1049,7 +1049,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     _step(pg, "results")
     tabs = pg.locator(".sw-center-tabs button").all_inner_texts()
     # the two kinds of lines say how many they draw (owner, 2026-11-03: the tabs looked the same)
-    assert tabs == ["Parameter sets · 45", "All runs · 810", "Charts", "Across a column"]   # TR1: + Across a column; TR7: no Report (the top row's)
+    assert tabs == ["Parameter sets · 45", "All runs · 810", "Charts", "Decide"]   # TR1: + Across a column; TR7: no Report (the top row's)
     assert pg.locator(".sw-plotbar .sw-undo").is_enabled()
     pg.locator(".sw-plotbar .sw-undo").click()                   # the last change undone (the optimize choice with it)
     pg.wait_for_function("!document.querySelector('.sw-best')")

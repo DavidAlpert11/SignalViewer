@@ -7,12 +7,24 @@ pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, open_example  # noqa: E402,F401
 
 V = "[data-testid=across]"
+# TR23: the tab shows the decision view (the saved page's own) - read through its frame
+D = "document.querySelector('iframe.sw-decision')?.contentDocument"
+
+
+def _cases(pg):
+    """The decision's cases in its order (the All options table's columns)."""
+    return pg.evaluate(f"[...({D}?.querySelectorAll('#score tr:first-child th') || [])].slice(1, -1).map(t => t.firstChild.textContent.trim())")
+
+
+def _wait_cases(pg, n):
+    pg.wait_for_function(f"({D}?.querySelectorAll('#tuneBtns button.tb') || []).length === {n}", timeout=60000)
 
 
 def _open(pg):
     open_example(pg, "sweepAssumptions")
     pg.wait_for_function("window.__svSweeps && window.__svSweeps.idle() && window.__svSweeps.doc()?.view.center === 'across'")
-    pg.wait_for_selector(f"{V}[data-multi='1'] .sw-across-sens tbody tr >> nth=1", timeout=60000)
+    pg.wait_for_selector(f"{V}[data-multi='1'] iframe.sw-decision", timeout=60000)
+    pg.wait_for_function(f"{D}?.querySelector('#props .prop')", timeout=60000)
 
 
 def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
@@ -24,25 +36,17 @@ def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
     assert combos.count() == 27
     assert not v.locator(".sw-across-combo-list label[data-combo='3 / 12 / 40'] input").is_checked()
     assert "26 of 27" in v.locator(".sw-across-combos summary").inner_text()
-    # the set chosen for the planned mission: the payload alone wrong fails both times, a cold day once
-    planned = v.locator(".sw-across-sens tr[data-anchor='2 / 6 / 20']")
-    assert planned.locator("td[data-column='payload_kg']").get_attribute("data-fails") == "2"
-    assert planned.locator("td[data-column='air_temp_c']").get_attribute("data-fails") == "1"
-    assert v.locator(".sw-across-matrix:not(.sw-across-sens) thead th").count() == 27     # the row's name + 26 combinations
-    # TR10: the goal at every combination - the band of the sets that hold at each, the two chosen sets on it
-    level = v.locator("[data-part=level] figure[data-level='26']")
-    assert level.locator("rect.sw-across-band").count() == 25           # 1 / 12 / 0: no set holds there
-    assert level.locator("g[data-anchor] path.sw-across-line").count() == 2
-    # owner, 2026-12-07: each chosen set its own colour (the legend's swatches differ), the 26 values slanted - none on
-    # top of another
-    keys = v.locator("figure[data-violins] .sw-across-legend .sw-across-key.box").evaluate_all(
-        "ks => [...new Set(ks.slice(0, 2).map(k => getComputedStyle(k).backgroundColor))]")
-    assert len(keys) == 2
-    assert v.locator("figure[data-violins] svg text[transform*='rotate(-40)']").count() >= 26
+    # the decision: every combination a case (26), the planned one first, three offers - no setting holds in all
+    _wait_cases(pg, 26)
+    assert _cases(pg)[0] == "If 2 / 6 / 20" and len(_cases(pg)) == 26
+    kinds = pg.evaluate(f"[...{D}.querySelectorAll('#props .prop')].map(p => p.dataset.kind)")
+    assert kinds == ["greedy", "compromise", "safe"]                   # the compromise: good in the most cases
+    assert "No setting holds in every case" in pg.evaluate(f"{D}.querySelector('#props .prop[data-kind=safe]').textContent")
+    assert pg.evaluate(f"{D}.querySelector('#tradeTitle').textContent") == "What it would take"
     # a combination back in: the answer has it
     v.locator(".sw-across-combo-list label[data-combo='3 / 12 / 40'] input").check()
     pg.wait_for_function("!window.__svSweeps.doc().question.across.drop")
-    pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-matrix:not(.sw-across-sens) thead th').length === 28", timeout=60000)
+    _wait_cases(pg, 27)
 
 
 def test_paired_by_index(pg):
@@ -53,7 +57,7 @@ def test_paired_by_index(pg):
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-combo-list label[data-combo]').length === 3")
     assert v.locator(".sw-across-combo-list label[data-combo]").evaluate_all("ls => ls.map(l => l.dataset.combo)") == \
         ["2 / 6 / 20", "1 / 0 / 0", "3 / 12 / 40"]                    # the example's likelihood order: the planned first
-    pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-matrix:not(.sw-across-sens) thead th').length === 4", timeout=60000)
+    _wait_cases(pg, 3)
 
 
 def test_the_columns_step_role(pg):
@@ -87,9 +91,9 @@ def test_from_the_most_likely_to_the_least(pg):
     pg.wait_for_function("JSON.stringify(window.__svSweeps.doc().question.across.order.payload_kg) === '[2,3,1]'")
     order = v.locator(".sw-across-combo-list label[data-combo]").evaluate_all("ls => ls.map(l => l.dataset.combo)")
     assert order[:3] == ["2 / 6 / 20", "2 / 6 / 0", "2 / 0 / 20"] and order.index("3 / 6 / 20") < order.index("1 / 6 / 20")
-    pg.wait_for_function("""(() => { const th = [...document.querySelectorAll('[data-testid=across] .sw-across-matrix:not(.sw-across-sens) thead th')].map(t => t.textContent.trim());
-      const at = (v) => th.findIndex(t => t.endsWith('= ' + v));
-      return at('3 / 6 / 20') > 0 && at('3 / 6 / 20') < at('1 / 6 / 20'); })()""", timeout=60000)
+    pg.wait_for_function(f"""(() => {{ const th = [...({D}?.querySelectorAll('#score tr:first-child th') || [])].map(t => t.firstChild.textContent.trim());
+      const at = (v) => th.indexOf('If ' + v);
+      return at('3 / 6 / 20') > 0 && at('3 / 6 / 20') < at('1 / 6 / 20'); }})()""", timeout=60000)
     # back to the table's order
     v.locator(".sw-across-order button.btn.outline").click()
     pg.wait_for_function("!window.__svSweeps.doc().question.across.order")

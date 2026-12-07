@@ -46,7 +46,8 @@
     const d = C.defaults(G, SPEC.order);
     return Object.assign(d, { offScen: {}, pick: null, tune: null, edit: false, topN: 3, closed: {} });
   }
-  const STORE = "sv-decision:" + (SPEC.title || "") + ":" + G.runs + ":" + NC;
+  // the what-ifs kept per study as asked: another likelihood order or other limits in the study start afresh (TR23)
+  const STORE = "sv-decision:" + (SPEC.title || "") + ":" + G.runs + ":" + NC + ":" + JSON.stringify([SPEC.order || null, ops.map(c => c.limit)]);
   let S = defaults();
   try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && Array.isArray(s.limits) && s.limits.length === ops.length) S = Object.assign(defaults(), s); } catch (e) { /* storage off: the defaults */ }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* not kept */ } };
@@ -208,8 +209,8 @@
   const cexpr = (k, v) => `${ops[k].column} ${ops[k].op} ${fmt0(v)}`;
   const needsText = (needs) => needs.map(y => t("loosenTo", { c: cexpr(y.k, S.limits[y.k]), b: fmt(y.nice), p: pct(y.stretch) })).join(", ");
   const aloneText = a => (a && !a.none ? t("needsAlone", { c: cexpr(a.k, a.nice), p: pct(a.stretch) }) : t("needsSeveral"));
-  const optLabel = (A, o) => (o.kind === "case" ? t("tuneFor", { c: caseName(o.case) }) : o.kind === "safe" ? t(A.solv.length < A.W.length && S.scope === "solvable" ? "worksSolvable" : "worksEvery") : t("balanced"));
-  const optSub = (A, o) => (o.kind === "case" ? likely(A.W.indexOf(o.case), A.W.length) : o.kind === "safe" ? t("safest") : t("balancedSub"));
+  const optLabel = (A, o) => (o.kind === "case" ? t("tuneFor", { c: caseName(o.case) }) : o.kind === "safe" ? t(A.solv.length < A.W.length && S.scope === "solvable" ? "worksSolvable" : "worksEvery") : o.kind === "knee" ? t("propCompromise") : t("balanced"));
+  const optSub = (A, o) => (o.kind === "case" ? likely(A.W.indexOf(o.case), A.W.length) : o.kind === "safe" ? t("safest") : o.kind === "knee" ? t("propCompromiseSub") : t("balancedSub"));
 
   // ---------- render
   let A = null;
@@ -295,10 +296,39 @@
         return `<li>${esc(t("ifCase", { c: caseName(w) }))}${esc(tag)}: <b>${fmt(x && x.g)}</b> ${esc(S.goal.column)}, <span class="${st.cls}">${esc(st.t)}</span>.</li>`;
       }).join("");
       const head = recO.kind === "safe" ? t("recSafe", { every: t(A.solv.length < A.W.length && S.scope === "solvable" ? "everySolvable" : "everyCase") }) : optLabel(A, recO);
-      h = `<div class="rec ${fw.length ? "bad" : "ok"}"><div class="kicker">${esc(t("recommendation"))}</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><ul>${lines}</ul></div>`;
+      h = `<div class="rec ${fw.length ? "bad" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ★</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
     }
+    $("props").innerHTML = propsHTML(A);
     $("mVerdict").innerHTML = h;
     $("mDecide").innerHTML = decisionHTML(A);
+  }
+
+  // TR23 (owner, 2026-12-07: "one greedy offer with a good result and sometimes a risk, one really safe with lower
+  // performance, and a compromise in between"): three cards side by side - each its setting and what it means in the
+  // planned case and in the others; ★ the recommended one; Show puts it in Tune for…
+  function propsHTML(A) {
+    const plan = A.plan, cn = plan == null ? "" : caseName(plan);
+    const keyOf = i => ((A.options.find(o => o.set === i) || {}).key || "");
+    // one card per setting: an offer that is the same setting as an earlier one joins its card (Compromise = Safest)
+    return A.proposals.filter(p => !p.same).map(p => {
+      const kinds = [p.kind, ...A.proposals.filter(q => q.same === p.kind).map(q => q.kind)];
+      const title = kinds.map(k => esc(t("prop_" + k))).join(" = ");
+      if (p.set == null) {
+        const sub = p.kind === "safe" ? t("propNoSafe") : t("noSettingAny");
+        return `<div class="prop none" data-kind="${p.kind}"><div class="kicker">${title}</div><div class="mut">${esc(sub)}</div></div>`;
+      }
+      const rec = A.rec && A.rec.set === p.set, c = plan == null ? null : A.cell(p.set, plan);
+      const inPlan = c && c.ok ? `<b>${fmt(c.g)}</b> ${esc(S.goal.column)} ${esc(t("propIfPlan", { c: cn }))} · ${esc(p.x != null && p.x <= 1e-12 ? t("propBest") : t("propGivesUp", { p: pa(p.x) }))}`
+        : `<span class="bad">${esc(t("propBreaksPlan", { c: cn }))}</span>`;
+      const fails = p.fails - (c && c.ok ? 0 : 1);
+      const rest = fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>`
+        : p.y == null ? esc(t("propHoldsAll")) : `${esc(t("propHoldsAll"))} · ${esc(t("propLosesUpTo", { p: pa(p.y) }))}`;
+      return `<div class="prop ${rec ? "rec" : ""} ${p.fails ? "risk" : ""}" data-kind="${p.kind}" data-set="${p.set}">`
+        + `<div class="kicker">${title}${rec ? " ★" : ""}</div><div class="mut sm">${esc(t("prop_" + kinds[kinds.length - 1] + "Sub", { c: cn }))}</div>`
+        + `<div class="pset">${esc(setShort(p.set))}</div>`
+        + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
+        + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
+    }).join("");
   }
 
   function manyLines(A, ri) {
@@ -317,6 +347,10 @@
         const br = breaksText(d.breaks);
         return `<li>${t(br ? "dAccept" : "dAcceptClean", { o: `<b>${esc(optLabel(A, A.rec))}</b>`, x: esc(br) })}</li>`;
       }
+      if (d.kind === "greedy") {
+        const x = d.breaks.length ? breaksText(d.breaks) : t("propLosesUpTo", { p: pa(d.loss) });
+        return `<li>${t("dGreedy", { c: esc(caseName(A.plan)), s: `<b>${esc(setShort(d.set))}</b>`, x: esc(x) })} <button data-act="pick" data-i="${d.set}" data-tune="${esc((A.options.find(o => o.set === d.set) || {}).key || "")}">${esc(t("showIt"))}</button></li>`;
+      }
       if (d.kind === "safest") return `<li>${t("dSafest", { s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })} <button data-act="pick" data-i="${d.set}" data-tune="safe">${esc(t("showIt"))}</button></li>`;
       if (d.kind === "loosen") return `<li>${t("dLoosen", { x: esc(needsText(d.needs)), s: `<b>${esc(setShort(d.set))}</b>`, c: esc(casesText(d.cases)) })} <button class="pri" data-act="apply">${esc(t("apply"))}</button></li>`;
       if (d.kind === "unsolvable") return `<li>${t("dUnsolvable", { c: esc(caseName(d.case)), x: esc(aloneText(d.alone)) })}</li>`;
@@ -330,7 +364,12 @@
   // most it loses in the others (up); the front, the best trade (★); a click shows the setting in Tune for…
   function renderTrade(A, top) {
     const tr = A.trade;
-    $("trade").hidden = !tr;
+    // TR23: one main picture - the trade-off when a setting holds in every case, else what it would take
+    const needs = !tr || !tr.front.length ? needsHTML(A) : "";
+    $("trade").hidden = !tr && !needs;
+    $("tradeTitle").textContent = t(needs ? "needsTitle" : "tradeTitle");
+    $("tradeHint").textContent = needs ? "" : t("tradeHint");
+    if (needs) { $("tradeSay").innerHTML = esc(t("needsSay")); $("tradeChart").innerHTML = needs; return; }
     if (!tr) { $("tradeSay").innerHTML = ""; $("tradeChart").innerHTML = ""; return; }
     const P_ = i => tr.points.find(p => p.set === i), g = P_(tr.greedy), k = tr.knee == null ? null : P_(tr.knee);
     const cn = esc(caseName(tr.plan));
@@ -343,6 +382,21 @@
     }
     $("tradeSay").innerHTML = say;
     $("tradeChart").innerHTML = tradeChart(A, top);
+  }
+  // TR23: no setting holds in every case - how far each limit must move for one setting to fit them (Apply), and the
+  // cases no setting can meet, each limit alone
+  function needsHTML(A) {
+    const R = A.relax[0], uns = A.W.filter(w => A.best[w] < 0);
+    if (!R && !uns.length) return "";
+    const top = Math.max(1e-9, ...(R ? R.needs.map(y => y.stretch) : []));
+    let h = "";
+    if (R && R.needs.length) {
+      h += `<div class="needs">${R.needs.map(y => `<div class="nrow"><span class="nlab">${esc(cexpr(y.k, S.limits[y.k]))} → <b>${fmt(y.nice)}</b></span>`
+        + `<span class="nbar"><i style="width:${Math.max(4, Math.round(100 * y.stretch / top))}%"></i></span><span class="nval">${esc(pct(y.stretch))}</span></div>`).join("")}</div>`
+        + `<p class="sm">${t("needsThen", { s: `<b>${esc(setShort(R.set))}</b>`, c: esc(casesText(A.D)) })} <button class="pri" data-act="apply">${esc(t("apply"))}</button></p>`;
+    }
+    if (uns.length) h += `<ul class="sm">${uns.map(w => `<li>${esc(t("caseNeeds", { c: caseName(w), x: aloneText(((A.alone[w] || []).find(a => !a.none)) || null) }))}</li>`).join("")}</ul>`;
+    return h;
   }
   function tradeChart(A, top) {
     // a setting that breaks a limit in the plan: a column of its own (right); one that breaks one elsewhere: a band of
@@ -399,7 +453,8 @@
     $("mCrit").className = "take " + (!crit ? "ok" : crit.margin < 0 || crit.brokenIn.length ? "bad" : crit.margin < 0.05 ? "warn" : "ok");
     $("mCrit").innerHTML = ct + (unsW.length ? ` <span class="mut sm">${esc(t("notCounted", { c: unsW.map(caseName).join(", ") }))}</span>` : "");
     const fixed = ops.map((c, k) => k).filter(k => !editable(k));
-    $("mConds").innerHTML = cs.map((x, n) => `<div class="card ${n === 0 && (x.margin < 0.05 || x.brokenIn.length) ? (x.margin < 0 || x.brokenIn.length ? "bad" : "warn") : ""}"><div class="row spread"><b>${esc(condName(x.k))}</b>${n === 0 ? `<span class="pill ${x.margin < 0 || x.brokenIn.length ? "bad" : x.margin < 0.05 ? "warn" : "ok"}">${esc(t("critical"))}</span>` : `<span class="sm mut">${esc(t("tightest", { p: pct(x.margin) }))}</span>`}</div>${vchart(A, top, { col: ops[x.k].column, k: x.k }, 560, 260)}</div>`).join("")
+    const card = (x, n) => `<div class="card ${n === 0 && (x.margin < 0.05 || x.brokenIn.length) ? (x.margin < 0 || x.brokenIn.length ? "bad" : "warn") : ""}"><div class="row spread"><b>${esc(condName(x.k))}</b>${n === 0 ? `<span class="pill ${x.margin < 0 || x.brokenIn.length ? "bad" : x.margin < 0.05 ? "warn" : "ok"}">${esc(t("critical"))}</span>` : `<span class="sm mut">${esc(t("tightest", { p: pct(x.margin) }))}</span>`}</div>${vchart(A, top, { col: ops[x.k].column, k: x.k }, 560, 260)}</div>`;
+    $("mConds").innerHTML = (cs.length ? card(cs[0], 0) : "") + (cs.length > 1 ? `<details class="more"><summary>${esc(t("everyLimit", { n: cs.length - 1 }))}</summary><div class="grid two">${cs.slice(1).map((x, n) => card(x, n + 1)).join("")}</div></details>` : "")
       + (fixed.length ? `<div class="card"><b>${esc(t("fixedTitle"))}</b><ul>${fixed.map(k => `<li>${esc(condLabel(k))}: ${A.W.map(w => { const c = A.cell(top, w); return `${esc(caseShort(w))} ${c && c.pass[k] ? "<span class=ok>✓</span>" : "<span class=bad>✗</span>"}`; }).join(" · ")}</li>`).join("")}</ul></div>` : "");
   }
 
@@ -605,13 +660,14 @@
 
   // ---------- Present: the page as 9 slides (HANDOFF "Presentation flow"); the settings come back when it ends
   let P0 = null, slide = 0;
+  // TR23: the question, the three offers and the decision, the main picture, then the recommended setting's detail
   const SLIDES = [
     { title: "p1", run: () => box("qSum") },
-    { title: "p2", run: () => { $("engD").open = true; return `<div class="take">${$("t2").innerHTML}</div>` + $("side").outerHTML.replace('id="side"', ""); } },
-    { title: "p3", run: () => $("mVerdict").innerHTML },
+    { title: "pProps", run: () => `<div class="props">${$("props").innerHTML}</div>` + $("mDecide").innerHTML },
+    { title: "pTrade", say: () => (A.trade && A.trade.front.length ? "pTradeSay" : "needsSlideSay"), name: () => (A.trade && A.trade.front.length ? "pTrade" : "needsTitle"),
+      run: () => ($("trade").hidden ? `<div class="take">${esc(t("tradeNoPlan"))}</div>` : `<div class="take">${$("tradeSay").innerHTML}</div>` + $("tradeChart").innerHTML) },
     { title: "p4", run: () => `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML },
     { title: "p5", run: () => `<div class="take">${$("mCrit").innerHTML}</div><div class="grid two">${$("mConds").innerHTML}</div>` },
-    { title: "pTrade", run: () => (A.trade ? `<div class="take">${$("tradeSay").innerHTML}</div>` + tradeChart(A) : `<div class="take">${esc(t("tradeNoPlan"))}</div>`) },
     { title: "p6", run: () => { const o = A.options.find(o => !A.rec || o.set !== A.rec.set); if (o) { S.pick = o.set; S.tune = o.key; render(); } return `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
     { title: "p7", run: () => { return `<table class="score">${$("score").innerHTML}</table>`; } },
     { title: "p8", run: () => { const before = decisionHTML(A); if (A.relax[0] && A.rec && A.D.some(w => !A.ok(A.rec.set, w))) { applyRelax(A.relax[0].set, A.D); render(); } return before + $("mVerdict").innerHTML + `<h3>${esc($("mTitle").textContent)}</h3>` + $("mViolin").innerHTML; } },
@@ -624,8 +680,8 @@
     S = Object.assign(JSON.parse(P0), { pick: null, tune: null });   // each slide from the settings the talk began with
     render();
     $("pBody").innerHTML = s.run();
-    $("pTitle").textContent = t(s.title);
-    $("pSay").textContent = t(s.title + "Say");
+    $("pTitle").textContent = t(s.name ? s.name() : s.title);
+    $("pSay").textContent = t(s.say ? s.say() : s.title + "Say");
     $("pNum").textContent = `${slide + 1} / ${SLIDES.length}`;
     $("pBody").querySelectorAll("[data-act]").forEach(x => x.removeAttribute("data-act"));
   }

@@ -684,3 +684,6 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-across-summary .sw-across-best, .sw-across-options tr.sw-across-best td { font-weight: 600; }
 .sw-across-options tr.sw-across-fail td { color: var(--danger); }
 .sw-across-options tr.sw-across-fail td.mono { color: inherit; }
+/* TR23: the decision view in the tab (the saved page's own) */
+.sw-decision { display: block; flex: none; width: 100%; border: 0; min-height: 400px; background: transparent; }
+.sw-decision.present { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 9999; background: var(--bg); }

@@ -19,8 +19,14 @@ Definitions (HANDOFF, kept as argued):
 * **Greedy** = the best set of the planned case. **Balanced** = holds under the plan (when known), then good under the
   most cases (likelihood order breaks ties), then the smallest largest loss. **Safest** = holds under every case in
   scope, the smallest largest loss. Scope: the solvable cases (default) or all of them (an unsolvable one then fails).
-* **Recommendation**: Safest when it exists and costs <= T in the planned case, else the planned case's best set,
-  with the risk and the way out (`decision`: what the manager can say yes to, each with its price).
+* **Recommendation** (TR23, owner 2026-12-07: "★"): the trade-off's best trade when there is one (a setting that holds
+  in every case in scope and that nothing beats both in the plan and elsewhere); else Safest when it exists and costs
+  <= T in the planned case, else the planned case's best set, with the risk and the way out (`decision`: what the
+  manager can say yes to, each with its price).
+* **Three proposals** (TR23, owner: "one greedy offer with a good result and sometimes a risk, one really safe with
+  lower performance, and a compromise in between"): greedy = the planned case's best; compromise = the best trade (else
+  Balanced); safe = Safest. Each with its loss in the plan, its largest loss in the other cases and in how many it
+  breaks a limit; one that is the same setting as an earlier proposal says so.
 * **Needed limit** for one condition alone in a case: the best worst case among the sets that pass every other
   condition. **Loosen the limits**: per set, the smallest limits under which it holds in every case in scope, sorted
   by the largest stretch; rounded up to 3 significant digits (`nice_up`).
@@ -271,11 +277,17 @@ class Decision:
             opts.append({"key": "safe", "kind": "safe", "case": None, "set": self.safest})
         if self.balanced is not None and not any(o["set"] == self.balanced for o in opts):
             opts.append({"key": "bal", "kind": "bal", "case": None, "set": self.balanced})
+        self.trade = self._tradeoff(int(self.S.get("tradeTop") or 3))
+        knee = self.trade["knee"] if self.trade else None
+        if knee is not None and not any(o["set"] == knee for o in opts):
+            opts.append({"key": "knee", "kind": "knee", "case": None, "set": knee})
         self.options = opts
         plan_opt = next((o for o in opts if o["case"] == plan), None)
         safe_opt = next((o for o in opts if o["kind"] == "safe"), None)
         rec: Any = None
-        if safe_opt and (self.best.get(plan, -1) < 0 or (self.rel(self.safest, plan) or 0) <= T + EPS):
+        if knee is not None:                     # TR23: the best trade (★) - safe first when it is the same setting
+            rec = next(o for o in sorted(opts, key=lambda o: {"safe": 0, "knee": 1, "case": 2, "bal": 3}[o["kind"]]) if o["set"] == knee)
+        elif safe_opt and (self.best.get(plan, -1) < 0 or (self.rel(self.safest, plan) or 0) <= T + EPS):
             rec = safe_opt
         else:
             rec = plan_opt or (opts[0] if opts else None)
@@ -283,8 +295,25 @@ class Decision:
         self.alone = {w: self.alone_of(w) for w in W if self.best[w] < 0}
         self.relax = self.relax_list(D, 6) if D else []
         self.hardest = self._hardest()
+        self.proposals = self._proposals()
         self.decision = self._decision()
-        self.trade = self._tradeoff(int(self.S.get("tradeTop") or 3))
+
+    def _proposals(self) -> List[Dict[str, Any]]:
+        """TR23: greedy / compromise / safe (module docstring) - each its set and numbers; `same`: the earlier one it is."""
+        knee = self.trade["knee"] if self.trade else None
+        comp = knee if knee is not None else self.balanced
+        others = [w for w in self.D if w != self.plan]
+        out: List[Dict[str, Any]] = []
+        for kind, i in (("greedy", self.greedy), ("compromise", comp), ("safe", self.safest)):
+            if i is None:
+                out.append({"kind": kind, "set": None})
+                continue
+            ys = [y for y in (self.rel(i, w) for w in others if self.ok(i, w)) if y is not None]
+            same = next((p["kind"] for p in out if p["set"] == i), None)
+            out.append({"kind": kind, "set": i, "same": same,
+                        "x": self.rel(i, self.plan) if self.plan is not None and self.ok(i, self.plan) else None,
+                        "y": max(ys) if ys else None, "fails": sum(1 for w in self.D if not self.ok(i, w))})
+        return out
 
     def _tradeoff(self, n: int) -> Optional[Dict[str, Any]]:
         """The trade-off between the planned case and the others (module docstring)."""
@@ -463,8 +492,16 @@ class Decision:
         if rec is None:
             return [{"kind": "unsolvable", "case": w, "alone": next(iter(self.alone.get(w) or []), None)} for w in self.W]
         r = rec["set"]
-        if rec["kind"] == "safe":
+        if rec["kind"] in ("safe", "knee") or (self.trade and self.trade["knee"] == r):
             out.append({"kind": "use", "set": r, "cost": self.rel(r, self.plan) if self.plan is not None else None})
+            g = self.greedy
+            if g is not None and g != r:         # TR23: the greedy offer and its risk
+                br = [{"case": w, "broken": self.broken(g, w), "complete": self.cell(g, w) is not None
+                       and self.cell(g, w)["complete"]} for w in self.D if not self.ok(g, w)]
+                ys = [y for y in (self.rel(g, w) for w in self.D if w != self.plan and self.ok(g, w)) if y is not None]
+                out.append({"kind": "greedy", "set": g, "breaks": br, "loss": max(ys) if ys else None})
+            if self.safest is not None and self.safest != r:
+                out.append({"kind": "safest", "set": self.safest, "cost": self.rel(self.safest, self.plan)})
         else:
             br = [{"case": w, "broken": self.broken(r, w), "complete": self.cell(r, w) is not None
                    and self.cell(r, w)["complete"]} for w in self.D if not self.ok(r, w)]
@@ -497,6 +534,7 @@ class Decision:
             "critical": [{"k": c["k"], "margin": rnd(c["margin"]), "brokenIn": c["brokenIn"]}
                          for c in (self.critical(self.rec["set"]) if self.rec else [])],
             "decision": [d["kind"] for d in self.decision],
+            "proposals": [{k: rnd(v) for k, v in p.items()} for p in self.proposals],     # (set None: kind and set only)
             "trade": None if self.trade is None else {**self.trade, "points": [{k: rnd(v) for k, v in p.items()} for p in self.trade["points"]]},
         }
 

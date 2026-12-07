@@ -217,6 +217,9 @@ export const sweepApi = {
     call<{ text: string }>("/api/sweep/across", { id, question, across, lang, skeleton: true }),
   /** TR3: the report's own words in a language (what a study may put its own words over) */
   acrossTexts: (lang: string) => call<Record<string, string>>(`/api/sweep/across/texts?lang=${encodeURIComponent(lang)}`),
+  /** TR23: the decision view the tab shows - the saved page's own (null + why: a question it cannot answer) */
+  acrossPage: (id: string, question: WireQuestion, across: AcrossSpec, lang: string) =>
+    call<{ html: string | null; why?: string }>("/api/sweep/across", { id, question, across, lang, format: "page" }),
   acrossReport: (id: string, question: WireQuestion, across: AcrossSpec, save: { format: string; path: string; lang: string; title?: string }) =>
     call<{ path: string; size: number }>("/api/sweep/across", { id, question, across, ...save }),
   saveText: (path: string, text: string) => call<{ path: string }>("/api/sweep/save-text", { path, text }),

@@ -23,6 +23,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 |---|---|---|
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
+| TR23 - Decide: the Sweeps tab and the report open on three offers (best result / compromise ★ / safest) and the decision, one view for the app, the page and the Report (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ an example with working assumptions ▸ Results ▸ Decide |
 | TR22 - the decision: a trade-off chart to choose between the top sets (owner, 2026-12-07) | DONE 2026-12-07 (Log) | open `examples/sweeps/payload_transfer_report.html`: *Choose between the best* |
 | TR19 - operations on several signals: pairs (A_i − B_i, one group, one Undo), A − B of a selection of two, RMS across; Create signal ▸ and Ctrl+K (owner, 2026-12-07) | DONE 2026-12-07 (Log) | select IMU.x/y/z of two files ▸ right-click ▸ Create signal ▸ Differences in pairs |
 | TR18 - the differences report's top N and change tolerance: two fields in the Report's library, defaults in Settings (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Report ▸ Comparing files: Signals on top, A change counts from |
@@ -73,6 +74,26 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Known gap - the 2D double-click on a map object has no e2e test | CLOSED: the 2D map is the 3D view from above since P4; test_globe3d double-clicks an object | - |
 | Reports - open work (REPORTS.md "Open") | CLOSED 2026-11-30 (ROADMAP RE1.3-RE1.6, RE2.6, RE2.7 with their reasons; REPORTS.md "Open" says so) | his MiKTeX / TeX Live for a Hebrew LaTeX report (no bidi.sty here) |
 | Load: the e2e under heavy parallel load times out now and then | CLOSED: only with 5 browsers on 4 cores; the suite one file per process is green | - |
+
+## Next session - start here (handoff, 2026-12-07)
+
+The previous session ran out of context after TR17 - TR23 (all DONE and pushed, see the Log). Open from it:
+1. **The whole e2e suite once** (one file per process, CLAUDE.md) - TR23 changed the Sweeps tab (*Decide*) and the
+   decision page; only the Sweeps / report files ran after it (test_sweeps_across, _assumptions, _decision, _flow,
+   test_report_parts - green). Expect the LaTeX test of test_report_doc to fail where no TeX is installed.
+2. **Pictures**: scene 60 (the decision page) and any scene that shows Sweeps ▸ Across a column (now *Decide*, the
+   decision view) - `tools/make_readme_media.py --only 60 ...` (skill sv-media); check which scenes open the tab.
+3. **README** (en + he) still says *Across a column* (line ~56 and the Hebrew section) - rename to *Decide* with the
+   three offers, at the next release's README review (CLAUDE.md "Releasing").
+4. Ask the owner (Hebrew) to look at: Sweeps ▸ *a sweep: one tuning at every payload* ▸ Results ▸ *Decide* (two cards:
+   best result, compromise = safest ★), *three working assumptions* (three cards, *What it would take*), and
+   `examples/sweeps/payload_transfer_report.html`; and whether anything on the tab is still unnecessary.
+Where things are: the rules `backend/svcore/sweep/decision.py` = `backend/app/report_assets/decision_core.js`
+(test_page_rules_equal_python compares them - change both); the page `decision_view.js` / `decision.html`; its words
+`backend/app/sweep_decision.py WORDS` (en + he, a test checks both and every key the page uses); the app's tab
+`frontend/src/components/sweeps/AcrossView.tsx` (`DecisionFrame`, `/api/sweep/across` `format: "page"`); a parameter's
+options (TR21) `svcore/sweep/transfer.py _options` + `OptionsBody`. Examples' reports: `python tools/make_mission_assumptions.py
+--report && python tools/make_payload_transfer.py --report` after any change to the page or the part.
 
 ## Next round (owner, 2026-12-07, Hebrew, translated) - specs for a new session, not started
 
@@ -133,7 +154,7 @@ Read with the code; each is one task (sv-flow), small commits, pushed to main, c
   best for payload 2 gives up 1.2 % there and loses at most 4 % elsewhere instead of 18 %". The numbers from the
   grid the page already carries (no new server work). Waits for the owner's yes.
 
-- **TR23 - the Sweeps screen and its report for the general case: open on the answer** (owner, 2026-12-07, Hebrew:
+- **TR23 - the Sweeps screen and its report for the general case: open on the answer** DONE 2026-12-07 - the owner: yes, yes and ★; plus three offers (greedy / compromise / safe) and nothing unnecessary (Log, ROADMAP) (owner, 2026-12-07, Hebrew:
   "think how the sweep screen and the report should be, for the general case and the most convenient display - here
   no assumption holds, but in other cases they do"). PROPOSAL - waits for the owner's yes and three choices.
   *Found:* Results ▸ Across a column is 10 sections, ~5,400 px (summary, the goal at every value, two violin charts, a
@@ -613,6 +634,12 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-07 · TR23: Decide - three offers (best result / compromise ★ recommended / safest, merged when one setting),
+  the decision needed, one main picture (trade-off or what it would take), Tune for…, all options, the engineers'
+  detail folded; the app's tab shows the page's own view (one implementation); the report short / with the appendix;
+  PDF / Word open on the offers; fixed the page's kept what-ifs ignoring a new likelihood order. pytest
+  test_sweep_decision + test_sweep_transfer, e2e test_sweeps_across, _assumptions, _decision, _flow; quick_check green.
 
 - 2026-12-07 · End of the round TR21-TR22: the whole e2e one file per process - 116 files, 623 passed, 1 failed:
   test_report_doc's LaTeX test (no TeX here); mkdocs --strict green.

@@ -10,51 +10,47 @@ from test_features import env, goto_folder, pg, save_as, open_example  # noqa: E
 from test_report_doc import preview_has  # noqa: E402
 
 
+# TR23: the tab shows the decision view (the saved page's own) - read through its frame
+D = "document.querySelector('iframe.sw-decision')?.contentDocument"
+
+
 def _open(pg):
     open_example(pg, "sweepAcross")
     pg.wait_for_function("window.__svSweeps && window.__svSweeps.idle() && window.__svSweeps.doc()?.view.center === 'across'")
-    pg.wait_for_selector("[data-testid=across] .sw-across-summary li >> nth=3", timeout=30000)
+    pg.wait_for_function(f"{D}?.querySelector('#props .prop')", timeout=60000)
 
 
-def test_the_example_opens_on_across_a_column(pg):
+def test_the_example_opens_on_the_decision(pg):
+    """TR23 (owner, 2026-12-07: "a tool to decide, nothing unnecessary"; "one greedy offer, one really safe, a compromise
+    in between" - "★"): the tab is *Decide* and opens on the offers - the best result for the planned payload (a risk at
+    the others) and the compromise, which is also the safest (one card) and recommended; the decision needed; the
+    trade-off as the main picture; nothing else of the engineers' detail on the tab."""
     _open(pg)
     v = pg.locator("[data-testid=across]")
-    assert pg.locator("[role=tab][data-tab=across]").get_attribute("aria-selected") == "true"
-    one = v.locator(".sw-across-summary li[data-anchor='1']").inner_text()
-    assert "holds at 1 of 3 values" in one and "fails at 2 (tracking_error_deg <= 4)" in one
-    rob = v.locator(".sw-across-summary li[data-anchor='*']").inner_text()
-    assert "kp = 1.2, kd = 0.15, filter_hz = 40" in rob and "holds at 3 of 3 values" in rob
-    assert "motor_temp_c <= 85" in rob                                   # its limit at 3 kg
-    m = v.locator(".sw-across-matrix")
-    assert m.locator("td[data-holds='0']").count() == 5                  # every failing cell of the example
-    assert "overshoot_pct <= 12" in m.locator("tbody tr").nth(2).locator("td").first.inner_text()
-    assert v.locator(".sw-across-col.binding").count() == 12             # 4 sets x 3 values: one limiting each
-    assert v.locator("figure[data-loss] circle.sw-across-pt").count() + v.locator("figure[data-loss] text.sw-across-x").count() == 12
-    # TR2: the goal and each condition run by run - 4 sets x 3 values x 6 scenarios on each of the 4 charts, none left out
-    assert v.locator("figure[data-violins]").count() == 4
-    assert v.locator("[data-part=level] rect.sw-across-band").count() == 3   # TR10: the goal at every payload
-    assert v.locator("figure[data-violins='energy_wh'] circle.sw-across-run").count() == 72
-    assert v.locator("figure[data-violins='energy_wh'] .sw-across-violin.fails").count() == 5
-    over = v.locator("figure[data-violins='overshoot_pct <= 12']")
-    assert over.locator("circle.sw-across-run.past").count() == 10       # 6 of 6 (chosen for 2) + 4 of 6 (for 3) at 1 kg
-    assert any("6/6" in x for x in over.locator(".sw-across-vlabel").all_text_contents())
-    # TR3: each chosen set run by run as a parallel plot - 4 plots, 18 runs each (3 payloads x 6 scenarios)
-    assert v.locator("figure[data-parallel]").count() == 4
-    assert v.locator("figure[data-parallel] path.sw-across-pline").count() == 72
-    assert v.locator(".sw-across-parallel").get_attribute("data-colour") == "energy_wh"   # the goal by default
+    tab = pg.locator("[role=tab][data-tab=across]")
+    assert tab.get_attribute("aria-selected") == "true" and tab.inner_text().strip() == "Decide"
+    cards = pg.evaluate(f"[...{D}.querySelectorAll('#props .prop')].map(p => [p.dataset.kind, p.querySelector('.kicker').textContent, p.querySelector('.pset').textContent])")
+    assert cards == [["greedy", "Best result", "1 · 0.1 · 20"], ["compromise", "Compromise = Safest ★", "1.2 · 0.15 · 40"]]
+    assert "breaks a limit in 2 other case(s)" in pg.evaluate(f"{D}.querySelector('#props .prop[data-kind=greedy]').textContent")
+    items = pg.evaluate(f"[...{D}.querySelectorAll('#mDecide li')].map(l => l.textContent)")
+    assert items[0].startswith("Use 1.2 · 0.15 · 40") and items[1].startswith("Or take the best result if payload_kg = 1")
+    assert pg.evaluate(f"{D}.querySelectorAll('#tradeChart text.star').length") == 1
+    assert v.locator(".sw-across-sec").count() == 0                       # the old charts are not on the tab
+    # Show on an offer: that setting in Tune for…, every run of it a dot
+    pg.evaluate(f"{D}.querySelector('#props .prop[data-kind=greedy] button').click()")
+    pg.wait_for_function(f"{D}.querySelector('#mTitle').textContent.includes('kp = 1, kd = 0.1, filter_hz = 20')")
+    assert pg.evaluate(f"{D}.querySelectorAll('#mViolin circle.dot').length") == 3 * 6
 
 
 def test_settings_follow_and_are_kept(pg):
     _open(pg)
     v = pg.locator("[data-testid=across]")
-    v.locator(".sw-across-anchors label", has_text="2").locator("input").uncheck()
-    pg.wait_for_function("JSON.stringify(window.__svSweeps.doc().question.across.anchors) === '[1,3]'")
-    pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-summary li').length === 3")
-    v.locator("input[aria-label='Best sets per value']").fill("2")
-    pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-matrix tbody tr').length === 5")   # 2 + 2 + the robust one: one set only holds at every payload
-    pg.evaluate("document.activeElement.blur()")                         # out of the field: the app's Undo, not the field's
-    pg.keyboard.press("Control+z")                                       # one undo step per change
-    pg.wait_for_function("(window.__svSweeps.doc().question.across.top ?? 1) === 1")
+    # the report: the decision alone, or with the engineers' appendix - kept in the study, one Undo
+    v.locator("select[aria-label='The report shows']").select_option("short")
+    pg.wait_for_function("window.__svSweeps.doc().question.across.include?.summary === false && window.__svSweeps.doc().question.across.include?.decision === true")
+    pg.evaluate("document.activeElement.blur()")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function("!window.__svSweeps.doc().question.across.include")
     v.locator("select[aria-label='Column']").select_option("filter_hz")
     # TR21: a parameter is a choice - its options side by side (no set run at the other options)
     pg.wait_for_selector("[data-testid=across] .sw-across-options tr.sw-across-fail[data-option='80']")
@@ -63,9 +59,6 @@ def test_settings_follow_and_are_kept(pg):
 def test_the_report_is_saved(pg):
     _open(pg)
     v = pg.locator("[data-testid=across]")
-    v.locator("select[aria-label='Colour by']").select_option("#rank")       # the parallel plot by the set's rank there
-    pg.wait_for_function("window.__svSweeps.doc().question.across.colour === '#rank'")
-    assert v.locator("figure[data-parallel='1'] path.sw-across-pline.none").count() == 12   # no rank where it fails (2 kg, 3 kg)
     v.locator(".sw-across-words summary").click()                         # the report's own words, kept in the study
     field = v.locator(".sw-across-word[data-key='summary'] input")
     field.fill("In short")
@@ -80,7 +73,7 @@ def test_the_report_is_saved(pg):
         pg.wait_for_timeout(100)
     text = open(path, encoding="utf-8").read()
     assert "## In short" in text and "Robust (every value)" in text and "data:image/png;base64," in text
-    assert "Each chosen set, run by run" in text and "the set's rank at that value" in text
+    assert "Each chosen set, run by run" in text and "Recommendation" in text      # the decision, then the appendix
 
 
 def test_put_in_the_report_as_the_writer_s_own_text(pg):
@@ -103,7 +96,6 @@ def test_the_same_report_for_the_next_table_by_a_template(pg, tmp_path):
     from test_sweeps_flow import _bar_menu, _open_table
     _open(pg)
     v = pg.locator("[data-testid=across]")
-    v.locator("select[aria-label='Colour by']").select_option("#rank")
     v.locator(".sw-across-words summary").click()
     v.locator(".sw-across-word[data-key='summary'] input").fill("In short")
     pg.evaluate("document.activeElement.blur()")
@@ -118,11 +110,10 @@ def test_the_same_report_for_the_next_table_by_a_template(pg, tmp_path):
     pg.locator(".sw-banner .btn", has_text="Apply").click()
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc().question.across?.column === 'payload_kg'")
     a = pg.evaluate("window.__svSweeps.doc().question.across")
-    assert a["colour"] == "#rank" and a["texts"]["en"]["summary"] == "In short"
+    assert a["texts"]["en"]["summary"] == "In short"
     if pg.evaluate("window.__svSweeps.doc().view.center") != "across":
         pg.locator("[role=tab][data-tab=across]").click()
-    pg.wait_for_selector("[data-testid=across] .sw-across-summary li >> nth=3", timeout=30000)
-    assert "holds at 3 of 3 values" in v.locator(".sw-across-summary li[data-anchor='*']").inner_text()
+    pg.wait_for_function(f"{D}?.querySelector('#props .prop.rec .pset')?.textContent === '1.2 · 0.15 · 40'", timeout=60000)
 
 
 def test_a_parameter_is_compared_as_options(pg):
@@ -145,7 +136,7 @@ def test_a_parameter_is_compared_as_options(pg):
     assert v.locator(".sw-across-options-fig g[data-option]").count() == 3
     for gone in (".sw-across-anchors", ".sw-across-matrix", "figure[data-parallel]", ".sw-across-order"):
         assert v.locator(gone).count() == 0, gone
-    parts = v.locator(".sw-across-bar [role=group][aria-label='The report shows'] label").all_inner_texts()
-    assert [p.strip() for p in parts] == ["the options side by side", "the goal at every value", "each value alone"]
+    parts = v.locator("select[aria-label='The report shows'] option").all_inner_texts()
+    assert parts == ["the options", "with the engineers' appendix"]        # TR23: the options alone, or with the rest
     v.locator("input[aria-label='Best sets per option']").fill("2")
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-options tbody tr').length === 6")

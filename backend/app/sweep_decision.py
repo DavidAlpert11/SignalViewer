@@ -34,6 +34,22 @@ WORDS: Dict[str, Dict[str, str]] = {
         "checkBad": "This page's answer differs from Signal Viewer's in: {c}.",
         "whatIf": "Settings changed from the study as sent: the numbers below are this page's what-if.",
         "navTrade": "Trade-off",
+        # TR23: three offers - the greedy one, the compromise (★), the safe one
+        "prop_greedy": "Best result", "prop_greedySub": "the best if {c} - with a risk elsewhere",
+        "prop_compromise": "Compromise", "prop_compromiseSub": "the best trade between the plan and the rest",
+        "prop_safe": "Safest", "prop_safeSub": "holds in every case - at a price in performance",
+        "propCompromise": "Compromise", "propCompromiseSub": "the best trade",
+        "propNoSafe": "No setting holds in every case: loosen the limits (below) or accept a risk.",
+        "propIfPlan": "if {c}", "propBest": "the best there", "propGivesUp": "gives up {p} there",
+        "propLosesUpTo": "loses up to {p} in the others", "propHoldsAll": "holds in every case",
+        "propBreaksPlan": "breaks a limit if {c}",
+        "caseByCase": "Case by case", "propSetting": "Setting", "propElsewhere": "In the other cases",
+        "dGreedy": "Or take the best result if {c}, {s}, and accept: {x}.",
+        "needsTitle": "What it would take", "needsSay": "No setting holds every limit in every case. Each limit, how far "
+                      "it must move for one setting to fit them all:",
+        "needsThen": "Then {s} fits {c}.", "needsSlideSay": "The limits loosened just enough: one setting for every case.",
+        "everyLimit": "The other limits ({n})",
+        "pProps": "Three offers", "pPropsSay": "The best result, the compromise and the safest - and what each costs.",
         "tradeTitle": "Choose between the best: the plan against the rest",
         "tradeHint": "Each point is a candidate setting - the best 3 of every case, Safest and Balanced: further right, more is "
                      "given up in the planned case; higher, more is lost in the others (where it holds); dashed red - it "
@@ -156,8 +172,6 @@ WORDS: Dict[str, Dict[str, str]] = {
         "everySet": "Every set", "holdsCases": "holds (cases by likelihood)", "inPlan": "in the planned case",
         "largestLoss": "largest loss", "recordTitle": "Decision record", "copy": "Copy", "copied": "Copied.",
         "p1": "The question", "p1Say": "What we choose, what it must meet, and what we do not know.",
-        "p2": "What is possible in each case", "p2Say": "The best each case allows, and the cases no setting can meet.",
-        "p3": "The recommendation", "p3Say": "The setting to use, and what happens in each case.",
         "p4": "Tuned as recommended", "p4Say": "Every run of every case: the black line is the worst case.",
         "p5": "The limits", "p5Say": "Which limit is critical, and by how much.",
         "p6": "If we tune for another case", "p6Say": "One click: the cost of being wrong.",
@@ -175,6 +189,21 @@ WORDS: Dict[str, Dict[str, str]] = {
         "checkBad": "התשובה בדף שונה מזו של Signal Viewer ב: {c}.",
         "whatIf": "ההגדרות שונו מהמחקר כפי שנשלח: המספרים כאן הם \"מה אם\" של הדף.",
         "navTrade": "פשרה",
+        "prop_greedy": "התוצאה הטובה ביותר", "prop_greedySub": "הטובה ביותר אם {c} - עם סיכון באחרים",
+        "prop_compromise": "פשרה", "prop_compromiseSub": "האיזון הטוב ביותר בין התכנון לכל השאר",
+        "prop_safe": "הבטוחה ביותר", "prop_safeSub": "עומדת בכל מקרה - במחיר של ביצועים",
+        "propCompromise": "פשרה", "propCompromiseSub": "הפשרה הטובה ביותר",
+        "propNoSafe": "אין כוונון שעומד בכל מקרה: להרחיב את המגבלות (למטה) או לקבל סיכון.",
+        "propIfPlan": "אם {c}", "propBest": "הטובה ביותר שם", "propGivesUp": "מוותרת על {p} שם",
+        "propLosesUpTo": "מפסידה עד {p} באחרים", "propHoldsAll": "עומדת בכל מקרה",
+        "propBreaksPlan": "שוברת מגבלה אם {c}",
+        "caseByCase": "מקרה אחר מקרה", "propSetting": "כוונון", "propElsewhere": "במקרים האחרים",
+        "dGreedy": "או לקחת את התוצאה הטובה ביותר אם {c}, ‏{s}, ולקבל: {x}.",
+        "needsTitle": "מה זה ידרוש", "needsSay": "אין כוונון שעומד בכל המגבלות בכל המקרים. כל מגבלה - כמה היא צריכה "
+                      "לזוז כדי שכוונון אחד יתאים לכולם:",
+        "needsThen": "אז {s} מתאים ל-{c}.", "needsSlideSay": "המגבלות מורחבות בדיוק כמה שצריך: כוונון אחד לכל מקרה.",
+        "everyLimit": "שאר המגבלות ({n})",
+        "pProps": "שלוש הצעות", "pPropsSay": "התוצאה הטובה ביותר, הפשרה והבטוחה ביותר - ומה כל אחת עולה.",
         "tradeTitle": "לבחור בין הטובים: התכנון מול כל השאר",
         "tradeHint": "כל נקודה היא הגדרה מועמדת - 3 הטובות של כל מקרה, הבטוחה והמאוזנת: ככל שהיא ימינה יותר, היא מוותרת "
                      "על יותר במקרה המתוכנן; ככל שהיא גבוהה יותר, היא מפסידה יותר באחרים (היכן שהיא עומדת); אדום מקווקו - "
@@ -295,8 +324,6 @@ WORDS: Dict[str, Dict[str, str]] = {
         "everySet": "כל הסטים", "holdsCases": "עומד (מקרים לפי סבירות)", "inPlan": "במקרה המתוכנן",
         "largestLoss": "ההפסד הגדול", "recordTitle": "תיעוד ההחלטה", "copy": "העתק", "copied": "הועתק.",
         "p1": "השאלה", "p1Say": "מה בוחרים, במה זה חייב לעמוד, ומה אנחנו לא יודעים.",
-        "p2": "מה אפשרי בכל מקרה", "p2Say": "הטוב ביותר שכל מקרה מאפשר, והמקרים שאף כוונון אינו עומד בהם.",
-        "p3": "ההמלצה", "p3Say": "הכוונון לשימוש, ומה קורה בכל מקרה.",
         "p4": "מכוונן כמומלץ", "p4Say": "כל ריצה בכל מקרה: הקו השחור הוא המקרה הגרוע.",
         "p5": "המגבלות", "p5Say": "איזו מגבלה קריטית, ובכמה.",
         "p6": "אם מכווננים למקרה אחר", "p6Say": "לחיצה אחת: המחיר של טעות.",
@@ -406,7 +433,7 @@ def embedded(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None) -
 
 # the block's own script: fits the frame to its page (in a right-to-left page it grows to the left of its column - TR22
 # found it clipped on the right), and hides the part's printed words that follow it (up to its
-# options table, or the next heading) - on the page they are the live block's
+# the next heading: TR23 - the offers table opens it now) - on the page they are the live block's
 _EMBED_JS = """<script>(function(s){var f=s.previousElementSibling;if(!f||f.tagName!=='IFRAME')return;var on=false,keep='';
 var fit=function(){if(on)return;try{var d=f.contentDocument;if(d&&d.documentElement)f.style.height=d.documentElement.scrollHeight+'px'}catch(e){}};
 var theme=function(){try{var t=document.documentElement.getAttribute('data-theme');if(t)f.contentDocument.documentElement.setAttribute('data-theme',t)}catch(e){}};
@@ -419,8 +446,7 @@ window.addEventListener('message',function(m){if(m.source!==f.contentWindow||!m.
 if(m.data.svPresent&&!on){on=true;keep=f.style.cssText;f.style.cssText=keep+';position:fixed;inset:0;width:100vw;height:100vh;z-index:9999'}
 else if(!m.data.svPresent&&on){on=false;f.style.cssText=keep;fit();place()}});
 var hide=function(){var b=f.parentElement;while(b&&b.parentElement&&!b.nextElementSibling&&b.parentElement.tagName!=='BODY')b=b.parentElement;
-var e=b?b.nextElementSibling:null;while(e&&!/^H[1-6]$/.test(e.tagName)){var t=e.tagName==='TABLE'||e.querySelector('table');
-e.classList.add('sv-dec-static');e.style.display='none';if(t)break;e=e.nextElementSibling}};
+var e=b?b.nextElementSibling:null;while(e&&!/^H[1-6]$/.test(e.tagName)){e.classList.add('sv-dec-static');e.style.display='none';e=e.nextElementSibling}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hide);else hide()})(document.currentScript)</script>"""
 
 
@@ -585,7 +611,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             return W["tuneFor"].format(c=case_name(o["case"]))
         if o["kind"] == "safe":
             return W["worksSolvable"] if len(d.solv) < len(d.W) else W["worksEvery"]
-        return W["balanced"]
+        return W["propCompromise"] if o["kind"] == "knee" else W["balanced"]
 
     def status(i: int, w: int) -> str:
         x = d.cell(i, w)
@@ -614,6 +640,28 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         b64 = base64.b64encode(png).decode("ascii")
         live_figure.register_html(png, lambda: _live_block(r, lang, opts, PW, b64))
         out.append("![%s](data:image/png;base64,%s)" % (PW["reco"], b64))
+    # TR23: the three offers - the best result, the compromise (★), the safest - one row per setting
+    if d.plan is not None and d.proposals:
+        cn = case_name(d.plan)
+        rows_ = []
+        for p_ in d.proposals:
+            if p_.get("same"):
+                continue
+            kinds = [p_["kind"], *[q["kind"] for q in d.proposals if q.get("same") == p_["kind"]]]
+            name = " = ".join(W["prop_" + k] for k in kinds) + (" ★" if rec is not None and p_["set"] == rec["set"] else "")
+            if p_["set"] is None:
+                rows_.append([name, "–", "–", W["propNoSafe"]])
+                continue
+            c_ = d.cell(p_["set"], d.plan)
+            inp = (f"{_fmt(c_['g'])} ({W['propBest'] if (p_['x'] or 0) <= 1e-12 else W['propGivesUp'].format(p=_pa(p_['x']))})"
+                   if c_ is not None and c_["ok"] else W["propBreaksPlan"].format(c=cn))
+            fails = p_["fails"] - (0 if c_ is not None and c_["ok"] else 1)
+            rest = (W["tradeGreedyBreaks"].format(n=fails) if fails > 0 else W["propHoldsAll"]
+                    + ("" if p_["y"] is None else " · " + W["propLosesUpTo"].format(p=_pa(p_["y"]))))
+            rows_.append([name, set_short(p_["set"]), inp, rest])
+        out.append(f"**{W['pProps']}**\n\n" + "\n".join(["| " + " | ".join(_esc(x) for x in [W["option"], W["propSetting"],
+                   W["propIfPlan"].format(c=cn), W["propElsewhere"]]) + " |", "|---|---|---|---|"]
+                   + ["| " + " | ".join(_esc(x) for x in r_) + " |" for r_ in rows_]))
     if rec is None:
         out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
     else:
@@ -649,6 +697,9 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         elif k == "accept":
             br = breaks_text(it["breaks"])
             items.append((W["dAccept"] if br else W["dAcceptClean"]).format(o=f"**{opt_label(rec)}**", x=br))
+        elif k == "greedy":                     # TR23: the best result and its risk
+            x = breaks_text(it["breaks"]) if it["breaks"] else W["propLosesUpTo"].format(p=_pa(it["loss"]))
+            items.append(W["dGreedy"].format(c=case_name(d.plan), s=f"**{set_short(it['set'])}**", x=x))
         elif k == "safest":
             items.append(W["dSafest"].format(s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
         elif k == "loosen":

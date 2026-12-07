@@ -2,6 +2,15 @@
 
 ## Next – unreleased
 
+- **Decide: three offers and the decision, nothing else on the way** (owner: "a tool to decide - one greedy offer with
+  a good result and sometimes a risk, one really safe with lower performance, and a compromise in between"): the
+  Sweeps tab *Across a column* is now *Decide* and opens on three offers side by side - the best result for the plan,
+  the compromise ★ (the best trade between the plan and the rest, recommended) and the safest - each with what it gives
+  if the plan is right and what it costs if not; then the decision needed (use ★, or the best result and its risk, or
+  the safest and its price) and one main picture: the trade-off when a setting holds in every case, else *what it would
+  take* (each limit's move, *Apply*). It is the same view as the saved page and the Report; the engineers' charts are
+  the report's appendix (*The report shows*: the decision, or with the engineers' appendix). PDF and Word open on the
+  three offers too. Fixed: the page's what-ifs kept an old likelihood order after the study's changed.
 - **Choose between the best, with a picture** (owner: "the 2nd or 3rd best in one assumption may fall less in the
   other and be better overall - a visual chart to decide"): the decision page has a trade-off chart - every candidate
   setting a point, what it gives up in the planned case against the most it loses in the others, red where it breaks a

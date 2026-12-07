@@ -107,7 +107,8 @@ class AcrossReq(BaseModel):
     id: str
     question: Dict[str, Any]
     across: Dict[str, Any]               # {column | columns (TR9), anchors?, top?, robust?, pairing?, drop?, include?}
-    format: str = ""                     # empty: the answer as JSON (the page draws it); html | pdf | docx | md | csv | json
+    format: str = ""                     # empty: the answer as JSON (the page draws it); html | pdf | docx | md | csv | json;
+                                         # "page": the decision view for the app's tab ({html} - TR23)
                                          # (html: TR16 the one report - the decision page, the report in it;
                                          # "decision" is accepted for it)
     path: str = ""
@@ -138,6 +139,13 @@ def sweep_across(req: AcrossReq):
     if not req.format:
         from svcore.sweep.transfer import for_page
         return for_page(r)
+    if req.format == "page":                     # TR23: the decision view the app's tab shows (the saved page's own)
+        from app import sweep_decision
+        from svcore.sweep.decision import DecisionError
+        try:
+            return {"html": sweep_decision.page(r, req.lang, opts={**req.across}, embedded=True)}
+        except DecisionError as e:
+            return {"html": None, "why": str(e)}
     if not req.path:
         fail(400, "Choose where to save the report.")
     fmt = "html" if req.format == "decision" else req.format       # TR16: one report - "decision" its old name

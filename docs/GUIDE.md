@@ -584,7 +584,7 @@ Four steps, left to right:
    axis, after the parameters - how the runs spread over every scenario; drag on an axis to keep a range,
    as in HiPlot; Keep, Exclude, undo; zoom), *Why it fails* for any set, **Charts** (as many as you
    like, each exported as PNG or HTML, in the report or not), **Next runs** (where to run more, the
-   budget shared equally, in proportion or by hand; and the re-run list you collect) and **Across a column**.
+   budget shared equally, in proportion or by hand; and the re-run list you collect) and **Decide**.
    The side panel's folded **journal** decides what the report tells of the process (the final story or
    everything, a line hidden, where the analysis starts); *File ▾ → Report…* puts the whole process into the
    report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
@@ -605,9 +605,15 @@ scenarios with it (the same goal). *Best set per value* puts them side by side; 
 value* colours the sets that hold for each. A set added to the re-run list then runs with that
 value only.
 
-**Across a column: a set chosen for one value, at the others.** Say the parameters are chosen for one
-payload, but the same tuning will fly with the others. *Results ▸ Across a column*: choose the column (a
-scenario) - for each of its values the best set that holds is chosen on that value's
+**Decide: three offers, what each costs, the decision needed.** Say the parameters are chosen for one payload, but the
+same tuning will fly with the others. *Results ▸ Decide* opens on the answer: **three offers** side by side - the
+*best result* for the planned case (with its risk in the others), the *compromise* ★ (the best trade between the plan
+and the rest - recommended) and the *safest* (holds in every case, at a price in performance); one card when two are
+the same setting - each with what it gives if the plan is right and what it costs if not; then the *decision needed*,
+the main picture (the trade-off when a setting holds in every case, else *what it would take*: how far each limit must
+move, with *Apply*), *Tune for…* each case and all options at a glance; the engineers' detail folded. It is the same
+view as the saved page and the Report. *The report shows* the decision alone or *with the engineers' appendix*.
+Behind it: choose the column (a scenario) - for each of its values the best set that holds is chosen on that value's
 runs alone, then that set is looked up at every other value. You see, per choice, where it still holds and
 where it fails (with the condition that fails), which condition limits it at each value (the smallest margin,
 as a share of its limit), and how much worse its goal is than each value's own best; *the robust choice* is
@@ -631,7 +637,7 @@ one scenario value at a time.
 **Working assumptions: several columns at once.** When the parameters are chosen for a planned mission - a payload,
 a wind forecast, an air temperature - each of them may turn out otherwise. Mark them *Working assumption* in the
 Columns step (they are scenarios too: a set must still hold across the other scenarios, such as gusts), and *Results ▸
-Across a column* studies every combination of their values the table has, each as one value (*2 / 6 / 20*): the set chosen for
+Decide* studies every combination of their values the table has, each as one value (*2 / 6 / 20*): the set chosen for
 one combination, run at all the others. *Combinations* takes every combination or pairs the values **by index** (the
 first of each together, the second...); untick a combination to leave it out (one that cannot happen - greyed: the
 table has no runs for it). *From the most likely to the least* orders each assumption's values (‹ ›): the values and

@@ -190,16 +190,36 @@
     const opts = this.options = W.filter(w => best[w] >= 0).map(w => ({ key: "w:" + key(cases[w].value), kind: "case", case: w, set: best[w] }));
     if (this.safest != null) opts.push({ key: "safe", kind: "safe", case: null, set: this.safest });
     if (this.balanced != null && !opts.some(o => o.set === this.balanced)) opts.push({ key: "bal", kind: "bal", case: null, set: this.balanced });
+    // TR23: the trade-off first - its best trade (★) is the recommendation when there is one
+    this.trade = this._tradeoff(+(S.tradeTop || 3));
+    const knee = this.trade ? this.trade.knee : null;
+    if (knee != null && !opts.some(o => o.set === knee)) opts.push({ key: "knee", kind: "knee", case: null, set: knee });
     const planOpt = opts.find(o => o.case === plan) || null, safeOpt = opts.find(o => o.kind === "safe") || null;
-    if (safeOpt && (!(best[plan] >= 0) || (rel(this.safest, plan) || 0) <= T + EPS)) this.rec = safeOpt;
+    const RANK = { safe: 0, knee: 1, case: 2, bal: 3 };
+    if (knee != null) this.rec = opts.filter(o => o.set === knee).sort((a, b) => RANK[a.kind] - RANK[b.kind])[0];
+    else if (safeOpt && (!(best[plan] >= 0) || (rel(this.safest, plan) || 0) <= T + EPS)) this.rec = safeOpt;
     else this.rec = planOpt || opts[0] || null;
     this.alone = {};
     for (const w of W) if (best[w] < 0) this.alone[w] = this.aloneOf(w);
     this.relax = D.length ? this.relaxList(D, 6) : [];
     this.hardest = this._hardest();
+    this.proposals = this._proposals();
     this.decision = this._decision();
-    this.trade = this._tradeoff(+(S.tradeTop || 3));
   }
+
+  // TR23: greedy / compromise / safe (decision.py _proposals - the same rule)
+  Decision.prototype._proposals = function () {
+    const knee = this.trade ? this.trade.knee : null, comp = knee != null ? knee : this.balanced;
+    const others = this.D.filter(w => w !== this.plan), out = [];
+    for (const [kind, i] of [["greedy", this.greedy], ["compromise", comp], ["safe", this.safest]]) {
+      if (i == null) { out.push({ kind, set: null }); continue; }
+      const ys = others.filter(w => this.ok(i, w)).map(w => this.rel(i, w)).filter(y => y != null);
+      const same = (out.find(p => p.set === i) || {}).kind || null;
+      out.push({ kind, set: i, same, x: this.plan != null && this.ok(i, this.plan) ? this.rel(i, this.plan) : null,
+        y: ys.length ? Math.max(...ys) : null, fails: this.D.filter(w => !this.ok(i, w)).length });
+    }
+    return out;
+  };
 
   // TR22: the trade-off between the planned case and the others (decision.py _tradeoff - the same rule)
   Decision.prototype._tradeoff = function (n) {
@@ -324,8 +344,16 @@
     const out = [], rec = this.rec;
     if (!rec) return this.W.map(w => ({ kind: "unsolvable", case: w, alone: (this.alone[w] || [null])[0] }));
     const r = rec.set;
-    if (rec.kind === "safe") out.push({ kind: "use", set: r, cost: this.plan != null ? this.rel(r, this.plan) : null });
-    else {
+    if (rec.kind === "safe" || rec.kind === "knee" || (this.trade && this.trade.knee === r)) {
+      out.push({ kind: "use", set: r, cost: this.plan != null ? this.rel(r, this.plan) : null });
+      const g = this.greedy;
+      if (g != null && g !== r) {
+        const br = this.D.filter(w => !this.ok(g, w)).map(w => ({ case: w, broken: this.broken(g, w), complete: !!(this.cell(g, w) && this.cell(g, w).complete) }));
+        const ys = this.D.filter(w => w !== this.plan && this.ok(g, w)).map(w => this.rel(g, w)).filter(y => y != null);
+        out.push({ kind: "greedy", set: g, breaks: br, loss: ys.length ? Math.max(...ys) : null });
+      }
+      if (this.safest != null && this.safest !== r) out.push({ kind: "safest", set: this.safest, cost: this.rel(this.safest, this.plan) });
+    } else {
       const br = this.D.filter(w => !this.ok(r, w)).map(w => ({ case: w, broken: this.broken(r, w), complete: !!(this.cell(r, w) && this.cell(r, w).complete) }));
       out.push({ kind: "accept", set: r, case: rec.case, breaks: br });
       if (this.safest != null) out.push({ kind: "safest", set: this.safest, cost: this.rel(this.safest, this.plan) });
@@ -349,6 +377,7 @@
       hardest: this.hardest,
       critical: this.rec ? this.critical(this.rec.set).map(c => ({ k: c.k, margin: fin(c.margin), brokenIn: c.brokenIn })) : [],
       decision: this.decision.map(d => d.kind),
+      proposals: this.proposals.map(p => (p.set == null ? { kind: p.kind, set: null } : { kind: p.kind, set: p.set, same: p.same, x: fin(p.x), y: fin(p.y), fails: p.fails })),
       trade: this.trade == null ? null : Object.assign({}, this.trade, { points: this.trade.points.map(p => ({ set: p.set, x: fin(p.x), y: fin(p.y), fails: p.fails, exp: fin(p.exp) })) })
     };
   };

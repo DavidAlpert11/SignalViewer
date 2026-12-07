@@ -1,6 +1,6 @@
 """TR14 / TR16 (owner, 2026-12-07): one Across report - saved from Sweeps ▸ Across (*Save the report…*) it is the
 Report document's own page (the same writer as *Put in the report*), its decision part the live decision page; opened
-as a file by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (10 slides, the
+as a file by itself (no server): the recommendation and the decision needed, Tune for…, Apply, Present (9 slides, the
 keys, Esc, the whole window), and the Hebrew page right to left."""
 import os
 import subprocess
@@ -77,7 +77,7 @@ def test_tune_for_apply_and_present(browser):
     page = _page(browser, EXAMPLE)
     rec = page.locator("#mVerdict")
     assert "Tune for payload_kg = 2: kp = 1.4, kd = 0.12, filter_hz = 60" in rec.locator(".big").inner_text()
-    assert "tracking_error_deg limit broken by 6.2%" in rec.inner_text()
+    assert "tracking_error_deg limit broken by 6.2%" in page.locator("#mDecide").inner_text()   # TR23: the risk in the decision
     items = page.locator("#mDecide li")
     assert items.count() == 3 and "4.21 (+5.2%)" in items.nth(1).inner_text() and "12.2 (+1.2%)" in items.nth(1).inner_text()
     # Tune for the least likely case: the chart follows, the cost of being wrong in one click
@@ -91,26 +91,26 @@ def test_tune_for_apply_and_present(browser):
     assert "kp = 1.4, kd = 0.12, filter_hz = 20" in rec.locator(".big").inner_text()
     assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85]
     assert "what-if" in page.locator("#check").inner_text()
-    # Present: 10 slides with the keys (TR22: the trade-off is the 6th), slide 9 applies the limits and asks for the
-    # decision, Esc gives the page back
+    # Present: 9 slides with the keys - the question, the three offers, the main picture (here: what it would take),
+    # the recommended setting...; slide 8 applies the limits and asks for the decision; Esc gives the page back
     page.locator("#resetAll").click()
     page.locator("#presentBtn").click()
     page.wait_for_selector("#present:not([hidden])")
     page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position === 'fixed'")   # the whole window
-    assert page.locator("#pNum").inner_text() == "1 / 10" and page.locator("#pTitle").inner_text() == "The question"
-    for _ in range(3):
-        page.keyboard.press("ArrowRight")
+    assert page.locator("#pNum").inner_text() == "1 / 9" and page.locator("#pTitle").inner_text() == "The question"
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#pTitle").inner_text() == "Three offers" and page.locator("#pBody .prop").count() == 2   # best = compromise, no safe one
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#pTitle").inner_text() == "What it would take"
+    page.keyboard.press("ArrowRight")
     assert page.locator("#pBody svg").count() >= 1                                   # slide 4: the chart (it was empty)
-    for _ in range(2):
+    for _ in range(4):
         page.keyboard.press("ArrowRight")
-    assert page.locator("#pTitle").inner_text() == "The trade-off"
-    for _ in range(3):
-        page.keyboard.press("ArrowRight")
-    assert page.locator("#pNum").inner_text() == "9 / 10"
+    assert page.locator("#pNum").inner_text() == "8 / 9"
     body = page.locator("#pBody").inner_text()
     assert "Use the setting that works" in body and "decision needed" in body.lower()
     page.keyboard.press("PageDown")
-    assert page.locator("#pNum").inner_text() == "10 / 10" and '"kp": 1.4' in page.locator("#pBody").inner_text()
+    assert page.locator("#pNum").inner_text() == "9 / 9" and '"kp": 1.4' in page.locator("#pBody").inner_text()
     page.keyboard.press("Escape")
     page.wait_for_selector("#present", state="hidden")
     page.page.wait_for_function("getComputedStyle(document.querySelector('iframe.sv-dec')).position !== 'fixed'")
@@ -121,7 +121,7 @@ def test_tune_for_apply_and_present(browser):
 def test_present_from_the_link_and_hebrew(browser, tmp_path):
     page = _page(browser, EXAMPLE, "#present=1")
     page.wait_for_selector("#present:not([hidden])")
-    assert page.locator("#pNum").inner_text() == "1 / 10"
+    assert page.locator("#pNum").inner_text() == "1 / 9"
     # the Hebrew page: right to left, the arrows follow the reading direction
     out = tmp_path / "he.html"
     code = ("import sys; from signalviewer.cli import main; sys.exit(main(sys.argv[1:]))")
@@ -134,12 +134,12 @@ def test_present_from_the_link_and_hebrew(browser, tmp_path):
                    cwd=os.path.join(ROOT, "backend"), check=False, capture_output=True)
     he = _page(browser, str(out))
     assert he.evaluate("document.documentElement.dir") == "rtl" and he.page.evaluate("document.documentElement.dir") == "rtl"
-    assert "המלצה" in he.locator("#mVerdict").inner_text() and "ההחלטה הנדרשת" in he.locator("#mDecide").inner_text()
+    assert "פשרה" in he.locator("#props").inner_text() and "ההחלטה הנדרשת" in he.locator("#mDecide").inner_text()
     box = he.locator("#qSum").bounding_box(), he.locator("#editBtn").bounding_box()
     assert box[1]["x"] < box[0]["x"]                                                  # the button on the left in RTL
     he.locator("#presentBtn").click()
     he.keyboard.press("ArrowLeft")
-    assert he.locator("#pNum").inner_text() == "2 / 10"
+    assert he.locator("#pNum").inner_text() == "2 / 9"
     assert not he.errors
 
 
