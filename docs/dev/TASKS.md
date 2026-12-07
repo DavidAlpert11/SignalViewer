@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-E lines) | - |
+| R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-E lines) | - |
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
 | R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-F lines) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
