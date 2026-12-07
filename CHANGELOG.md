@@ -97,6 +97,7 @@
 - **Sweeps ▸ Columns: the counts in one row** (R48-A1): Runs, Parameter sets, Combinations, Sets missing a combination and Runs with no result are one compact row above the roles table (they wrap only in a narrow window) - the table starts ~240 px higher.
 - **Sweeps: the side panel scrolls wholly above its buttons** (R48-A2): the step's buttons (← Goal, Next runs →) are the side panel's foot, below its scrolling part - the last block (*The journal*) is no longer hidden under them.
 - **Sweeps ▸ Goal: see the data before choosing a limit, and what blocks** (R48-A3): the Range column draws each column's distribution on the whole table (every run of an output, every set of a parameter; a lone extreme run still shows) with your at-least / at-most limit on it. When no set holds, a line under the table names the limits that block - how many sets would hold without each - and *the first holds at …* moves that limit there (Undo takes it back). Worked out by the server on every set.
+- **Sweeps ▸ Charts: the limits on the charts, one layout for every card** (R48-A4): a Points, Histogram or Box chart of a column the goal limits draws each limit as a dashed red line (on a condition's worst case too). Every chart card has the same first row - the kind, then *In report*, expand and the menu at its end; its group and columns below. A Points chart fills its card. The legend names only the groups drawn (no *holds* when no set holds).
 
 ## 1.47.0 – 2026-12-07
 

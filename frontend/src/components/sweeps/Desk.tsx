@@ -26,6 +26,7 @@ import { MapPanel } from "./MapView";
 import ParallelPlot from "./ParallelPlot";
 import { ShapePane } from "./ShapePane";
 import { ScatterPanel } from "./ScatterView";
+import { limitsOn, type AxisLimit } from "../../sweeps/limits";
 
 export const PANE_KINDS: PaneKind[] = ["lines", "scatter", "bubble", "histogram", "contour", "box", "matrix", "map", "history", "pareto", "compare", "broken", "pca", "som"];
 const KIND_KEY: Record<PaneKind, TKey> = { lines: "swPaneLines", scatter: "swPaneScatter", bubble: "swPaneBubble", histogram: "swPaneHistogram", contour: "swPaneContour", box: "swPaneBox",
@@ -173,30 +174,36 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
   };
   return (
     <section ref={box} className={`sw-pane${pane.inReport === false ? " sw-out-of-report" : ""}`} data-kind={pane.kind} aria-label={t(KIND_KEY[pane.kind])}>
-      <div className="sw-row sw-pane-head">
-        <select aria-label={t("swPaneKind")} value={pane.kind} onChange={(e) => kind(e.target.value as PaneKind)}>
-          {PANE_KINDS.map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
-        </select>
+      {/* R48-A4: the same head on every card - the kind, then In report, expand and the menu at the end of the first
+          row; its group and its own columns on the row below (a Points chart's axes on its panel's row after it) */}
+      <div className="sw-pane-head">
+        <div className="sw-pane-top">
+          <select aria-label={t("swPaneKind")} value={pane.kind} onChange={(e) => kind(e.target.value as PaneKind)}>
+            {PANE_KINDS.map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
+          </select>
+          <label className="acheck sw-in-report" title={t("swInReportHint")}><input type="checkbox" checked={pane.inReport !== false}
+            onChange={(e) => onChange({ inReport: e.target.checked })} /> {t("swInReport")}</label>
+          <button className="iconbtn sw-pane-big" aria-label={t(big ? "swPaneSmall" : "swPaneBig")} title={t(big ? "swPaneSmall" : "swPaneBig")} onClick={onBig}>{big ? "⤡" : "⤢"}</button>
+          <button className="iconbtn sw-pane-menu" aria-label={t("swChartMenu")} title={t("swChartMenu")} onClick={menu}><Icon.More width={15} height={15} /></button>
+        </div>
+        <div className="sw-row sw-pane-fields">
+        <label>{t("swPaneGroup")} <select aria-label={t("swPaneGroup")} value={g ?? "all"} onChange={(e) => onChange({ group: e.target.value === "all" ? undefined : e.target.value })}>
+            {Object.entries(AUTO_KEYS).map(([k, key]) => <option key={k} value={k}>{t(key)}</option>)}
+            {(study.view.groups ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select></label>
         {(pane.kind === "histogram" || pane.kind === "box" || pane.kind === "history") && sel("x", "swPaneColumn")}
         {pane.kind === "contour" && <>{sel("x", "swAxisX")}{sel("y", "swAxisY")}{sel("z", "swContourZ")}
           <select className="sw-contour-levels" aria-label={t("swContourLevels")} title={t("swContourLevels")} value={pane.levels ?? 10}
             onChange={(e) => onChange({ levels: Number(e.target.value) })}>
             {[5, 8, 10, 15, 20].map((n) => <option key={n} value={n}>{t("swContourLevelsN", { n })}</option>)}
           </select></>}
-        <label>{t("swPaneGroup")} <select aria-label={t("swPaneGroup")} value={g ?? "all"} onChange={(e) => onChange({ group: e.target.value === "all" ? undefined : e.target.value })}>
-          {Object.entries(AUTO_KEYS).map(([k, key]) => <option key={k} value={k}>{t(key)}</option>)}
-          {(study.view.groups ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select></label>
         {(pane.kind === "pca" || pane.kind === "som") && <MatrixColumns study={study} value={pane.columns ?? []} onChange={(columns) => onChange({ columns })} />}
         {pane.kind === "matrix" && <>
           <select aria-label={t("swCorr")} value={pane.corr ?? "pearson"} onChange={(e) => onChange({ corr: e.target.value as "pearson" | "spearman" })}>
             <option value="pearson">Pearson</option><option value="spearman">Spearman</option></select>
           <MatrixColumns study={study} value={pane.columns ?? []} onChange={(columns) => onChange({ columns })} />
         </>}
-        <label className="acheck sw-in-report" title={t("swInReportHint")}><input type="checkbox" checked={pane.inReport !== false}
-          onChange={(e) => onChange({ inReport: e.target.checked })} /> {t("swInReport")}</label>
-        <button className="iconbtn sw-pane-big" aria-label={t(big ? "swPaneSmall" : "swPaneBig")} title={t(big ? "swPaneSmall" : "swPaneBig")} onClick={onBig}>{big ? "⤡" : "⤢"}</button>
-        <button className="iconbtn sw-pane-menu" aria-label={t("swChartMenu")} title={t("swChartMenu")} onClick={menu}><Icon.More width={15} height={15} /></button>
+        </div>
       </div>
       {(pane.kind === "scatter" || pane.kind === "bubble") && (
         <ScatterPanel study={study} group={g} pair={{ x: pane.x ?? choices[0] ?? "", y: pane.y ?? choices[1] ?? "", size: pane.kind === "bubble" ? pane.size ?? choices[2] ?? "" : undefined }}
@@ -264,6 +271,26 @@ function AxisTicks({ lo, hi, y, n = 5, whole }: { lo: number; hi: number; y?: bo
     const X = HL + f * (HW - HL - HR);
     return <g key={v}><line x1={X} x2={X} y1={HT} y2={HH - HB} className="sw-grid-line" />
       <line x1={X} x2={X} y1={HH - HB} y2={HH - HB + 4} className="sw-ax-line" /><text x={X} y={HH - HB + 16} textAnchor="middle" className="sw-ax">{fmtValue(v)}</text></g>;
+  })}</g>;
+}
+
+/** R48-A4: the goal's limits on a chart's axis - a dashed line across the plot at each, marked with its comparison
+ *  (a limit beyond the axis: at the end it lies past, its mark saying so). `y`: a value up the left side. */
+function LimitMarks({ lims, lo, hi, y }: { lims: AxisLimit[]; lo: number; hi: number; y?: boolean }) {
+  const t = useT();
+  return <g className="sw-limits">{lims.map((l, k) => {
+    const f = Math.max(0, Math.min(1, (l.value - lo) / (hi - lo || 1)));
+    const off = l.value < lo || l.value > hi;
+    const label = `${l.op.replace("<=", "≤").replace(">=", "≥")} ${fmtValue(l.value)}${off ? (l.value < lo ? " ←" : " →") : ""}`;
+    const tip = t("swLimitLineHint", { v: label });
+    if (y) {
+      const Y = HH - HB - f * (HH - HB - HT);
+      return <g key={k} data-limit={l.value}><title>{tip}</title><line x1={HL} x2={HW - HR} y1={Y} y2={Y} className={`sw-limit-line${off ? " off" : ""}`} />
+        <text x={HW - HR - 2} y={Y - 3} textAnchor="end" className="sw-limit-text">{label}</text></g>;
+    }
+    const X = HL + f * (HW - HL - HR);
+    return <g key={k} data-limit={l.value}><title>{tip}</title><line x1={X} x2={X} y1={HT} y2={HH - HB} className={`sw-limit-line${off ? " off" : ""}`} />
+      <text x={X + 3} y={HT + 10} className="sw-limit-text">{label}</text></g>;
   })}</g>;
 }
 
@@ -370,15 +397,19 @@ function Histogram({ study, column, group }: { study: Study; column: string; gro
           <rect key={k} className="sw-brush-mark" x={X(Math.max(lo, Math.min(a, b)))} y={HT} width={Math.max(1, X(Math.min(hi, Math.max(a, b))) - X(Math.max(lo, Math.min(a, b))))} height={HH - HB - HT} />
         ))}
         {drag && <rect className="sw-brush-mark" x={Math.min(...drag)} y={HT} width={Math.abs(drag[1] - drag[0])} height={HH - HB - HT} />}
+        {!cat && <LimitMarks lims={limitsOn(study.question.conditions, column, c)} lo={lo} hi={hi} />}
       </svg>
-      <Legend ser={ser} />
+      <Legend ser={ser} present={h.map((row) => row.some((x) => x > 0))} />
     </div>
   );
 }
 
-function Legend({ ser }: { ser: { names: string[]; colours: string[] } }) {
+/** The colours' names - only those of groups drawn (R48-A4: no "holds" when no set holds). */
+function Legend({ ser, present }: { ser: { names: string[]; colours: string[] }; present?: boolean[] }) {
   if (ser.names.length < 2) return null;
-  return <div className="sw-legend">{ser.names.map((nm, i) => <span key={i}><i style={{ background: ser.colours[i] }} />{nm}</span>)}</div>;
+  const shown = ser.names.map((nm, i) => ({ nm, i })).filter(({ i }) => !present || present[i]);
+  if (!shown.length) return null;
+  return <div className="sw-legend">{shown.map(({ nm, i }) => <span key={i} data-series={nm}><i style={{ background: ser.colours[i] }} />{nm}</span>)}</div>;
 }
 
 function BoxPlot({ study, column, group }: { study: Study; column: string; group?: string }) {
@@ -423,6 +454,7 @@ function BoxPlot({ study, column, group }: { study: Study; column: string; group
         );
       })}
       <text x={(HL + HW - HR) / 2} y={HH - 4} textAnchor="middle" className="sw-ax">{colLabel(t, study, column)}</text>
+      <LimitMarks lims={limitsOn(study.question.conditions, column, c)} lo={lo} hi={hi} y />
     </svg>
   );
 }

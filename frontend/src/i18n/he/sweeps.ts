@@ -193,6 +193,7 @@ export const swHe: typeof swEn = {
   swBlockItem: "{n} היו עומדים",
   swBlockMove: "(הראשון עומד ב-{v})",
   swBlockMoveHint: "הזזת הגבול ל-{v}: שם הסט הראשון עומד (ביטול מחזיר)",
+  swLimitLineHint: "גבול המטרה: {v} (שלב המטרה)",
   swBlockNone: "אף סט לא עומד, והורדת גבול אחד לבד לא עוזרת: שניים או יותר חוסמים יחד (או שלסטים חסר צירוף).",
   swOptimizeOf: "אופטימיזציה של {c}",
   swWeightOf: "משקל של {c}",

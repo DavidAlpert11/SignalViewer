@@ -646,6 +646,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 - 2026-12-07 · R48-C3: the Sweeps part's colours = the app's, its figures in the Across style and live, axis names whole
   (Sweeps Lines, Across picture and JS widget), number cells LTR in Hebrew tables. Checks: backend report / transfer
   tests; the drone report (en / he) and payload_transfer at 1400 / 420.
+- 2026-12-07 · R48-A4: Sweeps ▸ Charts - the goal's limits as dashed lines (Points, Histogram, Box), one head for every card, Points fills its card, the legend only the groups drawn. Checks: Vitest limits; e2e test_sweeps_charts (8), test_sweeps_groups, test_needle, test_sweeps_big_table, test_sweeps_workspace, test_settings - green.
 - 2026-12-07 · R48-B6: Decide - sets always with their parameters' names. Checks: test_sweep_decision +
   test_sweep_transfer (50 passed), e2e test_sweeps_across + _assumptions (11 passed).
 - 2026-12-07 · R48-B5: Decide - loosening the limits said once (the decision links to What it would take, one

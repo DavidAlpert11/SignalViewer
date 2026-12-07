@@ -203,3 +203,40 @@ def test_export_dialog_takes_what_is_ticked(pg):
     names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(out, "*_*")) if "_table" in p or "_kept" in p or "_answer" in p or "_chart" in p)
     assert any(n.endswith("_table.xlsx") for n in names) and any(n.endswith("_kept.xlsx") for n in names), names
     assert any(n.endswith("_answer.csv") for n in names) and sum(n.endswith(".png") and "_chart" in n for n in names) == 2, names
+
+
+def test_limits_on_the_charts_one_head_and_the_legend(pg):
+    """R48-A4: a chart of a column the goal limits draws the limit (Box, Histogram; Points on its canvas); every card
+    has the same first row (kind, then In report, expand, menu at its end); Points fills its card; the legend names
+    only the groups drawn - no "holds" when no set holds."""
+    _charts(pg)
+    hist = pg.locator(".sw-pane[data-kind='histogram']")
+    hist.locator(".sw-pane-fields select:not([aria-label='Group'])").select_option("roll_error_deg")
+    hist.locator("g.sw-limits g[data-limit='5']").wait_for()                       # roll_error_deg <= 5
+    pg.locator(".sw-desk-bar .btn", has_text="Add chart").click()
+    pg.locator(".sw-pane").nth(2).locator("select[aria-label='Chart']").select_option("box")
+    box = pg.locator(".sw-pane[data-kind='box']")
+    box.locator(".sw-pane-fields select:not([aria-label='Group'])").select_option("overshoot_pct")
+    box.locator("g.sw-limits g[data-limit='15']").wait_for()
+    for i in range(pg.locator(".sw-pane").count()):
+        top = pg.locator(".sw-pane").nth(i).locator(".sw-pane-top")
+        kids = top.evaluate("e => [...e.children].map(k => k.className.split(' ').find(c => c.startsWith('sw-')) || k.tagName)")
+        assert kids == ["SELECT", "sw-in-report", "sw-pane-big", "sw-pane-menu"], kids
+        ys = top.evaluate("e => [...e.children].map(k => Math.round(k.getBoundingClientRect().top + k.getBoundingClientRect().height / 2))")
+        assert max(ys) - min(ys) <= 3, ys                                          # one row
+    pts = pg.locator(".sw-pane[data-kind='scatter']")
+    w_pane = pts.evaluate("e => e.clientWidth")
+    w_plot = pts.locator(".sw-scatter-box canvas").evaluate("e => e.getBoundingClientRect().width")
+    assert w_plot >= w_pane - 40, (w_plot, w_pane)                                  # no dead space beside it
+    assert hist.locator(".sw-legend [data-series='holds']").count() == 1
+    _step(pg, "goals")                                                              # nothing holds now
+    b = pg.locator("input[aria-label='roll_error_deg at most']")
+    b.fill("1.5"); b.press("Enter")
+    pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
+    _step(pg, "results")
+    _tab(pg, "charts")
+    hist = pg.locator(".sw-pane[data-kind='histogram']")
+    hist.locator(".sw-legend").wait_for()
+    assert hist.locator(".sw-legend [data-series='holds']").count() == 0
+    assert hist.locator(".sw-legend [data-series='the others']").count() == 1
+

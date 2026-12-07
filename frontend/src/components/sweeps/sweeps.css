@@ -386,8 +386,18 @@
 .sw-desk-grid.n2 { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
 .sw-desk-grid.n4 { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); }
 .sw-pane { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
-.sw-pane-head { flex-wrap: wrap; gap: 6px; }
+.sw-pane-head { display: flex; flex-direction: column; gap: 6px; }
 .sw-pane-head label { display: inline-flex; align-items: center; gap: 4px; }
+/* R48-A4: every card's first row the same - kind, group, then In report / expand / menu at its end; columns below */
+.sw-pane-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sw-pane-top > select { min-width: 0; flex: 0 1 220px; }
+.sw-pane-top .sw-in-report { margin-inline-start: auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-block: 0; }
+.sw-pane-fields { gap: 6px; }
+.sw-pane-fields label { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.sw-pane-fields select { min-width: 0; max-width: 100%; }
+.sw-chart .sw-limit-line { stroke: var(--sw-bad); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sw-chart .sw-limit-line.off { opacity: 0.6; }
+.sw-chart .sw-limit-text { fill: var(--sw-bad); font-size: 11px; }
 .sw-pane-big { margin-inline-start: auto; }
 .sw-pane .sw-map { border: 0; padding: 0; background: none; }
 .sw-chart { width: 100%; display: block; touch-action: none; }

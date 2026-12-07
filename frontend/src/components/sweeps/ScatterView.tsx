@@ -10,9 +10,13 @@ import { modeKeep } from "../../sweeps/tabs";
 import { makeScale } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { axisChoices, colLabel, groupRows, scaleOf, scopedColumns, styleOf } from "../../sweeps/view";
+import { limitsOn } from "../../sweeps/limits";
 
 // room for the ticks and the axes' titles (S11)
-const W = 560, H = 380, L = 72, B = 52, T = 12, R = 16;
+const W0 = 560, H0 = 380, L = 72, B = 52, T = 12, R = 16;
+/** R48-A4: the plot is as wide as its card (its text stays the same size) - as tall as that width keeps the
+ *  proportion, within these */
+const H_MIN = 260, H_MAX = 460;
 /** TR13 (owner, 2026-12-06: "the chart is hard to see"): the points kept off the axes - 4 % of the plot on each side */
 const PAD = 0.04, inner = (f: number) => PAD + f * (1 - 2 * PAD), outer = (u: number) => (u - PAD) / (1 - 2 * PAD);
 /** two columns; `size`: a third as the points' size (a bubble chart, MF02) */
@@ -25,6 +29,19 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
   group?: string }) {
   const t = useT();
   const cv = useRef<HTMLCanvasElement>(null);
+  const boxEl = useRef<HTMLDivElement>(null);
+  const [[W, H], setSize] = useState<[number, number]>([W0, H0]);
+  useEffect(() => {
+    const el = boxEl.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const w = Math.max(320, Math.round(el.clientWidth));
+      const h = Math.round(Math.max(H_MIN, Math.min(H_MAX, (w * H0) / W0)));
+      setSize((s) => (s[0] === w && s[1] === h ? s : [w, h]));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const { cols, n, index } = useMemo(() => scopedColumns(study), [study]);
   const choices = axisChoices(study).filter((c) => !objectivesOnly || c === "#goal" || /^#obj\d+$/.test(c));
   const v = study.view;
@@ -181,6 +198,24 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       }
     }
     ctx.globalAlpha = 1;
+    // R48-A4: the goal's limits on either axis - a dashed line in the verdicts' red, its comparison beside it
+    const bad = css.getPropertyValue("--danger").trim() || "#d33";
+    ctx.save(); ctx.strokeStyle = bad; ctx.fillStyle = bad; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+    ctx.font = "11px 'IBM Plex Sans', sans-serif";
+    const mark = (l: { op: string; value: number }) => `${l.op.replace("<=", "≤").replace(">=", "≥")} ${l.value}`;
+    for (const l of xc.kind === "num" ? limitsOn(study.question.conditions, xc.name, xc) : []) {
+      const X = Math.max(L, Math.min(W - R, px(l.value)));
+      if (!Number.isFinite(X)) continue;
+      ctx.beginPath(); ctx.moveTo(X, T); ctx.lineTo(X, H - B); ctx.stroke();
+      ctx.textAlign = X > W - R - 60 ? "right" : "left"; ctx.fillText(mark(l), X + (X > W - R - 60 ? -4 : 4), T + 10);
+    }
+    for (const l of yc.kind === "num" ? limitsOn(study.question.conditions, yc.name, yc) : []) {
+      const Y = Math.max(T, Math.min(H - B, py(l.value)));
+      if (!Number.isFinite(Y)) continue;
+      ctx.beginPath(); ctx.moveTo(L, Y); ctx.lineTo(W - R, Y); ctx.stroke();
+      ctx.textAlign = "right"; ctx.fillText(mark(l), W - R - 4, Y - 4);
+    }
+    ctx.restore();
     // two objectives against each other: the Pareto front's sets ringed and joined (S19)
     const front = cols.get("#pareto");
     const isObj = (name: string) => name === "#goal" || /^#obj\d+$/.test(name);
@@ -214,7 +249,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
         ctx.fillText(t("swKnee"), X + 12, Y - 8);
       }
     }
-  }, [cols, n, kept, xName, yName, pair.size, v.colorBy, study, t, many]);
+  }, [cols, n, kept, xName, yName, pair.size, v.colorBy, study, t, many, W, H]);
   const sel = (key: "x" | "y" | "size", val: string | undefined) => (
     <select value={val ?? ""} onChange={(e) => onChange({ [key]: e.target.value })}>
       {choices.map((c) => <option key={c} value={c}>{colLabel(t, study, c)}</option>)}
@@ -222,14 +257,14 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
   );
   return (
     <div className="sw-scatter sw-map">
-      <div className="sw-row sw-map-head"><label>{t("swMapX")} {sel("x", xName)}</label><label>{t("swMapY")} {sel("y", yName)}</label>
+      <div className="sw-row sw-map-head sw-pane-fields"><label>{t("swMapX")} {sel("x", xName)}</label><label>{t("swMapY")} {sel("y", yName)}</label>
         {pair.size !== undefined && <label>{t("swBubbleSize")} {sel("size", pair.size)}</label>}
         {onRemove && <button className="iconbtn" aria-label={t("swRemoveScatter")} title={t("swRemoveScatter")} onClick={onRemove}>×</button>}</div>
-      <div className="sw-scatter-box" style={{ maxWidth: W }}
+      <div className="sw-scatter-box" ref={boxEl}
         onPointerDown={(e) => { const p = at(e); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); }}
         onPointerMove={(e) => { if (drag) { const p = at(e); setDrag({ ...drag, x1: p.x, y1: p.y }); } }}
         onPointerUp={finish} title={t("swPointsDrag")}>
-        <canvas ref={cv} style={{ width: "100%", aspectRatio: `${W} / ${H}`, display: "block" }} role="img" aria-label={`${xName} / ${yName}`} />
+        <canvas ref={cv} style={{ width: "100%", aspectRatio: `${W} / ${H}`, display: "block", direction: "ltr" }} role="img" aria-label={`${xName} / ${yName}`} />
         {drag && <div className="sw-brush" style={{ left: `${(Math.min(drag.x0, drag.x1) / W) * 100}%`, top: `${(Math.min(drag.y0, drag.y1) / H) * 100}%`,
           width: `${(Math.abs(drag.x1 - drag.x0) / W) * 100}%`, height: `${(Math.abs(drag.y1 - drag.y0) / H) * 100}%` }} />}
       </div>

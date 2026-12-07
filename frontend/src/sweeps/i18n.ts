@@ -194,6 +194,7 @@ export const swEn = {
   swBlockItem: "{n} would hold",
   swBlockMove: "(the first holds at {v})",
   swBlockMoveHint: "Move this limit to {v}: the first set holds there (Undo takes it back)",
+  swLimitLineHint: "The goal's limit: {v} (Goal step)",
   swBlockNone: "No set holds, and dropping any one limit alone does not help: two or more limits block together (or the sets miss a combination).",
   swOptimizeOf: "Optimize {c}",
   swWeightOf: "Weight of {c}",
