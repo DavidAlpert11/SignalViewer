@@ -22,12 +22,10 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-E lines) | - |
-| R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | IN PROGRESS (Log) | - |
-| R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-E lines) | - |
-| R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | DONE 2026-12-07 - A1 6e15cf8, A2 6c40d32, A3 344b8bc, A4 45c080f, A5 c21a74d, A6 5ba58ef (Log). OPEN for the next session: refresh pictures 23, 26, 30, 41 (and the Sweeps welcome cards, `--only examples`) - the Columns, Goal, Charts and Next runs screens changed | the pictures |
-| R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | IN PROGRESS (Log: R48-F lines) | - |
-| R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | IN PROGRESS (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
+| R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | DONE 2026-12-07 - A1 6e15cf8, A2 6c40d32, A3 344b8bc, A4 45c080f, A5 c21a74d, A6 5ba58ef (Log). Pictures 23, 26, 30, 41 and the welcome cards refreshed in the end-of-round session (R48-Z6) | the pictures |
+| R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-F lines; F3 not reproduced) | - |
 | R48-B1..B7 - design review of the Decide tab and the decision page (session B of round R48) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Results ▸ Decide |
+| R48-Z - end of round R48 (whole e2e, by-eye review, rule checks, pictures) (supervisor, 2026-12-07) | DONE 2026-12-08 (Log: R48-Z) | Open questions below (Log) |
 | R48-C - the reports (design review R48: C1 verdict, C2 prompts, C3 one visual language, C4 one width, C5 numbers, C6 Across report, C7 hint, C8 Report from Sweeps) | DONE 2026-12-07 (Log: R48-C lines) | open examples/sweeps/payload_transfer_report.html; Sweeps ▸ *a sweep: which settings hold* ▸ Report (top row) ▸ *Start with the Sweeps report* |
 | TR20 - the report carries its author: logo, organisation, author, footer line in every report's header (Settings ▸ Reports; a template may carry its own) (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Settings ▸ Reports ▸ Sign the reports, his logo; Report ▸ preview / PDF / Word |
 | TR21 - a parameter's options side by side: the best of the other parameters for each, its price, what changes (owner, 2026-12-07) | DONE 2026-12-07 (Log) | Sweeps ▸ *a sweep: which settings hold* ▸ Across a column ▸ filter_hz |
@@ -643,6 +641,20 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · R48-Z end of round (session R48-Z). quick_check green on main (tsc, oxlint none new, Vitest, pytest 1116 passed / 17 skipped, mypy; a one-off
+  test_splash failure only because `frontend/dist` was not built on the fresh clone). Whole e2e, one file per process: 116 files, 643 passed, 3 failed in the
+  full run - test_live_report::test_one_map (R48-E1 turned the relation box into a chip on a small pane: the test now opens the chip, 9012f7a; file 6 passed),
+  test_report_templates (a collision of my parallel re-runs with the suite's /tmp/pytest-of-* clean-up; alone 3 passed) and
+  test_report_doc::test_latex_report_written_in_latex_typeset_offline (needs a TeX on the machine: the known skip, fails here for lack of one; the other 4 pass).
+  R48-C3's test_report_of_the_process was fixed upstream (0eefd61); PDF and Word of the Sweeps report verified to keep every figure (backend test
+  test_the_part_goes_into_every_format counts the pictures in the docx / pdf, 158604c). Z5: ink / grid colours of sweep_report.py are imported from
+  sweep_transfer (one place); HOLDS / FAILS mirror frontend/src/sweeps/colors.ts (a Python copy by necessity); no raw colour added in CSS / TSX but
+  canvas colours that existed; en + he strings through tsc; no version change; CHANGELOG / ROADMAP rows present for every task (R48-F3 has no CHANGELOG line:
+  not reproduced). Z6: pictures 23 26 30 41 and the welcome cards made again; the map scenes (05 28 31 44 46) not made - they need the internet.
+  Z4 findings (by eye, 1600x900 / 1280x720, dark + light, en + he): see the final report to the supervisor; open: (1) the live charts of the HTML reports are
+  unreadable at 420 px (a fixed viewBox scaled down: axis names ~4 px); (2) the ArduPilot flight example's map pane at 1280x720 is mostly chrome -
+  the camera bar covers the track; (3) Messages with no byte stream: the left text says "...below" but the main area is empty (G2); (4) the command
+  search in the top bar shrinks to "Comma..." at 1280 with files open.
 - 2026-12-07 · R48-C3 fix forward: test_sweeps_flow test_report_of_the_process asserted `<img` in the Sweeps page - now
   the live charts there, and that Word (word/media) and PDF (images) still carry the figures. e2e test_sweeps_flow 40
   passed; mypy clean (59232aa had fixed the two errors B reported).
