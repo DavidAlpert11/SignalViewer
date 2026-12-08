@@ -120,3 +120,28 @@ def test_angles_from_a_quaternion(pg):
     pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3")
     names = sorted(pg.evaluate("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)"))
     assert names == ["ahrs euler.pitch", "ahrs euler.roll", "ahrs euler.yaw"], names
+
+
+def test_end_to_end_recording_its_layers_and_its_events(pg):
+    """N9 / N8: Name your signals ▸ An end-to-end recording ▸ Make it - *End to end* opens a tab per layer and the
+    navigation's checks; the Checks panel lists the events the file gave by itself (also for a CSV)"""
+    pg.evaluate("window.__sv.setState({ namingOpen: true })")
+    dlg = pg.locator(".dialog.naming")
+    dlg.wait_for()
+    dlg.locator(".naming-end-to-end").click()
+    assert "gdn.course_cmd" in dlg.locator(".naming-header").inner_text() and "imu.gyro_z" in dlg.locator(".naming-header").inner_text()
+    dlg.locator(".naming-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_'))", timeout=20000)
+    chip = pg.locator(".found-chip.found-gnc")
+    chip.wait_for()
+    chip.click()
+    pg.wait_for_function("['Guidance', 'Control', 'Actuators', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=30000)
+    # the navigation's checks: three residuals, each with its limit
+    lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name === 'Navigation check').plots.map(p => p.signals[0].limits.hi)")
+    assert lims == [2, 2, 5], lims
+    pg.locator(".toast", has_text="End to end is open").wait_for(timeout=30000)
+    pg.evaluate("window.__sv.setState({ panel: 'log' })")
+    pg.locator(".log-tabs [data-tab='events']").click()
+    pg.locator(".log-list .log-row").first.wait_for(timeout=20000)
+    kinds = pg.locator(".log-chips .chipbtn").all_inner_texts()
+    assert any(k.startswith("States") for k in kinds) and any(k.startswith("Command steps") for k in kinds), kinds

@@ -2,6 +2,18 @@
 
 ## Next – unreleased
 
+- **Is the navigation right?** (N7): a file with a navigation solution and an IMU (or a velocity of its own) gets the
+  find *Check the navigation*: the position against the velocity (m/s), the velocity against the accelerometers turned
+  to north / east / down with gravity (m/s²), the attitude against the gyros (deg/s) - each a signal in a tab of its
+  own with its limit (Settings ▸ Events found by themselves), and the stretches over it among the events. Also from
+  Python's derived operation `navcheck`.
+- **End to end: guidance → control → actuators → navigation** (N9): a file with two of these layers or more gets the
+  find *End to end*: a tab per layer (guidance's signals and its own commands, every command with its response, every
+  actuator), the objects on a map, the navigation's checks and the events - where a response does not follow, shaded.
+  Help ▸ Name your signals has *An end-to-end recording* (mode, `gdn.*`, `ctrl.*`, `act.*`, `nav.*` / `ins.*`, `6dof.*`,
+  `imu.*`) to build one and try it, and the guide a section on how to record it. The example recording's accelerometers
+  are now what the platform really feels (its navigation checks pass).
+
 - **Events the app finds by itself, for every file** (N8): the Checks panel's *Events* tab is there for any file (not
   only flight logs) and lists, beside the log's own events, what the recording gives without anyone marking it: a
   response not following its command, each change of a state (a text column, numbers with names), each big step of a

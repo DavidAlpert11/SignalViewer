@@ -30,6 +30,24 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 6. פקודה ליד התגובה שלה: אותו שם עם מילת פקודה (`roll_cmd` / `roll`, `DesRoll` / `Roll`).
 7. מצבים כטקסט (TAKEOFF, CRUISE) או כמספרים שלערכים שלהם יש שמות; חיישנים בכמה עותקים תחת קבוצות ממוספרות (`imu[0]`, `imu[1]`).
 
+## הקלטה מקצה לקצה (הנחיה, ניווט, בקרה)
+
+הקליטו כל שכבה תחת קבוצה משלה, עם המילים שלמטה; אז לחיצה אחת - *מקצה לקצה* בשורת *נמצא בקובץ* - פותחת לשונית לכל שכבה, את האובייקטים על מפה, את בדיקות הניווט, וכל מקום שבו תגובה לא עוקבת אחרי הפקודה (צבוע, באירועים).
+
+- `mode` - מצב / שלב הטיסה כטקסט (או מספרים עם שמות): איזו לולאה שולטת מתי; לולאה שלא שולטת מובחנת אז משגיאה
+- `gdn.*` - הנחיה: נקודת הציון, המרחק אליה, מה היא מבקשת מהבקרה (`gdn.course_cmd` ליד `gdn.course`)
+- `ctrl.*` - בקרה: כל פקודה ליד התגובה שלה (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.alt_cmd` / `ctrl.alt`)
+- `act.*` - מפעילים: סרוואים, מנועים, מצערת, שסתומים (הרוויה שלהם נראית)
+- `nav.*` (או `ins.*`, `ekf.*`) - פתרון הניווט: lat / lon / alt, ‏`vel.n` / `vel.e` / `vel.d`, ‏`att.roll` / `pitch` / `yaw` (או קווטרניון)
+- `6dof.*` (או `truth.*`, `sim.*`) - בסימולציה, האמת עם אותם שדות: שגיאת הניווט נמדדת מולה
+- `imu.*` - ה־IMU בגוף: `acc_x` / `acc_y` / `acc_z` (מ׳/שנ׳²) ו־`gyro_x` / `gyro_y` / `gyro_z` (ראד׳/שנ׳): הניווט נבדק מולו
+
+הכותרת שלה (עזרה ▸ תנו שמות לסיגנלים ▸ *הקלטה מקצה לקצה* ▸ *בנה הקלטה כזו* בונה אחת לניסיון):
+
+```
+time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
+```
+
 ## כל השמות שהאפליקציה מזהה
 
 ### אובייקטים על המפה - איפה הם
@@ -68,6 +86,14 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 ### פקודה מול ביצוע
 
 אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.
+
+### האם הניווט תקין? (IMU)
+
+פתרון ניווט עם lat / lon / alt, ‏vel.n / vel.e / vel.d והכיוון שלו, ו־IMU בגוף: מדי־תאוצה (acc_x / AccX / xacc / ax, מ׳/שנ׳² או [g]) וג׳ירו (gyro_x / GyrX / xgyro / gx, ראד׳/שנ׳ או [deg/s]) - המיקום נבדק מול המהירות, המהירות מול מדי־התאוצה, הכיוון מול הג׳ירו
+
+### הנחיה (מקצה לקצה)
+
+קבוצה עם מילת הנחיה (gdn, guid, guidance, wp, waypoint, mission, traj, path, route) למה שההנחיה מבקשת מהבקרה - הפקודות שלה מזווגות עם התגובה כמו למעלה; יחד עם בקרה, מפעילים וניווט, מקצה לקצה פותח אותם שכבה אחרי שכבה
 
 ### ועוד
 

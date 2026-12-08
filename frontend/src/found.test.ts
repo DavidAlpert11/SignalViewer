@@ -58,8 +58,9 @@ describe("findIn (AU1)", () => {
   it("each find from its names: pairs, objects, modes, copies, actuators, byte columns", () => {
     const r = run(["time", "ctrl.roll_cmd", "ctrl.roll", "mode", ...obj("uav"), "imu[0].ax", "imu[1].ax", "act.throttle", "byte_0", "byte_1"], { labels: ["mode"] });
     const f = findIn(r, [r]);
-    expect(f.map((x) => x.id)).toEqual(["pairs", "objects", "states", "copies", "effort", "bytes"]);
-    expect(f[0].why).toEqual(["ctrl.roll_cmd → ctrl.roll"]);
+    expect(f.map((x) => x.id)).toEqual(["gnc", "pairs", "objects", "states", "copies", "effort", "bytes"]);   // N9: control + actuators
+    expect(f.find((x) => x.id === "gnc")!.why).toEqual(["control", "actuators"]);
+    expect(f.find((x) => x.id === "pairs")!.why).toEqual(["ctrl.roll_cmd → ctrl.roll"]);
     expect(f.find((x) => x.id === "states")!.why).toEqual(["mode"]);
   });
   it("an object already on a map is not offered again", () => {
@@ -76,7 +77,8 @@ describe("findIn (AU1)", () => {
   });
   it("Name your signals' header (the example recording's) lights up every one-file find", () => {
     const r = run(NAMING_HEADER.split(","), { labels: ["mode"] });
-    expect(ids(r)).toEqual(["pairs", "objects", "truthnav", "states", "copies", "effort"]);
+    // N7: + the navigation check; N9: + end to end (control, actuators, navigation)
+    expect(ids(r)).toEqual(["gnc", "pairs", "objects", "truthnav", "navcheck", "states", "copies", "effort"]);
     expect(findIn(r, [r]).find((x) => x.id === "pairs")!.n).toBe(3);
   });
 });
@@ -107,5 +109,16 @@ describe("N3: angles from a quaternion", () => {
     expect(quaternionGroups(r).map((g) => g.prefix)).toEqual(["ahrs", "vehicle_attitude"]);     // nav has angles, part is not whole
     expect(ids(r)).toContain("angles");
     expect(ids(run(namingHeader(["angles"]).split(",")))).toEqual(["angles"]);
+  });
+});
+
+describe("N9: end to end", () => {
+  it("the layers a recording has, and the end-to-end recording lights them all", async () => {
+    const { gncLayers, guidanceSignals } = await import("./found");
+    const { END_TO_END } = await import("./naming");
+    const r = run(namingHeader(END_TO_END).split(","), { labels: ["mode"] });
+    expect(gncLayers(r)).toEqual(["guidance", "control", "actuators", "navigation"]);
+    expect(guidanceSignals(r).map((id) => id.split("/")[1])).toEqual(["gdn.wp", "gdn.dist_wp", "gdn.course_cmd", "gdn.course"]);
+    expect(ids(r)).toContain("navcheck");
   });
 });

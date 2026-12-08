@@ -14,10 +14,12 @@ import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
 import { api } from "./api";
 import { freeGroup } from "./frames";
+import { navInputs } from "./autoEvents";
+import { GUIDANCE_WORDS } from "./naming";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
 import { BYTE_COL } from "./messages";
 
-export type FindId = "pairs" | "objects" | "truthnav" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
+export type FindId = "gnc" | "pairs" | "objects" | "truthnav" | "navcheck" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
 export interface Find {
   id: FindId;
   n: number;
@@ -120,6 +122,83 @@ export function quaternionGroups(run: Pick<RunInfo, "signals">): { prefix: strin
 }
 const ANGLES = new Set<string>(["roll", "pitch", "yaw"]);
 
+/** N9: the guidance signals of a file - under a group with a guidance word (gdn., guidance., wp., mission....) */
+export function guidanceSignals(run: Pick<RunInfo, "signals">): string[] {
+  const words = new Set(GUIDANCE_WORDS);
+  return data(run).filter((s) => s.name.split(/[./]/).slice(0, -1).some((seg) => words.has(seg.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "")))).map((s) => s.id);
+}
+/** N9: which layers a file has: guidance, control (command / response pairs), actuators, navigation (a solution with a
+ *  truth or an IMU to check it against) */
+export function gncLayers(run: RunInfo): string[] {
+  const out: string[] = [];
+  if (guidanceSignals(run).length) out.push("guidance");
+  if (setpointPairs(data(run).map((s) => s.id)).length) out.push("control");
+  if (effortNames(run).length) out.push("actuators");
+  if (navInputs(run) || truthNavPairs(detectObjects(run).candidates).length) out.push("navigation");
+  return out;
+}
+/** N9 (owner, 2026-12-08: "a template to go through the navigation, control and guidance channels and look at the plots"):
+ *  one tab per layer, from what the names give - Guidance (its signals, its own command / response pairs), Control
+ *  (each pair, the command dashed), Actuators (each in a plot of its own); then the navigation - its objects on a map,
+ *  its consistency checks; the modes as a lane over every time plot. Where the response does not follow, the plots are
+ *  shaded and the events say it. */
+export async function endToEnd(run: RunInfo) {
+  const st = useApp.getState();
+  const L = st.lang;
+  const nameOf = (id: string) => leaf(id);
+  const states = run.signals.filter((s) => s.labels).map((s) => s.id);
+  const pairs = setpointPairs(data(run).map((s) => s.id));
+  const g = guidanceSignals(run);
+  const inPairs = new Set(pairs.flatMap((p) => [p.setpoint, p.measured]));
+  const tabs: Parameters<typeof actions.plotTabs>[0] = [];
+  const gPairs = pairs.filter((p) => g.includes(p.setpoint) || g.includes(p.measured));
+  const gPlots = [...gPairs.map((p) => ({ title: `${nameOf(p.setpoint)} → ${nameOf(p.measured)}`, ids: [p.setpoint, p.measured] })),
+    ...g.filter((id) => !inPairs.has(id)).map((id) => ({ title: nameOf(id), ids: [id] }))];
+  if (gPlots.length) tabs.push({ name: translate(L, "gncGuidance"), plots: gPlots.slice(0, 12), lanes: states.slice(0, 1) });
+  const cPairs = pairs.filter((p) => !gPairs.includes(p));
+  if (cPairs.length) tabs.push({ name: translate(L, "gncControl"), plots: cPairs.slice(0, 12).map((p) => ({ title: `${nameOf(p.setpoint)} → ${nameOf(p.measured)}`, ids: [p.setpoint, p.measured] })), lanes: states.slice(0, 1) });
+  const eff = effortNames(run).map((n) => `${run.id}/${n}`);
+  if (eff.length) tabs.push({ name: translate(L, "gncActuators"), plots: eff.slice(0, 12).map((id) => ({ title: nameOf(id), ids: [id] })), lanes: states.slice(0, 1) });
+  if (tabs.length) actions.plotTabs(tabs);
+  // the navigation: its objects on a map (truth and solution, receivers), then its checks
+  const objs = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
+  if (objs.length) await addFoundObjects(objs);
+  if (navInputs(run)) await navigationCheck(run);
+  // the events (not following, a loop not in control, steps, states, navigation) worked out now: the plots shade at once
+  void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
+    const warn = evs.filter((e) => e.level === "warning").length;
+    useApp.getState().toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length, w: warn }) });
+  });
+}
+
+/** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
+ *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
+ *  are in the events too. */
+export async function navigationCheck(run: RunInfo): Promise<string[]> {
+  const nav = navInputs(run);
+  const st = useApp.getState();
+  if (!nav) return [];
+  const o = st.autoEvents;
+  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), st.runs, nav.checks.map((c) => c.check));
+  const made: { id: string; check: "posvel" | "velimu" | "gyroatt" }[] = [];
+  for (const c of nav.checks) {
+    const r = await api.createDerived("navcheck", c.ids, { ...c.params, check: c.check, part: "mag", group: grp }, `${grp}.${c.check}`);
+    useApp.setState({ runs: r.runs });
+    made.push({ id: r.id, check: c.check });
+  }
+  if (!made.length) return [];
+  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
+  // each residual's threshold as its limit: drawn, and its stretches among the events
+  useApp.getState().commit((ws) => {
+    for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {
+      const m = made.find((x) => x.id === s.sig);
+      if (m) s.limits = { lo: null, hi: o[m.check] };
+    }
+    return ws;
+  });
+  return made.map((m) => m.id);
+}
+
 /** N3: roll / pitch / yaw (degrees, aerospace order) of each quaternion group as formulas (q2roll / q2pitch / q2yaw -
  *  editable, made again with the file), one group per quaternion, in a new tab. */
 export async function anglesFromQuaternions(run: RunInfo): Promise<string[]> {
@@ -151,12 +230,18 @@ const leaf = (id: string) => bare(id.slice(id.indexOf("/") + 1));
 export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => boolean = () => false): Find[] {
   const out: Find[] = [];
   const pairs = setpointPairs(data(run).map((s) => s.id));
+  // N9: end to end - two layers or more of guidance, control, actuators, navigation: one click opens them all
+  const layers = gncLayers(run);
+  if (layers.length >= 2) out.push({ id: "gnc", n: layers.length, why: layers });
   if (pairs.length) out.push({ id: "pairs", n: pairs.length, why: cut(pairs.map((p) => `${leaf(p.setpoint)} → ${leaf(p.measured)}`)) });
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));
   if (fresh.length) out.push({ id: "objects", n: fresh.length, why: cut(fresh.map((c) => `${c.name} (${[c.picks.lat?.name ?? c.picks.px?.name, c.picks.lon?.name ?? c.picks.py?.name].filter(Boolean).join(", ")})`)) });
   const tn = truthNavPairs(cands);
   if (tn.length) out.push({ id: "truthnav", n: tn.length, why: tn.map((p) => `${p.truth.name} ↔ ${p.nav.name}`) });
+  // N7: a navigation solution with its IMU (or a velocity of its own): its consistency checks
+  const nav = navInputs(run);
+  if (nav) out.push({ id: "navcheck", n: nav.checks.length, why: nav.checks.map((c) => `${c.check}: ${c.ids.map(leaf).join(", ")}`) });
   const quats = quaternionGroups(run);
   if (quats.length) out.push({ id: "angles", n: quats.length, why: cut(quats.map((g) => `${g.prefix || run.name}: ${g.ids.map(leaf).join(", ")}`)) });
   const states = run.signals.filter((s) => s.labels);
@@ -182,7 +267,8 @@ export const byteColumns = (run: Pick<RunInfo, "signals">) => data(run).filter((
 
 /** The chip's words, by find ({n}: how many). */
 export const FIND_LABEL: Record<FindId, TKey> = {
-  pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", angles: "fndAngles", states: "fndStates", copies: "fndCopies",
+  gnc: "fndGnc",
+  pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", navcheck: "fndNavCheck", angles: "fndAngles", states: "fndStates", copies: "fndCopies",
   effort: "fndEffort", bytes: "fndBytes", envelope: "fndEnvelope",
 };
 
@@ -263,7 +349,8 @@ export async function runFind(id: FindId, run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
   try {
-    if (id === "pairs") {
+    if (id === "gnc") await endToEnd(run);
+    else if (id === "pairs") {
       actions.plotSetpointPairs(run.id);
       // N4: where they do not go together - in the events (] / [ step to them, the Log panel lists them)
       void import("./autoEvents").then(({ autoEventsOf }) => autoEventsOf(run.id)).then((all) => {
@@ -274,6 +361,7 @@ export async function runFind(id: FindId, run: RunInfo) {
     else if (id === "objects") await addFoundObjects(detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)));
     else if (id === "truthnav") { const p = truthNavPairs(detectObjects(run).candidates)[0]; if (p) await compareTruthNav(p); }
     else if (id === "angles") await anglesFromQuaternions(run);
+    else if (id === "navcheck") await navigationCheck(run);
     else if (id === "states") showStates(run.signals.filter((s) => s.labels).map((s) => s.id), translate(L, "fndStatesTab"));
     else if (id === "copies") {
       const sets = copySets(run.signals);

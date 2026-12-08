@@ -2226,3 +2226,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   from the names (pairs, the log's modes or a mode state signal, truthNavPairs, navInputs) and caches per file, version
   and settings; events.ts kinds tracking / state / command / navigation; the Checks panel's Events tab for every file;
   the Story's marks (replayInfo + ensureAutoEvents).
+- [x] N7 the navigation check: svcore/navcheck.py (posvel / velimu / gyroatt residuals on one even grid, 1 s
+  smoothing, thresholds 2 m/s, 2 m/s², 5 deg/s; stretches >= 1 s / 0.5 s for the IMU) + derived op "navcheck" (check,
+  part); autoEvents.navInputs (a navigation-class object with a velocity, its attitude, suggestIns' IMU); the find
+  "navcheck" (found.navigationCheck: a tab, each residual with its limit). The automations generator's IMU from the
+  truth's motion (example regenerated; truth and INS pass). Tests test_navcheck.
+- [x] N9 end to end: found.gncLayers / guidanceSignals (GUIDANCE_WORDS as whole segments) / endToEnd (tabs Guidance,
+  Control, Actuators with the mode lane; objects; navigation check; events); builder parts "guidance", "imu" and the
+  preset END_TO_END; the guide's end-to-end section (docs regenerated); e2e test_maps_names_pairs, test_found (11 rows).

@@ -6,7 +6,7 @@ import NAMES from "../../backend/svcore/object_names.json";
 import { translate, type TKey } from "./i18n";
 import { SETPOINT_WORDS } from "./desired";
 import { CLASS_WORDS } from "./objectDetect";
-import { DEFAULT_PARTS, namingHeader } from "./naming";
+import { DEFAULT_PARTS, END_TO_END, namingHeader } from "./naming";
 
 type Lang = "en" | "he";
 const code = (ws: readonly string[]) => ws.map((w) => `\`${w}\``).join(", ");
@@ -18,6 +18,9 @@ export function namingGuide(lang: Lang): string {
   const out: string[] = [
     `## ${t("gdLayoutTitle")}`, "",
     ...(["gdTip1", "gdTip2", "gdTip3", "gdTip4", "gdTip5", "gdTip6", "gdTip7"] as TKey[]).map((k, i) => `${i + 1}. ${t(k)}`), "",
+    `## ${t("gdE2eTitle")}`, "", t("gdE2eIntro"), "",
+    ...(["gdE2eMode", "gdE2eGuidance", "gdE2eControl", "gdE2eAct", "gdE2eNav", "gdE2eTruth", "gdE2eImu"] as TKey[]).map((k) => `- ${t(k)}`), "",
+    t("gdE2eAfter"), "", "```", namingHeader(END_TO_END), "```", "",
     `## ${t("gdNamesTitle")}`, "",
     `### ${t("gdPosTitle")}`, "",
     line("gdLat", code(A.lat)), line("gdLon", code(A.lon)), line("gdAlt", code(A.alt)),
@@ -34,6 +37,8 @@ export function namingGuide(lang: Lang): string {
     line("gdTruth", code(CLASS_WORDS.truth)), line("gdNav", code(CLASS_WORDS.navigation)), line("gdRcv", code(CLASS_WORDS.receiver)), "",
     `### ${t("gdUnitsTitle")}`, "", t("gdUnitsText", { words: code(NAMES.unit_words) }), "",
     `### ${t("gdCmdTitle")}`, "", t("gdCmdText", { words: code(SETPOINT_WORDS) }), "",
+    `### ${t("nmName_imu")}`, "", t("nmImuRule"), "",
+    `### ${t("nmName_guidance")}`, "", t("nmGuidanceRule").replace(/\*/g, ""), "",
     `### ${t("gdOtherTitle")}`, "",
     line("nmName_states", t("nmStatesRule")), line("nmName_copies", t("nmCopiesRule")), line("nmName_effort", t("nmEffortRule")),
     line("nmName_bytes", t("nmBytesRule")), line("nmName_envelope", t("nmEnvelopeRule")), "",

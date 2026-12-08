@@ -49,6 +49,16 @@ def _ecef(lat, lon, alt):
     return (n + alt) * math.cos(la) * math.cos(lo), (n + alt) * math.cos(la) * math.sin(lo), (n * (1 - e2) + alt) * math.sin(la)
 
 
+def _body(fn, fe, fd, roll, pitch, yaw):
+    """a north / east / down vector in the body (forward, right, down): R^T v, aerospace angles in degrees"""
+    r, p, y = (math.radians(a) for a in (roll, pitch, yaw))
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    R = ((cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy),
+         (cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy),
+         (-sp, sr * cp, cr * cp))
+    return tuple(R[0][i] * fn + R[1][i] * fe + R[2][i] * fd for i in range(3))
+
+
 def _quat(roll, pitch, yaw):
     """w, x, y, z (Hamilton) of aerospace angles in degrees - what svcore/formula.py q2roll / q2pitch / q2yaw undo"""
     r, p, y = (math.radians(a) / 2 for a in (roll, pitch, yaw))
@@ -63,7 +73,7 @@ def lag(prev, want, tau, dt):
 # MT4 (owner, 2026-12-08: "wherever the app finds things by itself, offer the user to build such a recording"): the
 # recording made part by part - Help ▸ Name your signals ▸ *Make this recording* picks the finds it wants. The parts (the
 # finds of found.ts), in the columns' order; DEFAULT_PARTS is the example recording (the same bytes as before MT4).
-PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort", "angles", "bytes"]
+PARTS = ["states", "guidance", "objects", "truthnav", "pairs", "imu", "copies", "effort", "angles", "bytes"]
 DEFAULT_PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort"]
 
 
@@ -76,6 +86,8 @@ def columns(parts, position="lla"):
     cols = ["time"]
     if "states" in parts:
         cols.append("mode")
+    if "guidance" in parts:                        # N9: what guidance asks of control - its own command / response pair too
+        cols += ["gdn.wp", "gdn.dist_wp", "gdn.course_cmd", "gdn.course"]
 
     def obj(p):
         pos = [f"{p}.lat", f"{p}.lon", f"{p}.alt"] if position == "lla" else [f"{p}.posx", f"{p}.posy", f"{p}.posz"]
@@ -89,6 +101,8 @@ def columns(parts, position="lla"):
             cols += ["origin.lat", "origin.lon", "origin.alt"]
     if "pairs" in parts:
         cols += ["ctrl.roll_cmd", "ctrl.roll", "ctrl.alt_cmd", "ctrl.alt", "ctrl.speed_cmd", "ctrl.speed"]
+    if "imu" in parts:                             # N7: one IMU in the body (m/s², rad/s) - the navigation checks use it
+        cols += ["imu.acc_x", "imu.acc_y", "imu.acc_z", "imu.gyro_x", "imu.gyro_y", "imu.gyro_z"]
     if "copies" in parts:
         cols += ["imu[0].ax", "imu[0].ay", "imu[0].az", "imu[1].ax", "imu[1].ay", "imu[1].az"]
     if "effort" in parts:
@@ -111,6 +125,7 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
     n = e = 0.0
     alt, roll, speed, yaw, pitch = ALT0, 0.0, 15.0, 30.0, 0.0       # a catapult launch: 15 m/s at once
     drift_n = drift_e = 0.0
+    prev = None
     cos0 = math.cos(math.radians(LAT0))
     for i in range(RATE * DURATION + 1):
         t = i * dt
@@ -137,9 +152,17 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
         ins = [ilat, ilon, alt + rnd.gauss(0.0, 0.6), roll + rnd.gauss(0.0, 0.3), pitch + rnd.gauss(0.0, 0.3),
                (yaw + 0.8 + rnd.gauss(0.0, 0.2)) % 360, vn + rnd.gauss(0.0, 0.15), ve + rnd.gauss(0.0, 0.15),
                vd + rnd.gauss(0.0, 0.1)]
-        ax = (speed - before) / dt
-        ay = G * math.tan(math.radians(roll))
-        az = -G
+        # N7: what an IMU on the platform feels - the specific force in the body (forward, right, down) and the body rates,
+        # from the truth's own motion, so the navigation checks pass on it (before N7: a rough forward / sideways guess)
+        if prev is None:
+            prev = (vn, ve, vd, roll, pitch, yaw)
+        an, ae, ad = (vn - prev[0]) / dt, (ve - prev[1]) / dt, (vd - prev[2]) / dt
+        ax, ay, az = _body(an, ae, ad - G, roll, pitch, yaw)
+        dr, dp = math.radians(roll - prev[3]) / dt, math.radians(pitch - prev[4]) / dt
+        dy = math.radians((yaw - prev[5] + 180) % 360 - 180) / dt
+        sr, cr, sp_, cp_ = math.sin(math.radians(roll)), math.cos(math.radians(roll)), math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
+        gyro = (dr - dy * sp_, dp * cr + dy * cp_ * sr, -dp * sr + dy * cp_ * cr)
+        prev = (vn, ve, vd, roll, pitch, yaw)
         imu0 = [ax + rnd.gauss(0.0, 0.05), ay + rnd.gauss(0.0, 0.05), az + rnd.gauss(0.0, 0.05)]
         bad = 0.02 * (t - 150.0) if t > 150.0 else 0.0                         # the second copy drifts away
         imu1 = [ax + bad + rnd.gauss(0.0, 0.05), ay + rnd.gauss(0.0, 0.05), az + rnd.gauss(0.0, 0.05)]
@@ -168,6 +191,16 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
              "imu[0].ax": f"{imu0[0]:.4f}", "imu[0].ay": f"{imu0[1]:.4f}", "imu[0].az": f"{imu0[2]:.4f}",
              "imu[1].ax": f"{imu1[0]:.4f}", "imu[1].ay": f"{imu1[1]:.4f}", "imu[1].az": f"{imu1[2]:.4f}",
              "act.servo_elevator": f"{elev:.2f}", "act.throttle": f"{thr:.1f}"}
+        if "gdn.wp" in want:
+            wp = [p for _, p in PHASES].index(phase(t))
+            t_next = next((t0 for t0, _ in PHASES if t0 > t), DURATION)
+            v["gdn.wp"] = str(wp)
+            v["gdn.dist_wp"] = f"{max(0.0, (t_next - t) * speed):.1f}"
+            v["gdn.course_cmd"] = f"{(yaw + 2.0 * rc) % 360:.2f}"          # a course asked ahead of the turn
+            v["gdn.course"] = f"{yaw:.3f}"
+        if "imu.acc_x" in want:
+            for k, x in zip(("acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z"), (ax, ay, az, *gyro)):
+                v[f"imu.{k}"] = f"{x:.4f}"
         if "ahrs.qw" in want:
             for k, q in zip(("qw", "qx", "qy", "qz"), _quat(roll, pitch, yaw)):
                 v[f"ahrs.{k}"] = f"{q:.6f}"

@@ -31,6 +31,24 @@ guide…* writes this whole page (in the app's language) to hand to whoever writ
 6. A command beside its response: the same name with a command word (`roll_cmd` / `roll`, `DesRoll` / `Roll`).
 7. States as text (TAKEOFF, CRUISE) or as numbers whose values have names; sensors in copies under numbered groups (`imu[0]`, `imu[1]`).
 
+## A recording from end to end (guidance, navigation, control)
+
+Record each layer under a group of its own, with the words below; then one click - *End to end* in the *Found in this file* line - opens a tab per layer, the objects on a map, the navigation's checks, and every place a response does not follow its command (shaded, in the events).
+
+- `mode` - the flight mode / phase as text (or numbers with names): which loop is in control when; a loop not in control is then told from an error
+- `gdn.*` - guidance: the waypoint, the distance to it, what it asks of control (`gdn.course_cmd` beside `gdn.course`)
+- `ctrl.*` - control: each command beside its response (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.alt_cmd` / `ctrl.alt`)
+- `act.*` - actuators: servos, motors, throttle, valves (their saturation shows)
+- `nav.*` (or `ins.*`, `ekf.*`) - the navigation solution: lat / lon / alt, `vel.n` / `vel.e` / `vel.d`, `att.roll` / `pitch` / `yaw` (or a quaternion)
+- `6dof.*` (or `truth.*`, `sim.*`) - in a simulation, the truth with the same fields: the navigation error is measured against it
+- `imu.*` - the IMU in the body: `acc_x` / `acc_y` / `acc_z` (m/s²) and `gyro_x` / `gyro_y` / `gyro_z` (rad/s): the navigation is checked against it
+
+Its header (Help ▸ Name your signals ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):
+
+```
+time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
+```
+
 ## Every name the app recognises
 
 ### Objects on the map - where they are
@@ -69,6 +87,14 @@ In brackets at the end (`alt [m]`, `roll (deg)`) or as the last word: `deg`, `de
 ### Command and response
 
 The same name with a command word before or after it - after `_` `-` `.` or in camel case - in the same file: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. For example `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. Each pair is a plot (the command dashed); where the response does not follow, an event.
+
+### Is the navigation right? (IMU)
+
+A navigation solution with lat / lon / alt, vel.n / vel.e / vel.d and its attitude, and an IMU in the body: accelerometers (acc_x / AccX / xacc / ax, m/s² or [g]) and gyros (gyro_x / GyrX / xgyro / gx, rad/s or [deg/s]) - the position is checked against the velocity, the velocity against the accelerometers, the attitude against the gyros
+
+### Guidance (end to end)
+
+A group with a guidance word (gdn, guid, guidance, wp, waypoint, mission, traj, path, route) for what guidance asks of control - its commands pair with their response as above; with control, actuators and navigation, End to end opens them layer by layer
 
 ### And more
 

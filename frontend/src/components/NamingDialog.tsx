@@ -10,7 +10,7 @@ import { SETPOINT_WORDS } from "../desired";
 import { CLASS_WORDS } from "../objectDetect";
 import { openPaths } from "../files";
 import { namingGuideFile } from "../namingGuide";
-import { DEFAULT_PARTS, namingHeader, type NamingPart, type NamingPosition } from "../naming";
+import { DEFAULT_PARTS, END_TO_END, namingHeader, type NamingPart, type NamingPosition } from "../naming";
 import NAMES from "../../../backend/svcore/object_names.json";
 
 /* AU4 (owner, 2026-11-26: "suggest to the user what to record, so he knows it is worth producing such variables"):
@@ -18,9 +18,11 @@ import NAMES from "../../../backend/svcore/object_names.json";
    from the same tables the finders use, so the page cannot drift from them), an example, a CSV header that unlocks
    all of them and the example recording made that way (examples/automations). */
 const ROWS: { id: NamingPart; rule: TKey; ex: string }[] = [
+  { id: "guidance", rule: "nmGuidanceRule", ex: "gdn.wp, gdn.dist_wp, gdn.course_cmd / gdn.course · mission.target_alt" },
   { id: "pairs", rule: "nmPairsRule", ex: "ctrl.roll_cmd / ctrl.roll · DesRoll / Roll · alt.target / alt" },
   { id: "objects", rule: "nmObjectsRule", ex: "uav.lat, uav.lon, uav.alt, uav.att.roll" },
   { id: "truthnav", rule: "nmTruthNavRule", ex: "6dof.lat / ins.lat · physics.lat / nav.lat · uav1.truth.lat / uav1.nav.lat" },
+  { id: "imu", rule: "nmImuRule", ex: "imu.acc_x, imu.acc_y, imu.acc_z, imu.gyro_x … · IMU.AccX, IMU.GyrX" },
   { id: "angles", rule: "nmAnglesRule", ex: "ahrs.qw, ahrs.qx, ahrs.qy, ahrs.qz · vehicle_attitude.q[0] … q[3]" },
   { id: "states", rule: "nmStatesRule", ex: "mode = TAKEOFF, CLIMB, CRUISE" },
   { id: "copies", rule: "nmCopiesRule", ex: "imu[0].ax / imu[1].ax · baro1.alt / baro2.alt" },
@@ -98,6 +100,11 @@ export default function NamingDialog() {
               ))}
             </tbody>
           </table>
+          <p className="naming-presets">
+            <button className="linklike naming-end-to-end" title={t("nmEndToEndHint")} onClick={() => { setParts(END_TO_END); setCopied(false); }}>{t("nmEndToEnd")}</button>
+            {" · "}<button className="linklike naming-all" onClick={() => { setParts(ROWS.map((r) => r.id)); setCopied(false); }}>{t("nmAllParts")}</button>
+            {" · "}<button className="linklike naming-none" onClick={() => { setParts([]); setCopied(false); }}>{t("nmNoParts")}</button>
+          </p>
           <p className="naming-head-label">{t(parts.includes("envelope") ? "nmHeaderRuns" : "nmHeader")}</p>
           <pre className="naming-header" dir="ltr">{header.replace(/,/g, ", ")}</pre>
         </div>
