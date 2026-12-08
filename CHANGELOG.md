@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **The trail moved under the timeline, as in Tacview.** A *Trail* row under the time slider sets every map of the tab:
+  off draws the whole track, on draws each track only up to where its object is now - the slider from no trail to the
+  whole way, the seconds typed beside it, the rest faint if you want. It now holds at once (before Play or the first
+  move of the time) and on a track coloured by the flight modes in 3D, which stayed whole before.
+
 ## 1.49.0 – 2026-12-08
 
 **Highlights:** guidance, control and navigation end to end - one click lays the chain out, and the app marks by itself where a loop did not follow its command (or was not in control at all), where a command jumped and where the navigation disagrees with the IMU; a builder and a guide for naming your signals; angles from quaternions, an attitude view of every object, aim points and a Tacview-like trail on the map; a new end-to-end example; and a page for each kind of file people search for.

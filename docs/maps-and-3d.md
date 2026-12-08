@@ -326,10 +326,12 @@ turns the whole track. See also the [limitations](limitations.md).
 
 ## The trail, several files, points aimed at and the attitude view (2026-12)
 
-- **The trail's length.** The map bar's *Trail* slider (2D and 3D): left - no trail, the object alone; right - the whole
-  way from the start; between - the last seconds (log scale, 1 s to the recording's length). It always ends where the
-  object is at the time. ⋯ ▸ Trail has the exact seconds, *As Playback* (as before) and *The rest faint*. Saved with
-  the map and its templates.
+- **The trail's length.** A row under the timeline, as in Tacview, for every map of the tab (2D and 3D). *Trail* off: the
+  whole track (as the timeline's *Show*). On: each track is drawn only up to where its object is at the time - the
+  slider from no trail (left) through the last seconds (log scale, 1 s to the recording's length) to the whole way
+  from the start (right), the exact seconds typed beside it, *The rest faint* behind. It holds at once, before Play or
+  any move of the time (the objects then stand at the recording's end), and on a track coloured by the modes too.
+  Saved with the maps and their templates.
 - **Several files.** *Objects of all N files* beside *+ Object* adds every open file's objects at once, each named with
   its file.
 - **Points aimed at.** A target, an impact point, a waypoint or a commanded position (by name - see

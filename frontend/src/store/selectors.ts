@@ -47,17 +47,18 @@ export function shownSpan(s: { playMode: PlayMode; windowSec: number; cursor: Cu
   return s.playMode === "draw" ? [-Infinity, s.cursor.t1] : [s.cursor.t1 - Math.max(0.001, s.windowSec), s.cursor.t1];
 }
 /** MT1: the part of an object's track a map / 3D view draws - its own trail (`tail`) when set, always ending at the
- *  time (no time: the whole track, the objects are at its end); else the timeline's mode. */
-export function mapSpan(plot: Pick<Plot, "tail">, s: { playMode: PlayMode; windowSec: number; cursor: CursorState }): Range | null {
+ *  time; else the timeline's mode. No time yet: the trail ends at `end` (the recording's end, where the objects stand
+ *  then) - owner, 2026-12-08: the trail holds at once, not only after Play or the first move of the time. */
+export function mapSpan(plot: Pick<Plot, "tail">, s: { playMode: PlayMode; windowSec: number; cursor: CursorState; end?: number | null }): Range | null {
   if (plot.tail === undefined || plot.tail === null) return shownSpan(s);
-  const now = s.cursor.on && s.cursor.t1 !== null ? s.cursor.t1 : null;
+  const now = s.cursor.on && s.cursor.t1 !== null ? s.cursor.t1 : s.end ?? null;
   if (plot.tail < 0) return now === null ? [Infinity, Infinity] : [now, now];      // N5: no trail - the object alone
   if (now === null) return null;
   return plot.tail > 0 ? [now - plot.tail, now] : [-Infinity, now];
 }
-/** N5: the plot as drawn - its trail while the slider is dragged (tailPreview), else its own */
-export const withTailPreview = <P extends Pick<Plot, "id" | "tail">>(plot: P, preview: { plotId: string; tail: number } | null): P =>
-  preview && preview.plotId === plot.id ? { ...plot, tail: preview.tail } : plot;
+/** N5: the plot as drawn - its trail while the timeline's Trail slider is dragged (tailPreview), else its own */
+export const withTailPreview = <P extends Pick<Plot, "id" | "tail">>(plot: P, preview: { plotIds: string[]; tail: number } | null): P =>
+  preview && preview.plotIds.includes(plot.id) ? { ...plot, tail: preview.tail } : plot;
 /** N5: the trail slider (0..1000) - 0 no trail, 1000 the whole way, between the last 1 s .. the recording's length, on a
  *  log scale (a few seconds and a few minutes both easy to set) */
 export const TAIL_STEPS = 1000;

@@ -9,6 +9,7 @@ import { Icon } from "../icons";
 import { FindingsDock } from "./StartCard";
 import { findingText, plotFinding } from "./HealthRow";
 import { openMenu } from "./Overlays";
+import TrailRow from "./TrailRow";
 
 /* The timeline: one bar under the plots for the whole recording. Its handle IS the cursor - moving
    one moves the other - so the time plots, X-Y plots, maps (and later the 3D view) all follow the
@@ -265,6 +266,7 @@ export default function Timeline() {
             );
           })}
         </div>
+        <TrailRow />
       </div>
       <span className="tl-clock" title={now === null ? "" : fmtNum(now, lang, 9)}>
         {now === null ? "–" : clock(now)} <span className="hint">/ {timeFormat === "clock" ? fmtClock(span, span) : clock(t0 + span)}</span>

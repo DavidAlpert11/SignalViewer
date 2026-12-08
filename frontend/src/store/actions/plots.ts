@@ -378,6 +378,13 @@ export const plotActions = {
       return ws;
     });
   },
+  /** the same change to several plots, one Undo step (the timeline's Trail row sets every map of the tab) */
+  updatePlots(plotIds: string[], patch: Partial<Plot>) {
+    useApp.getState().commit((ws) => {
+      ws.tabs.forEach((t) => t.plots.forEach((p) => { if (plotIds.includes(p.id)) Object.assign(p, patch); }));
+      return ws;
+    });
+  },
   /** T15: the video a video-mode plot plays (a new file keeps the plot's offset). */
   setVideo(plotId: string, path: string) {
     useApp.getState().commit((ws) => {

@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N14 - the trail under the timeline, at once, with the modes' colours (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N14) | the ArduPilot example ▸ the row *Trail* under the timeline (before pressing Play), the track coloured by MODE.Mode |
 | **N12 + N13 - the round's loose ends (templates, pictures, report parts, docs) and the end-to-end example (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N12-N13; the whole e2e suite green) | Help ▸ Examples ▸ *guidance, control and navigation - end to end*; a release when the owner asks |
 | **Release 1.49.0 prepared (2026-12-08)** - rounds MT, N, R1 (pictures of what only it does), R2 (a page per file kind, descriptions, JSON-LD); version in the five places, CHANGELOG `## 1.49.0`, README / docs reviewed, validation page made | READY - waits for the owner's tag `v1.49.0` | `git tag v1.49.0 && git push origin v1.49.0`, then publish the Release |
 | **N10 + N11 - points aimed at on the map; the attitude view (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N10-N11) | a file with wp.* / target.* ▸ Add all (points, not tracks); a map's menu ▸ *Attitudes in one place* |
@@ -651,6 +652,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · N14 (owner: the trail near the time, as Tacview's row under the time slider; at once, not only after
+  Play; with the modes' colours; a mode that shows the whole track): TrailRow under the timeline for every map of the
+  tab (off = the whole track, on = up to the object: slider, seconds, the rest faint); the map bar's slider and ⋯ ▸ Trail
+  removed. Bugs: with no time yet mapSpan drew the whole track (now it ends at the recording's end, where the objects
+  stand); the 3D coloured track was never cut (now a line per colour stretch, cut each update). The owner's "attitude
+  plot not found": it exists (plot type *Attitude* / Hebrew *כיוון (זוויות)*, and a map's ⋯ ▸ *Attitudes in one place*) -
+  told him where. Checks: tsc, oxlint (none new), vitest mapTail, e2e test_maps_names_pairs 8/8, screenshots of the
+  ArduPilot example (coloured by MODE.Mode: off, 40 s with no time, at 120 s, the rest faint).
 - 2026-12-08 · DONE: the map pictures with the internet (the three tile hosts answered after the owner allowed them; at 21:15 they were still refused). `SV_SAT_WAIT=25000 python tools/make_readme_media.py --only 63 05 28 31 44 46` - 05, 28, 44, 46 (film), 63 with OpenStreetMap / Esri photos; 31 first timed out on `.track-key`: the example's step line (RV5) left the map pane 319 px high, under the 320 px small-pane limit, so the colour key was a *Colours* chip - the scene now closes the line (`demoGuide: null`). Then `tools/make_social_preview.py` (it crops `00_hero.png`, not 31 - CLAUDE.md and sv-media said 31, corrected). Each picture looked at. No app code changed: no e2e.
 - 2026-12-08 · R1b (owner: make the IMU picture after all): scene `img_63_imu_track` on the end-to-end example - the IMU alone (dead reckoning, +320 m in height by the end) and with the GPS (on the truth), the 6-DOF beside them, satellite photos, the altitudes under the map. Made here without tiles (the offline background); with the internet `python tools/make_readme_media.py --only 63` gives the photos (SV_SAT_WAIT). README (IMU → track) and maps-and-3d.md show it. mkdocs --strict ok.
 - 2026-12-08 · Release 1.49.0 prepared. The whole e2e suite ran green at 7af688f (118 files, 658 passed); after it only docs, README, the media script and one line of GuideDialog changed - their e2e ran (test_file_help_menus 2, test_folder_of_recordings 5); quick_check green; mkdocs --strict ok. Version 1.49.0 in build.bat, version.py, CITATION.cff, the .iss, version_info.txt (4), docs/install.md; validation page made (32 of 32). README reviewed against every CHANGELOG item (Why, the tour, the strip, the Hebrew section); features / limitations / maps-and-3d were brought up to date in N12. Map pictures not refreshed (no tiles here).

@@ -4,7 +4,7 @@ import { pathThin } from "../thin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useVectors } from "../mapVectors";
-import { actions, activeTab, mapGhost, mapSpan, useApp, withTailPreview, type MapObject, type Plot } from "../store";
+import { actions, activeTab, mapGhost, mapSpan, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { isPhotoBase, useMapBase } from "../mapBase";
 import { boundsOf, layerMaxZoom, myMapAttribution } from "../mapLayers";
 import MapLayers from "./MapLayers";
@@ -55,7 +55,8 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
   const cvals = useApp((s) => s.cvals);
   const playMode = useApp((s) => s.playMode);
   const windowSec = useApp((s) => s.windowSec);
-  const tailPreview = useApp((s) => (s.tailPreview?.plotId === plot.id ? s.tailPreview : null));   // N5: the slider dragged
+  const tailPreview = useApp((s) => (s.tailPreview?.plotIds.includes(plot.id) ? s.tailPreview : null));   // N5: the slider dragged
+  const recEnd = useMemo(() => recordingExtent(runs)?.[1] ?? null, [runs]);       // the trail with no time yet ends there
   // O1: automatic = the offline map (nothing leaves the PC); an online layer only when chosen, and
   // never with "Never use the network" (1.22.0 had made automatic OpenStreetMap)
   const base = useMapBase();
@@ -507,7 +508,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       // the timeline's mode: the whole track faint for context, the part up to the time (or the last
       // seconds) in full colour
-      const span = mapSpan(withTailPreview(plot, tailPreview), { playMode, windowSec, cursor });
+      const span = mapSpan(withTailPreview(plot, tailPreview), { playMode, windowSec, cursor, end: recEnd });
       const [i0, i1] = span && t.t.length === t.lon.length ? indexSpan(t.t, span) : [0, t.lon.length];
       if (span && mapGhost(withTailPreview(plot, tailPreview))) {
         path(); ctx.globalAlpha = 0.28; ctx.strokeStyle = ink(ps.color, theme); ctx.lineWidth = ps.width + 0.5; ctx.stroke(); ctx.globalAlpha = 1;
@@ -543,7 +544,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
 
     // 5b. objects: the track (as the timeline shows it) and the icon where the object is at the time,
     //     pointing where it heads; outside its own time span it is not shown
-    const span5 = mapSpan(withTailPreview(plot, tailPreview), { playMode, windowSec, cursor });     // MT1: the map's own trail, else the timeline's mode
+    const span5 = mapSpan(withTailPreview(plot, tailPreview), { playMode, windowSec, cursor, end: recEnd });     // MT1: the map's own trail, else the timeline's mode
     const ghost5 = mapGhost(withTailPreview(plot, tailPreview));
     const at5 = new Map<string, { px: number; py: number; lat: number; lon: number; alt: number | null; sz: number }>();
     const nameBoxes: [number, number, number, number][] = [];        // R48-E2: the objects' name labels drawn so far
@@ -749,7 +750,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
    };
    drawRef.current = draw;
    draw();
-  }, [tracks, view, size.w, size.h, plot.mapUp, plot.camera, plot.followObject, plot.primaryObject, plot.relatedObjects, plot.relLines, theme, scale, cvals, plot.signals, plot.xSignal, countries, places, base, tick, lang, playMode, windowSec, plot.tail, plot.tailGhost, tailPreview, objTracks, objects, streaming, objColors, borders, pointerT, userPlacesKey, mp, vecs]);
+  }, [tracks, view, size.w, size.h, plot.mapUp, plot.camera, plot.followObject, plot.primaryObject, plot.relatedObjects, plot.relLines, theme, scale, cvals, plot.signals, plot.xSignal, countries, places, base, tick, lang, playMode, windowSec, plot.tail, plot.tailGhost, tailPreview, recEnd, objTracks, objects, streaming, objColors, borders, pointerT, userPlacesKey, mp, vecs]);
   // the time moves: follow the object (a new view, drawn by the effect above) or just draw again
   useEffect(() => useApp.subscribe((st, prev) => {
     if (st.cursor === prev.cursor) return;

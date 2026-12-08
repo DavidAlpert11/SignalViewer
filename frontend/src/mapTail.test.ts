@@ -18,8 +18,11 @@ describe("mapSpan", () => {
   it("the last N seconds", () => {
     expect(mapSpan({ tail: 30 }, { ...play, cursor: cur(50) })).toEqual([20, 50]);
   });
-  it("no time: the whole track (the objects are at its end)", () => {
-    expect(mapSpan({ tail: 30 }, { ...play, cursor: cur(null, false) })).toBeNull();
+  it("no time: the trail ends at the recording's end, where the objects stand (at once, before any Play)", () => {
+    expect(mapSpan({ tail: 30 }, { ...play, cursor: cur(null, false), end: 100 })).toEqual([70, 100]);
+    expect(mapSpan({ tail: 0 }, { ...play, cursor: cur(null, false), end: 100 })).toEqual([-Infinity, 100]);
+    expect(mapSpan({ tail: -1 }, { ...play, cursor: cur(null, false), end: 100 })).toEqual([100, 100]);
+    expect(mapSpan({ tail: 30 }, { ...play, cursor: cur(null, false) })).toBeNull();          // no data: everything
   });
   it("the faint rest only when asked, with a trail of the map's own", () => {
     expect(mapGhost({ tail: 30 })).toBe(false);

@@ -9,7 +9,7 @@ import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api } from "../api";
-import { actions, activeTab, mapGhost, mapSpan, pickPath, useApp, withTailPreview, type MapObject, type Plot } from "../store";
+import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { useMapBase } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
@@ -104,7 +104,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
   interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
     fullMat: import("cesium").Material | null; label: import("cesium").Label | null;
-    recent?: import("cesium").Polyline | null; drop?: import("cesium").Polyline | null; disc?: import("cesium").PointPrimitive | null }
+    recent?: import("cesium").Polyline | null; drop?: import("cesium").Polyline | null; disc?: import("cesium").PointPrimitive | null;
+    /** a coloured track: one line per stretch of one colour (a, b: its points in pos), each with its faint whole copy */
+    runs?: { a: number; b: number; line: import("cesium").Polyline; faint: import("cesium").Polyline }[] }
   // two line collections: the whole tracks (only rebuilt with the data) and the parts shown (change as time passes)
   const scene3 = useRef<{ models: Map<string, import("cesium").Model>; lines: import("cesium").PolylineCollection | null; parts: import("cesium").PolylineCollection | null;
     labels: import("cesium").LabelCollection | null; links: import("cesium").PolylineCollection | null; linkLabels: import("cesium").LabelCollection | null;
@@ -481,10 +483,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       const d: Drawn = { idx, pos, full: null, part: null, fullMat: null, label: null };
       const cols = objColors[o.id];
       if (o.trail !== false && pos.length > 1 && cols) {
-        // coloured: a line per stretch of one colour, the whole track (no faint / shown parts)
+        // coloured: a line per stretch of one colour; the trail / the timeline's mode cut them in update (owner,
+        // 2026-12-08: the trail holds with the track coloured by the modes too), a faint copy of each for the rest
         const at = idx.map((i) => cols.at[i]);
-        for (const r of colorRuns(at, 0, at.length)) if (r.b - r.a > 0)
-          S.lines.add({ positions: pos.slice(r.a, Math.min(pos.length, r.b + 1)), width: tw + 0.5, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(r.color) }) });
+        d.runs = [];
+        for (const r of colorRuns(at, 0, at.length)) if (r.b - r.a > 0) {
+          const c = cz.Color.fromCssColorString(r.color), seg = pos.slice(r.a, Math.min(pos.length, r.b + 1));
+          d.runs.push({ a: r.a, b: Math.min(pos.length, r.b + 1),
+            faint: S.lines.add({ positions: seg, width: tw + 0.5, show: false, material: cz.Material.fromType("Color", { color: c.withAlpha(0.3) }) }),
+            line: S.parts.add({ positions: seg, width: tw + 0.5, material: cz.Material.fromType("Color", { color: c }) }) });
+        }
       } else if (o.trail !== false && pos.length > 1) {
         // N5: a navigation solution dashed, a receiver as points (short dashes: one per fix at most zooms)
         const mat = () => (o.track === "dash" ? cz.Material.fromType("PolylineDash", { color: col, dashLength: 18 })
@@ -779,7 +787,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const own = ownRef.current;
     const cur = own !== null ? { ...st.cursor, on: true, t1: own } : st.cursor;
     const drawn = withTailPreview(plot, st.tailPreview);       // N5: the slider dragged
-    const span = mapSpan(drawn, { playMode: st.playMode, windowSec: st.windowSec, cursor: cur });   // MT1: the view's own trail
+    const span = mapSpan(drawn, { playMode: st.playMode, windowSec: st.windowSec, cursor: cur, end: recordingExtent(st.runs)?.[1] ?? null });   // MT1: the view's own trail
     const ghost = mapGhost(drawn);
     const states = new Map<string, ObjState>();
     const follow = plot.followObject;
@@ -789,6 +797,21 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       const tr = tracks[o.id];
       const d = S.drawn.get(o.id);
       if (!tr || !tr.t.length || !d) continue;
+      if (d.runs) {
+        // a coloured track: each stretch cut to the part shown, its faint copy behind when asked
+        let j0 = 0, j1 = d.idx.length;
+        if (span) {
+          const [a, b] = indexSpan(tr.t, span);
+          while (j0 < d.idx.length && d.idx[j0] < a) j0++;
+          while (j1 > j0 && d.idx[j1 - 1] >= b) j1--;
+        }
+        for (const r of d.runs) {
+          r.faint.show = !!span && ghost;
+          const lo = Math.max(r.a, j0), hi = Math.min(r.b, j1 + 1);
+          r.line.show = hi - lo > 1;
+          if (hi - lo > 1) r.line.positions = lo === r.a && hi === r.b ? r.faint.positions : d.pos.slice(lo, hi);
+        }
+      }
       if (d.full && d.part && d.fullMat) {
         // the timeline's mode: the whole track faint and the part shown in full colour - only the
         // part's points change (a slice of the precomputed ones)

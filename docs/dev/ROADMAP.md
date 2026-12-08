@@ -2253,3 +2253,10 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   112-132 s, the INS's vel.n +6 m/s 170-176 s, its position 25 m away 185-200 s; the guidance law asks a lead from the
   roll error), GENERATORS + EXAMPLE_SETS + ExampleId + exTaskLook + labels; tests test_backend lists, test_welcome_cards
   (28), e2e test_maps_names_pairs::the_end_to_end_example.
+- [x] N14 the trail under the timeline (owner, 2026-12-08: "near where the time runs, as in Tacview a row under the time
+  slider; at once, not only after Play; with the modes' colours too; a mode with the whole track"): TrailRow.tsx in the
+  Timeline's body (every isMapPlot of the active tab, actions.updatePlots - one Undo): *Trail* off = tail undefined,
+  on = tail 0, the slider (tailToPos / posToTail), the seconds typed, *The rest faint*; MapBar's TailSlider and ⋯
+  TailControl removed (one place). mapSpan's `end` (the recording's end) when there is no time yet; tailPreview holds
+  plotIds. Globe3D: a coloured track is a line per colour stretch in S.parts, cut in update, its faint copy in S.lines.
+  Vitest mapTail.test.ts; e2e test_maps_names_pairs (the row).

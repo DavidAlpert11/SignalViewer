@@ -36,27 +36,27 @@ def test_every_files_objects_at_once_and_the_maps_own_trail(pg):
     names = sorted(o["name"] for o in S(pg, f"({MAP}).objects"))
     assert names[0].startswith("uav · mt_a") and names[1].startswith("uav · mt_b"), names
     assert pg.locator(".obj-add-all-files").count() == 0                     # nothing left to offer on the map
-    # MT1: the trail - the last 5 s, ending at the time; the rest faint on request
-    pg.locator(".map-bar .map-more-btn").first.click()
-    pg.locator(".map-tail-mode").select_option("last")
-    pg.wait_for_function(f"({MAP}).tail === 30")
-    pg.locator(".map-tail-sec").fill("5")
-    pg.locator(".map-tail-sec").press("Enter")
-    pg.wait_for_function(f"({MAP}).tail === 5")
-    pg.locator(".map-tail-ghost input").check()
-    pg.wait_for_function(f"({MAP}).tailGhost === true")
-    pg.locator(".map-tail-mode").select_option("playback")
-    pg.wait_for_function(f"({MAP}).tail === undefined")
-    pg.keyboard.press("Escape")
-    # N5: the bar's trail slider - the left end is no trail at all (saved when let go)
-    rng = pg.locator(".map-bar .map-tail-range").first
-    rng.fill("0")
+    # the trail under the timeline (owner, 2026-12-08: as Tacview's row under the time slider) - off: the whole track
+    assert pg.locator(".map-bar .map-tail-range").count() == 0               # no longer on the map's bar
+    on = pg.locator(".timeline .tl-trail-on")
+    assert on.get_attribute("aria-pressed") == "false"
+    on.click()                                                                # on: from the start up to the object
+    pg.wait_for_function(f"({MAP}).tail === 0")
+    assert on.get_attribute("aria-pressed") == "true"
+    rng = pg.locator(".timeline .tl-trail-range")
+    rng.fill("0")                                                             # the left end: no trail (saved when let go)
     rng.blur()
     pg.wait_for_function(f"({MAP}).tail === -1")
-    assert pg.locator(".map-bar .map-tail-out").first.inner_text() == "No trail - the object alone"
-    rng.fill("1000")
-    rng.blur()
-    pg.wait_for_function(f"({MAP}).tail === 0")
+    assert "No trail - the object alone" in pg.locator(".timeline .tl-trail").inner_text()
+    sec = pg.locator(".timeline .tl-trail-sec")
+    sec.fill("5")                                                             # the last 5 s, typed
+    sec.press("Enter")
+    pg.wait_for_function(f"({MAP}).tail === 5")
+    pg.locator(".timeline .tl-trail-ghost input").check()
+    pg.wait_for_function(f"({MAP}).tailGhost === true")
+    on.click()                                                                # off: the whole track again
+    pg.wait_for_function(f"({MAP}).tail === undefined && ({MAP}).tailGhost === undefined")
+    assert pg.locator(".timeline .tl-trail-range").count() == 0
 
 
 def test_name_your_signals_builds_a_recording_with_posx(pg):

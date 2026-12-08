@@ -74,7 +74,7 @@ export interface UiSlice {
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
   /** N5: a map's trail while its slider is dragged (UI only - the plot's tail is committed when it is let go) */
-  tailPreview: { plotId: string; tail: number } | null;
+  tailPreview: { plotIds: string[]; tail: number } | null;
   /** N6-N8: Settings ▸ Events found by themselves (autoEvents.ts) */
   autoEvents: AutoSettings;
   /** N6: per file, its command / response pairs' stretches - shading the plots that show both (UI only) */

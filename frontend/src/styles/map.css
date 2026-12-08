@@ -156,19 +156,6 @@
 .dock-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-dock.small .g3-cam-hint, .plot:has(.map-dock.small) .g3-cam-hint { display: none; }
 
-/* MT1: the trail's own length, in the bar's ⋯ */
-.map-bar .map-tail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); padding-top: var(--sp-1);
-  border-top: 1px solid color-mix(in srgb, var(--overlay-ink) 14%, transparent); }
-.map-bar .map-tail label { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.map-bar .map-tail .map-tail-sec { width: 64px; }
-
-/* N5: the trail's slider on the bar (Tacview's trail length) */
-.map-bar .map-tail-slide { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); }
-.map-bar .map-tail-range { width: 90px; accent-color: var(--amber); }
-.map-bar .map-tail-out { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--overlay-ink); }
-.map-bar.map-bar-small .map-tail-word { display: none; }
-.map-bar.map-bar-small .map-tail-range { width: 60px; }
-
 /* N11: the attitude view - the objects turning in one place */
 .att-view { position: relative; overflow: hidden; touch-action: none; }
 .att-view .att-bar { position: absolute; top: var(--sp-2); inset-inline-start: var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center;

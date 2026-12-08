@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { actions, posToTail, recordingExtent, TAIL_STEPS, tailToPos, useApp, type MapObject, type Plot } from "../store";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { actions, type MapObject, type Plot } from "../store";
 import { useT, type TKey } from "../i18n";
 import { pairOf } from "../relation";
 import { RelationToggle } from "./RelationPanel";
@@ -77,7 +77,6 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
         <button className="geo-fit" onClick={onFit} title={`${t("mapFitAll")} (0)`} aria-label={t("mapFitAll")}>
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg></button>
       </span>
-      <TailSlider plot={plot} />
       <MapStory plot={plot} objects={objects} />
       {children}
       <span ref={moreRef} className="map-more">
@@ -90,7 +89,6 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
             <button className={`g3-toggle map-profile${plot.showProfile ? " on" : ""}`} aria-pressed={!!plot.showProfile} title={t("hpToggleHint")}
               onClick={() => actions.updatePlot(plot.id, { showProfile: !plot.showProfile })}>{t("hpToggle")}</button>
             <RelationToggle plot={plot} objects={objects} />
-            <TailControl plot={plot} />
             {extras}
           </div>
         )}
@@ -99,68 +97,3 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
   );
 }
 
-/* MT1 (owner, 2026-12-08: "control the length of the drawn track's tail - always only up to where the objects are at
-   the time; the question is how far back in time"): the map's / 3D view's own trail - as the timeline's Playback
-   (absent, as before), the whole way up to now, or the last N seconds; the rest of the track faint if wanted.
-   Saved with the plot (one Undo each). */
-export function TailControl({ plot }: { plot: Plot }) {
-  const t = useT();
-  const mode = plot.tail === undefined || plot.tail === null ? "playback" : plot.tail > 0 ? "last" : plot.tail < 0 ? "none" : "all";
-  const [sec, setSec] = useState(plot.tail && plot.tail > 0 ? plot.tail : 30);
-  const set = (patch: Partial<Plot>) => actions.updatePlot(plot.id, patch);
-  return (
-    <span className="map-tail" role="group" aria-label={t("mapTail")} title={t("mapTailHint")}>
-      <label><span>{t("mapTail")}</span>
-        <select className="map-tail-mode" value={mode} aria-label={t("mapTail")} onChange={(e) => {
-          const m = e.target.value;
-          set(m === "playback" ? { tail: undefined, tailGhost: undefined } : { tail: m === "all" ? 0 : m === "none" ? -1 : sec });
-        }}>
-          <option value="playback">{t("mapTailPlayback")}</option>
-          <option value="all">{t("mapTailAll")}</option>
-          <option value="last">{t("mapTailLast")}</option>
-          <option value="none">{t("mapTailNone")}</option>
-        </select></label>
-      {mode === "last" && <label className="map-tail-sec-wrap">
-        <input type="number" className="map-tail-sec" min={0.1} step="any" value={sec} aria-label={t("mapTailSec")}
-          onChange={(e) => setSec(+e.target.value)} onBlur={() => { if (sec > 0 && sec !== plot.tail) set({ tail: sec }); }}
-          onKeyDown={(e) => { if (e.key === "Enter" && sec > 0) set({ tail: sec }); }} />
-        <span>{t("mapTailSec")}</span></label>}
-      {mode !== "playback" && <label className="check map-tail-ghost" title={t("mapTailGhostHint")}>
-        <input type="checkbox" checked={!!plot.tailGhost} onChange={(e) => set({ tailGhost: e.target.checked || undefined })} />{t("mapTailGhost")}</label>}
-    </span>
-  );
-}
-
-/* N5 (owner, 2026-12-08: "Tacview has a marker you drag for the trail's length - from the start to the object, or only
-   the object, no trail"): one slider on the bar - left end no trail, right end the whole way, between the last seconds
-   on a log scale (1 s .. the recording's length). Dragging redraws at once (tailPreview, UI only); letting go saves the
-   length with the map (one Undo). Its exact value, Playback and the faint rest are under ⋯ ▸ Trail. */
-function TailSlider({ plot }: { plot: Plot }) {
-  const t = useT();
-  const runs = useApp((s) => s.runs);
-  const playMode = useApp((s) => s.playMode);
-  const windowSec = useApp((s) => s.windowSec);
-  const preview = useApp((s) => (s.tailPreview?.plotId === plot.id ? s.tailPreview.tail : null));
-  const len = useMemo(() => { const e = recordingExtent(runs); return e ? e[1] - e[0] : 600; }, [runs]);
-  const own = plot.tail ?? (playMode === "window" ? windowSec : 0);
-  const cur = preview ?? own;
-  const secs = (v: number) => `${v < 10 ? v.toFixed(1) : Math.round(v)} s`;
-  const label = preview === null && (plot.tail === undefined || plot.tail === null) ? t("mapTailPlaybackShort")
-    : cur < 0 ? t("mapTailNone") : cur === 0 ? t("mapTailAllShort") : secs(cur);
-  const done = () => {
-    const pv = useApp.getState().tailPreview;
-    if (pv?.plotId !== plot.id) return;
-    useApp.setState({ tailPreview: null });
-    if (pv.tail !== plot.tail) actions.updatePlot(plot.id, { tail: pv.tail });
-  };
-  return (
-    <span className="map-tail-slide" title={t("mapTailSlideHint")}>
-      <span className="map-tail-word">{t("mapTail")}</span>
-      <input type="range" className="map-tail-range" min={0} max={TAIL_STEPS} step={1} value={tailToPos(cur, len)}
-        aria-label={t("mapTail")} aria-valuetext={label}
-        onChange={(e) => useApp.setState({ tailPreview: { plotId: plot.id, tail: posToTail(+e.target.value, len) } })}
-        onPointerUp={done} onKeyUp={done} onBlur={done} />
-      <output className="map-tail-out">{label}</output>
-    </span>
-  );
-}
