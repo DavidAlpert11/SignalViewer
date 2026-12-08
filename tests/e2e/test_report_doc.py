@@ -163,6 +163,9 @@ def test_clear_and_the_report(pg):
 def test_latex_report_written_in_latex_typeset_offline(pg):
     """RE3: Written in -> LaTeX converts the report (its [[plots]] and {{values}} kept); the preview is the PDF this
     computer's LaTeX made; an error points to the line of the text; the LaTeX project (.zip) and the PDF (LaTeX)."""
+    from svcore import latex as TX
+    if TX.best_engine() is None:                    # R48-J3: the app's own pick - this computer's TeX, else the carried Tectonic
+        pytest.skip("no TeX engine here (xelatex / lualatex / pdflatex on PATH or the built-in Tectonic): the PDF cannot be typeset")
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
@@ -170,7 +173,6 @@ def test_latex_report_written_in_latex_typeset_offline(pg):
     pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_selector(".rd .rd-text")
     write(pg, "# Drive test\n\nTop speed **{{ max(Speed) }}**.\n\n[[Drive.Speed]]\n\n```latex\n\\begin{align} v &= d/t \\end{align}\n```\n")
-    from svcore import latex as TX
     if TX.status()["snippets"]:                     # a ```latex block drawn by TeX in the page (the computer's TeX only:
         preview_has(pg, 'class="math tex')          # the built-in Tectonic typesets documents, not snippets - RE4)
     report_format(pg, "tex")
