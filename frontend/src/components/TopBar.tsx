@@ -97,8 +97,8 @@ export default function TopBar() {
         {area === "recordings" && <WorkName />}
         {/* COH-7: the same place for the Sweeps study file */}
         {area === "sweeps" && <Suspense fallback={null}><SweepsWorkName /></Suspense>}
-        <button className="search-trigger" data-tour="palette" onClick={() => useApp.setState({ paletteOpen: true, paletteMode: "all" })}>
-          <Icon.Search width={14} height={14} /> <span>{t("commands")}</span><span className="kbd">Ctrl K</span>
+        <button className="search-trigger" data-tour="palette" title={`${t("commands")} (Ctrl+K)`} aria-label={t("commands")} onClick={() => useApp.setState({ paletteOpen: true, paletteMode: "all" })}>
+          <Icon.Search width={14} height={14} /> <span>{t("commandsShort")}</span><span className="kbd">Ctrl K</span>
         </button>
       </div>
       <div className="top-side top-end">

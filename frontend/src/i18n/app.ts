@@ -60,6 +60,7 @@ export const en = {
   undo: "Undo",
   redo: "Redo",
   commands: "Commands and signals",
+  commandsShort: "Search",
   noCommands: "No commands match",
   shortcuts: "Keyboard shortcuts",
   resizePanel: "Drag to resize the panel (double-click: default width)",

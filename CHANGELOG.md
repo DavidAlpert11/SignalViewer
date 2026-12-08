@@ -11,6 +11,9 @@
   unevenly sampled signals; evenly sampled ones show what they always did. Lowest, highest and the samples counted are
   unchanged. The tooltips say *time-weighted*.
 
+- **Top bar: the search reads whole at 1280 px** (R48-J1): the search button showed "Comma… Ctrl K" in a window 1280
+  px wide; it now says "Search" (Hebrew: חיפוש) with its key, the tooltip keeps "Commands and signals (Ctrl+K)", and
+  in a narrow window (1100 px and below) it is just the icon, with nothing cut.
 - **Map: the camera bar is one compact row on a small pane** (R48-H2): in a small map pane (the flight example at
   1280x720) the bar shows icons only (words are in the buttons' names and tooltips) instead of covering a third of the
   track; every camera action is still on it, in 2D and 3D.

@@ -61,6 +61,7 @@ export const he: typeof en = {
   undo: "ביטול פעולה",
   redo: "ביצוע מחדש",
   commands: "פקודות וסיגנלים",
+  commandsShort: "חיפוש",
   noCommands: "אין פקודות מתאימות",
   shortcuts: "קיצורי מקלדת",
   resizePanel: "גררו כדי לשנות את רוחב הפאנל (לחיצה כפולה: רוחב ברירת מחדל)",

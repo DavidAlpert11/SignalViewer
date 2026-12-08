@@ -130,3 +130,19 @@ def test_the_window_does_not_scroll_sideways_at_900(pg, lang):
         pg.evaluate(f"window.__sv.setState({{ area: '{area}' }})")
         pg.wait_for_timeout(400)
         assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), area
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_the_search_in_the_top_bar_is_not_clipped(pg, lang):
+    """R48-J1: at 1280 px the search shows its whole word and key ("Comma… Ctrl K" before); at 1000 and 900 it is the
+    icon (and key while there is room) with nothing cut; the bar never wraps or scrolls sideways."""
+    open_files(pg, "run_a.csv")
+    pg.evaluate(f"window.__sv.setState({{ lang: '{lang}' }})")
+    for w in (1280, 1000, 900):
+        pg.set_viewport_size({"width": w, "height": 700})
+        pg.wait_for_timeout(300)
+        r = pg.evaluate("""() => { const b = document.querySelector('.search-trigger'), s = b.querySelector('span:not(.kbd)'),
+            bar = document.querySelector('.topbar');
+          return { btn: b.scrollWidth <= b.clientWidth, text: s.offsetParent === null || s.scrollWidth <= s.clientWidth,
+                   bar: bar.scrollWidth <= bar.clientWidth, one_row: bar.clientHeight < 60, doc: document.documentElement.scrollWidth <= innerWidth } }""")
+        assert all(r.values()), (w, r)

@@ -2160,3 +2160,4 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   windowstats keeps per-block sums of w*y and w with w = ops.time_weights over the whole signal's finite samples (= compute_signal_stats
   with the window as a mask); the glance mean is summary.take (the Runs matrix's). min / max / n unchanged. Tooltips en + he; limitations line
   removed. 2M samples: a pan 0.02 -> 0.04 ms, first call 15 -> 60 ms (even) / 9 -> 115 ms (jittered). Backend test_window_stats, test_glance.
+- [x] R48-J1 top bar at 1280: the search's label is the short `commandsShort` (Search / חיפוש) + Ctrl K, full name in title / aria-label; <= 1100 px icon only (kbd hidden). e2e test_calm_screen (new test, 1280 / 1000 / 900, en + he).
