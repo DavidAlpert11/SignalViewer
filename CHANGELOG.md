@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Messages with no file says what to do** (R48-H3): the page's main area, which the left text points to ("say which
+  signals carry the bytes below"), was blank with no file open; it now says to open a file, and why. With a file that has
+  no byte stream the form that names the signals is there, as before.
 - **Saved reports on a phone: charts stay readable** (R48-H1): in the saved HTML report a chart keeps a minimum width
   (one pixel per point of the figure, so its text is never smaller than about 10 px) and scrolls sideways inside its own
   box on a narrow screen; the page itself does not scroll sideways. PDF and Word are unchanged.

@@ -288,7 +288,8 @@ export default function MessagesPanel() {
   // that adds a stream, or the stream chosen (the first, until the user picks another); the logs' messages sit in the index
   const main = page ? <div className="msgp-body" ref={body}>
     {running}
-    {formOpen ? addForm : current ? <div className="msgp-stream open msgp-current" data-key={current[0]}>
+    {!files.length && rows !== null ? <div className="card info msgp-nofile"><p>{t("msgpNoFile")}</p></div>        /* R48-H3: what the index's text points to */
+      : formOpen ? addForm : current ? <div className="msgp-stream open msgp-current" data-key={current[0]}>
         {/* which file's stream is worked on, in the title itself (two files often have the same stream names) */}
         <div className="msgp-current-head"><h3><bdi dir="ltr">{streamTitle(current[0].split(","))}</bdi>
           <span className="msgp-current-file"> · {fileOf(current[0].split(","), current[1])}</span></h3></div>

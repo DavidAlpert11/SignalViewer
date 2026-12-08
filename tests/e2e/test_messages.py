@@ -565,3 +565,24 @@ def test_message_timing_as_histograms(pg):
     names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert "MSG_A0.timing.duration [s]" in names and "MSG_A0.timing.gap_before [s]" in names and "MSG_A0.timing.bytes [B]" in names
     pg.wait_for_selector(".plot .hist-canvas[data-bins]")
+
+
+def test_no_stream_the_page_says_what_to_do_in_its_main_area(pg):
+    """R48-H3: the left text points "below" - with no file the main area says to open one (and the Add button is off);
+    with a file that has no byte stream the add form is there, so the one next action sits where the text points."""
+    pg.evaluate("window.__sv.setState({panel: 'messages'})")
+    pg.wait_for_selector(".stage-panel .page.messages")
+    main = pg.locator(".stage-panel .page.messages .msgp-body")
+    pg.wait_for_function("document.querySelector('.page.messages .msgp-none')")
+    assert main.locator(".msgp-nofile").inner_text().strip()                         # no file: open one
+    assert pg.locator(".page.messages .msgp-add").is_disabled()
+    shot(pg, "msg_nofile.png")
+    path = os.path.join(pg.env["data"], "plain.csv")
+    with open(path, "w") as f:
+        f.write("t,a,b\n" + "".join(f"{i * 0.1:.1f},{i % 7},{i * 0.5}\n" for i in range(50)))
+    pg.evaluate("window.__sv.setState({panel: null})")
+    open_files(pg, "plain.csv")
+    pg.evaluate("window.__sv.setState({panel: 'messages'})")
+    pg.wait_for_selector(".page.messages .msgp-body .msgp-addform", timeout=15000)   # the form, in the main area
+    assert pg.locator(".page.messages .msgp-body .msgp-addform select").count() >= 1
+    shot(pg, "msg_nostream.png")

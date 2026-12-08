@@ -2153,3 +2153,5 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-A6 the nothing-holds headline: `BestSet` with no ranked set - the top of `sweeps/limits.ts` `blockers` (moved there from GoalsStep; Vitest) and two links: the Goal step (not shown on it), Decide (`center: across`; AcrossView untouched). e2e test_sweeps_flow::test_nothing_holds_leads_somewhere.
 - [x] R48-E2 object names that would touch move down a line: 2D `nameBoxes` in GeoChart's object loop, 3D in Globe3D's postRender pass (pixelOffset).
   e2e test_globe3d::test_names_of_two_objects_at_one_point_do_not_overlap.
+- [x] R48-H1 saved reports at 420 px: live charts keep a minimum width (1 px per figure point) and scroll inside their box (live_figure.py); examples regenerated. Backend + e2e test_report_parts (420 px).
+- [x] R48-H3 Messages page, no file: the main area says to open one (`msgp-nofile`, `msgpNoFile` en + he); with a file with no stream the add form is there. e2e test_messages.

@@ -208,6 +208,7 @@ export const en = {
   chMade: "{tx} + {rx}: one channel - requests and their replies are matched",
   msgpAdd: "Add a stream", msgpAddWhich: "The signal that carries the bytes", msgpAddChoose: "Choose a signal…",
   msgpAddTitle: "Which signals carry the bytes?", msgpAddIntro: "A stream of bytes that holds messages (a header, a length or type, the data, a checksum). The app finds the messages in it; then you describe their fields and make a recording of them.",
+  msgpNoFile: "No file is open. Open one (Ctrl+O): a signal of bytes in it - a serial link, a CAN or telemetry capture - becomes a stream here, and you say which signals carry the bytes.",
   msgpAddNoFiles: "Open a file first.", msgpAddGo: "Look for messages", msgpAddSame: "TX and RX are the same signal.",
   msgpKindOne: "One signal", msgpKindPair: "TX and RX", msgpKindCols: "Byte columns",
   msgpKindOneHint: "The bytes one after the other in one signal - one direction, or both with a column that says the direction (chosen in the next step).",
