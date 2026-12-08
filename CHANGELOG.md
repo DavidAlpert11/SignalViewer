@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.49.0 – 2026-12-08
+
+**Highlights:** guidance, control and navigation end to end - one click lays the chain out, and the app marks by itself where a loop did not follow its command (or was not in control at all), where a command jumped and where the navigation disagrees with the IMU; a builder and a guide for naming your signals; angles from quaternions, an attitude view of every object, aim points and a Tacview-like trail on the map; a new end-to-end example; and a page for each kind of file people search for.
+
 - **The documentation site is easier to find** (R2): a short page for each kind of file people search for - ArduPilot
   logs, PX4 logs, MATLAB / Simulink `.mat`, MCAP / ROS 2, CAN with DBC, large CSV / Parquet / HDF5 (*Open your
   files*) - and every page with its own description for search results.
