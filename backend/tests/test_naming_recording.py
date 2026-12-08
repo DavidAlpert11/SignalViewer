@@ -94,3 +94,20 @@ def test_an_ecef_recording_is_found_as_ecef(tmp_path):
     c = objects.detect([(f"r/{x}", x) for x in cols], "r", "e.csv")["candidates"][0]
     e = resolve_frames([c], lambda sid: (data[:, 0], data[:, cols.index(sid[2:])]))[0]
     assert "origin.lat" not in cols and e["pos"] == "ecef" and objects.addable(e)
+
+
+def test_the_quaternion_part_gives_back_the_angles(tmp_path):
+    """N3: the builder's ahrs.q* are the flight's roll / pitch / yaw - the formulas q2roll / q2pitch / q2yaw undo them"""
+    import numpy as np
+    from svcore.analysis import compute
+    p = auto.build(str(tmp_path / "q.csv"), ["objects", "angles"])
+    with open(p, newline="") as fh:
+        rows = list(csv.reader(fh))
+    cols, data = rows[0], np.array(rows[1:], dtype=float)
+    q = [data[:, cols.index(f"ahrs.{k}")] for k in ("qw", "qx", "qy", "qz")]
+    t = data[:, 0]
+    for a in ("roll", "pitch", "yaw"):
+        got = compute("expr", [(t, x) for x in q], {"expr": f"q2{a}(v0, v1, v2, v3)"})[1]
+        want = data[:, cols.index(f"6dof.att.{a}")]
+        d = (got - want + 180) % 360 - 180
+        assert np.nanmax(np.abs(d)) < 1e-3, a

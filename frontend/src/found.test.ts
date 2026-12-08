@@ -1,7 +1,7 @@
 // AU1-AU3: every name rule of the *Found in this file* line, on names alone
 import { describe, expect, it } from "vitest";
 import type { RunInfo } from "./api";
-import { copySets, findIn, platformOf, truthNavPairs } from "./found";
+import { copySets, findIn, platformOf, quaternionGroups, truthNavPairs } from "./found";
 import { detectObjects } from "./objectDetect";
 import { NAMING_HEADER, namingHeader } from "./naming";
 
@@ -97,5 +97,15 @@ describe("MT4: the header is Python's columns() (svcore/example_data/make_automa
   it("the same columns in the same order", () => {
     expect(NAMING_HEADER).toBe("time,mode,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu[0].ax,imu[0].ay,imu[0].az,imu[1].ax,imu[1].ay,imu[1].az,act.servo_elevator,act.throttle");
     expect(namingHeader(["objects", "truthnav", "bytes", "states"], "xyz")).toBe("time,mode,6dof.posx,6dof.posy,6dof.posz,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.posx,ins.posy,ins.posz,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,origin.lat,origin.lon,origin.alt,byte_0,byte_1,byte_2,byte_3,byte_4,byte_5,byte_6,byte_7");
+  });
+});
+
+describe("N3: angles from a quaternion", () => {
+  it("a whole quaternion with no angles of its own - in any of its spellings", () => {
+    const r = run(["time", "ahrs.qw", "ahrs.qx", "ahrs.qy", "ahrs.qz", "vehicle_attitude.q[0]", "vehicle_attitude.q[1]", "vehicle_attitude.q[2]",
+      "vehicle_attitude.q[3]", "nav.att.q0", "nav.att.q1", "nav.att.q2", "nav.att.q3", "nav.att.roll", "part.qw", "part.qx"]);
+    expect(quaternionGroups(r).map((g) => g.prefix)).toEqual(["ahrs", "vehicle_attitude"]);     // nav has angles, part is not whole
+    expect(ids(r)).toContain("angles");
+    expect(ids(run(namingHeader(["angles"]).split(",")))).toEqual(["angles"]);
   });
 });

@@ -451,4 +451,9 @@ export const en = {
   nmMakeHint: "Writes a recording with the ticked finds (made-up data, 240 s) into the app's folder and opens it - try each find before you record anything. With Many runs: three of them.",
   nmMade: "{n} recording(s) made and opened: {path}",
   nmBuildLink: "Build a recording like this…",
+  fndAngles: "Angles from the quaternion ({n})",
+  fndAnglesHint: "Roll, pitch and yaw (degrees) worked out from each quaternion that has no angles of its own - formulas you can edit, in a new tab",
+  fndAnglesTab: "Angles",
+  nmName_angles: "Angles from a quaternion",
+  nmAnglesRule: "A group with the four parts of a quaternion ({quat}) and no roll / pitch / yaw: the angles are worked out (q2roll / q2pitch / q2yaw); an object on the map points by it too",
 };

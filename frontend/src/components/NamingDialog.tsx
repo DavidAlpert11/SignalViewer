@@ -20,6 +20,7 @@ const ROWS: { id: NamingPart; rule: TKey; ex: string }[] = [
   { id: "pairs", rule: "nmPairsRule", ex: "ctrl.roll_cmd / ctrl.roll · DesRoll / Roll · alt.target / alt" },
   { id: "objects", rule: "nmObjectsRule", ex: "uav.lat, uav.lon, uav.alt, uav.att.roll" },
   { id: "truthnav", rule: "nmTruthNavRule", ex: "6dof.lat / ins.lat · physics.lat / nav.lat · uav1.truth.lat / uav1.nav.lat" },
+  { id: "angles", rule: "nmAnglesRule", ex: "ahrs.qw, ahrs.qx, ahrs.qy, ahrs.qz · vehicle_attitude.q[0] … q[3]" },
   { id: "states", rule: "nmStatesRule", ex: "mode = TAKEOFF, CLIMB, CRUISE" },
   { id: "copies", rule: "nmCopiesRule", ex: "imu[0].ax / imu[1].ax · baro1.alt / baro2.alt" },
   { id: "effort", rule: "nmEffortRule", ex: "act.servo_elevator, act.throttle, motor1_pwm" },
@@ -43,6 +44,7 @@ export default function NamingDialog() {
   const vars: Record<string, string> = {
     words: SETPOINT_WORDS.join(", "), lat: NAMES.aliases.lat.join(", "), lon: NAMES.aliases.lon.join(", "),
     truth: CLASS_WORDS.truth.join(", "), nav: CLASS_WORDS.navigation.join(", "),
+    quat: ["qw", "qx", "qy", "qz"].map((r) => (NAMES.aliases as Record<string, string[]>)[r].join(" / ")).join(", "),
   };
   const toggle = (id: NamingPart) => { setParts((ps) => (ps.includes(id) ? ps.filter((x) => x !== id) : [...ps, id])); setCopied(false); };
   const example = async () => {

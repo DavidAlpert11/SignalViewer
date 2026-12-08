@@ -2200,3 +2200,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   report's objects and signalviewer; POST /api/objects/frames; the app: objectAdd.resolveFrames in addFoundObjects and the
   found list (rows say *ECEF (by its values)*); addable() offers a guessed frame before its values are read (the app only;
   a local one without an origin is then left out with a note). The builder's position *posx / posy / posz (ECEF)*.
+- [x] N3 angles from a quaternion: found.ts quaternionGroups (objectDetect parseName roles qw..qz; a prefix with roll /
+  pitch / yaw of its own left out) -> find "angles"; anglesFromQuaternions makes q2roll / q2pitch / q2yaw formulas (one
+  group "<prefix> euler", pinned refs with several files) in a new tab. Builder part "angles" (ahrs.qw..qz; Python _quat,
+  test: the formulas give the flight's angles back to 1e-3°).

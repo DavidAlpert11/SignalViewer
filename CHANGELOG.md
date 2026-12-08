@@ -7,6 +7,10 @@
   else NED. The objects list says *ECEF (by its values)*, *Why?* says how it was decided; Advanced… still lets you
   choose. Help ▸ Name your signals builds an ECEF recording too. Also in Python (`objects()`) and the REST API
   (`/api/objects/frames`).
+- **Angles from a quaternion** (N3): a file with a quaternion (qw..qz, q0..q3, q[0]..q[3], q_w…) and no roll / pitch /
+  yaw of its own gets the find *Angles from the quaternion* (the *Found in this file* line, the file's menu, Ctrl+K):
+  roll, pitch and yaw in degrees as editable formulas (q2roll / q2pitch / q2yaw), in a new tab. Name your signals has the
+  row too, and can build such a recording.
 
 - **The map's trail, its own length** (MT1): the map's and 3D view's ⋯ ▸ *Trail* - as Playback (as before), *All the way
   up to now*, or *The last N seconds* - always ending where each object is at the time; *The rest faint* draws the whole

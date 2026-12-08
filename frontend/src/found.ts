@@ -11,11 +11,13 @@ import { getPrefValue, setPref } from "./prefs";
 import { openTemplates } from "./templateMenu";
 import { addable, candidateObject, byPosition, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
 import { setpointPairs } from "./desired";
-import { classOfSegment, detectObjects, type Candidate } from "./objectDetect";
+import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
+import { api } from "./api";
+import { freeGroup } from "./frames";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
 import { BYTE_COL } from "./messages";
 
-export type FindId = "pairs" | "objects" | "truthnav" | "states" | "copies" | "effort" | "bytes" | "envelope";
+export type FindId = "pairs" | "objects" | "truthnav" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
 export interface Find {
   id: FindId;
   n: number;
@@ -96,6 +98,48 @@ export function copySets(signals: Pick<SignalInfo, "id" | "name" | "labels">[]):
   return out;
 }
 
+/* ---- N3: roll / pitch / yaw from a quaternion ------------------------------------------------------- */
+
+/** N3 (owner, 2026-12-08: "no angles - find them from the quaternions"): every group with a whole quaternion (qw..qz,
+ *  q0..q3, q[0]..q[3], q_w...) and no roll / pitch / yaw of its own - the names of objectDetect.ts, so the guide and the
+ *  map agree. ids: w, x, y, z. */
+export function quaternionGroups(run: Pick<RunInfo, "signals">): { prefix: string; ids: [string, string, string, string] }[] {
+  const groups = new Map<string, Partial<Record<string, string>>>();
+  const withAngles = new Set<string>();
+  for (const s of data(run)) {
+    const hit = parseName(s.name).hit;
+    if (!hit) continue;
+    if (ANGLES.has(hit.role)) withAngles.add(hit.prefix);
+    if (!QUAT.includes(hit.role)) continue;
+    const g = groups.get(hit.prefix) ?? {};
+    g[hit.role] ??= s.id;
+    groups.set(hit.prefix, g);
+  }
+  return [...groups].filter(([p, g]) => !withAngles.has(p) && QUAT.every((r) => g[r]))
+    .map(([prefix, g]) => ({ prefix, ids: QUAT.map((r) => g[r]!) as [string, string, string, string] }));
+}
+const ANGLES = new Set<string>(["roll", "pitch", "yaw"]);
+
+/** N3: roll / pitch / yaw (degrees, aerospace order) of each quaternion group as formulas (q2roll / q2pitch / q2yaw -
+ *  editable, made again with the file), one group per quaternion, in a new tab. */
+export async function anglesFromQuaternions(run: RunInfo): Promise<string[]> {
+  const st = useApp.getState();
+  const many = st.runs.filter((r) => r.format !== "derived").length > 1;
+  const ref = (id: string) => { const n = id.slice(id.indexOf("/") + 1); return many ? `{${fileLabel(st.runs, run.id)}:${n}}` : `{${n}}`; };
+  const made: string[] = [];
+  for (const g of quaternionGroups(run)) {
+    const grp = freeGroup(`${g.prefix || fileLabel(st.runs, run.id)} euler`.replace(/\//g, "∕"), useApp.getState().runs, ["roll", "pitch", "yaw"]);
+    const args = g.ids.map(ref).join(", ");
+    for (const a of ["roll", "pitch", "yaw"]) {
+      const r = await api.createDerived("expr", [...g.ids], { expr: `q2${a}(v0, v1, v2, v3)`, text: `q2${a}(${args})`, group: grp, ...(many ? { pinned: [0, 1, 2, 3] } : {}) }, `${grp}.${a}`);
+      useApp.setState({ runs: r.runs });
+      made.push(r.id);
+    }
+  }
+  if (made.length) actions.plotSignalsInNewTab(made, translate(st.lang, "fndAnglesTab"));
+  return made;
+}
+
 /* ---- everything found in one file ------------------------------------------------------------------ */
 
 const MAX_WHY = 12;
@@ -113,6 +157,8 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   if (fresh.length) out.push({ id: "objects", n: fresh.length, why: cut(fresh.map((c) => `${c.name} (${[c.picks.lat?.name ?? c.picks.px?.name, c.picks.lon?.name ?? c.picks.py?.name].filter(Boolean).join(", ")})`)) });
   const tn = truthNavPairs(cands);
   if (tn.length) out.push({ id: "truthnav", n: tn.length, why: tn.map((p) => `${p.truth.name} ↔ ${p.nav.name}`) });
+  const quats = quaternionGroups(run);
+  if (quats.length) out.push({ id: "angles", n: quats.length, why: cut(quats.map((g) => `${g.prefix || run.name}: ${g.ids.map(leaf).join(", ")}`)) });
   const states = run.signals.filter((s) => s.labels);
   if (states.length) out.push({ id: "states", n: states.length, why: cut(states.map((s) => bare(s.name))) });
   const copies = copySets(run.signals);
@@ -136,7 +182,7 @@ export const byteColumns = (run: Pick<RunInfo, "signals">) => data(run).filter((
 
 /** The chip's words, by find ({n}: how many). */
 export const FIND_LABEL: Record<FindId, TKey> = {
-  pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", states: "fndStates", copies: "fndCopies",
+  pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", angles: "fndAngles", states: "fndStates", copies: "fndCopies",
   effort: "fndEffort", bytes: "fndBytes", envelope: "fndEnvelope",
 };
 
@@ -220,6 +266,7 @@ export async function runFind(id: FindId, run: RunInfo) {
     if (id === "pairs") actions.plotSetpointPairs(run.id);
     else if (id === "objects") await addFoundObjects(detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)));
     else if (id === "truthnav") { const p = truthNavPairs(detectObjects(run).candidates)[0]; if (p) await compareTruthNav(p); }
+    else if (id === "angles") await anglesFromQuaternions(run);
     else if (id === "states") showStates(run.signals.filter((s) => s.labels).map((s) => s.id), translate(L, "fndStatesTab"));
     else if (id === "copies") {
       const sets = copySets(run.signals);

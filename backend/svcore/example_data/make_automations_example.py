@@ -49,6 +49,13 @@ def _ecef(lat, lon, alt):
     return (n + alt) * math.cos(la) * math.cos(lo), (n + alt) * math.cos(la) * math.sin(lo), (n * (1 - e2) + alt) * math.sin(la)
 
 
+def _quat(roll, pitch, yaw):
+    """w, x, y, z (Hamilton) of aerospace angles in degrees - what svcore/formula.py q2roll / q2pitch / q2yaw undo"""
+    r, p, y = (math.radians(a) / 2 for a in (roll, pitch, yaw))
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return (cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy)
+
+
 def lag(prev, want, tau, dt):
     return prev + (want - prev) * (1 - math.exp(-dt / tau))
 
@@ -56,7 +63,7 @@ def lag(prev, want, tau, dt):
 # MT4 (owner, 2026-12-08: "wherever the app finds things by itself, offer the user to build such a recording"): the
 # recording made part by part - Help ▸ Name your signals ▸ *Make this recording* picks the finds it wants. The parts (the
 # finds of found.ts), in the columns' order; DEFAULT_PARTS is the example recording (the same bytes as before MT4).
-PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort", "bytes"]
+PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort", "angles", "bytes"]
 DEFAULT_PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort"]
 
 
@@ -86,6 +93,8 @@ def columns(parts, position="lla"):
         cols += ["imu[0].ax", "imu[0].ay", "imu[0].az", "imu[1].ax", "imu[1].ay", "imu[1].az"]
     if "effort" in parts:
         cols += ["act.servo_elevator", "act.throttle"]
+    if "angles" in parts:                          # N3: an attitude as a quaternion only (no angles of its own)
+        cols += ["ahrs.qw", "ahrs.qx", "ahrs.qy", "ahrs.qz"]
     if "bytes" in parts:
         cols += [f"byte_{i}" for i in range(8)]
     return cols
@@ -159,6 +168,9 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
              "imu[0].ax": f"{imu0[0]:.4f}", "imu[0].ay": f"{imu0[1]:.4f}", "imu[0].az": f"{imu0[2]:.4f}",
              "imu[1].ax": f"{imu1[0]:.4f}", "imu[1].ay": f"{imu1[1]:.4f}", "imu[1].az": f"{imu1[2]:.4f}",
              "act.servo_elevator": f"{elev:.2f}", "act.throttle": f"{thr:.1f}"}
+        if "ahrs.qw" in want:
+            for k, q in zip(("qw", "qx", "qy", "qz"), _quat(roll, pitch, yaw)):
+                v[f"ahrs.{k}"] = f"{q:.6f}"
         if "byte_0" in want:
             # one status message per row: a sync byte, an id, a counter, the phase, the altitude (dm, int16 LE), the
             # throttle, a checksum (the sum of the others, modulo 256) - Messages finds the framing by itself
