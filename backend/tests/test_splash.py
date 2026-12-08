@@ -63,6 +63,7 @@ def test_the_window_shows_the_splash_then_loads_the_app(monkeypatch):
 
     def create_window(title, html=None, **kw):
         made["w"] = FakeWindow(html)
+        made["kw"] = kw
         return made["w"]
 
     def start(func, args, **kw):
@@ -87,6 +88,7 @@ def test_the_window_shows_the_splash_then_loads_the_app(monkeypatch):
     assert order == [("serve", "splash shown")]                   # the server starts behind the splash
     # UR3: location.replace - Back never returns to the splash
     assert w.calls == [("js", 'location.replace("http://127.0.0.1:1")')] and bound == [w] and server.should_exit
+    assert made["kw"].get("text_select") is True                   # owner, 2026-12-08: any text the app shows can be copied
 
 
 def test_the_app_falls_back_to_load_url_when_the_window_cannot_run_a_script():

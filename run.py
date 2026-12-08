@@ -236,8 +236,11 @@ def main():
             # UR4: in the user's language and theme (the page's own splash takes over with the same look)
             from app import splash
             lang, theme = splash.look()
+            # text_select (owner, 2026-12-08: "copy any text the app shows"): pywebview turns selection off by default -
+            # values, names, findings, messages and the report are then selected and copied as in a browser
             window = webview.create_window("Signal Viewer", html=splash.page(lang, theme), width=1440, height=900,
-                                           min_size=(1024, 640), background_color=splash.BACKGROUND[theme or "dark"])
+                                           min_size=(1024, 640), background_color=splash.BACKGROUND[theme or "dark"],
+                                           text_select=True)
             # Windows (pywebview 6, WinForms) needs a real .ico; GTK / Qt take a png
             assets = os.path.join(getattr(sys, "_MEIPASS", HERE), "assets")
             icon = os.path.join(assets, "icon.ico") if sys.platform == "win32" else os.path.join(assets, "png", "icon-256.png")

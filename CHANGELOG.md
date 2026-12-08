@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Copy any text the app shows** in its own window too - values, signal names, findings, messages, the report: select
+  it and Ctrl+C, as in a browser (the window had text selection off). Buttons, tabs and menus stay unselectable, so a drag
+  over them selects nothing.
+
 - **What can it do?** Every ability of the app on one page, by task (get data in, look, compare, check, many runs,
   bytes, report): what each does, where it is in the app, and *Show me* - its example, opened with its guided steps.
   From the welcome screen, *Help → What can it do?* and Ctrl+K, which now finds abilities by their words ("attitude",

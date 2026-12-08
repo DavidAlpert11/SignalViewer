@@ -128,6 +128,9 @@ body {
 }
 [lang="he"] body { font-family: "IBM Plex Sans Hebrew", "IBM Plex Sans", system-ui, sans-serif; }
 button, input, select { font: inherit; color: inherit; }
+/* text is selectable everywhere (the desktop window too: run.py text_select); the controls are not, so a drag over the
+   bars, the rail or a menu does not select their labels */
+button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-select: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 /* A2 (plan §3.4 rule 4): numbers are instruments - values, readouts, clocks, ticks and number columns in
