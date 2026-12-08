@@ -32,6 +32,14 @@ def map_and_line(pg):
     pg.wait_for_selector(".plot .map-bar")
 
 
+def rel_open(pg):
+    """The relation box is on screen: a small pane (R48-E1) shows it as a chip that opens on click, a big one as is."""
+    pg.wait_for_selector(".plot .rel-panel, .plot .dock-chip:has-text('Relation')")
+    if not pg.locator(".plot .rel-panel").count():
+        pg.locator(".plot .dock-chip", has_text="Relation").click()
+    pg.wait_for_selector(".plot .rel-panel")
+
+
 def test_one_map(pg):
     """P4 (adapted from test_one_map_two_views): no 2D | 3D switch - a map with objects is the Map (the 3D
     view; here, without WebGL, its flat drawing with its quiet line)."""
@@ -41,7 +49,7 @@ def test_one_map(pg):
     assert geo.locator(".map-view").count() == 0
     assert S(pg, "s.ws.tabs[0].plots[1].objects.length") == 2                       # the objects stay
     # 1.26: the relation box in 3D as on the 2D map; the same Relation button hides / shows it in both
-    pg.wait_for_selector(".plot .rel-panel")
+    rel_open(pg)
     geo.hover()                                       # review R3: a map plot's bar shows on the plot being used (selector change)
     more(geo); geo.locator(".rel-toggle").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[1].relHidden === true")
@@ -53,7 +61,7 @@ def test_one_map(pg):
     pg.keyboard.press("Escape")
     geo.hover()
     more(geo); geo.locator(".rel-toggle").click()
-    pg.wait_for_selector(".plot .rel-panel")
+    rel_open(pg)
 
 
 def test_one_bar(pg):
