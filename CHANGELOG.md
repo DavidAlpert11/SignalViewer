@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Saved reports on a phone: charts stay readable** (R48-H1): in the saved HTML report a chart keeps a minimum width
+  (one pixel per point of the figure, so its text is never smaller than about 10 px) and scrolls sideways inside its own
+  box on a narrow screen; the page itself does not scroll sideways. PDF and Word are unchanged.
 - **PDF reports: tables that fit, every picture drawn** - a wide table's columns take the room their content needs
   (headers wrap, the type gets smaller when needed) instead of printing over each other; fixed: now and then a chart was
   replaced by its name in brackets in PDF and Word.

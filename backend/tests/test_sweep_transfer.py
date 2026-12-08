@@ -460,3 +460,16 @@ def test_the_across_report_reads_plainly(r):
     from app.reportparts_base import nice_ticks
     assert nice_ticks(45.52, 80.91) == [50.0, 60.0, 70.0, 80.0]
     assert nice_ticks(0.0523, 0.311) == [0.1, 0.2, 0.3]
+
+
+def test_a_live_chart_keeps_its_text_readable_on_a_phone(r):
+    """R48-H1: at 420 px the saved page's chart is not squeezed (text of 4 px): it keeps a minimum width and scrolls
+    inside its own box (the browser check is in tests/e2e/test_report_parts)."""
+    pytest.importorskip("matplotlib")
+    import re
+    from app import live_figure
+    md = sweep_transfer.markdown(r, "en", {k: k == "violins" for k in sweep_transfer.PARTS})
+    live = live_figure.live_html(re.search(r"\((data:image/png;base64,[^)]+)\)", md).group(1))
+    need = float(re.search(r'min-width:(\d+)px', live).group(1))
+    assert need >= 300
+    assert 'overflow-x:auto' in live and live.count('min-width:') == live.count('class="svl-svg"')

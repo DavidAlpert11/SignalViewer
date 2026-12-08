@@ -231,6 +231,9 @@ def capture(fig) -> bytes:
     svg = re.sub(r'<svg ([^>]*?)width="[^"]*" height="[^"]*"', r'<svg \1', svg, count=1)
     svg = svg.replace("<svg ", '<svg class="svl-svg" preserveAspectRatio="xMidYMid meet" ', 1)
     svg = _RTL_TEXT.sub(_rtl, svg)
+    vb = re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ', svg)
+    if vb:                                   # R48-H1: never smaller than 1 px per point - a phone scrolls the chart sideways
+        svg = svg.replace('class="svl-svg"', f'class="svl-svg" style="min-width:{float(vb.group(1)):.0f}px"', 1)
     data = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
     _state.out = (f'<div class="svl" dir="ltr" id="{uid}">{svg}<div class="svl-tip" hidden></div><div class="svl-bar"></div>'
                   f'<script type="application/json" class="svl-data">{data}</script></div>{_SCRIPT}')
@@ -238,7 +241,7 @@ def capture(fig) -> bytes:
 
 
 # the page's own code: once per page (each block carries it; the first one runs, the rest see it is there)
-_SCRIPT = """<style>.svl{position:relative;margin:6px 0 14px;background:#fff;border-radius:8px;overflow:hidden;cursor:grab;touch-action:none}
+_SCRIPT = """<style>.svl{position:relative;margin:6px 0 14px;background:#fff;border-radius:8px;overflow-x:auto;overflow-y:hidden;cursor:grab;touch-action:pan-x pan-y}
 .svl svg{display:block;width:100%;height:auto;direction:ltr}.svl svg text{pointer-events:none}.svl .svl-off{opacity:.08}.svl [data-svl-leg]{cursor:pointer}
 .svl use.svl-hit{stroke:#111;stroke-width:1.5px}.svl path.svl-hit{stroke-width:3px!important;stroke-opacity:1!important}.svl-tip{position:absolute;pointer-events:none;background:#1d2430;color:#fff;
 font:12px/1.35 system-ui,sans-serif;padding:4px 7px;border-radius:5px;max-width:340px;white-space:pre-line;z-index:3;unicode-bidi:plaintext}

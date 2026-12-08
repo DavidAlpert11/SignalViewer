@@ -181,3 +181,16 @@ def test_from_sweeps_the_sweeps_report_is_offered_first(pg):
     assert pg.locator(".rd-start-sweeps").count() == 0                    # a report written is never replaced
     pg.locator(".areas .area-btn", has_text="Recordings").click()
     pg.wait_for_selector("nav.rail", state="visible")                    # back in Recordings: its rail
+
+
+def test_a_saved_report_keeps_chart_text_readable_at_420(pg):
+    """R48-H1: at 420 px a live chart of the saved page is not shrunk to 4 px text: it keeps its minimum width and
+    scrolls inside its own box; the page itself does not scroll sideways."""
+    page = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "sweeps", "payload_transfer_report.html"))
+    pg.set_viewport_size({"width": 420, "height": 800})
+    pg.goto("file://" + page)
+    r = pg.evaluate("""() => { const s = document.querySelector('.svl svg'); const b = s.parentElement;
+        return {w: s.getBoundingClientRect().width, vb: s.viewBox.baseVal.width, box: b.clientWidth,
+                sw: document.documentElement.scrollWidth, iw: innerWidth, scrolls: b.scrollWidth > b.clientWidth}; }""")
+    assert r["w"] >= r["vb"] - 1                      # at least 1 px per point: a 10 pt label is 10 px
+    assert r["sw"] <= r["iw"]
