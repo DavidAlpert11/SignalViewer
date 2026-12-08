@@ -642,6 +642,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · R48-H follow-up (supervisor's request): test_confluence_copy 6 passed on main; H2 (2D map, flight example) and H3 looked at in Hebrew (RTL) and dark - no slip (bar order follows the start edge, the notice's accent on the start side, text right-aligned).
 - 2026-12-08 · R48-H (session R48-H). H1: live charts of the saved reports keep `min-width` = the figure's width in points and scroll inside their own box (live_figure.py; examples regenerated; 420 px: svg 619 px, page scrollWidth == innerWidth, en + he, light + dark). H2: `MapBar small` (useSmallPane) -> one nowrap icon row (2D + 3D; flight example 1280x720: bar 62 px -> one row in a 187 px pane). H3: Messages page, no file - the main area says to open one (`msgpNoFile`); with a file with no stream the add form was already there (test added). Tests: backend test_sweep_transfer (1), e2e test_report_parts (420 px), test_messages (1), test_globe3d (1), test_map_bar_small (1). quick_check green; e2e: H1 test_report_parts / test_live_report / test_sweeps_decision / test_sweeps_flow -k report, H3 test_messages (22), H2 see the supervisor report.
 - 2026-12-08 · R48-Z end of round (session R48-Z). quick_check green on main (tsc, oxlint none new, Vitest, pytest 1116 passed / 17 skipped, mypy; a one-off
   test_splash failure only because `frontend/dist` was not built on the fresh clone). Whole e2e, one file per process: 116 files, 643 passed, 3 failed in the
