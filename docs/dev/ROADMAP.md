@@ -2156,3 +2156,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-H1 saved reports at 420 px: live charts keep a minimum width (1 px per figure point) and scroll inside their box (live_figure.py); examples regenerated. Backend + e2e test_report_parts (420 px).
 - [x] R48-H3 Messages page, no file: the main area says to open one (`msgp-nofile`, `msgpNoFile` en + he); with a file with no stream the add form is there. e2e test_messages.
 - [x] R48-H2 small map pane: MapBar `small` (useSmallPane) -> `.map-bar-small`, one nowrap row, icons only (aria-labels keep the words), 2D + 3D. e2e test_map_bar_small (new), test_globe3d (new test).
+- [x] R48-I1 one mean: the shown window's statistics (`/api/stats/window`) and the at-a-glance mean are time-weighted -
+  windowstats keeps per-block sums of w*y and w with w = ops.time_weights over the whole signal's finite samples (= compute_signal_stats
+  with the window as a mask); the glance mean is summary.take (the Runs matrix's). min / max / n unchanged. Tooltips en + he; limitations line
+  removed. 2M samples: a pan 0.02 -> 0.04 ms, first call 15 -> 60 ms (even) / 9 -> 115 ms (jittered). Backend test_window_stats, test_glance.

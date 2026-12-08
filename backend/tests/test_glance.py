@@ -28,7 +28,10 @@ def test_values_equal_numpy_and_skip_nan():
     f = np.isfinite(y)
     assert glance_value(t, y, "max") == {"value": float(np.nanmax(y)), "t": float(t[np.nanargmax(y)])}
     assert glance_value(t, y, "min")["value"] == float(np.nanmin(y))
-    assert glance_value(t, y, "mean")["value"] == pytest.approx(float(y[f].mean()))     # the plain sample mean
+    # R48-I1: the time mean, the Runs matrix's (a NaN sample's time goes to its neighbours, so here it is weighted)
+    from svcore.summary import take
+    assert glance_value(t, y, "mean")["value"] == pytest.approx(take(t, y, "mean"))
+    assert glance_value(t, y, "mean")["value"] != pytest.approx(float(y[f].mean()))
     assert glance_value(t, y, "first") == {"value": float(y[1]), "t": 0.5}
     assert glance_value(t, y, "final") == {"value": float(y[-2]), "t": float(t[-2])}
     assert glance_value(t, y, "range")["value"] == pytest.approx(float(np.nanmax(y) - np.nanmin(y)))

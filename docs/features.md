@@ -236,7 +236,7 @@ One kind of recording among the others - with its own ready views, its health ch
 
 ### Legend place
 
-- **Statistics of the shown window** (1.27; a plot's menu ▸ *Legend*): the lowest, mean and highest value of each line over the time on screen, beside it in the legend, recomputed with every pan and zoom - fast on signals of tens of millions of samples. The mean is the plain mean of the samples in the window, not weighted by time.
+- **Statistics of the shown window** (1.27; a plot's menu ▸ *Legend*): the lowest, mean and highest value of each line over the time on screen, beside it in the legend, recomputed with every pan and zoom - fast on signals of tens of millions of samples. The mean is weighted by time (since R48-I1), as the Inspector's and the Runs matrix's: on uneven sampling each sample counts for the time it stands for.
 - A plot's menu ▸ *Legend*: *Automatic* (above while it fits in two rows, else a column beside the plot), *Above the plot*, *Beside the plot*, *Hidden* (a button says how many signals and shows it again)
 - Beside the plot: a row per signal, the values in one aligned column, a filter above 8 signals, the width dragged (double-click: as it was)
 - The values never move the legend: each keeps a place as wide as the widest it had, and the header does not get lower while the pointer is in the plot; the time under the pointer is in the plot's corner; a name that says its unit (`Roll [deg]`) does not repeat it after the value
@@ -531,7 +531,7 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 
 ### At a glance and profiles
 
-- *The run at a glance*: up to four numbers per run (the maximum, minimum, mean, first or last value of a signal over the whole run) in mono beside its name - a click goes to its time, ⋯ unpins it, a signal the file does not have is said, not hidden; pinned with the ☆ beside a statistic in the Inspector. The mean is the plain mean of the samples
+- *The run at a glance*: up to four numbers per run (the maximum, minimum, mean, first or last value of a signal over the whole run) in mono beside its name - a click goes to its time, ⋯ unpins it, a signal the file does not have is said, not hidden; pinned with the ☆ beside a statistic in the Inspector. The mean is weighted by time, the Runs matrix's mean of the whole run.
 - A template is also a profile: its at-a-glance numbers, its instruments and its pinned searches (☆ beside the signal list's search box: a chip under it, kept in the session and the template, with Undo). The built-in ArduPilot, MAVLink and PX4 templates bring theirs (max altitude, max speed, battery used, lowest voltage…; ATT, VIBE, GPS, BAT…); a template you save keeps yours
 
 ### Live instruments

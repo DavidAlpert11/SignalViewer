@@ -772,7 +772,7 @@ export interface FileGroup { name: string; kind: "message" | "topic" | "struct" 
   n?: number; rate?: number; gaps?: number; longestGap?: number; t0?: number; t1?: number }
 export interface FileStructure { format: string; columns: number; timeVectors: number; groups: FileGroup[];
   timeBase: { column?: string; index?: boolean; clock?: "log" | "index"; start?: number; end?: number } }
-/** F2: the visible window's statistics - a plain mean of the samples (not time-weighted). */
+/** F2: the visible window's statistics; mean weighted by time on uneven sampling (R48-I1, as the Runs matrix). */
 export interface WindowStat { n: number; min: number; max: number; mean: number; t0: number; t1: number }
 /** F3: one parameter of a run and where it comes from. */
 export interface RunParam { name: string; value: number | string; source: "log" | "file" | "constant" | "name";

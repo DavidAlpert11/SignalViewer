@@ -2,6 +2,15 @@
 
 ## Next – unreleased
 
+- **One mean everywhere: the shown window's and the at-a-glance mean are now weighted by time** (R48-I1): on a signal
+  sampled unevenly (bursts, gaps, logging on change, a rate that changes) each sample now counts for the time it stands
+  for, as the Inspector, the Runs matrix, the folder summary and `cli summarize` already did since 1.41. Before, the
+  legend's *Statistics of the shown window* and the *run at a glance* mean took a plain mean of the samples, so the
+  fast part of a recording outweighed the slow part and the same signal showed two different means in one app (a
+  signal at 10 for 1 s at 1 kHz and 0 for 99 s at 1 Hz showed 9.1; it now shows 0.1). These two numbers change only for
+  unevenly sampled signals; evenly sampled ones show what they always did. Lowest, highest and the samples counted are
+  unchanged. The tooltips say *time-weighted*.
+
 - **Map: the camera bar is one compact row on a small pane** (R48-H2): in a small map pane (the flight example at
   1280x720) the bar shows icons only (words are in the buttons' names and tooltips) instead of covering a third of the
   track; every camera action is still on it, in 2D and 3D.

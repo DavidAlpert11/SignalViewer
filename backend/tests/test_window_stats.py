@@ -1,4 +1,5 @@
-"""F2: statistics of the visible window - equal to numpy on the window's samples, fast on big signals."""
+"""F2: statistics of the visible window - equal to numpy on the window's samples, fast on big signals.
+R48-I1: the mean is the time mean, ops.compute_signal_stats with the window as a mask (the Runs matrix's)."""
 import time
 
 import numpy as np
@@ -7,7 +8,9 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.store import store
-from svcore.windowstats import BLOCK, window_stats
+from svcore.ops import compute_signal_stats
+from svcore.summary import take
+from svcore.windowstats import BLOCK, glance_value, window_stats
 
 client = TestClient(app)
 
@@ -38,7 +41,59 @@ def test_equals_numpy_on_the_window(a, b):
         assert s == {}
         return
     assert s["n"] == n and s["min"] == lo and s["max"] == hi
-    assert s["mean"] == pytest.approx(mean, rel=1e-9, abs=1e-12)
+    # uneven stamps: the time mean of the window, as the Inspector weighs a selection of the signal
+    tw = compute_signal_stats(t, y, mask=(t >= a) & (t <= b))
+    assert tw.get("weighting") == "time" and s["mean"] == pytest.approx(tw["mean"], rel=1e-9, abs=1e-12)
+    assert s["mean"] != pytest.approx(mean, rel=1e-6)
+
+
+def test_uneven_sampling_mean_by_hand():
+    """10 for 1 s sampled at 1 kHz, then 0 for 99 s sampled at 1 Hz: the plain mean is about 9.1, the time
+    mean about 0.1 - by hand with the midpoint rule (half the step to each neighbour)."""
+    t = np.concatenate([np.arange(1000) * 1e-3, 1.0 + np.arange(100) * 1.0])     # 0 .. 0.999, then 1 .. 100
+    y = np.concatenate([np.full(1000, 10.0), np.zeros(100)])
+    # weights: the 10s stand for 0.999 s (the 1 ms steps) plus half the 1 ms step to the first 0 = 0.9995 s;
+    # the whole span is 100 s, so the mean is 10 * 0.9995 / 100
+    by_hand = 10.0 * 0.9995 / 100.0
+    s = window_stats(t, y, None, None)
+    assert s["mean"] == pytest.approx(by_hand, rel=1e-12)
+    assert float(y.mean()) == pytest.approx(9.0909, rel=1e-4)                   # what it used to show
+    assert glance_value(t, y, "mean")["value"] == pytest.approx(by_hand, rel=1e-12)
+    assert take(t, y, "mean") == pytest.approx(by_hand, rel=1e-12)              # the Runs matrix's: one answer
+    # a window that sees only the fast part: all 10, either way
+    assert window_stats(t, y, 0.1, 0.5)["mean"] == pytest.approx(10.0)
+    assert window_stats(t, y, 0.1, 0.5)["n"] == 401 and s["n"] == 1100 and s["min"] == 0.0 and s["max"] == 10.0
+
+
+def test_even_sampling_keeps_the_plain_mean():
+    rng = np.random.default_rng(3)
+    t = np.arange(300_000) * 0.01 + 5.0
+    t += rng.uniform(-0.002, 0.002, len(t))                                      # timestamp jitter, still even
+    y = rng.normal(size=len(t)) + 2.0
+    for a, b in ((None, None), (100.0, 2500.0), (7.0, 7.3)):
+        s = window_stats(t, y, a, b)
+        sel = y[(t >= (a if a is not None else -np.inf)) & (t <= (b if b is not None else np.inf))]
+        assert s["mean"] == pytest.approx(float(sel.mean()), rel=1e-9)
+    assert glance_value(t, y, "mean")["value"] == pytest.approx(float(y.mean()), rel=1e-9)
+
+
+def test_nan_single_sample_and_repeated_stamps():
+    # a NaN sample: its time goes to its neighbours (compute_signal_stats' convention) - never a NaN mean
+    t = np.array([0.0, 1.0, 2.0, 3.0, 10.0, 11.0])
+    y = np.array([1.0, np.nan, 3.0, 4.0, 5.0, 6.0])
+    s = window_stats(t, y, None, None)
+    assert np.isfinite(s["mean"]) and s["n"] == 5
+    assert s["mean"] == pytest.approx(compute_signal_stats(t, y)["mean"])
+    assert glance_value(t, y, "mean")["value"] == pytest.approx(s["mean"])
+    # one sample: its value
+    assert window_stats(t, y, 2.5, 3.5) == {"n": 1, "min": 4.0, "max": 4.0, "mean": 4.0, "t0": 3.0, "t1": 3.0}
+    assert glance_value(np.array([2.0]), np.array([7.5]), "mean") == {"value": 7.5, "t": None}
+    # all NaN: nothing
+    assert window_stats(t, np.full(6, np.nan), None, None) == {} and glance_value(t, np.full(6, np.nan), "mean") is None
+    # repeated stamps (a burst written with one time): steps of 0 carry no time, as compute_signal_stats
+    t2 = np.array([0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 10.0])
+    y2 = np.array([9.0, 9.0, 9.0, 1.0, 1.0, 1.0, 1.0, 2.0])
+    assert window_stats(t2, y2, None, None)["mean"] == pytest.approx(compute_signal_stats(t2, y2)["mean"])
 
 
 def test_endpoint_applies_offsets_and_skips_states(tmp_path):

@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| R48-I1 - one mean: the shown window's and the at-a-glance mean weighted by time, as the Runs matrix (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-I1) | an unevenly sampled signal: legend ▸ Statistics of the shown window, and its mean pinned at a glance - the same as the Runs matrix's Mean (time-weighted) |
 | R48-H - follow-ups from the end-of-round review (H1 saved reports at 420 px, H2 compact camera bar on a small pane, H3 Messages with no stream) (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-H lines) | open examples/sweeps/payload_transfer_report.html at 420 px; the ArduPilot example at 1280x720; Messages with no file |
 | R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-E lines) | - |
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | DONE 2026-12-07 - A1 6e15cf8, A2 6c40d32, A3 344b8bc, A4 45c080f, A5 c21a74d, A6 5ba58ef (Log). Pictures 23, 26, 30, 41 and the welcome cards refreshed in the end-of-round session (R48-Z6) | the pictures |
@@ -642,6 +643,20 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · R48-I1 (session R48-I). The window statistics (svcore/windowstats.py) were computed in the backend on all
+  the window's samples from per-block sums (min / max / sum / count) - so no rebuild: the blocks now also keep sum(w*y)
+  and sum(w), w = ops.time_weights over the whole signal's finite samples (cached once; None on even sampling, then the
+  plain block mean as before). A window's mean = compute_signal_stats(t, y, mask=window)["mean"] (the Inspector's way of
+  weighing a selection); the glance mean = summary.take(.., "mean") (the Runs matrix's, = compute_signal_stats). min /
+  max / n / range / first / final not weighted anywhere else - unchanged. Note: the report's per-plot statistics use
+  compute_signal_stats(t, y, t0, t1) (weights from the range itself), so they agree with the legend except for half a
+  step at the window's two edges (and where a window's own median step classes a gap differently) - not widened.
+  [[differences]] (reportparts.py `overall`) is a plain RMS of the normalised difference over samples - a different
+  number, left as is. Timing, 2M samples (median of 10 new windows): even 0.02 -> 0.02 ms, jittered 0.02 -> 0.04 ms; the
+  first call (blocks built) 15 -> 60 ms even, 9 -> 115 ms jittered (time_weights' median, once per signal);
+  compute_signal_stats per window would have been 68-150 ms. Tests: test_window_stats (by hand: 10 for 1 s at 1 kHz,
+  0 for 99 s at 1 Hz -> 0.09995, plain 9.09; even + jitter = plain mean; NaN, one sample, all NaN, repeated stamps),
+  test_glance. quick_check green; e2e test_plot_polish 8, test_overview_strip 4, test_plot_room 8 passed.
 - 2026-12-08 · R48-H follow-up (supervisor's request): test_confluence_copy 6 passed on main; H2 (2D map, flight example) and H3 looked at in Hebrew (RTL) and dark - no slip (bar order follows the start edge, the notice's accent on the start side, text right-aligned).
 - 2026-12-08 · R48-H (session R48-H). H1: live charts of the saved reports keep `min-width` = the figure's width in points and scroll inside their own box (live_figure.py; examples regenerated; 420 px: svg 619 px, page scrollWidth == innerWidth, en + he, light + dark). H2: `MapBar small` (useSmallPane) -> one nowrap icon row (2D + 3D; flight example 1280x720: bar 62 px -> one row in a 187 px pane). H3: Messages page, no file - the main area says to open one (`msgpNoFile`); with a file with no stream the add form was already there (test added). Tests: backend test_sweep_transfer (1), e2e test_report_parts (420 px), test_messages (1), test_globe3d (1), test_map_bar_small (1). quick_check green; e2e: H1 test_report_parts / test_live_report / test_sweeps_decision / test_sweeps_flow -k report, H3 test_messages (22), H2 see the supervisor report.
 - 2026-12-08 · R48-Z end of round (session R48-Z). quick_check green on main (tsc, oxlint none new, Vitest, pytest 1116 passed / 17 skipped, mypy; a one-off

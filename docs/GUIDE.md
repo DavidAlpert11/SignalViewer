@@ -83,8 +83,8 @@ are told apart by them.
   Δ between the two cursors) in a monospaced number with its unit.
 - **Statistics of what is on screen:** the plot's ⋯ menu ▸ *Legend* ▸ *Statistics of the shown window*
   shows beside each line its lowest, mean and highest value over the time on screen, recomputed as you pan
-  and zoom - fast on signals of tens of millions of samples. The mean is the plain mean of the samples in
-  the window, not weighted by time: where the rate changes, the faster part counts more.
+  and zoom - fast on signals of tens of millions of samples. The mean is weighted by time, as the Inspector's
+  and the Runs matrix's: where the rate changes, each sample counts for the time it stands for.
 - **Your own groups:** select signals, right-click ▸ *Group these* ▸ *New group…* and give it a name;
   `/` in the name puts a group inside another (`Nav/IMU`). *My groups* is at the top of the list.
 - **Right-click in the plot** for: cursor here, note here, previous zoom, show everything, export

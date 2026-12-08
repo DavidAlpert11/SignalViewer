@@ -186,7 +186,7 @@ export const en = {
   legendSide: "Beside the plot",
   legendOff: "Hidden",
   legendWinStats: "Statistics of the shown window",
-  winStatsHint: "Over the time on screen: lowest · mean · highest (follows every zoom and pan)",
+  winStatsHint: "Over the time on screen: lowest · mean (time-weighted: on uneven sampling each sample counts for the time it stands for, as the Inspector and the Runs matrix) · highest (follows every zoom and pan)",
   winMin: "min",
   winMean: "mean",
   winMax: "max",

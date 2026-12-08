@@ -238,7 +238,7 @@ export const en = {
   glMinClimb: "Lowest climb rate",
   glStat_min: "min", glStat_max: "max", glStat_mean: "mean", glStat_first: "first", glStat_final: "final", glStat_range: "range",
   glItem: "{stat} {name}",
-  glMeanNote: "The mean of the samples over the whole run (not weighted by time)",
+  glMeanNote: "Mean (time-weighted) over the whole run - on uneven sampling each sample counts for the time it stands for, as in the Runs matrix",
   glNotInFile: "{label}: this file has no signal {name}",
   glFull: "At a glance holds four numbers - unpin one first",
   glPinned: "Pinned to at a glance: {label}",

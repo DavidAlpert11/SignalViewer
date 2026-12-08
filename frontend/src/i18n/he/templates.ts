@@ -238,7 +238,7 @@ export const he: typeof en = {
   glMinClimb: "קצב טיפוס נמוך ביותר",
   glStat_min: "מינימום", glStat_max: "מקסימום", glStat_mean: "ממוצע", glStat_first: "ראשון", glStat_final: "אחרון", glStat_range: "טווח",
   glItem: "{stat} {name}",
-  glMeanNote: "ממוצע הדגימות לאורך כל ההקלטה (לא משוקלל בזמן)",
+  glMeanNote: "ממוצע (משוקלל לפי זמן) לאורך כל ההקלטה - בדגימה לא אחידה כל דגימה נספרת לפי הזמן שהיא מייצגת, כמו במטריצת הריצות",
   glNotInFile: "{label}: אין בקובץ הזה אות {name}",
   glFull: "בשורת הריצה במבט אחד יש מקום לארבעה מספרים - יש לבטל הצמדה של אחד קודם",
   glPinned: "הוצמד לשורת הריצה במבט אחד: {label}",
