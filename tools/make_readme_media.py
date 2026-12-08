@@ -1285,9 +1285,10 @@ def img_60_decision_page(b, app):
     print("image", os.path.relpath(path, ROOT)); ctx.close()
 
 def img_61_gnc_end_to_end(b, app):
-    """N13 (owner, 2026-12-08): the end-to-end look at guidance, control and navigation - the example from Help ->
-    Examples, its "end to end" chip laid out as tabs; the Control tab with the stretches where a loop did not
-    follow its command shaded, and the Events list the app wrote by itself beside it."""
+    """N13 / N16 (owner, 2026-12-08): the chain end to end - the example from Help -> Examples, its "end to end" chip:
+    every stage checked on its own and a tab per stage, named with its status mark; the Control tab - each loop's
+    response with its command dashed, the modes over them, ctrl.q's ringing marked an error - and the Events list the
+    app wrote by itself beside it."""
     ctx, pg = page(b, app)
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
     pg.locator(".menu.ctx button", has_text="Examples").click()
@@ -1295,13 +1296,29 @@ def img_61_gnc_end_to_end(b, app):
     chip = pg.locator(".found-chip.found-gnc")
     chip.wait_for(timeout=60000)
     chip.click()
-    pg.wait_for_function("['Guidance', 'Control', 'Actuators', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=60000)
-    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.name === 'Control');
+    pg.wait_for_function("['Guidance', 'Control', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name.endsWith(n)))", timeout=60000)
+    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.name.endsWith(' Control'));
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, panel: 'log' }); }""")
     pg.locator(".log-tabs [data-tab='events']").click()
     pg.locator(".log-list .log-row").first.wait_for(timeout=60000)
     pg.wait_for_timeout(2500)
     shot(pg, "61_gnc_end_to_end"); ctx.close()
+
+
+def img_64_chain_report(b, app):
+    """N16 (owner, 2026-12-08: "an orderly end-to-end report with a table at the end - which part has errors or
+    limitations"): the ready report *End to end* on the example - a section per stage, then the final table and its
+    verdict, beside the library's *The chain end to end*."""
+    ctx, pg = page(b, app); open_api(pg, app, "gnc_end_to_end/mission_run.csv")
+    pg.click(".areas button[data-area=report]")
+    pg.wait_for_selector(".rd-parts .rd-cat-chain", timeout=60000)
+    pg.locator(".rd-ready .rd-lib-item", has_text="End to end").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=30000)
+    pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('Which part has errors or limitations')", timeout=180000)
+    pg.click(".rd-head .seg button:nth-child(3)")          # Preview: the page at the screen's width
+    pg.wait_for_timeout(2500)
+    _preview_to(pg, "Which part has errors or limitations")
+    shot(pg, "64_chain_report"); ctx.close()
 
 
 def img_62_folder_table(b, app):

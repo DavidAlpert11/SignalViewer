@@ -741,10 +741,20 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         st.y -= size * gap * PT
 
     def table(head: List[str], rows: List[List[str]], size: float = 8.5):
-        # RE2: a long table (the parts' appendix) goes on over the next pages, its heading repeated
-        per = max(5, int((TOP - BOTTOM) / (size * 2.0 * PT)) - 2)
-        for k in range(0, max(1, len(rows)), per):
-            table_page(head, rows[k:k + per], size)
+        # RE2: a long table (the parts' appendix) goes on over the next pages, its heading repeated; N16: a page holds as
+        # many rows as their wrapped lines leave room for
+        lay = table_layout(head, rows, size)
+        per = max(5, int((TOP - BOTTOM) / (lay["fs"] * 2.0 * PT)) - 1 - lay["head_lines"])
+        k = 0
+        while True:
+            n, used = 0, 0
+            while k + n < len(lay["cells"]) and (n == 0 or used + lay["row_lines"][k + n] <= per):
+                used += lay["row_lines"][k + n]
+                n += 1
+            table_page(lay, k, k + max(n, 1))
+            k += max(n, 1)
+            if k >= len(lay["cells"]):
+                break
 
     def picture(src: Optional[str]) -> bool:
         """RE2: a picture of the user's on its own line, drawn at the page's width (at most a third of a page)."""
@@ -780,36 +790,59 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         st.y -= h + 8 * PT
         return True
 
-    def table_page(head: List[str], rows: List[List[str]], size: float = 8.5):
+    def table_layout(head: List[str], rows: List[List[str]], size: float = 8.5) -> Dict[str, Any]:
+        """R48-C4: each column as wide as its content (a long header wraps, its longest word kept whole); a table too
+        wide for the page in a smaller type, down to 7 pt; N16: still too wide, the widest columns are narrowed and
+        their cells wrap onto more lines (a row as tall as its tallest cell) - the cells never print over each other"""
         import textwrap
         rtl = any(rtl_of(c) for c in head)
         ncol = max(len(head), max((len(r) for r in rows), default=0))
         hd = (head + [""] * ncol)[:ncol]
-        cells = [(r + [""] * ncol)[:ncol] for r in rows] or [[""] * ncol]
+        cells = [[str(x) for x in (r + [""] * ncol)[:ncol]] for r in rows] or [[""] * ncol]
         if rtl:
             hd, cells = hd[::-1], [r[::-1] for r in cells]
-        # R48-C4: each column as wide as its content (a long header wraps, its longest word kept whole); a table
-        # too wide for the page in a smaller type, down to 6 pt - the cells no longer print over each other
         need_ch = [max([len(str(r[j])) for r in cells] + [max((len(w) for w in str(hd[j]).split()), default=1), 3]) + 1.5 for j in range(ncol)]
         fs = size
-        while fs > 6 and sum(need_ch) > 0.8 * 8.27 * 72 / (fs * 0.56):
+        while fs > 7 and sum(need_ch) > 0.8 * 8.27 * 72 / (fs * 0.56):
             fs -= 0.5
         room = 0.8 * 8.27 * 72 / (fs * 0.56)
+        if sum(need_ch) > room:
+            # the widest columns narrowed to one cap, so that all of them fit the page's width
+            lo, hi = 4.0, max(need_ch)
+            for _ in range(40):
+                mid = (lo + hi) / 2
+                if sum(min(w, mid) for w in need_ch) > room:
+                    hi = mid
+                else:
+                    lo = mid
+            need_ch = [min(w, lo) for w in need_ch]
         widths = [w / sum(need_ch) for w in need_ch]
-        hd = ["\n".join(textwrap.wrap(str(c), max(4, int(w * room) - 1))) or "" for c, w in zip(hd, widths)]
-        lines = max([c.count("\n") + 1 for c in hd] + [1])
-        h = (len(cells) + lines) * fs * 2.0 * PT
+        chars = [max(4, int(w * room) - 1) for w in widths]
+        hd = ["\n".join(textwrap.wrap(str(c), n)) or "" for c, n in zip(hd, chars)]
+        cells = [["\n".join(textwrap.wrap(c, n, break_long_words=True)) or "" for c, n in zip(r, chars)] for r in cells]
+        return {"fs": fs, "widths": widths, "hd": hd, "cells": cells, "head_lines": max([c.count("\n") + 1 for c in hd] + [1]),
+                "row_lines": [max([c.count("\n") + 1 for c in r] + [1]) for r in cells]}
+
+    def table_page(lay: Dict[str, Any], a: int, b: int):
+        fs, lines = lay["fs"], lay["head_lines"]
+        cells, row_lines = lay["cells"][a:b], lay["row_lines"][a:b]
+        h = (sum(row_lines) + lines) * fs * 2.0 * PT
         need(min(h, TOP - BOTTOM))
         h = min(h, st.y - BOTTOM)
         tax = st.fig.add_axes((0.1, st.y - h, 0.8, h)); tax.axis("off")
-        tbl = tax.table(cellText=[[R._bidi(c) for c in r] for r in cells], colLabels=["\n".join(R._bidi(x) for x in c.split("\n")) for c in hd],
-                        loc="upper center", cellLoc="center", colWidths=widths)
-        tbl.auto_set_font_size(False); tbl.set_fontsize(fs); tbl.scale(1, 1.25)
+        bidi = lambda c: "\n".join(R._bidi(x) for x in c.split("\n"))               # noqa: E731
+        tbl = tax.table(cellText=[[bidi(c) for c in r] for r in cells], colLabels=[bidi(c) for c in lay["hd"]],
+                        loc="upper center", cellLoc="center", colWidths=lay["widths"])
+        tbl.auto_set_font_size(False); tbl.set_fontsize(fs)
+        # every line the same share of the axes: the table fills exactly the room it was given (N16: rows of several lines)
+        line = 1.0 / (sum(row_lines) + lines)
         for (r, _c), cl in tbl.get_celld().items():
             cl.set_edgecolor("#d5dce4")
             if r == 0:
                 cl.set_facecolor("#eef2f5"); cl.set_text_props(weight="bold", color=ink)
-                cl.set_height(cl.get_height() * lines)
+                cl.set_height(line * lines)
+            else:
+                cl.set_height(line * row_lines[r - 1])
         st.y -= h + 10 * PT
 
     def plot(p: dict, with_table: str):

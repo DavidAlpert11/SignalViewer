@@ -94,9 +94,27 @@ Every feature, area by area. Each one is covered by an automated test that drive
   [Name your signals](naming.md).
 - **More finds (MT3, N1-N10):** positions named `posx` / `posy` / `posz` (ECEF, ENU or NED decided by their values);
   angles worked out from a quaternion; *Check the navigation* (the position against the velocity, the velocity against
-  the accelerometers, the attitude against the gyros - each a signal with its limit); *End to end* (a tab per layer:
-  guidance, control, actuators, then the navigation); points aimed at - target, impact, waypoint, a commanded position -
+  the accelerometers, the attitude against the gyros - each a signal with its limit); *End to end* (N16: every stage of
+  the chain checked on its own and a tab per stage - see below); points aimed at - target, impact, waypoint, a commanded position -
   drawn on the map as points when they hold between steps.
+- **The guidance-navigation-control chain end to end (N16):** from the names alone (Help ▸ Name your signals ▸ *What
+  to record at each stage*) the app finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance
+  loops (acceleration per axis, altitude, climb, speed, course, path - and the TECS speed weight per mode), attitude and
+  rate loops, servos and a mixer, and checks each stage on its own, on every sample: the 6-DOF's missing values, gaps,
+  jumps, bounds (roll, pitch, alpha, beta, load factor, body rates, speed - Settings ▸ Events found by themselves), not
+  below the start, no energy gained at idle, the mass never growing, its position against its velocity; the model's data
+  (a parameters file beside the recording, `<name>.model.json` / `.csv` / `.m`, or `aero.*` signals) for physical sense -
+  signs and usual ranges of the coefficients, the inertia triangle, the static margin, the CG between its limits and
+  ahead of the neutral point, thrust rising with throttle and falling with speed; each sensor's bias, noise, delay, rate
+  and gaps against the truth; each navigation solution against the truth, the other solutions, itself and its IMU, and
+  the IMU integrated with the GPS; how each loop follows per mode (a response closing at its own rate limit is a
+  limitation, a loop not in control in a mode - or handed to another by the speed weight - is not counted); the path
+  against its waypoints (passing distance, cross-track - a leg flown as an orbit is not judged) and its target (miss
+  distance); servos' delay, rate limit and saturation; the mixer's matrix fitted from the data, its type (quad X / +, hexa,
+  octo, V-tail, elevon, conventional), each output's fit and saturation. Each element ends sound, a limitation, doubtful,
+  an error or not checked (with what to record). *End to end* opens a tab per stage, each plot titled with its status; the
+  report's `[[chain]]` and the ready *End to end* write a section per stage and the final table - which part has errors or
+  limitations. The example *guidance, control and navigation - end to end* has a fault planted in each stage.
 - **Events found by themselves (N6, N8):** for any file, in Checks ▸ Events and with ] / [: a response not following its
   command (shaded on its plot), a loop not in control (a mode where the response goes its own way, a frozen command -
   information, not a warning), state changes, command steps, a navigation solution far from its truth or not agreeing

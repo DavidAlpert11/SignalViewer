@@ -681,7 +681,8 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
         p.say("*%s*" % S_["sum_none"])
         return
     order = {"fail": 0, "warn": 1, "info": 2}
-    hs = sorted(highlights, key=lambda h: (order.get(h["level"], 3), -h["score"]))[:o.get("top", 7)]
+    once = list({h["text"]: h for h in reversed(highlights)}.values())[::-1]      # two parts saying the same thing: once
+    hs = sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))[:o.get("top", 7)]
     mark = {"fail": "✖", "warn": "⚠", "info": "•"}
     p.say(S_["sum_intro"])
     p.say("\n".join("- %s %s" % (mark.get(h["level"], "•"), h["text"]) for h in hs))

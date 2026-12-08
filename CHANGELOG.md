@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.50.0 – 2026-12-09
+
+**Highlights:** the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
+
 - **The guidance-navigation-control chain, checked end to end - each stage on its own.** From the names alone the app
   finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance loops (acceleration per axis,
   altitude, climb, speed, course - and the TECS speed weight per mode), attitude and rate loops, servos and a mixer, and
@@ -17,6 +21,9 @@
 - **The end-to-end example has every stage now, with a fault in each** - an alpha excursion, a model coefficient with the
   wrong sign, a magnetometer 8° off, a GPS dropout, a navigation jump, a waypoint missed by 150 m, a ringing pitch-rate
   loop, a slow aileron servo, ailerons at their stops in the turn; the waypoints lie on the path flown.
+- **A report's PDF tables wrap long cells** onto more lines (a row as tall as its tallest cell) instead of printing
+  them over the next column, and a long table goes on over the next pages by the lines its rows take. *What to look
+  at* says a finding once when two parts find the same thing.
 - **Name your signals: what to record at each stage, and what the app checks** - a table in the guide (and on the docs
   site), the model's parameters template, and six new rows to build a recording with: the 6-DOF's extras, sensors,
   guidance loops, attitude and rate loops, servos, the mixer.

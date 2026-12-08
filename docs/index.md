@@ -40,9 +40,10 @@ the likeliest cause first, with who led whom. Then name the event and find every
 
 ### Guidance, control and navigation, end to end
 
-Name your signals by a short guide, or keep yours, and one click lays the chain out: guidance, control,
-actuators, position and a navigation check. The app marks by itself where a loop did not follow its command,
-when it was not in control at all, where a command jumped and where the navigation disagrees with the IMU.
+Name your signals by a short guide, or keep yours, and one click checks the chain stage by stage: the 6-DOF on
+its own, the model's data for physical sense, the sensors, the navigation, guidance loops and the path against its
+waypoints, control, servos and the mixer - a tab per stage, and a report whose final table says which part has
+errors or limitations. A loop not in control in a mode is not counted as an error.
 
 [:octicons-arrow-right-24: Name your signals](naming.md)
 

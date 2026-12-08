@@ -23,8 +23,8 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 | **עמודות בתים ← הודעות** | עמודות `byte_0` … `byte_N` (הודעה אחת בכל שורה) | `byte_0`, `byte_1` |
 | **ריצות רבות כמעטפת** | שלושה קבצים פתוחים או יותר עם אותם שמות סיגנלים | `run_001.csv` … |
 
-הקלטה שנבנתה בשמות מקצה לקצה, עם שלוש תקלות שהאירועים מוצאים: **עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה
-לקצה** (`examples/gnc_end_to_end/mission_run.csv`).
+הקלטה שנבנתה בשמות מקצה לקצה, עם כל שלבי השרשרת ותקלה שתולה בכל אחד (ולצידה קובץ הפרמטרים של המודל
+`mission_run.model.json`): **עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה** (`examples/gnc_end_to_end/mission_run.csv`).
 
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## איך לבנות את הלוג

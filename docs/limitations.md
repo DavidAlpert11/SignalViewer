@@ -4,6 +4,16 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 
 # Known limitations
 
+* *The chain end to end* (N16) judges what it finds by the names (Help ▸ Name your signals ▸ *What to record at each
+  stage*): a loop whose command and response are not named as a pair is not checked, and a sensor is compared only with
+  the truth (a 6-DOF / simulation object) - in a flight log with no truth the sensors' bias and noise are not measured.
+  The 6-DOF's bounds are a small aircraft's (Settings ▸ Events found by themselves); the model's usual ranges are a
+  conventional aeroplane's - a missile, a flying wing or a rotorcraft may show *doubtful* where nothing is wrong (wrong
+  signs and the inertia triangle hold for all). Units are taken from the names (`[deg]`, `[rad]`) or, without them, from
+  the values (an attitude against its velocity's course, a body rate against its angle's rate). The mixer is fitted as one
+  fixed matrix: a gain-scheduled mix shows a lower fit (R²). A waypoint is a held position (`wp.lat` / `wp.lon`); a
+  mission given only as a list, not over time, is not read.
+
 * *IMU → track* (1.42) is for short, low-grade recordings: it does not model the Earth's rotation, gravity changing
   with height, the lever arm between the IMU and the GPS antenna, or a misaligned IMU; the attitude is taken as given
   (or integrated from the gyros without correction). Without a GPS an accelerometer error grows with the square of

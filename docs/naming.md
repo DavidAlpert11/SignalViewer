@@ -24,8 +24,9 @@ guide…* writes this whole page (in the app's language) to hand to whoever writ
 | **Byte columns → messages** | columns `byte_0` … `byte_N` (one message per row) | `byte_0`, `byte_1`, … |
 | **Many runs as an envelope** | three or more open files with the same signal names | `run_001.csv`, `run_002.csv`, `run_003.csv` |
 
-A recording made with the end-to-end names, with three faults for the events to find: **Help → Examples → guidance,
-control and navigation - end to end** (`examples/gnc_end_to_end/mission_run.csv`).
+A recording made with the end-to-end names, every stage of the chain and a fault planted in each (beside it, its
+model's parameters file `mission_run.model.json`): **Help → Examples → guidance, control and navigation - end to end**
+(`examples/gnc_end_to_end/mission_run.csv`).
 
 ![The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and the Events the app wrote by itself](images/61_gnc_end_to_end.png)
 

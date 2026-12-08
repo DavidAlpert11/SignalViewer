@@ -40,7 +40,7 @@ WHY: Dict[str, Dict[str, str]] = {
     "en": {
         "unreadable": "could not be checked: {e}",
         "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, largest {peak} at {tPeak} s",
-        "closing": "closes on its command at a steady {rate}/s ({n}×, first {t0}–{t1} s): at its own rate limit",
+        "closing": "closes on its command steadily ({rate}/s on average; {n}×, first {t0}–{t1} s): a slow response or its own rate limit, not a failure",
         "brief": "behind its command's steps for a moment ({n}×, at most {longest} s): slower than its steps",
         "rate": "held back by its rate limit",
         "overshoot": "overshoots its steps by up to {v} % (at {t} s)",
@@ -103,7 +103,7 @@ WHY: Dict[str, Dict[str, str]] = {
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
         "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', הגדולה {peak} ב-{tPeak} ש'",
-        "closing": "נסגר על הפקודה בקצב קבוע {rate}/ש' ({n} פעמים, לראשונה {t0}–{t1} ש'): בגבול הקצב שלו",
+        "closing": "נסגר על הפקודה בהתמדה ({rate}/ש' בממוצע; {n} פעמים, לראשונה {t0}–{t1} ש'): תגובה איטית או גבול הקצב שלו, לא כשל",
         "brief": "מפגר רגע אחרי מדרגות הפקודה ({n} פעמים, לכל היותר {longest} ש'): איטי מהמדרגות",
         "rate": "מוגבל בגבול הקצב שלו",
         "overshoot": "חורג מעבר למדרגות עד {v} % (ב-{t} ש')",
@@ -279,7 +279,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ *What to record at each stage*).",
             "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {e} error(s), {l} limitation(s), {d} doubtful** - in {where}.",
-            "plot": "{m} vs its command", "hl": "{f} · {s} · {e}: {w}", "model_file": "From {file}.",
+            "plot": "{m} vs its command", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
             "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"]},
@@ -288,7 +288,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "table": "כל שלב, כל רכיב", "head": ["שלב", "רכיב", "מצב", "למה"],
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לאותות ▸ *מה להקליט בכל שלב*).",
             "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {e} שגיאות, {l} מגבלות, {d} מפוקפקים** - ב{where}.",
-            "plot": "{m} מול הפקודה", "hl": "{f} · {s} · {e}: {w}", "model_file": "מתוך {file}.",
+            "plot": "{m} מול הפקודה", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "אות", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
             "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"]}}
@@ -331,10 +331,12 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
             _stage(p, r, s, o, L, many=not want)
         if not want or want == "table":
             _table(p, r, L, f, heading=not want)
-        for row in r["table"]:
+        for row in r["table"]:                           # what to look at: the stages this part writes
+            if want and want != "table" and row["stage"] != want:
+                continue
             if row["status"] in ("error", "limit", "doubt"):
                 lvl = "fail" if row["status"] == "error" else "warn"
-                p.hl(lvl, 20 if lvl == "fail" else 5, W["hl"].format(f=f, s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]))
+                p.hl(lvl, 20 if lvl == "fail" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]))
 
 
 def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
@@ -352,6 +354,17 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         p.say("**%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]))
         if e.get("events"):
             p.say(table(W["events_head"], [[secs(x["t0"]), secs(x["t1"]), EVENT[L].get(x["what"], x["what"]), x["sig"], _v(x.get("v"))] for x in e["events"][:30]]))
+            if not o.get("table"):                       # each signal with an event, around its first one
+                by_name = {i.split("/", 1)[1]: i for i in e.get("ids") or []}
+                for name in list(dict.fromkeys(x["sig"] for x in e["events"]))[:int(o.get("top", 3))]:
+                    sid = by_name.get(name)
+                    ev = next(x for x in e["events"] if x["sig"] == name)
+                    if sid and ev.get("t0") is not None:
+                        lines = [sig_line(sid, name, 0)]
+                        if r.get("mode"):
+                            lines.append(sig_line(r["mode"], rp.bare(r["mode"].split("/", 1)[1]), 4, state=True))
+                        p.plot(W["event_plot"].format(s=name, w=EVENT[L].get(ev["what"], ev["what"])), lines,
+                               rng=[ev["t0"] - 15.0, (ev["t1"] or ev["t0"]) + 15.0])
         return
     if s == "model":
         if r["plan"].get("modelFile"):

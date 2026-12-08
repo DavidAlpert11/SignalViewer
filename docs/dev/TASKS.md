@@ -703,6 +703,13 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-09 · N16 step 6 + release 1.50.0 prepared (the owner: "finish with a new version"): docs (features, reports'
+  parts table, limitations, index, naming intro, README en + he), the version in the five places + install.md, CHANGELOG
+  `## 1.50.0` with highlights, the validation page; picture scene 61 updated (the stage tabs) and a new scene 64 (the
+  report's final table). The example's report made outside the app (PDF / HTML) showed the PDF's tables printing long
+  cells over the next column: `reportdoc.table_layout` now narrows the widest columns and wraps their cells, each row as
+  tall as its lines, pages split by lines (test_report_parts / test_report_doc green); [[summary]] says a finding once;
+  the chain's highlights per stage; the 6-DOF's event plotted around it.
 - 2026-12-08 · N16 steps 2, 3 (backend), 5: `svcore/chain.py` (plan from the names - chain_names.json, now read by
   the server and by naming.ts GUIDANCE_WORDS; check per stage - see ROADMAP N16), `app/reportparts_chain.py` (run_chain
   on the Store, the reasons' words en + he so the app shows the server's words, `[[chain STAGE]]`), POST `/api/chain`,
