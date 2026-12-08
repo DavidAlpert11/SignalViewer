@@ -720,6 +720,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   full flight / test template. Settings ▸ Events found by themselves: the chain's bounds (roll, alpha, nz, body rate,
   overshoot, waypoint radius, cross-track, miss) - settings saved before them still load (withAutoDefaults). quick_check:
   tsc, Vitest 405, pytest 1780 + 16 skipped, mypy (one Optional fixed after).
+- 2026-12-09 · N16 e2e: new `tests/e2e/test_chain.py` (the example's End to end: a tab per stage with its mark, ctrl.q's
+  plot - the command dashed, the mode lane; the toast's 6 errors ▸ the ready End to end ▸ the preview's final table with
+  each planted fault; Name your signals' six rows and the end-to-end header; Settings' defaults); test_maps_names_pairs
+  (the stage tabs) and test_found (18 naming rows) updated. Ran green after the push: test_chain, test_maps_names_pairs,
+  test_found, test_report_parts, test_settings, test_space_and_settings, test_capabilities.
 - 2026-12-08 · N16 started: the plan sent to the owner (Hebrew) and written in "Next session - start here" with his three
   additions (each stage sound on its own; the path against waypoints / target; the 6DOF on its own; a model-data template
   checked physically). Step 1 DONE (1863d37): text copy in the desktop window - pywebview `text_select=True`, controls

@@ -37,7 +37,7 @@ def test_found_line_offers_every_find(run):
     assert "imu[0] / imu[1]" in bar.locator(".found-why-copies").inner_text()
     bar.locator(".found-names").click()                                # ... and the page of the names
     pg.locator(".dialog.naming").wait_for()
-    assert pg.locator(".naming-row").count() == 12                      # N3 angles, N7 IMU, N9 guidance, N10 aim
+    assert pg.locator(".naming-row").count() == 18                      # N3 angles, N7 IMU, N9 guidance, N10 aim, N16 six
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog.naming", state="detached")
 
