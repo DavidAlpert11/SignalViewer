@@ -650,6 +650,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · R1 (owner: "is a picture of an important ability missing?"): the GNC round had none - scene `img_61_gnc_end_to_end` (the N13 example, its end-to-end chip, the Control tab with the shading and the Events list); README (*Why*, the tour, the Hebrew section), naming.md and the gallery show it. Checks: the scene ran; mkdocs --strict with R2.
 - 2026-12-08 · N12 (templates keep tail / tailGhost / attAz / attEl / attRelative / aim; pages leave the attitude view
   out with its reason; pictures draw aim points; the report's track parts leave held points out; docs features /
   maps-and-3d / limitations) and N13 (the end-to-end example with three faults, Help ▸ Examples). Checks: quick_check

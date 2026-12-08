@@ -52,6 +52,8 @@ account, no cloud, no telemetry, no internet.
   checks headless in CI.
 - **It looks by itself** – values that are not numbers, oscillations, every commanded / measured pair, a flight log's
   health check and your own rules; what the app can do with a file is said in one line as it opens.
+- **Guidance, control and navigation** – one click lays the chain out end to end; where a loop did not follow its
+  command, where it was not in control at all, and where the navigation disagrees with the IMU, marked by themselves.
 - **Sweeps** – the parameter sets that hold in every scenario, and a loop that runs your simulation until the best
   stops changing. *Across a column*: the set chosen for one payload (or mission, or scenario) run at the others -
   where it still holds, which limit stops it, what it costs scenario by scenario, the one set that fits them all - as
@@ -138,6 +140,16 @@ position, velocity and attitude (6DOF) in the frame you choose: alone, or correc
 filter whose initial conditions and noise you set. Run it with and without the GPS, with other filters or steps, and
 compare every solution with the one already in the file – on the map and in numbers.
 [IMU → track](https://davidalpert11.github.io/SignalViewer/maps-and-3d/#imu-track)
+
+**Guidance, control and navigation, end to end.** Name the signals by a simple guide (or keep yours) and one click
+lays the chain out as tabs: guidance, control, actuators, position and a navigation check. The app marks by itself
+where a loop did not follow its command – and says when it was not in control at all, as in a manual phase – where a
+command jumped, where the modes changed, and where the navigation disagrees with the IMU. Angles from quaternions,
+an attitude view of every object at once, aim points (target, impact, waypoint) and a Tacview-like trail on the map.
+Try *Help → Examples → guidance, control and navigation – end to end*.
+[Name your signals](https://davidalpert11.github.io/SignalViewer/naming/)
+
+<p align="center"><a href="docs/images/61_gnc_end_to_end.png"><img src="docs/images/61_gnc_end_to_end.png" alt="The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and beside them the Events the app wrote by itself - not following, command steps, mode changes, navigation" width="100%"></a></p>
 
 **The shape of the data.** A histogram of any signals – every sample, or only those between the two cursors – and
 filled contours of one signal over two others (an engine map: fuel per kWh over RPM and throttle), drawn from every
@@ -260,6 +272,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](examples/sweeps/mission_assumptions_report.html)).
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
+- **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נפרשת לטאבים: הנחיה, בקרה, מפעילים, מיקום ובדיקת ניווט. האפליקציה מסמנת לבד איפה לולאה לא עקבה אחרי הפקודה שלה, ואומרת מתי היא בכלל לא שלטה (למשל בשלב ידני), איפה פקודה קפצה, איפה המצב התחלף ואיפה הניווט לא מסכים עם ה־IMU. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) ושובל מפה כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט מקצה לקצה.
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מפת מנוע.
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
 - **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.

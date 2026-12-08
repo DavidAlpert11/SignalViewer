@@ -1283,6 +1283,26 @@ def img_60_decision_page(b, app):
     pg.screenshot(path=path)
     print("image", os.path.relpath(path, ROOT)); ctx.close()
 
+def img_61_gnc_end_to_end(b, app):
+    """N13 (owner, 2026-12-08): the end-to-end look at guidance, control and navigation - the example from Help ->
+    Examples, its "end to end" chip laid out as tabs; the Control tab with the stretches where a loop did not
+    follow its command shaded, and the Events list the app wrote by itself beside it."""
+    ctx, pg = page(b, app)
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button", has_text="Examples").click()
+    pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
+    chip = pg.locator(".found-chip.found-gnc")
+    chip.wait_for(timeout=60000)
+    chip.click()
+    pg.wait_for_function("['Guidance', 'Control', 'Actuators', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=60000)
+    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.name === 'Control');
+      window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, panel: 'log' }); }""")
+    pg.locator(".log-tabs [data-tab='events']").click()
+    pg.locator(".log-list .log-row").first.wait_for(timeout=60000)
+    pg.wait_for_timeout(2500)
+    shot(pg, "61_gnc_end_to_end"); ctx.close()
+
+
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
 
 

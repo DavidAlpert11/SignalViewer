@@ -23,6 +23,8 @@ guide…* writes this whole page (in the app's language) to hand to whoever writ
 A recording made with the end-to-end names, with three faults for the events to find: **Help → Examples → guidance,
 control and navigation - end to end** (`examples/gnc_end_to_end/mission_run.csv`).
 
+![The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and the Events the app wrote by itself](images/61_gnc_end_to_end.png)
+
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## How to build your log
 
