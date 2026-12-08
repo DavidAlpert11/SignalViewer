@@ -1319,6 +1319,63 @@ def img_62_folder_table(b, app):
     shot(pg, "62_folder_table"); ctx.close()
 
 
+def img_63_imu_track(b, app):
+    """R1 (owner, 2026-12-08): IMU -> track on the end-to-end example - its IMU integrated twice: alone (dead
+    reckoning: it drifts, here mostly in height) and corrected by the GPS (a Kalman filter: it stays on the truth),
+    both beside the file's own 6-DOF truth, on satellite photos, with the altitudes under the map. Needs the internet
+    (Esri's photos): without it the map is empty - SV_SAT_WAIT (ms, default 15000) is how long it waits for them."""
+    ctx, pg = page(b, app); open_api(pg, app, "gnc_end_to_end/mission_run.csv")
+    pg.evaluate("window.__sv.setState({ startCard: null, geoBase: 'satellite' })")
+    pg.click("[aria-label='Create signals']")
+    pg.locator(".analysis select.kind-select").select_option("ins")
+    sec = pg.locator(".ins-section"); sec.wait_for(); pg.wait_for_timeout(500)
+
+    def solve(name, aid, first):
+        sec.locator("select[aria-label='Aiding']").select_option(aid)
+        for k, v in (("North", "13.055"), ("East", "7.537"), ("Down", "-3.0")):    # the 6-DOF's first velocity
+            sec.locator(f"input[aria-label='Starting velocity {k} (m/s)']").fill(v)
+        sec.locator("input[aria-label='Solution name']").fill(name)
+        if not first:
+            sec.locator(".afield:has-text('Show on') select").select_option(index=0)    # the map the first one made
+        ref = sec.locator("input.ins-ref")
+        if ref.count() and ref.is_checked() != first:
+            ref.click()
+        sec.locator("button.ins-create").click()
+        pg.wait_for_function(f"window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => String(o.lat).includes('{name}'))))", timeout=180000)
+    solve("imu_alone", "none", True)
+    solve("imu_gps", "gps", False)
+    pg.evaluate("""() => window.__sv.state().commit((ws) => {
+      const col = { '6dof': '#E6EDF3', imu_alone: '#F2A33A', imu_gps: '#3FB950' };
+      const tab = ws.tabs.find((t) => t.plots.some((p) => (p.objects || []).some((o) => String(o.lat).includes('imu_gps'))));
+      const map = tab.plots.find((p) => (p.objects || []).length);
+      map.tail = 0;
+      for (const o of map.objects) { o.trail = true; o.trackColor = 'object';
+        const k = Object.keys(col).find((k) => String(o.lat).includes(k)); if (k) o.color = col[k]; }
+      const truth = map.objects.find((o) => String(o.lat).endsWith('6dof.lat'));
+      const line = (sig, color) => ({ sig, color, width: 1.75, scale: 1, offset: 0 });
+      tab.plots = [map, { id: 'imu-alt', title: 'Altitude: the truth, the IMU alone, the IMU with the GPS', signals: [
+        line(truth.lat.replace('6dof.lat', '6dof.alt'), col['6dof']),
+        line('derived/imu_alone_pos_lla.alt', col.imu_alone), line('derived/imu_gps_pos_lla.alt', col.imu_gps)] }];
+      tab.rows = 2; tab.cols = 1; tab.rowSizes = [2.2, 1]; tab.linkX = true; ws.activeTab = tab.id;
+      return ws; })""")
+    pg.evaluate("window.__sv.setState({ panel: null })")
+    cursors(pg, 239, 239)
+    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, dual: false, t2: null } })")
+    no_toasts(pg)
+    pg.wait_for_timeout(1000)
+    pg.locator(".plot .geo-fit").first.click()
+    pg.wait_for_timeout(1500)
+    g = pg.locator(".plot:has(.globe3d)").locator("canvas").first.bounding_box()
+    pg.mouse.move(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2)
+    pg.mouse.wheel(0, 300)                                      # a step back: the whole mission in the frame
+    pg.mouse.move(5, H - 5)
+    pg.add_style_tag(content=".globe3d-readout, .demo-guide { display: none !important }")
+    pg.wait_for_timeout(3000)
+    pg.wait_for_function("!window.__svGlobe || window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=180000)
+    pg.wait_for_timeout(int(os.environ.get("SV_SAT_WAIT", "15000")))
+    shot(pg, "63_imu_track"); ctx.close()
+
+
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
 
 

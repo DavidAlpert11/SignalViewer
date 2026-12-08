@@ -156,6 +156,8 @@ filter whose initial conditions and noise you set. Run it with and without the G
 compare every solution with the one already in the file – on the map and in numbers.
 [IMU → track](https://davidalpert11.github.io/SignalViewer/maps-and-3d/#imu-track)
 
+<p align="center"><a href="docs/images/63_imu_track.png"><img src="docs/images/63_imu_track.png" alt="IMU to a track on the end-to-end example: the IMU alone drifts 320 m up by the end, the IMU corrected by the GPS stays on the 6-DOF truth - on the map and in the altitude plot under it" width="100%"></a></p>
+
 **Guidance, control and navigation, end to end.** Name the signals by a simple guide (or keep yours) and one click
 lays the chain out as tabs: guidance, control, actuators, position and a navigation check. The app marks by itself
 where a loop did not follow its command – and says when it was not in control at all, as in a manual phase – where a
