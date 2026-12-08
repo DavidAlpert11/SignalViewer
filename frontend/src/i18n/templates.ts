@@ -244,5 +244,5 @@ export const en = {
   glPinned: "Pinned to at a glance: {label}",
   glSearchPinned: "Search pinned: {q}",
   exampleGnc: "guidance, control and navigation - end to end",
-  exampleGncDesc: "Every layer named the way the app finds it, waypoints and a target, an IMU - and three faults: a manual phase, an INS velocity jump, a position walking away. Found line ▸ End to end, then Checks ▸ Events",
+  exampleGncDesc: "Every stage of the chain named the way the app finds it - the 6-DOF and its model file, sensors, navigation, guidance loops with waypoints and a target, attitude and rate loops, servos, a V-tail mixer - and a fault planted in each. Found line ▸ End to end: a tab per stage, then the report with the final table",
 };

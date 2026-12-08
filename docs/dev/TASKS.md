@@ -703,6 +703,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-09 · The whole e2e suite (round end, before the version): test_features::test_templates_share_mode_lane_and_
+  compare_views failed - not N16: since N15 Ctrl+K "template" put the ability *Templates* first, so Enter opened the map
+  of abilities, not the library. Fixed forward: the palette lists the commands that match before the abilities
+  (CommandPalette.tsx); the test and test_capabilities green. The example's description (Help ▸ Examples) says what it
+  has now. test_map_objects' 11 errors were the UI being rebuilt under the running suite (11 / 11 alone).
 - 2026-12-09 · N16 step 6 + release 1.50.0 prepared (the owner: "finish with a new version"): docs (features, reports'
   parts table, limitations, index, naming intro, README en + he), the version in the five places + install.md, CHANGELOG
   `## 1.50.0` with highlights, the validation page; picture scene 61 updated (the stage tabs) and a new scene 64 (the

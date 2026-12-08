@@ -252,7 +252,10 @@ export default function CommandPalette() {
     for (const r of recentToOpen(12)) if (r.exists) quick.push({ id: `file:${r.path}`, label: r.name, group: r.folder, icon: <Icon.File />, run: () => { openPaths([r.path]); } });
     for (const f of places?.recent ?? []) if (f.exists && once(f.path)) quick.push({ id: `dir:${f.path}`, label: f.path, group: t("placesRecent"), icon: <Icon.Folder />, run: folder(f.path) });
   }
-  const items0 = tieredSort(sub ? sub.cmds : mode === "open" ? quick : cmds, (c) => `${c.label} ${c.group}`, q).slice(0, 60);
+  // N16 (fix forward of N15): an ability of the map ("Templates - …") after the commands that match as well - "template"
+  // + Enter opens the template library, as before the abilities were in the list
+  const sorted = tieredSort(sub ? sub.cmds : mode === "open" ? quick : cmds, (c) => `${c.label} ${c.group}`, q);
+  const items0 = [...sorted.filter((c) => !c.id.startsWith("cap-")), ...sorted.filter((c) => c.id.startsWith("cap-"))].slice(0, 60);
   // W8: nothing typed - the recent commands first, then every command under its group's header
   const grouped = mode !== "open" && !q.trim() && !sub;
   const rows: Row[] = [];

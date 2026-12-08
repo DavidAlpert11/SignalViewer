@@ -21,6 +21,8 @@
 - **The end-to-end example has every stage now, with a fault in each** - an alpha excursion, a model coefficient with the
   wrong sign, a magnetometer 8° off, a GPS dropout, a navigation jump, a waypoint missed by 150 m, a ringing pitch-rate
   loop, a slow aileron servo, ailerons at their stops in the turn; the waypoints lie on the path flown.
+- **Ctrl+K: a command before an ability of the map** - "template" + Enter opens the template library again (since
+  *What can it do?* joined the list, its entry came first).
 - **A report's PDF tables wrap long cells** onto more lines (a row as tall as its tallest cell) instead of printing
   them over the next column, and a long table goes on over the next pages by the lines its rows take. *What to look
   at* says a finding once when two parts find the same thing.
