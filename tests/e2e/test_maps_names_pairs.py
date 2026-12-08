@@ -47,6 +47,16 @@ def test_every_files_objects_at_once_and_the_maps_own_trail(pg):
     pg.wait_for_function(f"({MAP}).tailGhost === true")
     pg.locator(".map-tail-mode").select_option("playback")
     pg.wait_for_function(f"({MAP}).tail === undefined")
+    pg.keyboard.press("Escape")
+    # N5: the bar's trail slider - the left end is no trail at all (saved when let go)
+    rng = pg.locator(".map-bar .map-tail-range").first
+    rng.fill("0")
+    rng.blur()
+    pg.wait_for_function(f"({MAP}).tail === -1")
+    assert pg.locator(".map-bar .map-tail-out").first.inner_text() == "No trail - the object alone"
+    rng.fill("1000")
+    rng.blur()
+    pg.wait_for_function(f"({MAP}).tail === 0")
 
 
 def test_name_your_signals_builds_a_recording_with_posx(pg):
@@ -94,3 +104,19 @@ def test_typing_on_a_signal_field_and_pairs_by_one_difference(pg):
     pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3")
     names = sorted(pg.evaluate("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)"))
     assert names == ["v − v1.x", "v − v1.y", "v − v1.z"], names
+
+
+def test_angles_from_a_quaternion(pg):
+    """N3: a quaternion with no angles of its own - the Found line's chip makes roll / pitch / yaw (formulas)"""
+    import math
+    t = np.arange(0, 20, 0.1)
+    with open(os.path.join(pg.env["data"], "mt_q.csv"), "w") as f:
+        f.write("time,ahrs.qw,ahrs.qx,ahrs.qy,ahrs.qz\n")
+        for x in t:
+            y = math.radians(3 * x) / 2                                       # a turn: yaw 3 deg/s
+            f.write(f"{x:.1f},{math.cos(y):.6f},0,0,{math.sin(y):.6f}\n")
+    open_files(pg, "mt_q.csv")
+    pg.locator(".found-chip.found-angles").click()
+    pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3")
+    names = sorted(pg.evaluate("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)"))
+    assert names == ["ahrs euler.pitch", "ahrs euler.roll", "ahrs euler.yaw"], names

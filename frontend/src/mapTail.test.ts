@@ -26,3 +26,20 @@ describe("mapSpan", () => {
     expect(mapGhost({ tail: 30, tailGhost: true })).toBe(true);
   });
 });
+
+describe("N5: the trail slider (Tacview's trail length)", () => {
+  it("no trail at the left end, the whole way at the right, seconds on a log scale between", async () => {
+    const { posToTail, tailToPos, TAIL_STEPS } = await import("./store/selectors");
+    expect(posToTail(0, 600)).toBe(-1);
+    expect(posToTail(TAIL_STEPS, 600)).toBe(0);
+    expect(posToTail(1, 600)).toBe(1);
+    expect(tailToPos(-1, 600)).toBe(0);
+    expect(tailToPos(0, 600)).toBe(TAIL_STEPS);
+    for (const s of [3, 30, 300]) expect(Math.abs(posToTail(tailToPos(s, 600), 600) - s) / s).toBeLessThan(0.05);
+    expect(tailToPos(10, 600)).toBeLessThan(tailToPos(60, 600));
+  });
+  it("no trail: only where the object is", () => {
+    expect(mapSpan({ tail: -1 }, { ...play, cursor: cur(50) })).toEqual([50, 50]);
+    expect(mapSpan({ tail: -1 }, { ...play, cursor: cur(null, false) })).toEqual([Infinity, Infinity]);
+  });
+});

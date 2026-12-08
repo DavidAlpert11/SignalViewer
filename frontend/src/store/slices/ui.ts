@@ -72,6 +72,8 @@ export interface UiSlice {
   foundDone: string[];
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
+  /** N5: a map's trail while its slider is dragged (UI only - the plot's tail is committed when it is let go) */
+  tailPreview: { plotId: string; tail: number } | null;
   /** L8: Compare objects… open for this map / 3D plot */
   compareDialog: { plotId: string } | null;
   /** L9: Compare with similar… - a file and the signals it was asked for (a signal, a group's; [] = all) */
@@ -232,6 +234,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   objSuggestHidden: [],
   foundDone: [],
   namingOpen: false,
+  tailPreview: null,
   compareDialog: null,
   similarDialog: null,
   msgFocus: null,

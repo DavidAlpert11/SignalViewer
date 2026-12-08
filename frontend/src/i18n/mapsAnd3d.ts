@@ -535,4 +535,8 @@ export const en = {
   objFrameByValues: "{frame} (by its values)",
   objWhyFrameValues: "The names do not say the frame (posx / posy / posz); the values do: {frame} - about the Earth's radius from its centre is ECEF, z mostly above 0 ENU (up), else NED (down). Another? Choose it in Advanced….",
   objNeedsOriginNote: "Not added - a position in metres with nowhere to place it (no origin): {list}. Choose its origin in + Object ▸ Advanced….",
+  mapTailNone: "No trail - the object alone",
+  mapTailAllShort: "all",
+  mapTailPlaybackShort: "Playback",
+  mapTailSlideHint: "Drag: left - no trail, right - the whole way from the start; between - the last seconds. Its exact length, Playback and the faint rest: ⋯ ▸ Trail",
 };

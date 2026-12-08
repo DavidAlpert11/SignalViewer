@@ -2212,3 +2212,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   SETPOINT_WORDS, CLASS_WORDS, the nm*Rule strings) en + he; NamingDialog *Save the guide…* (api.saveText .md);
   docs/naming.md / naming.he.md carry it between markers (namingGuide.test.ts checks, SV_WRITE_NAMING=1 rewrites);
   the docs tables gained the quaternion row and posx.
+- [x] N5 the trail slider (Tacview): MapBar TailSlider (0 = no trail, Plot.tail -1; 1000 = all, 0; between the last
+  1 s .. the recording's length on a log scale - selectors tailToPos / posToTail); the ui slice's tailPreview while it is
+  dragged (GeoChart and Globe3D draw withTailPreview; 3D hides the 10 s glow with no trail), committed when let go;
+  mapSpan: tail < 0 = the object alone. ⋯ ▸ Trail gained *No trail*. Vitest mapTail.test.ts; e2e test_maps_names_pairs.

@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **The trail's slider on the map bar** (N5, as Tacview's trail length): drag it - the left end is no trail (the object
+  alone), the right end the whole way from the start, between the last seconds (1 s up to the recording's length, on a
+  log scale). The map redraws as you drag, letting go saves it with the map (one Undo); 2D and 3D alike. ⋯ ▸ Trail keeps
+  the exact length, *As Playback*, *No trail* and *The rest faint*.
+
 - **posx / posy / posz: ECEF, ENU or NED by the values** (N1): a position whose names give no frame is no longer always
   NED - its values decide: about the Earth's radius from the centre is ECEF (no origin needed), z mostly above 0 is ENU,
   else NED. The objects list says *ECEF (by its values)*, *Why?* says how it was decided; Advanced… still lets you

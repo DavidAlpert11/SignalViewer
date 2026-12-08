@@ -50,8 +50,28 @@ export function shownSpan(s: { playMode: PlayMode; windowSec: number; cursor: Cu
  *  time (no time: the whole track, the objects are at its end); else the timeline's mode. */
 export function mapSpan(plot: Pick<Plot, "tail">, s: { playMode: PlayMode; windowSec: number; cursor: CursorState }): Range | null {
   if (plot.tail === undefined || plot.tail === null) return shownSpan(s);
-  if (!s.cursor.on || s.cursor.t1 === null) return null;
-  return plot.tail > 0 ? [s.cursor.t1 - plot.tail, s.cursor.t1] : [-Infinity, s.cursor.t1];
+  const now = s.cursor.on && s.cursor.t1 !== null ? s.cursor.t1 : null;
+  if (plot.tail < 0) return now === null ? [Infinity, Infinity] : [now, now];      // N5: no trail - the object alone
+  if (now === null) return null;
+  return plot.tail > 0 ? [now - plot.tail, now] : [-Infinity, now];
+}
+/** N5: the plot as drawn - its trail while the slider is dragged (tailPreview), else its own */
+export const withTailPreview = <P extends Pick<Plot, "id" | "tail">>(plot: P, preview: { plotId: string; tail: number } | null): P =>
+  preview && preview.plotId === plot.id ? { ...plot, tail: preview.tail } : plot;
+/** N5: the trail slider (0..1000) - 0 no trail, 1000 the whole way, between the last 1 s .. the recording's length, on a
+ *  log scale (a few seconds and a few minutes both easy to set) */
+export const TAIL_STEPS = 1000;
+export function tailToPos(tail: number, len: number): number {
+  if (tail < 0) return 0;
+  if (tail === 0) return TAIL_STEPS;
+  const L = Math.log(Math.max(2, len));
+  return Math.max(1, Math.min(TAIL_STEPS - 1, Math.round(1 + ((TAIL_STEPS - 2) * Math.log(Math.max(1, tail))) / L)));
+}
+export function posToTail(pos: number, len: number): number {
+  if (pos <= 0) return -1;
+  if (pos >= TAIL_STEPS) return 0;
+  const s = Math.exp(((pos - 1) / (TAIL_STEPS - 2)) * Math.log(Math.max(2, len)));
+  return s < 10 ? Math.round(s * 10) / 10 : s < 120 ? Math.round(s) : Math.round(s / 5) * 5;
 }
 /** MT1: the whole track drawn faint behind the part shown - always with the timeline's mode, with a trail of the
  *  map's own only when asked (tailGhost) */

@@ -532,4 +532,8 @@ export const he: typeof en = {
   objFrameByValues: "{frame} (לפי הערכים)",
   objWhyFrameValues: "השמות לא אומרים מה מערכת הצירים (posx / posy / posz); הערכים כן: {frame} - בערך רדיוס כדור הארץ מהמרכז זה ECEF, z רוב הזמן מעל 0 זה ENU (למעלה), אחרת NED (למטה). אחרת? בחרו במתקדם….",
   objNeedsOriginNote: "לא נוספו - מיקום במטרים בלי נקודה לעגן אותו (אין ראשית): {list}. בחרו ראשית ב־+ אובייקט ▸ מתקדם….",
+  mapTailNone: "בלי שובל - רק האובייקט",
+  mapTailAllShort: "הכול",
+  mapTailPlaybackShort: "לפי ההרצה",
+  mapTailSlideHint: "גררו: שמאלה - בלי שובל, ימינה - כל הדרך מההתחלה; באמצע - השניות האחרונות. אורך מדויק, לפי ההרצה והשאר בחיוור: ⋯ ▸ שובל",
 };
