@@ -142,6 +142,39 @@ def _example_entry(ex: Dict[str, Any], root: str) -> Dict[str, Any]:
     return {"id": ex["id"], "paths": paths, **({"open": ex["open"]} if "open" in ex else {})}
 
 
+class NamingRecordingRequest(BaseModel):
+    parts: List[str]
+    position: str = "lla"
+
+
+NAMED_DIR = os.path.join(prefs.APP_DIR, "recordings")
+
+
+@router.post("/api/naming/recording")
+def naming_recording(req: NamingRecordingRequest):
+    """MT4 (owner, 2026-12-08): a recording named the way the app finds things by itself, with the finds the user picked
+    (Help ▸ Name your signals) - written to the app's folder (recordings/), its paths to open. "envelope" makes three
+    runs of it (run_001..003, a little different each), the others are its columns."""
+    from svcore.example_data import make_automations_example as auto
+    parts = [p for p in req.parts if p in auto.PARTS]
+    envelope = "envelope" in req.parts
+    if req.position not in ("lla", "xyz"):
+        fail(400, f"Position '{req.position}' is not known: choose lla (lat / lon / alt) or xyz (posx / posy / posz).")
+    if not parts and not envelope:
+        fail(400, "Choose at least one thing the recording should have.")
+    tag = "_".join(sorted(parts)) + ("_xyz" if req.position == "xyz" and ("objects" in parts or "truthnav" in parts) else "")
+    try:
+        if envelope:
+            folder = os.path.join(NAMED_DIR, "runs_" + (tag or "basic"))
+            paths = [auto.build(os.path.join(folder, f"run_{k:03d}.csv"), parts, req.position, seed=20261208 + k, variant=0.6 * (k - 2))
+                     for k in (1, 2, 3)]
+        else:
+            paths = [auto.build(os.path.join(NAMED_DIR, f"my_recording_{tag}.csv"), parts, req.position)]
+    except OSError as e:
+        fail(500, f"Could not write the recording in {NAMED_DIR}: {e}. Check that the folder can be written to.")
+    return {"paths": [os.path.abspath(p) for p in paths], "columns": auto.columns(parts, req.position)}
+
+
 @router.get("/api/examples")
 def list_examples():
     return [_example_entry(ex, root) for ex in EXAMPLE_SETS if (root := _example_root(ex))]

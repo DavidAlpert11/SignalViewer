@@ -2177,3 +2177,8 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   pos.x is still a noframe near miss - ROS's position.x is ENU); a written frame wins. The row says *NED (assumed)*, *Why?*
   says how to choose ENU. Over F4's "a glued x only with a frame word" (objectDetect.test.ts updated). Shared vectors: 3
   new cases (summary carries frameGuess when true).
+- [x] MT4 a recording built from the finds: make_automations_example.py `build(path, parts, position, seed, variant)` /
+  `columns()` (DEFAULT_PARTS = the example, byte for byte), POST /api/naming/recording (app folder recordings/, envelope =
+  three runs); NamingDialog: a tick per find, position lla / xyz, the header follows, *Make this recording*; links from
+  FoundBar *Why?*, the file menu's Found ▸ and the object dialog. namingHeader() = Python's columns() (found.test.ts +
+  test_naming_recording pin the same two strings).

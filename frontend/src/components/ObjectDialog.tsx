@@ -179,6 +179,8 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
             <div className="obj-naming-links">
               <button className="linklike" onClick={() => void copyText(NAMING_EXAMPLE)}>{t("objNamingCopy")}</button>
               <button className="linklike" onClick={() => useApp.setState({ guideOpen: true })}>{t("objNamingMore")}</button>
+              {/* MT4: build a recording named this way (Help ▸ Name your signals) */}
+              <button className="linklike obj-naming-build" onClick={() => useApp.setState({ objectDialog: null, namingOpen: true })}>{t("nmBuildLink")}</button>
             </div>
           </div>
         </div>

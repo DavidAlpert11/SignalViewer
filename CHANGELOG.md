@@ -12,6 +12,11 @@
   *position_y*, under any prefix) is now a map object - taken as NED (x north, y east, z down), the list says
   *NED (assumed)* and *Why?* explains it; ENU is one choice away in *Advanced…*. Like every local position it needs an
   origin (an *origin.lat / lon / alt* group is found by itself). A written frame (*ned.x*) still wins.
+- **Build a recording the app understands by itself** (MT4): Help ▸ *Name your signals* is now a builder - tick what your
+  recording should have (command and response, objects as lat / lon / alt or posx / posy / posz, truth vs navigation,
+  modes, sensor copies, actuators, byte columns, many runs), the CSV header follows (Copy), and *Make this recording*
+  writes one with made-up data in the app's folder and opens it, so each find can be tried before anything is recorded.
+  Reached also from the *Found in this file* line's *Why?*, the file's *Found in this file ▸* menu and *+ Object*.
 
 ## 1.48.0 – 2026-12-08
 

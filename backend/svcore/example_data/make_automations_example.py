@@ -46,27 +46,60 @@ def lag(prev, want, tau, dt):
     return prev + (want - prev) * (1 - math.exp(-dt / tau))
 
 
-def main(out=None):
-    folder = os.path.join(out or REPO_EXAMPLES, "automations")
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, "platform_run.csv")
-    rnd = random.Random(20261126)
+# MT4 (owner, 2026-12-08: "wherever the app finds things by itself, offer the user to build such a recording"): the
+# recording made part by part - Help ▸ Name your signals ▸ *Make this recording* picks the finds it wants. The parts (the
+# finds of found.ts), in the columns' order; DEFAULT_PARTS is the example recording (the same bytes as before MT4).
+PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort", "bytes"]
+DEFAULT_PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort"]
+
+
+def columns(parts, position="lla"):
+    """The header of a recording with these parts; position: "lla" (lat / lon / alt) or "xyz" (posx / posy / posz in
+    metres, NED, from an origin group)."""
+    parts = set(parts)
+    if "truthnav" in parts:
+        parts.add("objects")                       # truth vs navigation: two objects of one platform
+    cols = ["time"]
+    if "states" in parts:
+        cols.append("mode")
+
+    def obj(p):
+        pos = [f"{p}.lat", f"{p}.lon", f"{p}.alt"] if position == "lla" else [f"{p}.posx", f"{p}.posy", f"{p}.posz"]
+        return pos + [f"{p}.att.roll", f"{p}.att.pitch", f"{p}.att.yaw"] + \
+            ([f"{p}.vel.n", f"{p}.vel.e", f"{p}.vel.d"] if "truthnav" in parts else [])
+    if "objects" in parts:
+        cols += obj("6dof")
+        if "truthnav" in parts:
+            cols += obj("ins")
+        if position == "xyz":
+            cols += ["origin.lat", "origin.lon", "origin.alt"]
+    if "pairs" in parts:
+        cols += ["ctrl.roll_cmd", "ctrl.roll", "ctrl.alt_cmd", "ctrl.alt", "ctrl.speed_cmd", "ctrl.speed"]
+    if "copies" in parts:
+        cols += ["imu[0].ax", "imu[0].ay", "imu[0].az", "imu[1].ax", "imu[1].ay", "imu[1].az"]
+    if "effort" in parts:
+        cols += ["act.servo_elevator", "act.throttle"]
+    if "bytes" in parts:
+        cols += [f"byte_{i}" for i in range(8)]
+    return cols
+
+
+def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0):
+    """Write one recording with these parts (columns()) to `path`. variant: a run of a set (the envelope) - the same
+    flight a little faster / with other noise (0 = the example)."""
+    cols = columns(parts, position)
+    want = set(cols)
+    rnd = random.Random(seed)
     dt = 1.0 / RATE
-    cols = ["time", "mode",
-            "6dof.lat", "6dof.lon", "6dof.alt", "6dof.att.roll", "6dof.att.pitch", "6dof.att.yaw",
-            "6dof.vel.n", "6dof.vel.e", "6dof.vel.d",
-            "ins.lat", "ins.lon", "ins.alt", "ins.att.roll", "ins.att.pitch", "ins.att.yaw",
-            "ins.vel.n", "ins.vel.e", "ins.vel.d",
-            "ctrl.roll_cmd", "ctrl.roll", "ctrl.alt_cmd", "ctrl.alt", "ctrl.speed_cmd", "ctrl.speed",
-            "imu[0].ax", "imu[0].ay", "imu[0].az", "imu[1].ax", "imu[1].ay", "imu[1].az",
-            "act.servo_elevator", "act.throttle"]
     rows = [",".join(cols)]
     n = e = 0.0
     alt, roll, speed, yaw, pitch = ALT0, 0.0, 15.0, 30.0, 0.0       # a catapult launch: 15 m/s at once
     drift_n = drift_e = 0.0
+    cos0 = math.cos(math.radians(LAT0))
     for i in range(RATE * DURATION + 1):
         t = i * dt
         rc, ac, sc = commands(t)
+        sc += variant
         roll = lag(roll, rc, 0.8, dt)
         before = speed
         speed = lag(speed, sc, 4.0, dt)
@@ -78,12 +111,13 @@ def main(out=None):
         n += vn * dt
         e += ve * dt
         lat = LAT0 + math.degrees(n / R_EARTH)
-        lon = LON0 + math.degrees(e / (R_EARTH * math.cos(math.radians(LAT0))))
+        lon = LON0 + math.degrees(e / (R_EARTH * cos0))
         # the INS: a slow drift, a heading bias, noise
         drift_n += rnd.gauss(0.0, 0.02)
         drift_e += rnd.gauss(0.0, 0.02)
-        ilat = LAT0 + math.degrees((n + drift_n + 0.01 * t) / R_EARTH)
-        ilon = LON0 + math.degrees((e + drift_e) / (R_EARTH * math.cos(math.radians(LAT0))))
+        in_n, in_e = n + drift_n + 0.01 * t, e + drift_e
+        ilat = LAT0 + math.degrees(in_n / R_EARTH)
+        ilon = LON0 + math.degrees(in_e / (R_EARTH * cos0))
         ins = [ilat, ilon, alt + rnd.gauss(0.0, 0.6), roll + rnd.gauss(0.0, 0.3), pitch + rnd.gauss(0.0, 0.3),
                (yaw + 0.8 + rnd.gauss(0.0, 0.2)) % 360, vn + rnd.gauss(0.0, 0.15), ve + rnd.gauss(0.0, 0.15),
                vd + rnd.gauss(0.0, 0.1)]
@@ -95,16 +129,40 @@ def main(out=None):
         imu1 = [ax + bad + rnd.gauss(0.0, 0.05), ay + rnd.gauss(0.0, 0.05), az + rnd.gauss(0.0, 0.05)]
         elev = max(-25.0, min(25.0, -2.0 * climb + rnd.gauss(0.0, 0.3)))
         thr = max(0.0, min(100.0, 45.0 + 4.0 * (sc - speed) + 12.0 * climb))
-        cells = [f"{t:.1f}", phase(t),
-                 f"{lat:.8f}", f"{lon:.8f}", f"{alt:.2f}", f"{roll:.3f}", f"{pitch:.3f}", f"{yaw:.3f}",
-                 f"{vn:.3f}", f"{ve:.3f}", f"{vd:.3f}",
-                 f"{ins[0]:.8f}", f"{ins[1]:.8f}", *(f"{v:.3f}" for v in ins[2:]),
-                 f"{rc:.1f}", f"{roll + rnd.gauss(0.0, 0.2):.3f}", f"{ac:.1f}", f"{alt:.2f}", f"{sc:.1f}", f"{speed:.3f}",
-                 *(f"{v:.4f}" for v in imu0), *(f"{v:.4f}" for v in imu1),
-                 f"{elev:.2f}", f"{thr:.1f}"]
-        rows.append(",".join(cells))
+        roll_meas = roll + rnd.gauss(0.0, 0.2)           # drawn every row, used or not: one random stream for every part
+        v = {"time": f"{t:.1f}", "mode": phase(t),
+             "6dof.lat": f"{lat:.8f}", "6dof.lon": f"{lon:.8f}", "6dof.alt": f"{alt:.2f}",
+             "6dof.posx": f"{n:.3f}", "6dof.posy": f"{e:.3f}", "6dof.posz": f"{-(alt - ALT0):.3f}",
+             "6dof.att.roll": f"{roll:.3f}", "6dof.att.pitch": f"{pitch:.3f}", "6dof.att.yaw": f"{yaw:.3f}",
+             "6dof.vel.n": f"{vn:.3f}", "6dof.vel.e": f"{ve:.3f}", "6dof.vel.d": f"{vd:.3f}",
+             "ins.lat": f"{ins[0]:.8f}", "ins.lon": f"{ins[1]:.8f}", "ins.alt": f"{ins[2]:.3f}",
+             "ins.posx": f"{in_n:.3f}", "ins.posy": f"{in_e:.3f}", "ins.posz": f"{-(ins[2] - ALT0):.3f}",
+             "ins.att.roll": f"{ins[3]:.3f}", "ins.att.pitch": f"{ins[4]:.3f}", "ins.att.yaw": f"{ins[5]:.3f}",
+             "ins.vel.n": f"{ins[6]:.3f}", "ins.vel.e": f"{ins[7]:.3f}", "ins.vel.d": f"{ins[8]:.3f}",
+             "origin.lat": f"{LAT0:.8f}", "origin.lon": f"{LON0:.8f}", "origin.alt": f"{ALT0:.2f}",
+             "ctrl.roll_cmd": f"{rc:.1f}", "ctrl.roll": f"{roll_meas:.3f}", "ctrl.alt_cmd": f"{ac:.1f}", "ctrl.alt": f"{alt:.2f}",
+             "ctrl.speed_cmd": f"{sc:.1f}", "ctrl.speed": f"{speed:.3f}",
+             "imu[0].ax": f"{imu0[0]:.4f}", "imu[0].ay": f"{imu0[1]:.4f}", "imu[0].az": f"{imu0[2]:.4f}",
+             "imu[1].ax": f"{imu1[0]:.4f}", "imu[1].ay": f"{imu1[1]:.4f}", "imu[1].az": f"{imu1[2]:.4f}",
+             "act.servo_elevator": f"{elev:.2f}", "act.throttle": f"{thr:.1f}"}
+        if "byte_0" in want:
+            # one status message per row: a sync byte, an id, a counter, the phase, the altitude (dm, int16 LE), the
+            # throttle, a checksum (the sum of the others, modulo 256) - Messages finds the framing by itself
+            a = max(-32768, min(32767, int(round(alt * 10)))) & 0xFFFF
+            msg = [0xA5, 0x10, i & 0xFF, [p for _, p in PHASES].index(phase(t)), a & 0xFF, a >> 8, int(thr) & 0xFF]
+            msg.append(sum(msg) & 0xFF)
+            for k, b in enumerate(msg):
+                v[f"byte_{k}"] = str(b)
+        rows.append(",".join(v[c] for c in cols))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", newline="\n") as fh:
         fh.write("\n".join(rows) + "\n")
+    return path
+
+
+def main(out=None):
+    folder = os.path.join(out or REPO_EXAMPLES, "automations")
+    path = build(os.path.join(folder, "platform_run.csv"))
     print("wrote", path)
     return path
 

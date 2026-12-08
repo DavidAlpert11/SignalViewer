@@ -94,6 +94,7 @@ export default function FoundBar() {
             </div>
           ))}
           <button className="linklike found-names" onClick={() => useApp.setState({ namingOpen: true })}>{t("fndNames")}</button>
+          {" · "}<button className="linklike found-build" onClick={() => useApp.setState({ namingOpen: true })}>{t("nmBuildLink")}</button>
         </div>
       )}
     </div>

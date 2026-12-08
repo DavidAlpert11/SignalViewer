@@ -154,3 +154,6 @@
 .naming-table code { unicode-bidi: isolate; font-size: var(--fs-xs); }
 .naming-head-label { margin: 0; color: var(--muted); }
 .naming-header { margin: 0; padding: var(--sp-1_5); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-s); white-space: pre-wrap; word-break: break-all; font-size: var(--fs-xs); }
+/* MT4: the builder's ticks and the objects' position */
+.naming-table td:first-child { width: 1%; text-align: center; }
+.naming-pos { display: flex; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }

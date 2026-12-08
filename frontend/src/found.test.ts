@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RunInfo } from "./api";
 import { copySets, findIn, platformOf, truthNavPairs } from "./found";
 import { detectObjects } from "./objectDetect";
-import { NAMING_HEADER } from "./components/NamingDialog";
+import { NAMING_HEADER, namingHeader } from "./components/NamingDialog";
 
 let k = 0;
 const run = (names: string[], opts: { labels?: string[]; name?: string } = {}): RunInfo => {
@@ -78,5 +78,24 @@ describe("findIn (AU1)", () => {
     const r = run(NAMING_HEADER.split(","), { labels: ["mode"] });
     expect(ids(r)).toEqual(["pairs", "objects", "truthnav", "states", "copies", "effort"]);
     expect(findIn(r, [r]).find((x) => x.id === "pairs")!.n).toBe(3);
+  });
+});
+
+describe("MT4: a recording built part by part", () => {
+  it("posx / posy / posz with an origin are objects too, and truth vs navigation still pairs", () => {
+    const r = run(namingHeader(["objects", "truthnav"], "xyz").split(","));
+    expect(ids(r)).toEqual(["objects", "truthnav"]);
+    expect(detectObjects(r).candidates.map((c) => [c.prefix, c.pos, !!c.frameGuess])).toEqual([["6dof", "ned", true], ["ins", "ned", true]]);
+  });
+  it("only what was ticked", () => {
+    expect(namingHeader(["pairs"])).toBe("time,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed");
+    expect(ids(run(namingHeader(["bytes"]).split(",")))).toEqual(["bytes"]);
+  });
+});
+
+describe("MT4: the header is Python's columns() (svcore/example_data/make_automations_example.py)", () => {
+  it("the same columns in the same order", () => {
+    expect(NAMING_HEADER).toBe("time,mode,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu[0].ax,imu[0].ay,imu[0].az,imu[1].ax,imu[1].ay,imu[1].az,act.servo_elevator,act.throttle");
+    expect(namingHeader(["objects", "truthnav", "bytes", "states"], "xyz")).toBe("time,mode,6dof.posx,6dof.posy,6dof.posz,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.posx,ins.posy,ins.posz,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,origin.lat,origin.lon,origin.alt,byte_0,byte_1,byte_2,byte_3,byte_4,byte_5,byte_6,byte_7");
   });
 });

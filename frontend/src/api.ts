@@ -609,6 +609,8 @@ export const api = {
     byValue: { value: number; label: string | null; duration: number; count: number }[] }>("/api/segments", { signal }),
   examples: () => call<{ id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "template" }[]>("/api/examples"),   // open "study": the last path is a .svstudy.json (W14 / W18)
   // the example's files ready to open (the packages write the recordings on first use): the same entry, its paths
+  /** MT4: a recording named the way the app finds things by itself, with these finds (Help ▸ Name your signals) */
+  namingRecording: (parts: string[], position: "lla" | "xyz") => call<{ paths: string[]; columns: string[] }>("/api/naming/recording", { parts, position }),
   prepareExample: (id: string) => call<{ id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "template" }>(`/api/examples/${encodeURIComponent(id)}/prepare`, undefined, "POST"),
   completePath: (text: string, base: string | null, exts?: string[]) =>
     call<{ dir: string | null; items: { name: string; path: string; dir: boolean }[]; common: string }>("/api/fs/complete", { text, base, exts }),

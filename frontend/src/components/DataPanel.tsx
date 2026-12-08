@@ -149,8 +149,10 @@ export default function DataPanel() {
       // AU1: what the app can do by itself with this file (the same finds as the panel's *Found in this file* line)
       { label: t("fndMenu"), run: () => {}, items: (() => {
         const fs = findIn(run, runs, onSomeMap);
-        return fs.length ? fs.map((f) => ({ label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, run); } }))
-          : [{ label: t("fndNone"), run: () => {}, disabled: true }];
+        return [...(fs.length ? fs.map((f) => ({ label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, run); } }))
+          : [{ label: t("fndNone"), run: () => {}, disabled: true }]),
+          // MT4: what the app finds by itself, and a recording made that way to try it
+          { label: "", run: () => {}, sep: true }, { label: t("nmBuildLink"), run: () => useApp.setState({ namingOpen: true }) }];
       })() },
       { label: "", run: () => {}, sep: true },
       { label: t("dqMenu"), run: () => useApp.setState({ qualityFor: run.id }) },
