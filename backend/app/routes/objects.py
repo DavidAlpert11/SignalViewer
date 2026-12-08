@@ -117,8 +117,8 @@ class HeldRequest(BaseModel):
 @router.post("/api/objects/held")
 def objects_held(req: HeldRequest):
     """N10: how often each position changes - a point aimed at (a waypoint, a target) holds between steps, a track moves
-    at nearly every sample: n (samples), changes (samples where it moved), points (the positions it held, up to 500)."""
-    out = []
+    at nearly every sample: n (samples), changes (samples where it moved); null where it cannot be read."""
+    out: List[Optional[Dict[str, int]]] = []
     for ids in req.objects:
         try:
             _, la = _read(ids[0])
