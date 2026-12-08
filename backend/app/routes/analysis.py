@@ -1067,3 +1067,19 @@ def tracking_poor(req: PoorTrackingRequest):
         r = poor_tracking((ts, ys), (tm, ym), ms.split("/", 1)[1], store.is_state(sp), req.frac, req.min_s)
         out.append({"setpoint": sp, "measured": ms, **r})
     return {"results": out}
+
+
+@router.post("/api/events/auto")
+def events_auto(req: Dict):
+    """N8: the events a recording gives by itself - responses not following their commands (or a loop not in control),
+    state changes, command steps, a large navigation error, a navigation solution not agreeing with its IMU
+    (svcore/autoevents.collect: the request's fields there)."""
+    from svcore.autoevents import collect
+
+    def read(sid):
+        try:
+            t, y = store.signal(sid)
+        except (KeyError, LoadError):
+            fail(404, f"No open signal {sid!r} - was its file closed?")
+        return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    return collect(read, req)

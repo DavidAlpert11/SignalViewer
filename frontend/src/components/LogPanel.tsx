@@ -16,8 +16,10 @@ import PanelFrame, { usePlace } from "../shell/PanelFrame";
    its own parameter view and its hardware. */
 
 // 26.U8: one list - the log's own events, and the health findings, conditions and limit violations
-type Kind = LogEvent["kind"] | "finding" | "condition" | "limit" | "tracking";
-const KINDS: Kind[] = ["mode", "event", "error", "msg", "finding", "condition", "limit", "tracking"];
+type Kind = LogEvent["kind"] | "finding" | "condition" | "limit" | "tracking" | "state" | "command" | "navigation";
+/** the log's own kinds (its Events list has them already); every other kind comes from collectEvents */
+const LOG_KINDS = new Set<string>(["mode", "event", "error", "msg"]);
+const KINDS: Kind[] = ["mode", "event", "error", "msg", "finding", "condition", "limit", "tracking", "navigation", "state", "command"];
 type Row = { t: number; t2?: number; kind: Kind; text: string; level: string };
 
 const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
@@ -48,7 +50,7 @@ export default function LogPanel() {
   if (!run) return <PanelFrame id="log" title={t("chkTitle")} className="log-panel" bodyClass="log-body"
     index={<p className="hint" style={{ padding: "0 14px" }}>{t("chkNone")}</p>} />;
   const isLog = !!run.log;
-  const shownTab = !isLog && tab === "events" ? "health" : tab;
+  const shownTab = tab;
   const runKey = `${run.samples}:${run.log?.events ?? 0}:${run.timeOffset}`;
   const tabBtn = (id: typeof tab, label: React.ReactNode) => (
     <button role="tab" aria-selected={shownTab === id} className={shownTab === id ? "on" : ""} onClick={() => setTab(id)} data-tab={id}>{label}</button>
@@ -70,8 +72,9 @@ export default function LogPanel() {
     )}
     <div className={`seg wide log-tabs${place === "stage" ? " vertical" : ""}`} role="tablist" aria-orientation={place === "stage" ? "vertical" : "horizontal"}>
       {tabBtn("health", t("chkTabChecks"))}
-      {isLog && tabBtn("events", <>{t("logEvents")} <span className="cnt">{run.log!.events}</span>
-        {run.log!.errors > 0 && <span className="lvl-dot error" title={t("logErrorsN", { n: run.log!.errors })} />}</>)}
+      {/* N8: every file has events - a log's own, and what the app finds in any file (not following, states, steps, navigation) */}
+      {tabBtn("events", isLog ? <>{t("logEvents")} <span className="cnt">{run.log!.events}</span>
+        {run.log!.errors > 0 && <span className="lvl-dot error" title={t("logErrorsN", { n: run.log!.errors })} />}</> : t("logEvents"))}
       {tabBtn("params", <>{t("logParams")}{isLog && <> <span className="cnt">{run.log!.params}</span></>}</>)}
       {/* CC7 (owner, 2026-11-26: not overloaded): the file's structure, its instruments and a log's hardware are one
           tab - The file - in sections, not three tabs */}
@@ -86,6 +89,7 @@ export default function LogPanel() {
         {isLog && info?.hardware && info.hardware.sections.length > 0 && (
           <details className="file-sec" open={shownTab === "hw"}><summary>{t("logHardware")}</summary><Hardware hw={info.hardware} /></details>)}
       </>
+    : shownTab === "events" && !isLog ? <Events key={run.id} runId={run.id} info={{ events: [], timeOffset: 0 }} lang={lang} cursorT={cursorT} markers={markers} />
     : !isLog ? <RunParams key={run.id} runId={run.id} />
     : !info ? <p className="hint" style={{ padding: "0 14px" }}>…</p>
     : shownTab === "events" ? <Events key={run.id} runId={run.id} info={info} lang={lang} cursorT={cursorT} markers={markers} />
@@ -115,10 +119,10 @@ function Hardware({ hw }: { hw: NonNullable<LogInfo["hardware"]> }) {
 }
 
 /* ------------------------------------------------------------------------- events */
-function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: LogInfo; lang: "en" | "he"; cursorT: number | null; markers: string }) {
+function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: Pick<LogInfo, "events" | "timeOffset">; lang: "en" | "he"; cursorT: number | null; markers: string }) {
   const t = useT();
   const [q, setQ] = useState("");
-  const [kinds, setKinds] = useState<Record<Kind, boolean>>({ msg: true, mode: true, event: true, error: true, finding: true, condition: true, limit: true, tracking: true });
+  const [kinds, setKinds] = useState<Record<Kind, boolean>>({ msg: true, mode: true, event: true, error: true, finding: true, condition: true, limit: true, tracking: true, state: true, command: true, navigation: true });
   const [important, setImportant] = useState(false);
   const off = info.timeOffset || 0;
   // 26.U8: the findings, conditions and limit violations of this file, beside the log's own events
@@ -127,13 +131,13 @@ function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: 
   const [extra, setExtra] = useState<Row[]>([]);
   useEffect(() => {
     let gone = false;
-    collectEvents(runId).then((all) => { if (!gone) setExtra(all.filter((e) => e.kind === "finding" || e.kind === "condition" || e.kind === "limit" || e.kind === "tracking")); })
+    collectEvents(runId).then((all) => { if (!gone) setExtra(all.filter((e) => !LOG_KINDS.has(e.kind))); })
       .catch(() => {});
     return () => { gone = true; };
   }, [runId, condResults, ws.conditions, ws.tabs, ws.activeTab, off]);
   const rows: Row[] = useMemo(() => [...info.events.map((e) => ({ ...e, t: e.t + off })), ...extra].sort((a, b) => a.t - b.t), [info, extra, off]);
   const counts = useMemo(() => {
-    const c: Record<Kind, number> = { msg: 0, mode: 0, event: 0, error: 0, finding: 0, condition: 0, limit: 0, tracking: 0 };
+    const c: Record<Kind, number> = { msg: 0, mode: 0, event: 0, error: 0, finding: 0, condition: 0, limit: 0, tracking: 0, state: 0, command: 0, navigation: 0 };
     rows.forEach((e) => { c[e.kind]++; });
     return c;
   }, [rows]);

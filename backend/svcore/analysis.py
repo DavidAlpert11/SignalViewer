@@ -31,11 +31,12 @@ FRAME = {"frame"}
 VECSMOOTH = {"vecsmooth"}
 RELATE = {"relate"}         # N7: two map objects compared (svcore/relate.py)
 INS = {"ins"}               # IMU navigation: position / velocity from accelerometers + attitude (+ GPS) (svcore/ins.py)
+NAVCHECK = {"navcheck"}     # N7: a navigation solution against itself and its IMU (svcore/navcheck.py)
 MESSAGES = {"messages"}     # MSG1: the messages of a byte stream, one quantity at their times (svcore/bytestream.py)
 # C2 / C2b: the operations that align several sources (a state source held unless `params.hold: false`).
 # A recipe saved before 1.23 has no `hold` and is restored with false (its numbers unchanged); new: true.    # Q102: a vector (2-3 components) smoothed over a window in seconds
 PY = {"py"}                 # T31: the user's own Python operations (params: {"op": "file.py:fn", "args": {...}})
-OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS
+OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK
 HOLD_OPS = BINARY | MULTI | FORMULA
 # 26.A3: the operations whose result depends on how samples are spaced in time - `params.sampling`
 # "time" (filters across gaps / rate changes as in time; smooth / RMS windows in `seconds`) or "samples"
@@ -108,6 +109,7 @@ class DerivedDef:
             "relate": lambda: _relate_name(n, p),
             "messages": lambda: _messages_name(n, p),
             "ins": lambda: _ins_name(n, p),
+            "navcheck": lambda: f"{p.get('check', 'navcheck')}.{p.get('part', 'mag')}",
             "py": lambda: _py_name(n, p),
         }[self.op]()
 
@@ -381,6 +383,17 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
             return ins(signals, params, rep)
         except InsError as e:
             raise OpError(str(e)) from None
+
+    if op == "navcheck":
+        from svcore.navcheck import NavCheckError, residual
+        try:
+            g, parts = residual(str(params.get("check")), signals, params)
+        except NavCheckError as e:
+            raise OpError(str(e)) from None
+        part = str(params.get("part", "mag"))
+        if part not in parts:
+            raise OpError(f"The {params.get('check')} check has no part {part!r}: use {', '.join(parts)}.")
+        return g, parts[part]
 
     if op == "messages":
         from svcore.bytestream import StreamError, messages_signal

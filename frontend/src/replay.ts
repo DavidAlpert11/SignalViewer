@@ -6,6 +6,7 @@
  * line saying where it came from. It IS the HTML report (backend app/report.py, `replay`) - one builder,
  * one viewer; this file only says what to put in it.
  */
+import { autoWarnings } from "./autoEvents";
 import { api, type HealthFinding, type LogInfo } from "./api";
 import { activeTab, pickPath, recordingExtent, useApp, type Tab } from "./store";
 import { translate, type Lang, type TKey } from "./i18n";
@@ -66,7 +67,9 @@ export function replayInfo(lang: Lang, compact: boolean) {
   const findings = files.flatMap((r) => (st.findingMarks[r.id] ?? []).map((f) => ({
     t: findingTime(f) + (st.logs[r.id]?.timeOffset || 0), text: findingText(tr, f), level: f.level })));
   const shown = Object.values(st.ranges)[0] ?? null;
-  return { t: replayMoment(st.cursor, shown), extent: recordingExtent(st.runs), events: replayEvents(logs, findings, st.ws.notes ?? []),
+  // N8: what the files gave by themselves (not following, navigation) - as warnings, once they were worked out
+  const auto = autoWarnings();
+  return { t: replayMoment(st.cursor, shown), extent: recordingExtent(st.runs), events: [...replayEvents(logs, findings, st.ws.notes ?? []), ...auto].sort((a, b) => a.t - b.t).slice(0, 500),
     compact, link: compact,
     // P10: the page's ▶ Story, as Settings > Map and objects says (on / off, how long)
     story: st.mapPrefs.story === "on", storyLength: st.mapPrefs.storyLength };

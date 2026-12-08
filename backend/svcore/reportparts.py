@@ -220,15 +220,29 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
     return res
 
 
-MAX_DELAY = 1.0
+def _mode_at(modes, at: np.ndarray) -> List[Optional[str]]:
+    """the mode in force at each time (modes: (times, labels) - a step that holds until the next)"""
+    mt, ml = modes
+    i = np.searchsorted(np.asarray(mt, dtype=np.float64), at, "right") - 1
+    return [ml[k] if k >= 0 else None for k in i.tolist()]
 
 
 def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False, frac: float = 0.1, min_s: float = 0.5,
-                  gap_s: float = 0.5) -> Dict:
+                  gap_s: float = 0.5, max_delay: float = 1.0, modes=None, inactive_share: float = 0.7,
+                  frozen: bool = True) -> Dict:
     """N4 (owner, 2026-12-08: "where command vs response does not work well - mark it in the events"): the stretches where
     the measured value is off its command by more than `frac` of the command's span for at least `min_s` seconds (gaps
-    shorter than `gap_s` joined). A clear, steady delay (up to MAX_DELAY s) is taken out first (the command compared `delay` s later), so a
-    response that only lags is not flagged; angles are wrapped. Each stretch: t0, t1, the largest |error| and its time."""
+    shorter than `gap_s` joined). A clear, steady delay (up to `max_delay` s) is taken out first, so a response that only
+    lags is not flagged; angles are wrapped. Each stretch: t0, t1, the largest |error| and its time.
+
+    N6 (owner: "in some phases the command is recorded but not followed - not an error: the vehicle is flown through
+    other channels"): each stretch also gets a `status` - "inactive" (the loop is likely not in control) when
+      - `modes` (times, labels - the flight mode) is given and in the mode of the stretch the response is off its command
+        for `inactive_share` (70 %) of that mode's time or more (a mode of at least 2 s): "mode";
+      - or the command is frozen - the stretch lies in one run of an unchanged command 3 s or longer while the response
+        moves more than one threshold in it (`frozen`): "frozen" - a loop that is not running often leaves its command
+        where it was;
+    else "error". `modes` per mode: its time, the share off and whether it was taken as inactive."""
     ts, ys = _f(sp[0]), _f(sp[1])
     tm, ym = _f(ms[0]), _f(ms[1])
     if len(ts) < 2 or len(tm) < 2:
@@ -240,9 +254,9 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
     t, y = tm[k], ym[k]
     L = lag(ts, ys, tm, ym, float(lo), float(hi), max_lag=min(5.0, (hi - lo) / 10))
     lg = L.get("lag")
-    # a steady delay up to 1 s is how the loop responds; a longer one is itself poor tracking, so it is not taken out
+    # a steady delay up to max_delay is how the loop responds; a longer one is itself poor tracking, so it is not taken out
     delay = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") \
-        and 0 < lg <= MAX_DELAY else 0.0
+        and 0 < lg <= max_delay else 0.0
     c = on_grid(ts, ys, t - delay, sp_state)
     period = angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
@@ -251,7 +265,19 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
         size = span(y)
     thr = frac * size
     bad = np.isfinite(e) & (np.abs(e) > thr)
+    # N6: per mode - how much of its time the response is off
+    by_mode: Dict[str, Dict] = {}
+    labels = _mode_at(modes, t) if modes is not None and len(modes[0]) else None
+    if labels is not None:
+        dt = np.diff(t, append=t[-1])
+        for lab in set(x for x in labels if x is not None):
+            m = np.array([x == lab for x in labels])
+            tot = float(dt[m].sum())
+            off = float(dt[m & bad].sum())
+            by_mode[lab] = {"mode": lab, "time": tot, "share": off / tot if tot > 0 else 0.0,
+                            "inactive": tot >= 2.0 and off / tot >= inactive_share}
     runs = _stretches(bad)
+    run_id = np.r_[0, np.cumsum(np.diff(c) != 0)]          # N6: runs of an unchanged command
     joined: List[List[int]] = []
     for a, b in runs:                                   # b: one past the last bad sample
         if joined and t[a] - t[joined[-1][1] - 1] <= gap_s:
@@ -265,8 +291,32 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
             continue
         seg = np.abs(e[a:b])
         i = int(np.nanargmax(seg))
-        out.append({"t0": t0, "t1": t1, "peak": float(seg[i]), "tPeak": float(t[a + i])})
-    return {"threshold": float(thr), "delay": delay or None, "spans": out, "period": period}
+        sp_ = {"t0": t0, "t1": t1, "peak": float(seg[i]), "tPeak": float(t[a + i]), "status": "error"}
+        if labels is not None:
+            seg_l = [x for x in labels[a:b] if x is not None]
+            mode = max(set(seg_l), key=seg_l.count) if seg_l else None
+            if mode is not None:
+                sp_["mode"] = mode
+                if by_mode.get(mode, {}).get("inactive"):
+                    sp_.update(status="inactive", why="mode")
+        if sp_["status"] == "error" and frozen:
+            # the stretch inside one run of an unchanged command, that run 3 s or longer, the response moving in it
+            r0, r1 = run_id[a], run_id[b - 1]
+            if r0 == r1:
+                m = run_id == r0
+                tt = t[m]
+                ae = np.abs(e[m])
+                de = np.diff(ae)
+                de = de[np.isfinite(de) & (de != 0)]
+                closing = float(np.mean(de < 0)) if len(de) else 1.0       # of the moments the error changes
+                # a held command a loop works towards (a climb to a new height: the error closes) or swings around (an
+                # oscillation: the error averages to 0) is the loop's own error - only a response that goes its own way is not
+                if tt[-1] - tt[0] >= 3.0 and float(np.nanmax(y[m]) - np.nanmin(y[m])) > thr and closing < 0.65 \
+                        and abs(float(np.nanmean(e[m]))) > thr:
+                    sp_.update(status="inactive", why="frozen")
+        out.append(sp_)
+    return {"threshold": float(thr), "delay": delay or None, "spans": out, "period": period,
+            "modes": sorted(by_mode.values(), key=lambda m: -m["share"])}
 
 
 # ------------------------------------------------------------------------------------------------ difference

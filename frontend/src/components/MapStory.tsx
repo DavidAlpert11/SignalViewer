@@ -7,6 +7,7 @@ import { pairOf } from "../relation";
 import { trackRequest } from "../mapObjects";
 import { placesSpec } from "../plotSpec";
 import { replayInfo } from "../replay";
+import { ensureAutoEvents } from "../autoEvents";
 import { mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
 
 /* P10: Story mode in the app - the same moments as the live page's (POST /api/story: svcore/story.py), played
@@ -74,6 +75,7 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
     if (playing) { end(); return; }
     let ms = list;
     if (!ms) {
+      await ensureAutoEvents().catch(() => {});        // N8: the files' own warnings among the story's moments
       const st = useApp.getState(), pair = pairOf(plot), nm = (id?: string | null) => objects.find((o) => o.id === id)?.name ?? null;
       try {
         ms = (await api.story({ objects: objects.filter((o) => !o.hidden).map((o) => ({ ...trackRequest(o, plot.objects ?? []), name: o.name })),

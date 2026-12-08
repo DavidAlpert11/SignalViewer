@@ -266,7 +266,8 @@ export async function runFind(id: FindId, run: RunInfo) {
     if (id === "pairs") {
       actions.plotSetpointPairs(run.id);
       // N4: where they do not go together - in the events (] / [ step to them, the Log panel lists them)
-      void import("./events").then(({ trackingOf }) => trackingOf(run.id)).then((evs) => {
+      void import("./autoEvents").then(({ autoEventsOf }) => autoEventsOf(run.id)).then((all) => {
+        const evs = all.filter((e) => e.kind === "tracking" && e.level === "warning");
         if (evs.length) useApp.getState().toast({ kind: "info", text: translate(L, "evTrackingFound", { n: evs.length }) });
       });
     }

@@ -1,3 +1,4 @@
+import { AUTO_DEFAULTS, type AutoSettings } from "../autoSettings";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
 import { api, type ConfluenceInfo, type StorageInfo, type StorageKind } from "../api";
@@ -209,6 +210,7 @@ export default function SettingsDialog() {
               (v) => useApp.setState({ sweepLines: v }), t("setSweepLines"))}</div>
           <div className="set-row set-sweep-over"><span>{t("setSweepOver")}<small>{t(sweepOver === "density" ? "setSweepOverDensityHint" : "setSweepOverSampleHint")}</small></span>
             {seg(sweepOver, [["density", t("setSweepOverDensity")], ["sample", t("setSweepOverSample")]], (v) => useApp.setState({ sweepOver: v }), t("setSweepOver"))}</div>
+          <AutoEventsSection />
           <h3 className="set-group-title">{t("setGrpReports")}</h3>
           <BrandSection />
           <div className="set-row set-report-paths"><span>{t("setReportPaths")}<small>{t("setReportPathsHint")}</small></span>
@@ -339,3 +341,27 @@ function ConfluenceSection() {
   );
 }
 
+
+/* N6-N8 (owner, 2026-12-08: "yes - let them be changed"): the thresholds of the events the app finds by itself */
+function AutoEventsSection() {
+  const t = useT();
+  const o = useApp((s) => s.autoEvents);
+  const set = (patch: Partial<AutoSettings>) => useApp.setState({ autoEvents: { ...o, ...patch } });
+  const num = (k: "trkFrac" | "trkMin" | "trkDelay" | "cmdStep" | "navErr" | "posvel" | "velimu" | "gyroatt", unit: string, step: number, max: number) => (
+    <div className={`set-row set-auto-${k}`} key={k}><span>{t(`setAuto_${k}` as TKey)}<small>{t(`setAuto_${k}Hint` as TKey)}</small></span>
+      <span className="set-lines-ctl"><input type="number" className="set-num" aria-label={t(`setAuto_${k}` as TKey)} min={0} max={max} step={step} value={o[k]}
+        onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0 && v <= max) set({ [k]: v }); }} /> {unit}</span></div>
+  );
+  const onOff = (k: "inactive" | "shade" | "states") => (
+    <div className={`set-row set-auto-${k}`} key={k}><span>{t(`setAuto_${k}` as TKey)}<small>{t(`setAuto_${k}Hint` as TKey)}</small></span>
+      <label className="check"><input type="checkbox" checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} aria-label={t(`setAuto_${k}` as TKey)} /></label></div>
+  );
+  return <>
+    <h3 className="set-group-title">{t("setGrpAuto")}</h3>
+    {num("trkFrac", "%", 1, 100)}{num("trkMin", "s", 0.1, 60)}{num("trkDelay", "s", 0.1, 10)}
+    {onOff("inactive")}{onOff("shade")}{onOff("states")}
+    {num("cmdStep", "%", 1, 100)}{num("navErr", "m", 1, 10000)}
+    {num("posvel", "m/s", 0.1, 100)}{num("velimu", "m/s²", 0.1, 100)}{num("gyroatt", "deg/s", 0.5, 360)}
+    <div className="set-row"><span /><button className="linklike set-auto-reset" onClick={() => useApp.setState({ autoEvents: AUTO_DEFAULTS })}>{t("setAutoReset")}</button></div>
+  </>;
+}

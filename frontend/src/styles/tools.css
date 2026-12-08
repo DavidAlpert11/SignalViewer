@@ -44,6 +44,9 @@
 .kind-dot.condition { background: var(--ok); border-radius: var(--r-xs); }
 .kind-dot.limit { background: var(--danger); border-radius: var(--r-xs); }
 .kind-dot.tracking { background: var(--amber); border-radius: var(--r-xs); }
+.kind-dot.navigation { background: var(--danger); border-radius: 50%; }
+.kind-dot.state { background: var(--info); border-radius: 50%; }
+.kind-dot.command { background: var(--muted); border-radius: 50%; }
 .ev-at { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .ev-at.warning { color: var(--warn); } .ev-at.error { color: var(--danger); }
 .lvl-dot.warning { background: var(--warn); }

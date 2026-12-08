@@ -82,7 +82,7 @@ const field = (n: string) => (n.split(".").pop() ?? n).replace(/ \[[^\]]*\]$/, "
 const groupOf = (n: string) => (n.includes(".") ? n.slice(0, n.lastIndexOf(".")) : "");
 /** Angle unit from the name ("[deg]" / "[rad]"); without one, MAVLink attitude is in radians and
  *  ArduPilot / most logs in degrees. */
-const angleUnit = (n: string): "deg" | "rad" => (/\[rad\]/i.test(n) ? "rad" : /\[deg\]/i.test(n) ? "deg" : /^ATTITUDE\./.test(n) ? "rad" : "deg");
+export const angleUnit = (n: string): "deg" | "rad" => (/\[rad\]/i.test(n) ? "rad" : /\[deg\]/i.test(n) ? "deg" : /^ATTITUDE\./.test(n) ? "rad" : "deg");
 
 /** Axis triples by field name, in the frame's order (the first set that matches a group wins). */
 // NED_VEL and the groups whose x / y / z are north / east / down: one definition, in objectDetect.ts (L1, L2)

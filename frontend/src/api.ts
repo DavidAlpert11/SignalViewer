@@ -641,6 +641,14 @@ export const api = {
   /** N4: where each measured value does not follow its command */
   poorTracking: (pairs: [string, string][]) => call<{ results: { setpoint: string; measured: string; threshold?: number; delay?: number | null;
     spans: { t0: number; t1: number; peak: number; tPeak: number }[]; error?: string }[] }>("/api/tracking/poor", { pairs }),
+  /** N8: the events a file gives by itself (svcore/autoevents.collect) */
+  autoEvents: (req: Record<string, unknown>) => call<{
+    tracking: { setpoint: string; measured: string; spans: { t0: number; t1: number; peak: number; status: "error" | "inactive"; why?: "mode" | "frozen"; mode?: string }[] }[];
+    states: { sig: string; changes: { t: number; from: number; to: number }[] }[];
+    commands: { sig: string; steps: { t: number; from: number; to: number }[] }[];
+    naverr: { name: string; spans: { t0: number; t1: number; peak: number }[] }[];
+    navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
+  }>("/api/events/auto", req),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),
   /** P1: Tacview CSV files, one per object, into a folder */

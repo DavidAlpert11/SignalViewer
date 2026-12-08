@@ -2,6 +2,20 @@
 
 ## Next – unreleased
 
+- **Events the app finds by itself, for every file** (N8): the Checks panel's *Events* tab is there for any file (not
+  only flight logs) and lists, beside the log's own events, what the recording gives without anyone marking it: a
+  response not following its command, each change of a state (a text column, numbers with names), each big step of a
+  command, a navigation solution far from the truth of its platform, and a navigation solution that does not agree
+  with itself or its IMU (below). ] / [ step through them; the map's Story takes the warnings among its moments.
+- **A loop not in control is not an error** (N6): where a command is recorded but the vehicle is flown through other
+  channels, the app tells it apart - a flight mode in which the response goes its own way most of the time, or a
+  command frozen while the response moves (and does not close on it) - and lists it as information (*not in control
+  of … in MANUAL - likely flown through another channel*), not as a warning. The command / response plots are shaded:
+  amber where the response does not follow, a grey strip where its loop is not in control.
+- **Settings ▸ Events found by themselves** (N6): every threshold - off by how much of the command's range, for how
+  long, the steady delay taken out, telling a loop not in control apart, the shading, state changes, a command step's
+  size, the navigation error in metres and the navigation checks' limits.
+
 - **The trail's slider on the map bar** (N5, as Tacview's trail length): drag it - the left end is no trail (the object
   alone), the right end the whole way from the start, between the last seconds (1 s up to the recording's length, on a
   log scale). The map redraws as you drag, letting go saves it with the map (one Undo); 2D and 3D alike. ⋯ ▸ Trail keeps

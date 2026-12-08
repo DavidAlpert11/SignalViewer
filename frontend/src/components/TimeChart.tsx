@@ -8,7 +8,7 @@ import { labelsOf, labelText, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
 import { signalUnit } from "../units";
 import { timeUnitOf } from "../timeAxis";
-import { DASH, fade, lineLook, setpointsIn } from "../desired";
+import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
 import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
@@ -80,6 +80,8 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const condRef = useRef<{ color: string; focus: boolean; iv: [number, number][] }[]>([]);
   const conditions = useApp((s) => s.ws.conditions);
   const condResults = useApp((s) => s.condResults);
+  const autoMarks = useApp((s) => s.autoMarks);
+  const autoShade = useApp((s) => s.autoEvents.shade);
   const condFocus = useApp((s) => s.condFocus);
   const stripSel = useApp((s) => s.stripSel);
   const changeMarks = useApp((s) => s.changeMarks);
@@ -785,9 +787,20 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       .sort((p, q) => Number(p.focus) - Number(q.focus));
     // a selection made on the overview strip: shaded like the condition in focus, in its run's plots
     if (stripSel && rids.has(stripSel.rid)) condRef.current = [...condRef.current.map((c) => ({ ...c, focus: false })), { color: "#E5534B", focus: true, iv: stripSel.iv }];
+    // N6: a command and its response both here - where it does not follow (amber, over the whole height) and where its
+    // loop is not in control (a grey strip along the top); worked out once per file (autoEvents.ts)
+    if (autoShade) {
+      const here = new Set(sigIds);
+      const pairs = [...rids].flatMap((rid) => autoMarks[rid] ?? []).filter((m) => here.has(m.sp) && here.has(m.ms));
+      const err = pairs.flatMap((m) => m.error), off = pairs.flatMap((m) => m.inactive);
+      if (off.length) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].axis, focus: false, iv: off }];
+      if (err.length && !condRef.current.some((c) => c.focus)) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].amber, focus: true, iv: err }];
+      else if (err.length) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].amber, focus: false, iv: err }];
+      if (!pairs.length && setpointPairs(sigIds).length) for (const rid of rids) if (!autoMarks[rid]) void import("../autoEvents").then((m) => m.autoEventsOf(rid));
+    }
     uRef.current?.redraw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|")]);
+  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme]);
   useEffect(() => {
     changeRef.current = changeMarks ? plot.signals.filter((s) => changeMarks[s.sig] !== undefined).map((s) => ({ t: changeMarks[s.sig], color: s.color })) : [];
     uRef.current?.redraw(false);

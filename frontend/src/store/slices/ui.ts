@@ -1,5 +1,6 @@
 /* Panels, dialogs, menus, toasts, selection, language / theme. UI state, never saved. */
 import type { StoreApi } from "zustand";
+import { AUTO_DEFAULTS, type AutoSettings, type PairMarks } from "../../autoSettings";
 import type { Lang } from "../../i18n";
 import { uid, type JournalStep } from "../model";
 import type { CondResult, MenuItem, PanelId, PickerRequest, Toast } from "../types";
@@ -74,6 +75,10 @@ export interface UiSlice {
   namingOpen: boolean;
   /** N5: a map's trail while its slider is dragged (UI only - the plot's tail is committed when it is let go) */
   tailPreview: { plotId: string; tail: number } | null;
+  /** N6-N8: Settings ▸ Events found by themselves (autoEvents.ts) */
+  autoEvents: AutoSettings;
+  /** N6: per file, its command / response pairs' stretches - shading the plots that show both (UI only) */
+  autoMarks: Record<string, PairMarks[]>;
   /** L8: Compare objects… open for this map / 3D plot */
   compareDialog: { plotId: string } | null;
   /** L9: Compare with similar… - a file and the signals it was asked for (a signal, a group's; [] = all) */
@@ -235,6 +240,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   foundDone: [],
   namingOpen: false,
   tailPreview: null,
+  autoEvents: AUTO_DEFAULTS,
+  autoMarks: {},
   compareDialog: null,
   similarDialog: null,
   msgFocus: null,

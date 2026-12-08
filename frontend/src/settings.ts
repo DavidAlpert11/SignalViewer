@@ -4,12 +4,13 @@
 import { useApp } from "./store";
 import { inspectorPref } from "./store/inspector";
 import { getPrefValue, offlineForcedByEnv, setPref } from "./prefs";
+import { validAuto } from "./autoSettings";
 
 const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
   "clickPlacesCursor",
   "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
-  "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter",
+  "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "autoEvents",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -40,6 +41,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   reportOrg: (v) => typeof v === "string" && v.length <= 200,
   reportAuthor: (v) => typeof v === "string" && v.length <= 200,
   reportFooter: (v) => typeof v === "string" && v.length <= 200,
+  autoEvents: validAuto,
 };
 
 /** True when the user has chosen this setting (a session file then leaves it alone). */

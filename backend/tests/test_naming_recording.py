@@ -148,3 +148,37 @@ def test_poor_tracking_endpoint(tmp_path):
         assert len(r["spans"]) == 1 and 9.9 <= r["spans"][0]["t0"] <= 10.2
     finally:
         store.remove(rid)
+
+
+def test_a_loop_not_in_control_is_told_from_an_error():
+    """N6: in MANUAL the response goes its own way (another channel) - "inactive", by the mode; a frozen command too"""
+    import numpy as np
+    from svcore.reportparts import poor_tracking
+    t = np.arange(0, 90, 0.05)
+    cmd = 10 * np.sin(t / 3)
+    resp = np.interp(t - 0.2, t, cmd)
+    manual = (t >= 30) & (t < 60)
+    resp[manual] = 25 * np.sin(t[manual] / 1.3)                          # flown by hand: nothing to do with the command
+    resp[(t > 75) & (t < 79)] += 8                                        # a real error in AUTO
+    modes = (np.array([0.0, 30.0, 60.0]), ["AUTO", "MANUAL", "AUTO"])
+    r = poor_tracking((t, cmd), (t, resp), modes=modes)
+    st = {(s["status"], s.get("mode")) for s in r["spans"]}
+    assert ("inactive", "MANUAL") in st and ("error", "AUTO") in st
+    assert [m["mode"] for m in r["modes"] if m["inactive"]] == ["MANUAL"]
+    frozen = np.where(t < 40, cmd, cmd[np.searchsorted(t, 40)])          # the command left where it was
+    resp2 = np.interp(t - 0.2, t, cmd)
+    r2 = poor_tracking((t, frozen), (t, resp2))
+    assert r2["spans"] and all(s["status"] == "inactive" and s["why"] == "frozen" for s in r2["spans"])
+
+
+def test_a_held_command_the_loop_works_towards_stays_an_error():
+    """N6: a climb to a new height that takes long (the error closes) or an oscillation around the command is the loop's
+    own error - not "inactive"."""
+    import numpy as np
+    from svcore.reportparts import poor_tracking
+    t = np.arange(0, 120, 0.05)
+    cmd = np.where(t < 10, 20.0, 150.0)
+    climb = np.minimum(150.0, 20 + np.maximum(0, t - 10) * 2.0)            # 65 s to get there
+    assert all(s["status"] == "error" for s in poor_tracking((t, cmd), (t, climb))["spans"])
+    osc = 150 + np.where(t > 10, 30 * np.sin(t * 2), 0) - np.where(t < 10, 130, 0)
+    assert all(s["status"] == "error" for s in poor_tracking((t, cmd), (t, osc))["spans"])

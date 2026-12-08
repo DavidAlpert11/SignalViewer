@@ -2216,3 +2216,13 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   1 s .. the recording's length on a log scale - selectors tailToPos / posToTail); the ui slice's tailPreview while it is
   dragged (GeoChart and Globe3D draw withTailPreview; 3D hides the 10 s glow with no trail), committed when let go;
   mapSpan: tail < 0 = the object alone. ⋯ ▸ Trail gained *No trail*. Vitest mapTail.test.ts; e2e test_maps_names_pairs.
+- [x] N6 a loop not in control: reportparts.poor_tracking(modes, inactive_share 70 %, frozen) - per mode the share off;
+  a stretch in a mode mostly off = "inactive" (why "mode"); in one run of an unchanged command >= 3 s with the response
+  moving, its error not closing (< 65 % of its changes) and not centred (|mean e| > threshold) = "inactive" (why
+  "frozen"); a slow climb or an oscillation stays an error (tests). Settings ▸ Events found by themselves
+  (autoSettings.ts, settings.ts key autoEvents); TimeChart shades a pair's plot (autoMarks).
+- [x] N8 events by themselves: svcore/autoevents.collect (tracking, state changes, command steps > 25 % of the span in
+  0.5 s, the distance to the truth > 10 m for 1 s, navcheck) via POST /api/events/auto; autoEvents.ts builds the request
+  from the names (pairs, the log's modes or a mode state signal, truthNavPairs, navInputs) and caches per file, version
+  and settings; events.ts kinds tracking / state / command / navigation; the Checks panel's Events tab for every file;
+  the Story's marks (replayInfo + ensureAutoEvents).
