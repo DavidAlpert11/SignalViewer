@@ -779,7 +779,6 @@ export const swEn = {
   swMapKeyGoal: "colour: the best {c} of the sets that hold there, {worse} (worse) → {better} (better); grey: none holds",
   swMapKeyNumber: "number: that best {c}",
   swBestSetTitle: "The best set",
-  swNoBestSet: "No set holds yet, so none is ranked.",
   swOpenBestSet: "Open it",
   swStyle: "Style",
   swCmap: "Colour map",

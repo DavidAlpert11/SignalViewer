@@ -778,7 +778,6 @@ export const swHe: typeof swEn = {
   swMapKeyGoal: "צבע: ה-{c} הטוב ביותר מבין הסטים שעומדים שם, {worse} (גרוע) ← {better} (טוב); אפור: אף אחד לא עומד",
   swMapKeyNumber: "מספר: ה-{c} הטוב ביותר שם",
   swBestSetTitle: "הסט הטוב ביותר",
-  swNoBestSet: "עדיין אף סט לא עומד בתנאים, ולכן אף אחד לא מדורג.",
   swOpenBestSet: "פתיחה",
   swStyle: "עיצוב",
   swCmap: "מפת צבעים",

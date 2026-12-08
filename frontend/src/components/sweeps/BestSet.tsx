@@ -14,13 +14,14 @@ export default function BestSet({ study }: { study: Study }) {
   let best = -1;
   for (let i = 0; i < rank.length; i++) if (Number.isFinite(rank[i]) && (best < 0 || rank[i] < rank[best])) best = i;
   if (best < 0) {
+    // R48-J2: the count above already says that none holds - said once; this box is the way out
     // R48-A6: not a dead end - the limit that blocks most, and the two places that show the way out: the Goal step's
     // line of what blocks (A3), and Decide's "what it would take"
     const q = study.question, top = blockers(q.goals[q.active], study.answer)[0];
     const st = useSweeps.getState();
     return (
       <div className="sw-hide-box sw-best" data-testid="sw-best-none">
-        <b>★ {t("swBestSetTitle")}</b><span className="hint">{t("swNoBestSet")}</span>
+        <b>★ {t("swBestSetTitle")}</b>
         {top && <span className="sw-best-block"><bdi dir="ltr">{top.label}</bdi>: {t("swNoneTopBlock", { n: top.drop.toLocaleString() })}</span>}
         <span className="sw-best-ways">
           {study.view.step !== "goals" && <button className="linklike" data-go="goals" onClick={() => st.setView({ step: "goals" })}>{t("swNoneSeeBlocks")}</button>}

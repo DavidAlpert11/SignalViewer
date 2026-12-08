@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Sweeps: "no set holds" is said once** (R48-J2): with no parameter set holding every limit, the Goal and Results
+  side panels said it twice (the count, then the best set's box). The count says it; the best set's box now names the
+  limit that blocks most and keeps its two links (what blocks it, what it would take).
 - **One mean everywhere: the shown window's and the at-a-glance mean are now weighted by time** (R48-I1): on a signal
   sampled unevenly (bursts, gaps, logging on change, a rate that changes) each sample now counts for the time it stands
   for, as the Inspector, the Runs matrix, the folder summary and `cli summarize` already did since 1.41. Before, the

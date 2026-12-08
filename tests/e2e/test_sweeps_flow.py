@@ -889,10 +889,14 @@ def test_nothing_holds_leads_somewhere(pg):
     _condition(pg, "roll_error_deg", "<=", 1.5)
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
     assert pg.locator("[data-testid=sw-best-none] button[data-go=goals]").count() == 0     # on the Goal step: the line is there
+    assert "none is ranked" not in pg.locator("[data-testid=sw-best-none]").inner_text()
     _step(pg, "results")
     box = pg.locator(".sw-left [data-testid=sw-best-none]")
     box.wait_for()
     assert "roll_error_deg <= 1.5" in box.inner_text() and "would hold without it" in box.inner_text()
+    # R48-J2: said once - "0 of 45 hold" is the count's; the best set's box does not say it again
+    assert pg.locator(".sw-left").inner_text().lower().count("no set holds") == 0
+    assert "none is ranked" not in box.inner_text()
     box.locator("button[data-go=goals]").click()
     pg.wait_for_function("document.querySelector('.sw-step-btn.on')?.dataset.step === 'goals'")
     pg.locator("[data-testid=sw-blockers]").wait_for()
