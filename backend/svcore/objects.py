@@ -38,6 +38,9 @@ AXIS_WORDS = {"north": "n", "east": "e", "down": "d", "up": "u"}
 AXIS_LETTERS = {"n": "n", "e": "e", "d": "d", "u": "u"}
 LOCAL_ROLE = {"ned": {"n": "px", "e": "py", "d": "pz"}, "enu": {"e": "px", "n": "py", "u": "pz"}}
 GLUED = re.compile(r"^(?:(ecef|ned|enu)([xyz])|([xyz])(ecef|ned|enu))$", re.I)
+# MT3: x / y / z with a position word and no frame (posx, posX, pos_x, position_y) - taken as NED, said so
+FRAMELESS = set(NAMES["frameless_pos"])
+POS_GLUED = re.compile(r"^(" + "|".join(NAMES["frameless_pos"]) + r")([xyz])$", re.I)
 METRES = set(NAMES["metres"])
 POS_SUB = set(NAMES["pos_sub"])
 VEL_SUB = set(NAMES["vel_sub"])
@@ -175,7 +178,7 @@ def parse_name(name: str) -> Dict:
             if lj == w or lj.endswith("_" + w):
                 k = len(w.split("_"))
                 return {"hit": {"role": r, "word": "_".join(toks[-k:]), "prefix": _join(parents, toks[:-k]), "unit": unit}}
-    if lw in XYZ or lw in AXIS_WORDS or lw in AXIS_LETTERS or lw in FRAME_WORDS or GLUED.match(lw):
+    if lw in XYZ or lw in AXIS_WORDS or lw in AXIS_LETTERS or lw in FRAME_WORDS or GLUED.match(lw) or POS_GLUED.match(lw):
         pos = _metric_position(toks, parents, unit)
         if pos is not None:
             return pos
@@ -186,8 +189,8 @@ def parse_name(name: str) -> Dict:
 def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict]:
     tk: List[str] = []
     for x in toks:
-        m = GLUED.match(x)
-        tk += ([m.group(1), m.group(2)] if m.group(1) else [m.group(3), m.group(4)]) if m else [x]
+        m = GLUED.match(x) or POS_GLUED.match(x)
+        tk += ([m.group(1), m.group(2)] if m.group(1) and m.group(2) else [m.group(3), m.group(4)]) if m else [x]
     lo = [x.lower() for x in tk]
 
     def is_axis(w):
@@ -201,6 +204,8 @@ def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict
         fw, aw, word, pre = prev, last, tk[-1], tk[:-2]
     elif len(lo) >= 2 and last in FRAME_WORDS and is_axis(prev):
         fw, aw, word, pre = last, prev, tk[-2], tk[:-2]
+    elif len(lo) >= 2 and last in XYZ and prev in FRAMELESS:                 # MT3: posx / pos_x - no frame word
+        return {"hit": {"role": XYZ[last], "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "frame": "ned", "guess": True}}
     elif len(lo) == 1 and (is_axis(last) or last in AXIS_LETTERS):
         aw, word = last, tk[0]
         seg1 = ps[-1].lower() if ps else ""
@@ -317,7 +322,7 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
             if better(g["loose"].get(hit["axis"]), pick):
                 g["loose"][hit["axis"]] = pick
             continue
-        into = g["frames"].setdefault(hit["frame"], {}) if hit.get("frame") else g["picks"]
+        into = g.setdefault("guess", {}) if hit.get("guess") else g["frames"].setdefault(hit["frame"], {}) if hit.get("frame") else g["picks"]
         if better(into.get(hit["role"]), pick):
             into[hit["role"]] = pick
     for g in groups.values():
@@ -331,8 +336,11 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
             if p and better(into.get(r), {**p, "role": r}):
                 into[r] = {**p, "role": r}
 
+    def full(f):
+        return bool(f) and all(f.get(r) for r in VEC_ROLES)
+
     def has_pos(g):
-        return bool(g["picks"].get("lat") and g["picks"].get("lon")) or any(all(f.get(r) for r in VEC_ROLES) for f in g["frames"].values())
+        return bool(g["picks"].get("lat") and g["picks"].get("lon")) or any(full(f) for f in g["frames"].values()) or full(g.get("guess"))
     prefixes = {p for p in order if has_pos(groups[p]) and not is_origin_group(p)}
 
     def lla(p):
@@ -384,13 +392,19 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
             continue
         picks: Dict[str, Dict] = {}
         pos = "lla"
+        frame_guess = False
         if g["picks"].get("lat") and g["picks"].get("lon"):
             for r in POS_ROLES:
                 if g["picks"].get(r):
                     picks[r] = g["picks"][r]
         else:
-            pos = next(f for f in ("ned", "enu", "ecef") if g["frames"].get(f) and all(g["frames"][f].get(r) for r in VEC_ROLES))
-            picks.update(g["frames"][pos])
+            named = next((f for f in ("ned", "enu", "ecef") if full(g["frames"].get(f))), None)
+            if named:
+                pos = named
+                picks.update(g["frames"][pos])
+            else:                                       # MT3: posx / posy / posz, taken as NED
+                pos, frame_guess = "ned", True
+                picks.update(g["guess"])
         for r in ATT_ROLES + QUAT:
             if g["picks"].get(r):
                 picks[r] = g["picks"][r]
@@ -426,6 +440,8 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
                 "clsWhy": {k: v for k, v in (("word", c.get("word")), ("known", c.get("known"))) if v},
                 "pos": pos, "picks": picks, "attitude": attitude, "full": attitude != "none" and (pos != "lla" or bool(picks.get("alt"))),
                 "missing": missing, "nearMisses": []}
+        if frame_guess:
+            cand["frameGuess"] = True
         if pos in ("ned", "enu"):
             o = origin_of(prefix, kn)
             if o:

@@ -2172,3 +2172,8 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] MT2 several files: found.ts allFilesFresh / manyFiles; addFoundObjects(cands, plotId?) names with the file when the
   objects come from several files; PlotView AllFilesObjects beside + Object; FoundBar *Objects of all N files*;
   ObjectDialog's default names with the file when several files are listed.
+- [x] MT3 posx / posy / posz: object_names.json `frameless_pos` (pos, position); objectDetect.ts and svcore/objects.py
+  (the twin) take x / y / z glued to or joined with it (posx, posX, pos_x, position_y) as NED with `frameGuess` (a sub-group
+  pos.x is still a noframe near miss - ROS's position.x is ENU); a written frame wins. The row says *NED (assumed)*, *Why?*
+  says how to choose ENU. Over F4's "a glued x only with a frame word" (objectDetect.test.ts updated). Shared vectors: 3
+  new cases (summary carries frameGuess when true).

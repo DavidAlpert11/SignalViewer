@@ -17,6 +17,7 @@ export function summary(c: Candidate) {
     origin: c.origin ? `${c.origin.via}|${c.origin.rule}${c.origin.moves ? "|moves" : ""}` : null,
     badUnit: c.badUnit ?? null, lane: c.lane ? `${c.lane.ekf}:${c.lane.n}` : null,
     nearMisses: c.nearMisses.map((m) => `${m.name}|${m.role}|${m.why}`),
+    ...(c.frameGuess ? { frameGuess: true } : {}),          // MT3
   };
 }
 function run(names: string[]) {

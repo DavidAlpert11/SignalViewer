@@ -883,6 +883,160 @@
     "incomplete": [],
     "nearMisses": []
    }
+  },
+  {
+   "name": "MT3 posx / posy / posz at the root with an origin",
+   "names": [
+    "time",
+    "posx",
+    "posy",
+    "posz",
+    "origin.lat",
+    "origin.lon",
+    "origin.alt",
+    "roll",
+    "pitch",
+    "yaw"
+   ],
+   "expect": {
+    "candidates": [
+     {
+      "prefix": "",
+      "name": "case",
+      "cls": "other",
+      "pos": "ned",
+      "attitude": "angles",
+      "full": true,
+      "missing": [],
+      "picks": {
+       "pitch": "pitch|prefix",
+       "px": "posx|prefix",
+       "py": "posy|prefix",
+       "pz": "posz|prefix",
+       "roll": "roll|prefix",
+       "yaw": "yaw|prefix"
+      },
+      "origin": "origin|own",
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "frameGuess": true
+     }
+    ],
+    "incomplete": [],
+    "nearMisses": []
+   }
+  },
+  {
+   "name": "MT3 pos_x / posY / position_z under prefixes, a written frame wins",
+   "names": [
+    "uav.pos_x",
+    "uav.pos_y",
+    "uav.pos_z",
+    "tgt.posX",
+    "tgt.posY",
+    "tgt.posZ",
+    "tgt.ned.x",
+    "tgt.ned.y",
+    "tgt.ned.z",
+    "b.position_x [m]",
+    "b.position_y [m]",
+    "b.position_z [m]"
+   ],
+   "expect": {
+    "candidates": [
+     {
+      "prefix": "uav",
+      "name": "uav",
+      "cls": "other",
+      "pos": "ned",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "px": "uav.pos_x|prefix",
+       "py": "uav.pos_y|prefix",
+       "pz": "uav.pos_z|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "frameGuess": true
+     },
+     {
+      "prefix": "tgt",
+      "name": "tgt",
+      "cls": "other",
+      "pos": "ned",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "px": "tgt.ned.x|subgroup",
+       "py": "tgt.ned.y|subgroup",
+       "pz": "tgt.ned.z|subgroup"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "b",
+      "name": "b",
+      "cls": "other",
+      "pos": "ned",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "px": "b.position_x [m]|prefix",
+       "py": "b.position_y [m]|prefix",
+       "pz": "b.position_z [m]|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "frameGuess": true
+     }
+    ],
+    "incomplete": [],
+    "nearMisses": []
+   }
+  },
+  {
+   "name": "MT3 a sub-group pos.x still needs a frame word; vel_x is no position",
+   "names": [
+    "a.pos.x",
+    "a.pos.y",
+    "a.pos.z",
+    "vel_x",
+    "vel_y",
+    "vel_z"
+   ],
+   "expect": {
+    "candidates": [],
+    "incomplete": [],
+    "nearMisses": [
+     "a.pos.x|px|noframe",
+     "a.pos.y|px|noframe",
+     "a.pos.z|px|noframe"
+    ]
+   }
   }
  ]
 }

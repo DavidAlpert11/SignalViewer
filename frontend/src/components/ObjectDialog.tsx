@@ -120,7 +120,7 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
   };
   // L5: a position in metres says its frame and where it is placed: "NED · origin ORGN[0]", "ECEF", "NED · needs an origin"
   const frameLabel = (c: Candidate) => {
-    const frame = c.pos.toUpperCase();
+    const frame = c.frameGuess ? t("objFrameAssumed", { frame: c.pos.toUpperCase() }) : c.pos.toUpperCase();   // MT3
     if (c.badUnit) return t("objRowBadUnit", { frame, unit: c.badUnit });
     if (c.pos === "ecef") return frame;
     return c.origin ? t("objRowOrigin", { frame, via: c.origin.via }) : t("objRowNeedsOrigin", { frame });

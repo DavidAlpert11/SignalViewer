@@ -527,4 +527,6 @@ export const he: typeof en = {
   mapTailGhost: "השאר בחיוור",
   mapTailGhostHint: "כל המסלול משורטט בחיוור מאחורי השובל, להקשר",
   objAddAllFiles: "האובייקטים של כל {f} הקבצים ({n})",
+  objWhyFrameGuess: "השמות לא אומרים מה מערכת הצירים (posx / posy / posz): נלקח כ־NED - x צפון, y מזרח, z למטה (מטרים). ENU (z למעלה)? בחרו אותה במתקדם….",
+  objFrameAssumed: "{frame} (הנחה)",
 };

@@ -8,6 +8,10 @@
 - **Several files: all their objects in one click** (MT2): with objects in more than one open file, the map's head
   offers *Objects of all N files* beside *+ Object* (and the *Found in this file* line offers the same); each object is
   named with its file (*GPS · flight_b*), also in the *+ Object* list.
+- **Objects found by posx / posy / posz** (MT3): a position in metres named *posx, posy, posz* (also *posX*, *pos_x*,
+  *position_y*, under any prefix) is now a map object - taken as NED (x north, y east, z down), the list says
+  *NED (assumed)* and *Why?* explains it; ENU is one choice away in *Advanced…*. Like every local position it needs an
+  origin (an *origin.lat / lon / alt* group is found by itself). A written frame (*ned.x*) still wins.
 
 ## 1.48.0 – 2026-12-08
 

@@ -164,6 +164,7 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   const posRoles: DetRole[] = c.pos === "lla" ? ["lat", "lon", "alt"] : VEC_ROLES;
   out.push(c.pos === "lla" ? tr("objWhyPos", { list: names(posRoles), how: how(posRoles) })
     : tr("objWhyPosVec", { frame: c.pos.toUpperCase(), list: names(posRoles), how: how(posRoles) }));
+  if (c.frameGuess) out.push(tr("objWhyFrameGuess"));       // MT3: posx / posy / posz - the frame not written
   // L3: where a local position is placed on Earth
   if (c.pos === "ned" || c.pos === "enu") {
     const o = c.origin;

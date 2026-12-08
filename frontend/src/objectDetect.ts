@@ -57,6 +57,8 @@ export interface Candidate {
   origin?: { ids: [string, string, string]; via: string; rule: "own" | "known" | "sibling"; moves?: boolean };
   /** L1: a position in metres written in another unit (cm, mm, km, ft): not added without a conversion */
   badUnit?: string;
+  /** MT3: the frame was not written (posx / posy / posz): taken as NED, said in the list and changeable in Advanced… */
+  frameGuess?: boolean;
   /** L2: an EKF lane of a flight log (XKF1[1] -> EKF3, 1) - for *Why?* */
   lane?: { ekf: string; n: number };
 }
@@ -81,6 +83,9 @@ const AXIS_LETTERS: Record<string, Axis> = { n: "n", e: "e", d: "d", u: "u" };
 const LOCAL_ROLE: Record<"ned" | "enu", Partial<Record<Axis, DetRole>>> = { ned: { n: "px", e: "py", d: "pz" }, enu: { e: "px", n: "py", u: "pz" } };
 /** L1: a position in metres must be in metres to be added as it is (Q6: no silent scaling) */
 const GLUED = /^(?:(ecef|ned|enu)([xyz])|([xyz])(ecef|ned|enu))$/i;
+/** MT3: x / y / z with a position word and no frame (posx, posX, pos_x, position_y) - taken as NED, said so */
+const FRAMELESS = new Set(NAMES.frameless_pos);
+const POS_GLUED = new RegExp(`^(${NAMES.frameless_pos.join("|")})([xyz])$`, "i");
 const METRES = new Set(NAMES.metres);
 const POS_SUB = new Set(NAMES.pos_sub);
 /** N7: a velocity sub-group - its north / east / down (vn / ve / vd) compare between objects */
@@ -139,7 +144,7 @@ const isOriginGroup = (prefix: string) => !!prefix && (ORIGIN_WORDS.includes(las
 const BRACKET_UNIT = /\s*[[(]([^[\]()]*)[\])]\s*$/;
 /** frame: the position's frame when the name says it; axis without frame: north / east / down / up whose
  *  frame (NED or ENU) the whole group decides (role is then a placeholder). */
-interface Parsed { role: DetRole; word: string; prefix: string; sub?: string; unit?: RolePick["unit"]; frame?: PosKind; axis?: Axis }
+interface Parsed { role: DetRole; word: string; prefix: string; sub?: string; unit?: RolePick["unit"]; frame?: PosKind; axis?: Axis; guess?: boolean }
 type Miss = Omit<NearMiss, "id" | "name"> & { prefix: string };
 
 /** The role of a name and the object prefix it belongs to (null when it is no role), or a near miss. */
@@ -199,7 +204,7 @@ export function parseName(name: string): { hit?: Parsed; miss?: Miss } {
     }
   }
   // only a leaf ending in an axis or frame word can be a position in metres (most names are not: keep it fast)
-  const pos = lw in XYZ || lw in AXIS_WORDS || lw in AXIS_LETTERS || FRAME_WORDS.has(lw) || GLUED.test(lw) ? metricPosition(toks, parents, join, unit) : undefined;
+  const pos = lw in XYZ || lw in AXIS_WORDS || lw in AXIS_LETTERS || FRAME_WORDS.has(lw) || GLUED.test(lw) || POS_GLUED.test(lw) ? metricPosition(toks, parents, join, unit) : undefined;
   if (pos) return pos;
   return { miss: nearMiss(toks, low, parents, join) };
 }
@@ -209,7 +214,10 @@ export function parseName(name: string): { hit?: Parsed; miss?: Miss } {
  *  under a position sub-group (pos.north), decided later by the whole group. x / y / z need a frame word. */
 function metricPosition(toks: string[], parents: string[], join: (ps: string[], extra: string[]) => string, unit: RolePick["unit"] | undefined): { hit?: Parsed; miss?: Miss } | undefined {
   // ecefX / Xecef: a frame word glued to its axis (only with a frame word: never a bare posX)
-  const tk = toks.flatMap((x) => { const m = GLUED.exec(x); return m ? (m[1] ? [m[1], m[2]] : [m[3], m[4]]) : [x]; });
+  const tk = toks.flatMap((x) => {
+    const m = GLUED.exec(x) ?? POS_GLUED.exec(x);
+    return m ? (m[1] && m[2] ? [m[1], m[2]] : [m[3], m[4]]) : [x];
+  });
   const lo = tk.map((x) => x.toLowerCase());
   const isAxis = (w: string) => w in XYZ || w in AXIS_WORDS;
   let fw = "", aw = "", word = "", pre: string[] = [], ps = parents;
@@ -217,6 +225,9 @@ function metricPosition(toks: string[], parents: string[], join: (ps: string[], 
   const last = lo[lo.length - 1], prev = lo[lo.length - 2] ?? "";
   if (lo.length >= 2 && isAxis(last) && FRAME_WORDS.has(prev)) { fw = prev; aw = last; word = tk[tk.length - 1]; pre = tk.slice(0, -2); }
   else if (lo.length >= 2 && FRAME_WORDS.has(last) && isAxis(prev)) { fw = last; aw = prev; word = tk[tk.length - 2]; pre = tk.slice(0, -2); }
+  else if (lo.length >= 2 && last in XYZ && FRAMELESS.has(prev)) {          // MT3: posx / pos_x - no frame word
+    return { hit: { role: XYZ[last], word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), unit, frame: "ned", guess: true } };
+  }
   else if (lo.length === 1 && (isAxis(last) || last in AXIS_LETTERS)) {
     aw = last; word = tk[0];
     const seg = (i: number) => ps[ps.length - i]?.toLowerCase() ?? "";
@@ -294,7 +305,7 @@ export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals">): De
 
 function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
   interface Group { prefix: string; picks: Partial<Record<DetRole, RolePick>>; frames: Partial<Record<PosKind, Partial<Record<DetRole, RolePick>>>>;
-    loose: Partial<Record<Axis, RolePick>>; misses: NearMiss[] }
+    loose: Partial<Record<Axis, RolePick>>; misses: NearMiss[]; guess?: Partial<Record<DetRole, RolePick>> }
   const groups = new Map<string, Group>();
   const order: string[] = [];
   const get = (prefix: string) => {
@@ -314,7 +325,7 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     const pick: RolePick = { role: hit.role, id: s.id, name: s.name, rule: hit.sub ? "subgroup" : "prefix", word: hit.word,
       exact: OWN_WORD[hit.role] === hit.word.toLowerCase(), ...(hit.sub ? { via: hit.sub } : {}), ...(hit.unit ? { unit: hit.unit } : {}) };
     if (hit.axis && !hit.frame) { if (better(g.loose[hit.axis], pick)) g.loose[hit.axis] = pick; continue; }
-    const into = hit.frame ? (g.frames[hit.frame] ??= {}) : g.picks;
+    const into = hit.guess ? (g.guess ??= {}) : hit.frame ? (g.frames[hit.frame] ??= {}) : g.picks;
     if (better(into[hit.role], pick)) into[hit.role] = pick;
   }
   // L1: north / east with down is NED, with up ENU - decided once per group (pos.north / east / up is ENU)
@@ -331,7 +342,8 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
 
   const candidates: Candidate[] = [];
   const incomplete: Incomplete[] = [];
-  const hasPos = (g: Group) => !!(g.picks.lat && g.picks.lon) || Object.values(g.frames).some((f) => f && VEC_ROLES.every((r) => f[r]));
+  const full = (f?: Partial<Record<DetRole, RolePick>>) => !!f && VEC_ROLES.every((r) => f[r]);
+  const hasPos = (g: Group) => !!(g.picks.lat && g.picks.lon) || Object.values(g.frames).some(full) || full(g.guess);
   const prefixes = new Set(order.filter((p) => hasPos(groups.get(p)!) && !isOriginGroup(p)));
   const lla = (p: string) => { const g = groups.get(p); return g?.picks.lat && g.picks.lon && g.picks.alt ? g : undefined; };
   const parentOf = (p: string) => { const i = Math.max(p.lastIndexOf("."), p.lastIndexOf("_")); return i < 0 ? "" : p.slice(0, i); };
@@ -362,10 +374,13 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     }
     const picks: Partial<Record<DetRole, RolePick>> = {};
     let pos: PosKind = "lla";
+    let frameGuess = false;
     if (g.picks.lat && g.picks.lon) { picks.lat = g.picks.lat; picks.lon = g.picks.lon; if (g.picks.alt) picks.alt = g.picks.alt; }
     else {
-      pos = (["ned", "enu", "ecef"] as PosKind[]).find((f) => { const fr = g.frames[f]; return fr && VEC_ROLES.every((r) => fr[r]); })!;
-      Object.assign(picks, g.frames[pos]);
+      const named = (["ned", "enu", "ecef"] as PosKind[]).find((f) => full(g.frames[f]));
+      // MT3: a written frame first; else posx / posy / posz, taken as NED
+      if (named) { pos = named; Object.assign(picks, g.frames[pos]); }
+      else { pos = "ned"; frameGuess = true; Object.assign(picks, g.guess); }
     }
     for (const r of [...ATT_ROLES, ...QUAT]) if (g.picks[r]) picks[r] = g.picks[r];
     if (g.picks.vn && g.picks.ve) for (const r of VEL_ROLES) if (g.picks[r]) picks[r] = g.picks[r];   // N7: north and east at least
@@ -393,7 +408,7 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
       key: `${run.id}|${prefix}`, runId: run.id, prefix, name: prefix || run.name.replace(/\.[^.]+$/, ""),
       cls: c.cls, clsWhy: { ...(c.word ? { word: c.word } : {}), ...(c.known ? { known: c.known } : {}) },
       pos, picks, attitude, full: attitude !== "none" && (pos !== "lla" || !!picks.alt), missing, nearMisses: [],
-      ...(origin ? { origin } : {}), ...(u ? { badUnit: u } : {}),
+      ...(origin ? { origin } : {}), ...(u ? { badUnit: u } : {}), ...(frameGuess ? { frameGuess: true } : {}),
       ...(kn?.lane ? { lane: { ekf: kn.lane, n: inst ? Number(inst[1]) : 0 } } : {}),
     });
   }

@@ -84,6 +84,11 @@
   "lla",
   "geo"
  ],
+ "_frameless_about": "MT3 (owner, 2026-12-08): x / y / z glued to or joined with one of these words (posx, posX, pos_x, position_y) are a position in metres with no frame: taken as NED (x north, y east, z down), said in the list, changeable in Advanced. A sub-group (pos.x) still needs a frame word.",
+ "frameless_pos": [
+  "pos",
+  "position"
+ ],
  "vel_sub": [
   "vel",
   "velocity",

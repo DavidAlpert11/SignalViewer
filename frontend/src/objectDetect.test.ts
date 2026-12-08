@@ -171,7 +171,8 @@ describe("positions in metres by name (L1)", () => {
       xyz("ship.", ["x_ecef", "y_ecef", "z_ecef"]), xyz("ship.ecef_", ["x [m]", "y [m]", "z [m]"]), xyz("ship.", ["ecef_x_m", "ecef_y_m", "ecef_z_m"])]) {
       expect(one(names).map((x) => [x.prefix, x.pos, x.picks.px?.name]), names[0]).toEqual([["ship", "ecef", names[0]]]);
     }
-    expect(one(["nav.posX", "nav.posY", "nav.posZ"])).toEqual([]);              // a glued x only with a frame word
+    // MT3 (owner, 2026-12-08, over F4's "a glued x only with a frame word"): posX / posY / posZ is a position, taken as NED
+    expect(one(["nav.posX", "nav.posY", "nav.posZ"]).map((x) => [x.prefix, x.pos, x.frameGuess])).toEqual([["nav", "ned", true]]);
   });
 
   it("F5: the frame is decided by the whole group: north / east with up is ENU", () => {

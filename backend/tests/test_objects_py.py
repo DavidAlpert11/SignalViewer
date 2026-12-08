@@ -19,7 +19,8 @@ def summary(c):
             "missing": c["missing"], "picks": {r: f"{p[r]['name']}|{p[r]['rule']}" for r in sorted(p)},
             "origin": (f"{c['origin']['via']}|{c['origin']['rule']}" + ("|moves" if c["origin"].get("moves") else "")) if c.get("origin") else None,
             "badUnit": c.get("badUnit"), "lane": f"{c['lane']['ekf']}:{c['lane']['n']}" if c.get("lane") else None,
-            "nearMisses": [f"{m['name']}|{m['role']}|{m['why']}" for m in c["nearMisses"]]}
+            "nearMisses": [f"{m['name']}|{m['role']}|{m['why']}" for m in c["nearMisses"]],
+            **({"frameGuess": True} if c.get("frameGuess") else {})}
 
 
 def run(names):
