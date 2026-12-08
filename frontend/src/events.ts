@@ -9,11 +9,38 @@ import { actions, activeTab, fileLabel, rangeKey, useApp } from "./store";
 import { ensureLogs } from "./logs";
 import { translate, type TKey } from "./i18n";
 import { findingText } from "./components/HealthRow";
+import { setpointPairs } from "./desired";
 
-export type EvKind = "mode" | "event" | "error" | "msg" | "finding" | "condition" | "limit";
+export type EvKind = "mode" | "event" | "error" | "msg" | "finding" | "condition" | "limit" | "tracking";
 export interface Ev { t: number; t2?: number; kind: EvKind; text: string; level: "info" | "warning" | "error"; run: string }
 
 const health = new Map<string, { key: string; findings: HealthFinding[] }>();
+
+/* N4 (owner, 2026-12-08): where a command and its response do not go together - the file's command / response pairs
+   (desired.ts, by their names), each stretch off by more than 10 % of the command's span for 0.5 s or more (a steady
+   delay up to 1 s taken out first: svcore/reportparts.poor_tracking). Worked out once per file and its version. */
+const tracking = new Map<string, { key: string; evs: Omit<Ev, "run">[] }>();
+const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toPrecision(2));
+
+export async function trackingOf(rid: string): Promise<Omit<Ev, "run">[]> {
+  const st = useApp.getState();
+  const run = st.runs.find((r) => r.id === rid);
+  if (!run) return [];
+  const pairs = setpointPairs(run.signals.filter((s) => !s.labels).map((s) => s.id));
+  if (!pairs.length) return [];
+  const key = `${run.samples}:${run.timeOffset}:${pairs.map((p) => p.setpoint + ">" + p.measured).join("|")}`;
+  const hit = tracking.get(rid);
+  if (hit && hit.key === key) return hit.evs;
+  let evs: Omit<Ev, "run">[] = [];
+  try {
+    const res = (await api.poorTracking(pairs.map((p) => [p.setpoint, p.measured]))).results;
+    const leaf = (id: string) => id.slice(id.indexOf("/") + 1);
+    evs = res.flatMap((r) => r.spans.map((sp) => ({ t: sp.t0, t2: sp.t1, kind: "tracking" as const, level: "warning" as const,
+      text: translate(st.lang, "evTracking", { name: leaf(r.measured), cmd: leaf(r.setpoint), peak: fmt(sp.peak), s: fmt(sp.t1 - sp.t0) }) })));
+  } catch { /* a signal closed meanwhile */ }
+  tracking.set(rid, { key, evs });
+  return evs;
+}
 
 async function findingsOf(rid: string): Promise<HealthFinding[]> {
   const st = useApp.getState();
@@ -50,6 +77,8 @@ export async function collectEvents(only?: string): Promise<Ev[]> {
       if (at === undefined || at === null) continue;
       out.push({ t: at, t2: f.t === null ? f.spans[0]?.[1] : undefined, kind: "finding", text: tag + findingText(t, f), level: f.level, run: r.id });
     }
+    const tag2 = (e: Omit<Ev, "run">) => ({ ...e, text: tag + e.text, run: r.id });
+    for (const e of await trackingOf(r.id)) out.push(tag2(e));
     for (const c of st.ws.conditions ?? []) {
       const res = st.condResults[c.id]?.[r.id];
       for (const [a, b] of res?.intervals ?? []) out.push({ t: a, t2: b, kind: "condition", text: tag + c.name, level: "info", run: r.id });

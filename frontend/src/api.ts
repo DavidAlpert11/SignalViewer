@@ -638,6 +638,9 @@ export const api = {
   /** P2: how many samples of each candidate are positions (before it is added) */
   /** N1: the frame of x / y / z positions whose names give none, by their values (ecef / enu / ned, null: unknown) */
   objectFrames: (objects: string[][]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[] }>("/api/objects/frames", { objects }),
+  /** N4: where each measured value does not follow its command */
+  poorTracking: (pairs: [string, string][]) => call<{ results: { setpoint: string; measured: string; threshold?: number; delay?: number | null;
+    spans: { t0: number; t1: number; peak: number; tPeak: number }[]; error?: string }[] }>("/api/tracking/poor", { pairs }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),
   /** P1: Tacview CSV files, one per object, into a folder */

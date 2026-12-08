@@ -220,6 +220,55 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
     return res
 
 
+MAX_DELAY = 1.0
+
+
+def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False, frac: float = 0.1, min_s: float = 0.5,
+                  gap_s: float = 0.5) -> Dict:
+    """N4 (owner, 2026-12-08: "where command vs response does not work well - mark it in the events"): the stretches where
+    the measured value is off its command by more than `frac` of the command's span for at least `min_s` seconds (gaps
+    shorter than `gap_s` joined). A clear, steady delay (up to MAX_DELAY s) is taken out first (the command compared `delay` s later), so a
+    response that only lags is not flagged; angles are wrapped. Each stretch: t0, t1, the largest |error| and its time."""
+    ts, ys = _f(sp[0]), _f(sp[1])
+    tm, ym = _f(ms[0]), _f(ms[1])
+    if len(ts) < 2 or len(tm) < 2:
+        return {"error": "too few samples", "spans": []}
+    lo, hi = max(ts[0], tm[0]), min(ts[-1], tm[-1])
+    if hi <= lo:
+        return {"error": "the two do not overlap in time", "spans": []}
+    k = (tm >= lo) & (tm <= hi)
+    t, y = tm[k], ym[k]
+    L = lag(ts, ys, tm, ym, float(lo), float(hi), max_lag=min(5.0, (hi - lo) / 10))
+    lg = L.get("lag")
+    # a steady delay up to 1 s is how the loop responds; a longer one is itself poor tracking, so it is not taken out
+    delay = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") \
+        and 0 < lg <= MAX_DELAY else 0.0
+    c = on_grid(ts, ys, t - delay, sp_state)
+    period = angle_period(name, [ys, ym])
+    e = _wrap(y - c, period) if period else y - c
+    size = span(c)
+    if size == 1.0 and span(y) != 1.0 and float(np.nanmax(c) - np.nanmin(c)) <= 0:
+        size = span(y)
+    thr = frac * size
+    bad = np.isfinite(e) & (np.abs(e) > thr)
+    runs = _stretches(bad)
+    joined: List[List[int]] = []
+    for a, b in runs:                                   # b: one past the last bad sample
+        if joined and t[a] - t[joined[-1][1] - 1] <= gap_s:
+            joined[-1][1] = b
+        else:
+            joined.append([a, b])
+    out = []
+    for a, b in joined:
+        t0, t1 = float(t[a]), float(t[b - 1])
+        if t1 - t0 < min_s:
+            continue
+        seg = np.abs(e[a:b])
+        i = int(np.nanargmax(seg))
+        out.append({"t0": t0, "t1": t1, "peak": float(seg[i]), "tPeak": float(t[a + i])})
+    return {"threshold": float(thr), "delay": delay or None, "spans": out, "period": period}
+
+
 # ------------------------------------------------------------------------------------------------ difference
 
 BINS = 100

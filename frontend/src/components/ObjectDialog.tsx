@@ -69,14 +69,13 @@ export default function ObjectDialog() {
  *  selected (one Undo), *Why?* in plain words, the naming convention, Advanced… for the full form. */
 function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; cands: Candidate[]; why: boolean; onForm: (c: Candidate | null) => void }) {
   // N1: posx / posy / posz - the frame their values say (ECEF needs no origin), shown in the row and used to add
-  const [framed, setFramed] = useState<Candidate[]>(found);
+  const [framed, setFramed] = useState<{ of: Candidate[]; c: Candidate[] } | null>(null);
   useEffect(() => {
     let live = true;
-    setFramed(found);
-    void resolveFrames(found).then((c) => { if (live) setFramed(c); });
+    void resolveFrames(found).then((c) => { if (live) setFramed({ of: found, c }); });
     return () => { live = false; };
   }, [found]);
-  const cands = framed;
+  const cands = framed?.of === found ? framed.c : found;
   const t = useT();
   const lang = useApp((s) => s.lang);
   const ws = useApp((s) => s.ws);

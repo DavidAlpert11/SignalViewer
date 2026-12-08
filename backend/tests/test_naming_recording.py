@@ -111,3 +111,40 @@ def test_the_quaternion_part_gives_back_the_angles(tmp_path):
         want = data[:, cols.index(f"6dof.att.{a}")]
         d = (got - want + 180) % 360 - 180
         assert np.nanmax(np.abs(d)) < 1e-3, a
+
+
+def test_poor_tracking_stretches():
+    """N4: a response that follows its command (with a steady lag) is not flagged; one that stops following is - once"""
+    import numpy as np
+    from svcore.reportparts import poor_tracking
+    t = np.arange(0, 60, 0.05)
+    cmd = np.where((t // 10) % 2 == 0, 10.0, -10.0)
+    good = np.interp(t - 0.3, t, cmd)                                     # 0.3 s late, nothing else
+    bad = good.copy()
+    bad[(t > 30) & (t < 34)] = 0.0                                        # 4 s where it does not follow
+    assert poor_tracking((t, cmd), (t, good))["spans"] == []
+    r = poor_tracking((t, cmd), (t, bad))
+    assert len(r["spans"]) == 1
+    s = r["spans"][0]
+    assert 29.9 <= s["t0"] <= 30.5 and 33.5 <= s["t1"] <= 34.1 and s["peak"] > 9
+
+
+def test_poor_tracking_endpoint(tmp_path):
+    import numpy as np
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    from svcore.csv_loader import load_csv
+    t = np.arange(0, 20, 0.1)
+    p = tmp_path / "trk.csv"
+    with open(p, "w") as f:
+        f.write("time,roll_cmd,roll\n")
+        for x in t:
+            f.write(f"{x:.1f},{5.0 if x < 10 else -5.0},{5.0 if x < 14 else -5.0}\n")
+    client = TestClient(app)
+    rid = store.add_pushed("trk", load_csv(str(p), [str(p)]))[0].id
+    try:
+        r = client.post("/api/tracking/poor", json={"pairs": [[f"{rid}/roll_cmd", f"{rid}/roll"]]}).json()["results"][0]
+        assert len(r["spans"]) == 1 and 9.9 <= r["spans"][0]["t0"] <= 10.2
+    finally:
+        store.remove(rid)

@@ -16,8 +16,8 @@ import PanelFrame, { usePlace } from "../shell/PanelFrame";
    its own parameter view and its hardware. */
 
 // 26.U8: one list - the log's own events, and the health findings, conditions and limit violations
-type Kind = LogEvent["kind"] | "finding" | "condition" | "limit";
-const KINDS: Kind[] = ["mode", "event", "error", "msg", "finding", "condition", "limit"];
+type Kind = LogEvent["kind"] | "finding" | "condition" | "limit" | "tracking";
+const KINDS: Kind[] = ["mode", "event", "error", "msg", "finding", "condition", "limit", "tracking"];
 type Row = { t: number; t2?: number; kind: Kind; text: string; level: string };
 
 const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
@@ -118,7 +118,7 @@ function Hardware({ hw }: { hw: NonNullable<LogInfo["hardware"]> }) {
 function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: LogInfo; lang: "en" | "he"; cursorT: number | null; markers: string }) {
   const t = useT();
   const [q, setQ] = useState("");
-  const [kinds, setKinds] = useState<Record<Kind, boolean>>({ msg: true, mode: true, event: true, error: true, finding: true, condition: true, limit: true });
+  const [kinds, setKinds] = useState<Record<Kind, boolean>>({ msg: true, mode: true, event: true, error: true, finding: true, condition: true, limit: true, tracking: true });
   const [important, setImportant] = useState(false);
   const off = info.timeOffset || 0;
   // 26.U8: the findings, conditions and limit violations of this file, beside the log's own events
@@ -127,13 +127,13 @@ function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: 
   const [extra, setExtra] = useState<Row[]>([]);
   useEffect(() => {
     let gone = false;
-    collectEvents(runId).then((all) => { if (!gone) setExtra(all.filter((e) => e.kind === "finding" || e.kind === "condition" || e.kind === "limit")); })
+    collectEvents(runId).then((all) => { if (!gone) setExtra(all.filter((e) => e.kind === "finding" || e.kind === "condition" || e.kind === "limit" || e.kind === "tracking")); })
       .catch(() => {});
     return () => { gone = true; };
   }, [runId, condResults, ws.conditions, ws.tabs, ws.activeTab, off]);
   const rows: Row[] = useMemo(() => [...info.events.map((e) => ({ ...e, t: e.t + off })), ...extra].sort((a, b) => a.t - b.t), [info, extra, off]);
   const counts = useMemo(() => {
-    const c: Record<Kind, number> = { msg: 0, mode: 0, event: 0, error: 0, finding: 0, condition: 0, limit: 0 };
+    const c: Record<Kind, number> = { msg: 0, mode: 0, event: 0, error: 0, finding: 0, condition: 0, limit: 0, tracking: 0 };
     rows.forEach((e) => { c[e.kind]++; });
     return c;
   }, [rows]);

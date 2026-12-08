@@ -30,8 +30,9 @@ export async function resolveFrames<C extends Candidate>(cands: C[]): Promise<C[
   return cands.map((c) => {
     const f = by.get(c.key);
     if (!f) return c;
-    const { origin, ...rest } = c;
-    return (f === "ecef" ? { ...rest, pos: f, frameBy: "values" } : { ...c, pos: f, frameBy: "values" }) as C;
+    const out: C = { ...c, pos: f, frameBy: "values" };
+    if (f === "ecef") delete out.origin;                    // from the Earth's centre: nothing to place it by
+    return out;
   });
 }
 

@@ -1043,3 +1043,27 @@ def run_glance(run_id: str, req: GlanceRequest):
                     row.update(value=v["value"], t=None if v["t"] is None else v["t"] + off)
         out.append(row)
     return {"items": out}
+
+
+class PoorTrackingRequest(BaseModel):
+    pairs: List[Tuple[str, str]]          # (command, measured) signal ids
+    frac: float = 0.1                     # off by more than this share of the command's span
+    min_s: float = 0.5                    # for at least this long
+
+
+@router.post("/api/tracking/poor")
+def tracking_poor(req: PoorTrackingRequest):
+    """N4: where each measured value does not follow its command (svcore/reportparts.poor_tracking) - the app lists the
+    stretches with the recording's events (] / [ step to them)."""
+    from svcore.reportparts import poor_tracking
+    out = []
+    for sp, ms in req.pairs[:200]:
+        try:
+            ts, ys = store.signal(sp)
+            tm, ym = store.signal(ms)
+        except (KeyError, LoadError) as e:
+            out.append({"setpoint": sp, "measured": ms, "error": str(e), "spans": []})
+            continue
+        r = poor_tracking((ts, ys), (tm, ym), ms.split("/", 1)[1], store.is_state(sp), req.frac, req.min_s)
+        out.append({"setpoint": sp, "measured": ms, **r})
+    return {"results": out}

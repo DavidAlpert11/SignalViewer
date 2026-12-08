@@ -11,6 +11,10 @@
   yaw of its own gets the find *Angles from the quaternion* (the *Found in this file* line, the file's menu, Ctrl+K):
   roll, pitch and yaw in degrees as editable formulas (q2roll / q2pitch / q2yaw), in a new tab. Name your signals has the
   row too, and can build such a recording.
+- **Where a response does not follow its command - in the events** (N4): every command / response pair the names give
+  (roll_cmd / roll, DesRoll / Roll…) is checked; each stretch off by more than 10 % of the command's range for 0.5 s or
+  more (a steady delay up to 1 s is taken out first, so a response that only lags is not flagged) is an event *Not
+  following*: ] / [ step to it, the Log panel lists it, and plotting the pairs from *Found in this file* says how many.
 
 - **The map's trail, its own length** (MT1): the map's and 3D view's ⋯ ▸ *Trail* - as Playback (as before), *All the way
   up to now*, or *The last N seconds* - always ending where each object is at the time; *The rest faint* draws the whole

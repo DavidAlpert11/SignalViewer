@@ -267,4 +267,8 @@ export const en = {
   prmOnlyOther: "only in the other",
   prmNoDiff: "No differences.",
   prmNote: "Where each value comes from: the log, the file's own settings (MATLAB scalars, texts, struct fields), a signal that holds one value the whole run, or a number in the file name.",
+  evKind_tracking: "Not following",
+  evTracking: "{name} not following {cmd} - off by up to {peak} for {s} s",
+  evTrackingFound: "{n} stretches where a response does not follow its command - in the events: ] / [ step to them, the Log panel lists them.",
+  logKind_tracking: "Not following",
 };

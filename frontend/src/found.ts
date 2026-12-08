@@ -263,7 +263,13 @@ export async function runFind(id: FindId, run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
   try {
-    if (id === "pairs") actions.plotSetpointPairs(run.id);
+    if (id === "pairs") {
+      actions.plotSetpointPairs(run.id);
+      // N4: where they do not go together - in the events (] / [ step to them, the Log panel lists them)
+      void import("./events").then(({ trackingOf }) => trackingOf(run.id)).then((evs) => {
+        if (evs.length) useApp.getState().toast({ kind: "info", text: translate(L, "evTrackingFound", { n: evs.length }) });
+      });
+    }
     else if (id === "objects") await addFoundObjects(detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)));
     else if (id === "truthnav") { const p = truthNavPairs(detectObjects(run).candidates)[0]; if (p) await compareTruthNav(p); }
     else if (id === "angles") await anglesFromQuaternions(run);

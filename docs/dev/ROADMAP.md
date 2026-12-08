@@ -2204,3 +2204,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   pitch / yaw of its own left out) -> find "angles"; anglesFromQuaternions makes q2roll / q2pitch / q2yaw formulas (one
   group "<prefix> euler", pinned refs with several files) in a new tab. Builder part "angles" (ahrs.qw..qz; Python _quat,
   test: the formulas give the flight's angles back to 1e-3°).
+- [x] N4 poor tracking as events: svcore/reportparts.poor_tracking (|measured − command| > 10 % of the command's span,
+  >= 0.5 s, gaps < 0.5 s joined, a clear lag <= 1 s taken out, angles wrapped), POST /api/tracking/poor; events.ts kind
+  "tracking" (trackingOf, cached per file and its version) in collectEvents (] / [, the Log panel's new kind); the
+  pairs find's toast. Tests: test_naming_recording (a lag alone not flagged; a 4 s stop flagged once; the endpoint).
