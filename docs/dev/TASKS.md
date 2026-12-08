@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **Release 1.48.0 prepared (2026-12-08)** - version in the five places, CHANGELOG `## 1.48.0`, README / docs reviewed, validation page made, pictures 09 27 52-56 refreshed | READY - waits for the owner's tag `v1.48.0` | `git tag v1.48.0 && git push origin v1.48.0`, then publish the Release |
 | R48-I1 - one mean: the shown window's and the at-a-glance mean weighted by time, as the Runs matrix (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-I1) | an unevenly sampled signal: legend ▸ Statistics of the shown window, and its mean pinned at a glance - the same as the Runs matrix's Mean (time-weighted) |
 | R48-J - small leftovers before the release (J1 top-bar search at 1280, J2 Sweeps nothing-holds said once, J3 report test skips without TeX, J4 quick_check count) (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-J lines; J4 answered, no code) | the top bar at 1280 (en + he); Sweeps with no set holding (Goal / Results) |
 | R48-H - follow-ups from the end-of-round review (H1 saved reports at 420 px, H2 compact camera bar on a small pane, H3 Messages with no stream) (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-H lines) | open examples/sweeps/payload_transfer_report.html at 420 px; the ArduPilot example at 1280x720; Messages with no file |
@@ -643,6 +644,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-08 · Release 1.48.0 prepared (release session). quick_check green on a fresh tree (UI built first); the whole e2e, one file per process: 117 files, 651 passed, 1 skipped (LaTeX report test: no TeX here), no file failed, no fix needed. Pictures made again: 09 27 52 53 54 55 56 (looked at); NOT refreshed: the map scenes 05 28 31 44 46 (tiles cannot load here: the proxy blocks tile.openstreetmap.org, arcgisonline, opentopomap) - the old pictures stay; the others are at 1600 px, where only the top bar's search label (Search) differs from the old pictures. Version 1.48.0 in build.bat, version.py, CITATION.cff (date 2026-12-08), the .iss, version_info.txt (4), docs/install.md (file name, test counts ~1,750 / ~650); validation page made; mkdocs build --strict ok. docs/features.md: the map's small-pane chips / compact bar, data box precision, quiet 204 tiles, Messages, health check, rail on the Report.
 
 - 2026-12-08 · R48-I1 (session R48-I). The window statistics (svcore/windowstats.py) were computed in the backend on all
   the window's samples from per-block sums (min / max / sum / count) - so no rebuild: the blocks now also keep sum(w*y)

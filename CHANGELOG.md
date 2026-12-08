@@ -2,6 +2,20 @@
 
 ## Next – unreleased
 
+## 1.48.0 – 2026-12-08
+
+**Highlights:** the Sweeps *Decide* tab - three offers (best result, compromise ★, safest), a trade-off chart and one
+answer-first report (page, PDF, Word) that looks like the app; calmer, readable screens (text never under 11 px, the
+map's cards, the top bar's search, the welcome on a laptop screen); reports that keep every chart and fit a phone.
+
+**Behaviour changes to know about:**
+- The legend's *Statistics of the shown window* and the *run at a glance* mean are now weighted by time (as the Inspector
+  and the Runs matrix): numbers change for unevenly sampled signals only.
+- The map's data box writes one precision per unit and follows the *Units* setting (feet and ft/s with imperial).
+- The Recordings tool rail is no longer shown beside the Report.
+- A map tile missing from the disk answers HTTP 204 (not 404); an unknown source or a tile off the grid is still an error.
+- The health check of a file with nothing to judge answers an empty result instead of an error.
+
 - **Sweeps: "no set holds" is said once** (R48-J2): with no parameter set holding every limit, the Goal and Results
   side panels said it twice (the count, then the best set's box). The count says it; the best set's box now names the
   limit that blocks most and keeps its two links (what blocks it, what it would take).
