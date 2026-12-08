@@ -607,7 +607,8 @@ def img_31_flight_map_3d(b, app):
       return ws; })""", rid)
     # the map in OpenStreetMap's colours (owner: more inviting than the dark automatic one)
     # (1.23: SV_HERO_MAP=auto - the offline map, on a computer without the internet)
-    pg.evaluate("b => window.__sv.setState({ panel: null, startCard: { ...window.__sv.state().startCard }, findingsOpen: false, geoBase: b })",
+    # demoGuide: null - the example's step line (RV5) takes the height that keeps the map out of the small-pane cards
+    pg.evaluate("b => window.__sv.setState({ panel: null, startCard: { ...window.__sv.state().startCard }, findingsOpen: false, demoGuide: null, geoBase: b })",
                 os.environ.get("SV_HERO_MAP", "osm"))
     cursors(pg, 140.4, 140.4)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, dual: false, t2: null } })")

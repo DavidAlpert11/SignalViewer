@@ -116,7 +116,7 @@ when you stop in the middle of a task.
 - Pictures and films for the README and the docs come from the app itself: `python tools/make_readme_media.py
   [--only 44 45 ...]` (Playwright; the films need ffmpeg; the map scenes 05 28 31 44 46 need the internet; it does
   not make `06_3d_terrain.png`). The welcome cards' pictures: `--only examples`. Long films:
-  `tools/make_demo_video.py`, `tools/make_training_video.py`; `tools/make_social_preview.py` after scene 31.
+  `tools/make_demo_video.py`, `tools/make_training_video.py`; `tools/make_social_preview.py` after scene 00 (it crops `00_hero.png`).
 
 ## Skills (`.claude/skills/`, loaded in a Claude Code session in this repository)
 `sv-flow` (one task from the owner's words to main: plan, fast checks, push, verify, fix forward), `sv-patch` (one
