@@ -74,7 +74,8 @@ def test_one_bar(pg):
     def bar():
         b = geo.locator(".map-bar")
         b.locator(".g3-seg").first.locator("button").first.wait_for()
-        return [b.locator(".g3-seg").first.locator("button").all_inner_texts(), b.locator(".geo-zoom-in, .geo-zoom-out, .geo-fit, .map-more-btn").count(),
+        return [[x.strip() for x in b.locator(".g3-seg").first.locator("button").all_text_contents()],   # R48-H2: on a small pane the words are hidden, still the buttons' names
+                 b.locator(".geo-zoom-in, .geo-zoom-out, .geo-fit, .map-more-btn").count(),
                 b.locator("select.geo-follow option").all_inner_texts()]
     two = bar()
     # the object picker shows with the camera on an object
