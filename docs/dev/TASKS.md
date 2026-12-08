@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N6-N9 - events by themselves, a loop not in control, the navigation check, end to end (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N6-N9) | Settings ▸ Events found by themselves; Checks ▸ Events on a CSV; Help ▸ Name your signals ▸ *An end-to-end recording* ▸ Make ▸ *End to end* |
 | **N - the owner's follow-ups to MT (2026-12-08)**: N1 posx frame by its values (ECEF / ENU / NED), N2 the naming guide (saved from the app, in the docs), N3 angles from a quaternion, N4 not-following stretches as events, N5 the trail's slider on the map bar (Tacview) | DONE 2026-12-08 (Log: N) | map bar ▸ Trail slider; Help ▸ Name your signals ▸ *Save the guide…*; a file with ahrs.qw..qz ▸ *Angles from the quaternion*; Found ▸ command / response pairs ▸ ] / [ |
 | **MT - maps, names and operations on several signals (owner, 2026-12-08)**: MT1 the map's trail length, MT2 every file's objects in one click, MT3 objects by posx / posy / posz, MT4 Name your signals builds the recording, MT5 signal fields typed into, MT6 vx..vz − vx1..vz1 in pairs | DONE 2026-12-08 (Log: MT) | map ⋯ ▸ Trail; two files with objects ▸ *Objects of all 2 files*; Help ▸ Name your signals ▸ posx ▸ *Make this recording*; select vx..vz1 ▸ Create signal ▸ Differences in pairs |
 | **Release 1.48.0 prepared (2026-12-08)** - version in the five places, CHANGELOG `## 1.48.0`, README / docs reviewed, validation page made, pictures 09 27 52-56 refreshed | READY - waits for the owner's tag `v1.48.0` | `git tag v1.48.0 && git push origin v1.48.0`, then publish the Release |
@@ -646,6 +647,17 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-08 · N6-N9 (owner, Hebrew: the thresholds changeable, a loop not in control, a recording through guidance /
+  navigation / control, is the navigation right, events by themselves). N6 poor_tracking modes / frozen + Settings
+  (autoEvents) + TimeChart shading; N8 svcore/autoevents + /api/events/auto + autoEvents.ts + events kinds state /
+  command / navigation, the Checks panel's Events tab for every file, the Story's marks; N7 svcore/navcheck + op
+  navcheck + find; N9 endToEnd + builder parts guidance / imu (the example recording regenerated: a physical IMU). Checks:
+  quick_check green (vitest 402, pytest 1756); mkdocs --strict ok; e2e green: test_maps_names_pairs (5), test_found (11
+  naming rows), test_setpoint_pairs, test_setpoint_style, test_event_navigation, test_checks_view, test_settings,
+  test_space_and_settings, test_welcome_cards, test_map_places_story_export, test_tuning_tools, test_file_help_menus,
+  test_findings_report, test_state_lanes, test_conditions, test_local_objects, test_map_objects, test_ins,
+  test_judge_a_run. The whole suite not run (end of a round).
 
 - 2026-12-08 · N1-N5 (the owner's answer to MT, Hebrew). N1 svcore/objects guess_frame / resolve_frames (REST, report,
   Python) + POST /api/objects/frames + objectAdd.resolveFrames (the app's addable offers a guessed frame before its values
