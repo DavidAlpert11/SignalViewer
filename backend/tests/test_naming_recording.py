@@ -182,3 +182,9 @@ def test_a_held_command_the_loop_works_towards_stays_an_error():
     assert all(s["status"] == "error" for s in poor_tracking((t, cmd), (t, climb))["spans"])
     osc = 150 + np.where(t > 10, 30 * np.sin(t * 2), 0) - np.where(t < 10, 130, 0)
     assert all(s["status"] == "error" for s in poor_tracking((t, cmd), (t, osc))["spans"])
+
+
+def test_every_part_together(tmp_path):
+    """the builder's parts all at once (guidance's waypoint and the aim's waypoint once shared a name)"""
+    p = auto.build(str(tmp_path / "all.csv"), auto.PARTS, "lla")
+    assert len(_header(p)) == len(auto.columns(auto.PARTS))

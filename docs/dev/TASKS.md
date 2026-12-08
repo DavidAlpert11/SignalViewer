@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N10 + N11 - points aimed at on the map; the attitude view (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N10-N11) | a file with wp.* / target.* ▸ Add all (points, not tracks); a map's menu ▸ *Attitudes in one place* |
 | **N6-N9 - events by themselves, a loop not in control, the navigation check, end to end (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N6-N9) | Settings ▸ Events found by themselves; Checks ▸ Events on a CSV; Help ▸ Name your signals ▸ *An end-to-end recording* ▸ Make ▸ *End to end* |
 | **N - the owner's follow-ups to MT (2026-12-08)**: N1 posx frame by its values (ECEF / ENU / NED), N2 the naming guide (saved from the app, in the docs), N3 angles from a quaternion, N4 not-following stretches as events, N5 the trail's slider on the map bar (Tacview) | DONE 2026-12-08 (Log: N) | map bar ▸ Trail slider; Help ▸ Name your signals ▸ *Save the guide…*; a file with ahrs.qw..qz ▸ *Angles from the quaternion*; Found ▸ command / response pairs ▸ ] / [ |
 | **MT - maps, names and operations on several signals (owner, 2026-12-08)**: MT1 the map's trail length, MT2 every file's objects in one click, MT3 objects by posx / posy / posz, MT4 Name your signals builds the recording, MT5 signal fields typed into, MT6 vx..vz − vx1..vz1 in pairs | DONE 2026-12-08 (Log: MT) | map ⋯ ▸ Trail; two files with objects ▸ *Objects of all 2 files*; Help ▸ Name your signals ▸ posx ▸ *Make this recording*; select vx..vz1 ▸ Create signal ▸ Differences in pairs |
@@ -647,6 +648,15 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-08 · N10 points aimed at (aim words in object_names.json, app + Python twin, vectors: tgt.lat_cmd now a
+  candidate; /api/objects/held; drawn as points in 2D, a mark in 3D), N11 the attitude view (PlotMode att). Fixed on the
+  way: the builder's guidance and aim parts shared a variable (every part together failed; test_every_part_together).
+  Checks: quick_check green after a mypy fix (vitest 405, pytest 1757); e2e green: test_maps_names_pairs (7), test_found
+  (12 naming rows), test_plot_menus, test_map_objects, test_object_relations, test_globe3d, test_less_clutter (the
+  ArduPilot screen: 57 -> 59 controls - its Found line has two more finds, End to end and Check the navigation),
+  test_local_objects (the aim tag no longer shares the frame label's class), test_object_frames, test_object_templates,
+  test_map_bar_small, test_map_vectors, test_map_places_story_export, test_welcome_cards. The whole suite not run.
 
 - 2026-12-08 · N6-N9 (owner, Hebrew: the thresholds changeable, a loop not in control, a recording through guidance /
   navigation / control, is the navigation right, events by themselves). N6 poor_tracking modes / frozen + Settings

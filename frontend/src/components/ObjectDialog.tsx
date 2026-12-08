@@ -165,7 +165,7 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
                       {added ? <span className="obj-found-added">✓ {t("objAdded")}</span>
                         : empty(c) ? <span className="obj-found-frame obj-found-origin obj-no-position">{t("objNoPositionRow")}</span>
                         : c.pos !== "lla" ? <span className={`obj-found-frame${addable(c) ? "" : " obj-found-origin"}`}>{frameLabel(c)}</span> : null}
-                        {c.aim && <span className="obj-found-frame obj-found-aim" title={t("objAimRowHint")}>{t(`aim_${c.aim}` as TKey)}</span>}
+                        {c.aim && <span className="obj-found-aim" title={t("objAimRowHint")}>{t(`aim_${c.aim}` as TKey)}</span>}
                       <button className="linklike obj-why" aria-expanded={!!open[c.key]} onClick={() => setOpen({ ...open, [c.key]: !open[c.key] })}>{t("objWhy")}</button>
                       {!added && <button className="linklike obj-adv" onClick={() => onForm(c)}>{t("objAdvanced")}</button>}
                     </div>

@@ -195,9 +195,9 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
              "imu[1].ax": f"{imu1[0]:.4f}", "imu[1].ay": f"{imu1[1]:.4f}", "imu[1].az": f"{imu1[2]:.4f}",
              "act.servo_elevator": f"{elev:.2f}", "act.throttle": f"{thr:.1f}"}
         if "gdn.wp" in want:
-            wp = [p for _, p in PHASES].index(phase(t))
+            k_wp = [p for _, p in PHASES].index(phase(t))
             t_next = next((t0 for t0, _ in PHASES if t0 > t), DURATION)
-            v["gdn.wp"] = str(wp)
+            v["gdn.wp"] = str(k_wp)
             v["gdn.dist_wp"] = f"{max(0.0, (t_next - t) * speed):.1f}"
             v["gdn.course_cmd"] = f"{(yaw + 2.0 * rc) % 360:.2f}"          # a course asked ahead of the turn
             v["gdn.course"] = f"{yaw:.3f}"
