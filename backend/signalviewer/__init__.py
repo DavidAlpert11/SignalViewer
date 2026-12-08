@@ -102,9 +102,11 @@ class Recording:
         return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
 
     def _detect(self) -> Dict:
-        from svcore.objects import detect
+        from svcore.objects import detect, resolve_frames
         run = self._store.get(self._id).run
-        return detect([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name)
+        d = detect([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name)
+        d["candidates"] = resolve_frames(d["candidates"], self._sig)      # N1: posx / posy / posz by their values
+        return d
 
     def objects(self, all: bool = False) -> List[Dict]:
         """The objects found in this file - the app's suggestion bar / *Choose…* list, best first. Each: name,

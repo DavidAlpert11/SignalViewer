@@ -10,7 +10,7 @@ import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../fr
 import { api, type SignalInfo } from "../api";
 import { detectAll, detectObjects, VEC_ROLES, type Candidate } from "../objectDetect";
 import { insCandidates } from "../objectIns";
-import { addable, byPosition, candidateObject, isAdded, linkAttitudes, NAMING_EXAMPLE, objectColors, objectSources, positionCounts, positionNote, whyLines, type PositionCounts } from "../objectAdd";
+import { addable, byPosition, candidateObject, resolveFrames, isAdded, linkAttitudes, NAMING_EXAMPLE, objectColors, objectSources, positionCounts, positionNote, whyLines, type PositionCounts } from "../objectAdd";
 import { copyText } from "../errorReport";
 import NAMES from "../../../backend/svcore/object_names.json";
 
@@ -67,7 +67,16 @@ export default function ObjectDialog() {
 
 /** N5: "Objects found in this recording" - one row per candidate of every open file, Add all / Add
  *  selected (one Undo), *Why?* in plain words, the naming convention, Advanced… for the full form. */
-function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: Candidate[]; why: boolean; onForm: (c: Candidate | null) => void }) {
+function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; cands: Candidate[]; why: boolean; onForm: (c: Candidate | null) => void }) {
+  // N1: posx / posy / posz - the frame their values say (ECEF needs no origin), shown in the row and used to add
+  const [framed, setFramed] = useState<Candidate[]>(found);
+  useEffect(() => {
+    let live = true;
+    setFramed(found);
+    void resolveFrames(found).then((c) => { if (live) setFramed(c); });
+    return () => { live = false; };
+  }, [found]);
+  const cands = framed;
   const t = useT();
   const lang = useApp((s) => s.lang);
   const ws = useApp((s) => s.ws);
@@ -89,9 +98,9 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
   const [counts, setCounts] = useState<PositionCounts>({});
   useEffect(() => {
     let live = true;
-    void positionCounts(cands).then((c) => { if (live) setCounts(c); });
+    void positionCounts(found).then((c) => { if (live) setCounts(c); });
     return () => { live = false; };
-  }, [cands]);
+  }, [found]);
   const empty = (c: Candidate) => counts[c.key]?.valid === 0;
   const withAtt = cands.filter((c) => c.attitude !== "none");     // truth first: the list is sorted so
   // TB8: an IMU solution's source is the solver, not "Derived"
@@ -121,7 +130,8 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
   };
   // L5: a position in metres says its frame and where it is placed: "NED · origin ORGN[0]", "ECEF", "NED · needs an origin"
   const frameLabel = (c: Candidate) => {
-    const frame = c.frameGuess ? t("objFrameAssumed", { frame: c.pos.toUpperCase() }) : c.pos.toUpperCase();   // MT3
+    const frame = !c.frameGuess ? c.pos.toUpperCase()                      // MT3 / N1: the frame not in the names
+      : t(c.frameBy ? "objFrameByValues" : "objFrameAssumed", { frame: c.pos.toUpperCase() });
     if (c.badUnit) return t("objRowBadUnit", { frame, unit: c.badUnit });
     if (c.pos === "ecef") return frame;
     return c.origin ? t("objRowOrigin", { frame, via: c.origin.via }) : t("objRowNeedsOrigin", { frame });

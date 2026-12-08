@@ -529,4 +529,7 @@ export const he: typeof en = {
   objAddAllFiles: "האובייקטים של כל {f} הקבצים ({n})",
   objWhyFrameGuess: "השמות לא אומרים מה מערכת הצירים (posx / posy / posz): נלקח כ־NED - x צפון, y מזרח, z למטה (מטרים). ENU (z למעלה)? בחרו אותה במתקדם….",
   objFrameAssumed: "{frame} (הנחה)",
+  objFrameByValues: "{frame} (לפי הערכים)",
+  objWhyFrameValues: "השמות לא אומרים מה מערכת הצירים (posx / posy / posz); הערכים כן: {frame} - בערך רדיוס כדור הארץ מהמרכז זה ECEF, z רוב הזמן מעל 0 זה ENU (למעלה), אחרת NED (למטה). אחרת? בחרו במתקדם….",
+  objNeedsOriginNote: "לא נוספו - מיקום במטרים בלי נקודה לעגן אותו (אין ראשית): {list}. בחרו ראשית ב־+ אובייקט ▸ מתקדם….",
 };

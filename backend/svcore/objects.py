@@ -17,6 +17,8 @@ import os
 import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "object_names.json"), encoding="utf-8") as _f:
     NAMES = json.load(_f)
 
@@ -468,6 +470,47 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
     at = {id(c): i for i, c in enumerate(candidates)}
     candidates.sort(key=lambda c: (-int(c["full"]), RANK[c["cls"]], KNOWN_GROUPS.get(base_of(c["prefix"]), {}).get("order", 50), at[id(c)]))
     return {"candidates": candidates, "incomplete": incomplete, "nearMisses": loose}
+
+
+# N1 (owner, 2026-12-08: "posx may also be ECEF"): a position whose names give no frame is decided by its values -
+# about the Earth's radius from the centre is ECEF; else a local position, z mostly above 0 ENU (up), else NED (down)
+ECEF_R = (6.0e6, 7.0e6)
+
+
+def guess_frame(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> Optional[str]:
+    """ecef / enu / ned from the values of an x / y / z position with no frame in its names; None: no values."""
+    x, y, z = (np.asarray(v, dtype=np.float64) for v in (x, y, z))
+    n = min(len(x), len(y), len(z))
+    if n == 0:
+        return None
+    r = np.sqrt(x[:n] ** 2 + y[:n] ** 2 + z[:n] ** 2)
+    ok = np.isfinite(r)
+    if not ok.any():
+        return None
+    if ECEF_R[0] <= float(np.median(r[ok])) <= ECEF_R[1]:
+        return "ecef"
+    zz = z[:n][ok]
+    return "enu" if float(np.median(zz)) > 0 else "ned"
+
+
+def resolve_frames(candidates: List[Dict], sig) -> List[Dict]:
+    """N1: each candidate whose frame was guessed from its names (frameGuess) gets the frame its values say -
+    `sig(id) -> (t, y)`; an ECEF one needs no origin. Others unchanged. Returns new dicts."""
+    out = []
+    for c in candidates:
+        if c.get("frameGuess"):
+            try:
+                f = guess_frame(*(sig(c["picks"][r]["id"])[1] for r in VEC_ROLES))
+            except Exception:                                   # a signal that cannot be read: the names' guess stays
+                f = None
+            if f and f != c["pos"]:
+                c = {**c, "pos": f, "frameBy": "values"}
+                if f == "ecef":
+                    c.pop("origin", None)
+            elif f:
+                c = {**c, "frameBy": "values"}
+        out.append(c)
+    return out
 
 
 def addable(c: Dict) -> bool:

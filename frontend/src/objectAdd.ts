@@ -14,7 +14,26 @@ const bare = (id: string) => id.slice(id.indexOf("/") + 1);
 
 /** Can *Add all* add it without asking? A NED / ENU position needs an origin (found or chosen in
  *  Advanced…); a position in metres written in cm / mm / km needs a conversion to metres first (Q6). */
-export const addable = (c: Candidate) => !c.badUnit && (c.pos === "lla" || c.pos === "ecef" || !!c.origin);
+export const addable = (c: Candidate) => !c.badUnit && (c.pos === "lla" || c.pos === "ecef" || !!c.origin
+  // N1: posx / posy / posz - offered before their values decide the frame (resolveFrames, at the add: ECEF needs no
+  // origin; a local one with no origin is then left out with a note)
+  || (!!c.frameGuess && !c.frameBy));
+
+/** N1: candidates whose frame was guessed from the names, with the frame their values say (ECEF: the origin dropped).
+ *  Unknown values: the names' guess stays. */
+export async function resolveFrames<C extends Candidate>(cands: C[]): Promise<C[]> {
+  const ask = cands.filter((c) => c.frameGuess && !c.frameBy && VEC_ROLES.every((r) => c.picks[r]));
+  if (!ask.length) return cands;
+  let frames: ("ecef" | "enu" | "ned" | null)[] = [];
+  try { frames = (await api.objectFrames(ask.map((c) => VEC_ROLES.map((r) => c.picks[r]!.id)))).frames; } catch { return cands; }
+  const by = new Map(ask.map((c, i) => [c.key, frames[i]]));
+  return cands.map((c) => {
+    const f = by.get(c.key);
+    if (!f) return c;
+    const { origin, ...rest } = c;
+    return (f === "ecef" ? { ...rest, pos: f, frameBy: "values" } : { ...c, pos: f, frameBy: "values" }) as C;
+  });
+}
 
 /** L4: how an object's lat / lon / alt were made - a chain of "vecsmooth" (smoothing) and "frame"
  *  (ECEF / NED / ENU -> LLA) derived signals, walked back to the recorded signals. One walk, used by the
@@ -164,7 +183,8 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   const posRoles: DetRole[] = c.pos === "lla" ? ["lat", "lon", "alt"] : VEC_ROLES;
   out.push(c.pos === "lla" ? tr("objWhyPos", { list: names(posRoles), how: how(posRoles) })
     : tr("objWhyPosVec", { frame: c.pos.toUpperCase(), list: names(posRoles), how: how(posRoles) }));
-  if (c.frameGuess) out.push(tr("objWhyFrameGuess"));       // MT3: posx / posy / posz - the frame not written
+  // MT3 / N1: posx / posy / posz - the frame not written: by the values once read, else NED
+  if (c.frameGuess) out.push(c.frameBy ? tr("objWhyFrameValues", { frame: c.pos.toUpperCase() }) : tr("objWhyFrameGuess"));
   // L3: where a local position is placed on Earth
   if (c.pos === "ned" || c.pos === "enu") {
     const o = c.origin;

@@ -64,3 +64,33 @@ def test_columns_are_the_apps_header():
     want = re.findall(r'toBe\("(time,[^"]*)"\)', src)
     assert ",".join(auto.columns(auto.DEFAULT_PARTS)) in want
     assert ",".join(auto.columns(["objects", "truthnav", "bytes", "states"], "xyz")) in want
+
+
+def test_posx_frame_by_its_values():
+    """N1: posx / posy / posz - about the Earth's radius is ECEF (no origin needed), z mostly above 0 is ENU, else NED"""
+    import numpy as np
+    from svcore.objects import guess_frame, resolve_frames
+    n = np.linspace(0, 100, 50)
+    assert guess_frame(4.4e6 + n, 3.1e6 + n, 3.4e6 + n) == "ecef"
+    assert guess_frame(n, n, -50 - n) == "ned"
+    assert guess_frame(n, n, 50 + n) == "enu"
+    assert guess_frame([], [], []) is None
+    cols = ["posx", "posy", "posz"]
+    c = objects.detect([(f"r/{x}", x) for x in cols], "r", "e.csv")["candidates"][0]
+    assert c["frameGuess"] and not objects.addable(c)                   # no origin: local can't be placed
+    vals = {"r/posx": 4.4e6 + n, "r/posy": 3.1e6 + n, "r/posz": 3.4e6 + n}
+    e = resolve_frames([c], lambda sid: (n, vals[sid]))[0]
+    assert e["pos"] == "ecef" and e["frameBy"] == "values" and objects.addable(e)
+
+
+def test_an_ecef_recording_is_found_as_ecef(tmp_path):
+    """N1: the builder's posx / posy / posz from the Earth's centre - no origin, ECEF by the values, added as it is"""
+    import numpy as np
+    from svcore.objects import resolve_frames
+    p = auto.build(str(tmp_path / "e.csv"), ["objects"], "ecef")
+    with open(p, newline="") as fh:
+        rows = list(csv.reader(fh))
+    cols, data = rows[0], np.array(rows[1:], dtype=float)
+    c = objects.detect([(f"r/{x}", x) for x in cols], "r", "e.csv")["candidates"][0]
+    e = resolve_frames([c], lambda sid: (data[:, 0], data[:, cols.index(sid[2:])]))[0]
+    assert "origin.lat" not in cols and e["pos"] == "ecef" and objects.addable(e)

@@ -610,7 +610,7 @@ export const api = {
   examples: () => call<{ id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "template" }[]>("/api/examples"),   // open "study": the last path is a .svstudy.json (W14 / W18)
   // the example's files ready to open (the packages write the recordings on first use): the same entry, its paths
   /** MT4: a recording named the way the app finds things by itself, with these finds (Help ▸ Name your signals) */
-  namingRecording: (parts: string[], position: "lla" | "xyz") => call<{ paths: string[]; columns: string[] }>("/api/naming/recording", { parts, position }),
+  namingRecording: (parts: string[], position: "lla" | "xyz" | "ecef") => call<{ paths: string[]; columns: string[] }>("/api/naming/recording", { parts, position }),
   prepareExample: (id: string) => call<{ id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "template" }>(`/api/examples/${encodeURIComponent(id)}/prepare`, undefined, "POST"),
   completePath: (text: string, base: string | null, exts?: string[]) =>
     call<{ dir: string | null; items: { name: string; path: string; dir: boolean }[]; common: string }>("/api/fs/complete", { text, base, exts }),
@@ -636,6 +636,8 @@ export const api = {
   exportAcmi: (path: string, title: string, objects: object[], rate = 10, places: object[] = []) =>
     call<FlightExport>("/api/export/acmi", { path, title, objects, rate, places }),
   /** P2: how many samples of each candidate are positions (before it is added) */
+  /** N1: the frame of x / y / z positions whose names give none, by their values (ecef / enu / ned, null: unknown) */
+  objectFrames: (objects: string[][]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[] }>("/api/objects/frames", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),
   /** P1: Tacview CSV files, one per object, into a folder */

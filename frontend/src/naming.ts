@@ -2,10 +2,12 @@
 /** MT4: the finds a recording can be made with (svcore/example_data/make_automations_example.py PARTS) and its default
  *  (the example recording). "envelope" makes three runs of it. */
 export type NamingPart = "pairs" | "objects" | "truthnav" | "states" | "copies" | "effort" | "bytes" | "envelope";
+/** lat / lon / alt; posx / posy / posz from an origin (NED); posx / posy / posz from the Earth's centre (ECEF, N1) */
+export type NamingPosition = "lla" | "xyz" | "ecef";
 export const DEFAULT_PARTS: NamingPart[] = ["states", "objects", "truthnav", "pairs", "copies", "effort"];
 /** The header of such a recording - the same columns, in the same order, as Python's columns() (test_naming_recording,
  *  found.test.ts). position: lat / lon / alt, or posx / posy / posz in metres (NED) with an origin group. */
-export function namingHeader(parts: NamingPart[], position: "lla" | "xyz" = "lla"): string {
+export function namingHeader(parts: NamingPart[], position: NamingPosition = "lla"): string {
   const p = new Set(parts);
   if (p.has("truthnav")) p.add("objects");
   const cols = ["time"];

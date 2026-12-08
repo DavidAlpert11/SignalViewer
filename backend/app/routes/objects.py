@@ -31,10 +31,17 @@ def _runs(ids: Optional[List[str]]) -> List[str]:
     return [r for r in store.runs if r != "derived"]
 
 
+def _read(sid):
+    t, y = store.signal(sid)
+    return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+
+
 def _detect(rid: str) -> Dict:
-    from svcore.objects import detect
+    from svcore.objects import detect, resolve_frames
     lr = store.get(rid)
-    return detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
+    d = detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
+    d["candidates"] = resolve_frames(d["candidates"], _read)        # N1: posx / posy / posz - the frame by the values
+    return d
 
 
 @router.post("/api/objects/detect")
@@ -72,10 +79,7 @@ def _objects(rids: List[str]):
             c["name"] = f"{store.get(rid).name}:{c['name']}"
         out.append(c)
 
-    def sig(sid):
-        t, y = store.signal(sid)
-        return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
-    return sig, out
+    return _read, out
 
 
 def _thin(t, y, n):
@@ -86,6 +90,24 @@ def _thin(t, y, n):
         t, y = t[idx], y[idx]
     f = lambda a: [None if not np.isfinite(v) else float(v) for v in a]
     return {"t": f(t), "y": f(y)}
+
+
+class FramesRequest(BaseModel):
+    objects: List[List[str]] = Field(..., description="Each: the x, y, z signal ids of a position whose names give no frame.")
+
+
+@router.post("/api/objects/frames")
+def objects_frames(req: FramesRequest):
+    """N1: the frame of each x / y / z position by its values - ecef (about the Earth's radius from its centre),
+    enu (z mostly above 0) or ned; null when its values cannot be read."""
+    from svcore.objects import guess_frame
+    out = []
+    for xyz in req.objects:
+        try:
+            out.append(guess_frame(*(_read(s)[1] for s in xyz)) if len(xyz) == 3 else None)
+        except Exception:
+            out.append(None)
+    return {"frames": out}
 
 
 @router.post("/api/objects/compare")

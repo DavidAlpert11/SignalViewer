@@ -2192,3 +2192,11 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   pairSides (pattern names, members = what varies: x, y, z; the group v − v1). selectionOps: − and + at once, *Another
   operation on the pairs…* = analysisPairSeed into Create signals ▸ Two signals ▸ Pairs. Vitest pairs.test.ts; e2e
   test_maps_names_pairs.py (MT1-MT6).
+
+## N - owner's follow-ups to MT (2026-12-08)
+
+- [x] N1 posx / posy / posz frame by the values: svcore/objects.py guess_frame (median |r| 6.0e6-7.0e6 m = ECEF, median
+  z > 0 = ENU, else NED) / resolve_frames (frameBy "values"; ECEF drops the origin) in the REST detect / compare, the
+  report's objects and signalviewer; POST /api/objects/frames; the app: objectAdd.resolveFrames in addFoundObjects and the
+  found list (rows say *ECEF (by its values)*); addable() offers a guessed frame before its values are read (the app only;
+  a local one without an origin is then left out with a note). The builder's position *posx / posy / posz (ECEF)*.

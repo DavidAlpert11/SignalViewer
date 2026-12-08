@@ -532,4 +532,7 @@ export const en = {
   objAddAllFiles: "Objects of all {f} files ({n})",
   objWhyFrameGuess: "The names do not say the frame (posx / posy / posz): taken as NED - x north, y east, z down (metres). ENU (z up)? Choose it in Advanced….",
   objFrameAssumed: "{frame} (assumed)",
+  objFrameByValues: "{frame} (by its values)",
+  objWhyFrameValues: "The names do not say the frame (posx / posy / posz); the values do: {frame} - about the Earth's radius from its centre is ECEF, z mostly above 0 ENU (up), else NED (down). Another? Choose it in Advanced….",
+  objNeedsOriginNote: "Not added - a position in metres with nowhere to place it (no origin): {list}. Choose its origin in + Object ▸ Advanced….",
 };

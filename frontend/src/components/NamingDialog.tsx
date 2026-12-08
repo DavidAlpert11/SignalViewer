@@ -9,7 +9,7 @@ import { openExample } from "./Welcome";
 import { SETPOINT_WORDS } from "../desired";
 import { CLASS_WORDS } from "../objectDetect";
 import { openPaths } from "../files";
-import { DEFAULT_PARTS, namingHeader, type NamingPart } from "../naming";
+import { DEFAULT_PARTS, namingHeader, type NamingPart, type NamingPosition } from "../naming";
 import NAMES from "../../../backend/svcore/object_names.json";
 
 /* AU4 (owner, 2026-11-26: "suggest to the user what to record, so he knows it is worth producing such variables"):
@@ -36,7 +36,7 @@ export default function NamingDialog() {
   useEscape(close, true);
   const [copied, setCopied] = useState(false);
   const [parts, setParts] = useState<NamingPart[]>(DEFAULT_PARTS);
-  const [position, setPosition] = useState<"lla" | "xyz">("lla");
+  const [position, setPosition] = useState<NamingPosition>("lla");
   const [busy, setBusy] = useState(false);
   const header = namingHeader(parts.filter((x) => x !== "envelope"), position);
   const columnsOnly = header === "time";
@@ -76,11 +76,11 @@ export default function NamingDialog() {
                     aria-label={`${t("nmInMine")}: ${t(`nmName_${r.id}`)}`} /></td>
                   <td>{t(`nmName_${r.id}`)}
                     {r.id === "objects" && <label className="naming-pos"><span>{t("nmPosition")}</span>
-                      <select className="naming-position" value={position} onChange={(e) => { setPosition(e.target.value as "lla" | "xyz"); setCopied(false); }}>
-                        <option value="lla">lat / lon / alt</option><option value="xyz">posx / posy / posz (+ origin)</option>
+                      <select className="naming-position" value={position} onChange={(e) => { setPosition(e.target.value as NamingPosition); setCopied(false); }}>
+                        <option value="lla">lat / lon / alt</option><option value="xyz">posx / posy / posz (+ origin)</option><option value="ecef">posx / posy / posz (ECEF)</option>
                       </select></label>}</td>
                   <td>{t(r.rule, vars)}</td>
-                  <td><code dir="ltr">{r.id === "objects" && position === "xyz" ? "uav.posx, uav.posy, uav.posz, origin.lat, origin.lon, origin.alt" : r.ex}</code></td>
+                  <td><code dir="ltr">{r.id === "objects" && position !== "lla" ? `uav.posx, uav.posy, uav.posz${position === "xyz" ? ", origin.lat, origin.lon, origin.alt" : ""}` : r.ex}</code></td>
                 </tr>
               ))}
             </tbody>

@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **posx / posy / posz: ECEF, ENU or NED by the values** (N1): a position whose names give no frame is no longer always
+  NED - its values decide: about the Earth's radius from the centre is ECEF (no origin needed), z mostly above 0 is ENU,
+  else NED. The objects list says *ECEF (by its values)*, *Why?* says how it was decided; Advanced… still lets you
+  choose. Help ▸ Name your signals builds an ECEF recording too. Also in Python (`objects()`) and the REST API
+  (`/api/objects/frames`).
+
 - **The map's trail, its own length** (MT1): the map's and 3D view's ⋯ ▸ *Trail* - as Playback (as before), *All the way
   up to now*, or *The last N seconds* - always ending where each object is at the time; *The rest faint* draws the whole
   track behind it. Saved with the map (one Undo).

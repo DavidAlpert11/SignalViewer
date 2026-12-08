@@ -9,7 +9,7 @@ import { translate, type TKey } from "./i18n";
 import { openTemplateNow } from "./smartStart";
 import { getPrefValue, setPref } from "./prefs";
 import { openTemplates } from "./templateMenu";
-import { addable, candidateObject, byPosition, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
+import { addable, candidateObject, byPosition, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, type Candidate } from "./objectDetect";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
@@ -157,8 +157,12 @@ export async function addFoundObjects(cands: Candidate[], plotId?: string): Prom
   const st = useApp.getState();
   const into = plotId ? mapPlots().find((p) => p.id === plotId) : undefined;
   const next = objectColors(into ?? tabMap());
-  const { keep, none, few } = byPosition(cands, await positionCounts(cands));
-  const note = positionNote(none, few, st.lang);
+  // N1: posx / posy / posz get the frame their values say; a local one with nowhere to place it (no origin) waits for
+  // Advanced…, said in the note
+  const framed = await resolveFrames(cands);
+  const placeless = framed.filter((c) => c.pos !== "lla" && c.pos !== "ecef" && !c.origin);
+  const { keep, none, few } = byPosition(framed.filter((c) => !placeless.includes(c)), await positionCounts(framed));
+  const note = [positionNote(none, few, st.lang), placeless.length ? translate(st.lang, "objNeedsOriginNote", { list: placeless.map((c) => c.name).join(", ") }) : ""].filter(Boolean).join(" ");
   if (!keep.length) { if (note) say(note); return { plotId: null, left: true }; }
   // MT2: objects of several files on one map - each named with its file ("GPS · flight_b"), as a template does
   const many = new Set(keep.map((c) => c.runId)).size > 1;

@@ -59,6 +59,8 @@ export interface Candidate {
   badUnit?: string;
   /** MT3: the frame was not written (posx / posy / posz): taken as NED, said in the list and changeable in Advanced… */
   frameGuess?: boolean;
+  /** N1: the frame then decided by the values (ECEF near the Earth's radius, ENU with z above 0, else NED) */
+  frameBy?: "values";
   /** L2: an EKF lane of a flight log (XKF1[1] -> EKF3, 1) - for *Why?* */
   lane?: { ekf: string; n: number };
 }

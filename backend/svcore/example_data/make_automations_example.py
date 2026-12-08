@@ -42,6 +42,13 @@ def commands(t):
     return roll, alt, speed
 
 
+def _ecef(lat, lon, alt):
+    a, e2 = 6378137.0, 6.69437999014e-3
+    la, lo = math.radians(lat), math.radians(lon)
+    n = a / math.sqrt(1 - e2 * math.sin(la) ** 2)
+    return (n + alt) * math.cos(la) * math.cos(lo), (n + alt) * math.cos(la) * math.sin(lo), (n * (1 - e2) + alt) * math.sin(la)
+
+
 def lag(prev, want, tau, dt):
     return prev + (want - prev) * (1 - math.exp(-dt / tau))
 
@@ -54,8 +61,8 @@ DEFAULT_PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort"]
 
 
 def columns(parts, position="lla"):
-    """The header of a recording with these parts; position: "lla" (lat / lon / alt) or "xyz" (posx / posy / posz in
-    metres, NED, from an origin group)."""
+    """The header of a recording with these parts; position: "lla" (lat / lon / alt), "xyz" (posx / posy / posz in
+    metres, NED, from an origin group) or "ecef" (posx / posy / posz from the Earth's centre, no origin - N1)."""
     parts = set(parts)
     if "truthnav" in parts:
         parts.add("objects")                       # truth vs navigation: two objects of one platform
@@ -71,7 +78,7 @@ def columns(parts, position="lla"):
         cols += obj("6dof")
         if "truthnav" in parts:
             cols += obj("ins")
-        if position == "xyz":
+        if position == "xyz":                      # a local position is placed by its origin; ECEF needs none
             cols += ["origin.lat", "origin.lon", "origin.alt"]
     if "pairs" in parts:
         cols += ["ctrl.roll_cmd", "ctrl.roll", "ctrl.alt_cmd", "ctrl.alt", "ctrl.speed_cmd", "ctrl.speed"]
@@ -129,14 +136,21 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
         imu1 = [ax + bad + rnd.gauss(0.0, 0.05), ay + rnd.gauss(0.0, 0.05), az + rnd.gauss(0.0, 0.05)]
         elev = max(-25.0, min(25.0, -2.0 * climb + rnd.gauss(0.0, 0.3)))
         thr = max(0.0, min(100.0, 45.0 + 4.0 * (sc - speed) + 12.0 * climb))
+        if position == "ecef":                         # N1: the same flight from the Earth's centre (WGS-84)
+            ex, ey, ez = _ecef(lat, lon, alt)
+            ix, iy, iz = _ecef(ilat, ilon, ins[2])
+        else:
+            ex = ey = ez = ix = iy = iz = 0.0
         roll_meas = roll + rnd.gauss(0.0, 0.2)           # drawn every row, used or not: one random stream for every part
         v = {"time": f"{t:.1f}", "mode": phase(t),
              "6dof.lat": f"{lat:.8f}", "6dof.lon": f"{lon:.8f}", "6dof.alt": f"{alt:.2f}",
-             "6dof.posx": f"{n:.3f}", "6dof.posy": f"{e:.3f}", "6dof.posz": f"{-(alt - ALT0):.3f}",
+             "6dof.posx": f"{ex:.3f}" if position == "ecef" else f"{n:.3f}", "6dof.posy": f"{ey:.3f}" if position == "ecef" else f"{e:.3f}",
+             "6dof.posz": f"{ez:.3f}" if position == "ecef" else f"{-(alt - ALT0):.3f}",
              "6dof.att.roll": f"{roll:.3f}", "6dof.att.pitch": f"{pitch:.3f}", "6dof.att.yaw": f"{yaw:.3f}",
              "6dof.vel.n": f"{vn:.3f}", "6dof.vel.e": f"{ve:.3f}", "6dof.vel.d": f"{vd:.3f}",
              "ins.lat": f"{ins[0]:.8f}", "ins.lon": f"{ins[1]:.8f}", "ins.alt": f"{ins[2]:.3f}",
-             "ins.posx": f"{in_n:.3f}", "ins.posy": f"{in_e:.3f}", "ins.posz": f"{-(ins[2] - ALT0):.3f}",
+             "ins.posx": f"{ix:.3f}" if position == "ecef" else f"{in_n:.3f}", "ins.posy": f"{iy:.3f}" if position == "ecef" else f"{in_e:.3f}",
+             "ins.posz": f"{iz:.3f}" if position == "ecef" else f"{-(ins[2] - ALT0):.3f}",
              "ins.att.roll": f"{ins[3]:.3f}", "ins.att.pitch": f"{ins[4]:.3f}", "ins.att.yaw": f"{ins[5]:.3f}",
              "ins.vel.n": f"{ins[6]:.3f}", "ins.vel.e": f"{ins[7]:.3f}", "ins.vel.d": f"{ins[8]:.3f}",
              "origin.lat": f"{LAT0:.8f}", "origin.lon": f"{LON0:.8f}", "origin.alt": f"{ALT0:.2f}",

@@ -158,11 +158,12 @@ def naming_recording(req: NamingRecordingRequest):
     from svcore.example_data import make_automations_example as auto
     parts = [p for p in req.parts if p in auto.PARTS]
     envelope = "envelope" in req.parts
-    if req.position not in ("lla", "xyz"):
-        fail(400, f"Position '{req.position}' is not known: choose lla (lat / lon / alt) or xyz (posx / posy / posz).")
+    if req.position not in ("lla", "xyz", "ecef"):
+        fail(400, f"Position '{req.position}' is not known: choose lla (lat / lon / alt), xyz (posx / posy / posz from an "
+                  "origin) or ecef (posx / posy / posz from the Earth's centre).")
     if not parts and not envelope:
         fail(400, "Choose at least one thing the recording should have.")
-    tag = "_".join(sorted(parts)) + ("_xyz" if req.position == "xyz" and ("objects" in parts or "truthnav" in parts) else "")
+    tag = "_".join(sorted(parts)) + (f"_{req.position}" if req.position != "lla" and ("objects" in parts or "truthnav" in parts) else "")
     try:
         if envelope:
             folder = os.path.join(NAMED_DIR, "runs_" + (tag or "basic"))
