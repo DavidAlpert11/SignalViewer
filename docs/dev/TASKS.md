@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **MT - maps, names and operations on several signals (owner, 2026-12-08)**: MT1 the map's trail length, MT2 every file's objects in one click, MT3 objects by posx / posy / posz, MT4 Name your signals builds the recording, MT5 signal fields typed into, MT6 vx..vz − vx1..vz1 in pairs | DONE 2026-12-08 (Log: MT) | map ⋯ ▸ Trail; two files with objects ▸ *Objects of all 2 files*; Help ▸ Name your signals ▸ posx ▸ *Make this recording*; select vx..vz1 ▸ Create signal ▸ Differences in pairs |
 | **Release 1.48.0 prepared (2026-12-08)** - version in the five places, CHANGELOG `## 1.48.0`, README / docs reviewed, validation page made, pictures 09 27 52-56 refreshed | READY - waits for the owner's tag `v1.48.0` | `git tag v1.48.0 && git push origin v1.48.0`, then publish the Release |
 | R48-I1 - one mean: the shown window's and the at-a-glance mean weighted by time, as the Runs matrix (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-I1) | an unevenly sampled signal: legend ▸ Statistics of the shown window, and its mean pinned at a glance - the same as the Runs matrix's Mean (time-weighted) |
 | R48-J - small leftovers before the release (J1 top-bar search at 1280, J2 Sweeps nothing-holds said once, J3 report test skips without TeX, J4 quick_check count) (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-J lines; J4 answered, no code) | the top bar at 1280 (en + he); Sweeps with no set holding (Goal / Results) |
@@ -644,6 +645,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-08 · MT1-MT6 (owner's request, Hebrew: the map's trail, several files' objects, a place to build a recording the
+  app understands, posx / posy / posz, typed signal fields, vector pairs). MT1 Plot.tail / tailGhost (mapSpan / mapGhost;
+  absent = the timeline's Playback, so old sessions are as before); MT2 allFilesFresh + names with the file; MT3
+  frameless_pos in object_names.json, app + Python twin, 3 shared vectors, F4's posX expectation turned over (owner's
+  new request); MT4 make_automations_example build()/columns() (the example byte for byte), POST /api/naming/recording,
+  the dialog a builder; MT5 SignalPicker typed-letter open + suggest; MT6 nameDiff / diffRule / selectionPairs. Checks:
+  quick_check; e2e test_maps_names_pairs (new) and the files that touch the change (see the next line).
 
 - 2026-12-08 · Release 1.48.0 prepared (release session). quick_check green on a fresh tree (UI built first); the whole e2e, one file per process: 117 files, 651 passed, 1 skipped (LaTeX report test: no TeX here), no file failed, no fix needed. Pictures made again: 09 27 52 53 54 55 56 (looked at); NOT refreshed: the map scenes 05 28 31 44 46 (tiles cannot load here: the proxy blocks tile.openstreetmap.org, arcgisonline, opentopomap) - the old pictures stay; the others are at 1600 px, where only the top bar's search label (Search) differs from the old pictures. Version 1.48.0 in build.bat, version.py, CITATION.cff (date 2026-12-08), the .iss, version_info.txt (4), docs/install.md (file name, test counts ~1,750 / ~650); validation page made; mkdocs build --strict ok. docs/features.md: the map's small-pane chips / compact bar, data box precision, quiet 204 tiles, Messages, health check, rail on the Report.
 

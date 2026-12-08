@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RunInfo } from "./api";
 import { copySets, findIn, platformOf, truthNavPairs } from "./found";
 import { detectObjects } from "./objectDetect";
-import { NAMING_HEADER, namingHeader } from "./components/NamingDialog";
+import { NAMING_HEADER, namingHeader } from "./naming";
 
 let k = 0;
 const run = (names: string[], opts: { labels?: string[]; name?: string } = {}): RunInfo => {
