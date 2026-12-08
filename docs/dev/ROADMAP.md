@@ -2182,3 +2182,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   three runs); NamingDialog: a tick per find, position lla / xyz, the header follows, *Make this recording*; links from
   FoundBar *Why?*, the file menu's Found ▸ and the object dialog. namingHeader() = Python's columns() (found.test.ts +
   test_naming_recording pin the same two strings).
+- [x] MT5 signal fields typed into: SignalPicker - a printable key on the closed field opens the search with it (caret
+  after it), ↓ opens; `suggest` words (SignalField passes them) order the names that have one as a whole word first
+  while nothing is typed (*Likely first*); ObjectDialog's roles (the aliases of object_names.json) and axes (north / n /
+  pn / x / posx ...). Every SignalPicker gets the typing; .picker-btn kept for the tests.

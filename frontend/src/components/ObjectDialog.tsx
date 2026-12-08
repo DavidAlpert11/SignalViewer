@@ -12,6 +12,7 @@ import { detectAll, detectObjects, VEC_ROLES, type Candidate } from "../objectDe
 import { insCandidates } from "../objectIns";
 import { addable, byPosition, candidateObject, isAdded, linkAttitudes, NAMING_EXAMPLE, objectColors, objectSources, positionCounts, positionNote, whyLines, type PositionCounts } from "../objectAdd";
 import { copyText } from "../errorReport";
+import NAMES from "../../../backend/svcore/object_names.json";
 
 /* Q101 / Q102: the position may come in ECEF, NED or ENU (m) instead of latitude / longitude, and
    may be smoothed over a window in seconds. Both are derived signals ("frame" position -> LLA, then
@@ -323,7 +324,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
     return (
       <div key={role} className="obj-role">
         <span>{t(`objRole_${role}` as TKey)}{required ? " *" : ""}</span>
-        <SignalField value={value || null} ariaLabel={t(`objRole_${role}` as TKey)} prefer={mainRun}
+        <SignalField value={value || null} ariaLabel={t(`objRole_${role}` as TKey)} prefer={mainRun} suggest={roleWords(role)}
           placeholder={required ? t("objChoose") : t("objNone")} noneLabel={required ? undefined : t("objNone")}
           onChange={(id) => (isPos ? setPos((c) => ({ ...c, [role]: id ?? (required ? "" : null) }))
             : setO((c) => ({ ...c, [role]: id ?? (required ? "" : null) })))} />
@@ -336,7 +337,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       <div className="obj-roles">
         {AXES[pos.frame].map((ax, i) => (
           <div key={ax} className="obj-role"><span>{ax} (m) *</span>
-            <SignalField value={pos.vec[i] || null} ariaLabel={`${pos.frame.toUpperCase()} ${ax}`} prefer={mainRun}
+            <SignalField value={pos.vec[i] || null} ariaLabel={`${pos.frame.toUpperCase()} ${ax}`} prefer={mainRun} suggest={axisWords(pos.frame, i)}
               placeholder={t("objChoose")} onChange={(id) => setVecAt(i, id)} /></div>
         ))}
       </div>
@@ -517,4 +518,16 @@ function suggestedOrigin(c: Candidate): { ids: [string, string, string]; name: s
   const lla = detectObjects(run).candidates.filter((x) => x.pos === "lla" && x.picks.lat && x.picks.lon && x.picks.alt);
   const s = lla.find((x) => x.cls === "receiver") ?? lla[0];
   return s ? { ids: [s.picks.lat!.id, s.picks.lon!.id, s.picks.alt!.id], name: s.name } : undefined;
+}
+
+/* MT5: the words each field of the form is about (the detection's own tables) - the names with one of them come first */
+const roleWords = (role: Role): string[] => (NAMES.aliases as Record<string, string[]>)[role] ?? [role];
+const AXIS_NAMES: Record<string, string[][]> = {
+  ned: [["north", "n", "pn", "x"], ["east", "e", "pe", "y"], ["down", "d", "pd", "z"]],
+  enu: [["east", "e", "x"], ["north", "n", "y"], ["up", "u", "z"]],
+  ecef: [["x"], ["y"], ["z"]],
+};
+function axisWords(frame: string, i: number): string[] {
+  const xyz = "xyz"[i];
+  return [...(AXIS_NAMES[frame]?.[i] ?? [xyz]), ...NAMES.frameless_pos.map((w) => w + xyz), `${frame}${xyz}`];
 }

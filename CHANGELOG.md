@@ -17,6 +17,9 @@
   modes, sensor copies, actuators, byte columns, many runs), the CSV header follows (Copy), and *Make this recording*
   writes one with made-up data in the app's folder and opens it, so each find can be tried before anything is recorded.
   Reached also from the *Found in this file* line's *Why?*, the file's *Found in this file ▸* menu and *+ Object*.
+- **Every signal field: just type** (MT5): a signal field (an object's latitude, Create signals' A and B, …) starts its
+  search with the first letter typed on it - no click first; ↓ opens the list. In an object's form each field lists the
+  likely names first (lat / latitude for the latitude, north / posx for N), until something is typed.
 
 ## 1.48.0 – 2026-12-08
 

@@ -281,4 +281,5 @@ export const en = {
   insKfEvery: "Kalman update every (s)",
   insKfEveryAuto: "every GPS sample",
   insDtHint: "A longer step averages the IMU over it first (the velocity and angle change are kept): much faster on a long, fast recording, nearly the same track. A sparser update shows what a slower GPS would give.",
+  pickSuggested: "Likely first - or type to search",
 };

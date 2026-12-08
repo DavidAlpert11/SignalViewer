@@ -11,7 +11,7 @@ import SignalPicker, { type PickOption } from "./SignalPicker";
  *  signal is in now, and ƒ - change this signal (a unit conversion, a scale, a formula...) right
  *  here, e.g. angles that turn out to be in radians, without looking for it in the file list.
  *  `filter` keeps some signals only (state signals...); `prefer` lists one file's signals first. */
-export default function SignalField({ value, onChange, ariaLabel, placeholder, noneLabel, filter, prefer, compact }: {
+export default function SignalField({ value, onChange, ariaLabel, placeholder, noneLabel, filter, prefer, compact, suggest }: {
   value: string | null | undefined;
   onChange: (id: string | null) => void;
   ariaLabel: string;
@@ -21,6 +21,8 @@ export default function SignalField({ value, onChange, ariaLabel, placeholder, n
   filter?: (s: SignalInfo, r: RunInfo) => boolean;
   prefer?: string;
   compact?: boolean;
+  /** MT5: the words this field is about - names with one of them are listed first */
+  suggest?: string[];
 }) {
   const t = useT();
   const runs = useApp((s) => s.runs);
@@ -49,7 +51,7 @@ export default function SignalField({ value, onChange, ariaLabel, placeholder, n
   return (
     <span className="sigfield">
       <SignalPicker value={value ?? null} options={options} onChange={(id) => onChange(id)} ariaLabel={ariaLabel}
-        placeholder={placeholder ?? noneLabel} compact={compact} />
+        placeholder={placeholder ?? noneLabel} compact={compact} suggest={suggest} />
       {value && !info && <span className="sigfield-missing" title={t("sigFieldMissing")}>!</span>}
       {unit && <span className="sigfield-unit" title={t("sigFieldUnit")}><bdi>{unit}</bdi></span>}
       {canEdit && (

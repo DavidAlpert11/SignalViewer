@@ -754,6 +754,8 @@ table.keys td.mouse { color: var(--muted); white-space: normal; width: 42%; }   
 .pick-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 8px; border: 0; background: none; border-radius: var(--r-s); text-align: start; cursor: pointer; color: var(--ink); }
 .pick-item.on { background: var(--panel-2); }
 .pick-item.cur .nm { font-weight: 600; }
+.pick-suggested { margin: 2px 8px 4px; font-size: var(--fs-xs); }
+.pick-item.sug .nm { font-weight: 500; }
 .pick-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
 .pick-item .grp { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; max-width: 45%; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 .pick-more { padding: 6px 8px; font-size: var(--fs-m); }
