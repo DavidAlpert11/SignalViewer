@@ -32,6 +32,7 @@ const VideoView = lazy(() => import("./VideoView"));
 // PERF-4: the flat map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
 const GeoChart = lazyPreload(() => import("./GeoChart"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
+const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
 import FFTChart from "./FFTChart";
 import HistChart from "./HistChart";
 import ContourChart from "./ContourChart";
@@ -247,7 +248,9 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     { label: t("clipPlot"), run: () => { void copyForConfluence(tab, plot); }, disabled: !plotHasContent(plot) },
     { label: t("rdAddToReport"), run: () => addToReport(tab, tab.plots.indexOf(plot)), disabled: !plotHasContent(plot) },   // RE1
     // P7: the Places panel, docked in this Map
-    ...(isMap ? [{ label: `${t("plPanel")}…`, run: () => useApp.setState({ placesPanel: plot.id }) }] : []),
+    ...(isMap ? [{ label: `${t("plPanel")}…`, run: () => useApp.setState({ placesPanel: plot.id }) },
+      // N11: the objects' attitudes in one place, a plot beside the map
+      { label: t("attBeside"), run: () => actions.attitudeBeside(plot.id) }] : []),
     { label: "", run: () => {}, sep: true },
     // the error between two lines (a flight computer's X against the true X), here or in every such plot
     ...(() => {
@@ -345,7 +348,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     const spanItems = onTimeAxis(plot) ? spanMenuItems(plot.id) : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);
   };
-  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
+  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["att", t("modeAtt")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
     // occ is made from the Investigate panel (it needs a condition): listed only on such a plot
     ...(plot.occ ? [["occ", t("modeOcc")] as [PlotMode, string]] : [])];
   /* T49 item 9: the plot type is one button with its name (a menu of the types), not nine buttons on
@@ -668,7 +671,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
               onClick={() => useApp.setState({ placeDialog: plot.id })}>{t("placeBtn")}</button>
           </span>
         )}
-        {(mode === "geo" || mode === "3d") && (
+        {(mode === "geo" || mode === "3d" || mode === "att") && (
           <span className="xpick">
             {/* objects: things that move, drawn at the timeline's time */}
             <button className="btn sm obj-add" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id } })} title={t("objAddHint")}>
@@ -676,7 +679,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             <AllFilesObjects plot={plot} />
           </span>
         )}
-        {(mode === "geo" || mode === "3d") && (plot.objects?.length ?? 0) > 0 && (() => { const pair = pairOf(plot); return (
+        {(mode === "geo" || mode === "3d" || mode === "att") && (plot.objects?.length ?? 0) > 0 && (() => { const pair = pairOf(plot); return (
           <span className="obj-chips" role="list" aria-label={t("objects")} data-no-position={noPos.length || undefined}>
             {plot.objects!.map((o) => (
               <span key={o.id} className={`obj-chip${o.hidden ? " hidden" : ""}${pair.primary === o.id ? " primary" : pair.secondary === o.id ? " secondary" : ""}`} role="listitem"
@@ -754,6 +757,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
           {isMap && placesOpen && <Suspense fallback={null}><PlacesPanel plotId={plot.id} /></Suspense>}
           {((isMap && flat) || (mode === "geo" && !isMap)) && <Suspense fallback={null}><GeoChart plot={plot} index={index} onLoading={setLoading}
             emptyText={!plot.xSignal ? t("geoNeedsLon") : t("emptyPlot")} notDegrees={t("geoNotDegrees")} /></Suspense>}
+          {mode === "att" && <Suspense fallback={null}><AttitudeChart plot={plot} onLoading={setLoading} /></Suspense>}
           {mode === "env" && <EnvelopeChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
           {mode === "step" && <StepChart plot={plot} index={index} onLoading={setLoading} />}
           {mode === "occ" && <OccChart plot={plot} index={index} onLoading={setLoading} />}
@@ -764,7 +768,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
           {mode === "spec" && <SpecChart tab={tab} plot={plot} index={index} onLoading={setLoading} />}
           {mode === "video" && <Suspense fallback={null}><VideoView plot={plot} /></Suspense>}
         </PlotBoundary>
-        {!plot.signals.length && mode !== "xy" && mode !== "geo" && mode !== "3d" && mode !== "xyz" && mode !== "contour" && mode !== "video" && (
+        {!plot.signals.length && mode !== "xy" && mode !== "geo" && mode !== "3d" && mode !== "att" && mode !== "xyz" && mode !== "contour" && mode !== "video" && (
           // W3: an empty tab's active plot offers the views that fit the open files, where the eye is
           !tab.plots.some(plotHasContent) && tab.plots[tab.active ?? 0]?.id === plot.id && hasFiles
             ? <EmptyPlotSuggestions /> : <div className="plot-empty">{t("emptyPlot")}</div>)}

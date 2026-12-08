@@ -2240,3 +2240,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   MapObject.aim / aimFrom; GeoChart draws them after the tracks (held points, the one in force by its kind, a dashed
   line with the distance from aimFrom or the primary); Globe3D a mark, no model; defaultPair leaves them out; the
   form's *Drawn as*; builder part "aim" (in END_TO_END); the guide. e2e test_maps_names_pairs::points_aimed_at.
+- [x] N11 the attitude view: PlotMode "att" (Plot.attAz / attEl / attRelative), components/AttitudeChart.tsx (canvas,
+  orthographic, a small aircraft in body axes, faces back to front; the ground ring N / E / S / W or the reference's 0°;
+  the angles box with differences), attitude.ts (rotate z-y-x, camera, attitudeAt - Vitest attitude.test.ts);
+  actions.attitudeBeside (the map's menu); + Object and the chips on the attitude plot. e2e test_maps_names_pairs.

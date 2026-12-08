@@ -168,3 +168,18 @@
 .map-bar .map-tail-out { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--overlay-ink); }
 .map-bar.map-bar-small .map-tail-word { display: none; }
 .map-bar.map-bar-small .map-tail-range { width: 60px; }
+
+/* N11: the attitude view - the objects turning in one place */
+.att-view { position: relative; overflow: hidden; touch-action: none; }
+.att-view .att-bar { position: absolute; top: var(--sp-2); inset-inline-start: var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center;
+  padding: var(--sp-1); border-radius: var(--r-card); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-xs); }
+.att-view .att-bar button { font-size: var(--fs-xs); padding: 2px 8px; color: inherit; background: transparent; border-radius: var(--r-s);
+  border: 1px solid color-mix(in srgb, var(--overlay-ink) 25%, transparent); cursor: pointer; }
+.att-view .att-bar button:hover { background: color-mix(in srgb, var(--overlay-ink) 12%, transparent); }
+.att-view .att-table { position: absolute; bottom: var(--sp-2); inset-inline-end: var(--sp-2); border-collapse: collapse; font-size: var(--fs-xs);
+  background: var(--overlay-bg); color: var(--overlay-ink); border-radius: var(--r-card); }
+.att-view .att-table th, .att-view .att-table td { padding: 2px 8px; text-align: end; white-space: nowrap; }
+.att-view .att-table td:first-child, .att-view .att-table th:first-child { text-align: start; }
+.att-view .att-table small { color: inherit; opacity: .75; }
+.att-view .att-table tr.att-ref td:first-child { font-weight: 700; }
+.att-view .att-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; vertical-align: middle; }

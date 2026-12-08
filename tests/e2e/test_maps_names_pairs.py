@@ -161,3 +161,30 @@ def test_points_aimed_at_are_points_not_tracks(pg):
     pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 3")
     look = {o["name"]: o.get("aim") for o in S(pg, f"({MAP}).objects")}
     assert look == {"6dof": None, "wp": "waypoint", "target": "target"}, look
+
+
+def test_attitudes_in_one_place(pg):
+    """N11: a map's objects in the attitude view - one centre, each turned by its angles, their differences in a box"""
+    pg.evaluate("window.__sv.setState({ namingOpen: true })")
+    dlg = pg.locator(".dialog.naming")
+    dlg.wait_for()
+    dlg.locator(".naming-none").click()
+    dlg.locator(".naming-truthnav .naming-pick").check()
+    dlg.locator(".naming-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_truthnav'))", timeout=20000)
+    pg.locator(".obj-suggest-add").click()
+    pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 2")
+    pg.locator(".plot").first.locator(".plot-more").click()
+    pg.get_by_text("Attitudes in one place").first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'att' && p.objects.length === 2))")
+    pg.evaluate("window.__sv.setState(s => ({ cursor: { ...s.cursor, on: true, t1: 150 } }))")
+    pg.wait_for_function("(window.__svAttitude || []).length === 2 && window.__svAttitude.every(a => typeof a.roll === 'number' && typeof a.yaw === 'number')", timeout=20000)
+    rows = pg.locator(".att-table tbody tr")
+    assert rows.count() == 2
+    assert "°" in rows.nth(1).inner_text()
+    pg.locator(".att-relative").check()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'att' && p.attRelative))")
+    pg.locator(".att-view-side").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'att' && p.attAz === 270))")
+    if os.environ.get("SV_SHOTS"):
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "attitude.png"))

@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **Attitudes in one place** (N11): a new plot type, *Attitude* - every object of the plot at one centre, its model in
+  its own colour, turned only by its roll / pitch / yaw at the time (nothing moves), so differences of attitude are seen
+  at a glance; drag to turn the view, or *Behind* / *Side* / *Top* / *3/4*; *Relative to the reference* turns the
+  primary's heading to 0. A box gives each object's three angles and its difference from the reference. A map's menu:
+  *Attitudes in one place* puts it beside the map with the same objects.
+
 - **Points aimed at on the map - not tracks** (N10): positions named as a target (`target`, `tgt`, `aim`, `goal`), an
   impact point (`impact`, `poi`), a waypoint (`wp`, `waypoint`, `dest`) or a commanded position (`cmd`, `cmd_pos`,
   `setpoint`, or `lat_cmd` / `lon_cmd` after the role) are found by their names. When their values hold between steps

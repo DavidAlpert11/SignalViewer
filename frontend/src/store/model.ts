@@ -16,7 +16,7 @@ export interface PlotSignal { sig: string; color: string; width: number; scale: 
   lineStyle?: LineStyle }  // state: drawn as state markers only (no line)
 export type LineStyle = "solid" | "dash" | "dot" | "dashdot";
 export const LINE_STYLES: LineStyle[] = ["solid", "dash", "dot", "dashdot"];
-export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step" | "hist" | "contour";   // TB3 hist: a histogram of each signal; TB4 contour: filled contours of the first three (X, Y, Z)   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
+export type PlotMode = "time" | "xy" | "fft" | "geo" | "spec" | "3d" | "env" | "xyz" | "video" | "occ" | "step" | "hist" | "contour" | "att";   // N11 att: the objects' attitudes in one place   // TB3 hist: a histogram of each signal; TB4 contour: filled contours of the first three (X, Y, Z)   // step: 1.21 step response (PID Review)   // occ: a condition's stretches together (investigation step 3)   // env: Monte-Carlo envelope (T14); xyz: plain 3D (T17c); video: T15
 export interface Plot {
   id: string; title: string; signals: PlotSignal[];
   mode?: PlotMode;                 // default "time"
@@ -57,6 +57,9 @@ export interface Plot {
   tail?: number;
   /** MT1: with a trail of its own (`tail` set), the rest of the track drawn faint behind it (absent: not drawn) */
   tailGhost?: boolean;
+  /** N11 (the attitude view): the camera's azimuth / elevation (degrees; absent: a 3/4 view from behind) and whether the
+   *  reference's heading is turned to 0 (only the differences of heading shown) */
+  attAz?: number; attEl?: number; attRelative?: boolean;
   /** N7: lines on the map between objects, with the range - the primary and the secondary (absent), the
    *  primary to every object, or none */
   relLines?: "all" | "off";

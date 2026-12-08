@@ -120,6 +120,30 @@ export const plotActions = {
     });
     if (full) tabFullMessage();
   },
+  /** N11: the attitudes of a map's objects in one place - a plot beside it (to its right) with the same objects, as the
+   *  attitude view; one Undo. */
+  attitudeBeside(plotId: string) {
+    let full = false;
+    useApp.getState().commit((ws) => {
+      const tab = ws.tabs.find((tb) => tb.plots.some((p) => p.id === plotId));
+      const i = tab ? tab.plots.findIndex((p) => p.id === plotId) : -1;
+      if (!tab || i < 0) return ws;
+      if (tab.plots.length >= MAX_PLOTS) { full = true; return ws; }
+      const src = tab.plots[i];
+      const np: Plot = { id: uid("p"), title: "", signals: [], mode: "att", objects: (src.objects ?? []).map((o) => ({ ...o })),
+        ...(src.primaryObject ? { primaryObject: src.primaryObject } : {}) };
+      tab.plots.splice(i + 1, 0, np);
+      const n = tab.plots.length;
+      if (n > tab.rows * tab.cols) {
+        tab.cols += 1; tab.rows = Math.max(1, Math.ceil(n / tab.cols));
+        if (tab.rows * tab.cols > MAX_PLOTS) fitLayout(tab);
+        tab.rowSizes = undefined; tab.colSizes = undefined;
+      }
+      tab.active = i + 1;
+      return ws;
+    });
+    if (full) tabFullMessage();
+  },
   /** Several signals into the active plot (or plotId) as ONE undo step (a nested group). */
   addSignals(ids: string[], plotId?: string) {
     useApp.getState().commit((ws) => {
