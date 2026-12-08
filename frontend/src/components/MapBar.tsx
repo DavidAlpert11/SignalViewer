@@ -89,10 +89,42 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
             <button className={`g3-toggle map-profile${plot.showProfile ? " on" : ""}`} aria-pressed={!!plot.showProfile} title={t("hpToggleHint")}
               onClick={() => actions.updatePlot(plot.id, { showProfile: !plot.showProfile })}>{t("hpToggle")}</button>
             <RelationToggle plot={plot} objects={objects} />
+            <TailControl plot={plot} />
             {extras}
           </div>
         )}
       </span>
     </div>
+  );
+}
+
+/* MT1 (owner, 2026-12-08: "control the length of the drawn track's tail - always only up to where the objects are at
+   the time; the question is how far back in time"): the map's / 3D view's own trail - as the timeline's Playback
+   (absent, as before), the whole way up to now, or the last N seconds; the rest of the track faint if wanted.
+   Saved with the plot (one Undo each). */
+export function TailControl({ plot }: { plot: Plot }) {
+  const t = useT();
+  const mode = plot.tail === undefined || plot.tail === null ? "playback" : plot.tail > 0 ? "last" : "all";
+  const [sec, setSec] = useState(plot.tail && plot.tail > 0 ? plot.tail : 30);
+  const set = (patch: Partial<Plot>) => actions.updatePlot(plot.id, patch);
+  return (
+    <span className="map-tail" role="group" aria-label={t("mapTail")} title={t("mapTailHint")}>
+      <label><span>{t("mapTail")}</span>
+        <select className="map-tail-mode" value={mode} aria-label={t("mapTail")} onChange={(e) => {
+          const m = e.target.value;
+          set(m === "playback" ? { tail: undefined, tailGhost: undefined } : { tail: m === "all" ? 0 : sec });
+        }}>
+          <option value="playback">{t("mapTailPlayback")}</option>
+          <option value="all">{t("mapTailAll")}</option>
+          <option value="last">{t("mapTailLast")}</option>
+        </select></label>
+      {mode === "last" && <label className="map-tail-sec-wrap">
+        <input type="number" className="map-tail-sec" min={0.1} step="any" value={sec} aria-label={t("mapTailSec")}
+          onChange={(e) => setSec(+e.target.value)} onBlur={() => { if (sec > 0 && sec !== plot.tail) set({ tail: sec }); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && sec > 0) set({ tail: sec }); }} />
+        <span>{t("mapTailSec")}</span></label>}
+      {mode !== "playback" && <label className="check map-tail-ghost" title={t("mapTailGhostHint")}>
+        <input type="checkbox" checked={!!plot.tailGhost} onChange={(e) => set({ tailGhost: e.target.checked || undefined })} />{t("mapTailGhost")}</label>}
+    </span>
   );
 }

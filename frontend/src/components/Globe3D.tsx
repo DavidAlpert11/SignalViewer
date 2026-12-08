@@ -9,7 +9,7 @@ import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api } from "../api";
-import { actions, activeTab, pickPath, shownSpan, useApp, type MapObject, type Plot } from "../store";
+import { actions, activeTab, mapGhost, mapSpan, pickPath, useApp, type MapObject, type Plot } from "../store";
 import { useMapBase } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
@@ -777,7 +777,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     // its own time (detached from the timeline) or the shared one
     const own = ownRef.current;
     const cur = own !== null ? { ...st.cursor, on: true, t1: own } : st.cursor;
-    const span = shownSpan({ playMode: st.playMode, windowSec: st.windowSec, cursor: cur });
+    const span = mapSpan(plot, { playMode: st.playMode, windowSec: st.windowSec, cursor: cur });   // MT1: the view's own trail
+    const ghost = mapGhost(plot);
     const states = new Map<string, ObjState>();
     const follow = plot.followObject;
     S.ghosts?.removeAll();
@@ -795,11 +796,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
           while (j0 < d.idx.length && d.idx[j0] < a) j0++;
           while (j1 > j0 && d.idx[j1 - 1] >= b) j1--;
           d.fullMat.uniforms.color = cz.Color.fromCssColorString(o.color).withAlpha(0.3);
+          d.full.show = ghost;
           const part = d.pos.slice(j0, Math.min(d.pos.length, j1 + 1));
           d.part.show = part.length > 1;
           if (part.length > 1) d.part.positions = part;
         } else {
           d.fullMat.uniforms.color = cz.Color.fromCssColorString(o.color);
+          d.full.show = true;
           d.part.show = false;
         }
       }
@@ -1104,7 +1107,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   }, [cz, plot.followObject]);
   // N6: the time moves the scene without a React render (playback re-rendered this 2-3 times a frame)
   useEffect(() => useApp.subscribe((s, p) => { if (s.cursor !== p.cursor) updateRef.current(); }), []);
-  useEffect(() => { updateRef.current(); }, [cz, tracks, playMode, windowSec, plot.followObject, plot.primaryObject, plot.relatedObjects, objects, lang, ownT, pointerT, mapNames]);
+  useEffect(() => { updateRef.current(); }, [cz, tracks, playMode, windowSec, plot.tail, plot.tailGhost, plot.followObject, plot.primaryObject, plot.relatedObjects, objects, lang, ownT, pointerT, mapNames]);
 
   /* the span of the objects' own tracks (the independent time runs over that) */
   const ownExt = useMemo((): [number, number] | null => {

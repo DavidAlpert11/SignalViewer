@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **The map's trail, its own length** (MT1): the map's and 3D view's ⋯ ▸ *Trail* - as Playback (as before), *All the way
+  up to now*, or *The last N seconds* - always ending where each object is at the time; *The rest faint* draws the whole
+  track behind it. Saved with the map (one Undo).
+- **Several files: all their objects in one click** (MT2): with objects in more than one open file, the map's head
+  offers *Objects of all N files* beside *+ Object* (and the *Found in this file* line offers the same); each object is
+  named with its file (*GPS · flight_b*), also in the *+ Object* list.
+
 ## 1.48.0 – 2026-12-08
 
 **Highlights:** the Sweeps *Decide* tab - three offers (best result, compromise ★, safest), a trade-off chart and one

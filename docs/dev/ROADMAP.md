@@ -2163,3 +2163,12 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] R48-J1 top bar at 1280: the search's label is the short `commandsShort` (Search / חיפוש) + Ctrl K, full name in title / aria-label; <= 1100 px icon only (kbd hidden). e2e test_calm_screen (new test, 1280 / 1000 / 900, en + he).
 - [x] R48-J2 nothing holds said once: BestSet's none box drops its own "No set holds yet, so none is ranked" (key swNoBestSet removed, en + he); the count above says it, the box keeps the blocking limit + two links. e2e test_sweeps_flow::test_nothing_holds_leads_somewhere.
 - [x] R48-J3 test_report_doc::test_latex_report_written_in_latex_typeset_offline skips (reason given) when `svcore.latex.best_engine()` finds no TeX engine (computer's or the built-in Tectonic); assertions unchanged.
+
+## MT - maps, names and operations on several signals (owner, 2026-12-08)
+
+- [x] MT1 the map's trail length: Plot.tail (absent = the timeline's Playback, 0 = all up to now, N = the last N s) and
+  tailGhost (the rest faint); selectors.ts mapSpan / mapGhost used by GeoChart (signal tracks and objects) and Globe3D
+  (the coloured 3D track stays whole); MapBar ⋯ TailControl (2D and 3D alike). Vitest mapTail.test.ts.
+- [x] MT2 several files: found.ts allFilesFresh / manyFiles; addFoundObjects(cands, plotId?) names with the file when the
+  objects come from several files; PlotView AllFilesObjects beside + Object; FoundBar *Objects of all N files*;
+  ObjectDialog's default names with the file when several files are listed.

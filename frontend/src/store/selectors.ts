@@ -46,6 +46,16 @@ export function shownSpan(s: { playMode: PlayMode; windowSec: number; cursor: Cu
   if (s.playMode === "cursor" || !s.cursor.on || s.cursor.t1 === null) return null;
   return s.playMode === "draw" ? [-Infinity, s.cursor.t1] : [s.cursor.t1 - Math.max(0.001, s.windowSec), s.cursor.t1];
 }
+/** MT1: the part of an object's track a map / 3D view draws - its own trail (`tail`) when set, always ending at the
+ *  time (no time: the whole track, the objects are at its end); else the timeline's mode. */
+export function mapSpan(plot: Pick<Plot, "tail">, s: { playMode: PlayMode; windowSec: number; cursor: CursorState }): Range | null {
+  if (plot.tail === undefined || plot.tail === null) return shownSpan(s);
+  if (!s.cursor.on || s.cursor.t1 === null) return null;
+  return plot.tail > 0 ? [s.cursor.t1 - plot.tail, s.cursor.t1] : [-Infinity, s.cursor.t1];
+}
+/** MT1: the whole track drawn faint behind the part shown - always with the timeline's mode, with a trail of the
+ *  map's own only when asked (tailGhost) */
+export const mapGhost = (plot: Pick<Plot, "tail" | "tailGhost">) => plot.tail === undefined || plot.tail === null || !!plot.tailGhost;
 export const yRangeKey = (tab: Tab, plot: Plot) => (tab.linkY ? `${tab.id}:y` : plot.id);
 
 let _labelCache: { key: string; map: Map<string, string> } = { key: "", map: new Map() };

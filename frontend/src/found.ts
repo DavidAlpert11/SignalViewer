@@ -4,7 +4,7 @@
    their own modules (desired.ts, objectDetect.ts, templates.ts) - this file only gathers them, plus the two rules of
    its own: truth and navigation of the same platform (AU2) and sensors recorded in several copies (AU3). */
 import type { RunInfo, SignalInfo } from "./api";
-import { actions, activeTab, useApp, type MapObject, type Plot } from "./store";
+import { actions, activeTab, fileLabel, useApp, type MapObject, type Plot } from "./store";
 import { translate, type TKey } from "./i18n";
 import { openTemplateNow } from "./smartStart";
 import { getPrefValue, setPref } from "./prefs";
@@ -153,18 +153,32 @@ function say(text: string, undo = false) {
 }
 
 /** N5: objects found on a map - the tab's map, a new one when it has none (P2: no position, no object). */
-export async function addFoundObjects(cands: Candidate[]): Promise<{ plotId: string | null; left: boolean }> {
+export async function addFoundObjects(cands: Candidate[], plotId?: string): Promise<{ plotId: string | null; left: boolean }> {
   const st = useApp.getState();
-  const next = objectColors(tabMap());
+  const into = plotId ? mapPlots().find((p) => p.id === plotId) : undefined;
+  const next = objectColors(into ?? tabMap());
   const { keep, none, few } = byPosition(cands, await positionCounts(cands));
   const note = positionNote(none, few, st.lang);
   if (!keep.length) { if (note) say(note); return { plotId: null, left: true }; }
+  // MT2: objects of several files on one map - each named with its file ("GPS · flight_b"), as a template does
+  const many = new Set(keep.map((c) => c.runId)).size > 1;
   const objs: MapObject[] = [];
-  for (const c of keep) objs.push(await candidateObject(c, next()));
-  const id = actions.addObjectsToMaps(objs);
+  for (const c of keep) objs.push(await candidateObject(c, next(), many ? `${c.name} · ${fileLabel(st.runs, c.runId)}` : c.name));
+  let id: string | null;
+  if (into) { actions.addObjects(into.id, objs); id = into.id; } else id = actions.addObjectsToMaps(objs);
   if (id) say(addedSummary(keep, st.lang) + (note ? ` ${note}` : ""), true);
   return { plotId: id, left: none.length > 0 };       // left: what stays in the file has no position
 }
+
+/** MT2 (owner, 2026-12-08: "when several files are loaded, the map should offer to add all of them as objects"): the
+ *  objects of EVERY open file not yet on this map (or, without a map, on any map) - addable ones only. */
+export function allFilesFresh(plot?: Plot): Candidate[] {
+  const runs = useApp.getState().runs.filter((r) => r.format !== "derived");
+  const derived = derivedSignals();
+  return runs.flatMap((r) => detectObjects(r).candidates.filter((c) => addable(c) && (plot ? !isAdded(c, plot, derived) : !onSomeMap(c))));
+}
+/** MT2: offered only when the objects come from more than one file (one file has its own offer) */
+export const manyFiles = (cands: Candidate[]) => new Set(cands.map((c) => c.runId)).size > 1;
 
 /** AU2: truth and navigation on a map (added when missing), the truth the reference, the navigation solution the
  *  compared one, and *Compare objects…* opened on them. */

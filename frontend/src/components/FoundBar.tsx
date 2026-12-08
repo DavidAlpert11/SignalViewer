@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { pairOf } from "../relation";
 import { detectObjects } from "../objectDetect";
 import { addable } from "../objectAdd";
-import { addFoundObjects, FIND_LABEL, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
+import { addFoundObjects, allFilesFresh, manyFiles, FIND_LABEL, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
 
 /* AU1 (owner, 2026-11-26): what the app can do by itself with the newest file, found from its names - ONE quiet line
    in the file panel, a chip per find (one click each), *Why?* naming the matched signals and the page of the names
@@ -50,6 +50,9 @@ export default function FoundBar() {
   const go = (f: Find) => { markFound(run.id, f.id); void runFind(f.id, run); };
   const cands = objects ? detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)) : [];
   const names = cands.map((c) => c.name);
+  // MT2: the other open files' objects too, in one click (several files)
+  const allFresh = objects ? allFilesFresh() : [];
+  if (!manyFiles(allFresh)) allFresh.length = 0;
   const mapOf = (): Plot | undefined => activeTab(useApp.getState().ws).plots.find((p) => p.mode === "geo" || p.mode === "3d");
   // Choose… / Why? of the objects: the found list on the tab's map (an empty map first when the tab has none)
   const openObjects = (whyToo: boolean) => {
@@ -66,6 +69,8 @@ export default function FoundBar() {
               {t(cands.length === 1 ? "objSuggestOne" : "objSuggestN", { n: cands.length, list: names.slice(0, 4).join(", ") + (names.length > 4 ? "…" : "") })}
             </span>
             <button className="linklike obj-suggest-add" onClick={() => void addFoundObjects(cands).then((r) => { if (r.left) markFound(run.id, "objects"); })}>{cands.length === 1 ? t("objAddOne") : t("objAddAll", { n: cands.length })}</button>
+            {allFresh.length > cands.length && <button className="linklike obj-suggest-all-files"
+              onClick={() => void addFoundObjects(allFresh, mapOf()?.id)}>{t("objAddAllFiles", { n: allFresh.length, f: new Set(allFresh.map((c) => c.runId)).size })}</button>}
             <button className="linklike obj-suggest-choose" onClick={() => openObjects(false)}>{t("objSuggestChoose")}</button>
             <button className="linklike obj-suggest-why" onClick={() => openObjects(true)}>{t("objWhy")}</button>
           </span>

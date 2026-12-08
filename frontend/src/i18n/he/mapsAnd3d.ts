@@ -518,4 +518,13 @@ export const he: typeof en = {
   mmMaxZoom: "זום אחרון",
   mmName: "שם (רשות)",
   mmAdd: "הוסף",
+  mapTail: "שובל",
+  mapTailHint: "כמה מהמסלול של כל אובייקט משורטט - הוא תמיד נגמר במקום שבו האובייקט נמצא בזמן הנוכחי",
+  mapTailPlayback: "לפי ההרצה (ציר הזמן)",
+  mapTailAll: "כל הדרך עד עכשיו",
+  mapTailLast: "האחרונות…",
+  mapTailSec: "שניות של שובל",
+  mapTailGhost: "השאר בחיוור",
+  mapTailGhostHint: "כל המסלול משורטט בחיוור מאחורי השובל, להקשר",
+  objAddAllFiles: "האובייקטים של כל {f} הקבצים ({n})",
 };

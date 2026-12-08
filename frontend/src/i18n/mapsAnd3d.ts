@@ -521,4 +521,13 @@ export const en = {
   mmMaxZoom: "Last zoom",
   mmName: "Name (optional)",
   mmAdd: "Add",
+  mapTail: "Trail",
+  mapTailHint: "How much of each object's track is drawn - it always ends where the object is at the time",
+  mapTailPlayback: "As Playback (timeline)",
+  mapTailAll: "All the way up to now",
+  mapTailLast: "The last…",
+  mapTailSec: "seconds of trail",
+  mapTailGhost: "The rest faint",
+  mapTailGhostHint: "The whole track drawn faint behind the trail, for context",
+  objAddAllFiles: "Objects of all {f} files ({n})",
 };

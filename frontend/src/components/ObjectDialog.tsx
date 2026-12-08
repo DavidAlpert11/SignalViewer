@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { newObjectLook } from "../mapDefaults";
-import { actions, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
+import { actions, fileLabel, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
 import { useT, type TKey } from "../i18n";
 import { iconSvg, OBJECT_KINDS } from "./mapIcons";
 import { guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
@@ -96,6 +96,8 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
   // TB8: an IMU solution's source is the solver, not "Derived"
   const fileName = (c: Candidate) => (c.key.includes("|ins:") ? t("kindIns") : runs.find((r) => r.id === c.runId)?.name ?? "");
   const many = new Set(cands.map((c) => c.runId)).size > 1;
+  // MT2: several files - each object named with its file by default (two files' "GPS" told apart)
+  const nameOf = (c: Candidate) => names[c.key] ?? (many && !c.key.includes("|ins:") ? `${c.name} · ${fileLabel(runs, c.runId)}` : c.name);
   const can = cands.filter((c) => addable(c) && !added0(c) && !empty(c));
   const sel = can.filter((c) => checked[c.key]);
   const add = async (list: Candidate[]) => {
@@ -107,7 +109,7 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
       if (note) useApp.getState().toast({ kind: "info", text: note });
       const pairs = [];
       for (const c of keep) {
-        const o = await candidateObject(c, color[c.key] ?? colors.get(c.key)!, (names[c.key] ?? c.name).trim() || c.name);
+        const o = await candidateObject(c, color[c.key] ?? colors.get(c.key)!, (nameOf(c)).trim() || c.name);
         pairs.push({ c, o, from: c.attitude === "none" && attFrom[c.key] && attFrom[c.key] !== "motion" ? attFrom[c.key] : undefined });
       }
       actions.addObjects(plotId, linkAttitudes(pairs, cands, plot, derived));   // one commit: one Undo
@@ -138,11 +140,11 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
                 return (
                   <li key={c.key} className={`obj-found-row${added ? " added" : ""}${empty(c) ? " no-position" : ""}`} data-key={c.key}>
                     <div className="obj-found-main">
-                      <input type="checkbox" className="obj-found-check" aria-label={names[c.key] ?? c.name}
+                      <input type="checkbox" className="obj-found-check" aria-label={nameOf(c)}
                         checked={!added && !empty(c) && !!checked[c.key]} disabled={added || !addable(c) || empty(c)}
                         onChange={(e) => setChecked({ ...checked, [c.key]: e.target.checked })} />
                       <img src={iconSvg("aircraft", col)} alt="" width={22} height={22} />
-                      <input className="obj-found-name" value={names[c.key] ?? c.name} disabled={added} aria-label={t("objName")}
+                      <input className="obj-found-name" value={nameOf(c)} disabled={added} aria-label={t("objName")}
                         onChange={(e) => setNames({ ...names, [c.key]: e.target.value })} />
                       <span className={`obj-cls cls-${c.cls}`}>{t(`objCls_${c.cls}` as TKey)}</span>
                       <input type="color" value={col} disabled={added} aria-label={t("objColor")} onChange={(e) => setColor({ ...color, [c.key]: e.target.value })} />
@@ -156,7 +158,7 @@ function FoundObjects({ plotId, cands, why, onForm }: { plotId: string; cands: C
                     </div>
                     {!added && c.attitude === "none" && withAtt.length > 0 && (
                       <label className="obj-found-att" title={t("objAttSourceHint")}><span>{t("objAttSource")}</span>
-                        <select value={attFrom[c.key] ?? "motion"} aria-label={`${t("objAttSource")}: ${names[c.key] ?? c.name}`}
+                        <select value={attFrom[c.key] ?? "motion"} aria-label={`${t("objAttSource")}: ${nameOf(c)}`}
                           onChange={(e) => setAttFrom({ ...attFrom, [c.key]: e.target.value })}>
                           <option value="motion">{t("objAttMotion")}</option>
                           {withAtt.map((x) => <option key={x.key} value={x.key}>{t("objAttFrom", { name: names[x.key] ?? x.name })}</option>)}

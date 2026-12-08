@@ -52,6 +52,11 @@ export interface Plot {
   /** N6: the 2D map's "up" - north (absent) or the heading of the followed object (else the primary, else
    *  the first): "track" */
   mapUp?: "track";
+  /** MT1 (owner, 2026-12-08): the objects' trail on this map / 3D view, always ending where each object is at the
+   *  time - absent: as the timeline's Playback (as before); 0: the whole way up to the time; N > 0: the last N s */
+  tail?: number;
+  /** MT1: with a trail of its own (`tail` set), the rest of the track drawn faint behind it (absent: not drawn) */
+  tailGhost?: boolean;
   /** N7: lines on the map between objects, with the range - the primary and the secondary (absent), the
    *  primary to every object, or none */
   relLines?: "all" | "off";

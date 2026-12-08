@@ -6,7 +6,7 @@ import { loadGlobe } from "../mapPreload";
 import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
 import { plotHasContent, actions, onTimeAxis, tabBandLanes, fileMark, pickPath, rangeKey, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
@@ -48,6 +48,7 @@ export const PLOT_MIME = "application/x-sv-plot-move"; // N2: a plot dragged by 
 import { openMenu } from "./Overlays";
 import { compareObjects, errorSignals, pairOf } from "../relation";
 import { laneMenuItems } from "../lanes";
+import { addFoundObjects, allFilesFresh, manyFiles } from "../found";
 import { lineLook, setpointsIn } from "../desired";
 import OccChart from "./OccChart";
 import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from "../clip";
@@ -672,6 +673,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             {/* objects: things that move, drawn at the timeline's time */}
             <button className="btn sm obj-add" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id } })} title={t("objAddHint")}>
               + {t("objAdd")}</button>
+            <AllFilesObjects plot={plot} />
           </span>
         )}
         {(mode === "geo" || mode === "3d") && (plot.objects?.length ?? 0) > 0 && (() => { const pair = pairOf(plot); return (
@@ -818,3 +820,19 @@ function OrderPicker({ plot }: { plot: Plot }) {
 }
 /** Names that are a rotation rate: RPM, ESC telemetry, motor / rotor / propeller speed. */
 const ORDER_NAME = /rpm|^esc[^.]*\.(rpm|erpm)|motor.*(speed|rate)|rotor.*(speed|rate)|prop.*(speed|rate)/i;
+
+/* MT2 (owner, 2026-12-08): several files open - the map offers every file's objects at once, beside + Object (one
+   Undo, each named with its file); gone when they are all on it */
+function AllFilesObjects({ plot }: { plot: Plot }) {
+  const t = useT();
+  const runs = useApp((s) => s.runs);
+  const fresh = useMemo(() => allFilesFresh(plot), [runs, plot]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [busy, setBusy] = useState(false);
+  if (!manyFiles(fresh)) return null;
+  const files = new Set(fresh.map((c) => c.runId)).size;
+  return (
+    <button className="btn sm obj-add-all-files" disabled={busy} title={fresh.map((c) => c.name).join(", ")}
+      onClick={() => { setBusy(true); void addFoundObjects(fresh, plot.id).finally(() => setBusy(false)); }}>
+      + {t("objAddAllFiles", { n: fresh.length, f: files })}</button>
+  );
+}
