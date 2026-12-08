@@ -137,6 +137,8 @@ export const en = {
   rpReadyChain: "End to end (guidance, navigation, control)", rpReadyChainHint: "A section per stage of the chain, each checked on its own, and the final table: which part has errors or limitations",
   rpTitleChain: "The chain end to end", rpIntroChain: "Write here what was flown or simulated, and why. Each stage below is checked on its own, on every sample; a loop not in control in a mode is not counted there.",
   rpHChainTable: "Which part has errors or limitations",
+  rpHMarked: "The events marked as findings", rpMarkedHint: "Checks ▸ Events: ☆ on an event (or *Mark the warnings*) puts it here, with its time - write what it means beside it.",
+  rdSplitLib: "The library's width", rdSplitEd: "The text against the preview", rdSplitHint: "Drag to size the panels (← → on it; a double click: as at first)",
   rpCatMessages: "Messages (byte streams)", rpFoundStreams: "{n} byte streams with messages", rpNoStreams: "No byte stream with repeating messages (a signal of bytes 0..255, or columns byte_0..byte_N).",
   rpMsgAll: "Messages - every stream", rpMsgHint: "Each stream's framing (header, length, type, checksum), a table per message type, the order, gaps, plots",
   rpMsgTable: "Messages - tables only",

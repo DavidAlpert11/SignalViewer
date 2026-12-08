@@ -206,6 +206,8 @@ export const he: typeof en = {
   setAuto_wpRadius: "נקודת ציון שנחלפה רחוק מ־", setAuto_wpRadiusHint: "הקרבה הגדולה ביותר של המסלול אליה כל עוד היא היעד",
   setAuto_xtrack: "סטייה מהקו בין נקודות ציון יותר מ־", setAuto_xtrackHint: "הסטייה הצידית ברגל (רגל שטוסה כהקפה לא נשפטת)",
   setAuto_miss: "החטאת המטרה ביותר מ־", setAuto_missHint: "הקרבה הגדולה ביותר (בתלת־ממד כשלמטרה יש גובה)",
+  logMark: "סמן כממצא (ה־[[findings]] של הדוח מציג אותו)", logUnmark: "מסומן כממצא - לחצו לביטול",
+  logMarkAll: "סמן את {n} האזהרות", logMarkAllHint: "כל אזהרה שמוצגת כממצא - הערה על הזמן שלה, ב־[[findings]] של הדוח (Undo אחד)",
   setAuto_navErr: "ניווט רחוק מהאמת: יותר מ־",
   setAuto_navErrHint: "בין פתרון ניווט לבין האמת של אותה פלטפורמה, במשך שנייה או יותר",
   setAuto_posvel: "בדיקת ניווט: מיקום מול מהירות",

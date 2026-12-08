@@ -48,3 +48,56 @@ def test_settings_have_the_chains_bounds_and_the_guide_its_rows(pg):
     assert "gdn.spd_weight" in head and "mix.thrust" in head and "6dof.alpha" in head, head[:400]
     pg.keyboard.press("Escape")
     assert S(pg, "s.autoEvents.wpRadius") == 50 and S(pg, "s.autoEvents.alphaMax") == 20
+
+
+def _answer(pg, value):
+    d = pg.locator(".dialog.small")
+    d.wait_for()
+    d.locator("input, textarea").first.fill(value)
+    d.locator(".btn.primary").click()
+    pg.wait_for_function("!window.__sv.state().promptDialog")
+
+
+def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
+    """N16b / N16c: the example ends in the air - End to end adds its fall to the ground on the map; the map's ⋯ continues a
+    track from the cursor, and *Where it would land if it fell now* gives a moving impact point; an event marked ☆ is a
+    finding the ready report lists; the report's panels are sized by dragging the lines between them"""
+    open_example(pg, "gncEndToEnd")
+    pg.locator(".found-chip.found-gnc").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=60000)
+    fall = S(pg, "s.runs.find(r => r.format === 'derived').signals.filter(x => x.name.includes('fall.')).map(x => x.name)")
+    assert any(n.endswith(".alt") for n in fall), fall
+    # from the cursor, and the shadow
+    tab = S(pg, "s.ws.tabs.findIndex(t => t.plots.some(p => p.mode === 'geo' || p.mode === '3d'))")
+    pg.evaluate(f"window.__sv.setState(s => ({{ ws: {{ ...s.ws, activeTab: s.ws.tabs[{tab}].id }}, cursor: {{ ...s.cursor, on: true, t1: 120 }} }}))")
+    plot = pg.locator(".plot").filter(has=pg.locator(".plot-more")).first
+    plot.locator(".plot-more").click()
+    pg.get_by_text("Where it would land if it fell now").first.click()
+    _answer(pg, "")
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact' && o.name.endsWith('lands if it fell now'))))", timeout=60000)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'If it fell now')", timeout=30000)
+    # an event marked as a finding, then the ready report lists it
+    pg.evaluate("window.__sv.setState({ panel: 'log' })")
+    pg.locator(".log-tabs [data-tab='events']").click()
+    pg.locator(".log-list .log-mark").first.wait_for(timeout=30000)
+    before = S(pg, "(s.ws.notes || []).length")
+    pg.locator(".log-list .log-mark").first.click()
+    pg.wait_for_function("n => (window.__sv.state().ws.notes || []).length === n + 1 && window.__sv.state().ws.notes.at(-1).status === 'open'", arg=before)
+    pg.locator(".log-mark-all").click()
+    pg.wait_for_function("n => (window.__sv.state().ws.notes || []).length > n + 1", arg=before)
+    pg.locator(".areas button[data-area=report]").click()
+    pg.wait_for_selector(".rd-parts .rd-cat-chain", timeout=60000)
+    pg.locator(".rd-ready .rd-lib-item", has_text="End to end").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[findings]]')", timeout=20000)
+    preview_has(pg, "The events marked as findings", "the recording ends in the air at 240")
+    # the panels: drag the line between the library and the text
+    body = pg.locator(".rd-body")
+    lib0 = pg.locator(".rd-lib").bounding_box()["width"]
+    line = pg.locator(".rd-split-lib").bounding_box()
+    pg.mouse.move(line["x"] + 3, line["y"] + 200); pg.mouse.down(); pg.mouse.move(line["x"] + 120, line["y"] + 200, steps=5); pg.mouse.up()
+    assert pg.locator(".rd-lib").bounding_box()["width"] == pytest.approx(lib0 + 117, abs=8)
+    pg.locator(".rd-split-ed").focus()
+    pg.keyboard.press("ArrowRight")
+    assert "fr" in (body.get_attribute("style") or "")
+    pg.locator(".rd-split-lib").dblclick()
+    assert pg.locator(".rd-lib").bounding_box()["width"] == pytest.approx(lib0, abs=3)

@@ -155,6 +155,22 @@ function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: 
   useEffect(() => {
     if (current >= 0) document.getElementById(`logev-${current}`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
+  // N16c: an event marked as a finding is a note over its time (open, kept with the session; [[findings]] lists it)
+  const notes = useApp((s) => s.ws.notes);
+  const same = (n: { t: number; text: string }, e: { t: number; text: string }) => Math.abs(n.t - e.t) < 1e-6 && n.text === e.text;
+  const marked = (e: { t: number; text: string }) => (notes ?? []).some((n) => n.status && same(n, e));
+  const markAll = (evs: { t: number; t2?: number; text: string }[]) => useApp.getState().commit((ws) => {
+    const have = ws.notes ?? [];
+    const add = evs.filter((e) => !have.some((n) => n.status && same(n, e)));
+    ws.notes = [...have, ...add.map((e) => ({ id: `n${Math.random().toString(36).slice(2, 10)}`, t: e.t, ...(e.t2 !== undefined && e.t2 > e.t ? { t2: e.t2 } : {}),
+      text: e.text, status: "open" as const }))];
+    return ws;
+  });
+  const toggleMark = (e: { t: number; t2?: number; text: string }) => {
+    if (marked(e)) useApp.getState().commit((ws) => { ws.notes = (ws.notes ?? []).filter((n) => !(n.status && same(n, e))); return ws; });
+    else markAll([e]);
+  };
+  const warnings = shown.filter((e) => e.level !== "info" && !marked(e));
 
   return (
     <>
@@ -172,6 +188,7 @@ function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: 
         <button className={`chipbtn ${important ? "on" : ""}`} aria-pressed={important} onClick={() => setImportant(!important)}>
           <span className="lvl-dot warning" />{t("logImportant")}
         </button>
+        {warnings.length > 0 && <button className="chipbtn log-mark-all" title={t("logMarkAllHint")} onClick={() => markAll(warnings)}>☆ {t("logMarkAll", { n: warnings.length })}</button>}
       </div>
       <ol className="log-list" aria-label={t("logEvents")}>
         {shown.map((e, i) => (
@@ -187,6 +204,10 @@ function Events({ runId, info, lang, cursorT, markers }: { runId: string; info: 
               <span className={`kind-dot ${e.kind}`} aria-label={t(`logKind_${e.kind}` as "logKind_msg")} />
               <span className="log-text">{e.text}</span>
             </button>
+            {/* N16c (owner, 2026-12-09: "mark the faults found and show them in the report"): the event as a finding -
+                a note over its time, listed by the report's [[findings]] */}
+            <button className={`log-mark${marked(e) ? " on" : ""}`} aria-pressed={marked(e)} title={t(marked(e) ? "logUnmark" : "logMark")}
+              aria-label={t(marked(e) ? "logUnmark" : "logMark")} onClick={() => toggleMark(e)}>{marked(e) ? "★" : "☆"}</button>
           </li>
         ))}
         {!shown.length && <li className="hint" style={{ padding: "6px 14px" }}>{t("logNoMatch")}</li>}

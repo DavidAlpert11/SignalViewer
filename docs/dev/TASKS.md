@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | IN PROGRESS - step 1 (text copy) 1863d37; steps 2-5 (svcore/chain.py, /api/chain, the example with a fault per stage, [[chain]] and the ready *End to end*, the app's tabs from /api/chain, the guide's table, Settings' bounds) pushed; next: docs, e2e, the picture, the version | - |
+| **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | DONE 2026-12-09 - steps 1-6 and the owner's additions during the round (N16b the mass properties, continue to the ground, the shadow impact point; N16c events marked as findings, the report's panels sized); release **1.50.0 prepared** (Log) | `git tag v1.50.0 && git push origin v1.50.0` (v1.49.0 was never tagged: 1.50.0 has it all); try *End to end* and the map's ⋯ ▸ *Continue to the ground* on his own recording |
 | **N15 - getting to know the app: What can it do? (by task), the welcome's Prepare your recording, Ctrl+K (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N15) | the welcome screen ▸ *What can it do?* ▸ *Show me*; Ctrl+K ▸ "attitude" |
 | **N14 - the trail under the timeline, at once, with the modes' colours (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N14) | the ArduPilot example ▸ the row *Trail* under the timeline (before pressing Play), the track coloured by MODE.Mode |
 | **N12 + N13 - the round's loose ends (templates, pictures, report parts, docs) and the end-to-end example (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N12-N13; the whole e2e suite green) | Help ▸ Examples ▸ *guidance, control and navigation - end to end*; a release when the owner asks |
@@ -703,6 +703,29 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-09 · N16b / N16c - the owner's additions during the round (Hebrew, translated): "in the report's screen, control
+  the panels' sizes"; "the 6DOF template lacks examples of thrust, moments of inertia and CG"; "a log cut by a crash -
+  complete the expected flight to the impact, ballistic"; "from a given time too, even where there is recording"; "a
+  shadow track over the object's that keeps saying what would happen if a ballistic flight began now"; "mark the events
+  the checks found and show them in the report"; "ballistic means simply a ballistic flight to the impact, angles do not
+  matter". Built: `svcore/ballistic.py` (a point mass - gravity, drag from a ballistic coefficient, an exponential
+  atmosphere; `fly` RK4 from one state, `impacts` every sample stepped together) as the derived op "ballistic" (out lat /
+  lon / alt / speed, impact_lat / lon / fall / dist; params from, ground, bc); chain: `end_of_recording` (a track ending
+  >10 m above its start and moving: doubtful, where / when it lands, drag from the model file) and the 6-DOF's mass
+  properties (6dof.thrust / Ixx / Iyy / Izz / cg_x: thrust >= 0, inertia physical, CG in the model's limits); the example's
+  sixdof part has them (thrust from the model's table). App: `fallToGround.ts` - the map's ⋯ ▸ *Continue to the ground
+  (ballistic)…* (From = the cursor or the end, a ballistic coefficient) and *Where it would land if it fell now…* (a moving
+  impact point, aim "impact", and a tab with the time to the ground); End to end adds the fall by itself. LogPanel: ☆ per
+  event / *Mark the warnings* -> notes with status "open" ([[findings]]); the ready End to end has *The events marked as
+  findings*. ReportScreen: the lines between the library, the text and the preview dragged (← →, double click; localStorage
+  sv.rdCols). Docs (maps-and-3d *Continued to the ground*, features, reports, limitations, README en + he), CHANGELOG
+  1.50.0, picture 65. Checks: test_chain (pytest 24), Vitest 410, quick_check all green, e2e test_chain (3: the fall, the
+  shadow, marking, the splitters), test_found, test_maps_names_pairs, test_report_parts, test_report_doc,
+  test_event_navigation, test_findings_report, test_settings, test_space_and_settings, test_report_mixed.
+- 2026-12-09 · The whole e2e suite (120 files, one per process) ran before the additions above: all green but
+  test_features (the Ctrl+K fix above), test_confluence_copy (pre-existing - fails on 41c935b too: `inner_text()` of an
+  off-screen button is empty; the test reads text_content now, 6 / 6), test_sweeps_across and test_report_mixed (green
+  alone - the backend was edited under the running suite), test_map_objects (the UI rebuilt under it; 11 / 11 alone).
 - 2026-12-09 · The whole e2e suite (round end, before the version): test_features::test_templates_share_mode_lane_and_
   compare_views failed - not N16: since N15 Ctrl+K "template" put the ability *Templates* first, so Enter opened the map
   of abilities, not the library. Fixed forward: the palette lists the commands that match before the abilities

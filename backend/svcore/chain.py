@@ -49,7 +49,7 @@ DEFAULTS: Dict[str, float] = {
     "rateMax": 300.0, "speedMax": 350.0, "belowStart": 5.0, "boundMin": 0.2,
     "trkFrac": 10.0, "trkMin": 0.5, "trkDelay": 1.0, "trkErr": 2.0, "overshoot": 30.0, "satShare": 2.0,
     "navErr": 10.0, "wpRadius": 50.0, "xtrack": 100.0, "miss": 30.0,
-    "r2": 0.95,
+    "r2": 0.95, "endHeight": 10.0,
 }
 # a sensor's bias that is an error, per quantity (its units: m, deg, m/s, m)
 SENSOR_BIAS = {"alt": 5.0, "heading": 5.0, "speed": 2.0, "range": 2.0, "position": 10.0}
@@ -566,7 +566,7 @@ def _deg(name: str, y: np.ndarray, rad_max: float, rad: Optional[bool] = None) -
     return np.degrees(y) if rad else y
 
 
-def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[str], o: Dict) -> Dict:
+def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[str], o: Dict, model: Optional[Dict[str, Any]] = None) -> Dict:
     """The 6-DOF on its own (owner, 2026-12-08: "the flight is sound with no abnormal events"). truth: an object
     candidate (picks lat / lon / alt, roll / pitch / yaw, vn / ve / vd); extra: alpha, beta, nz, p, q, r, mass ids."""
     pk = truth["picks"]
@@ -688,6 +688,31 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
                 events.append({"what": "mass", "sig": names["mass"], "t0": float(t[ok][kg + 1]), "t1": float(t[ok][kg + 1]),
                                "v": float(m[ok][-1] - m[ok][0])})
             checked.append("mass")
+    # N16b: the mass properties over time - thrust not negative, each moment of inertia > 0 and at most the sum of the
+    # other two, the CG between the model's limits
+    if "thrust" in data:
+        t, y = data["thrust"]
+        for sp_ in _stretches(t, np.isfinite(y) & (y < -1e-6 * max(1.0, float(np.nanmax(np.abs(y))))), o["boundMin"]):
+            events.append({"what": "thrust", "sig": names["thrust"], **sp_, "v": float(np.nanmin(y[(t >= sp_["t0"]) & (t <= sp_["t1"])]))})
+        checked.append("thrust")
+    if all(k in data for k in ("Ixx", "Iyy", "Izz")):
+        t, ixx = data["Ixx"]
+        iyy, izz = np.interp(t, *data["Iyy"]), np.interp(t, *data["Izz"])
+        bad = np.isfinite(ixx) & ((ixx <= 0) | (iyy <= 0) | (izz <= 0) | (ixx + iyy < izz * (1 - 1e-9)) | (ixx + izz < iyy * (1 - 1e-9))
+                                  | (iyy + izz < ixx * (1 - 1e-9)))
+        for sp_ in _stretches(t, bad, 0.0):
+            events.append({"what": "inertia", "sig": names["Ixx"], **sp_, "v": None})
+        checked.append("inertia")
+    lo_cg, hi_cg = _get(model or {}, "cg.x_min", "cg.xmin"), _get(model or {}, "cg.x_max", "cg.xmax")
+    if "cg_x" in data and isinstance(lo_cg, (int, float)) and isinstance(hi_cg, (int, float)):
+        t, y = data["cg_x"]
+        for sp_ in _stretches(t, np.isfinite(y) & ((y < lo_cg) | (y > hi_cg)), o["boundMin"]):
+            seg = (t >= sp_["t0"]) & (t <= sp_["t1"])
+            events.append({"what": "cg", "sig": names["cg_x"], **sp_, "v": float(y[seg][np.argmax(np.abs(y[seg] - (lo_cg + hi_cg) / 2))]),
+                           "lo": lo_cg, "hi": hi_cg})
+        checked.append("cg")
+    if "thrust" in sig and not thrust:
+        thrust = sig["thrust"]                          # the model's own thrust: what the energy check reads
     # energy: no climb (energy height rising) with the throttle at idle
     if "alt" in data and "vn" in data and "ve" in data:
         if thrust:
@@ -717,7 +742,7 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
             checked.append("posvel")
         except Exception:
             pass
-    missing = [r for r in ("alpha", "beta", "nz", "p", "mass") if r not in sig]
+    missing = [r for r in ("alpha", "beta", "nz", "p", "mass", "thrust", "Ixx", "cg_x") if r not in sig]
     status = "error" if events else "ok"
     if events:
         kinds = sorted({e["what"] for e in events})
@@ -748,7 +773,10 @@ def _att_rad(data: Dict[str, Series]) -> bool:
 
 SIXDOF_EXTRA = {"alpha": ["alpha", "aoa", "alfa"], "beta": ["beta", "aos", "sideslip"], "nz": ["nz", "n_z", "load_factor", "gload", "an"],
                 "p": ["p", "rollrate", "roll_rate", "wx"], "q": ["q", "pitchrate", "pitch_rate", "wy"], "r": ["r", "yawrate", "yaw_rate", "wz"],
-                "mass": ["mass", "m", "weight"]}
+                "mass": ["mass", "m", "weight"],
+                # N16b (owner, 2026-12-09): the mass properties over time - thrust, inertia, the centre of gravity
+                "thrust": ["thrust", "thrust_n", "fx_thrust", "t_thrust"], "Ixx": ["ixx", "jxx"], "Iyy": ["iyy", "jyy"],
+                "Izz": ["izz", "jzz"], "Ixz": ["ixz", "jxz"], "cg_x": ["cg_x", "xcg", "x_cg", "cgx"]}
 
 
 def sixdof_extra(truth: Dict, ids: Sequence[str]) -> Dict[str, str]:
@@ -1264,6 +1292,35 @@ def check_mixer(m: Dict, read: Reader, o: Dict) -> List[Dict]:
 
 # ------------------------------------------------------------------------------------------------ all of it
 
+def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any]) -> Optional[Dict]:
+    """N16b: the track ends in the air - the fall that follows, ballistically from its last state (drag from the model's
+    mass / (CD0 · S) when the parameters file has them); None when it ends on the ground"""
+    from svcore import ballistic as bl
+    pk = track["picks"]
+    if not all(pk.get(r) for r in ("lat", "lon", "alt")):
+        return None
+    ids = [pk[r]["id"] for r in ("lat", "lon", "alt")]
+    vel = [pk[r]["id"] for r in ("vn", "ve", "vd") if pk.get(r)]
+    sig = [read(i) for i in ids + (vel if len(vel) == 3 else [])]
+    st0 = bl.state(sig)
+    t, alt = sig[2]
+    sp = None
+    if len(vel) == 3:
+        tv = _f(sig[3][0])
+        sp = np.sqrt(_f(sig[3][1]) ** 2 + np.interp(tv, _f(sig[4][0]), _f(sig[4][1])) ** 2)
+    air = bl.ends_in_air(t, alt, sp, o["endHeight"])
+    if air is None:
+        return None
+    m, cd0, S = _get(model, "mass"), _get(model, "aero.CD0", "CD0"), _get(model, "aero.S", "S")
+    bc = float(m) / (float(cd0) * float(S)) if all(isinstance(x, (int, float)) and x > 0 for x in (m, cd0, S)) else 0.0  # type: ignore[arg-type]
+    r = bl.fly(st0, air["ground"], bc)
+    imp = r["impact"]
+    return {"element": "end of the recording", "kind": "end", "status": "doubt", "ids": ids + (vel if len(vel) == 3 else []),
+            "numbers": {**imp, "from": st0["t"], "height": air["height"], "ground": air["ground"], "bc": bc, "speed0": float(math.hypot(st0["vn"], st0["ve"]))},
+            "why": [("cut", {"t": st0["t"], "h": air["height"], "fall": imp["fall"], "d": imp["distance"], "v": imp["speed"],
+                             "drag": "bc" if bc else "none", "bc": bc})]}
+
+
 RECORD = {   # what to record for a stage that is not there (the guide's names)
     "sixdof": "6dof.lat / lon / alt, 6dof.att.roll / pitch / yaw, 6dof.vel.n / e / d (+ alpha, beta, nz, p / q / r, mass)",
     "model": "a parameters file beside the recording: <name>.model.json (aero.*, inertia.*, mass, cg.*, thrust.*)",
@@ -1284,6 +1341,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
     stages: Dict[str, Dict] = {}
 
     def put(stage: str, els: List[Dict]):
+        els = els + [e for e in stages.get(stage, {}).get("elements", []) if e.get("kind") == "end"]     # the end of the recording stays last
         stages[stage] = {"status": worst([e["status"] for e in els]) if els else "none", "elements": els}
     # the speed weight first: in its "speed" modes the altitude loops are not holding the height
     sw = None
@@ -1313,9 +1371,20 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
         if not thrust:
             thrust = next((lp["measured"] for lp in p["loops"] if lp["kind"] == "throttle"), None)
         try:
-            put("sixdof", [sixdof(p["truth"], sixdof_extra(p["truth"], ids), read, thrust, o)])
+            put("sixdof", [sixdof(p["truth"], sixdof_extra(p["truth"], ids), read, thrust, o, model)])
         except Exception as e:
             put("sixdof", [{"element": p["truth"]["name"], "status": "none", "why": [("unreadable", {"e": str(e)})]}])
+    # N16b: a recording that ends in the air (a crash, a power loss) - continued to the ground, ballistically
+    track = p.get("truth") or (p["navigation"][0] if p["navigation"] else None) or (p["receivers"][0] if p["receivers"] else None)
+    if track is not None and track.get("pos") == "lla":
+        try:
+            end = end_of_recording(track, read, o, dict(model or {}))
+        except Exception:
+            end = None
+        if end is not None:
+            stage = "sixdof" if p.get("truth") else "navigation"
+            stages.setdefault(stage, {"status": "none", "elements": []})["elements"].append(end)
+            stages[stage]["status"] = worst([e["status"] for e in stages[stage]["elements"]])
     # the model
     flat = dict(model or {})
     if not flat and p.get("model"):

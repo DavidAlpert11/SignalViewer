@@ -256,3 +256,71 @@ def test_the_route():
     assert j["plan"]["truth"] == "6dof" and j["stageWords"]["mixer"] == "מיקסר" and len(j["table"]) > 20
     assert c.post("/api/chain", json={"runId": "nope"}).status_code == 404
     assert c.post("/api/chain", json={"runId": rid, "model": "/no/such.json"}).status_code == 404
+
+
+# ------------------------------------------------------------------------------------------------ N16b
+
+def test_a_ballistic_fall_lands_where_physics_says():
+    from svcore import ballistic as bl
+    # 100 m up, 20 m/s north, level: no drag - t = sqrt(2h/g), x = v t
+    s = {"t": 10.0, "lat": 32.0, "lon": 35.0, "alt": 100.0, "vn": 20.0, "ve": 0.0, "vd": 0.0}
+    r = bl.fly(s, 0.0)
+    tf = math.sqrt(2 * 100 / 9.80665)
+    assert r["impact"]["fall"] == pytest.approx(tf, abs=0.03) and r["impact"]["distance"] == pytest.approx(20 * tf, abs=0.5)
+    assert r["impact"]["speed"] == pytest.approx(math.hypot(20, 9.80665 * tf), abs=0.3) and r["alt"][-1] == pytest.approx(0)
+    # drag: shorter and slower
+    d = bl.fly(s, 0.0, bc=50.0)["impact"]
+    assert d["distance"] < 20 * tf and d["speed"] < r["impact"]["speed"]
+    # the derived signal from a recording cut in the air: it starts where the recording ends
+    t = np.arange(0, 20, 0.1)
+    lat = 32 + np.degrees(20 * t / 6378137.0)
+    sig = [(t, lat), (t, np.full_like(t, 35.0)), (t, np.where(t < 1, 0.0, 100.0))]
+    tt, alt = bl.ballistic(sig, {"out": "alt"})
+    assert tt[0] == pytest.approx(19.9) and alt[0] == pytest.approx(100) and alt[-1] == pytest.approx(0)
+    with pytest.raises(bl.BallisticError):
+        bl.ballistic(sig, {"out": "alt", "ground": 200})
+    assert bl.ends_in_air(t, np.where(t < 1, 0.0, 100.0), None)["height"] == pytest.approx(100)
+    assert bl.ends_in_air(t, np.zeros_like(t), None) is None
+
+
+def test_the_mass_properties_over_time():
+    t = np.arange(0, 50, 0.1)
+    truth = {"name": "6dof", "prefix": "6dof", "picks": {r: {"id": f"r/6dof.{r}"} for r in ("lat", "lon", "alt")}}
+    d = {"r/6dof.lat": (t, 32 + 0 * t), "r/6dof.lon": (t, 35 + 0 * t), "r/6dof.alt": (t, 0 * t),
+         "r/6dof.thrust": (t, np.where((t > 10) & (t < 12), -5.0, 20.0)), "r/6dof.Ixx": (t, 1 + 0 * t), "r/6dof.Iyy": (t, 1.5 + 0 * t),
+         "r/6dof.Izz": (t, np.where(t > 40, 3.0, 2.3)), "r/6dof.cg_x": (t, 0.40 + 0.002 * t)}
+    extra = ch.sixdof_extra(truth, list(d))
+    assert set(extra) == {"thrust", "Ixx", "Iyy", "Izz", "cg_x"}
+    r = ch.sixdof(truth, extra, reader(d), None, ch.DEFAULTS, {"cg.x_min": 0.38, "cg.x_max": 0.46})
+    got = {e["what"]: e for e in r["events"]}
+    assert got["thrust"]["t0"] == pytest.approx(10.1) and got["inertia"]["t0"] == pytest.approx(40.1)
+    assert got["cg"]["t0"] == pytest.approx(30.1, abs=0.15)                       # 0.40 + 0.002 t passes 0.46 at 30 s
+
+
+def test_the_example_ends_in_the_air_and_is_continued_to_the_ground(e2e):
+    s, rid = e2e
+    r = run_chain(s, rid, None, "en")
+    end = next(e for e in r["stages"]["sixdof"]["elements"] if e["element"] == "end of the recording")
+    assert end["status"] == "doubt" and end["numbers"]["bc"] > 0 and 1 < end["numbers"]["fall"] < 6
+    assert len(end["ids"]) == 6 and "reaches the ground" in end["text"]
+
+
+def test_where_it_would_land_from_every_moment():
+    from svcore import ballistic as bl
+    # level at 100 m, 20 m/s north: from every moment the same fall - 4.52 s, 90.3 m ahead; on the ground: 0
+    t = np.arange(0, 30, 0.1)
+    lat = 32 + np.degrees(20 * t / 6378137.0)
+    alt = np.where(t < 20, 100.0, 0.0)
+    sig = [(t, lat), (t, np.full_like(t, 35.0)), (t, alt), (t, np.full_like(t, 20.0)), (t, 0 * t), (t, 0 * t)]
+    tf = math.sqrt(2 * 100 / 9.80665)
+    _, fall = bl.ballistic(sig, {"out": "impact_fall", "ground": 0})
+    _, dist = bl.ballistic(sig, {"out": "impact_dist", "ground": 0})
+    _, ilat = bl.ballistic(sig, {"out": "impact_lat", "ground": 0})
+    assert fall[50] == pytest.approx(tf, abs=0.06) and dist[50] == pytest.approx(20 * tf, abs=1.2) and fall[250] == 0
+    assert np.radians(ilat[50] - lat[50]) * 6378137.0 == pytest.approx(20 * tf, abs=1.2)
+    # the same answer as one fall from that moment
+    one = bl.fly({"t": 5.0, "lat": lat[50], "lon": 35.0, "alt": 100.0, "vn": 20.0, "ve": 0.0, "vd": 0.0}, 0.0)["impact"]
+    assert one["fall"] == pytest.approx(fall[50], abs=0.06)
+    # with no velocity recorded it is the position's own rate
+    _, d3 = bl.ballistic(sig[:3], {"out": "impact_dist", "ground": 0})
+    assert d3[50] == pytest.approx(dist[50], rel=0.02)

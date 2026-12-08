@@ -164,6 +164,16 @@ export async function endToEnd(run: RunInfo) {
   const objs = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
   if (objs.length) await addFoundObjects(objs);
   if (navInputs(run)) await navigationCheck(run);
+  // N16b: a recording that ends in the air - the fall to the ground beside its track on the map
+  const end = ch ? Object.values(ch.stages).flatMap((s) => s?.elements ?? []).find((e) => e.kind === "end") : undefined;
+  if (end) {
+    const plot = mapPlots().find((p) => p.objects?.some((o) => o.lat === end.ids[0]));
+    const o = plot?.objects?.find((x) => x.lat === end.ids[0]);
+    if (plot && o) {
+      const n = end.numbers as { from?: number; bc?: number } | undefined;
+      try { await (await import("./fallToGround")).fallOf(plot.id, o, n?.from ?? null, n?.bc ?? 0); } catch { /* the check says it in the report */ }
+    }
+  }
   void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
     const warn = evs.filter((e) => e.level === "warning").length;
     const now = useApp.getState();

@@ -115,6 +115,12 @@ Every feature, area by area. Each one is covered by an automated test that drive
   an error or not checked (with what to record). *End to end* opens a tab per stage, each plot titled with its status; the
   report's `[[chain]]` and the ready *End to end* write a section per stage and the final table - which part has errors or
   limitations. The example *guidance, control and navigation - end to end* has a fault planted in each stage.
+- **Continued to the ground (N16b):** a track cut in the air (a crash, a power loss) flown on ballistically - from the end of
+  the recording or from any moment - to where it lands, and the shadow of a track: at every moment, where it would land
+  if it fell then (a moving impact point and the time to the ground) - the map's ⋯ ([Maps](maps-and-3d.md#to-the-ground)).
+- **Mark the events as findings (N16c):** ☆ on an event in Checks ▸ Events (or *Mark the warnings*) makes it a finding over
+  its time; the report's `[[findings]]` lists them, and the ready report *End to end* has a section for them.
+- **The report's panels sized by dragging** the lines between the library, the text and the preview (kept on this computer).
 - **Events found by themselves (N6, N8):** for any file, in Checks ▸ Events and with ] / [: a response not following its
   command (shaded on its plot), a loop not in control (a mode where the response goes its own way, a frozen command -
   information, not a warning), state changes, command steps, a navigation solution far from its truth or not agreeing

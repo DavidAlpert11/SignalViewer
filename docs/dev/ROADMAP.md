@@ -2269,7 +2269,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   cap_<id> / _d / _w in i18n/welcome.ts (en + he; the where-lines in the app's own labels). The welcome stays within UR5
   (six examples in view at 1411 x 885): the row compact, the drawing hidden under 960 px of height. e2e
   test_capabilities.
-- [ ] N16 the guidance-navigation-control chain end to end (owner, 2026-12-08: what each stage checks, a template, built-in
+- [x] N16 the guidance-navigation-control chain end to end (owner, 2026-12-08: what each stage checks, a template, built-in
   recognition, the report with a final table; + each stage sound on its own and the path against the waypoints / target;
   + the 6DOF on its own; + the model data - aero, inertia, thrust, CG - checked physically). Step 1 (text copy) 1863d37.
   svcore/chain.py: plan (chain_names.json - the app reads the same words: kinds, layers, rate groups, speed weight, mixer
@@ -2282,4 +2282,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   target's miss). app/reportparts_chain.py: run_chain (the Store), the words en + he, [[chain STAGE]]. POST /api/chain.
   The example (make_automations_example.py): parts sixdof, sensors, loops, rates, servos, mixer (own random stream - the
   older parts' bytes unchanged), waypoints on the path flown, chain_model_template.json, a fault per stage. tests
-  test_chain.py.
+  test_chain.py; the app's tabs (chainTabs.ts), the Report's category / ready End to end, Settings' bounds, e2e test_chain.
+- [x] N16b (owner, 2026-12-09) the 6-DOF's mass properties over time (thrust, Ixx / Iyy / Izz, cg_x) checked; a log cut in
+  the air continued to the ground (svcore/ballistic.py, op "ballistic", from the end or any moment) and the shadow - where it
+  would land if it fell now, at every moment (a moving impact point); the map's ⋯ and End to end.
+- [x] N16c (owner, 2026-12-09) events marked as findings (☆, Mark the warnings -> [[findings]]); the report's panels sized
+  by dragging the lines between them.

@@ -117,7 +117,8 @@ def columns(parts, position="lla"):
         cols += [f"byte_{i}" for i in range(8)]
     # N16: the chain end to end - the 6-DOF's own extras, sensors, guidance loops, attitude / rate loops, servos, a mixer
     if "sixdof" in parts:                          # beside the 6-DOF's position and attitude (objects)
-        cols += ["6dof.alpha", "6dof.beta", "6dof.nz", "6dof.p", "6dof.q", "6dof.r", "6dof.mass"]
+        cols += ["6dof.alpha", "6dof.beta", "6dof.nz", "6dof.p", "6dof.q", "6dof.r", "6dof.mass",
+                 "6dof.thrust", "6dof.Ixx", "6dof.Iyy", "6dof.Izz", "6dof.cg_x"]     # N16b: the mass properties too
     if "sensors" in parts:
         cols += ["gps.lat", "gps.lon", "gps.alt", "baro.alt", "mag.heading", "airspeed.ias"]
     if "loops" in parts:
@@ -323,7 +324,14 @@ def _chain(v, c, rnd, t, dt, cmd, truth, gyro, faults):
         alpha = 24.0                                       # a stall warning: alpha past its bound
     v["6dof.alpha"], v["6dof.beta"], v["6dof.nz"] = f"{alpha:.3f}", f"{0.4 * math.sin(0.05 * t):.3f}", f"{nz:.4f}"
     v["6dof.p"], v["6dof.q"], v["6dof.r"] = (f"{x:.5f}" for x in gyro)
-    v["6dof.mass"] = f"{13.5 - 0.002 * t:.4f}"
+    mass = 13.5 - 0.002 * t                                # fuel burnt: the mass, its inertia and the CG move with it
+    v["6dof.mass"] = f"{mass:.4f}"
+    I = MODEL["inertia"]
+    for k in ("Ixx", "Iyy", "Izz"):
+        v[f"6dof.{k}"] = f"{I[k] * mass / MODEL['mass']:.4f}"
+    v["6dof.cg_x"] = f"{MODEL['cg']['x'] + 0.015 * (MODEL['mass'] - mass):.4f}"
+    m_thr0 = max(0.0, min(100.0, 45.0 + 4.0 * (sc - speed) + 12.0 * climb))
+    v["6dof.thrust"] = f"{thrust_of(speed, m_thr0 / 100.0):.3f}"
     # sensors: a GPS at 5 Hz 0.2 s late, a barometer 2 m high, a magnetometer, an airspeed sensor
     hist = c.setdefault("hist", [])
     hist[:] = (hist + [(lat, lon, alt)])[-3:]
@@ -374,6 +382,21 @@ def _chain(v, c, rnd, t, dt, cmd, truth, gyro, faults):
 
 # N16: the model template (svcore/chain_model_template.json - the guide shows the same file)
 MODEL = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "chain_model_template.json"), encoding="utf-8"))
+
+
+def thrust_of(speed, throttle):
+    """N16b: the model's thrust table (N) at a speed (m/s) and a throttle (0..1) - bilinear, held at its edges"""
+    T = MODEL["thrust"]
+    sp, th, tab = T["speed"], T["throttle"], T["table"]
+
+    def idx(xs, x):
+        x = max(xs[0], min(xs[-1], x))
+        k = max(0, min(len(xs) - 2, next((i for i in range(len(xs) - 1) if x <= xs[i + 1]), len(xs) - 2)))
+        return k, (x - xs[k]) / (xs[k + 1] - xs[k])
+    i, a = idx(sp, speed)
+    j, b = idx(th, throttle)
+    row = lambda r: tab[r][j] + b * (tab[r][j + 1] - tab[r][j])          # noqa: E731
+    return row(i) + a * (row(i + 1) - row(i))
 
 
 def write_model(path, faults=False):

@@ -175,6 +175,7 @@ function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
   }
   for (const s of CHAIN_STAGES) out.push(`## ${t(`gncStage_${s}` as TKey)}`, `[[chain ${s}]]`);
   out.push(`## ${t("rpHChainTable")}`, "[[chain table]]");
+  out.push(`## ${t("rpHMarked")}`, t("rpMarkedHint"), "[[findings]]");      // N16c: the events marked as findings
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
   out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
   return out.join("\n\n") + "\n";

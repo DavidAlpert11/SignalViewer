@@ -26,15 +26,17 @@ KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb"
                "speedweight": "משקל מהירות"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
-              "waypoints": "נקודות ציון", "target": "מטרה", "type": "סוג", "model": "מודל"}
+              "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל"}
 HOLDS = {"en": {"height": "pitch holds the height, throttle the speed", "speed": "pitch holds the speed", "both": "both shared"},
          "he": {"height": "העלרוד מחזיק גובה, המצערת מהירות", "speed": "העלרוד מחזיק מהירות", "both": "משותף"}}
 EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "roll": "roll", "pitch": "pitch", "alpha": "alpha", "beta": "beta",
                 "nz": "load factor", "rate": "body rate", "speed": "speed", "below": "below the start", "mass": "mass growing",
-                "energy": "energy gained at idle", "posvel": "position vs velocity"},
+                "energy": "energy gained at idle", "posvel": "position vs velocity",
+                "thrust": "negative thrust", "inertia": "inertia not physical", "cg": "CG out of its limits"},
          "he": {"nan": "ערכים חסרים", "gap": "פערי זמן", "jump": "קפיצות", "roll": "גלגול", "pitch": "עלרוד", "alpha": "זווית התקפה", "beta": "זווית החלקה",
                 "nz": "מקדם עומס", "rate": "קצב זוויתי", "speed": "מהירות", "below": "מתחת לנקודת ההתחלה", "mass": "מסה גדלה",
-                "energy": "אנרגיה שנצברה בסרק", "posvel": "מיקום מול מהירות"}}
+                "energy": "אנרגיה שנצברה בסרק", "posvel": "מיקום מול מהירות",
+                "thrust": "דחף שלילי", "inertia": "אינרציה לא פיזיקלית", "cg": "מרכז כובד מחוץ לגבולות"}}
 
 WHY: Dict[str, Dict[str, str]] = {
     "en": {
@@ -99,6 +101,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "noFeedback": "no feedback recorded - only its saturation checked",
         "notRecorded": "not in the recording",
         "modelEmpty": "no model data recognised",
+        "cut": "the recording ends in the air at {t} s, {h} m above its start: flown on ballistically ({drag}) it reaches the ground {fall} s later, {d} m further, at {v} m/s - a prediction: no lift, no thrust",
     },
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
@@ -162,6 +165,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "noFeedback": "לא הוקלט משוב - נבדקה רק הרוויה",
         "notRecorded": "לא בהקלטה",
         "modelEmpty": "לא זוהו נתוני מודל",
+        "cut": "ההקלטה נגמרת באוויר ב-{t} ש', {h} מ' מעל נקודת ההתחלה: בהמשך בליסטי ({drag}) היא מגיעה לקרקע {fall} ש' אחר כך, {d} מ' הלאה, ב-{v} מ'/ש' - חיזוי: בלי עילוי, בלי דחף",
     },
 }
 EDGE = {"en": {"max": "maximum", "min": "minimum"}, "he": {"max": "מקסימום", "min": "מינימום"}}
@@ -202,7 +206,10 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = "; ".join(f"{m['mode'] or '—'} {_v(m['weight'])} ({HOLDS.get(lang, HOLDS['en'])[m['holds']]})" for m in x)
         elif k == "modes" or k == "axes":
             vals[k] = ", ".join(str(z) for z in x)
-        elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay") or (k == "v" and code in ("gap", "lag")):
+        elif k == "drag":
+            vals[k] = (("drag of the model: {bc} kg/m²" if lang == "en" else "גרר המודל: {bc} ק\"ג/מ'²").format(bc=_v(v.get("bc")))
+                       if x == "bc" else ("no drag" if lang == "en" else "בלי גרר"))
+        elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay", "fall") or (k == "v" and code in ("gap", "lag")):
             vals[k] = secs(x) if isinstance(x, (int, float)) else "—"
         else:
             vals[k] = _v(x)
@@ -352,6 +359,8 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     if s == "sixdof":
         e = els[0]
         p.say("**%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]))
+        for x in els[1:]:                                # the end of the recording, continued to the ground
+            p.say("**%s** - %s: %s" % (x["label"], sw[x["status"]], x["text"]))
         if e.get("events"):
             p.say(table(W["events_head"], [[secs(x["t0"]), secs(x["t1"]), EVENT[L].get(x["what"], x["what"]), x["sig"], _v(x.get("v"))] for x in e["events"][:30]]))
             if not o.get("table"):                       # each signal with an event, around its first one

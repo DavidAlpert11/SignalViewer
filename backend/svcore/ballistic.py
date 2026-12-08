@@ -1,0 +1,235 @@
+"""N16b (owner, 2026-12-09: "the log was cut, say by a crash - can the expected flight be completed up to the crash,
+a ballistic flight for example?"): a recording that ends in the air continued to the ground.
+
+From the last state the recording has (position, and its velocity - recorded, or the position's own rate over its
+last second) the vehicle is flown on as a body with no lift and no thrust: gravity and, when its ballistic coefficient
+is known (mass / (CD0 · S), from the model's parameters file or given), drag in an exponential atmosphere. It stops at
+the ground - the height it started from, or a height given. The answer is a prediction under those assumptions (a
+vehicle still under control, gliding or with thrust lands elsewhere): the app says so where it shows it.
+
+Operation "ballistic" (one output per derived signal, as "ins"): sources lat, lon, alt [, vn, ve, vd]; params.out
+"lat" / "lon" / "alt" / "speed"; params.ground (m; default: the first altitude), params.bc (kg/m²; 0 or absent: no drag),
+params.from (s; default: the last sample - continue from an earlier moment to see where it would have gone). The output
+starts at that moment (so it joins the recording on the map) and ends at the impact. Pure numpy."""
+from __future__ import annotations
+
+import math
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+R_EARTH = 6378137.0
+G = 9.80665
+RHO0, H_SCALE = 1.225, 8500.0
+MAX_S = 900.0                       # at most 15 minutes of fall (a glide from very high stops there)
+Series = Tuple[np.ndarray, np.ndarray]
+
+
+class BallisticError(ValueError):
+    pass
+
+
+def _f(x) -> np.ndarray:
+    return np.asarray(x, dtype=np.float64)
+
+
+def _at(s: Series, t: float) -> float:
+    ts, ys = _f(s[0]), _f(s[1])
+    ok = np.isfinite(ys)
+    if ok.sum() < 1:
+        return float("nan")
+    return float(np.interp(t, ts[ok], ys[ok]))
+
+
+def last_time(signals: Sequence[Series]) -> float:
+    """the last moment every position source has a value"""
+    ends = []
+    for s in signals[:3]:
+        ts, ys = _f(s[0]), _f(s[1])
+        ok = np.isfinite(ys)
+        if not ok.any():
+            raise BallisticError("A position source has no value - choose latitude, longitude and altitude with data.")
+        ends.append(float(ts[ok][-1]))
+    return min(ends)
+
+
+def state(signals: Sequence[Series], t0: Optional[float] = None) -> Dict:
+    """the state at t0 (default: the last sample): lat, lon, alt and the velocity north / east / down - recorded (3 more
+    sources) or the position's rate over the second before"""
+    if len(signals) not in (3, 6):
+        raise BallisticError("Continue to the ground takes latitude, longitude, altitude (and the velocity north, east, down).")
+    tend = last_time(signals)
+    t = tend if t0 is None else min(float(t0), tend)
+    lat, lon, alt = (_at(s, t) for s in signals[:3])
+    if len(signals) == 6:
+        vn, ve, vd = (_at(s, t) for s in signals[3:])
+    else:
+        a = t - 1.0
+        cos0 = math.cos(math.radians(lat))
+        vn = math.radians(lat - _at(signals[0], a)) * R_EARTH
+        ve = math.radians(lon - _at(signals[1], a)) * R_EARTH * cos0
+        vd = -(alt - _at(signals[2], a))
+    if not all(math.isfinite(x) for x in (lat, lon, alt, vn, ve, vd)):
+        raise BallisticError("The last state has missing values - continue from an earlier moment (From).")
+    return {"t": t, "lat": lat, "lon": lon, "alt": alt, "vn": vn, "ve": ve, "vd": vd}
+
+
+def fly(s: Dict, ground: float, bc: float = 0.0, dt: float = 0.02) -> Dict[str, Any]:
+    """the fall from state s to the ground: arrays t, lat, lon, alt, speed and the impact's facts"""
+    n = e = 0.0
+    h = s["alt"]
+    v = np.array([s["vn"], s["ve"], s["vd"]], dtype=np.float64)
+    ts, ns, es, hs, sp = [s["t"]], [0.0], [0.0], [h], [float(np.linalg.norm(v))]
+    k = 0
+    while h > ground and k * dt < MAX_S:
+        def acc(vv, hh):
+            a = np.array([0.0, 0.0, G])
+            if bc > 0:
+                rho = RHO0 * math.exp(-max(hh, 0.0) / H_SCALE)
+                a -= rho * float(np.linalg.norm(vv)) * vv / (2.0 * bc)
+            return a
+        # RK4 on (position, velocity)
+        k1v = acc(v, h); k1p = v
+        k2v = acc(v + dt / 2 * k1v, h - dt / 2 * k1p[2]); k2p = v + dt / 2 * k1v
+        k3v = acc(v + dt / 2 * k2v, h - dt / 2 * k2p[2]); k3p = v + dt / 2 * k2v
+        k4v = acc(v + dt * k3v, h - dt * k3p[2]); k4p = v + dt * k3v
+        dp = dt / 6 * (k1p + 2 * k2p + 2 * k3p + k4p)
+        v = v + dt / 6 * (k1v + 2 * k2v + 2 * k3v + k4v)
+        n, e, h = n + dp[0], e + dp[1], h - dp[2]
+        k += 1
+        ts.append(s["t"] + k * dt); ns.append(n); es.append(e); hs.append(h); sp.append(float(np.linalg.norm(v)))
+    T, N, E, Hh, S = (np.asarray(x, dtype=np.float64) for x in (ts, ns, es, hs, sp))
+    if len(Hh) > 1 and Hh[-1] < ground:                     # the impact between the last two steps
+        f = (Hh[-2] - ground) / (Hh[-2] - Hh[-1])
+        for arr in (T, N, E, Hh, S):
+            arr[-1] = arr[-2] + f * (arr[-1] - arr[-2])
+        Hh[-1] = ground
+    cos0 = math.cos(math.radians(s["lat"]))
+    lat = s["lat"] + np.degrees(N / R_EARTH)
+    lon = s["lon"] + np.degrees(E / (R_EARTH * cos0))
+    landed = bool(Hh[-1] <= ground + 1e-6)
+    return {"t": T, "lat": lat, "lon": lon, "alt": Hh, "speed": S,
+            "impact": {"t": float(T[-1]), "lat": float(lat[-1]), "lon": float(lon[-1]), "alt": float(Hh[-1]), "landed": landed,
+                       "fall": float(T[-1] - T[0]), "distance": float(math.hypot(N[-1], E[-1])), "speed": float(S[-1]),
+                       "angle": float(math.degrees(math.atan2(-(Hh[-1] - Hh[-2]) if len(Hh) > 1 else 0.0,
+                                                              math.hypot(N[-1] - N[-2], E[-1] - E[-2]) if len(N) > 1 else 1.0)))}}
+
+
+def states(signals: Sequence[Series]) -> Dict[str, np.ndarray]:
+    """the state at every sample of the latitude (the others taken between theirs): arrays t, lat, lon, alt, vn, ve, vd -
+    the velocity recorded, or the position's rate (centred over a second)"""
+    t = _f(signals[0][0])
+    on = lambda s: np.interp(t, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)       # noqa: E731
+    lat, lon, alt = _f(signals[0][1]), on(signals[1]), on(signals[2])
+    if len(signals) == 6:
+        vn, ve, vd = (on(s) for s in signals[3:])
+    else:
+        lat0 = float(np.nanmedian(lat))
+        n = np.radians(lat - lat0) * R_EARTH
+        e = np.radians(lon - float(np.nanmedian(lon))) * R_EARTH * math.cos(math.radians(lat0))
+        dt = float(np.median(np.diff(t))) if len(t) > 1 else 1.0
+        k = max(1, int(round(0.5 / dt))) if dt > 0 else 1
+        def rate(y):
+            out = np.full(len(y), np.nan)
+            if len(y) > 2 * k:
+                out[k:-k] = (y[2 * k:] - y[:-2 * k]) / (t[2 * k:] - t[:-2 * k])
+                out[:k], out[-k:] = out[k], out[-k - 1]
+            return out
+        vn, ve, vd = rate(n), rate(e), -rate(alt)
+    return {"t": t, "lat": lat, "lon": lon, "alt": alt, "vn": vn, "ve": ve, "vd": vd}
+
+
+def impacts(S: Dict[str, np.ndarray], ground: float, bc: float = 0.0, dt: float = 0.05) -> Dict[str, np.ndarray]:
+    """N16b (owner, 2026-12-09: "a shadow track that says, at every moment, what would happen if a ballistic flight began
+    now"): from EVERY sample's state, the fall to the ground at once (all of them stepped together) - where and when each
+    would land: impact lat / lon, the time to the ground, the distance. A sample on the ground (or with a missing value)
+    gives its own position and 0."""
+    n0 = len(S["t"])
+    ok = np.all(np.isfinite(np.vstack([S[k] for k in ("lat", "lon", "alt", "vn", "ve", "vd")])), axis=0) & (S["alt"] > ground)
+    N = np.zeros(n0); E = np.zeros(n0); H = np.where(ok, S["alt"], ground)
+    V = np.vstack([np.nan_to_num(S[k]) for k in ("vn", "ve", "vd")])
+    T = np.zeros(n0)
+    alive = ok.copy()
+    steps = 0
+    while alive.any() and steps * dt < MAX_S:
+        a = np.zeros_like(V[:, alive]); a[2] += G
+        if bc > 0:
+            rho = RHO0 * np.exp(-np.maximum(H[alive], 0.0) / H_SCALE)
+            sp = np.linalg.norm(V[:, alive], axis=0)
+            a -= rho * sp * V[:, alive] / (2.0 * bc)
+        v_old = V[:, alive]
+        v_new = v_old + a * dt                          # semi-implicit Euler: dt 0.05 s, a fall of seconds - centimetres
+        h_old = H[alive]
+        h_new = h_old - v_new[2] * dt
+        land = h_new <= ground
+        f = np.where(land, (h_old - ground) / np.maximum(h_old - h_new, 1e-12), 1.0)
+        idx = np.flatnonzero(alive)
+        N[idx] += v_new[0] * dt * f; E[idx] += v_new[1] * dt * f
+        H[idx] = np.where(land, ground, h_new); T[idx] += dt * f
+        V[:, idx] = v_new
+        alive[idx[land]] = False
+        steps += 1
+    lat0 = np.where(np.isfinite(S["lat"]), S["lat"], 0.0)
+    cos0 = np.cos(np.radians(lat0))
+    return {"t": S["t"], "lat": np.where(np.isfinite(S["lat"]), S["lat"] + np.degrees(N / R_EARTH), np.nan),
+            "lon": np.where(np.isfinite(S["lon"]), S["lon"] + np.degrees(E / (R_EARTH * cos0)), np.nan),
+            "fall": T, "dist": np.hypot(N, E)}
+
+
+def ballistic(signals: List[Series], params: Dict, report: Optional[Dict] = None) -> Series:
+    """the derived signal: one output (params.out) of the fall from the chosen moment to the ground - or, out
+    impact_lat / impact_lon / impact_fall / impact_dist, where (when, how far) it would land from every moment"""
+    out = str(params.get("out", "alt"))
+    if out not in ("lat", "lon", "alt", "speed", "impact_lat", "impact_lon", "impact_fall", "impact_dist"):
+        raise BallisticError("Choose what to make: lat, lon, alt, speed, or impact_lat / impact_lon / impact_fall / impact_dist.")
+    if len(signals) not in (3, 6):
+        raise BallisticError("Continue to the ground takes latitude, longitude, altitude (and the velocity north, east, down).")
+    if out.startswith("impact_"):
+        ground = params.get("ground")
+        if ground is None:
+            a = _f(signals[2][1])
+            ok = np.isfinite(a)
+            ground = float(a[ok][0]) if ok.any() else 0.0
+        bc = float(params.get("bc") or 0.0)
+        r = impacts(states(signals), float(ground), bc)
+        return r["t"], r[out[len("impact_"):]]
+    s = state(signals, params.get("from"))
+    ground = params.get("ground")
+    if ground is None:
+        a = _f(signals[2][1])
+        ok = np.isfinite(a)
+        ground = float(a[ok][0]) if ok.any() else 0.0
+    bc = float(params.get("bc") or 0.0)
+    if bc < 0:
+        raise BallisticError("The ballistic coefficient is mass / (CD0 · S), in kg/m² - it cannot be negative.")
+    if s["alt"] <= float(ground):
+        raise BallisticError("The recording ends on (or under) the ground - nothing to continue. Give a lower ground, or a From in the air.")
+    r = fly(s, float(ground), bc)
+    if report is not None:
+        imp: Dict[str, Any] = dict(r["impact"])
+        report["ballistic"] = {**imp, "from": s["t"], "ground": float(ground), "bc": bc}
+    return r["t"], r[out]
+
+
+def ballistic_name(n: List[str], p: Dict) -> str:
+    o = str(p.get("out", "alt"))
+    base = n[0].rsplit(".", 1)[0] if n else ""
+    return f"{o[len('impact_'):]} if it fell now ({base})" if o.startswith("impact_") else f"{o} to the ground ({base})"
+
+
+def ends_in_air(t: np.ndarray, alt: np.ndarray, speed: Optional[np.ndarray], min_height: float = 10.0) -> Optional[Dict]:
+    """whether a recording ends in the air: its last altitude more than `min_height` above where it started (and, with a
+    speed, still moving at 3 m/s or more) - a log cut short (a crash, a power loss), not a landing"""
+    t, alt = _f(t), _f(alt)
+    ok = np.isfinite(alt)
+    if ok.sum() < 3:
+        return None
+    a0, a1 = float(alt[ok][0]), float(alt[ok][-1])
+    if a1 - a0 < min_height:
+        return None
+    if speed is not None:
+        sp = _f(speed)
+        sk = np.isfinite(sp)
+        if sk.any() and float(sp[sk][-1]) < 3.0:
+            return None
+    return {"t": float(t[ok][-1]), "height": a1 - a0, "ground": a0}

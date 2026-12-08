@@ -103,6 +103,44 @@ export default function ReportScreen() {
     requestAnimationFrame(() => { const el = ed.current; if (el) { el.focus(); el.setSelectionRange(s.a, s.b); } });
   };
   const [view, setView] = useState<View>(() => { try { return (localStorage.getItem("sv.rdView") as View) || "both"; } catch { return "both"; } });
+  // N16c (owner, 2026-12-09: "in the report's screen, control the panels' sizes"): the library's width and the text's
+  // share beside the preview, dragged on the lines between them (arrows on a focused line, a double click: as at first);
+  // kept on this computer, not in the session (how the screen is laid out, not the report)
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState<{ lib: number; ed: number }>(() => {
+    try { const v = JSON.parse(localStorage.getItem("sv.rdCols") || "null"); if (v && Number.isFinite(v.lib) && Number.isFinite(v.ed)) return v; } catch { /* first time */ }
+    return { lib: 260, ed: 0.5 };
+  });
+  useEffect(() => { try { localStorage.setItem("sv.rdCols", JSON.stringify(cols)); } catch { /* storage off */ } }, [cols]);
+  const clampCols = (c: { lib: number; ed: number }) => ({ lib: Math.round(Math.min(560, Math.max(150, c.lib))), ed: Math.min(0.85, Math.max(0.15, c.ed)) });
+  const splitter = (which: "lib" | "ed") => (
+    <div className={`rd-split rd-split-${which}`} role="separator" aria-orientation="vertical" tabIndex={0}
+      aria-label={t(which === "lib" ? "rdSplitLib" : "rdSplitEd")} title={t("rdSplitHint")}
+      aria-valuenow={which === "lib" ? cols.lib : Math.round(cols.ed * 100)}
+      onDoubleClick={() => setCols((c) => (which === "lib" ? { ...c, lib: 260 } : { ...c, ed: 0.5 }))}
+      onKeyDown={(e) => {
+        const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+        const d = (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) * (rtl ? -1 : 1);
+        if (!d) return;
+        e.preventDefault();
+        setCols((c) => clampCols(which === "lib" ? { ...c, lib: c.lib + 16 * d } : { ...c, ed: c.ed + 0.04 * d }));
+      }}
+      onPointerDown={(e) => {
+        const body = bodyRef.current;
+        if (!body || e.button !== 0) return;
+        e.preventDefault();
+        const rtl = getComputedStyle(body).direction === "rtl";
+        body.classList.add("rd-dragging");
+        const move = (ev: PointerEvent) => {
+          const r = body.getBoundingClientRect();
+          const x = rtl ? r.right - ev.clientX : ev.clientX - r.left;
+          setCols((c) => clampCols(which === "lib" ? { ...c, lib: x - 3 } : { ...c, ed: (x - c.lib - 9) / Math.max(1, r.width - c.lib - 12) }));
+        };
+        const up = () => { body.classList.remove("rd-dragging"); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      }} />
+  );
   const [dir, setDir] = useState<"rtl" | "ltr">(meta.lang === "he" ? "rtl" : "ltr");
   const [html, setHtml] = useState<string | null>(null);
   const [pdf, setPdf] = useState<string | null>(null);           // RE3: a LaTeX report's preview PDF (its token)
@@ -436,7 +474,8 @@ export default function ReportScreen() {
           <button className="btn ghost rd-start-no" onClick={() => setStartGone(true)}>{t("rdStartNo")}</button>
         </div>
       )}
-      <div className={`rd-body rd-${view}`}>
+      <div className={`rd-body rd-${view}`} ref={bodyRef} style={view === "show" ? undefined : { gridTemplateColumns: view === "write"
+        ? `${cols.lib}px 6px minmax(0, 1fr)` : `${cols.lib}px 6px minmax(0, ${cols.ed}fr) 6px minmax(0, ${1 - cols.ed}fr)` }}>
         {view !== "show" && (
           <aside className="rd-lib" aria-label={t("rdLibrary")}>
             <p className="hint">{t("rdLibHint")}</p>
@@ -459,6 +498,7 @@ export default function ReportScreen() {
             </>}
           </aside>
         )}
+        {view !== "show" && splitter("lib")}
         {view !== "show" && (
           <section className="rd-editor">
             {/* UR12: one row - the tools that do not fit go into its ⋯ (Ctrl+Z / Ctrl+Y undo in the text; the top row's
@@ -520,6 +560,7 @@ export default function ReportScreen() {
               onBlur={() => { typing.current = false; commitText(text); }} />
           </section>
         )}
+        {view === "both" && splitter("ed")}
         {view !== "write" && latex && (
           <section className="rd-preview rd-preview-tex">
             {!tex?.best && tex && <p className="rd-tex-none hint">{tex.hint}</p>}

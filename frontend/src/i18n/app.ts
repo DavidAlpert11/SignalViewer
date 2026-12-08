@@ -208,6 +208,8 @@ export const en = {
   setAuto_wpRadius: "A waypoint passed farther than", setAuto_wpRadiusHint: "The closest the path comes to it while it is the one flown to",
   setAuto_xtrack: "Off the line between waypoints more than", setAuto_xtrackHint: "The cross-track error on a leg (a leg flown as an orbit is not judged)",
   setAuto_miss: "Missing the target by more than", setAuto_missHint: "The closest approach (3-D when the target has an altitude)",
+  logMark: "Mark as a finding (the report's [[findings]] lists it)", logUnmark: "Marked as a finding - click to unmark",
+  logMarkAll: "Mark the {n} warnings", logMarkAllHint: "Every warning shown as a finding - a note over its time, listed in the report's [[findings]] (one Undo)",
   setAuto_navErr: "Navigation far from the truth: more than",
   setAuto_navErrHint: "Between a navigation solution and the truth of its platform, for 1 s or more",
   setAuto_posvel: "Navigation check: position against velocity",

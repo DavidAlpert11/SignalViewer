@@ -31,7 +31,7 @@ const ROWS: { id: NamingPart; rule: TKey; ex: string }[] = [
   { id: "bytes", rule: "nmBytesRule", ex: "byte_0, byte_1, … byte_7" },
   { id: "envelope", rule: "nmEnvelopeRule", ex: "run_001.csv, run_002.csv, run_003.csv" },
   // N16: the chain end to end - each stage checked on its own
-  { id: "sixdof", rule: "nmSixdofRule", ex: "6dof.alpha, 6dof.beta, 6dof.nz, 6dof.p / q / r, 6dof.mass" },
+  { id: "sixdof", rule: "nmSixdofRule", ex: "6dof.alpha, 6dof.beta, 6dof.nz, 6dof.p / q / r, 6dof.mass, 6dof.thrust, 6dof.Ixx / Iyy / Izz, 6dof.cg_x" },
   { id: "sensors", rule: "nmSensorsRule", ex: "gps.lat / lon / alt · baro.alt · mag.heading · airspeed.ias · radalt.agl" },
   { id: "loops", rule: "nmLoopsRule", ex: "gdn.acc_y_cmd / gdn.acc_y · gdn.alt_cmd / gdn.alt · gdn.speed_cmd / gdn.speed · gdn.spd_weight" },
   { id: "rates", rule: "nmRatesRule", ex: "ctrl.roll_cmd / ctrl.roll · ctrl.p_cmd / ctrl.p · RATE.RDes / RATE.R" },

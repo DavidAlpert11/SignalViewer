@@ -33,7 +33,8 @@ export function namingHeader(parts: NamingPart[], position: NamingPosition = "ll
   if (p.has("angles")) cols.push("ahrs.qw", "ahrs.qx", "ahrs.qy", "ahrs.qz");      // N3: a quaternion, no angles
   if (p.has("bytes")) for (let i = 0; i < 8; i++) cols.push(`byte_${i}`);
   // N16: the chain end to end - the 6-DOF's own extras, sensors, guidance loops, attitude / rate loops, servos, a mixer
-  if (p.has("sixdof")) cols.push("6dof.alpha", "6dof.beta", "6dof.nz", "6dof.p", "6dof.q", "6dof.r", "6dof.mass");
+  if (p.has("sixdof")) cols.push("6dof.alpha", "6dof.beta", "6dof.nz", "6dof.p", "6dof.q", "6dof.r", "6dof.mass",
+    "6dof.thrust", "6dof.Ixx", "6dof.Iyy", "6dof.Izz", "6dof.cg_x");          // N16b: the mass properties too
   if (p.has("sensors")) cols.push("gps.lat", "gps.lon", "gps.alt", "baro.alt", "mag.heading", "airspeed.ias");
   if (p.has("loops")) cols.push("gdn.acc_y_cmd", "gdn.acc_y", "gdn.alt_cmd", "gdn.alt", "gdn.speed_cmd", "gdn.speed", "gdn.spd_weight");
   if (p.has("rates")) cols.push("ctrl.roll_cmd", "ctrl.roll", "ctrl.pitch_cmd", "ctrl.pitch", "ctrl.p_cmd", "ctrl.p", "ctrl.q_cmd", "ctrl.q");

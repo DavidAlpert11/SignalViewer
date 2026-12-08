@@ -1321,6 +1321,28 @@ def img_64_chain_report(b, app):
     shot(pg, "64_chain_report"); ctx.close()
 
 
+def img_65_fall_shadow(b, app):
+    """N16b (owner, 2026-12-09: "the log was cut - complete the flight to the crash"; "a shadow track: what would happen if
+    a ballistic flight began now"): the end-to-end example ends in the air - End to end continues it to the ground (the red
+    track); the map's *Where it would land if it fell now* adds the moving impact point, the cursor at 150 s."""
+    ctx, pg = page(b, app)
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button", has_text="Examples").click()
+    pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
+    pg.locator(".found-chip.found-gnc").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=90000)
+    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => p.mode === 'geo' || p.mode === '3d'));
+      window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, cursor: { ...s.cursor, on: true, t1: 150 }, panel: null }); }""")
+    pg.locator(".plot").filter(has=pg.locator(".plot-more")).first.locator(".plot-more").click()
+    pg.get_by_text("Where it would land if it fell now").first.click()
+    d = pg.locator(".dialog.small"); d.wait_for(); d.locator(".btn.primary").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'If it fell now')", timeout=60000)
+    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')));
+      window.__sv.setState({ ws: { ...s.ws, activeTab: t.id } }); }""")
+    pg.wait_for_timeout(5000)
+    shot(pg, "65_fall_shadow"); ctx.close()
+
+
 def img_62_folder_table(b, app):
     """R1 (owner, 2026-12-08): a folder of recordings as one table - a row per flight, the same measures in each, the
     vehicle and date from the names; two rows ticked, ready to open together in Recordings."""

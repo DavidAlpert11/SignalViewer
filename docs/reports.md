@@ -34,7 +34,7 @@ form made - the same parts in the same order - and only changes when you edit it
 | `[[Attitude.Roll \| 10..60]]` | only 10 - 60 s (the plot and its statistics) |
 | `[[… \| all]]` | the whole recording (otherwise: the zoom the plot has now) |
 | `[[… \| no table]]` / `[[… \| table only]]` | the plot without its statistics table / the table alone |
-| `[[notes]]` `[[findings]]` | the notes; the findings with their status |
+| `[[notes]]` `[[findings]]` | the notes; the findings with their status - an event of Checks ▸ Events marked ☆ (or *Mark the warnings*) is one, over its time (1.50) |
 | `[[investigation]]` `[[process]]` `[[verdict]]` | the investigation's sections, the process in brief, Compare's verdict |
 
 A plot goes on a line of its own. You do not have to type them: the **Insert** list on the left puts a tab or a

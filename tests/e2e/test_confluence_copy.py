@@ -124,7 +124,7 @@ def test_copy_for_confluence_with_the_signal_viewer_user_macro(pg):
     # the template, as the Settings button saves it
     pg.evaluate("window.__sv.setState({ settingsOpen: true })")
     pg.locator(".set-confluence .seg button", has_text="Signal Viewer macro").wait_for()
-    assert pg.locator(".set-confluence .seg button.on").inner_text() == "Signal Viewer macro"
+    assert (pg.locator(".set-confluence .seg button.on").text_content() or "").strip() == "Signal Viewer macro"     # off screen: innerText is empty
     pg.locator(".set-confluence-save").click()
     save_as(pg, "macro.txt")
     pg.wait_for_selector(".toast:has-text('User Macros')", timeout=15000)

@@ -4,7 +4,7 @@
 
 ## 1.50.0 – 2026-12-09
 
-**Highlights:** the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
+**Highlights:** a track continued to the ground after a log cut in the air, and its shadow - where it would land if it fell now; events marked as findings in the report; the report's panels sized by dragging; the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
 
 - **The guidance-navigation-control chain, checked end to end - each stage on its own.** From the names alone the app
   finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance loops (acceleration per axis,
@@ -23,6 +23,20 @@
   loop, a slow aileron servo, ailerons at their stops in the turn; the waypoints lie on the path flown.
 - **Ctrl+K: a command before an ability of the map** - "template" + Enter opens the template library again (since
   *What can it do?* joined the list, its entry came first).
+- **Continue a track to the ground.** A recording cut short in the air - a crash, a power loss - is flown on from its last
+  state as a body with no lift and no thrust (gravity, and drag from a ballistic coefficient or the model's file) to the
+  height it started from: the map's ⋯ ▸ *Continue to the ground (ballistic)…*, from the end or from any moment (the
+  cursor), a red track beside the recording. *End to end* does it by itself when a recording ends in the air, and says
+  where and when it lands.
+- **Where it would land if it fell now** - the shadow of a track: for every moment, where a ballistic fall that began then
+  would reach the ground - an impact point on the map that moves with the time, and the time to the ground in a plot.
+- **The 6-DOF's mass properties over time** - thrust, Ixx / Iyy / Izz and the CG beside the mass in the recording guide
+  and the example; checked: thrust never negative, the inertia physical at every moment, the CG inside the model's limits.
+- **Mark an event as a finding** - ☆ on any event in Checks ▸ Events (a command not followed, a navigation jump…) or
+  *Mark the warnings* at once: each becomes a finding over its time, listed by the report's `[[findings]]`; the ready
+  report *End to end* has a section *The events marked as findings*.
+- **The report's panels can be sized** - drag the lines between the library, the text and the preview (← → on a focused
+  line; a double click puts it back); kept on this computer.
 - **A report's PDF tables wrap long cells** onto more lines (a row as tall as its tallest cell) instead of printing
   them over the next column, and a long table goes on over the next pages by the lines its rows take. *What to look
   at* says a finding once when two parts find the same thing.
