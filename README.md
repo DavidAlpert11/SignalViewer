@@ -32,6 +32,21 @@ pip install signalviewer && signalviewer        # the app, with its examples - n
   <img src="docs/images/00_hero.png" alt="A flight judged against its simulation: roll and pitch overlaid, the differences within a ±3° tolerance, the cursor on the worst moment, and Compare's verdict" width="100%">
 </p>
 
+**What only it does, at a glance:**
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="docs/images/47_what_changed.gif"><img src="docs/images/47_what_changed.gif" alt="What changed? - the signals that moved, in time order, and who led whom"></a><br><b>What changed?</b><br>Two cursors around the moment: the signals that left their usual range, who moved first, who led whom. <a href="https://davidalpert11.github.io/SignalViewer/investigate-tutorial/">Tutorial</a></td>
+<td width="33%" valign="top"><a href="docs/images/61_gnc_end_to_end.png"><img src="docs/images/61_gnc_end_to_end.png" alt="The Control tab with the stretches where a loop did not follow shaded, and the Events list"></a><br><b>Guidance, control, navigation</b><br>The chain laid out end to end; where a loop did not follow, or was not in control at all, marked by itself. <a href="https://davidalpert11.github.io/SignalViewer/naming/">Names</a></td>
+<td width="33%" valign="top"><a href="docs/images/62_folder_table.png"><img src="docs/images/62_folder_table.png" alt="Ten flights of two copters as one table: vibration and battery per flight, two rows ticked"></a><br><b>A folder becomes a table</b><br>A row per recording, the same measures in each; tick rows and open them together. <a href="https://davidalpert11.github.io/SignalViewer/features/#sweeps">Features</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="docs/images/60_decision_page.png"><img src="docs/images/60_decision_page.png" alt="The decision page: the recommended set, the decision needed and what it would take"></a><br><b>A decision, not a chart</b><br>A sweep across scenarios ends as the recommendation, the decision needed and its price. <a href="https://davidalpert11.github.io/SignalViewer/smart-sweep-demo/">Demo</a></td>
+<td width="33%" valign="top"><a href="docs/images/56_messages_steps.png"><img src="docs/images/56_messages_steps.png" alt="The Messages panel: repeating byte patterns found and each message's fields coloured"></a><br><b>Bytes to signals</b><br>A raw link: the messages found by themselves, their fields named, decoded into a recording. <a href="https://davidalpert11.github.io/SignalViewer/messages/">Messages</a></td>
+<td width="33%" valign="top"><a href="docs/images/57_report_latex.png"><img src="docs/images/57_report_latex.png" alt="A LaTeX report beside its PDF"></a><br><b>One file to send</b><br>A report from ready-made parts, or your own Markdown / LaTeX; HTML, PDF, Word, Overleaf, Confluence. <a href="https://davidalpert11.github.io/SignalViewer/reports/">Reports</a></td>
+</tr>
+</table>
+
 ## Why Signal Viewer
 
 **From one run to a whole sweep, in one place, offline:** **1. a run** - open it, look, find what went wrong;

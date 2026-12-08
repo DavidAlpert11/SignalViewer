@@ -1303,6 +1303,22 @@ def img_61_gnc_end_to_end(b, app):
     shot(pg, "61_gnc_end_to_end"); ctx.close()
 
 
+def img_62_folder_table(b, app):
+    """R1 (owner, 2026-12-08): a folder of recordings as one table - a row per flight, the same measures in each, the
+    vehicle and date from the names; two rows ticked, ready to open together in Recordings."""
+    ctx, pg = page(b, app)
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.locator(".menu.ctx button", has_text="Examples").click()
+    pg.locator(".menu.ctx.sub button", has_text="a folder of recordings").click()
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'", timeout=60000)
+    rows = pg.locator(".sw-raw tbody tr")
+    rows.nth(9).wait_for(timeout=60000)
+    rows.nth(0).locator("input[type=checkbox]").check()
+    rows.nth(5).locator("input[type=checkbox]").check()
+    pg.wait_for_timeout(1500)
+    shot(pg, "62_folder_table"); ctx.close()
+
+
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]
 
 
