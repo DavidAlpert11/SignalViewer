@@ -116,9 +116,12 @@ def columns(parts, position="lla"):
     return cols
 
 
-def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0):
+def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0, faults=False):
     """Write one recording with these parts (columns()) to `path`. variant: a run of a set (the envelope) - the same
-    flight a little faster / with other noise (0 = the example)."""
+    flight a little faster / with other noise (0 = the example). faults (N13, the end-to-end example): three things for
+    the events to find - flown by hand 112-132 s (mode MANUAL: the roll follows the pilot, not ctrl.roll_cmd), the
+    INS's velocity jumping 6 m/s north for 6 s from 170 s (its checks against the position and the IMU fail), and its
+    position walking 25 m away from the truth between 185 and 200 s."""
     cols = columns(parts, position)
     want = set(cols)
     rnd = random.Random(seed)
@@ -199,7 +202,7 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
             t_next = next((t0 for t0, _ in PHASES if t0 > t), DURATION)
             v["gdn.wp"] = str(k_wp)
             v["gdn.dist_wp"] = f"{max(0.0, (t_next - t) * speed):.1f}"
-            v["gdn.course_cmd"] = f"{(yaw + 2.0 * rc) % 360:.2f}"          # a course asked ahead of the turn
+            v["gdn.course_cmd"] = f"{(yaw + 2.0 * (rc - roll)) % 360:.2f}"   # a course asked ahead while the bank builds
             v["gdn.course"] = f"{yaw:.3f}"
         if "wp.lat" in want:
             if wp is None or wp[2] != phase(t):            # a new phase: the next waypoint 1.5 km along the course
@@ -223,10 +226,31 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
             msg.append(sum(msg) & 0xFF)
             for k, b in enumerate(msg):
                 v[f"byte_{k}"] = str(b)
+        if faults:
+            if 112.0 <= t < 132.0:                      # flown by hand: another channel, the loop's command not followed
+                if "mode" in v:
+                    v["mode"] = "MANUAL"
+                v["ctrl.roll"] = f"{15.0 * math.sin(0.9 * (t - 112.0)):.3f}"
+            if 170.0 <= t < 176.0 and "ins.vel.n" in want:
+                v["ins.vel.n"] = f"{ins[6] + 6.0:.3f}"
+            if 185.0 <= t < 200.0 and "ins.lat" in want:
+                off = 25.0 * (t - 185.0) / 15.0
+                v["ins.lat"] = f"{ins[0] + math.degrees(off / R_EARTH):.8f}"
         rows.append(",".join(v[c] for c in cols))
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", newline="\n") as fh:
         fh.write("\n".join(rows) + "\n")
+    return path
+
+
+END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "pairs", "imu", "effort"]
+
+
+def gnc_example(out=None):
+    """N13: the end-to-end example - every layer (guidance with its waypoints and target, control, actuators, a 6-DOF
+    truth and its INS, one IMU, the modes) and three faults for the events to find (build(faults=True))."""
+    path = build(os.path.join(out or REPO_EXAMPLES, "gnc_end_to_end", "mission_run.csv"), END_TO_END, faults=True)
+    print("wrote", path)
     return path
 
 

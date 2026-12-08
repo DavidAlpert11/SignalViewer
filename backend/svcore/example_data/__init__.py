@@ -103,6 +103,11 @@ def _automations(root: str) -> None:
     make_automations_example.main(root)
 
 
+def _gnc(root: str) -> None:
+    from . import make_automations_example
+    make_automations_example.gnc_example(root)
+
+
 _MC = [f"simulation/montecarlo/mc_m{m}_f{f}_s{s}.csv" for m in ("0.8", "1", "1.3") for f in ("0.6", "1") for s in range(1, 5)]
 
 _FOLDER = [f"folder_of_flights/X8-{v}_2026-{d}.bin" for v, d in (
@@ -131,6 +136,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
       *_MC], ["scipy", "h5py"], _simulation),
     # AU4: one platform named the way the app recognises by itself - every *Found in this file* find
     (["automations/platform_run.csv"], [], _automations),
+    # N13: guidance, control, actuators and navigation end to end, with three faults for the events to find
+    (["gnc_end_to_end/mission_run.csv"], [], _gnc),
     # TB6: an engine swept over speed and load - the contour map and the histogram's example
     (["engine_dyno/dyno_sweep.csv"], [], _engine_dyno),
     # TR1: a tuning chosen for one payload, run at the others - Sweeps' Across a column

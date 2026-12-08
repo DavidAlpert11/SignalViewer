@@ -97,6 +97,8 @@ EXAMPLE_SETS = [
     {"id": "gpsNmea", "open": "map", "files": ["gps_nmea/receiver.nmea", "gps_nmea/receiver_uart.csv"]},
     # AU4: one platform named the way the app recognises by itself - the *Found in this file* line lights up
     {"id": "automations", "files": ["automations/platform_run.csv"]},
+    # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
+    {"id": "gncEndToEnd", "files": ["gnc_end_to_end/mission_run.csv"]},
     {"id": "investigate", "files": ["investigate/heavy_payload.csv",                  # the Investigate tools,
                                     "investigate/light_payload.csv"]},                # with a known answer
     # TB6: an engine swept over speed and load - its map as contours (fuel per kWh over RPM x throttle), its vibration's

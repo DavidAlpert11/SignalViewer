@@ -2249,3 +2249,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   templates.resolve passes them); pages: pagePlot "att" -> pageWhyAtt; geoSpec sends aim (track "points"); mapimage
   draws AIM_MARK; svcore/objects.held_point and reportparts.detect_objects leave held aim points out; docs features,
   maps-and-3d, limitations. Tests test_round_n_templates.
+- [x] N13 the end-to-end example: make_automations_example.gnc_example (END_TO_END parts, build(faults=True): MANUAL
+  112-132 s, the INS's vel.n +6 m/s 170-176 s, its position 25 m away 185-200 s; the guidance law asks a lead from the
+  roll error), GENERATORS + EXAMPLE_SETS + ExampleId + exTaskLook + labels; tests test_backend lists, test_welcome_cards
+  (28), e2e test_maps_names_pairs::the_end_to_end_example.

@@ -243,4 +243,6 @@ export const en = {
   glFull: "At a glance holds four numbers - unpin one first",
   glPinned: "Pinned to at a glance: {label}",
   glSearchPinned: "Search pinned: {q}",
+  exampleGnc: "guidance, control and navigation - end to end",
+  exampleGncDesc: "Every layer named the way the app finds it, waypoints and a target, an IMU - and three faults: a manual phase, an INS velocity jump, a position walking away. Found line ▸ End to end, then Checks ▸ Events",
 };

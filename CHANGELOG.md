@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **A new example: guidance, control and navigation - end to end** (N13, Help ▸ Examples): every layer named the way
+  the app finds it (modes, guidance with its waypoints and a target, control, actuators, a 6-DOF truth and its INS, one
+  IMU) and three faults to find - a phase flown by hand (*not in control*, information), the INS's velocity jumping
+  (*Check the navigation*), its position walking 25 m away (*far from the truth*). Open it, click *End to end* in the
+  Found line, then Checks ▸ Events.
+
 - **Templates, pictures and reports keep up** (N12): a template saved from a tab keeps the map's trail (its length,
   *The rest faint*), the attitude view's camera and *Relative*, and a point aimed at as a point; the map's picture (PNG,
   PDF, Word) and its HTML page draw points aimed at as points (⊕ ⊗ ◆ ◎ in the picture); the attitude view is said to stay

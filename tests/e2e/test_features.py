@@ -306,7 +306,8 @@ EXAMPLE_MENU = {"flight": "a drone flight", "car": "three car runs", "bench": "a
                 "sweepAssumptions": "a sweep: three working assumptions", "commonGains": "one gain set, three drones",
                 # RT1: the report templates
                 "reportFullTemplate": "Report template: a full flight", "reportSweepsTemplate": "Report template: Sweeps",
-                "reportCombinedTemplate": "Report template: recordings and Sweeps"}
+                "reportCombinedTemplate": "Report template: recordings and Sweeps",
+                "gncEndToEnd": "guidance, control and navigation - end to end"}     # N13
 
 
 def open_example(pg, ex):

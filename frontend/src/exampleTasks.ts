@@ -7,7 +7,7 @@ export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
   { label: "exTaskVerify", ids: ["servoStep", "processPlant", "bench"] },
   { label: "exTaskSimVsTest", ids: ["cruiseSimVsTest", "simVsFlight"] },
   { label: "exTaskManyRuns", ids: ["monteCarlo", "sweepTable", "sweepAcross", "sweepAssumptions", "commonGains", "smartSweepDemo", "folderOfFlights"] },
-  { label: "exTaskLook", ids: ["automations", "car", "engineMap", "investigate", "reportDemo"] },
+  { label: "exTaskLook", ids: ["automations", "gncEndToEnd", "car", "engineMap", "investigate", "reportDemo"] },
   { label: "exTaskReports", ids: ["reportFullTemplate", "reportSweepsTemplate", "reportCombinedTemplate"] },     // RT1
   { label: "exTaskBytes", ids: ["serialLink", "linkStructure", "channel", "gpsNmea"] },
   { label: "exTaskFlight", ids: ["ardupilot", "flight", "twoFlights"] },

@@ -188,3 +188,20 @@ def test_attitudes_in_one_place(pg):
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'att' && p.attAz === 270))")
     if os.environ.get("SV_SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "attitude.png"))
+
+
+def test_the_end_to_end_example_and_its_faults(pg):
+    """N13: Help ▸ Examples ▸ guidance, control and navigation - End to end opens the layers; the events have the manual
+    phase as a loop not in control (information), and the INS's faults as navigation warnings"""
+    from test_features import open_example
+    open_example(pg, "gncEndToEnd")
+    chip = pg.locator(".found-chip.found-gnc")
+    chip.wait_for(timeout=30000)
+    chip.click()
+    pg.wait_for_function("['Guidance', 'Control', 'Actuators', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=30000)
+    pg.evaluate("window.__sv.setState({ panel: 'log' })")
+    pg.locator(".log-tabs [data-tab='events']").click()
+    pg.locator(".log-list .log-row").first.wait_for(timeout=30000)
+    text = " | ".join(pg.locator(".log-list .log-row").all_inner_texts())
+    assert "not in control of ctrl.roll in MANUAL" in text, text[:2000]
+    assert "the velocity changes as the IMU did not feel" in text and "m apart for" in text, text[:2000]

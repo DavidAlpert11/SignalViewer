@@ -20,6 +20,9 @@ guide…* writes this whole page (in the app's language) to hand to whoever writ
 | **Byte columns → messages** | columns `byte_0` … `byte_N` (one message per row) | `byte_0`, `byte_1`, … |
 | **Many runs as an envelope** | three or more open files with the same signal names | `run_001.csv`, `run_002.csv`, `run_003.csv` |
 
+A recording made with the end-to-end names, with three faults for the events to find: **Help → Examples → guidance,
+control and navigation - end to end** (`examples/gnc_end_to_end/mission_run.csv`).
+
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## How to build your log
 
