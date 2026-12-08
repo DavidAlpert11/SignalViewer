@@ -46,7 +46,7 @@ Record each layer under a group of its own, with the words below; then one click
 Its header (Help ▸ Name your signals ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):
 
 ```
-time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
+time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
 ```
 
 ## Every name the app recognises
@@ -59,6 +59,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,6dof.lat,6dof.lon,6dof.al
 - **A position in metres**: x / y / z with a frame word `ecef`, `ned`, `enu` (`ned.x`, `pos_ned_x`, `nedX`); north / east / down (NED) or east / north / up (ENU) under a position group `pos`, `position`, `lla`, `geo`; `posx`, `pos_y`, `positionx`, `position_y`… with no frame - ECEF, ENU or NED by their values
 - **Where a local position is placed**: a group named `origin`, `ref`, `home`, `datum` with lat / lon / alt, beside or above the position; a log's origin `ORGN`, `HOME_POSITION`, `GPS_GLOBAL_ORIGIN`, `home_position`, `HOME`
 - **Flight-log groups known by name**: `POS`, `GPS`, `GPS2`, `XKF1`, `NKF1`, `AHR2`, `SIM`, `SIM2`, `vehicle_global_position`, `vehicle_local_position`, `vehicle_gps_position`, `sensor_gps`, `GLOBAL_POSITION_INT`, `LOCAL_POSITION_NED`, `GPS_RAW_INT`, `GPS2_RAW`, `SIM_STATE`
+- **Points aimed at (not a track)**: a target `target`, `tgt`, `aim`, `goal`, `aimpoint`; an impact point `impact`, `poi`, `impact_point`, `ip`; a waypoint `wp`, `wpt`, `waypoint`, `dest`, `destination`, `next_wp`, `nextwp`; a commanded position `cmd`, `cmd_pos`, `pos_cmd`, `setpoint`, `sp`, `des`, `desired`, `pos_sp`, `pos_des` - as a group (`wp.lat`, `target.lon`) or after lat / lon / alt (`lat_cmd`); held between steps they are drawn as points, moving as a track
 
 ### Objects on the map - how they point
 

@@ -116,6 +116,12 @@ export interface MapObject {
   minSpeed?: number;
   /** N7: its velocity north / east / down (m/s), found by its names - compared between objects */
   vel?: [string, string, string | null] | null;
+  /** N10 (owner, 2026-12-08): not a track but a point aimed at - target, impact, waypoint, command: drawn as the points
+   *  it held (faint, numbered) and the one in force at the time (its mark, its name, a line from `aimFrom` or the
+   *  primary with the distance); absent = an object as before */
+  aim?: "target" | "impact" | "waypoint" | "command";
+  /** N10: the object a point is aimed from (its line and distance); absent = the map's primary */
+  aimFrom?: string;
   /** P6 (1.26): hidden on the map - not drawn, not in Fit, its chip greyed and struck through; absent = shown */
   hidden?: boolean;
 }

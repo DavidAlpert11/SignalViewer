@@ -2234,3 +2234,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
 - [x] N9 end to end: found.gncLayers / guidanceSignals (GUIDANCE_WORDS as whole segments) / endToEnd (tabs Guidance,
   Control, Actuators with the mode lane; objects; navigation check; events); builder parts "guidance", "imu" and the
   preset END_TO_END; the guide's end-to-end section (docs regenerated); e2e test_maps_names_pairs, test_found (11 rows).
+- [x] N10 points aimed at: object_names.json aim_words (target / impact / waypoint / command); objectDetect aimOf (a
+  whole segment, or two joined by _) + lat_cmd-style names as "<prefix>.<word>" (the twin too; vectors: 1 new case,
+  tgt.lat_cmd now a candidate, tgt.* carry aim); POST /api/objects/held (changes / samples < 5 % = points);
+  MapObject.aim / aimFrom; GeoChart draws them after the tracks (held points, the one in force by its kind, a dashed
+  line with the distance from aimFrom or the primary); Globe3D a mark, no model; defaultPair leaves them out; the
+  form's *Drawn as*; builder part "aim" (in END_TO_END); the guide. e2e test_maps_names_pairs::points_aimed_at.

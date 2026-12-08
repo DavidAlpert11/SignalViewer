@@ -118,7 +118,7 @@ describe("N9: end to end", () => {
     const { END_TO_END } = await import("./naming");
     const r = run(namingHeader(END_TO_END).split(","), { labels: ["mode"] });
     expect(gncLayers(r)).toEqual(["guidance", "control", "actuators", "navigation"]);
-    expect(guidanceSignals(r).map((id) => id.split("/")[1])).toEqual(["gdn.wp", "gdn.dist_wp", "gdn.course_cmd", "gdn.course"]);
+    expect(guidanceSignals(r).map((id) => id.split("/")[1])).toEqual(["gdn.wp", "gdn.dist_wp", "gdn.course_cmd", "gdn.course", "wp.lat", "wp.lon"]);
     expect(ids(r)).toContain("navcheck");
   });
 });

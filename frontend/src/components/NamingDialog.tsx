@@ -21,6 +21,7 @@ const ROWS: { id: NamingPart; rule: TKey; ex: string }[] = [
   { id: "guidance", rule: "nmGuidanceRule", ex: "gdn.wp, gdn.dist_wp, gdn.course_cmd / gdn.course · mission.target_alt" },
   { id: "pairs", rule: "nmPairsRule", ex: "ctrl.roll_cmd / ctrl.roll · DesRoll / Roll · alt.target / alt" },
   { id: "objects", rule: "nmObjectsRule", ex: "uav.lat, uav.lon, uav.alt, uav.att.roll" },
+  { id: "aim", rule: "nmAimRule", ex: "wp.lat, wp.lon · target.lat, target.lon · impact.lat · nav.lat_cmd, nav.lon_cmd" },
   { id: "truthnav", rule: "nmTruthNavRule", ex: "6dof.lat / ins.lat · physics.lat / nav.lat · uav1.truth.lat / uav1.nav.lat" },
   { id: "imu", rule: "nmImuRule", ex: "imu.acc_x, imu.acc_y, imu.acc_z, imu.gyro_x … · IMU.AccX, IMU.GyrX" },
   { id: "angles", rule: "nmAnglesRule", ex: "ahrs.qw, ahrs.qx, ahrs.qy, ahrs.qz · vehicle_attitude.q[0] … q[3]" },
@@ -47,6 +48,7 @@ export default function NamingDialog() {
   const vars: Record<string, string> = {
     words: SETPOINT_WORDS.join(", "), lat: NAMES.aliases.lat.join(", "), lon: NAMES.aliases.lon.join(", "),
     truth: CLASS_WORDS.truth.join(", "), nav: CLASS_WORDS.navigation.join(", "),
+    aim: Object.values(NAMES.aim_words).flat().join(", "),
     quat: ["qw", "qx", "qy", "qz"].map((r) => (NAMES.aliases as Record<string, string[]>)[r].join(" / ")).join(", "),
   };
   const toggle = (id: NamingPart) => { setParts((ps) => (ps.includes(id) ? ps.filter((x) => x !== id) : [...ps, id])); setCopied(false); };

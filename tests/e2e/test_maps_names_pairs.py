@@ -145,3 +145,19 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     pg.locator(".log-list .log-row").first.wait_for(timeout=20000)
     kinds = pg.locator(".log-chips .chipbtn").all_inner_texts()
     assert any(k.startswith("States") for k in kinds) and any(k.startswith("Command steps") for k in kinds), kinds
+
+
+def test_points_aimed_at_are_points_not_tracks(pg):
+    """N10: wp.* and target.* are points aimed at - their values hold between steps, so they go on the map as points"""
+    pg.evaluate("window.__sv.setState({ namingOpen: true })")
+    dlg = pg.locator(".dialog.naming")
+    dlg.wait_for()
+    dlg.locator(".naming-none").click()
+    dlg.locator(".naming-aim .naming-pick").check()
+    dlg.locator(".naming-objects .naming-pick").check()
+    dlg.locator(".naming-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_aim_objects'))", timeout=20000)
+    pg.locator(".obj-suggest-add").click()
+    pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 3")
+    look = {o["name"]: o.get("aim") for o in S(pg, f"({MAP}).objects")}
+    assert look == {"6dof": None, "wp": "waypoint", "target": "target"}, look

@@ -273,7 +273,8 @@
       "origin": "origin|sibling",
       "badUnit": null,
       "lane": null,
-      "nearMisses": []
+      "nearMisses": [],
+      "aim": "target"
      },
      {
       "prefix": "ship",
@@ -706,13 +707,35 @@
     "/odom.pose.pose.position.x"
    ],
    "expect": {
-    "candidates": [],
+    "candidates": [
+     {
+      "prefix": "tgt.cmd",
+      "name": "tgt.cmd",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "tgt.lat_cmd|prefix",
+       "lon": "tgt.lon_cmd|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "command"
+     }
+    ],
     "incomplete": [
      "x"
     ],
     "nearMisses": [
-     "tgt.lat_cmd|lat|suffix",
-     "tgt.lon_cmd|lon|suffix",
      "uav.navLat|lat|glued",
      "uav.navLon|lon|glued",
      "sys.lattitude|lat|spelling",
@@ -855,7 +878,8 @@
       "origin": "sim.nav_ref|sibling",
       "badUnit": null,
       "lane": null,
-      "nearMisses": []
+      "nearMisses": [],
+      "aim": "target"
      },
      {
       "prefix": "quat",
@@ -988,7 +1012,8 @@
       "origin": null,
       "badUnit": null,
       "lane": null,
-      "nearMisses": []
+      "nearMisses": [],
+      "aim": "target"
      },
      {
       "prefix": "b",
@@ -1036,6 +1061,172 @@
      "a.pos.y|px|noframe",
      "a.pos.z|px|noframe"
     ]
+   }
+  },
+  {
+   "name": "N10 points aimed at: target, impact, waypoint, a command after lat / lon",
+   "names": [
+    "time",
+    "uav.lat",
+    "uav.lon",
+    "uav.alt",
+    "uav.att.roll",
+    "uav.att.pitch",
+    "uav.att.yaw",
+    "target.lat",
+    "target.lon",
+    "target.alt",
+    "impact.lat",
+    "impact.lon",
+    "wp2.lat",
+    "wp2.lon",
+    "nav.lat_cmd",
+    "nav.lon_cmd",
+    "nav.alt_cmd",
+    "cmd_pos.lat",
+    "cmd_pos.lon"
+   ],
+   "expect": {
+    "candidates": [
+     {
+      "prefix": "uav",
+      "name": "uav",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "angles",
+      "full": true,
+      "missing": [],
+      "picks": {
+       "alt": "uav.alt|prefix",
+       "lat": "uav.lat|prefix",
+       "lon": "uav.lon|prefix",
+       "pitch": "uav.att.pitch|subgroup",
+       "roll": "uav.att.roll|subgroup",
+       "yaw": "uav.att.yaw|subgroup"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "nav.cmd",
+      "name": "nav.cmd",
+      "cls": "navigation",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "alt": "nav.alt_cmd|prefix",
+       "lat": "nav.lat_cmd|prefix",
+       "lon": "nav.lon_cmd|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "command"
+     },
+     {
+      "prefix": "target",
+      "name": "target",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "alt": "target.alt|prefix",
+       "lat": "target.lat|prefix",
+       "lon": "target.lon|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "target"
+     },
+     {
+      "prefix": "impact",
+      "name": "impact",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "impact.lat|prefix",
+       "lon": "impact.lon|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "impact"
+     },
+     {
+      "prefix": "wp2",
+      "name": "wp2",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "wp2.lat|prefix",
+       "lon": "wp2.lon|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "waypoint"
+     },
+     {
+      "prefix": "cmd_pos",
+      "name": "cmd_pos",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "cmd_pos.lat|prefix",
+       "lon": "cmd_pos.lon|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "command"
+     }
+    ],
+    "incomplete": [],
+    "nearMisses": []
    }
   }
  ]

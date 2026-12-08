@@ -73,7 +73,7 @@ def lag(prev, want, tau, dt):
 # MT4 (owner, 2026-12-08: "wherever the app finds things by itself, offer the user to build such a recording"): the
 # recording made part by part - Help ▸ Name your signals ▸ *Make this recording* picks the finds it wants. The parts (the
 # finds of found.ts), in the columns' order; DEFAULT_PARTS is the example recording (the same bytes as before MT4).
-PARTS = ["states", "guidance", "objects", "truthnav", "pairs", "imu", "copies", "effort", "angles", "bytes"]
+PARTS = ["states", "guidance", "aim", "objects", "truthnav", "pairs", "imu", "copies", "effort", "angles", "bytes"]
 DEFAULT_PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort"]
 
 
@@ -93,6 +93,8 @@ def columns(parts, position="lla"):
         pos = [f"{p}.lat", f"{p}.lon", f"{p}.alt"] if position == "lla" else [f"{p}.posx", f"{p}.posy", f"{p}.posz"]
         return pos + [f"{p}.att.roll", f"{p}.att.pitch", f"{p}.att.yaw"] + \
             ([f"{p}.vel.n", f"{p}.vel.e", f"{p}.vel.d"] if "truthnav" in parts else [])
+    if "aim" in parts:                             # N10: points aimed at - a waypoint per phase, one fixed target
+        cols += ["wp.lat", "wp.lon", "target.lat", "target.lon", "target.alt"]
     if "objects" in parts:
         cols += obj("6dof")
         if "truthnav" in parts:
@@ -126,6 +128,7 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
     alt, roll, speed, yaw, pitch = ALT0, 0.0, 15.0, 30.0, 0.0       # a catapult launch: 15 m/s at once
     drift_n = drift_e = 0.0
     prev = None
+    wp = None                                          # N10: the waypoint in force (lat, lon) and the phase it is for
     cos0 = math.cos(math.radians(LAT0))
     for i in range(RATE * DURATION + 1):
         t = i * dt
@@ -198,6 +201,14 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0)
             v["gdn.dist_wp"] = f"{max(0.0, (t_next - t) * speed):.1f}"
             v["gdn.course_cmd"] = f"{(yaw + 2.0 * rc) % 360:.2f}"          # a course asked ahead of the turn
             v["gdn.course"] = f"{yaw:.3f}"
+        if "wp.lat" in want:
+            if wp is None or wp[2] != phase(t):            # a new phase: the next waypoint 1.5 km along the course
+                c = math.radians(yaw)
+                wp = (lat + math.degrees(1500 * math.cos(c) / R_EARTH), lon + math.degrees(1500 * math.sin(c) / (R_EARTH * cos0)), phase(t))
+            v["wp.lat"], v["wp.lon"] = f"{wp[0]:.8f}", f"{wp[1]:.8f}"
+            v["target.lat"] = f"{LAT0 + math.degrees(3000 / R_EARTH):.8f}"
+            v["target.lon"] = f"{LON0 + math.degrees(2000 / (R_EARTH * cos0)):.8f}"
+            v["target.alt"] = f"{ALT0:.2f}"
         if "imu.acc_x" in want:
             for k, x in zip(("acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z"), (ax, ay, az, *gyro)):
                 v[f"imu.{k}"] = f"{x:.4f}"

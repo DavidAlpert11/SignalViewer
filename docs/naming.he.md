@@ -45,7 +45,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 הכותרת שלה (עזרה ▸ תנו שמות לסיגנלים ▸ *הקלטה מקצה לקצה* ▸ *בנה הקלטה כזו* בונה אחת לניסיון):
 
 ```
-time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
+time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
 ```
 
 ## כל השמות שהאפליקציה מזהה
@@ -58,6 +58,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,6dof.lat,6dof.lon,6dof.al
 - **מיקום במטרים**: x / y / z עם מילת מערכת צירים `ecef`, `ned`, `enu` (`ned.x`, `pos_ned_x`, `nedX`); north / east / down (NED) או east / north / up (ENU) תחת קבוצת מיקום `pos`, `position`, `lla`, `geo`; `posx`, `pos_y`, `positionx`, `position_y`… בלי מערכת צירים - ECEF, ENU או NED לפי הערכים
 - **איפה מעגנים מיקום מקומי**: קבוצה בשם `origin`, `ref`, `home`, `datum` עם lat / lon / alt, ליד המיקום או מעליו; ראשית של לוג `ORGN`, `HOME_POSITION`, `GPS_GLOBAL_ORIGIN`, `home_position`, `HOME`
 - **קבוצות לוג טיסה שמוכרות בשמן**: `POS`, `GPS`, `GPS2`, `XKF1`, `NKF1`, `AHR2`, `SIM`, `SIM2`, `vehicle_global_position`, `vehicle_local_position`, `vehicle_gps_position`, `sensor_gps`, `GLOBAL_POSITION_INT`, `LOCAL_POSITION_NED`, `GPS_RAW_INT`, `GPS2_RAW`, `SIM_STATE`
+- **נקודות שמכוונים אליהן (לא מסלול)**: מטרה `target`, `tgt`, `aim`, `goal`, `aimpoint`; נקודת פגיעה `impact`, `poi`, `impact_point`, `ip`; נקודת ציון `wp`, `wpt`, `waypoint`, `dest`, `destination`, `next_wp`, `nextwp`; מיקום מפוקד `cmd`, `cmd_pos`, `pos_cmd`, `setpoint`, `sp`, `des`, `desired`, `pos_sp`, `pos_des` - כקבוצה (`wp.lat`, `target.lon`) או אחרי lat / lon / alt (`lat_cmd`); אם הם קבועים בין קפיצות הם מצוירים כנקודות, אם הם זזים - כמסלול
 
 ### אובייקטים על המפה - לאן הם מכוונים
 

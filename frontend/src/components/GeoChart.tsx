@@ -549,7 +549,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     const nameBoxes: [number, number, number, number][] = [];        // R48-E2: the objects' name labels drawn so far
     for (const o of objects) {
       const tr = objTracks[o.id];
-      if (!tr || !tr.t.length) continue;
+      if (!tr || !tr.t.length || o.aim) continue;            // N10: the points aimed at are drawn below, over the tracks
       if (o.trail !== false) {
         const [a0, a1] = span5 ? indexSpan(tr.t, span5) : [0, tr.t.length];
         const pathIn = (i0: number, i1: number) => {
@@ -615,6 +615,55 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
         nameBoxes.push(box);
         ctx.strokeText(o.name, lx, ly);
         ctx.fillStyle = dark ? "#e6edf3" : "#24292f"; ctx.fillText(o.name, lx, ly);
+      }
+    }
+    // N10: the points aimed at - each point it held (faint, waypoints numbered), the one in force at the time marked by its
+    // kind with its name, and a dashed line from the object it is aimed from (its own aimFrom, else the primary) with the
+    // distance
+    const primary5 = pairOf(plot).primary;
+    for (const o of objects) {
+      const tr = objTracks[o.id];
+      if (!o.aim || !tr || !tr.t.length) continue;
+      const held: [number, number][] = [];
+      for (let i = 0; i < tr.t.length && held.length < 500; i++) {
+        const a = tr.lat[i], b = tr.lon[i];
+        if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+        const last = held[held.length - 1];
+        if (!last || last[0] !== a || last[1] !== b) held.push([a, b]);
+      }
+      const tNow = trackTime(tr, cursor.on ? cursor.t1 : null, streaming);
+      let k = -1;                                               // the sample in force: the last at or before the time
+      for (let lo = 0, hi = tr.t.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (tr.t[m] <= tNow + 1e-9) { k = m; lo = m + 1; } else hi = m - 1; }
+      const sz = 7 * uiScale();
+      ctx.save();
+      ctx.font = `600 ${Math.round(10 * uiScale())}px ${family}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      held.forEach(([a, b], i) => {
+        const px = X(mx(b)), py = Y(my(a));
+        ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(px, py, 4 * uiScale(), 0, Math.PI * 2);
+        ctx.lineWidth = 1.5; ctx.strokeStyle = o.color; ctx.stroke();
+        if (o.aim === "waypoint" && held.length <= 60) { ctx.globalAlpha = 0.85; ctx.fillStyle = o.color; ctx.fillText(String(i + 1), px, py - 9 * uiScale()); }
+      });
+      ctx.restore();
+      const la = k >= 0 ? tr.lat[k] : NaN, lo = k >= 0 ? tr.lon[k] : NaN;
+      if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+      const px = X(mx(lo)), py = Y(my(la));
+      const from = at5.get(o.aimFrom && at5.has(o.aimFrom) ? o.aimFrom : primary5 ?? "");
+      if (from) {
+        const d = distanceM(from.lat, from.lon, la, lo);
+        ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.6; ctx.strokeStyle = o.color; ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.moveTo(from.px, from.py); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]);
+        const txt = t("aimDist", { d: fmtDistanceShort(d, lang), name: o.name });
+        ctx.font = `600 ${Math.round(11 * uiScale())}px ${family}`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.lineWidth = 3; ctx.strokeStyle = dark ? "rgba(14,22,32,.9)" : "rgba(255,255,255,.92)";
+        const mxp = (from.px + px) / 2, myp = (from.py + py) / 2 - 4;
+        ctx.strokeText(txt, mxp, myp); ctx.fillStyle = dark ? "#e6edf3" : "#24292f"; ctx.fillText(txt, mxp, myp);
+        ctx.restore();
+      }
+      drawAimMark(ctx, o.aim, px, py, sz, o.color, dark);
+      if (mp.names !== "hidden") {
+        ctx.font = `600 ${Math.round(11.5 * uiScale())}px ${family}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.lineWidth = 3; ctx.strokeStyle = dark ? "rgba(14,22,32,.9)" : "rgba(255,255,255,.92)";
+        ctx.strokeText(o.name, px + sz + 5, py); ctx.fillStyle = dark ? "#e6edf3" : "#24292f"; ctx.fillText(o.name, px + sz + 5, py);
       }
     }
     // F6: the objects' arrows along their tracks (north up on the map: east = +x, north = -y), longest = 34 px
@@ -1031,3 +1080,26 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
   );
 }
 
+
+/** N10: the great-circle distance (m) between two points */
+function distanceM(la1: number, lo1: number, la2: number, lo2: number): number {
+  const r = Math.PI / 180, a = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+/** N10: the mark of a point aimed at, by its kind - a target ⊕, an impact ⊗, a waypoint ◆, a commanded position ◎ */
+function drawAimMark(ctx: CanvasRenderingContext2D, kind: NonNullable<MapObject["aim"]>, x: number, y: number, r: number, color: string, dark: boolean) {
+  const halo = dark ? "rgba(14,22,32,.9)" : "rgba(255,255,255,.95)";
+  const shape = () => {
+    ctx.beginPath();
+    if (kind === "waypoint") { ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r, y); ctx.closePath(); }
+    else ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (kind === "target") { ctx.moveTo(x - r * 1.6, y); ctx.lineTo(x + r * 1.6, y); ctx.moveTo(x, y - r * 1.6); ctx.lineTo(x, y + r * 1.6); }
+    if (kind === "impact") { const k = r * 0.75; ctx.moveTo(x - k, y - k); ctx.lineTo(x + k, y + k); ctx.moveTo(x + k, y - k); ctx.lineTo(x - k, y + k); }
+    if (kind === "command") { ctx.moveTo(x + r * 0.45, y); ctx.arc(x, y, r * 0.45, 0, Math.PI * 2); }
+  };
+  ctx.save();
+  ctx.lineWidth = 5; ctx.strokeStyle = halo; shape(); ctx.stroke();
+  ctx.lineWidth = 2.2; ctx.strokeStyle = color; shape(); ctx.stroke();
+  if (kind === "waypoint") { ctx.globalAlpha = 0.35; ctx.fillStyle = color; ctx.fill(); }
+  ctx.restore();
+}

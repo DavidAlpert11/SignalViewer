@@ -57,6 +57,9 @@ export interface Candidate {
   origin?: { ids: [string, string, string]; via: string; rule: "own" | "known" | "sibling"; moves?: boolean };
   /** L1: a position in metres written in another unit (cm, mm, km, ft): not added without a conversion */
   badUnit?: string;
+  /** N10: its name says it is a point aimed at (target, impact, waypoint, command) - drawn as points when its values
+   *  are held between steps (objectAdd.heldPoints), else a track (a moving target) */
+  aim?: AimKind;
   /** MT3: the frame was not written (posx / posy / posz): taken as NED, said in the list and changeable in Advanced… */
   frameGuess?: boolean;
   /** N1: the frame then decided by the values (ECEF near the Earth's radius, ENU with z above 0, else NED) */
@@ -85,6 +88,27 @@ const AXIS_LETTERS: Record<string, Axis> = { n: "n", e: "e", d: "d", u: "u" };
 const LOCAL_ROLE: Record<"ned" | "enu", Partial<Record<Axis, DetRole>>> = { ned: { n: "px", e: "py", d: "pz" }, enu: { e: "px", n: "py", u: "pz" } };
 /** L1: a position in metres must be in metres to be added as it is (Q6: no silent scaling) */
 const GLUED = /^(?:(ecef|ned|enu)([xyz])|([xyz])(ecef|ned|enu))$/i;
+/** N10: the words of a point aimed at (a whole segment of the prefix, or after lat / lon / alt: lat_cmd) and its kind */
+export type AimKind = "target" | "impact" | "waypoint" | "command";
+export const AIM_WORDS = NAMES.aim_words as Record<AimKind, string[]>;
+const AIM_OF = new Map<string, AimKind>();
+for (const [k, ws] of Object.entries(AIM_WORDS)) for (const w of ws) AIM_OF.set(w, k as AimKind);
+/** N10: the aim kind of a prefix - the deepest whole segment (or two joined by _: cmd_pos) that is an aim word */
+export function aimOf(prefix: string): { kind: AimKind; word: string } | undefined {
+  const segs = prefix.split(/[./]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const whole = segs[i].replace(/\d+$/, "");
+    if (AIM_OF.has(whole)) return { kind: AIM_OF.get(whole)!, word: segs[i] };
+    const toks = segs[i].split("_");
+    for (let k = toks.length - 1; k >= 0; k--) {
+      const two = k > 0 ? `${toks[k - 1]}_${toks[k]}` : "";
+      if (two && AIM_OF.has(two)) return { kind: AIM_OF.get(two)!, word: two };
+      const one = toks[k].replace(/\d+$/, "");
+      if (AIM_OF.has(one)) return { kind: AIM_OF.get(one)!, word: toks[k] };
+    }
+  }
+  return undefined;
+}
 /** MT3: x / y / z with a position word and no frame (posx, posX, pos_x, position_y) - taken as NED, said so */
 const FRAMELESS = new Set(NAMES.frameless_pos);
 const POS_GLUED = new RegExp(`^(${NAMES.frameless_pos.join("|")})([xyz])$`, "i");
@@ -190,6 +214,14 @@ export function parseName(name: string): { hit?: Parsed; miss?: Miss } {
     const top = parents.length === 1 && (baseOf(parents[0]) in KNOWN_GROUPS || ATT_GROUPS.has(baseOf(parents[0])));   // "ATT.Roll": the log's group
     if (!before.length && last && !top && (isPos ? POS_SUB.has(last) : ATT_SUB.has(last))) { sub = parents[parents.length - 1]; parents = parents.slice(0, -1); }
     return { hit: { role, word, prefix: join(parents, before), sub, unit } };
+  }
+  // N10: lat / lon / alt followed by an aim word (lat_cmd, lon_wp, alt_target): a point of its own, "<prefix>.<word>"
+  if (low.length >= 2) {
+    const r0 = WORD_ROLE.get(low[low.length - 2]);
+    const w = low[low.length - 1];
+    if ((r0 === "lat" || r0 === "lon" || r0 === "alt") && AIM_OF.has(w.replace(/\d+$/, ""))) {
+      return { hit: { role: r0, word: toks[toks.length - 2], prefix: join([...parents, ...(toks.length > 2 ? [toks.slice(0, -2).join("_")] : []), toks[toks.length - 1]], []), unit } };
+    }
   }
   // N7: a velocity: north / east / down under a velocity sub-group (nav.vel.north)
   const lw = low[low.length - 1];
@@ -411,6 +443,7 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
       cls: c.cls, clsWhy: { ...(c.word ? { word: c.word } : {}), ...(c.known ? { known: c.known } : {}) },
       pos, picks, attitude, full: attitude !== "none" && (pos !== "lla" || !!picks.alt), missing, nearMisses: [],
       ...(origin ? { origin } : {}), ...(u ? { badUnit: u } : {}), ...(frameGuess ? { frameGuess: true } : {}),
+      ...((() => { const a = aimOf(prefix); return a ? { aim: a.kind } : {}; })()),
       ...(kn?.lane ? { lane: { ekf: kn.lane, n: inst ? Number(inst[1]) : 0 } } : {}),
     });
   }

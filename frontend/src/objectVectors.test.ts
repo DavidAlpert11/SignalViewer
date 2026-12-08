@@ -18,6 +18,7 @@ export function summary(c: Candidate) {
     badUnit: c.badUnit ?? null, lane: c.lane ? `${c.lane.ekf}:${c.lane.n}` : null,
     nearMisses: c.nearMisses.map((m) => `${m.name}|${m.role}|${m.why}`),
     ...(c.frameGuess ? { frameGuess: true } : {}),          // MT3
+    ...(c.aim ? { aim: c.aim } : {}),                         // N10
   };
 }
 function run(names: string[]) {

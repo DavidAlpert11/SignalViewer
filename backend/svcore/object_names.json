@@ -85,6 +85,13 @@
   "geo"
  ],
  "_frameless_about": "MT3 (owner, 2026-12-08): x / y / z glued to or joined with one of these words (posx, posX, pos_x, position_y) are a position in metres with no frame: taken as NED (x north, y east, z down), said in the list, changeable in Advanced. A sub-group (pos.x) still needs a frame word.",
+ "_aim_about": "N10 (owner, 2026-12-08): a position that is a point aimed at, not a track - a whole segment of the prefix (a number may follow: wp2), or a word after lat / lon / alt (lat_cmd). Its values decide how it is drawn: held between steps -> points on the map (the one in force marked), moving -> a track (a moving target).",
+ "aim_words": {
+  "target": ["target", "tgt", "aim", "goal", "aimpoint"],
+  "impact": ["impact", "poi", "impact_point", "ip"],
+  "waypoint": ["wp", "wpt", "waypoint", "dest", "destination", "next_wp", "nextwp"],
+  "command": ["cmd", "cmd_pos", "pos_cmd", "setpoint", "sp", "des", "desired", "pos_sp", "pos_des"]
+ },
  "frameless_pos": [
   "pos",
   "position"

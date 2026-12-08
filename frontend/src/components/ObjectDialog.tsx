@@ -10,7 +10,7 @@ import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../fr
 import { api, type SignalInfo } from "../api";
 import { detectAll, detectObjects, VEC_ROLES, type Candidate } from "../objectDetect";
 import { insCandidates } from "../objectIns";
-import { addable, byPosition, candidateObject, resolveFrames, isAdded, linkAttitudes, NAMING_EXAMPLE, objectColors, objectSources, positionCounts, positionNote, whyLines, type PositionCounts } from "../objectAdd";
+import { addable, asAim, byPosition, candidateObject, heldAims, resolveFrames, isAdded, linkAttitudes, NAMING_EXAMPLE, objectColors, objectSources, positionCounts, positionNote, whyLines, type PositionCounts } from "../objectAdd";
 import { copyText } from "../errorReport";
 import NAMES from "../../../backend/svcore/object_names.json";
 
@@ -117,8 +117,10 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
       const note = positionNote(none, few, lang);
       if (note) useApp.getState().toast({ kind: "info", text: note });
       const pairs = [];
+      const held = await heldAims(keep);                // N10: points aimed at, when their values hold
       for (const c of keep) {
-        const o = await candidateObject(c, color[c.key] ?? colors.get(c.key)!, (nameOf(c)).trim() || c.name);
+        const o0 = await candidateObject(c, color[c.key] ?? colors.get(c.key)!, (nameOf(c)).trim() || c.name);
+        const o = asAim(o0, c, held);
         pairs.push({ c, o, from: c.attitude === "none" && attFrom[c.key] && attFrom[c.key] !== "motion" ? attFrom[c.key] : undefined });
       }
       actions.addObjects(plotId, linkAttitudes(pairs, cands, plot, derived));   // one commit: one Undo
@@ -163,6 +165,7 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
                       {added ? <span className="obj-found-added">✓ {t("objAdded")}</span>
                         : empty(c) ? <span className="obj-found-frame obj-found-origin obj-no-position">{t("objNoPositionRow")}</span>
                         : c.pos !== "lla" ? <span className={`obj-found-frame${addable(c) ? "" : " obj-found-origin"}`}>{frameLabel(c)}</span> : null}
+                        {c.aim && <span className="obj-found-frame obj-found-aim" title={t("objAimRowHint")}>{t(`aim_${c.aim}` as TKey)}</span>}
                       <button className="linklike obj-why" aria-expanded={!!open[c.key]} onClick={() => setOpen({ ...open, [c.key]: !open[c.key] })}>{t("objWhy")}</button>
                       {!added && <button className="linklike obj-adv" onClick={() => onForm(c)}>{t("objAdvanced")}</button>}
                     </div>
@@ -458,6 +461,13 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
                 <option value="msl">{t("objAltMsl")}</option><option value="home">{t("objAltHome")}</option><option value="agl">{t("objAltAgl")}</option>
               </select></label>}
             <label className="check"><input type="checkbox" checked={o.trail !== false} onChange={(e) => setO({ ...o, trail: e.target.checked })} />{t("objTrail")}</label>
+            {/* N10: a track, or the points aimed at it holds (target, impact, waypoint, command) */}
+            <label><span>{t("objDrawAs")}</span>
+              <select className="obj-aim" value={o.aim ?? ""} title={t("objDrawAsHint")}
+                onChange={(e) => setO({ ...o, aim: (e.target.value || undefined) as MapObject["aim"], ...(e.target.value ? { trail: false } : {}) })}>
+                <option value="">{t("objDrawTrack")}</option>
+                {(["target", "impact", "waypoint", "command"] as const).map((k) => <option key={k} value={k}>{t(`aim_${k}` as TKey)}</option>)}
+              </select></label>
             {o.trail !== false && <label><span>{t("objTrackLook")}</span>
               <select className="obj-track-look" value={o.track ?? "line"} onChange={(e) => setO({ ...o, track: e.target.value === "line" ? undefined : e.target.value as MapObject["track"] })}>
                 {(["line", "dash", "points"] as const).map((k) => <option key={k} value={k}>{t(`objTrack_${k}` as TKey)}</option>)}

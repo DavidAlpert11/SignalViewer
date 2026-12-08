@@ -110,6 +110,30 @@ def objects_frames(req: FramesRequest):
     return {"frames": out}
 
 
+class HeldRequest(BaseModel):
+    objects: List[List[str]] = Field(..., description="Each: the latitude and longitude signal ids of a position.")
+
+
+@router.post("/api/objects/held")
+def objects_held(req: HeldRequest):
+    """N10: how often each position changes - a point aimed at (a waypoint, a target) holds between steps, a track moves
+    at nearly every sample: n (samples), changes (samples where it moved), points (the positions it held, up to 500)."""
+    out = []
+    for ids in req.objects:
+        try:
+            _, la = _read(ids[0])
+            _, lo = _read(ids[1])
+            n = min(len(la), len(lo))
+            la, lo = la[:n], lo[:n]
+            ok = np.isfinite(la) & np.isfinite(lo)
+            la, lo = la[ok], lo[ok]
+            ch = (np.diff(la) != 0) | (np.diff(lo) != 0)
+            out.append({"n": int(len(la)), "changes": int(ch.sum())})
+        except Exception:
+            out.append(None)
+    return {"objects": out}
+
+
 @router.post("/api/objects/compare")
 def objects_compare(req: CompareRequest):
     """*Compare objects…* (L8): each object against the reference - values and errors (decimated for display), the

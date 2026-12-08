@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **Points aimed at on the map - not tracks** (N10): positions named as a target (`target`, `tgt`, `aim`, `goal`), an
+  impact point (`impact`, `poi`), a waypoint (`wp`, `waypoint`, `dest`) or a commanded position (`cmd`, `cmd_pos`,
+  `setpoint`, or `lat_cmd` / `lon_cmd` after the role) are found by their names. When their values hold between steps
+  they go on the map as points: every point held (waypoints numbered), the one in force at the time marked by its kind
+  (⊕ target, ⊗ impact, ◆ waypoint, ◎ command) with its name, and a dashed line from the primary object with the
+  distance. One that moves stays a track (a moving target). *+ Object ▸ Advanced… ▸ Drawn as* changes it; Name your
+  signals can build such a recording; the guide lists the words.
+
 - **Is the navigation right?** (N7): a file with a navigation solution and an IMU (or a velocity of its own) gets the
   find *Check the navigation*: the position against the velocity (m/s), the velocity against the accelerometers turned
   to north / east / down with gravity (m/s²), the attitude against the gyros (deg/s) - each a signal in a tab of its

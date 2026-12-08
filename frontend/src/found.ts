@@ -9,7 +9,7 @@ import { translate, type TKey } from "./i18n";
 import { openTemplateNow } from "./smartStart";
 import { getPrefValue, setPref } from "./prefs";
 import { openTemplates } from "./templateMenu";
-import { addable, candidateObject, byPosition, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
+import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
 import { api } from "./api";
@@ -299,7 +299,8 @@ export async function addFoundObjects(cands: Candidate[], plotId?: string): Prom
   // MT2: objects of several files on one map - each named with its file ("GPS · flight_b"), as a template does
   const many = new Set(keep.map((c) => c.runId)).size > 1;
   const objs: MapObject[] = [];
-  for (const c of keep) objs.push(await candidateObject(c, next(), many ? `${c.name} · ${fileLabel(st.runs, c.runId)}` : c.name));
+  const held = await heldAims(keep);                   // N10: waypoints, targets, impacts held between steps: points
+  for (const c of keep) objs.push(asAim(await candidateObject(c, next(), many ? `${c.name} · ${fileLabel(st.runs, c.runId)}` : c.name), c, held));
   let id: string | null;
   if (into) { actions.addObjects(into.id, objs); id = into.id; } else id = actions.addObjectsToMaps(objs);
   if (id) say(addedSummary(keep, st.lang) + (note ? ` ${note}` : ""), true);

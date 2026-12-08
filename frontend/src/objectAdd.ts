@@ -19,6 +19,20 @@ export const addable = (c: Candidate) => !c.badUnit && (c.pos === "lla" || c.pos
   // origin; a local one with no origin is then left out with a note)
   || (!!c.frameGuess && !c.frameBy));
 
+/** N10: which named aim points hold their position between steps (moves at under 5 % of the samples) - drawn as points;
+ *  the others (a moving target) stay tracks. Unknown values: taken as points (the names said so). */
+export async function heldAims(cands: Candidate[]): Promise<Record<string, boolean>> {
+  const ask = cands.filter((c) => c.aim && c.pos === "lla" && c.picks.lat && c.picks.lon);
+  if (!ask.length) return {};
+  try {
+    const r = (await api.objectHeld(ask.map((c) => [c.picks.lat!.id, c.picks.lon!.id]))).objects;
+    return Object.fromEntries(ask.map((c, i) => [c.key, !r[i] || r[i]!.n < 2 || r[i]!.changes / r[i]!.n < 0.05]));
+  } catch { return Object.fromEntries(ask.map((c) => [c.key, true])); }
+}
+/** N10: an object as a point aimed at (its kind from the names), when its values hold */
+export const asAim = (o: MapObject, c: Candidate, held: Record<string, boolean>): MapObject =>
+  (c.aim && held[c.key] ? { ...o, aim: c.aim, trail: false } : o);
+
 /** N1: candidates whose frame was guessed from the names, with the frame their values say (ECEF: the origin dropped).
  *  Unknown values: the names' guess stays. */
 export async function resolveFrames<C extends Candidate>(cands: C[]): Promise<C[]> {

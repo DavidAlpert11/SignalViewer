@@ -539,4 +539,13 @@ export const en = {
   mapTailAllShort: "all",
   mapTailPlaybackShort: "Playback",
   mapTailSlideHint: "Drag: left - no trail, right - the whole way from the start; between - the last seconds. Its exact length, Playback and the faint rest: ⋯ ▸ Trail",
+  objDrawAs: "Drawn as",
+  objDrawAsHint: "A track (where it went) or a point aimed at - target, impact, waypoint, command: the points it held, the one in force marked, a line from the primary with the distance",
+  objDrawTrack: "A track",
+  aim_target: "Target",
+  aim_impact: "Impact point",
+  aim_waypoint: "Waypoint",
+  aim_command: "Commanded position",
+  objAimRowHint: "Its name says it is a point aimed at; if its values hold between steps it is drawn as points, else as a track (a moving target)",
+  aimDist: "{d} to {name}",
 };

@@ -40,6 +40,28 @@ AXIS_WORDS = {"north": "n", "east": "e", "down": "d", "up": "u"}
 AXIS_LETTERS = {"n": "n", "e": "e", "d": "d", "u": "u"}
 LOCAL_ROLE = {"ned": {"n": "px", "e": "py", "d": "pz"}, "enu": {"e": "px", "n": "py", "u": "pz"}}
 GLUED = re.compile(r"^(?:(ecef|ned|enu)([xyz])|([xyz])(ecef|ned|enu))$", re.I)
+# N10: the words of a point aimed at - a whole segment of the prefix, or after lat / lon / alt (lat_cmd)
+AIM_WORDS: Dict[str, List[str]] = NAMES["aim_words"]
+AIM_OF: Dict[str, str] = {w: k for k, ws in AIM_WORDS.items() for w in ws}
+
+
+def aim_of(prefix: str) -> Optional[str]:
+    """the aim kind of a prefix: the deepest whole segment (or two joined by _: cmd_pos) that is an aim word"""
+    segs = [re.sub(r"\[[^\]]*\]$", "", x).lower() for x in re.split(r"[./]", prefix) if x]
+    for seg in reversed(segs):
+        whole = re.sub(r"\d+$", "", seg)
+        if whole in AIM_OF:
+            return AIM_OF[whole]
+        toks = seg.split("_")
+        for k in range(len(toks) - 1, -1, -1):
+            if k > 0 and f"{toks[k - 1]}_{toks[k]}" in AIM_OF:
+                return AIM_OF[f"{toks[k - 1]}_{toks[k]}"]
+            one = re.sub(r"\d+$", "", toks[k])
+            if one in AIM_OF:
+                return AIM_OF[one]
+    return None
+
+
 # MT3: x / y / z with a position word and no frame (posx, posX, pos_x, position_y) - taken as NED, said so
 FRAMELESS = set(NAMES["frameless_pos"])
 POS_GLUED = re.compile(r"^(" + "|".join(NAMES["frameless_pos"]) + r")([xyz])$", re.I)
@@ -170,6 +192,12 @@ def parse_name(name: str) -> Dict:
             sub = parents[-1]
             parents = parents[:-1]
         return {"hit": {"role": role, "word": word, "prefix": _join(parents, before), "sub": sub, "unit": unit}}
+    # N10: lat / lon / alt followed by an aim word (lat_cmd, lon_wp, alt_target): a point of its own, "<prefix>.<word>"
+    if len(low) >= 2:
+        r0 = WORD_ROLE.get(low[-2])
+        if r0 in POS_ROLES and re.sub(r"\d+$", "", low[-1]) in AIM_OF:
+            extra = ["_".join(toks[:-2])] if len(toks) > 2 else []
+            return {"hit": {"role": r0, "word": toks[-2], "prefix": _join(list(parents) + extra + [toks[-1]], []), "unit": unit}}
     lw = low[-1]
     last_seg = parents[-1].lower() if parents else ""
     if lw in VEL_WORDS and last_seg in VEL_SUB and len(toks) == 1:
@@ -444,6 +472,9 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
                 "missing": missing, "nearMisses": []}
         if frame_guess:
             cand["frameGuess"] = True
+        aim = aim_of(prefix)
+        if aim:
+            cand["aim"] = aim
         if pos in ("ned", "enu"):
             o = origin_of(prefix, kn)
             if o:

@@ -433,6 +433,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     let alive = true;
     (async () => {
       for (const o of objects) {
+        if (o.aim) continue;                              // N10: a point aimed at has no model - a mark (update)
         try {
           const m = await cz.Model.fromGltfAsync({
             id: o.id,                                       // N7: a click on it picks it (scene.pick)
@@ -827,6 +828,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       const lerp = (a: number, b: number) => (Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * f : Number.isFinite(a) ? a : b);
       const h = lerp(heightAt(o, tr, lo), heightAt(o, tr, hi));
       if (!Number.isFinite(h)) { if (m) m.show = false; if (d.label) d.label.show = false; continue; }
+      if (o.aim && S.ghosts) {                            // N10: the point aimed at, marked where it is now
+        const c = cz.Color.fromCssColorString(o.color);
+        S.ghosts.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h), pixelSize: 15, color: c.withAlpha(0.3), outlineColor: c,
+          outlineWidth: 3, disableDepthTestDistance: Number.POSITIVE_INFINITY });
+      }
       const rad = (arr: Float32Array | null, key: string) => {
         if (!arr) return 0;
         const v = lerp(arr[lo], arr[hi]);

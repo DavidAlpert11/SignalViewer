@@ -649,6 +649,8 @@ export const api = {
     naverr: { name: string; spans: { t0: number; t1: number; peak: number }[] }[];
     navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
   }>("/api/events/auto", req),
+  /** N10: how often each position changes (a point aimed at holds between steps) */
+  objectHeld: (objects: string[][]) => call<{ objects: ({ n: number; changes: number } | null)[] }>("/api/objects/held", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),
   /** P1: Tacview CSV files, one per object, into a folder */

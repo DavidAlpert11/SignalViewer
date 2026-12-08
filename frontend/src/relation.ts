@@ -16,7 +16,9 @@ const rankP: Record<string, number> = { truth: 0, navigation: 1, receiver: 2, ot
 /** The default pair from the classes (N5): the primary is the truth, else the first navigation
  *  solution (a flight log's EKF), else the first; the secondary the first navigation solution, else
  *  the first receiver, else the next object. One object: no secondary. */
-export function defaultPair(objects: MapObject[]): { primary: string | null; secondary: string | null } {
+export function defaultPair(all: MapObject[]): { primary: string | null; secondary: string | null } {
+  // N10: a point aimed at (a waypoint, a target) is never a default of the pair - only the moving objects are
+  const objects = all.some((o) => !o.aim) ? all.filter((o) => !o.aim) : all;
   if (!objects.length) return { primary: null, secondary: null };
   const by = (o: MapObject) => rankP[o.cls ?? "other"] ?? 3;
   const primary = [...objects].sort((a, b) => by(a) - by(b))[0];
