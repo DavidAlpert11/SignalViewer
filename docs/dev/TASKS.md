@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | OPEN - step 1 (text copy) DONE 1863d37; the rest specified in "Next session - start here" | - |
 | **N15 - getting to know the app: What can it do? (by task), the welcome's Prepare your recording, Ctrl+K (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N15) | the welcome screen ▸ *What can it do?* ▸ *Show me*; Ctrl+K ▸ "attitude" |
 | **N14 - the trail under the timeline, at once, with the modes' colours (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N14) | the ArduPilot example ▸ the row *Trail* under the timeline (before pressing Play), the track coloured by MODE.Mode |
 | **N12 + N13 - the round's loose ends (templates, pictures, report parts, docs) and the end-to-end example (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N12-N13; the whole e2e suite green) | Help ▸ Examples ▸ *guidance, control and navigation - end to end*; a release when the owner asks |
@@ -93,25 +94,74 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Reports - open work (REPORTS.md "Open") | CLOSED 2026-11-30 (ROADMAP RE1.3-RE1.6, RE2.6, RE2.7 with their reasons; REPORTS.md "Open" says so) | his MiKTeX / TeX Live for a Hebrew LaTeX report (no bidi.sty here) |
 | Load: the e2e under heavy parallel load times out now and then | CLOSED: only with 5 browsers on 4 cores; the suite one file per process is green | - |
 
-## Next session - start here (handoff, 2026-12-07)
+## Next session - start here (handoff, 2026-12-08 late): N16 the guidance-navigation-control chain, end to end
 
-The previous session ran out of context after TR17 - TR23 (all DONE and pushed, see the Log). Open from it:
-1. (DONE 2026-12-07: 623 passed, only the LaTeX test without a TeX) **The whole e2e suite once** (one file per process, CLAUDE.md) - TR23 changed the Sweeps tab (*Decide*) and the
-   decision page; only the Sweeps / report files ran after it (test_sweeps_across, _assumptions, _decision, _flow,
-   test_report_parts - green). Expect the LaTeX test of test_report_doc to fail where no TeX is installed.
-2. **Pictures** (DONE 2026-12-07, only scene 60 shows it): scene 60 (the decision page) and any scene that shows Sweeps ▸ Across a column (now *Decide*, the
-   decision view) - `tools/make_readme_media.py --only 60 ...` (skill sv-media); check which scenes open the tab.
-3. **README** (en + he) still says *Across a column* (line ~56 and the Hebrew section) - rename to *Decide* with the
-   three offers, at the next release's README review (CLAUDE.md "Releasing").
-4. Ask the owner (Hebrew) to look at: Sweeps ▸ *a sweep: one tuning at every payload* ▸ Results ▸ *Decide* (two cards:
-   best result, compromise = safest ★), *three working assumptions* (three cards, *What it would take*), and
-   `examples/sweeps/payload_transfer_report.html`; and whether anything on the tab is still unnecessary.
-Where things are: the rules `backend/svcore/sweep/decision.py` = `backend/app/report_assets/decision_core.js`
-(test_page_rules_equal_python compares them - change both); the page `decision_view.js` / `decision.html`; its words
-`backend/app/sweep_decision.py WORDS` (en + he, a test checks both and every key the page uses); the app's tab
-`frontend/src/components/sweeps/AcrossView.tsx` (`DecisionFrame`, `/api/sweep/across` `format: "page"`); a parameter's
-options (TR21) `svcore/sweep/transfer.py _options` + `OptionsBody`. Examples' reports: `python tools/make_mission_assumptions.py
---report && python tools/make_payload_transfer.py --report` after any change to the page or the part.
+The previous session handed over for context (owner: "if a new session is needed, hand over"). Done and pushed today:
+the map pictures (711f0d7), N14 the trail under the timeline (f737bfb), N15 *What can it do?* (f302b9e), N16 step 1 -
+text copy in the desktop window (1863d37, pywebview `text_select=True`). Started, not committed beyond the word list:
+`backend/svcore/chain_names.json` (the chain's words - layers, loop kinds, sensors, mixer axes, speed weight; read by
+the module below and the app, so the two cannot drift). The plan below was sent to the owner (Hebrew) and he added
+three points (marked **owner +**). Work it as steps, each pushed (skill sv-flow).
+
+### N16 - the owner's words (2026-12-08, Hebrew, translated)
+"For the 6DOF, navigation, guidance, control, servo flow: sharpen what must be checked at each stage of the simulation,
+what is worth checking, and build a template and a built-in recognition of recordings prepared for it - then the
+recording guide explains what is needed. Navigation: sensors of different types, compared with the solutions in the
+recording, with the IMU integrated to a track and back. Guidance has several loops: a lateral-acceleration loop (the
+acceleration command against the measured acceleration, each axis), altitude, speed (PX4 / ArduPilot TECS spdweight
+decides whether throttle and pitch hold the height or the speed), guidance loops that sink into angle commands, a
+throttle loop. Control: attitude loops (Pixhawk: rate loops). Then the gains and the mixer, mixers of several types. The
+app should offer an end-to-end solution with automatic built-in plots - the user only sets up his recording - and an
+orderly end-to-end report with a table at the end: which part has errors or limitations. Modes change during the flight:
+which loops are active changes with them. Any text in the app can be copied (done)." Then: **owner +** "each stage on its
+own must be checked to be sound - and the path itself against the waypoints / the target"; **owner +** "the flight is
+sound with no abnormal events - the 6DOF on its own"; **owner +** "a template for the aerodynamic coefficients, the moments
+of inertia, the thrust model and the centre of gravity - and a check that they look physically right".
+
+### What each stage checks (the plan sent to the owner; build exactly this unless he changes it)
+Every loop is also checked **per mode** - a loop not in control in a mode is "not active" there, not an error (N6's
+`poor_tracking(modes=...)` already says so).
+
+| Stage | Recorded as (examples) | Checked |
+|---|---|---|
+| 6DOF on its own (**owner +**) | `6dof.lat/lon/alt`, `att.*`, `vel.*`, optional `alpha`, `beta`, `nz`, `p/q/r`, `mass` | no NaN / jumps / time gaps; angles, rates, load factor, alpha / beta, speed inside sane bounds (defaults, Settings); altitude not below the ground / start; energy (no climb without thrust); the events where any bound is passed |
+| Model data (**owner +**) | a template / table: `aero.CL0, CLa, CD0, k, Cma, Cmq, Clp, Cnr, Cnb, Clb…`, `inertia.Ixx Iyy Izz Ixz`, `mass`, `cg.x/y/z`, `thrust` table (speed / throttle) | physical sense: mass, Ixx / Iyy / Izz > 0 and the triangle rule (Ixx + Iyy ≥ Izz …), Ixz small against them; CLa in 2..7 /rad, CD0 > 0, Cma < 0 (static stability), Cmq < 0, Clp < 0, Cnr < 0, Cnb > 0, Clb < 0 (dihedral); CG between its limits / ahead of the neutral point (static margin from Cma / CLa); thrust rising with throttle, falling with speed for a propeller. A table pass / doubtful / wrong with the reason. Also from a parameters file (.json / .csv / .m) |
+| Sensors | `imu.acc_*/gyro_*`, `gps.*`, `baro.alt`, `mag.heading`, `airspeed.ias`, `radalt.agl`, `flow.*` | each against the truth and against each navigation solution: bias, noise, lag, rate (Hz) and gaps |
+| Navigation | `ins.* / ekf.* / nav.*` (several solutions) | each against the truth (position, velocity, attitude - objcompare), solutions against each other, consistency (navcheck posvel / velimu / gyroatt = track → IMU), IMU → track (svcore/ins.py, aided by the GPS when there is one) against the solution |
+| Guidance | `gdn.acc_y_cmd / acc_y`, `gdn.alt_cmd / alt`, `gdn.speed_cmd / speed`, `gdn.course_cmd / course`, `gdn.spd_weight` | each loop by kind (accel per axis, altitude, climb, speed, course, path, throttle): tracking, delay, overshoot, settling, saturation; spd_weight per mode (who holds height, who speed); **owner +** the path against the waypoints / target: the distance at each waypoint passage, cross-track error between waypoints, the miss distance to the target |
+| Control | `ctrl.roll_cmd / roll`, `ctrl.p_cmd / p` | attitude loops and rate loops: the same checks |
+| Servos | `act.elevator_cmd / elevator` | command against feedback: delay, rate limit, saturation |
+| Mixer | inputs `mix.roll / pitch / yaw / thrust`, outputs `act.*` | the mixing matrix fitted from the data (least squares), its type guessed (quad X, +, hexa, elevon, V-tail, conventional, custom), the residual (R²) per output, outputs saturated |
+
+### The design (decided, not built)
+1. **`backend/svcore/chain.py`** (pure numpy, like autoevents.py): `plan(ids, objects)` - the chain from the names
+   (chain_names.json): each command / response pair (`reportparts.setpoint_pairs`) gets a **kind** (its measured leaf, or
+   a group word from `rate_groups` -> rate) and a **layer** (a group word of `layers` wins; else guidance kinds ->
+   guidance, control kinds -> control, actuator -> actuators); unpaired actuator outputs; mixer inputs (a `mixer` group
+   with `mixer_axes` leaves); the speed weight; sensors by `sensors` group words with their `sensor_quantities`; the
+   objects (svcore/objects.detect: truth / navigation / receiver - GPS is a receiver object). `check(plan, read,
+   is_state, modes, opts)` - per element its numbers (rp.tracking, rp.poor_tracking per mode, saturation share,
+   rate limit, mixer fit, sensor bias / noise / lag / gaps, objcompare, navcheck, ins) and a **status**: ok / error /
+   limit / not checked, the reason, and for "not checked" what to record. POST `/api/chain` in routes/analysis.py (as
+   `/api/events/auto`); the mode: `app/reportparts.state_signals(store, [rid])[0]` with `store.labels`. pytest on
+   synthetic series (each kind, each mixer type, the statuses) and on the example.
+2. **The example** (make_automations_example.py): new parts - `sensors` (gps, baro, mag, airspeed with bias / noise),
+   `loops` (gdn.acc_y_cmd / acc_y, alt, speed, course, spd_weight per mode), `rates` (ctrl.p_cmd / p …), `servos`
+   (act.<x>_cmd + feedback, a rate limit), `mixer` (mix.roll / pitch / yaw / thrust -> a V-tail and ailerons, one surface
+   saturating in the turn), `model` (a parameters file beside it, one coefficient with the wrong sign); faults for each
+   stage; regenerate `examples/gnc_end_to_end` (N13) and `NamingPart` / `namingHeader` (naming.ts twin, found.test.ts).
+3. **Report**: part `[[chain STAGE]]` (sixdof, model, sensors, navigation, guidance, control, actuators, mixer, table)
+   in a new `app/reportparts_chain.py` (strings en + he in reportparts_base `S`), the library category, and a ready
+   report **End to end** (reportReady.ts `ReadyId "chain"`, offered when >= 2 stages are found): a section per stage
+   and the final table (stage, element, status, why, what to record). skill sv-report-part.
+4. **In the app**: found.ts `endToEnd` builds its tabs from `/api/chain` (a tab per stage, loops grouped by kind, the
+   mode lane over each, sensors against truth / nav in one plot per quantity, the mixer's outputs with their fit);
+   `gncLayers` reads the layer words from chain_names.json (today GUIDANCE_WORDS in naming.ts - move it there).
+5. **The guide** (Help ▸ Name your signals, namingGuide.ts -> docs/naming(.he).md with SV_WRITE_NAMING=1): a section
+   "What to record at each stage and what the app checks" - the table above, en + he; the dialog's rows gain the new
+   parts.
+6. Then CHANGELOG, ROADMAP (N16), docs (features, maps-and-3d / reports), the e2e (test_maps_names_pairs, test_found,
+   test_report_parts, a new test_chain), a picture of the end-to-end tabs and of the report's final table.
 
 ## Next round (owner, 2026-12-07, Hebrew, translated) - specs for a new session, not started
 
@@ -653,6 +703,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · N16 started: the plan sent to the owner (Hebrew) and written in "Next session - start here" with his three
+  additions (each stage sound on its own; the path against waypoints / target; the 6DOF on its own; a model-data template
+  checked physically). Step 1 DONE (1863d37): text copy in the desktop window - pywebview `text_select=True`, controls
+  `user-select: none` (index.css), test_splash asserts it. `svcore/chain_names.json` committed (the chain's words, not
+  read by code yet). Handed over for context.
 - 2026-12-08 · N15 (owner: "the app has many abilities but it is not clear how a user can get to know them all - design
   it well, propose an idea and build it"; the naming guide more prominent). Proposed and built: one list of abilities
   (capabilities.ts, 26 in 7 groups by task) shown three ways - the map *What can it do?* (what / where / Show me / Open,
