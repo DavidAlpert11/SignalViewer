@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useApp } from "../store";
+import { pickPath, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
@@ -9,6 +9,7 @@ import { openExample } from "./Welcome";
 import { SETPOINT_WORDS } from "../desired";
 import { CLASS_WORDS } from "../objectDetect";
 import { openPaths } from "../files";
+import { namingGuideFile } from "../namingGuide";
 import { DEFAULT_PARTS, namingHeader, type NamingPart, type NamingPosition } from "../naming";
 import NAMES from "../../../backend/svcore/object_names.json";
 
@@ -53,6 +54,16 @@ export default function NamingDialog() {
       if (ex) { close(); openExample(ex); }
     } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   };
+  const lang = useApp((s) => s.lang);
+  // N2: the whole guide - how to build the log, every name the app recognises - as a file to hand to whoever writes the logs
+  const saveGuide = async () => {
+    const path = await pickPath({ mode: "save", title: t("nmSaveGuide"), exts: [".md"], defaultName: lang === "he" ? "signal_names_guide_he.md" : "signal_names_guide.md" });
+    if (!path) return;
+    try {
+      const r = await api.saveText(path, namingGuideFile(lang), ".md", false);
+      useApp.getState().toast({ kind: "info", text: t("nmGuideSaved", { path: r.path }) });
+    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+  };
   const make = async () => {
     setBusy(true);
     try {
@@ -92,6 +103,7 @@ export default function NamingDialog() {
         </div>
         <div className="dialog-foot">
           <button className="linklike naming-example" onClick={() => void example()}>{t("nmOpenExample")}</button>
+          <button className="linklike naming-guide" title={t("nmSaveGuideHint")} onClick={() => void saveGuide()}>{t("nmSaveGuide")}</button>
           <span className="spacer" />
           <button className="btn naming-copy" onClick={async () => { if (await copyText(header)) setCopied(true); }}>{copied ? t("nmCopied") : t("nmCopy")}</button>
           <button className="btn primary naming-make" disabled={busy || (columnsOnly && !parts.includes("envelope"))} title={t("nmMakeHint")}

@@ -2208,3 +2208,7 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   >= 0.5 s, gaps < 0.5 s joined, a clear lag <= 1 s taken out, angles wrapped), POST /api/tracking/poor; events.ts kind
   "tracking" (trackingOf, cached per file and its version) in collectEvents (] / [, the Log panel's new kind); the
   pairs find's toast. Tests: test_naming_recording (a lag alone not flagged; a 4 s stop flagged once; the endpoint).
+- [x] N2 the naming guide: namingGuide.ts writes it (layout tips + every name, from object_names.json, desired.ts
+  SETPOINT_WORDS, CLASS_WORDS, the nm*Rule strings) en + he; NamingDialog *Save the guide…* (api.saveText .md);
+  docs/naming.md / naming.he.md carry it between markers (namingGuide.test.ts checks, SV_WRITE_NAMING=1 rewrites);
+  the docs tables gained the quaternion row and posx.

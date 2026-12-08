@@ -11,6 +11,11 @@
   yaw of its own gets the find *Angles from the quaternion* (the *Found in this file* line, the file's menu, Ctrl+K):
   roll, pitch and yaw in degrees as editable formulas (q2roll / q2pitch / q2yaw), in a new tab. Name your signals has the
   row too, and can build such a recording.
+- **A guide to hand to whoever writes the logs** (N2): Help ▸ Name your signals ▸ *Save the guide…* writes the whole
+  guide as a Markdown file in the app's language - how to build the log (time first, one prefix per thing, the role as
+  the last word, units, frames and origins, truth / navigation, commands) and every name the app recognises for
+  positions, angles, quaternions, velocities, classes, units and commands. The docs' *Name your signals* page carries the
+  same guide, written from the same tables, so it cannot drift from the app.
 - **Where a response does not follow its command - in the events** (N4): every command / response pair the names give
   (roll_cmd / roll, DesRoll / Roll…) is checked; each stretch off by more than 10 % of the command's range for 0.5 s or
   more (a steady delay up to 1 s is taken out first, so a response that only lags is not flagged) is an event *Not
