@@ -80,8 +80,21 @@ Every feature, area by area. Each one is covered by an automated test that drive
   with every copy; the effort template; Messages; the envelope template). *Why?* names the matched signals; a used
   chip goes; × hides the line for that file, remembered by its name. The file's right-click menu (*Found in this file
   ▸*) and Ctrl+K list the same finds.
-- **Help → Name your signals (AU4):** every find, the names it recognises (read from the tables the finders use), a
-  CSV header that unlocks them all and an example recording made that way - see [Name your signals](naming.md).
+- **Help → Name your signals (AU4, MT4):** every find, the names it recognises (read from the tables the finders use),
+  a tick per find to build your own header, *Make this recording* (made-up data with exactly those names, opened at
+  once), *An end-to-end recording* and *Save the guide…* (the whole guide as Markdown, in the app's language) - see
+  [Name your signals](naming.md).
+- **More finds (MT3, N1-N10):** positions named `posx` / `posy` / `posz` (ECEF, ENU or NED decided by their values);
+  angles worked out from a quaternion; *Check the navigation* (the position against the velocity, the velocity against
+  the accelerometers, the attitude against the gyros - each a signal with its limit); *End to end* (a tab per layer:
+  guidance, control, actuators, then the navigation); points aimed at - target, impact, waypoint, a commanded position -
+  drawn on the map as points when they hold between steps.
+- **Events found by themselves (N6, N8):** for any file, in Checks ▸ Events and with ] / [: a response not following its
+  command (shaded on its plot), a loop not in control (a mode where the response goes its own way, a frozen command -
+  information, not a warning), state changes, command steps, a navigation solution far from its truth or not agreeing
+  with its IMU. Every threshold in Settings ▸ Events found by themselves.
+- **Several signals at once (MT6):** a selection pairs by itself - two files or two groups by name, one name difference
+  (`vx` with `vx1`), or two Shift runs in order - *Differences* / *Sums in pairs* or any other operation, one group.
 
 ### Import settings
 

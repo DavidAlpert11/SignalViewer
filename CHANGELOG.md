@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **Templates, pictures and reports keep up** (N12): a template saved from a tab keeps the map's trail (its length,
+  *The rest faint*), the attitude view's camera and *Relative*, and a point aimed at as a point; the map's picture (PNG,
+  PDF, Word) and its HTML page draw points aimed at as points (⊕ ⊗ ◆ ◎ in the picture); the attitude view is said to stay
+  in the app when a report or page leaves it out (the map's 3D view carries the attitudes); the report's track parts
+  ([[trajectory]], [[navigation]]) leave a held waypoint / target out.
+
 - **Attitudes in one place** (N11): a new plot type, *Attitude* - every object of the plot at one centre, its model in
   its own colour, turned only by its roll / pitch / yaw at the time (nothing moves), so differences of attitude are seen
   at a glance; drag to turn the view, or *Behind* / *Side* / *Top* / *3/4*; *Relative to the reference* turns the

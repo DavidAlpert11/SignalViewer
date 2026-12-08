@@ -207,4 +207,5 @@ export const he: typeof en = {
   setAuto_gyroatt: "בדיקת ניווט: כיוון מול הג׳ירו",
   setAuto_gyroattHint: "קצבי הגוף ששינויי הכיוון נותנים מול הג׳ירו",
   setAutoReset: "חזרה לברירות המחדל",
+  pageWhyAtt: "תצוגת הכיוון קיימת רק באפליקציה - תצוגת ה־3D של המפה נושאת את הכיוונים",
 };

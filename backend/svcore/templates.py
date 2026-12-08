@@ -261,7 +261,9 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
         plots = []
         for tp in tt.get("plots", []):
             p = {"title": tp.get("title", ""), "mode": tp.get("mode") or "time", "signals": [], "ylim": tp.get("ylim"),
-                 **{k: tp[k] for k in ("xyAlign", "fftWindow", "fftMethod", "fftLog", "fftFilters", "specN", "caption") if tp.get(k) is not None}}
+                 **{k: tp[k] for k in ("xyAlign", "fftWindow", "fftMethod", "fftLog", "fftFilters", "specN", "caption",
+                                       # MT1 / N5: the map's own trail; N11: the attitude view's camera
+                                       "tail", "tailGhost", "attAz", "attEl", "attRelative") if tp.get(k) is not None}}
             if tp.get("xSignal"):
                 xs = ids(tp["xSignal"], tp.get("xSlot"))
                 p["xSignal"] = xs[0] if xs else None
@@ -290,7 +292,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     **{k: role(k) for k in ("alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz")},
                     **{k: to.get(k) for k in ("angleUnit", "altRef", "trail", "size")},
                     # N5: the class, the track's look and a motion attitude, when the template has them
-                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed") if to.get(k) is not None},
+                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim") if to.get(k) is not None},   # N10: aim
                     # UR2: the track coloured by a signal (a flight mode, a speed): {"trackColor": "state", "colorSig": {"name": ...}}
                     **({"trackColor": to["trackColor"], "colorSig": role_of(to["colorSig"])}
                        if to.get("trackColor") in ("state", "value") and isinstance(to.get("colorSig"), dict) and role_of(to["colorSig"]) else {})})

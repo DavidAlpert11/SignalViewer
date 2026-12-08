@@ -37,6 +37,10 @@ ATTRIB = {
 }
 
 
+# N10: the mark of a point aimed at in a picture - target ⊕ (P), impact ✕ (X), waypoint ◆ (D), command ◎ (o)
+AIM_MARK = {"target": "P", "impact": "X", "waypoint": "D", "command": "o"}
+
+
 def mx(lon):
     return (np.asarray(lon, dtype=np.float64) + 180.0) / 360.0
 
@@ -121,6 +125,7 @@ def map_data(store, spec: Dict) -> Dict:
         d = _decimate(*cols)
         objs.append({"name": str(o.get("name") or ""), "color": str(o.get("color") or "#3d8bfd"), "hidden": bool(o.get("hidden")),
                      "track": o.get("track") if o.get("track") in ("dash", "points") else None,
+                     "aim": o.get("aim") if o.get("aim") in AIM_MARK else None,
                      "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3] if al is not None else None})
     if not objs:
         raise ValueError("The map has no object with a position to draw.")
@@ -268,6 +273,16 @@ def render(mdata: Dict, fmt: str = "png", theme: str = "light", scale: float = 1
         if o.get("hidden"):
             continue                                   # P6: a hidden object is not drawn
         X, Y = mx(o["lon"]), my(o["lat"])
+        if o.get("aim"):
+            # N10: a point aimed at - each position it held (faint), the one in force at the cursor marked by its kind
+            keep = np.r_[True, (np.diff(X) != 0) | (np.diff(Y) != 0)]
+            ax.plot(X[keep], Y[keep], ls="none", marker="o", ms=5 * scale, mfc="none", mec=o["color"], alpha=0.55, zorder=3, label=o["name"])
+            k = o["at"]
+            ax.plot([X[k]], [Y[k]], ls="none", marker=AIM_MARK[o["aim"]], ms=11 * scale, mfc=paper, mec=o["color"], mew=2 * scale, zorder=5)
+            if mdata.get("names", True):
+                ax.annotate(o["name"], (X[k], Y[k]), xytext=(8 * scale, 5 * scale), textcoords="offset points", fontsize=8 * scale,
+                            color=ink, zorder=6, bbox=dict(boxstyle="round,pad=0.2", fc=paper, ec="none", alpha=0.75))
+            continue
         tw = mdata.get("trackWidth", 2.5) / 2.5          # P8: the track's width (2.5 px = as before)
         ax.plot(X, Y, color=paper, lw=3.2 * scale * tw, alpha=0.7, zorder=2, solid_capstyle="round")
         ax.plot(X, Y, color=o["color"], lw=1.8 * scale * tw, zorder=3, label=o["name"], solid_capstyle="round")

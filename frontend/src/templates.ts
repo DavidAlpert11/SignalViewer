@@ -104,12 +104,15 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       title: p.title, mode: p.mode, xSignal: p.xSignal && keep(p.xSignal) ? nameOf(p.xSignal) : null,
       ...(p.xSignal ? { xSlot: slotOf.get(runOf(p.xSignal)) } : {}), xyAlign: p.xyAlign, fftWindow: p.fftWindow, fftMethod: p.fftMethod,
       fftLog: p.fftLog, fftFilters: p.fftFilters, specN: p.specN, caption: p.caption, ylim: p.ylim ?? null,
+      // MT1 / N5: the map's trail; N11: the attitude view's camera
+      ...(p.tail !== undefined && p.tail !== null ? { tail: p.tail } : {}), ...(p.tailGhost ? { tailGhost: true } : {}),
+      ...(p.attAz !== undefined ? { attAz: p.attAz } : {}), ...(p.attEl !== undefined ? { attEl: p.attEl } : {}), ...(p.attRelative ? { attRelative: true } : {}),
       signals: p.signals.filter((s) => keep(s.sig)).map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
         ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
-        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}),
+        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}),
         ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
           ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
         // a borrowed attitude names an object of this session: the template keeps "from motion" instead
@@ -405,6 +408,8 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
           id: uid("p"), title: t.builtin ? tx(rp.title) : rp.title, mode: (rp.mode as Plot["mode"]) ?? "time", xyAlign: rp.xyAlign as Plot["xyAlign"],
           fftWindow: rp.fftWindow as Plot["fftWindow"], fftMethod: rp.fftMethod as Plot["fftMethod"], fftLog: rp.fftLog, fftFilters: rp.fftFilters, specN: rp.specN,
           caption: rp.caption, ylim: rp.ylim ?? null, ...(rp.xSignal ? { xSignal: rp.xSignal } : {}),
+          ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
+          ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
           signals: rp.signals.map((s) => ({ sig: s.sig, color: s.color ?? color(), width: s.width ?? 1.5, scale: s.scale ?? 1,
             offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
             ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),

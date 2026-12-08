@@ -11,12 +11,13 @@ import { placeIconSvg, shownPlaces } from "./places";
 export const placesSpec = () => shownPlaces().map(({ mine: _m, hidden: _h, ...p }) => (p.kind === "point" ? { ...p, img: placeIconSvg(p.icon, p.color, 48) } : p));
 
 /** 1.26: why a plot is not in a report / replay page (listed with this reason, never dropped without a word) */
-export type PageWhy = "pageWhyEmpty" | "pageWhyOcc" | "pageWhyVideo";
+export type PageWhy = "pageWhyEmpty" | "pageWhyOcc" | "pageWhyVideo" | "pageWhyAtt";
 /** One rule for what goes into a page - the report (every format), the replay and the report panel's list. */
 export function pagePlot(p: Plot): { include: boolean; why?: PageWhy } {
   const m = p.mode ?? "time";
   if (m === "occ") return { include: false, why: "pageWhyOcc" };        // needs a condition's stretches
   if (m === "video") return { include: false, why: "pageWhyVideo" };    // the video file is not put into the page
+  if (m === "att") return { include: false, why: "pageWhyAtt" };        // N11: the app's view only; the map's 3D view carries the attitudes
   if (m === "geo" || m === "3d") return (p.objects?.length || (m === "geo" && p.signals.length)) ? { include: true } : { include: false, why: "pageWhyEmpty" };
   return p.signals.length ? { include: true } : { include: false, why: "pageWhyEmpty" };
 }
@@ -28,7 +29,9 @@ export const pagePlots = (tab: Tab) => tab.plots.map((p, pi) => ({ p, pi, ...pag
 function geoSpec(plot: Plot, view: boolean) {
   const st = useApp.getState();
   return {
-    objects: (plot.objects ?? []).map((o) => ({ name: o.name, color: o.color, lat: o.lat, lon: o.lon, alt: o.alt ?? null, track: o.track ?? null,
+    // N10: a point aimed at goes out as its points (the pages draw a "points" track: the held positions)
+    objects: (plot.objects ?? []).map((o) => ({ name: o.name, color: o.color, lat: o.lat, lon: o.lon, alt: o.alt ?? null, track: o.aim ? "points" : o.track ?? null,
+      ...(o.aim ? { aim: o.aim } : {}),
       ...(o.hidden ? { hidden: true } : {}) })),   // P6: pictures skip it, the pages start with it hidden
     ...pairNames(plot),
     base: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),

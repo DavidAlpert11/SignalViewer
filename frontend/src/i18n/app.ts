@@ -209,4 +209,5 @@ export const en = {
   setAuto_gyroatt: "Navigation check: attitude against the gyros",
   setAuto_gyroattHint: "The body rates the attitude's changes give against the gyros",
   setAutoReset: "Back to the defaults",
+  pageWhyAtt: "the attitude view is in the app only - the map's 3D view carries the attitudes",
 };

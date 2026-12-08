@@ -2244,3 +2244,8 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   orthographic, a small aircraft in body axes, faces back to front; the ground ring N / E / S / W or the reference's 0°;
   the angles box with differences), attitude.ts (rotate z-y-x, camera, attitudeAt - Vitest attitude.test.ts);
   actions.attitudeBeside (the map's menu); + Object and the chips on the attitude plot. e2e test_maps_names_pairs.
+- [x] N12 the round's loose ends (owner: "is everything ready for a version - templates, the effect on other things"):
+  templates (TplPlot tail / tailGhost / attAz / attEl / attRelative, TplObject aim - frontend save + apply, svcore
+  templates.resolve passes them); pages: pagePlot "att" -> pageWhyAtt; geoSpec sends aim (track "points"); mapimage
+  draws AIM_MARK; svcore/objects.held_point and reportparts.detect_objects leave held aim points out; docs features,
+  maps-and-3d, limitations. Tests test_round_n_templates.

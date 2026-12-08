@@ -265,7 +265,9 @@ export interface LimitResult { lo: number | null; hi: number | null; samples: nu
 export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }; name: string; slot?: string; color?: string; width?: number; scale?: number; offset?: number;
   state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right" }
 export interface TplPlot { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
-  fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[] }
+  fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
+  /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
+  tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
@@ -273,7 +275,9 @@ export interface TplObject { name: string; kind: string; color?: string; roles: 
   /** N5: the class, the track's look and a motion attitude (a borrowed one names an object: not kept) */
   cls?: "truth" | "navigation" | "receiver" | "other"; track?: "line" | "dash" | "points"; attitudeSource?: "motion"; minSpeed?: number;
   /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
-  trackColor?: "state" | "value"; colorSig?: { name: string; slot?: string } }
+  trackColor?: "state" | "value"; colorSig?: { name: string; slot?: string };
+  /** N10: a point aimed at, drawn as points */
+  aim?: "target" | "impact" | "waypoint" | "command" }
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
   linkY?: boolean; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
@@ -283,13 +287,13 @@ export interface ResolvedTab {
   name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null;
   sharedStates?: string[] | null;
   plots: { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
-    specN?: number; caption?: string; ylim?: [number, number] | null;
+    specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
       label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right" }[];
     objects?: { name: string; kind?: string; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
       roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
       trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
-      trackColor?: MapObject["trackColor"]; colorSig?: string | null }[] }[];
+      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"] }[] }[];
 }
 /** A condition kept in a template (by signal NAME, so it holds in any file that has the names). */
 export interface TplCondition { id: string; name: string; color: string; text: string; exit?: string; minDur?: number; mergeGap?: number;

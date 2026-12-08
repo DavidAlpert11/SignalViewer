@@ -315,3 +315,20 @@ their errors and statistics.
 
 Without aiding, the errors grow fast: an accelerometer bias of 0.01 g is about 50 m after 30 s, and a heading error
 turns the whole track. See also the [limitations](limitations.md).
+
+## The trail, several files, points aimed at and the attitude view (2026-12)
+
+- **The trail's length.** The map bar's *Trail* slider (2D and 3D): left - no trail, the object alone; right - the whole
+  way from the start; between - the last seconds (log scale, 1 s to the recording's length). It always ends where the
+  object is at the time. ⋯ ▸ Trail has the exact seconds, *As Playback* (as before) and *The rest faint*. Saved with
+  the map and its templates.
+- **Several files.** *Objects of all N files* beside *+ Object* adds every open file's objects at once, each named with
+  its file.
+- **Points aimed at.** A target, an impact point, a waypoint or a commanded position (by name - see
+  [Name your signals](naming.md)) whose values hold between steps is drawn as points: each point it held (waypoints
+  numbered), the one in force marked (⊕ ⊗ ◆ ◎) with a dashed line from the primary and the distance. One that moves stays
+  a track. *+ Object ▸ Advanced… ▸ Drawn as* changes it. Pictures and pages draw them as points.
+- **Attitudes in one place.** The plot type *Attitude* (or a map's menu ▸ *Attitudes in one place*): every object at one
+  centre, turned only by its roll / pitch / yaw at the time, so differences of attitude are seen at a glance. Drag to
+  turn the view, *Behind* / *Side* / *Top* / *3/4*, *Relative to the reference*; a box with each object's angles and its
+  differences. The view is the app's: a report shows the map's 3D view instead.

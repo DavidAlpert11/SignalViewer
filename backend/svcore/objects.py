@@ -544,6 +544,23 @@ def resolve_frames(candidates: List[Dict], sig) -> List[Dict]:
     return out
 
 
+def held_point(c: Dict, sig) -> bool:
+    """N10: a point aimed at (its name) whose position holds between steps (moves at under 5 % of its samples) - a
+    waypoint or a target, not a track; the app draws it as points, the report's track parts leave it out"""
+    if not c.get("aim") or not c["picks"].get("lat") or not c["picks"].get("lon"):
+        return False
+    try:
+        la, lo = np.asarray(sig(c["picks"]["lat"]["id"])[1], dtype=np.float64), np.asarray(sig(c["picks"]["lon"]["id"])[1], dtype=np.float64)
+    except Exception:
+        return True
+    n = min(len(la), len(lo))
+    ok = np.isfinite(la[:n]) & np.isfinite(lo[:n])
+    la, lo = la[:n][ok], lo[:n][ok]
+    if len(la) < 2:
+        return True
+    return float(np.mean((np.diff(la) != 0) | (np.diff(lo) != 0))) < 0.05
+
+
 def addable(c: Dict) -> bool:
     """As the app's *Add all*: LLA or ECEF, or NED / ENU with its origin; never a position in another unit."""
     return not c.get("badUnit") and (c["pos"] in ("lla", "ecef") or bool(c.get("origin")))
