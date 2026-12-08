@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **What can it do?** Every ability of the app on one page, by task (get data in, look, compare, check, many runs,
+  bytes, report): what each does, where it is in the app, and *Show me* - its example, opened with its guided steps.
+  From the welcome screen, *Help → What can it do?* and Ctrl+K, which now finds abilities by their words ("attitude",
+  "trail", "report").
+- **Prepare your recording** is a card on the welcome screen (Name your signals: which names make the app find pairs,
+  objects, modes and navigation errors), beside the map of abilities, the tour and the guide.
+
 - **The trail moved under the timeline, as in Tacview.** A *Trail* row under the time slider sets every map of the tab:
   off draws the whole track, on draws each track only up to where its object is now - the slider from no trail to the
   whole way, the seconds typed beside it, the rest faint if you want. It now holds at once (before Play or the first

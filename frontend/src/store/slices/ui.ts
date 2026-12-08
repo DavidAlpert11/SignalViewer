@@ -73,6 +73,7 @@ export interface UiSlice {
   foundDone: string[];
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
+  capsOpen: boolean | string;  // What can it do? (capabilities.ts) - a string: opened searching for it (Ctrl+K)
   /** N5: a map's trail while its slider is dragged (UI only - the plot's tail is committed when it is let go) */
   tailPreview: { plotIds: string[]; tail: number } | null;
   /** N6-N8: Settings ▸ Events found by themselves (autoEvents.ts) */
@@ -239,6 +240,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   objSuggestHidden: [],
   foundDone: [],
   namingOpen: false,
+  capsOpen: false,
   tailPreview: null,
   autoEvents: AUTO_DEFAULTS,
   autoMarks: {},

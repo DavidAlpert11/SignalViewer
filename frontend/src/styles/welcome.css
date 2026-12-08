@@ -85,3 +85,22 @@
 
 /* W6: the status bar's sentence keeps its numbers in the tooltip */
 .status-points[data-reduced="1"] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Get to know it (owner, 2026-12-08): preparing a recording and the map of what the app can do - one row under Open
+   files, beside the work; compact so the six examples stay in view at 1411 x 885 (UR5) */
+.welcome-card .know { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-3);
+  align-items: stretch; text-align: start; }
+.know-card { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 14px; border: 1px solid var(--line);
+  border-radius: var(--r-card); background: var(--panel); color: var(--ink); cursor: pointer; text-align: start; font: inherit;
+  transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.know-card:hover, .know-card:focus-visible { border-color: var(--select); box-shadow: var(--shadow-md); }
+.know-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-m);
+  background: var(--select-soft); color: var(--ink-strong); }
+.know-ico svg { width: 17px; height: 17px; }
+.know-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.know-head { font-weight: 600; color: var(--ink-strong); }
+.know-desc { color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
+.welcome-card .know-links { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-1); font-size: var(--fs-sm); white-space: nowrap; }
+@media (max-width: 760px) { .welcome-card .know { grid-template-columns: 1fr; } .welcome-card .know-links { flex-direction: row; justify-content: center; gap: var(--sp-3); } }
+/* a short screen keeps the examples in view: the drawing goes first */
+@media (max-height: 960px) { .welcome-card svg.trace { display: none; } .welcome-card .examples-title { margin-top: 18px; } }

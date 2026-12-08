@@ -145,6 +145,21 @@
 .found-names { align-self: flex-start; }
 /* AU4: Help -> Name your signals */
 .dialog.naming { width: min(920px, 96vw); }
+/* What can it do? (capabilities.ts): the abilities by job, three cards a row */
+.dialog.caps { width: min(1120px, 96vw); max-height: 92vh; display: flex; flex-direction: column; }
+.dialog.caps .dialog-head { gap: var(--sp-3); }
+.dialog.caps .caps-search { flex: 1; max-width: 360px; margin-inline-start: auto; }
+.caps-body { overflow: auto; padding: var(--sp-3) var(--sp-5) var(--sp-5); }
+.caps-intro { margin: 0 0 var(--sp-3); color: var(--muted); }
+.caps-group { margin-bottom: var(--sp-4); }
+.caps-group h3 { margin: 0 0 var(--sp-2); }
+.caps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-2); }
+.cap-card { display: flex; flex-direction: column; gap: var(--sp-1); padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+.cap-card h4 { margin: 0; font-size: var(--fs-m); color: var(--ink-strong); }
+.cap-card .cap-desc { margin: 0; color: var(--ink); font-size: var(--fs-sm); line-height: 1.45; }
+.cap-card .cap-where { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+.cap-card .cap-where-label { font-weight: 600; }
+.cap-card .cap-acts { display: flex; gap: var(--sp-1_5); margin-top: auto; padding-top: var(--sp-1); }
 .naming-body { display: flex; flex-direction: column; gap: var(--sp-2); }
 .naming-intro { margin: 0; color: var(--ink); }
 .naming-table { border-collapse: collapse; font-size: var(--fs-s); }

@@ -16,6 +16,10 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 - The first screen offers **examples** (a simulation and its requirements, a model against its test, many runs of
   a simulation, a fault to find, a smart sweep, a flight log…). One click opens one ready to look at – the quickest
   way to learn the app.
+- Above them, two cards: **Prepare your recording** (how to name the signals you log so the app finds their pairs,
+  objects, modes and navigation errors by itself – [Name your signals](naming.md)) and **What can it do?** – every
+  ability by task: what it does, where it lives in the app and *Show me* (its example). The same from *Help → What
+  can it do?*, and Ctrl+K finds each ability by its words.
 
 ## 2. Open your files
 

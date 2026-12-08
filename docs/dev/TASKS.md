@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N15 - getting to know the app: What can it do? (by task), the welcome's Prepare your recording, Ctrl+K (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N15) | the welcome screen ▸ *What can it do?* ▸ *Show me*; Ctrl+K ▸ "attitude" |
 | **N14 - the trail under the timeline, at once, with the modes' colours (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N14) | the ArduPilot example ▸ the row *Trail* under the timeline (before pressing Play), the track coloured by MODE.Mode |
 | **N12 + N13 - the round's loose ends (templates, pictures, report parts, docs) and the end-to-end example (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N12-N13; the whole e2e suite green) | Help ▸ Examples ▸ *guidance, control and navigation - end to end*; a release when the owner asks |
 | **Release 1.49.0 prepared (2026-12-08)** - rounds MT, N, R1 (pictures of what only it does), R2 (a page per file kind, descriptions, JSON-LD); version in the five places, CHANGELOG `## 1.49.0`, README / docs reviewed, validation page made | READY - waits for the owner's tag `v1.49.0` | `git tag v1.49.0 && git push origin v1.49.0`, then publish the Release |
@@ -652,6 +653,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · N15 (owner: "the app has many abilities but it is not clear how a user can get to know them all - design
+  it well, propose an idea and build it"; the naming guide more prominent). Proposed and built: one list of abilities
+  (capabilities.ts, 26 in 7 groups by task) shown three ways - the map *What can it do?* (what / where / Show me / Open,
+  a search), a *Get to know it* row on the welcome screen (Prepare your recording, What can it do?, Tour, User guide) and
+  Ctrl+K; Help's first item. test_start_empty (UR5: six examples in view at 1411 x 885) failed at first - the row made
+  compact and the drawing hidden on screens under 960 px tall. Checks: tsc, oxlint (none new), quick_check green, e2e
+  test_capabilities 2, test_start_empty 4, test_welcome_cards 15, test_calm_screen 12, test_file_help_menus 2,
+  test_tour 2, test_workflows 28; screenshots en / he, dark / light, 1600 x 900 and 1411 x 885.
 - 2026-12-08 · N14 (owner: the trail near the time, as Tacview's row under the time slider; at once, not only after
   Play; with the modes' colours; a mode that shows the whole track): TrailRow under the timeline for every map of the
   tab (off = the whole track, on = up to the object: slider, seconds, the rest faint); the map bar's slider and ⋯ ▸ Trail

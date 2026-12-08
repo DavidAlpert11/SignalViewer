@@ -54,6 +54,7 @@ export default function TopBar() {
     let ex: Awaited<ReturnType<typeof api.examples>> = [];
     try { ex = await api.examples(); } catch { /* no examples folder */ }
     const items: MenuItem[] = [
+      { label: t("capMenu"), run: () => useApp.setState({ capsOpen: true }) },        // what it can do, by task (capabilities.ts)
       { label: t("menuGuide"), keys: "F1", run: () => useApp.setState({ guideOpen: true }) },
       { label: t("shortcuts"), keys: "?", run: () => useApp.setState({ helpOpen: true }) },
       { label: t("menuTour"), run: startTour },

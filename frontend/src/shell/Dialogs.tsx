@@ -8,6 +8,7 @@ const ImportDialog = lazyPreload(() => import("../components/ImportDialog"));
 const Help = lazyPreload(() => import("../components/Help"));
 const GuideDialog = lazyPreload(() => import("../components/GuideDialog"));
 const NamingDialog = lazyPreload(() => import("../components/NamingDialog"));
+const CapabilitiesDialog = lazyPreload(() => import("../components/CapabilitiesDialog"));
 const SettingsDialog = lazyPreload(() => import("../components/SettingsDialog"));
 const CompareTable = lazyPreload(() => import("../components/CompareTable"));
 const TemplateLibrary = lazyPreload(() => import("../components/TemplateLibrary"));
@@ -31,6 +32,7 @@ export default function Dialogs() {
   const helpOpen = useApp((s) => s.helpOpen);
   const guideOpen = useApp((s) => s.guideOpen);
   const namingOpen = useApp((s) => s.namingOpen);
+  const capsOpen = useApp((s) => s.capsOpen);
   const settingsOpen = useApp((s) => s.settingsOpen);
   const compareTable = useApp((s) => !!s.compareTable);
   const templatesOpen = useApp((s) => s.templatesOpen);
@@ -54,6 +56,7 @@ export default function Dialogs() {
       {helpOpen && <Help />}
       {guideOpen && <GuideDialog />}
       {namingOpen && <NamingDialog />}
+      {capsOpen && <CapabilitiesDialog />}
       {settingsOpen && <SettingsDialog />}
       {compareTable && <CompareTable />}
       {templatesOpen && <TemplateLibrary />}

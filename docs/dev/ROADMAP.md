@@ -2260,3 +2260,12 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   TailControl removed (one place). mapSpan's `end` (the recording's end) when there is no time yet; tailPreview holds
   plotIds. Globe3D: a coloured track is a line per colour stretch in S.parts, cut in update, its faint copy in S.lines.
   Vitest mapTail.test.ts; e2e test_maps_names_pairs (the row).
+- [x] N15 getting to know the app (owner, 2026-12-08: "many abilities, not clear how a user gets to know them all - design
+  it well, propose and build"; and the naming guide more prominent): capabilities.ts - one list (26 abilities, 7 groups by
+  task: id, example, open) feeding CapabilitiesDialog (by task, what / where / *Show me* = the example via openExample,
+  *Open* = the place, a side panel only with a file), the welcome's *Get to know it* row (Prepare your recording ▸
+  namingOpen, What can it do? ▸ capsOpen, Tour, User guide) and Ctrl+K (each ability: opens the map searching for it -
+  capsOpen holds the words; no example opened from the palette into the user's work). Help's first item. Strings
+  cap_<id> / _d / _w in i18n/welcome.ts (en + he; the where-lines in the app's own labels). The welcome stays within UR5
+  (six examples in view at 1411 x 885): the row compact, the drawing hidden under 960 px of height. e2e
+  test_capabilities.

@@ -35,6 +35,10 @@ Every feature, area by area. Each one is covered by an automated test that drive
 ### Welcome screen
 
 - Recent files and recent sessions, one click to reopen; missing ones are marked and can be forgotten
+- **Get to know it** (owner, 2026-12): under *Open files*, *Prepare your recording* (Name your signals) and **What can
+  it do?** - every ability (26) by task, each with where it lives in the app, *Show me* (its example, with its guided
+  line) and *Open* (the place itself); a search over them. Also *Help → What can it do?* and Ctrl+K (each ability by its
+  words). Tour and User guide beside them
 - Six examples in one click: a simulation and its requirements, a model against its test, many runs, *Find out what went wrong*, the smart-sweep demo and an ArduPilot flight log - opening on its map (the track coloured by the flight mode) beside altitude, roll and vibration (1.40); the others (a drone flight - its map beside altitude and speed -, three car runs, a pump on a bench, a results table, three drones, byte streams…) in *Help → Examples*, by task. Each is built in front of you (1.36): a line of two or three steps above it says what is on screen, its button does the next step (look, compare or check, the report the app writes; the serial link from raw bytes to its report), *Show the result* does the rest
 - One frame for the workspaces (1.36): Investigate (while *What changed* is shown), Messages, Checks (with its ⤢) and the Report are pages in the plots' place - a head with the page's title, an index column (streams, conditions, the file's sections, the report's parts) and the thing worked on beside it; an action that needs the plots (a new tab, the cursor moved) brings them back with the panel beside them; the ⤢ / ⤡ is remembered. The Inspector belongs to the plots and is not shown beside a page. Sweeps' steps row is its page head, with the study's name
 - An empty start (1.40) is the welcome alone: no plots' bar, the side panel closed until a file opens or a panel is chosen (the rail stays)

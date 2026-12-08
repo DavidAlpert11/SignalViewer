@@ -19,13 +19,14 @@ import { selectionOps } from "../pairs";
 import { copyForConfluence, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
 import { getPrefValue, setPref } from "../prefs";
+import { CAPABILITIES, capKey } from "../capabilities";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
 };
 /** what the palette offers in every area: help, settings, text size, theme, language - and the report (TR7: it is
  *  beside the areas in the top row, one document for all of them; Ctrl+K is its second way in from any area) */
-const EVERYWHERE = new Set(["settings", "guide", "help", "text1", "text2", "text3", "theme", "lang", "report"]);
+const EVERYWHERE = new Set(["settings", "guide", "help", "text1", "text2", "text3", "theme", "lang", "report", "caps"]);
 
 interface Cmd { id: string; label: string; group: string; icon?: React.ReactNode; run: () => void; keys?: string; sub?: () => Cmd[] }
 
@@ -199,6 +200,10 @@ export default function CommandPalette() {
         id: `found-${r.id}-${f.id}`, label: `${t(FIND_LABEL[f.id], { n: f.n })}${all.length > 1 ? ` · ${r.name}` : ""}`, group: t("fndPalette"),
         run: () => { void runFind(f.id, r); } }))),
       { id: "naming", label: t("nmTitle"), group: t("fndPalette"), run: () => useApp.setState({ namingOpen: true }) },
+      // what it can do (capabilities.ts): each ability found by its words - opens the map at it, with Show me / Open
+      { id: "caps", label: t("capMenu"), group: t("capPalette"), icon: <Icon.Search />, run: () => useApp.setState({ capsOpen: true }) },
+      ...CAPABILITIES.map((c) => ({ id: `cap-${c.id}`, label: `${t(capKey(c))} - ${t(capKey(c, "_w"))}`, group: t("capPalette"),
+        run: () => useApp.setState({ capsOpen: t(capKey(c)) }) })),
       ...st().ws.tabs.map((tb, i) => ({ id: `goto-${tb.id}`, label: t("goToTab", { name: tb.name || `${t("tab")} ${i + 1}` }), group: t("tab"),
         icon: <Icon.Layout />, run: () => actions.switchTab(tb.id) })),
       { id: "cursor", label: t("cursor"), group: t("cursor"), icon: <Icon.Cursor />, run: actions.toggleCursor, keys: "Space" },

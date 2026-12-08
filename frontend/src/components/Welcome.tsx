@@ -13,6 +13,8 @@ import { summarizeFolder } from "../folderSummary";
 import { DEMOS, startDemoGuide } from "../demoGuide";
 import { preloadMap } from "../mapPreload";
 import { openTemplateExample } from "../templateExample";
+import { startTour } from "./Tour";
+import { CAPABILITIES } from "../capabilities";
 
 export const EXAMPLE_LABEL = { servoStep: "exampleServoStep", processPlant: "exampleProcessPlant", monteCarlo: "exampleMonteCarlo", cruiseSimVsTest: "exampleCruise", flight: "exampleFlight", twoFlights: "exampleTwoFlights", car: "exampleCar", bench: "exampleBench", ardupilot: "exampleArdupilot", simVsFlight: "exampleSimVsFlight", investigate: "exampleInvestigate", folderOfFlights: "exampleFolderOfFlights", commonGains: "exampleCommonGains", smartSweepDemo: "exampleSmartSweepDemo", sweepTable: "exampleSweepTable", sweepAcross: "exampleSweepAcross", sweepAssumptions: "exampleSweepAssumptions", reportDemo: "exampleReportDemo", serialLink: "exampleSerialLink", linkStructure: "exampleLinkStructure", channel: "exampleChannel", gpsNmea: "exampleGpsNmea", automations: "exampleAutomations", gncEndToEnd: "exampleGnc", engineMap: "exampleEngineMap", reportFullTemplate: "exampleReportFull", reportSweepsTemplate: "exampleReportSweeps", reportCombinedTemplate: "exampleReportCombined" } as const satisfies Record<ExampleId, string>;
 const EXAMPLE_DESC = { servoStep: "exampleServoStepDesc", processPlant: "exampleProcessPlantDesc", monteCarlo: "exampleMonteCarloDesc", cruiseSimVsTest: "exampleCruiseDesc", flight: "exampleFlightDesc", twoFlights: "exampleTwoFlightsDesc", car: "exampleCarDesc", bench: "exampleBenchDesc", ardupilot: "exampleArdupilotDesc", simVsFlight: "exampleSimVsFlightDesc", investigate: "exampleInvestigateDesc", folderOfFlights: "exampleFolderOfFlightsDesc", commonGains: "exampleCommonGainsDesc", smartSweepDemo: "exampleSmartSweepDemoDesc", sweepTable: "exampleSweepTableDesc", sweepAcross: "exampleSweepAcrossDesc", sweepAssumptions: "exampleSweepAssumptionsDesc", reportDemo: "exampleReportDemoDesc", serialLink: "exampleSerialLinkDesc", linkStructure: "exampleLinkStructureDesc", channel: "exampleChannelDesc", gpsNmea: "exampleGpsNmeaDesc", automations: "exampleAutomationsDesc", gncEndToEnd: "exampleGncDesc", engineMap: "exampleEngineMapDesc", reportFullTemplate: "exampleReportFullDesc", reportSweepsTemplate: "exampleReportSweepsDesc", reportCombinedTemplate: "exampleReportCombinedDesc" } as const satisfies Record<ExampleId, string>;
@@ -168,6 +170,23 @@ export default function Welcome() {
             {list(t("recentSessions"), sessions, <Icon.Open />)}
           </div>
         )}
+        {/* owner, 2026-12-08: "many abilities, not clear how a user gets to know them" - preparing a recording and
+            the map of what it can do, as cards beside the work (not only in Help) */}
+        <div className="know" role="group" aria-label={t("capKnow")}>
+          <button className="know-card know-naming" onClick={() => useApp.setState({ namingOpen: true })}>
+            <span className="know-ico" aria-hidden="true"><Icon.Table /></span>
+            <span className="know-text"><span className="know-head">{t("capNamingTitle")}</span><span className="know-desc">{t("capNamingDesc")}</span></span>
+          </button>
+          <button className="know-card know-caps" onClick={() => useApp.setState({ capsOpen: true })}>
+            <span className="know-ico" aria-hidden="true"><Icon.Search /></span>
+            <span className="know-text"><span className="know-head">{t("capCardTitle")}</span>
+              <span className="know-desc">{t("capCardDesc", { n: CAPABILITIES.length })}</span></span>
+          </button>
+          <span className="know-links">
+            <button className="linklike know-tour" onClick={startTour}>{t("capTourLink")}</button>
+            <button className="linklike know-guide" onClick={() => useApp.setState({ guideOpen: true })}>{t("capGuideLink")}</button>
+          </span>
+        </div>
         {examples.length > 0 && (
           <>
             {/* cards, not a line of links: the line did not wrap and its last example (the
