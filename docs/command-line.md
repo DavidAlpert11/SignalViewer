@@ -1,3 +1,7 @@
+---
+description: "Signal Viewer headless: info, export, checks with JUnit XML for CI, folder summaries and reports from the command line and Python; your own file formats."
+---
+
 # Command line, Python and file formats
 
 Everything here works without the window, on a PC without a screen and in CI. `signalviewer-cli`

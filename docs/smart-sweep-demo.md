@@ -1,3 +1,7 @@
+---
+description: "The smart-sweep demo: the next runs chosen by the app reach the full grid's optimum with far fewer simulation runs."
+---
+
 # The smart-sweep demo – see it converge on your PC
 
 *Welcome → Smart sweep demo.* In under a minute on an ordinary laptop, watch the loop of *Next runs to try* and

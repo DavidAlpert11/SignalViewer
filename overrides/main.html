@@ -4,7 +4,7 @@
 
 {% block extrahead %}
   {{ super() }}
-  {%- set sv_title = config.site_name if page.is_homepage else (page.title ~ " - " ~ config.site_name) %}
+  {%- set sv_title = (page.meta.title ~ " - " ~ config.site_name) if page.meta and page.meta.title else (config.site_name if page.is_homepage else (page.title ~ " - " ~ config.site_name)) %}
   {%- set sv_desc = page.meta.description if page.meta and page.meta.description else config.site_description %}
   {%- set sv_image = config.site_url ~ "images/social-preview.png" %}
   <meta property="og:type" content="website">
@@ -22,4 +22,16 @@
   <meta name="twitter:title" content="{{ sv_title | striptags }}">
   <meta name="twitter:description" content="{{ sv_desc }}">
   <meta name="twitter:image" content="{{ sv_image }}">
+  {%- if page.is_homepage %}
+  {#- R2: what the app is, for search engines (schema.org SoftwareApplication) #}
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Signal Viewer",
+   "applicationCategory": "DeveloperApplication", "applicationSubCategory": "Engineering data analysis",
+   "operatingSystem": "Windows, Linux, macOS", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+   "license": "https://opensource.org/licenses/MIT", "url": "{{ config.site_url }}",
+   "downloadUrl": "https://github.com/DavidAlpert11/SignalViewer/releases/latest",
+   "softwareHelp": "{{ config.site_url }}GUIDE/", "image": "{{ sv_image }}", "description": {{ config.site_description | tojson }},
+   "keywords": "time series, flight log viewer, ArduPilot, PX4, ULog, MATLAB .mat, Simulink, MCAP, ROS 2, CAN DBC, CSV, Parquet, HDF5, offline"}
+  </script>
+  {%- endif %}
 {% endblock %}

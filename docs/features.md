@@ -1,3 +1,7 @@
+---
+description: "Everything Signal Viewer does: file formats, plots, formulas, comparing runs, checks and requirements, flight logs, map and 3D, sweeps, reports and the command line."
+---
+
 # What works
 
 Every feature, area by area. Each one is covered by an automated test that drives the real UI

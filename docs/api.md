@@ -1,3 +1,7 @@
+---
+description: "The Python API of Signal Viewer: open recordings, compare objects and runs, draw maps and run checks from your own scripts."
+---
+
 # API: objects, comparisons, maps
 
 Everything the app does with map objects - find them, place a local position on Earth, compare them against

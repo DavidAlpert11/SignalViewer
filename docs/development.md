@@ -1,3 +1,7 @@
+---
+description: "Build and develop Signal Viewer: the backend, the frontend, tests and how to contribute."
+---
+
 # Development
 
 The rules for every change are in [`CLAUDE.md`](https://github.com/DavidAlpert11/SignalViewer/blob/main/CLAUDE.md); the work queue and the catalogue of tasks in [`docs/dev/`](https://github.com/DavidAlpert11/SignalViewer/tree/main/docs/dev).

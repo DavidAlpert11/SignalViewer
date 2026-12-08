@@ -1,3 +1,7 @@
+---
+description: "The Signal Viewer user guide: open recordings, plot and read signals, compare runs, check limits, map and 3D, sweeps and reports - step by step."
+---
+
 # Signal Viewer – user guide
 
 Signal Viewer is a workbench for analysing and validating any time-series data – flight, vehicle and

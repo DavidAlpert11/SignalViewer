@@ -1,3 +1,7 @@
+---
+description: "Find what went wrong in a recording in ten minutes: two cursors around the moment, What changed?, who led whom, and every other time it happened."
+---
+
 # Tutorial: find out what went wrong
 
 Ten minutes with the **Investigate** tools on two runs made for it, with a known answer.

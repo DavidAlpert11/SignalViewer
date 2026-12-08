@@ -1,3 +1,7 @@
+---
+description: "What Signal Viewer does not do yet, and the known limits of each feature."
+---
+
 # Known limitations
 
 * *IMU → track* (1.42) is for short, low-grade recordings: it does not model the Earth's rotation, gravity changing

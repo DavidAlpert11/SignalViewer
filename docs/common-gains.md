@@ -1,3 +1,7 @@
+---
+description: "Find one set of control gains that holds for several systems or payloads: the values that hold in every table, why the others fail, and the runs behind each value."
+---
+
 # One parameter set for many systems
 
 *Sweeps → File ▾ → New study… → I have results*, then add each system's table (*Add table* in the Data step).

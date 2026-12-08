@@ -1,3 +1,7 @@
+---
+description: "Install Signal Viewer on Windows, Linux or macOS: the installer, the portable package or pip install signalviewer - free, offline, no administrator rights."
+---
+
 # Install
 
 Signal Viewer runs on Windows, Linux and macOS. **Nothing needs the internet at run time** – no account, no

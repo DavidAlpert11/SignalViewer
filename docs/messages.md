@@ -1,3 +1,7 @@
+---
+description: "Decode a raw serial, UDP or TCP link from bytes to signals: the messages found by themselves, their fields named, a structure saved, the channel's anomalies counted."
+---
+
 # Messages: from bytes to signals
 
 A serial port, a radio or a bus is often recorded **byte by byte** - one signal of whole numbers 0..255, or a

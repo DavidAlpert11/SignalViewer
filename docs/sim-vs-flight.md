@@ -1,3 +1,7 @@
+---
+description: "Judge a simulation against its flight test: align the two runs, compare every shared signal with a tolerance, find the worst moment, and report the verdict."
+---
+
 # Simulation against flight
 
 A worked example from start to finish: the same attitude test flown in a model and on the vehicle,

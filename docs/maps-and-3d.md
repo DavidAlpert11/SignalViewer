@@ -1,3 +1,7 @@
+---
+description: "Recordings with positions on an offline map, satellite photos or in 3D over the real terrain; tracks, aim points, trails, IMU to track with a Kalman filter."
+---
+
 # Offline map and 3D view
 
 ## The network { #the-network }

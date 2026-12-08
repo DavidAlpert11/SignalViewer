@@ -1,6 +1,6 @@
 ---
 template: home.html
-title: Signal Viewer
+title: Offline analysis of time-series, flight-log and simulation data
 hide:
   - navigation
   - toc
@@ -32,6 +32,23 @@ the likeliest cause first, with who led whom. Then name the event and find every
 </div>
 <div class="sv-row__media" markdown>
 ![What changed? as it happens: two cursors pulled around the roll's first jump, the question asked, and the answer - five signals changed, the first is Wind, who leads whom as arrows](images/47_what_changed.gif){ loading=lazy }
+</div>
+</div>
+
+<div class="sv-row" markdown>
+<div class="sv-row__text" markdown>
+
+### Guidance, control and navigation, end to end
+
+Name your signals by a short guide, or keep yours, and one click lays the chain out: guidance, control,
+actuators, position and a navigation check. The app marks by itself where a loop did not follow its command,
+when it was not in control at all, where a command jumped and where the navigation disagrees with the IMU.
+
+[:octicons-arrow-right-24: Name your signals](naming.md)
+
+</div>
+<div class="sv-row__media" markdown>
+![The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and the Events the app wrote by itself](images/61_gnc_end_to_end.png){ loading=lazy }
 </div>
 </div>
 

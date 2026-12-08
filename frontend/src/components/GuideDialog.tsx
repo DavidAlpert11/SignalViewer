@@ -74,7 +74,8 @@ export default function GuideDialog() {
   useEffect(() => {
     let off = false;
     (lang === "he" ? import("../../../docs/GUIDE.he.md?raw") : import("../../../docs/GUIDE.md?raw"))
-      .then((m) => { if (!off) setMd(m.default); }).catch(() => { if (!off) setMd(""); });
+      // the docs site's front matter (its description) is not for the app
+      .then((m) => { if (!off) setMd(m.default.replace(/^---\n[\s\S]*?\n---\n/, "")); }).catch(() => { if (!off) setMd(""); });
     return () => { off = true; };
   }, [lang]);
   return (

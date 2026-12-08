@@ -1,3 +1,7 @@
+---
+description: "Signal Viewer's measured performance: opening multi-gigabyte CSV and logs, redraw times, memory and live mode, with the benchmark to run yourself."
+---
+
 # Performance
 
 Measured with `tools/benchmark.py` on a 1-CPU, 4 GB test machine (full results in `docs/`).

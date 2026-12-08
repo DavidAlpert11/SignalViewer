@@ -1,3 +1,7 @@
+---
+description: "כתיבת דוח ניסוי או טיסה מחלקים מוכנים או ב־Markdown / LaTeX, ושליחה כ־HTML לא מקוון, PDF, Word, פרויקט Overleaf או דף Confluence חי."
+---
+
 # כתיבת דוח
 
 <div dir="rtl" markdown>

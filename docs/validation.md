@@ -1,3 +1,7 @@
+---
+description: "How Signal Viewer's computations are validated against reference tools and known answers - every number you report can be checked."
+---
+
 # Validation
 
 Every number Signal Viewer computes for you – a spectrum, a filter, a derivative, a mean, a

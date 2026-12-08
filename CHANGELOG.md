@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **The documentation site is easier to find** (R2): a short page for each kind of file people search for - ArduPilot
+  logs, PX4 logs, MATLAB / Simulink `.mat`, MCAP / ROS 2, CAN with DBC, large CSV / Parquet / HDF5 (*Open your
+  files*) - and every page with its own description for search results.
+
+- **Pictures of what only it does** (R1): the README opens with six of them at a glance, and guidance, control and
+  navigation end to end has its own picture (README, the site's home page, *Name your signals*, the gallery), as has a
+  folder of recordings summed up as one table.
+
 - **A new example: guidance, control and navigation - end to end** (N13, Help ▸ Examples): every layer named the way
   the app finds it (modes, guidance with its waypoints and a target, control, actuators, a 6-DOF truth and its INS, one
   IMU) and three faults to find - a phase flown by hand (*not in control*, information), the INS's velocity jumping

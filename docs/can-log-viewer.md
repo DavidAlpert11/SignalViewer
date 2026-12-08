@@ -1,0 +1,28 @@
+---
+description: "Decode and plot CAN logs offline with your .dbc files: candump .log, Vector .asc and CSV; multiplexed signals, CAN FD, value names; compare runs and check limits."
+title: "CAN log viewer with DBC (candump, Vector .asc)"
+---
+
+# CAN log viewer with DBC (candump, Vector .asc)
+
+Signal Viewer decodes **CAN logs** with the **`.dbc`** files next to them, on your own computer.
+
+- Candump `.log`, Vector `.asc` and CAN `.csv` (time, id, data).
+- Intel and Motorola byte order, signed values, scale / offset, value names, floats, multiplexed signals, 29-bit ids
+  and CAN FD payloads; unknown ids counted.
+- The decoded signals beside your other data - a `.mat` simulation, a CSV from the bench - on one time axis.
+- Limits per mode, a golden run with tolerances, what changed around a moment, one report to send.
+
+![Several plots on one time axis with values at the cursor and their units](images/01_overview.png){ .sv-shot loading=lazy }
+
+## Open it
+
+```bash
+pip install signalviewer && signalviewer     # or the Windows / Linux / macOS package from the latest release
+```
+
+Then drop the file on the window, or *File → Open*. Nothing is uploaded: the app runs on your machine, without an
+account or the internet. Headless, the same file opens in `signalviewer-cli` (info, export, checks, reports) -
+see [Command line](command-line.md).
+
+More: [Features: formats](features.md#formats) · [Messages: from bytes to signals](messages.md)

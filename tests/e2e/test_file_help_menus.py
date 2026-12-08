@@ -104,6 +104,7 @@ def test_user_guide_in_the_app(pg):
     assert pg.locator(".dialog.guide h3").count() >= 10
     assert pg.locator(".dialog.guide .guide-table td", has_text="Backspace").count() == 1
     assert pg.locator(".dialog.guide code").count() > 5
+    assert "description:" not in pg.locator(".dialog.guide .guide-body").inner_text()   # R2: the site's front matter
     close_dialog(pg)
     set_language(pg, "he")
     pg.keyboard.press("F1")

@@ -1,3 +1,7 @@
+---
+description: "Name your logged signals so the app finds command and response pairs, objects on a map, navigation errors and the guidance-control-navigation chain by itself."
+---
+
 # Name your signals
 
 Signal Viewer finds several things in a recording **by the signal names alone** and offers each as one click: in

@@ -1,3 +1,7 @@
+---
+description: "Launcher mode: Signal Viewer sends the next parameter sets to your simulation farm and reads the results back, until the best set stops changing."
+---
+
 # Run the study on your farm – Launcher mode
 
 Your farm already runs simulations through **your launcher application**: it takes the simulation program and a

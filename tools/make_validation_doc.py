@@ -12,7 +12,11 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-HEAD = """# Validation
+HEAD = """---
+description: "How Signal Viewer's computations are validated against reference tools and known answers - every number you report can be checked."
+---
+
+# Validation
 
 Every number Signal Viewer computes for you – a spectrum, a filter, a derivative, a mean, a
 comparison, a coordinate conversion – is checked against a reference that does **not** come from

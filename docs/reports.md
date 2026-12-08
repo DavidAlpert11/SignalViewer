@@ -1,3 +1,7 @@
+---
+description: "Write a test or flight report from ready-made parts or in Markdown / LaTeX, and send it as offline HTML, PDF, Word, an Overleaf project or a live Confluence page."
+---
+
 # Writing a report
 
 Since 1.31 a report is a document you write - like Markdown - with your plots, tabs and values in it.
