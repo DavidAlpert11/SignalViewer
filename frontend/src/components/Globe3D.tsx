@@ -1185,7 +1185,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       {cz && !objects.length && !places.length && <div className="plot-empty">{emptyText}</div>}
       {/* the camera, the primary object and the related ones, the data box */}
       {cz && objects.length > 0 && (
-        <MapBar plot={plot} objects={objects} className="globe3d-bar" objectHint="g3CamObjectHint" onZoom={zoom3d}
+        <MapBar plot={plot} objects={objects} small={small} className="globe3d-bar" objectHint="g3CamObjectHint" onZoom={zoom3d}
           onFit={fitFree} extras={<>
           {objects.length > 2 && (() => {
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)

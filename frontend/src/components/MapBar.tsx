@@ -22,9 +22,11 @@ function CamIcon({ m }: { m: "free" | "object" }) {
    RV9 (review §4.6): the camera, + − fit and Story stay on the bar; the rest (profile, relation, each view's
    `extras`) is under one ⋯ - the bar no longer wraps to a second row over the map with the Inspector open.
    `children` stay on the bar: what applies only now (2D: north / track up, back to the object). */
-export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, children, extras }: {
+export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, children, extras, small }: {
   plot: Plot; objects: MapObject[]; onZoom: (dir: 1 | -1) => void; onFit: () => void; className: string; objectHint: TKey;
   children?: ReactNode; extras?: ReactNode;
+  /** R48-H2: a small pane (useSmallPane) - one compact row, the words of the buttons in their titles */
+  small?: boolean;
 }) {
   const t = useT();
   const [more, setMore] = useState(false);
@@ -57,12 +59,12 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
   const set = (m: "free" | "object", id = target) => actions.setMapCamera(plot.id, m === "free" ? null : id);
   const cam: ["free" | "object", TKey, TKey][] = [["free", "g3CamFree", "g3CamFreeHint"], ["object", "g3CamObject", objectHint]];
   return (
-    <div ref={barRef} className={`map-bar ${className}`} role="toolbar" aria-label={t("g3Bar")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <div ref={barRef} className={`map-bar ${className}${small ? " map-bar-small" : ""}`} role="toolbar" aria-label={t("g3Bar")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <span className="g3-seg" role="radiogroup" aria-label={t("g3Camera")}>
         <span className="g3-seg-label">{t("g3Camera")}</span>
         {cam.map(([m, label, hint]) => (
-          <button key={m} role="radio" aria-checked={mode === m} className={`g3-cam-${m}${mode === m ? " on" : ""}`} title={t(hint)} onClick={() => set(m)}>
-            <CamIcon m={m} />{t(label)}</button>
+          <button key={m} role="radio" aria-checked={mode === m} className={`g3-cam-${m}${mode === m ? " on" : ""}`} title={t(hint)} aria-label={t(label)} onClick={() => set(m)}>
+            <CamIcon m={m} /><span className="cam-txt">{t(label)}</span></button>
         ))}
       </span>
       {on && <select className="geo-follow" value={target} title={t("objFollow")} aria-label={t("objFollow")}

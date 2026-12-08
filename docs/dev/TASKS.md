@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| R48-H - follow-ups from the end-of-round review (H1 saved reports at 420 px, H2 compact camera bar on a small pane, H3 Messages with no stream) (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-H lines) | open examples/sweeps/payload_transfer_report.html at 420 px; the ArduPilot example at 1280x720; Messages with no file |
 | R48-E - the map and geo views (E1 small-pane cards, E2 label collisions, E3 data-box numbers, E4 light contrast, E5 quiet offline tiles) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-E lines) | - |
 | R48-A - the Sweeps screens (design review, A1-A6: Columns counts, Results side panel, Goal distributions + blockers, Charts limits / layout, Next runs map, the nothing-holds headline) (supervisor, 2026-12-07) | DONE 2026-12-07 - A1 6e15cf8, A2 6c40d32, A3 344b8bc, A4 45c080f, A5 c21a74d, A6 5ba58ef (Log). Pictures 23, 26, 30, 41 and the welcome cards refreshed in the end-of-round session (R48-Z6) | the pictures |
 | R48-F - the app shell (F1 text >= 11 px, F2 contrast, F3 top bar at 900, F4 Checks rail item, F5 skip link, F6 welcome at 1280x720) (supervisor, 2026-12-07) | DONE 2026-12-07 (Log: R48-F lines; F3 not reproduced) | - |
@@ -641,6 +642,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · R48-H (session R48-H). H1: live charts of the saved reports keep `min-width` = the figure's width in points and scroll inside their own box (live_figure.py; examples regenerated; 420 px: svg 619 px, page scrollWidth == innerWidth, en + he, light + dark). H2: `MapBar small` (useSmallPane) -> one nowrap icon row (2D + 3D; flight example 1280x720: bar 62 px -> one row in a 187 px pane). H3: Messages page, no file - the main area says to open one (`msgpNoFile`); with a file with no stream the add form was already there (test added). Tests: backend test_sweep_transfer (1), e2e test_report_parts (420 px), test_messages (1), test_globe3d (1), test_map_bar_small (1). quick_check green; e2e: H1 test_report_parts / test_live_report / test_sweeps_decision / test_sweeps_flow -k report, H3 test_messages (22), H2 see the supervisor report.
 - 2026-12-08 · R48-Z end of round (session R48-Z). quick_check green on main (tsc, oxlint none new, Vitest, pytest 1116 passed / 17 skipped, mypy; a one-off
   test_splash failure only because `frontend/dist` was not built on the fresh clone). Whole e2e, one file per process: 116 files, 643 passed, 3 failed in the
   full run - test_live_report::test_one_map (R48-E1 turned the relation box into a chip on a small pane: the test now opens the chip, 9012f7a; file 6 passed),

@@ -969,7 +969,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       {trackUp && <canvas ref={topRef} className="geo-top" style={{ width: size.w, height: size.h }} />}
       {view && (
         objects.length > 0 ? (
-        <MapBar plot={plot} objects={objects} className="geo-bar" objectHint="mapCamObjectHint" onZoom={(d) => zoomBy(d)} onFit={fitFree}>
+        <MapBar plot={plot} objects={objects} small={small} className="geo-bar" objectHint="mapCamObjectHint" onZoom={(d) => zoomBy(d)} onFit={fitFree}>
           {/* on the object, the map turns with it (Track up: its heading up); the N shows where north is while
               the map is turned, a click turns it back */}
           {(trackUp || plot.followObject) && (

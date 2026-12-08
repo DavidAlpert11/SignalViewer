@@ -606,3 +606,17 @@ def test_the_map_from_above_and_the_mouse_readout(g3):
     assert pg.locator(".map-bar .g3-cam-free.on").count() == 1
     pg.mouse.move(2, 2)
     pg.wait_for_function("!document.querySelector('.g3-readout')", timeout=10000)
+
+
+def test_small_pane_camera_bar_is_one_compact_row(g3):
+    """R48-H2: on a small pane the camera bar is one compact row - the track stays visible - and every camera action
+    stays reachable (Free, On the object, + / - / fit, Story and the rest under ⋯)."""
+    pg, _ = g3
+    pg.set_viewport_size({"width": 700, "height": 560})
+    pg.wait_for_selector(".map-dock .dock-chip", timeout=15000)
+    pane = pg.locator(".globe3d").first.bounding_box()
+    bar = pg.locator(".map-bar").first.bounding_box()
+    print("PANE", pane, "BAR", bar)
+    assert bar["height"] < pane["height"] / 4
+    for sel in (".g3-cam-free", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit", ".map-more-btn"):
+        assert pg.locator(f".map-bar {sel}").first.is_visible(), sel

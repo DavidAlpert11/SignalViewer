@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Map: the camera bar is one compact row on a small pane** (R48-H2): in a small map pane (the flight example at
+  1280x720) the bar shows icons only (words are in the buttons' names and tooltips) instead of covering a third of the
+  track; every camera action is still on it, in 2D and 3D.
 - **Messages with no file says what to do** (R48-H3): the page's main area, which the left text points to ("say which
   signals carry the bytes below"), was blank with no file open; it now says to open a file, and why. With a file that has
   no byte stream the form that names the signals is there, as before.
