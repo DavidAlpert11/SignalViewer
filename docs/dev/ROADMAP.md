@@ -2186,3 +2186,9 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   after it), ↓ opens; `suggest` words (SignalField passes them) order the names that have one as a whole word first
   while nothing is typed (*Likely first*); ObjectDialog's roles (the aliases of object_names.json) and axes (north / n /
   pn / x / posx ...). Every SignalPicker gets the typing; .picker-btn kept for the tests.
+- [x] MT6 pairs of a selection: pairs.ts nameDiff / diffRule (ONE difference that pairs every A, never per pair - also in
+  pairSignals' names mode, before the last part), namePattern (v* / v*1), selectionPairs (files / prefixes as TR19, else
+  the difference with the first chosen on the A side, else an even count by halves in the order chosen - two Shift runs),
+  pairSides (pattern names, members = what varies: x, y, z; the group v − v1). selectionOps: − and + at once, *Another
+  operation on the pairs…* = analysisPairSeed into Create signals ▸ Two signals ▸ Pairs. Vitest pairs.test.ts; e2e
+  test_maps_names_pairs.py (MT1-MT6).

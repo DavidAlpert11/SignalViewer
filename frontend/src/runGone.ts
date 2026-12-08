@@ -22,7 +22,7 @@ export function forgetRuns(gone: string[]) {
     startCard: s.startCard && ids.has(s.startCard.runId) ? null : s.startCard,
     similarDialog: s.similarDialog && ids.has(s.similarDialog.runId) ? null : s.similarDialog,
     msgFocus: s.msgFocus?.ids.some(of) ? null : s.msgFocus,
-    listSel: s.listSel.filter((x) => !of(x)), analysisSeed: s.analysisSeed?.filter((x) => !of(x)) ?? null,
+    listSel: s.listSel.filter((x) => !of(x)), analysisSeed: s.analysisSeed?.filter((x) => !of(x)) ?? null, analysisPairSeed: null,
     objNoPosition: s.objNoPosition.filter((x) => !of(x)),
     // a comparison of the files that are left is asked again (its table counted the closed one)
     compareTable: null,
@@ -35,6 +35,6 @@ export function forgetRuns(gone: string[]) {
 export function forgetAllRunState() {
   forgetRuns(useApp.getState().runs.map((r) => r.id));
   useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, wcEarlier: [],
-    changeMarks: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, startCard: null,
+    changeMarks: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
     msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, decimation: {} });
 }

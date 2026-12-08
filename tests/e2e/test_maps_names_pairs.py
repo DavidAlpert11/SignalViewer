@@ -1,0 +1,96 @@
+"""MT1-MT6 (owner, 2026-12-08): the map's own trail, every file's objects in one click, objects by posx / posy / posz
+built from Help ▸ Name your signals, signal fields typed into, and vx / vy / vz with vx1 / vy1 / vz1 in pairs.
+
+    python -m pytest tests/e2e/test_maps_names_pairs.py -q
+"""
+import os
+
+import numpy as np
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import S, env, open_files, pg  # noqa: E402,F401
+
+
+def _flight(path, lat0, prefix="uav"):
+    t = np.arange(0, 60, 0.5)
+    with open(path, "w") as f:
+        f.write(f"time,{prefix}.lat,{prefix}.lon,{prefix}.alt,{prefix}.att.roll,{prefix}.att.pitch,{prefix}.att.yaw\n")
+        for x in t:
+            f.write(f"{x:.1f},{lat0 + 1e-4 * x:.7f},{35.0 + 1e-4 * x:.7f},{100 + x:.1f},0,0,{(x * 3) % 360:.1f}\n")
+
+
+MAP = "window.__sv.state().ws.tabs.flatMap(t => t.plots).find(p => p.mode === 'geo' || p.mode === '3d')"
+
+
+def test_every_files_objects_at_once_and_the_maps_own_trail(pg):
+    _flight(os.path.join(pg.env["data"], "mt_a.csv"), 32.0)
+    _flight(os.path.join(pg.env["data"], "mt_b.csv"), 32.01)
+    open_files(pg, "mt_a.csv", "mt_b.csv")
+    # MT2: the Found line offers the objects of both files, each named with its file
+    btn = pg.locator(".obj-suggest-all-files")
+    btn.wait_for()
+    assert "all 2 files (2)" in btn.inner_text()
+    btn.click()
+    pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 2")
+    names = sorted(o["name"] for o in S(pg, f"({MAP}).objects"))
+    assert names[0].startswith("uav · mt_a") and names[1].startswith("uav · mt_b"), names
+    assert pg.locator(".obj-add-all-files").count() == 0                     # nothing left to offer on the map
+    # MT1: the trail - the last 5 s, ending at the time; the rest faint on request
+    pg.locator(".map-bar .map-more-btn").first.click()
+    pg.locator(".map-tail-mode").select_option("last")
+    pg.wait_for_function(f"({MAP}).tail === 30")
+    pg.locator(".map-tail-sec").fill("5")
+    pg.locator(".map-tail-sec").press("Enter")
+    pg.wait_for_function(f"({MAP}).tail === 5")
+    pg.locator(".map-tail-ghost input").check()
+    pg.wait_for_function(f"({MAP}).tailGhost === true")
+    pg.locator(".map-tail-mode").select_option("playback")
+    pg.wait_for_function(f"({MAP}).tail === undefined")
+
+
+def test_name_your_signals_builds_a_recording_with_posx(pg):
+    pg.evaluate("window.__sv.setState({ namingOpen: true })")
+    dlg = pg.locator(".dialog.naming")
+    dlg.wait_for()
+    for part in ("pairs", "states", "copies", "effort", "truthnav"):         # only the objects, by posx / posy / posz
+        dlg.locator(f".naming-{part} .naming-pick").uncheck()
+    dlg.locator(".naming-position").select_option("xyz")
+    header = dlg.locator(".naming-header").inner_text()
+    assert header == "time, 6dof.posx, 6dof.posy, 6dof.posz, 6dof.att.roll, 6dof.att.pitch, 6dof.att.yaw, origin.lat, origin.lon, origin.alt", header
+    dlg.locator(".naming-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_objects_xyz'))", timeout=20000)
+    # MT3: found as an object (NED assumed, its origin found), offered in the Found line
+    line = pg.locator(".found-objects")
+    line.wait_for()
+    assert "6dof" in line.inner_text()
+
+
+def test_typing_on_a_signal_field_and_pairs_by_one_difference(pg):
+    t = np.arange(0, 10, 0.1)
+    with open(os.path.join(pg.env["data"], "mt_v.csv"), "w") as f:
+        f.write("time,vx,vy,vz,vx1,vy1,vz1\n")
+        for x in t:
+            f.write(f"{x:.1f},{x:.2f},{2 * x:.2f},{3 * x:.2f},{x + 1:.2f},{2 * x + 1:.2f},{3 * x + 1:.2f}\n")
+    open_files(pg, "mt_v.csv")
+    ids = pg.evaluate("() => window.__sv.state().runs.find(r => r.name === 'mt_v.csv').signals.map(s => s.id)")
+    by = {i.split("/", 1)[1]: i for i in ids}
+    # MT5: a field of Create signals takes the letters typed on it - no click first
+    pg.click("[aria-label='Create signals']")
+    field = pg.locator(".analysis .afield:has(span:text-is('Signal')) .picker-btn")
+    field.focus()
+    pg.keyboard.type("vz1")
+    pg.wait_for_selector(".picker-pop")
+    pg.keyboard.press("Enter")
+    assert field.inner_text().startswith("vz1")
+    pg.keyboard.press("Escape")
+    # MT6: chosen in the list's order (vx, vx1, vy ...): one difference pairs them, the first chosen on the A side
+    pg.evaluate("ids => window.__sv.setState({ listSel: ids })", [by[n] for n in ("vx", "vx1", "vy", "vy1", "vz", "vz1")])
+    pg.keyboard.press("Control+k")
+    pg.keyboard.type("Differences in pairs")
+    item = pg.locator(".pal-item").first
+    assert "v* − v*1 (3 pairs)" in item.inner_text(), item.inner_text()
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("() => (window.__sv.state().runs.find(r => r.format === 'derived')?.signals || []).length === 3")
+    names = sorted(pg.evaluate("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)"))
+    assert names == ["v − v1.x", "v − v1.y", "v − v1.z"], names

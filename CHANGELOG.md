@@ -20,6 +20,12 @@
 - **Every signal field: just type** (MT5): a signal field (an object's latitude, Create signals' A and B, …) starts its
   search with the first letter typed on it - no click first; ↓ opens the list. In an object's form each field lists the
   likely names first (lat / latitude for the latitude, north / posx for N), until something is typed.
+- **vx, vy, vz minus vx1, vy1, vz1 in one step** (MT6): select the six signals any way (Shift for the first three, Shift
+  again for the other three, or Ctrl+A on a search) ▸ right-click ▸ *Create signal ▸* - *Differences in pairs: v* − v*1
+  (3 pairs)*, *Sums in pairs*, or *Another operation on the pairs…* (×, ÷, |A − B| in Create signals, already paired).
+  The pairs are found by the one difference that pairs them all (vx with vx1), whatever order they were chosen in - the
+  first chosen is A; names with nothing in common pair as chosen (the first half with the second). The new signals are
+  one group, *v − v1.x / .y / .z*, one Undo. Create signals' *Pairs ▸ by names* pairs them the same way.
 
 ## 1.48.0 – 2026-12-08
 

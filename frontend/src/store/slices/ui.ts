@@ -91,6 +91,8 @@ export interface UiSlice {
   listAnchor: string | null;              // where a Shift + click range starts
   listSelUsed: boolean;                   // an action ran on listSel: the next pick starts a new selection
   analysisSeed: string[] | null;          // signals handed to the Analysis panel from the file list
+  /** MT6: two sides handed to Create signals' *Pairs* (a selection's pairs, for another operation than − / +) */
+  analysisPairSeed: { A: string[]; B: string[]; by: "names" | "order" } | null;
   retarget: { state: any; title: string; fromCurrent: boolean } | null;   // "open with new files"
   sameWorkFor: string | null;              // Q87: "add a run with the same work" as this run
   /** N4: Style lines dialog - a group's signals (the scope picks the lines) or the legend selection (`lines`) */
@@ -244,6 +246,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   listSelUsed: false,
   listAnchor: null,
   analysisSeed: null,
+  analysisPairSeed: null,
   checksRun: null,
   retarget: null,
   sameWorkFor: null,

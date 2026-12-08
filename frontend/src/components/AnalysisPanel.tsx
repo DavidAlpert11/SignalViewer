@@ -1,5 +1,5 @@
 import TrustBadge from "./TrustBadge";
-import { createPairGroup, pairSignals, sideNames, signalName, type PairBy } from "../pairs";
+import { createPairGroup, pairSides, pairSignals, signalName, type PairBy } from "../pairs";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { showFileTags, actions, activeTab, useApp } from "../store";
@@ -160,6 +160,13 @@ export default function AnalysisPanel() {
     setKind("one"); setBatch(true); setMany(seed);
     useApp.setState({ analysisSeed: null });
   }, [seed]);
+  // MT6: a selection's pairs, for an operation other than − / + (the menu's *Other operation on the pairs…*)
+  const pairSeed = useApp((s) => s.analysisPairSeed);
+  useEffect(() => {
+    if (!pairSeed) return;
+    setKind("two"); setOp("sub"); setPaired(true); setSideA(pairSeed.A); setSideB(pairSeed.B); setPairBy(pairSeed.by);
+    useApp.setState({ analysisPairSeed: null });
+  }, [pairSeed]);
   const listSel = useApp((s) => s.listSel);
   const quick = [
     { label: t("fromActivePlot"), ids: plotSigs },
@@ -243,7 +250,8 @@ export default function AnalysisPanel() {
       if (!pairing.pairs.length) return;
       setBusy(true);
       try {
-        await createPairGroup(op, pairing.pairs, sideNames(sideA, sideB, runs), { alignment }, name, addToPlot);
+        const sides = pairSides(pairing.pairs, runs);        // MT6: a file / prefix each, else the names' patterns (v* − v*1)
+        await createPairGroup(op, pairing.pairs, sides.label, { alignment }, name, addToPlot, sides.members);
         setName("");
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }

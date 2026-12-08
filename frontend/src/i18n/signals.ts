@@ -118,7 +118,7 @@ export const en = {
   pairOne: "One pair", pairMany: "Pairs (A₁ with B₁…)", pairA: "A - one per pair", pairB: "B - its partners",
   pairBy: "Pair by", pairByNames: "names (x with x)", pairByOrder: "order (1st with 1st)",
   pairsFound: "{n} pairs - one group, one Undo", pairsLeft: "Without a partner: {list}",
-  pairsHint: "Each A with its B: the same name, else the same last part (IMU.x with IMU2.x); or by the order chosen. The new signals are one group named by the two sides.",
+  pairsHint: "Each A with its B: the same name, else the same last part (IMU.x with IMU2.x), else one difference for all (vx with vx1, vy with vy1); or by the order chosen. The new signals are one group named by the two sides.",
   palSelOps: "The {n} selected signals",
   selectGroup: "Select these {n}",
   unselectGroup: "Unselect these {n}",
@@ -282,4 +282,7 @@ export const en = {
   insKfEveryAuto: "every GPS sample",
   insDtHint: "A longer step averages the IMU over it first (the velocity and angle change are kept): much faster on a long, fast recording, nearly the same track. A sparser update shows what a slower GPS would give.",
   pickSuggested: "Likely first - or type to search",
+  selPairsAdd: "Sums in pairs: {a} + {b} ({n} pairs)",
+  selPairsMore: "Another operation on the pairs {a} / {b}…",
+  selByOrder: "(1st half with 2nd, in the order chosen)",
 };
