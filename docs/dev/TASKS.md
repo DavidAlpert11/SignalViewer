@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N12 + N13 - the round's loose ends (templates, pictures, report parts, docs) and the end-to-end example (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N12-N13; the whole e2e suite green) | Help ▸ Examples ▸ *guidance, control and navigation - end to end*; a release when the owner asks |
 | **N10 + N11 - points aimed at on the map; the attitude view (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N10-N11) | a file with wp.* / target.* ▸ Add all (points, not tracks); a map's menu ▸ *Attitudes in one place* |
 | **N6-N9 - events by themselves, a loop not in control, the navigation check, end to end (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N6-N9) | Settings ▸ Events found by themselves; Checks ▸ Events on a CSV; Help ▸ Name your signals ▸ *An end-to-end recording* ▸ Make ▸ *End to end* |
 | **N - the owner's follow-ups to MT (2026-12-08)**: N1 posx frame by its values (ECEF / ENU / NED), N2 the naming guide (saved from the app, in the docs), N3 angles from a quaternion, N4 not-following stretches as events, N5 the trail's slider on the map bar (Tacview) | DONE 2026-12-08 (Log: N) | map bar ▸ Trail slider; Help ▸ Name your signals ▸ *Save the guide…*; a file with ahrs.qw..qz ▸ *Angles from the quaternion*; Found ▸ command / response pairs ▸ ] / [ |
@@ -648,6 +649,13 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-08 · N12 (templates keep tail / tailGhost / attAz / attEl / attRelative / aim; pages leave the attitude view
+  out with its reason; pictures draw aim points; the report's track parts leave held points out; docs features /
+  maps-and-3d / limitations) and N13 (the end-to-end example with three faults, Help ▸ Examples). Checks: quick_check
+  green (vitest 405, pytest 1761 + the round's new tests), mkdocs --strict ok, and **the whole e2e suite, one file per
+  process: 118 files, 658 passed, none failed** (end of the round MT + N). Ready for a version when the owner asks
+  (not changed here).
 
 - 2026-12-08 · N10 points aimed at (aim words in object_names.json, app + Python twin, vectors: tgt.lat_cmd now a
   candidate; /api/objects/held; drawn as points in 2D, a mark in 3D), N11 the attitude view (PlotMode att). Fixed on the
