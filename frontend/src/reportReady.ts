@@ -12,7 +12,7 @@ import { sweepForReport } from "./reportDoc";
 
 type Lang = "en" | "he";
 export interface PartEntry { label: string; insert: string; title?: string }
-export interface PartCategory { id: "requirements" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
+export interface PartCategory { id: "requirements" | "chain" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
 /** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing; `sweeps`: every table open there
  *  (RT1: the Sweeps and the combined ready reports write a section for each) */
 export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[];
@@ -80,6 +80,13 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpMsgTable"), insert: "[[messages | table]]" },
         ...(scan.streams ?? []).map((s) => ({ label: `${s.name} (${s.count})`, insert: `[[messages ${s.name}]]` })),
       ] : [] },
+    // N16: the guidance-navigation-control chain end to end - every stage, one stage, the final table
+    { id: "chain", title: t("rpCatChain"), found: t("rpFoundChain", { n: (scan.chain ?? []).length }), empty: (scan.chain ?? []).length ? undefined : t("rpNoChain"),
+      parts: (scan.chain ?? []).length ? [
+        { label: t("rpChainAll"), insert: "[[chain]]", title: t("rpChainHint") },
+        { label: t("rpChainTable"), insert: "[[chain table]]" },
+        ...CHAIN_STAGES.map((s) => ({ label: t(`gncStage_${s}` as TKey), insert: `[[chain ${s}]]` })),
+      ] : [] },
     // COH-5: the Sweeps area's answer (a table's, or a study file's) - what is open there now
     { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),
       parts: choice.sweep ? [
@@ -92,7 +99,9 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
   return out;
 }
 
-export type ReadyId = "auto" | "verification" | "control" | "navigation" | "compare" | "messages" | "fullTest" | "sweeps" | "combined";
+export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "messages" | "fullTest" | "sweeps" | "combined";
+/** N16: the chain's stages in order (backend/svcore/chain.py STAGES) */
+export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer"] as const;
 
 /** The ready reports that fit what was found (the automatic one always). RT1 (owner, 2026-12-06): three templates -
  *  the whole flight / test (every part the recordings have), Sweeps (each open table's answer) and the two together;
@@ -102,6 +111,7 @@ export function readyReports(scan: ReportScan, lang: Lang, sweeps: string[] = []
   return [
     { id: "auto" as const, label: t("rpReadyAuto"), hint: t("rpReadyAutoHint") },
     ...(scan.checks ? [{ id: "verification" as const, label: t("rpReadyVerify"), hint: t("rpReadyVerifyHint") }] : []),
+    ...((scan.chain ?? []).length ? [{ id: "chain" as const, label: t("rpReadyChain"), hint: t("rpReadyChainHint") }] : []),
     ...(scan.pairs.length ? [{ id: "control" as const, label: t("rpReadyControl"), hint: t("rpReadyControlHint") }] : []),
     ...(scan.objects.length >= 2 ? [{ id: "navigation" as const, label: t("rpReadyNav"), hint: t("rpReadyNavHint") }] : []),
     ...((scan.streams ?? []).length ? [{ id: "messages" as const, label: t("rpReadyMessages"), hint: t("rpReadyMessagesHint") }] : []),
@@ -117,6 +127,7 @@ export function readyReports(scan: ReportScan, lang: Lang, sweeps: string[] = []
 export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Choice = {}, notes = false): string {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   if (id === "fullTest" || id === "sweeps" || id === "combined") return templateText(id, scan, lang, choice, notes);
+  if (id === "chain") return chainText(scan, lang, notes);
   const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
   const base = diffOptions(scan, choice);
   const files = scan.files.map((f) => f.name).join(", ");
@@ -152,6 +163,23 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   return out.join("\n\n") + "\n";
 }
 
+/** N16 (owner, 2026-12-08: "an orderly end-to-end report with a table at the end: which part has errors or
+ *  limitations"): a section per stage of the chain, the scenario before them, the final table after. */
+function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
+  const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
+  const out = [`# ${t("rpTitleChain")}${scan.chain?.length ? ` - ${scan.chain.join(", ")}` : ""}`, t("rpIntroChain"), "[[toc]]", "[[summary]]"];
+  if (scan.states.length || scan.tracks) {
+    out.push(`## ${t("rpHScenario")}`);
+    if (scan.states.length) out.push("[[states]]");
+    if (scan.tracks) out.push("[[trajectory]]");
+  }
+  for (const s of CHAIN_STAGES) out.push(`## ${t(`gncStage_${s}` as TKey)}`, `[[chain ${s}]]`);
+  out.push(`## ${t("rpHChainTable")}`, "[[chain table]]");
+  if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
+  out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
+  return out.join("\n\n") + "\n";
+}
+
 /** RT1: Sweeps' answer - plain [[sweep]] (the active table: a template kept from it works with any table) when one
  *  table is open, else a section per table by its name ([[sweep NAME]], TR8). `sub`: the tables' headings' level. */
 export function sweepLines(names: string[], sub = "###"): string[] {
@@ -180,6 +208,7 @@ function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, 
     out.push(`### ${t("rpHMoments")}`, "[[moments]]");
     if (scan.pairs.length) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
     if (scan.objects.length >= 2) out.push(`## ${t("rpHNav")}`, `[[navigation${ref}]]`);
+    if ((scan.chain ?? []).length) out.push(`## ${t("rpTitleChain")}`, "[[chain]]");
     if ((scan.streams ?? []).length) out.push(`## ${t("rpHMessages")}`, "[[messages]]");
     if (scan.files.length >= 2) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   }

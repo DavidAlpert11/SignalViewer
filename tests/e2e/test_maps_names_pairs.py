@@ -135,7 +135,8 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     chip = pg.locator(".found-chip.found-gnc")
     chip.wait_for()
     chip.click()
-    pg.wait_for_function("['Guidance', 'Control', 'Actuators', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=30000)
+    # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
+    pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
     # the navigation's checks: three residuals, each with its limit
     lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name === 'Navigation check').plots.map(p => p.signals[0].limits.hi)")
     assert lims == [2, 2, 5], lims
@@ -198,7 +199,8 @@ def test_the_end_to_end_example_and_its_faults(pg):
     chip = pg.locator(".found-chip.found-gnc")
     chip.wait_for(timeout=30000)
     chip.click()
-    pg.wait_for_function("['Guidance', 'Control', 'Actuators', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=30000)
+    # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
+    pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
     pg.locator(".log-tabs [data-tab='events']").click()
     pg.locator(".log-list .log-row").first.wait_for(timeout=30000)

@@ -215,6 +215,23 @@ export interface CompareRow { id: string; valid: boolean; matchPct?: number; sam
 export interface CompareFileStats { run: string; mean: number | null; std: number | null; min: number | null; max: number | null; rms: number | null }
 export interface CompareDiff { run: string; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
 /** RE2: what the report's ready-made parts would find in the open files (backend/app/reportparts.py scan) */
+/** N16: one element of the chain (svcore/chain.py): a loop, a sensor, a model datum, a solution, a mixer output */
+export interface ChainElement {
+  element: string; label: string; status: "ok" | "limit" | "doubt" | "error" | "inactive" | "none";
+  kind?: string; layer?: string; sensor?: string; quantity?: string; ids: string[]; ref?: string[];
+  text: string; why: [string, Record<string, unknown>][]; numbers?: Record<string, unknown>;
+  spans?: { t0: number; t1: number; status?: string; why?: string; mode?: string }[];
+  events?: { what: string; sig: string; t0: number; t1: number; v?: number }[]; value?: number | null;
+}
+/** N16: one file's chain end to end (POST /api/chain) - each stage's elements, the final table, the words */
+export interface ChainResult {
+  runId: string; file: string;
+  stages: Partial<Record<"sixdof" | "model" | "sensors" | "navigation" | "guidance" | "control" | "actuators" | "mixer", { status: ChainElement["status"]; elements: ChainElement[] }>>;
+  table: { stage: string; element: string; label: string; status: ChainElement["status"]; text: string; record?: string }[];
+  plan: { stages: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
+  mode: string | null; statusWords: Record<string, string>; stageWords: Record<string, string>; kindWords: Record<string, string>;
+}
+
 export interface ReportScan {
   files: { id: string; name: string }[];
   pairs: { setpoint: string; measured: string; file: string }[];
@@ -228,6 +245,8 @@ export interface ReportScan {
   streams?: { name: string; file: string; count: number }[];
   /** CC15: how many of the files have a checks file beside them ([[requirements]]) */
   checks?: number;
+  /** N16: the files with two stages of the guidance-navigation-control chain or more ([[chain]], the ready End to end) */
+  chain?: string[];
 }
 export interface CompareAllRow {
   name: string; runs?: string[]; baseline?: string; error?: string;
@@ -653,6 +672,8 @@ export const api = {
     naverr: { name: string; spans: { t0: number; t1: number; peak: number }[] }[];
     navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
   }>("/api/events/auto", req),
+  /** N16: one file's guidance-navigation-control chain, each stage checked (svcore/chain.py); opts: its bounds */
+  chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string) => call<ChainResult>("/api/chain", { runId, lang, opts, model }),
   /** N10: how often each position changes (a point aimed at holds between steps) */
   objectHeld: (objects: string[][]) => call<{ objects: ({ n: number; changes: number } | null)[] }>("/api/objects/held", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>

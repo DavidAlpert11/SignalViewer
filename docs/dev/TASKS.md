@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | OPEN - step 1 (text copy) DONE 1863d37; the rest specified in "Next session - start here" | - |
+| **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | IN PROGRESS - step 1 (text copy) 1863d37; steps 2-5 (svcore/chain.py, /api/chain, the example with a fault per stage, [[chain]] and the ready *End to end*, the app's tabs from /api/chain, the guide's table, Settings' bounds) pushed; next: docs, e2e, the picture, the version | - |
 | **N15 - getting to know the app: What can it do? (by task), the welcome's Prepare your recording, Ctrl+K (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N15) | the welcome screen ▸ *What can it do?* ▸ *Show me*; Ctrl+K ▸ "attitude" |
 | **N14 - the trail under the timeline, at once, with the modes' colours (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N14) | the ArduPilot example ▸ the row *Trail* under the timeline (before pressing Play), the track coloured by MODE.Mode |
 | **N12 + N13 - the round's loose ends (templates, pictures, report parts, docs) and the end-to-end example (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N12-N13; the whole e2e suite green) | Help ▸ Examples ▸ *guidance, control and navigation - end to end*; a release when the owner asks |
@@ -703,6 +703,23 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · N16 steps 2, 3 (backend), 5: `svcore/chain.py` (plan from the names - chain_names.json, now read by
+  the server and by naming.ts GUIDANCE_WORDS; check per stage - see ROADMAP N16), `app/reportparts_chain.py` (run_chain
+  on the Store, the reasons' words en + he so the app shows the server's words, `[[chain STAGE]]`), POST `/api/chain`,
+  scan()["chain"]. The example regenerated with six new parts (own random stream: platform_run.csv and every older
+  recording byte for byte the same - checked) and a model file; each planted fault is the only error in its stage
+  (test_chain). The guide's section *What to record at each stage* (docs/naming(.he).md rewritten with SV_WRITE_NAMING),
+  six new rows in Name your signals. Checks: test_chain, test_naming_recording, test_example_data, test_report_parts,
+  found.test / namingGuide.test, tsc, mypy, quick_check.
+- 2026-12-08 · N16 step 4 (the app): `chainTabs.ts` (pure: a tab per stage from /api/chain - each element a plot titled
+  with its status mark, the command dashed under its response, a sensor beside its truth, the mode a lane; Vitest
+  chainTabs.test) drawn by found.ts endToEnd (the N9 tabs from the names stay the fallback), the toast with the counts and
+  *The report with the final table*; gncLayers now the chain's stages (the find needs a loop, a sensor or a mixer besides a
+  truth and its navigation). The Report: category *The chain end to end* ([[chain]], [[chain table]], a part per stage),
+  ready report *End to end* (ReadyId "chain": the scenario, a section per stage, the final table) and [[chain]] in the
+  full flight / test template. Settings ▸ Events found by themselves: the chain's bounds (roll, alpha, nz, body rate,
+  overshoot, waypoint radius, cross-track, miss) - settings saved before them still load (withAutoDefaults). quick_check:
+  tsc, Vitest 405, pytest 1780 + 16 skipped, mypy (one Optional fixed after).
 - 2026-12-08 · N16 started: the plan sent to the owner (Hebrew) and written in "Next session - start here" with his three
   additions (each stage sound on its own; the path against waypoints / target; the 6DOF on its own; a model-data template
   checked physically). Step 1 DONE (1863d37): text copy in the desktop window - pywebview `text_select=True`, controls

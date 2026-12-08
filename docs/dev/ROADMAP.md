@@ -2269,3 +2269,17 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   cap_<id> / _d / _w in i18n/welcome.ts (en + he; the where-lines in the app's own labels). The welcome stays within UR5
   (six examples in view at 1411 x 885): the row compact, the drawing hidden under 960 px of height. e2e
   test_capabilities.
+- [ ] N16 the guidance-navigation-control chain end to end (owner, 2026-12-08: what each stage checks, a template, built-in
+  recognition, the report with a final table; + each stage sound on its own and the path against the waypoints / target;
+  + the 6DOF on its own; + the model data - aero, inertia, thrust, CG - checked physically). Step 1 (text copy) 1863d37.
+  svcore/chain.py: plan (chain_names.json - the app reads the same words: kinds, layers, rate groups, speed weight, mixer
+  axes, sensors) and check (per stage: sixdof bounds / NaN / gaps / jumps / below start / energy at idle / mass / posvel;
+  model_check from <name>.model.json|csv|m or aero.* signals; sensors vs truth - bias / noise / lag / gaps; navigation vs
+  truth, solutions, navcheck, ins.solve aided by the GPS; loops: rp.tracking + rp.poor_tracking per mode, a stretch that
+  closes steadily or is brief = limit, the speed weight's "speed" modes excuse altitude loops, steps in inactive modes
+  left out of the overshoot; servos: saturation, rate limit; mixer: least squares without the stops' samples, the type
+  from the coefficient pattern; the path: held waypoints' passage, cross-track per leg - an orbit is not judged - the
+  target's miss). app/reportparts_chain.py: run_chain (the Store), the words en + he, [[chain STAGE]]. POST /api/chain.
+  The example (make_automations_example.py): parts sixdof, sensors, loops, rates, servos, mixer (own random stream - the
+  older parts' bytes unchanged), waypoints on the path flown, chain_model_template.json, a fault per stage. tests
+  test_chain.py.

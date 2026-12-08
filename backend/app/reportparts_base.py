@@ -11,7 +11,7 @@ import numpy as np
 from svcore.docfields import format_value
 
 PALETTE = ["#3D8BFD", "#E8590C", "#2F9E44", "#AE3EC9", "#F08C00", "#0CA678", "#E64980", "#1C7ED6"]
-PARTS = ("toc", "requirements", "overview", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "summary")
+PARTS = ("toc", "requirements", "overview", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
@@ -287,7 +287,8 @@ S: Dict[str, Dict[str, Any]] = {
 }
 KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "table", "moments": "top N", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "overview": "top N, plots N, table",
-         "messages": "header AA55, length N, type N, checksum NAME, table", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]"}
+         "messages": "header AA55, length N, type N, checksum NAME, table",
+         "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]"}
 
 
 class PartError(Exception):

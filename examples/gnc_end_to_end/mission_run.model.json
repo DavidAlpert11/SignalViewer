@@ -1,0 +1,69 @@
+{
+  "_about": "N16: the model's data the 6-DOF flies with - put it beside the recording as <name>.model.json (or .csv: name,value rows; or .m: aero.CLa = 5.1;). Signal Viewer checks it physically: signs, ranges, the inertia triangle, the static margin, the CG between its limits, thrust rising with throttle. Per radian; metres; kg; kg·m².",
+  "mass": 13.5,
+  "inertia": {
+    "Ixx": 1.25,
+    "Iyy": 1.65,
+    "Izz": 2.7,
+    "Ixz": 0.06
+  },
+  "cg": {
+    "x": 0.42,
+    "y": 0.0,
+    "z": 0.02,
+    "x_min": 0.38,
+    "x_max": 0.46,
+    "x_np": 0.48
+  },
+  "aero": {
+    "S": 0.95,
+    "b": 3.1,
+    "c": 0.31,
+    "CL0": 0.28,
+    "CLa": 5.1,
+    "CD0": 0.032,
+    "k": 0.045,
+    "Cma": -0.95,
+    "Cmq": -12.5,
+    "Clp": -0.46,
+    "Cnr": -0.11,
+    "Cnb": -0.075,
+    "Clb": -0.055,
+    "CYb": -0.32
+  },
+  "thrust": {
+    "speed": [
+      0,
+      10,
+      20,
+      30
+    ],
+    "throttle": [
+      0,
+      0.5,
+      1.0
+    ],
+    "table": [
+      [
+        0,
+        18,
+        42
+      ],
+      [
+        0,
+        14,
+        36
+      ],
+      [
+        0,
+        10,
+        29
+      ],
+      [
+        0,
+        6,
+        22
+      ]
+    ]
+  }
+}

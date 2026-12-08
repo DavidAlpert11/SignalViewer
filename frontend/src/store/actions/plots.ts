@@ -635,7 +635,7 @@ export const plotActions = {
     lanes?: string[];
     /** how a signal is drawn in these tabs (by its id): a comparison names each line by its object and
      *  gives it the object's colour in every plot - absent: the signal's own name, colours in order */
-    look?: Record<string, Pick<PlotSignal, "label" | "color" | "lineStyle">> }[]): number {
+    look?: Record<string, Partial<Pick<PlotSignal, "label" | "color" | "lineStyle">>> }[]): number {
     const PLOT_SIGNALS = 10;
     const left: string[] = [];
     let made = 0;

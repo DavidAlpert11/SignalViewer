@@ -2,6 +2,25 @@
 
 ## Next – unreleased
 
+- **The guidance-navigation-control chain, checked end to end - each stage on its own.** From the names alone the app
+  finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance loops (acceleration per axis,
+  altitude, climb, speed, course - and the TECS speed weight per mode), attitude and rate loops, servos and a mixer, and
+  checks each on every sample: the 6-DOF's bounds, jumps, gaps and energy; the model's coefficients, inertia, CG and
+  thrust table for physical sense (a parameters file beside the recording, `<name>.model.json` / `.csv` / `.m`); each
+  sensor's bias, noise, delay and gaps against the truth; each navigation solution against the truth, itself, its IMU and
+  the IMU integrated with the GPS; how each loop follows (a response at its own rate limit is a limitation, a loop not in
+  control in a mode is not counted); the path against its waypoints and target (passing distance, cross-track, miss
+  distance); servos' delay, rate limit and saturation; the mixer's matrix fitted from the data and its type (quad X / +,
+  hexa, octo, V-tail, elevon, conventional). Every element ends as sound, a limitation, doubtful, an error or not checked
+  (with what to record). In the report: `[[chain]]` (or `[[chain guidance]]`, `[[chain table]]` …) writes a section per
+  stage and the final table.
+- **The end-to-end example has every stage now, with a fault in each** - an alpha excursion, a model coefficient with the
+  wrong sign, a magnetometer 8° off, a GPS dropout, a navigation jump, a waypoint missed by 150 m, a ringing pitch-rate
+  loop, a slow aileron servo, ailerons at their stops in the turn; the waypoints lie on the path flown.
+- **Name your signals: what to record at each stage, and what the app checks** - a table in the guide (and on the docs
+  site), the model's parameters template, and six new rows to build a recording with: the 6-DOF's extras, sensors,
+  guidance loops, attitude and rate loops, servos, the mixer.
+
 - **Copy any text the app shows** in its own window too - values, signal names, findings, messages, the report: select
   it and Ctrl+C, as in a browser (the window had text selection off). Buttons, tabs and menus stay unselectable, so a drag
   over them selects nothing.

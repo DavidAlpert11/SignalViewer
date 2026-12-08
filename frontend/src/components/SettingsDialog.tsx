@@ -347,7 +347,8 @@ function AutoEventsSection() {
   const t = useT();
   const o = useApp((s) => s.autoEvents);
   const set = (patch: Partial<AutoSettings>) => useApp.setState({ autoEvents: { ...o, ...patch } });
-  const num = (k: "trkFrac" | "trkMin" | "trkDelay" | "cmdStep" | "navErr" | "posvel" | "velimu" | "gyroatt", unit: string, step: number, max: number) => (
+  const num = (k: "trkFrac" | "trkMin" | "trkDelay" | "cmdStep" | "navErr" | "posvel" | "velimu" | "gyroatt" | "rollMax" | "alphaMax" | "nzMax"
+    | "rateMax" | "overshoot" | "wpRadius" | "xtrack" | "miss", unit: string, step: number, max: number) => (
     <div className={`set-row set-auto-${k}`} key={k}><span>{t(`setAuto_${k}` as TKey)}<small>{t(`setAuto_${k}Hint` as TKey)}</small></span>
       <span className="set-lines-ctl"><input type="number" className="set-num" aria-label={t(`setAuto_${k}` as TKey)} min={0} max={max} step={step} value={o[k]}
         onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0 && v <= max) set({ [k]: v }); }} /> {unit}</span></div>
@@ -362,6 +363,9 @@ function AutoEventsSection() {
     {onOff("inactive")}{onOff("shade")}{onOff("states")}
     {num("cmdStep", "%", 1, 100)}{num("navErr", "m", 1, 10000)}
     {num("posvel", "m/s", 0.1, 100)}{num("velimu", "m/s²", 0.1, 100)}{num("gyroatt", "deg/s", 0.5, 360)}
+    {/* N16: the chain end to end - the 6-DOF's bounds, a loop's overshoot, the path against its waypoints and target */}
+    {num("rollMax", "°", 1, 180)}{num("alphaMax", "°", 1, 90)}{num("nzMax", "g", 0.5, 50)}{num("rateMax", "°/s", 10, 3600)}
+    {num("overshoot", "%", 1, 500)}{num("wpRadius", "m", 1, 100000)}{num("xtrack", "m", 1, 100000)}{num("miss", "m", 0.5, 100000)}
     <div className="set-row"><span /><button className="linklike set-auto-reset" onClick={() => useApp.setState({ autoEvents: AUTO_DEFAULTS })}>{t("setAutoReset")}</button></div>
   </>;
 }

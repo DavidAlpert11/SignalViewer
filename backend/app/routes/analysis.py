@@ -1,6 +1,7 @@
 """Analysis: derived signals and transforms, FFT, X-Y / XYZ, object tracks, states."""
 
 import asyncio
+import os
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -1083,3 +1084,25 @@ def events_auto(req: Dict):
             fail(404, f"No open signal {sid!r} - was its file closed?")
         return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
     return collect(read, req)
+
+
+class ChainRequest(BaseModel):
+    runId: str
+    lang: str = "en"
+    opts: Optional[dict] = None
+    model: Optional[str] = None
+
+
+@router.post("/api/chain")
+async def chain_check(req: ChainRequest):
+    """N16: one file's guidance-navigation-control chain end to end - what each stage is recorded as (from the names) and
+    whether it is sound (app/reportparts_chain.run_chain; svcore/chain.py: the checks)."""
+    from app.reportparts_chain import run_chain
+    if req.runId not in store.runs:
+        fail(404, f"No open file {req.runId!r} - was it closed?")
+    if req.model and not os.path.isfile(req.model):
+        fail(404, f"No parameters file {req.model!r} - choose the model's .json, .csv or .m file again.")
+    try:
+        return await heavy(run_chain, store, req.runId, req.opts, req.lang, req.model)
+    except (KeyError, LoadError) as e:
+        fail(404, f"A signal of the file could not be read ({e}) - was the file closed?")

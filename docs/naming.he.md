@@ -42,9 +42,9 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 הקליטו כל שכבה תחת קבוצה משלה, עם המילים שלמטה; אז לחיצה אחת - *מקצה לקצה* בשורת *נמצא בקובץ* - פותחת לשונית לכל שכבה, את האובייקטים על מפה, את בדיקות הניווט, וכל מקום שבו תגובה לא עוקבת אחרי הפקודה (צבוע, באירועים).
 
 - `mode` - מצב / שלב הטיסה כטקסט (או מספרים עם שמות): איזו לולאה שולטת מתי; לולאה שלא שולטת מובחנת אז משגיאה
-- `gdn.*` - הנחיה: נקודת הציון, המרחק אליה, מה היא מבקשת מהבקרה (`gdn.course_cmd` ליד `gdn.course`)
-- `ctrl.*` - בקרה: כל פקודה ליד התגובה שלה (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.alt_cmd` / `ctrl.alt`)
-- `act.*` - מפעילים: סרוואים, מנועים, מצערת, שסתומים (הרוויה שלהם נראית)
+- `gdn.*` - הנחיה: החוגים שלה, כל פקודה ליד התגובה שלה (`gdn.acc_y_cmd` / `gdn.acc_y`, `gdn.alt_cmd` / `gdn.alt`, `gdn.speed_cmd` / `gdn.speed`, `gdn.course_cmd` / `gdn.course`), משקל המהירות `gdn.spd_weight`, נקודת הציון והמרחק אליה; `wp.*` / `target.*` הנקודות שאליהן היא טסה
+- `ctrl.*` - בקרה: חוגי זווית וקצב, כל פקודה ליד התגובה שלה (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.p_cmd` / `ctrl.p`)
+- `act.*` - מפעילים: הפקודה של כל סרוו ליד המשוב שלו (`act.aileron_l_cmd` / `act.aileron_l`), מנועים, מצערת (הרוויה וגבול הקצב שלהם נראים); `mix.*` - הכניסות של המיקסר (roll, pitch, yaw, thrust)
 - `nav.*` (או `ins.*`, `ekf.*`) - פתרון הניווט: lat / lon / alt, ‏`vel.n` / `vel.e` / `vel.d`, ‏`att.roll` / `pitch` / `yaw` (או קווטרניון)
 - `6dof.*` (או `truth.*`, `sim.*`) - בסימולציה, האמת עם אותם שדות: שגיאת הניווט נמדדת מולה
 - `imu.*` - ה־IMU בגוף: `acc_x` / `acc_y` / `acc_z` (מ׳/שנ׳²) ו־`gyro_x` / `gyro_y` / `gyro_z` (ראד׳/שנ׳): הניווט נבדק מולו
@@ -52,7 +52,95 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 הכותרת שלה (עזרה ▸ תנו שמות לסיגנלים ▸ *הקלטה מקצה לקצה* ▸ *בנה הקלטה כזו* בונה אחת לניסיון):
 
 ```
-time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
+time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,6dof.alpha,6dof.beta,6dof.nz,6dof.p,6dof.q,6dof.r,6dof.mass,gps.lat,gps.lon,gps.alt,baro.alt,mag.heading,airspeed.ias,gdn.acc_y_cmd,gdn.acc_y,gdn.alt_cmd,gdn.alt,gdn.speed_cmd,gdn.speed,gdn.spd_weight,ctrl.roll_cmd,ctrl.roll,ctrl.pitch_cmd,ctrl.pitch,ctrl.p_cmd,ctrl.p,ctrl.q_cmd,ctrl.q,act.aileron_l_cmd,act.aileron_l,act.aileron_r_cmd,act.aileron_r,act.vtail_l_cmd,act.vtail_l,act.vtail_r_cmd,act.vtail_r,mix.roll,mix.pitch,mix.yaw,mix.thrust,act.motor
+```
+
+## מה להקליט בכל שלב, ומה האפליקציה בודקת
+
+כל שלב נבדק לבדו, על כל דגימה. הממצא *מקצה לקצה* של הקובץ פותח לשונית לכל שלב; הדוח המוכן *מקצה לקצה* כותב פרק לכל שלב וטבלה מסכמת - באיזה חלק יש שגיאות או מגבלות. חוג שאינו בשליטה במוד (ערוץ אחר מטיס, או שמשקל המהירות מעביר אותו לחוג אחר) אינו נספר שם. עזרה ▸ דוגמאות ▸ *הנחיה, בקרה וניווט - מקצה לקצה* כוללת כל שלב, עם תקלה שתולה בכל אחד.
+
+| שלב | להקליט | האפליקציה בודקת |
+|---|---|---|
+| ה־6DOF לבדו | `6dof.lat / lon / alt`, `6dof.att.*`, `6dof.vel.*`; וגם `alpha`, `beta`, `nz`, `p / q / r`, `mass` | בלי ערכים חסרים, פערי זמן או קפיצות; גלגול, עלרוד, alpha, beta, מקדם עומס, קצבים זוויתיים ומהירות בגבולות סבירים (הגדרות ▸ אירועים שנמצאים מעצמם); לא מתחת לנקודת ההתחלה; בלי אנרגיה שנצברת כשהמצערת בסרק; המסה לא גדלה; המיקום מתיישב עם המהירות |
+| נתוני המודל | קובץ פרמטרים לצד ההקלטה: `<name>.model.json` (או `.csv` שורות name,value, או `.m`) - התבנית למטה | מסה ומומנטי התמד > 0, כל מומנט לכל היותר סכום שני האחרים, Ixz קטן; CLα 2…7 לרדיאן, CD0 > 0, Cmα < 0, Cmq < 0, Clp < 0, Cnr < 0, Cnβ > 0, Clβ < 0; שולי היציבות הסטטית; מרכז הכובד בין הגבולות ולפני הנקודה הנייטרלית; דחף עולה עם המצערת ויורד עם המהירות - כל אחד תקין, מפוקפק או שגוי, עם הכלל |
+| חיישנים | `gps.*`, `baro.alt`, `mag.heading`, `airspeed.ias`, `radalt.agl`, `imu.acc_* / gyro_*` | כל אחד מול האמת: הטיה, רעש, השהיה, קצב ופערים |
+| ניווט | `ins.*` / `ekf.*` / `nav.*` (פתרון אחד או כמה) | כל אחד מול האמת (מיקום, מהירות, כיוון), מול הפתרונות האחרים, מול עצמו וה־IMU שלו (מיקום ↔ מהירות ↔ מדי־תאוצה, כיוון ↔ ג׳ירו), ומול ה־IMU שמשולב למסלול עם ה־GPS |
+| הנחיה | `gdn.acc_y_cmd / gdn.acc_y`, `gdn.alt_cmd / gdn.alt`, `gdn.speed_cmd / gdn.speed`, `gdn.course_cmd / gdn.course`, `gdn.spd_weight`; `wp.lat / lon`, `target.lat / lon / alt` | כל חוג לפי סוגו (תאוצה לכל ציר, גובה, טיפוס, מהירות, כיוון, מסלול): איך הוא עוקב, השהיה, חריגה, תגובה בגבול הקצב שלה; מי מחזיק גובה ומי מהירות בכל מוד (משקל המהירות); המסלול: מרחק המעבר בכל נקודת ציון, הסטייה מהקו בין נקודות, מרחק ההחטאה מהמטרה |
+| בקרה | `ctrl.roll_cmd / ctrl.roll`, `ctrl.p_cmd / ctrl.p` … | חוגי זווית וקצב: אותן בדיקות, בכל מוד |
+| מפעילים (סרווים) | `act.<surface>_cmd / act.<surface>` | פקודה מול משוב: השהיה, גבול קצב, רוויה |
+| מיקסר | `mix.roll / pitch / yaw / thrust` והיציאות `act.*` | מטריצת הערבוב מותאמת מהנתונים, הסוג שלה (quad X / +, hexa, octo, V-tail, elevon, רגיל), ההתאמה (R²) והרוויה של כל יציאה |
+
+קובץ הפרמטרים של המודל (התבנית - לרדיאן, מטרים, ק״ג, ק״ג·מ׳²):
+
+```json
+{
+  "mass": 13.5,
+  "inertia": {
+    "Ixx": 1.25,
+    "Iyy": 1.65,
+    "Izz": 2.7,
+    "Ixz": 0.06
+  },
+  "cg": {
+    "x": 0.42,
+    "y": 0,
+    "z": 0.02,
+    "x_min": 0.38,
+    "x_max": 0.46,
+    "x_np": 0.48
+  },
+  "aero": {
+    "S": 0.95,
+    "b": 3.1,
+    "c": 0.31,
+    "CL0": 0.28,
+    "CLa": 5.1,
+    "CD0": 0.032,
+    "k": 0.045,
+    "Cma": -0.95,
+    "Cmq": -12.5,
+    "Clp": -0.46,
+    "Cnr": -0.11,
+    "Cnb": 0.075,
+    "Clb": -0.055,
+    "CYb": -0.32
+  },
+  "thrust": {
+    "speed": [
+      0,
+      10,
+      20,
+      30
+    ],
+    "throttle": [
+      0,
+      0.5,
+      1
+    ],
+    "table": [
+      [
+        0,
+        18,
+        42
+      ],
+      [
+        0,
+        14,
+        36
+      ],
+      [
+        0,
+        10,
+        29
+      ],
+      [
+        0,
+        6,
+        22
+      ]
+    ]
+  }
+}
 ```
 
 ## כל השמות שהאפליקציה מזהה

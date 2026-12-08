@@ -16,7 +16,7 @@ const ONE: ReportScan = { files: [{ id: "a", name: "bench.csv" }], pairs: [], ob
 
 test("the categories: each part one insert, a pair once however many files have it, the choices written only when changed", () => {
   const c = partCategories(SCAN, "en");
-  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "sweep", "summary"]);
+  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "chain", "sweep", "summary"]);
   expect(c[5].empty).toBeTruthy();                                  // no byte stream: the category says so
   const trk = c[1].parts.map((p) => p.insert);
   expect(trk).toContain("[[tracking]]");
@@ -117,4 +117,18 @@ test("RT1: the three templates - offered by what is open, generic parts only, a 
   expect(two).toContain("[[sweep drone_tuning_refine]]");
   expect(two).not.toContain("bad|name");
   expect(two.indexOf("[[sweep drone_tuning]]")).toBeLessThan(two.indexOf("[[overview]]"));
+});
+
+test("N16: the chain end to end - its category, its ready report with a section per stage and the final table", () => {
+  const scan = { ...SCAN, chain: ["mission_run.csv"] };
+  expect(readyReports(scan, "en").map((r) => r.id)).toContain("chain");
+  expect(readyReports(SCAN, "en").map((r) => r.id)).not.toContain("chain");
+  const cat = partCategories(scan, "en").find((c) => c.id === "chain")!;
+  expect(cat.parts.map((p) => p.insert)).toEqual(["[[chain]]", "[[chain table]]", "[[chain sixdof]]", "[[chain model]]", "[[chain sensors]]",
+    "[[chain navigation]]", "[[chain guidance]]", "[[chain control]]", "[[chain actuators]]", "[[chain mixer]]"]);
+  const text = readyText("chain", scan, "he");
+  expect(text.startsWith("# השרשרת מקצה לקצה - mission_run.csv")).toBe(true);
+  expect(text.indexOf("[[chain sixdof]]")).toBeLessThan(text.indexOf("[[chain mixer]]"));
+  expect(text.indexOf("[[chain mixer]]")).toBeLessThan(text.indexOf("[[chain table]]"));
+  expect(readyText("fullTest", scan, "en")).toContain("[[chain]]");
 });

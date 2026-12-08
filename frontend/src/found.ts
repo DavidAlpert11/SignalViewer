@@ -12,10 +12,12 @@ import { openTemplates } from "./templateMenu";
 import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
-import { api } from "./api";
+import { api, type ChainResult } from "./api";
+import { chainCounts, chainTabs } from "./chainTabs";
+import { chainOpts } from "./autoSettings";
 import { freeGroup } from "./frames";
 import { navInputs } from "./autoEvents";
-import { GUIDANCE_WORDS } from "./naming";
+import { CHAIN_WORDS, GUIDANCE_WORDS } from "./naming";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
 import { BYTE_COL } from "./messages";
 
@@ -127,22 +129,54 @@ export function guidanceSignals(run: Pick<RunInfo, "signals">): string[] {
   const words = new Set(GUIDANCE_WORDS);
   return data(run).filter((s) => s.name.split(/[./]/).slice(0, -1).some((seg) => words.has(seg.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "")))).map((s) => s.id);
 }
-/** N9: which layers a file has: guidance, control (command / response pairs), actuators, navigation (a solution with a
- *  truth or an IMU to check it against) */
+/** N9 / N16: which stages of the chain a file has, from its names (the server's plan is the same - chain_names.json):
+ *  the 6-DOF (a truth object), sensors, navigation (a solution with a truth or an IMU to check it against), guidance,
+ *  control (command / response pairs), actuators, the mixer */
 export function gncLayers(run: RunInfo): string[] {
   const out: string[] = [];
+  const cands = detectObjects(run).candidates;
+  const groups = data(run).map((s) => s.name.split(/[./]/).slice(0, -1).map((g) => g.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "")));
+  const has = (words: string[]) => groups.some((g) => g.some((w) => words.includes(w)));
+  if (cands.some((c) => c.cls === "truth" && addable(c))) out.push("sixdof");
+  const sensorWords = Object.entries(CHAIN_WORDS.sensors).filter(([k]) => k !== "gps" && k !== "imu").flatMap(([, ws]) => ws);
+  if (has(sensorWords)) out.push("sensors");
+  if (navInputs(run) || truthNavPairs(cands).length) out.push("navigation");
   if (guidanceSignals(run).length) out.push("guidance");
   if (setpointPairs(data(run).map((s) => s.id)).length) out.push("control");
   if (effortNames(run).length) out.push("actuators");
-  if (navInputs(run) || truthNavPairs(detectObjects(run).candidates).length) out.push("navigation");
+  if (has(CHAIN_WORDS.layers.mixer)) out.push("mixer");
   return out;
 }
-/** N9 (owner, 2026-12-08: "a template to go through the navigation, control and guidance channels and look at the plots"):
- *  one tab per layer, from what the names give - Guidance (its signals, its own command / response pairs), Control
- *  (each pair, the command dashed), Actuators (each in a plot of its own); then the navigation - its objects on a map,
- *  its consistency checks; the modes as a lane over every time plot. Where the response does not follow, the plots are
- *  shaded and the events say it. */
+/** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
+ *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
+ *  with its status, the command dashed, the mode as a lane), the objects on a map (truth, solutions, waypoints, target),
+ *  the navigation's consistency checks, and the events. The toast says what was found and opens the report with the
+ *  final table. Without the server's answer: the tabs from the names alone (N9). */
 export async function endToEnd(run: RunInfo) {
+  const st = useApp.getState();
+  const L = st.lang;
+  let ch: ChainResult | null = null;
+  try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents)); } catch { ch = null; }
+  const tabs = ch ? chainTabs(ch) : [];
+  if (tabs.length) actions.plotTabs(tabs);
+  else endToEndByNames(run);
+  // the navigation: its objects on a map (truth and solution, receivers, waypoints, target), then its checks
+  const objs = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
+  if (objs.length) await addFoundObjects(objs);
+  if (navInputs(run)) await navigationCheck(run);
+  void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
+    const warn = evs.filter((e) => e.level === "warning").length;
+    const now = useApp.getState();
+    if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length, w: warn }) }); return; }
+    const c = chainCounts(ch);
+    now.toast({ kind: c.e ? "error" : "info", text: translate(L, "gncChainDone", { e: c.e, l: c.l, d: c.d, n: evs.length }),
+      action: { label: translate(L, "gncChainReport"), run: () => { void import("./reportReady").then((m) => m.openAutoReport("chain")); } } });
+  });
+}
+
+/** N9: the layers' tabs from the names alone - Guidance (its signals, its own command / response pairs), Control (each
+ *  pair, the command dashed), Actuators (each in a plot of its own). */
+function endToEndByNames(run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
   const nameOf = (id: string) => leaf(id);
@@ -160,15 +194,6 @@ export async function endToEnd(run: RunInfo) {
   const eff = effortNames(run).map((n) => `${run.id}/${n}`);
   if (eff.length) tabs.push({ name: translate(L, "gncActuators"), plots: eff.slice(0, 12).map((id) => ({ title: nameOf(id), ids: [id] })), lanes: states.slice(0, 1) });
   if (tabs.length) actions.plotTabs(tabs);
-  // the navigation: its objects on a map (truth and solution, receivers), then its checks
-  const objs = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
-  if (objs.length) await addFoundObjects(objs);
-  if (navInputs(run)) await navigationCheck(run);
-  // the events (not following, a loop not in control, steps, states, navigation) worked out now: the plots shade at once
-  void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
-    const warn = evs.filter((e) => e.level === "warning").length;
-    useApp.getState().toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length, w: warn }) });
-  });
 }
 
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
@@ -232,7 +257,8 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   const pairs = setpointPairs(data(run).map((s) => s.id));
   // N9: end to end - two layers or more of guidance, control, actuators, navigation: one click opens them all
   const layers = gncLayers(run);
-  if (layers.length >= 2) out.push({ id: "gnc", n: layers.length, why: layers });
+  // a truth and its navigation alone are *Truth vs navigation*; the chain needs a loop, a sensor or a mixer besides
+  if (layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l))) out.push({ id: "gnc", n: layers.length, why: layers });
   if (pairs.length) out.push({ id: "pairs", n: pairs.length, why: cut(pairs.map((p) => `${leaf(p.setpoint)} → ${leaf(p.measured)}`)) });
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));

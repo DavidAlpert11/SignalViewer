@@ -786,7 +786,13 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
                caption=r.get("message", ""))
 
 
-RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences}
+def chain(p: Part, rids: List[str], arg: str, o: Dict):
+    from app.reportparts_chain import chain as _chain
+    _chain(p, rids, arg, o)
+
+
+RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
+       "chain": chain}
 
 
 def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
@@ -883,6 +889,15 @@ class WithExtra:
 
 # ------------------------------------------------------------------------------------------------ the library
 
+def _chain_files(store, rids: Sequence[str]) -> List[str]:
+    """N16: the files with two stages of the guidance-navigation-control chain or more (the library's End to end)"""
+    from app.reportparts_chain import chain_files
+    try:
+        return chain_files(store, rids)
+    except Exception:                                   # the library never fails for it
+        return []
+
+
 def _checks_files(store, rids: Sequence[str]) -> int:
     """How many of the runs have a checks file beside them (the library offers [[requirements]] then)."""
     from app.checks import checks_file_for
@@ -906,4 +921,5 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
             "tracks": sum(1 for c in objs if c.get("pos") == "lla"),
             "checks": _checks_files(store, rids),
+            "chain": [store.get(r).name for r in _chain_files(store, rids)],
             "streams": [{"name": s_["name"], "file": store.get(s_["rid"]).name, "count": s_["r"]["count"]} for s_ in find_streams(store, rids, defs) if not s_.get("error")]}

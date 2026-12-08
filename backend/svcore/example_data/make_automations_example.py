@@ -15,6 +15,7 @@ every run (byte for byte: fixed number formats).
 
     python tools/make_automations_example.py        # writes examples/automations/platform_run.csv
 """
+import json
 import math
 import os
 import random
@@ -73,7 +74,8 @@ def lag(prev, want, tau, dt):
 # MT4 (owner, 2026-12-08: "wherever the app finds things by itself, offer the user to build such a recording"): the
 # recording made part by part - Help ▸ Name your signals ▸ *Make this recording* picks the finds it wants. The parts (the
 # finds of found.ts), in the columns' order; DEFAULT_PARTS is the example recording (the same bytes as before MT4).
-PARTS = ["states", "guidance", "aim", "objects", "truthnav", "pairs", "imu", "copies", "effort", "angles", "bytes"]
+PARTS = ["states", "guidance", "aim", "objects", "truthnav", "pairs", "imu", "copies", "effort", "angles", "bytes",
+         "sixdof", "sensors", "loops", "rates", "servos", "mixer"]
 DEFAULT_PARTS = ["states", "objects", "truthnav", "pairs", "copies", "effort"]
 
 
@@ -113,7 +115,68 @@ def columns(parts, position="lla"):
         cols += ["ahrs.qw", "ahrs.qx", "ahrs.qy", "ahrs.qz"]
     if "bytes" in parts:
         cols += [f"byte_{i}" for i in range(8)]
-    return cols
+    # N16: the chain end to end - the 6-DOF's own extras, sensors, guidance loops, attitude / rate loops, servos, a mixer
+    if "sixdof" in parts:                          # beside the 6-DOF's position and attitude (objects)
+        cols += ["6dof.alpha", "6dof.beta", "6dof.nz", "6dof.p", "6dof.q", "6dof.r", "6dof.mass"]
+    if "sensors" in parts:
+        cols += ["gps.lat", "gps.lon", "gps.alt", "baro.alt", "mag.heading", "airspeed.ias"]
+    if "loops" in parts:
+        cols += ["gdn.acc_y_cmd", "gdn.acc_y", "gdn.alt_cmd", "gdn.alt", "gdn.speed_cmd", "gdn.speed", "gdn.spd_weight"]
+    if "rates" in parts:
+        cols += ["ctrl.roll_cmd", "ctrl.roll", "ctrl.pitch_cmd", "ctrl.pitch", "ctrl.p_cmd", "ctrl.p", "ctrl.q_cmd", "ctrl.q"]
+    if "servos" in parts:
+        for x in SURFACES:
+            cols += [f"act.{x}_cmd", f"act.{x}"]
+    if "mixer" in parts:
+        cols += ["mix.roll", "mix.pitch", "mix.yaw", "mix.thrust"] + [f"act.{x}_cmd" for x in SURFACES] + ["act.motor"]
+    return list(dict.fromkeys(cols))             # a column two parts share is written once
+
+
+SURFACES = ["aileron_l", "aileron_r", "vtail_l", "vtail_r"]
+LIMITS = {"aileron_l": 20.0, "aileron_r": 20.0, "vtail_l": 25.0, "vtail_r": 25.0}   # each surface's stop (deg)
+SERVO_RATE = 120.0                                                                  # deg/s
+
+
+def _truth_steps(variant=0.0):
+    """The truth's own motion, step by step (no randomness): t, the commands, and roll / speed / alt / climb / pitch /
+    yaw / north / east - what build() flies, so the waypoints can be placed on the path flown before it is written."""
+    dt = 1.0 / RATE
+    n = e = 0.0
+    alt, roll, speed, yaw = ALT0, 0.0, 15.0, 30.0
+    for i in range(RATE * DURATION + 1):
+        t = i * dt
+        rc, ac, sc = commands(t)
+        sc += variant
+        roll = lag(roll, rc, 0.8, dt)
+        speed = lag(speed, sc, 4.0, dt)
+        climb = max(-4.0, min(5.0, 0.15 * (ac - alt)))
+        alt += climb * dt
+        pitch = math.degrees(math.atan2(climb, max(speed, 1.0)))
+        yaw = (yaw + math.degrees(G * math.tan(math.radians(roll)) / max(speed, 1.0)) * dt) % 360
+        n += speed * math.cos(math.radians(yaw)) * dt
+        e += speed * math.sin(math.radians(yaw)) * dt
+        yield t, (rc, ac, sc), (roll, speed, alt, climb, pitch, yaw, n, e)
+
+
+def waypoints(variant=0.0, faults=False):
+    """N16: one waypoint per phase - where the vehicle is at the phase's end (the path flown passes through it), the
+    target where it ends up; faults: the cruise's waypoint 150 m to the right of where the vehicle passes (a waypoint
+    missed, and the leg to it off its line)."""
+    cos0 = math.cos(math.radians(LAT0))
+    ends = {}
+    last = None
+    for t, _, s in _truth_steps(variant):
+        ends[phase(t)] = s
+        last = s
+    out = {}
+    for ph, (_, _, alt, _, _, yaw, n, e) in ends.items():
+        if faults and ph == "CRUISE":
+            c = math.radians(yaw + 90.0)
+            n, e = n + 150.0 * math.cos(c), e + 150.0 * math.sin(c)
+        out[ph] = (LAT0 + math.degrees(n / R_EARTH), LON0 + math.degrees(e / (R_EARTH * cos0)))
+    _, _, alt, _, _, _, n, e = last
+    target = (LAT0 + math.degrees((n + 12.0) / R_EARTH), LON0 + math.degrees(e / (R_EARTH * cos0)), alt)
+    return out, target
 
 
 def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0, faults=False):
@@ -125,13 +188,15 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0,
     cols = columns(parts, position)
     want = set(cols)
     rnd = random.Random(seed)
+    rnd2 = random.Random(seed + 16)                 # N16's parts draw from their own stream: the older parts' bytes stay
     dt = 1.0 / RATE
+    wps, target = waypoints(variant, faults) if "wp.lat" in want else ({}, None)
+    chain = {"roll_m": 0.0, "pitch_m": 0.0, "srv": {x: 0.0 for x in SURFACES}, "gps": None, "base": None}
     rows = [",".join(cols)]
     n = e = 0.0
     alt, roll, speed, yaw, pitch = ALT0, 0.0, 15.0, 30.0, 0.0       # a catapult launch: 15 m/s at once
     drift_n = drift_e = 0.0
     prev = None
-    wp = None                                          # N10: the waypoint in force (lat, lon) and the phase it is for
     cos0 = math.cos(math.radians(LAT0))
     for i in range(RATE * DURATION + 1):
         t = i * dt
@@ -204,14 +269,11 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0,
             v["gdn.dist_wp"] = f"{max(0.0, (t_next - t) * speed):.1f}"
             v["gdn.course_cmd"] = f"{(yaw + 2.0 * (rc - roll)) % 360:.2f}"   # a course asked ahead while the bank builds
             v["gdn.course"] = f"{yaw:.3f}"
-        if "wp.lat" in want:
-            if wp is None or wp[2] != phase(t):            # a new phase: the next waypoint 1.5 km along the course
-                c = math.radians(yaw)
-                wp = (lat + math.degrees(1500 * math.cos(c) / R_EARTH), lon + math.degrees(1500 * math.sin(c) / (R_EARTH * cos0)), phase(t))
-            v["wp.lat"], v["wp.lon"] = f"{wp[0]:.8f}", f"{wp[1]:.8f}"
-            v["target.lat"] = f"{LAT0 + math.degrees(3000 / R_EARTH):.8f}"
-            v["target.lon"] = f"{LON0 + math.degrees(2000 / (R_EARTH * cos0)):.8f}"
-            v["target.alt"] = f"{ALT0:.2f}"
+        if "wp.lat" in want and target is not None:    # N16: the waypoint of this phase - on the path flown
+            wla, wlo = wps[phase(t)]
+            v["wp.lat"], v["wp.lon"] = f"{wla:.8f}", f"{wlo:.8f}"
+            v["target.lat"], v["target.lon"], v["target.alt"] = f"{target[0]:.8f}", f"{target[1]:.8f}", f"{target[2]:.2f}"
+        _chain(v, chain, rnd2, t, dt, (rc, ac, sc), (roll, speed, alt, climb, pitch, yaw, lat, lon), gyro, faults)
         if "imu.acc_x" in want:
             for k, x in zip(("acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z"), (ax, ay, az, *gyro)):
                 v[f"imu.{k}"] = f"{x:.4f}"
@@ -240,15 +302,97 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0,
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", newline="\n") as fh:
         fh.write("\n".join(rows) + "\n")
+    if faults and "6dof.alpha" in want:
+        write_model(os.path.join(os.path.dirname(os.path.abspath(path)), os.path.splitext(os.path.basename(path))[0] + ".model.json"), faults=True)
     return path
 
 
-END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "pairs", "imu", "effort"]
+def _chain(v, c, rnd, t, dt, cmd, truth, gyro, faults):
+    """N16's columns of one row (every value drawn every row, used or not: one random stream for these parts). c: what
+    carries from row to row (measured attitude, the servos' positions, the GPS's last fix). The faults, one per stage:
+    the 6-DOF's alpha passing 20° at 150 s, the magnetometer 8° off, the GPS silent 60-64 s, the pitch-rate loop
+    oscillating 160-170 s, the right aileron's servo moving at most 30°/s; the model file's Cnb with the wrong sign
+    (write_model)."""
+    rc, ac, sc = cmd
+    roll, speed, alt, climb, pitch, yaw, lat, lon = truth
+    g = [rnd.gauss(0.0, 1.0) for _ in range(16)]
+    # the 6-DOF's extras: alpha from the lift the turn and the climb need, a small sideslip, the load factor, body rates
+    nz = 1.0 / max(0.2, math.cos(math.radians(roll)))
+    alpha = 1.5 + 4.0 * nz * (20.0 / max(speed, 5.0)) ** 2
+    if faults and 150.0 <= t < 150.6:
+        alpha = 24.0                                       # a stall warning: alpha past its bound
+    v["6dof.alpha"], v["6dof.beta"], v["6dof.nz"] = f"{alpha:.3f}", f"{0.4 * math.sin(0.05 * t):.3f}", f"{nz:.4f}"
+    v["6dof.p"], v["6dof.q"], v["6dof.r"] = (f"{x:.5f}" for x in gyro)
+    v["6dof.mass"] = f"{13.5 - 0.002 * t:.4f}"
+    # sensors: a GPS at 5 Hz 0.2 s late, a barometer 2 m high, a magnetometer, an airspeed sensor
+    hist = c.setdefault("hist", [])
+    hist[:] = (hist + [(lat, lon, alt)])[-3:]
+    old = hist[0]
+    if c["gps"] is None or round(t * 10) % 2 == 0:
+        c["gps"] = (old[0] + math.degrees(1.2 * g[0] / R_EARTH), old[1] + math.degrees(1.2 * g[1] / (R_EARTH * math.cos(math.radians(LAT0)))), old[2] + 2.0 * g[2])
+    gps_off = faults and 60.0 <= t < 64.0
+    v["gps.lat"], v["gps.lon"], v["gps.alt"] = ("", "", "") if gps_off else (f"{c['gps'][0]:.8f}", f"{c['gps'][1]:.8f}", f"{c['gps'][2]:.2f}")
+    v["baro.alt"] = f"{alt + 2.0 + 0.5 * g[3]:.2f}"
+    v["mag.heading"] = f"{(yaw + (8.0 if faults else 0.0) + 1.0 * g[4]) % 360:.2f}"
+    v["airspeed.ias"] = f"{speed + 0.3 * g[5]:.3f}"
+    # guidance: lateral acceleration, altitude and speed loops; TECS's speed weight per phase (take-off: speed first)
+    v["gdn.acc_y_cmd"], v["gdn.acc_y"] = f"{G * math.tan(math.radians(rc)):.3f}", f"{G * math.tan(math.radians(roll)) + 0.1 * g[6]:.3f}"
+    v["gdn.alt_cmd"], v["gdn.alt"] = f"{ac:.1f}", f"{alt + 0.3 * g[7]:.2f}"
+    v["gdn.speed_cmd"], v["gdn.speed"] = f"{sc:.1f}", f"{speed + 0.1 * g[8]:.3f}"
+    v["gdn.spd_weight"] = {"TAKEOFF": "2.0", "DESCENT": "0.5"}.get(phase(t), "1.0")
+    # control: attitude loops (the measured attitude a little behind) and rate loops (deg/s)
+    k = (1 - math.exp(-dt / 0.15)) / dt                    # the attitude loop: the measured attitude 0.15 s behind
+    p_cmd, q_cmd = (roll - c["roll_m"]) * k, (pitch - c["pitch_m"]) * k      # the rates it asks for (deg/s)
+    c["roll_m"] = lag(c["roll_m"], roll, 0.15, dt)
+    c["pitch_m"] = lag(c["pitch_m"], pitch, 0.15, dt)
+    c["p"] = lag(c.get("p", 0.0), p_cmd, 0.04, dt)        # the rate loops: a little slower still
+    c["q"] = lag(c.get("q", 0.0), q_cmd, 0.04, dt)
+    v["ctrl.pitch_cmd"], v["ctrl.pitch"] = f"{pitch:.3f}", f"{c['pitch_m'] + 0.1 * g[9]:.3f}"
+    v["ctrl.roll_cmd"] = f"{rc:.1f}"
+    v.setdefault("ctrl.roll", f"{roll + 0.2 * g[10]:.3f}")
+    p_meas, q_meas = c["p"], c["q"]
+    if faults and 160.0 <= t < 170.0:
+        q_meas += 8.0 * math.sin(2 * math.pi * 1.5 * t)    # the pitch-rate loop rings: a gain too high
+    v["ctrl.p_cmd"], v["ctrl.p"] = f"{p_cmd:.3f}", f"{p_meas + 0.05 * g[11]:.3f}"
+    v["ctrl.q_cmd"], v["ctrl.q"] = f"{q_cmd:.3f}", f"{q_meas + 0.02 * g[12]:.3f}"
+    # the mixer: roll / pitch / yaw / thrust demands -> two ailerons and a V-tail (each surface to its stop) and a motor
+    m_roll = 4.0 * (rc - roll) + 0.8 * roll
+    m_pitch = -2.0 * climb + 0.3 * g[13]
+    m_yaw = 0.15 * roll
+    m_thr = max(0.0, min(100.0, 45.0 + 4.0 * (sc - speed) + 12.0 * climb))
+    v["mix.roll"], v["mix.pitch"], v["mix.yaw"], v["mix.thrust"] = f"{m_roll:.3f}", f"{m_pitch:.3f}", f"{m_yaw:.3f}", f"{m_thr:.2f}"
+    want = {"aileron_l": m_roll, "aileron_r": -m_roll, "vtail_l": m_pitch + m_yaw, "vtail_r": m_pitch - m_yaw}
+    for k, (x, d) in enumerate(want.items()):
+        cmd_ = max(-LIMITS[x], min(LIMITS[x], d))
+        rate = 30.0 if faults and x == "aileron_r" else SERVO_RATE        # a slow servo: the right aileron lags its command
+        step = max(-rate * dt, min(rate * dt, cmd_ - c["srv"][x]))
+        c["srv"][x] += step
+        v[f"act.{x}_cmd"] = f"{cmd_:.3f}"
+        v[f"act.{x}"] = f"{c['srv'][x] + 0.05 * g[14] * (1 if k % 2 else -1):.3f}"
+    v["act.motor"] = f"{m_thr:.2f}"
+
+
+# N16: the model template (svcore/chain_model_template.json - the guide shows the same file)
+MODEL = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "chain_model_template.json"), encoding="utf-8"))
+
+
+def write_model(path, faults=False):
+    """N16: the model's parameters file beside the recording; faults: Cnb with the wrong sign (directionally unstable)"""
+    m = json.loads(json.dumps(MODEL))
+    if faults:
+        m["aero"]["Cnb"] = -0.075
+    with open(path, "w", newline="\n", encoding="utf-8") as fh:
+        fh.write(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
+    return path
+
+
+END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "sixdof", "sensors", "imu", "loops", "rates", "servos", "mixer"]
 
 
 def gnc_example(out=None):
-    """N13: the end-to-end example - every layer (guidance with its waypoints and target, control, actuators, a 6-DOF
-    truth and its INS, one IMU, the modes) and three faults for the events to find (build(faults=True))."""
+    """N13 / N16: the end-to-end example - every stage (the 6-DOF and its model file, sensors, a navigation solution,
+    guidance loops with their waypoints and target, attitude and rate loops, servos, a V-tail mixer, the modes) and a
+    fault in each for the checks to find (build(faults=True))."""
     path = build(os.path.join(out or REPO_EXAMPLES, "gnc_end_to_end", "mission_run.csv"), END_TO_END, faults=True)
     print("wrote", path)
     return path

@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { chainCounts, chainTabs } from "./chainTabs";
+import type { ChainElement, ChainResult } from "./api";
+
+const el = (e: Partial<ChainElement> & Pick<ChainElement, "element" | "status" | "ids">): ChainElement => ({ label: e.element, text: "", why: [], ...e });
+
+const CH: ChainResult = {
+  runId: "r", file: "f.csv", mode: "r/mode", plan: { stages: [], truth: "6dof" },
+  statusWords: {}, kindWords: { attitude: "attitude", altitude: "altitude", rate: "rate", actuator: "servo", speedweight: "speed weight" },
+  stageWords: { sixdof: "6-DOF", sensors: "Sensors", guidance: "Guidance", control: "Control", actuators: "Actuators", mixer: "Mixer" },
+  stages: {
+    sixdof: { status: "error", elements: [el({ element: "6dof", status: "error",
+      ids: ["r/6dof.lat", "r/6dof.lon", "r/6dof.alt", "r/6dof.att.roll", "r/6dof.att.pitch", "r/6dof.att.yaw", "r/6dof.alpha", "r/6dof.p", "r/6dof.q"] })] },
+    model: { status: "error", elements: [el({ element: "aero.Cnb", status: "error", ids: [] })] },
+    sensors: { status: "error", elements: [
+      el({ element: "imu", status: "ok", sensor: "imu", ids: ["r/imu.acc_x", "r/imu.acc_y", "r/imu.gyro_x"] }),
+      el({ element: "mag.heading", status: "error", sensor: "mag", ids: ["r/mag.heading"], ref: ["r/6dof.att.yaw"] }),
+      el({ element: "gps", status: "limit", sensor: "gps", ids: ["r/gps.lat", "r/gps.lon", "r/gps.alt"], ref: ["r/6dof.lat", "r/6dof.lon", "r/6dof.alt"] })] },
+    guidance: { status: "error", elements: [
+      el({ element: "gdn.alt", kind: "altitude", status: "limit", ids: ["r/gdn.alt_cmd", "r/gdn.alt"] }),
+      el({ element: "waypoints", kind: "path", status: "error", ids: ["r/wp.lat"] }),
+      el({ element: "gdn.spd_weight", kind: "speedweight", status: "ok", ids: ["r/gdn.spd_weight"] })] },
+    control: { status: "error", elements: [el({ element: "ctrl.q", kind: "rate", status: "error", ids: ["r/ctrl.q_cmd", "r/ctrl.q"] })] },
+    mixer: { status: "limit", elements: [el({ element: "type", status: "ok", ids: ["r/mix.roll", "r/mix.pitch"], text: "a V-tail mixer" }),
+      el({ element: "act.motor", status: "limit", ids: ["r/act.motor"] })] },
+  },
+  table: [{ stage: "control", element: "ctrl.q", label: "ctrl.q", status: "error", text: "" }, { stage: "mixer", element: "act.motor", label: "act.motor", status: "limit", text: "" },
+    { stage: "sensors", element: "gps", label: "gps", status: "limit", text: "" }, { stage: "model", element: "aero.Cnb", label: "aero.Cnb", status: "error", text: "" }],
+};
+
+describe("N16: the chain's tabs", () => {
+  it("a tab per stage with plots, in the chain's order, the status in each title, the mode a lane", () => {
+    const tabs = chainTabs(CH);
+    expect(tabs.map((t) => t.name)).toEqual(["✖ 6-DOF", "✖ Sensors", "✖ Guidance", "✖ Control", "◐ Mixer"]);   // the model has no time plots
+    expect(tabs.every((t) => t.lanes?.[0] === "r/mode")).toBe(true);
+    expect(tabs[0].plots.map((p) => p.ids)).toEqual([["r/6dof.alt"], ["r/6dof.att.roll", "r/6dof.att.pitch", "r/6dof.att.yaw"], ["r/6dof.alpha"], ["r/6dof.p", "r/6dof.q"]]);
+  });
+  it("a sensor beside its truth (dashed), the GPS's altitude only; an IMU's accelerometers and gyros apart", () => {
+    const s = chainTabs(CH)[1];
+    expect(s.plots.map((p) => p.ids)).toEqual([["r/imu.acc_x", "r/imu.acc_y"], ["r/imu.gyro_x"], ["r/mag.heading", "r/6dof.att.yaw"], ["r/gps.alt", "r/6dof.alt"]]);
+    expect(s.look?.["r/6dof.att.yaw"]).toEqual({ lineStyle: "dash" });
+  });
+  it("a loop is its response with the command dashed; the path is on the map, not a time plot", () => {
+    const g = chainTabs(CH)[2];
+    expect(g.plots.map((p) => [p.title, p.ids])).toEqual([["◐ gdn.alt · altitude", ["r/gdn.alt", "r/gdn.alt_cmd"]], ["✔ gdn.spd_weight · speed weight", ["r/gdn.spd_weight"]]]);
+    expect(g.look?.["r/gdn.alt_cmd"]).toEqual({ lineStyle: "dash" });
+  });
+  it("counts what the final table says", () => {
+    expect(chainCounts(CH)).toEqual({ e: 2, l: 2, d: 0 });
+  });
+});

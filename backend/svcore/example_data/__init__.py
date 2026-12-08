@@ -136,8 +136,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
       *_MC], ["scipy", "h5py"], _simulation),
     # AU4: one platform named the way the app recognises by itself - every *Found in this file* find
     (["automations/platform_run.csv"], [], _automations),
-    # N13: guidance, control, actuators and navigation end to end, with three faults for the events to find
-    (["gnc_end_to_end/mission_run.csv"], [], _gnc),
+    # N13 / N16: the chain end to end - 6-DOF, its model file, sensors, navigation, guidance, control, servos, mixer - a fault in each
+    (["gnc_end_to_end/mission_run.csv", "gnc_end_to_end/mission_run.model.json"], [], _gnc),
     # TB6: an engine swept over speed and load - the contour map and the histogram's example
     (["engine_dyno/dyno_sweep.csv"], [], _engine_dyno),
     # TR1: a tuning chosen for one payload, run at the others - Sweeps' Across a column

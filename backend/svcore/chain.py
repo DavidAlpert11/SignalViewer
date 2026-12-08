@@ -1,0 +1,1409 @@
+"""N16 (owner, 2026-12-08): the guidance-navigation-control chain of one recording, end to end - what each stage is
+recorded as and whether it is sound, each stage on its own:
+
+    sixdof      the simulation's truth (a 6-DOF model) on its own: no NaN, time gaps or jumps; angles, rates, load
+                factor, alpha / beta and speed inside sane bounds; not below where it started; no energy gained with the
+                throttle at idle; the mass never growing; its position and velocity agreeing
+    model       the model's data (aerodynamic coefficients, inertia, mass, centre of gravity, thrust table) - physically
+                sensible: signs, ranges, the inertia triangle, the static margin, thrust rising with throttle
+    sensors     each sensor against the truth: bias, noise, lag, rate, gaps
+    navigation  each solution against the truth, against the other solutions, against itself and its IMU (navcheck) and
+                against the IMU integrated to a track (svcore/ins.py, aided by the GPS)
+    guidance    its loops by kind (acceleration per axis, altitude, climb, speed, course, path) and the path itself
+                against its waypoints and target; the speed weight (TECS) per mode
+    control     attitude and rate loops
+    actuators   servos: command against feedback - delay, rate limit, saturation
+    mixer       the mixing matrix fitted from the data, its type, the residual per output, outputs saturated
+
+`plan(names)` finds the chain from the signals' names alone (chain_names.json - the app reads the same words);
+`check(plan, read, ...)` computes on every sample and gives each element a status: ok, limit (works, with a limitation:
+saturation, a rate limit, a large overshoot), doubt (physically doubtful), error, inactive (a loop not in control in a
+mode is not an error - N6), none (not checked: what to record). Reasons are codes with values; their words (en / he)
+are app/reportparts_chain.py's. Pure numpy, no app imports."""
+from __future__ import annotations
+
+import csv
+import json
+import math
+import os
+import re
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from svcore import navcheck as nc
+from svcore import reportparts as rp
+from svcore.autoevents import nav_error
+from svcore.compare import _wrap
+from svcore.firstchange import lag as find_lag
+
+Series = Tuple[np.ndarray, np.ndarray]
+Reader = Callable[[str], Series]
+WORDS: Dict[str, Any] = json.load(open(os.path.join(os.path.dirname(__file__), "chain_names.json"), encoding="utf-8"))
+STAGES = ("sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer")
+RANK = {"error": 4, "doubt": 3, "limit": 2, "ok": 1, "inactive": 1, "none": 0}
+
+# the defaults of every bound (the request's opts override; the app's Settings ▸ Events found by themselves)
+DEFAULTS: Dict[str, float] = {
+    "rollMax": 75.0, "pitchMax": 60.0, "alphaMin": -10.0, "alphaMax": 20.0, "betaMax": 15.0, "nzMin": -2.0, "nzMax": 6.0,
+    "rateMax": 300.0, "speedMax": 350.0, "belowStart": 5.0, "boundMin": 0.2,
+    "trkFrac": 10.0, "trkMin": 0.5, "trkDelay": 1.0, "trkErr": 2.0, "overshoot": 30.0, "satShare": 2.0,
+    "navErr": 10.0, "wpRadius": 50.0, "xtrack": 100.0, "miss": 30.0,
+    "r2": 0.95,
+}
+# a sensor's bias that is an error, per quantity (its units: m, deg, m/s, m)
+SENSOR_BIAS = {"alt": 5.0, "heading": 5.0, "speed": 2.0, "range": 2.0, "position": 10.0}
+SENSOR_LAG = 0.5             # s: a slower sensor is a limitation
+SENSOR_GAP = 1.0             # s: a longer gap is a limitation
+
+
+def _f(x) -> np.ndarray:
+    return np.asarray(x, dtype=np.float64)
+
+
+def _num(v) -> Optional[float]:
+    return None if v is None or not math.isfinite(float(v)) else float(v)
+
+
+def worst(statuses: Sequence[str]) -> str:
+    return max(statuses, key=lambda s: RANK.get(s, 0)) if statuses else "none"
+
+
+# ------------------------------------------------------------------------------------------------ names
+
+def _norm(seg: str) -> str:
+    """a segment as a word: lower case, an index [0] or a trailing number taken off"""
+    return re.sub(r"\d+$", "", re.sub(r"\[[^\]]*\]$", "", seg.lower())).strip("_") or seg.lower()
+
+
+def split(name: str) -> Tuple[List[str], str]:
+    """'gdn.acc_y_cmd [m/s²]' -> (['gdn'], 'acc_y_cmd'): the group's words and the leaf"""
+    segs = [s for s in re.split(r"[./]", rp.bare(name)) if s]
+    return [_norm(s) for s in segs[:-1]], (segs[-1].lower() if segs else "")
+
+
+def _word_in(words: Sequence[str], group: Sequence[str]) -> bool:
+    return any(g in words for g in group)
+
+
+def kind_of(leaf: str, group: Sequence[str] = ()) -> Optional[str]:
+    """the loop's kind from the measured value's leaf (whole, then its _ parts in order); a rate group -> rate"""
+    if _word_in(WORDS["rate_groups"], group):
+        return "rate"
+    leaf = leaf.lower()
+    for k, ws in WORDS["kinds"].items():
+        if leaf in ws:
+            return k
+    for tok in [x for x in leaf.split("_") if len(x) > 1]:      # a single letter is a kind only as the whole leaf
+        for k, ws in WORDS["kinds"].items():
+            if tok in ws:
+                return k
+    return None
+
+
+def layer_of(group: Sequence[str], kind: Optional[str]) -> str:
+    """the innermost group word of a layer wins; else the kind decides (guidance / control / actuators)"""
+    for g in reversed(list(group)):
+        for layer, ws in WORDS["layers"].items():
+            if g in ws:
+                return "actuators" if layer == "mixer" else layer
+    if kind in WORDS["guidance_kinds"]:
+        return "guidance"
+    if kind == "actuator":
+        return "actuators"
+    return "control"
+
+
+def _axis(leaf: str) -> Optional[str]:
+    for ax, ws in WORDS["mixer_axes"].items():
+        if leaf in ws:
+            return ax
+    return None
+
+
+def sensor_of(group: Sequence[str]) -> Optional[str]:
+    for g in group:
+        for s, ws in WORDS["sensors"].items():
+            if g in ws:
+                return s
+    return None
+
+
+def quantity_of(leaf: str) -> Optional[str]:
+    for q, ws in WORDS["sensor_quantities"].items():
+        if leaf in ws:
+            return q
+    for tok in [x for x in leaf.split("_") if x]:
+        for q, ws in WORDS["sensor_quantities"].items():
+            if tok in ws and q not in ("acc", "gyro"):
+                return q
+    return None
+
+
+MODEL_GROUPS = ("aero", "inertia", "cg", "thrust", "mass", "model")
+
+
+def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: Sequence[str] = ()) -> Dict:
+    """The chain of one file from its signal ids ("<runId>/<name>"): loops (each command / response pair with its kind
+    and layer), unpaired actuator outputs, the mixer's inputs, the speed weight, the sensors, the model's signals, and the
+    objects (svcore/objects.detect candidates: truth, navigation, receivers, waypoints / targets). `states`: the ids
+    of state signals (a mode is not a loop)."""
+    st = set(states)
+    names = {i: i.split("/", 1)[1] for i in ids}
+    pairs = [q for q in rp.setpoint_pairs([i for i in ids if i not in st]) if q["measured"] not in st]
+    in_pairs = {x for q in pairs for x in (q["setpoint"], q["measured"])}
+    loops = []
+    for q in pairs:
+        g, leaf = split(names[q["measured"]])
+        k = kind_of(leaf, g) or "other"
+        layer = layer_of(g, k)
+        if layer == "actuators" and k != "throttle":
+            k = "actuator"                              # under act. / servo.: a surface, whatever its leaf says
+        loops.append({"setpoint": q["setpoint"], "measured": q["measured"], "kind": k, "layer": layer,
+                      "name": rp.bare(names[q["measured"]])})
+    mixer: Dict[str, Any] = {"inputs": {}, "outputs": []}
+    weight = None
+    sensors: List[Dict] = []
+    model: List[str] = []
+    outputs: List[str] = []
+    for i in ids:
+        if i in st:
+            continue
+        g, leaf = split(names[i])
+        if leaf in WORDS["speed_weight"] or rp.bare(names[i]).lower().replace(".", "_") in WORDS["speed_weight"]:
+            weight = weight or i
+            continue
+        if g and g[0] in MODEL_GROUPS:
+            model.append(i)
+            continue
+        if g and _word_in(WORDS["layers"]["mixer"], g) and i not in in_pairs:
+            ax = _axis(leaf)
+            if ax and ax not in mixer["inputs"]:
+                mixer["inputs"][ax] = i
+                continue
+        if g and _word_in(WORDS["layers"]["actuators"], g) and i not in in_pairs:
+            outputs.append(i)
+            continue
+        if i in in_pairs:
+            continue
+        s = sensor_of(g)
+        if s and s != "gps":
+            q_ = quantity_of(leaf)
+            if q_:
+                sensors.append({"sensor": s, "quantity": q_, "id": i, "name": rp.bare(names[i])})
+    # the mixer's outputs: each servo's command (what the mixer wrote), then actuator outputs with no feedback
+    servo_cmds = [lp["setpoint"] for lp in loops if lp["layer"] == "actuators"]
+    if len(mixer["inputs"]) >= 2:
+        mixer["outputs"] = servo_cmds + outputs
+    objs = list(objects or [])
+    receivers = [o for o in objs if o.get("cls") == "receiver" and not o.get("aim")]
+    for o in receivers:
+        sensors.append({"sensor": "gps", "quantity": "position", "object": o["name"], "name": o["name"]})
+    out = {"loops": loops, "outputs": outputs, "mixer": mixer if mixer["outputs"] else None, "speedWeight": weight,
+           "sensors": sensors, "model": model,
+           "truth": next((o for o in objs if o.get("cls") == "truth" and not o.get("aim")), None),
+           "navigation": [o for o in objs if o.get("cls") == "navigation" and not o.get("aim")],
+           "receivers": receivers,
+           "waypoints": [o for o in objs if o.get("aim") == "waypoint"],
+           "targets": [o for o in objs if o.get("aim") in ("target", "impact")]}
+    out["stages"] = found_stages(out)
+    return out
+
+
+def found_stages(p: Dict) -> List[str]:
+    """the stages a plan has something of (the model also when a parameters file is beside the recording: the caller)"""
+    have = {
+        "sixdof": p.get("truth") is not None,
+        "model": bool(p.get("model")) or bool(p.get("modelFile")),
+        "sensors": bool(p.get("sensors")),
+        "navigation": bool(p.get("navigation")),
+        "guidance": any(lp["layer"] == "guidance" for lp in p["loops"]) or bool(p.get("waypoints") or p.get("targets")) or bool(p.get("speedWeight")),
+        "control": any(lp["layer"] == "control" for lp in p["loops"]),
+        "actuators": any(lp["layer"] == "actuators" for lp in p["loops"]) or bool(p.get("outputs")),
+        "mixer": p.get("mixer") is not None,
+    }
+    return [s for s in STAGES if have[s]]
+
+
+# ------------------------------------------------------------------------------------------------ small measures
+
+def gaps(t: np.ndarray, y: Optional[np.ndarray] = None) -> Dict:
+    """the sampling: rate (Hz, from the median step), the gaps longer than 3 steps (and 0.2 s), the longest - on the
+    samples with a value (an empty cell is no sample)"""
+    t = _f(t)
+    if y is not None:
+        t = t[np.isfinite(_f(y))]
+    if len(t) < 3:
+        return {"rate": None, "gaps": 0, "longest": 0.0, "at": None}
+    dt = np.diff(t)
+    med = float(np.median(dt[dt > 0])) if np.any(dt > 0) else 0.0
+    big = np.flatnonzero(dt > max(3 * med, 0.2))
+    k = int(big[np.argmax(dt[big])]) if len(big) else None
+    return {"rate": (1.0 / med) if med > 0 else None, "gaps": int(len(big)), "longest": float(dt[k]) if k is not None else 0.0,
+            "at": float(t[k]) if k is not None else None, "step": med}
+
+
+def saturation(t, y, min_s: float = 0.5) -> Dict:
+    """how long a signal is pinned at its largest or smallest value (within 0.2 % of its span), in runs of `min_s` s or
+    longer: the share of the time, the edge and its value - an actuator at its stop"""
+    t, y = _f(t), _f(y)
+    ok = np.isfinite(y)
+    t, y = t[ok], y[ok]
+    if len(t) < 5:
+        return {"share": 0.0}
+    full = float(np.max(y) - np.min(y))
+    if full <= 0:
+        return {"share": 0.0}
+    tol = 0.002 * full
+    best: Dict = {"share": 0.0, "edges": {}}
+    total = float(t[-1] - t[0]) or 1.0
+    for edge, v in (("max", float(np.max(y))), ("min", float(np.min(y)))):
+        m = np.abs(y - v) <= tol
+        d = np.diff(np.r_[False, m, False].astype(np.int8))
+        runs = [(a, b) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if t[b - 1] - t[a] >= min_s]
+        held = sum(float(t[b - 1] - t[a]) for a, b in runs)
+        if runs:
+            best["edges"][edge] = {"value": v, "share": held / total}
+        if held / total > best["share"]:
+            best.update(share=held / total, edge=edge, value=v, t0=float(t[runs[0][0]]) if runs else None, runs=len(runs))
+    return best
+
+
+def rate_limit(cmd: Series, fb: Series) -> Dict:
+    """a servo moving at most at some rate: its feedback's rate near its largest while the command is well ahead of it -
+    the largest rate (per s) and the share of the time it held the servo back"""
+    tf, yf = _f(fb[0]), _f(fb[1])
+    ok = np.isfinite(yf)
+    tf, yf = tf[ok], yf[ok]
+    if len(tf) < 10:
+        return {"rate": None, "share": 0.0}
+    c = rp.on_grid(_f(cmd[0]), _f(cmd[1]), tf, False)
+    r = np.gradient(yf, tf)
+    top = float(np.percentile(np.abs(r[np.isfinite(r)]), 99.5))
+    if top <= 0:
+        return {"rate": None, "share": 0.0}
+    behind = np.abs(c - yf) > 0.05 * rp.span(c)
+    on = (np.abs(r) >= 0.9 * top) & behind
+    dt = np.diff(tf, append=tf[-1])
+    share = float(dt[on].sum()) / (float(tf[-1] - tf[0]) or 1.0)
+    # a real limit: the top rate is held (several samples in a run at it), not one noisy spike
+    return {"rate": top, "share": share if on.sum() >= 5 else 0.0}
+
+
+def _stretches(t: np.ndarray, bad: np.ndarray, min_s: float) -> List[Dict]:
+    d = np.diff(np.r_[False, bad, False].astype(np.int8))
+    out = []
+    for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
+        if t[b - 1] - t[a] >= min_s or (b - a >= 2 and min_s <= 0):
+            out.append({"t0": float(t[a]), "t1": float(t[b - 1])})
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ loops
+
+WRAPS = ("course", "heading", "hdg", "yaw", "psi", "chi", "track", "bearing")
+
+
+def _loop_name(lp: Dict, sp: Series, ms: Series) -> str:
+    """the name the tracking measures go by - a course or a heading with no unit gets one, so it wraps at 360° (2π)"""
+    name = lp["name"]
+    if name.rstrip().endswith("]"):
+        return name
+    leaf = name.rsplit(".", 1)[-1].lower()
+    if lp["kind"] == "course" or any(w in leaf.split("_") for w in WRAPS):
+        big = max((float(np.nanmax(np.abs(_f(v)))) for v in (sp[1], ms[1]) if np.isfinite(_f(v)).any()), default=0.0)
+        return f"{name} [{'deg' if big > 6.4 else 'rad'}]"
+    return name
+
+
+def _mode_spans(modes, labels: Sequence[str]) -> List[Tuple[float, float]]:
+    """the stretches of time in these modes"""
+    if modes is None or not len(modes[0]) or not labels:
+        return []
+    mt, ml = _f(modes[0]), list(modes[1])
+    out = []
+    for k, lab in enumerate(ml):
+        if lab in labels:
+            out.append((float(mt[k]), float(mt[k + 1]) if k + 1 < len(mt) else float("inf")))
+    return out
+
+
+def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o: Dict, excused: Sequence[str] = ()) -> Dict:
+    """One command / response pair: how it followed (rp.tracking), where it did not (rp.poor_tracking, per mode - a loop
+    not in control there is inactive), and for an actuator its saturation and rate limit. A stretch off the command is
+      - an error when it lasts `trkErr` s or more and the response does not close on its command at a steady rate;
+      - a limitation when it closes steadily (the response at its own rate limit: a climb at its largest climb rate)
+        or is brief (a loop slower than its command's steps);
+    steps taken in a mode where the loop is not in control do not count for the overshoot."""
+    sp, ms = read(lp["setpoint"]), read(lp["measured"])
+    st = is_state(lp["setpoint"])
+    name = _loop_name(lp, sp, ms)
+    tr = rp.tracking(sp, ms, name, None, st)
+    if tr.get("error"):
+        return {**_el(lp, "none"), "why": [("unreadable", {"e": tr["error"]})]}
+    tr.pop("e", None)
+    pt = rp.poor_tracking(sp, ms, name, st, o["trkFrac"] / 100, o["trkMin"], max_delay=o["trkDelay"], modes=modes, frozen=True)
+    spans = pt.get("spans", [])
+    for s in spans:                                   # the speed weight: pitch holds the speed there, not the height
+        if s["status"] == "error" and s.get("mode") in excused:
+            s.update(status="inactive", why="spdweight")
+    # the error over time (as poor_tracking: the steady delay taken out, angles wrapped) - to see how a stretch behaves
+    ts, ys, tm, ym = _f(sp[0]), _f(sp[1]), _f(ms[0]), _f(ms[1])
+    c = rp.on_grid(ts, ys, tm - float(pt.get("delay") or 0.0), st)
+    per = rp.angle_period(name, [ys, ym])
+    e = _wrap(ym - c, per) if per else ym - c
+    # an actuator moving at its top rate through a stretch is held back by its rate limit, not failing
+    top_rate = None
+    if lp["layer"] == "actuators":
+        okm = np.isfinite(ym)
+        if okm.sum() > 10:
+            rr = np.abs(np.gradient(ym[okm], tm[okm]))
+            top_rate = (tm[okm], rr, float(np.percentile(rr, 99.5)))
+    for s in spans:
+        if s["status"] != "error":
+            continue
+        if top_rate is not None and top_rate[2] > 0:
+            tr_, rr, top = top_rate
+            w = (tr_ >= s["t0"]) & (tr_ <= s["t1"])
+            if w.sum() >= 3 and float(np.mean(rr[w] >= 0.9 * top)) >= 0.4:
+                s.update(status="limit", why="rate")
+                continue
+        m = (tm >= s["t0"]) & (tm <= s["t1"]) & np.isfinite(e)
+        ae = np.abs(e[m])
+        if len(ae) >= 5:
+            # closing: the error mostly falling (smoothed over a tenth of the stretch: noise is not a rise) and its last
+            # fifth well under its first
+            k = max(3, len(ae) // 10)
+            sm = np.convolve(ae, np.ones(k) / k, "valid") if len(ae) > k else ae
+            closing = float(np.mean(np.diff(sm) < 0)) if len(sm) > 2 else 0.0
+            q = max(1, len(ae) // 5)
+            a0, a1 = float(np.mean(ae[:q])), float(np.mean(ae[-q:]))
+            if closing >= 0.7 and a1 < 0.6 * a0:
+                rate = float((a0 - a1) / max(s["t1"] - s["t0"], 1e-9))
+                s.update(status="limit", why="closing", rate=rate)
+                continue
+        if s["t1"] - s["t0"] < o["trkErr"]:
+            s.update(status="limit", why="brief")
+    bad = [s for s in spans if s["status"] == "error"]
+    lim = [s for s in spans if s["status"] == "limit"]
+    inactive_modes = [m["mode"] for m in pt.get("modes", []) if m.get("inactive")] + list(excused)
+    inactive = sorted({s.get("mode") or s.get("why") or "" for s in spans if s["status"] == "inactive"})
+    why: List[Tuple[str, Dict]] = []
+    status = "ok"
+    if bad:
+        status = "error"
+        worst_ = max(bad, key=lambda s: s["peak"])
+        why.append(("poor", {"n": len(bad), "t0": bad[0]["t0"], "t1": bad[0]["t1"], "peak": worst_["peak"], "tPeak": worst_["tPeak"],
+                             "time": sum(s["t1"] - s["t0"] for s in bad)}))
+    closes = [s for s in lim if s.get("why") == "closing"]
+    brief = [s for s in lim if s.get("why") == "brief"]
+    rated = [s for s in lim if s.get("why") == "rate"]
+    if closes:
+        status = worst([status, "limit"])
+        why.append(("closing", {"n": len(closes), "t0": closes[0]["t0"], "t1": closes[0]["t1"], "rate": max(s["rate"] for s in closes),
+                                "time": sum(s["t1"] - s["t0"] for s in closes)}))
+    if brief:
+        status = worst([status, "limit"])
+        why.append(("brief", {"n": len(brief), "longest": max(s["t1"] - s["t0"] for s in brief)}))
+    # the overshoot of the steps the loop was in control for
+    off = _mode_spans(modes, inactive_modes)
+    lo_, hi_ = max(ts[0], tm[0]), min(ts[-1], tm[-1])
+    kk = (tm >= lo_) & (tm <= hi_)
+    steps = rp.steps(tm[kk], rp.on_grid(ts, ys, tm[kk], st), ym[kk], tr.get("span") or rp.span(c)) if kk.sum() > 3 else []
+    kept = []
+    for j, s_ in enumerate(steps):
+        end = steps[j + 1]["t"] if j + 1 < len(steps) else float(tm[-1])
+        if not any(a < end and b > s_["t"] for a, b in off):
+            kept.append(s_)
+    over = max((s_["overshoot"] for s_ in kept), default=None)
+    if over is not None and over > o["overshoot"]:
+        status = worst([status, "limit"])
+        why.append(("overshoot", {"v": over, "t": max(kept, key=lambda s_: s_["overshoot"])["t"]}))
+    nums = {k: tr.get(k) for k in ("rms", "max", "tmax", "bias", "delay", "rise", "settling", "score", "span")}
+    nums.update(steps=len(kept), overshoot=over)
+    out: Dict[str, Any] = {**_el(lp, status), "numbers": nums, "spans": spans, "modes": pt.get("modes", []), "threshold": pt.get("threshold")}
+    if lp["layer"] == "actuators":
+        sat = saturation(*ms)
+        rl = rate_limit(sp, ms)
+        if rated and not rl["share"]:
+            rl["share"] = sum(s["t1"] - s["t0"] for s in rated) / (float(tm[-1] - tm[0]) or 1.0)
+        out["numbers"].update(saturated=sat["share"], rateMax=rl.get("rate"), rateLimited=rl["share"])
+        if sat["share"] * 100 >= o["satShare"]:
+            out["status"] = worst([out["status"], "limit"])
+            why.append(("saturated", {"share": sat["share"], "edge": sat["edge"], "v": sat["value"], "t": sat.get("t0")}))
+        if (rl["share"] * 100 >= o["satShare"] / 2 or rated) and rl.get("rate"):
+            out["status"] = worst([out["status"], "limit"])
+            why.append(("ratelimit", {"rate": rl["rate"], "share": rl["share"]}))
+    if inactive:
+        why.append(("inactive", {"modes": [m for m in inactive if m]}))
+    if not [w for w in why if w[0] != "inactive"]:
+        why.insert(0, ("follows", {"rms": tr.get("rms"), "delay": tr.get("delay")}))
+    out["why"] = why
+    return out
+
+
+def _el(lp: Dict, status: str) -> Dict:
+    return {"element": lp["name"], "kind": lp["kind"], "layer": lp["layer"], "status": status,
+            "ids": [lp["setpoint"], lp["measured"]]}
+
+
+def speed_weight(read: Reader, sid: str, modes) -> Dict:
+    """the TECS speed weight per mode: its median there and who holds what - 0: pitch holds the height, the throttle the
+    speed; 2: pitch holds the speed (the height is left); between: both shared"""
+    t, y = read(sid)
+    t, y = _f(t), _f(y)
+    ok = np.isfinite(y)
+    t, y = t[ok], y[ok]
+    rows: List[Dict[str, Any]] = []
+    if modes is not None and len(modes[0]):
+        labs = rp._mode_at(modes, t)
+        for m in dict.fromkeys(x for x in labs if x is not None):
+            sel = np.array([x == m for x in labs])
+            if sel.sum():
+                rows.append({"mode": m, "weight": float(np.median(y[sel]))})
+    else:
+        rows.append({"mode": "", "weight": float(np.median(y)) if len(y) else float("nan")})
+    for r in rows:
+        w = r["weight"]
+        r["holds"] = "height" if float(w) < 0.5 else "speed" if float(w) > 1.5 else "both"
+    return {"modes": rows, "speedModes": [r["mode"] for r in rows if r["holds"] == "speed"]}
+
+
+# ------------------------------------------------------------------------------------------------ the path
+
+def _local(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
+    n = np.radians(_f(lat) - lat0) * nc.R_EARTH
+    e = np.radians(_f(lon) - lon0) * nc.R_EARTH * math.cos(math.radians(lat0))
+    return n, e
+
+
+def held_points(lat: Series, lon: Series, alt: Optional[Series] = None) -> List[Dict]:
+    """a waypoint signal as its points: each value held, from when to when"""
+    t, la = _f(lat[0]), _f(lat[1])
+    lo = np.interp(t, _f(lon[0]), _f(lon[1]))
+    al = np.interp(t, _f(alt[0]), _f(alt[1])) if alt is not None else None
+    ok = np.isfinite(la) & np.isfinite(lo)
+    t, la, lo = t[ok], la[ok], lo[ok]
+    if al is not None:
+        al = al[ok]
+    if not len(t):
+        return []
+    ch = np.flatnonzero((np.diff(la) != 0) | (np.diff(lo) != 0)) + 1
+    starts = np.r_[0, ch]
+    ends = np.r_[ch, len(t)]
+    return [{"lat": float(la[a]), "lon": float(lo[a]), "alt": float(al[a]) if al is not None else None,
+             "t0": float(t[a]), "t1": float(t[b - 1])} for a, b in zip(starts, ends)][:500]
+
+
+def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[Dict], o: Dict) -> Dict:
+    """the path flown against its waypoints and its target: the closest approach to each waypoint while it is the one
+    flown to (its passage), the cross-track error on each leg (from the previous waypoint to it; a leg on which the
+    vehicle circles - its course turns 300° or more - is an orbit, not a line: not judged) and the miss distance to each
+    target (3-D when the target has an altitude)."""
+    tt, la = _f(track[0][0]), _f(track[0][1])
+    lo = np.interp(tt, _f(track[1][0]), _f(track[1][1]))
+    al = np.interp(tt, _f(track[2][0]), _f(track[2][1])) if len(track) > 2 else np.zeros(len(tt))
+    lat0, lon0 = float(np.nanmedian(la)), float(np.nanmedian(lo))
+    n, e = _local(lat0, lon0, la, lo)
+    course = np.unwrap(np.arctan2(np.gradient(e, tt), np.gradient(n, tt)))
+    legs = []
+    prev = None
+    for w in wps:
+        wn, we = _local(lat0, lon0, w["lat"], w["lon"])
+        m = (tt >= w["t0"]) & (tt <= w["t1"] + 5.0)
+        if not m.any():
+            continue
+        d = np.hypot(n[m] - wn, e[m] - we)
+        i = int(np.argmin(d))
+        leg: Dict[str, Any] = {"t0": w["t0"], "t1": w["t1"], "lat": w["lat"], "lon": w["lon"], "pass": float(d[i]),
+                               "tPass": float(tt[m][i]), "status": "ok" if d[i] <= o["wpRadius"] else "error"}
+        if prev is not None:
+            a = np.array(_local(lat0, lon0, prev["lat"], prev["lon"]))
+            b = np.array([wn, we])
+            ab = b - a
+            L = float(np.hypot(*ab))
+            mm = (tt >= w["t0"]) & (tt <= w["t1"])
+            turned = float(np.ptp(course[mm])) if mm.sum() > 2 else 0.0
+            if L > 1.0 and mm.any():
+                x = np.abs((n[mm] - a[0]) * ab[1] - (e[mm] - a[1]) * ab[0]) / L
+                k = int(np.argmax(x))
+                leg.update(xtrack=float(x[k]), tXtrack=float(tt[mm][k]), xtrackRms=float(np.sqrt(np.mean(x ** 2))))
+                if math.degrees(turned) >= 300:
+                    leg["orbit"] = True
+                elif x[k] > o["xtrack"]:
+                    leg["status"] = "error"
+        legs.append(leg)
+        prev = w
+    tg = []
+    for t_ in targets:
+        tn, te = _local(lat0, lon0, t_["lat"], t_["lon"])
+        d = np.hypot(n - tn, e - te)
+        if t_.get("alt") is not None:
+            d = np.sqrt(d ** 2 + (al - t_["alt"]) ** 2)
+        i = int(np.nanargmin(d))
+        tg.append({"name": t_.get("name", ""), "miss": float(d[i]), "t": float(tt[i]),
+                   "status": "ok" if d[i] <= o["miss"] else "error"})
+    return {"legs": legs, "targets": tg}
+
+
+# ------------------------------------------------------------------------------------------------ 6DOF
+
+def _unit(name: str) -> str:
+    u = re.search(r"\[([^\]]*)\]$", name)
+    return (u.group(1) if u else "").lower()
+
+
+def _deg(name: str, y: np.ndarray, rad_max: float, rad: Optional[bool] = None) -> np.ndarray:
+    """an angle (or angular rate) in degrees: radians when its unit says so, else when `rad` (decided by the caller from
+    a related signal) says so, else when its values stay small"""
+    unit = _unit(name)
+    if "rad" in unit:
+        return np.degrees(y)
+    if unit.startswith("deg"):
+        return y
+    if rad is None:
+        rad = bool(np.isfinite(y).any() and float(np.nanmax(np.abs(y))) <= rad_max)
+    return np.degrees(y) if rad else y
+
+
+def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[str], o: Dict) -> Dict:
+    """The 6-DOF on its own (owner, 2026-12-08: "the flight is sound with no abnormal events"). truth: an object
+    candidate (picks lat / lon / alt, roll / pitch / yaw, vn / ve / vd); extra: alpha, beta, nz, p, q, r, mass ids."""
+    pk = truth["picks"]
+    sig = {r: pk[r]["id"] for r in ("lat", "lon", "alt", "roll", "pitch", "yaw", "vn", "ve", "vd") if pk.get(r)}
+    sig.update(extra)
+    events: List[Dict] = []
+    checked: List[str] = []
+    why: List[Tuple[str, Dict]] = []
+    names = {r: s.split("/", 1)[1] for r, s in sig.items()}
+    data: Dict[str, Series] = {}
+    for r, sid in sig.items():
+        t_, y_ = read(sid)
+        data[r] = (_f(t_), _f(y_))
+    # NaN, time gaps
+    for r, (t, y) in data.items():
+        nan = ~np.isfinite(y)
+        if nan.any():
+            first = int(np.argmax(nan))
+            events.append({"what": "nan", "sig": names[r], "t0": float(t[first]), "t1": float(t[first]), "n": int(nan.sum())})
+        g = gaps(t)
+        if g["gaps"]:
+            events.append({"what": "gap", "sig": names[r], "t0": g["at"], "t1": g["at"] + g["longest"], "v": g["longest"], "n": g["gaps"]})
+    checked += ["nan", "gaps"]
+    # jumps: a position moving faster than the vehicle can, an angle turning faster than 1000 °/s, a velocity faster than 20 g
+    if all(k in data for k in ("lat", "lon")):
+        t, la = data["lat"]
+        lo = np.interp(t, *data["lon"])
+        n, e = _local(float(np.nanmedian(la)), float(np.nanmedian(lo)), la, lo)
+        dt = np.diff(t)
+        v = np.hypot(np.diff(n), np.diff(e)) / np.where(dt > 0, dt, np.nan)
+        vmax = o["speedMax"]
+        if all(k in data for k in ("vn", "ve")):
+            sp = np.hypot(data["vn"][1], np.interp(data["vn"][0], *data["ve"]))
+            vmax = 2.0 * float(np.nanmax(sp)) + 20.0 if np.isfinite(sp).any() else vmax
+        k = np.flatnonzero(v > vmax)
+        if len(k):
+            events.append({"what": "jump", "sig": names["lat"], "t0": float(t[k[0] + 1]), "t1": float(t[k[-1] + 1]), "v": float(np.nanmax(v[k])), "n": int(len(k))})
+    # the attitude's unit once for its three angles: radians when none of them goes past 2π (a yaw in degrees does)
+    att = [data[r][1] for r in ("roll", "pitch", "yaw") if r in data and np.isfinite(data[r][1]).any()]
+    att_rad = _att_rad(data)
+    for r in ("roll", "pitch", "yaw"):
+        if r in data:
+            t, y = data[r]
+            y = _deg(names[r], y, 3.3, att_rad)
+            dy = np.abs(_wrap(np.diff(y), 360.0)) / np.where(np.diff(t) > 0, np.diff(t), np.nan)
+            k = np.flatnonzero(dy > 1000.0)
+            if len(k):
+                events.append({"what": "jump", "sig": names[r], "t0": float(t[k[0] + 1]), "t1": float(t[k[-1] + 1]), "v": float(np.nanmax(dy[k])), "n": int(len(k))})
+    for r in ("vn", "ve", "vd"):
+        if r in data:
+            t, y = data[r]
+            a = np.abs(np.diff(y)) / np.where(np.diff(t) > 0, np.diff(t), np.nan)
+            k = np.flatnonzero(a > 20 * nc.G)
+            if len(k):
+                events.append({"what": "jump", "sig": names[r], "t0": float(t[k[0] + 1]), "t1": float(t[k[-1] + 1]), "v": float(np.nanmax(a[k])), "n": int(len(k))})
+    checked.append("jumps")
+
+    # bounds
+    def bound(r: str, y: np.ndarray, t: np.ndarray, lo_: Optional[float], hi_: Optional[float], what: str):
+        bad = np.isfinite(y) & (((y < lo_) if lo_ is not None else False) | ((y > hi_) if hi_ is not None else False))
+        for s in _stretches(t, bad, o["boundMin"]):
+            seg = (t >= s["t0"]) & (t <= s["t1"])
+            pk_ = y[seg][np.argmax(np.abs(y[seg]))]
+            events.append({"what": what, "sig": names.get(r, r), **s, "v": float(pk_), "lo": lo_, "hi": hi_})
+        checked.append(what)
+    if "roll" in data:
+        t, y = data["roll"]
+        bound("roll", np.abs(_wrap(_deg(names["roll"], y, 3.3, att_rad), 360.0)), t, None, o["rollMax"], "roll")
+    if "pitch" in data:
+        t, y = data["pitch"]
+        bound("pitch", np.abs(_deg(names["pitch"], y, 1.6, att_rad)), t, None, o["pitchMax"], "pitch")
+    if "alpha" in data:
+        t, y = data["alpha"]
+        bound("alpha", _deg(names["alpha"], y, 0.6, att_rad if att else None), t, o["alphaMin"], o["alphaMax"], "alpha")
+    if "beta" in data:
+        t, y = data["beta"]
+        bound("beta", np.abs(_deg(names["beta"], y, 0.5, att_rad if att else None)), t, None, o["betaMax"], "beta")
+    if "nz" in data:
+        t, y = data["nz"]
+        med = float(np.nanmedian(np.abs(y))) if np.isfinite(y).any() else 1.0
+        bound("nz", y / nc.G if med > 4.0 else y, t, o["nzMin"], o["nzMax"], "nz")
+    for r, ang in (("p", "roll"), ("q", "pitch"), ("r", "yaw")):
+        if r in data:
+            t, y = data[r]
+            rad = None
+            if ang in data:      # a body rate against its angle's rate (deg/s): about 57 times smaller in rad/s
+                ta, ya = data[ang]
+                ya = np.unwrap(np.radians(_deg(names[ang], ya, 3.3, att_rad)))
+                ok = np.isfinite(ya)
+                if ok.sum() > 10 and np.isfinite(y).sum() > 10:
+                    ref = float(np.nanstd(np.degrees(np.gradient(ya[ok], ta[ok]))))
+                    mine = float(np.nanstd(y))
+                    if ref > 0.5 and mine > 0:
+                        rad = mine / ref < 0.1
+            bound(r, np.abs(_deg(names[r], y, 10.0, rad)), t, None, o["rateMax"], "rate")
+    if all(k in data for k in ("vn", "ve")):
+        t, vn = data["vn"]
+        sp = np.sqrt(vn ** 2 + np.interp(t, *data["ve"]) ** 2 + (np.interp(t, *data["vd"]) ** 2 if "vd" in data else 0))
+        bound("vn", sp, t, None, o["speedMax"], "speed")
+    # not below where it started
+    if "alt" in data:
+        t, h = data["alt"]
+        ok = np.isfinite(h)
+        if ok.any():
+            h0 = float(h[ok][0])
+            low = h < h0 - o["belowStart"]
+            for s in _stretches(t, low, 0.0):
+                seg = (t >= s["t0"]) & (t <= s["t1"])
+                events.append({"what": "below", "sig": names["alt"], **s, "v": float(np.nanmin(h[seg]) - h0)})
+            checked.append("below")
+    # the mass never grows
+    if "mass" in data:
+        t, m = data["mass"]
+        ok = np.isfinite(m)
+        if ok.sum() > 1:
+            grow = np.diff(m[ok]) > 1e-6 * max(1.0, float(np.nanmax(np.abs(m))))
+            if grow.any():
+                kg = int(np.argmax(grow))
+                events.append({"what": "mass", "sig": names["mass"], "t0": float(t[ok][kg + 1]), "t1": float(t[ok][kg + 1]),
+                               "v": float(m[ok][-1] - m[ok][0])})
+            checked.append("mass")
+    # energy: no climb (energy height rising) with the throttle at idle
+    if "alt" in data and "vn" in data and "ve" in data:
+        if thrust:
+            tt, th = (_f(x) for x in read(thrust))
+            t, h = data["alt"]
+            vn = np.interp(t, *data["vn"])
+            ve = np.interp(t, *data["ve"])
+            vd = np.interp(t, *data["vd"]) if "vd" in data else 0.0
+            E = h + (vn ** 2 + ve ** 2 + vd ** 2) / (2 * nc.G)
+            thr = np.interp(t, tt, th)
+            lo_, hi_ = float(np.nanmin(th)), float(np.nanmax(th))
+            idle = thr <= lo_ + 0.05 * (hi_ - lo_) if hi_ > lo_ else np.zeros(len(t), bool)
+            for s in _stretches(t, idle, 2.0):
+                seg = (t >= s["t0"]) & (t <= s["t1"])
+                gain = float(E[seg][-1] - E[seg][0])
+                if gain > 3.0:
+                    events.append({"what": "energy", "sig": thrust.split("/", 1)[1], **s, "v": gain})
+            checked.append("energy")
+        else:
+            why.append(("noThrust", {}))
+    # the model's own position and velocity agree (its kinematics)
+    if all(k in sig for k in ("lat", "lon", "alt", "vn", "ve", "vd")):
+        try:
+            pv = nc.check("posvel", [data[k] for k in ("lat", "lon", "alt", "vn", "ve", "vd")], {}, nc.THRESHOLDS["posvel"])
+            for sp_ in pv["spans"]:
+                events.append({"what": "posvel", "sig": truth["name"], "t0": sp_["t0"], "t1": sp_["t1"], "v": sp_["peak"]})
+            checked.append("posvel")
+        except Exception:
+            pass
+    missing = [r for r in ("alpha", "beta", "nz", "p", "mass") if r not in sig]
+    status = "error" if events else "ok"
+    if events:
+        kinds = sorted({e["what"] for e in events})
+        why.insert(0, ("events", {"n": len(events), "kinds": kinds, "t": min(e["t0"] for e in events if e["t0"] is not None)}))
+    else:
+        why.insert(0, ("sound", {"n": len(checked)}))
+    return {"element": truth["name"], "status": status, "why": why, "events": sorted(events, key=lambda e: e["t0"] or 0),
+            "checked": checked, "missing": missing, "ids": list(sig.values())}
+
+
+def _att_rad(data: Dict[str, Series]) -> bool:
+    """whether a recording's roll / pitch / yaw are in radians: the yaw against the course its velocity flies (whichever
+    unit agrees), else by their sizes (a roll past π, a pitch past π/2 or a yaw past 2π is in degrees)"""
+    big = {r: float(np.nanmax(np.abs(data[r][1]))) for r in ("roll", "pitch", "yaw") if r in data and np.isfinite(data[r][1]).any()}
+    by_size = bool(big) and big.get("roll", 0) <= 3.25 and big.get("pitch", 0) <= 1.65 and big.get("yaw", 0) <= 6.4
+    if all(k in data for k in ("yaw", "vn", "ve")):
+        t, yaw = data["yaw"]
+        vn, ve = np.interp(t, *data["vn"]), np.interp(t, *data["ve"])
+        moving = np.isfinite(yaw) & (np.hypot(vn, ve) > 3.0)
+        if moving.sum() >= 10:
+            course = np.degrees(np.arctan2(ve[moving], vn[moving]))
+            e_deg = float(np.median(np.abs(_wrap(yaw[moving] - course, 360.0))))
+            e_rad = float(np.median(np.abs(_wrap(np.degrees(yaw[moving]) - course, 360.0))))
+            if abs(e_deg - e_rad) > 5.0:
+                return e_rad < e_deg
+    return by_size
+
+
+SIXDOF_EXTRA = {"alpha": ["alpha", "aoa", "alfa"], "beta": ["beta", "aos", "sideslip"], "nz": ["nz", "n_z", "load_factor", "gload", "an"],
+                "p": ["p", "rollrate", "roll_rate", "wx"], "q": ["q", "pitchrate", "pitch_rate", "wy"], "r": ["r", "yawrate", "yaw_rate", "wz"],
+                "mass": ["mass", "m", "weight"]}
+
+
+def sixdof_extra(truth: Dict, ids: Sequence[str]) -> Dict[str, str]:
+    """the truth's optional signals beside its position and attitude: alpha, beta, nz, p / q / r, mass - any name under
+    the truth's group whose leaf says so"""
+    pre = truth.get("prefix", "")
+    out: Dict[str, str] = {}
+    for i in ids:
+        n = rp.bare(i.split("/", 1)[1])
+        if pre and not n.lower().startswith(pre.lower() + "."):
+            continue
+        leaf = n.rsplit(".", 1)[-1].lower()
+        for r, ws in SIXDOF_EXTRA.items():
+            if leaf in ws and r not in out:
+                out[r] = i
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ the model
+
+def model_from_file(path: str) -> Dict[str, Any]:
+    """a parameters file as one flat dict of dotted names: JSON (nested or flat), CSV (name,value rows), MATLAB .m
+    (`aero.CLa = 5.2;`, arrays `[0 10 20]`, matrices `[1 2; 3 4]`)"""
+    ext = os.path.splitext(path)[1].lower()
+    flat: Dict[str, Any] = {}
+
+    def put(prefix: str, v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if not str(k).startswith("_"):
+                    put(f"{prefix}.{k}" if prefix else str(k), x)
+        else:
+            flat[prefix] = v
+    if ext == ".json":
+        with open(path, encoding="utf-8") as fh:
+            put("", json.load(fh))
+    elif ext == ".csv":
+        with open(path, encoding="utf-8", newline="") as fh:
+            for row in csv.reader(fh):
+                if len(row) >= 2 and row[0].strip() and not row[0].startswith("#"):
+                    try:
+                        flat[row[0].strip()] = float(row[1])
+                    except ValueError:
+                        continue
+    elif ext == ".m":
+        text = open(path, encoding="utf-8").read()
+        text = re.sub(r"%[^\n]*", "", text)
+        for m in re.finditer(r"([A-Za-z_][\w.]*)\s*=\s*(\[[^\]]*\]|[-+\d.eE]+)\s*;?", text):
+            v = m.group(2).strip()
+            if v.startswith("["):
+                rows = [[float(x) for x in re.split(r"[\s,]+", r.strip()) if x] for r in v[1:-1].split(";") if r.strip()]
+                flat[m.group(1)] = rows[0] if len(rows) == 1 else rows
+            else:
+                flat[m.group(1)] = float(v)
+    else:
+        raise ValueError(f"A parameters file is .json, .csv or .m - not {ext or 'a file without an extension'}.")
+    return flat
+
+
+def find_model_file(recording: Optional[str]) -> Optional[str]:
+    """the parameters file beside a recording: <stem>.model.json / .csv / .m, <stem>_model.*, model.* (the first found)"""
+    if not recording:
+        return None
+    folder, base = os.path.split(recording)
+    stem = os.path.splitext(base)[0]
+    for name in (f"{stem}.model", f"{stem}_model", "model"):
+        for ext in (".json", ".csv", ".m"):
+            p = os.path.join(folder, name + ext)
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+def _get(flat: Dict[str, Any], *names: str) -> Optional[Any]:
+    low = {k.lower(): v for k, v in flat.items()}
+    for n in names:
+        for k in (n.lower(), n.lower().split(".")[-1]):
+            if k in low:
+                return low[k]
+    return None
+
+
+# each coefficient: its group's name, the sign / range it must have (wrong outside), a range it usually has (doubtful
+# outside) and why (the code of the words)
+COEFFS = [
+    ("CLa", "aero.CLa", (0.0, None), (2.0, 7.0), "cla"),
+    ("CD0", "aero.CD0", (0.0, None), (0.005, 0.1), "cd0"),
+    ("k", "aero.k", (0.0, None), (0.01, 0.2), "k"),
+    ("Cma", "aero.Cma", (None, 0.0), (-3.0, -0.05), "cma"),
+    ("Cmq", "aero.Cmq", (None, 0.0), (-40.0, -2.0), "cmq"),
+    ("Clp", "aero.Clp", (None, 0.0), (-1.0, -0.1), "clp"),
+    ("Cnr", "aero.Cnr", (None, 0.0), (-0.5, -0.01), "cnr"),
+    ("Cnb", "aero.Cnb", (0.0, None), (0.01, 0.3), "cnb"),
+    ("Clb", "aero.Clb", (None, 0.0), (-0.3, -0.005), "clb"),
+    ("CYb", "aero.CYb", (None, 0.0), (-2.0, -0.05), "cyb"),
+]
+
+
+def model_check(flat: Dict[str, Any]) -> List[Dict]:
+    """each model datum judged on its own: ok, doubt (unusual but possible), error (physically wrong) - with why. An
+    empty list: nothing of the model found."""
+    rows: List[Dict] = []
+
+    def row(name, value, status, code, **kw):
+        rows.append({"element": name, "value": value, "status": status, "why": [(code, kw)]})
+    m = _get(flat, "mass", "mass.m", "m")
+    if isinstance(m, (int, float)):
+        row("mass", m, "ok" if m > 0 else "error", "mass")
+    I = {k: _get(flat, f"inertia.{k}", k) for k in ("Ixx", "Iyy", "Izz", "Ixz")}
+    if all(isinstance(I[k], (int, float)) for k in ("Ixx", "Iyy", "Izz")):
+        ixx, iyy, izz = float(I["Ixx"]), float(I["Iyy"]), float(I["Izz"])  # type: ignore[arg-type]
+        for k, v in (("Ixx", ixx), ("Iyy", iyy), ("Izz", izz)):
+            row(f"inertia.{k}", v, "ok" if v > 0 else "error", "positive")
+        tri = ixx + iyy >= izz * (1 - 1e-9) and ixx + izz >= iyy * (1 - 1e-9) and iyy + izz >= ixx * (1 - 1e-9)
+        row("inertia (Ixx + Iyy ≥ Izz …)", None, "ok" if tri else "error", "triangle", ixx=ixx, iyy=iyy, izz=izz)
+        ixz = I.get("Ixz")
+        if isinstance(ixz, (int, float)):
+            pd = ixz ** 2 < ixx * izz
+            small = abs(ixz) <= 0.2 * min(ixx, izz)
+            row("inertia.Ixz", ixz, "error" if not pd else "ok" if small else "doubt", "ixz", r=abs(ixz) / max(min(ixx, izz), 1e-12))
+    for short, name, must, usual, code in COEFFS:
+        got = _get(flat, name, short)
+        if not isinstance(got, (int, float)):
+            continue
+        v = float(got)
+        lo, hi = must
+        wrong = (lo is not None and v <= lo) or (hi is not None and v >= hi)
+        st = "error" if wrong else "ok" if usual[0] <= v <= usual[1] else "doubt"
+        if short == "CLa" and not wrong and 0.03 <= v <= 0.13:
+            st, code = "doubt", "perdeg"
+        row(name, v, st, code, lo=usual[0], hi=usual[1])
+    # the static margin: from the coefficients (-Cma / CLa, a share of the chord) or from the CG and the neutral point
+    cma, cla = _get(flat, "aero.Cma", "Cma"), _get(flat, "aero.CLa", "CLa")
+    x, xnp, c = _get(flat, "cg.x"), _get(flat, "cg.x_np", "cg.xnp", "aero.x_np"), _get(flat, "aero.c", "aero.cbar", "aero.mac", "c")
+    sm = None
+    if isinstance(x, (int, float)) and isinstance(xnp, (int, float)) and isinstance(c, (int, float)) and c > 0:
+        sm = (float(xnp) - float(x)) / float(c)
+    elif isinstance(cma, (int, float)) and isinstance(cla, (int, float)) and cla > 0:
+        sm = -float(cma) / float(cla)
+    if sm is not None:
+        row("static margin", sm, "error" if sm <= 0 else "ok" if 0.02 <= sm <= 0.35 else "doubt", "margin")
+    lo_, hi_ = _get(flat, "cg.x_min", "cg.xmin"), _get(flat, "cg.x_max", "cg.xmax")
+    if isinstance(x, (int, float)) and isinstance(lo_, (int, float)) and isinstance(hi_, (int, float)):
+        row("cg.x", x, "ok" if lo_ <= x <= hi_ else "error", "cg", lo=lo_, hi=hi_)
+    if isinstance(x, (int, float)) and isinstance(xnp, (int, float)):
+        row("cg.x ahead of the neutral point", x, "ok" if x < xnp else "error", "np", np=xnp)
+    # the thrust table: rising with throttle; falling with speed for a propeller (a jet's may not: doubtful)
+    sp, th, tab = _get(flat, "thrust.speed"), _get(flat, "thrust.throttle"), _get(flat, "thrust.table", "thrust.T")
+    if isinstance(tab, list) and tab and isinstance(tab[0], list):
+        T = np.array(tab, dtype=np.float64)
+        sp_n = len(sp) if isinstance(sp, list) else T.shape[0]
+        if T.shape[0] != sp_n and T.shape[1] == sp_n:
+            T = T.T                                     # rows: speed, columns: throttle
+        up = bool(np.all(np.diff(T, axis=1) >= -1e-9))
+        row("thrust vs throttle", None, "ok" if up else "error", "thrust_thr")
+        down = bool(np.all(np.diff(T, axis=0) <= 1e-9))
+        row("thrust vs speed", None, "ok" if down else "doubt", "thrust_speed")
+        if np.nanmin(T) < -1e-9:
+            row("thrust ≥ 0", float(np.nanmin(T)), "doubt", "thrust_neg")
+    return rows
+
+
+def model_from_signals(ids: Sequence[str], read: Reader) -> Dict[str, Any]:
+    """the model recorded as signals (aero.CLa, inertia.Ixx, cg.x ... constant columns): each its median"""
+    flat: Dict[str, Any] = {}
+    for i in ids:
+        y = _f(read(i)[1])
+        y = y[np.isfinite(y)]
+        if len(y):
+            flat[rp.bare(i.split("/", 1)[1])] = float(np.median(y))
+    return flat
+
+
+# ------------------------------------------------------------------------------------------------ sensors
+
+def _err_on(ref: Series, s: Series, period: Optional[float]) -> Tuple[np.ndarray, np.ndarray]:
+    t = _f(s[0])
+    y = _f(s[1])
+    r = rp.on_grid(_f(ref[0]), _f(ref[1]), t, False)
+    e = y - r
+    if period:
+        e = _wrap(e, period)
+    ok = np.isfinite(e)
+    return t[ok], e[ok]
+
+
+def sensor_numbers(s: Series, ref: Series, period: Optional[float] = None) -> Dict:
+    """a sensor against a reference: its bias (mean error), noise (the error's spread once the delay is taken out),
+    its delay, rate and gaps"""
+    t, e = _err_on(ref, s, period)
+    g = gaps(*s)
+    if len(e) < 5:
+        return {"bias": None, "noise": None, "lag": None, **g}
+    L = find_lag(_f(ref[0]), _f(ref[1]), _f(s[0]), _f(s[1]), float(max(ref[0][0], s[0][0])), float(min(ref[0][-1], s[0][-1])), max_lag=2.0) if not period else {}
+    lg = L.get("lag") if isinstance(L, dict) else None
+    delay = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") and lg > 0 else 0.0
+    if delay:
+        t2, e2 = _err_on((_f(ref[0]) + delay, _f(ref[1])), s, period)
+        if len(e2) >= 5:
+            e = e2
+    bias = float(np.mean(e))
+    return {"bias": bias, "noise": float(np.std(e - bias)), "lag": delay or None, "rms": float(np.sqrt(np.mean(e ** 2))), **g}
+
+
+def sensor_status(q: str, n: Dict) -> Tuple[str, List[Tuple[str, Dict]]]:
+    why: List[Tuple[str, Dict]] = []
+    st = "ok"
+    lim = SENSOR_BIAS.get(q)
+    if n.get("bias") is not None and lim is not None and abs(n["bias"]) > lim:
+        st = "error"
+        why.append(("bias", {"v": n["bias"], "lim": lim}))
+    if n.get("longest") and n["longest"] > SENSOR_GAP:
+        st = worst([st, "limit"])
+        why.append(("gap", {"v": n["longest"], "t": n.get("at"), "n": n.get("gaps")}))
+    if n.get("lag") and n["lag"] > SENSOR_LAG:
+        st = worst([st, "limit"])
+        why.append(("lag", {"v": n["lag"]}))
+    if not why:
+        why.append(("sensor_ok", {"bias": n.get("bias"), "noise": n.get("noise"), "rate": n.get("rate")}))
+    return st, why
+
+
+TRUTH_OF = {"alt": "alt", "heading": "yaw", "speed": "speed", "range": "alt"}
+
+
+def _truth_series(truth: Dict, q: str, read: Reader) -> Optional[Series]:
+    pk = truth["picks"]
+    if q == "speed" and pk.get("vn") and pk.get("ve"):
+        t, vn = (_f(x) for x in read(pk["vn"]["id"]))
+        tv, yv = read(pk["ve"]["id"])
+        ve = np.interp(t, _f(tv), _f(yv))
+        return t, np.hypot(vn, ve)
+    r = TRUTH_OF.get(q)
+    if r and pk.get(r):
+        t, y = (_f(x) for x in read(pk[r]["id"]))
+        if q == "range":
+            ok = np.isfinite(y)
+            y = y - (float(y[ok][0]) if ok.any() else 0.0)        # above where it started (the ground there)
+        return t, y
+    return None
+
+
+def check_sensors(p: Dict, read: Reader) -> List[Dict]:
+    out: List[Dict] = []
+    truth = p.get("truth")
+    # an IMU is one element: its accelerometers and gyros together (their rate and gaps; what they measure is checked by
+    # the navigation's consistency checks)
+    imus: Dict[str, List[Dict]] = {}
+    for s in p["sensors"]:
+        if s["quantity"] in ("acc", "gyro"):
+            imus.setdefault(s["name"].rsplit(".", 1)[0] if "." in s["name"] else s["name"], []).append(s)
+    for grp, ss in imus.items():
+        gs = [gaps(*read(x["id"])) for x in ss]
+        g = max(gs, key=lambda x: x["longest"])
+        g["rate"] = min((x["rate"] for x in gs if x["rate"]), default=None)
+        st, why = sensor_status("acc", g)
+        out.append({"element": grp, "sensor": "imu", "quantity": "imu", "ids": [x["id"] for x in ss], "status": st,
+                    "why": why if st != "ok" else [("imu_ok", {"rate": g["rate"], "n": len(ss)})], "numbers": g})
+    for s in p["sensors"]:
+        if s["quantity"] in ("acc", "gyro"):
+            continue
+        q = s["quantity"]
+        el: Dict[str, Any] = {"element": s["name"], "sensor": s["sensor"], "quantity": q}
+        if s["sensor"] == "gps":
+            rcv = next((o for o in p["receivers"] if o["name"] == s.get("object")), None)
+            if rcv is None:
+                continue
+            ids = [rcv["picks"][r]["id"] for r in ("lat", "lon", "alt") if rcv["picks"].get(r)]
+            el["ids"] = ids
+            tpk = truth["picks"] if truth else {}
+            el["ref"] = [tpk[r]["id"] for r in ("lat", "lon", "alt") if tpk.get(r)]
+            g = gaps(*read(ids[0]))
+            if truth and len(ids) >= 2:
+                tp = truth["picks"]
+                tr = [read(tp[r]["id"]) for r in ("lat", "lon", "alt") if tp.get(r)]
+                d = nav_error(tr, [read(i) for i in ids])
+                n = {"bias": d["rms"], "noise": None, "lag": None, "rms": d["rms"], "max": d["max"], **g}
+                st, why = sensor_status("position", {**n, "bias": None})
+                if d["rms"] is not None and d["rms"] > SENSOR_BIAS["position"]:
+                    st = "error"
+                    why.insert(0, ("posErr", {"v": d["rms"], "max": d["max"], "lim": SENSOR_BIAS["position"]}))
+                    why = [w for w in why if w[0] != "sensor_ok"]
+                elif why and why[0][0] == "sensor_ok":
+                    why = [("pos_ok", {"rms": d["rms"], "rate": g["rate"]})]
+                el.update(status=st, why=why, numbers=n)
+            else:
+                st, why = sensor_status("position", g)
+                el.update(status=st if st != "ok" else "none", why=why if st != "ok" else [("noTruth", {})], numbers=g)
+            out.append(el)
+            continue
+        el["ids"] = [s["id"]]
+        series = read(s["id"])
+        ref = _truth_series(truth, q, read) if truth else None
+        if ref is None:
+            g = gaps(*series)
+            el.update(status="none", why=[("noTruth", {})], numbers=g)
+            out.append(el)
+            continue
+        n = sensor_numbers(series, ref, 360.0 if q == "heading" else None)
+        st, why = sensor_status(q, n)
+        r_ = TRUTH_OF.get(q)
+        tpk = truth["picks"] if truth else {}
+        el.update(status=st, why=why, numbers=n, ref=[tpk[r_]["id"]] if r_ and tpk.get(r_) and q != "range" else [])
+        out.append(el)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ navigation
+
+def _imu(p: Dict) -> Optional[Dict]:
+    """the IMU's accelerometers and gyros (three axes each, in order x y z) from the plan's sensors"""
+    acc = sorted([s for s in p["sensors"] if s["quantity"] == "acc"], key=lambda s: s["name"])
+    gyr = sorted([s for s in p["sensors"] if s["quantity"] == "gyro"], key=lambda s: s["name"])
+    if len(acc) < 3:
+        return None
+    return {"acc": [s["id"] for s in acc[:3]], "gyro": [s["id"] for s in gyr[:3]] if len(gyr) >= 3 else None,
+            "accUnit": "g" if re.search(r"\[g\]", acc[0]["name"]) else "mps2"}
+
+
+def check_navigation(p: Dict, read: Reader, o: Dict) -> List[Dict]:
+    out: List[Dict] = []
+    truth = p.get("truth")
+    imu = _imu(p)
+    rcv = p["receivers"][0] if p["receivers"] else None
+
+    def lla(obj):
+        return [read(obj["picks"][r]["id"]) for r in ("lat", "lon", "alt") if obj["picks"].get(r)]
+    for nav in p["navigation"]:
+        pk = nav["picks"]
+        el: Dict[str, Any] = {"element": nav["name"], "status": "ok", "why": [], "numbers": {}, "spans": [],
+                              "ids": [pk[r]["id"] for r in ("lat", "lon", "alt") if pk.get(r)]}
+        if nav.get("pos") != "lla" or not pk.get("lat"):
+            el.update(status="none", why=[("navNoLla", {})])
+            out.append(el)
+            continue
+        if truth and truth.get("pos") == "lla":
+            d = nav_error(lla(truth), lla(nav), o["navErr"])
+            el["numbers"].update(posRms=d["rms"], posMax=d["max"])
+            if d["spans"]:
+                el["status"] = "error"
+                el["spans"] += [{**s, "what": "truth"} for s in d["spans"]]
+                el["why"].append(("navErr", {"n": len(d["spans"]), "max": d["max"], "t0": d["spans"][0]["t0"], "lim": o["navErr"]}))
+            for q, roles, period in (("vel", ("vn", "ve", "vd"), None), ("att", ("roll", "pitch", "yaw"), 360.0)):
+                if all(pk.get(r) for r in roles) and all(truth["picks"].get(r) for r in roles):
+                    errs = []
+                    for r in roles:
+                        _, e = _err_on(read(truth["picks"][r]["id"]), read(pk[r]["id"]), period)
+                        errs.append(float(np.sqrt(np.mean(e ** 2))) if len(e) else float("nan"))
+                    el["numbers"][q + "Rms"] = errs
+        else:
+            el["why"].append(("navNoTruth", {}))
+        for other in p["navigation"]:
+            if other is nav or other.get("pos") != "lla" or not other["picks"].get("lat"):
+                continue
+            d = nav_error(lla(other), lla(nav), o["navErr"])
+            el["numbers"].setdefault("vs", []).append({"other": other["name"], "rms": d["rms"], "max": d["max"]})
+        # consistency: its position against its velocity, its velocity against its IMU, its attitude against the gyros
+        vel = [pk[r]["id"] for r in ("vn", "ve", "vd") if pk.get(r)]
+        att = [pk[r]["id"] for r in ("roll", "pitch", "yaw") if pk.get(r)]
+        checks: List[Tuple[str, List[str], Dict]] = []
+        if len(vel) == 3 and pk.get("alt"):
+            checks.append(("posvel", [pk["lat"]["id"], pk["lon"]["id"], pk["alt"]["id"], *vel], {}))
+        if len(vel) == 3 and len(att) == 3 and imu:
+            unit = "rad" if np.nanmax(np.abs(_f(read(att[0])[1]))) <= 3.3 else "deg"
+            checks.append(("velimu", [*vel, *att, *imu["acc"]], {"att": "euler", "angleUnit": unit, "accUnit": imu["accUnit"]}))
+            if imu.get("gyro"):
+                checks.append(("gyroatt", [*att, *imu["gyro"]], {"att": "euler", "angleUnit": unit, "gyroUnit": "rad"}))
+        cons: List[Dict[str, Any]] = []
+        for cid, ids, params in checks:
+            try:
+                rc = nc.check(cid, [read(i) for i in ids], params)
+            except Exception as ex:                     # one check that cannot run does not stop the others
+                cons.append({"check": cid, "error": str(ex)})
+                continue
+            cons.append({"check": cid, "rms": rc["rms"], "max": rc["max"], "threshold": rc["threshold"], "unit": rc["unit"], "n": len(rc["spans"])})
+            if rc["spans"]:
+                el["status"] = "error"
+                el["spans"] += [{**sp_, "what": cid} for sp_ in rc["spans"]]
+                el["why"].append(("navcheck", {"check": cid, "n": len(rc["spans"]), "t0": rc["spans"][0]["t0"], "max": rc["max"], "unit": rc["unit"]}))
+        el["numbers"]["checks"] = cons
+        # the IMU integrated to a track, aided by the GPS, against the solution
+        if imu and len(att) == 3 and rcv is not None:
+            try:
+                el["numbers"]["ins"] = imu_track(read, imu, att, rcv, nav)
+                ins_ = el["numbers"]["ins"]
+                if ins_.get("max") is not None and ins_["max"] > 2 * o["navErr"]:
+                    el["status"] = worst([el["status"], "doubt"])
+                    el["why"].append(("insFar", {"max": ins_["max"], "t": ins_.get("t")}))
+            except Exception as e:
+                el["numbers"]["ins"] = {"error": str(e)}
+        elif not imu:
+            el["why"].append(("noImu", {}))
+        if not el["why"]:
+            el["why"].append(("nav_ok", {"rms": el["numbers"].get("posRms")}))
+        out.append(el)
+    return out
+
+
+def imu_track(read: Reader, imu: Dict, att: Sequence[str], rcv: Dict, nav: Dict) -> Dict:
+    """svcore/ins.py: the accelerometers turned by the solution's attitude, integrated and aided by the GPS (a Kalman
+    filter, smoothed) - its horizontal distance from the solution: rms, max and when"""
+    from svcore import ins as ins_mod
+    unit = "rad" if np.nanmax(np.abs(_f(read(att[0])[1]))) <= 3.3 else "deg"
+    sigs = [read(i) for i in imu["acc"]] + [read(i) for i in att] + [read(rcv["picks"][r]["id"]) for r in ("lat", "lon", "alt")]
+    params = {"att": "euler", "unit": unit, "aid": "gps", "acc_unit": imu["accUnit"]}
+    sol = ins_mod.solve(sigs, params)
+    t, pn = _f(sol["t"]), sol["p"]
+    ref = sol["ref"]
+    pk = nav["picks"]
+    ta, ya = read(pk["lat"]["id"])
+    to, yo = read(pk["lon"]["id"])
+    la = np.interp(t, _f(ta), _f(ya))
+    lo = np.interp(t, _f(to), _f(yo))
+    n, e = _local(ref[0], ref[1], la, lo)
+    d = np.hypot(n - pn[0], e - pn[1])
+    ok = np.isfinite(d)
+    k = int(np.argmax(np.where(ok, d, -1)))
+    return {"rms": float(np.sqrt(np.mean(d[ok] ** 2))), "max": float(d[k]), "t": float(t[k])}
+
+
+# ------------------------------------------------------------------------------------------------ the mixer
+
+MIX_AXES = ("roll", "pitch", "yaw", "thrust")
+
+
+def mixer_fit(inputs: Dict[str, Series], outputs: Dict[str, Series]) -> Dict:
+    """The mixing matrix from the data: each output a least-squares sum of the inputs and a constant, on its own samples
+    (the inputs taken between theirs), its samples at a stop left out (a saturated output is not the mix). Per output: the
+    coefficients, R², the share of time saturated; the mixer's type guessed from the pattern of the coefficients."""
+    axes = [a for a in MIX_AXES if a in inputs]
+    rows: List[Dict[str, Any]] = []
+    for name, (to, yo) in outputs.items():
+        to, yo = _f(to), _f(yo)
+        X = np.column_stack([np.interp(to, _f(inputs[a][0]), _f(inputs[a][1])) for a in axes] + [np.ones(len(to))])
+        sat = saturation(to, yo)
+        keep = np.isfinite(yo) & np.all(np.isfinite(X), axis=1)
+        for ed in sat.get("edges", {}).values():         # at either stop the output is not the mix
+            keep &= np.abs(yo - ed["value"]) > 0.002 * (float(np.nanmax(yo) - np.nanmin(yo)) or 1.0)
+        if keep.sum() < len(axes) + 3:
+            rows.append({"output": name, "error": "too few samples"})
+            continue
+        coef, *_ = np.linalg.lstsq(X[keep], yo[keep], rcond=None)
+        fit = X[keep] @ coef
+        ss = float(np.sum((yo[keep] - np.mean(yo[keep])) ** 2))
+        r2 = 1.0 - float(np.sum((yo[keep] - fit) ** 2)) / ss if ss > 0 else 1.0
+        rows.append({"output": name, "coef": {a: float(c) for a, c in zip(axes, coef[:-1])}, "offset": float(coef[-1]),
+                     "r2": r2, "saturated": sat["share"], "edge": sat.get("edge"), "satValue": sat.get("value")})
+    return {"axes": axes, "outputs": rows, "type": mixer_type(rows, axes)}
+
+
+def mixer_type(rows: Sequence[Dict], axes: Sequence[str]) -> str:
+    """quad X, quad +, hexa, octo (motors: every output with thrust), elevon, V-tail, conventional (surfaces: none with
+    thrust), or custom - from which axes each output takes (a coefficient under 20 % of the output's largest is none)"""
+    pats = []
+    for r in rows:
+        c = r.get("coef")
+        if not c:
+            continue
+        big = max(abs(v) for v in c.values()) or 1.0
+        pats.append({a for a, v in c.items() if abs(v) >= 0.2 * big})
+    motors = [s for s in pats if "thrust" in s]
+    surfaces = [s for s in pats if "thrust" not in s]
+    if len(motors) >= 4 and len(motors) == len(pats):
+        if len(motors) == 4:
+            both = all({"roll", "pitch"} <= s for s in motors)
+            one = all(len(s & {"roll", "pitch"}) == 1 for s in motors)
+            return "quad X" if both else "quad +" if one else "custom"
+        return {6: "hexa", 8: "octo"}.get(len(motors), "custom")
+    if not surfaces:
+        return "custom"
+    kinds = set()
+    for s in surfaces:
+        a = s & {"roll", "pitch", "yaw"}
+        kinds.add("aileron" if a == {"roll"} else "elevator" if a == {"pitch"} else "rudder" if a == {"yaw"}
+                  else "elevon" if a == {"roll", "pitch"} else "ruddervator" if a == {"pitch", "yaw"} else "other")
+    if "other" in kinds:
+        return "custom"
+    if "ruddervator" in kinds:
+        return "V-tail"
+    if kinds == {"elevon"} or kinds == {"elevon", "rudder"}:
+        return "elevon"
+    if {"aileron", "elevator"} <= kinds:
+        return "conventional"
+    return "custom"
+
+
+def check_mixer(m: Dict, read: Reader, o: Dict) -> List[Dict]:
+    fit = mixer_fit({a: read(i) for a, i in m["inputs"].items()}, {i: read(i) for i in m["outputs"]})
+    out: List[Dict] = []
+    for r in fit["outputs"]:
+        name = rp.bare(r["output"].split("/", 1)[1])
+        if r.get("error"):
+            out.append({"element": name, "status": "none", "why": [("unreadable", {"e": r["error"]})], "ids": [r["output"]]})
+            continue
+        st = "ok"
+        why: List[Tuple[str, Dict]] = []
+        if r["r2"] < 0.8:
+            st = "error"
+            why.append(("mixFit", {"r2": r["r2"]}))
+        elif r["r2"] < o["r2"]:
+            st = "doubt"
+            why.append(("mixFit", {"r2": r["r2"]}))
+        if r["saturated"] * 100 >= o["satShare"]:
+            st = worst([st, "limit"])
+            why.append(("saturated", {"share": r["saturated"], "edge": r["edge"], "v": r["satValue"], "t": None}))
+        if not why:
+            why.append(("mix_ok", {"r2": r["r2"]}))
+        out.append({"element": name, "status": st, "why": why, "numbers": r, "ids": [r["output"]]})
+    head = {"element": "type", "status": "ok" if fit["type"] != "custom" else "doubt", "why": [("mixType", {"type": fit["type"], "axes": fit["axes"]})],
+            "numbers": {"type": fit["type"], "axes": fit["axes"]}, "ids": list(m["inputs"].values())}
+    return [head] + out
+
+
+# ------------------------------------------------------------------------------------------------ all of it
+
+RECORD = {   # what to record for a stage that is not there (the guide's names)
+    "sixdof": "6dof.lat / lon / alt, 6dof.att.roll / pitch / yaw, 6dof.vel.n / e / d (+ alpha, beta, nz, p / q / r, mass)",
+    "model": "a parameters file beside the recording: <name>.model.json (aero.*, inertia.*, mass, cg.*, thrust.*)",
+    "sensors": "gps.lat / lon / alt, baro.alt, mag.heading, airspeed.ias, imu.acc_x..z, imu.gyro_x..z",
+    "navigation": "ins.lat / lon / alt, ins.att.*, ins.vel.* (and the truth: 6dof.*)",
+    "guidance": "gdn.acc_y_cmd / gdn.acc_y, gdn.alt_cmd / gdn.alt, gdn.speed_cmd / gdn.speed, gdn.spd_weight; wp.lat / lon, target.lat / lon",
+    "control": "ctrl.roll_cmd / ctrl.roll, ctrl.p_cmd / ctrl.p …",
+    "actuators": "act.<surface>_cmd / act.<surface>",
+    "mixer": "mix.roll / pitch / yaw / thrust and the outputs act.*",
+}
+
+
+def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, opts: Optional[Dict] = None,
+          model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = ()) -> Dict:
+    """Every stage of the plan checked: {stage: {status, elements: [...]}} and the final table rows (stage, element,
+    status, why codes). model: the parameters (a file's, else the signals'); ids: every signal id (6DOF extras)."""
+    o = {**DEFAULTS, **{k: float(v) for k, v in (opts or {}).items() if k in DEFAULTS and isinstance(v, (int, float))}}
+    stages: Dict[str, Dict] = {}
+
+    def put(stage: str, els: List[Dict]):
+        stages[stage] = {"status": worst([e["status"] for e in els]) if els else "none", "elements": els}
+    # the speed weight first: in its "speed" modes the altitude loops are not holding the height
+    sw = None
+    if p.get("speedWeight"):
+        try:
+            sw = speed_weight(read, p["speedWeight"], modes)
+        except Exception:
+            sw = None
+    excused = sw["speedModes"] if sw else []
+
+    def loops(layer: str) -> List[Dict]:
+        out = []
+        for lp in p["loops"]:
+            if lp["layer"] != layer:
+                continue
+            try:
+                out.append(check_loop(lp, read, is_state, modes, o, excused if lp["kind"] in ("altitude", "climb") else ()))
+            except Exception as e:
+                out.append({**_el(lp, "none"), "why": [("unreadable", {"e": str(e)})]})
+        return out
+    # 6DOF
+    if p.get("truth"):
+        thrust = (p["mixer"] or {}).get("inputs", {}).get("thrust") if p.get("mixer") else None
+        if not thrust:
+            thrust = next((i for i in p["outputs"] if kind_of(split(i.split("/", 1)[1])[1]) == "throttle"
+                           or split(i.split("/", 1)[1])[1] in ("motor", "esc", "rpm")), None)
+        if not thrust:
+            thrust = next((lp["measured"] for lp in p["loops"] if lp["kind"] == "throttle"), None)
+        try:
+            put("sixdof", [sixdof(p["truth"], sixdof_extra(p["truth"], ids), read, thrust, o)])
+        except Exception as e:
+            put("sixdof", [{"element": p["truth"]["name"], "status": "none", "why": [("unreadable", {"e": str(e)})]}])
+    # the model
+    flat = dict(model or {})
+    if not flat and p.get("model"):
+        flat = model_from_signals(p["model"], read)
+    if flat:
+        rows = model_check(flat)
+        put("model", rows if rows else [{"element": "model", "status": "none", "why": [("modelEmpty", {})]}])
+    if p["sensors"]:
+        put("sensors", check_sensors(p, read))
+    if p["navigation"]:
+        put("navigation", check_navigation(p, read, o))
+    # guidance: its loops, the path against its waypoints / target, the speed weight
+    g = loops("guidance")
+    track_obj = p.get("truth") or (p["navigation"][0] if p["navigation"] else None) or (p["receivers"][0] if p["receivers"] else None)
+    path = None
+    if (p["waypoints"] or p["targets"]) and track_obj and track_obj.get("pos") == "lla":
+        try:
+            tp = track_obj["picks"]
+            track = [read(tp[r]["id"]) for r in ("lat", "lon", "alt") if tp.get(r)]
+            wps = []
+            for w in p["waypoints"]:
+                wp_ = w["picks"]
+                if wp_.get("lat") and wp_.get("lon"):
+                    wps += held_points(read(wp_["lat"]["id"]), read(wp_["lon"]["id"]))
+            tgs = []
+            for t_ in p["targets"]:
+                tp_ = t_["picks"]
+                if tp_.get("lat") and tp_.get("lon"):
+                    pts = held_points(read(tp_["lat"]["id"]), read(tp_["lon"]["id"]), read(tp_["alt"]["id"]) if tp_.get("alt") else None)
+                    tgs += [{**x, "name": t_["name"]} for x in pts[-1:]]
+            path = path_check(track, wps, tgs, o)
+            path["track"] = track_obj["name"]
+            legs = path["legs"]
+            if legs:
+                bad = [k for k, lg in enumerate(legs) if lg["status"] == "error"]
+                orbits = sum(1 for lg in legs if lg.get("orbit"))
+                why: List[Tuple[str, Dict]] = []
+                for k in bad:
+                    lg = legs[k]
+                    if lg["pass"] > o["wpRadius"]:
+                        why.append(("wpMissed", {"k": k + 1, "d": lg["pass"], "t": lg["tPass"], "lim": o["wpRadius"]}))
+                    if (lg.get("xtrack") or 0) > o["xtrack"] and not lg.get("orbit"):
+                        why.append(("xtrack", {"k": k + 1, "d": lg["xtrack"], "t": lg["tXtrack"], "lim": o["xtrack"]}))
+                if not why:
+                    why.append(("wpOk", {"n": len(legs), "max": max(lg["pass"] for lg in legs)}))
+                if orbits:
+                    why.append(("orbit", {"n": orbits}))
+                g.append({"element": "waypoints", "kind": "path", "status": "error" if bad else "ok", "why": why, "numbers": {"legs": legs},
+                          "ids": [w["picks"]["lat"]["id"] for w in p["waypoints"] if w["picks"].get("lat")]})
+            for tg in path["targets"]:
+                g.append({"element": tg["name"] or "target", "kind": "target", "status": tg["status"], "numbers": tg,
+                          "why": [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})], "ids": []})
+        except Exception as e:
+            g.append({"element": "waypoints", "kind": "path", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []})
+    if sw:
+        g.append({"element": p["speedWeight"].split("/", 1)[1], "kind": "speedweight", "status": "ok", "numbers": sw,
+                  "why": [("spdweight", {"modes": sw["modes"]})], "ids": [p["speedWeight"]]})
+    if g:
+        put("guidance", g)
+    c = loops("control")
+    if c:
+        put("control", c)
+    a = loops("actuators")
+    for i in p["outputs"]:                               # an actuator output with no feedback: its saturation only
+        if p.get("mixer") and i in p["mixer"]["outputs"]:
+            continue
+        sat = saturation(*read(i))
+        st = "limit" if sat["share"] * 100 >= o["satShare"] else "ok"
+        why = [("saturated", {"share": sat["share"], "edge": sat.get("edge"), "v": sat.get("value"), "t": sat.get("t0")})] if st == "limit" else [("noFeedback", {})]
+        a.append({"element": rp.bare(i.split("/", 1)[1]), "kind": "actuator", "layer": "actuators", "status": st, "why": why,
+                  "numbers": {"saturated": sat["share"]}, "ids": [i]})
+    if a:
+        put("actuators", a)
+    if p.get("mixer"):
+        try:
+            put("mixer", check_mixer(p["mixer"], read, o))
+        except Exception as e:
+            put("mixer", [{"element": "mixer", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []}])
+    table: List[Dict[str, Any]] = []
+    for sname in STAGES:
+        if sname not in stages:
+            table.append({"stage": sname, "element": "", "status": "none", "why": [("notRecorded", {})], "record": RECORD[sname]})
+            continue
+        for el in stages[sname]["elements"]:
+            table.append({"stage": sname, "element": el["element"], "status": el["status"], "why": el["why"]})
+    for st_ in stages.values():
+        for el in st_["elements"]:
+            el["why"] = [[c, v] for c, v in el["why"]]
+    for r in table:
+        r["why"] = [[c, v] for c, v in r["why"]]
+    return {"stages": stages, "table": table, "options": o}

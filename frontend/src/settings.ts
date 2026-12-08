@@ -4,7 +4,7 @@
 import { useApp } from "./store";
 import { inspectorPref } from "./store/inspector";
 import { getPrefValue, offlineForcedByEnv, setPref } from "./prefs";
-import { validAuto } from "./autoSettings";
+import { validAuto, withAutoDefaults, type AutoSettings } from "./autoSettings";
 
 const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
@@ -54,7 +54,7 @@ export function applySettings(): void {
   const set: Record<string, unknown> = {};
   for (const k of KEYS) {
     const v = getPrefValue(k);
-    if (v !== undefined && VALID[k](v)) set[k] = v;
+    if (v !== undefined && VALID[k](v)) set[k] = k === "autoEvents" ? withAutoDefaults(v as AutoSettings) : v;
   }
   set.offlineForced = offlineForcedByEnv();
   const insp = inspectorPref();

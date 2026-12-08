@@ -1,48 +1,397 @@
 {
   "_about": "N16 (owner, 2026-12-08): the words of the guidance-navigation-control chain - read by svcore/chain.py and the app (found.ts, the naming guide), so the two cannot drift. A word is matched against a whole segment of a name's group (split on . and /, an index [0] or a trailing number taken off) or a whole leaf (split on _ for the kinds).",
   "layers": {
-    "guidance": ["gdn", "guid", "guidance", "gnc", "wp", "waypoint", "mission", "nav_target", "traj", "trajectory", "path", "route", "tecs", "l1", "npfg", "pos_ctrl", "posctl", "outer", "autopilot"],
-    "control": ["ctrl", "ctl", "control", "controller", "att_ctrl", "attctl", "rate_ctrl", "ratectl", "pid", "inner", "fcs", "sas"],
-    "actuators": ["act", "actuator", "actuators", "servo", "servos", "srv", "motor", "motors", "esc", "fin", "fins", "surface", "surfaces", "rcou"],
-    "mixer": ["mix", "mixer", "mixing", "alloc", "allocation", "allocator"]
+    "guidance": [
+      "gdn",
+      "guid",
+      "guidance",
+      "gnc",
+      "wp",
+      "waypoint",
+      "mission",
+      "nav_target",
+      "traj",
+      "trajectory",
+      "path",
+      "route",
+      "tecs",
+      "l1",
+      "npfg",
+      "pos_ctrl",
+      "posctl",
+      "outer",
+      "autopilot"
+    ],
+    "control": [
+      "ctrl",
+      "ctl",
+      "control",
+      "controller",
+      "att_ctrl",
+      "attctl",
+      "rate_ctrl",
+      "ratectl",
+      "pid",
+      "inner",
+      "fcs",
+      "sas"
+    ],
+    "actuators": [
+      "act",
+      "actuator",
+      "actuators",
+      "servo",
+      "servos",
+      "srv",
+      "motor",
+      "motors",
+      "esc",
+      "fin",
+      "fins",
+      "surface",
+      "surfaces",
+      "rcou"
+    ],
+    "mixer": [
+      "mix",
+      "mixer",
+      "mixing",
+      "alloc",
+      "allocation",
+      "allocator"
+    ]
   },
   "kinds": {
-    "accel": ["acc", "accel", "acceleration", "ax", "ay", "az", "nx", "ny", "nz", "latacc", "lat_acc", "lon_acc", "gload", "load_factor", "an", "a"],
-    "altitude": ["alt", "altitude", "height", "hgt", "h", "agl", "hagl"],
-    "climb": ["climb", "climb_rate", "climbrate", "vz", "hdot", "h_dot", "vs", "sink", "crt", "vspd"],
-    "speed": ["speed", "spd", "airspeed", "arsp", "tas", "ias", "eas", "gs", "groundspeed", "sp", "vel", "v", "mach"],
-    "course": ["course", "heading", "hdg", "track", "chi", "bearing", "nav_bearing", "psi_ref"],
-    "path": ["xtrack", "cross_track", "crosstrack", "xte", "path_err", "lat_err", "xtrack_err"],
-    "attitude": ["roll", "pitch", "yaw", "phi", "theta", "psi", "bank", "att"],
-    "rate": ["p", "q", "r", "rollrate", "pitchrate", "yawrate", "roll_rate", "pitch_rate", "yaw_rate", "rate_x", "rate_y", "rate_z", "wx", "wy", "wz", "omega_x", "omega_y", "omega_z"],
-    "throttle": ["thr", "throttle", "thrust", "power", "collective", "rpm"],
-    "actuator": ["servo", "elevator", "aileron", "rudder", "elevon", "ruddervator", "flap", "flaperon", "canard", "motor", "esc", "pwm", "deflection", "delta", "de", "da", "dr", "surface", "fin", "out"]
+    "accel": [
+      "acc",
+      "accel",
+      "acceleration",
+      "ax",
+      "ay",
+      "az",
+      "nx",
+      "ny",
+      "nz",
+      "latacc",
+      "lat_acc",
+      "lon_acc",
+      "gload",
+      "load_factor",
+      "an",
+      "a"
+    ],
+    "altitude": [
+      "alt",
+      "altitude",
+      "height",
+      "hgt",
+      "h",
+      "agl",
+      "hagl"
+    ],
+    "climb": [
+      "climb",
+      "climb_rate",
+      "climbrate",
+      "vz",
+      "hdot",
+      "h_dot",
+      "vs",
+      "sink",
+      "crt",
+      "vspd"
+    ],
+    "speed": [
+      "speed",
+      "spd",
+      "airspeed",
+      "arsp",
+      "tas",
+      "ias",
+      "eas",
+      "gs",
+      "groundspeed",
+      "sp",
+      "vel",
+      "v",
+      "mach"
+    ],
+    "course": [
+      "course",
+      "heading",
+      "hdg",
+      "track",
+      "chi",
+      "bearing",
+      "nav_bearing",
+      "psi_ref"
+    ],
+    "path": [
+      "xtrack",
+      "cross_track",
+      "crosstrack",
+      "xte",
+      "path_err",
+      "lat_err",
+      "xtrack_err"
+    ],
+    "attitude": [
+      "roll",
+      "pitch",
+      "yaw",
+      "phi",
+      "theta",
+      "psi",
+      "bank",
+      "att"
+    ],
+    "rate": [
+      "p",
+      "q",
+      "r",
+      "rollrate",
+      "pitchrate",
+      "yawrate",
+      "roll_rate",
+      "pitch_rate",
+      "yaw_rate",
+      "rate_x",
+      "rate_y",
+      "rate_z",
+      "wx",
+      "wy",
+      "wz",
+      "omega_x",
+      "omega_y",
+      "omega_z"
+    ],
+    "throttle": [
+      "thr",
+      "throttle",
+      "thrust",
+      "power",
+      "collective",
+      "rpm"
+    ],
+    "actuator": [
+      "servo",
+      "elevator",
+      "aileron",
+      "rudder",
+      "elevon",
+      "ruddervator",
+      "flap",
+      "flaperon",
+      "canard",
+      "motor",
+      "esc",
+      "pwm",
+      "deflection",
+      "delta",
+      "de",
+      "da",
+      "dr",
+      "surface",
+      "fin",
+      "out",
+      "vtail",
+      "v_tail",
+      "ail",
+      "ele",
+      "rud"
+    ]
   },
-  "rate_groups": ["rate", "rates", "gyro", "body_rate", "bodyrate", "omega"],
-  "guidance_kinds": ["accel", "altitude", "climb", "speed", "course", "path"],
-  "control_kinds": ["attitude", "rate", "throttle"],
-  "speed_weight": ["spdweight", "spd_weight", "spdwt", "speed_weight", "spw", "tecs_spw", "spd_wt"],
+  "rate_groups": [
+    "rate",
+    "rates",
+    "gyro",
+    "body_rate",
+    "bodyrate",
+    "omega"
+  ],
+  "guidance_kinds": [
+    "accel",
+    "altitude",
+    "climb",
+    "speed",
+    "course",
+    "path"
+  ],
+  "control_kinds": [
+    "attitude",
+    "rate",
+    "throttle"
+  ],
+  "speed_weight": [
+    "spdweight",
+    "spd_weight",
+    "spdwt",
+    "speed_weight",
+    "spw",
+    "tecs_spw",
+    "spd_wt"
+  ],
   "mixer_axes": {
-    "roll": ["roll", "aileron", "ail", "l", "mx", "tx", "roll_out", "rollout"],
-    "pitch": ["pitch", "elevator", "ele", "m", "my", "ty", "pitch_out", "pitchout"],
-    "yaw": ["yaw", "rudder", "rud", "n", "mz", "tz", "yaw_out", "yawout"],
-    "thrust": ["thrust", "throttle", "thr", "collective", "fz", "lift", "thrust_out"]
+    "roll": [
+      "roll",
+      "aileron",
+      "ail",
+      "l",
+      "mx",
+      "tx",
+      "roll_out",
+      "rollout"
+    ],
+    "pitch": [
+      "pitch",
+      "elevator",
+      "ele",
+      "m",
+      "my",
+      "ty",
+      "pitch_out",
+      "pitchout"
+    ],
+    "yaw": [
+      "yaw",
+      "rudder",
+      "rud",
+      "n",
+      "mz",
+      "tz",
+      "yaw_out",
+      "yawout"
+    ],
+    "thrust": [
+      "thrust",
+      "throttle",
+      "thr",
+      "collective",
+      "fz",
+      "lift",
+      "thrust_out"
+    ]
   },
   "sensors": {
-    "imu": ["imu", "accel", "accelerometer", "gyro", "gyroscope", "ahrs_imu"],
-    "gps": ["gps", "gnss", "rcv", "receiver", "ublox", "rtk"],
-    "baro": ["baro", "barometer", "press", "pressure", "static", "bar"],
-    "mag": ["mag", "compass", "magnetometer"],
-    "airspeed": ["airspeed", "arsp", "pitot", "adc", "air_data", "airdata", "ads"],
-    "range": ["radalt", "radar_alt", "radaralt", "lidar", "rangefinder", "rngfnd", "sonar", "laser", "altimeter"],
-    "flow": ["flow", "optflow", "optical_flow", "of"]
+    "imu": [
+      "imu",
+      "accel",
+      "accelerometer",
+      "gyro",
+      "gyroscope",
+      "ahrs_imu"
+    ],
+    "gps": [
+      "gps",
+      "gnss",
+      "rcv",
+      "receiver",
+      "ublox",
+      "rtk"
+    ],
+    "baro": [
+      "baro",
+      "barometer",
+      "press",
+      "pressure",
+      "static",
+      "bar"
+    ],
+    "mag": [
+      "mag",
+      "compass",
+      "magnetometer"
+    ],
+    "airspeed": [
+      "airspeed",
+      "arsp",
+      "pitot",
+      "adc",
+      "air_data",
+      "airdata",
+      "ads"
+    ],
+    "range": [
+      "radalt",
+      "radar_alt",
+      "radaralt",
+      "lidar",
+      "rangefinder",
+      "rngfnd",
+      "sonar",
+      "laser",
+      "altimeter"
+    ],
+    "flow": [
+      "flow",
+      "optflow",
+      "optical_flow",
+      "of"
+    ]
   },
   "sensor_quantities": {
-    "alt": ["alt", "altitude", "height", "hgt", "h"],
-    "heading": ["heading", "hdg", "yaw", "psi", "mag_heading"],
-    "speed": ["ias", "tas", "eas", "airspeed", "speed", "spd", "v"],
-    "range": ["range", "dist", "distance", "agl", "hagl", "alt", "height"],
-    "acc": ["acc_x", "acc_y", "acc_z", "ax", "ay", "az", "accx", "accy", "accz", "f_x", "f_y", "f_z"],
-    "gyro": ["gyro_x", "gyro_y", "gyro_z", "gx", "gy", "gz", "gyrx", "gyry", "gyrz", "p", "q", "r", "wx", "wy", "wz"]
+    "alt": [
+      "alt",
+      "altitude",
+      "height",
+      "hgt",
+      "h"
+    ],
+    "heading": [
+      "heading",
+      "hdg",
+      "yaw",
+      "psi",
+      "mag_heading"
+    ],
+    "speed": [
+      "ias",
+      "tas",
+      "eas",
+      "airspeed",
+      "speed",
+      "spd",
+      "v"
+    ],
+    "range": [
+      "range",
+      "dist",
+      "distance",
+      "agl",
+      "hagl",
+      "alt",
+      "height"
+    ],
+    "acc": [
+      "acc_x",
+      "acc_y",
+      "acc_z",
+      "ax",
+      "ay",
+      "az",
+      "accx",
+      "accy",
+      "accz",
+      "f_x",
+      "f_y",
+      "f_z"
+    ],
+    "gyro": [
+      "gyro_x",
+      "gyro_y",
+      "gyro_z",
+      "gx",
+      "gy",
+      "gz",
+      "gyrx",
+      "gyry",
+      "gyrz",
+      "p",
+      "q",
+      "r",
+      "wx",
+      "wy",
+      "wz"
+    ]
   }
 }

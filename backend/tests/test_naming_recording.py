@@ -64,6 +64,7 @@ def test_columns_are_the_apps_header():
     want = re.findall(r'toBe\("(time,[^"]*)"\)', src)
     assert ",".join(auto.columns(auto.DEFAULT_PARTS)) in want
     assert ",".join(auto.columns(["objects", "truthnav", "bytes", "states"], "xyz")) in want
+    assert ",".join(auto.columns(auto.END_TO_END)) in want                           # N16: the chain end to end
 
 
 def test_posx_frame_by_its_values():

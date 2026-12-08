@@ -3,12 +3,15 @@
    drift from them. Help ▸ Name your signals ▸ *Save the guide…* writes it; docs/naming.md and naming.he.md carry it
    between their markers (found.test.ts checks; SV_WRITE_NAMING=1 rewrites them). */
 import NAMES from "../../backend/svcore/object_names.json";
+import MODEL from "../../backend/svcore/chain_model_template.json";
 import { translate, type TKey } from "./i18n";
 import { SETPOINT_WORDS } from "./desired";
 import { CLASS_WORDS } from "./objectDetect";
 import { DEFAULT_PARTS, END_TO_END, namingHeader } from "./naming";
 
 type Lang = "en" | "he";
+/** N16: the chain's stages in order (svcore/chain.py STAGES) */
+export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer"] as const;
 const code = (ws: readonly string[]) => ws.map((w) => `\`${w}\``).join(", ");
 
 export function namingGuide(lang: Lang): string {
@@ -21,6 +24,11 @@ export function namingGuide(lang: Lang): string {
     `## ${t("gdE2eTitle")}`, "", t("gdE2eIntro"), "",
     ...(["gdE2eMode", "gdE2eGuidance", "gdE2eControl", "gdE2eAct", "gdE2eNav", "gdE2eTruth", "gdE2eImu"] as TKey[]).map((k) => `- ${t(k)}`), "",
     t("gdE2eAfter"), "", "```", namingHeader(END_TO_END), "```", "",
+    // N16: what each stage is recorded as, and what the app checks there
+    `## ${t("gdChainTitle")}`, "", t("gdChainIntro"), "",
+    `| ${t("gdChainHead")} |`, "|---|---|---|",
+    ...CHAIN_STAGES.map((s) => `| ${t(`gncStage_${s}`)} | ${t(`gdChainRec_${s}`)} | ${t(`gdChainChk_${s}`)} |`), "",
+    t("gdChainModel"), "", "```json", JSON.stringify(Object.fromEntries(Object.entries(MODEL).filter(([k]) => !k.startsWith("_"))), null, 2), "```", "",
     `## ${t("gdNamesTitle")}`, "",
     `### ${t("gdPosTitle")}`, "",
     line("gdLat", code(A.lat)), line("gdLon", code(A.lon)), line("gdAlt", code(A.alt)),

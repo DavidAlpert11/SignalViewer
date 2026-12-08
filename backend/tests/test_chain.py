@@ -1,0 +1,258 @@
+"""N16: the guidance-navigation-control chain end to end (svcore/chain.py, app/reportparts_chain.py) - each stage on
+signals whose answer is known, and the end-to-end example: every planted fault found, in its stage, and nothing else
+called an error."""
+import json
+import math
+import os
+
+import numpy as np
+import pytest
+
+from app.reportparts import expand_all, scan
+from app.reportparts_chain import run_chain, why_text, WHY
+from app.store import Store
+from svcore import chain as ch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+E2E = os.path.join(HERE, "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")
+
+
+def reader(d):
+    return lambda sid: d[sid]
+
+
+# ------------------------------------------------------------------------------------------------ the names
+
+def test_kinds_and_layers_from_the_names():
+    ids = ["r/" + n for n in ("gdn.acc_y_cmd", "gdn.acc_y", "ctrl.roll_cmd", "ctrl.roll", "ctrl.p_cmd", "ctrl.p", "RATE.RDes", "RATE.R",
+                              "TECS.hdem", "TECS.h", "act.vtail_r_cmd", "act.vtail_r", "TECS.spdweight", "mix.roll", "mix.thrust",
+                              "act.motor", "baro.alt", "mag.heading", "airspeed.ias", "imu.acc_x", "aero.CLa")]
+    p = ch.plan(ids)
+    got = {lp["name"]: (lp["kind"], lp["layer"]) for lp in p["loops"]}
+    assert got == {"gdn.acc_y": ("accel", "guidance"), "ctrl.roll": ("attitude", "control"), "ctrl.p": ("rate", "control"),
+                   "RATE.R": ("rate", "control"), "TECS.h": ("altitude", "guidance"),
+                   "act.vtail_r": ("actuator", "actuators")}      # "_r" is a side, not the yaw rate
+    assert p["speedWeight"] == "r/TECS.spdweight"
+    assert p["outputs"] == ["r/act.motor"] and p["mixer"]["inputs"] == {"roll": "r/mix.roll", "thrust": "r/mix.thrust"}
+    assert p["mixer"]["outputs"] == ["r/act.vtail_r_cmd", "r/act.motor"]
+    assert {(s["sensor"], s["quantity"]) for s in p["sensors"]} == {("baro", "alt"), ("mag", "heading"), ("airspeed", "speed"), ("imu", "acc")}
+    assert p["model"] == ["r/aero.CLa"]
+    assert p["stages"] == ["model", "sensors", "guidance", "control", "actuators", "mixer"]
+
+
+def test_the_words_are_one_file_for_the_app_and_the_server():
+    words = json.load(open(os.path.join(HERE, "..", "svcore", "chain_names.json"), encoding="utf-8"))
+    for k in ("layers", "kinds", "rate_groups", "speed_weight", "mixer_axes", "sensors", "sensor_quantities"):
+        assert words[k]
+    assert set(WHY["en"]) == set(WHY["he"])
+
+
+# ------------------------------------------------------------------------------------------------ loops
+
+T = np.arange(0, 60, 0.02)
+
+
+def _loop(name="ctrl.roll", kind="attitude", layer="control"):
+    return {"setpoint": f"r/{name}_cmd", "measured": f"r/{name}", "kind": kind, "layer": layer, "name": name}
+
+
+def test_a_loop_that_follows_is_sound_and_one_that_rings_is_an_error():
+    cmd = np.where((T > 10) & (T < 30), 10.0, 0.0)
+    y = np.zeros_like(T)
+    for k in range(1, len(T)):
+        y[k] = y[k - 1] + (cmd[k] - y[k - 1]) * (1 - math.exp(-0.02 / 0.1))
+    d = {"r/ctrl.roll_cmd": (T, cmd), "r/ctrl.roll": (T, y)}
+    r = ch.check_loop(_loop(), reader(d), lambda s: False, None, ch.DEFAULTS)
+    assert r["status"] == "ok" and r["why"][0][0] == "follows"
+    ring = y + np.where((T > 40) & (T < 50), 5 * np.sin(2 * np.pi * 2 * T), 0.0)
+    d["r/ctrl.roll"] = (T, ring)
+    r = ch.check_loop(_loop(), reader(d), lambda s: False, None, ch.DEFAULTS)
+    assert r["status"] == "error" and r["why"][0][0] == "poor"
+    assert r["why"][0][1]["t0"] == pytest.approx(40, abs=0.3) and r["why"][0][1]["t1"] == pytest.approx(50, abs=0.3)
+
+
+def test_a_rate_limited_climb_is_a_limitation_and_another_mode_is_not_counted():
+    cmd = np.where(T > 5, 100.0, 0.0)
+    y = np.clip((T - 5) * 4.0, 0, 100)                   # 4 m/s at most: it closes at a steady rate
+    d = {"r/gdn.alt_cmd": (T, cmd), "r/gdn.alt": (T, y)}
+    r = ch.check_loop(_loop("gdn.alt", "altitude", "guidance"), reader(d), lambda s: False, None, ch.DEFAULTS)
+    assert r["status"] == "limit" and r["why"][0][0] == "closing" and r["why"][0][1]["rate"] == pytest.approx(4, rel=0.25)
+    # the same climb where the speed weight says pitch holds the speed: not the altitude loop's error
+    d["r/gdn.alt"] = (T, np.where(T > 5, 20.0, 0.0))
+    modes = (np.array([0.0, 30.0]), ["TAKEOFF", "CLIMB"])
+    r = ch.check_loop(_loop("gdn.alt", "altitude", "guidance"), reader(d), lambda s: False, modes, ch.DEFAULTS, excused=["TAKEOFF"])
+    assert all(s["status"] == "inactive" for s in r["spans"] if s["t1"] < 30)
+
+
+def test_a_servo_saturated_and_rate_limited():
+    cmd = np.clip(30 * np.sign(np.sin(2 * np.pi * T / 20)), -20, 20)
+    y = np.zeros_like(T)
+    for k in range(1, len(T)):
+        y[k] = y[k - 1] + np.clip(cmd[k] - y[k - 1], -0.5, 0.5)      # 25 deg/s at most
+    d = {"r/act.ail_cmd": (T, cmd), "r/act.ail": (T, y)}
+    r = ch.check_loop(_loop("act.ail", "actuator", "actuators"), reader(d), lambda s: False, None, ch.DEFAULTS)
+    codes = [w[0] for w in r["why"]]
+    assert r["status"] == "limit" and "saturated" in codes and "ratelimit" in codes
+    assert r["numbers"]["rateMax"] == pytest.approx(25, rel=0.05)
+
+
+# ------------------------------------------------------------------------------------------------ the mixer
+
+def _mix(rows):
+    rnd = np.random.default_rng(1)
+    t = np.arange(0, 100, 0.05)
+    ins = {a: rnd.normal(0, 1, len(t)) for a in ("roll", "pitch", "yaw", "thrust")}
+    outs = {f"o{k}": (t, sum(c * ins[a] for a, c in r.items())) for k, r in enumerate(rows)}
+    return ch.mixer_fit({a: (t, v) for a, v in ins.items()}, outs)
+
+
+@pytest.mark.parametrize("rows,kind", [
+    ([{"roll": -1, "pitch": 1, "yaw": 1, "thrust": 1}, {"roll": 1, "pitch": -1, "yaw": 1, "thrust": 1},
+      {"roll": 1, "pitch": 1, "yaw": -1, "thrust": 1}, {"roll": -1, "pitch": -1, "yaw": -1, "thrust": 1}], "quad X"),
+    ([{"pitch": 1, "yaw": 1, "thrust": 1}, {"pitch": -1, "yaw": 1, "thrust": 1}, {"roll": 1, "yaw": -1, "thrust": 1},
+      {"roll": -1, "yaw": -1, "thrust": 1}], "quad +"),
+    ([{"roll": math.cos(a), "pitch": math.sin(a), "yaw": (-1) ** k, "thrust": 1} for k, a in enumerate(np.radians(np.arange(30, 360, 60)))], "hexa"),
+    ([{"roll": 1}, {"roll": -1}, {"pitch": 1, "yaw": 1}, {"pitch": 1, "yaw": -1}], "V-tail"),
+    ([{"roll": 1, "pitch": 1}, {"roll": -1, "pitch": 1}], "elevon"),
+    ([{"roll": 1}, {"roll": -1}, {"pitch": 1}, {"yaw": 1}], "conventional"),
+])
+def test_the_mixer_type_is_found_from_its_data(rows, kind):
+    f = _mix(rows)
+    assert f["type"] == kind
+    assert all(r["r2"] > 0.999 for r in f["outputs"])
+
+
+# ------------------------------------------------------------------------------------------------ the model, the path, the 6-DOF
+
+def test_the_model_checked_physically():
+    good = {"mass": 10, "inertia.Ixx": 1, "inertia.Iyy": 1.5, "inertia.Izz": 2.3, "inertia.Ixz": 0.05, "aero.CLa": 5.0, "aero.CD0": 0.03,
+            "aero.Cma": -0.8, "aero.Cmq": -10, "aero.Clp": -0.4, "aero.Cnr": -0.1, "aero.Cnb": 0.07, "aero.Clb": -0.05,
+            "cg.x": 0.4, "cg.x_min": 0.35, "cg.x_max": 0.45, "cg.x_np": 0.47, "aero.c": 0.3,
+            "thrust.speed": [0, 20], "thrust.throttle": [0, 1], "thrust.table": [[0, 30], [0, 20]]}
+    assert {r["status"] for r in ch.model_check(good)} == {"ok"}
+    bad = {**good, "inertia.Izz": 3.0, "aero.Cma": 0.3, "aero.Cnb": -0.07, "cg.x": 0.5, "thrust.table": [[0, 30], [0, 40]], "aero.CLa": 0.09}
+    st = {r["element"]: r["status"] for r in ch.model_check(bad)}
+    assert st["inertia (Ixx + Iyy ≥ Izz …)"] == "error" and st["aero.Cma"] == "error" and st["aero.Cnb"] == "error"
+    assert st["cg.x"] == "error" and st["cg.x ahead of the neutral point"] == "error" and st["static margin"] == "error"
+    assert st["thrust vs speed"] == "doubt" and st["aero.CLa"] == "doubt"            # per degree?
+
+
+def test_a_parameters_file_in_three_forms(tmp_path):
+    (tmp_path / "a.json").write_text(json.dumps({"aero": {"CLa": 5.0}, "inertia": {"Ixx": 1.0}}))
+    (tmp_path / "b.csv").write_text("aero.CLa,5.0\ninertia.Ixx,1.0\n")
+    (tmp_path / "c.m").write_text("% a model\naero.CLa = 5.0;\ninertia.Ixx = 1.0;\nthrust.table = [0 10; 0 8];\n")
+    for f in ("a.json", "b.csv", "c.m"):
+        m = ch.model_from_file(str(tmp_path / f))
+        assert m["aero.CLa"] == 5.0 and m["inertia.Ixx"] == 1.0
+    assert ch.model_from_file(str(tmp_path / "c.m"))["thrust.table"] == [[0, 10], [0, 8]]
+    (tmp_path / "run.csv").write_text("time,x\n0,1\n")
+    (tmp_path / "run.model.m").write_text("mass = 3;")
+    assert ch.find_model_file(str(tmp_path / "run.csv")).endswith("run.model.m")
+
+
+def test_the_path_against_its_waypoints_and_target():
+    # straight north at 20 m/s for 100 s; waypoints at 500 m and 1000 m (the second 80 m to the east), a target at 2000 m
+    t = np.arange(0, 100, 0.1)
+    lat = 32 + np.degrees(20 * t / 6378137.0)
+    lon = np.full_like(t, 35.0)
+    deg_e = np.degrees(80 / (6378137.0 * math.cos(math.radians(32))))
+    wps = [{"lat": 32 + np.degrees(500 / 6378137.0), "lon": 35.0, "t0": 0, "t1": 25},
+           {"lat": 32 + np.degrees(1000 / 6378137.0), "lon": 35.0 + deg_e, "t0": 25, "t1": 50}]
+    r = ch.path_check([(t, lat), (t, lon)], wps, [{"lat": 32 + np.degrees(2000 / 6378137.0), "lon": 35.0}], ch.DEFAULTS)
+    assert r["legs"][0]["pass"] < 1 and r["legs"][0]["status"] == "ok"
+    assert r["legs"][1]["pass"] == pytest.approx(80, abs=1) and r["legs"][1]["status"] == "error"
+    assert r["legs"][1]["xtrack"] == pytest.approx(80, abs=2)
+    assert r["targets"][0]["miss"] == pytest.approx(2, abs=0.5)      # the closest: its last sample, 1998 m
+
+
+def test_the_6dof_on_its_own():
+    t = np.arange(0, 100, 0.1)
+    truth = {"name": "6dof", "prefix": "6dof", "picks": {r: {"id": f"r/6dof.{r}"} for r in ("lat", "lon", "alt", "roll", "pitch", "yaw", "vn", "ve", "vd")}}
+    v = 20.0
+    d = {"r/6dof.lat": (t, 32 + np.degrees(v * t / 6378137.0)), "r/6dof.lon": (t, np.full_like(t, 35.0)), "r/6dof.alt": (t, 100 + 0 * t),
+         "r/6dof.roll": (t, 5 * np.sin(t / 5)), "r/6dof.pitch": (t, 2 + 0 * t), "r/6dof.yaw": (t, 0 * t),
+         "r/6dof.vn": (t, v + 0 * t), "r/6dof.ve": (t, 0 * t), "r/6dof.vd": (t, 0 * t), "r/6dof.alpha": (t, 3 + 0 * t),
+         "r/6dof.p": (t, np.radians(np.cos(t / 5))), "r/thr": (t, 50 + 0 * t)}
+    extra = ch.sixdof_extra(truth, list(d))
+    assert extra == {"alpha": "r/6dof.alpha", "p": "r/6dof.p"}
+    r = ch.sixdof(truth, extra, reader(d), "r/thr", ch.DEFAULTS)
+    assert r["status"] == "ok" and "energy" in r["checked"] and "rate" in r["checked"]     # p in rad/s: read as such
+    d["r/6dof.alpha"] = (t, np.where((t > 50) & (t < 51), 25.0, 3.0))
+    d["r/6dof.alt"] = (t, np.where(t > 80, 90.0, 100.0))                                 # under the start
+    d["r/6dof.lat"][1][600] += 0.01                                                        # a jump of a km
+    r = ch.sixdof(truth, extra, reader(d), "r/thr", ch.DEFAULTS)
+    assert r["status"] == "error" and {"alpha", "below", "jump"} <= {e["what"] for e in r["events"]}
+
+
+# ------------------------------------------------------------------------------------------------ the example, end to end
+
+@pytest.fixture(scope="module")
+def e2e():
+    s = Store()
+    rid = s.open_file(E2E).id
+    return s, rid
+
+
+def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
+    s, rid = e2e
+    r = run_chain(s, rid, None, "en")
+    assert r["plan"]["stages"] == list(ch.STAGES) and r["plan"]["modelFile"].endswith("mission_run.model.json")
+    errors = {(x["stage"], x["element"]) for x in r["table"] if x["status"] == "error"}
+    assert errors == {("sixdof", "6dof"), ("model", "aero.Cnb"), ("sensors", "mag.heading"), ("navigation", "ins"),
+                      ("guidance", "waypoints"), ("control", "ctrl.q")}
+    st = {(x["stage"], x["element"]): x for x in r["table"]}
+    assert [e["what"] for e in r["stages"]["sixdof"]["elements"][0]["events"]] == ["alpha"]
+    assert st[("sensors", "gps")]["status"] == "limit" and "4.1 s" in st[("sensors", "gps")]["text"]
+    assert st[("actuators", "act.aileron_r")]["status"] == "limit" and "30" in st[("actuators", "act.aileron_r")]["text"]
+    assert st[("mixer", "type")]["text"] == "a V-tail mixer of roll, pitch, yaw, thrust"
+    assert st[("mixer", "act.aileron_l_cmd")]["status"] == "limit"                         # at its stop in the turn
+    assert st[("control", "ctrl.roll")]["status"] == "limit" and "MANUAL" in st[("control", "ctrl.roll")]["text"]
+    assert "TAKEOFF" in st[("guidance", "gdn.alt")]["text"]                                # the speed weight: not counted
+    assert st[("guidance", "target")]["status"] == "ok"
+    he = run_chain(s, rid, None, "he")
+    assert he["table"][0]["text"] and he["stageWords"]["guidance"] == "הנחיה"
+
+
+def test_the_report_part_and_the_library(e2e):
+    s, rid = e2e
+    assert scan(s, [rid])["chain"] == ["mission_run.csv"]
+    items = [{"kind": "part", "part": "chain", "arg": "", "opts": [], "runs": [rid]}, {"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": [rid]}]
+    out, extra = expand_all(s, "⟦0⟧\n\n⟦1⟧", items, "en")
+    assert "### Guidance" in out and "### Every stage, every element" in out and "a V-tail mixer" in out
+    assert "**Verdict: 6 error(s)" in out
+    assert "mag.heading" in out.split("What to look at")[-1] if "What to look at" in out else True
+    items = [{"kind": "part", "part": "chain", "arg": "model", "opts": [], "runs": [rid]}]
+    out, _ = expand_all(s, "⟦0⟧", items, "he")
+    assert "Cnβ > 0" in out and "### " not in out
+    items = [{"kind": "part", "part": "chain", "arg": "nonsense", "opts": [], "runs": [rid]}]
+    expand_all(s, "⟦0⟧", items, "en")
+    assert items[0]["kind"] == "error" and "sixdof" in items[0]["error"]
+
+
+def test_a_file_with_no_chain_says_so(tmp_path):
+    p = tmp_path / "x.csv"
+    p.write_text("time,a,b\n0,1,2\n1,2,3\n")
+    s = Store()
+    rid = s.open_file(str(p)).id
+    items = [{"kind": "part", "part": "chain", "arg": "", "opts": [], "runs": [rid]}]
+    out, _ = expand_all(s, "⟦0⟧", items, "en")
+    assert "No stage of the guidance-navigation-control chain" in out
+
+
+def test_why_words_fill_their_values():
+    assert why_text("saturated", {"share": 0.25, "edge": "max", "v": 20.0, "t": None}, "en") == "at its maximum (20.0) 25.0 % of the time"
+    assert why_text("wpMissed", {"k": 3, "d": 150.0, "t": 139.9, "lim": 50.0}, "he").startswith("נקודת ציון 3")
+
+
+def test_the_route():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    rid = store.open_file(E2E).id
+    c = TestClient(app)
+    r = c.post("/api/chain", json={"runId": rid, "lang": "he"})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["plan"]["truth"] == "6dof" and j["stageWords"]["mixer"] == "מיקסר" and len(j["table"]) > 20
+    assert c.post("/api/chain", json={"runId": "nope"}).status_code == 404
+    assert c.post("/api/chain", json={"runId": rid, "model": "/no/such.json"}).status_code == 404

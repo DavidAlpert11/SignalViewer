@@ -45,9 +45,9 @@ control and navigation - end to end** (`examples/gnc_end_to_end/mission_run.csv`
 Record each layer under a group of its own, with the words below; then one click - *End to end* in the *Found in this file* line - opens a tab per layer, the objects on a map, the navigation's checks, and every place a response does not follow its command (shaded, in the events).
 
 - `mode` - the flight mode / phase as text (or numbers with names): which loop is in control when; a loop not in control is then told from an error
-- `gdn.*` - guidance: the waypoint, the distance to it, what it asks of control (`gdn.course_cmd` beside `gdn.course`)
-- `ctrl.*` - control: each command beside its response (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.alt_cmd` / `ctrl.alt`)
-- `act.*` - actuators: servos, motors, throttle, valves (their saturation shows)
+- `gdn.*` - guidance: its loops, each command beside its response (`gdn.acc_y_cmd` / `gdn.acc_y`, `gdn.alt_cmd` / `gdn.alt`, `gdn.speed_cmd` / `gdn.speed`, `gdn.course_cmd` / `gdn.course`), the speed weight `gdn.spd_weight`, the waypoint and the distance to it; `wp.*` / `target.*` the points it flies to
+- `ctrl.*` - control: attitude and rate loops, each command beside its response (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.p_cmd` / `ctrl.p`)
+- `act.*` - actuators: each servo's command beside its feedback (`act.aileron_l_cmd` / `act.aileron_l`), motors, throttle (their saturation and rate limit show); `mix.*` - the mixer's inputs (roll, pitch, yaw, thrust)
 - `nav.*` (or `ins.*`, `ekf.*`) - the navigation solution: lat / lon / alt, `vel.n` / `vel.e` / `vel.d`, `att.roll` / `pitch` / `yaw` (or a quaternion)
 - `6dof.*` (or `truth.*`, `sim.*`) - in a simulation, the truth with the same fields: the navigation error is measured against it
 - `imu.*` - the IMU in the body: `acc_x` / `acc_y` / `acc_z` (m/s²) and `gyro_x` / `gyro_y` / `gyro_z` (rad/s): the navigation is checked against it
@@ -55,7 +55,95 @@ Record each layer under a group of its own, with the words below; then one click
 Its header (Help ▸ Name your signals ▸ *An end-to-end recording* ▸ *Make this recording* builds one to try):
 
 ```
-time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,ctrl.roll_cmd,ctrl.roll,ctrl.alt_cmd,ctrl.alt,ctrl.speed_cmd,ctrl.speed,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,act.servo_elevator,act.throttle
+time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,6dof.alpha,6dof.beta,6dof.nz,6dof.p,6dof.q,6dof.r,6dof.mass,gps.lat,gps.lon,gps.alt,baro.alt,mag.heading,airspeed.ias,gdn.acc_y_cmd,gdn.acc_y,gdn.alt_cmd,gdn.alt,gdn.speed_cmd,gdn.speed,gdn.spd_weight,ctrl.roll_cmd,ctrl.roll,ctrl.pitch_cmd,ctrl.pitch,ctrl.p_cmd,ctrl.p,ctrl.q_cmd,ctrl.q,act.aileron_l_cmd,act.aileron_l,act.aileron_r_cmd,act.aileron_r,act.vtail_l_cmd,act.vtail_l,act.vtail_r_cmd,act.vtail_r,mix.roll,mix.pitch,mix.yaw,mix.thrust,act.motor
+```
+
+## What to record at each stage, and what the app checks
+
+Each stage is checked on its own, on every sample. The file's *End to end* find opens a tab per stage; the Report's ready *End to end* writes a section per stage and a final table - which part has errors or limitations. A loop that is not in control in a mode (another channel flies it, or the speed weight hands it to another loop) is not counted there. Help ▸ Examples ▸ *guidance, control and navigation - end to end* has every stage, with a fault planted in each.
+
+| Stage | Record | The app checks |
+|---|---|---|
+| 6-DOF on its own | `6dof.lat / lon / alt`, `6dof.att.*`, `6dof.vel.*`; also `alpha`, `beta`, `nz`, `p / q / r`, `mass` | no missing values, time gaps or jumps; roll, pitch, alpha, beta, load factor, body rates and speed inside sane bounds (Settings ▸ Events found by themselves); not below where it started; no energy gained with the throttle at idle; the mass never growing; its position agreeing with its velocity |
+| Model data | a parameters file beside the recording: `<name>.model.json` (or `.csv` name,value rows, or `.m`) - the template below | mass and moments of inertia > 0, each moment at most the sum of the other two, Ixz small; CLα 2…7 /rad, CD0 > 0, Cmα < 0, Cmq < 0, Clp < 0, Cnr < 0, Cnβ > 0, Clβ < 0; the static margin; the CG between its limits and ahead of the neutral point; thrust rising with throttle, falling with speed - each sound, doubtful or wrong, with the rule |
+| Sensors | `gps.*`, `baro.alt`, `mag.heading`, `airspeed.ias`, `radalt.agl`, `imu.acc_* / gyro_*` | each against the truth: bias, noise, delay, rate and gaps |
+| Navigation | `ins.*` / `ekf.*` / `nav.*` (one or several solutions) | each against the truth (position, velocity, attitude), against the other solutions, against itself and its IMU (position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against the IMU integrated to a track with the GPS |
+| Guidance | `gdn.acc_y_cmd / gdn.acc_y`, `gdn.alt_cmd / gdn.alt`, `gdn.speed_cmd / gdn.speed`, `gdn.course_cmd / gdn.course`, `gdn.spd_weight`; `wp.lat / lon`, `target.lat / lon / alt` | each loop by its kind (acceleration per axis, altitude, climb, speed, course, path): how it follows, delay, overshoot, a response at its own rate limit; who holds height and who speed in each mode (the speed weight); the path: each waypoint's passing distance, the cross-track error between waypoints, the miss distance to the target |
+| Control | `ctrl.roll_cmd / ctrl.roll`, `ctrl.p_cmd / ctrl.p` … | attitude and rate loops: the same, per mode |
+| Actuators (servos) | `act.<surface>_cmd / act.<surface>` | command against feedback: delay, rate limit, saturation |
+| Mixer | `mix.roll / pitch / yaw / thrust` and the outputs `act.*` | the mixing matrix fitted from the data, its type (quad X / +, hexa, octo, V-tail, elevon, conventional), each output's fit (R²) and saturation |
+
+The model's parameters file (the template - per radian, metres, kg, kg·m²):
+
+```json
+{
+  "mass": 13.5,
+  "inertia": {
+    "Ixx": 1.25,
+    "Iyy": 1.65,
+    "Izz": 2.7,
+    "Ixz": 0.06
+  },
+  "cg": {
+    "x": 0.42,
+    "y": 0,
+    "z": 0.02,
+    "x_min": 0.38,
+    "x_max": 0.46,
+    "x_np": 0.48
+  },
+  "aero": {
+    "S": 0.95,
+    "b": 3.1,
+    "c": 0.31,
+    "CL0": 0.28,
+    "CLa": 5.1,
+    "CD0": 0.032,
+    "k": 0.045,
+    "Cma": -0.95,
+    "Cmq": -12.5,
+    "Clp": -0.46,
+    "Cnr": -0.11,
+    "Cnb": 0.075,
+    "Clb": -0.055,
+    "CYb": -0.32
+  },
+  "thrust": {
+    "speed": [
+      0,
+      10,
+      20,
+      30
+    ],
+    "throttle": [
+      0,
+      0.5,
+      1
+    ],
+    "table": [
+      [
+        0,
+        18,
+        42
+      ],
+      [
+        0,
+        14,
+        36
+      ],
+      [
+        0,
+        10,
+        29
+      ],
+      [
+        0,
+        6,
+        22
+      ]
+    ]
+  }
+}
 ```
 
 ## Every name the app recognises
