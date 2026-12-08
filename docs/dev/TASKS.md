@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **N - the owner's follow-ups to MT (2026-12-08)**: N1 posx frame by its values (ECEF / ENU / NED), N2 the naming guide (saved from the app, in the docs), N3 angles from a quaternion, N4 not-following stretches as events, N5 the trail's slider on the map bar (Tacview) | DONE 2026-12-08 (Log: N) | map bar ▸ Trail slider; Help ▸ Name your signals ▸ *Save the guide…*; a file with ahrs.qw..qz ▸ *Angles from the quaternion*; Found ▸ command / response pairs ▸ ] / [ |
 | **MT - maps, names and operations on several signals (owner, 2026-12-08)**: MT1 the map's trail length, MT2 every file's objects in one click, MT3 objects by posx / posy / posz, MT4 Name your signals builds the recording, MT5 signal fields typed into, MT6 vx..vz − vx1..vz1 in pairs | DONE 2026-12-08 (Log: MT) | map ⋯ ▸ Trail; two files with objects ▸ *Objects of all 2 files*; Help ▸ Name your signals ▸ posx ▸ *Make this recording*; select vx..vz1 ▸ Create signal ▸ Differences in pairs |
 | **Release 1.48.0 prepared (2026-12-08)** - version in the five places, CHANGELOG `## 1.48.0`, README / docs reviewed, validation page made, pictures 09 27 52-56 refreshed | READY - waits for the owner's tag `v1.48.0` | `git tag v1.48.0 && git push origin v1.48.0`, then publish the Release |
 | R48-I1 - one mean: the shown window's and the at-a-glance mean weighted by time, as the Runs matrix (supervisor, 2026-12-08) | DONE 2026-12-08 (Log: R48-I1) | an unevenly sampled signal: legend ▸ Statistics of the shown window, and its mean pinned at a glance - the same as the Runs matrix's Mean (time-weighted) |
@@ -645,6 +646,16 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-08 · N1-N5 (the owner's answer to MT, Hebrew). N1 svcore/objects guess_frame / resolve_frames (REST, report,
+  Python) + POST /api/objects/frames + objectAdd.resolveFrames (the app's addable offers a guessed frame before its values
+  are read; Python's stays strict until resolved); N2 namingGuide.ts (en + he) -> Save the guide… and docs/naming*.md
+  between markers (vitest checks); N3 found "angles" (q2roll / q2pitch / q2yaw formulas); N4 reportparts.poor_tracking
+  (> 10 % of the command's span for >= 0.5 s, a lag <= 1 s taken out) -> events kind "tracking"; N5 TailSlider +
+  tailPreview (tail -1 = no trail). Checks: quick_check green (vitest 401, pytest 1750); mkdocs --strict ok; e2e green:
+  test_maps_names_pairs (4), test_map_objects, test_found (the naming dialog has 9 rows now - test updated),
+  test_local_objects, test_object_frames, test_map_bar_small, test_globe3d, test_setpoint_pairs, test_event_navigation,
+  test_object_relations, test_map_vectors, test_timeline, test_file_help_menus, test_tuning_tools, test_welcome_cards.
 
 - 2026-12-08 · MT1-MT6 (owner's request, Hebrew: the map's trail, several files' objects, a place to build a recording the
   app understands, posx / posy / posz, typed signal fields, vector pairs). MT1 Plot.tail / tailGhost (mapSpan / mapGhost;

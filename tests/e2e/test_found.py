@@ -37,7 +37,7 @@ def test_found_line_offers_every_find(run):
     assert "imu[0] / imu[1]" in bar.locator(".found-why-copies").inner_text()
     bar.locator(".found-names").click()                                # ... and the page of the names
     pg.locator(".dialog.naming").wait_for()
-    assert pg.locator(".naming-row").count() == 8
+    assert pg.locator(".naming-row").count() == 9                       # N3: + angles from a quaternion
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog.naming", state="detached")
 
