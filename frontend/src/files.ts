@@ -491,6 +491,7 @@ export async function clearEverything() {
   }
   const tabId = `t${Date.now().toString(36)}`;
   forgetAllRunState();
+  useApp.setState({ runs: [] });                        // closed on the server: no panel asks for them again (404s)
   useApp.setState({
     ws: { tabs: [{ id: tabId, name: "", rows: 1, cols: 1, plots: [{ id: `p${Date.now().toString(36)}`, title: "", signals: [] }], active: 0, linkX: true }], activeTab: tabId },
     past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, zoomHistory: {}, selected: null, multi: [], preview: null,

@@ -69,3 +69,15 @@ def test_clear_work_takes_all_the_work_and_undo_puts_it_back(pg):
     pg.locator(".toast .btn", has_text="Undo").first.click()
     pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).length >= 1 && window.__sv.state().ws.conditions.length === 1")
     assert S(pg, "s.journal.length") == 1
+
+
+def test_clear_everything_asks_the_server_nothing_about_the_removed_file(pg):
+    """The strip / checks did ask /quality of the file just removed (404 in the console)."""
+    bad = []
+    pg.on("response", lambda r: bad.append(r.url) if r.status == 404 else None)
+    open_files(pg, "run_a.csv")
+    pg.wait_for_function("Object.keys(window.__sv.state().quality).length > 0")
+    clear_everything(pg)
+    pg.wait_for_function("window.__sv.state().runs.length === 0")
+    pg.wait_for_timeout(1500)
+    assert bad == []

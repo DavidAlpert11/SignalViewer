@@ -33,7 +33,7 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   const cfile = useChecksFile(off ? undefined : runId, dataVersion);
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
   useEffect(() => {
-    if (!runId || off || q) return;
+    if (!runId || off || q || !useApp.getState().runs.some((r) => r.id === runId)) return;
     api.runQuality(runId).then((r) => useApp.setState((s) => ({ quality: { ...s.quality, [runId]: r } }))).catch(() => {});
   }, [runId, off, q]);
   useEffect(() => {
