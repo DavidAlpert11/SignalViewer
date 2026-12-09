@@ -732,6 +732,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   an origin, a heading and a scale, in the app's maps, in a site file (checked or look-only) and in the report's new
   3D scene of the mission. What to record was already in the guide (the table per stage and the end-to-end header):
   no second mechanism added, the report's opening points to it. Pushed to main (owner's word).
+  The whole e2e suite after the push, one file at a time (121 files, 659 passed; the sandbox restarted half way, the
+  rest was run after it): one real failure, fixed forward - test_welcome_cards counted 28 examples in Help, the bridge
+  inspection makes 29; test_sweeps_assumptions failed once and passed alone (4 of 4).
 - 2026-12-09 · AR51 - the automatic report read as its reader (owner, Hebrew: "is there still something to improve in the
   automatic reports? If so, fix"). ROADMAP AR51 for what changed and where. Two fixing sessions (worktrees), reviewed and
   merged; added in review: a Hebrew paragraph that opens with a name is right to left (page, PDF, Word), a stretch plot
