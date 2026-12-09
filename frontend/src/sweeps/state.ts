@@ -9,6 +9,7 @@ import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Gr
 import { create } from "zustand";
 import { getPrefValue, setPref } from "../prefs";
 import { sweepApi, type Role, type Scale, type SweepOpened } from "./api";
+import { notifyError } from "./notify";
 import { decodeCol } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
@@ -164,7 +165,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       set({ busy: true, error: "" });
       // a table opened from the New study choice or Set up is shown (C6)
       try { await openOne(path, saved); if (get().part === "new" || get().part === "setup") set({ part: get().common.open ? "table" : "" }); }
-      catch (e) { set({ busy: false, error: (e as Error).message }); }
+      catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,
     exportOpen: false,

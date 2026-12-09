@@ -43,6 +43,27 @@ def _read_csv(path: str) -> pd.DataFrame:
     return table.to_pandas(self_destruct=True)
 
 
+def unique_names(df: pd.DataFrame) -> pd.DataFrame:
+    """A name that appears twice would make df[name] a table: the second becomes "name.1", the third "name.2"."""
+    cols = [str(c) for c in df.columns]
+    if len(set(cols)) == len(cols):
+        return df
+    seen: dict = {}
+    names = []
+    taken = set(cols)
+    for c in cols:
+        k = seen.get(c, 0)
+        seen[c] = k + 1
+        n = c
+        while k and (n := f"{c}.{k}") in taken:
+            k += 1
+        taken.add(n)
+        names.append(n)
+    df = df.copy()
+    df.columns = names
+    return df
+
+
 def read_table(path: str, use_cache: bool = True) -> pd.DataFrame:
     """The whole table. Big CSVs go through (and later come from) a Parquet copy in the cache."""
     if not os.path.isfile(path):
@@ -60,9 +81,17 @@ def read_table(path: str, use_cache: bool = True) -> pd.DataFrame:
                 return pd.read_parquet(cp)
             except Exception:           # a half-written copy: read the CSV again
                 os.remove(cp)
-    df = _read_csv(path)
-    if df.shape[1] == 0 or df.shape[0] == 0:
-        raise SweepError("The table is empty.")
+    try:
+        df = _read_csv(path)
+    except Exception as e:
+        if "empty" in str(e).lower() or "no columns" in str(e).lower():
+            raise SweepError("The file is empty: it has no header line and no rows. Put the column names on the first line and one row per run, then open it again.") from None
+        raise
+    if df.shape[1] == 0:
+        raise SweepError("The file is empty: it has no header line and no rows. Put the column names on the first line and one row per run, then open it again.")
+    if df.shape[0] == 0:
+        raise SweepError("The table has a header line but no rows. Add one row per run and open it again.")
+    df = unique_names(df)
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed

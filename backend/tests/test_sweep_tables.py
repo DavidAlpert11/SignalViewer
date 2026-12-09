@@ -129,3 +129,19 @@ def test_rerun_for_one_value_of_a_split_condition(tmp_path):
     whole = c.post("/api/sweep/export", json={"id": a["id"], "question": q, "sets": [0], "path": str(tmp_path / "w.csv")}).json()["rows"]
     assert r["rows"] == whole + whole // len(vals)          # the extra: only the combinations with v0
     assert len(lines) == r["rows"] + 1
+
+
+def test_a_table_that_cannot_open_says_what_to_do(tmp_path):
+    dup = tmp_path / "dup.csv"
+    dup.write_text("kp,kp,wind,err,err\n1,2,0,0.1,0.2\n2,3,5,0.2,0.3\n")
+    df = sweep.read_table(str(dup))
+    assert list(df.columns) == ["kp", "kp.1", "wind", "err", "err.1"]
+    assert [c["name"] for c in sweep.describe(df)] == list(df.columns)
+    head = tmp_path / "head.csv"
+    head.write_text("kp,err\n")
+    with pytest.raises(sweep.SweepError, match="no rows"):
+        sweep.read_table(str(head))
+    empty = tmp_path / "empty.csv"
+    empty.write_text("")
+    with pytest.raises(sweep.SweepError, match="empty"):
+        sweep.read_table(str(empty))
