@@ -65,12 +65,13 @@ function Segments({ sig, tOffset }: { sig: string; tOffset: number }) {
 }
 
 /** An optional number: empty = none (a limit that is not set). Committed on Enter / leaving. */
-function OptNum({ value, onCommit, label }: { value: number | null | undefined; onCommit: (v: number | null) => void; label: string }) {
+function OptNum({ value, onCommit, label }: { value: number | null | undefined; onCommit: (v: number | null) => boolean | void; label: string }) {
   const [text, setText] = useState(value == null ? "" : String(value));
   useEffect(() => setText(value == null ? "" : String(value)), [value]);
   const commit = () => {
     const v = text.trim() === "" ? null : Number(text.replace(",", "."));
-    if (v === null || Number.isFinite(v)) onCommit(v); else setText(value == null ? "" : String(value));
+    if ((v === null || Number.isFinite(v)) && onCommit(v) !== false) return;
+    setText(value == null ? "" : String(value));          // not a number, or refused: back to what is set
   };
   return <input aria-label={label} placeholder="—" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit}
     onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} inputMode="decimal" />;
@@ -94,6 +95,10 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
   }, [ps.sig, lo, hi, ps.scale, ps.offset, ps.tOffset, region?.[0], region?.[1], dataVersion]);
   const set = (k: "lo" | "hi", v: number | null) => {
     const next = { lo, hi, [k]: v };
+    if (next.lo !== null && next.hi !== null && next.lo > next.hi) {      // 10 .. 5 would flag nonsense levels
+      useApp.getState().toast({ kind: "error", text: t("limitOrder") });
+      return false;
+    }
     actions.updateSignal(plotId, ps.sig, { limits: next.lo === null && next.hi === null ? undefined : next });
   };
   return (
@@ -119,13 +124,18 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
   );
 }
 
-function NumInput({ value, onCommit, label }: { value: number; onCommit: (v: number) => void; label: string }) {
+/** map: what the model keeps of the typed number (the box shows that); ok: false = not allowed, the old value comes back. */
+function NumInput({ value, onCommit, label, map, ok }: { value: number; onCommit: (v: number) => void; label: string;
+  map?: (v: number) => number; ok?: (v: number) => boolean }) {
   const [txt, setTxt] = useState(clean(value));
   useEffect(() => setTxt(clean(value)), [value]);
   return (
     <input className="num" aria-label={label} value={txt} inputMode="decimal"
       onChange={(e) => setTxt(e.target.value)}
-      onBlur={() => { const v = Number(txt); if (Number.isFinite(v) && txt !== clean(value)) onCommit(v); else setTxt(clean(value)); }}
+      onBlur={() => {
+        const v = map ? map(Number(txt)) : Number(txt);
+        if (Number.isFinite(v) && (!ok || ok(v)) && txt !== clean(value)) { onCommit(v); setTxt(clean(v)); } else setTxt(clean(value));
+      }}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );
 }
@@ -455,9 +465,10 @@ export default function Inspector() {
                 </span></div>;
             })()}
             <div className="field"><label>{t("width")}</label>
-              <NumInput label={t("width")} value={sel.width} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { width: Math.max(0.5, Math.min(6, v)) })} /></div>
+              <NumInput label={t("width")} value={sel.width} map={(v) => Math.max(0.5, Math.min(6, v))}
+                onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { width: v })} /></div>
             <div className="field"><label>{t("scale")}</label>
-              <NumInput label={t("scale")} value={sel.scale} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { scale: v })} /></div>
+              <NumInput label={t("scale")} value={sel.scale} ok={(v) => v !== 0} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { scale: v })} /></div>
             <div className="field"><label>{t("offset")}</label>
               <NumInput label={t("offset")} value={sel.offset} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { offset: v })} /></div>
             {!sel.state && <Limits plotId={selected.plotId} ps={sel} region={region} />}

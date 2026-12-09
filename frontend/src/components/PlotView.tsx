@@ -138,7 +138,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   };
   // PNG (scale 2: high resolution, for a report or a slide), SVG, or the plot alone as an interactive page
   const saveImage = async (format: "png" | "svg" | "html", scale = 1, view = false) => {
-    const path = await pickPath({ mode: "save", title: t("saveImage"), exts: [`.${format}`], defaultName: `${baseName}${scale > 1 ? "_hires" : ""}.${format}` });
+    const path = await pickPath({ mode: "save", title: t(format === "html" ? "saveInteractivePage" : "saveImage"), exts: [`.${format}`], defaultName: `${baseName}${scale > 1 ? "_hires" : ""}.${format}` });
     if (!path) return;
     try { done((await api.image(path, format, theme, plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" }), view), scale, lang)).path); } catch (e) { failed(e); }
   };
@@ -239,8 +239,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     ...(geoPicksHidden ? [{ label: t("geoTrackShow"), run: () => setGeoPicks(true) }, { label: "", run: () => {}, sep: true }] : []),
     // review (owner, 2026-11-13: tidy the menus): every way to save or export this plot in one submenu - it was
     // six to nine lines at the top of the menu; Copy image (the everyday one) stays a line of its own
-    // FR1: the title is not shown while it would only repeat the plot's one line - its rename is here then
-    ...(plot.signals.length === 1 && !editingTitle ? [{ label: t("plotRename"), run: () => setEditingTitle(true) }] : []),
+    // FR1: the rename is always here (a one-line plot shows no title; the others only a double-click on it)
+    ...(!editingTitle ? [{ label: t("plotRename"), run: () => setEditingTitle(true) }] : []),
     { label: t("plotSaveExport"), run: () => {}, items: saveExportItems() },
     { label: t("copyImage"), run: copyImage, disabled: !plot.signals.length },
     // CP1: for a Confluence page (the HTML macro: interactive; pasted straight in: picture + table + notes)

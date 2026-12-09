@@ -178,7 +178,7 @@ export const en = {
   plotMergeDrop: "Shift+drop: add its lines here", plotCopyDrop: "Ctrl+drop: a full copy here",
   plotCopyTo: "Copy to…", plotCopyNewPlot: "New plot on this tab", plotEmpty: "empty", sigMoveTo: "Move to plot", sigCopyTo: "Copy to plot", cmdMovePlotNewTab: "Move plot to a new tab", cmdMovePlotTab: "Move plot to tab: {name}",
   tabsLeftOut: "A plot shows at most {n} signals - not plotted (add them by hand if needed): {list}",
-  plotsRemoved: "{n} plots with signals were removed",
+  plotsRemoved: "Removed {n} plots that had signals",
   axisLimits: "Axis limits",
   legend: "Legend",
   legendAuto: "Automatic (above, beside when many)",

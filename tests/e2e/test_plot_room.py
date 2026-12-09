@@ -64,7 +64,10 @@ def test_a_plot_with_one_line_says_its_name_once(pg):
     sig(pg, "RPM").click()
     pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 2")
     assert pg.locator(".plot-title").first.inner_text() == "Plot 1"
-    pg.locator(".plot .chip .rm").last.click()                           # back to one line: rename it from the menu
+    pg.locator(".plot .plot-more").first.click()                         # two lines: the menu has the rename too
+    assert pg.locator(".menu.ctx button", has_text="Rename the plot").count() == 1
+    pg.keyboard.press("Escape")
+    pg.locator(".plot .chip .rm").last.click()                         # back to one line: rename it from the menu
     pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 1")
     pg.locator(".plot .plot-more").first.click()
     pg.locator(".menu.ctx button", has_text="Rename the plot").click()

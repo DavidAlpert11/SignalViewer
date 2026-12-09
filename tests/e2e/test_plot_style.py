@@ -86,3 +86,24 @@ def test_style_the_legend_selection(pg):
     dlg.locator(".sl-style").select_option("auto")
     dlg.locator(".sl-apply").click()
     pg.wait_for_function(f"{SIGS}.every(s => !s.lineStyle && s.dash === undefined)")
+
+
+def test_inspector_numbers_are_checked(pg):
+    """An emptied Scale (or 0) keeps the old scale, a width shows what is kept, a lower limit above the upper one is refused."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_selector(".plot .u-over")
+    pg.locator(".plot .chip").first.click()
+    box = lambda label: pg.locator(f".inspector input[aria-label='{label}']")
+    box("Scale").wait_for()
+    box("Scale").fill(""); box("Scale").press("Enter")
+    assert pg.evaluate(f"{SIGS}[0].scale") == 1
+    assert box("Scale").input_value() == "1"
+    box("Line width").fill("-2"); box("Line width").press("Enter")
+    pg.wait_for_function("document.querySelector(\".inspector input[aria-label='Line width']\").value === '0.5'")
+    assert pg.evaluate(f"{SIGS}[0].width") == 0.5
+    box("Upper limit (empty: none)").fill("5"); box("Upper limit (empty: none)").press("Enter")
+    pg.wait_for_function(f"{SIGS}[0].limits && {SIGS}[0].limits.hi === 5")
+    box("Lower limit (empty: none)").fill("10"); box("Lower limit (empty: none)").press("Enter")
+    pg.wait_for_function("document.querySelector(\".inspector input[aria-label='Lower limit (empty: none)']\").value === ''")
+    assert pg.evaluate(f"{SIGS}[0].limits.lo") in (None, )

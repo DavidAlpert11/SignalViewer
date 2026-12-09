@@ -654,7 +654,7 @@ table.preview th.time { color: var(--amber); }
 
 /* no z-index on the dock itself: the start card stays under a dialog (40), the messages above it (60) */
 /* UR8: clear of the bottom plot's time axis and of its value axis (they were covered by a message) */
-.notices { position: absolute; inset-inline-start: 64px; bottom: 100px; width: min(400px, calc(100% - 32px));
+.notices { position: absolute; inset-inline-start: 64px; bottom: 100px; width: min(400px, calc(100% - 80px));   /* 64 start + 16 end: inside the stage, never over the Inspector */
   max-height: calc(100% - 150px); display: flex; flex-direction: column; gap: var(--sp-2); pointer-events: none; }
 .notices > * { pointer-events: auto; }
 /* Q123: when the file on the row was saved; amber (a button) when a newer version is on the disk */
@@ -808,8 +808,9 @@ table.keys td.mouse { color: var(--muted); white-space: normal; width: 42%; }   
 /* the button gave the head's first row its height (24 px); a strut of that height keeps every chip
    and title exactly where it was (no width: its gap is taken back) */
 .plot-head::before { content: ""; height: 24px; width: 0; margin-inline-end: -6px; order: -1; }
-.stage-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.stage-bar::-webkit-scrollbar { display: none; }
+/* narrow stage (1000 px with the file list and the Inspector open, or 10 tabs): the controls wrap to a second row instead of
+   being cut off (a hidden scrollbar left them out of reach); the tab strip keeps room for a tab's name and scrolls inside */
+.stage-bar { flex-wrap: wrap; row-gap: var(--sp-1); }
 @media (max-width: 1599px) { .hide-narrow { display: none; } }
 /* F36: on a small window (a laptop at 1100 px) the top bar's buttons left the tab strip too narrow
    for one tab; the app name and the language's name go first (their icons stay, with a tooltip) */

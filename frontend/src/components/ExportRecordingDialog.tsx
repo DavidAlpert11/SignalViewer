@@ -5,6 +5,8 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { signalUnit } from "../units";
 import { useEscape } from "./Overlays";
+import { fuzzySort } from "../fuzzy";
+import { refFor } from "../formulaRefs";
 
 type TimeChoice = "all" | "view" | "cursors" | "where";
 
@@ -70,9 +72,31 @@ export default function ExportRecordingDialog() {
     return null;
   };
 
+  /** why `where` cannot be used in one of these files (names it does not have - with the name to type -, or an error), or null */
+  const conditionProblem = async (targets: string[]): Promise<string | null> => {
+    let results: Awaited<ReturnType<typeof api.evalCondition>>["results"];
+    try { results = (await api.evalCondition(where, { runs: targets })).results; } catch { return null; }   // the export says it then
+    for (const rid of targets) {
+      const x = results[rid], info = runs.find((r) => r.id === rid);
+      if (x?.missing?.length) {
+        const hints = x.missing.flatMap((n) => {
+          const g = info ? fuzzySort(info.signals, (s) => s.name, n)[0] : undefined;
+          return g ? [refFor(runs, g.id)] : [];
+        });
+        return t("xrCondMissing", { names: x.missing.join(", "), file: info?.name ?? rid }) + (hints.length ? " " + t("fxDidYouMean", { name: hints.join(", ") }) : "");
+      }
+      if (x?.error) return x.error;
+    }
+    return null;
+  };
+
   const run = async () => {
     const targets = every ? runs.map((r) => r.id) : [runId];
     const firstName = runs.find((r) => r.id === targets[0])?.name.replace(/\.[^.]+$/, "") ?? "recording";
+    if (time === "where" && where.trim()) {                // a condition that cannot work is said before the file is asked for
+      const problem = await conditionProblem(targets);
+      if (problem) { useApp.getState().toast({ kind: "error", text: problem }); return; }
+    }
     const path = await pickPath({ mode: "save", title: t("xrTitle"), exts: [".csv", ".parquet", ".mat", ".h5"],
       defaultName: `${every ? "recordings" : firstName}_part.csv` });
     if (!path) return;

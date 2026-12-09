@@ -29,7 +29,7 @@ export interface SignalInfo {
   labels?: Record<string, string>;      // text values: code -> text (states, flight modes)
   transform?: SignalTransform;          // a change made on the signal itself
   // derived signals only
-  op?: string; sources?: string[]; params?: Record<string, unknown>; formula?: string; valid?: boolean; samples?: number;
+  op?: string; sources?: string[]; params?: Record<string, unknown>; formula?: string; valid?: boolean; samples?: number; finite?: number;   // finite: samples that are numbers (0: all missing)
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)
   version?: string;                     // F34: changes whenever the derived signal's data does
 }

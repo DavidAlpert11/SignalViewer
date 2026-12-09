@@ -44,7 +44,7 @@ function offerRightAxis(plotId: string, sig: string) {
   if (!rightUsed && u && others.size === 1 && !others.has(null) && !others.has(u)) {
     if (offeredRight.has(`${plotId}|${u}`)) return;
     offeredRight.add(`${plotId}|${u}`);
-    st.toast({ kind: "info", text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }), action: toRight,
+    st.toast({ kind: "info", key: `flat|${plotId}`, text: translate(st.lang, "rightAxisOffer", { unit: u, other: [...others][0] ?? "" }), action: toRight,
       ms: OFFER_MS, plots: true });
     return;
   }
@@ -75,6 +75,13 @@ async function offerRightAxisByRange(plotId: string, sig: string, toRight: { lab
   const rightUsed = plot.signals.some((s) => s.axis === "right");
   st.toast({ kind: "info", key: `flat|${plotId}`, ms: OFFER_MS, plots: true, ...(rightUsed ? { action: ownPlot } : { action: toRight, action2: ownPlot }),
     text: translate(st.lang, flat === "added" ? "rightAxisOfferSmall" : "rightAxisOfferLarge", { name: ps.label || signalName(st.runs, sig, false) }) });
+}
+
+/** The right-axis advice of a plot that no longer has a value axis (X-Y, Map, spectrum...) is stale. */
+function dropAxisAdvice(plotId: string) {
+  const st = useApp.getState();
+  const stale = st.toasts.filter((m) => m.key === `flat|${plotId}`);
+  if (stale.length) useApp.setState({ toasts: st.toasts.filter((m) => !stale.includes(m)) });
 }
 
 export const plotActions = {
@@ -409,6 +416,7 @@ export const plotActions = {
       ws.tabs.forEach((t) => t.plots.forEach((p) => {
         if (p.id !== plotId) return;
         p.mode = mode;
+        if (mode !== "time") dropAxisAdvice(p.id);        // "to the right axis" is about a time plot's value axis
         if (mode === "geo" && !p.xSignal && p.signals.length >= 2) {
           // longitude = the signal named lon / lng / long (else the first one); the rest are latitudes
           const nameOf = (id: string) => id.slice(id.indexOf("/") + 1);
@@ -419,8 +427,9 @@ export const plotActions = {
           // first signal becomes X, the rest stay as Y
           p.xSignal = p.signals[0].sig;
           p.signals = p.signals.slice(1);
-        } else if (mode === "xyz" && p.xSignal) {
-          // XYZ has no separate X: the plot's signals in threes are X, Y, Z - the X-Y / map X goes first
+        } else if (mode !== "xy" && mode !== "geo" && p.xSignal) {
+          // only X-Y and Map have a separate X; leaving them puts it back as the first line (XYZ: the plot's
+          // signals in threes are X, Y, Z - the X-Y / map X goes first)
           if (!p.signals.some((x) => x.sig === p.xSignal)) p.signals.unshift(newPlotSignal(p.xSignal, ws));
           p.xSignal = null;
         }
