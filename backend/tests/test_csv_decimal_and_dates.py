@@ -110,3 +110,15 @@ def test_a_hebrew_windows_file_is_read_as_windows_1255(tmp_path):
     f = tmp_path / "fr.csv"                                          # French / German Latin-1 stays Windows-1252
     f.write_bytes("time,été,Größe\n0,1,2\n1,2,3\n".encode("cp1252"))
     assert list(_load(f).signals) == ["été", "Größe"] and _load(f).encoding == "cp1252"
+
+
+def test_a_short_headerless_semicolon_decimal_comma_file_keeps_its_first_row(tmp_path):
+    from svcore.csv_loader import detect_delimiter
+    p = tmp_path / "small.csv"
+    p.write_text("1,5;2,5\n3,5;4,5\n5,5;6,5\n")
+    assert detect_delimiter(str(p)) == ";"
+    r = _load(p)
+    assert [len(s.data) for s in r.signals.values()] == [3] and list(r.signals) == ["Col1"]
+    q = tmp_path / "plain.csv"                                       # a comma file with a stray semicolon-free layout is untouched
+    q.write_text("a,b\n1,2\n3,4\n")
+    assert detect_delimiter(str(q)) == ","

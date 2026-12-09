@@ -163,6 +163,9 @@ def _read_head_lines(filepath: str, n: int, encoding: str = DEFAULT_ENCODING, sk
     return lines
 
 
+_COMMA_NOT_DECIMAL = re.compile(r",(?!\d)|(?<!\d),")
+
+
 def detect_delimiter(filepath: str, num_lines: int = 10, skip_rows: int = 0) -> str:
     """
     Auto-detect CSV delimiter. Whitespace is only chosen if no other delimiter appears,
@@ -178,6 +181,8 @@ def detect_delimiter(filepath: str, num_lines: int = 10, skip_rows: int = 0) -> 
             if min(counts) > 0:
                 # consistent counts across lines are a strong signal
                 scores[delim] = min(counts) + (1000 if len(set(counts)) == 1 else 0)
+        if len(scores) > 1 and "," in scores and not any(_COMMA_NOT_DECIMAL.search(l) for l in lines):
+            del scores[","]                      # every comma sits between digits (1,5) beside another delimiter: a decimal comma
         if scores:
             return max(scores, key=lambda d: scores[d])
         if all(" " in l.strip() for l in lines):
