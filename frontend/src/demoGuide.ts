@@ -50,6 +50,17 @@ const open = (text: TKey, act: TKey, p: "compare" | "log"): Step => ({ text, act
 const toReport = (text: TKey): Step => ({ text, act: "demoReportAct", go: panel("report"), done: isOpen("report") });
 const play: Pick<Step, "act" | "go" | "done"> = { act: "demoPlayAct", go: () => { if (!useApp.getState().playing) actions.togglePlay(); }, done: (s) => s.playing };
 
+/** The example's tab `k` places after its first one (null: closed since). */
+function tabAt(s: AppState, k: number): string | null {
+  const i = s.ws.tabs.findIndex((t) => t.id === s.demoGuide?.tab);
+  return i < 0 ? null : s.ws.tabs[i + k]?.id ?? null;
+}
+function showTab(k: number) {
+  const id = tabAt(useApp.getState(), k);
+  if (id) actions.switchTab(id);
+}
+function onTab(k: number) { return (s: AppState) => !!s.demoGuide?.tab && s.ws.activeTab === tabAt(s, k); }
+
 /* UX5.4 (owner, 2026-11-23: "load, then lead the user") and EX (2026-12-09: each example a finished story of one area):
    an example opens on its layout, then two to four steps lead through the work - look (play, align, the cursors),
    check or decode, then the report written with it. gncEndToEnd and bridgeInspection open without a line. */
@@ -227,17 +238,6 @@ export async function demoFinish(g: DemoGuide) {
 /* ---- the demos' own steps ------------------------------------------------------------------------------- */
 
 const sigId = (run: string, name: string) => useApp.getState().runs.find((r) => r.id === run)?.signals.find((s) => s.name === name)?.id;
-
-/** The example's tab `k` places after its first one (null: closed since). */
-function tabAt(s: AppState, k: number): string | null {
-  const i = s.ws.tabs.findIndex((t) => t.id === s.demoGuide?.tab);
-  return i < 0 ? null : s.ws.tabs[i + k]?.id ?? null;
-}
-function showTab(k: number) {
-  const id = tabAt(useApp.getState(), k);
-  if (id) actions.switchTab(id);
-}
-const onTab = (k: number) => (s: AppState) => !!s.demoGuide?.tab && s.ws.activeTab === tabAt(s, k);
 
 /** The bench run has no efficiency: hydraulic power over electrical power, made by a formula of four of its signals
  *  (what Create ▸ Formula does) and plotted in a tab of its own. */

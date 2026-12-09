@@ -17,6 +17,7 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GUIDE = "document.querySelector('.demo-guide')?.textContent || null"
 GL = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 
 
@@ -59,23 +60,43 @@ def main() -> int:
             pg.wait_for_timeout(800)
             pg.evaluate(f"window.__sv.openExample('{a.example}')")
             pg.wait_for_function("window.__sv.state().runs.length > 0 || window.__sv.state().area === 'sweeps'", timeout=60000)
+            if pg.evaluate("window.__sv.state().area") == "sweeps":        # its line comes with the table's answer
+                try:
+                    pg.wait_for_selector(".demo-guide", timeout=30000)
+                except Exception:
+                    pass
             pg.wait_for_timeout(int(a.wait * 1000))
             shots = []
             if pg.evaluate("window.__sv.state().area") == "sweeps":
                 pg.screenshot(path=os.path.join(a.out, "sweeps.png"))
                 shots.append("sweeps.png")
             else:
-                for k, tab in enumerate(pg.evaluate("window.__sv.state().ws.tabs.map((t) => t.id)")):
+                tabs = pg.evaluate("window.__sv.state().ws.tabs.map((t) => t.id)")
+                first = pg.evaluate("window.__sv.state().ws.activeTab")
+                for k, tab in enumerate(tabs):
                     pg.evaluate(f"window.__sv.setState({{ ws: {{ ...window.__sv.state().ws, activeTab: {json.dumps(tab)} }} }})")
                     pg.wait_for_timeout(int(a.wait * 1000))
                     pg.screenshot(path=os.path.join(a.out, f"tab_{k + 1}.png"))
                     shots.append(f"tab_{k + 1}.png")
+                if a.steps and len(tabs) > 1:        # the steps start where the user stands: the tab the example opened on
+                    pg.evaluate(f"window.__sv.setState({{ ws: {{ ...window.__sv.state().ws, activeTab: {json.dumps(first)} }} }})")
+                    pg.wait_for_timeout(1500)
+            lines = [pg.evaluate(GUIDE)]
             for k in range(a.steps):
                 btn = pg.locator(".demo-guide .demo-next")
                 if not btn.count():
                     break
                 btn.first.click()
+                pg.wait_for_timeout(500)
+                # a step that asks for a name (a template to keep): its dialog accepted as it is offered
+                if pg.evaluate("!!window.__sv.state().promptDialog"):
+                    pg.screenshot(path=os.path.join(a.out, f"step_{k + 1}_asks.png"))
+                    shots.append(f"step_{k + 1}_asks.png")
+                    pg.evaluate("(() => { const d = window.__sv.state().promptDialog; window.__sv.setState({ promptDialog: null }); d.resolve(d.value); })()")
+                # a step that runs something (a sweep's rounds): until its button is free again
+                pg.wait_for_function("!document.querySelector('.demo-guide .demo-next[disabled]')", timeout=600000)
                 pg.wait_for_timeout(int(a.wait * 1000))
+                lines.append(pg.evaluate(GUIDE))
                 pg.screenshot(path=os.path.join(a.out, f"step_{k + 1}.png"))
                 shots.append(f"step_{k + 1}.png")
             st = pg.evaluate("""(() => { const s = window.__sv.state();
@@ -83,6 +104,7 @@ def main() -> int:
                 tabs: s.ws.tabs.map((t) => ({ name: t.name, plots: t.plots.map((p) => ({ title: p.title, mode: p.mode, signals: (p.signals || []).length, objects: (p.objects || []).length })) })),
                 report: (s.ws.report?.doc?.text || '').slice(0, 200),
                 guide: document.querySelector('.demo-guide')?.textContent || null }; })()""")
+            st["lines"] = lines
             st["pageErrors"] = errors
             with open(os.path.join(a.out, "state.json"), "w", encoding="utf-8") as f:
                 json.dump(st, f, indent=1, ensure_ascii=False)

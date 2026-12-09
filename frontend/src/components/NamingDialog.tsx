@@ -16,7 +16,7 @@ import NAMES from "../../../backend/svcore/object_names.json";
 /* AU4 (owner, 2026-11-26: "suggest to the user what to record, so he knows it is worth producing such variables"):
    Help -> Name your signals (and every *Why?* of the Found line) - each automatic find, the names it recognises (read
    from the same tables the finders use, so the page cannot drift from them), an example, a CSV header that unlocks
-   all of them and the example recording made that way (examples/automations). */
+   all of them and the example recording named that way (the end-to-end example, Help ▸ Examples). */
 const ROWS: { id: NamingPart; rule: TKey; ex: string }[] = [
   { id: "guidance", rule: "nmGuidanceRule", ex: "gdn.wp, gdn.dist_wp, gdn.course_cmd / gdn.course · mission.target_alt" },
   { id: "pairs", rule: "nmPairsRule", ex: "ctrl.roll_cmd / ctrl.roll · DesRoll / Roll · alt.target / alt" },
@@ -61,7 +61,7 @@ export default function NamingDialog() {
   const toggle = (id: NamingPart) => { setParts((ps) => (ps.includes(id) ? ps.filter((x) => x !== id) : [...ps, id])); setCopied(false); };
   const example = async () => {
     try {
-      const ex = (await api.examples()).find((x) => x.id === "automations");
+      const ex = (await api.examples()).find((x) => x.id === "gncEndToEnd");
       if (ex) { close(); openExample(ex); }
     } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   };
