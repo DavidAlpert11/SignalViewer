@@ -15,7 +15,7 @@ they are):
     city_drive_report.md / .he.md          the same report text, for `signalviewer-cli report --doc`
 
 The answer: the fix is lost 71.0 - 75.0 s; from 64 s the satellites fall from 12 to 7 and the HDOP passes 2.5 by ~69 s; at 75.0 s
-the position comes back ~30 m off the road and the altitude 22 m high, both settling by ~82 s.
+the position comes back ~30 m off the road and the altitude ~15 m high, both settling by ~82 s.
 Deterministic (a fixed seed, fixed number formats).    python tools/make_gps_drive.py [folder]
 """
 import json
@@ -254,7 +254,7 @@ CHECKS = {"checks": [
     {"name": "HDOP at most 2.5", "signal": "GGA.hdop", "hi": 2.5},
     {"name": "A valid fix all the way (quality 1 or better)", "signal": "GGA.fix", "lo": 1},
     {"name": "Altitude changes at most 4 m/s (a car on a road)", "kind": "rate", "signal": "GGA.alt", "max": 4},
-    {"name": "Speed at most 60 km/h", "signal": "RMC.speed", "hi": 60, "scale": 1.852},
+    {"name": "Speed at most 60 km/h", "signal": "VTG.speed_kmh", "hi": 60},
     {"name": "Altitude between 0 and 80 m", "signal": "GGA.alt", "lo": 0, "hi": 80},
 ]}
 
@@ -271,16 +271,14 @@ WORDS = {
            "tabs": ["The drive", "Under the bridge", "Speed and course", "The serial port"],
            "map": "The track, coloured by HDOP", "sats": "Satellites in use and HDOP", "speed": "Speed", "alt": "Altitude",
            "fix": "Fix quality (GGA) and fix mode (GSA)", "inview": "Satellites: in use and in view", "dop": "Dilution of precision (GSA)",
-           "hvs": "HDOP against the satellites in use", "spd2": "Speed: RMC (5 Hz) and VTG (1 Hz)", "crs": "Course: RMC and VTG", "byte": "rx_byte - the serial port's bytes",
-           "kmh": "speed [km/h]"},
+           "hvs": "HDOP against the satellites in use", "spd2": "Speed: RMC (5 Hz) and VTG (1 Hz)", "crs": "Course: RMC and VTG", "byte": "rx_byte - the serial port's bytes"},
     "he": {"name": "מקלט GPS מתחת לגשר", "desc": "מקלט GPS של מכונית בנסיעה עירונית: המסלול, הלוויינים, הדיוק והקיבוע - "
            "ויציאה הטורית של אותו מקלט, בית אחר בית.",
            "slots": {"nmea": "יומן ה-NMEA של המקלט", "uart": "היציאה הטורית שלו, בית אחר בית"},
            "tabs": ["הנסיעה", "מתחת לגשר", "מהירות וכיוון", "היציאה הטורית"],
            "map": "המסלול, צבוע לפי HDOP", "sats": "לוויינים בשימוש ו-HDOP", "speed": "מהירות", "alt": "גובה",
            "fix": "איכות הקיבוע (GGA) ומצב הקיבוע (GSA)", "inview": "לוויינים: בשימוש ובטווח ראייה", "dop": "מקדמי דיוק (GSA)",
-           "hvs": "HDOP מול מספר הלוויינים בשימוש", "spd2": "מהירות: RMC (5 הרץ) ו-VTG (1 הרץ)", "crs": "כיוון התנועה: RMC ו-VTG", "byte": "rx_byte - הבתים ביציאה הטורית",
-           "kmh": "מהירות [קמ\"ש]"},
+           "hvs": "HDOP מול מספר הלוויינים בשימוש", "spd2": "מהירות: RMC (5 הרץ) ו-VTG (1 הרץ)", "crs": "כיוון התנועה: RMC ו-VTG", "byte": "rx_byte - הבתים ביציאה הטורית"},
 }
 
 
@@ -300,7 +298,7 @@ def template(lang: str) -> dict:
            "roles": {r: {"name": f"GGA.{r}", "slot": "nmea"} for r in ("lat", "lon", "alt")},
            "trackColor": "value", "colorSig": {"name": "GGA.hdop", "slot": "nmea"}}
     lanes = [{"name": "RMC.status", "slot": "nmea"}]
-    speed = _sig("RMC.speed", color=COLORS["speed"], scale=1.852, label=W["kmh"])
+    speed = _sig("VTG.speed_kmh", color=COLORS["speed"])
     tabs = [
         {"name": W["tabs"][0], "rows": 2, "cols": 2, "linkX": True, "colSizes": [1.5, 1], "rowSizes": [1.4, 1], "lanes": lanes, "plots": [
             {"title": W["map"], "mode": "geo", "signals": [], "objects": [gps]},
@@ -313,8 +311,7 @@ def template(lang: str) -> dict:
             _plot(W["dop"], [_sig("GSA.hdop", color=COLORS["hdop"]), _sig("GSA.vdop", color=COLORS["vdop"]), _sig("GSA.pdop", color=COLORS["pdop"])]),
             _plot(W["hvs"], [_sig("GGA.hdop", color=COLORS["hdop"])], mode="xy", xSignal="GGA.sats", xSlot="nmea")]},
         {"name": W["tabs"][2], "rows": 2, "cols": 1, "linkX": True, "lanes": lanes, "plots": [
-            _plot(W["spd2"], [_sig("RMC.speed", color=COLORS["speed"], scale=1.852, label="RMC " + W["kmh"]),
-                              _sig("VTG.speed_kmh", color=COLORS["vtg"])]),
+            _plot(W["spd2"], [_sig("RMC.speed", color=COLORS["speed"]), _sig("VTG.speed_kn", color=COLORS["vtg"])]),
             _plot(W["crs"], [_sig("RMC.course", color=COLORS["speed"]), _sig("VTG.course", color=COLORS["vtg"])])]},
         {"name": W["tabs"][3], "rows": 1, "cols": 1, "linkX": True, "plots": [
             _plot(W["byte"], [_sig("rx_byte", "uart", COLORS["byte"], width=1)])]},
@@ -340,7 +337,7 @@ A car's GPS receiver on a {{ duration({GGA.sats}) / 60 :.1f }}-minute city drive
 
 | | |
 |---|---|
-| Top speed | {{ max({RMC.speed [kn]}) * 1.852 :.0f }} km/h |
+| Top speed | {{ max({VTG.speed_kmh [km/h]}) :.0f }} km/h |
 | Satellites in use | {{ max({GGA.sats}) :.0f }} at most, {{ min({GGA.sats}) :.0f }} at {{ tmin({GGA.sats}) :.1f }} s |
 | HDOP | {{ min({GGA.hdop}) :.1f }} at best, {{ max({GGA.hdop}) :.1f }} at {{ tmax({GGA.hdop}) :.1f }} s |
 | Altitude | {{ min({GGA.alt [m]}) :.0f }} - {{ max({GGA.alt [m]}) :.0f }} m |
@@ -353,7 +350,7 @@ A car's GPS receiver on a {{ duration({GGA.sats}) / 60 :.1f }}-minute city drive
 
 - **Before it** (from about 64 s) the street narrows between buildings and the bridge's edge: the satellites in use fall from 12 to 7 and the HDOP climbs past 2.5. The receiver drops from a differential fix (quality 2) to a plain one (1).
 - **Under it** (71 - 75 s) the sky is gone: no position at all - GGA's fields are empty, RMC says `V` (void), GSA says no fix.
-- **After it** the receiver's first fixes use few satellites and the reflections off the bridge: the position jumps about 30 m off the road and the altitude 22 m up, then both settle within about 7 s. The altitude's rate (a car does not climb 5 m/s) is the requirement that catches it.
+- **After it** the receiver's first fixes use few satellites and the reflections off the bridge: the position jumps about 30 m off the road and the altitude about 15 m up, then both settle within about 7 s. The altitude's rate (a car does not climb 5 m/s) is the requirement that catches it.
 
 [[plot GGA.sats, GGA.hdop | 55..95]]
 
@@ -391,7 +388,7 @@ REPORT_HE = r"""# מקלט GPS מתחת לגשר
 
 | | |
 |---|---|
-| מהירות מרבית | {{ max({RMC.speed [kn]}) * 1.852 :.0f }} קמ"ש |
+| מהירות מרבית | {{ max({VTG.speed_kmh [km/h]}) :.0f }} קמ"ש |
 | לוויינים בשימוש | עד {{ max({GGA.sats}) :.0f }}, ורק {{ min({GGA.sats}) :.0f }} ב-{{ tmin({GGA.sats}) :.1f }} שניות |
 | HDOP | {{ min({GGA.hdop}) :.1f }} במיטבו, {{ max({GGA.hdop}) :.1f }} ב-{{ tmax({GGA.hdop}) :.1f }} שניות |
 | גובה | {{ min({GGA.alt [m]}) :.0f }} - {{ max({GGA.alt [m]}) :.0f }} מטר |
@@ -404,7 +401,7 @@ REPORT_HE = r"""# מקלט GPS מתחת לגשר
 
 - **לפניו** (בערך מ-64 שניות) הרחוב נעשה צר בין הבניינים ושפת הגשר: מספר הלוויינים בשימוש יורד מ-12 ל-7, וה-HDOP עולה מעל 2.5. המקלט עובר מקיבוע דיפרנציאלי (איכות 2) לקיבוע רגיל (1).
 - **מתחתיו** (71 - 75 שניות) אין שמיים: אין מיקום בכלל - השדות של GGA ריקים, RMC מדווח `V` (לא תקף), ו-GSA מדווח שאין קיבוע.
-- **אחריו** הקיבועים הראשונים נשענים על מעט לוויינים ועל החזרים מהגשר: המיקום קופץ כ-30 מטר הצידה מהכביש והגובה עולה ב-22 מטר, ושניהם מתייצבים תוך כ-7 שניות. הדרישה על קצב שינוי הגובה (מכונית לא מטפסת 5 מטר בשנייה) היא זו שתופסת את זה.
+- **אחריו** הקיבועים הראשונים נשענים על מעט לוויינים ועל החזרים מהגשר: המיקום קופץ כ-30 מטר הצידה מהכביש והגובה עולה בכ-15 מטר, ושניהם מתייצבים תוך כ-7 שניות. הדרישה על קצב שינוי הגובה (מכונית לא מטפסת 5 מטר בשנייה) היא זו שתופסת את זה.
 
 [[plot GGA.sats, GGA.hdop | 55..95]]
 

@@ -62,12 +62,20 @@ nav:
       - CAN with DBC: can-log-viewer.md
       - CSV, Parquet, HDF5: csv-time-series-viewer.md
   - Examples:
+      - "A flight log, start to finish": examples/ardupilot.md
+      - "קובץ טיסה, מההתחלה ועד הסוף": examples/ardupilot.he.md
+      - "A pump on a test bench": examples/bench.md
+      - "משאבה בעמדת ניסוי": examples/bench.he.md
       - "A simulation against its requirements": examples/servo-step.md
       - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
       - "A model against its flight": examples/sim-vs-flight.md
       - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
       - "A serial link, from bytes to signals": examples/serial-link.md
-      - "קו תקשורת טורי, מבתים לאותות": examples/serial-link.he.md
+      - "קו תקשורת טורי, מבתים לסיגנלים": examples/serial-link.he.md
+      - "A report and its template": examples/report.md
+      - "דוח ותבנית שלו": examples/report.he.md
+      - "Many runs: the Sweeps examples": examples/sweeps.md
+      - "הרבה ריצות: דוגמאות Sweeps": examples/sweeps.he.md
   - Features:
       - What works: features.md
       - Name your signals: naming.md

@@ -20,11 +20,11 @@
    "hi": 0
   },
   {
-   "name": "The motor follows its torque command within 20 Nm",
+   "name": "The motor follows its torque command within 25 Nm",
    "kind": "track",
    "signal": "Motor.torque",
    "ref": "Motor.torque_cmd",
-   "abs": 20
+   "abs": 25
   },
   {
    "name": "Standing still in P",

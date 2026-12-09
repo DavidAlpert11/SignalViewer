@@ -15,26 +15,26 @@ any copter's .bin. Deterministic: only fixed text and numbers.
 """
 import json
 import os
-from typing import Dict, Optional, Sequence
+from typing import Any, Dict, Optional
 
 from . import REPO_EXAMPLES
 
 FILE = "copter_flight.bin"
 VEHICLE = "#E5534B"
 GREY, BLUE, ORANGE, GREEN, RED, PINK = "#8FA3B8", "#3D8BFD", "#F2A93B", "#4CC38A", "#E5534B", "#F778BA"
-WORDS = {
+WORDS: Dict[str, Dict[str, Any]] = {
     "en": {"name": "A flight log, start to finish (copter)",
            "desc": "The log's tabs - the track on the map and in 3D coloured by flight mode, the attitude view, the health plots - and its written report.",
            "slot": "ArduPilot log (.bin)", "tabs": ["Flight", "3D", "Attitude", "Health"], "vehicle": "Copter",
            "map": "Track, coloured by flight mode", "alt": "Altitude against its command", "speed": "Ground speed",
-           "climb": "Roll rate against its command (deg/s)", "g3d": "The flight in 3D - the trail follows the timeline", "att": "Attitude view",
+           "climb": "Roll rate against its command (deg/s)", "g3d": "The flight in 3D, coloured by flight mode", "att": "Attitude view",
            "roll": "Roll against its command", "pitch": "Pitch against its command", "yaw": "Yaw against its command",
            "vib": "Vibration (m/s/s)", "clip": "Accelerometer clipping (count)", "bat": "Battery voltage (V)", "cur": "Battery current (A)"},
     "he": {"name": "קובץ טיסה מההתחלה ועד הסוף (רב-רוטור)",
            "desc": "הלשוניות של הקובץ - המסלול על המפה ובתלת-ממד בצבעי מצבי הטיסה, מבט העמדה, גרפי הבריאות - והדוח הכתוב שלו.",
            "slot": "קובץ ArduPilot (.bin)", "tabs": ["טיסה", "תלת-ממד", "עמדה", "בריאות"], "vehicle": "רב-רוטור",
            "map": "המסלול, בצבעי מצבי הטיסה", "alt": "גובה מול הפקודה שלו", "speed": "מהירות קרקע",
-           "climb": "קצב גלגול מול הפקודה שלו (°/ש')", "g3d": "הטיסה בתלת-ממד - השובל עוקב אחרי ציר הזמן", "att": "מבט העמדה",
+           "climb": "קצב גלגול מול הפקודה שלו (°/ש')", "g3d": "הטיסה בתלת-ממד, בצבעי מצבי הטיסה", "att": "מבט העמדה",
            "roll": "גלגול מול הפקודה שלו", "pitch": "הגבהה מול הפקודה שלו", "yaw": "סבסוב מול הפקודה שלו",
            "vib": "רעידות (מ'/ש'²)", "clip": "חיתוך מד-התאוצה (ספירה)", "bat": "מתח הסוללה (V)", "cur": "זרם הסוללה (A)"},
 }
@@ -50,7 +50,7 @@ def _pair(cmd: str, act: str) -> list:
     return [_sig(cmd, GREY, width=1.25), _sig(act, ORANGE, width=1.75)]
 
 
-def _vehicle(name: str, roles: bool = True) -> dict:
+def _vehicle(name: str) -> dict:
     """The copter as a map object: its position from the GPS, its attitude from ATT, the track coloured by the flight mode."""
     r = {"lat": "GPS.Lat|POS.Lat", "lon": "GPS.Lng|POS.Lng", "alt": "GPS.Alt|POS.Alt", "yaw": "ATT.Yaw", "pitch": "ATT.Pitch", "roll": "ATT.Roll"}
     return {"name": name, "kind": "drone", "color": VEHICLE, "roles": {k: {"name": v, "slot": "log"} for k, v in r.items()},
@@ -64,12 +64,12 @@ def template(lang: str) -> dict:
     lane = [{"name": "MODE.Mode", "slot": "log"}]
     tabs = [
         {"name": W["tabs"][0], "rows": 2, "cols": 2, "linkX": True, "lanes": lane, "rowSizes": [1.3, 1], "plots": [
-            {"title": W["map"], "mode": "geo", "signals": [], "objects": [_vehicle(W["vehicle"])]},
+            {"title": W["map"], "mode": "geo", "signals": [], "tail": 0, "objects": [_vehicle(W["vehicle"])]},
             {"title": W["alt"], "signals": _pair("CTUN.DAlt", "CTUN.Alt|BARO.Alt")},
             {"title": W["speed"], "signals": [_sig("GPS.Spd", BLUE)]},
             {"title": W["climb"], "signals": _pair("RATE.RDes", "RATE.R")}]},
         {"name": W["tabs"][1], "rows": 1, "cols": 1, "linkX": True, "plots": [
-            {"title": W["g3d"], "mode": "3d", "signals": [], "tail": 45, "tailGhost": True, "objects": [_vehicle(W["vehicle"])]}]},
+            {"title": W["g3d"], "mode": "3d", "signals": [], "tail": 0, "objects": [_vehicle(W["vehicle"])]}]},
         {"name": W["tabs"][2], "rows": 2, "cols": 2, "linkX": True, "lanes": lane, "plots": [
             {"title": W["att"], "mode": "att", "signals": [], "objects": [_vehicle(W["vehicle"])]},
             {"title": W["roll"], "signals": _pair("ATT.DesRoll", "ATT.Roll")},

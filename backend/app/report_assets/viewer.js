@@ -305,7 +305,8 @@
     var pane = document.querySelectorAll(".tabpane")[i];
     Array.prototype.forEach.call(pane.querySelectorAll(".plot"), function (host) {
       var spec = R.tabs[i].plots[+host.getAttribute("data-p")];
-      if (spec.mode === "spec" || spec.mode === "xyz" || spec.mode === "geo" || spec.mode === "3d") return;   // an image / the map's (or 3D view's) own page
+      // an image (a spectrogram, X-Y-Z, TB3 / TB4 a histogram, filled contours: no canvas to draw on) / the map's (or 3D view's) own page
+      if (["spec", "xyz", "hist", "contour", "geo", "3d"].indexOf(spec.mode) >= 0) return;
       plots.push(new Plot(spec, host));
     });
     var lb = document.getElementById("link");               // the link matters with two time plots or more

@@ -23,9 +23,8 @@
   },
   {
    "name": "Speed at most 60 km/h",
-   "signal": "RMC.speed",
-   "hi": 60,
-   "scale": 1.852
+   "signal": "VTG.speed_kmh",
+   "hi": 60
   },
   {
    "name": "Altitude between 0 and 80 m",

@@ -36,8 +36,8 @@ The run-up tells why. Its spectrogram has three kinds of line:
    142 × 60 / 2 = 4260 RPM, and the block shakes hardest there - on the way up and again on the way down
    (the largest vibration below 300 Hz at {{ tr = tmax(abs(lowpass({block.accel [g]}, 300))) }}{{ tr :.1f }} s, at
    {{ mean({engine.rpm}, tr - 0.05, tr + 0.05) :.0f }} RPM). That is the hump of the sweep.
-3. **A band near 760 Hz** that grows with the speed but is no order: the ring of the bearing's housing, struck by a
-   defect.
+3. **Lines at 3.57× and 7.14× the shaft speed, and a band near 760 Hz** that grows with the speed - no whole order of
+   the engine: a bearing's defect, striking its housing, which rings at 760 Hz.
 
 [[plot engine.rpm_cmd, engine.rpm]]
 

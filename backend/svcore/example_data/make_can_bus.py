@@ -90,7 +90,7 @@ def drive() -> Dict[str, np.ndarray]:
     force = MASS * a + drag
     cmd = np.clip(force * WHEEL_R / RATIO, -120.0, 320.0)
     cmd = np.maximum(cmd, -120.0 * np.clip((v - 0.3) / 1.5, 0.0, 1.0))     # regeneration fades out at a crawl
-    tau = 0.05
+    tau = 0.03
     torque = np.zeros(len(t))
     for i in range(1, len(t)):
         torque[i] = torque[i - 1] + (cmd[i] - torque[i - 1]) * DT / tau
@@ -274,7 +274,7 @@ CHECKS = {"checks": [
     {"name": "Front wheel speeds agree within 5 km/h", "kind": "track", "signal": "WheelSpeeds.fl", "ref": "WheelSpeeds.fr", "abs": 5},
     {"name": "Rear wheel speeds agree within 5 km/h", "kind": "track", "signal": "WheelSpeeds.rl", "ref": "WheelSpeeds.rr", "abs": 5},
     {"name": "No wheel-speed sensor fault", "signal": "Brake.wss_fault", "hi": 0},
-    {"name": "The motor follows its torque command within 20 Nm", "kind": "track", "signal": "Motor.torque", "ref": "Motor.torque_cmd", "abs": 20},
+    {"name": "The motor follows its torque command within 25 Nm", "kind": "track", "signal": "Motor.torque", "ref": "Motor.torque_cmd", "abs": 25},
     {"name": "Standing still in P", "signal": "WheelSpeeds.rr", "hi": 0.5, "during": {"state": "Drive.gear", "value": "P"}},
     {"name": "At most 52 km/h in ECO", "signal": "Drive.vehicle_speed", "hi": 52, "during": {"state": "Drive.mode", "value": "ECO"}},
     {"name": "Battery current within -150 to 350 A", "signal": "Battery.current", "lo": -150, "hi": 350},
@@ -287,8 +287,7 @@ CHECKS = {"checks": [
 
 C = {"fl": "#E5534B", "fr": "#F2A93B", "rl": "#3D8BFD", "rr": "#4CC38A", "cmd": "#8B949E", "torque": "#3D8BFD", "rpm": "#B083F0",
      "pressure": "#E5534B", "pedal": "#F2A93B", "accel": "#4CC38A", "volt": "#3D8BFD", "cur": "#F2A93B", "soc": "#4CC38A",
-     "temp": "#E5534B", "motor": "#E5534B", "inv": "#F2A93B", "cool": "#3D8BFD", "cabin": "#4CC38A", "steer": "#B083F0",
-     "speed": "#3D8BFD"}
+     "temp": "#B083F0", "motor": "#E5534B", "inv": "#F2A93B", "cool": "#3D8BFD", "cabin": "#4CC38A", "steer": "#B083F0"}
 
 WORDS = {
     "en": {"name": "A CAN bus with its DBC", "desc": "A car's CAN log decoded by the DBC beside it: the drive on the map, the "
@@ -297,18 +296,16 @@ WORDS = {
            "tabs": ["The drive", "Wheels and brakes", "Powertrain", "Battery and temperatures"],
            "map": "The drive, coloured by speed", "wheels": "Wheel speeds", "torque": "Motor torque and its command",
            "battery": "Battery voltage and current", "brake": "Brake pressure and pedal", "steer": "Steering wheel angle",
-           "speed": "Vehicle speed (VCU)", "rpm": "Motor speed", "pedal": "Accelerator pedal", "cur": "Battery current",
-           "volt": "Battery voltage", "soc": "State of charge", "temps": "Temperatures (multiplexed Thermal message)",
-           "btemp": "Battery temperature"},
+           "rpm": "Motor speed", "pedal": "Accelerator pedal", "cur": "Battery current",
+           "soc": "State of charge", "temps": "Temperatures: the multiplexed Thermal message and the battery"},
     "he": {"name": "אפיק CAN עם קובץ ה-DBC שלו", "desc": "יומן CAN של מכונית מפוענח בעזרת קובץ ה-DBC שלצידו: הנסיעה על "
            "המפה, הגלגלים והבלמים, ההנעה והסוללה - חיישן שנופל, ומה זה עולה.",
            "slot": "יומן ה-CAN של הרכב",
            "tabs": ["הנסיעה", "גלגלים ובלמים", "הנעה", "סוללה וטמפרטורות"],
            "map": "הנסיעה, צבועה לפי מהירות", "wheels": "מהירויות הגלגלים", "torque": "מומנט המנוע והפקודה שלו",
            "battery": "מתח וזרם הסוללה", "brake": "לחץ הבלמים והדוושה", "steer": "זווית ההגה",
-           "speed": "מהירות הרכב (VCU)", "rpm": "מהירות המנוע", "pedal": "דוושת ההאצה", "cur": "זרם הסוללה",
-           "volt": "מתח הסוללה", "soc": "מצב הטעינה", "temps": "טמפרטורות (הודעת Thermal המרובבת)",
-           "btemp": "טמפרטורת הסוללה"},
+           "rpm": "מהירות המנוע", "pedal": "דוושת ההאצה", "cur": "זרם הסוללה",
+           "soc": "מצב הטעינה", "temps": "טמפרטורות: הודעת Thermal המרובבת והסוללה"},
 }
 
 
@@ -333,21 +330,22 @@ def template(lang: str) -> dict:
     tabs = [
         {"name": W["tabs"][0], "rows": 2, "cols": 2, "linkX": True, "colSizes": [1.5, 1], "rowSizes": [1.4, 1], "lanes": drive_lanes, "plots": [
             {"title": W["map"], "mode": "geo", "signals": [], "objects": [car]},
-            _plot(W["wheels"], wheels),
             _plot(W["torque"], [_sig("Motor.torque_cmd", C["cmd"]), _sig("Motor.torque", C["torque"])]),
+            _plot(W["wheels"], wheels),
             _plot(W["battery"], [_sig("Battery.voltage", C["volt"]), _sig("Battery.current", C["cur"], axis="right")])]},
-        {"name": W["tabs"][1], "rows": 2, "cols": 2, "linkX": True, "lanes": abs_lanes, "plots": [
+        {"name": W["tabs"][1], "rows": 3, "cols": 1, "linkX": True, "rowSizes": [1.6, 1, 1], "lanes": abs_lanes, "plots": [
             _plot(W["wheels"], wheels), _plot(W["brake"], [_sig("Brake.pressure", C["pressure"]), _sig("Brake.pedal", C["pedal"], axis="right")]),
-            _plot(W["speed"], [_sig("Drive.vehicle_speed", C["speed"])]), _plot(W["steer"], [_sig("Steering.angle", C["steer"])])]},
+            _plot(W["steer"], [_sig("Steering.angle", C["steer"])])]},
         {"name": W["tabs"][2], "rows": 2, "cols": 2, "linkX": True, "lanes": drive_lanes, "plots": [
             _plot(W["torque"], [_sig("Motor.torque_cmd", C["cmd"]), _sig("Motor.torque", C["torque"])]),
             _plot(W["rpm"], [_sig("Motor.speed", C["rpm"])]), _plot(W["pedal"], [_sig("Drive.accel_pedal", C["accel"])]),
             _plot(W["cur"], [_sig("Battery.current", C["cur"])])]},
-        {"name": W["tabs"][3], "rows": 2, "cols": 2, "linkX": True, "plots": [
-            _plot(W["volt"], [_sig("Battery.voltage", C["volt"])]), _plot(W["soc"], [_sig("Battery.soc", C["soc"])]),
+        {"name": W["tabs"][3], "rows": 3, "cols": 1, "linkX": True, "plots": [
+            _plot(W["battery"], [_sig("Battery.voltage", C["volt"]), _sig("Battery.current", C["cur"], axis="right")]),
+            _plot(W["soc"], [_sig("Battery.soc", C["soc"])]),
             _plot(W["temps"], [_sig("Thermal.motor_temp", C["motor"]), _sig("Thermal.inverter_temp", C["inv"]),
-                               _sig("Thermal.coolant_temp", C["cool"]), _sig("Thermal.cabin_temp", C["cabin"])]),
-            _plot(W["btemp"], [_sig("Battery.temp", C["temp"])])]},
+                               _sig("Thermal.coolant_temp", C["cool"]), _sig("Thermal.cabin_temp", C["cabin"]),
+                               _sig("Battery.temp", C["temp"], width=2)])]},
     ]
     return {"version": 2, "id": f"can-bus-vehicle-{lang}", "name": W["name"], "description": W["desc"],
             "slots": [{"id": "can", "name": W["slot"], "file": NAMES[0]}], "tabs": tabs, "report": {"v": 1, "text": REPORT[lang]}}
@@ -381,6 +379,10 @@ The gear, the drive mode and the ABS as time lines (their names come from the DB
 
 [[states]]
 
+Every moment worth a look - the changes of state, the highest and farthest, the largest error of a command:
+
+[[moments]]
+
 ## The requirements
 
 [[requirements]]
@@ -404,6 +406,10 @@ The gear, the drive mode and the ABS as time lines (their names come from the DB
 The battery controller's message (0x2F0, 10 Hz) is missing for 1.5 s at 142 s - it restarted. The other messages went on; a gap of one message is what a bus log shows of a module's reset.
 
 [[plot Battery.voltage, Battery.current | 138..148]]
+
+The app finds the gap by itself - the recording's data quality:
+
+[[overview | plots 0]]
 
 ## Conclusions
 
@@ -440,6 +446,10 @@ REPORT_HE = r"""# אפיק ה-CAN של רכב, מפוענח בעזרת ה-DBC ש
 
 [[states]]
 
+כל רגע שכדאי להסתכל בו - שינויי המצב, הנקודה הגבוהה והרחוקה ביותר, השגיאה הגדולה ביותר של פקודה:
+
+[[moments]]
+
 ## הדרישות
 
 [[requirements]]
@@ -463,6 +473,10 @@ REPORT_HE = r"""# אפיק ה-CAN של רכב, מפוענח בעזרת ה-DBC ש
 ההודעה של בקר הסוללה (0x2F0, 10 הרץ) חסרה למשך 1.5 שניות ב-142 שניות - הבקר אותחל. שאר ההודעות המשיכו; פער בהודעה אחת הוא מה שיומן אפיק מראה כשיחידה אחת מתאפסת.
 
 [[plot Battery.voltage, Battery.current | 138..148]]
+
+האפליקציה מוצאת את הפער בעצמה - איכות הנתונים של ההקלטה:
+
+[[overview | plots 0]]
 
 ## מסקנות
 

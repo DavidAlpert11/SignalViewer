@@ -26,6 +26,10 @@ The gear, the drive mode and the ABS as time lines (their names come from the DB
 
 [[states]]
 
+Every moment worth a look - the changes of state, the highest and farthest, the largest error of a command:
+
+[[moments]]
+
 ## The requirements
 
 [[requirements]]
@@ -49,6 +53,10 @@ The gear, the drive mode and the ABS as time lines (their names come from the DB
 The battery controller's message (0x2F0, 10 Hz) is missing for 1.5 s at 142 s - it restarted. The other messages went on; a gap of one message is what a bus log shows of a module's reset.
 
 [[plot Battery.voltage, Battery.current | 138..148]]
+
+The app finds the gap by itself - the recording's data quality:
+
+[[overview | plots 0]]
 
 ## Conclusions
 

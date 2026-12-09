@@ -14,7 +14,7 @@ A car's GPS receiver on a {{ duration({GGA.sats}) / 60 :.1f }}-minute city drive
 
 | | |
 |---|---|
-| Top speed | {{ max({RMC.speed [kn]}) * 1.852 :.0f }} km/h |
+| Top speed | {{ max({VTG.speed_kmh [km/h]}) :.0f }} km/h |
 | Satellites in use | {{ max({GGA.sats}) :.0f }} at most, {{ min({GGA.sats}) :.0f }} at {{ tmin({GGA.sats}) :.1f }} s |
 | HDOP | {{ min({GGA.hdop}) :.1f }} at best, {{ max({GGA.hdop}) :.1f }} at {{ tmax({GGA.hdop}) :.1f }} s |
 | Altitude | {{ min({GGA.alt [m]}) :.0f }} - {{ max({GGA.alt [m]}) :.0f }} m |
@@ -27,7 +27,7 @@ A car's GPS receiver on a {{ duration({GGA.sats}) / 60 :.1f }}-minute city drive
 
 - **Before it** (from about 64 s) the street narrows between buildings and the bridge's edge: the satellites in use fall from 12 to 7 and the HDOP climbs past 2.5. The receiver drops from a differential fix (quality 2) to a plain one (1).
 - **Under it** (71 - 75 s) the sky is gone: no position at all - GGA's fields are empty, RMC says `V` (void), GSA says no fix.
-- **After it** the receiver's first fixes use few satellites and the reflections off the bridge: the position jumps about 30 m off the road and the altitude 22 m up, then both settle within about 7 s. The altitude's rate (a car does not climb 5 m/s) is the requirement that catches it.
+- **After it** the receiver's first fixes use few satellites and the reflections off the bridge: the position jumps about 30 m off the road and the altitude about 15 m up, then both settle within about 7 s. The altitude's rate (a car does not climb 5 m/s) is the requirement that catches it.
 
 [[plot GGA.sats, GGA.hdop | 55..95]]
 

@@ -109,6 +109,9 @@ EXAMPLE_SETS = [
     # it) and the minute around the bridge from its serial port byte by byte - with its layout and report ("layout")
     {"id": "gpsNmea", "open": "layout", "files": ["gps_nmea/city_drive.nmea", "gps_nmea/city_drive_uart.csv",
                                                   "gps_nmea/city_drive.template.json", "gps_nmea/city_drive.template.he.json"]},
+    # EX: a car's CAN bus (candump) decoded by the vehicle.dbc beside it (the reader finds it there - it is not opened as
+    # a file), its checks beside it too - a wheel-speed sensor drops out; the layout and its report ("layout")
+    {"id": "canBus", "open": "layout", "files": ["can_bus/vehicle.log", "can_bus/vehicle.template.json", "can_bus/vehicle.template.he.json"]},
     # AU4: one platform named the way the app recognises by itself - the *Found in this file* line lights up
     {"id": "automations", "files": ["automations/platform_run.csv"]},
     # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
@@ -133,10 +136,14 @@ EXAMPLE_SETS = [
     {"id": "engineMap", "open": "layout", "files": ["engine_dyno/dyno_sweep.csv", "engine_dyno/runup_vibration.csv",
                                                     "engine_dyno/engine_dyno.template.json", "engine_dyno/engine_dyno.template.he.json"]},
     # FL1: "open": "summary" = the folder of the first file summed up with its measures.json, one row per recording in Sweeps
-    {"id": "folderOfFlights", "open": "summary", "files": ["folder_of_flights/measures.json", "folder_of_flights/X8-A_2026-09-02.bin"]},
+    # EX: its second step is the Monte-Carlo folder (monteCarlo's files: the second folder of `files`), the worst flight is the
+    # one a row opens
+    {"id": "folderOfFlights", "open": "summary", "files": ["folder_of_flights/measures.json", "folder_of_flights/X8-A_2026-09-02.bin",
+                                                          "folder_of_flights/X8-A_2026-10-07.bin", "simulation/montecarlo/measures.json",
+                                                          "simulation/montecarlo/mc_m1_f1_s1.csv"]},
     # review (owner, 2026-11-13: a clear demo for everything): the single results table opens in Sweeps -
     # "open" says where; the last file is what the area opens
-    {"id": "sweepTable", "open": "sweep", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
+    {"id": "sweepTable", "open": "sweep", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning_refine.csv", "sweeps/drone_tuning.svsweep"]},
     # TR1: a tuning chosen for one payload, run at the others - opens on Results ▸ Across a column
     {"id": "sweepAcross", "open": "sweep", "files": ["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"]},
     # TR9: three working assumptions (payload, wind, air temperature) - their combinations on Results ▸ Across

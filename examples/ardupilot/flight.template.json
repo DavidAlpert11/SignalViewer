@@ -31,6 +31,7 @@
      "title": "Track, coloured by flight mode",
      "mode": "geo",
      "signals": [],
+     "tail": 0,
      "objects": [
       {
        "name": "Copter",
@@ -127,11 +128,10 @@
    "linkX": true,
    "plots": [
     {
-     "title": "The flight in 3D - the trail follows the timeline",
+     "title": "The flight in 3D, coloured by flight mode",
      "mode": "3d",
      "signals": [],
-     "tail": 45,
-     "tailGhost": true,
+     "tail": 0,
      "objects": [
       {
        "name": "Copter",

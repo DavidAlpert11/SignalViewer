@@ -93,6 +93,11 @@ def _gps_drive(root: str) -> None:
     make_gps_drive.main(os.path.join(root, "gps_nmea"))
 
 
+def _can_bus(root: str) -> None:
+    from . import make_can_bus
+    make_can_bus.main(os.path.join(root, "can_bus"))
+
+
 def _simulation(root: str) -> None:
     from . import make_simulation_examples
     make_simulation_examples.main(os.path.join(root, "simulation"))
@@ -106,6 +111,16 @@ def _servo_layout(root: str) -> None:
 def _engine_dyno(root: str) -> None:
     from . import make_engine_dyno
     make_engine_dyno.main(os.path.join(root, "engine_dyno"))
+
+
+def _drone_tuning(root: str) -> None:
+    from . import make_drone_tuning
+    make_drone_tuning.main(os.path.join(root, "sweeps"))
+
+
+def _drones(root: str) -> None:
+    from . import make_drones
+    make_drones.main(os.path.join(root, "drones"))
 
 
 def _mission_assumptions(root: str) -> None:
@@ -142,7 +157,7 @@ _MC = [f"simulation/montecarlo/mc_m{m}_f{f}_s{s}.csv" for m in ("0.8", "1", "1.3
 
 _FOLDER = [f"folder_of_flights/X8-{v}_2026-{d}.bin" for v, d in (
     ("A", "09-02"), ("A", "09-09"), ("A", "09-16"), ("A", "09-23"), ("A", "09-30"), ("A", "10-07"),
-    ("B", "09-05"), ("B", "09-19"), ("B", "10-03"), ("B", "10-17"))]
+    ("B", "09-05"), ("B", "09-19"), ("B", "10-03"), ("B", "10-17"))] + ["folder_of_flights/measures.json", "folder_of_flights/README.md"]
 
 # (the files it writes, relative to the examples folder; the Python packages it needs; the writer)
 GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
@@ -179,11 +194,14 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # the layout and its report (en / he)
     ([f"gps_nmea/{n}" for n in ("city_drive.nmea", "city_drive_uart.csv", "city_drive.checks.json", "city_drive.template.json",
                                 "city_drive.template.he.json", "city_drive_report.md", "city_drive_report.he.md")], [], _gps_drive),
+    # EX: a car's CAN bus (candump .log) with its DBC and checks - a wheel-speed sensor drops out; the layout, its report
+    ([f"can_bus/{n}" for n in ("vehicle.log", "vehicle.dbc", "vehicle.checks.json", "vehicle.template.json", "vehicle.template.he.json",
+                               "vehicle_report.md", "vehicle_report.he.md")], [], _can_bus),
     # CH5: one link recorded twice, every anomaly kind injected - the channel's anomalies compared across files
     (["channel/link_run1.csv", "channel/link_run2.csv"], [], _channel),
     # CC16: simulations of any kind - a Simulink servo, an HDF5 process, a Monte-Carlo folder, a model against its test
     (["simulation/servo_step.mat", "simulation/process_plant.h5", "simulation/cruise_sim.csv", "simulation/cruise_test.csv",
-      *_MC], ["scipy", "h5py"], _simulation),
+      *_MC, "simulation/montecarlo/measures.json", "simulation/montecarlo/checks.json"], ["scipy", "h5py"], _simulation),
     # EX: the servo example's layout (en + he) and written report; opens on servo_step.mat + process_plant.h5
     (["simulation/servo_step.template.json", "simulation/servo_step.template.he.json", "simulation/servo_step_report.md",
       "simulation/servo_step_report.he.md"], [], _servo_layout),
@@ -195,6 +213,11 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # at 2 kHz (spectra, envelope), the layout and its report
     ([f"engine_dyno/{n}" for n in ("dyno_sweep.csv", "runup_vibration.csv", "engine_dyno.template.json", "engine_dyno.template.he.json",
                                    "engine_dyno_report.md", "engine_dyno_report.he.md")], [], _engine_dyno),
+    # EX: "which settings hold" - a drone's roll controller, 45 parameter sets x 18 scenarios; its study (opens on Results)
+    # and the finer second sweep (the Merge example)
+    (["sweeps/drone_tuning.csv", "sweeps/drone_tuning_refine.csv", "sweeps/drone_tuning.svsweep"], ["pandas"], _drone_tuning),
+    # W14: one gain set for three drones (the smart-sweep demo's second study)
+    ([f"drones/{n}" for n in ("drone_a.csv", "drone_b.csv", "drone_c.csv", "drones.svstudy.json")], [], _drones),
     # TR1: a tuning chosen for one payload, run at the others - Sweeps' Across a column
     (["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"], [], _payload_transfer),
     # TR9: a tuning chosen for a planned mission - three working assumptions, every combination of them

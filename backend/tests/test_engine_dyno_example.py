@@ -68,7 +68,7 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
     assert tpl["id"].endswith("-" + lang)
     assert tpl["report"]["text"] == me.report(lang, app=True) and md == me.report(lang, app=False)
     tabs = me.WORDS[lang]["tabs"]
-    assert all(f"[[{n}]]" in tpl["report"]["text"] and f"[[{n}]]" not in md for n in tabs[:3])
+    assert all(f"[[{n}" in tpl["report"]["text"] and f"[[{n}" not in md for n in tabs[:3])
     st, rids = _open_all()
     runs = st.list()
     e = tplm.expand(tpl, [tpl])
@@ -91,3 +91,19 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
     assert 4000 <= float(text["mean({RPM}, tv - 0.2, tv + 0.2) :.0f"]) <= 4500
     assert 4000 <= float(text["mean({engine.rpm}, tr - 0.05, tr + 0.05) :.0f"]) <= 4550
     assert abs(float(text["3.57 * mean({engine.rpm}, 15, 20) / 60 :.1f"]) - 178.5) < 0.5
+
+
+def test_a_report_page_with_contours_draws_its_other_plots():
+    """The example's report has contours, spectrograms and spectra in one tab: the HTML page draws a picture for each
+    picture mode (report.plot_section_html - no canvas) and viewer.js must leave every one of them out, or the page's
+    script stops at the first and the live plots after it stay empty (it did for a histogram or contours)."""
+    import re
+    from app import report
+    p = {"title": "x", "caption": "", "signals": []}
+    pictures = [m for m in ("time", "xy", "fft", "spec", "xyz", "hist", "contour", "step", "env")
+                if 'class="canvas"' not in report.plot_section_html({**p, "mode": m}, 0, {"plot": "Plot"}, "light", "")]
+    assert set(pictures) >= {"spec", "xyz", "hist", "contour"}
+    with open(os.path.join(os.path.dirname(report.__file__), "report_assets", "viewer.js"), encoding="utf-8") as f:
+        js = f.read()
+    skipped = set(re.findall(r'"(\w+)"', re.search(r"\[([^\]]*)\]\.indexOf\(spec\.mode\) >= 0\) return;", js).group(1)))
+    assert set(pictures) <= skipped, set(pictures) - skipped

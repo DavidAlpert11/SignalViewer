@@ -26,7 +26,7 @@ import math
 import os
 import struct
 import sys
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -42,7 +42,7 @@ FILES = [("link", "link_tx_rx.csv"), ("mixed", "link_mixed.csv"), ("sensor", "se
 # ------------------------------------------------------------------------------------------------ the second day
 
 DURATION = 30.0
-DAY2 = {"lost": (12, 47, 63, 88, 119, 131, 150), "retry": (30, 96), "late": (40, 55, 92, 118, 140), "tx_bad": (150, 377, 902, 1211),
+DAY2: Dict[str, Any] = {"lost": (12, 47, 63, 88, 119, 131, 150), "retry": (30, 96), "late": (40, 55, 92, 118, 140), "tx_bad": (150, 377, 902, 1211),
         "rx_bad": (640,), "auto_at": 14.0, "seed": 20261210}
 LATE_S = 0.060                                       # a late ACK: 60 ms instead of 3-6 ms
 
@@ -168,7 +168,7 @@ def power() -> List[Tuple[float, int]]:
 
 # ------------------------------------------------------------------------------------------------ the layout and the report
 
-WORDS = {
+WORDS: Dict[str, Dict[str, Any]] = {
     "en": {"name": "A serial link, from bytes to signals", "desc": "The link's raw bytes, both ways in one signal, two more devices "
            "(a footer, another checksum) and the next day's recording - and the link's written report.",
            "slots": {"link": "The link (TX and RX)", "mixed": "The link, both ways in one signal", "sensor": "The sensor board",
@@ -180,11 +180,11 @@ WORDS = {
            "powerh": "The battery controller - the byte values (histogram)", "tx2": "TX, the next day (bytes)", "rx2": "RX, the next day (bytes)",
            "tx2h": "TX, the next day - the byte values (histogram)", "rx2h": "RX, the next day - the byte values (histogram)",
            "cond": ["The vehicle in AUTO", "Armed, AUTO commanded"]},
-    "he": {"name": "קו תקשורת טורי, מבתים לאותות", "desc": "הבתים הגולמיים של הקו, שני הכיוונים באות אחד, שני רכיבים נוספים "
+    "he": {"name": "קו תקשורת טורי, מבתים לסיגנלים", "desc": "הבתים הגולמיים של הקו, שני הכיוונים בסיגנל אחד, שני רכיבים נוספים "
            "(סיומת, סכום ביקורת אחר) וההקלטה של היום הבא - והדוח הכתוב של הקו.",
-           "slots": {"link": "הקו (TX ו-RX)", "mixed": "הקו, שני הכיוונים באות אחד", "sensor": "כרטיס החיישנים",
+           "slots": {"link": "הקו (TX ו-RX)", "mixed": "הקו, שני הכיוונים בסיגנל אחד", "sensor": "כרטיס החיישנים",
                      "power": "בקר הסוללה", "day2": "הקו, למחרת"},
-           "tabs": ["הבתים של הקו", "שני כיוונים באות אחד", "עוד שני רכיבים", "למחרת"],
+           "tabs": ["הבתים של הקו", "שני כיוונים בסיגנל אחד", "עוד שני רכיבים", "למחרת"],
            "tx": "TX - מהקרקע לכלי (בתים)", "rx": "RX - מהכלי לקרקע (בתים)", "txh": "TX - ערכי הבתים (היסטוגרמה)",
            "rxh": "RX - ערכי הבתים (היסטוגרמה)", "byte": "שני הכיוונים (בתים) - הנתיב מתחת: של מי הבית (dir)",
            "sensor": "כרטיס החיישנים (בתים)", "sensorh": "כרטיס החיישנים - ערכי הבתים (היסטוגרמה)", "power": "בקר הסוללה (בתים)",
@@ -282,7 +282,7 @@ made (the guide's second step, or *Make the recording* in Messages):
 - A structure saved once - or the whole decoding, as a template - decodes the next recording of the link in one click.
 """
 
-REPORT_HE = """# קו תקשורת טורי, מבתים לאותות
+REPORT_HE = """# קו תקשורת טורי, מבתים לסיגנלים
 
 [[toc]]
 
@@ -290,16 +290,16 @@ REPORT_HE = """# קו תקשורת טורי, מבתים לאותות
 
 החיווט של כלי אחד, מוקלט בית אחר בית - רק מספרים שלמים 0..255 והזמנים שלהם:
 
-- **הקו** בין תחנת הקרקע לכלי (`link_tx_rx.csv`): ‏TX ו-RX בשני אותות. כשפותחים אותו ב*הודעות*, המסגור של כל
+- **הקו** בין תחנת הקרקע לכלי (`link_tx_rx.csv`): ‏TX ו-RX בשני סיגנלים. כשפותחים אותו ב*הודעות*, המסגור של כל
   כיוון נמצא לבד - TX: כותרת `AA 55`, בית אורך, בית סוג, sum8; ‏RX: ‏`EB 90`, ‏CRC-16 CCITT - וקובצי המבנה שלידו
   (`link_tx.svmsg.json`, ‏`link_rx.svmsg.json`) נותנים שם לכל שדה: הזוויות, הגובה, הסוללה, שדות הביטים `armed`
   ו-`auto`, והמצב `STATUS.mode` ‏(MANUAL / AUTO).
-- **אותו קו, שני הכיוונים באות אחד** (`link_mixed.csv`): עמודת `dir` אומרת של מי כל בית; שלב 1 בחלונית מפצל אותו.
+- **אותו קו, שני הכיוונים בסיגנל אחד** (`link_mixed.csv`): עמודת `dir` אומרת של מי כל בית; שלב 1 בחלונית מפצל אותו.
 - **כרטיס חיישנים** (`sensor_uart.csv`): אין בית אורך - כל הודעה נגמרת בסיומת `0D 0A`, ולפניה xor8.
 - **בקר הסוללה** (`power_uart.csv`): ‏CRC-16 Modbus, מתח של 24 ביט, מספר double ושני טקסטים צמודים - ההצעה
   קוראת את המתח כ-16 ביט (הוא קופץ ב-65.5 V כשהסוללה צונחת) ואת שני הטקסטים כאחד: לחיצה על בית, או סוג השדה בשלב 3,
   מתקנת (`power.svmsg.json` הוא התשובה).
-- **הקו למחרת** (`link_tx_rx_day2.csv`): אותם אותות - תבנית הפענוח `link.svdecode.json` מפענחת אותו בלחיצה אחת,
+- **הקו למחרת** (`link_tx_rx_day2.csv`): אותם סיגנלים - תבנית הפענוח `link.svdecode.json` מפענחת אותו בלחיצה אחת,
   והערוץ משווה בין שני הימים.
 
 ## הקו: ההודעות, בקשות ותשובות, חריגות

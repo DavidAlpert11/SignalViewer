@@ -140,10 +140,10 @@ def runup(seed: int = 21):
     hz = rpm / 60
     theta = 2 * np.pi * np.cumsum(hz) / FS          # the crank's angle
     s = (rpm / 3000.0)
-    acc = (0.020 * s ** 2 * np.sin(theta + 0.3)
-           + 0.050 * s * _gain(2 * hz) * np.sin(2 * theta)
-           + 0.015 * s * _gain(4 * hz) * np.sin(4 * theta + 1.1))
-    acc = acc + _resonator(rng.normal(size=n), RESONANCE_HZ, RESONANCE_Q) * 0.6
+    acc = (0.040 * s ** 2 * np.sin(theta + 0.3)
+           + 0.070 * s * _gain(2 * hz) * np.sin(2 * theta)
+           + 0.030 * s * _gain(4 * hz) * np.sin(4 * theta + 1.1))
+    acc = acc + _resonator(rng.normal(size=n), RESONANCE_HZ, RESONANCE_Q) * 0.4
     # the bearing: one impact per pass of a ball over the defect - the balls slip a little, so each impact comes a
     # little early or late (8 % of its period, at random): the high harmonics of its rate smear into a band
     passes = BPFO * theta / (2 * np.pi)
@@ -285,8 +285,8 @@ The run-up tells why. Its spectrogram has three kinds of line:
    142 × 60 / 2 = 4260 RPM, and the block shakes hardest there - on the way up and again on the way down
    (the largest vibration below 300 Hz at {{ tr = tmax(abs(lowpass({block.accel [g]}, 300))) }}{{ tr :.1f }} s, at
    {{ mean({engine.rpm}, tr - 0.05, tr + 0.05) :.0f }} RPM). That is the hump of the sweep.
-3. **A band near 760 Hz** that grows with the speed but is no order: the ring of the bearing's housing, struck by a
-   defect.
+3. **Lines at 3.57× and 7.14× the shaft speed, and a band near 760 Hz** that grows with the speed - no whole order of
+   the engine: a bearing's defect, striking its housing, which rings at 760 Hz.
 
 [[plot engine.rpm_cmd, engine.rpm]]
 
@@ -353,7 +353,8 @@ REPORT_HE = """# מנוע על דינמומטר: המפה שלו, ומה הרע�
 2. **התהודה של התושבת** - קו ב-142 הרץ שנשאר בכל מהירות. הסדר השני חוצה אותו ב-142 × 60 / 2 = 4260 סל"ד, ושם הבלוק
    רועד הכי חזק - בעלייה ושוב בירידה (הרעידה הגדולה מתחת ל-300 הרץ ב-{{ tr = tmax(abs(lowpass({block.accel [g]}, 300))) }}{{ tr :.1f }}
    שנ', ב-{{ mean({engine.rpm}, tr - 0.05, tr + 0.05) :.0f }} סל"ד). זו הגבשושית של הסריקה.
-3. **פס ליד 760 הרץ** שגדל עם המהירות אבל אינו סדר: הצלצול של בית המיסב, שפגם מכה בו.
+3. **קווים בפי 3.57 ובפי 7.14 ממהירות הגל, ופס ליד 760 הרץ** שגדל עם המהירות - אף אחד מהם אינו סדר שלם של המנוע:
+   פגם במיסב, שמכה בבית המיסב, והבית מצלצל ב-760 הרץ.
 
 [[plot engine.rpm_cmd, engine.rpm]]
 
@@ -384,14 +385,16 @@ REPORT_HE = """# מנוע על דינמומטר: המפה שלו, ומה הרע�
 
 # the tabs' figures (contours, spectrogram, spectra) are drawn from the session's tabs: in the layout's report only,
 # not in the .md the command line reads
-APP_PARTS = {"en": {"map": "\n[[Engine map]]\n", "spectra": "\n[[Run-up]]\n\n[[Spectrum and envelope]]\n"},
-             "he": {"map": "\n[[מפת המנוע]]\n", "spectra": "\n[[האצה]]\n\n[[ספקטרום ומעטפת]]\n"}}
+def _app_parts(lang: str) -> Dict[str, str]:
+    W = WORDS[lang]
+    return {"map": "\n[[%s.%s]]\n\n[[%s.%s]]\n" % (W["tabs"][0], W["bsfc"], W["tabs"][0], W["vibmap"]),
+            "spectra": "\n[[%s]]\n\n[[%s]]\n" % (W["tabs"][1], W["tabs"][2])}
 
 
 def report(lang: str, app: bool) -> str:
     text = REPORT_EN if lang == "en" else REPORT_HE
     for k in ("map", "spectra"):
-        text = text.replace(f"@{k}@", APP_PARTS[lang][k] if app else "")
+        text = text.replace(f"@{k}@", _app_parts(lang)[k] if app else "")
     return text
 
 

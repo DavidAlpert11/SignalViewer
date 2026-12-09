@@ -31,6 +31,7 @@
      "title": "המסלול, בצבעי מצבי הטיסה",
      "mode": "geo",
      "signals": [],
+     "tail": 0,
      "objects": [
       {
        "name": "רב-רוטור",
@@ -127,11 +128,10 @@
    "linkX": true,
    "plots": [
     {
-     "title": "הטיסה בתלת-ממד - השובל עוקב אחרי ציר הזמן",
+     "title": "הטיסה בתלת-ממד, בצבעי מצבי הטיסה",
      "mode": "3d",
      "signals": [],
-     "tail": 45,
-     "tailGhost": true,
+     "tail": 0,
      "objects": [
       {
        "name": "רב-רוטור",
