@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | GO (owner: "map the abilities, propose the comprehensive examples, then do it") - NOT STARTED, for a new session; the spec below (*EX*) has the inventory, two proposals and the defaults | nothing to answer; he may still change the list |
+| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | IN WORK (2026-12-09, a new session; the list settled below under *EX - the list built*): the scaffold is in (`canBus`, `tools/view_example.py`), seven sub-agents build the examples by area, the lead integrates the menu, the guide lines, the cards, the tests and the docs | nothing to answer; he may still change the list |
 | **MS - Messages: the example's gaps and the area's missing abilities (owner asked, 2026-12-09)** | SPEC WAITING FOR THE OWNER (below: *MS*); the example's five additions go with EX | which abilities to build (recommended first: CRC by parameters, byte unstuffing, byte search + frame table) |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on the branch `claude/loving-maxwell-614m5i` (this session may push only there) | merge the branch into main; try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
@@ -411,6 +411,20 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   below are answered by default as: the list = the second proposal; new examples = the dyno with a vibration channel
   and CAN + DBC; welcome cards 1, 2, 4, 8, 13, 15; the old recordings keep their signal names.
   The serial-link example (10) takes the five additions of the MS spec below.
+  **EX - the list built (settled 2026-12-09, the second proposal with its defaults; the owner the same day: "all the
+  old examples are cleaned and renewed - new, orderly examples by the app's abilities, to show them precisely and in a
+  modern way; fast, smooth, friendly, accessible"):** 17 entries, ids kept where an example lives on -
+  `ardupilot` (a flight log start to finish; takes flight, twoFlights), `bench`, `servoStep` (processPlant its second
+  file), `simVsFlight` (takes cruiseSimVsTest), `gncEndToEnd` (takes automations), `bridgeInspection`, `ballistics`,
+  `investigate` (takes car), `engineMap` (new data: a vibration run), `serialLink` (takes linkStructure, channel; the
+  five MS additions), `gpsNmea`, `canBus` (new), `reportDemo` (takes the three template entries), `sweepTable`,
+  `sweepAssumptions` (takes sweepAcross), `folderOfFlights` (takes monteCarlo), `smartSweepDemo` (commonGains its
+  second study). Welcome cards: ardupilot, bench, simVsFlight, investigate, reportDemo, sweepAssumptions. Every old
+  entry leaves the menu; an old file no test or page reads is deleted, the fixtures of many tests (`uav_flight*.csv`,
+  `run_01x.csv`...) stay as test data only. How it is built: the common brief every sub-agent got is the bar above +
+  "never touch frontend/, never commit, see your example with `python tools/view_example.py <id> --out <dir>`"; each
+  returns its files, a proposed guide line (en + he) and the e2e / pictures that depend on the old opening; the lead
+  integrates the frontend (demoGuide.ts, exampleTasks.ts, Welcome.tsx, i18n), the tests, the pictures and the docs.
   **Questions:** (1) the list above - what to keep that leaves, what to drop that stays; (2) which new examples;
   (3) the six welcome cards - which six; (4) keep the committed HTML reports or make them on demand; (5) rename the
   old recordings' signals to the naming guide (costly: tests and pictures) or leave their names.
