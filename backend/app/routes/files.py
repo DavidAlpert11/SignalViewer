@@ -16,7 +16,6 @@ from app.common import UPLOAD_DIR, supported_now, open_paths, _log_signal_names,
 from app.patterns import name_pattern as _name_pattern
 from app.store import LoadError, store
 from svcore.csv_loader import CSVImportSettings, detect_delimiter, preview_csv
-from svcore.health import health as log_health
 from svcore.mat_loader import choose_time, read_mat_vectors
 
 router = APIRouter()
@@ -344,39 +343,11 @@ def run_health(run_id: str):
     numbers, oscillation, commanded / measured pairs and their steps - svcore/autocheck.py), and the user's own
     profiles (JSON files in the profiles folder whose signals match). {findings, errors, warnings, profiles}; a file with nothing to judge answers
     an empty `findings` (not an error: only a run that is not open is a 404)."""
-    from app.checks import run_checks
-    from svcore import autocheck
-    lr = store.runs.get(run_id)
-    if lr is None:
+    from app.reportparts_health import findings
+    try:
+        return findings(store, run_id)
+    except KeyError:
         fail(404, "This file is no longer open.")
-    found, profiles = [], []
-    res = log_health(lr.run)
-    if res is not None:
-        found += res["findings"]
-        profiles.append({"id": "flightlog"})
-    generic = autocheck.scan(lr.run, pairs=res is None)
-    found += generic
-    profiles.append({"id": "any"})
-    names = list(lr.run.signals.keys())
-    for p in autocheck.user_profiles():
-        if p.get("error"):
-            profiles.append({"id": "user", "name": p["name"], "error": p["error"]})
-            continue
-        if not autocheck.matches(p, names):
-            continue
-        profiles.append({"id": "user", "name": p["name"]})
-        out = run_checks(lr.run.file_path or lr.name, p["checks"], store=store, run_id=run_id)
-        for r in out["results"]:
-            lvl = {"pass": "ok", "fail": "error"}.get(r["status"], "warning")
-            found.append({"code": "rule", "level": lvl, "vals": {"profile": p["name"], "name": r["name"],
-                          "msg": r.get("message") or ""}, "t": r.get("first"), "spans": [],
-                          "signals": [r["signal"]] if r.get("signal") else []})
-    rank = {"error": 0, "warning": 1, "ok": 2}
-    found.sort(key=lambda r: rank[r["level"]])
-    return {"findings": found, "errors": sum(r["level"] == "error" for r in found),
-            "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles}
-    # (times already include the file's time offset, as on the plots)
-
 
 
 @router.get("/api/runs/{run_id}/checks-file")

@@ -893,8 +893,18 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
     _chain(p, rids, arg, o)
 
 
+def health(p: Part, rids: List[str], arg: str, o: Dict):
+    from app.reportparts_health import health as _health
+    _health(p, rids, arg, o)
+
+
+def runs(p: Part, rids: List[str], arg: str, o: Dict):
+    from app.reportparts_runs import runs as _runs_part
+    _runs_part(p, rids, arg, o)
+
+
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
-       "chain": chain}
+       "chain": chain, "health": health, "runs": runs}
 
 
 def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:

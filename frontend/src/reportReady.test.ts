@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
 import { partCategories, readyInsert, readyReports, readyText } from "./reportReady";
+import AUTO_TEXT from "../../backend/tests/data/auto_text.json";
 import { rowsToMarkdown, tsvToMarkdown, usedAssets } from "./reportPaste";
 
 const SCAN: ReportScan = {
@@ -25,7 +26,7 @@ test("the categories: each part one insert, a pair once however many files have 
   expect(partCategories(SCAN, "en", { reference: "nav" })[2].parts.map((p) => p.insert)).toContain("[[navigation | ref nav, position]]");
   expect(partCategories(SCAN, "en", { base: "mission_gust.csv" })[4].parts[0].insert).toBe("[[differences | base mission_gust.csv]]");
   // TR18: the top N and the tolerance written only when not the part's own (top 6, 2 %); the table after them
-  expect(partCategories(SCAN, "en", { top: 6, small: 2 })[4].parts.map((p) => p.insert)).toEqual(["[[differences]]", "[[differences | table]]"]);
+  expect(partCategories(SCAN, "en", { top: 6, small: 2 })[4].parts.map((p) => p.insert)).toEqual(["[[differences]]", "[[differences | table]]", "[[runs]]"]);
   expect(partCategories(SCAN, "en", { base: "mission_gust.csv", top: 12, small: 0.5 })[4].parts[1].insert)
     .toBe("[[differences | base mission_gust.csv, top 12, small 0.5%, table]]");
   expect(readyText("compare", SCAN, "en", { top: 10, small: 5 })).toContain("[[differences | top 10, small 5%]]");
@@ -95,7 +96,7 @@ test("COH-5: the Sweeps category - the open answer's name, or empty", () => {
   const open = partCategories(ONE, "he", { sweep: "wing_sweep" }).find((x) => x.id === "sweep")!;
   expect(open.empty).toBeUndefined();
   expect(open.found).toContain("wing_sweep");
-  expect(open.parts.map((p) => p.insert)).toEqual(["[[sweep]]", "[[sweep | table]]"]);
+  expect(open.parts.map((p) => p.insert)).toEqual(["[[sweep]]", "[[sweep | table]]", "[[sweep why COLUMN]]"]);
 });
 
 test("RT1: the three templates - offered by what is open, generic parts only, a section per Sweeps table when several", () => {
@@ -148,4 +149,41 @@ test("1.50: the automatic report is everything found - the requirements, the aut
   expect(readyText("control", SCAN, "en")).not.toContain("[[health]]");
   const cat = partCategories(ONE, "en").find((x) => x.id === "summary")!;
   expect(cat.parts.map((p) => p.insert)).toEqual(["[[summary]]", "[[health]]", "[[toc]]"]);
+});
+
+test("1.50: several runs - the parts from three files, what sets some apart from five, the ready report", () => {
+  const more = (n: number): ReportScan => ({ ...SCAN, files: Array.from({ length: n }, (_x, i) => ({ id: `r${i}`, name: `run_${i + 1}.csv` })) });
+  const cmp = (n: number) => partCategories(more(n), "en").find((c) => c.id === "compare")!.parts.map((p) => p.insert).slice(2);
+  expect(cmp(3)).toEqual(["[[runs]]", "[[runs max ctrl.roll]]"]);
+  expect(cmp(5)).toEqual(["[[runs]]", "[[runs why]]", "[[runs max ctrl.roll]]"]);       // fewer than five: any number splits them by chance
+  expect(readyReports(SCAN, "en").map((r) => r.id)).not.toContain("runs");           // two files: Comparison is the report
+  expect(readyReports(more(3), "en").map((r) => r.id)).toContain("runs");
+  const text = readyText("runs", more(5), "en");
+  expect(text.startsWith("# Runs review - run_1.csv, run_2.csv, run_3.csv, run_4.csv, run_5.csv")).toBe(true);
+  expect(text).toContain("## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]");
+  expect(readyText("runs", more(3), "en")).not.toContain("[[runs why]]");
+  expect(readyText("auto", more(5), "en")).toContain("[[runs why]]");
+  expect(readyText("auto", SCAN, "en")).not.toContain("[[runs");
+  expect(readyText("runs", more(5), "he")).toContain("## מה מייחד את הריצות השונות");
+});
+
+// the command line's `report --auto` writes the same text (backend/app/autoreport.py auto_text): one fixture, read
+// by this test and by backend/tests/test_autoreport.py - change readyText and write it again:
+//   SV_WRITE_FIXTURE=1 npx vitest run src/reportReady.test.ts
+test("1.50: the automatic report's text is the one the command line writes (the shared fixture)", async () => {
+  // node's fs / env only when writing the fixture (the app's tsconfig has no node types)
+  const env = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+  const scans: Record<string, ReportScan> = {
+    one: ONE, two: SCAN,
+    five: { ...SCAN, files: Array.from({ length: 5 }, (_x, i) => ({ id: `r${i}`, name: `run_${i + 1}.csv` })) },
+    all: { ...SCAN, files: [...SCAN.files, { id: "c", name: "c.csv" }], checks: 2, chain: ["mission_ref.csv"], streams: [{ name: "uart", file: "c.csv", count: 12 }] },
+  };
+  const made = Object.entries(scans).flatMap(([name, scan]) => (["auto", "runs"] as const).flatMap((kind) => (["en", "he"] as const).map((lang) =>
+    ({ name, kind, lang, scan, text: readyText(kind, scan, lang) }))));
+  if (env.SV_WRITE_FIXTURE) {
+    const fs = await import(/* @vite-ignore */ ["node", "fs"].join(":")) as { writeFileSync: (p: URL, d: string) => void };
+    fs.writeFileSync(new URL("../../backend/tests/data/auto_text.json", import.meta.url), JSON.stringify(made, null, 1) + "\n");
+    return;
+  }
+  expect(AUTO_TEXT).toEqual(made);
 });

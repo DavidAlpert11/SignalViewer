@@ -250,7 +250,12 @@ export const en = {
   rpOverview: "Recording overview", rpOverviewHint: "Any recording: its size and rate, data quality, every signal's statistics, its states, its first signals plotted",
   rpHRecording: "The recording",
   rpHHealth: "The automatic check", rpHealth: "The automatic check", rpHealthHint: "What the app's own check found in each file, as in Checks: a flight log's health (vibration, GPS, battery, EKF, motors…), any file's (values that are not numbers, oscillation, commands and their responses) and your own rules - a row per finding and when",
-  rpHealthFinding: "Finding", rpHealthWhen: "When (s)", rpHealthNoFile: "No file is open to check.",
+  rpHRuns: "The runs side by side", rpHRunsWhy: "What sets the different runs apart", rpTitleRuns: "Runs review",
+  rpReadyRuns: "Several runs - what sets some apart", rpReadyRunsHint: "The runs side by side (the signals that differ most, a run that stands apart), the number that splits the runs into two groups and what else is different in exactly those runs, then the differences from the baseline",
+  rpRunsAll: "The runs side by side", rpRunsAllHint: "One row per run: the signals whose mean differs most between the runs, a run far from the others, the plots with every run's line",
+  rpRunsWhy: "What sets the different runs apart (found)", rpRunsWhyHint: "Finds the number that falls most clearly into two groups of runs, then ranks what else is different in exactly those runs",
+  rpRunsAsk: "Why is a result different in some runs…", rpRunsAskHint: "Write the result and, if you like, a rule: [[runs max Speed]] or [[runs final Alt > 30]]. Results: max, min, mean, rms, std, range, first, final, argmax, argmin, overshoot, settle. | pattern kp_{kp} adds the file names' parameters",
+  rpSweepWhy: "Why is a column different in some rows…", rpSweepWhyHint: "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: which other columns of the table set those rows apart",
   rpChainGlance: "Every element of the chain at a glance - the ready report *End to end* has each stage in full.",
   // RT1: the three report templates (Ready reports) and their examples
   rpReadyFull: "Full flight / test report", rpReadyFullHint: "Every part the open recordings have: the recording, the requirements (a checks file), the scenario and its moments, commanded vs actual, navigation, messages, the differences, how to reproduce",

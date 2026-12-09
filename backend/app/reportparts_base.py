@@ -11,7 +11,7 @@ import numpy as np
 from svcore.docfields import format_value
 
 PALETTE = ["#3D8BFD", "#E8590C", "#2F9E44", "#AE3EC9", "#F08C00", "#0CA678", "#E64980", "#1C7ED6"]
-PARTS = ("toc", "requirements", "overview", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary")
+PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
@@ -152,6 +152,59 @@ S: Dict[str, Dict[str, Any]] = {
         "sum_none": "Nothing to point out: the report's automatic parts found nothing unusual.",
         "sum_intro": "**What to look at** - the most important things the parts below found:",
         "sum_more": "and {n} more in the parts below.",
+        # 1.50: [[runs]] - several runs side by side, and what sets the different ones apart (also [[sweep why COLUMN]])
+        "rn_need": "This part compares runs: open two recordings or more.",
+        "rn_usage": "[[runs]] compares the runs; [[runs max Speed]] or [[runs max Speed > 30]] asks why a result is different in some of them.",
+        "rn_ops": "The result is one of: {ops} - then the signal's name.",
+        "rn_no_signal": "None of the open runs has a signal named \"{s}\".",
+        "rn_run": "Run", "rn_duration": "Recording length [s]", "rn_param": "parameter {n}", "rn_name_param": "{n} (file name)",
+        "rn_stat": {"mean": "mean", "max": "max", "min": "min", "std": "spread (std)", "final": "final", "rms": "rms", "range": "range", "first": "first",
+                    "argmax": "time of max", "argmin": "time of min", "overshoot": "overshoot [%]", "settle": "settling time [s]"},
+        "rn_intro": "{n} runs, {m} numeric signals. The table shows the signals whose mean differs most between the runs.",
+        "rn_more_runs": "{n} more runs are not listed.",
+        "rn_same": "No signal's mean differs between the runs by more than 1 % of its range.",
+        "rn_far": "{run} stands apart from the other runs in: {list}.",
+        "rn_hint": "To ask why a result is different in some of the runs: [[runs max {s}]] (or with a rule: [[runs max {s} > 30]]).",
+        "rn_mark_odd": "◀ different",
+        "rn_why_none": "No signal's maximum, mean or final value falls into two clear groups of runs (a gap at least three times any other). To ask about a result of your own: [[runs max Speed]] or [[runs max Speed > 30]].",
+        "rn_why_few": "With {n} runs any number splits them by chance: five runs at least are needed to find by itself what sets some apart. A result of your own can still be asked: [[runs max Speed > 30]].",
+        "rn_why_picked": "The number that splits the runs most clearly is **{what}**.",
+        "rn_cap_result": "{what}: the different runs in orange, the others in blue.",
+        "rn_cap_apart": "The different runs in orange, the others in blue.",
+        "why_unit": {"runs": "runs", "rows": "rows"},
+        "why_few": "{what}: only {n} {u} have it - three at least are needed to tell some apart.",
+        "why_by_rule": "The different ones are where {what} {rule}.",
+        "why_by_gap": "{what} falls into two groups: the {side} group stands apart (the divide is at {thr}).",
+        "why_side": {"high": "higher", "low": "lower"},
+        "why_groups": "{no} of the {n} {u} ({o}) against the other {nr} ({r}).",
+        "why_which": "They are: {list}.",
+        "why_rule_none": "{what} {rule} names all or none of the {n} {u} (it is between {lo} and {hi}), so there are no two groups to tell apart.",
+        "why_smooth": "{what} is between {lo} and {hi} in {n} {u}, with no clear group that stands apart (no gap in the values at least twice any other).",
+        "why_follows": "What {what} rises and falls with:",
+        "why_follows_head": ["What", "Rank correlation", "Direction", "Its range", "Runs"],
+        "why_dir": {"up": "higher with higher {what}", "down": "lower with higher {what}"},
+        "why_follows_note": "Rank correlation (Spearman): +1 or -1 when the order of the runs is the same (or the reverse). It shows what goes together, not what causes what.",
+        "why_follows_none": "Nothing recorded rises or falls clearly with {what} (no rank correlation of 0.5 or more).",
+        "why_hl_follows": "{what} goes with {c} (rank correlation {r}).",
+        "why_nothing": "None of the {n} numbers compared separates the different {u} from the rest, or leans clearly to one side.",
+        "why_hl_nothing": "{what} is different in {no} of {n} {u}, and nothing recorded sets them apart.",
+        "why_found": "{n} numbers separate the different {u} from all the others (their ranges do not overlap) - the clearest first:",
+        "why_found_lean": "No number separates the different {u} completely; these lean clearly to one side:",
+        "why_head": {"runs": ["What", "The different runs", "The other runs", "How"], "rows": ["Column", "The different rows", "The other rows", "How"]},
+        "why_k_apart": {"above": "all above", "below": "all below"},
+        "why_k_lean": {"above": "mostly above ({d} spreads)", "below": "mostly below ({d} spreads)"},
+        "why_k_values": "other values",
+        "why_chance": "With {no} against {nr} {u}, a number that means nothing separates them by luck {pct} % of the time ({n} numbers were compared). This shows what goes with the difference, not its cause.",
+        "why_chance_high": "Take care: with {no} against {nr} {u}, a number that means nothing separates them by luck {pct} % of the time, and {n} numbers were compared - some of these are probably chance. More runs would tell.",
+        "why_hl": "{what} is different in {no} of {n} {u}{runs}: {said}.",
+        "why_hl_side": {"above": "only they have {c} at {o} (the others: {r})", "below": "only they have {c} at {o} (the others: {r})"},
+        "why_hl_values": "only they have {c} = {v}",
+        "why_hl_lean": "{what} is different in {no} of {n} {u}; nothing separates them completely, {c} leans the most.",
+        "why_no_column": "The table has no column \"{c}\" (its columns: {known}).",
+        "why_not_number": "The column \"{c}\" holds no numbers.",
+        "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
+        # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
+        "hp_finding": "Finding", "hp_when": "When [s]", "hp_none": "No file is open.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
     },
@@ -291,14 +344,65 @@ S: Dict[str, Dict[str, Any]] = {
         "sum_none": "אין מה להדגיש: החלקים האוטומטיים של הדוח לא מצאו דבר חריג.",
         "sum_intro": "**על מה להסתכל** - הדברים החשובים ביותר שהחלקים שלהלן מצאו:",
         "sum_more": "ועוד {n} בחלקים שלהלן.",
+        "rn_need": "החלק הזה משווה ריצות: פתחו שתי הקלטות או יותר.",
+        "rn_usage": "[[runs]] משווה את הריצות; [[runs max Speed]] או [[runs max Speed > 30]] שואל למה תוצאה שונה בחלק מהן.",
+        "rn_ops": "התוצאה היא אחת מ: {ops} - ואחריה שם הסיגנל.",
+        "rn_no_signal": "באף אחת מהריצות הפתוחות אין סיגנל בשם \"{s}\".",
+        "rn_run": "ריצה", "rn_duration": "אורך ההקלטה [s]", "rn_param": "פרמטר {n}", "rn_name_param": "{n} (שם הקובץ)",
+        "rn_stat": {"mean": "ממוצע", "max": "מקסימום", "min": "מינימום", "std": "פיזור (std)", "final": "ערך סופי", "rms": "rms", "range": "טווח", "first": "ערך ראשון",
+                    "argmax": "זמן המקסימום", "argmin": "זמן המינימום", "overshoot": "חריגת יתר [%]", "settle": "זמן התייצבות [s]"},
+        "rn_intro": "{n} ריצות, {m} סיגנלים מספריים. בטבלה הסיגנלים שהממוצע שלהם שונה ביותר בין הריצות.",
+        "rn_more_runs": "עוד {n} ריצות אינן מפורטות.",
+        "rn_same": "אין סיגנל שהממוצע שלו שונה בין הריצות ביותר מ-1 % מהטווח שלו.",
+        "rn_far": "{run} חריגה משאר הריצות ב: {list}.",
+        "rn_hint": "כדי לשאול למה תוצאה שונה בחלק מהריצות: [[runs max {s}]] (או עם כלל: [[runs max {s} > 30]]).",
+        "rn_mark_odd": "◀ שונה",
+        "rn_why_none": "אין סיגנל שהמקסימום, הממוצע או הערך הסופי שלו מתחלק לשתי קבוצות ריצות ברורות (רווח גדול לפחות פי שלושה מכל רווח אחר). כדי לשאול על תוצאה משלכם: [[runs max Speed]] או [[runs max Speed > 30]].",
+        "rn_why_few": "עם {n} ריצות כל מספר מחלק אותן במקרה: צריך חמש ריצות לפחות כדי למצוא לבד מה מייחד חלק מהן. עדיין אפשר לשאול על תוצאה משלכם: [[runs max Speed > 30]].",
+        "rn_why_picked": "המספר שמחלק את הריצות בצורה הברורה ביותר הוא **{what}**.",
+        "rn_cap_result": "{what}: הריצות השונות בכתום, האחרות בכחול.",
+        "rn_cap_apart": "הריצות השונות בכתום, האחרות בכחול.",
+        "why_unit": {"runs": "ריצות", "rows": "שורות"},
+        "why_few": "{what}: רק ל-{n} {u} יש ערך - צריך שלוש לפחות כדי להבדיל ביניהן.",
+        "why_by_rule": "השונות הן אלה שבהן {what} {rule}.",
+        "why_by_gap": "{what} מתחלק לשתי קבוצות: הקבוצה ה{side} חריגה (הגבול ב-{thr}).",
+        "why_side": {"high": "גבוהה", "low": "נמוכה"},
+        "why_groups": "{no} מתוך {n} ה{u} ({o}) מול {nr} האחרות ({r}).",
+        "why_which": "הן: {list}.",
+        "why_rule_none": "{what} {rule} מתקיים בכל {n} ה{u} או באף אחת מהן (הערך בין {lo} ל-{hi}), ולכן אין שתי קבוצות להבדיל ביניהן.",
+        "why_smooth": "{what} נע בין {lo} ל-{hi} ב-{n} {u}, בלי קבוצה חריגה ברורה (אין רווח בערכים שגדול לפחות פי שניים מכל רווח אחר).",
+        "why_follows": "עם מה {what} עולה ויורד:",
+        "why_follows_head": ["מה", "מתאם דירוגים", "כיוון", "הטווח שלו", "ריצות"],
+        "why_dir": {"up": "גבוה יותר כש-{what} גבוה", "down": "נמוך יותר כש-{what} גבוה"},
+        "why_follows_note": "מתאם דירוגים (Spearman): ‎+1 או ‎-1 כשסדר הריצות זהה (או הפוך). הוא מראה מה הולך יחד, לא מה גורם למה.",
+        "why_follows_none": "שום דבר שהוקלט אינו עולה או יורד בבירור עם {what} (אין מתאם דירוגים של 0.5 ומעלה).",
+        "why_hl_follows": "{what} הולך יחד עם {c} (מתאם דירוגים {r}).",
+        "why_nothing": "אף אחד מ-{n} המספרים שנבדקו אינו מפריד את ה{u} השונות מהשאר, או נוטה בבירור לצד אחד.",
+        "why_hl_nothing": "{what} שונה ב-{no} מתוך {n} {u}, ושום דבר שהוקלט אינו מייחד אותן.",
+        "why_found": "{n} מספרים מפרידים את ה{u} השונות מכל האחרות (הטווחים אינם חופפים) - הברור ביותר ראשון:",
+        "why_found_lean": "אין מספר שמפריד לגמרי את ה{u} השונות; אלה נוטים בבירור לצד אחד:",
+        "why_head": {"runs": ["מה", "הריצות השונות", "שאר הריצות", "איך"], "rows": ["עמודה", "השורות השונות", "שאר השורות", "איך"]},
+        "why_k_apart": {"above": "כולן מעל", "below": "כולן מתחת"},
+        "why_k_lean": {"above": "לרוב מעל ({d} פיזורים)", "below": "לרוב מתחת ({d} פיזורים)"},
+        "why_k_values": "ערכים אחרים",
+        "why_chance": "עם {no} מול {nr} {u}, מספר חסר משמעות מפריד ביניהן במקרה ב-{pct} % מהמקרים (נבדקו {n} מספרים). זה מראה מה הולך יחד עם ההבדל, לא את הסיבה.",
+        "why_chance_high": "זהירות: עם {no} מול {nr} {u}, מספר חסר משמעות מפריד ביניהן במקרה ב-{pct} % מהמקרים, ונבדקו {n} מספרים - סביר שחלק מאלה מקריים. ריצות נוספות יכריעו.",
+        "why_hl": "{what} שונה ב-{no} מתוך {n} {u}{runs}: {said}.",
+        "why_hl_side": {"above": "רק בהן {c} הוא {o} (באחרות: {r})", "below": "רק בהן {c} הוא {o} (באחרות: {r})"},
+        "why_hl_values": "רק בהן {c} = {v}",
+        "why_hl_lean": "{what} שונה ב-{no} מתוך {n} {u}; שום דבר אינו מפריד אותן לגמרי, {c} נוטה הכי הרבה.",
+        "why_no_column": "בטבלה אין עמודה \"{c}\" (העמודות: {known}).",
+        "why_not_number": "בעמודה \"{c}\" אין מספרים.",
+        "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
+        "hp_finding": "ממצא", "hp_when": "מתי [s]", "hp_none": "אין קובץ פתוח.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
     },
 }
 KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "table", "moments": "top N", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "overview": "top N, plots N, table",
+         "states": "min Xs, table", "trajectory": "table", "moments": "top N", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "health": "", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, table",
-         "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]"}
+         "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
 
 
 class PartError(Exception):
@@ -425,6 +529,10 @@ def options(part: str, opts: Sequence[str]) -> Dict:
         m = re.fullmatch(r"(header|length|type|checksum)\s*[= ]\s*(\S+)", o, re.I)
         if m and part == "messages":
             out[m.group(1).lower()] = m.group(2)
+            continue
+        m = re.fullmatch(r"(pattern)\s*[= ]\s*(.+)", o, re.I)
+        if m and part == "runs":                         # 1.50: the file names' parameters, as the Runs matrix reads them
+            out["pattern"] = m.group(2).strip().strip('"')
             continue
         m = re.fullmatch(r"(ref|base|skip)\s*[= ]\s*(.+)", o, re.I)
         if m:

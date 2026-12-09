@@ -118,38 +118,18 @@ describe("RE2: ready-made parts and plots written in the text", () => {
   });
 });
 
-describe("1.50: [[health]] - the automatic check in the report", () => {
-  const F = (code: string, level: "ok" | "warning" | "error", vals: Record<string, unknown>, t: number | null, spans: [number, number][] = []) =>
-    ({ code, level, vals, t, spans, signals: [] });
-  it("a row per finding in the Checks panel's words; problems and warnings go to What to look at", async () => {
-    const { healthText } = await import("./reportDoc");
-    const h = healthText([{ name: "flight.bin", findings: [
-      F("battCrit", "error", { limit: 14, secs: 10, min: 13.2 }, 201.26),
-      F("vibration", "warning", { max: 49.3, axis: "VibeZ" }, null, [[138.4, 142.4], [150, 151]]),
-      F("tracking", "warning", { meas: "Roll", cmd: "DesRoll", rms: 3, pct: 20, max: 9, bias: 1 }, 20),
-      F("gpsFix", "ok", { n: 0 }, null)] }], "en");
-    expect(h.md).toContain("**flight.bin** - 1 problems, 2 warnings");
-    expect(h.md).toContain("| ✖ | Battery below its critical limit (14 V) for 10 s or longer: lowest 13.2 V | 201.3 |");
-    expect(h.md).toContain("| ⚠ | Vibration above 30 m/s² – highest 49.3 (VibeZ) | 138.4 – 142.4 (+1) |");
-    expect(h.md).toContain("| ✓ | GPS kept its 3D fix | — |");
-    expect(h.highlights.map((x) => x.level)).toEqual(["fail", "warn"]);          // the pair's tracking is [[tracking]]'s to say
-    expect(h.highlights[0].text.startsWith("Battery below")).toBe(true);         // one file: its name is not repeated
-    expect(h.sections[0].table!.rows.length).toBe(4);
-  });
-  it("nothing found says so; a | in a name does not break the table; Hebrew", async () => {
-    const { healthText } = await import("./reportDoc");
-    expect(healthText([{ name: "bench.csv", findings: [] }], "en").md).toBe("**bench.csv** - Nothing to check in this file.");
-    expect(healthText([], "he").md).toContain("אין קובץ פתוח");
-    const two = healthText([{ name: "a.csv", findings: [F("nonFinite", "warning", { sig: "p|q", n: 4, pct: 1 }, 3)] }, { name: "b.csv", findings: [] }], "he");
-    expect(two.md).toContain("p\\|q");
-    expect(two.highlights[0].text.startsWith("a.csv: ")).toBe(true);
-  });
-  it("in the text it becomes Markdown in place, with its findings beside it", async () => {
+describe("1.50: [[health]] and [[runs]] are the server's parts", () => {
+  it("[[health]] is sent as a part (one check, also from the command line); [[runs max X > 30]] keeps its words", async () => {
     setup();
-    const p = await prepareDoc(useApp.getState().ws, "# T\n\n[[health]]\n", "en");
-    expect(p.text).not.toContain("⟦");                                       // written in place: no marker left
-    expect(p.items[0].kind).toBe("done");
-    expect(Array.isArray(p.items[0].highlights)).toBe(true);
+    const p = await prepareDoc(useApp.getState().ws, "# T\n\n[[health]]\n\n[[runs max Speed > 30 | pattern kp_{kp}, top 5]]\n", "en");
+    expect(p.items.map((x) => [x.kind, x.part, x.arg])).toEqual([["part", "health", ""], ["part", "runs", "max Speed > 30"]]);
+    expect(p.items[1].opts).toEqual(["pattern kp_{kp}", "top 5"]);
     expect(p.problems).toEqual([]);
+  });
+  it("[[sweep NAME why COLUMN > 3]]: the table's name, then what the server reads", async () => {
+    const { sweepRef } = await import("./reportDoc");
+    expect(sweepRef("why Overshoot > 3")).toEqual({ name: "", arg: "why Overshoot > 3" });
+    expect(sweepRef("gains.csv why Overshoot")).toEqual({ name: "gains.csv", arg: "why Overshoot" });
+    expect(sweepRef("gains.csv across summary")).toEqual({ name: "gains.csv", arg: "across summary" });
   });
 });

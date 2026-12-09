@@ -72,6 +72,10 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
       parts: scan.files.length >= 2 ? [
         { label: t("rpDiffMain"), insert: `[[differences${diffOptions(scan, choice)}]]`, title: t("rpDiffHint") },
         { label: t("rpDiffTable"), insert: `[[differences${diffOptions(scan, choice, "table")}]]` },
+        // 1.50: several runs - side by side, and what sets the different ones apart (backend/app/reportparts_runs.py)
+        { label: t("rpRunsAll"), insert: "[[runs]]", title: t("rpRunsAllHint") },
+        ...(scan.files.length >= 5 ? [{ label: t("rpRunsWhy"), insert: "[[runs why]]", title: t("rpRunsWhyHint") }] : []),
+        ...(scan.files.length >= 3 ? [{ label: t("rpRunsAsk"), insert: `[[runs max ${(scan.pairs[0]?.measured ?? "Signal").replace(/ \[[^\]]*\]$/, "")}]]`, title: t("rpRunsAskHint") }] : []),
       ] : [] },
     { id: "messages", title: t("rpCatMessages"), found: t("rpFoundStreams", { n: (scan.streams ?? []).length }),
       empty: (scan.streams ?? []).length ? undefined : t("rpNoStreams"),
@@ -92,6 +96,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
       parts: choice.sweep ? [
         { label: t("rpSweepAll"), insert: "[[sweep]]", title: t("rpSweepHint") },
         { label: t("rpSweepTable"), insert: "[[sweep | table]]" },
+        { label: t("rpSweepWhy"), insert: "[[sweep why COLUMN]]", title: t("rpSweepWhyHint") },
       ] : [] },
     { id: "summary", title: t("rpCatSummary"), found: "", parts: [{ label: t("rpSummary"), insert: "[[summary]]", title: t("rpSummaryHint") },
       { label: t("rpHealth"), insert: "[[health]]", title: t("rpHealthHint") },
@@ -100,7 +105,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
   return out;
 }
 
-export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "messages" | "fullTest" | "sweeps" | "combined";
+export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined";
 /** N16: the chain's stages in order (backend/svcore/chain.py STAGES) */
 export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer"] as const;
 
@@ -117,6 +122,7 @@ export function readyReports(scan: ReportScan, lang: Lang, sweeps: string[] = []
     ...(scan.objects.length >= 2 ? [{ id: "navigation" as const, label: t("rpReadyNav"), hint: t("rpReadyNavHint") }] : []),
     ...((scan.streams ?? []).length ? [{ id: "messages" as const, label: t("rpReadyMessages"), hint: t("rpReadyMessagesHint") }] : []),
     ...(scan.files.length >= 2 ? [{ id: "compare" as const, label: t("rpReadyCompare"), hint: t("rpReadyCompareHint") }] : []),
+    ...(scan.files.length >= 3 ? [{ id: "runs" as const, label: t("rpReadyRuns"), hint: t("rpReadyRunsHint") }] : []),
     ...(scan.files.length ? [{ id: "fullTest" as const, label: t("rpReadyFull"), hint: t("rpReadyFullHint") }] : []),
     ...(sweeps.length ? [{ id: "sweeps" as const, label: t("rpReadySweeps"), hint: t("rpReadySweepsHint") }] : []),
     ...(scan.files.length && sweeps.length ? [{ id: "combined" as const, label: t("rpReadyCombined"), hint: t("rpReadyCombinedHint") }] : []),
@@ -140,9 +146,10 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
     control: { scenario: has.states, tracking: true, nav: false, compare: has.many, messages: false },
     navigation: { scenario: has.tracks, tracking: false, nav: true, compare: false, messages: false },
     compare: { scenario: false, tracking: false, nav: false, compare: true, messages: false },
+    runs: { scenario: false, tracking: false, nav: false, compare: true, messages: false },
     messages: { scenario: false, tracking: false, nav: false, compare: false, messages: true },
   }[id];
-  const title = { verification: "rpTitleVerify", auto: "rpTitleAuto", control: "rpTitleControl", navigation: "rpTitleNav", compare: "rpTitleCompare", messages: "rpTitleMessages" }[id] as TKey;
+  const title = { verification: "rpTitleVerify", auto: "rpTitleAuto", control: "rpTitleControl", navigation: "rpTitleNav", compare: "rpTitleCompare", runs: "rpTitleRuns", messages: "rpTitleMessages" }[id] as TKey;
   const out = [`# ${t(title)}${files ? ` - ${files}` : ""}`, t("rpIntro"), "[[toc]]", "[[summary]]"];
   if (id === "compare") out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (id === "verification") out.push(`## ${t("rpHReq")}`, "[[requirements]]", `## ${t("rpHRecording")}`, "[[overview | table]]");
@@ -161,6 +168,9 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   if (want.nav && has.nav) out.push(`## ${t("rpHNav")}`, `[[navigation${ref}]]`);
   // ... and the chain's final table when two of its stages or more are recorded (the whole of it: *End to end*)
   if (id === "auto" && (scan.chain ?? []).length) out.push(`## ${t("rpHChainTable")}`, t("rpChainGlance"), "[[chain table]]");
+  // 1.50: three runs or more - side by side; from five, what sets the different ones apart (found by the part itself:
+  // with fewer runs any number splits them by chance)
+  if ((id === "auto" || id === "runs") && scan.files.length >= 3) out.push(`## ${t("rpHRuns")}`, "[[runs]]", ...(scan.files.length >= 5 ? [`## ${t("rpHRunsWhy")}`, "[[runs why]]"] : []));
   if (want.compare && id !== "compare" && has.many) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
   // CC15: how to judge the same files again, outside the app (CI) - the same verdict

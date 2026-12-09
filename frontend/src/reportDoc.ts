@@ -2,7 +2,7 @@
    and values in it:
      [[Attitude.Roll]]          a plot (tab name or tab2, then plot title or plot1); [[Attitude]] the whole tab
      [[Roll | 10..60, no table]] options after |: a time window, "no table", "table only"
-     [[notes]] [[findings]] [[investigation]] [[process]] [[verdict]] [[health]]
+     [[notes]] [[findings]] [[investigation]] [[process]] [[verdict]]
      {{ max(Roll) }}  {{ rms(Roll - RollDes, when="Auto") :.2f }}  {{ peak = max(Roll) }} then {{ peak * 2 }}
    Signals are written by name, as in formulas (formulaRefs.ts) - so the text reads well and the same report
    works on the next recording; they are resolved here to stable ids "<runId>/<name>" for the server, which
@@ -18,18 +18,16 @@ import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
 import { usedAssets } from "./reportPaste";
 import { effectiveBase } from "./mapBase";
-import { findingText } from "./components/HealthRow";
-import { api, type HealthFinding } from "./api";
 
 type Lang = "en" | "he";
 export const REPORT_DEFAULT: ReportMeta = { title: "", intro: "", summary: "", lang: "he", theme: "light", scope: "tab" };
 /** the statistics a value can take, and the other functions of a value (svcore/docfields.py) */
 export const DOC_STATS = ["max", "min", "mean", "rms", "std", "range", "first", "final", "samples", "duration", "tmax", "tmin", "absmax", "integral"] as const;
 const DOC_FUNCS = [...DOC_STATS, "stretches", "holds", "abs", "sqrt", "round", "floor", "ceil", "log10", "log", "exp"];
-export const SPECIALS = ["notes", "findings", "investigation", "process", "verdict", "health"] as const;
+export const SPECIALS = ["notes", "findings", "investigation", "process", "verdict"] as const;
 /** RE2: the ready-made parts - each finds what it needs in the open files by the signals' names and writes its
  *  sentence, tables and plots on the server (backend/app/reportparts.py). `[[tracking]]`, `[[tracking roll | tol 2]]`. */
-export const PARTS = ["toc", "requirements", "overview", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary"] as const;
+export const PARTS = ["toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary"] as const;
 export type PartName = typeof PARTS[number];
 
 /** COH-5: what the Sweeps area puts in `[[sweep]]` - registered by the area when it loads (sweeps/reportPart.ts), so
@@ -46,11 +44,11 @@ export const registerSweepSource = (s: SweepSource | null) => { sweepSource = s;
 export const sweepForReport = (): SweepSource | null => sweepSource;
 
 /** TR8: `[[sweep NAME across KEY]]` -> the table's name and what the server reads (`across KEY`); no name = the
- *  active table, as before. Exported for the tests. */
+ *  active table, as before. 1.50: `why COLUMN > 3` the same way. Exported for the tests. */
 export function sweepRef(arg: string): { name: string; arg: string } {
   const a = arg.trim();
-  if (!a || /^across\b/i.test(a)) return { name: "", arg: a };
-  const m = /^(.*?)\s+(across\b.*)$/i.exec(a);
+  if (!a || /^(across|why)\b/i.test(a)) return { name: "", arg: a };
+  const m = /^(.*?)\s+((?:across|why)\b.*)$/i.exec(a);
   return m ? { name: m[1].trim(), arg: m[2].trim() } : { name: a, arg: "" };
 }
 
@@ -291,52 +289,6 @@ function codeRanges(text: string): [number, number][] {
 const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
 export const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
 
-export interface HealthPart { md: string; sections: { title: string; text?: string; table?: { head: string[]; rows: string[][] } }[];
-  highlights: { level: "fail" | "warn"; score: number; text: string }[] }
-const cell = (x: string) => x.replace(/\|/g, "\\|").replace(/\n/g, " ");
-const sec1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
-
-/** [[health]] from each file's findings (pure: the tests give it findings). A file's line - how many problems and
- *  warnings - then a row per finding: its level, the sentence the Checks panel shows, when. `only`: one file open -
- *  its name is not repeated. Problems and warnings go to What to look at; a pair's tracking and steps do not (the
- *  [[tracking]] part says them with its numbers). */
-export function healthText(files: { name: string; findings: HealthFinding[] }[], lang: Lang): HealthPart {
-  const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const md: string[] = [], sections: HealthPart["sections"] = [], highlights: HealthPart["highlights"] = [];
-  const mark = { error: "✖", warning: "⚠", ok: "✓" } as const;
-  for (const f of files) {
-    const e = f.findings.filter((x) => x.level === "error").length, w = f.findings.filter((x) => x.level === "warning").length;
-    const verdict = !f.findings.length ? t("healthNone") : e + w ? t("healthSummary", { e, w }) : t("healthAllOk");
-    const rows = f.findings.map((x) => {
-      const more = x.spans.length > 1 ? ` (+${x.spans.length - 1})` : "";
-      const when = x.t !== null && x.t !== undefined ? sec1(x.t) : x.spans.length && x.spans[0][1] > x.spans[0][0] ? `${sec1(x.spans[0][0])} – ${sec1(x.spans[0][1])}${more}` : x.spans.length ? sec1(x.spans[0][0]) : "—";
-      return [mark[x.level], findingText(t, x), when];
-    });
-    const head = ["", t("rpHealthFinding"), t("rpHealthWhen")];
-    md.push(`**${f.name}** - ${verdict}`);
-    if (rows.length) md.push([`| ${head.join(" | ")} |`, "|---|---|---|", ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n"));
-    sections.push({ title: f.name, text: verdict, ...(rows.length ? { table: { head, rows } } : {}) });
-    for (const x of f.findings) {
-      if (x.level === "ok" || ["tracking", "stepResponse", "stepNoSettle"].includes(x.code)) continue;
-      highlights.push({ level: x.level === "error" ? "fail" : "warn", score: x.level === "error" ? 8 : 2.2,
-        text: `${files.length > 1 ? `${f.name}: ` : ""}${findingText(t, x)}` });
-    }
-  }
-  if (!files.length) md.push(`*${t("rpHealthNoFile")}*`);
-  return { md: md.join("\n\n"), sections, highlights };
-}
-
-async function healthPart(lang: Lang): Promise<HealthPart> {
-  const runs = useApp.getState().runs.filter((r) => r.format !== "derived");
-  const files: { name: string; findings: HealthFinding[] }[] = [];
-  for (const r of runs) {
-    let findings: HealthFinding[] = [];
-    try { findings = (await api.runHealth(r.id))?.findings ?? []; } catch { /* a file closed meanwhile: nothing to say of it */ }
-    files.push({ name: r.name, findings });
-  }
-  return healthText(files, lang);
-}
-
 /** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. `preview`: a prompt the
  *  writer did not replace stays, dim (R48-C2); in what is saved it is left out. */
 export async function prepareDoc(ws: Workspace, text: string, lang: Lang, preview = false): Promise<Prepared> {
@@ -352,8 +304,9 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
   await sweepsForReport(text);
   const specials: { k: number; name: string; opts: string[] }[] = [];
   const st = useApp.getState();
+  // [[ a reference ]]: a single ] inside is part of it (1.50: a signal's name - [[runs max VIBE[0].Clip]])
   // {{ the value }}: its opening pair is the last of a run of braces - in LaTeX \textbf{{{ max(Roll) }}} is bold
-  let out = text.replace(/\[\[([^\]\n]+)\]\]|\{\{(?!\{)([\s\S]+?)\}\}/g, (whole, ref: string | undefined, value: string | undefined, at: number) => {
+  const out = text.replace(/\[\[((?:[^\]\n]|\](?!\](?!\])))+)\]\]|\{\{(?!\{)([\s\S]+?)\}\}/g, (whole, ref: string | undefined, value: string | undefined, at: number) => {
     if (inCode(at)) return whole;
     const k = items.length;
     if (ref !== undefined) {
@@ -385,14 +338,6 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
     else if (name === "investigation") items[k] = { kind: "sections", sections: await investigationSections(meta.lang) };
     else if (name === "verdict") items[k] = meta.verdict ? { kind: "sections", sections: [{ title: meta.verdict.title, items: meta.verdict.summary, table: { head: meta.verdict.head, rows: meta.verdict.rows } }] }
       : { kind: "error", error: tr("rdNoVerdict") };
-    else if (name === "health") {
-      // 1.50: the automatic check of each open file (Checks: a flight log's health, any file's own, the user's rules),
-      // in the report's words. In Markdown it is written as text in place (a table per file, drawn by every output);
-      // in a LaTeX report as sections. What it found goes to [[summary]] with it (`highlights`, expand_all).
-      const h = await healthPart(meta.lang);
-      if (isLatexDoc(text)) items[k] = { kind: "sections", sections: h.sections, highlights: h.highlights };
-      else { items[k] = { kind: "done", highlights: h.highlights }; out = out.replace(MARK(k), () => `\n\n${h.md}\n\n`); }
-    }
     if (items[k].error) problems.push(`[[${name}]]: ${items[k].error as string}`);
   }
   return { text: out, items, problems, plots: items.filter((x) => x.kind === "plots").reduce((n, x) => n + (x.plots as unknown[]).length, 0) };

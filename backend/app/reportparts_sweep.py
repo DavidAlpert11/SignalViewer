@@ -25,6 +25,13 @@ def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> No
     if words and words[0].lower() == "across":           # TR5: [[sweep across]] / [[sweep across KEY]] - one part of it
         _across_part(p, data.get("table") or {}, words[1].lower() if len(words) > 1 else "")
         return
+    if words and words[0].lower() == "why":             # 1.50: [[sweep why COLUMN > 3]] - what sets those rows apart
+        from app.reportparts_base import PartError
+        from app.reportparts_runs import sweep_why
+        if len(words) < 2 or not data.get("table"):
+            raise PartError(p.S["sweep_why_usage"])
+        sweep_why(p, data["table"], arg.strip()[3:].strip(), o)
+        return
     if data.get("study"):
         _study(p, data["study"], o)
     if data.get("table"):

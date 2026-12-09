@@ -1,0 +1,98 @@
+"""The report's `[[health]]` part (1.50): the automatic check of each open file - a flight log's health
+(svcore/health.py), any file's own check (svcore/autocheck.py) and the user's profiles - the Checks panel's findings,
+in the Checks panel's words (app/report_words.py, written from the page's strings). `findings` is also what
+`/api/runs/{id}/health` answers: one check, wherever it is read."""
+from typing import Any, Dict, List
+
+from app.report_words import WORDS
+from app.reportparts_base import Part, _name, table
+
+# a pair's tracking and steps are said by [[tracking]] with its numbers: not repeated in What to look at
+_BY_TRACKING = ("tracking", "stepResponse", "stepNoSettle")
+_MARK = {"error": "✖", "warning": "⚠", "ok": "✓"}
+
+
+def findings(store, run_id: str) -> Dict[str, Any]:
+    """{findings, errors, warnings, profiles} of one open run, problems first. KeyError when it is not open."""
+    from app.checks import run_checks
+    from svcore import autocheck
+    from svcore.health import health as log_health
+    lr = store.runs.get(run_id)
+    if lr is None:
+        raise KeyError(run_id)
+    found: List[dict] = []
+    profiles: List[dict] = []
+    res = log_health(lr.run)
+    if res is not None:
+        found += res["findings"]
+        profiles.append({"id": "flightlog"})
+    found += autocheck.scan(lr.run, pairs=res is None)
+    profiles.append({"id": "any"})
+    names = list(lr.run.signals.keys())
+    for p in autocheck.user_profiles():
+        if p.get("error"):
+            profiles.append({"id": "user", "name": p["name"], "error": p["error"]})
+            continue
+        if not autocheck.matches(p, names):
+            continue
+        profiles.append({"id": "user", "name": p["name"]})
+        out = run_checks(lr.run.file_path or lr.name, p["checks"], store=store, run_id=run_id)
+        for r in out["results"]:
+            lvl = {"pass": "ok", "fail": "error"}.get(r["status"], "warning")
+            found.append({"code": "rule", "level": lvl, "vals": {"profile": p["name"], "name": r["name"],
+                          "msg": r.get("message") or ""}, "t": r.get("first"), "spans": [],
+                          "signals": [r["signal"]] if r.get("signal") else []})
+    rank = {"error": 0, "warning": 1, "ok": 2}
+    found.sort(key=lambda r: rank[r["level"]])
+    return {"findings": found, "errors": sum(r["level"] == "error" for r in found),
+            "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles}
+    # (times already include the file's time offset, as on the plots)
+
+
+def _val(v: Any) -> str:
+    """A value as the page writes it (JavaScript's String): 3.0 is "3", a list its items with commas."""
+    if isinstance(v, (list, tuple)):
+        return ", ".join(_val(x) for x in v)
+    if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
+        return str(int(v))
+    return str(v)
+
+
+def sentence(f: Dict[str, Any], lang: str) -> str:
+    """A finding's sentence, as the Checks panel says it ("Vibration above 30 m/s² - highest 49.3 (VibeZ)")."""
+    W = WORDS.get(lang, WORDS["en"])
+    text = W.get("h_%s_%s" % (f.get("code"), f.get("level"))) or WORDS["en"].get("h_%s_%s" % (f.get("code"), f.get("level")))
+    if text is None:
+        return "%s (%s)" % (f.get("code"), f.get("level"))
+    for k, v in (f.get("vals") or {}).items():
+        text = text.replace("{%s}" % k, _val(v))
+    return text
+
+
+def _when(f: Dict[str, Any]) -> str:
+    spans = f.get("spans") or []
+    if f.get("t") is not None:
+        return "%.1f" % f["t"]
+    if spans and spans[0][1] > spans[0][0]:
+        return "%.1f – %.1f%s" % (spans[0][0], spans[0][1], " (+%d)" % (len(spans) - 1) if len(spans) > 1 else "")
+    return "%.1f" % spans[0][0] if spans else "—"
+
+
+def health(p: Part, rids: List[str], arg: str, o: Dict):
+    S_, W = p.S, WORDS.get(p.lang, WORDS["en"])
+    if not rids:
+        p.say("*%s*" % S_["hp_none"])
+        return
+    for rid in rids:
+        name = _name(p.store, rid)
+        found = findings(p.store, rid)["findings"]
+        e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
+        verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", str(e)).replace("{w}", str(w)) if e + w else W["healthAllOk"]
+        p.say("**%s** - %s" % (name, verdict))
+        if found:
+            p.say(table(["", S_["hp_finding"], S_["hp_when"]], [[_MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
+        for f in found:
+            if f["level"] == "ok" or f.get("code") in _BY_TRACKING:
+                continue
+            p.hl("fail" if f["level"] == "error" else "warn", 8.0 if f["level"] == "error" else 2.2,
+                 ("%s: " % name if len(rids) > 1 else "") + sentence(f, p.lang))
