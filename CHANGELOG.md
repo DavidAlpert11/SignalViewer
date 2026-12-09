@@ -53,6 +53,23 @@
     semicolon file with decimal commas keeps its first row; Compare's "the runs do not overlap in time" is in Hebrew
     too; the *Objects found* and *New place* dialogs have side padding. Docs: the GPS NMEA, end-to-end report and
     fall-shadow pictures are in their pages; features and limitations follow the round.
+- **The automatic report, read as the person who receives it (AR51).** Made on ten recordings, in English and Hebrew,
+  as a page and as a PDF, and read as pictures:
+  - *Nothing empty:* sections with nothing to say (the automatic check, the scenario, special moments) are left out, and
+    a `checks.json` made for other recordings no longer adds an empty *Requirements*.
+  - *A delivered file has no editing hints:* "(| top N for more)", "choose another with | ref NAME" and the like stay in
+    the Report's preview; a PDF, Word, saved page, Confluence page or command-line report leaves them out.
+  - *Hebrew:* **a Hebrew sentence that opens with a file or signal name is laid out right to left** (page, PDF, Word);
+    the requirements table has one unit style; counts read right ("1 step", "1 error, 2 limitations") in both languages.
+  - *Plots in PDF and Word:* a stretch's plot scales to the stretch with its limit lines in view, a state's axis has
+    whole ticks, the legend moves off the data, the time axis says *Time [s]*.
+  - *Several runs:* the title says "N runs (first … last)", the lines are labelled by run only, and a signal is named as
+    setting the runs apart only when the difference is more than noise - otherwise the report says none does. From the
+    command line a notes file among the recordings is skipped by name and the report is of the rest.
+  - *What is in it:* two files with the same signals share one statistics table; constant signals take no plot slot and
+    are marked; a free-text log (MSG.Message) is not the scenario; a column with no values is named instead of "no
+    missing values"; "and N more" where a list is cut (changes, oscillating signals); the fastest speed says it is
+    computed from the positions; one number style per table row.
 
 ## 1.50.0 – 2026-12-09
 

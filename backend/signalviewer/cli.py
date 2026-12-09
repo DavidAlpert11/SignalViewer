@@ -140,10 +140,21 @@ def _report_doc(a) -> int:
         store = Store()
         res = {"files": list(paths)}
         try:
+            rids = []
             with contextlib.redirect_stdout(sys.stderr):      # the readers print progress
-                rids = [store.open_file(os.path.abspath(p)).id for p in paths]
+                for p in paths:
+                    try:
+                        rids.append(store.open_file(os.path.abspath(p)).id)
+                    except Exception as ex:
+                        if len(paths) == 1:
+                            raise
+                        # a README or a notes file beside the recordings (a folder, a wildcard): the report is of the rest
+                        res.setdefault("skipped", []).append(p)
+                        print(f"skip {p}: {str(ex) or ex.__class__.__name__}", file=sys.stderr)
+            if not rids:
+                raise ValueError("none of the files could be read as a recording")
             res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto"))
-            print(f"{target}: {len(paths)} file{'s' if len(paths) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
+            print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
             for pr in res["problems"]:
                 print(f"  not filled - {pr}", file=sys.stderr)
         except Exception as ex:                              # one bad file must not stop the others

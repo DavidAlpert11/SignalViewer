@@ -86,7 +86,7 @@ def test_the_automatic_report_of_several_runs_says_what_sets_the_different_ones_
     assert "bench_2.csv, bench_5.csv" in page
 
 
-def test_the_command_line_one_report_of_all_or_one_per_file_and_a_written_one(runs, tmp_path):
+def test_the_command_line_one_report_of_all_or_one_per_file_and_a_written_one(runs, tmp_path, capsys):
     from signalviewer.cli import main
     one = str(tmp_path / "all.html")
     assert main(["report", "--auto", *runs, "--out", one]) == 0 and os.path.getsize(one) > 10_000
@@ -101,6 +101,15 @@ def test_the_command_line_one_report_of_all_or_one_per_file_and_a_written_one(ru
         assert f.read(5) == b"%PDF-"
     assert main(["report", *runs, "--out", each]) == 1                 # neither --template nor --auto / --doc: said
     assert main(["report", "--auto", str(tmp_path / "missing.csv"), "--out", str(tmp_path / "x.html")]) == 1
+    # a notes file among the recordings (a wildcard over a folder): skipped by name, the report is of the rest
+    notes = tmp_path / "README.md"
+    notes.write_text("notes", encoding="utf-8")
+    capsys.readouterr()
+    rest = str(tmp_path / "rest.html")
+    assert main(["report", "--runs", str(notes), *runs, "--out", rest]) == 0 and os.path.getsize(rest) > 10_000
+    err = capsys.readouterr().err
+    assert "skip %s" % notes in err and "%d files" % len(runs) in err
+    assert main(["report", "--auto", str(notes), "--out", str(tmp_path / "y.html")]) == 1
 
 
 def test_why_on_a_table_from_the_command_line(tmp_path, capsys):

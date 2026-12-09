@@ -2356,3 +2356,18 @@ version can be released" and "think also how it looks on a general recording, no
   state signal, the auto legend beside a short narrow pane (PlotView.tsx), `resume` for Open last work, `#pointsFailed`
   in the Sweeps report, `_legacy_encoding` (cp1255 / cp1252) and the decimal-comma rule of `detect_delimiter`
   (csv_loader.py), `cmpNoOverlap`, pictures 54 / 64 / 65 embedded, features.md / limitations.md.
+
+## AR51 - the automatic report read as its reader (owner, 2026-12-09)
+
+- [x] AR51 (owner: "is there still something to improve in the automatic reports? If so, fix"). Two passes, each making
+  the report on eight examples and two awkward files (20 rows; 200 signals with a text, a constant and an all-missing
+  column), en + he, page + PDF, read as pictures. Touches: `Part.final` + `p.hint` (reportparts_base.py; `resolve`
+  passes `final = not req["preview"]`, only /api/report/preview sets it), `| quiet` on `[[health]]` / `[[moments]]`
+  and `drop_empty_headings` (autoreport.py, reportReady.ts), `_checks_files` (a checks file that judges none of the
+  files), `para_rtl` / `_hebrew_dirs` / `_bidi(line, rtl)` (reportdoc.py, report.py), `_fit_y_to_window` and the
+  axis label (report.py `draw_axes`), reportparts_runs.py (title, legends, the minimum effect: 5 % of the range and
+  twice the usual spread), `free_text()` for the scenario, the cache's `skipped` columns, the `_one` strings of the
+  Checks panel (i18n/flightlog.ts, report_words.py), the chain verdict's counts, `cli.py` `make` (a file that cannot
+  be read among several is skipped). Tests: backend/tests/test_report_final.py, test_autoreport.py, test_report_doc.py.
+  Left as it is, said: the Sweeps verdict's "set one in Sweeps…" (shared with the Sweeps screen); the merged two-file
+  table is narrow in a Hebrew PDF (11 columns).

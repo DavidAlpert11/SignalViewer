@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **AR51 - the automatic report read as the person who receives it: nothing empty, no editing hints in a delivered file, Hebrew right to left, plots that show the failure, several runs judged beyond noise (owner, 2026-12-09)** | DONE 2026-12-09 (Log: AR51) - on main, after 1.50.0 (CHANGELOG *Next*) | try: `signalviewer-cli report --auto examples/bench/pump_run_07.parquet --lang he --format pdf --out pump.pdf`, `report --runs examples/folder_of_flights --out runs.html`; Report ▸ *Automatic report* in Hebrew |
 | **AU51 - a pass over every area as a first-time user: what is broken, unfinished or unfriendly in the existing features, fixed (owner, 2026-12-09: "complete and fix whatever is needed so the current features feel whole, closed and friendly"; and "check also files worth cleaning")** | DONE 2026-12-09 (Log: AU51, AU51-R) - on main, after 1.50.0 (CHANGELOG *Next*) | read the changed judgement of the *not following* check (a 3-sigma noise floor) and the stage bar wrapping on a narrow window; nothing else waits |
 | **R50-9 - every threshold of the automatic checks is the user's: seen and set in the app, a recording's thresholds file shown and controlled in Checks (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-9) - in 1.50.0 (not tagged yet), on main | the owner tags; try: Settings ▸ *Events found by themselves* (eight parts), Checks ▸ *Thresholds of the automatic checks* ▸ *Keep my Settings with this recording*, then Report ▸ *End to end* |
 | **R50-6..8 - the command line makes the report; several runs in the automatic report; what sets the runs where a result is different apart, from the recordings or a Sweeps table (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-6..8) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main and tag (the row below); try: `signalviewer-cli report --runs examples/folder_of_flights --out runs.html`, and in the app open a few runs ▸ Report ▸ *Several runs* |
@@ -706,6 +707,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-09 · AR51 - the automatic report read as its reader (owner, Hebrew: "is there still something to improve in the
+  automatic reports? If so, fix"). ROADMAP AR51 for what changed and where. Two fixing sessions (worktrees), reviewed and
+  merged; added in review: a Hebrew paragraph that opens with a name is right to left (page, PDF, Word), a stretch plot
+  keeps its limit lines in view, `report --runs folder/*` skips a notes file instead of failing, the *Made X* message
+  goes when its signal is deleted (the one failure of the whole e2e run after AU51-L: 121 files, 676 passed, 1 failed -
+  test_features::test_O02, two Undo buttons - fixed). Checks: see the end of this line's round in git (quick_check, the
+  report / chain / thresholds / Checks e2e files).
 
 - 2026-12-09 · AU51 - the existing features gone over as a first-time user (owner, Hebrew: "read the app, complete and fix
   whatever is needed so that at least the current features feel whole, closed and friendly; give lighter models what can
