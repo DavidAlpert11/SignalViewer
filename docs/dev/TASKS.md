@@ -21,7 +21,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **EX - the examples put in order: fewer, each one finished (owner, 2026-12-09: "many examples, some from the beginning when the app could do little - list them, plan again which we want and what is in each, rebuild them modern and accessible, update the docs")** | SPEC WAITING FOR THE OWNER (below: *EX - the examples put in order*); nothing built | his answers to the spec's questions |
+| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | GO (owner: "map the abilities, propose the comprehensive examples, then do it") - NOT STARTED, for a new session; the spec below (*EX*) has the inventory, two proposals and the defaults | nothing to answer; he may still change the list |
+| **MS - Messages: the example's gaps and the area's missing abilities (owner asked, 2026-12-09)** | SPEC WAITING FOR THE OWNER (below: *MS*); the example's five additions go with EX | which abilities to build (recommended first: CRC by parameters, byte unstuffing, byte search + frame table) |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on the branch `claude/loving-maxwell-614m5i` (this session may push only there) | merge the branch into main; try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
 | **IN - an inspection mission end to end, the model against reality and the physical model from the flight (owner, 2026-12-09: the bridge inspection of his paper as the example; "my physical model does not always match reality"; "can the experiment strengthen the models, something automatic?")** | DONE 2026-12-09 (Log: IN, IN8 + IN9) - on main | Help ▸ Examples ▸ *a bridge inspection - simulation and field test* ▸ the *End to end* chip (the bridge on the 3D map in the tab *6-DOF on its own*) ▸ *The report with the final table*: the Mission section, *The model against reality*, *The physical model from the flight*. the bridge in 3D at the end of the Mission section; a map's menu ▸ Places… ▸ *3D model from a file…*. Guide: docs/inspection.md. To decide: the ideas left in ROADMAP IN6 |
@@ -343,8 +344,24 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
 
-## Specs (one open: EX; every other one below is built or closed - kept as the record of what the owner asked)
+## Specs (open: EX - go, MS - waiting; every other one below is built or closed - kept as the record of what the owner asked)
 
+- **MS - Messages: what the examples do not reach and what the area lacks.** WAITING FOR THE OWNER (2026-12-09;
+  he asked "should the messages example get more? is some ability missing?"; a read-only sub-agent checked the code).
+  *Into the example (cheap, part of EX):* (1) `serial_link/sensor_uart.csv` + `sensor.svmsg.json` (footer framing, no
+  length byte, xor8) is opened by no entry; (2) the bit fields and enum labels the structures have (`armed`, `auto`,
+  `STATUS.mode`) are never shown or used in a condition; (3) every example's framing is found cleanly - add a link
+  with another checksum (crc16modbus / fletcher16), u24 / f64 / ascii fields, so the click-a-byte repair is taught;
+  (4) gpsNmea's guide ends before decoding `receiver_uart.csv`, serialLink opens `link_mixed.csv` (a direction
+  column) and never uses it; (5) a decoding template (`.svdecode.json`) saved and met on a second file.
+  *Into the app (abilities, by importance - the owner chooses; recommended first: 1, 2, 4):* (1) CRC / checksum by
+  parameters (width 8 / 16 / 32, poly, init, reflect, xorout, byte order) and a `to` beside `from` - today seven fixed
+  schemes (`bytestream.SCHEMES`), an unknown CRC reads as no checksum [M]; (2) byte unstuffing before framing (SLIP,
+  HDLC 7E / 7D, COBS) - absent [M]; (3) a length field of 2 - 4 bytes in either order, a 2-byte message id, a layout
+  chosen by a mode byte, arrays / repeated fields - today one byte each and a flat field list [L]; (4) search for a
+  byte pattern in the whole stream and the frames as a table to export [M]; (5) definitions imported: a C struct, an
+  ICD as CSV, MAVLink XML [S - M each]; (6) a field marked as the sequence counter (any width, wrap-aware) and as the
+  device's time [M]; (7) `signalviewer-cli messages` for CI, pcap / pcapng and a raw .bin dump as input [M].
 - **EX - the examples put in order.** WAITING FOR THE OWNER (2026-12-09). Inventory by a read-only sub-agent: 30
   entries in `EXAMPLE_SETS`; a guide line for 16 of them; a prepared layout + guide + report + docs page en + he (the
   bar the new `ballistics` sets, open kind "layout") for one. Overlaps: seven "look at / compare two runs", four "a
@@ -385,6 +402,15 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   sweep on your PC* (commonGains as its second study). Later: a live link. Welcome cards: 1, 2, 4, 8, 13, 15.
   Owner's answers so far: the HTML reports stay ("keep them and put them as exhibits on the GitHub page" - done:
   tools/mkdocs_hooks.py LIVE_REPORTS serves them under live/, Gallery ▸ *Reports to open*; one copy, in examples/).
+  **Owner, later the same day: "map the app's abilities for a moment, propose which comprehensive examples are
+  needed, and then do it" - GO, in a new session (this one's context is full).** So: (a) map the abilities (the
+  capabilities list `frontend/src/capabilities.ts`, docs/features.md, CHANGELOG 1.45 - Next), (b) settle the list (the
+  second proposal above is the starting point; the owner allowed a new list), write it here, (c) build in rounds with
+  sub-agents, each example to the bar, the old entries leaving the menu as their replacement lands (files that tests
+  use stay), (d) docs, pictures (`tools/make_readme_media.py`), the menu groups, labels in one style. The questions
+  below are answered by default as: the list = the second proposal; new examples = the dyno with a vibration channel
+  and CAN + DBC; welcome cards 1, 2, 4, 8, 13, 15; the old recordings keep their signal names.
+  The serial-link example (10) takes the five additions of the MS spec below.
   **Questions:** (1) the list above - what to keep that leaves, what to drop that stays; (2) which new examples;
   (3) the six welcome cards - which six; (4) keep the committed HTML reports or make them on demand; (5) rename the
   old recordings' signals to the naming guide (costly: tests and pictures) or leave their names.
