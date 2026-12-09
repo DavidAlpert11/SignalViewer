@@ -751,7 +751,8 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   model's sign rules have a switch), a file's numbers are changed through Settings (take - change - write back).
   Checks: quick_check green (Vitest +3, pytest +9: tests/test_thresholds.py); e2e alone: test_thresholds (new),
   test_chain, test_settings, test_checks_view, test_space_and_settings, test_report_parts, test_workflows - green;
-  mkdocs --strict ok. The whole e2e: see the next line.
+  mkdocs --strict ok. The whole e2e after it, one file per process: 121 files, 669 passed, 1 skipped (LaTeX: no TeX
+  here), none failed.
 - 2026-12-09 · R50-6..8 - the owner (Hebrew, translated): "let the command line make a report. Also handle the
   automatic report with several runs, with all kinds of options to compare them, including templates that can be added.
   Say a case where one wants to understand why a certain result value is different in some of the runs and what
