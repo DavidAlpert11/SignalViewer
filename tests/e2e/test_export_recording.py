@@ -34,3 +34,17 @@ def test_export_part_at_a_rate_and_open_it_again(pg):
     pg.locator(".xr-dialog").wait_for()
     pg.keyboard.press("Escape")
     pg.locator(".xr-dialog").wait_for(state="detached")
+
+
+def test_a_bad_condition_is_reported_before_the_file_is_asked_for(pg):
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    file_menu(pg, "Export recording…")
+    dlg = pg.locator(".xr-dialog")
+    dlg.wait_for()
+    dlg.locator("label", has_text="Only where").locator("input[type=radio]").check()
+    dlg.locator(".xr-cond").fill("Spd > 12")
+    dlg.locator(".xr-go").click()
+    pg.wait_for_selector(".toast:has-text('does not have: Spd')")
+    assert "Did you mean" in pg.locator(".toast").last.inner_text()
+    assert pg.locator(".savename").count() == 0         # no file picker was opened

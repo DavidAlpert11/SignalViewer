@@ -344,6 +344,7 @@ export const he: typeof en = {
   storageFreed: "שוחררו {size}",
   storageKept: "{n} פריטים בשימוש ונשארו",
   saveImage: "שמירת תמונה",
+  xrCondMissing: "התנאי קורא סיגנלים שאין ב-{file}: {names}.",
   saveInteractivePage: "שמירת דף אינטראקטיבי",
   saveImageHires: "שמירת תמונה לדוח (PNG, רזולוציה גבוהה)",
   saveImageHtml: "שמירה כעמוד אינטראקטיבי (HTML)",

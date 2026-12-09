@@ -345,6 +345,7 @@ export const en = {
   storageFreed: "Freed {size}",
   storageKept: "{n} items are in use and were kept",
   saveImage: "Save image",
+  xrCondMissing: "The condition reads signals {file} does not have: {names}.",
   saveInteractivePage: "Save interactive page",
   saveImageHires: "Save image for a report (PNG, high resolution)",
   saveImageHtml: "Save as an interactive page (HTML)",
