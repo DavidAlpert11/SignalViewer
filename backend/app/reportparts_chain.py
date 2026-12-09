@@ -230,7 +230,9 @@ def element_name(name: str, lang: str) -> str:
 # ------------------------------------------------------------------------------------------------ on the Store
 
 def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None) -> Dict:
-    """One open file's chain: the plan from its names, every stage checked, the reasons in words."""
+    """One open file's chain: the plan from its names, every stage checked, the reasons in words. The bounds: the
+    user's Settings, `opts` over them (the page's own copy), the recording's thresholds file over both (app/thresholds.py)."""
+    from app import thresholds
     from app.reportparts import state_signals
     from svcore.objects import detect, resolve_frames
     lr = store.get(rid)
@@ -258,7 +260,10 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             p["modelFile"] = mf
         except (OSError, ValueError) as e:
             model_err = f"{os.path.basename(mf)}: {e}"
-    r = ch.check(p, read, store.is_state, modes, opts, model, ids)
+    lim = thresholds.for_run(store, rid, opts)
+    r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids)
+    r["thresholds"] = thresholds.public(lim)
+    r["thresholdsWords"] = thresholds.words(lim, lang)
     p["stages"] = ch.found_stages(p) if not model else sorted(set(ch.found_stages(p)) | {"model"}, key=ch.STAGES.index)
     for stg in r["stages"].values():
         for el in stg["elements"]:
@@ -270,6 +275,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         if row.get("record"):
             row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + row["record"]
     return {"runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
+            "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
@@ -334,6 +340,8 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         if not want:
             found = [s for s in ch.STAGES if s in r["stages"]]
             p.say(W["intro"].format(f=f, n=len(found), list=", ".join(STAGE[L][s] for s in found)))
+        for line in r["thresholdsWords"]:                    # which thresholds judged, when they are not the defaults
+            p.say("*%s*" % line)
         for s in stages:
             _stage(p, r, s, o, L, many=not want)
         if not want or want == "table":

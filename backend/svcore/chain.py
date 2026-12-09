@@ -50,11 +50,24 @@ DEFAULTS: Dict[str, float] = {
     "trkFrac": 10.0, "trkMin": 0.5, "trkDelay": 1.0, "trkErr": 2.0, "overshoot": 30.0, "satShare": 2.0,
     "navErr": 10.0, "wpRadius": 50.0, "xtrack": 100.0, "miss": 30.0,
     "r2": 0.95, "endHeight": 10.0,
+    # a sensor against the truth: the bias that is an error, per quantity (m, deg, m/s, m, m), the delay and the gap
+    # that are a limitation (s)
+    "biasAlt": 5.0, "biasHeading": 5.0, "biasSpeed": 2.0, "biasRange": 2.0, "biasPos": 10.0, "sensorLag": 0.5, "sensorGap": 1.0,
+    # the magnetic declination where the recording was made (deg, east positive): a magnetometer's heading is magnetic,
+    # the truth's yaw is from true north
+    "magDecl": 0.0,
+    # 1: the model's coefficients are judged by the signs and sizes usual for a stable aeroplane; 0: only what physics
+    # requires (mass, inertia, the CG's limits) - an airframe unstable by design
+    "modelSigns": 1.0,
 }
-# a sensor's bias that is an error, per quantity (its units: m, deg, m/s, m)
-SENSOR_BIAS = {"alt": 5.0, "heading": 5.0, "speed": 2.0, "range": 2.0, "position": 10.0}
-SENSOR_LAG = 0.5             # s: a slower sensor is a limitation
-SENSOR_GAP = 1.0             # s: a longer gap is a limitation
+# a sensor quantity's bias bound among the options
+BIAS_OF = {"alt": "biasAlt", "heading": "biasHeading", "speed": "biasSpeed", "range": "biasRange", "position": "biasPos"}
+
+
+def options(opts: Optional[Dict] = None) -> Dict[str, float]:
+    """the bounds in force: the defaults with the caller's own (a name that is not a bound, or a value that is not a
+    number, is left out; an on / off bound may come as true / false)"""
+    return {**DEFAULTS, **{k: float(v) for k, v in (opts or {}).items() if k in DEFAULTS and isinstance(v, (int, float))}}
 
 
 def _f(x) -> np.ndarray:
@@ -875,7 +888,7 @@ COEFFS = [
 ]
 
 
-def model_check(flat: Dict[str, Any]) -> List[Dict]:
+def model_check(flat: Dict[str, Any], signs: bool = True) -> List[Dict]:
     """each model datum judged on its own: ok, doubt (unusual but possible), error (physically wrong) - with why. An
     empty list: nothing of the model found."""
     rows: List[Dict] = []
@@ -897,7 +910,7 @@ def model_check(flat: Dict[str, Any]) -> List[Dict]:
             pd = ixz ** 2 < ixx * izz
             small = abs(ixz) <= 0.2 * min(ixx, izz)
             row("inertia.Ixz", ixz, "error" if not pd else "ok" if small else "doubt", "ixz", r=abs(ixz) / max(min(ixx, izz), 1e-12))
-    for short, name, must, usual, code in COEFFS:
+    for short, name, must, usual, code in COEFFS if signs else ():
         got = _get(flat, name, short)
         if not isinstance(got, (int, float)):
             continue
@@ -916,7 +929,7 @@ def model_check(flat: Dict[str, Any]) -> List[Dict]:
         sm = (float(xnp) - float(x)) / float(c)
     elif isinstance(cma, (int, float)) and isinstance(cla, (int, float)) and cla > 0:
         sm = -float(cma) / float(cla)
-    if sm is not None:
+    if sm is not None and signs:
         row("static margin", sm, "error" if sm <= 0 else "ok" if 0.02 <= sm <= 0.35 else "doubt", "margin")
     lo_, hi_ = _get(flat, "cg.x_min", "cg.xmin"), _get(flat, "cg.x_max", "cg.xmax")
     if isinstance(x, (int, float)) and isinstance(lo_, (int, float)) and isinstance(hi_, (int, float)):
@@ -981,17 +994,18 @@ def sensor_numbers(s: Series, ref: Series, period: Optional[float] = None) -> Di
     return {"bias": bias, "noise": float(np.std(e - bias)), "lag": delay or None, "rms": float(np.sqrt(np.mean(e ** 2))), **g}
 
 
-def sensor_status(q: str, n: Dict) -> Tuple[str, List[Tuple[str, Dict]]]:
+def sensor_status(q: str, n: Dict, o: Optional[Dict] = None) -> Tuple[str, List[Tuple[str, Dict]]]:
+    o = o or DEFAULTS
     why: List[Tuple[str, Dict]] = []
     st = "ok"
-    lim = SENSOR_BIAS.get(q)
+    lim = o[BIAS_OF[q]] if q in BIAS_OF else None
     if n.get("bias") is not None and lim is not None and abs(n["bias"]) > lim:
         st = "error"
         why.append(("bias", {"v": n["bias"], "lim": lim}))
-    if n.get("longest") and n["longest"] > SENSOR_GAP:
+    if n.get("longest") and n["longest"] > o["sensorGap"]:
         st = worst([st, "limit"])
         why.append(("gap", {"v": n["longest"], "t": n.get("at"), "n": n.get("gaps")}))
-    if n.get("lag") and n["lag"] > SENSOR_LAG:
+    if n.get("lag") and n["lag"] > o["sensorLag"]:
         st = worst([st, "limit"])
         why.append(("lag", {"v": n["lag"]}))
     if not why:
@@ -1019,7 +1033,8 @@ def _truth_series(truth: Dict, q: str, read: Reader) -> Optional[Series]:
     return None
 
 
-def check_sensors(p: Dict, read: Reader) -> List[Dict]:
+def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None) -> List[Dict]:
+    o = o or DEFAULTS
     out: List[Dict] = []
     truth = p.get("truth")
     # an IMU is one element: its accelerometers and gyros together (their rate and gaps; what they measure is checked by
@@ -1032,7 +1047,7 @@ def check_sensors(p: Dict, read: Reader) -> List[Dict]:
         gs = [gaps(*read(x["id"])) for x in ss]
         g = max(gs, key=lambda x: x["longest"])
         g["rate"] = min((x["rate"] for x in gs if x["rate"]), default=None)
-        st, why = sensor_status("acc", g)
+        st, why = sensor_status("acc", g, o)
         out.append({"element": grp, "sensor": "imu", "quantity": "imu", "ids": [x["id"] for x in ss], "status": st,
                     "why": why if st != "ok" else [("imu_ok", {"rate": g["rate"], "n": len(ss)})], "numbers": g})
     for s in p["sensors"]:
@@ -1054,16 +1069,16 @@ def check_sensors(p: Dict, read: Reader) -> List[Dict]:
                 tr = [read(tp[r]["id"]) for r in ("lat", "lon", "alt") if tp.get(r)]
                 d = nav_error(tr, [read(i) for i in ids])
                 n = {"bias": d["rms"], "noise": None, "lag": None, "rms": d["rms"], "max": d["max"], **g}
-                st, why = sensor_status("position", {**n, "bias": None})
-                if d["rms"] is not None and d["rms"] > SENSOR_BIAS["position"]:
+                st, why = sensor_status("position", {**n, "bias": None}, o)
+                if d["rms"] is not None and d["rms"] > o["biasPos"]:
                     st = "error"
-                    why.insert(0, ("posErr", {"v": d["rms"], "max": d["max"], "lim": SENSOR_BIAS["position"]}))
+                    why.insert(0, ("posErr", {"v": d["rms"], "max": d["max"], "lim": o["biasPos"]}))
                     why = [w for w in why if w[0] != "sensor_ok"]
                 elif why and why[0][0] == "sensor_ok":
                     why = [("pos_ok", {"rms": d["rms"], "rate": g["rate"]})]
                 el.update(status=st, why=why, numbers=n)
             else:
-                st, why = sensor_status("position", g)
+                st, why = sensor_status("position", g, o)
                 el.update(status=st if st != "ok" else "none", why=why if st != "ok" else [("noTruth", {})], numbers=g)
             out.append(el)
             continue
@@ -1075,8 +1090,13 @@ def check_sensors(p: Dict, read: Reader) -> List[Dict]:
             el.update(status="none", why=[("noTruth", {})], numbers=g)
             out.append(el)
             continue
+        if q == "heading" and o["magDecl"]:
+            # magnetic to true: the declination added to the sensor's heading before it is compared
+            series = (series[0], _f(series[1]) + o["magDecl"])
         n = sensor_numbers(series, ref, 360.0 if q == "heading" else None)
-        st, why = sensor_status(q, n)
+        st, why = sensor_status(q, n, o)
+        if q == "heading" and o["magDecl"]:
+            n["decl"] = o["magDecl"]
         r_ = TRUTH_OF.get(q)
         tpk = truth["picks"] if truth else {}
         el.update(status=st, why=why, numbers=n, ref=[tpk[r_]["id"]] if r_ and tpk.get(r_) and q != "range" else [])
@@ -1337,7 +1357,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
           model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = ()) -> Dict:
     """Every stage of the plan checked: {stage: {status, elements: [...]}} and the final table rows (stage, element,
     status, why codes). model: the parameters (a file's, else the signals'); ids: every signal id (6DOF extras)."""
-    o = {**DEFAULTS, **{k: float(v) for k, v in (opts or {}).items() if k in DEFAULTS and isinstance(v, (int, float))}}
+    o = options(opts)
     stages: Dict[str, Dict] = {}
 
     def put(stage: str, els: List[Dict]):
@@ -1390,10 +1410,10 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
     if not flat and p.get("model"):
         flat = model_from_signals(p["model"], read)
     if flat:
-        rows = model_check(flat)
+        rows = model_check(flat, bool(o["modelSigns"]))
         put("model", rows if rows else [{"element": "model", "status": "none", "why": [("modelEmpty", {})]}])
     if p["sensors"]:
-        put("sensors", check_sensors(p, read))
+        put("sensors", check_sensors(p, read, o))
     if p["navigation"]:
         put("navigation", check_navigation(p, read, o))
     # guidance: its loops, the path against its waypoints / target, the speed weight

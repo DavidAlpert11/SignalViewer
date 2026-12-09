@@ -115,7 +115,7 @@ def test_sweep_why_asks_the_same_of_a_tables_columns(monkeypatch):
 
 
 def test_health_is_the_checks_panels_findings_in_its_words(tmp_path):
-    f = {"code": "vibration", "level": "warning", "vals": {"max": 49.3, "axis": "VibeZ"}, "t": None, "spans": [[138.4, 142.4], [150, 151]]}
+    f = {"code": "vibration", "level": "warning", "vals": {"max": 49.3, "axis": "VibeZ", "warn": 30.0, "err": 60.0}, "t": None, "spans": [[138.4, 142.4], [150, 151]]}
     assert sentence(f, "en") == "Vibration above 30 m/s² – highest 49.3 (VibeZ)"
     assert sentence({"code": "battCrit", "level": "error", "vals": {"limit": 14.0, "secs": 10, "min": 13.2}}, "en") \
         == "Battery below its critical limit (14 V) for 10 s or longer: lowest 13.2 V"       # 14.0 as the page writes it

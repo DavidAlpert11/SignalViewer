@@ -1,6 +1,6 @@
 """Write backend/app/report_words.py from the page's strings (frontend/src/i18n): what the server says in the page's
 own words - the automatic check's findings ([[health]]: `h_<code>_<level>`, flightlog.ts) and the automatic report's
-title and headings (app/autoreport.py, the command line's `report --auto`: live.ts).
+title and headings (app/autoreport.py, the command line's `report --auto`: live.ts), the thresholds' names (app.ts).
 
     python tools/report_words.py            # write the file
     python tools/report_words.py --check    # exit 1 when it is not what the page's strings give (a test runs this)
@@ -12,6 +12,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEALTH = re.compile(r'\b(h_[A-Za-z]+_(?:ok|warning|error)|healthAllOk|healthSummary|healthNone):\s*"((?:[^"\\]|\\.)*)"')
+LABEL = re.compile(r'\b(setAuto_[A-Za-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 # the automatic report's words (frontend/src/reportReady.ts readyText "auto" and "runs")
 REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHHealth", "rpHScenario", "rpHMoments",
           "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpHCompare", "rpHRuns", "rpHRunsWhy", "rpHConclusion")
@@ -39,6 +40,10 @@ def words(lang: str) -> dict:
         if not m:
             raise SystemExit("%s is not in i18n/%slive.ts" % (k, "" if lang == "en" else lang + "/"))
         out[k] = json.loads('"' + m.group(1) + '"')
+    # each threshold's name, as Settings ▸ Events found by themselves says it (a report says which thresholds judged)
+    for m in LABEL.finditer(_read(*sub, "app.ts")):
+        if not m.group(1).endswith("Hint"):
+            out[m.group(1)] = json.loads('"' + m.group(2) + '"')
     return out
 
 

@@ -13,7 +13,9 @@ _MARK = {"error": "✖", "warning": "⚠", "ok": "✓"}
 
 
 def findings(store, run_id: str) -> Dict[str, Any]:
-    """{findings, errors, warnings, profiles} of one open run, problems first. KeyError when it is not open."""
+    """{findings, errors, warnings, profiles, thresholds} of one open run, problems first; judged by the thresholds in force
+    (the user's Settings, the recording's thresholds file over them - app/thresholds.py). KeyError when it is not open."""
+    from app import thresholds
     from app.checks import run_checks
     from svcore import autocheck
     from svcore.health import health as log_health
@@ -22,11 +24,12 @@ def findings(store, run_id: str) -> Dict[str, Any]:
         raise KeyError(run_id)
     found: List[dict] = []
     profiles: List[dict] = []
-    res = log_health(lr.run)
+    lim = thresholds.for_run(store, run_id)
+    res = log_health(lr.run, lim["values"])
     if res is not None:
         found += res["findings"]
         profiles.append({"id": "flightlog"})
-    found += autocheck.scan(lr.run, pairs=res is None)
+    found += autocheck.scan(lr.run, pairs=res is None, limits=lim["values"])
     profiles.append({"id": "any"})
     names = list(lr.run.signals.keys())
     for p in autocheck.user_profiles():
@@ -45,7 +48,8 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     rank = {"error": 0, "warning": 1, "ok": 2}
     found.sort(key=lambda r: rank[r["level"]])
     return {"findings": found, "errors": sum(r["level"] == "error" for r in found),
-            "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles}
+            "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles,
+            "thresholds": thresholds.public(lim), "thresholdsWords": {L: thresholds.words(lim, L) for L in ("en", "he")}}
     # (times already include the file's time offset, as on the plots)
 
 
@@ -85,10 +89,13 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         return
     for rid in rids:
         name = _name(p.store, rid)
-        found = findings(p.store, rid)["findings"]
+        got = findings(p.store, rid)
+        found = got["findings"]
         e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
         verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", str(e)).replace("{w}", str(w)) if e + w else W["healthAllOk"]
         p.say("**%s** - %s" % (name, verdict))
+        for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found else ():
+            p.say("*%s*" % line)
         if found:
             p.say(table(["", S_["hp_finding"], S_["hp_when"]], [[_MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
         for f in found:

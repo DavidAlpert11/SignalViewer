@@ -27,6 +27,10 @@ from svcore.reportparts import setpoint_pairs, span
 MAX_OSC = 5
 MAX_PAIRS = 8
 STEPS_PER_PAIR = 3
+# what makes a finding a warning (the app's Settings ▸ Events found by themselves, a recording's thresholds file):
+# the share of a signal's movement at one frequency (%), a pair's RMS error and lasting offset (% of its range),
+# a step's overshoot (%)
+DEFAULTS: Dict[str, float] = {"anyOsc": 60.0, "anyTrkRms": 20.0, "anyTrkBias": 5.0, "anyOvershoot": 25.0}
 
 
 def _r(v: float, nd: int = 3) -> float:
@@ -75,7 +79,7 @@ def nonfinite(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any
     return _result("nonFinite", "warning", {"n": n, "pct": _r(100 * n / len(y), 2), "sig": name}, first, spans, [name])
 
 
-def oscillation(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any]]:
+def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = DEFAULTS) -> Optional[Dict[str, Any]]:
     ok = np.isfinite(y) & np.isfinite(t)
     t, y = t[ok], y[ok]
     if len(t) < 64:
@@ -100,7 +104,7 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, A
         return None
     share = float(p[max(0, k - 2):k + 3].sum() / total)       # the peak's band (the window spreads it over ~5 bins)
     amp = float(np.std(v)) * 2 * np.sqrt(2) * np.sqrt(share)  # peak-to-peak of the sine that carries that share
-    if share < 0.6 or amp < 0.05 * span(y):
+    if share < o["anyOsc"] / 100 or amp < 0.05 * span(y):
         return None
     return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share)},
                    float(t[0]), [[float(t[0]), float(t[-1])]], [name])
@@ -129,7 +133,8 @@ def _wrap(name: str, e: np.ndarray, sp: float) -> np.ndarray:
     return e
 
 
-def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, np.ndarray]) -> List[Dict[str, Any]]:
+def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, np.ndarray],
+         o: Dict[str, float] = DEFAULTS) -> List[Dict[str, Any]]:
     (nc, tc, yc), (nm, tm, ym) = cmd, meas
     okc, okm = np.isfinite(yc) & np.isfinite(tc), np.isfinite(ym) & np.isfinite(tm)
     tc, yc, tm, ym = tc[okc], yc[okc], tm[okm], ym[okm]
@@ -145,7 +150,7 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     rms, worst = float(np.sqrt(np.mean(e ** 2))), int(np.argmax(np.abs(e)))
     tail = tm >= tm[-1] - 0.1 * (tm[-1] - tm[0])
     bias = float(np.mean(e[tail]))
-    level = "warning" if rms > 0.2 * sp or abs(bias) > 0.05 * sp else "ok"
+    level = "warning" if rms > o["anyTrkRms"] / 100 * sp or abs(bias) > o["anyTrkBias"] / 100 * sp else "ok"
     out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(abs(e[worst])), "bias": _r(bias),
                                          "pct": round(100 * rms / sp)}, float(tm[worst]), [], [nm, nc])]
     # the first steps: overshoot and settling (5 % of the step) until the next step
@@ -180,7 +185,7 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     if res:
         a, osv, sev, at = max(res, key=lambda r: (r[1], r[2] if r[2] is not None else np.inf))
         never = any(r[2] is None for r in res)
-        level = "warning" if osv > 25 or never else "ok"
+        level = "warning" if osv > o["anyOvershoot"] or never else "ok"
         vals = {"meas": nm, "n": len(res), "os": _r(osv)}
         if not never:
             vals["settle"] = _r(max(r[2] for r in res))
@@ -220,20 +225,21 @@ def matches(profile: Dict[str, Any], names: List[str]) -> bool:
     return all(any(re.search(p, n, re.I) for n in names) for p in pats)
 
 
-def scan(run, pairs: bool = True) -> List[Dict[str, Any]]:
+def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None) -> List[Dict[str, Any]]:
     """The "Any data" profile on one run. pairs=False: no commanded / measured analysis - a flight log's own profile
     judges its loops by the vehicle's rules (a pilot's stick is not a step to settle after)."""
+    o = {**DEFAULTS, **{k: float(v) for k, v in (limits or {}).items() if k in DEFAULTS}}
     sigs = _numeric(run)
     found: List[Dict[str, Any]] = []
     for name, t, y in sigs:
         r = nonfinite(name, t, y)
         if r:
             found.append(r)
-    osc = [r for r in (oscillation(n, t, y) for n, t, y in sigs) if r]
+    osc = [r for r in (oscillation(n, t, y, o) for n, t, y in sigs) if r]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]
     by = {n: (n, t, y) for n, t, y in sigs}
     for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by])[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]
-        found += pair(by[c], by[m])
+        found += pair(by[c], by[m], o)
     return found

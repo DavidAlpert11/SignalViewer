@@ -13,6 +13,17 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+# the limits of the checks that have no limit in the log's own parameters (the app's Settings ▸ Events found by
+# themselves, a recording's thresholds file - svcore/thresholds.py)
+DEFAULTS: Dict[str, float] = {
+    "vibWarn": 30.0, "vibErr": 60.0,            # m/s²
+    "clipErr": 100.0,                           # clipping events
+    "satsWarn": 6.0, "satsErr": 4.0, "hdopMax": 2.0,
+    "ekfWarn": 0.5,                             # the EKF's variances (the error: FS_EKF_THRESH of the log)
+    "vccLo": 4.75, "vccHi": 5.4, "vccErr": 4.5,  # V
+    "motorSpread": 10.0, "motorSat": 2.0,       # % of the motors' PWM range
+}
+
 _NAME = re.compile(r"^([^.\[]+)(\[\d+\])?\.([^ ]+)(?: \[.*\])?$")
 
 
@@ -44,8 +55,9 @@ def _spans(t: np.ndarray, mask: np.ndarray, min_dur: float = 0.0, gap: float = 1
 
 
 class _Ctx:
-    def __init__(self, run, params: Dict[str, float]):
+    def __init__(self, run, params: Dict[str, float], limits: Optional[Dict[str, float]] = None):
         self.run, self.params, self.idx = run, params, _index(run)
+        self.o = {**DEFAULTS, **{k: float(v) for k, v in (limits or {}).items() if k in DEFAULTS}}
 
     def find(self, alts) -> List[Tuple[str, np.ndarray, np.ndarray, float]]:
         """First alternative (message, [fields], scale) present -> [(name, t, y, scale)]."""
@@ -89,11 +101,12 @@ def check_vibration(c: _Ctx):
         k = int(np.nanargmax(y))
         if y[k] > worst:
             worst, wt, wn = float(y[k]), float(t[k]), n
-        spans += _spans(t, y > 30, min_dur=0.5)
+        spans += _spans(t, y > c.o["vibWarn"], min_dur=0.5)
     if worst < 0:
         return None
-    level = "error" if worst > 60 else "warning" if spans else "ok"
-    return _result("vibration", level, {"max": _r(worst, 1), "axis": wn.split(".")[1].split(" ")[0] if wn else ""}, wt,
+    level = "error" if worst > c.o["vibErr"] else "warning" if spans else "ok"
+    return _result("vibration", level, {"max": _r(worst, 1), "axis": wn.split(".")[1].split(" ")[0] if wn else "",
+                                        "warn": c.o["vibWarn"], "err": c.o["vibErr"]}, wt,
                    sorted(spans)[:20], [n for n, *_ in sigs])
 
 
@@ -114,7 +127,7 @@ def check_clipping(c: _Ctx):
             tf = float(tt[1:][inc][0])
             first = tf if first is None else min(first, tf)
             spans += _spans(tt[1:], inc, gap=2.0)
-    level = "error" if total > 100 else "warning" if total > 0 else "ok"
+    level = "error" if total > c.o["clipErr"] else "warning" if total > 0 else "ok"
     return _result("clipping", level, {"count": total}, first, sorted(spans)[:20], [n for n, *_ in sigs])
 
 
@@ -129,25 +142,25 @@ def check_gps(c: _Ctx):
     sats = c.find([("GPS", ["NSats"]), ("GPS_RAW_INT", ["satellites_visible"]),
                    ("vehicle_gps_position", ["satellites_used"]), ("sensor_gps", ["satellites_used"])])
     for n, t, y, _ in sats[:1]:
-        k = _after_fix(t, y, y >= 6)
+        k = _after_fix(t, y, y >= c.o["satsWarn"])
         if k is None:
             out.append(_result("gpsSats", "error", {"min": _r(np.nanmax(y), 0)}, float(t[0]), [], [n]))
             continue
         tt, yy = t[k:], y[k:]
-        bad = yy < 6
+        bad = yy < c.o["satsWarn"]
         j = int(np.nanargmin(yy))
-        lvl = "error" if np.nanmin(yy) < 4 else "warning" if bad.any() else "ok"
+        lvl = "error" if np.nanmin(yy) < c.o["satsErr"] else "warning" if bad.any() else "ok"
         out.append(_result("gpsSats", lvl, {"min": _r(yy[j], 0)}, float(tt[j]), _spans(tt, bad, 0.5), [n]))
     hdop = c.find([("GPS", ["HDop"]), ("GPS_RAW_INT", ["eph"], 0.01), ("vehicle_gps_position", ["hdop"]), ("sensor_gps", ["hdop"])])
     for n, t, y, _ in hdop[:1]:
         ok = np.isfinite(y) & (y > 0) & (y < 99)
-        k = _after_fix(t, y, ok & (y < 2))
+        k = _after_fix(t, y, ok & (y < c.o["hdopMax"]))
         if k is None:
             continue
         tt, yy = t[k:], np.where(ok[k:], y[k:], np.nan)
-        bad = yy > 2
+        bad = yy > c.o["hdopMax"]
         j = int(np.nanargmax(yy))
-        out.append(_result("gpsHdop", "warning" if bad.any() else "ok", {"max": _r(yy[j], 2)}, float(tt[j]), _spans(tt, bad, 1.0), [n]))
+        out.append(_result("gpsHdop", "warning" if bad.any() else "ok", {"max": _r(yy[j], 2), "lim": c.o["hdopMax"]}, float(tt[j]), _spans(tt, bad, 1.0), [n]))
     fix = c.find([("GPS", ["Status"]), ("GPS_RAW_INT", ["fix_type"]), ("vehicle_gps_position", ["fix_type"]), ("sensor_gps", ["fix_type"])])
     for n, t, y, _ in fix[:1]:
         k = _after_fix(t, y, y >= 3)
@@ -206,11 +219,11 @@ def check_ekf(c: _Ctx):
         k = int(np.nanargmax(y))
         if y[k] > worst:
             worst, wt, wn = float(y[k]), float(t[k]), n
-        spans += _spans(t, y > 0.5, 0.2)
+        spans += _spans(t, y > c.o["ekfWarn"], 0.2)
     if worst < 0:
         return None
-    level = "error" if worst >= thresh else "warning" if worst > 0.5 else "ok"
-    return _result("ekf", level, {"max": _r(worst, 2), "which": wn.split(".")[1].split(" ")[0], "limit": _r(thresh, 2)},
+    level = "error" if worst >= thresh else "warning" if worst > c.o["ekfWarn"] else "ok"
+    return _result("ekf", level, {"max": _r(worst, 2), "which": wn.split(".")[1].split(" ")[0], "limit": _r(thresh, 2), "warn": c.o["ekfWarn"]},
                    wt, sorted(spans)[:20], [n for n, *_ in sigs])
 
 
@@ -259,7 +272,7 @@ def check_motors(c: _Ctx, vehicle: Optional[str]):
     pmin = c.p("MOT_PWM_MIN", "RC3_MIN", default=1000.0)
     out, spans, first = [], [], None
     for n, t, y, _ in motors:
-        sp = _spans(t, y >= pmax - 0.02 * (pmax - pmin), 0.3)
+        sp = _spans(t, y >= pmax - c.o["motorSat"] / 100 * (pmax - pmin), 0.3)
         spans += sp
         if sp:
             first = sp[0][0] if first is None else min(first, sp[0][0])
@@ -275,7 +288,7 @@ def check_motors(c: _Ctx, vehicle: Optional[str]):
         ch = _channel(motors[hi][0])
         # the motor's own number when the log says it (Motor 3 on output 5), else the output channel
         num = by_motor.get(ch) if by_motor and ch else ch
-        level = "warning" if spread > 0.1 * (pmax - pmin) else "ok"
+        level = "warning" if spread > c.o["motorSpread"] / 100 * (pmax - pmin) else "ok"
         out.append(_result("motorsBalance", level, {"spread": _r(spread, 0), "motor": num or hi + 1,
                                                      "means": [_r(m, 0) for m in means]}, None, [], [n for n, *_ in motors]))
     return out
@@ -290,10 +303,10 @@ def check_vcc(c: _Ctx):
     if not ok.any():
         return None
     tt, yy = t[ok], y[ok]
-    bad = (yy < 4.75) | (yy > 5.4)
+    bad = (yy < c.o["vccLo"]) | (yy > c.o["vccHi"])
     j = int(np.argmin(yy))
-    level = "error" if yy.min() < 4.5 else "warning" if bad.any() else "ok"
-    return _result("vcc", level, {"min": _r(yy.min(), 2), "max": _r(yy.max(), 2)}, float(tt[j]), _spans(tt, bad, 0.2), [n])
+    level = "error" if yy.min() < c.o["vccErr"] else "warning" if bad.any() else "ok"
+    return _result("vcc", level, {"min": _r(yy.min(), 2), "max": _r(yy.max(), 2), "lo": c.o["vccLo"], "hi": c.o["vccHi"]}, float(tt[j]), _spans(tt, bad, 0.2), [n])
 
 
 def check_log_errors(events: List[dict], off: float = 0.0):
@@ -309,11 +322,11 @@ def check_log_errors(events: List[dict], off: float = 0.0):
     return _result("logClean", "ok", {})
 
 
-def health(run) -> Optional[dict]:
+def health(run, limits: Optional[Dict[str, float]] = None) -> Optional[dict]:
     fl = getattr(run, "_flightlog", None)
     params = dict(fl.params) if fl else {}
     vehicle = fl.vehicle if fl else None
-    c = _Ctx(run, params)
+    c = _Ctx(run, params, limits)
     found = []
     for r in (check_vibration(c), check_clipping(c), *check_gps(c), check_battery(c), check_ekf(c),
               *check_motors(c, vehicle), check_vcc(c),

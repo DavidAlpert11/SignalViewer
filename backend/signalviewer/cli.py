@@ -113,6 +113,15 @@ def _report_doc(a) -> int:
     from app.store import Store
     from svcore.summary import folder_files
     files = folder_files(a.files)
+    if getattr(a, "thresholds", None):
+        from app import thresholds
+        from svcore import thresholds as lm
+        try:
+            lm.load(a.thresholds)
+        except lm.ThresholdsError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        thresholds.EXPLICIT = a.thresholds
     doc = None
     if a.doc:
         try:
@@ -698,6 +707,8 @@ def main(argv=None) -> int:
     p.add_argument("--auto", action="store_true", help="1.50: the automatic report - everything found in the files")
     p.add_argument("--runs", action="store_true", help="1.50: the several-runs report - side by side, what sets the different runs "
                    "apart, the differences (three files or more)")
+    p.add_argument("--thresholds", help="1.50: a thresholds file for the automatic checks of every recording here ({\"thresholds\": {\"rollMax\": 85, ...}}); "
+                   "without it: `<name>.thresholds.json` beside a recording, else `thresholds.json` in its folder, else the app's Settings")
     p.add_argument("--doc", help="1.50: a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
     p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
                    "ONE report of all the files together")

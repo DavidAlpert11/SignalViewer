@@ -350,6 +350,68 @@ def run_health(run_id: str):
         fail(404, "This file is no longer open.")
 
 
+class ThresholdsBody(BaseModel):
+    thresholds: dict
+    note: str = ""
+
+
+def _thresholds_answer(run_id: str) -> dict:
+    from app import thresholds
+    from svcore import thresholds as lm
+    path = thresholds.recording_of(store, run_id)
+    res = thresholds.for_run(store, run_id)
+    own = lm.own_file(path) if path else None
+    return {**thresholds.public(res), "thresholds": res["values"], "defaults": lm.DEFAULTS, "canKeep": bool(path),
+            "own": bool(own and res["file"] and os.path.abspath(own) == os.path.abspath(res["file"])),
+            "fileThresholds": lm.load(res["file"])["values"] if res["file"] and not res["error"] else None,
+            "wouldWrite": res["file"] or own}
+
+
+@router.get("/api/runs/{run_id}/thresholds")
+def run_thresholds(run_id: str):
+    """The thresholds the automatic checks judge this file by (svcore/thresholds.py): the defaults, the user's Settings over
+    them, the recording's thresholds file (`<name>.thresholds.json`, or `thresholds.json` in its folder) over both. {thresholds, defaults,
+    file, own, fileThresholds, error, note, changed: {name: {value, default, from}}, canKeep, wouldWrite}."""
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    return _thresholds_answer(run_id)
+
+
+@router.put("/api/runs/{run_id}/thresholds")
+def run_thresholds_keep(run_id: str, body: ThresholdsBody):
+    """Keep thresholds with the recording: written to its thresholds file (the one it has, else `<name>.thresholds.json` beside
+    it) - every threshold, so the file judges the same on any computer and in the command line."""
+    from app import thresholds
+    from svcore import thresholds as lm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    path = thresholds.recording_of(store, run_id)
+    if not path:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a thresholds file beside it.")
+    target = lm.file_for(path) or lm.own_file(path)
+    try:
+        lm.save(target, body.thresholds, body.note)
+    except OSError as e:
+        fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
+    return _thresholds_answer(run_id)
+
+
+@router.delete("/api/runs/{run_id}/thresholds")
+def run_thresholds_remove(run_id: str):
+    """Remove the recording's thresholds file: the user's Settings judge it again."""
+    from app import thresholds
+    from svcore import thresholds as lm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    cur = lm.file_for(thresholds.recording_of(store, run_id))
+    if cur:
+        try:
+            os.remove(cur)
+        except OSError as e:
+            fail(400, f"Cannot remove {cur}: {e.strerror or e}.")
+    return _thresholds_answer(run_id)
+
+
 @router.get("/api/runs/{run_id}/checks-file")
 async def run_checks_file(run_id: str):
     """The checks file kept with a recording (`<name>.checks.json`, or `checks.json` in its folder - what
