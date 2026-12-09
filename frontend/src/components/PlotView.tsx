@@ -410,7 +410,8 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     if (!plot.signals.length || !secSize.w) return "top";
     const room = 2 * secSize.w - 200;            // the first row beside the title and the type, the second whole
     const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80, 0);
-    return need > room && secSize.w > 380 ? "side" : "top";
+    // a narrow pane too, when it is short: the chips of many signals would leave no room for the curve
+    return need > room && (secSize.w > 380 || secSize.h < 260) ? "side" : "top";
   })();
   const sideW = Math.max(120, Math.min(plot.legendW ?? 240, Math.max(140, secSize.w * 0.5)));
   const startResize = (e: React.MouseEvent) => {
