@@ -34,6 +34,7 @@ describe("N16: the chain's tabs", () => {
     expect(tabs.map((t) => t.name)).toEqual(["✖ 6-DOF", "✖ Sensors", "✖ Guidance", "✖ Control", "◐ Mixer"]);   // the model has no time plots
     expect(tabs.every((t) => t.lanes?.[0] === "r/mode")).toBe(true);
     expect(tabs[0].plots.map((p) => p.ids)).toEqual([["r/6dof.alt"], ["r/6dof.att.roll", "r/6dof.att.pitch", "r/6dof.att.yaw"], ["r/6dof.alpha"], ["r/6dof.p", "r/6dof.q"]]);
+    expect(tabs[0].plots.every((p) => !/[✔✖◐]/.test(p.title))).toBe(true);   // the stage's mark is on its tab, not on every plot
   });
   it("a sensor beside its truth (dashed), the GPS's altitude only; an IMU's accelerometers and gyros apart", () => {
     const s = chainTabs(CH)[1];

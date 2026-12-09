@@ -41,7 +41,7 @@ export function chainTabs(ch: ChainResult): ChainTab[] {
       const ids = (s.elements[0]?.ids ?? []).filter((id) => !/^(lat|lon|latitude|longitude)$/.test(last(id)));
       for (const [g, rx] of SIXDOF_GROUPS) {
         const xs = ids.filter((id) => rx.test(last(id)));
-        if (xs.length) plots.push({ title: `${CHAIN_MARK[s.status]} ${s.elements[0].label} · ${g}`, ids: xs });
+        if (xs.length) plots.push({ title: `${s.elements[0].label} · ${g}`, ids: xs });
       }
     } else if (stage === "sensors") {
       for (const e of s.elements) {
