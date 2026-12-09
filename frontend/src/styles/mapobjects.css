@@ -160,7 +160,7 @@
 .cap-card .cap-where { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
 .cap-card .cap-where-label { font-weight: 600; }
 .cap-card .cap-acts { display: flex; gap: var(--sp-1_5); margin-top: auto; padding-top: var(--sp-1); }
-.naming-body { display: flex; flex-direction: column; gap: var(--sp-2); }
+.naming-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-5); }
 .naming-intro { margin: 0; color: var(--ink); }
 .naming-table { border-collapse: collapse; font-size: var(--fs-s); }
 .naming-table th, .naming-table td { text-align: start; vertical-align: top; padding: var(--sp-1) var(--sp-1_5); border-bottom: 1px solid var(--line); }
