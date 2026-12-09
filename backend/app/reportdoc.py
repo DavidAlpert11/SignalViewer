@@ -254,7 +254,8 @@ def resolve(store, req: Dict, progress=None, for_html: bool = True) -> Tuple[Lis
     if any(it.get("kind") == "part" for it in items):
         # RE2: the ready-made parts write their Markdown in place of their marker, then it is parsed with the rest
         from app.reportparts import WithExtra, expand_all
-        text, extra = expand_all(store, text, items, req.get("lang", "en"))
+        # the app's preview keeps the editing hints (`| top N for more`); every delivered file leaves them out
+        text, extra = expand_all(store, text, items, req.get("lang", "en"), final=not req.get("preview"))
         store = WithExtra(store, extra)
     blocks = parse(text)
     values = [(k, it) for k, it in enumerate(items) if it.get("kind") == "value"]

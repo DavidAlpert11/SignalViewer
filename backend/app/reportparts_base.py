@@ -16,6 +16,11 @@ UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
     "en": {
+        # editing hints: said in the app's preview, never in a delivered file (Part.hint)
+        "hint": {"ref": " - choose another with | ref NAME", "top": " (| top N for more)", "plots": " (| plots N for more plots)",
+                 "why_none": " To ask about a result of your own: [[runs max Speed]] or [[runs max Speed > 30]].",
+                 "why_few": " A result of your own can still be asked: [[runs max Speed > 30]].",
+                 "runs": "To ask why a result is different in some of the runs: [[runs max {s}]] (or with a rule: [[runs max {s} > 30]])."},
         "none_req": "No checks file with the open files - a `<name>.checks.json` beside a recording, or a `checks.json` in its folder (what Checks and signalviewer-cli check read).",
         "req_intro": "**{n} requirements** from {file}, judged on every sample of {runs}: {ok} passed, {bad} failed.",
         "req_verdict_pass": "**Verdict: ✔ every requirement is met.**", "req_verdict_fail": "**Verdict: ✖ {n} not met.**",
@@ -33,7 +38,7 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_hl": "{m} followed {s} with RMS error {rms} (max {max} at {t} s)", "trk_hl_fail": "{m} outside ±{tol} for {out} % of the time",
         "none_nav": "Fewer than two map objects with a position in the open files - nothing to compare.",
         "nav_intro": "**Navigation errors against {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
-        "nav_guess": "the reference was guessed: {cls} - choose another with | ref NAME", "nav_chosen": "the chosen reference",
+        "nav_guess": "the reference was guessed: {cls}{h}", "nav_chosen": "the chosen reference",
         "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
         "nav_head": ["Object", "Error", "RMS", "Mean", "95 %", "Max", "at (s)"],
         "nav_plot": "{q} error of {o} against {ref}", "nav_axis": "{c} - {q} error [{u}] against {ref}", "nav_hl": "{o}: {q} error up to {max} {u} (at {t} s), 95 % within {p95} {u}",
@@ -79,9 +84,9 @@ S: Dict[str, Dict[str, Any]] = {
         "ov_intro": "**{f}** - {n}, {d} s (from {t0} to {t1} s){r}.", "ov_rate": "about {r} samples a second",
         "ov_quality": "Data quality: {n} need a look - {kinds}: {list}.", "ov_clean": "Data quality: nothing to say - no missing values, gaps, repeated or backward time stamps, or rate changes.",
         "ov_kind": {"missing": "missing values", "gaps": "gaps", "duplicates": "repeated time stamps", "backwards": "time going back", "rateChanges": "rate changes"},
-        "ov_head": ["Signal", "Min", "Max", "Mean", "Std", "Max at (s)"], "ov_more": "The first {n} of {m} signals (| top N for more).",
-        "ov_plots_more": "{n} more signals are not plotted here (| plots N for more plots).",
-        "ov_plots_more1": "1 more signal is not plotted here (| plots N for more plots).",
+        "ov_head": ["Signal", "Min", "Max", "Mean", "Std", "Max at (s)"], "ov_more": "The first {n} of {m} signals{h}.",
+        "ov_plots_more": "{n} more signals are not plotted here{h}.",
+        "ov_plots_more1": "1 more signal is not plotted here{h}.",
         "ov_states": "State signals (distinct values): {list}.", "ov_hl": "{f}: {n} with data-quality problems ({kinds})",
         "sweep_none": "Nothing open in Sweeps - open a table of runs (or a study) there, then Sweeps' Report… puts its answer here.",
         "sweep_gone": "The Sweeps answer could not be made now: {e}",
@@ -167,10 +172,9 @@ S: Dict[str, Dict[str, Any]] = {
         "rn_more_runs": "{n} more runs are not listed.",
         "rn_same": "No signal's mean differs between the runs by more than 1 % of its range.",
         "rn_far": "{run} stands apart from the other runs in: {list}.",
-        "rn_hint": "To ask why a result is different in some of the runs: [[runs max {s}]] (or with a rule: [[runs max {s} > 30]]).",
         "rn_mark_odd": "● different",
-        "rn_why_none": "No signal's maximum, mean or final value falls into two clear groups of runs (a gap at least three times any other). To ask about a result of your own: [[runs max Speed]] or [[runs max Speed > 30]].",
-        "rn_why_few": "With {n} runs any number splits them by chance: five runs at least are needed to find by itself what sets some apart. A result of your own can still be asked: [[runs max Speed > 30]].",
+        "rn_why_none": "No signal's maximum, mean or final value falls into two clear groups of runs (a gap at least three times any other).",
+        "rn_why_few": "With {n} runs any number splits them by chance: five runs at least are needed to find by itself what sets some apart.",
         "rn_why_picked": "The number that splits the runs most clearly is **{what}**.",
         "rn_cap_result": "{what}: the different runs in orange, the others in blue.",
         "rn_cap_apart": "The different runs in orange, the others in blue.",
@@ -219,6 +223,10 @@ S: Dict[str, Dict[str, Any]] = {
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
     },
     "he": {
+        "hint": {"ref": " - לבחירת אחר | ref שם", "top": " (| top N ליותר)", "plots": " (| plots N ליותר גרפים)",
+                 "why_none": " כדי לשאול על תוצאה משלכם: [[runs max Speed]] או [[runs max Speed > 30]].",
+                 "why_few": " עדיין אפשר לשאול על תוצאה משלכם: [[runs max Speed > 30]].",
+                 "runs": "כדי לשאול למה תוצאה שונה בחלק מהריצות: [[runs max {s}]] (או עם כלל: [[runs max {s} > 30]])."},
         "none_req": "אין קובץ בדיקות לקבצים הפתוחים - `<name>.checks.json` ליד הקלטה, או `checks.json` בתיקייה שלה (מה שהבדיקות ו-signalviewer-cli check קוראים).",
         "req_intro": "**{n} דרישות** מתוך {file}, נבדקו על כל דגימה של {runs} ריצות: {ok} עברו, {bad} נכשלו.",
         "req_verdict_pass": "**פסק דין: ✔ כל הדרישות מתקיימות.**", "req_verdict_fail": "**פסק דין: ✖ {n} לא מתקיימות.**", "req_verdict_fail1": "**פסק דין: ✖ דרישה אחת לא מתקיימת.**",
@@ -238,7 +246,7 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_hl": "{m} עקב אחרי {s} בשגיאת RMS {rms} (מרבית {max} בזמן {t} ש')", "trk_hl_fail": "{m} מחוץ ל-±{tol} ב-{out} % מהזמן",
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
         "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
-        "nav_guess": "הייחוס נוחש: {cls} - לבחירת אחר | ref שם", "nav_chosen": "הייחוס שנבחר",
+        "nav_guess": "הייחוס נוחש: {cls}{h}", "nav_chosen": "הייחוס שנבחר",
         "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
         "nav_head": ["אובייקט", "שגיאה", "RMS", "ממוצע", "95 %", "מרבית", "בזמן (ש')"],
         "nav_plot": "שגיאת {q} של {o} מול {ref}", "nav_axis": "{c} - שגיאת {q} [{u}] מול {ref}", "nav_hl": "{o}: שגיאת {q} עד {max} {u} (בזמן {t} ש'), 95 % בתוך {p95} {u}",
@@ -283,8 +291,8 @@ S: Dict[str, Dict[str, Any]] = {
         "ov_intro": "**{f}** - {n}, {d} ש' (מ-{t0} עד {t1} ש'){r}.", "ov_rate": "בערך {r} דגימות בשנייה",
         "ov_quality": "איכות הנתונים: {n} דורשים בדיקה - {kinds}: {list}.", "ov_clean": "איכות הנתונים: אין מה לציין - אין ערכים חסרים, חורים, חותמות זמן כפולות או אחורה, או שינויי קצב.",
         "ov_kind": {"missing": "ערכים חסרים", "gaps": "חורים", "duplicates": "חותמות זמן כפולות", "backwards": "זמן שחוזר אחורה", "rateChanges": "שינויי קצב"},
-        "ov_head": ["סיגנל", "מינימום", "מקסימום", "ממוצע", "סטיית תקן", "מקסימום בזמן (ש')"], "ov_more": "{n} הראשונים מתוך {m} סיגנלים (| top N ליותר).",
-        "ov_plots_more": "עוד {n} סיגנלים לא משורטטים כאן (| plots N ליותר גרפים).",
+        "ov_head": ["סיגנל", "מינימום", "מקסימום", "ממוצע", "סטיית תקן", "מקסימום בזמן (ש')"], "ov_more": "{n} הראשונים מתוך {m} סיגנלים{h}.",
+        "ov_plots_more": "עוד {n} סיגנלים לא משורטטים כאן{h}.", "ov_plots_more1": "עוד סיגנל אחד לא משורטט כאן{h}.",
         "ov_states": "סיגנלי מצב (מספר ערכים): {list}.", "ov_hl": "{f}: {n} עם בעיות איכות נתונים ({kinds})",
         "sweep_none": "אין דבר פתוח במעטפות ריצה - פתחו שם טבלת ריצות (או מחקר), ואז דוח… של מעטפות ריצה מכניס לכאן את התשובה שלה.",
         "sweep_gone": "לא ניתן היה להכין עכשיו את התשובה של מעטפות הריצה: {e}",
@@ -369,10 +377,9 @@ S: Dict[str, Dict[str, Any]] = {
         "rn_more_runs": "עוד {n} ריצות אינן מפורטות.",
         "rn_same": "אין סיגנל שהממוצע שלו שונה בין הריצות ביותר מ-1 % מהטווח שלו.",
         "rn_far": "{run} חריגה משאר הריצות ב: {list}.",
-        "rn_hint": "כדי לשאול למה תוצאה שונה בחלק מהריצות: [[runs max {s}]] (או עם כלל: [[runs max {s} > 30]]).",
         "rn_mark_odd": "● שונה",
-        "rn_why_none": "אין סיגנל שהמקסימום, הממוצע או הערך הסופי שלו מתחלק לשתי קבוצות ריצות ברורות (רווח גדול לפחות פי שלושה מכל רווח אחר). כדי לשאול על תוצאה משלכם: [[runs max Speed]] או [[runs max Speed > 30]].",
-        "rn_why_few": "עם {n} ריצות כל מספר מחלק אותן במקרה: צריך חמש ריצות לפחות כדי למצוא לבד מה מייחד חלק מהן. עדיין אפשר לשאול על תוצאה משלכם: [[runs max Speed > 30]].",
+        "rn_why_none": "אין סיגנל שהמקסימום, הממוצע או הערך הסופי שלו מתחלק לשתי קבוצות ריצות ברורות (רווח גדול לפחות פי שלושה מכל רווח אחר).",
+        "rn_why_few": "עם {n} ריצות כל מספר מחלק אותן במקרה: צריך חמש ריצות לפחות כדי למצוא לבד מה מייחד חלק מהן.",
         "rn_why_picked": "המספר שמחלק את הריצות בצורה הברורה ביותר הוא **{what}**.",
         "rn_cap_result": "{what}: הריצות השונות בכתום, האחרות בכחול.",
         "rn_cap_apart": "הריצות השונות בכתום, האחרות בכחול.",
@@ -589,8 +596,9 @@ class Part:
     """What one part writes: Markdown with ⟦k⟧ markers for its plots, the plot items (appended to the document's),
     the inline series its plots draw (an error is not a recorded signal) and its highlights for [[summary]]."""
 
-    def __init__(self, store, items: List[dict], extra: Dict[str, Tuple[np.ndarray, np.ndarray]], lang: str):
+    def __init__(self, store, items: List[dict], extra: Dict[str, Tuple[np.ndarray, np.ndarray]], lang: str, final: bool = False):
         self.store, self.items, self.extra, self.lang = store, items, extra, lang
+        self.final = final                               # a delivered file (export, command line): no editing hints
         self.S = S.get(lang, S["en"])
         self.md: List[str] = []
         self.highlights: List[Dict] = []
@@ -598,6 +606,11 @@ class Part:
 
     def say(self, text: str):
         self.md.append(text)
+
+    def hint(self, key: str, **kw) -> str:
+        """An editing hint (`| top N for more`, `[[runs max X]]`): helps while writing in the app's preview; a reader of the
+        PDF / Word / saved page / command line report cannot use it, so a final Part says nothing."""
+        return "" if self.final else self.S["hint"][key].format(**kw)
 
     def plot(self, title: str, signals: List[dict], rng=None, caption: str = "", mode: str = "time", x: Optional[str] = None,
              table: str = "none"):

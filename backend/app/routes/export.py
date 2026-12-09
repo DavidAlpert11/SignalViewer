@@ -199,6 +199,7 @@ async def report_parts(req: PartsRequest):
 @router.post("/api/report/preview")
 async def report_preview(req: ReportRequest):
     body = req.model_dump()
+    body["preview"] = True                    # the page being written: its parts keep their editing hints
     from app.reportlatex import is_latex_doc
     if req.text is not None and is_latex_doc(req.text):     # RE3: a LaTeX document - the PDF this computer's TeX makes
         from app.reportlatex import preview

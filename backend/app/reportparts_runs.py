@@ -237,11 +237,11 @@ def runs(p: Part, rids: List[str], arg: str, o: Dict):
     if text.lower() == "why":
         # [[runs why]]: the result is found too - the number that falls most clearly into two groups of runs
         if len(rids) < 5:                                # with fewer, any number splits the runs by chance
-            p.say("*%s*" % S_["rn_why_few"].format(n=len(rids)))
+            p.say("*%s*" % S_["rn_why_few"].format(n=len(rids)) + p.hint("why_few"))
             return
         pick = clearest(columns, family)
         if pick is None:
-            p.say("*%s*" % S_["rn_why_none"])
+            p.say("*%s*" % (S_["rn_why_none"] + p.hint("why_none")))
             return
         real, op = pick.rsplit("\x1f", 1)
         result = [ap._num(v) for v in columns[pick]]
@@ -329,8 +329,8 @@ def _side_by_side(p: Part, rids: List[str], labels: List[str], columns: Dict[str
     for s in sigs[:3]:
         lines = [sig_line(f"{rid}/{s}", labels[i], i) for i, rid in enumerate(rids[:16]) if s in st.get(rid).run.signals]
         p.plot(s, lines)
-    if sigs:
-        p.say("*%s*" % S_["rn_hint"].format(s=rp.bare(sigs[0])))
+    if sigs and not p.final:
+        p.say("*%s*" % p.hint("runs", s=rp.bare(sigs[0])))
 
 
 def sweep_why(p: Part, req: Dict[str, Any], text: str, o: Dict) -> None:

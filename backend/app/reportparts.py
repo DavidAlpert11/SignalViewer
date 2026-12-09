@@ -127,7 +127,7 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
         else:
             ref = guess_reference(objs)
             assert ref is not None                       # two objects or more
-            why = S_["nav_guess"].format(cls=ref["cls"])
+            why = S_["nav_guess"].format(cls=ref["cls"], h=p.hint("ref"))
         _navigation(p, objs, ref, why, o, st.get(g[0]).name if len(groups) > 1 else "", acc)
         refs.append(ref["name"])
         done = True
@@ -430,7 +430,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         if rows:
             p.say(table(S_["ov_head"], rows))
             if len(nums) > len(rows):
-                p.say(S_["ov_more"].format(n=len(rows), m=len(nums)))
+                p.say(S_["ov_more"].format(n=len(rows), m=len(nums), h=p.hint("top")))
         if streams:
             p.say(S_["ov_streams"].format(list=", ".join(n for n in names if n in streams)))
         if states_:
@@ -456,7 +456,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         p.plot(", ".join(rp.bare(n) for n in g) if len(g) > 1 else g[0], [sig_line(shown[n][0], n, k) for k, n in enumerate(g)])
     rest = sum(len(g) for g in groups[most:]) + left
     if rest > 0:
-        p.say("*%s*" % S_.get("ov_plots_more1" if rest == 1 else "ov_plots_more", S_["ov_plots_more"]).format(n=rest))
+        p.say("*%s*" % S_["ov_plots_more1" if rest == 1 else "ov_plots_more"].format(n=rest, h=p.hint("plots")))
 
 
 # ------------------------------------------------------------------------------------------------ moments
@@ -920,7 +920,7 @@ RUN = {"requirements": requirements, "overview": overview, "moments": moments, "
        "chain": chain, "health": health, "runs": runs}
 
 
-def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
+def expand_all(store, text: str, items: List[dict], lang: str, final: bool = False) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     """Every part item of the document -> its Markdown in place of its marker (the summary last, from the others'
     highlights). Returns the new text and the inline series the parts' plots draw."""
     extra: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
@@ -934,7 +934,7 @@ def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dic
         if it.get("part") in ("summary", "toc"):
             later.append(k)
             continue
-        md = _one(store, k, it, items, extra, lang, highlights)
+        md = _one(store, k, it, items, extra, lang, highlights, final)
         quiet_gap = quiet_gap or (not md.strip() and any(str(x).strip().lower() == "quiet" for x in it.get("opts") or []))
         out = out.replace("\u27e6%d\u27e7" % k, md)
     if quiet_gap:
@@ -947,7 +947,7 @@ def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dic
     for k in later:
         if items[k].get("part") == "toc":
             continue
-        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, items[k], items, extra, lang, highlights))
+        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, items[k], items, extra, lang, highlights, final))
     for k in later:                                      # the table of contents last: the parts' headings are in
         if items[k].get("part") == "toc":
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
@@ -1009,9 +1009,9 @@ def _req_msg(S_: Dict, r: dict) -> str:
     return msg.split(": ", 1)[0] + ": " + w.format(n=n, times=S_["req_time"][n != 1] if "req_time" in S_ else "", first="%.3f" % r["first"], w="%.4g" % abs(r["worst"]),
                                                   side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t="%.3f" % r.get("worstT", r["first"]))
 
-def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict]) -> str:
+def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict], final: bool = False) -> str:
     part = str(it.get("part") or "")
-    p = Part(store, items, extra, lang)
+    p = Part(store, items, extra, lang, final)
     p.base = str(it.get("mapBase") or "")
     try:
         o = options(part, it.get("opts") or [])

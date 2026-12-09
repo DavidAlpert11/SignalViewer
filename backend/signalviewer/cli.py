@@ -177,7 +177,7 @@ def cmd_why(a) -> int:
     from svcore import sweep
     try:
         df = sweep.read_any(a.table)
-        p = Part(None, [], {}, a.lang)
+        p = Part(None, [], {}, a.lang, True)
         res = table_why(p, df, a.result + (" " + a.rule if a.rule else ""), a.top)
     except (PartError, Exception) as e:
         print(f"error: {e}", file=sys.stderr)
