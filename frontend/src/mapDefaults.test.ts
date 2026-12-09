@@ -49,6 +49,8 @@ describe("formatters", () => {
     expect(fmtDistance(950, "en", "metric")).toBe("950 m");
     expect(fmtDistance(1240, "en", "metric")).toBe("1.24 km");
     expect(fmtDistance(100, "en", "imperial")).toBe("328 ft");
+    expect(fmtDistance(-0.0003, "en", "metric")).toBe("0 m");                       // never "-0 m"
+    expect(fmtDistance(-0.01, "en", "imperial")).toBe("0 ft");
     expect(fmtDistance(3704, "en", "imperial")).toBe("2.00 NM");
   });
   test("positions: decimal, degrees-minutes-seconds", () => {

@@ -108,14 +108,14 @@ export function newMapFields(first?: string | null): Partial<Plot> {
   return { ...cam, ...(m.relation === "hidden" ? { relHidden: true } : {}) };
 }
 
-/* ---- the one formatter of distances and heights (metres / km, or feet / nautical miles) */
+/* ---- the one formatter of distances and heights (metres / km, or feet / nautical miles); `+ 0`: a value that rounds to zero is "0 m", never "-0 m" */
 export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = mapPrefs().units): string {
   const loc = lang === "he" ? "he-IL" : "en-US";
   if (units === "imperial") {
-    return Math.abs(m) < 1852 ? `${Math.round(m / 0.3048).toLocaleString(loc)} ft`
+    return Math.abs(m) < 1852 ? `${(Math.round(m / 0.3048) + 0).toLocaleString(loc)} ft`
       : `${(m / 1852).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NM`;
   }
-  return Math.abs(m) < 1000 ? `${Math.round(m).toLocaleString(loc)} m` : `${(m / 1000).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} km`;
+  return Math.abs(m) < 1000 ? `${(Math.round(m) + 0).toLocaleString(loc)} m` : `${(m / 1000).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} km`;
 }
 
 /** R48-E3: the data box's numbers - one precision per kind, so two files never read "-198.07 m" and "-200 m":
