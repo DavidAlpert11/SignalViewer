@@ -722,7 +722,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   Reports, no "open a recording" hint in a report with no data, English server text in Hebrew reports (checks.py:202,
   chain.py:1346), dotted names in `{{ }}`. Cleaning: the repository had no temporary, backup or ignored-but-tracked
   files; removed `frontend/public/icons.svg` (the Vite template's sprite) and `tools/measure_e2e_memory.py` (referenced
-  nowhere). Checks: quick_check green on the merged branch; e2e - see the next Log line.
+  nowhere). Checks: quick_check green on the merged branch; the whole e2e one file per process - 121 files, 674
+  passed, 2 failed, both from this round and fixed forward: test_map_smooth (the autosave's new zoom / cursor
+  subscription rendered the app on each playback frame - now a store subscription outside React) and
+  test_features::test_E01_E02 (the new open-over-unsaved prompt - the test answers it); re-run green with
+  test_unsaved_close, test_workflows. By eye: Hebrew dark at 1280 and 1000 px, the Settings search, the Found bar's chip.
 
 - 2026-12-08 · R50 - the automatic report reviewed before 1.50 (owner, Hebrew, translated: "go over the main things, mainly
   the automatic report, and see whether it can be upgraded; finish when the version can be released"; then "think also how
