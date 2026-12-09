@@ -5,6 +5,11 @@
     python cli.py export run.csv --out run.mat            # .mat: one variable per signal + Time
     python cli.py export flight.bin --signals "ATT.Roll,MODE.Mode" --rate 50 --where "ATT.Roll > 20" --out part.parquet
     python cli.py report --template "ArduPilot · Full review" --out reports/ logs/*.bin [--format pdf]
+    python cli.py report --auto run_*.csv --out report.html    # 1.50: the automatic report, ONE of all the files
+    python cli.py report --auto logs/ --out reports/           #       ... a folder as --out: one report per file
+    python cli.py report --runs logs/ --out runs.pdf           #       several runs: side by side, what sets the different ones apart
+    python cli.py report --doc my_report.md flight.bin --out flight.pdf   # a report you wrote: [[parts]], [[plot A, B]], {{ max(A) }}
+    python cli.py why table.csv --result overshoot [--rule "> 5"]   # what sets the rows where a result differs apart
     python cli.py templates                                # the templates --template can name
     python cli.py check runs/*.csv --checks checks.json [--junit results.xml]   # pass / fail (CI)
     python cli.py compare golden.csv new.csv --tol-abs 0.5     # against a golden run (CI)
@@ -75,11 +80,17 @@ def cmd_export(a) -> int:
 
 
 def cmd_report(a) -> int:
-    """One report per file from a template (the same matching and drawing as the app)."""
+    """One report per file from a template (the same matching and drawing as the app); 1.50: --auto / --doc - the
+    automatic report, or a report written as Markdown, of the files together (or of each, into a folder)."""
     import glob
+    if a.auto or a.runs or a.doc:
+        return _report_doc(a)
+    if not a.template:
+        print("error: report needs --template NAME (one report per file), --auto (the automatic report), --runs (several runs) or --doc FILE.md (a report you wrote).", file=sys.stderr)
+        return 1
     from app.batch import batch_reports
     files = [f for pat in a.files for f in (sorted(glob.glob(pat)) or [pat])]    # Windows shells do not expand *
-    res = batch_reports(a.template, files, a.out, a.format, a.lang, a.theme, a.title,
+    res = batch_reports(a.template, files, a.out, a.format or "html", a.lang, a.theme, a.title,
                         log=lambda m: print(m, file=sys.stderr))
     made = [r for r in res if r.get("report")]
     # AUTO-4: a file that could not be read or whose report failed is exit code 1 (a CI step must see it); a file
@@ -90,6 +101,95 @@ def cmd_report(a) -> int:
     else:
         print(f"{len(made)} of {len(res)} reports in {a.out}" + (f"; {len(failed)} failed (see above)" if failed else ""))
     return 0 if made and not failed else 1
+
+
+def _report_doc(a) -> int:
+    """1.50: `report --auto` / `--doc FILE.md`. --out with .html / .pdf / .docx: ONE report of all the files (several
+    runs are compared in it); --out a folder: one report per file. Exit 1 when a file cannot be read or a report
+    fails; what a written report could not fill is listed on stderr (and said in its place in the report)."""
+    import contextlib
+    from app import autoreport
+    from app.batch import _target
+    from app.store import Store
+    from svcore.summary import folder_files
+    files = folder_files(a.files)
+    doc = None
+    if a.doc:
+        try:
+            with open(a.doc, encoding="utf-8-sig") as f:
+                doc = f.read()
+        except OSError as e:
+            print(f"error: {a.doc} cannot be read ({e}).", file=sys.stderr)
+            return 1
+    ext = os.path.splitext(a.out)[1].lower()
+    one = ext in autoreport.FORMATS.values()
+    fmt = a.format or ({v: k for k, v in autoreport.FORMATS.items()}[ext] if one else "html")
+    results: list = []
+    taken: set = set()
+
+    def make(paths, target):
+        store = Store()
+        res = {"files": list(paths)}
+        try:
+            with contextlib.redirect_stdout(sys.stderr):      # the readers print progress
+                rids = [store.open_file(os.path.abspath(p)).id for p in paths]
+            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto"))
+            print(f"{target}: {len(paths)} file{'s' if len(paths) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
+            for pr in res["problems"]:
+                print(f"  not filled - {pr}", file=sys.stderr)
+        except Exception as ex:                              # one bad file must not stop the others
+            res["error"] = str(ex) or ex.__class__.__name__
+            print(f"skip {', '.join(paths)}: {res['error']}", file=sys.stderr)
+        results.append(res)
+
+    if not files:
+        print("error: no recording was given.", file=sys.stderr)
+        return 1
+    if one:
+        make(files, a.out)
+    else:
+        os.makedirs(a.out, exist_ok=True)
+        for path in files:
+            make([path], _target(a.out, path, autoreport.FORMATS[fmt], taken))
+    made = [r for r in results if r.get("report")]
+    if a.json:
+        print(json.dumps(results, ensure_ascii=False))
+    else:
+        print(f"{len(made)} of {len(results)} reports" + ("" if one else f" in {a.out}") + (f"; {len(results) - len(made)} failed (see above)" if len(made) < len(results) else ""))
+    return 0 if made and len(made) == len(results) else 1
+
+
+def cmd_why(a) -> int:
+    """1.50: a results table (one row per run - `summarize` makes one from a folder of recordings) asked why a
+    column is different in some rows: which other columns set those rows apart (svcore/apart.py, as [[sweep why]]).
+    Markdown on the screen, or --out .md / .html / .pdf / .docx. Exit 2 when the table or the column cannot be read."""
+    from app.reportparts_base import Part, PartError
+    from app.reportparts_runs import table_why
+    from svcore import sweep
+    try:
+        df = sweep.read_any(a.table)
+        p = Part(None, [], {}, a.lang)
+        res = table_why(p, df, a.result + (" " + a.rule if a.rule else ""), a.top)
+    except (PartError, Exception) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    md = "\n\n".join(p.md) + "\n"
+    if a.json:
+        print(json.dumps({"odd": res.get("odd"), "found": res.get("found"), "follows": res.get("follows", [])}, ensure_ascii=False, default=str))
+    elif not a.out or a.out.lower().endswith(".md"):
+        if a.out:
+            with open(a.out, "w", encoding="utf-8") as f:
+                f.write(md)
+        else:
+            print(md)
+    else:
+        from app import autoreport
+        from app.store import Store
+        title = a.title or f"{os.path.basename(a.table)} - {a.result}"
+        autoreport.make(Store(), [], a.out, None, a.lang, "light", None, f"# {title}\n\n{md}")
+    if a.out:
+        print(a.out, file=sys.stderr)
+    return 0
 
 
 def cmd_templates(a) -> int:
@@ -592,11 +692,16 @@ def main(argv=None) -> int:
     p.add_argument("--from-zero", action="store_true", help="time from 0 at the first row")
     p.add_argument("--alignment", default="linear", choices=["linear", "nearest"], help="how other signals meet the time base (as in the app)")
     p.set_defaults(fn=cmd_export)
-    p = sub.add_parser("report", help="one report per file from a template (batch)")
+    p = sub.add_parser("report", help="a report: one per file from a template, the automatic report (--auto), or one you wrote (--doc)")
     p.add_argument("files", nargs="+", help="data files (wildcards allowed)")
-    p.add_argument("--template", required=True, help="template name, id, or a .json file (see: templates)")
-    p.add_argument("--out", required=True, help="folder for the reports")
-    p.add_argument("--format", default="html", choices=["html", "pdf", "docx"])
+    p.add_argument("--template", help="template name, id, or a .json file (see: templates)")
+    p.add_argument("--auto", action="store_true", help="1.50: the automatic report - everything found in the files")
+    p.add_argument("--runs", action="store_true", help="1.50: the several-runs report - side by side, what sets the different runs "
+                   "apart, the differences (three files or more)")
+    p.add_argument("--doc", help="1.50: a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
+    p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
+                   "ONE report of all the files together")
+    p.add_argument("--format", choices=["html", "pdf", "docx"], help="default: html (or what --out's extension says)")
     p.add_argument("--lang", default="en", choices=["en", "he"]); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--title", help="report title (default: file name · template name)")
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")
@@ -646,6 +751,14 @@ def main(argv=None) -> int:
     p.add_argument("--pattern", help="parameters from the file names, e.g. kp_{kp}_wind_{wind}")
     p.add_argument("--out", required=True, help="the table (.csv)")
     p.set_defaults(fn=cmd_summarize)
+    p = sub.add_parser("why", help="a results table: what sets the rows where a result is different apart (1.50)")
+    p.add_argument("table", help="the results table (CSV, Parquet, Excel) - `summarize` makes one from recordings")
+    p.add_argument("--result", required=True, help="the column that is different in some rows")
+    p.add_argument("--rule", help='which rows are the different ones, e.g. "> 5" (default: found - the largest gap in the values)')
+    p.add_argument("--top", type=int, default=8, help="how many columns to list")
+    p.add_argument("--out", help="the answer as .md, .html, .pdf or .docx (default: Markdown on the screen)")
+    p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
+    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_why)
     p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets hold in every scenario (exit code for CI)")
     p.add_argument("table", help="the results table (CSV, Parquet, Excel) or a folder of them")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
