@@ -64,6 +64,7 @@ export const en = {
   filesOpen: "{n} files",
   filesOpenOne: "1 file",
   importOptions: "Import options",
+  importNothing: "Nothing to show: the file is empty or has no readable rows. Cancel and choose another file, or change the options above (rows to skip, header row).",
   openWithOptions: "Show import options before opening",
   timeColumn: "Time column",
   restored: "Restored your last workspace",

@@ -65,6 +65,7 @@ export const he: typeof en = {
   filesOpen: "{n} קבצים",
   filesOpenOne: "קובץ אחד",
   importOptions: "הגדרות ייבוא",
+  importNothing: "אין מה להציג: הקובץ ריק או שאין בו שורות קריאות. בטלו ובחרו קובץ אחר, או שנו את ההגדרות למעלה (שורות לדילוג, שורת כותרת).",
   openWithOptions: "הצגת הגדרות ייבוא לפני הפתיחה",
   timeColumn: "עמודת זמן",
   restored: "סביבת העבודה האחרונה שוחזרה",

@@ -357,6 +357,13 @@ def test_D03_import_options_live_preview(pg):
     assert S(pg, "s.runs[0].signals[0].name") == "P"
 
 
+def test_D03b_import_options_of_an_empty_file_say_so(pg):
+    open(os.path.join(pg.env["data"], "empty_imp.csv"), "w").close()
+    open_files(pg, "empty_imp.csv", options=True)
+    pg.wait_for_selector(".import-nothing")
+    assert pg.locator(".dialog-foot .btn.primary").is_disabled()
+
+
 def test_D04_messy_data_and_load_report(pg):
     open_files(pg, "messy.csv")
     text = toast_text(pg)
