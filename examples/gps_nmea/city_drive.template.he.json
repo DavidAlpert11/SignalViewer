@@ -1,0 +1,276 @@
+{
+ "version": 2,
+ "id": "gps-city-drive-he",
+ "name": "מקלט GPS מתחת לגשר",
+ "description": "מקלט GPS של מכונית בנסיעה עירונית: המסלול, הלוויינים, הדיוק והקיבוע - ויציאה הטורית של אותו מקלט, בית אחר בית.",
+ "slots": [
+  {
+   "id": "nmea",
+   "name": "יומן ה-NMEA של המקלט",
+   "file": "city_drive.nmea"
+  },
+  {
+   "id": "uart",
+   "name": "היציאה הטורית שלו, בית אחר בית",
+   "file": "city_drive_uart.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "הנסיעה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "colSizes": [
+    1.5,
+    1
+   ],
+   "rowSizes": [
+    1.4,
+    1
+   ],
+   "lanes": [
+    {
+     "name": "RMC.status",
+     "slot": "nmea"
+    }
+   ],
+   "plots": [
+    {
+     "title": "המסלול, צבוע לפי HDOP",
+     "mode": "geo",
+     "signals": [],
+     "objects": [
+      {
+       "name": "GPS",
+       "kind": "vehicle",
+       "color": "#3D8BFD",
+       "trail": true,
+       "cls": "receiver",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "GGA.lat",
+         "slot": "nmea"
+        },
+        "lon": {
+         "name": "GGA.lon",
+         "slot": "nmea"
+        },
+        "alt": {
+         "name": "GGA.alt",
+         "slot": "nmea"
+        }
+       },
+       "trackColor": "value",
+       "colorSig": {
+        "name": "GGA.hdop",
+        "slot": "nmea"
+       }
+      }
+     ]
+    },
+    {
+     "title": "לוויינים בשימוש ו-HDOP",
+     "signals": [
+      {
+       "name": "GGA.sats",
+       "slot": "nmea",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "GGA.hdop",
+       "slot": "nmea",
+       "color": "#E5534B",
+       "width": 1.5,
+       "axis": "right"
+      }
+     ]
+    },
+    {
+     "title": "מהירות",
+     "signals": [
+      {
+       "name": "RMC.speed",
+       "slot": "nmea",
+       "color": "#4CC38A",
+       "width": 1.5,
+       "scale": 1.852,
+       "label": "מהירות [קמ\"ש]"
+      }
+     ]
+    },
+    {
+     "title": "גובה",
+     "signals": [
+      {
+       "name": "GGA.alt",
+       "slot": "nmea",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "מתחת לגשר",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "RMC.status",
+     "slot": "nmea"
+    }
+   ],
+   "plots": [
+    {
+     "title": "איכות הקיבוע (GGA) ומצב הקיבוע (GSA)",
+     "signals": [
+      {
+       "name": "GGA.fix",
+       "slot": "nmea",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "GSA.mode",
+       "slot": "nmea",
+       "color": "#8B949E",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "לוויינים: בשימוש ובטווח ראייה",
+     "signals": [
+      {
+       "name": "GGA.sats",
+       "slot": "nmea",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "GSV.in_view",
+       "slot": "nmea",
+       "color": "#8B949E",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מקדמי דיוק (GSA)",
+     "signals": [
+      {
+       "name": "GSA.hdop",
+       "slot": "nmea",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "GSA.vdop",
+       "slot": "nmea",
+       "color": "#B083F0",
+       "width": 1.5
+      },
+      {
+       "name": "GSA.pdop",
+       "slot": "nmea",
+       "color": "#8B949E",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "HDOP מול מספר הלוויינים בשימוש",
+     "signals": [
+      {
+       "name": "GGA.hdop",
+       "slot": "nmea",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "GGA.sats",
+     "xSlot": "nmea"
+    }
+   ]
+  },
+  {
+   "name": "מהירות וכיוון",
+   "rows": 2,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "RMC.status",
+     "slot": "nmea"
+    }
+   ],
+   "plots": [
+    {
+     "title": "מהירות: RMC (5 הרץ) ו-VTG (1 הרץ)",
+     "signals": [
+      {
+       "name": "RMC.speed",
+       "slot": "nmea",
+       "color": "#4CC38A",
+       "width": 1.5,
+       "scale": 1.852,
+       "label": "RMC מהירות [קמ\"ש]"
+      },
+      {
+       "name": "VTG.speed_kmh",
+       "slot": "nmea",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "כיוון התנועה: RMC ו-VTG",
+     "signals": [
+      {
+       "name": "RMC.course",
+       "slot": "nmea",
+       "color": "#4CC38A",
+       "width": 1.5
+      },
+      {
+       "name": "VTG.course",
+       "slot": "nmea",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "היציאה הטורית",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "rx_byte - הבתים ביציאה הטורית",
+     "signals": [
+      {
+       "name": "rx_byte",
+       "slot": "uart",
+       "color": "#3D8BFD",
+       "width": 1
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# מקלט GPS מתחת לגשר\n\n[[toc]]\n\n## מה הוקלט\n\nמקלט GPS של מכונית בנסיעה עירונית של {{ duration({GGA.sats}) / 60 :.1f }} דקות: פלט ה-NMEA שלו כפי שנרשם (`city_drive.nmea` - מיקום, גובה, מהירות, לוויינים ודיוק, ב-5 הרץ), ובדקה שסביב הגשר גם היציאה הטורית של אותו מקלט, בית אחר בית (`city_drive_uart.csv`). הדרישות שלו נמצאות לידו, בקובץ `city_drive.checks.json`.\n\n[[summary]]\n\n## הנסיעה\n\n[[trajectory]]\n\n| | |\n|---|---|\n| מהירות מרבית | {{ max({RMC.speed [kn]}) * 1.852 :.0f }} קמ\"ש |\n| לוויינים בשימוש | עד {{ max({GGA.sats}) :.0f }}, ורק {{ min({GGA.sats}) :.0f }} ב-{{ tmin({GGA.sats}) :.1f }} שניות |\n| HDOP | {{ min({GGA.hdop}) :.1f }} במיטבו, {{ max({GGA.hdop}) :.1f }} ב-{{ tmax({GGA.hdop}) :.1f }} שניות |\n| גובה | {{ min({GGA.alt [m]}) :.0f }} - {{ max({GGA.alt [m]}) :.0f }} מטר |\n\n## הדרישות\n\n[[requirements]]\n\n## מה קרה מתחת לגשר\n\n- **לפניו** (בערך מ-64 שניות) הרחוב נעשה צר בין הבניינים ושפת הגשר: מספר הלוויינים בשימוש יורד מ-12 ל-7, וה-HDOP עולה מעל 2.5. המקלט עובר מקיבוע דיפרנציאלי (איכות 2) לקיבוע רגיל (1).\n- **מתחתיו** (71 - 75 שניות) אין שמיים: אין מיקום בכלל - השדות של GGA ריקים, RMC מדווח `V` (לא תקף), ו-GSA מדווח שאין קיבוע.\n- **אחריו** הקיבועים הראשונים נשענים על מעט לוויינים ועל החזרים מהגשר: המיקום קופץ כ-30 מטר הצידה מהכביש והגובה עולה ב-22 מטר, ושניהם מתייצבים תוך כ-7 שניות. הדרישה על קצב שינוי הגובה (מכונית לא מטפסת 5 מטר בשנייה) היא זו שתופסת את זה.\n\n[[plot GGA.sats, GGA.hdop | 55..95]]\n\n[[plot GGA.alt | 55..95]]\n\nהקיבוע כציר זמן - `A` תקף, `V` לא תקף:\n\n[[states RMC.status]]\n\n## היציאה הטורית\n\nהבתים של אותו מקלט בין 50 ל-110 שניות, כפי שרשם אותם רשם שהיה מחובר ליציאה הטורית שלו. כשמפענחים אותם כהודעות מתקבלים אותם משפטים - ועוד אחד שקורא ה-NMEA דילג עליו: `$PRCVS`, משפט הסטטוס של היצרן (עוצמת האות הממוצעת C/N0 ב-dB-Hz, מדד שיבוש ומצב האנטנה). ה-C/N0 שלו צונח מתחת לגשר, ומדד השיבוש נשאר במקומו: השמיים הוסתרו, איש לא שיבש את המקלט. משפט אחד נפגם בדרך (סכום הביקורת שלו לא מתאים). הלכידה: {{ samples({rx_byte}) :,.0f }} בתים ב-{{ duration({rx_byte}) :.0f }} שניות.\n\n[[plot rx_byte | 70..72]]\n\n## מסקנות\n\n- המקלט עשה מה שמקלטים עושים מתחת לגשר: הוא דיווח על כך (קיבוע לא תקף, HDOP גבוה) במקום לנחש - חוץ מהשניות הראשונות אחרי הגשר, שבהן דיווח בביטחון על מיקום 30 מטר מחוץ לכביש.\n- כל מה שמשתמש במיקום הזה (מפה, מסנן ניווט) צריך לשקלל אותו לפי ה-HDOP ומספר הלוויינים, ולא לסמוך על השניות הראשונות אחרי שהקיבוע חוזר.\n"
+ }
+}

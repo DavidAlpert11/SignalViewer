@@ -321,12 +321,15 @@ python tools/send_link_demo.py --what tx --to tcp:0.0.0.0:4001   # serve TCP; th
 
 then *Listen* on `udp:0.0.0.0:5600` with `examples/serial_link/sensor.svmsg.json` (or NMEA 0183).
 
-## The examples (Help → Examples)
+## The examples (Help → Examples → Bytes and messages)
 
 | Example | What it shows |
 |---|---|
-| **a serial link, byte by byte** | the messages found by themselves (TX: header AA 55, a length byte, sum8; RX: EB 90, CRC-16), a handshake, commands and their ACKs, lost ones, a retry, a dropout and a reconnect - in a *Link review* report |
-| **messages to signals** | the same link with its two structure files (`link_tx.svmsg.json`, `link_rx.svmsg.json`): angles MSB first and LSB first, a 32-bit altitude, a float, flag bits, scales and units - two recordings, plotted |
-| (in the same folder) `sensor_uart.csv` + `sensor.svmsg.json` | a sensor board with a **footer** and no length byte: `A5 5A`, type, payload, xor8, `0D 0A` - IMU (i16 LSB first), barometer (a 32-bit pressure), magnetometer (MSB first); opened in *Messages*, step 2 finds the header, the footer, the xor8 before it and every field's type and byte order |
-| **one link recorded twice** | `channel/link_run1.csv` and `link_run2.csv`: TX and RX in two signals, every kind of anomaly injected (the generator's table: `backend/svcore/example_data/make_channel.py`) - 23 in the first, 42 in the second, with the sniffer's own glitches beside the link's (a misread request that was answered, a request missed with its reply there, an RX dropout through which the device's counter ran on); make one channel, compare the two, write the report |
+| **a serial link, from bytes to signals** ([its page](examples/serial-link.md)) | one vehicle's wiring byte by byte, on a prepared layout with its report: the link's framing found by itself (TX: header AA 55, a length byte, sum8; RX: EB 90, CRC-16), both ways in one signal with a direction column (`link_mixed.csv`), the structure files (`link_tx.svmsg.json`, `link_rx.svmsg.json`: angles MSB / LSB first, a 32-bit altitude, a float, the bits `armed` / `auto`, the state `STATUS.mode`), a sensor board with a **footer** (`sensor_uart.csv`, xor8), a battery controller to repair by clicking bytes (`power_uart.csv`: CRC-16 Modbus, a 24-bit value, a double, texts), the next day's recording decoded by a decoding template (`link.svdecode.json`) and compared - a handshake, commands and their ACKs, lost ones, retries, a dropout, late replies |
 | **a GPS receiver's raw NMEA** | `receiver.nmea` opens as a recording at once (a loop on the map, the fix lost for 5 s, one bad checksum, a maker's own `$PDEMO` sentence); `receiver_uart.csv` is the same receiver byte by byte - open it in *Messages*: step 2 proposes NMEA |
+
+`examples/channel/link_run1.csv` and `link_run2.csv` (no longer a menu entry; open them with *File → Open*) are one
+link recorded twice with every kind of anomaly injected (the generator's table:
+`backend/svcore/example_data/make_channel.py`): 23 in the first, 42 in the second, with the sniffer's own glitches beside the link's (a misread request that was
+answered, a request missed with its reply there, an RX dropout through which the device's counter ran on): make one
+channel, compare the two, write the report.

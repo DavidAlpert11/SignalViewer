@@ -1,0 +1,356 @@
+{
+ "version": 2,
+ "id": "report-demo-he",
+ "name": "משימת ניסוי - שתי ריצות והדוח שלהן",
+ "description": "משימת ניסוי אחת שבוצעה פעמיים, ייחוס ועם משב רוח: הריצות זו לצד זו, המסלול, הניווט בריצה עם המשב, הדרישות - והדוח הכתוב.",
+ "slots": [
+  {
+   "id": "ref",
+   "name": "ריצת הייחוס",
+   "file": "mission_ref.csv"
+  },
+  {
+   "id": "gust",
+   "name": "הריצה עם משב הרוח",
+   "file": "mission_gust.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "שתי ריצות",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mission.phase",
+     "slot": "ref"
+    }
+   ],
+   "plots": [
+    {
+     "title": "גלגול: פקודה וביצוע",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "ref",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "גובה",
+     "signals": [
+      {
+       "name": "ctrl.alt",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.alt",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מהירות",
+     "signals": [
+      {
+       "name": "ctrl.speed",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.speed",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "מסלול",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "המסלול: האמת, הניווט, המקלט",
+     "mode": "geo",
+     "signals": [],
+     "objects": [
+      {
+       "name": "האמת (ריצת הייחוס)",
+       "kind": "aircraft",
+       "color": "#3D8BFD",
+       "roles": {
+        "lat": {
+         "name": "sim.lat",
+         "slot": "ref"
+        },
+        "lon": {
+         "name": "sim.lon",
+         "slot": "ref"
+        },
+        "alt": {
+         "name": "sim.alt",
+         "slot": "ref"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "track": "line"
+      },
+      {
+       "name": "ניווט (ריצה עם משב)",
+       "kind": "aircraft",
+       "color": "#E5534B",
+       "roles": {
+        "lat": {
+         "name": "nav.lat",
+         "slot": "gust"
+        },
+        "lon": {
+         "name": "nav.lon",
+         "slot": "gust"
+        },
+        "alt": {
+         "name": "nav.alt",
+         "slot": "gust"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "track": "line"
+      },
+      {
+       "name": "מקלט (ריצה עם משב)",
+       "kind": "aircraft",
+       "color": "#4CC38A",
+       "roles": {
+        "lat": {
+         "name": "gps.lat",
+         "slot": "gust"
+        },
+        "lon": {
+         "name": "gps.lon",
+         "slot": "gust"
+        },
+        "alt": {
+         "name": "gps.alt",
+         "slot": "gust"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "track": "points"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ניווט במשב",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "gps.status",
+     "slot": "gust"
+    }
+   ],
+   "plots": [
+    {
+     "title": "גובה: אמת, ניווט, מקלט",
+     "signals": [
+      {
+       "name": "sim.alt",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.alt",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "gps.alt",
+       "slot": "gust",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מהירות צפונה: אמת וניווט",
+     "signals": [
+      {
+       "name": "sim.vel.north",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.vel.north",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מהירות מזרחה: אמת וניווט",
+     "signals": [
+      {
+       "name": "sim.vel.east",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.vel.east",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "גלגול: אמת וניווט",
+     "signals": [
+      {
+       "name": "sim.att.roll",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.att.roll",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "דרישות",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mission.phase",
+     "slot": "ref"
+    }
+   ],
+   "plots": [
+    {
+     "title": "זווית הטיה (גבול 25 מעלות)",
+     "signals": [
+      {
+       "name": "ctrl.roll",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "limits": {
+        "lo": -25,
+        "hi": 25
+       }
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "lo": -25,
+        "hi": 25
+       }
+      }
+     ]
+    },
+    {
+     "title": "הגה גובה (מהלך 20 מעלות)",
+     "signals": [
+      {
+       "name": "act.elevator",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "limits": {
+        "lo": -20,
+        "hi": 20
+       }
+      },
+      {
+       "name": "act.elevator",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "lo": -20,
+        "hi": 20
+       }
+      }
+     ]
+    },
+    {
+     "title": "מהירות (שייט 15 - 27 מ'/ש')",
+     "signals": [
+      {
+       "name": "ctrl.speed",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "limits": {
+        "lo": 15,
+        "hi": 27
+       }
+      },
+      {
+       "name": "ctrl.speed",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "lo": 15,
+        "hi": 27
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# משימת ניסוי: שתי ריצות, דוח אחד\n\n[[toc]]\n\n[[summary]]\n\n## המשימה והפסיקה\n\nמשימת ניסוי אחת בוצעה פעמיים: ריצת **ייחוס**, ואותה משימה עם **משב רוח** בשניות 140 - 160 ועם איבוד המקלט ב-150 - 170. כל ריצה נבחנת מול קובץ הדרישות שלצד ההקלטה שלה.\n\n[[requirements]]\n\n## ההקלטות\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## מה השתנה בין הריצות\n\n[[differences]]\n\n## מסקנות\n\n- ריצת הייחוס עומדת בכל הדרישות חוץ מזווית ההטיה, שהיא חורגת ממנה במעט בפנייה.\n- בריצה עם המשב הגלגול כבר לא עוקב אחרי הפקודה באמצע המשימה, הניווט נסחף כל עוד המקלט אבוד, וגבול ההטיה נחצה בהרבה יותר.\n- כתבו כאן מה הייתם משנים לפני הטיסה הבאה.\n"
+ }
+}

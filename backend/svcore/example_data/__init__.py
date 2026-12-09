@@ -28,6 +28,11 @@ def _copter(root: str) -> None:
     make_example_bin.main(os.path.join(root, "copter_flight.bin"))
 
 
+def _ardupilot(root: str) -> None:
+    from . import make_ardupilot_example
+    make_ardupilot_example.main(root)
+
+
 def _bench(root: str) -> None:
     from . import make_bench_example
     make_bench_example.main(os.path.join(root, "bench"))
@@ -68,6 +73,11 @@ def _serial_link(root: str) -> None:
     make_serial_link.main(os.path.join(root, "serial_link"))
 
 
+def _serial_link_example(root: str) -> None:
+    from . import make_serial_link_example
+    make_serial_link_example.main(os.path.join(root, "serial_link"))
+
+
 def _channel(root: str) -> None:
     from . import make_channel
     make_channel.main(os.path.join(root, "channel"))
@@ -78,9 +88,19 @@ def _gps_nmea(root: str) -> None:
     make_gps_nmea.main(os.path.join(root, "gps_nmea"))
 
 
+def _gps_drive(root: str) -> None:
+    from . import make_gps_drive
+    make_gps_drive.main(os.path.join(root, "gps_nmea"))
+
+
 def _simulation(root: str) -> None:
     from . import make_simulation_examples
     make_simulation_examples.main(os.path.join(root, "simulation"))
+
+
+def _servo_layout(root: str) -> None:
+    from . import make_servo_layout
+    make_servo_layout.main(os.path.join(root, "simulation"))
 
 
 def _engine_dyno(root: str) -> None:
@@ -128,28 +148,53 @@ _FOLDER = [f"folder_of_flights/X8-{v}_2026-{d}.bin" for v, d in (
 GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     (["uav_flight.csv", "uav_flight_windy.csv", "run_012.csv", "run_013.csv", "run_014.csv"], [], _csv_examples),
     (["copter_flight.bin"], [], _copter),
-    (["bench/pump_run_07.parquet"], ["pandas", "pyarrow"], _bench),
-    (["sim_vs_flight/sim_attitude_doublets.mat", "sim_vs_flight/flight_attitude_doublets.bin"], ["scipy"], _sim_vs_flight),
-    (["investigate/heavy_payload.csv", "investigate/light_payload.csv"], [], _investigate),
+    # EX: the flight log's layout (tabs and map objects) and written report, one per language, for the first-look example
+    (["ardupilot/flight.template.json", "ardupilot/flight.template.he.json", "ardupilot/flight_report.md",
+      "ardupilot/flight_report.he.md"], [], _ardupilot),
+    (["bench/pump_run_07.parquet", "bench/pump_run_08.parquet", "bench/pump_run_08.checks.json", "bench/pump_run_08.template.json",
+      "bench/pump_run_08.template.he.json", "bench/pump_run_08_report.md", "bench/pump_run_08_report.he.md"], ["pandas", "pyarrow"], _bench),
+    (["sim_vs_flight/sim_attitude_doublets.mat", "sim_vs_flight/flight_attitude_doublets.bin",
+      "sim_vs_flight/sim_vs_flight.template.json", "sim_vs_flight/sim_vs_flight.template.he.json",
+      "sim_vs_flight/sim_vs_flight_report.md", "sim_vs_flight/sim_vs_flight_report.he.md"], ["scipy"], _sim_vs_flight),
+    # EX: three runs (the first two fixtures of many tests), the layout and its report
+    ([f"investigate/{n}" for n in ("heavy_payload.csv", "light_payload.csv", "heavy_payload_new_props.csv", "investigate.template.json",
+                                   "investigate.template.he.json", "investigate_report.md", "investigate_report.he.md")], [], _investigate),
     (_FOLDER, [], _folder),
     (["ardupilot_lanes.csv", "local_frames.csv"], [], _local_frames),
     (["three_objects.csv"], [], _three_objects),
-    (["report_demo/mission_ref.csv", "report_demo/mission_gust.csv"], [], _report_demo),
+    # a test mission flown twice, a requirements file beside each run, the layout (en + he) and the written report
+    ([f"report_demo/{n}" for n in ("mission_ref.csv", "mission_gust.csv", "mission_ref.checks.json", "mission_gust.checks.json",
+                                   "mission.template.json", "mission.template.he.json", "mission_report.md", "mission_report.he.md")],
+     [], _report_demo),
     (["serial_link/link_tx_rx.csv", "serial_link/link_mixed.csv", "serial_link/link_columns.csv",
       "serial_link/link_tx.svmsg.json", "serial_link/link_rx.svmsg.json", "serial_link/sensor_uart.csv",
       "serial_link/sensor.svmsg.json"], [], _serial_link),
+    # EX: the serial-link example's own files - a battery controller to repair, the next day's recording, the decoding
+    # template, the layout and its report (en / he)
+    ([f"serial_link/{n}" for n in ("power_uart.csv", "power.svmsg.json", "link_tx_rx_day2.csv", "link.svdecode.json",
+                                   "link.template.json", "link.template.he.json", "link_report.md", "link_report.he.md")],
+     [], _serial_link_example),
     (["gps_nmea/receiver.nmea", "gps_nmea/receiver_uart.csv"], [], _gps_nmea),
+    # EX: the GPS example - a city drive under a bridge (NMEA), its serial port for the minute around it, its checks,
+    # the layout and its report (en / he)
+    ([f"gps_nmea/{n}" for n in ("city_drive.nmea", "city_drive_uart.csv", "city_drive.checks.json", "city_drive.template.json",
+                                "city_drive.template.he.json", "city_drive_report.md", "city_drive_report.he.md")], [], _gps_drive),
     # CH5: one link recorded twice, every anomaly kind injected - the channel's anomalies compared across files
     (["channel/link_run1.csv", "channel/link_run2.csv"], [], _channel),
     # CC16: simulations of any kind - a Simulink servo, an HDF5 process, a Monte-Carlo folder, a model against its test
     (["simulation/servo_step.mat", "simulation/process_plant.h5", "simulation/cruise_sim.csv", "simulation/cruise_test.csv",
       *_MC], ["scipy", "h5py"], _simulation),
+    # EX: the servo example's layout (en + he) and written report; opens on servo_step.mat + process_plant.h5
+    (["simulation/servo_step.template.json", "simulation/servo_step.template.he.json", "simulation/servo_step_report.md",
+      "simulation/servo_step_report.he.md"], [], _servo_layout),
     # AU4: one platform named the way the app recognises by itself - every *Found in this file* find
     (["automations/platform_run.csv"], [], _automations),
     # N13 / N16: the chain end to end - 6-DOF, its model file, sensors, navigation, guidance, control, servos, mixer - a fault in each
     (["gnc_end_to_end/mission_run.csv", "gnc_end_to_end/mission_run.model.json"], [], _gnc),
-    # TB6: an engine swept over speed and load - the contour map and the histogram's example
-    (["engine_dyno/dyno_sweep.csv"], [], _engine_dyno),
+    # TB6: an engine swept over speed and load - the contour map and the histogram's example; EX: its run-up's vibration
+    # at 2 kHz (spectra, envelope), the layout and its report
+    ([f"engine_dyno/{n}" for n in ("dyno_sweep.csv", "runup_vibration.csv", "engine_dyno.template.json", "engine_dyno.template.he.json",
+                                   "engine_dyno_report.md", "engine_dyno_report.he.md")], [], _engine_dyno),
     # TR1: a tuning chosen for one payload, run at the others - Sweeps' Across a column
     (["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"], [], _payload_transfer),
     # TR9: a tuning chosen for a planned mission - three working assumptions, every combination of them

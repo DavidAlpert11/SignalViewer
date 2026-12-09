@@ -1,0 +1,227 @@
+{
+ "version": 2,
+ "id": "serial-link-en",
+ "name": "A serial link, from bytes to signals",
+ "description": "The link's raw bytes, both ways in one signal, two more devices (a footer, another checksum) and the next day's recording - and the link's written report.",
+ "slots": [
+  {
+   "id": "link",
+   "name": "The link (TX and RX)",
+   "file": "link_tx_rx.csv"
+  },
+  {
+   "id": "mixed",
+   "name": "The link, both ways in one signal",
+   "file": "link_mixed.csv"
+  },
+  {
+   "id": "sensor",
+   "name": "The sensor board",
+   "file": "sensor_uart.csv"
+  },
+  {
+   "id": "power",
+   "name": "The battery controller",
+   "file": "power_uart.csv"
+  },
+  {
+   "id": "day2",
+   "name": "The link, the next day",
+   "file": "link_tx_rx_day2.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "The link's bytes",
+   "rows": 2,
+   "cols": 2,
+   "linkX": false,
+   "plots": [
+    {
+     "title": "TX - ground to vehicle (bytes)",
+     "signals": [
+      {
+       "name": "tx_byte",
+       "slot": "link",
+       "color": "#3D8BFD"
+      }
+     ]
+    },
+    {
+     "title": "TX - the byte values (histogram)",
+     "signals": [
+      {
+       "name": "tx_byte",
+       "slot": "link",
+       "color": "#3D8BFD"
+      }
+     ],
+     "mode": "hist"
+    },
+    {
+     "title": "RX - vehicle to ground (bytes)",
+     "signals": [
+      {
+       "name": "rx_byte",
+       "slot": "link",
+       "color": "#E5534B"
+      }
+     ]
+    },
+    {
+     "title": "RX - the byte values (histogram)",
+     "signals": [
+      {
+       "name": "rx_byte",
+       "slot": "link",
+       "color": "#E5534B"
+      }
+     ],
+     "mode": "hist"
+    }
+   ]
+  },
+  {
+   "name": "Both ways in one signal",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "dir",
+     "slot": "mixed"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Both ways (bytes) - the lane under them: whose byte (dir)",
+     "signals": [
+      {
+       "name": "byte",
+       "slot": "mixed",
+       "color": "#B083F0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Two more devices",
+   "rows": 2,
+   "cols": 2,
+   "linkX": false,
+   "plots": [
+    {
+     "title": "The sensor board (bytes)",
+     "signals": [
+      {
+       "name": "sensor_byte",
+       "slot": "sensor",
+       "color": "#4CC38A"
+      }
+     ]
+    },
+    {
+     "title": "The sensor board - the byte values (histogram)",
+     "signals": [
+      {
+       "name": "sensor_byte",
+       "slot": "sensor",
+       "color": "#4CC38A"
+      }
+     ],
+     "mode": "hist"
+    },
+    {
+     "title": "The battery controller (bytes)",
+     "signals": [
+      {
+       "name": "power_byte",
+       "slot": "power",
+       "color": "#F2A93B"
+      }
+     ]
+    },
+    {
+     "title": "The battery controller - the byte values (histogram)",
+     "signals": [
+      {
+       "name": "power_byte",
+       "slot": "power",
+       "color": "#F2A93B"
+      }
+     ],
+     "mode": "hist"
+    }
+   ]
+  },
+  {
+   "name": "The next day",
+   "rows": 2,
+   "cols": 2,
+   "linkX": false,
+   "plots": [
+    {
+     "title": "TX, the next day (bytes)",
+     "signals": [
+      {
+       "name": "tx_byte",
+       "slot": "day2",
+       "color": "#3D8BFD"
+      }
+     ]
+    },
+    {
+     "title": "TX, the next day - the byte values (histogram)",
+     "signals": [
+      {
+       "name": "tx_byte",
+       "slot": "day2",
+       "color": "#3D8BFD"
+      }
+     ],
+     "mode": "hist"
+    },
+    {
+     "title": "RX, the next day (bytes)",
+     "signals": [
+      {
+       "name": "rx_byte",
+       "slot": "day2",
+       "color": "#E5534B"
+      }
+     ]
+    },
+    {
+     "title": "RX, the next day - the byte values (histogram)",
+     "signals": [
+      {
+       "name": "rx_byte",
+       "slot": "day2",
+       "color": "#E5534B"
+      }
+     ],
+     "mode": "hist"
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# A serial link, from bytes to signals\n\n[[toc]]\n\n## What is on the line\n\nOne vehicle's wiring, recorded byte by byte - nothing but whole numbers 0..255 and their times:\n\n- **The link** between the ground station and the vehicle (`link_tx_rx.csv`): TX and RX in two signals. Opened in\n  *Messages*, the framing of each direction is found by itself - TX: header `AA 55`, a length byte, a type byte, sum8;\n  RX: `EB 90`, CRC-16 CCITT - and the structure files beside it (`link_tx.svmsg.json`, `link_rx.svmsg.json`) name every\n  field: the angles, the altitude, the battery, the bit fields `armed` and `auto`, the state `STATUS.mode`\n  (MANUAL / AUTO).\n- **The same link, both ways in one signal** (`link_mixed.csv`): a `dir` column says whose byte each one is; step 1 of\n  the panel splits it.\n- **A sensor board** (`sensor_uart.csv`): no length byte - each message ends with a footer `0D 0A`, xor8 before it.\n- **The battery controller** (`power_uart.csv`): CRC-16 Modbus, a 24-bit voltage, a double, two texts back to back -\n  the proposal reads the voltage as 16 bits (it jumps by 65.5 V when the pack sags) and the texts as one: a click on a\n  byte, or the field's type in step 3, repairs it (`power.svmsg.json` is the answer).\n- **The link the next day** (`link_tx_rx_day2.csv`): the same signals - the decoding template `link.svdecode.json`\n  decodes it in one click, and the channel compares the two days.\n\n## The link: its messages, requests and replies, anomalies\n\n[[messages tx_byte, rx_byte]]\n\n## The vehicle's state, decoded\n\nThe structure files turn `STATUS.mode` into a state (MANUAL / AUTO) and SETPOINT's flags byte into two bits, `armed`\nand `auto` - plotted as lanes, used in a condition (`{STATUS.mode} == \"AUTO\"`), and here, once the recordings are\nmade (the guide's second step, or *Make the recording* in Messages):\n\n[[states mode]]\n\n## The sensor board\n\n[[messages sensor_byte]]\n\n## The battery controller\n\n[[messages power_byte]]\n\n## What to take from it\n\n- Every message counts: a frame with a bad checksum is left out of the values **and counted** - none is sampled.\n- The two days differ, and the channel's comparison says by what: the first day's RX went silent for 1.5 s (18\n  commands unanswered, then the handshake again); the next day had no dropout, but five replies came 60 ms late\n  instead of about 5 ms.\n- A structure saved once - or the whole decoding, as a template - decodes the next recording of the link in one click.\n"
+ },
+ "conditions": [
+  {
+   "id": "link-auto",
+   "name": "The vehicle in AUTO",
+   "color": "#4CC38A",
+   "text": "{STATUS.mode} == \"AUTO\""
+  },
+  {
+   "id": "link-armed-auto",
+   "name": "Armed, AUTO commanded",
+   "color": "#F2A93B",
+   "text": "{SETPOINT.armed} == 1 and {SETPOINT.auto} == 1"
+  }
+ ]
+}

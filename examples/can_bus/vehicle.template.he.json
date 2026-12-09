@@ -1,0 +1,368 @@
+{
+ "version": 2,
+ "id": "can-bus-vehicle-he",
+ "name": "אפיק CAN עם קובץ ה-DBC שלו",
+ "description": "יומן CAN של מכונית מפוענח בעזרת קובץ ה-DBC שלצידו: הנסיעה על המפה, הגלגלים והבלמים, ההנעה והסוללה - חיישן שנופל, ומה זה עולה.",
+ "slots": [
+  {
+   "id": "can",
+   "name": "יומן ה-CAN של הרכב",
+   "file": "vehicle.log"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "הנסיעה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "colSizes": [
+    1.5,
+    1
+   ],
+   "rowSizes": [
+    1.4,
+    1
+   ],
+   "lanes": [
+    {
+     "name": "Drive.gear",
+     "slot": "can"
+    },
+    {
+     "name": "Drive.mode",
+     "slot": "can"
+    }
+   ],
+   "plots": [
+    {
+     "title": "הנסיעה, צבועה לפי מהירות",
+     "mode": "geo",
+     "signals": [],
+     "objects": [
+      {
+       "name": "GPS",
+       "kind": "vehicle",
+       "color": "#3D8BFD",
+       "trail": true,
+       "cls": "receiver",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "GPS.lat",
+         "slot": "can"
+        },
+        "lon": {
+         "name": "GPS.lon",
+         "slot": "can"
+        },
+        "alt": {
+         "name": "GPS.alt",
+         "slot": "can"
+        }
+       },
+       "trackColor": "value",
+       "colorSig": {
+        "name": "Drive.vehicle_speed",
+        "slot": "can"
+       }
+      }
+     ]
+    },
+    {
+     "title": "מהירויות הגלגלים",
+     "signals": [
+      {
+       "name": "WheelSpeeds.fl",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.fr",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rl",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rr",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מומנט המנוע והפקודה שלו",
+     "signals": [
+      {
+       "name": "Motor.torque_cmd",
+       "slot": "can",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "Motor.torque",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מתח וזרם הסוללה",
+     "signals": [
+      {
+       "name": "Battery.voltage",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "Battery.current",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "axis": "right"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "גלגלים ובלמים",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Brake.abs_state",
+     "slot": "can"
+    },
+    {
+     "name": "Brake.wss_fault",
+     "slot": "can"
+    }
+   ],
+   "plots": [
+    {
+     "title": "מהירויות הגלגלים",
+     "signals": [
+      {
+       "name": "WheelSpeeds.fl",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.fr",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rl",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rr",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "לחץ הבלמים והדוושה",
+     "signals": [
+      {
+       "name": "Brake.pressure",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "Brake.pedal",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "axis": "right"
+      }
+     ]
+    },
+    {
+     "title": "מהירות הרכב (VCU)",
+     "signals": [
+      {
+       "name": "Drive.vehicle_speed",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "זווית ההגה",
+     "signals": [
+      {
+       "name": "Steering.angle",
+       "slot": "can",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "הנעה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Drive.gear",
+     "slot": "can"
+    },
+    {
+     "name": "Drive.mode",
+     "slot": "can"
+    }
+   ],
+   "plots": [
+    {
+     "title": "מומנט המנוע והפקודה שלו",
+     "signals": [
+      {
+       "name": "Motor.torque_cmd",
+       "slot": "can",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "Motor.torque",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מהירות המנוע",
+     "signals": [
+      {
+       "name": "Motor.speed",
+       "slot": "can",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "דוושת ההאצה",
+     "signals": [
+      {
+       "name": "Drive.accel_pedal",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "זרם הסוללה",
+     "signals": [
+      {
+       "name": "Battery.current",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "סוללה וטמפרטורות",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "מתח הסוללה",
+     "signals": [
+      {
+       "name": "Battery.voltage",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מצב הטעינה",
+     "signals": [
+      {
+       "name": "Battery.soc",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "טמפרטורות (הודעת Thermal המרובבת)",
+     "signals": [
+      {
+       "name": "Thermal.motor_temp",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "Thermal.inverter_temp",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "Thermal.coolant_temp",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "Thermal.cabin_temp",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "טמפרטורת הסוללה",
+     "signals": [
+      {
+       "name": "Battery.temp",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# אפיק ה-CAN של רכב, מפוענח בעזרת ה-DBC שלו\n\n[[toc]]\n\n## מה הוקלט\n\nאפיק הרכב של מכונית חשמלית כללית, שהוקלט ב-`candump -l` בנסיעה של {{ duration({WheelSpeeds.fl [km/h]}) / 60 :.1f }} דקות (`vehicle.log`). מסד הנתונים שלצידו (`vehicle.dbc`) הפך כל מסגרת לאותות בעלי שם ויחידות: שמונה הודעות משש יחידות, כל אחת בקצב שלה - מהירויות הגלגלים, המנוע, הבלמים וה-ABS, ההגה (בסדר בתים Motorola), בורר הנסיעה, הסוללה, הטמפרטורות (הודעה מרובבת: שני עמודים על מזהה אחד) וה-GPS. המסגרות של מכשיר האבחון (0x7DF / 0x7E8) אינן באף מסד נתונים: הן נספרות ולא מפוענחות. דרישות הרכב נמצאות לצד היומן, בקובץ `vehicle.checks.json`.\n\n| | |\n|---|---|\n| מהירויות הגלגלים (50 הרץ) | {{ samples({WheelSpeeds.fl [km/h]}) :,.0f }} מסגרות |\n| המנוע (50 הרץ) | {{ samples({Motor.torque [Nm]}) :,.0f }} מסגרות |\n| ההגה (25 הרץ) | {{ samples({Steering.angle [deg]}) :,.0f }} מסגרות |\n| הסוללה (10 הרץ) | {{ samples({Battery.voltage [V]}) :,.0f }} מסגרות |\n| Thermal, עמוד 0 / עמוד 1 | {{ samples({Thermal.motor_temp [degC]}) :,.0f }} / {{ samples({Thermal.coolant_temp [degC]}) :,.0f }} מסגרות |\n\n[[summary]]\n\n## הנסיעה\n\n[[trajectory]]\n\nמהירות מרבית {{ max({Drive.vehicle_speed [km/h]}) :.0f }} קמ\"ש; המנוע הגיע ל-{{ max({Motor.speed [rpm]}) :,.0f }} סל\"ד ול-{{ max({Motor.torque [Nm]}) :.0f }} ניוטון-מטר, הסוללה נתנה עד {{ max({Battery.current [A]}) :.0f }} אמפר וקיבלה בחזרה {{ -min({Battery.current [A]}) :.0f }} אמפר בבלימה. מצב הטעינה ירד מ-{{ first({Battery.soc [%]}) :.1f }}% ל-{{ final({Battery.soc [%]}) :.1f }}%.\n\nההילוך, מצב הנסיעה וה-ABS כצירי זמן (השמות שלהם באים מטבלאות הערכים של ה-DBC):\n\n[[states]]\n\n## הדרישות\n\n[[requirements]]\n\n## מה קרה ב-95 שניות\n\n- **החיישן.** ב-95.0 שניות, ב-85 קמ\"ש ובלי שאיש בולם, מהירות הגלגל הקדמי השמאלי צנחה ל-0 למשך שנייה, ושלושת הגלגלים האחרים המשיכו כרגיל - גלגל לא נעצר כל כך מהר: החיישן שלו (או החוט שלו) נפל.\n- **ה-ABS.** הוא זיהה את הגלגל הבלתי סביר, נעל תקלת חיישן (`wss_fault` = FL) ב-95.1 שניות וכיבה את עצמו (`abs_state` = DISABLED) - עד סוף הנסיעה, כפי שהוא אמור.\n- **המחיר.** בבלימת החירום ב-125 שניות (מ-70 קמ\"ש, {{ max({Brake.pressure [bar]}) :.0f }} בר) הגלגל הקדמי הימני ננעל לכ-0.6 שניות - ABS היה משחרר אותו. אותה דרישה שתפסה את החיישן תופסת גם את הנעילה.\n\n[[plot WheelSpeeds.fl, WheelSpeeds.fr, WheelSpeeds.rl, WheelSpeeds.rr | 93..98]]\n\n[[plot WheelSpeeds.fl, WheelSpeeds.fr, WheelSpeeds.rl, WheelSpeeds.rr | 123..130]]\n\n## המנוע והפקודה שלו\n\n[[tracking]]\n\n## האפיק עצמו\n\nההודעה של בקר הסוללה (0x2F0, 10 הרץ) חסרה למשך 1.5 שניות ב-142 שניות - הבקר אותחל. שאר ההודעות המשיכו; פער בהודעה אחת הוא מה שיומן אפיק מראה כשיחידה אחת מתאפסת.\n\n[[plot Battery.voltage, Battery.current | 138..148]]\n\n## מסקנות\n\n- חיישן מהירות הגלגל הקדמי השמאלי צריך בדיקה (המחבר, החוט, טבעת החיישן): הוא נפל פעם אחת, ובגללו ה-ABS היה כבוי עד סוף הנסיעה.\n- המנוע עוקב אחרי פקודת המומנט, הסוללה נשארת בגבולות הזרם והטמפרטורה, הרכב עומד במקום ב-P ושומר על המהירות של ECO.\n- בקר הסוללה אותחל פעם אחת: כדאי לבדוק זאת ביומן שלו.\n"
+ }
+}

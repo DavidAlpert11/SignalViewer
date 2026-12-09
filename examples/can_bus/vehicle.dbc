@@ -1,0 +1,69 @@
+VERSION ""
+
+
+NS_ :
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	SIG_VALTYPE_
+
+BS_:
+
+BU_: ABS BMS EPS GNSS INV VCU
+
+
+BO_ 200 WheelSpeeds: 8 ABS
+ SG_ fl : 0|16@1+ (0.01,0) [0|655.35] "km/h" VCU
+ SG_ fr : 16|16@1+ (0.01,0) [0|655.35] "km/h" VCU
+ SG_ rl : 32|16@1+ (0.01,0) [0|655.35] "km/h" VCU
+ SG_ rr : 48|16@1+ (0.01,0) [0|655.35] "km/h" VCU
+
+BO_ 208 Motor: 8 INV
+ SG_ speed : 0|16@1- (1,0) [-16000|16000] "rpm" VCU
+ SG_ torque : 16|16@1- (0.1,0) [-400|400] "Nm" VCU
+ SG_ torque_cmd : 32|16@1- (0.1,0) [-400|400] "Nm" VCU
+
+BO_ 288 Brake: 8 ABS
+ SG_ pressure : 0|16@1+ (0.1,0) [0|250] "bar" VCU
+ SG_ pedal : 16|8@1+ (0.5,0) [0|100] "%" VCU
+ SG_ abs_state : 24|2@1+ (1,0) [0|3] "" VCU
+ SG_ wss_fault : 28|3@1+ (1,0) [0|4] "" VCU
+
+BO_ 304 Steering: 8 EPS
+ SG_ angle : 7|16@0- (0.1,0) [-780|780] "deg" VCU
+ SG_ rate : 23|16@0- (0.1,0) [-2000|2000] "deg/s" VCU
+
+BO_ 272 Drive: 8 VCU
+ SG_ mode : 0|4@1+ (1,0) [0|15] "" VCU
+ SG_ gear : 4|4@1+ (1,0) [0|15] "" VCU
+ SG_ accel_pedal : 8|8@1+ (0.4,0) [0|100] "%" VCU
+ SG_ vehicle_speed : 16|16@1+ (0.01,0) [0|655.35] "km/h" VCU
+
+BO_ 752 Battery: 8 BMS
+ SG_ voltage : 0|16@1+ (0.1,0) [0|1000] "V" VCU
+ SG_ current : 16|16@1- (0.1,0) [-1000|1000] "A" VCU
+ SG_ soc : 32|8@1+ (0.5,0) [0|100] "%" VCU
+ SG_ temp : 40|8@1+ (0.5,-40) [-40|87.5] "degC" VCU
+
+BO_ 784 Thermal: 8 VCU
+ SG_ page M : 0|8@1+ (1,0) [0|1] "" VCU
+ SG_ motor_temp m0 : 8|8@1+ (0.5,-40) [-40|87.5] "degC" VCU
+ SG_ inverter_temp m0 : 16|8@1+ (0.5,-40) [-40|87.5] "degC" VCU
+ SG_ coolant_temp m1 : 8|8@1+ (0.5,-40) [-40|87.5] "degC" VCU
+ SG_ cabin_temp m1 : 16|8@1+ (0.5,-40) [-40|87.5] "degC" VCU
+
+BO_ 1024 GPS: 8 GNSS
+ SG_ lat : 0|28@1- (1e-06,0) [-90|90] "deg" VCU
+ SG_ lon : 28|28@1- (1e-06,0) [-180|180] "deg" VCU
+ SG_ alt : 56|8@1+ (0.5,-50) [-50|77.5] "m" VCU
+
+
+CM_ "A generic electric car's vehicle bus - a Signal Viewer example (svcore/example_data/make_can_bus.py).";
+CM_ BO_ 200 "Wheel speeds from the ABS module.";
+CM_ SG_ 288 wss_fault "The wheel whose speed sensor the ABS found implausible (latched).";
+CM_ SG_ 784 page "Multiplexer: page 0 motor / inverter, page 1 coolant / cabin.";
+VAL_ 288 abs_state 2 "DISABLED" 1 "ACTIVE" 0 "READY" ;
+VAL_ 288 wss_fault 4 "RR" 3 "RL" 2 "FR" 1 "FL" 0 "OK" ;
+VAL_ 272 mode 2 "SPORT" 1 "NORMAL" 0 "ECO" ;
+VAL_ 272 gear 3 "D" 2 "N" 1 "R" 0 "P" ;

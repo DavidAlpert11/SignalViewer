@@ -1,0 +1,297 @@
+{
+ "version": 2,
+ "id": "investigate-gusts-he",
+ "name": "למצוא מה השתבש - הגלגול במשבים",
+ "description": "שלוש טיסות של אותה משימת רחפן: באחת מהן הגלגול עוזב את הפקודה. הלשוניות, שני התנאים (שגיאת הגלגול, מנוע 3 בגבול שלו) והדוח הכתוב.",
+ "slots": [
+  {
+   "id": "heavy",
+   "name": "הטיסה שהשתבשה (2.4 ק\"ג)",
+   "file": "heavy_payload.csv"
+  },
+  {
+   "id": "light",
+   "name": "הטיסה התקינה (1.2 ק\"ג)",
+   "file": "light_payload.csv"
+  },
+  {
+   "id": "props",
+   "name": "התיקון, בטיסה (2.4 ק\"ג, מדחפים גדולים)",
+   "file": "heavy_payload_new_props.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "שלוש טיסות",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Mode",
+     "slot": "heavy"
+    }
+   ],
+   "rowSizes": [
+    1.4,
+    1,
+    1
+   ],
+   "plots": [
+    {
+     "title": "גלגול בשלוש הטיסות (באפור: הפקודה)",
+     "signals": [
+      {
+       "name": "Roll",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Roll",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Roll",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      },
+      {
+       "name": "DesRoll",
+       "slot": "heavy",
+       "color": "#7F7F7F",
+       "width": 1.0
+      }
+     ]
+    },
+    {
+     "title": "מנוע 3 בשלוש הטיסות (הגבול: 2000)",
+     "signals": [
+      {
+       "name": "Motor3",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "רוח בשלוש הטיסות",
+     "signals": [
+      {
+       "name": "Wind",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Wind",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Wind",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "שרשרת האירועים (הטיסה הכבדה)",
+   "rows": 4,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Mode",
+     "slot": "heavy"
+    }
+   ],
+   "plots": [
+    {
+     "title": "רוח",
+     "signals": [
+      {
+       "name": "Wind",
+       "slot": "heavy",
+       "color": "#56B4E9",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "רעידות (Vibe_Z)",
+     "signals": [
+      {
+       "name": "Vibe_Z",
+       "slot": "heavy",
+       "color": "#CC79A7",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מנוע 3 ומנוע 1",
+     "signals": [
+      {
+       "name": "Motor3",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Motor1",
+       "slot": "heavy",
+       "color": "#0072B2",
+       "width": 1.0
+      }
+     ]
+    },
+    {
+     "title": "גלגול והפקודה שלו",
+     "signals": [
+      {
+       "name": "Roll",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "DesRoll",
+       "slot": "heavy",
+       "color": "#7F7F7F",
+       "width": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "התיקון",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "מנוע 3: כבדה מול מדחפים חדשים",
+     "signals": [
+      {
+       "name": "Motor3",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "גלגול: כבדה מול מדחפים חדשים",
+     "signals": [
+      {
+       "name": "Roll",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Roll",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מתח הסוללה",
+     "signals": [
+      {
+       "name": "Battery_V",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Battery_V",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Battery_V",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "ארבעת המנועים (מדחפים חדשים)",
+     "signals": [
+      {
+       "name": "Motor1",
+       "slot": "props",
+       "width": 1.5
+      },
+      {
+       "name": "Motor2",
+       "slot": "props",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "props",
+       "width": 1.5
+      },
+      {
+       "name": "Motor4",
+       "slot": "props",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "conditions": [
+  {
+   "id": "c_roll",
+   "name": "שגיאת גלגול",
+   "color": "#D55E00",
+   "text": "abs({Roll} - {DesRoll}) > 5"
+  },
+  {
+   "id": "c_m3",
+   "name": "מנוע 3 בגבול",
+   "color": "#E69F00",
+   "text": "{Motor3} > 1990"
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# למצוא מה השתבש: הגלגול במשבים\n\n[[toc]]\n\n## השאלה\n\nמשימת רחפן אחת - המראה, AUTO דרך שלושה משבי רוח, ריחוף, נחיתה - טסה שלוש פעמים:\n\n| טיסה | מטען | שגיאת הגלגול הגדולה [°] | מנוע 3, הכי גבוה |\n|---|---|---|---|\n| `heavy_payload.csv` - השתבשה | 2.4 ק\"ג | {{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }} | {{ max({heavy_payload.csv:Motor3}) :.0f }} |\n| `light_payload.csv` - תקינה | 1.2 ק\"ג | {{ absmax({light_payload.csv:Roll} - {light_payload.csv:DesRoll}) :.1f }} | {{ max({light_payload.csv:Motor3}) :.0f }} |\n| `heavy_payload_new_props.csv` - התיקון, בטיסה | 2.4 ק\"ג, מדחפים גדולים | {{ absmax({heavy_payload_new_props.csv:Roll} - {heavy_payload_new_props.csv:DesRoll}) :.1f }} | {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} |\n\nבטיסה הכבדה הגלגול עוזב את הפקודה שלוש פעמים, בשלושת המשבים - כל פעם לשנייה בערך. למה דווקא שם, ולמה לא בטיסות\nהאחרות?\n\n## הפקודה והתגובה\n\n[[tracking roll]]\n\n## הטיסות זו מול זו, ההבדלים מדורגים\n\nהטיסה התקינה היא הבסיס; כל סיגנל שמשותף לטיסות מושווה אליה בכל דגימה, ומדורג לפי כמה הוא שונה ביחס לכמה שהוא זז.\n\n[[differences | base light_payload.csv]]\n\nשני סוגי הבדלים: המנועים שונים לאורך כל הטיסה - הרמה שלהם הולכת אחרי המשקל והמדחפים; הגלגול שונה רק באזורים קצרים,\nהראשון ב-38.4 שנ'. הקצרים הם האירוע.\n\n## מה מייחד את הטיסה שהשתבשה\n\nמנוע 3 בגבול שלו (מעל 1990) מסמן את הטיסה שהשתבשה; המטען לבדו לא - התיקון נושא אותם 2.4 ק\"ג.\n\n[[runs max Motor3 > 1990]]\n\n## סדר האירועים\n\nסביב המשב הראשון, בטיסה הכבדה: קודם עולה הרוח, הרעידות כ-0.1 שנ' אחריה, מנוע 3 מגיע לגבול 0.1 שנ' אחר כך, והגלגול\nעוזב את הפקודה כ-0.15 שנ' אחרי המנוע (באפליקציה: שני סמנים על הקפיצה הראשונה, ואז **מה השתנה?**).\n\n[[plot {heavy_payload.csv:Wind}, {heavy_payload.csv:Vibe_Z} | 36..42]]\n\n[[plot {heavy_payload.csv:Motor3}, {heavy_payload.csv:Motor1} | 36..42]]\n\n[[plot {heavy_payload.csv:Roll}, {heavy_payload.csv:DesRoll} | 36..42]]\n\n## החקירה\n\nשני התנאים של הפריסה, נספרים בכל טיסה, הצעדים שנעשו כאן, ואיך לשחזר אותם.\n\n[[investigation]]\n\n## התשובה\n\n- **הסיבה.** משב מבקש ממנוע 3 עוד דחף. עם 2.4 ק\"ג הוא כבר מרחף קרוב לגבול שלו: הוא נתקע על 2000 במשך\n  {{ integral({heavy_payload.csv:Motor3} > 1990) :.1f }} שנ' בשלושת המשבים, והגלגול לא מוחזק - השגיאה מגיעה ל-{{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }}°.\n- **לא המטען לבדו.** הטיסה הקלה (1.2 ק\"ג) פוגשת אותם משבים עם מרווח (מנוע 3 לכל היותר\n  {{ max({light_payload.csv:Motor3}) :.0f }}); הגלגול שלה מוחזק.\n- **התיקון מחזיק.** מדחפים גדולים נותנים אותו דחף ביציאה נמוכה יותר: עם אותם 2.4 ק\"ג מנוע 3 מגיע לכל היותר ל-\n  {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} ושגיאת הגלגול נשארת {{ absmax({heavy_payload_new_props.csv:Roll} - {heavy_payload_new_props.csv:DesRoll}) :.1f }}°. המרווח הוא {{ 2000 - max({heavy_payload_new_props.csv:Motor3}) :.0f }} -\n  מספיק למשבים האלה; משב חזק יותר ימצא את הגבול שוב.\n"
+ }
+}

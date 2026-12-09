@@ -1,0 +1,368 @@
+{
+ "version": 2,
+ "id": "can-bus-vehicle-en",
+ "name": "A CAN bus with its DBC",
+ "description": "A car's CAN log decoded by the DBC beside it: the drive on the map, the wheels and brakes, the powertrain, the battery - a sensor that drops out, and what it costs.",
+ "slots": [
+  {
+   "id": "can",
+   "name": "The vehicle's CAN log",
+   "file": "vehicle.log"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "The drive",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "colSizes": [
+    1.5,
+    1
+   ],
+   "rowSizes": [
+    1.4,
+    1
+   ],
+   "lanes": [
+    {
+     "name": "Drive.gear",
+     "slot": "can"
+    },
+    {
+     "name": "Drive.mode",
+     "slot": "can"
+    }
+   ],
+   "plots": [
+    {
+     "title": "The drive, coloured by speed",
+     "mode": "geo",
+     "signals": [],
+     "objects": [
+      {
+       "name": "GPS",
+       "kind": "vehicle",
+       "color": "#3D8BFD",
+       "trail": true,
+       "cls": "receiver",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "GPS.lat",
+         "slot": "can"
+        },
+        "lon": {
+         "name": "GPS.lon",
+         "slot": "can"
+        },
+        "alt": {
+         "name": "GPS.alt",
+         "slot": "can"
+        }
+       },
+       "trackColor": "value",
+       "colorSig": {
+        "name": "Drive.vehicle_speed",
+        "slot": "can"
+       }
+      }
+     ]
+    },
+    {
+     "title": "Wheel speeds",
+     "signals": [
+      {
+       "name": "WheelSpeeds.fl",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.fr",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rl",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rr",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Motor torque and its command",
+     "signals": [
+      {
+       "name": "Motor.torque_cmd",
+       "slot": "can",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "Motor.torque",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Battery voltage and current",
+     "signals": [
+      {
+       "name": "Battery.voltage",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "Battery.current",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "axis": "right"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Wheels and brakes",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Brake.abs_state",
+     "slot": "can"
+    },
+    {
+     "name": "Brake.wss_fault",
+     "slot": "can"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Wheel speeds",
+     "signals": [
+      {
+       "name": "WheelSpeeds.fl",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.fr",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rl",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "WheelSpeeds.rr",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Brake pressure and pedal",
+     "signals": [
+      {
+       "name": "Brake.pressure",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "Brake.pedal",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "axis": "right"
+      }
+     ]
+    },
+    {
+     "title": "Vehicle speed (VCU)",
+     "signals": [
+      {
+       "name": "Drive.vehicle_speed",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Steering wheel angle",
+     "signals": [
+      {
+       "name": "Steering.angle",
+       "slot": "can",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Powertrain",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Drive.gear",
+     "slot": "can"
+    },
+    {
+     "name": "Drive.mode",
+     "slot": "can"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Motor torque and its command",
+     "signals": [
+      {
+       "name": "Motor.torque_cmd",
+       "slot": "can",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "Motor.torque",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Motor speed",
+     "signals": [
+      {
+       "name": "Motor.speed",
+       "slot": "can",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Accelerator pedal",
+     "signals": [
+      {
+       "name": "Drive.accel_pedal",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Battery current",
+     "signals": [
+      {
+       "name": "Battery.current",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Battery and temperatures",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "Battery voltage",
+     "signals": [
+      {
+       "name": "Battery.voltage",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "State of charge",
+     "signals": [
+      {
+       "name": "Battery.soc",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Temperatures (multiplexed Thermal message)",
+     "signals": [
+      {
+       "name": "Thermal.motor_temp",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "Thermal.inverter_temp",
+       "slot": "can",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "Thermal.coolant_temp",
+       "slot": "can",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "Thermal.cabin_temp",
+       "slot": "can",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Battery temperature",
+     "signals": [
+      {
+       "name": "Battery.temp",
+       "slot": "can",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# A vehicle's CAN bus, decoded with its DBC\n\n[[toc]]\n\n## What was recorded\n\nA generic electric car's vehicle bus, recorded with `candump -l` on a {{ duration({WheelSpeeds.fl [km/h]}) / 60 :.1f }}-minute drive (`vehicle.log`). The database beside it (`vehicle.dbc`) turned every frame into named signals with units: eight messages from six modules, each at its own rate - wheel speeds, the motor, the brakes and the ABS, the steering (Motorola byte order), the drive selector, the battery, the temperatures (a multiplexed message: two pages on one id) and the GPS. The diagnostic tester's frames (0x7DF / 0x7E8) are in no database: they are counted, not decoded. The vehicle's requirements are in `vehicle.checks.json` beside the log.\n\n| | |\n|---|---|\n| Wheel speeds (50 Hz) | {{ samples({WheelSpeeds.fl [km/h]}) :,.0f }} frames |\n| Motor (50 Hz) | {{ samples({Motor.torque [Nm]}) :,.0f }} frames |\n| Steering (25 Hz) | {{ samples({Steering.angle [deg]}) :,.0f }} frames |\n| Battery (10 Hz) | {{ samples({Battery.voltage [V]}) :,.0f }} frames |\n| Thermal, page 0 / page 1 | {{ samples({Thermal.motor_temp [degC]}) :,.0f }} / {{ samples({Thermal.coolant_temp [degC]}) :,.0f }} frames |\n\n[[summary]]\n\n## The drive\n\n[[trajectory]]\n\nTop speed {{ max({Drive.vehicle_speed [km/h]}) :.0f }} km/h; the motor peaked at {{ max({Motor.speed [rpm]}) :,.0f }} rpm and {{ max({Motor.torque [Nm]}) :.0f }} Nm, the battery gave up to {{ max({Battery.current [A]}) :.0f }} A and took back {{ -min({Battery.current [A]}) :.0f }} A braking. The state of charge went from {{ first({Battery.soc [%]}) :.1f }} % to {{ final({Battery.soc [%]}) :.1f }} %.\n\nThe gear, the drive mode and the ABS as time lines (their names come from the DBC's value tables):\n\n[[states]]\n\n## The requirements\n\n[[requirements]]\n\n## What happened at 95 s\n\n- **The sensor.** At 95.0 s, at 85 km/h with no one braking, the front-left wheel speed fell to 0 for a second while the other three wheels went on - a wheel cannot stop that fast: its sensor (or its wire) dropped out.\n- **The ABS.** It saw the implausible wheel, latched a sensor fault (`wss_fault` = FL) at 95.1 s and switched itself off (`abs_state` = DISABLED) - for the rest of the drive, as it should.\n- **The price.** In the hard stop at 125 s (from 70 km/h, {{ max({Brake.pressure [bar]}) :.0f }} bar) the front-right wheel locked for about 0.6 s - an ABS would have released it. The same requirement that caught the sensor catches the lock.\n\n[[plot WheelSpeeds.fl, WheelSpeeds.fr, WheelSpeeds.rl, WheelSpeeds.rr | 93..98]]\n\n[[plot WheelSpeeds.fl, WheelSpeeds.fr, WheelSpeeds.rl, WheelSpeeds.rr | 123..130]]\n\n## The motor and its command\n\n[[tracking]]\n\n## The bus itself\n\nThe battery controller's message (0x2F0, 10 Hz) is missing for 1.5 s at 142 s - it restarted. The other messages went on; a gap of one message is what a bus log shows of a module's reset.\n\n[[plot Battery.voltage, Battery.current | 138..148]]\n\n## Conclusions\n\n- The front-left wheel-speed sensor needs a look (the connector, the wire, the tone ring): it dropped out once, and the ABS was off for the rest of the drive because of it.\n- The motor follows its torque command, the battery stays within its current and temperature, the car stands still in P and keeps to ECO's speed.\n- The battery controller restarted once: worth a look in its own log.\n"
+ }
+}

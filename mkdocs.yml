@@ -61,6 +61,13 @@ nav:
       - MCAP / ROS 2: mcap-viewer.md
       - CAN with DBC: can-log-viewer.md
       - CSV, Parquet, HDF5: csv-time-series-viewer.md
+  - Examples:
+      - "A simulation against its requirements": examples/servo-step.md
+      - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
+      - "A model against its flight": examples/sim-vs-flight.md
+      - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
+      - "A serial link, from bytes to signals": examples/serial-link.md
+      - "קו תקשורת טורי, מבתים לאותות": examples/serial-link.he.md
   - Features:
       - What works: features.md
       - Name your signals: naming.md

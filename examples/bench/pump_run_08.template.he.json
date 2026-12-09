@@ -1,0 +1,201 @@
+{
+ "version": 2,
+ "id": "bench-run-he",
+ "name": "משאבה בעמדת ניסוי (ריצה 08)",
+ "description": "הלשוניות של הריצה - כל דרישה לצד האות שלה עם הגבול, סיבה אחת בזרם ובתנודות, עקומת המשאבה - והדוח הכתוב שלה.",
+ "slots": [
+  {
+   "id": "run",
+   "name": "ריצת העמדה (Parquet)",
+   "file": "pump_run_08.parquet"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "דרישות",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Phase",
+     "slot": "run"
+    }
+   ],
+   "plots": [
+    {
+     "title": "ספיקה (לפחות 115 ל'/דקה במצב יציב)",
+     "signals": [
+      {
+       "name": "Flow",
+       "slot": "run",
+       "color": "#39C5CF",
+       "width": 1.5,
+       "limits": {
+        "lo": 115
+       }
+      }
+     ]
+    },
+    {
+     "title": "טמפרטורת המנוע (מתחת ל-85 °C)",
+     "signals": [
+      {
+       "name": "MotorTemp",
+       "slot": "run",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "hi": 85
+       }
+      }
+     ]
+    },
+    {
+     "title": "לחץ (מתחת ל-25 בר)",
+     "signals": [
+      {
+       "name": "Pressure",
+       "slot": "run",
+       "color": "#B083F0",
+       "width": 1.5,
+       "limits": {
+        "hi": 25
+       }
+      }
+     ]
+    },
+    {
+     "title": "תנודות (מתחת ל-0.7 g)",
+     "signals": [
+      {
+       "name": "Vibration",
+       "slot": "run",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "limits": {
+        "hi": 0.7
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "סיבה אחת",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Phase",
+     "slot": "run"
+    }
+   ],
+   "rowSizes": [
+    1.8,
+    1,
+    1
+   ],
+   "plots": [
+    {
+     "title": "ספיקה, זרם ותנודות מול ערכיהם בהתחלה (100% = 300 השניות הראשונות של ההחזקה)",
+     "signals": [
+      {
+       "name": "Flow",
+       "slot": "run",
+       "color": "#39C5CF",
+       "width": 1.5,
+       "scale": 0.8210180623973727,
+       "label": "ספיקה %"
+      },
+      {
+       "name": "Current",
+       "slot": "run",
+       "color": "#F778BA",
+       "width": 1.5,
+       "scale": 4.395604395604396,
+       "label": "זרם %"
+      },
+      {
+       "name": "Vibration",
+       "slot": "run",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "scale": 270.27027027027026,
+       "label": "תנודות %"
+      }
+     ]
+    },
+    {
+     "title": "זרם המנוע (A)",
+     "signals": [
+      {
+       "name": "Current",
+       "slot": "run",
+       "color": "#F778BA",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מהירות ופקודת המהירות",
+     "signals": [
+      {
+       "name": "RPM_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "RPM",
+       "slot": "run",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "עקומת המשאבה",
+   "rows": 1,
+   "cols": 2,
+   "linkX": false,
+   "plots": [
+    {
+     "title": "ספיקה מול מהירות",
+     "mode": "xy",
+     "xSignal": "RPM",
+     "xSlot": "run",
+     "signals": [
+      {
+       "name": "Flow",
+       "slot": "run",
+       "color": "#39C5CF",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "זרם מול מהירות",
+     "mode": "xy",
+     "xSignal": "RPM",
+     "xSlot": "run",
+     "signals": [
+      {
+       "name": "Current",
+       "slot": "run",
+       "color": "#F778BA",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# ריצת עמדה 08 של משאבה: האם היא עומדת בדרישות?\n\n[[summary]]\n\n## פסק הדין\n\nהמשאבה הריצה את התוכנית שלה - סרק, עלייה ל-2900 סל\"ד, החזקה יציבה, עצירה - והריצה נשפטת מול חמש הדרישות של `pump_run_08.checks.json` (אותו קובץ ש-`signalviewer-cli check` קורא ב-CI):\n\n[[requirements]]\n\n## מה השתנה בזמן ההחזקה\n\nשתי דרישות נכשלות, ומאותה סיבה. מכ-330 שניות המשאבה נשחקת: הספיקה שלה יורדת, היא מושכת יותר זרם, רוטטת חזק יותר ועובדת חם יותר. המהירות לא זזה - היא נשארת על הפקודה - ולכן הסיבה במשאבה ולא בהנעה.\n\n| החזקה יציבה | בהתחלה (100 - 300 ש') | בסוף (520 - 560 ש') |\n|---|---|---|\n| ספיקה [ל'/דקה] | {{ mean(Flow, 100, 300) :.1f }} | {{ mean(Flow, 520, 560) :.1f }} |\n| זרם [A] | {{ mean(Current, 100, 300) :.1f }} | {{ mean(Current, 520, 560) :.1f }} |\n| תנודות [g] | {{ mean(Vibration, 100, 300) :.2f }} | {{ mean(Vibration, 520, 560) :.2f }} |\n| טמפרטורת המנוע [°C] | {{ mean(MotorTemp, 100, 300) :.1f }} | {{ mean(MotorTemp, 520, 560) :.1f }} |\n| הספק הידראולי [קוט\"ש] (ספיקה x לחץ / 600) | {{ mean(Flow * Pressure / 600, 100, 300) :.2f }} | {{ mean(Flow * Pressure / 600, 520, 560) :.2f }} |\n| נצילות [%] (הספק הידראולי / הספק חשמלי) | {{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 100, 300) :.1f }} | {{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 520, 560) :.1f }} |\n\nהנצילות יורדת ב-{{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 100, 300) - mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 520, 560) :.1f }} נקודות: אותו חשמל מזיז פחות מים. (אין בהקלטה אות כזה - האפליקציה מחשבת אותו מארבעה אותות, והנוסחה בטבלה.)\n\n[[plot Flow]]\n\n[[plot Current]]\n\n[[plot Vibration]]\n\n[[plot MotorTemp]]\n\n## השלבים\n\n[[states Phase]]\n\n## מה האפליקציה מצאה בעצמה\n\n[[moments]]\n\n## האם המהירות עקבה אחרי הפקודה?\n\nכן - האפליקציה צירפה את `RPM_cmd` ל-`RPM` לפי השמות. המשאבה עוקבת אחרי הפקודה בפיגור של כ-1.5 שניות (השגיאה הגדולה ביותר בעליות); בהחזקה המהירות היא הפקודה, ולכן ההנעה אינה הסיבה.\n\n[[tracking]]\n\n## ההקלטה\n\n[[overview | plots 2]]\n\n## מסקנה\n\n- **נכשל:** הספיקה ירדה מתחת ל-115 ל'/דקה והמנוע עבר 85 °C, שניהם בסוף ההחזקה; המהירות, הלחץ (דקירה של 0.1 שניות ב-412 ש', עד {{ max(Pressure) :.1f }} בר - מתחת לגבול) והתנודות נשארו בתוך הגבולות.\n- **הלאה:** לבדוק את גלגל המשאבה (impeller) ואת הכניסה לפני הריצה הבאה; להריץ שוב עם אותו קובץ דרישות כדי להראות את התיקון.\n"
+ }
+}

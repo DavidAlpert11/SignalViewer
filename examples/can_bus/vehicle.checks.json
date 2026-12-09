@@ -1,0 +1,64 @@
+{
+ "checks": [
+  {
+   "name": "Front wheel speeds agree within 5 km/h",
+   "kind": "track",
+   "signal": "WheelSpeeds.fl",
+   "ref": "WheelSpeeds.fr",
+   "abs": 5
+  },
+  {
+   "name": "Rear wheel speeds agree within 5 km/h",
+   "kind": "track",
+   "signal": "WheelSpeeds.rl",
+   "ref": "WheelSpeeds.rr",
+   "abs": 5
+  },
+  {
+   "name": "No wheel-speed sensor fault",
+   "signal": "Brake.wss_fault",
+   "hi": 0
+  },
+  {
+   "name": "The motor follows its torque command within 20 Nm",
+   "kind": "track",
+   "signal": "Motor.torque",
+   "ref": "Motor.torque_cmd",
+   "abs": 20
+  },
+  {
+   "name": "Standing still in P",
+   "signal": "WheelSpeeds.rr",
+   "hi": 0.5,
+   "during": {
+    "state": "Drive.gear",
+    "value": "P"
+   }
+  },
+  {
+   "name": "At most 52 km/h in ECO",
+   "signal": "Drive.vehicle_speed",
+   "hi": 52,
+   "during": {
+    "state": "Drive.mode",
+    "value": "ECO"
+   }
+  },
+  {
+   "name": "Battery current within -150 to 350 A",
+   "signal": "Battery.current",
+   "lo": -150,
+   "hi": 350
+  },
+  {
+   "name": "Battery temperature at most 45 °C",
+   "signal": "Battery.temp",
+   "hi": 45
+  },
+  {
+   "name": "Motor temperature at most 120 °C",
+   "signal": "Thermal.motor_temp",
+   "hi": 120
+  }
+ ]
+}

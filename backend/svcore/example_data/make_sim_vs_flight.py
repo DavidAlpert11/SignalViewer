@@ -27,6 +27,7 @@ Files:
 Deterministic (fixed seed). The numbers the documentation shows come from this script.
 """
 import json
+from typing import Any, Dict
 import os
 import sys
 
@@ -196,12 +197,147 @@ def write_tolerances(path: str):
         f.write("\n")
 
 
+# ----------------------------------------------------------------------------- EX: the layout and the written report
+GREY, BLUE, RED, AMBER = "#8B949E", "#3D8BFD", "#E5534B", "#F2A93B"
+WORDS: Dict[str, Dict[str, Any]] = {
+    "en": {
+        "name": "A model against its flight",
+        "desc": "A Simulink run and the real flight of the same attitude doublets: two clocks, then the differences.",
+        "slots": {"sim": "Simulation (.mat)", "flight": "Flight (.bin)"},
+        "tabs": ["Two clocks", "Roll doublets", "Pitch doublets", "Flight only: vibration"],
+        "cmd": "Roll command - the simulation counts from 0 s, the flight from boot", "roll": "Roll angle", "pitch": "Pitch angle",
+        "rrate": "Roll rate", "prate": "Pitch rate", "acc": "Vertical acceleration: the 82 Hz motor vibration", "gyr": "Roll rate from the IMU",
+        "sim": "simulation", "flight": "flight",
+    },
+    "he": {
+        "name": "מודל מול הטיסה שלו",
+        "desc": "הרצה של Simulink והטיסה האמיתית של אותם דאבלטים בגובה: שני שעונים, ואחר כך ההבדלים.",
+        "slots": {"sim": "סימולציה (.mat)", "flight": "טיסה (.bin)"},
+        "tabs": ["שני שעונים", "דאבלטים בגלגול", "דאבלטים בהעלאה", "בטיסה בלבד: רעידות"],
+        "cmd": "פקודת הגלגול - הסימולציה סופרת מ-0, הטיסה מההדלקה", "roll": "זווית גלגול", "pitch": "זווית עלרוד",
+        "rrate": "קצב גלגול", "prate": "קצב עלרוד", "acc": "תאוצה אנכית: רעידות המנוע ב-82 הרץ", "gyr": "קצב גלגול מה-IMU",
+        "sim": "סימולציה", "flight": "טיסה",
+    },
+}
+
+
+def _sig(name: str, slot: str, color: str, label: str) -> dict:
+    return {"name": name, "slot": slot, "color": color, "width": 1.5, "label": label}
+
+
+def _both(W: dict, name: str) -> list:
+    return [_sig(name, "sim", BLUE, W["sim"]), _sig(name, "flight", RED, W["flight"])]
+
+
+def template(lang: str) -> dict:
+    """The layout as a Signal Viewer template (version 2): signals by name from two file slots, and the written report.
+    The two runs share a plot on purpose: before the clocks are aligned the doublets sit apart (0-90 s and 105-200 s)."""
+    W = WORDS[lang]
+    tabs = [
+        {"name": W["tabs"][0], "rows": 3, "cols": 1, "linkX": True, "plots": [
+            {"title": W["cmd"], "signals": _both(W, "ATT.DesRoll")},
+            {"title": W["roll"], "signals": _both(W, "ATT.Roll")},
+            {"title": W["pitch"], "signals": _both(W, "ATT.Pitch")}]},
+        {"name": W["tabs"][1], "rows": 2, "cols": 1, "linkX": True, "plots": [
+            {"title": W["roll"], "signals": _both(W, "ATT.Roll")}, {"title": W["rrate"], "signals": _both(W, "RATE.R")}]},
+        {"name": W["tabs"][2], "rows": 2, "cols": 1, "linkX": True, "plots": [
+            {"title": W["pitch"], "signals": _both(W, "ATT.Pitch")}, {"title": W["prate"], "signals": _both(W, "RATE.P")}]},
+        {"name": W["tabs"][3], "rows": 2, "cols": 1, "linkX": True, "plots": [
+            {"title": W["acc"], "signals": [_sig("IMU.AccZ", "flight", AMBER, W["flight"])]},
+            {"title": W["gyr"], "signals": [_sig("IMU.GyrX", "flight", RED, W["flight"])]}]},
+    ]
+    return {"version": 2, "id": f"sim-vs-flight-{lang}", "name": W["name"], "description": W["desc"],
+            "slots": [{"id": "sim", "name": W["slots"]["sim"], "file": "sim_attitude_doublets.mat"},
+                      {"id": "flight", "name": W["slots"]["flight"], "file": "flight_attitude_doublets.bin"}],
+            "tabs": tabs, "report": {"v": 1, "text": REPORT[lang]}}
+
+
+REPORT_EN = r"""# A model against its flight
+
+[[toc]]
+
+## The test and the question
+
+The same attitude test was flown twice: in the simulation (a Simulink run, `sim_attitude_doublets.mat`, 100 Hz from 0 s) and on the vehicle (an ArduPilot log, `flight_attitude_doublets.bin`, 50 Hz, time counted from boot). In ALT_HOLD the pilot flies roll doublets of 10, 15 and 20 degrees and then pitch doublets; both sides follow the same commands. Question: does the model predict the vehicle - within the tolerances in `tolerances.json` (3 degrees on the angles, 30 degrees per second on the rates)?
+
+## Two clocks
+
+The simulation's time starts at 0 s; the flight's counts from boot, and the test began 104.37 s after it. Plotted together the doublets sit apart. Aligning the two on the **command** (`ATT.DesRoll`) - not on a response, which carries the vehicle's own delay, one of the things to measure - brings them together at a shift of -104.37 s. The comparison below is made on the clock you have set - align first (before that the two files share no time, and nothing can be compared).
+
+## Where the model and the flight differ
+
+[[differences]]
+
+## What was found
+
+Aligned, the files differ most in the roll doublets: the central region of the change is 4.5 to 36.9 s, and the first signal to diverge is the roll rate at 30.8 s - during the 20 degree doublet.
+
+- **Roll is less damped in flight.** The simulation's roll follows the doublets and settles; the vehicle overshoots each one by about 15 % and rings once (the 20 degree doublet reaches about 24 degrees). The model assumes a damping ratio of 0.8; the vehicle behaves like 0.5. The roll angle and the roll rate **fail** their tolerances.
+- **Pitch is as the model.** Natural frequency 7 rad/s, damping 0.8 in both: the pitch angle and rate **pass**.
+- **The vehicle answers about 25 ms later** than the model - the ESC and motor lag the model leaves out.
+- **A motor vibration at 82 Hz** on the IMU that the model has no source for: look at the vertical acceleration (the last tab) or its spectrum.
+
+[[plot ATT.Roll]]
+
+[[plot ATT.Pitch]]
+
+## What to do next
+
+Raise the model's roll damping to about 0.5 (or lower the roll gains in the vehicle), add the 25 ms lag, and run the same check again: `signalviewer-cli compare sim_attitude_doublets.mat flight_attitude_doublets.bin --align auto --align-on ATT.DesRoll --tolerances tolerances.json` gives the pass / fail for a pipeline.
+"""
+
+REPORT_HE = r"""# מודל מול הטיסה שלו
+
+[[toc]]
+
+## הניסוי והשאלה
+
+אותו ניסוי בגובה הוטס פעמיים: בסימולציה (הרצה של Simulink, `sim_attitude_doublets.mat`, ‏100 הרץ מ-0) ועל הכלי (יומן ArduPilot, ‏`flight_attitude_doublets.bin`, ‏50 הרץ, הזמן נספר מההדלקה). ב-ALT_HOLD הטייס מטיס דאבלטים של גלגול ב-10, 15 ו-20 מעלות ואחר כך דאבלטים של עלרוד; שני הצדדים מקבלים אותן פקודות. השאלה: האם המודל חוזה את הכלי - בתוך הסבולות שב-`tolerances.json` (3 מעלות לזוויות, 30 מעלות לשנייה לקצבים)?
+
+## שני שעונים
+
+הזמן של הסימולציה מתחיל ב-0; הזמן של הטיסה נספר מההדלקה, והניסוי התחיל 104.37 שניות אחריה. כשמציירים את שניהם יחד הדאבלטים רחוקים זה מזה. ישור לפי **הפקודה** (`ATT.DesRoll`) - ולא לפי תגובה, שנושאת את ההשהיה של הכלי עצמו, אחד הדברים שרוצים למדוד - מביא אותם יחד בהיסט של -104.37 שניות. ההשוואה שלמטה נעשית על השעון שקבעתם - קודם מיישרים (לפני כן לשני הקבצים אין זמן משותף ואי אפשר להשוות).
+
+## איפה המודל והטיסה שונים
+
+[[differences]]
+
+## מה נמצא
+
+אחרי הישור הקבצים שונים יותר מכול בדאבלטים של הגלגול: האזור המרכזי של השינוי הוא 4.5 עד 36.9 שניות, והסיגנל הראשון שסוטה הוא קצב הגלגול ב-30.8 שניות - בזמן הדאבלט של 20 מעלות.
+
+- **הגלגול מרוסן פחות בטיסה.** הגלגול בסימולציה עוקב אחרי הדאבלטים ומתייצב; הכלי חורג בכ-15% בכל אחד ומתנודד פעם אחת (הדאבלט של 20 מעלות מגיע לכ-24 מעלות). המודל מניח יחס שיכוך של 0.8; הכלי מתנהג כמו 0.5. זווית הגלגול וקצב הגלגול **נכשלים** בסבולות שלהם.
+- **העלרוד כמו במודל.** תדר עצמי 7 רדיאן לשנייה ושיכוך 0.8 בשניהם: זווית העלרוד והקצב שלו **עוברים**.
+- **הכלי מגיב כ-25 אלפיות השנייה מאוחר יותר** מהמודל - ההשהיה של הבקר והמנועים שהמודל משמיט.
+- **רעידות מנוע ב-82 הרץ** ב-IMU שאין למודל מקור בשבילן: מסתכלים על התאוצה האנכית (הלשונית האחרונה) או על הספקטרום שלה.
+
+[[plot ATT.Roll]]
+
+[[plot ATT.Pitch]]
+
+## מה עושים עכשיו
+
+מעלים את השיכוך של הגלגול במודל לכ-0.5 (או מורידים את הגברים של הגלגול בכלי), מוסיפים השהיה של 25 אלפיות השנייה, ומריצים את אותה בדיקה שוב: `signalviewer-cli compare sim_attitude_doublets.mat flight_attitude_doublets.bin --align auto --align-on ATT.DesRoll --tolerances tolerances.json` נותן עבר / נכשל לצינור אוטומטי.
+"""
+REPORT = {"en": REPORT_EN, "he": REPORT_HE}
+
+
+def write_layout(out_dir: str) -> None:
+    for lang, suffix in (("en", ""), ("he", ".he")):
+        with open(os.path.join(out_dir, f"sim_vs_flight.template{suffix}.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(template(lang), f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        with open(os.path.join(out_dir, f"sim_vs_flight_report{suffix}.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(REPORT[lang])
+
+
 def main(out_dir=None) -> str:
     out_dir = out_dir or (sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO_EXAMPLES, "sim_vs_flight"))
     os.makedirs(out_dir, exist_ok=True)
     write_sim(os.path.join(out_dir, "sim_attitude_doublets.mat"))
     write_flight(os.path.join(out_dir, "flight_attitude_doublets.bin"))
     write_tolerances(os.path.join(out_dir, "tolerances.json"))
+    write_layout(out_dir)
     return out_dir
 
 

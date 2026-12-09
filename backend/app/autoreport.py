@@ -159,7 +159,12 @@ def _value_item(store, rids: Sequence[str], raw: str, vars_: List[str]) -> Dict[
         return "\ue000%d\ue000" % (len(strings) - 1)
 
     def braced(m: "re.Match[str]") -> str:
-        return var(names[m.group(1).strip()]) if m.group(1).strip() in names else m.group(0)
+        w = m.group(1).strip()
+        if w in names:
+            return var(names[w])
+        # {file.csv:Roll} - one file's signal, as the app writes it when several files have the name (and [[plot]] reads it)
+        hits = _signal_ids(store, rids, m.group(0)) if ":" in w else []
+        return var(hits[0]) if hits else m.group(0)
 
     expr = re.sub(r'"[^"]*"|\'[^\']*\'', keep, body)
     expr = re.sub(r"\{([^{}]+)\}", braced, expr)

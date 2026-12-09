@@ -1,0 +1,356 @@
+{
+ "version": 2,
+ "id": "report-demo-en",
+ "name": "Test mission - two runs and their report",
+ "description": "One test mission flown twice, the reference and one with a gust: the runs side by side, the track, the navigation in the gust run, the requirements - and the written report.",
+ "slots": [
+  {
+   "id": "ref",
+   "name": "The reference run",
+   "file": "mission_ref.csv"
+  },
+  {
+   "id": "gust",
+   "name": "The run with a gust",
+   "file": "mission_gust.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "Two runs",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mission.phase",
+     "slot": "ref"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Roll: commanded and flown",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "ref",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Altitude",
+     "signals": [
+      {
+       "name": "ctrl.alt",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.alt",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Speed",
+     "signals": [
+      {
+       "name": "ctrl.speed",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "ctrl.speed",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Track",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "The track: the truth, the navigation, the receiver",
+     "mode": "geo",
+     "signals": [],
+     "objects": [
+      {
+       "name": "truth (reference run)",
+       "kind": "aircraft",
+       "color": "#3D8BFD",
+       "roles": {
+        "lat": {
+         "name": "sim.lat",
+         "slot": "ref"
+        },
+        "lon": {
+         "name": "sim.lon",
+         "slot": "ref"
+        },
+        "alt": {
+         "name": "sim.alt",
+         "slot": "ref"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "track": "line"
+      },
+      {
+       "name": "navigation (gust run)",
+       "kind": "aircraft",
+       "color": "#E5534B",
+       "roles": {
+        "lat": {
+         "name": "nav.lat",
+         "slot": "gust"
+        },
+        "lon": {
+         "name": "nav.lon",
+         "slot": "gust"
+        },
+        "alt": {
+         "name": "nav.alt",
+         "slot": "gust"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "track": "line"
+      },
+      {
+       "name": "receiver (gust run)",
+       "kind": "aircraft",
+       "color": "#4CC38A",
+       "roles": {
+        "lat": {
+         "name": "gps.lat",
+         "slot": "gust"
+        },
+        "lon": {
+         "name": "gps.lon",
+         "slot": "gust"
+        },
+        "alt": {
+         "name": "gps.alt",
+         "slot": "gust"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "track": "points"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Navigation in the gust",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "gps.status",
+     "slot": "gust"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Altitude: truth, navigation, receiver",
+     "signals": [
+      {
+       "name": "sim.alt",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.alt",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      },
+      {
+       "name": "gps.alt",
+       "slot": "gust",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "North velocity: truth and navigation",
+     "signals": [
+      {
+       "name": "sim.vel.north",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.vel.north",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "East velocity: truth and navigation",
+     "signals": [
+      {
+       "name": "sim.vel.east",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.vel.east",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Roll: truth and navigation",
+     "signals": [
+      {
+       "name": "sim.att.roll",
+       "slot": "gust",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "nav.att.roll",
+       "slot": "gust",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Requirements",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mission.phase",
+     "slot": "ref"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Bank angle (limit 25 deg)",
+     "signals": [
+      {
+       "name": "ctrl.roll",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "limits": {
+        "lo": -25,
+        "hi": 25
+       }
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "lo": -25,
+        "hi": 25
+       }
+      }
+     ]
+    },
+    {
+     "title": "Elevator (travel 20 deg)",
+     "signals": [
+      {
+       "name": "act.elevator",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "limits": {
+        "lo": -20,
+        "hi": 20
+       }
+      },
+      {
+       "name": "act.elevator",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "lo": -20,
+        "hi": 20
+       }
+      }
+     ]
+    },
+    {
+     "title": "Speed (cruise 15 - 27 m/s)",
+     "signals": [
+      {
+       "name": "ctrl.speed",
+       "slot": "ref",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "limits": {
+        "lo": 15,
+        "hi": 27
+       }
+      },
+      {
+       "name": "ctrl.speed",
+       "slot": "gust",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "lo": 15,
+        "hi": 27
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# Test mission: two runs, one report\n\n[[toc]]\n\n[[summary]]\n\n## The mission and its verdict\n\nOne test mission was flown twice: the **reference** run, and the same mission with a **gust** at 140 - 160 s and the GPS receiver lost at 150 - 170 s. Each run is judged against the requirements file that sits beside its recording.\n\n[[requirements]]\n\n## The recordings\n\n[[overview]]\n\n## The automatic check\n\n[[health]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments]]\n\n## Commanded against actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## What changed between the runs\n\n[[differences]]\n\n## Conclusions\n\n- The reference run meets every requirement but the bank angle, which it overshoots in the turn by a small margin.\n- In the gust run the roll no longer follows its command in the middle of the mission, the navigation drifts while the receiver is lost, and the bank limit is broken by much more.\n- Write here what you would change before the next flight.\n"
+ }
+}
