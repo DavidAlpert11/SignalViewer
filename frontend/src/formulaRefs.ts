@@ -7,6 +7,7 @@ import { FUNC_NAMES } from "./formulaHelp";
 /** Functions understood by the server (backend/svcore/formula.py), from the shared list. */
 export const FORMULA_FUNCS = FUNC_NAMES;
 const CONSTS = new Set(["t", "pi", "e"]);
+const LOGIC = new Set(["and", "or", "not"]);      // conditions: Speed > 3 and Alt < 9 (a signal of that very name still wins)
 
 // {any text}  or  a bare name (letters incl. Hebrew, digits, _ . [ ])
 const TOKEN = /\{([^}]+)\}|([A-Za-z_\u0590-\u05FF][\w.\u0590-\u05FF[\]]*)/g;
@@ -74,6 +75,7 @@ export function resolveFormula(textIn: string, runs: RunInfo[], lang: (k: string
       const after = text.slice(offset + whole.length).trimStart();
       if (after.startsWith("(") && (FORMULA_FUNCS.includes(bare) || opts.funcs?.includes(bare))) return whole;     // a function call
       if (CONSTS.has(bare) || opts.names?.includes(bare)) return whole;
+      if (LOGIC.has(bare) && !all.some(({ s }) => s.name === bare)) return whole;
     }
     let candidates = all;
     let withFile = false;
@@ -87,7 +89,9 @@ export function resolveFormula(textIn: string, runs: RunInfo[], lang: (k: string
     if (!hits.length) hits = candidates.filter(({ s }) => s.name.toLowerCase() === name.toLowerCase());
     if (!hits.length) {
       const guess = fuzzySort(all, ({ s }) => s.name, name)[0];
-      error = lang("fxUnknown", { name }) + (guess ? " " + lang("fxDidYouMean", { name: guess.s.name }) : "");
+      // a name with spaces or a unit is only read whole in braces: suggest it the way it can be typed
+      error = lang("fxUnknown", { name }) + (guess ? " " + lang("fxDidYouMean", { name: refFor(runs, guess.s.id) }) : "")
+        + (name === "if" || name === "else" ? " " + lang("fxNoIf") : "");
       return whole;
     }
     if (hits.length > 1) {
