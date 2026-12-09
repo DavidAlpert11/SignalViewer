@@ -228,3 +228,14 @@ def test_the_check_says_how_many_more_oscillations(tmp_path):
     assert sentence(more[0], "en").startswith("4 more signals oscillate too: ")
     assert sentence({**more[0], "vals": {"n": 1, "list": "s8"}}, "en") == "1 more signal oscillates too: s8"
     assert sentence(more[0], "he").startswith("עוד 4 סיגנלים מתנדנדים: ")
+
+
+# ---------------------------------------------------------------- the trajectory's speed is the track's, and says so
+@pytest.mark.parametrize("lang,word", [("en", "Fastest (from the positions)"), ("he", "המהירות הגבוהה ביותר (מחושבת מהמיקומים)")])
+def test_the_trajectory_says_its_speed_comes_from_the_positions(lang, word):
+    import os
+    st = Store()
+    rid = st.open_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "uav_flight.csv")).id
+    items = [{"kind": "part", "part": "trajectory", "arg": "", "opts": ["table"], "runs": [rid]}]
+    out = expand_all(st, "⟦0⟧", items, lang, True)[0]
+    assert word in out and "(ground speed)" not in out
