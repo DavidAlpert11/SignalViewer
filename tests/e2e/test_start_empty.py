@@ -36,6 +36,7 @@ def test_starts_empty_and_offers_the_last_work(pg):
     pg.click(".last-work-open")
     pg.wait_for_selector(".plot .chip")
     assert chips(pg) == ["Speed"] and S(pg, "s.lastWork") is None
+    assert S(pg, "s.wsRev !== s.savedRev")        # the work was unsaved when the app closed: it still is, as after a reload
 
 
 def test_the_last_work_from_the_file_menu_beside_open_files(pg):

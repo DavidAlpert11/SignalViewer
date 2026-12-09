@@ -443,7 +443,7 @@ export async function openLastWork() {
     if (!await confirmAsk(translate(st.lang, "lastWorkOpen"), translate(st.lang, "lastWorkReplace"), translate(st.lang, "lastWorkOpen"))) return;
   }
   useApp.setState({ lastWork: null, startOpen: false });
-  try { await applyState(lw.state, { announce: true }); }
+  try { await applyState(lw.state, { announce: true, resume: true }); }   // as the reload restore: the session name and the unsaved mark come back
   catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }
 
