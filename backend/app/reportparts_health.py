@@ -65,12 +65,21 @@ def _val(v: Any) -> str:
 def sentence(f: Dict[str, Any], lang: str) -> str:
     """A finding's sentence, as the Checks panel says it ("Vibration above 30 m/s² - highest 49.3 (VibeZ)")."""
     W = WORDS.get(lang, WORDS["en"])
-    text = W.get("h_%s_%s" % (f.get("code"), f.get("level"))) or WORDS["en"].get("h_%s_%s" % (f.get("code"), f.get("level")))
+    key = "h_%s_%s" % (f.get("code"), f.get("level"))
+    vals = f.get("vals") or {}
+    if _val(vals.get("n", vals.get("count"))) == "1" and key + "_one" in WORDS["en"]:      # "1 step", "lost once"
+        key += "_one"
+    text = W.get(key) or WORDS["en"].get(key)
     if text is None:
         return "%s (%s)" % (f.get("code"), f.get("level"))
-    for k, v in (f.get("vals") or {}).items():
+    for k, v in vals.items():
         text = text.replace("{%s}" % k, _val(v))
     return text
+
+
+def _count(W: Dict[str, str], key: str, n: int) -> str:
+    """"1 problem" / "3 problems": the Checks panel's own words for a count of one."""
+    return (W[key + "_one"] if n == 1 else W[key]).replace("{e}", str(n)).replace("{w}", str(n))
 
 
 def _when(f: Dict[str, Any]) -> str:
@@ -95,7 +104,7 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         got = got_all[rid]
         found = got["findings"]
         e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
-        verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", str(e)).replace("{w}", str(w)) if e + w else W["healthAllOk"]
+        verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", _count(W, "healthProblems", e)).replace("{w}", _count(W, "healthWarnings", w)) if e + w else W["healthAllOk"]
         p.say("**%s** - %s" % (name, verdict))
         for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found else ():
             p.say("*%s*" % line)

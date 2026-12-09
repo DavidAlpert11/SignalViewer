@@ -303,7 +303,8 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
-            "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {e} error(s), {l} limitation(s), {d} doubtful** - in {where}.",
+            "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {list}** - in {where}.",
+            "v_err": ["1 error", "{n} errors"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
             "plot": "{m} vs its command", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
@@ -312,7 +313,8 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
                                                           "חוג שאינו בשליטה במוד אינו נספר בו.",
             "table": "כל שלב, כל רכיב", "head": ["שלב", "רכיב", "מצב", "למה"],
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לאותות ▸ מה להקליט בכל שלב).",
-            "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {e} שגיאות, {l} מגבלות, {d} מפוקפקים** - ב{where}.",
+            "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {list}** - ב{where}.",
+            "v_err": ["שגיאה אחת", "{n} שגיאות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
             "plot": "{m} מול הפקודה", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "אות", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
@@ -454,4 +456,5 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool):
         p.say(W["verdict_ok"])
     else:
         where = ", ".join(dict.fromkeys(STAGE[L][x["stage"]] for x in bad + dbt + lim))
-        p.say(W["verdict"].format(e=len(bad), l=len(lim), d=len(dbt), where=where))
+        said = ", ".join((W[k][0] if len(x) == 1 else W[k][1].format(n=len(x))) for k, x in (("v_err", bad), ("v_lim", lim), ("v_dbt", dbt)))
+        p.say(W["verdict"].format(list=said, where=where))

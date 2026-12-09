@@ -219,7 +219,7 @@ def test_the_report_part_and_the_library(e2e):
     items = [{"kind": "part", "part": "chain", "arg": "", "opts": [], "runs": [rid]}, {"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": [rid]}]
     out, extra = expand_all(s, "⟦0⟧\n\n⟦1⟧", items, "en")
     assert "### Guidance" in out and "### Every stage, every element" in out and "a V-tail mixer" in out
-    assert "**Verdict: 6 error(s)" in out
+    assert "**Verdict: 6 errors, " in out
     assert "mag.heading" in out.split("What to look at")[-1] if "What to look at" in out else True
     items = [{"kind": "part", "part": "chain", "arg": "model", "opts": [], "runs": [rid]}]
     out, _ = expand_all(s, "⟦0⟧", items, "he")
