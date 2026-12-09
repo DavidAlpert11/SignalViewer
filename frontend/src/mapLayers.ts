@@ -55,7 +55,7 @@ export const myMap = (b: string): MyMap | undefined => maps.find((m) => m.src ==
 export function useLayerDown(src: string, active: boolean): boolean {
   const [down, setDown] = useState(false);
   useEffect(() => {
-    if (!active) { setDown(false); return; }
+    if (!active) return;
     let stop = false;
     const ask = () => { void call<{ down: boolean }>(`/api/tiles/reach?src=${encodeURIComponent(src)}`).then((r) => { if (!stop) setDown(r.down); }).catch(() => {}); };
     const first = window.setTimeout(ask, 1500);                  // after the first tiles had their chance

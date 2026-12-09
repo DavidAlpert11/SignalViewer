@@ -203,7 +203,7 @@ def probe(m: Dict) -> Optional[bool]:
 def down(src: str) -> bool:
     """True while a tile server of My maps is not answering (a tile failed in the last half minute)."""
     m = get(src)
-    return bool(m) and m["kind"] != "mbtiles" and time.time() < _failed_until.get(m["id"], 0.0)
+    return m is not None and m["kind"] != "mbtiles" and time.time() < _failed_until.get(m["id"], 0.0)
 
 
 # ---- the layer -------------------------------------------------------------------------------------
