@@ -153,6 +153,12 @@ export default function SettingsDialog() {
     }
     el.dataset.none = words.length && !any ? "1" : "";
   }, [q, lang]);
+  useLayoutEffect(() => {                    // opened from a link about one section (Checks ▸ Open Settings): start there
+    const sec = useApp.getState().settingsSection;
+    if (!sec) return;
+    useApp.setState({ settingsSection: "" });
+    body.current?.querySelector<HTMLElement>(`[data-sec="${sec}"]`)?.scrollIntoView({ block: "start" });
+  }, []);
   const jump = (i: number) => { const h = body.current && headsOf(body.current)[i]; if (h) { setQ(""); h.scrollIntoView({ block: "start" }); } };
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
@@ -358,7 +364,7 @@ function AutoEventsSection() {
   );
   const changed = Object.keys(AUTO_DEFAULTS).filter((k) => o[k as keyof AutoSettings] !== AUTO_DEFAULTS[k as keyof AutoSettings]).length;
   return <>
-    <h3 className="set-group-title">{t("setGrpAuto")}</h3>
+    <h3 className="set-group-title" data-sec="auto">{t("setGrpAuto")}</h3>
     {/* 1.50: every threshold of the automatic checks is here; a recording's thresholds file (the Checks panel) comes over them */}
     <p className="hint set-auto-note" data-changed={changed}>{t("setAutoNote")} {changed ? t("setAutoChanged", { n: changed }) : t("setAutoAllDefault")}</p>
     {AUTO_GROUPS.map((g) => <Fragment key={g}>

@@ -65,7 +65,7 @@ export function ChecksThresholds({ runId, runKey, onChanged }: { runId: string; 
         <p className="card-meta">{nChanged ? t("chkThrSettings", { n: nChanged }) : t("chkThrDefault")}</p>
       )}
       <div className="card-next chk-thr-actions">
-        <button className="linklike" data-testid="thr-settings" onClick={() => useApp.setState({ settingsOpen: true })}>{t("chkThrOpen")}</button>
+        <button className="linklike" data-testid="thr-settings" onClick={() => useApp.setState({ settingsOpen: true, settingsSection: "auto" })}>{t("chkThrOpen")}</button>
         {info.file && !info.error && diff.length > 0 && (
           <button className="linklike" data-testid="thr-take" disabled={busy} title={t("chkThrTakeHint")} onClick={take}>{t("chkThrTake")}</button>)}
         {info.canKeep && (!info.file || info.error || diff.length > 0) && (

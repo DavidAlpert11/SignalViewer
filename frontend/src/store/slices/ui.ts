@@ -146,6 +146,8 @@ export interface UiSlice {
   helpOpen: boolean;
   guideOpen: boolean;          // T55: the user guide dialog
   settingsOpen: boolean;       // T18
+  /** the Settings section to scroll to when the dialog opens ("auto": Events found by themselves); the dialog clears it */
+  settingsSection: "" | "auto";
   /** F28: how the timeline writes time - seconds as recorded (like the axes, the cursor, the
    *  Inspector) or a clock from the start of the recording (m:ss) */
   timeFormat: "seconds" | "clock";
@@ -286,6 +288,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   helpOpen: false,
   guideOpen: false,
   settingsOpen: false,
+  settingsSection: "",
   timeFormat: "seconds",
   smoothFollow: true,
   lineWidth: 1.5,
