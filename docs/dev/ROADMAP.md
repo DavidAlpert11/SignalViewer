@@ -2445,3 +2445,14 @@ add checks and help exactly for that".
   fallToGround.pickTracks (one track: not asked); continueToGround and its menu line removed (fallOf stays: End to end
   draws the fall of a recording that ends in the air), shadowImpact makes no tab and no `impact_fall` signal. e2e
   test_maps_names_pairs, test_chain; media scene 65.
+- [x] BL a ballistics lecture example (owner: for the Technion course 86201, exterior ballistics - "a model of a ballistic
+  flight that I check in the app and then explain to the students through the views and the report; a tidy model, with
+  a report made automatically by the app"; built by a sub-agent, reviewed here): svcore/example_data/ballistic_model.py
+  (point mass, ISA, Cd(Mach), wind, Coriolis, RK4, the drag work for the energy check; standalone) + make_ballistics.py
+  (vacuum / model_nominal / radar_track / model_with_met CSVs, firing_table.csv + .svsweep, the lecture template and
+  report text en + he, a copy of the model) in GENERATORS; EXAMPLE_SETS `ballistics` with the new open kind "layout"
+  (fs.py /prepare returns the template files; templateExample.openLayoutExample applies the template in the UI's
+  language and starts the demo line); autoreport draws `[[plot xy X, Y]]`; docs/ballistics.md + .he.md (the model, a
+  45-minute lecture plan); mkdocs_hooks RTL for the Hebrew page. Tests: test_ballistics_example (the vacuum range to
+  the closed form, the energy residual, halving the step, the files, the template and report en + he), test_backend
+  lists, e2e test_welcome_cards (30 examples, the lecture opens), test_features.

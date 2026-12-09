@@ -2,6 +2,18 @@
 
 ## Next – unreleased
 
+- **A ballistics lecture, ready to teach (BL): a model, a firing, and the report the app makes.** Help ▸ Examples ▸
+  *exterior ballistics - a model against a firing (lecture)* ([guide](docs/ballistics.md), in Hebrew too).
+  - *The model* - `examples/ballistics/ballistic_model.py`, a point-mass exterior-ballistics model short enough to read
+    in class (standard atmosphere, drag against Mach, wind, Coriolis, RK4 to the ground); it runs by itself with numpy.
+  - *One shell flown four ways*: in vacuum (against the closed-form parabola), by the model under test, as a radar
+    measured it, and by the model given the measured wind - on the 3D map, from the side, speed / Mach / drag, the
+    model against the measurement, and the model's own checks (the analytic difference, the energy balance).
+  - *The report* comes with the example (Report ▸ preview, PDF, Word, HTML; English and Hebrew): what is checked and
+    how, the equations, the trajectories, the key numbers, the miss and its reasons, questions for the students. The
+    same report from the command line is in the folder (`lecture_report.html`, `lecture_report.he.html`).
+  - *A firing table* for Sweeps (`firing_table.csv`): elevation × muzzle velocity × air - where the best elevation is.
+  - A report made from the command line now draws `[[plot xy X, Y]]` as the app does.
 - **The maps' trail, the attitude view and Continue to the ground (MV).**
   - *The Trail slider is always under the time slider* (as in Tacview), for every map of the tab: left - the object
     alone, between - the last seconds, right - from the start up to the object. **Whole track** beside it (pressed to

@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on the branch `claude/loving-maxwell-614m5i` (this session may push only there) | merge the branch into main; try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
 | **IN - an inspection mission end to end, the model against reality and the physical model from the flight (owner, 2026-12-09: the bridge inspection of his paper as the example; "my physical model does not always match reality"; "can the experiment strengthen the models, something automatic?")** | DONE 2026-12-09 (Log: IN, IN8 + IN9) - on main | Help ▸ Examples ▸ *a bridge inspection - simulation and field test* ▸ the *End to end* chip (the bridge on the 3D map in the tab *6-DOF on its own*) ▸ *The report with the final table*: the Mission section, *The model against reality*, *The physical model from the flight*. the bridge in 3D at the end of the Mission section; a map's menu ▸ Places… ▸ *3D model from a file…*. Guide: docs/inspection.md. To decide: the ideas left in ROADMAP IN6 |
 | **AR51 - the automatic report read as the person who receives it: nothing empty, no editing hints in a delivered file, Hebrew right to left, plots that show the failure, several runs judged beyond noise (owner, 2026-12-09)** | DONE 2026-12-09 (Log: AR51) - on main, after 1.50.0 (CHANGELOG *Next*) | try: `signalviewer-cli report --auto examples/bench/pump_run_07.parquet --lang he --format pdf --out pump.pdf`, `report --runs examples/folder_of_flights --out runs.html`; Report ▸ *Automatic report* in Hebrew |
@@ -710,6 +711,14 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-09 · BL - the ballistics lecture example (owner, Hebrew: the course 86201 - "an example of a ballistic-flight
+  model that I check in the app and then explain to the students through the display and the report; a tidy model
+  ready for the lecture, with a report made automatically by the app; you may manage sub-agents on lower models and
+  check them"). A sub-agent built it from a written brief (ROADMAP BL for what and where); reviewed here: the model's
+  source, the numbers (45°, 800 m/s: vacuum 65.3 km, the model 22.2 km, the radar 21.1 km, the model with met 21.4 km),
+  the app's tabs and both reports by eye. A second sub-agent checked the docs against everything since v1.48.0 (README,
+  GUIDE en + he, features, reports en + he) and looked for files nothing uses - none certain, nothing deleted.
+  Checks: see the round's end below.
 - 2026-12-09 · MV - the maps' trail, the attitude view, Continue to the ground (owner, Hebrew: "the attitude view
   should offer the objects already set on the map; I tried to change the icon there and it always stays the same";
   "the trail slider should always be there, under the map's time slider, as in Tacview, and the whole track if
