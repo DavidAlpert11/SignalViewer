@@ -833,10 +833,11 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     n_pass = sum(1 for _, res in runs for r in res if r["status"] == "pass")
     n_fail = sum(1 for _, res in runs for r in res if r["status"] == "fail")
     bad_runs = [rid for rid, res in runs if any(r["status"] == "fail" for r in res)]
-    p.say(S_["req_intro"].format(n=len({r["name"] for _, res in runs for r in res}), runs=len(runs), file=os.path.basename(cf or ""),
+    p.say(S_["req_intro"].format(n=len({r["name"] for _, res in runs for r in res}), runs=_count(S_, "n_runs", len(runs)), file=os.path.basename(cf or ""),
                                  ok=n_pass, bad=n_fail))
     if len(runs) == 1:
-        p.say(S_["req_verdict_pass"] if not bad_runs else S_["req_verdict_fail"].format(n=n_fail))
+        p.say(S_["req_verdict_pass"] if not bad_runs else
+              S_["req_verdict_fail1"] if n_fail == 1 and "req_verdict_fail1" in S_ else S_["req_verdict_fail"].format(n=_count(S_, "n_reqs", n_fail)))
     else:
         p.say(S_["req_runs"].format(ok=len(runs) - len(bad_runs), n=len(runs))
               + (" " + S_["req_runs_bad"].format(list=", ".join(_name(st, r) for r in bad_runs)) if bad_runs else ""))
@@ -845,6 +846,8 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
         if r.get("value") is not None:
             return "%s (%s %s)" % (fmt(r["value"]), S_["req_limit"], fmt(r.get("limit")))
         if r["status"] == "fail" and r.get("violations"):
+            if r["violations"] == 1 and "req_outside1" in S_:
+                return S_["req_outside1"].format(t=secs(r.get("first")))
             return S_["req_outside"].format(n=r["violations"], t=secs(r.get("first")))
         return "—"
 
@@ -956,14 +959,21 @@ def toc_markdown(text: str, S_: Dict[str, Any]) -> str:
     return "\n\n**%s**\n\n%s\n\n" % (S_["toc"], "\n".join(lines))
 
 
+def _count(S_: Dict, key: str, n: int) -> str:
+    """"1 run" / "3 runs": the report's own singular and plural (S_[key] = [one, many with {n}])."""
+    one, many = S_[key]
+    return one if n == 1 else many.format(n=n)
+
+
 def _req_msg(S_: Dict, r: dict) -> str:
     """A failed requirement's sentence in the report's language: the checks write it in English (the CLI, the logs);
     a limit that was left is said again from its numbers where the language has the words."""
     msg = str(r.get("message") or "")
     w = S_.get("req_msg")
-    if not w or r.get("status") != "fail" or "time(s) outside" not in msg or r.get("worst") is None or r.get("first") is None:
+    if not w or r.get("status") != "fail" or not re.search(r"\d+ (time\(s\)|times?) outside", msg) or r.get("worst") is None or r.get("first") is None:
         return msg
-    return msg.split(": ", 1)[0] + ": " + w.format(n=r.get("violations", 0), first="%.3f" % r["first"], w="%.4g" % abs(r["worst"]),
+    n = r.get("violations", 0)
+    return msg.split(": ", 1)[0] + ": " + w.format(n=n, times=S_["req_time"][n != 1] if "req_time" in S_ else "", first="%.3f" % r["first"], w="%.4g" % abs(r["worst"]),
                                                   side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t="%.3f" % r.get("worstT", r["first"]))
 
 def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict]) -> str:

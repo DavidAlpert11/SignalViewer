@@ -193,8 +193,8 @@ signalviewer-cli check examples/bench/pump_run_07.parquet --checks examples/benc
 ```
 
 ```
-  FAIL  Motor temperature below 85 °C  - MotorTemp [°C]: 30 time(s) outside, first at 545.980 s; worst 1.277 above hi at 559.740 s
-  FAIL  Pressure below 16 bar  - Pressure [bar]: 1 time(s) outside, first at 412.000 s; worst 5 above hi at 412.000 s
+  FAIL  Motor temperature below 85 °C  - MotorTemp [°C]: 30 times outside, first at 545.980 s; worst 1.277 above hi at 559.740 s
+  FAIL  Pressure below 16 bar  - Pressure [bar]: 1 time outside, first at 412.000 s; worst 5 above hi at 412.000 s
   PASS  Speed 2850 - 2950 rpm while steady
   PASS  Vibration below 0.5 g
 2 passed, 2 failed, 0 errors, 0 skipped

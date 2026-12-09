@@ -366,3 +366,13 @@ def test_hebrew_report_says_a_failed_requirement_and_what_to_record_in_hebrew():
     assert _req_msg(S["he"], {"status": "skipped", "message": "x has no samples"}) == "x has no samples"
     assert "beside the recording" not in record_words(ch.RECORD["model"], "he") and "<name>.model.json" in record_words(ch.RECORD["model"], "he")
     assert record_words(ch.RECORD["model"], "en") == ch.RECORD["model"]
+
+
+def test_requirement_sentences_count_in_the_singular_too():
+    from app.reportparts import _count, _req_msg
+    from app.reportparts_base import S
+    assert _count(S["en"], "n_runs", 1) == "1 run" and _count(S["en"], "n_runs", 3) == "3 runs"
+    assert _count(S["he"], "n_reqs", 1) == "דרישה אחת" and _count(S["he"], "n_reqs", 2) == "2 דרישות"
+    r = {"status": "fail", "message": "Bank: 1 time outside, first at 1.000 s; worst 2 above hi at 1.000 s",
+         "violations": 1, "first": 1.0, "worst": 2.0, "worstT": 1.0}
+    assert _req_msg(S["he"], r).startswith("Bank: 1 חריגה,")

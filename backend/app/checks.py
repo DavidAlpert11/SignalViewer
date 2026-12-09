@@ -199,7 +199,7 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                            timeOutside=sum(p["timeOutside"] for p in failed),
                            first=min(p["first"] for p in failed), worst=worst["worst"], worstT=worst["worstT"])
                 side = "above hi" if worst["worst"] > 0 else "below lo"
-                res["message"] = (f"{full}: {res['violations']} time(s) outside, first at {res['first']:.3f} s; "
+                res["message"] = (f"{full}: {res['violations']} {'time' if res['violations'] == 1 else 'times'} outside, first at {res['first']:.3f} s; "
                                   f"worst {abs(worst['worst']):.4g} {side} at {worst['worstT']:.3f} s")
             else:
                 res["status"] = "pass"
