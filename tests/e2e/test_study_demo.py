@@ -1,13 +1,13 @@
-"""W18 (2026-11-13): the smart-sweep demo - the welcome card opens it; Next round twice: the convergence chart
+"""W18 (2026-11-13): the smart-sweep demo - Help ▸ Examples opens it; Next round twice: the convergence chart
 has two points and the run counter is right (768 start runs + 20 candidates x 12 runs)."""
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg  # noqa: E402,F401
+from test_features import env, pg, open_example  # noqa: E402,F401
 
 
 def test_next_round_twice(pg):
-    pg.locator(".ex-card[data-example='smartSweepDemo']").click()
+    open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():                     # a demo left by an earlier run: start again
         pg.locator(".dm-reset").click()
@@ -28,7 +28,7 @@ def test_run_until_converged_writes_the_answer(pg, lang):
     import re
     if lang == "he":
         pg.evaluate("window.__sv.setState({ lang: 'he' })")
-    pg.locator(".ex-card[data-example='smartSweepDemo']").click()
+    open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()

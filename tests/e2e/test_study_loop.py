@@ -6,14 +6,14 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg  # noqa: E402,F401
+from test_features import env, pg, open_example  # noqa: E402,F401
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")
 
 
 def test_the_demo_explains_itself(pg):
-    pg.locator(".ex-card[data-example='smartSweepDemo']").click()
+    open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")                                            # it opens on Next runs (§7a)
     pg.locator(".sw-step-btn[data-flow=data]").click()
     pg.locator(".sw-nav [data-nav=about]").click()                               # C9: the study's About page, in Data

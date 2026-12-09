@@ -135,7 +135,7 @@ def test_start_from_nothing_types_the_set_up(pg):
 def test_navigator_lists_the_rounds_and_opens_one(pg):
     """C7: the demo after a round - the navigator lists each table's Round 1 (from the study file's tables); a click on
     one opens its results in the four steps, the round marked as the one shown; Set up is a click away."""
-    pg.locator(".ex-card[data-example='smartSweepDemo']").click()
+    open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():                     # a demo left by an earlier run: start again
         pg.locator(".dm-reset").click()
@@ -209,7 +209,7 @@ def test_a_study_round_reads_as_its_table_and_its_goal_undoes(pg):
     the study table's roles (Kp / Ki / Kd parameters, mass / wind scenarios, outputs) and goal (minimise settling time);
     a limit changes its answer; Ctrl+Z takes it back; the Run column never left the screen."""
     from test_sweeps_flow import _condition, _holding, _step
-    pg.locator(".ex-card[data-example='smartSweepDemo']").click()
+    open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()
@@ -438,7 +438,7 @@ def test_three_equal_starts_each_one_click(pg):
 def test_a_study_with_tables_does_not_need_a_table(pg):
     """FR6: steps 2 and 3 of a study with tables (none open) do not read "needs a table"; the status line counts
     its tables in good grammar."""
-    open_example(pg, "commonGains")
+    pg.evaluate("p => window.__svRequestStudy(p)", os.path.join(ROOT, "examples", "drones", "drones.svstudy.json"))
     pg.wait_for_selector(".sw-steps .sw-step-btn[data-flow='columns']", timeout=60000)
     pg.wait_for_function("document.querySelector('footer.status').innerText.includes('Study:')")
     steps = pg.locator(".sw-steps").inner_text()

@@ -1,5 +1,5 @@
-"""TR1 - TR3: Sweeps' Results ▸ Across a column - the tuning chosen for one payload, run at the others (the example
-*a sweep: one tuning at every payload*): the summary per choice, the loss table with the condition that fails, the
+"""TR1 - TR3: Sweeps' Results ▸ Across a column - the tuning chosen for one payload, run at the others (the study
+examples/sweeps/payload_transfer.svsweep - EX: no longer an example in the menu, opened as a saved study): the summary per choice, the loss table with the condition that fails, the
 margins with the limiting one, the settings kept in the study, and its report saved."""
 import os
 
@@ -10,17 +10,23 @@ from test_features import env, goto_folder, pg, save_as, open_example  # noqa: E
 from test_report_doc import preview_has  # noqa: E402
 
 
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
 # TR23: the tab shows the decision view (the saved page's own) - read through its frame
 D = "document.querySelector('iframe.sw-decision')?.contentDocument"
 
 
 def _open(pg):
-    open_example(pg, "sweepAcross")
+    from test_sweeps_flow import _bar_menu, _to_sweeps
+    _to_sweeps(pg)
+    _bar_menu(pg, "Open", "Open a saved study")
+    goto_folder(pg, os.path.join(ROOT, "examples", "sweeps"))
+    pg.locator(".dialog .fs-row", has_text="payload_transfer.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__svSweeps && window.__svSweeps.idle() && window.__svSweeps.doc()?.view.center === 'across'")
     pg.wait_for_function(f"{D}?.querySelector('#props .prop')", timeout=60000)
 
 
-def test_the_example_opens_on_the_decision(pg):
+def test_the_study_opens_on_the_decision(pg):
     """TR23 (owner, 2026-12-07: "a tool to decide, nothing unnecessary"; "one greedy offer, one really safe, a compromise
     in between" - "★"): the tab is *Decide* and opens on the offers - the best result for the planned payload (a risk at
     the others) and the compromise, which is also the safest (one card) and recommended; the decision needed; the

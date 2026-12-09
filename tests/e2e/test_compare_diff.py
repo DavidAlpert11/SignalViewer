@@ -3,16 +3,29 @@ U5 (owner, 2026-11-07): the Compare panel as the Simulink Data Inspector - with 
 signal in the list says pass / fail (✓ / ✗); picking one shows its difference from the baseline over
 time with the tolerance band, the stretches outside it in red and listed (a click goes there).
 """
+import os
+
 import pytest
 
-from test_features import open_example  # noqa: E402
+from test_features import goto_folder  # noqa: E402
 
 pytest.importorskip("playwright.sync_api")
-from test_template_tabs import pg  # noqa: E402,F401
+from test_template_tabs import ROOT, pg  # noqa: E402,F401
+
+
+def open_car_runs(pg):
+    """EX: the three car runs are no longer an example in the menu - their files (examples/run_01*.csv) opened by hand."""
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, os.path.join(ROOT, "examples"))
+    for i, n in enumerate(("run_012.csv", "run_013.csv", "run_014.csv")):
+        row = pg.locator(".dialog .dialog-body .fs-row", has_text=n).first
+        row.wait_for()
+        row.click(modifiers=["Control"] if i else [])
+    pg.click(".dialog-foot .btn.primary")
 
 
 def test_where_and_why_a_signal_fails(pg):
-    open_example(pg, "car")
+    open_car_runs(pg)
     pg.wait_for_function("document.querySelectorAll('.run-head').length === 3")
     pg.click("[aria-label='Compare runs']")
     pg.wait_for_selector(".sim-row", timeout=30000)
@@ -42,7 +55,7 @@ def test_a_row_click_never_takes_over_the_users_plot(pg):
     """Review 2026-11-25 (C4): a click on a ranked signal replaced the signals of whichever plot was active. Now the
     first click makes Compare's own plot, later clicks flip through that one; the user's plots stay as they were;
     Undo takes it all back; Shift+click is said on screen."""
-    open_example(pg, "car")
+    open_car_runs(pg)
     pg.wait_for_function("document.querySelectorAll('.run-head').length === 3")
     pg.click("[aria-label='Compare runs']")
     pg.wait_for_selector(".sim-row", timeout=30000)

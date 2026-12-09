@@ -30,7 +30,7 @@ example as the app opens it.
 ## The guide's steps
 
 1. **Align time** - correlates the two runs on the commands they share and shifts the flight by -104.37 s: the curves now lie on top of each other.
-2. **Open Compare** - every signal both files have, ranked by how much they differ, with *where in time* they part.
+2. **Rank the differences** - Compare ranks every signal both files have by how alike they are (the rates and the roll angle the least), with *where in time* they part.
 3. **Open the report** - the written report with `[[differences]]`: the central region of the change (4.5 to 36.9 s, the roll doublets) and the first signal to diverge (the roll rate at 30.8 s).
 
 ## Try it on your own data

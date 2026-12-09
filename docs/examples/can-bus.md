@@ -59,8 +59,8 @@ A diagnostic tester's request and reply (0x7DF / 0x7E8) are in no database: they
 ## The guide's steps
 
 1. **Check the vehicle** - Checks opens on `vehicle.checks.json`: two requirements fail, both at 95 s.
-2. **Show the fault** - the *Wheels and brakes* tab, the cursors around 95 s: the front-left wheel at 0, the ABS turning
-   DISABLED.
+2. **Show the fault** - the *Wheels and brakes* tab zoomed to 90 - 130 s with the cursors around the fault: the front-left
+   wheel at 0, the ABS turning DISABLED - and, in the hard stop at 125 s, the front-right wheel locking for 0.6 s.
 3. **Open the report** - the messages and their rates, the requirements, the fault and its price, the motor against its
    command (`[[tracking]]`), the states, the moments and the battery's silence.
 

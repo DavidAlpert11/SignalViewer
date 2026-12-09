@@ -42,10 +42,12 @@ min / max per pixel, so a single impact is still drawn.
 
 ## The guide's steps
 
-1. **Look at the hold** - the two cursors on the hold (14.5 - 20 s): the spectra now cover only the steady 3000 RPM -
+1. **Show the run-up** - from the map to the *Run-up* tab: the orders rise with the speed, the mount's 142 Hz line stays
+   and the 2nd order crosses it at 4260 RPM - the hump; the lines at 3.57 × the shaft are no engine order.
+2. **Spectra of the hold** - the two cursors on the hold (14.5 - 20 s): the spectra now cover only the steady 3000 RPM -
    the envelope's line stands at 178.5 Hz. In the spectrum's *orders* list pick `engine.rpm`: the marks at 1 ×, 2 ×,
    3 × the shaft fall on the engine's lines, not on the bearing's.
-2. **Open the report** - the written report: the map in numbers (and its two contour maps), where the hump comes from,
+3. **Open the report** - the written report: the map in numbers (and its two contour maps), where the hump comes from,
    the bearing in the envelope, the run-up's phases (`[[states phase]]`), the speed against its command
    (`[[tracking]]`), the spectra, what to do.
 

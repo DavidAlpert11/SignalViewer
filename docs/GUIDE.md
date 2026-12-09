@@ -14,7 +14,7 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   extract the portable `.zip` and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
 - The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
-  find, a report, working assumptions in Sweeps…); *Help → Examples* has all 17, by area ([the examples](examples/index.md)).
+  find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has all 17, by area ([the examples](examples/index.md)).
   One click opens one ready to look at – the quickest way to learn the app.
 - Above them, two cards: **Prepare your recording** (how to name the signals you log so the app finds their pairs,
   objects, modes and navigation errors by itself – [Name your signals](naming.md)) and **What can it do?** – every
@@ -110,7 +110,7 @@ are told apart by them.
   Under each, the same signal in the other runs: a change that a run without the problem has too
   does not explain it alone. On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
-  Try it all on the example *find out what went wrong*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
+  Try it all on the example *a fault in one of three flights*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
 - **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
@@ -546,7 +546,7 @@ without one, the folder's first recording opens with the Runs matrix to define t
 them adds the verdict: a column per requirement (1 met, 0 not) and *requirements met* - filter on it in Sweeps.
 
 In Sweeps each row keeps a link to its recording (the *recording* column): tick the rows that need a look and
-*Open in Recordings* opens them together, their signals side by side. The example *many runs: a folder of recordings* (Help → Examples → Many runs) shows it on ten flights of two copters: X8-A's vibration grows flight after flight (18 → 67),
+*Open in Recordings* opens them together, their signals side by side. The example *a folder of recordings, a row each* (Help → Examples → Many runs) shows it on ten flights of two copters: X8-A's vibration grows flight after flight (18 → 67),
 X8-B's battery drops on its last flight.
 
 ## 12. Live data
@@ -645,7 +645,7 @@ as a share of its limit), and how much worse its goal is than each value's own b
 the set that holds at every value with the best worst case. *Choose a set for* picks the values, *Best sets
 per value* follows the best k of each (a flat optimum), and *The report shows* the parts you want. *Save the
 report…* writes a page, PDF, Word, Markdown or the numbers as CSV; *Put in the report* carries it into the
-report document with the rest of the answer. The example *working assumptions* (Help ▸
+report document with the rest of the answer. The example *a tuning and its working assumptions* (Help ▸
 Examples ▸ Many runs; its payload column alone is `payload_transfer.csv`) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
 study.svsweep --out across.html`.
 
@@ -672,7 +672,7 @@ the worst to the best set that holds there, that value's best, and each chosen s
 assumption alone wrong* takes each chosen set and the combinations that differ
 from its own in one assumption only: in how many it still holds and the largest loss there - the assumption that costs
 most when it is wrong is the one to pin down first. The work runs in the background (the bar and *Stop*), so a big
-table does not hold the app. The example *working assumptions: payload, wind, temperature* (Help ▸ Examples ▸ Many runs) opens on it; from the
+table does not hold the app. The example *a tuning and its working assumptions* (Help ▸ Examples ▸ Many runs) opens on it; from the
 command line `--column` once per assumption (`--pairing index`, `--drop 3,12,40`, `--order payload_kg=2,1,3`).
 
 *The price of a value other than planned, scenario by scenario.* Two charts show what a worst case hides. The
@@ -773,7 +773,7 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 
 There are 17 examples, each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
 The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
-against its flight, *find what went wrong*, a report and its template, and working assumptions in Sweeps;
+against its flight, *a fault in one of three flights*, a report and its template, and working assumptions in Sweeps;
 **Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what
 went wrong; bytes, messages and buses; reports; many runs (Sweeps). The Sweeps ones open in the Sweeps area (see
 *One parameter set for many systems* and *The smart-sweep demo*, the last step of the smart-sweep example); the others open their recordings with the view

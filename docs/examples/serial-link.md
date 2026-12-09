@@ -19,7 +19,7 @@ Messages page works: [Messages: from bytes to signals](../messages.md).
 | `link_mixed.csv` | the same link, both ways in one signal (`byte`) and a `dir` column (TX / RX) | step 1 of the panel: *Both - a column says the direction* |
 | `sensor_uart.csv` + `sensor.svmsg.json` | a sensor board: `A5 5A`, type, payload, xor8, a footer `0D 0A`, no length byte | framing by a footer |
 | `power_uart.csv` + `power.svmsg.json` | a battery controller: `C3 3C`, type, length, CRC-16 Modbus (LSB first) | the repair: a 24-bit voltage, a double, two texts back to back - see below |
-| `link_tx_rx_day2.csv` | the same link the next day, the same signal names | a decoding template met on a second file; two recordings of one channel compared |
+| `link_tx_rx_day2.csv` | the same link the next day, the same signal names | a decoding template to try on a second file; two recordings of one channel compared |
 | `link.svdecode.json` | the link's decoding template (signals `tx_byte` / `rx_byte`, both structures) | copy it to the structure library: every recording of this link decodes in one click |
 
 ## What it shows: the answer planted in the data
@@ -55,9 +55,10 @@ Messages page works: [Messages: from bytes to signals](../messages.md).
 2. **Name the fields** - the structure files beside `link_tx_rx.csv` become each direction's structure, and two
    recordings of named signals are made (*link TX*, *link RX*): the angles, the altitude, the battery, the bits and
    the state, one plot per message; the layout's two conditions now hold.
-3. **Decode the next day** - the decoding is kept as a template (`.svdecode.json` in the structure library) and the
-   next day's file is decoded by it in one click; the channel page opens: the anomalies by kind on a time strip, and
-   the same channel in the other file, compared.
+3. **Make one channel** - the two directions become one channel of requests and replies: the anomalies by kind on a
+   time strip (RX silent from 18 s, the commands left unanswered), and the same channel in the next day's recording,
+   compared - no silence, late replies. The decoding template (`link.svdecode.json`) is yours to try: copy it to the
+   structure library and the next day's file decodes in one click.
 4. **Open the report** - the written report: the framing, a table per message type, requests and replies, the two
    days' anomalies compared (`[[messages tx_byte, rx_byte]]`), the decoded MANUAL → AUTO (`[[states mode]]`) and the
    two devices (`[[messages sensor_byte]]`, `[[messages power_byte]]`).

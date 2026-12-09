@@ -1,4 +1,5 @@
-"""W14 / W15 (2026-11-13): Sweeps → Common parameters - the welcome card opens the drone tables and the
+"""W14 / W15 (2026-11-13): Sweeps → Common parameters - the three drones' study (EX: the last step of the example
+*a smart sweep on your PC*, test_study_demo.py; here its file is opened) opens the drone tables and the
 filled-in panel with the known best value; a click on it shows its runs (the deciding scenario marked);
 Suggest next runs on a saved copy writes a round, its candidates shown with their reasons."""
 import os
@@ -7,13 +8,13 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg, save_as, open_example  # noqa: E402,F401
+from test_features import env, pg, save_as  # noqa: E402,F401
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def _open_card(pg):
-    open_example(pg, "commonGains")
+    pg.evaluate("p => window.__svRequestStudy(p)", os.path.join(ROOT, "examples", "drones", "drones.svstudy.json"))
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
 
 

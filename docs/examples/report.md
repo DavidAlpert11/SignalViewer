@@ -43,7 +43,7 @@ central region of the change (141 - 171 s) by itself.
 2. **Keep it as my template** - *Save as my report template…* keeps the text under a name; it is offered again, in any session,
    under **Ready reports (★)**. Edit first: the sentences about this mission are yours to change, the parts stay.
 3. **Add a Sweeps table** - the same report with a second kind of data: the tuning table of the next example
-   (*which settings hold*) is opened in Sweeps and its answer, `[[sweep drone_tuning]]`, joins the report beside the recordings.
+   (*the settings that hold in every scenario*) is opened in Sweeps and its answer, `[[sweep drone_tuning]]`, joins the report beside the recordings.
    Several tables sit in one report; changing the table in Sweeps does not change what is written.
 
 ## Try it on your own data

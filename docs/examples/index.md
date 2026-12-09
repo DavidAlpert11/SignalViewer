@@ -31,7 +31,7 @@ the same on your own data. Everything works offline; the recordings are written 
 
 | Example | What it shows | Its data |
 |---|---|---|
-| [Find what went wrong](investigate.md) | *What changed?*, conditions, the Runs matrix and the runs ranked against each other, on a known fault ([the step-by-step tutorial](../investigate-tutorial.md)) | CSV, three runs |
+| [A fault in one of three flights](investigate.md) | *What changed?*, conditions, the Runs matrix and the runs ranked against each other, on a known fault ([the step-by-step tutorial](../investigate-tutorial.md)) | CSV, three runs |
 | [An engine on a dyno](engine-dyno.md) | an engine map as contours and histograms; a run-up's vibration as spectrogram, spectrum and envelope - a mount resonance and a bearing defect | CSV, one at 2 kHz |
 
 ## Bytes, messages and buses
@@ -52,10 +52,10 @@ the same on your own data. Everything works offline; the recordings are written 
 
 | Example | What it shows | Its data |
 |---|---|---|
-| [Which settings hold](sweeps.md#which-settings-hold) | 810 runs of a controller: the sets that hold every limit in every scenario, the decision, the report | CSV, `.svsweep` |
-| [Working assumptions](sweeps.md#working-assumptions) | a tuning for a planned mission when payload, wind and temperature are uncertain: Across and the decision page | CSV, `.svsweep` |
-| [Many runs: a folder of recordings](sweeps.md#a-folder-of-recordings) | a folder becomes a table, a row per recording; a Monte-Carlo folder as an envelope | ArduPilot `.bin`, CSV |
-| [The smart sweep on your PC](sweeps.md#the-smart-sweep-on-your-pc) | the next runs converge on the best gains with far fewer runs; then one gain set for three drones ([the demo](../smart-sweep-demo.md), [common gains](../common-gains.md)) | a simulation program, CSV |
+| [The settings that hold in every scenario](sweeps.md#the-settings-that-hold-in-every-scenario) | 810 runs of a controller: the sets that hold every limit in every scenario, the decision, the report | CSV, `.svsweep` |
+| [A tuning and its working assumptions](sweeps.md#a-tuning-and-its-working-assumptions) | a tuning for a planned mission when payload, wind and temperature are uncertain: Across and the decision page | CSV, `.svsweep` |
+| [A folder of recordings, a row each](sweeps.md#a-folder-of-recordings-a-row-each) | a folder becomes a table, a row per recording; a Monte-Carlo folder as an envelope | ArduPilot `.bin`, CSV |
+| [A smart sweep on your PC](sweeps.md#a-smart-sweep-on-your-pc) | the next runs converge on the best gains with far fewer runs; then one gain set for three drones ([the demo](../smart-sweep-demo.md), [common gains](../common-gains.md)) | a simulation program, CSV |
 
 The older recordings of examples that left the menu (a drone flight, three car runs, the Monte-Carlo set...) stay in
 `examples/` and open with *File → Open*.

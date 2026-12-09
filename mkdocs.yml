@@ -64,9 +64,9 @@ nav:
       - "הדוגמאות": examples/index.he.md
       - First look:
           - "A flight log, start to finish": examples/ardupilot.md
-          - "קובץ טיסה, מההתחלה ועד הסוף": examples/ardupilot.he.md
+          - "לוג טיסה, מההתחלה ועד הסוף": examples/ardupilot.he.md
           - "A pump on a test bench": examples/bench.md
-          - "משאבה בעמדת ניסוי": examples/bench.he.md
+          - "משאבה על ספסל ניסוי": examples/bench.he.md
       - A model against its requirements and reality:
           - "A simulation against its requirements": examples/servo-step.md
           - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
@@ -74,28 +74,28 @@ nav:
           - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
           - "Simulation against flight (command line)": sim-vs-flight.md
           - "Guidance, control and navigation, end to end (recording)": naming.md
-          - "הנחיה, בקרה וניווט - הקלטה": naming.he.md
+          - "הנחיה, בקרה וניווט - מקצה לקצה (ההקלטה)": naming.he.md
           - An inspection mission end to end: inspection.md
           - "משימת בדיקה מקצה לקצה": inspection.he.md
           - "Exterior ballistics: a lecture": ballistics.md
           - "בליסטיקה חיצונית: הרצאה": ballistics.he.md
       - Find what went wrong:
-          - "Find what went wrong": examples/investigate.md
-          - "למצוא מה השתבש": examples/investigate.he.md
+          - "A fault in one of three flights": examples/investigate.md
+          - "תקלה באחת משלוש טיסות": examples/investigate.he.md
           - "Tutorial: what went wrong": investigate-tutorial.md
           - "מדריך: מה השתבש": investigate-tutorial.he.md
           - "An engine on a dyno": examples/engine-dyno.md
           - "מנוע על דינמומטר": examples/engine-dyno.he.md
       - Bytes, messages and buses:
           - "A serial link, from bytes to signals": examples/serial-link.md
-          - "קו תקשורת טורי, מבתים לסיגנלים": examples/serial-link.he.md
+          - "קו טורי, מבתים לסיגנלים": examples/serial-link.he.md
           - "A GPS receiver under a bridge": examples/gps-nmea.md
           - "מקלט GPS מתחת לגשר": examples/gps-nmea.he.md
           - "A CAN bus with its DBC": examples/can-bus.md
           - "אפיק CAN עם קובץ ה-DBC שלו": examples/can-bus.he.md
       - Reports:
           - "A report and its template": examples/report.md
-          - "דוח ותבנית שלו": examples/report.he.md
+          - "דוח והתבנית שלו": examples/report.he.md
       - Many runs (Sweeps):
           - "Many runs: the Sweeps examples": examples/sweeps.md
           - "הרבה ריצות: דוגמאות Sweeps": examples/sweeps.he.md
