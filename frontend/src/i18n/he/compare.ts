@@ -2,6 +2,7 @@
 import type { en } from "../compare";
 
 export const he: typeof en = {
+  cmpNoOverlap: "הריצות לא חופפות בזמן. נסה קודם ליישר אותן בזמן.",
   compare: "השוואת ריצות",
   syncMenu: "יישור זמן מול קובץ אחר",
   syncShort: "יישור זמן",

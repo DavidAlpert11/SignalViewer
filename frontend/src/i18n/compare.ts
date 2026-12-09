@@ -1,6 +1,7 @@
 /* Comparing runs: similarity, tolerances, segments, same-flight sync, copying work to another file - English and Hebrew (A2, 2026-11-07: split from the one i18n.ts by area). Every key
    is in both: `he` is typed by `en`, so tsc enforces it. */
 export const en = {
+  cmpNoOverlap: "The runs do not overlap in time. Try aligning them in time first.",
   compare: "Compare runs",
   syncMenu: "Align time with another file",
   syncShort: "Align time",

@@ -25,6 +25,9 @@ const bucketOf = (m: number | null | undefined): Exclude<Bucket, "all"> =>
 const LIST_POINTS = 20_000;          // per signal for the list (the detail view uses full detail)
 const PAGE = 120;
 const cache = new Map<string, CompareAllRow[]>();      // per file choice / settings / data version
+/** The backend's reason for a comparison that cannot be made, in the app's language (the one known sentence has its own string). */
+const NO_OVERLAP = "The runs do not overlap in time.";
+const reasonText = (t: (k: "cmpNoOverlap") => string, msg: string) => (msg.startsWith(NO_OVERLAP) ? t("cmpNoOverlap") : msg);
 const hasLimit = (e: TolEntry) => e.abs !== undefined || e.pct !== undefined || !!e.time;
 
 /** Where in time the difference is: the SHAPE of the difference profile. A uniform
@@ -229,7 +232,7 @@ export default function ComparePanel() {
         cache.set(key, r.signals);
         if (cache.size > 8) cache.delete(cache.keys().next().value!);
         setSim(r.signals); setSimKey(key); setProgress(null); setLimit(PAGE);
-      }).catch((e) => { if (jobRef.current === job) { setSimError(String((e as Error).message)); setProgress(null); } });
+      }).catch((e) => { if (jobRef.current === job) { setSimError(reasonText(t, String((e as Error).message))); setProgress(null); } });
     }, 350);                                  // wait until the user stops changing the choice
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -256,7 +259,7 @@ export default function ComparePanel() {
       const base = baseline !== "mean" && runsOf.includes(baseline) ? sidIn(baseline, name) : "mean";
       const r = await api.compare(runsOf.map((c) => sidIn(c, name)), base, alignment, tols, segment?.windows, 600);
       setRows(r.rows);
-    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); setRows(null); }
+    } catch (e) { useApp.getState().toast({ kind: "error", text: reasonText(t, String((e as Error).message)) }); setRows(null); }
     finally { setBusy(false); }
   };
   const showInPlot = (name: string, runsOf: string[], newPlot: boolean) => {
@@ -584,7 +587,7 @@ export default function ComparePanel() {
               })}
               {!list.length && (() => {
                 // nothing searched and every row failed: say why (the comparison table's own reason), not "no match for “”"
-                const why = !q.trim() && bucket === "all" && !counts.all ? (sim ?? []).find((x) => x.error)?.error : undefined;
+                const why = !q.trim() && bucket === "all" && !counts.all ? reasonText(t, (sim ?? []).find((x) => x.error)?.error ?? "") || undefined : undefined;
                 return <p className="hint">{why ?? t("noMatches", { q })}</p>;
               })()}
               {list.length > limit && <button className="btn outline sm" onClick={() => setLimit(limit + PAGE)}>{t("showMore", { n: list.length - limit })}</button>}
