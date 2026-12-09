@@ -161,3 +161,11 @@ def test_formulas_drawn_at_once_by_several_previews():
     for t in ts:
         t.join()
     assert res == [True] * 32
+
+
+def test_a_hebrew_reports_paragraph_that_opens_with_a_name_is_still_right_to_left():
+    from app.reportdoc import _hebrew_dirs, para_rtl
+    assert para_rtl("pump_run_07.parquet - 7 סיגנלים", "he") and not para_rtl("pump_run_07.parquet - 7 signals", "he")
+    assert not para_rtl("pump_run_07.parquet - 7 סיגנלים", "en")          # an English report: by the first letter, as before
+    out = _hebrew_dirs('<p dir="auto">MotorTemp: 30 חריגות</p><p dir="auto">MotorTemp [°C]</p><td dir="auto" class="num">5</td>')
+    assert out == '<p dir="rtl">MotorTemp: 30 חריגות</p><p dir="auto">MotorTemp [°C]</p><td dir="auto" class="num">5</td>'

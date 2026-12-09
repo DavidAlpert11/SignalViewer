@@ -34,6 +34,28 @@ MARK = re.compile("\u27e6(\\d+)\u27e7")
 CALLOUTS = ("NOTE", "TIP", "WARNING", "FINDING", "IMPORTANT")
 HEB = re.compile("[\u0590-\u05FF]")
 
+
+def para_rtl(text: str, lang: str) -> bool:
+    """A paragraph's direction: its first letter's - but in a Hebrew report a Hebrew sentence that opens with a file
+    or signal name (most of the automatic report's sentences do) is still a Hebrew sentence, laid out right to left."""
+    if lang == "he" and HEB.search(text):
+        return True
+    m = re.search(r"[A-Za-z\u0590-\u05FF]", text)
+    return bool(m and HEB.match(m.group(0)))
+
+
+_AUTO_DIR = re.compile(r'<(p|h[1-6]|li|td|th) dir="auto"([^>]*)>(.*?)</\1>', re.S)
+
+
+def _hebrew_dirs(body: str) -> str:
+    """The page of a Hebrew report: `dir="auto"` goes by the first letter - a paragraph with Hebrew in it is set
+    right to left (`para_rtl`); its names, numbers and units keep their own direction inside."""
+    def one(m):
+        if not HEB.search(re.sub(r"<[^>]+>", "", m.group(3))):
+            return m.group(0)
+        return '<%s dir="rtl"%s>%s</%s>' % (m.group(1), m.group(2), m.group(3), m.group(1))
+    return _AUTO_DIR.sub(one, body)
+
 # ------------------------------------------------------------------------------------------------ parse
 
 Inline = List[tuple]       # ("text", s) ("b", [..]) ("i", [..]) ("code", s) ("math", tex) ("link", [..], url)
@@ -592,6 +614,8 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
         blocks = blocks[1:]                      # the first heading is the page's title (its header)
     plots: List[dict] = []
     body = blocks_html(blocks, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
+    if lang == "he":
+        body = _hebrew_dirs(body)
     for p in plots:
         for s in p["signals"]:
             s.pop("stats", None)
@@ -665,8 +689,7 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
     st = Flow()
 
     def rtl_of(text: str) -> bool:
-        m = re.search(r"[A-Za-z\u0590-\u05FF]", text)
-        return bool(m and HEB.match(m.group(0)))
+        return para_rtl(text, lang)
 
     from app import report_brand               # TR20: the logo and organisation top-left (right in Hebrew), the author
     brand = report_brand.brand(req)              # and date and the footer line at the foot of every page
@@ -734,7 +757,7 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
                     st.y -= h
                     continue
                 try:
-                    st.fig.text(x, st.y, R._bidi(line), ha=ha, va="top", fontsize=size, weight=weight, color=color, family=family)
+                    st.fig.text(x, st.y, R._bidi(line, rtl), ha=ha, va="top", fontsize=size, weight=weight, color=color, family=family)
                 except Exception:                     # a formula mathtext cannot read: the line without it
                     st.fig.text(x, st.y, R._bidi(line.replace("$", "")), ha=ha, va="top", fontsize=size, weight=weight, color=color)
                 st.y -= h
@@ -953,8 +976,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
     doc = Document()
 
     def rtlize(par, text: str):
-        m = re.search(r"[A-Za-z\u0590-\u05FF]", text)
-        if m and HEB.match(m.group(0)):            # each paragraph its own direction, as the page does
+        if para_rtl(text, lang):                   # each paragraph its own direction, as the page does
             ppr = par._p.get_or_add_pPr()
             b = OxmlElement("w:bidi"); b.set(qn("w:val"), "1"); ppr.append(b)
             par.alignment = WD_ALIGN_PARAGRAPH.RIGHT

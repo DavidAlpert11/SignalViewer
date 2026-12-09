@@ -40,10 +40,12 @@ function mapRefs(ws: Workspace, f: (id: string) => string | null): Workspace {
 
 /** "Made X" with an Undo that deletes what was just made and takes it out of the plots (a made signal
  *  lives on the server, so the workspace undo alone would leave it in the list). */
+const MADE_KEY = "made-signal";   // the "Made X" message: one at a time, gone once a made signal is deleted (its Undo would find nothing)
+
 export function announceMade(ids: string[]) {
   const made = withDependents(ids);
   if (!made.length) return;
-  useApp.getState().toast({ kind: "info", ms: 9000,
+  useApp.getState().toast({ kind: "info", ms: 9000, key: MADE_KEY,
     text: made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length }),
     action: { label: tr("undo"), run: () => { void deleteMadeSignals(made.map((s) => s.id)); } } });
 }
@@ -57,6 +59,7 @@ export async function deleteMadeSignals(ids: string[]) {
     tr("dsDeleteAlso", { n: extra.length, names: extra.slice(0, 6).map((d) => d.name).join(", ") + (extra.length > 6 ? "…" : "") }),
     tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
+  useApp.setState((x) => ({ toasts: x.toasts.filter((t) => t.key !== MADE_KEY) }));
   const items = doomed.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
   const wsBefore: Workspace = structuredClone(st.ws);
   st.commit((ws) => {

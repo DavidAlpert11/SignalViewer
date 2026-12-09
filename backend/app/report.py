@@ -913,17 +913,18 @@ def _native_bidi() -> bool:
     return _NATIVE_BIDI
 
 
-def _bidi(text: str) -> str:
+def _bidi(text: str, rtl: bool = False) -> str:
+    """`rtl`: the line belongs to a right-to-left paragraph even when it opens with a name in Latin letters."""
     if not text:
         return ""
     if _native_bidi():
-        return text
+        return "\u200f" + text if rtl else text      # a right-to-left mark first: the line's base direction
     try:
         from bidi.algorithm import get_display
     except ImportError:                 # optional: Hebrew then shows in logical order
         return text
     try:
-        return get_display(text)
+        return get_display(text, base_dir="R") if rtl else get_display(text)
     except Exception:                   # odd text: draw it as it is rather than fail the report
         log.debug("bidi failed for %r", text[:40], exc_info=True)
         return text
@@ -949,6 +950,9 @@ def _fit_y_to_window(ax, ax2, pdata: Dict):
                 continue
             x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
             v = y[(x >= r0) & (x <= r1) & np.isfinite(y)]
+            if len(x) > 1 and x[0] <= r1 and x[-1] >= r0 and np.all(np.isfinite(y)) and np.all(np.diff(x) > 0):
+                # a line with no sample inside the stretch (a limit drawn end to end) still crosses it: keep it in view
+                v = np.concatenate([v, np.interp([max(r0, x[0]), min(r1, x[-1])], x, y)])
             if len(v):
                 lo, hi = min(lo, float(v.min())), max(hi, float(v.max()))
         if np.isfinite(lo) and np.isfinite(hi):
