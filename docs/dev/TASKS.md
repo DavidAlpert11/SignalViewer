@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **AU51 - a pass over every area as a first-time user: what is broken, unfinished or unfriendly in the existing features, fixed (owner, 2026-12-09: "complete and fix whatever is needed so the current features feel whole, closed and friendly"; and "check also files worth cleaning")** | DONE 2026-12-09 (Log: AU51) except the Report area's rest - on the branch `round-audit`, after 1.50.0 (CHANGELOG *Next*) | read the changed judgement of the *not following* check (a 3-sigma noise floor) and the stage bar wrapping on a narrow window; open: Report screen at <= 1100 px, a bad logo's silent error, the no-data hint, English server text in Hebrew reports (ROADMAP AU51); decide on `docs/images/54_gps_nmea.png`, `64_chain_report.png`, `65_fall_shadow.png` (made by make_readme_media, shown by no page) |
 | **R50-9 - every threshold of the automatic checks is the user's: seen and set in the app, a recording's thresholds file shown and controlled in Checks (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-9) - in 1.50.0 (not tagged yet), on main | the owner tags; try: Settings ▸ *Events found by themselves* (eight parts), Checks ▸ *Thresholds of the automatic checks* ▸ *Keep my Settings with this recording*, then Report ▸ *End to end* |
 | **R50-6..8 - the command line makes the report; several runs in the automatic report; what sets the runs where a result is different apart, from the recordings or a Sweeps table (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-6..8) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main and tag (the row below); try: `signalviewer-cli report --runs examples/folder_of_flights --out runs.html`, and in the app open a few runs ▸ Report ▸ *Several runs* |
 | **R50 - the automatic report before 1.50: everything found, on any recording (owner, 2026-12-08: "go over the main things, mainly the automatic report, and see whether it can be upgraded… think how it looks on a general recording, not necessarily ArduPilot")** | DONE 2026-12-08 (Log: R50) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main (`git merge --ff-only origin/claude/report-auto-1-50`), then `git tag v1.50.0 && git push origin main v1.50.0`; Help ▸ Examples ▸ the pump's bench run ▸ Report ▸ *Automatic report* (the verdict, the automatic check, each signal's mean in each phase); his own recording the same way |
@@ -705,6 +706,23 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   README (en + he) and docs/index.md; the welcome screen kept as it is (plan item 6).
 
 ## Log
+
+- 2026-12-09 · AU51 - the existing features gone over as a first-time user (owner, Hebrew: "read the app, complete and fix
+  whatever is needed so that at least the current features feel whole, closed and friendly; give lighter models what can
+  be split, check the changes at the end"; then "check also files worth cleaning"). Seven read-only audits on the running
+  app (shell and files, plots, analysis, maps and 3D, report and templates, Sweeps, messages and Live), each finding
+  reproduced with a screenshot; then one fixing session per area in its own worktree, merged into `round-audit` and
+  reviewed. Fixed: the CHANGELOG's *Next* list (about 55 findings). Added in review: *Apply to other files* does not carry
+  the saved zoom to another recording; the autosave follows a zoom-only change; every pyserial URL stays a serial name.
+  Not built, said: Undo of *Create signal* removing the derived signal and *Time axis…* on the undo stack (both change
+  data on the server - an undo that waits for the server is a new mechanism); the start card timing out; a histogram of a
+  state signal; the 5-signal message plot at 1280x720. **Open - the Report area**: its fixing session stopped after two
+  commits (the `{{ }}` error, `tol xx`); left: the Report screen's columns ~196 px tall at <= 1100 px (the inline
+  gridTemplateColumns in ReportScreen.tsx overrides panels.css:137), a bad / oversized logo's silent 400 in Settings ▸
+  Reports, no "open a recording" hint in a report with no data, English server text in Hebrew reports (checks.py:202,
+  chain.py:1346), dotted names in `{{ }}`. Cleaning: the repository had no temporary, backup or ignored-but-tracked
+  files; removed `frontend/public/icons.svg` (the Vite template's sprite) and `tools/measure_e2e_memory.py` (referenced
+  nowhere). Checks: quick_check green on the merged branch; e2e - see the next Log line.
 
 - 2026-12-08 · R50 - the automatic report reviewed before 1.50 (owner, Hebrew, translated: "go over the main things, mainly
   the automatic report, and see whether it can be upgraded; finish when the version can be released"; then "think also how

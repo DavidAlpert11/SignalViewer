@@ -2,6 +2,45 @@
 
 ## Next – unreleased
 
+- **A pass over every area as a first-time user (AU51): what was broken, unfinished or unfriendly in the existing
+  features.** Nothing new to learn - the same controls, now doing what they say.
+  - *Plots:* switching a plot from X-Y or Map to another type keeps the X signal as a line; saved sessions and the
+    restore after a reload keep the **zoom and the cursors** (not carried to another recording by *Apply to other
+    files*); the stage bar wraps on a narrow window instead of cutting off buttons; *Rename the plot…* also for plots
+    with several lines; the Inspector refuses an empty or zero Scale and a lower limit above the upper one, and shows
+    the line width it kept; *Save as an interactive page* has its own dialog title.
+  - *Formulas and new signals:* an unknown name is suggested the way it can be typed (`{Speed [m/s]}`); `and`, `or`,
+    `not` work between conditions; `if` / `else` point to `where()`; the Low-pass / High-pass cut-off starts at a
+    value that fits slow data; a result with no values says so; in Hebrew the formula buttons are no longer mirrored;
+    Export recording checks its condition before asking for the file.
+  - *Checks and Compare:* the **"not following" check no longer shades a whole run** when command and response differ
+    only by noise - its threshold never goes below 3 times the pair's own sample-to-sample noise, so only the real
+    stretches are marked; Compare says why two runs cannot be compared (they do not overlap in time) and keeps both
+    files' parameters in view; Checks ▸ *Open Settings* lands on *Events found by themselves*; the Found bar's *End to
+    end* chip grows with its label; the 6-DOF tab no longer puts the stage's ✖ on every plot.
+  - *Files and the shell:* **Settings search really hides** what does not match; after a reload the work keeps its
+    session name and unsaved mark; opening a session over unsaved work asks first; a CSV with no header row keeps its
+    first row as data (Col0, Col1…); a CSV that is not UTF-8 is read as Windows-1252 instead of showing `�` in names;
+    Import options says so for an empty file; the top bar's Search no longer covers File at 112% / 125% text size;
+    Clear everything no longer leaves "not found" errors; save dialogs say what to do in an empty folder.
+  - *Sweeps:* the report no longer fails when a point plot has a text column on an axis; a table with duplicated column
+    names opens (`name.1`, `name.2`), an empty or header-only one says what to do - also when a study is already open;
+    with many tables open their tabs scroll and the top bar stays whole; in Hebrew a limit such as
+    `roll_error_deg <= 5` reads left to right; the Columns table is readable in a narrow window; a table with no
+    parameter column says the Results step needs one; a text column is guessed as a scenario, not an output; the
+    report's *Sets on screen* matches the table.
+  - *Maps and 3D:* the Attitude plot draws when the first object is added after choosing it; the map background picker
+    scrolls inside a short plot (*Keep this area offline…*, *Add a map…* always reachable); when an online layer or
+    your own tile server cannot be reached the status bar and the picker **say the offline map is shown**, and adding
+    a tile server warns when it does not answer; the relation box shows `0°` and `0 m`, not `2.441e-4°` and `-0 m`;
+    the Story button turns into *Stop* while it plays; the Place dialog says a position is needed.
+  - *Messages and Live:* the Live mode settings scroll inside a short window (Listen always reachable) and Esc closes
+    them; **a link recorded live as bytes is framed like the same bytes from a file** (the edges of received chunks no
+    longer pick a wrong header); a structure header that is not hex is refused; Live errors name a missing serial port
+    once and refuse a name that is no connection; *Name your signals* and *What can it do?* fit their dialogs.
+  - *Report:* a `{{ }}` value with a name the page could not resolve shows the real reason (*Unknown signal… Did you
+    mean…*); `[[tracking | tol xx]]` says the option needs a number.
+
 ## 1.50.0 – 2026-12-09
 
 **Highlights:** the automatic report on any recording - the verdict against the requirements, the app's own check, every signal plotted and each signal's mean in each phase; several runs in one report - side by side, and what sets the runs where a result is different apart (from the recordings, or a Sweeps table's columns); the automatic report from the command line; a track continued to the ground after a log cut in the air, and its shadow - where it would land if it fell now; events marked as findings in the report; the report's panels sized by dragging; the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.

@@ -2335,3 +2335,15 @@ version can be released" and "think also how it looks on a general recording, no
   Not built, said: accepting ONE finding as sound for a vehicle (the thresholds file is the vehicle's statement);
   editing a file's numbers one by one in the panel (they are taken into Settings, changed there, written back - one
   place a threshold is set).
+
+## AU51 - the existing features as a first-time user (owner, 2026-12-09)
+
+- [x] AU51 - seven audits on the running app (shell, plots, analysis, maps, report, Sweeps, messages / Live), each
+  finding reproduced; fixed per area (CHANGELOG *Next*; TASKS Log AU51). Touches: `svcore/reportparts.py`
+  `poor_tracking` (a 3-sigma noise floor on the threshold - `check_loop`, the Checks panel and `[[tracking]]` read it),
+  `svcore/bytestream.py` `_decode` (`PAUSE_TRUST`), `svcore/csv_loader.py` (a numeric first line is data; cp1252 when
+  the first lines are not UTF-8), `svcore/sweep/io.py` + `columns.py`, `app/sweep_report.py`, `app/mymaps.py` +
+  `tiles.py` (`down`, `probe`, `/api/tiles/reach`), `files.ts` (`view`, `sessionPath` / `unsaved` in the autosave -
+  optional fields, old files open as before), `store/actions/plots.ts` `setPlotMode`, `formulaRefs.ts`.
+- [ ] AU51-R - the Report area's rest: the Report screen at <= 1100 px, a bad logo's message, the no-data hint,
+  Hebrew for the server's text in reports, dotted names in `{{ }}`.
