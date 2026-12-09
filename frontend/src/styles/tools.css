@@ -284,7 +284,9 @@ input.fx-input { width: 100%; }
 .tl-trail { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); min-width: 0; flex-wrap: wrap; }
 .tl-trail .tl-trail-range { flex: 0 1 220px; min-width: 80px; accent-color: var(--amber); }
 .tl-trail .tl-trail-sec { width: 72px; font-variant-numeric: tabular-nums; }
-.tl-trail .tl-trail-on { padding: 1px var(--sp-2); font-size: var(--fs-xs); min-height: 0; }
+.tl-trail .tl-trail-all { padding: 1px var(--sp-2); font-size: var(--fs-xs); min-height: 0; }
+.tl-trail .tl-trail-range.whole { opacity: 0.45; }
+.tl-trail .tl-trail-name { color: var(--muted); }
 .tl-trail .check { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .tl-cover { position: absolute; height: 3px; border-radius: var(--r-xs); background: var(--muted); opacity: .5; }
 .tl-event { position: absolute; bottom: 0; width: 7px; height: 10px; margin-left: -3.5px; padding: 0; border: 0; cursor: pointer;

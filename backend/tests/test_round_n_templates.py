@@ -37,6 +37,34 @@ def test_a_point_aimed_at_in_the_map_picture():
     assert png[:4] == b"\x89PNG"
 
 
+def test_the_maps_trail_goes_into_the_picture_and_the_page():
+    """owner, 2026-12-09: the trail set under the timeline is what the report's map shows - the picture draws only that
+    part of each track (the rest faint when asked), the page starts on it."""
+    from app import mapimage
+    t = np.arange(0, 100, 1.0)
+    assert mapimage.trail_slice(t, 60, None) == slice(0, 100)                # no trail set: the whole track
+    assert mapimage.trail_slice(t, 60, 0.0) == slice(0, 61)                  # from the start up to the object
+    assert mapimage.trail_slice(t, 60, 20.0) == slice(40, 61)                # the last 20 s
+    assert mapimage.trail_slice(t, 60, -1.0) == slice(60, 60)                # the object alone
+    data = {"r/uav.lat": (t, 32 + t * 1e-4), "r/uav.lon": (t, 35 + t * 1e-4)}
+
+    class St:
+        def signal(self, sid):
+            return data[sid]
+    geo = {"objects": [{"name": "uav", "lat": "r/uav.lat", "lon": "r/uav.lon"}], "base": "offline", "cursor": 60}
+    whole = mapimage.map_data(St(), {"geo": geo})
+    assert whole["tail"] is None and whole["tailGhost"] is False
+    md = mapimage.map_data(St(), {"geo": {**geo, "tail": 20, "tailGhost": True}})
+    assert md["tail"] == 20.0 and md["tailGhost"] is True
+    assert mapimage.map_data(St(), {"geo": {**geo, "tail": "x"}})["tail"] is None
+    # the drawn track is shorter with a trail (SVG path data), and the faint whole track brings it back
+    size = {k: len(mapimage.render(m, "svg")) for k, m in (("whole", whole), ("trail", {**md, "tailGhost": False}), ("none", {**md, "tail": -1.0, "tailGhost": False}))}
+    assert size["none"] < size["trail"] < size["whole"], size
+    assert mapimage.render(md, "png")[:4] == b"\x89PNG"
+    page = mapimage.build_html(md)
+    assert '"tail":20.0' in page and '"tailGhost":true' in page and 'id="trailAll"' in page
+
+
 def test_held_points_are_not_tracks_in_the_report():
     from svcore.objects import detect, held_point
     t = np.arange(0, 100, 1.0)

@@ -125,6 +125,25 @@ def _draw_places(ax, places: List[Dict], scale: float, ink: str, paper: str) -> 
                     color=ink, zorder=4.5, bbox=dict(boxstyle="round,pad=0.15", fc=paper, ec="none", alpha=0.7))
 
 
+def page_trail(geo: Dict) -> Dict:
+    """The map's trail as the app's timeline row has it: absent = the whole track, 0 = from the start up to the time,
+    seconds = the last ones, -1 = the object alone; `tailGhost` = the rest of the track faint."""
+    tail = geo.get("tail")
+    if not isinstance(tail, (int, float)) or isinstance(tail, bool) or not math.isfinite(tail):
+        return {"tail": None, "tailGhost": False}
+    return {"tail": -1.0 if tail < 0 else float(tail), "tailGhost": bool(geo.get("tailGhost"))}
+
+
+def trail_slice(t: np.ndarray, at: int, tail: Optional[float]) -> slice:
+    """The points of a track its trail holds, ending where the object is (`at`); the whole track with no trail set."""
+    if tail is None:
+        return slice(0, len(t))
+    if tail < 0:
+        return slice(at, at)
+    k0 = 0 if tail == 0 else int(np.searchsorted(t, float(t[at]) - tail))
+    return slice(min(k0, at), at + 1)
+
+
 def map_data(store, spec: Dict) -> Dict:
     """The objects' tracks (decimated, finite points only), their markers at the cursor and the bounds."""
     from svcore.analysis import align_to
@@ -171,7 +190,7 @@ def map_data(store, spec: Dict) -> Dict:
     return {"minSpan": float(span) if isinstance(span, (int, float)) and 10 <= span <= 200 else 200.0,
             "title": spec.get("title") or "", "objects": objs, "bounds": (s_, w_, n_, e_), "cursor": cur,
             "base": base if base in ATTRIB or _mine(base) else "offline", "pair": {"primary": geo.get("primary"), "secondary": geo.get("secondary")},
-            "places": page_places(geo), **page_look(geo)}
+            "places": page_places(geo), **page_look(geo), **page_trail(geo)}
 
 
 def _mine(base: str) -> bool:
@@ -311,9 +330,12 @@ def render(mdata: Dict, fmt: str = "png", theme: str = "light", scale: float = 1
                             color=ink, zorder=6, bbox=dict(boxstyle="round,pad=0.2", fc=paper, ec="none", alpha=0.75))
             continue
         tw = mdata.get("trackWidth", 2.5) / 2.5          # P8: the track's width (2.5 px = as before)
-        ax.plot(X, Y, color=paper, lw=3.2 * scale * tw, alpha=0.7, zorder=2, solid_capstyle="round")
-        ax.plot(X, Y, color=o["color"], lw=1.8 * scale * tw, zorder=3, label=o["name"], solid_capstyle="round")
         k = o["at"]
+        tr = trail_slice(o["t"], k, mdata.get("tail"))   # the trail set in the app: only that part, the rest faint if asked
+        if mdata.get("tail") is not None and mdata.get("tailGhost"):
+            ax.plot(X, Y, color=o["color"], lw=1.2 * scale * tw, alpha=0.3, zorder=2, solid_capstyle="round")
+        ax.plot(X[tr], Y[tr], color=paper, lw=3.2 * scale * tw, alpha=0.7, zorder=2, solid_capstyle="round")
+        ax.plot(X[tr], Y[tr], color=o["color"], lw=1.8 * scale * tw, zorder=3, label=o["name"], solid_capstyle="round")
         ax.plot([X[k]], [Y[k]], marker="o", ms=7 * scale, mfc=o["color"], mec=paper, mew=1.5 * scale, zorder=5)
         if mdata.get("names", True):                       # P8: Names on the Map
             ax.annotate(o["name"], (X[k], Y[k]), xytext=(7 * scale, 5 * scale), textcoords="offset points", fontsize=8 * scale,
@@ -352,7 +374,8 @@ def render(mdata: Dict, fmt: str = "png", theme: str = "light", scale: float = 1
 # (report_assets/relation.js, mappage.css); the relation's words are the app's (i18n/mapsAnd3d.ts rel*).
 PAGE_STRINGS = {
     "en": {"camera": "Camera", "camFree": "Free", "camCentre": "On the object",
-           "trail": "Trail", "trailAll": "whole", "tcaGo": "Go to the closest moment",
+           "trail": "Trail", "trailAll": "Whole track", "trailNone": "no trail", "trailStart": "from the start",
+           "trailHint": "How much of each track is drawn behind its object: left - none, right - from the start; Whole track - all of it, what is still ahead too", "tcaGo": "Go to the closest moment",
            "camFreeHint": "Move the view yourself", "camCentreHint": "The camera stays on the chosen object: drag to turn around it, the wheel nearer or further - all the way to sitting on it",
            "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "theme": "Light / dark",
            "relation": "Relation", "relationHint": "Show / hide the relation box (reference and compared object)",
@@ -370,7 +393,8 @@ PAGE_STRINGS = {
            "errs": "Error surface", "errsHint": "Between the two tracks of one vehicle (truth and a solution): coloured by their distance",
            "gs": "GS", "alt": "ALT"},
     "he": {"camera": "מצלמה", "camFree": "חופשית", "camCentre": "על האובייקט",
-           "trail": "שובל", "trailAll": "כולו", "tcaGo": "לעבור לרגע הכי קרוב",
+           "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
+           "trailHint": "כמה מכל מסלול מצויר מאחורי האובייקט: שמאלה - כלום, ימינה - מההתחלה; כל המסלול - כולו, גם מה שעוד לפניו", "tcaGo": "לעבור לרגע הכי קרוב",
            "camFreeHint": "להזיז את התצוגה בעצמכם", "camCentreHint": "המצלמה נשארת על האובייקט שנבחר: גרירה מסובבת סביבו, הגלגלת מקרבת ומרחיקה - עד ישיבה עליו",
            "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "theme": "בהיר / כהה",
            "relation": "יחס", "relationHint": "הצגה / הסתרה של תיבת היחס (בסיס ומושווה)",
@@ -441,7 +465,8 @@ def build_html(mdata: Dict, theme: str = "light", budget: int = 15 * 1024 * 1024
             "tiles": {"light": light_t, "dark": dark_t}, "levels": {"light": light_lv, "dark": dark_lv},
             "attribution": " · ".join(a for a in (attribution(s) for s in sorted((used_l | used_d) or {"offline"})) if a), "dark": theme == "dark",
             "pair": mdata.get("pair") or {}, "S": {**PAGE_STRINGS["he" if lang == "he" else "en"], "units": mdata.get("units", "metric")},
-            "places": mdata.get("places") or [], "names": mdata.get("names", True), "trackWidth": mdata.get("trackWidth", 2.5)}
+            "places": mdata.get("places") or [], "names": mdata.get("names", True), "trackWidth": mdata.get("trackWidth", 2.5),
+            "tail": mdata.get("tail"), "tailGhost": bool(mdata.get("tailGhost"))}
     note = (f"Embedded: {len(light_t)} light and {len(dark_t)} dark map tiles, zoom levels {light_lv or '-'} / {dark_lv or '-'} "
             f"(budget {budget // (1024 * 1024)} MB); {len(objs)} tracks of at most 3000 points.")
     with open(os.path.join(os.path.dirname(__file__), "report_assets", "map.html"), encoding="utf-8") as f:

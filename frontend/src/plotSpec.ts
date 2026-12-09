@@ -39,6 +39,9 @@ function geoSpec(plot: Plot, view: boolean) {
     places: placesSpec(),
     // P8: how the pages and pictures draw it - names, the track's width, distances in metres or feet / NM
     names: st.mapPrefs.names !== "hidden", trackWidth: st.mapPrefs.trackWidth, units: st.mapPrefs.units,
+    // the trail as the timeline's row has it (owner, 2026-12-09: "also when the map goes to the report"): absent = the
+    // whole track, 0 = from the start up to the time, seconds = the last ones, -1 = the object alone
+    ...(plot.tail !== undefined && plot.tail !== null ? { tail: plot.tail, ...(plot.tailGhost ? { tailGhost: true } : {}) } : {}),
     bounds: view ? geoViewBounds.get(plot.id)?.() ?? null : null,
   };
 }

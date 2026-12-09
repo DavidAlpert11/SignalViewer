@@ -2,6 +2,19 @@
 
 ## Next – unreleased
 
+- **The maps' trail, the attitude view and Continue to the ground (MV).**
+  - *The Trail slider is always under the time slider* (as in Tacview), for every map of the tab: left - the object
+    alone, between - the last seconds, right - from the start up to the object. **Whole track** beside it (pressed to
+    begin with) draws all of each track; moving the slider leaves it.
+  - *The trail goes with the map into the report*: the picture (PDF, Word, PNG) draws only the trail set, the rest
+    faint when *The rest faint* is on; the map and 3D pages of an HTML report start on it and have the same slider and
+    *Whole track* under their time slider (instead of the toolbar's whole / 60 s / 20 s).
+  - *The attitude view draws each object as its own kind* - aircraft, UAV, multirotor, missile, ship, vehicle. Changing
+    an object's icon used to leave the same small aircraft.
+  - *An attitude view opened on its own offers the map's objects*: **Use the map's objects (N)** beside *+ Add an
+    object* brings the objects already set on the maps, with their sources, colours, icons and the reference.
+  - *Continue to the ground* and *Where it would land if it fell now* ask **which objects** when the map has several
+    tracks (the physical model, the GPS, a navigation solution…): a box per object, all ticked.
 - **An inspection mission end to end (IN): the structure on the maps, the Mission stage, the model against
   reality.** For a vehicle sent to inspect a structure - a bridge, a mast, a tank - planned in a simulation and then
   flown ([guide](docs/inspection.md)).

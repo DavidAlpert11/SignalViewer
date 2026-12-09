@@ -22,6 +22,17 @@ function velocityOf(latId: string): string[] | null {
  *  recorded as a track), not one of these predictions itself */
 const flying = (objs: MapObject[]) => objs.filter((o) => o.alt && !o.aim && o.cls !== "other" && !o.id.includes("-fall-") && !o.id.includes("-shadow-"));
 
+/** Which of the map's tracks (owner, 2026-12-09: "a recording with the physical model and the GPS on the map - sometimes
+ *  all of them, sometimes only some"): one track is taken as it is; with several, a box per object (all ticked). */
+async function pickTracks(objs: MapObject[], title: string): Promise<MapObject[] | null> {
+  if (objs.length < 2) return objs;
+  const L = useApp.getState().lang;
+  const { chooseMany } = await import("./components/Overlays");
+  const ids = await chooseMany(title, translate(L, "fallWhich"), objs.map((o) => ({ value: o.id, label: o.name })), objs.map((o) => o.id), translate(L, "fallWhichNote"));
+  if (ids === null) return null;
+  return objs.filter((o) => ids.includes(o.id));
+}
+
 /** One object continued to the ground: its three signals, then the object beside it on the same map. */
 export async function fallOf(plotId: string, o: MapObject, from: number | null, bc: number): Promise<string | null> {
   if (!o.alt) return null;
@@ -41,13 +52,15 @@ export async function fallOf(plotId: string, o: MapObject, from: number | null, 
   return ids[2];
 }
 
-/** The map's ⋯ ▸ *Continue to the ground…*: from the cursor (if on) or the recording's end, every track on the map. */
+/** The map's ⋯ ▸ *Continue to the ground…*: from the cursor (if on) or the recording's end, the tracks chosen (pickTracks). */
 export async function continueToGround(plotId: string): Promise<void> {
   const st = useApp.getState();
   const L = st.lang;
   const plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => p.id === plotId);
-  const objs = flying(plot?.objects ?? []);
-  if (!plot || !objs.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
+  const every = flying(plot?.objects ?? []);
+  if (!plot || !every.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
+  const objs = await pickTracks(every, translate(L, "fallTitle"));
+  if (!objs?.length) return;
   const { prompt } = await import("./components/Overlays");
   const at = st.cursor.on && st.cursor.t1 !== null ? st.cursor.t1 : null;
   const fromText = await prompt(translate(L, "fallTitle"), translate(L, "fallFrom"), at != null ? at.toPrecision(7) : "", false, translate(L, "fallNote"));
@@ -71,8 +84,10 @@ export async function shadowImpact(plotId: string): Promise<void> {
   const st = useApp.getState();
   const L = st.lang;
   const plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => p.id === plotId);
-  const objs = flying(plot?.objects ?? []);
-  if (!plot || !objs.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
+  const every = flying(plot?.objects ?? []);
+  if (!plot || !every.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
+  const objs = await pickTracks(every, translate(L, "shadowTitle"));
+  if (!objs?.length) return;
   const { prompt } = await import("./components/Overlays");
   const bcText = await prompt(translate(L, "shadowTitle"), translate(L, "fallBc"), "", false, translate(L, "shadowNote"));
   if (bcText === null) return;

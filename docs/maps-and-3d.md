@@ -90,8 +90,7 @@ draped on the bundled terrain (97 × 97 heights over the tracks' box and a margi
 width on screen; a navigation solution dashed, a receiver as points), the app's models with heading, pitch
 and roll, heights ×1 / ×2 / ×5. The 2D map's page and the 3D page share one toolbar and one relation box
 (`report_assets/relation.js`, `mappage.css`, the words in `mapimage.PAGE_STRINGS`): the camera *Free · On the object*
-on a chosen object (as in the app: a drag turns around it, the wheel goes towards it down to sitting on it), + / −, *Fit*, *Trail* (whole / 60 s /
-20 s), *Relation* (show / hide), light / dark; an attitude indicator in 3D; the address keeps the view
+on a chosen object (as in the app: a drag turns around it, the wheel goes towards it down to sitting on it), + / −, *Fit*, *Relation* (show / hide), light / dark; under the time slider the *Trail* slider and *Whole track*, as the app's row; an attitude indicator in 3D; the address keeps the view
 (`#t=…&cam=…&obj=…`); *Closest in* moves the time (inside a report: the report's time, `replay-seek`); the box is the app's (range, horizontal, Δalt, bearing, relative bearing, closure, closest-in,
 heading Δ) with the pair's rings and a dashed line with the distance. The objects are read as the Tacview export reads them. Where the browser
 has no WebGL the page shows the scene's picture (matplotlib, the same picture as in PDF / Word / PNG). The
@@ -326,12 +325,14 @@ turns the whole track. See also the [limitations](limitations.md).
 
 ## The trail, several files, points aimed at and the attitude view (2026-12)
 
-- **The trail's length.** A row under the timeline, as in Tacview, for every map of the tab (2D and 3D). *Trail* off: the
-  whole track (as the timeline's *Show*). On: each track is drawn only up to where its object is at the time - the
-  slider from no trail (left) through the last seconds (log scale, 1 s to the recording's length) to the whole way
-  from the start (right), the exact seconds typed beside it, *The rest faint* behind. It holds at once, before Play or
-  any move of the time (the objects then stand at the recording's end), and on a track coloured by the modes too.
-  Saved with the maps and their templates.
+- **The trail's length.** A row under the timeline, as in Tacview, for every map of the tab (2D and 3D), always there:
+  the slider from no trail (left) through the last seconds (log scale, 1 s to the recording's length) to the whole way
+  from the start (right) - each track drawn only up to where its object is at the time - the exact seconds typed
+  beside it, *The rest faint* behind. **Whole track** (pressed to begin with) draws all of each track, what is still
+  ahead too (as the timeline's *Show*); moving the slider leaves it. It holds at once, before Play or any move of the
+  time (the objects then stand at the recording's end), and on a track coloured by the modes too. Saved with the maps
+  and their templates, and **it goes into the report**: a picture draws the trail set (the rest faint if asked), the
+  HTML pages start on it and have the same row under their own time slider.
 - **Several files.** *Objects of all N files* beside *+ Object* adds every open file's objects at once, each named with
   its file.
 - **Points aimed at.** A target, an impact point, a waypoint or a commanded position (by name - see
@@ -341,12 +342,15 @@ turns the whole track. See also the [limitations](limitations.md).
 - **Attitudes in one place.** The plot type *Attitude* (or a map's menu ▸ *Attitudes in one place*): every object at one
   centre, turned only by its roll / pitch / yaw at the time, so differences of attitude are seen at a glance. Drag to
   turn the view, *Behind* / *Side* / *Top* / *3/4*, *Relative to the reference*; a box with each object's angles and its
-  differences. The view is the app's: a report shows the map's 3D view instead.
+  differences. Each object is drawn as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle - the icon chosen
+  in *+ Object*). Opened on its own, **Use the map's objects (N)** beside *+ Add an object* brings the objects already
+  set on the maps. The view is the app's: a report shows the map's 3D view instead.
 
 ## Continued to the ground, and where it would land if it fell now (1.50) { #to-the-ground }
 
 A recording cut short in the air - a crash, a power loss, a logger that stopped - leaves the question where it came
-down. The map's ⋯ ▸ **Continue to the ground (ballistic)…** flies every track of the map on from the end of its
+down. The map's ⋯ ▸ **Continue to the ground (ballistic)…** flies the map's tracks (with several - the physical model, the
+GPS, a navigation solution - it first asks which: a box per object) on from the end of the
 recording, or from the cursor (*From*, in seconds - also where the recording goes on, to see where the vehicle would
 have gone from that moment), as a body with no lift and no thrust: gravity, and drag when you give its ballistic
 coefficient m / (CD0 · S) in kg/m² (empty: no drag), in an exponential atmosphere, down to the height the track started

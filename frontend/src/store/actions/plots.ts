@@ -11,6 +11,7 @@ import { applyLook, type LineLook, type LineRef } from "../../styleLines";
 import { api } from "../../api";
 import { flatOnSharedAxis, rangeOf } from "../../flatLine";
 import { setpointPairs } from "../../desired";
+import { mapObjectsFor } from "../../mapObjects";
 
 /** T46 (owner): a signal joining the same-named signal of ANOTHER file in a plot is a comparison -
  *  that group is coloured by file, so "which line is which file" is the colour. */
@@ -150,6 +151,21 @@ export const plotActions = {
       return ws;
     });
     if (full) tabFullMessage();
+  },
+  /** The objects already set on the maps (mapObjectsFor) into this plot - the attitude view opened on its own gets
+   *  them in one click, with the map's reference; one Undo. */
+  useMapObjects(plotId: string) {
+    useApp.getState().commit((ws) => {
+      const plot = ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId);
+      const add = mapObjectsFor(ws, plotId);
+      if (!plot || !add.length) return ws;
+      plot.objects = [...(plot.objects ?? []), ...add.map((o) => ({ ...o }))];
+      if (!plot.primaryObject) {
+        const src = ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id !== plotId && p.primaryObject && add.some((o) => o.id === p.primaryObject));
+        if (src?.primaryObject) plot.primaryObject = src.primaryObject;
+      }
+      return ws;
+    });
   },
   /** Several signals into the active plot (or plotId) as ONE undo step (a nested group). */
   addSignals(ids: string[], plotId?: string) {

@@ -104,7 +104,7 @@ function svToolbar(S, objs, start, set) {
   const $ = function (id) { return document.getElementById(id); };
   const words = { camT: S.camera, objT: S.object, timeT: S.time, help: S.help };
   Object.keys(words).forEach(function (id) { if ($(id)) $(id).textContent = words[id]; });
-  [["zin", S.zin], ["zout", S.zout], ["fit", S.fit], ["theme", S.theme], ["rel", S.relationHint], ["trail", S.trail]].forEach(function (p) {
+  [["zin", S.zin], ["zout", S.zout], ["fit", S.fit], ["theme", S.theme], ["rel", S.relationHint]].forEach(function (p) {
     const b = $(p[0]); if (b) { b.title = p[1]; b.setAttribute("aria-label", p[1]); } });
   if ($("rel")) $("rel").textContent = S.relation;
   if ($("slider")) $("slider").setAttribute("aria-label", S.time);
@@ -138,15 +138,29 @@ function svSeek(slider, t, draw) {
   slider.value = Math.min(+slider.max, Math.max(+slider.min, t)); draw();
 }
 
-/* The trail: the whole track, or only the last seconds of it (a long flight over the same field reads better). */
-function svTrail(S, onChange) {
+/* The trail, a row under the time slider as in the app (owner, 2026-12-09): *Whole track* draws all of each track;
+   the slider how much of it behind the object - left none, right from the start, between the last seconds (a log
+   scale over the recording's length `len`). It starts as the map was in the app (`tail`: null = whole, 0 = from the
+   start, seconds, -1 = none). `sec`: null whole · -1 none · 0 from the start · seconds; `from(t)`: where the drawn
+   part starts at time t (null = whole track, Infinity = nothing). */
+function svTrail(S, tail, len, onChange) {
   "use strict";
-  const sel = document.getElementById("trail");
-  if (!sel) return { sec: 0 };
-  const st = { sec: 0 };
-  document.getElementById("trailT").textContent = S.trail;
-  [["0", S.trailAll], ["60", "60 s"], ["20", "20 s"]].forEach(function (p) { const o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; sel.append(o); });
-  sel.onchange = function () { st.sec = +sel.value; onChange(); };
+  const $ = function (id) { return document.getElementById(id); };
+  const rng = $("trail"), all = $("trailAll"), val = $("trailV");
+  const st = { sec: typeof tail === "number" ? tail : null, from: function (t) { return st.sec === null ? null : st.sec < 0 ? Infinity : st.sec === 0 ? -Infinity : t - st.sec; } };
+  if (!rng) return st;
+  const N = 1000, L = Math.log(Math.max(2, len || 600));
+  const toPos = function (s) { return s === null || s === 0 ? N : s < 0 ? 0 : Math.max(1, Math.min(N - 1, Math.round(1 + (N - 2) * Math.log(Math.max(1, s)) / L))); };
+  const toSec = function (p) { if (p <= 0) return -1; if (p >= N) return 0; const s = Math.exp((p - 1) / (N - 2) * L); return s < 10 ? Math.round(s * 10) / 10 : Math.round(s); };
+  $("trailT").textContent = S.trail; $("trailAllT").textContent = S.trailAll;
+  rng.title = S.trailHint; rng.setAttribute("aria-label", S.trail);
+  const show = function () {
+    all.checked = st.sec === null; rng.value = toPos(st.sec); rng.classList.toggle("whole", st.sec === null);
+    val.textContent = st.sec === null ? "" : st.sec < 0 ? S.trailNone : st.sec === 0 ? S.trailStart : st.sec + " s";
+  };
+  rng.addEventListener("input", function () { st.sec = toSec(+rng.value); show(); onChange(); });
+  all.addEventListener("change", function () { st.sec = all.checked ? null : 0; show(); onChange(); });
+  show();
   return st;
 }
 

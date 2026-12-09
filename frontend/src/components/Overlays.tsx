@@ -167,6 +167,12 @@ export function choose(title: string, label: string, options: { value: string; l
   return new Promise((resolve) => useApp.setState({ promptDialog: { title, label, value, options, note, resolve } }));
 }
 
+/** Several choices from a list (the same dialog, a box per option); null when cancelled. */
+export function chooseMany(title: string, label: string, options: { value: string; label: string }[], values: string[], note?: string): Promise<string[] | null> {
+  return new Promise((resolve) => useApp.setState({ promptDialog: { title, label, value: values.join("\n"), options, many: true, note,
+    resolve: (v: string | null) => resolve(v === null ? null : v ? v.split("\n") : []) } }));
+}
+
 export function PromptDialog() {
   const t = useT();
   const d = useApp((s) => s.promptDialog);
@@ -181,7 +187,10 @@ export function PromptDialog() {
         onKeyDown={(e) => { if (e.key === "Escape") done(null); if (e.key === "Enter" && !d.multiline) done(v); }}>
         <div className="dialog-head"><h2>{d.title}</h2><button className="iconbtn" onClick={() => done(null)} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-pad">
-          {(d as { confirmOnly?: boolean }).confirmOnly ? <p className="confirm-text">{d.label}</p> : <label className="afield"><span>{d.label}</span>
+          {d.options && d.many ? <div className="afield"><span>{d.label}</span><span className="prompt-many" role="group" aria-label={d.label}>{d.options.map((o) => { const on = v.split("\n").includes(o.value); return (
+              <label key={o.value} className="acheck"><input type="checkbox" checked={on}
+                onChange={() => setV(d.options!.map((x) => x.value).filter((x) => (x === o.value ? !on : v.split("\n").includes(x))).join("\n"))} /><bdi>{o.label}</bdi></label>); })}</span></div>
+            : (d as { confirmOnly?: boolean }).confirmOnly ? <p className="confirm-text">{d.label}</p> : <label className="afield"><span>{d.label}</span>
             {d.options ? <select autoFocus className="prompt-choice" value={v} onChange={(e) => setV(e.target.value)}>
                 {d.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
               : d.multiline ? <textarea autoFocus rows={4} value={v} onChange={(e) => setV(e.target.value)} />

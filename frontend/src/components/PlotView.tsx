@@ -22,7 +22,7 @@ import { createSignalItem } from "../createSignalMenu";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { hasWebGL } from "../webgl";
-import { isMapPlot } from "../mapObjects";
+import { isMapPlot, mapObjectsFor } from "../mapObjects";
 import { mapObjectAt } from "../globeBridge";
 const PlacesPanel = lazy(() => import("./PlacesPanel"));
 import { iconSvg } from "./mapIcons";
@@ -681,6 +681,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             <button className="btn sm obj-add" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id } })} title={t("objAddHint")}>
               + {t("objAdd")}</button>
             <AllFilesObjects plot={plot} />
+            {mode === "att" && <UseMapObjects plot={plot} />}
           </span>
         )}
         {(mode === "geo" || mode === "3d" || mode === "att") && (plot.objects?.length ?? 0) > 0 && (() => { const pair = pairOf(plot); return (
@@ -831,6 +832,15 @@ const ORDER_NAME = /rpm|^esc[^.]*\.(rpm|erpm)|motor.*(speed|rate)|rotor.*(speed|
 
 /* MT2 (owner, 2026-12-08): several files open - the map offers every file's objects at once, beside + Object (one
    Undo, each named with its file); gone when they are all on it */
+/** The attitude view: the objects already set on the maps, in one click (owner, 2026-12-09) - shown while a map has
+ *  objects this view does not. */
+function UseMapObjects({ plot }: { plot: Plot }) {
+  const t = useT();
+  const n = useApp((s) => mapObjectsFor(s.ws, plot.id).length);
+  if (!n) return null;
+  return <button className="btn sm att-use-map" title={t("attUseMapHint")} onClick={() => actions.useMapObjects(plot.id)}>{t("attUseMap", { n })}</button>;
+}
+
 function AllFilesObjects({ plot }: { plot: Plot }) {
   const t = useT();
   const runs = useApp((s) => s.runs);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attitudeOf, derivedAttitude, guessRoles, positionOpen, trackKey, trackOfClass, trackRequest } from "./mapObjects";
+import { attitudeOf, derivedAttitude, guessRoles, mapObjectsFor, positionOpen, trackKey, trackOfClass, trackRequest } from "./mapObjects";
 import { addable, firstSource, isAdded, linkAttitudes, objectSources, whyLines } from "./objectAdd";
 import { detectObjects } from "./objectDetect";
 import type { MapObject, Plot } from "./store";
@@ -120,5 +120,21 @@ describe("positionOpen (§7b: no track asked for a closed file)", () => {
     expect(positionOpen(o, [{ id: "r1" }])).toBe(true);
     expect(positionOpen(o, [{ id: "r2" }])).toBe(false);
     expect(positionOpen({ id: "o2", lat: "r1/Lat", lon: "r2/Lng" } as never, [{ id: "r1" }])).toBe(false);
+  });
+});
+
+describe("the attitude view takes the maps' objects (owner, 2026-12-09)", () => {
+  const a = obj("a"), b = obj("b"), c = obj("c");
+  const ws = { tabs: [
+    { plots: [{ id: "map1", mode: "3d", objects: [a, b] }, { id: "att", mode: "att", objects: [a] }, { id: "att2", mode: "att", objects: [c] }] },
+    { plots: [{ id: "map2", mode: "geo", objects: [b, c] }, { id: "alone", mode: "att" }, { id: "xy", mode: "geo", objects: [] }] }] };
+  it("what its own tab's maps have and it has not; another attitude view is not a source", () => {
+    expect(mapObjectsFor(ws, "att").map((o) => o.id)).toEqual(["b"]);
+    expect(mapObjectsFor(ws, "alone").map((o) => o.id)).toEqual(["b", "c"]);
+  });
+  it("no map in its tab with something new: every tab's maps, each object once", () => {
+    const far = { tabs: [...ws.tabs, { plots: [{ id: "far", mode: "att" }] }] };
+    expect(mapObjectsFor(far, "far").map((o) => o.id)).toEqual(["a", "b", "c"]);
+    expect(mapObjectsFor(ws, "nowhere").map((o) => o.id)).toEqual(["a", "b", "c"]);
   });
 });

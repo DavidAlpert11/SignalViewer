@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on the branch `claude/loving-maxwell-614m5i` (this session may push only there) | merge the branch into main; try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
 | **IN - an inspection mission end to end, the model against reality and the physical model from the flight (owner, 2026-12-09: the bridge inspection of his paper as the example; "my physical model does not always match reality"; "can the experiment strengthen the models, something automatic?")** | DONE 2026-12-09 (Log: IN, IN8 + IN9) - on main | Help ▸ Examples ▸ *a bridge inspection - simulation and field test* ▸ the *End to end* chip (the bridge on the 3D map in the tab *6-DOF on its own*) ▸ *The report with the final table*: the Mission section, *The model against reality*, *The physical model from the flight*. the bridge in 3D at the end of the Mission section; a map's menu ▸ Places… ▸ *3D model from a file…*. Guide: docs/inspection.md. To decide: the ideas left in ROADMAP IN6 |
 | **AR51 - the automatic report read as the person who receives it: nothing empty, no editing hints in a delivered file, Hebrew right to left, plots that show the failure, several runs judged beyond noise (owner, 2026-12-09)** | DONE 2026-12-09 (Log: AR51) - on main, after 1.50.0 (CHANGELOG *Next*) | try: `signalviewer-cli report --auto examples/bench/pump_run_07.parquet --lang he --format pdf --out pump.pdf`, `report --runs examples/folder_of_flights --out runs.html`; Report ▸ *Automatic report* in Hebrew |
 | **AU51 - a pass over every area as a first-time user: what is broken, unfinished or unfriendly in the existing features, fixed (owner, 2026-12-09: "complete and fix whatever is needed so the current features feel whole, closed and friendly"; and "check also files worth cleaning")** | DONE 2026-12-09 (Log: AU51, AU51-R) - on main, after 1.50.0 (CHANGELOG *Next*) | read the changed judgement of the *not following* check (a 3-sigma noise floor) and the stage bar wrapping on a narrow window; nothing else waits |
@@ -709,6 +710,16 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-09 · MV - the maps' trail, the attitude view, Continue to the ground (owner, Hebrew: "the attitude view
+  should offer the objects already set on the map; I tried to change the icon there and it always stays the same";
+  "the trail slider should always be there, under the map's time slider, as in Tacview, and the whole track if
+  wanted - also when the map is exported to the report"; then "continuing the track for the crash model should be tied
+  to the objects - a recording with the physical model and the GPS: sometimes all, sometimes some - a choice?").
+  ROADMAP MV1-MV5 for what and where. Callers read: TrailRow (Timeline only), mapSpan / withTailPreview (GeoChart,
+  Globe3D - unchanged), geoSpec (plotSpec: reports, pictures, Confluence), svTrail (map.html, scene3d.html), BODY
+  (AttitudeChart only), continueToGround / shadowImpact (PlotView's menu), promptDialog (Overlays). Checks: tsc,
+  Vitest mapObjects / attitude / mapTail, pytest test_round_n_templates + test_hidden_objects, e2e
+  test_maps_names_pairs (9) and test_live_report (6) green; quick_check and the whole suite: see the round's end below.
 - 2026-12-09 · IN - an inspection mission end to end, the model against reality, the physical model from the flight
   (owner, Hebrew: his paper *Inspection planning under execution uncertainty* as the example - a drone inspecting a
   bridge, a simulation and a field test; then "my physical model does not always match reality - add checks", then

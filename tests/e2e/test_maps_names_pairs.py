@@ -36,14 +36,16 @@ def test_every_files_objects_at_once_and_the_maps_own_trail(pg):
     names = sorted(o["name"] for o in S(pg, f"({MAP}).objects"))
     assert names[0].startswith("uav · mt_a") and names[1].startswith("uav · mt_b"), names
     assert pg.locator(".obj-add-all-files").count() == 0                     # nothing left to offer on the map
-    # the trail under the timeline (owner, 2026-12-08: as Tacview's row under the time slider) - off: the whole track
+    # the trail under the timeline (owner, 2026-12-08: as Tacview's row under the time slider; 2026-12-09: the slider
+    # always there, *Whole track* beside it) - to begin with the whole track
     assert pg.locator(".map-bar .map-tail-range").count() == 0               # no longer on the map's bar
-    on = pg.locator(".timeline .tl-trail-on")
-    assert on.get_attribute("aria-pressed") == "false"
-    on.click()                                                                # on: from the start up to the object
-    pg.wait_for_function(f"({MAP}).tail === 0")
-    assert on.get_attribute("aria-pressed") == "true"
+    whole = pg.locator(".timeline .tl-trail-all")
     rng = pg.locator(".timeline .tl-trail-range")
+    assert whole.get_attribute("aria-pressed") == "true" and rng.is_visible()
+    assert pg.evaluate(f"({MAP}).tail === undefined")
+    whole.click()                                                             # off: from the start up to the object
+    pg.wait_for_function(f"({MAP}).tail === 0")
+    assert whole.get_attribute("aria-pressed") == "false"
     rng.fill("0")                                                             # the left end: no trail (saved when let go)
     rng.blur()
     pg.wait_for_function(f"({MAP}).tail === -1")
@@ -54,9 +56,13 @@ def test_every_files_objects_at_once_and_the_maps_own_trail(pg):
     pg.wait_for_function(f"({MAP}).tail === 5")
     pg.locator(".timeline .tl-trail-ghost input").check()
     pg.wait_for_function(f"({MAP}).tailGhost === true")
-    on.click()                                                                # off: the whole track again
+    whole.click()                                                             # the whole track again; the slider stays
     pg.wait_for_function(f"({MAP}).tail === undefined && ({MAP}).tailGhost === undefined")
-    assert pg.locator(".timeline .tl-trail-range").count() == 0
+    assert rng.is_visible() and whole.get_attribute("aria-pressed") == "true"
+    rng.fill("0")                                                             # moving the slider leaves Whole track
+    rng.blur()
+    pg.wait_for_function(f"({MAP}).tail === -1")
+    assert whole.get_attribute("aria-pressed") == "false"
 
 
 def test_name_your_signals_builds_a_recording_with_posx(pg):
@@ -189,6 +195,20 @@ def test_attitudes_in_one_place(pg):
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'att' && p.attAz === 270))")
     if os.environ.get("SV_SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "attitude.png"))
+    # owner, 2026-12-09: an attitude view opened on its own offers the objects already set on the map, and draws each
+    # object as its own kind (changing the icon changes the model)
+    ATT = "window.__sv.state().ws.tabs.flatMap(t => t.plots).filter(p => p.mode === 'att')"
+    assert pg.locator(".att-use-map").count() == 0                           # this one has them all
+    pg.evaluate("""() => { const st = window.__sv.state(); st.commit(ws => { const tab = ws.tabs.find(t => t.plots.some(p => p.mode === 'att'));
+        tab.plots.push({ id: 'att-own', title: '', signals: [], mode: 'att' }); tab.cols += 1; return ws; }); }""")
+    btn = pg.locator(".att-use-map")
+    btn.wait_for()
+    assert "(2)" in btn.inner_text()
+    btn.click()
+    pg.wait_for_function(f"({ATT}).length === 2 && ({ATT}).every(p => (p.objects ?? []).length === 2)")
+    assert pg.locator(".att-use-map").count() == 0
+    pg.evaluate("""() => { const st = window.__sv.state(); st.commit(ws => { ws.tabs.flatMap(t => t.plots).find(p => p.id === 'att-own').objects[0].kind = 'missile'; return ws; }); }""")
+    pg.wait_for_function("(window.__svAttitude || []).some(a => a.kind === 'missile')", timeout=20000)
 
 
 def test_the_end_to_end_example_and_its_faults(pg):
@@ -207,3 +227,37 @@ def test_the_end_to_end_example_and_its_faults(pg):
     text = " | ".join(pg.locator(".log-list .log-row").all_inner_texts())
     assert "not in control of ctrl.roll in MANUAL" in text, text[:2000]
     assert "the velocity changes as the IMU did not feel" in text and "m apart for" in text, text[:2000]
+
+
+def test_continue_to_the_ground_asks_which_objects(pg):
+    """owner, 2026-12-09: a map with several tracks (the physical model, the GPS...) - Continue to the ground asks which
+    of them, a box per object; one unticked gets no continued track."""
+    pg.evaluate("window.__sv.setState({ namingOpen: true })")
+    dlg = pg.locator(".dialog.naming")
+    dlg.wait_for()
+    dlg.locator(".naming-none").click()
+    dlg.locator(".naming-truthnav .naming-pick").check()
+    dlg.locator(".naming-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_truthnav'))", timeout=20000)
+    pg.locator(".obj-suggest-add").click()
+    pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 2")
+    names = [o["name"] for o in S(pg, f"({MAP}).objects")]
+    pg.locator(".plot").first.locator(".plot-more").click()
+    pg.get_by_text("Continue to the ground").first.click()
+    boxes = pg.locator(".dialog.small .prompt-many input")
+    boxes.first.wait_for()
+    assert boxes.count() == 2 and all(boxes.nth(i).is_checked() for i in range(2))
+    boxes.nth(1).uncheck()
+    if os.environ.get("SV_SHOTS"):
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "fall_which.png"))
+    ok = pg.locator(".dialog.small .btn.primary")
+    ok.click()                                                               # which objects
+    pg.locator(".dialog.small input:not([type=checkbox])").wait_for()
+    ok.click()                                                               # from: the recording's end
+    pg.wait_for_timeout(300)
+    ok.click()                                                               # no ballistic coefficient
+    pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 3", timeout=30000)
+    added = S(pg, f"({MAP}).objects")[2]
+    assert "-fall-" in added["id"] and names[0] in added["name"] and names[1] not in added["name"], added
+    if os.environ.get("SV_SHOTS"):
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "trail_row.png"))

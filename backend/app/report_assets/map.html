@@ -13,12 +13,12 @@
   <span class="seg" id="cam" role="radiogroup"><span id="camT"></span><button data-cam="free" role="radio"></button><button data-cam="centre" role="radio"></button></span>
   <label><span id="objT"></span><select id="obj"></select></label>
   <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button>
-  <label><span id="trailT"></span><select id="trail"></select></label>
   <button id="rel" aria-pressed="true"></button>
   <button id="theme">◐</button>
 </header>
 <div id="wrap"><canvas id="map"></canvas><div id="labels"></div><div id="legend"></div><div id="tip" role="tooltip"></div><div id="help"></div></div>
 <div id="time"><span id="timeT">t</span><input id="slider" type="range" min="0" max="1" step="any"><span id="tval"></span></div>
+<div id="trailrow"><span id="trailT"></span><input id="trail" type="range" min="0" max="1000" step="1" dir="ltr"><span id="trailV"></span><label><input id="trailAll" type="checkbox"><span id="trailAllT"></span></label></div>
 <footer><span id="att"></span> · <span>__NOTE_TEXT__</span></footer>
 <script>/*__RELATION__*/</script>
 <script>
@@ -60,7 +60,7 @@ const lerpAt = (o, t) => { const k = idxAt(o, t), k2 = Math.min(o.t.length - 1, 
   return [o.X[k] + (o.X[k2] - o.X[k]) * f, o.Y[k] + (o.Y[k2] - o.Y[k]) * f]; };
 // the relation box and the camera (the toolbar both pages share)
 const rel = svRelation($("wrap"), objs, S, D.pair, () => draw(), (t) => svSeek(slider, t, draw));
-const trail = svTrail(S, () => draw());
+const trail = svTrail(S, D.tail, t1 - t0, () => draw());
 if (!rel.el) $("rel").hidden = true;
 rel.onShow = (on) => { $("rel").setAttribute("aria-pressed", String(on)); };
 $("rel").onclick = () => rel.show(!rel.shown());
@@ -100,9 +100,15 @@ function draw() {
   ctx.lineJoin = "round"; ctx.lineCap = "round";
   for (const o of objs) {
     if (lg.hidden(objs.indexOf(o))) continue;
-    const k1 = idxAt(o, t), k0 = trail.sec ? idxAt(o, t - trail.sec) : 0, last = trail.sec ? k1 : o.t.length - 1;
+    // the trail (its row under the time): the whole track, or only what is behind the object - the rest faint if the app had it so
+    const from = trail.from(t), k1 = idxAt(o, t), k0 = from === null || from === -Infinity ? 0 : from === Infinity ? k1 + 1 : Math.min(k1, idxAt(o, from) + (o.t[idxAt(o, from)] < from ? 1 : 0)), last = from === null ? o.t.length - 1 : k1;
     const dash = o.track === "dash" ? [9 * r, 6 * r] : o.track === "points" ? [0.1, 6 * r] : [];
     const tw = (D.trackWidth || 2.5) / 2.5;              // P8: the track's width as set in the app
+    if (from !== null && D.tailGhost) {
+      ctx.setLineDash(dash); ctx.beginPath(); ctx.lineWidth = 1.5 * r * tw; ctx.strokeStyle = o.color; ctx.globalAlpha = 0.3;
+      for (let i = 0; i < o.t.length; i++) { const [px, py] = toPx(o.X[i], o.Y[i]); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
     for (const [w, c] of [[(o.track === "points" ? 6 : 4.5) * r * tw, dark ? "rgba(0,0,0,.55)" : "rgba(255,255,255,.7)"], [(o.track === "points" ? 4 : 2.5) * r * tw, o.color]]) {
       ctx.setLineDash(dash); ctx.beginPath(); ctx.lineWidth = w; ctx.strokeStyle = c;
       for (let i = k0; i <= last; i++) { const [px, py] = toPx(o.X[i], o.Y[i]); if (i > k0) ctx.lineTo(px, py); else ctx.moveTo(px, py); }

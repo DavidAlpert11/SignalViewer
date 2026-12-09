@@ -57,7 +57,7 @@
   "react(set-state-in-effect)": 2
  },
  "src/components/Overlays.tsx": {
-  "react(only-export-components)": 6,
+  "react(only-export-components)": 7,
   "react(set-state-in-effect)": 3
  },
  "src/components/OverviewStrip.tsx": {

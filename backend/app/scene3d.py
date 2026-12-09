@@ -239,7 +239,7 @@ def scene_data(store, spec: Dict) -> Dict:
     return {"title": spec.get("title") or "", "objects": objs, "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": basemap.step_at(lat0, lon0), "places": places, **mapimage.page_look(geo),
+            "step": basemap.step_at(lat0, lon0), "places": places, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "primary": sc.get("primary"), "secondary": sc.get("secondary"),
@@ -346,9 +346,12 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     for o in sd["objects"]:
         if o.get("hidden"):
             continue                                   # P6: a hidden object is not drawn
-        ax.plot(o["e"], o["n"], o["g"] * ex + 1, color="#000000", alpha=0.25, lw=1.0 * scale, zorder=2)
-        ax.plot(o["e"], o["n"], o["u"] * ex, color=o["color"], lw=1.8 * scale * sd.get("trackWidth", 2.5) / 2.5, zorder=3, label=o["name"])
         a = o["at"]
+        tr = mapimage.trail_slice(o["t"], a, sd.get("tail"))    # the trail set in the app: only that part, the rest faint if asked
+        if sd.get("tail") is not None and sd.get("tailGhost"):
+            ax.plot(o["e"], o["n"], o["u"] * ex, color=o["color"], lw=1.0 * scale, alpha=0.3, zorder=2)
+        ax.plot(o["e"][tr], o["n"][tr], o["g"][tr] * ex + 1, color="#000000", alpha=0.25, lw=1.0 * scale, zorder=2)
+        ax.plot(o["e"][tr], o["n"][tr], o["u"][tr] * ex, color=o["color"], lw=1.8 * scale * sd.get("trackWidth", 2.5) / 2.5, zorder=3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, o["u"][a] * ex], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
         ax.scatter([o["e"][a]], [o["n"][a]], [o["u"][a] * ex], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
         if sd.get("names", True):                           # P8: Names on the Map
@@ -479,7 +482,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     kinds = sorted({o["kind"] for o in sd["objects"]})
     data = {
         "title": sd["title"], "extent": list(sd["extent"]), "origin": list(sd["origin"]), "grid": GRID,
-        "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark,
+        "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark, "tail": sd.get("tail"),
         "follow": sd.get("follow"), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
         "models": {k: model(k) for k in kinds}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}

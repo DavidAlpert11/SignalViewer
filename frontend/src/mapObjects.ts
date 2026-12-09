@@ -268,6 +268,20 @@ export function isMapPlot(p: { mode?: string; objects?: MapObject[] }): boolean 
   return p.mode === "3d" || (p.mode === "geo" && (p.objects?.length ?? 0) > 0);
 }
 
+/** The objects set on the workspace's maps that `plot` does not have yet (owner, 2026-12-09: the attitude view offers
+ *  them, instead of setting each one up again): those of its own tab's maps, else of every tab's; one per id. */
+export function mapObjectsFor(ws: { tabs: { plots: { id: string; mode?: string; objects?: MapObject[] }[] }[] }, plotId: string): MapObject[] {
+  const own = ws.tabs.find((tb) => tb.plots.some((p) => p.id === plotId));
+  const have = new Set((own?.plots.find((p) => p.id === plotId)?.objects ?? []).map((o) => o.id));
+  const from = (tabs: typeof ws.tabs) => {
+    const out: MapObject[] = [];
+    for (const tb of tabs) for (const p of tb.plots) if (p.id !== plotId && isMapPlot(p)) for (const o of p.objects ?? []) if (!have.has(o.id) && !out.some((x) => x.id === o.id)) out.push(o);
+    return out;
+  };
+  const near = own ? from([own]) : [];
+  return near.length ? near : from(ws.tabs);
+}
+
 export type MapCamera = "free" | "object";
 
 /** The Map's camera (owner, 2026-11-16: "enough to mark whether the camera is free or on the object"): Free,

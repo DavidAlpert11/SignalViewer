@@ -122,9 +122,14 @@ def test_live_html_report_with_the_3d_view(pg):
         if gl:
             fr.locator('#cam [data-cam="centre"]').click()
             fr.wait_for_function("window.__scene.state.cam === 'centre' && window.__scene.state.camDist <= 1500")
-        # the trail: the last 20 s only
-        fr.locator("#trail").select_option("20")
-        assert fr.evaluate("window.__page.trail()") == 20
+        # the trail: its row under the time slider (as the app's)
+        assert fr.evaluate("window.__page.trail()") is None                  # the whole track to begin with
+        fr.locator("#trail").fill("0")                                       # the slider's left end: no trail
+        assert fr.evaluate("window.__page.trail()") == -1
+        fr.locator("#trail").fill("1000")                                    # its right end: from the start up to the object
+        assert fr.evaluate("window.__page.trail()") == 0
+        fr.locator("#trailAll").check()
+        assert fr.evaluate("window.__page.trail()") is None
         # the same toolbar in the 3D page as in the 2D map's page, with the app's words
         assert fr.locator("#cam button").all_inner_texts() == ["Free", "On the object"]   # the app's two cameras
         if gl:

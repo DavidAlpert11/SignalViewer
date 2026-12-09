@@ -2425,3 +2425,19 @@ add checks and help exactly for that".
   (`ins.pos_std` against the real error: is the filter consistent); the Mission's coverage and clearance as signals in
   the app (a Mission tab); glTF meshes and textures (OBJ / STL: IN9); the fidelity tolerance in Settings; a sensor model's
   noise level fitted from the test (the physics: IN7).
+
+## MV - the maps' trail, the attitude view, Continue to the ground; BL - a ballistics lecture example (owner, 2026-12-09)
+
+- [x] MV1 the Trail slider always under the time slider (owner: "always, under the map's time slider, as in Tacview; and
+  the whole track when wanted"): TrailRow.tsx - the slider, the seconds and *Whole track* (`.tl-trail-all`, pressed =
+  Plot.tail undefined) always drawn; the old on / off button gone. No saved field changed.
+- [x] MV2 the trail in the report (owner: "also when the map is exported to the report"): plotSpec geoSpec sends `tail` /
+  `tailGhost`; mapimage.page_trail / trail_slice (the picture's track cut at the cursor, the rest faint), scene3d the
+  same; the pages (map.html, scene3d.html) have `#trailrow` under `#time` (relation.js svTrail: a log slider + *Whole
+  track*, starting on `D.tail`) instead of the toolbar's select. Tests: test_round_n_templates, e2e test_live_report.
+- [x] MV3 the attitude view draws the object's kind (owner: "I changed the icon and it always stayed the same"): the
+  view drew one aircraft whatever `MapObject.kind` was; attitude.ts BODIES (six kinds in body axes).
+- [x] MV4 the attitude view takes the maps' objects: mapObjects.mapObjectsFor (its tab's maps, else every tab's; what it
+  has not yet), actions.useMapObjects (one Undo, the map's primary), PlotView UseMapObjects (`.att-use-map`).
+- [x] MV5 Continue to the ground / the shadow impact ask which objects: Overlays.chooseMany (the prompt dialog with a box
+  per option, `promptDialog.many`), fallToGround.pickTracks (one track: not asked). e2e test_maps_names_pairs.

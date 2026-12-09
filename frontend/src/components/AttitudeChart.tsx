@@ -3,7 +3,7 @@ import { api } from "../api";
 import { actions, useApp, type Plot } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { shownObjects, trackRequest, trackTime } from "../mapObjects";
-import { attitudeAt, BODY, camera, rad, rotate, VIEWS, wrap, type AttTrack, type V3 } from "../attitude";
+import { attitudeAt, BODIES, camera, rad, rotate, VIEWS, wrap, type AttTrack, type V3 } from "../attitude";
 import { pairOf } from "../relation";
 import { dpr, PLOT_THEME, useSize } from "./chartUtil";
 
@@ -12,7 +12,8 @@ import { dpr, PLOT_THEME, useSize } from "./chartUtil";
    moves, so the differences of attitude are what is seen. The camera turns by dragging (Behind / Side / Top / 3/4 one
    click); *Relative to* turns the reference's heading to 0 so only the differences of heading remain. A box gives each
    object's three angles and its differences from the reference. Drawn on a canvas (no 3D library): a small aircraft in
-   body axes (x forward, y right, z down) rotated z-y-x and projected orthographically. */
+   body axes (x forward, y right, z down) rotated z-y-x and projected orthographically - each object as its own kind
+   (aircraft, missile, drone...: attitude.ts BODIES), so changing its icon changes it here too. */
 
 export default function AttitudeChart({ plot, onLoading }: { plot: Plot; onLoading: (b: boolean) => void }) {
   const t = useT();
@@ -90,8 +91,9 @@ export default function AttitudeChart({ plot, onLoading }: { plot: Plot; onLoadi
     for (const { o, a } of states) {
       if (!a) continue;
       const R = (p: V3) => P(rotate(p, a.roll ?? 0, a.pitch ?? 0, (a.yaw ?? 0) - yaw0));
-      for (const f of BODY.faces) { const ps = f.map(R); faces.push({ d: ps.reduce((s, q) => s + q.d, 0) / ps.length, pts: ps, color: o.color, ref: o.id === ref }); }
-      for (const [p, q] of BODY.lines) lines.push({ a: R(p), b: R(q), color: o.color, ref: o.id === ref });
+      const body = BODIES[o.kind] ?? BODIES.aircraft;       // the object's own kind, as on the maps
+      for (const f of body.faces) { const ps = f.map(R); faces.push({ d: ps.reduce((s, q) => s + q.d, 0) / ps.length, pts: ps, color: o.color, ref: o.id === ref }); }
+      for (const [p, q] of body.lines) lines.push({ a: R(p), b: R(q), color: o.color, ref: o.id === ref });
     }
     faces.sort((x, y) => y.d - x.d);
     for (const f of faces) {
@@ -101,8 +103,8 @@ export default function AttitudeChart({ plot, onLoading }: { plot: Plot; onLoadi
     }
     ctx.globalAlpha = 1;
     for (const l of lines) { ctx.lineWidth = l.ref ? 3 : 2; ctx.strokeStyle = l.color; ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(l.b.x, l.b.y); ctx.stroke(); }
-    (window as unknown as { __svAttitude?: unknown }).__svAttitude = states.map((s) => ({ id: s.o.id, ...s.a }));   // for tests
-  }, [size.w, size.h, theme, cam.az, cam.el, relative, JSON.stringify(states.map((s) => s.a)), objects]);    // eslint-disable-line react-hooks/exhaustive-deps
+    (window as unknown as { __svAttitude?: unknown }).__svAttitude = states.map((s) => ({ id: s.o.id, kind: s.o.kind, ...s.a }));   // for tests
+  }, [size.w, size.h, theme, cam.az, cam.el, relative, JSON.stringify(states.map((s) => [s.o.kind, s.o.color, s.a])), objects]);    // eslint-disable-line react-hooks/exhaustive-deps
 
   const setView = (v: { az: number; el: number }) => actions.updatePlot(plot.id, { attAz: Math.round(v.az), attEl: Math.round(v.el) });
   const f1 = (v: number | null) => (v === null ? "—" : `${fmtNum(v, lang, 3)}°`);
