@@ -95,7 +95,8 @@ def find_streams(store, rids: Sequence[str], defs: Optional[Sequence[Dict]] = No
             sid = f"{rid}/{n}"
             if n in in_cols or n in dirs or sid in taken or store.is_state(sid):
                 continue
-            if not bs.is_byte_like(_sig(store, sid)[1]):
+            y_ = _sig(store, sid)[1]
+            if not bs.is_byte_like(y_) or (bs.is_measurement(y_) and not bs._BYTE_NAME.search(n)):
                 continue
             split = False
             for dn in dirs:

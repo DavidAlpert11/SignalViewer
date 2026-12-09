@@ -66,3 +66,7 @@ def test_a_byte_stream_is_not_called_missing_or_gappy():
     from svcore.bytestream import is_byte_stream
     t = np.arange(400) * 0.01
     assert not is_byte_stream("throttle", t, (t * 7) % 100 // 1)                 # whole numbers 0..100: not bytes
+    # 1.50: a throttle swept 10..100 at each of ten speeds repeats exactly - it framed as messages; it moves in small
+    # steps, bytes jump
+    sweep = np.tile(np.repeat(np.arange(10, 101), 6), 10).astype(float)
+    assert not is_byte_stream("Throttle_pct", np.arange(len(sweep)) * 0.1, sweep)

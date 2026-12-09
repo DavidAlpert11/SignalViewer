@@ -83,6 +83,17 @@ def is_byte_like(y: np.ndarray) -> bool:
     return bool(np.all(np.abs(s - np.round(s)) < 1e-6) and len(np.unique(s)) >= 8)
 
 
+def is_measurement(y: np.ndarray) -> bool:
+    """A quantity recorded in whole numbers (a throttle in %, a temperature, a counter) and not bytes: it moves in
+    small steps - nine of ten samples within 2 of the one before. Bytes of messages jump. (1.50: an engine's
+    Throttle_pct, a ramp 10..100 at every speed, was framed as messages and left out of the report's statistics.)"""
+    y = np.asarray(y, dtype=np.float64)
+    y = y[np.isfinite(y)]
+    if len(y) < 2:
+        return False
+    return bool(np.mean(np.abs(np.diff(y)) <= 2) >= 0.9)
+
+
 _BYTE_NAME = re.compile(r"(^|[._ ])(byte|bytes|raw|rx|tx|data|uart|serial|port\d*)([._ \d\[\]]|$)", re.I)
 
 
@@ -93,6 +104,8 @@ def is_byte_stream(name: str, t: np.ndarray, y: np.ndarray) -> bool:
         return False
     if _BYTE_NAME.search(name):
         return True
+    if is_measurement(y):
+        return False
     try:
         return decode([(np.asarray(t), np.asarray(y))])["count"] >= 20
     except StreamError:
