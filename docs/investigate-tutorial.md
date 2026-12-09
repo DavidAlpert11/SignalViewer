@@ -13,6 +13,10 @@ the roll leaves its set point three times; in the light one it holds. Why?
 
 (The files were built so the answer is known - see the end.)
 
+The example opens a third run too - `heavy_payload_new_props.csv`, the fix flown - with its own tabs, two conditions
+and a written report ([the example's page](examples/investigate.md)). This tutorial builds the same answer by hand from
+the first two; close the tabs (or open the two files yourself) to start from an empty screen.
+
 ## 1. See it
 
 1. Look at the strip above the plots: the run's four phases and **three red flags** - *Motor3 flat

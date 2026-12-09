@@ -31,10 +31,12 @@ def test_the_dbc_decodes_every_message_at_its_rate():
     assert s["Drive.gear"].labels == {3: "D", 2: "N", 1: "R", 0: "P"} and s["Brake.wss_fault"].labels[1] == "FL"
     assert len(s["Thermal.motor_temp [degC]"].data) == len(s["Thermal.coolant_temp [degC]"].data) == 320
     d = mc.drive()
-    for name, key in (("Steering.angle [deg]", "hand"), ("Motor.torque [Nm]", "torque"), ("Battery.current [A]", "cur")):
+    t0 = min(f[0] for f in mc.frames())                                  # the log's time starts at its first frame
+    for name, key, res in (("Steering.angle [deg]", "hand", 0.1), ("Motor.torque [Nm]", "torque", 0.1), ("Battery.current [A]", "cur", 0.1)):
         sig = s[name]
-        want = np.interp(sig.time, d["t"], d[key])
-        assert np.abs(sig.data - want).max() < 1.0, name                  # Motorola, signed: the same values (the log starts at its first frame)
+        i = np.round((sig.time + t0) / mc.DT).astype(int)
+        near = np.min([np.abs(sig.data - d[key][np.clip(i + k, 0, len(d["t"]) - 1)]) for k in (-1, 0, 1)], axis=0)
+        assert near.max() <= res / 2 + 1e-6, name                         # Motorola, signed: the values as written
     assert s["Steering.angle [deg]"].data.min() < -200 and s["Battery.current [A]"].data.min() < -100
     from svcore.objects import addable, detect
     found = [c for c in detect([(f"r/{n}", n) for n in s], "r", "vehicle.log")["candidates"] if addable(c)]

@@ -70,6 +70,10 @@ nav:
       - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
       - "A model against its flight": examples/sim-vs-flight.md
       - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
+      - "Find what went wrong": examples/investigate.md
+      - "למצוא מה השתבש": examples/investigate.he.md
+      - "An engine on a dyno": examples/engine-dyno.md
+      - "מנוע על דינמומטר": examples/engine-dyno.he.md
       - "A serial link, from bytes to signals": examples/serial-link.md
       - "קו תקשורת טורי, מבתים לסיגנלים": examples/serial-link.he.md
       - "A report and its template": examples/report.md
