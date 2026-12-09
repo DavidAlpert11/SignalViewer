@@ -290,7 +290,7 @@ PART_STAGES = ch.STAGES + ("table",)
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of 8 stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
-            "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ *What to record at each stage*).",
+            "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
             "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {e} error(s), {l} limitation(s), {d} doubtful** - in {where}.",
             "plot": "{m} vs its command", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
@@ -299,7 +299,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
      "he": {"title": "השרשרת מקצה לקצה - {f}", "intro": "**{f}**: {n} מתוך 8 שלבים הוקלטו ({list}); כל אחד נבדק לבדו, על כל דגימה. "
                                                           "חוג שאינו בשליטה במוד אינו נספר בו.",
             "table": "כל שלב, כל רכיב", "head": ["שלב", "רכיב", "מצב", "למה"],
-            "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לאותות ▸ *מה להקליט בכל שלב*).",
+            "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לאותות ▸ מה להקליט בכל שלב).",
             "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {e} שגיאות, {l} מגבלות, {d} מפוקפקים** - ב{where}.",
             "plot": "{m} מול הפקודה", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "אות", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],

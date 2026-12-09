@@ -16,7 +16,7 @@ import numpy as np
 
 from svcore import reportparts as rp
 from svcore.docfields import format_value
-from app.reportparts_base import (dist, fmt, KNOWN, _label, _name, options, PALETTE, Part, PartError, pct, _runs, S,
+from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, links, messages)
 
@@ -974,7 +974,9 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
             RUN[part](p, rids, str(it.get("arg") or ""), o)
     except PartError as e:
         msg = str(e)
-        if " " not in msg.strip():                       # an option word
+        if isinstance(e, NumberError):                   # a number option with no number: say so
+            msg = p.S["bad_num"].format(part=part, o=msg, key=e.key)
+        elif " " not in msg.strip():                     # an option word
             msg = p.S["bad_opt"].format(part=part, o=msg, known=KNOWN.get(part, ""))
         items[k] = {"kind": "error", "error": msg}
         return "\u27e6%d\u27e7" % k
