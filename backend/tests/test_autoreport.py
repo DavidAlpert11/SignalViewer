@@ -126,3 +126,17 @@ def test_why_on_a_table_from_the_command_line(tmp_path, capsys):
     assert main(["why", str(p), "--result", "nothing"]) == 2
     html = str(tmp_path / "why.html")
     assert main(["why", str(p), "--result", "overshoot", "--out", html]) == 0 and "wind" in open(html, encoding="utf-8").read()
+
+
+def test_a_checks_file_made_for_other_recordings_is_no_requirements_section(tmp_path):
+    """A checks.json beside other recordings: one it names no signal of gets no Requirements heading (it said
+    "No checks file" under it); one it judges still does."""
+    from app.reportparts import scan
+    t = np.arange(0, 10, 0.1)
+    pd.DataFrame({"time": t, "Altitude": t}).to_csv(tmp_path / "flight.csv", index=False)
+    pd.DataFrame({"time": t, "Temp": t}).to_csv(tmp_path / "bench.csv", index=False)
+    (tmp_path / "checks.json").write_text(json.dumps({"checks": [{"name": "Temp below 5", "signal": "Temp", "hi": 5}]}))
+    st = Store()
+    a, b = st.open_file(str(tmp_path / "flight.csv")).id, st.open_file(str(tmp_path / "bench.csv")).id
+    assert scan(st, [a])["checks"] == 0 and "[[requirements]]" not in autoreport.auto_text(scan(st, [a]))
+    assert scan(st, [b])["checks"] == 1 and "[[requirements]]" in autoreport.auto_text(scan(st, [b]))

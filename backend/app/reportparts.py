@@ -1028,9 +1028,17 @@ def _chain_files(store, rids: Sequence[str]) -> List[str]:
 
 
 def _checks_files(store, rids: Sequence[str]) -> int:
-    """How many of the runs have a checks file beside them (the library offers [[requirements]] then)."""
+    """How many of the runs have a checks file that judges them (the library offers [[requirements]] then). A
+    `checks.json` kept in a folder for other recordings (none of its signals here) does not count: the report
+    would have a Requirements heading over "No checks file"."""
     from app.checks import checks_file_for
-    return sum(1 for rid in rids if store.get(rid).run.file_path and checks_file_for(store.get(rid).run.file_path))
+    if not any(store.get(rid).run.file_path and checks_file_for(store.get(rid).run.file_path) for rid in rids):
+        return 0
+    try:
+        _first, judged, errors = _verdicts(store, rids)
+    except Exception:                                   # the library never fails for it
+        return 0
+    return len(judged) + (1 if errors else 0)
 
 
 def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Dict]] = None) -> Dict:
