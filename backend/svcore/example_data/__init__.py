@@ -150,7 +150,7 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # TR9: a tuning chosen for a planned mission - three working assumptions, every combination of them
     (["sweeps/mission_assumptions.csv", "sweeps/mission_assumptions.svsweep"], [], _mission_assumptions),
     # IN3: a multirotor inspects a bridge - a simulation, 12 Monte-Carlo runs and the field test, all judged by one site file
-    (["bridge_inspection/site.json", "bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
+    (["bridge_inspection/site.json", "bridge_inspection/bridge.obj", "bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
       *[f"bridge_inspection/montecarlo/mc_{k:02d}.csv" for k in range(1, 13)]], [], _bridge),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}

@@ -26,6 +26,13 @@
     interval and how well the relation holds on the part of the recording the fit did not see; what the recording
     does not move along enough is said to be not found. With the simulation first and a flight second: **the factor
     to put on each parameter of the model**, what it usually means, and the corrections as data to apply.
+  - **A 3D model at a place (OBJ, STL)**: a map's menu ▸ Places… ▸ *3D model from a file…* - the file's point
+    (0, 0, 0) is put at a latitude, longitude and height, with a heading, a scale (metres, millimetres) and the up
+    axis; drawn as the mesh on the 3D map and as its outline on the 2D map and in the report. A site file takes
+    `models` too: the mission's distance and line of sight are then judged against the mesh itself (or it is only
+    drawn: `"look": true`). The bridge example has a detailed bridge. STEP / IGES / glTF: export as OBJ or STL.
+  - *The mission in the report ends with the structure and the path in 3D*: a picture in a PDF / Word file; in the
+    page a scene to turn, with a time slider and the navigation's error drawn.
   - *An end-to-end report opens with what is checked, and how* (`[[chain method]]`; first in the ready *End to end*
     report): the principle - each stage judged on its own against the stage before it - then per stage what is
     checked, how, against which bounds (the ones in force), whether the recording has it and what to record when it

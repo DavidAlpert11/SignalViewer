@@ -272,7 +272,7 @@ def _edge_distance(poly: np.ndarray, e: np.ndarray, n: np.ndarray) -> np.ndarray
 def body_distance(body: Dict[str, Any], e: np.ndarray, n: np.ndarray, u: np.ndarray) -> np.ndarray:
     """metres from each point to the body's surface (0 inside a prism; a model: to its nearest triangle)"""
     if "_mesh" in body:
-        return mesh.distance(*body["_mesh"], np.column_stack([e, n, u]))
+        return mesh.distance(body["_mesh"][0], body["_mesh"][1], np.column_stack([e, n, u]))
     poly = body["_xy"]
     dh = np.where(_inside(poly, e, n), 0.0, _edge_distance(poly, e, n))
     lo = body.get("base", -np.inf)
@@ -306,7 +306,7 @@ def _blocked(bodies: List[Dict[str, Any]], e, n, u, pe: float, pn: float, pu: fl
     out = np.zeros(e.shape, dtype=bool)
     for b in bodies:
         if "_mesh" in b:                                 # exact: the segment against every triangle (its own margin at both ends)
-            out |= mesh.blocked(*b["_mesh"], np.column_stack([e, n, u]), np.array([pe, pn, pu]))
+            out |= mesh.blocked(b["_mesh"][0], b["_mesh"][1], np.column_stack([e, n, u]), np.array([pe, pn, pu]))
     for f in np.linspace(0.04, 0.92, 14):
         qe, qn, qu = e + f * (pe - e), n + f * (pn - n), u + f * (pu - u)
         for b in bodies:

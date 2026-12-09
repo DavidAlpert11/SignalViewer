@@ -187,7 +187,8 @@ def scene_data(store, spec: Dict) -> Dict:
     shown = [o for o in objs if not o["hidden"]] or objs       # P6: the box (Fit) leaves hidden objects out
     lat_all = np.concatenate([o["lat"] for o in shown])
     lon_all = np.concatenate([o["lon"] for o in shown])
-    box = mapimage._padded((float(lat_all.min()), float(lon_all.min()), float(lat_all.max()), float(lon_all.max())), frac=0.45, min_m=3000.0)
+    box = mapimage._padded((float(lat_all.min()), float(lon_all.min()), float(lat_all.max()), float(lon_all.max())), frac=0.45,
+                          min_m=float(geo.get("minSpan") or 3000.0))        # IN9: a small site (a structure) asks for a near box
     s_, w_, n_, e_ = box
     lat0, lon0 = (s_ + n_) / 2, (w_ + e_) / 2
     # the terrain: heights above sea level, north row first, west to east (as the picture's pixels)
@@ -232,7 +233,7 @@ def scene_data(store, spec: Dict) -> Dict:
         g = np.asarray(basemap.ground_at(la, lo), dtype=np.float64)
         g = np.where(np.isfinite(g), g, float(np.median(H)))
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
-        places.append({**p, "e": e, "n": n, "u": u, "g": g})
+        places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
     base = str(geo.get("base") or "offline")
     base = base if base in mapimage.ATTRIB or mapimage._mine(base) else "offline"
     return {"title": spec.get("title") or "", "objects": objs, "origin": (lat0, lon0), "bounds": box,
@@ -247,6 +248,47 @@ def scene_data(store, spec: Dict) -> Dict:
 
 # ---- the picture ----------------------------------------------------------------------------------
 
+SOLID_TRIS = 12000             # a place's solid in the scene: at most this many triangles (a finer mesh is thinned)
+
+
+def _solid(p: Dict, e: np.ndarray, n: np.ndarray, g: np.ndarray) -> Optional[np.ndarray]:
+    """IN9: a place that is a solid, as triangles (M, 3, 3) of east / north / up metres in the scene - an area with a
+    top (a body: its walls and its two caps, from its base or the ground) or a point with a 3D model (svcore/mesh.py,
+    its origin at the place). None: a flat place, or a model that cannot be read (the place is then drawn as a point)."""
+    if p["kind"] == "area" and p.get("top") is not None and len(e) >= 3:
+        lo = float(p["alt"]) if p.get("alt") is not None else float(np.min(g))
+        hi = float(p["top"])
+        k = len(e)
+        ce, cn = float(np.mean(e)), float(np.mean(n))
+        tris = []
+        for i in range(k):
+            j = (i + 1) % k
+            a, b = (e[i], n[i]), (e[j], n[j])
+            tris += [[(*a, lo), (*b, lo), (*b, hi)], [(*a, lo), (*b, hi), (*a, hi)],
+                     [(ce, cn, hi), (*a, hi), (*b, hi)], [(ce, cn, lo), (*b, lo), (*a, lo)]]
+        return np.asarray(tris, dtype=np.float64)
+    m = p.get("model")
+    if p["kind"] == "point" and isinstance(m, dict) and m.get("file"):
+        try:
+            from svcore import mesh as mesh_mod
+            v, f = mesh_mod.load_cached(str(m["file"]))
+            v = mesh_mod.place(v, float(m.get("heading") or 0.0), float(m.get("scale") or 1.0), str(m.get("up") or "z"))
+        except (ValueError, OSError):
+            return None
+        if len(f) > SOLID_TRIS:
+            f = f[:: int(math.ceil(len(f) / SOLID_TRIS))]
+        base = float(p["alt"]) if p.get("alt") is not None else float(g[0])
+        return v[f] + np.array([float(e[0]), float(n[0]), base])
+    return None
+
+
+def _pole(sd: Dict) -> float:
+    """how far over a point place its tag stands: 40 m in a flight's scene, less in a small site's"""
+    E0, E1, N0, N1 = sd["extent"]
+    side = max(E1 - E0, N1 - N0)
+    return 40.0 if side >= 2000 else max(1.0, 0.02 * side)
+
+
 def _exaggeration(sd: Dict) -> float:
     """Heights drawn this many times: enough that a flight over flat ground still shows its climb."""
     E0, E1, N0, N1 = sd["extent"]
@@ -254,6 +296,8 @@ def _exaggeration(sd: Dict) -> float:
     lo = min(float(sd["heights"].min()), min(float(np.nanmin(o["u"])) for o in sd["objects"]))
     hi = max(float(sd["heights"].max()), max(float(np.nanmax(o["u"])) for o in sd["objects"]))
     dz = max(hi - lo, 1.0)
+    if any(p.get("tris") is not None for p in sd.get("places") or []):
+        return 1.0                                     # a structure keeps its true shape
     return float(min(10.0, max(1.0, round(0.18 * span / dz))))
 
 
@@ -283,8 +327,9 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         fc = img[np.ix_(np.linspace(0, h - 1, k).round().astype(int), np.linspace(0, w - 1, k).round().astype(int))] / 255.0
     else:
         fc = np.broadcast_to(np.array([0.55, 0.62, 0.5] if not dark else [0.2, 0.24, 0.22]), (k, k, 3))
+    site = any(q.get("tris") is not None for q in sd.get("places") or [])    # IN9: a structure - the near box only, no poles
     far = sd.get("far")
-    if far is not None:                                # P5: the far ground too, as far as twice the near box
+    if far is not None and not site:                   # P5: the far ground too, as far as twice the near box
         fe0, fe1, fn0, fn1 = far["extent"]
         g = far["heights"].shape[0]
         fe, fnn = np.linspace(fe0, fe1, g), np.linspace(fn1, fn0, g)
@@ -308,20 +353,41 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         ax.scatter([o["e"][a]], [o["n"][a]], [o["u"][a] * ex], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
         if sd.get("names", True):                           # P8: Names on the Map
             ax.text(o["e"][a], o["n"][a], o["u"][a] * ex, "  " + o["name"], color=ink, fontsize=8 * scale, zorder=6)
+    pole = 0.0 if site else _pole(sd)
     for p in sd.get("places") or []:                    # P7
         pc = p.get("color") or "#d29922"
+        if p.get("tris") is not None:                   # IN9: a body / a 3D model - its faces, lit from the north-west
+            from matplotlib.colors import to_rgb
+            from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+            tr = p["tris"]
+            if len(tr) > 4000:
+                tr = tr[:: int(math.ceil(len(tr) / 4000))]
+            nrm = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0])
+            nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+            lit = 0.55 + 0.45 * np.abs(nrm @ np.array([-0.4, 0.5, 0.77]))
+            rgb = np.array(to_rgb(p.get("color") or "#8b949e"))
+            pc3 = Poly3DCollection(tr * np.array([1.0, 1.0, ex]), facecolors=np.clip(lit[:, None] * rgb, 0, 1), edgecolors="none", zorder=2.2)
+            ax.add_collection3d(pc3)
+            if p.get("name") and p["kind"] == "area":
+                ax.text(float(np.mean(p["e"])), float(np.mean(p["n"])), float(tr[:, :, 2].max()) * ex + pole, p["name"], color=ink, fontsize=7 * scale, zorder=6, ha="center")
+            continue
         if p["kind"] == "point":
-            ax.plot([p["e"][0]] * 2, [p["n"][0]] * 2, [p["g"][0] * ex, p["u"][0] * ex + 40], color=pc, lw=0.9 * scale, zorder=3)
-            ax.scatter([p["e"][0]], [p["n"][0]], [p["u"][0] * ex + 40], s=30 * scale * scale, c=pc, marker="v", edgecolors=paper, zorder=5, depthshade=False)
+            if pole:
+                ax.plot([p["e"][0]] * 2, [p["n"][0]] * 2, [p["g"][0] * ex, p["u"][0] * ex + pole], color=pc, lw=0.9 * scale, zorder=3)
+            ax.scatter([p["e"][0]], [p["n"][0]], [p["u"][0] * ex + pole], s=30 * scale * scale, c=pc, marker="v", edgecolors=paper, zorder=5, depthshade=False)
         else:
             closed = p["kind"] == "area"
             ax.plot(list(p["e"]) + ([p["e"][0]] if closed else []), list(p["n"]) + ([p["n"][0]] if closed else []),
                     list(p["u"] * ex) + ([p["u"][0] * ex] if closed else []), color=pc, lw=1.4 * scale, zorder=2.5)
-        ax.text(p["e"][0], p["n"][0], p["u"][0] * ex + 40, "  " + p["name"], color=ink, fontsize=7 * scale, zorder=6)
+        ax.text(p["e"][0], p["n"][0], p["u"][0] * ex + pole, "  " + p["name"], color=ink, fontsize=7 * scale, zorder=6)
     zs = np.concatenate([sd["heights"].ravel()] + [o["u"] for o in sd["objects"]]) * ex
     ax.set_xlim(E0, E1); ax.set_ylim(N0, N1); ax.set_zlim(float(zs.min()), float(zs.max()) + 1)
-    ax.set_box_aspect((E1 - E0, N1 - N0, max(1.0, float(zs.max() - zs.min()))))
-    ax.view_init(elev=32, azim=-62)
+    if site:                                           # a structure fills the picture, seen from lower
+        tz = np.concatenate([q["tris"][:, :, 2].ravel() for q in sd["places"] if q.get("tris") is not None]) * ex
+        ax.set_zlim(float(min(zs.min(), tz.min())), float(max(zs.max(), tz.max())) + 1)
+        zs = np.concatenate([zs, tz])
+    ax.set_box_aspect((E1 - E0, N1 - N0, max(1.0, float(zs.max() - zs.min()))), zoom=1.7 if site else 1.0)
+    ax.view_init(elev=24 if site else 32, azim=-62)
     leg = ax.legend(loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
     for txt in leg.get_texts():
         txt.set_color(ink)
@@ -420,7 +486,9 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
                 if sd.get("far") else None),
         "step": sd.get("step"), "sun": sd.get("sun"), "story": sd.get("story") or [],
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"),
-                    "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1)} for p in sd.get("places") or []],
+                    "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
+                    "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
+        "pole": _pole(sd),
         "attribution": " · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a),
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),

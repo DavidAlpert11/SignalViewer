@@ -114,6 +114,16 @@
    "top": 30
   }
  ],
+ "models": [
+  {
+   "name": "Bridge (model)",
+   "file": "bridge.obj",
+   "lat": 32.4,
+   "lon": 34.87,
+   "alt": 10.0,
+   "look": true
+  }
+ ],
  "points": [
   {
    "name": "S1",

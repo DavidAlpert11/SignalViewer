@@ -72,9 +72,83 @@ def site_doc() -> Dict[str, Any]:
         if face is not None:
             p["facing"] = face
         points.append(p)
-    return {"name": "Bridge inspection", "structures": structures, "points": points,
+    la0, lo0 = latlon(0, 0)
+    # the model is only drawn (look): the prisms above are what the clearance and the hidden points are judged on
+    models = [{"name": "Bridge (model)", "file": "bridge.obj", "lat": round(la0, 8), "lon": round(lo0, 8), "alt": GROUND, "look": True}]
+    return {"name": "Bridge inspection", "structures": structures, "models": models, "points": points,
             "sensor": {"range": 14, "minRange": 1.5, "fov": 80, "yaw": 0, "pitch": 0, "incidence": 75},
             "limits": {"clearance": 3, "collision": 0.6, "coverage": 90}}
+
+
+# ------------------------------------------------------------------------------------------------ the 3D model
+
+def bridge_mesh() -> Tuple[List[Tuple[float, float, float]], List[Tuple[int, int, int]]]:
+    """A bridge for the maps (IN3 + the 3D models): the same dimensions as the site's prisms, in metres, z up, x east,
+    y north, its origin on the ground at the site's origin. Cambered deck slab, two girders and cross-beams under it,
+    curbs, posts and a handrail along both edges, two piers (footing, shaft, cap), two abutments with wing walls. Every
+    part stays inside the prism of the same name (deck 18-20 m above the ground, piers to 18 m, abutments to 20 m), so
+    what the vehicle is judged on is what the picture shows."""
+    verts: List[Tuple[float, float, float]] = []
+    faces: List[Tuple[int, int, int]] = []
+
+    def box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> None:
+        i = len(verts)
+        verts.extend((x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1))     # bit 0 = x, 1 = y, 2 = z
+        for a, b, c, d in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)):
+            faces.extend([(i + a, i + b, i + c), (i + a, i + c, i + d)])
+    # the slab: a grid across and along, its top cambered (0.15 m higher at the middle of the width)
+    nx, ny = 40, 6
+    x_at = [-40.0 + 80.0 * i / nx for i in range(nx + 1)]
+    y_at = [-3.7 + 7.4 * j / ny for j in range(ny + 1)]
+    top0, bot = 19.4, 18.8
+    i0 = len(verts)
+    verts.extend((x, y, top0 + 0.15 * (1.0 - (y / 3.7) ** 2)) for x in x_at for y in y_at)
+    i1 = len(verts)
+    verts.extend((x, y, bot) for x in x_at for y in y_at)
+    w = ny + 1
+    for i in range(nx):
+        for j in range(ny):
+            a, b, c, d = i * w + j, i * w + j + 1, (i + 1) * w + j, (i + 1) * w + j + 1
+            faces.extend([(i0 + a, i0 + c, i0 + b), (i0 + b, i0 + c, i0 + d), (i1 + a, i1 + b, i1 + c), (i1 + b, i1 + d, i1 + c)])
+        faces.extend([(i0 + i * w, i1 + i * w, i0 + (i + 1) * w), (i0 + (i + 1) * w, i1 + i * w, i1 + (i + 1) * w)])             # side y-
+        e, f = i * w + ny, (i + 1) * w + ny
+        faces.extend([(i0 + e, i0 + f, i1 + e), (i0 + f, i1 + f, i1 + e)])                                                      # side y+
+    for j in range(ny):                                                                                                         # the two ends
+        a, b = j, j + 1
+        faces.extend([(i0 + a, i0 + b, i1 + a), (i0 + b, i1 + b, i1 + a)])
+        a, b = nx * w + j, nx * w + j + 1
+        faces.extend([(i0 + b, i0 + a, i1 + b), (i0 + a, i1 + a, i1 + b)])
+    for sy in (-2.0, 2.0):                                      # two girders along the span, cross-beams between them
+        box(-40, 40, sy - 0.3, sy + 0.3, 18.0, bot)
+    for k in range(-4, 5):
+        box(10 * k - 0.15, 10 * k + 0.15, -2.0, 2.0, 18.25, bot)
+    for sy in (-3.85, 3.85):                                    # curb, posts every 2 m, handrail
+        box(-40, 40, sy - 0.15, sy + 0.15, 19.4, 19.8)
+        for x in range(-40, 41, 2):
+            box(x - 0.05, x + 0.05, sy - 0.05, sy + 0.05, 19.8, 20.0)
+        box(-40, 40, sy - 0.06, sy + 0.06, 19.9, 20.0)
+    for px in (-20.0, 20.0):                                    # a pier: footing, shaft, cap (the prism is 3 x 6 m)
+        box(px - 1.5, px + 1.5, -3.0, 3.0, 0.0, 1.0)
+        box(px - 0.9, px + 0.9, -1.3, 1.3, 1.0, 17.2)
+        box(px - 1.5, px + 1.5, -3.0, 3.0, 17.2, 18.0)
+    for sx in (-1.0, 1.0):                                      # an abutment: footing, stem, bearing shelf, wing walls
+        def xs(a: float, b: float) -> Tuple[float, float]:
+            return (min(sx * a, sx * b), max(sx * a, sx * b))
+        box(*xs(40.0, 44.0), -4.0, 4.0, 0.0, 1.0)
+        box(*xs(40.3, 42.5), -3.5, 3.5, 1.0, 18.8)
+        box(*xs(40.0, 41.5), -3.7, 3.7, 17.5, 19.4)
+        for wy in (-3.85, 3.85):
+            box(*xs(40.3, 44.0), wy - 0.15, wy + 0.15, 1.0, 20.0)
+    return verts, faces
+
+
+def write_bridge_obj(path: str) -> None:
+    verts, faces = bridge_mesh()
+    lines = ["# Bridge of the Signal Viewer bridge-inspection example: metres, z up, x east, y north, origin on the ground"]
+    lines += [f"v {x:.3f} {y:.3f} {z:.3f}" for x, y, z in verts]
+    lines += [f"f {a + 1} {b + 1} {c + 1}" for a, b, c in faces]
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 # ------------------------------------------------------------------------------------------------ the plan
@@ -390,6 +464,7 @@ def main(out=None) -> None:
     with open(os.path.join(folder, "site.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(site_doc(), f, indent=1)
         f.write("\n")
+    write_bridge_obj(os.path.join(folder, "bridge.obj"))
     write_csv(os.path.join(folder, "sim_run.csv"), simulate(SIM), full_columns("6dof"), "6dof")
     write_csv(os.path.join(folder, "field_test.csv"), simulate(FIELD), full_columns("truth"), "truth")
     for k in range(1, 13):

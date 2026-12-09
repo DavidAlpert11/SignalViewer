@@ -624,10 +624,11 @@ class Part:
         self.items.append({"kind": "plots", "plots": [sp], "table": table, "tab": "", "auto": True})
         self.md.append("\u27e6%d\u27e7" % (len(self.items) - 1))
 
-    def map(self, title: str, objects: List[dict], caption: str = "", places: Optional[List[dict]] = None, min_span: float = 200.0):
+    def map(self, title: str, objects: List[dict], caption: str = "", places: Optional[List[dict]] = None, min_span: float = 200.0,
+            three_d: bool = False):
         """A map of tracks (app/mapimage.py: the picture in PDF / Word, the interactive offline map in the page), on
         the map layer the app shows (only the tiles it has kept are used; else the offline world map)."""
-        sp = {"title": title, "caption": caption, "mode": "geo", "signals": [],
+        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d" if three_d else "geo", "signals": [],     # 3d: app/scene3d.py
               "geo": {"objects": objects, "base": self.base or "offline", "cursor": None, "places": list(places or []), "names": True, "trackWidth": 2.5,
                       "minSpan": min_span}}
         self.items.append({"kind": "plots", "plots": [sp], "table": "none", "tab": "", "auto": True})

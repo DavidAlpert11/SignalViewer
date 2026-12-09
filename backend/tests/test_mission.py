@@ -90,3 +90,27 @@ def test_a_vehicle_that_flies_sideways_keeps_its_angles_in_degrees():
 
 def test_how_far_reality_is_from_the_model_is_said_in_a_readable_way():
     assert _change(2.0, 2.5) == "+25 %" and _change(0.0007, 0.014) == "×20" and _change(8.0, 2.0) == "÷4" and _change(0.0, 0.2) == "+0.2"
+
+
+def test_the_structure_in_3d_in_the_report_its_model_and_its_bodies(bridge):
+    """IN9: the mission's section ends with the path in 3D - the site's 3D model (else its bodies) as solids"""
+    from app import scene3d
+    s, sim, field = bridge
+    r = run_chain(s, field, None, "en")
+    pl = r["site"]["places"]
+    model = next(q for q in pl if q.get("model"))
+    assert os.path.isfile(model["model"]["file"]) and all(q.get("hidden") for q in pl if q["kind"] == "area")   # the app shows the model
+    items = [_part("mission", [field])]
+    expand_all(s, "⟦0⟧", items, "en")
+    three = next(i["plots"][0] for i in items if i["kind"] == "plots" and i["plots"][0]["mode"] == "3d")
+    kinds = [(q["kind"], bool(q.get("model"))) for q in three["geo"]["places"]]
+    assert ("point", True) in kinds and ("area", False) not in kinds and three["geo"]["objects"][0]["kind"] == "drone"
+    flat = next(i["plots"][0] for i in items if i["kind"] == "plots" and i["plots"][0]["mode"] == "geo")
+    assert sum(1 for q in flat["geo"]["places"] if q["kind"] == "area" and not q.get("hidden")) == 5 and not any(q.get("model") for q in flat["geo"]["places"])
+    e, n, g = np.array([0.0, 10.0, 10.0, 0.0]), np.array([0.0, 0.0, 4.0, 4.0]), np.zeros(4)
+    box = scene3d._solid({"kind": "area", "top": 6.0, "alt": 2.0}, e, n, g)
+    assert box.shape == (16, 3, 3) and box[:, :, 2].min() == 2.0 and box[:, :, 2].max() == 6.0
+    mesh = scene3d._solid({**model, "alt": 10.0}, np.array([5.0]), np.array([7.0]), np.array([10.0]))
+    assert mesh.shape[0] > 1000 and mesh[:, :, 2].min() == pytest.approx(10.0, abs=0.5) and abs(mesh[:, :, 0].mean() - 5.0) < 5
+    assert scene3d._solid({"kind": "point", "model": {"file": "/no/such.obj"}}, e[:1], n[:1], g[:1]) is None       # drawn as a point
+    assert scene3d._solid({"kind": "area"}, e, n, g) is None

@@ -2411,7 +2411,17 @@ add checks and help exactly for that".
   (`app/reportparts_method.py`, en + he; first in reportReady's chainText and in the library); `end_of_recording(...,
   p)` fits the recording's own linear drag (identify) when the parameters file gives no ballistic coefficient,
   `ballistic.fly(lin=)`, the why says which drag. Tests: test_identify.py.
+- [x] IN9 - a 3D model at a place (owner, 2026-12-09: "can one load a CAD or OBJ model and set its origin, like one
+  more object with lat, lon, alt?"; "show me the bridge in the report"): `svcore/mesh.py` (OBJ / STL, `place`,
+  `footprint`, `distance`, `blocked`), `GET /api/mesh` (routes/mesh.py), `Place.model` (optional; places.clean keeps
+  it), the site file's `models` (checked, or `look`), mapimage (the footprint), Globe3D (one primitive per model,
+  `__svModelsDrawn`), GeoChart (`__svMapModels`), PlaceDialog / PlacesPanel (*3D model from a file…*), placeModel.ts
+  (the cache). The report: `Part.map(three_d=True)`, `scene3d._solid` (a body or a model as triangles in the picture
+  and in the three.js page), a near box and camera for a small site (`minSpan`). run_chain hides the bodies in the
+  app when a look-only model shows the structure. The example: `bridge.obj` (2,500 triangles, inside the prisms).
+  Sub-agents (a smaller model) wrote the backend mesh part and the frontend; the report's 3D was done here. Not
+  done: glTF / STEP, textures, the offline 2D map page's footprint, moving a model by dragging it on the map.
 - [ ] IN6 (not started - ideas the round left, for the owner to choose): the navigation's own uncertainty judged
   (`ins.pos_std` against the real error: is the filter consistent); the Mission's coverage and clearance as signals in
-  the app (a Mission tab); meshes (glTF / OBJ) as structures; the fidelity tolerance in Settings; a sensor model's
+  the app (a Mission tab); glTF meshes and textures (OBJ / STL: IN9); the fidelity tolerance in Settings; a sensor model's
   noise level fitted from the test (the physics: IN7).

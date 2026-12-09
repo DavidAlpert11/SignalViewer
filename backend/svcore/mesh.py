@@ -58,11 +58,11 @@ def _read_obj(text: str) -> Tuple[np.ndarray, np.ndarray]:
                 idx.append(i - 1 if i > 0 else len(verts) + i)         # negative: counted back from the last vertex so far
             for k in range(1, len(idx) - 1):
                 faces.append((idx[0], idx[k], idx[k + 1]))
-    v = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
-    f = np.asarray(faces, dtype=np.int64).reshape(-1, 3)
-    if len(f) and (f.min() < 0 or f.max() >= len(v)):
+    va = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
+    fa = np.asarray(faces, dtype=np.int64).reshape(-1, 3)
+    if len(fa) and (fa.min() < 0 or fa.max() >= len(va)):
         raise MeshError("the OBJ file has a face that points at a vertex that does not exist - re-export the model from the CAD tool")
-    return v, f
+    return va, fa
 
 
 def _read_stl(raw: bytes) -> Tuple[np.ndarray, np.ndarray]:
@@ -89,8 +89,8 @@ def load(path: str) -> Tuple[np.ndarray, np.ndarray]:
         raise MeshError(f"\"{os.path.basename(path)}\": only OBJ and STL models are read (STEP / IGES / glTF are not) - "
                         "export the CAD model as OBJ or STL")
     try:
-        with open(path, "rb") as f:
-            raw = f.read()
+        with open(path, "rb") as fh:
+            raw = fh.read()
     except OSError as e:
         raise MeshError(f"the model file {path} could not be read ({e.strerror or e}) - check that it is not open elsewhere") from e
     v, f = _read_obj(raw.decode("utf-8", errors="replace")) if ext == ".obj" else _read_stl(raw)

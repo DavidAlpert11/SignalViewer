@@ -326,7 +326,12 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     site_out = None
     if sf:
         key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf)).lower())[:20]
-        site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": st_.places(site, key) if site else [],
+        pl = st_.places(site, key) if site else []
+        if site and any(m.get("look") for m in site.get("models") or []):
+            # IN9: a model that only shows the structure stands inside the bodies the checks use - in the app the bodies
+            # are then there but not drawn (their eye in the Places panel), so the model is what is seen
+            pl = [{**q, "hidden": True} if q["kind"] == "area" else q for q in pl]
+        site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
                     "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
     extra = {"_mission": r.get("missionSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
@@ -550,7 +555,7 @@ M: Dict[str, Dict[str, Any]] = {
            "seen_all": "Every point was inspected; the table lists the {n} seen from the farthest.", "bodies": ["Body", "Nearest (m)", "At (s)", "Status"],
            "cov_plot": "Points inspected over time", "cov_y": "inspected [%]", "cov_nav": "believed [%]", "cov_need": "required [%]",
            "clr_plot": "Distance to the nearest body", "clr_y": "truth [m]", "clr_track": "{o} [m]", "clr_nav": "by the navigation [m]", "clr_keep": "to keep [m]",
-           "map": "The path around the structure", "runs": "The mission over {n} recordings",
+           "map": "The path around the structure", "map3d": "The structure and the path in 3D", "runs": "The mission over {n} recordings",
            "runs_head": ["Recording", "Inspected", "Believed", "Nearest (m)", "Body", "Status"],
            "runs_cov": "**The coverage required ({lim} %) was reached in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %.",
            "runs_hit": "**A collision in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %; nearer than the distance to keep in {m}.",
@@ -566,7 +571,7 @@ M: Dict[str, Dict[str, Any]] = {
            "seen_all": "כל הנקודות נבדקו; בטבלה {n} הנקודות שנראו מהמרחק הגדול ביותר.", "bodies": ["גוף", "הקרוב ביותר (מ')", "ב- (ש')", "מצב"],
            "cov_plot": "נקודות שנבדקו לאורך הזמן", "cov_y": "נבדקו [%]", "cov_nav": "לפי אמונת הכלי [%]", "cov_need": "נדרש [%]",
            "clr_plot": "המרחק לגוף הקרוב ביותר", "clr_y": "אמת [מ']", "clr_track": "{o} [מ']", "clr_nav": "לפי הניווט [מ']", "clr_keep": "לשמור [מ']",
-           "map": "המסלול סביב המבנה", "runs": "המשימה על פני {n} הקלטות",
+           "map": "המסלול סביב המבנה", "map3d": "המבנה והמסלול בתלת-ממד", "runs": "המשימה על פני {n} הקלטות",
            "runs_head": ["הקלטה", "נבדקו", "לפי אמונת הכלי", "הקרוב ביותר (מ')", "גוף", "מצב"],
            "runs_cov": "**הכיסוי הנדרש ({lim} %) הושג ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %.",
            "runs_hit": "**התנגשות ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %; קרוב מהמרחק שיש לשמור ב-{m}.",
@@ -644,13 +649,21 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         seen = {q["name"]: q["seen"] for q in pts}
         # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
         places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
-                  for q in site.get("places") or []]
-        objs = [{"name": track or "track", "color": "#0072b2", "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
+                  for q in ({**x, "hidden": False} for x in site.get("places") or [])]
+        kind = "drone" if (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust") else "aircraft"     # the 3D scene's model
+        objs = [{"name": track or "track", "color": "#0072b2", "kind": kind, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)
         if bel and len(bel.get("ids") or []) >= 2:
             b = bel["ids"]
-            objs.append({"name": bel["label"], "color": "#e69f00", "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
-        p.map(W["map"], objs, places=places, min_span=40.0)
+            objs.append({"name": bel["label"], "color": "#e69f00", "kind": kind, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
+        bodies = [q for q in places if q["kind"] == "area"]
+        flat = [q for q in places if not q.get("model")] if bodies else places       # the bodies already say where the model stands
+        p.map(W["map"], objs, places=flat, min_span=40.0)
+        # IN9: the same in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as
+        # its 3D model when the site has one, else as its bodies
+        if len(ids) > 2:
+            solid = [q for q in places if q.get("model")] or [q for q in places if q["kind"] == "area"]
+            p.map(W["map3d"], objs, places=solid + [q for q in places if q["kind"] == "point" and not q.get("model")], min_span=40.0, three_d=True)
 
 
 def _mission_runs(p: Part, results: List[Dict], L: str):

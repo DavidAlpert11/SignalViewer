@@ -236,8 +236,17 @@ if (!webgl()) {
   mats.push(linkMat);
   const link = new T.Mesh(linkGeo, linkMat); link.frustumCulled = false; link.renderOrder = 2; linkMat.depthTest = false; scene.add(link);
   // P7: the places - a point is a thin pole (POLE m) with its tag on top; a line / an area 2 m over the ground
-  const POLE = 40;
-  const places = (D.places || []).map((p) => {
+  const POLE = D.pole || 40;
+  // IN9: a place that is a solid (a body, a 3D model): its triangles, lit like the ground; no pole, no outline
+  const solids = (D.places || []).filter((p) => p.tris).map((p) => {
+    const g = new T.BufferGeometry(), mat = new T.MeshLambertMaterial({ color: new T.Color(p.color), side: T.DoubleSide, flatShading: true });
+    const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; scene.add(mesh);
+    return { p, g };
+  });
+  const setSolids = () => { for (const s of solids) { const a = s.p.tris, v = new Float32Array(a.length);
+    for (let i = 0; i < a.length; i += 3) { v[i] = a[i]; v[i + 1] = a[i + 2] * ex; v[i + 2] = -a[i + 1]; }
+    s.g.setAttribute("position", new T.BufferAttribute(v, 3)); s.g.computeVertexNormals(); } };
+  const places = (D.places || []).filter((p) => !p.tris).map((p) => {
     const n = p.kind === "point" ? 2 : p.e.length + (p.kind === "area" ? 1 : 0);
     const g = lineGeo(n), mat = lineMat(p.color, p.kind === "point" ? 1.5 : 2.5);
     mats.push(mat);
@@ -247,7 +256,7 @@ if (!webgl()) {
   const setPlaces = () => { for (const q of places) { const p = q.p;
     if (p.kind === "point") setLine(q.g, [[p.e[0], p.g[0] * ex, -p.n[0]], [p.e[0], p.u[0] * ex + POLE, -p.n[0]]]);
     else { const pts = p.e.map((e, i) => [e, p.u[i] * ex, -p.n[i]]); if (p.kind === "area") pts.push(pts[0]); setLine(q.g, pts); } } };
-  const setTracks = () => { setPlaces(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts); setLine(ob.recent, pts); } buildErr(); };
+  const setTracks = () => { setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts); setLine(ob.recent, pts); } buildErr(); };
   setTracks();
   // ---- the camera: orbit around a target (drag), move (right-drag / Shift), zoom (wheel / pinch);
   // On the object keeps it in the middle - the wheel goes towards it down to a metre, sitting on it
@@ -278,7 +287,7 @@ if (!webgl()) {
     for (const ob of objs) { ob.line.computeBoundingBox(); b.union(ob.line.boundingBox); }
     const c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3());
     followOff.set(0, 0, 0);
-    glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(200, Math.max(s.x, s.z, s.y) * 1.05), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
+    glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 40 ? 20 : 200, Math.max(s.x, s.z, s.y) * 1.05), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
     fitted = true;
   }
   let fitted = false;

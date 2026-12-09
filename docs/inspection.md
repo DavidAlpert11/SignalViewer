@@ -99,6 +99,35 @@ plan is chosen by: **in how many runs the coverage required was reached, in how 
 with its 95 % interval (Wilson's). Twelve runs that all succeed still leave the probability of a failure anywhere
 below 24 %: the interval says how many runs the claim needs.
 
+## A 3D model of the structure (OBJ, STL)
+
+A structure can also be a **3D model from a file**: a Wavefront OBJ or an STL (binary or text), the formats every CAD
+tool exports - STEP, IGES and glTF are not read; export the model as one of the two. The model is one more place with
+a latitude, a longitude and a height: **its point (0, 0, 0) is put there**, turned by a heading (degrees clockwise seen
+from above) and scaled into metres (1 for a file in metres, 0.001 for millimetres); a file whose up axis is Y says so.
+
+- **In the app**: a map's menu ▸ *Places…* ▸ **3D model from a file… (OBJ, STL)** - choose the file, then set the
+  origin, the heading, the scale and the up axis in the place's dialog. It is drawn as the mesh on the 3D map and as
+  its outline seen from above on the 2D map, saved with the session and undone like any place.
+- **In a site file**, beside or instead of `structures`:
+
+```json
+"models": [
+  {"name": "Bridge", "file": "bridge.obj", "lat": 32.4, "lon": 34.87, "alt": 10,
+   "heading": 0, "scale": 1, "up": "z", "look": false}
+]
+```
+
+  `file` is relative to the site file. The mission is then judged against the mesh itself: the nearest distance is to
+  its surface, and a point to inspect is hidden when the mesh stands on the line of sight. `"look": true` only draws
+  the model - for when simple bodies already describe the structure for the checks (the example does this: five
+  bodies for the checks, a detailed bridge for the eye; in the app the bodies are then hidden, their eye is in the
+  Places panel). A model of up to 400,000 triangles is read; simplify a heavier one in the CAD tool or in MeshLab.
+
+The mission's section of the report ends with **the structure and the path in 3D**: a picture in a PDF or a Word
+file, and in the page a scene to turn and zoom, with a time slider, the vehicle at each moment and the navigation's
+error drawn between what it believed and where it was.
+
 ## The model against reality
 
 Open the simulation first and the test second; **Report → library → End to end → The model against reality**
@@ -171,7 +200,8 @@ with `mission.md` holding `[[chain]]`, `runs.md` holding `[[chain mission | tabl
 
 ## What it does not do
 
-- A structure is a set of straight-sided bodies between two heights. A mesh (glTF, OBJ, a point cloud) is not read;
+- A structure is a set of straight-sided bodies between two heights, or a mesh from an OBJ / STL file. glTF, STEP,
+  IGES and point clouds are not read; a mesh has no texture and one colour;
   a sloped or curved surface is approximated by several bodies.
 - The site is taken as flat over its extent (hundreds of metres), and the sensor as a cone.
 - The line of sight is tested at 14 places along it: a body thinner than about a fourteenth of the range can be
