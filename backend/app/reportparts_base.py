@@ -421,7 +421,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "table", "moments": "top N", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "health": "", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
+         "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, table",
          "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
 
@@ -571,7 +571,9 @@ def options(part: str, opts: Sequence[str]) -> Dict:
                 out[k] = m.group(2).strip().strip('"')
             continue
         lo = o.lower()
-        if lo in ("table", "table only"):
+        if lo == "quiet" and part in ("moments", "health"):
+            out["quiet"] = True                          # the part writes nothing when it has nothing (its heading goes too)
+        elif lo in ("table", "table only"):
             out["table"] = True
         elif lo in ("position", "velocity", "attitude"):
             out.setdefault("what", []).append(lo)

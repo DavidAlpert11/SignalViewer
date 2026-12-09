@@ -53,9 +53,9 @@ test("ready reports: only the ones that fit; the automatic one has only parts th
   expect(readyReports(SCAN, "en").map((r) => r.id)).toEqual(["auto", "control", "navigation", "compare", "fullTest"]);
   expect(readyReports(ONE, "en").map((r) => r.id)).toEqual(["auto", "fullTest"]);
   const full = readyText("auto", SCAN, "en");
-  for (const p of ["[[summary]]", "[[states]]", "[[trajectory]]", "[[moments]]", "[[tracking]]", "[[navigation]]", "[[differences]]"]) expect(full).toContain(p);
+  for (const p of ["[[summary]]", "[[states]]", "[[trajectory]]", "[[moments | quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"]) expect(full).toContain(p);
   const bare = readyText("auto", ONE, "he");
-  expect(bare).toContain("[[moments]]");
+  expect(bare).toContain("[[moments | quiet]]");
   expect(bare).toContain("[[overview]]");                                  // any recording: its overview
   for (const p of ["[[tracking]]", "[[navigation]]", "[[differences]]", "[[states]]"]) expect(bare).not.toContain(p);
   expect(bare.startsWith("# דוח ניסוי - bench.csv")).toBe(true);
@@ -136,8 +136,8 @@ test("N16: the chain end to end - its category, its ready report with a section 
 
 test("1.50: the automatic report is everything found - the requirements, the automatic check, the chain's table", () => {
   const bare = readyText("auto", ONE, "en");
-  expect(bare).toContain("## The automatic check\n\n[[health]]");                 // any recording
-  expect(bare.indexOf("[[overview]]")).toBeLessThan(bare.indexOf("[[health]]"));
+  expect(bare).toContain("## The automatic check\n\n[[health | quiet]]");                 // any recording
+  expect(bare.indexOf("[[overview]]")).toBeLessThan(bare.indexOf("[[health | quiet]]"));
   for (const p of ["[[requirements]]", "[[chain table]]"]) expect(bare).not.toContain(p);
   const all = readyText("auto", { ...SCAN, checks: 1, chain: ["mission_ref.csv"] }, "en");
   expect(all.indexOf("[[summary]]")).toBeLessThan(all.indexOf("[[requirements]]"));

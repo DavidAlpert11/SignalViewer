@@ -533,7 +533,7 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
             if r[3] == "warn" and len(r) > 5:        # a largest error: [[tracking]] says it with its numbers (weak)
                 p.hl("warn", 1.0, S_["mo_hl"].format(f=f_name, what=r[1], t=secs(r[0])), key=r[5], weak=True)
         _flag_highlights(p, f_name, ov.get("flags") or [])
-    if not any_found:
+    if not any_found and not o.get("quiet"):
         p.say("*%s*" % S_["mo_none"])
 
 
@@ -922,13 +922,18 @@ def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dic
     highlights: List[Dict] = []
     later: List[int] = []
     out = text
+    quiet_gap = False
     for k, it in enumerate(list(items)):
         if it.get("kind") != "part":
             continue
         if it.get("part") in ("summary", "toc"):
             later.append(k)
             continue
-        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, it, items, extra, lang, highlights))
+        md = _one(store, k, it, items, extra, lang, highlights)
+        quiet_gap = quiet_gap or (not md.strip() and any(str(x).strip().lower() == "quiet" for x in it.get("opts") or []))
+        out = out.replace("\u27e6%d\u27e7" % k, md)
+    if quiet_gap:
+        out = drop_empty_headings(out)
     for it in items:                                    # 1.50: what the page's own items found ([[health]])
         if it.get("kind") != "part":
             for h in it.get("highlights") or []:
@@ -943,6 +948,24 @@ def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dic
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
             items[k] = {"kind": "done"}
     return out, extra
+
+
+def drop_empty_headings(text: str) -> str:
+    """A `| quiet` part that had nothing to say leaves its heading over nothing: the headings with no text before the
+    next heading of the same or a higher level (or the end) go, again until none is left (Scenario over Moments)."""
+    lines = text.split("\n")
+    while True:
+        heads = [(i, len(m.group(1))) for i, ln in enumerate(lines) if (m := re.match(r"(#{2,3}) \S", ln))]
+        drop = None
+        for n, (i, lv) in enumerate(heads):
+            end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
+            nxt = heads[n + 1][1] if n + 1 < len(heads) else 0
+            if not "".join(lines[i + 1:end]).strip() and nxt <= lv:
+                drop = (i, end)
+                break
+        if drop is None:
+            return "\n".join(lines)
+        del lines[drop[0]:drop[1]]
 
 
 def heading_id(text: str) -> str:

@@ -28,7 +28,7 @@ def test_the_automatic_text_is_the_one_the_page_writes():
 def test_for_a_file_nobody_writes_in_there_are_no_prompts_and_no_empty_conclusion():
     scan = {"files": [{"id": "a", "name": "a.csv"}], "pairs": [], "objects": [], "states": [], "tracks": 0}
     text = autoreport.auto_text(scan, "en", for_file=True)
-    assert "Write " not in text and "Conclusion" not in text and "[[health]]" in text
+    assert "Write " not in text and "Conclusion" not in text and "[[health | quiet]]" in text
 
 
 def test_the_servers_words_are_the_pages():
@@ -140,3 +140,20 @@ def test_a_checks_file_made_for_other_recordings_is_no_requirements_section(tmp_
     a, b = st.open_file(str(tmp_path / "flight.csv")).id, st.open_file(str(tmp_path / "bench.csv")).id
     assert scan(st, [a])["checks"] == 0 and "[[requirements]]" not in autoreport.auto_text(scan(st, [a]))
     assert scan(st, [b])["checks"] == 1 and "[[requirements]]" in autoreport.auto_text(scan(st, [b]))
+
+
+def test_a_small_file_has_no_empty_sections_in_the_automatic_report(tmp_path):
+    """Nothing to check, no scenario, no moments: the headings were there over "Nothing to check" / "Nothing special"."""
+    t = np.arange(0, 2, 0.1)
+    p = tmp_path / "tiny.csv"
+    pd.DataFrame({"t": t, "a": np.sin(t), "b": np.cos(t) * 3}).to_csv(p, index=False)
+    out = tmp_path / "r.html"
+    st, ids = _open([str(p)])
+    autoreport.make(st, ids, str(out))
+    html = out.read_text(encoding="utf-8")
+    assert "The recording" in html
+    for gone in ("The automatic check", "The scenario", "Special moments", "Nothing special found", "Nothing to check"):
+        assert gone not in html, gone
+    # a part written by hand still says it has nothing
+    autoreport.make(st, ids, str(tmp_path / "w.html"), doc="# T\n\n## M\n\n[[moments]]\n")
+    assert "Nothing special found" in (tmp_path / "w.html").read_text(encoding="utf-8")

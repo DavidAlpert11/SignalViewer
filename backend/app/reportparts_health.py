@@ -87,9 +87,12 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
     if not rids:
         p.say("*%s*" % S_["hp_none"])
         return
+    got_all = {rid: findings(p.store, rid) for rid in rids}
+    if o.get("quiet") and not any(g["findings"] for g in got_all.values()):
+        return                                           # nothing to check in these files: no section (ready reports)
     for rid in rids:
         name = _name(p.store, rid)
-        got = findings(p.store, rid)
+        got = got_all[rid]
         found = got["findings"]
         e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
         verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", str(e)).replace("{w}", str(w)) if e + w else W["healthAllOk"]

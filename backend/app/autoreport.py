@@ -42,12 +42,12 @@ def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_fi
     if auto and scan.get("checks"):
         out += ["## " + W["rpHReq"], "[[requirements]]"]
     if auto:
-        out += ["## " + W["rpHRecording"], "[[overview]]", "## " + W["rpHHealth"], "[[health]]", "## " + W["rpHScenario"]]
+        out += ["## " + W["rpHRecording"], "[[overview]]", "## " + W["rpHHealth"], "[[health | quiet]]", "## " + W["rpHScenario"]]
         if has["states"]:
             out.append("[[states]]")
         if has["tracks"]:
             out.append("[[trajectory]]")
-        out += ["### " + W["rpHMoments"], "[[moments]]"]
+        out += ["### " + W["rpHMoments"], "[[moments | quiet]]"]
         if has["streams"]:
             out += ["## " + W["rpHMessages"], "[[messages]]"]
         if has["pairs"]:

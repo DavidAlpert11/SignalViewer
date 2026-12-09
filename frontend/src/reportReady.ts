@@ -156,12 +156,12 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   // 1.50: the automatic report is everything found - the requirements first when a checks file is beside a
   // recording (the verdict), the recording, then what the app's own check found in it (any file)
   if (id === "auto" && scan.checks) out.push(`## ${t("rpHReq")}`, "[[requirements]]");
-  if (id === "auto") out.push(`## ${t("rpHRecording")}`, "[[overview]]", `## ${t("rpHHealth")}`, "[[health]]");
+  if (id === "auto") out.push(`## ${t("rpHRecording")}`, "[[overview]]", `## ${t("rpHHealth")}`, "[[health | quiet]]");
   if (want.scenario) {
     out.push(`## ${t("rpHScenario")}`);
     if (has.states) out.push("[[states]]");
     if (has.tracks) out.push("[[trajectory]]");
-    out.push(`### ${t("rpHMoments")}`, "[[moments]]");
+    out.push(`### ${t("rpHMoments")}`, id === "auto" ? "[[moments | quiet]]" : "[[moments]]");
   }
   if (want.messages && has.streams) out.push(`## ${t("rpHMessages")}`, "[[messages]]");
   if (want.tracking && has.pairs) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
