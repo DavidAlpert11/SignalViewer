@@ -5,7 +5,7 @@ import type { TKey } from "./i18n";
 /** CC16: Help -> Examples by what the user wants to do (a task each, the flight logs last). */
 export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
   { label: "exTaskVerify", ids: ["servoStep", "processPlant", "bench"] },
-  { label: "exTaskSimVsTest", ids: ["cruiseSimVsTest", "simVsFlight"] },
+  { label: "exTaskSimVsTest", ids: ["cruiseSimVsTest", "simVsFlight", "bridgeInspection"] },
   { label: "exTaskManyRuns", ids: ["monteCarlo", "sweepTable", "sweepAcross", "sweepAssumptions", "commonGains", "smartSweepDemo", "folderOfFlights"] },
   { label: "exTaskLook", ids: ["automations", "gncEndToEnd", "car", "engineMap", "investigate", "reportDemo"] },
   { label: "exTaskReports", ids: ["reportFullTemplate", "reportSweepsTemplate", "reportCombinedTemplate"] },     // RT1

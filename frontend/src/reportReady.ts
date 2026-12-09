@@ -90,6 +90,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpChainAll"), insert: "[[chain]]", title: t("rpChainHint") },
         { label: t("rpChainTable"), insert: "[[chain table]]" },
         ...CHAIN_STAGES.map((s) => ({ label: t(`gncStage_${s}` as TKey), insert: `[[chain ${s}]]` })),
+        // IN4: the first recording (the model's simulation) against the next (the test) - every measure both have
+        ...((scan.chain ?? []).length > 1 ? [{ label: t("rpChainFidelity"), insert: "[[chain fidelity]]", title: t("rpChainFidelityHint") }] : []),
       ] : [] },
     // COH-5: the Sweeps area's answer (a table's, or a study file's) - what is open there now
     { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),
@@ -107,7 +109,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
 
 export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined";
 /** N16: the chain's stages in order (backend/svcore/chain.py STAGES) */
-export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer"] as const;
+export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission"] as const;
 
 /** The ready reports that fit what was found (the automatic one always). RT1 (owner, 2026-12-06): three templates -
  *  the whole flight / test (every part the recordings have), Sweeps (each open table's answer) and the two together;
@@ -191,7 +193,9 @@ function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
     if (scan.states.length) out.push("[[states]]");
     if (scan.tracks) out.push("[[trajectory]]");
   }
-  for (const s of CHAIN_STAGES) out.push(`## ${t(`gncStage_${s}` as TKey)}`, `[[chain ${s}]]`);
+  // IN1: the mission only where a site file says what it was; IN4: the model against reality with two recordings
+  for (const s of CHAIN_STAGES) if (s !== "mission" || scan.site) out.push(`## ${t(`gncStage_${s}` as TKey)}`, `[[chain ${s}]]`);
+  if ((scan.chain?.length ?? 0) > 1) out.push(`## ${t("rpChainFidelity")}`, "[[chain fidelity]]");
   out.push(`## ${t("rpHChainTable")}`, "[[chain table]]");
   out.push(`## ${t("rpHMarked")}`, t("rpMarkedHint"), "[[findings]]");      // N16c: the events marked as findings
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");

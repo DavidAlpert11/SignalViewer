@@ -6,7 +6,7 @@ export type StorageKind = "cache" | "uploads" | "tiles" | "memory";
 /** memory (P2): not on disk - the results kept in memory to be fast, with its limit and per kind */
 export type StorageInfo = Record<StorageKind, { path: string; bytes: number; limit?: number; kinds?: Record<string, { bytes: number; entries: number }> }>;
 /** The welcome screen's examples (backend routes/fs.py EXAMPLE_SETS). */
-export type ExampleId = "servoStep" | "processPlant" | "monteCarlo" | "cruiseSimVsTest" | "flight" | "twoFlights" | "car" | "bench" | "ardupilot" | "simVsFlight" | "investigate" | "folderOfFlights" | "commonGains" | "smartSweepDemo" | "sweepTable" | "sweepAcross" | "sweepAssumptions" | "reportDemo" | "serialLink" | "linkStructure" | "channel" | "gpsNmea" | "automations" | "gncEndToEnd" | "engineMap"
+export type ExampleId = "servoStep" | "processPlant" | "monteCarlo" | "cruiseSimVsTest" | "flight" | "twoFlights" | "car" | "bench" | "ardupilot" | "simVsFlight" | "investigate" | "folderOfFlights" | "commonGains" | "smartSweepDemo" | "sweepTable" | "sweepAcross" | "sweepAssumptions" | "reportDemo" | "serialLink" | "linkStructure" | "channel" | "gpsNmea" | "automations" | "gncEndToEnd" | "bridgeInspection" | "engineMap"
   | "reportFullTemplate" | "reportSweepsTemplate" | "reportCombinedTemplate";
 /** P1: what an export of a map's objects reports: the rate used (lowered for a long recording) and the
  *  objects left out because they have no position (P2). */
@@ -226,10 +226,12 @@ export interface ChainElement {
 /** N16: one file's chain end to end (POST /api/chain) - each stage's elements, the final table, the words */
 export interface ChainResult {
   runId: string; file: string;
-  stages: Partial<Record<"sixdof" | "model" | "sensors" | "navigation" | "guidance" | "control" | "actuators" | "mixer", { status: ChainElement["status"]; elements: ChainElement[] }>>;
+  stages: Partial<Record<"sixdof" | "model" | "sensors" | "navigation" | "guidance" | "control" | "actuators" | "mixer" | "mission", { status: ChainElement["status"]; elements: ChainElement[] }>>;
   table: { stage: string; element: string; label: string; status: ChainElement["status"]; text: string; record?: string }[];
   plan: { stages: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
   mode: string | null; statusWords: Record<string, string>; stageWords: Record<string, string>; kindWords: Record<string, string>;
+  /** IN1: the site file beside the recording (svcore/site.py) - its bodies and points as places of a map */
+  site?: { file: string; error: string | null; name: string; places: import("./store/model").Place[] } | null;
 }
 
 export interface ReportScan {
@@ -247,6 +249,8 @@ export interface ReportScan {
   checks?: number;
   /** N16: the files with two stages of the guidance-navigation-control chain or more ([[chain]], the ready End to end) */
   chain?: string[];
+  /** IN1: one of them has a site file beside it (the mission is judged: [[chain mission]]) */
+  site?: boolean;
 }
 export interface CompareAllRow {
   name: string; runs?: string[]; baseline?: string; error?: string;

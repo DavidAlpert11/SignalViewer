@@ -15,8 +15,11 @@ export const placeActions = {
     return place.id;
   },
   /** Many at once (an imported file) - one Undo. */
-  addPlaces(list: Place[], where: "session" | "mine" = "session") {
-    const fresh = list.map((p) => ({ ...p, id: uid("pl") }));
+  addPlaces(list: Place[], where: "session" | "mine" = "session", keepIds = false) {
+    // keepIds (IN1): a site file's places carry ids of their own, so the same site is never added twice
+    const have = new Set(keepIds ? (where === "mine" ? useApp.getState().myPlaces : useApp.getState().ws.places ?? []).map((p) => p.id) : []);
+    const fresh = keepIds ? list.filter((p) => !have.has(p.id)) : list.map((p) => ({ ...p, id: uid("pl") }));
+    if (!fresh.length) return;
     if (where === "mine") setMyPlaces([...useApp.getState().myPlaces, ...fresh]);
     else useApp.getState().commit((ws) => { ws.places = [...(ws.places ?? []), ...fresh]; return ws; });
   },

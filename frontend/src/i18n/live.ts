@@ -135,6 +135,7 @@ export const en = {
   rpNoChain: "No recording with two stages of the chain or more (names: Help ▸ Name your signals ▸ What to record at each stage).",
   rpChainAll: "Every stage and the final table", rpChainHint: "Each stage checked on its own - the 6-DOF, the model's data, sensors, navigation, guidance (and the path against its waypoints / target), control, servos, the mixer - and a table: which part has errors or limitations",
   rpChainTable: "The final table only",
+  rpChainFidelity: "The model against reality", rpChainFidelityHint: "The first recording (the simulation) against the next (the test): every measure the chain takes of an element both have - delay, overshoot, noise, bias, drift, saturation, the mission - the different ones first, with what in the model to check",
   rpReadyChain: "End to end (guidance, navigation, control)", rpReadyChainHint: "A section per stage of the chain, each checked on its own, and the final table: which part has errors or limitations",
   rpTitleChain: "The chain end to end", rpIntroChain: "Write here what was flown or simulated, and why. Each stage below is checked on its own, on every sample; a loop not in control in a mode is not counted there.",
   rpHChainTable: "Which part has errors or limitations",

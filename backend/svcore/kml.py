@@ -90,13 +90,16 @@ def place_kml(p: dict, k: int = 0) -> str:
         pts = [q for q in p["points"] if isinstance(q, (list, tuple)) and len(q) >= 2]
         if kind == "area" and pts and list(pts[0]) != list(pts[-1]):
             pts = pts + [pts[0]]
-        co = " ".join(f"{_num(float(q[1]), 7)},{_num(float(q[0]), 7)},0" for q in pts)
+        top = p.get("top") if kind == "area" else None        # IN2: a body - a footprint up to its top (the base is not kept in KML)
+        z = _num(float(top), 2) if top is not None else "0"
+        co = " ".join(f"{_num(float(q[1]), 7)},{_num(float(q[0]), 7)},{z}" for q in pts)
         style = (f"<Style><LineStyle><color>{kml_color(col)}</color><width>2</width></LineStyle>"
                  f"<PolyStyle><color>{kml_color(col, 0x44)}</color></PolyStyle></Style>")
+        mode = "<extrude>1</extrude><altitudeMode>absolute</altitudeMode>" if top is not None else \
+            "<tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode>"
         geo = (f"<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><coordinates>{co}</coordinates></LineString>"
                if kind == "line" else
-               f"<Polygon><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>{co}"
-               "</coordinates></LinearRing></outerBoundaryIs></Polygon>")
+               f"<Polygon>{mode}<outerBoundaryIs><LinearRing><coordinates>{co}</coordinates></LinearRing></outerBoundaryIs></Polygon>")
         return head + style + geo + "</Placemark>"
     alt = p.get("alt")
     mode = "absolute" if alt is not None else "clampToGround"

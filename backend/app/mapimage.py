@@ -90,7 +90,7 @@ def _draw_places(ax, places: List[Dict], scale: float, ink: str, paper: str) -> 
             lo = [q[1] for q in p["points"]] + ([p["points"][0][1]] if p["kind"] == "area" else [])
             X, Y = mx(np.asarray(lo)), my(np.asarray(la))
             if p["kind"] == "area":
-                ax.fill(X, Y, color=col, alpha=0.2, zorder=1.5, lw=0)
+                ax.fill(X, Y, color=col, alpha=0.45 if p.get("top") is not None else 0.2, zorder=1.5, lw=0)   # a body reads as solid
             ax.plot(X, Y, color=col, lw=1.6 * scale, zorder=1.6)
             k = len(p["points"]) // 2
             x0, y0 = float(mx(p["points"][k][1])), float(my(p["points"][k][0]))

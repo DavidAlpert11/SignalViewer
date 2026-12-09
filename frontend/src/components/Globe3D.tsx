@@ -92,7 +92,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   useApp((s) => s.ws.places);
   useApp((s) => s.myPlaces);
   const places = shownPlaces();
-  const placesKey = JSON.stringify(places.map((p) => [p.id, p.kind, p.lat, p.lon, p.alt, p.icon, p.color, p.name, p.points]));
+  const placesKey = JSON.stringify(places.map((p) => [p.id, p.kind, p.lat, p.lon, p.alt, p.top, p.icon, p.color, p.name, p.points]));
   const placesRef = useRef(places);
   placesRef.current = places;
   /* what the models, lines and labels are built from: they are rebuilt only when this changes - not
@@ -566,7 +566,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
      draped on the ground (ground primitives; in the light mode, for the frame rate, plain lines 2 m over the
      ground the terrain has under each vertex) */
   const placeGfx = useRef<{ bills: import("cesium").BillboardCollection | null; labels: import("cesium").LabelCollection | null;
-    poles: import("cesium").PolylineCollection | null; ground: import("cesium").Primitive[] }>({ bills: null, labels: null, poles: null, ground: [] });
+    poles: import("cesium").PolylineCollection | null; ground: (import("cesium").Primitive | import("cesium").GroundPrimitive | import("cesium").GroundPolylinePrimitive)[] }>({ bills: null, labels: null, poles: null, ground: [] });
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w) return;
@@ -579,6 +579,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     G.poles = w.scene.primitives.add(new cz.PolylineCollection());
     const font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
     const ground = (lat: number, lon: number) => w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat)) ?? 0;
+    const bodies: string[] = [];
     const POLE = 30;                                       // m: the icon stands this high over its point
     for (const p of placesRef.current) {
       const col = cz.Color.fromCssColorString(p.color || "#d29922");
@@ -594,7 +595,27 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       } else if (p.points && p.points.length > 1) {
         const area = p.kind === "area";
         const deg = p.points.flatMap(([a, b]) => [b, a]);
-        if (lightMode) {
+        let labelH: number | null = null;
+        if (area && p.top !== undefined && p.points.length > 2) {
+          // IN2: a body - an extruded footprint from its base (or the ground) up to its top, with its outline
+          const base = p.alt ?? ground(p.points[0][0], p.points[0][1]);
+          const hier = new cz.PolygonHierarchy(cz.Cartesian3.fromDegreesArray(deg));
+          const heights = { polygonHierarchy: hier, height: base, extrudedHeight: p.top, perPositionHeight: false };
+          try {
+            G.ground.push(w.scene.primitives.add(new cz.Primitive({
+              geometryInstances: new cz.GeometryInstance({ geometry: new cz.PolygonGeometry(heights),
+                attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col.withAlpha(0.55)) } }),
+              appearance: new cz.PerInstanceColorAppearance({ translucent: true, closed: true }), asynchronous: false })));
+            G.ground.push(w.scene.primitives.add(new cz.Primitive({
+              geometryInstances: new cz.GeometryInstance({ geometry: new cz.PolygonOutlineGeometry(heights),
+                attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col) } }),
+              appearance: new cz.PerInstanceColorAppearance({ flat: true }), asynchronous: false })));
+            bodies.push(p.name);
+            labelH = p.top + 2;
+          } catch { /* a degenerate shape: left out */ }
+        }
+        if (labelH !== null) { /* drawn as a body above */ }
+        else if (lightMode) {
           const pos = p.points.map(([a, b]) => cz.Cartesian3.fromDegrees(b, a, ground(a, b) + 2));
           G.poles!.add({ positions: area ? [...pos, pos[0]] : pos, width: 2.5, material: cz.Material.fromType("Color", { color: col }) });
         } else {
@@ -610,11 +631,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
           } catch { /* a degenerate shape: left out */ }
         }
         const mid = p.points[Math.floor(p.points.length / 2)];
-        G.labels!.add({ position: cz.Cartesian3.fromDegrees(mid[1], mid[0], ground(mid[0], mid[1]) + 5), text: visualOrder(p.name), font, fillColor: cz.Color.WHITE,
+        G.labels!.add({ position: cz.Cartesian3.fromDegrees(mid[1], mid[0], labelH ?? ground(mid[0], mid[1]) + 5), text: visualOrder(p.name), font, fillColor: cz.Color.WHITE,
           outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE,
           disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });
       }
     }
+    (window as unknown as { __svBodiesDrawn?: string[] }).__svBodiesDrawn = bodies;   // for tests
     (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = placesRef.current.map((p) => p.name);   // for tests
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps

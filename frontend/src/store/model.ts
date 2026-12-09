@@ -244,6 +244,7 @@ export interface Place {
   id: string; name: string; kind: PlaceKind;
   lat: number; lon: number;          // a point's position; a line's / area's first point; a view's camera
   alt?: number;                      // metres above sea level (a point: the ground there when made; a view: the camera's)
+  top?: number;                      // an area only: metres above sea level of its top - a BODY (a building, a bridge deck); `alt` is then its base (none: from the ground up)
   icon?: PlaceIcon; color?: string; note?: string;
   points?: [number, number][];       // line / area: [lat, lon] each
   view?: { heading: number; pitch: number; range: number };   // a saved view: degrees, degrees (down < 0), metres

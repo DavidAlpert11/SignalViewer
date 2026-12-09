@@ -160,6 +160,9 @@ export async function endToEnd(run: RunInfo) {
   const tabs = ch ? chainTabs(ch) : [];
   if (tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);
+  // IN1: the site the mission is judged against - its bodies and points to inspect on every map
+  if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
+  if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });
   // the navigation: its objects on a map (truth and solution, receivers, waypoints, target), then its checks
   const objs = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
   if (objs.length) await addFoundObjects(objs);

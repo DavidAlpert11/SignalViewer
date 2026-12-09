@@ -11,7 +11,7 @@ import { DEFAULT_PARTS, END_TO_END, namingHeader } from "./naming";
 
 type Lang = "en" | "he";
 /** N16: the chain's stages in order (svcore/chain.py STAGES) */
-export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer"] as const;
+export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission"] as const;
 const code = (ws: readonly string[]) => ws.map((w) => `\`${w}\``).join(", ");
 
 export function namingGuide(lang: Lang): string {

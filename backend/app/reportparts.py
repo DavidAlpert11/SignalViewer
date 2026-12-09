@@ -1103,6 +1103,11 @@ class WithExtra:
 
 # ------------------------------------------------------------------------------------------------ the library
 
+def _site_file(path: Optional[str]) -> Optional[str]:
+    from svcore.site import find_site_file
+    return find_site_file(path)
+
+
 def _chain_files(store, rids: Sequence[str]) -> List[str]:
     """N16: the files with two stages of the guidance-navigation-control chain or more (the library's End to end)"""
     from app.reportparts_chain import chain_files
@@ -1144,4 +1149,5 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "tracks": sum(1 for c in objs if c.get("pos") == "lla"),
             "checks": _checks_files(store, rids),
             "chain": [store.get(r).name for r in _chain_files(store, rids)],
+            "site": any(_site_file(store.get(r).run.file_path) for r in rids),
             "streams": [{"name": s_["name"], "file": store.get(s_["rid"]).name, "count": s_["r"]["count"]} for s_ in find_streams(store, rids, defs) if not s_.get("error")]}

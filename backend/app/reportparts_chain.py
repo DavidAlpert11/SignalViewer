@@ -4,29 +4,32 @@ part `[[chain STAGE]]` (sixdof, model, sensors, navigation, guidance, control, a
 stage and the final table)."""
 import math
 import os
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from svcore import chain as ch
 from svcore import reportparts as rp
+from svcore import site as st_
 from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
 
 STATUS = {"en": {"ok": "✔ sound", "limit": "◐ limitation", "doubt": "? doubtful", "error": "✖ error", "inactive": "– not active", "none": "– not checked"},
           "he": {"ok": "✔ תקין", "limit": "◐ מגבלה", "doubt": "? מפוקפק", "error": "✖ שגיאה", "inactive": "– לא פעיל", "none": "– לא נבדק"}}
 STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": "Sensors", "navigation": "Navigation", "guidance": "Guidance",
-                "control": "Control", "actuators": "Actuators (servos)", "mixer": "Mixer"},
+                "control": "Control", "actuators": "Actuators (servos)", "mixer": "Mixer", "mission": "Mission"},
          "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
-                "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר"}}
+                "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
-               "speedweight": "speed weight"},
+               "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
-               "speedweight": "משקל מהירות"}}
+               "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
-              "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל"}
+              "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
+              "coverage": "כיסוי", "clearance": "מרחק מהמבנה"}
 HOLDS = {"en": {"height": "pitch holds the height, throttle the speed", "speed": "pitch holds the speed", "both": "both shared"},
          "he": {"height": "העלרוד מחזיק גובה, המצערת מהירות", "speed": "העלרוד מחזיק מהירות", "both": "משותף"}}
 EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "roll": "roll", "pitch": "pitch", "alpha": "alpha", "beta": "beta",
@@ -100,6 +103,19 @@ WHY: Dict[str, Dict[str, str]] = {
         "mixType": "a {type} mixer of {axes}",
         "noFeedback": "no feedback recorded - only its saturation checked",
         "notRecorded": "not in the recording",
+        "noTrack": "no position (latitude / longitude) in the recording - the mission cannot be judged",
+        "covOk": "{n} of {of} points inspected ({pct} %; required {lim} %)",
+        "covLow": "only {n} of {of} points inspected ({pct} %; required {lim} %)",
+        "covMissed": "not seen: {names}",
+        "covOmni": "no heading recorded - the sensor is taken to see all around",
+        "byNav": "judged on {track}, the vehicle's own position - no truth in the recording",
+        "clrOk": "nearest {d} m from {body} at {t} s (to keep: {lim} m)",
+        "clrNear": "{d} m from {body} at {t} s - nearer than the {lim} m to keep, for {dur} s in all ({n}×)",
+        "clrHit": "a collision: {d} m from {body} at {t} s (the vehicle's own size: {lim} m)",
+        "clrBelief": "by {nav} it kept {d} m",
+        "belOk": "what it believes it covered ({pct} %) is what it covered ({real} %)",
+        "belWrong": "believes it inspected {n} point(s) it never saw: {names} - it reports {pct} %, the truth is {real} %",
+        "belExtra": "{n} point(s) seen without it knowing",
         "modelEmpty": "no model data recognised",
         "cut": "the recording ends in the air at {t} s, {h} m above its start: flown on ballistically ({drag}) it reaches the ground {fall} s later, {d} m further, at {v} m/s - a prediction: no lift, no thrust",
     },
@@ -164,6 +180,19 @@ WHY: Dict[str, Dict[str, str]] = {
         "mixType": "מיקסר {type} של {axes}",
         "noFeedback": "לא הוקלט משוב - נבדקה רק הרוויה",
         "notRecorded": "לא בהקלטה",
+        "noTrack": "אין מיקום (קו רוחב / אורך) בהקלטה - אי אפשר לשפוט את המשימה",
+        "covOk": "{n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
+        "covLow": "רק {n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
+        "covMissed": "לא נראו: {names}",
+        "covOmni": "לא הוקלט כיוון - החיישן נחשב כרואה לכל הכיוונים",
+        "byNav": "נשפט לפי {track}, המיקום של הכלי עצמו - אין אמת בהקלטה",
+        "clrOk": "הקרוב ביותר {d} מ' מ-{body} ב-{t} ש' (לשמור: {lim} מ')",
+        "clrNear": "{d} מ' מ-{body} ב-{t} ש' - קרוב מ-{lim} מ' שיש לשמור, {dur} ש' בסך הכול ({n} פעמים)",
+        "clrHit": "התנגשות: {d} מ' מ-{body} ב-{t} ש' (גודל הכלי עצמו: {lim} מ')",
+        "clrBelief": "לפי {nav} הוא שמר {d} מ'",
+        "belOk": "מה שהוא מאמין שכיסה ({pct} %) הוא מה שכיסה ({real} %)",
+        "belWrong": "מאמין שבדק {n} נקודות שמעולם לא ראה: {names} - הוא מדווח {pct} %, האמת {real} %",
+        "belExtra": "{n} נקודות נראו בלי שידע",
         "modelEmpty": "לא זוהו נתוני מודל",
         "cut": "ההקלטה נגמרת באוויר ב-{t} ש', {h} מ' מעל נקודת ההתחלה: בהמשך בליסטי ({drag}) היא מגיעה לקרקע {fall} ש' אחר כך, {d} מ' הלאה, ב-{v} מ'/ש' - חיזוי: בלי עילוי, בלי דחף",
     },
@@ -206,10 +235,15 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = "; ".join(f"{m['mode'] or '—'} {_v(m['weight'])} ({HOLDS.get(lang, HOLDS['en'])[m['holds']]})" for m in x)
         elif k == "modes" or k == "axes":
             vals[k] = ", ".join(str(z) for z in x)
+        elif k == "names":
+            more = int(v.get("more") or 0)
+            vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
+        elif k in ("pct", "real") and isinstance(x, (int, float)):
+            vals[k] = "%.0f" % x
         elif k == "drag":
             vals[k] = (("drag of the model: {bc} kg/m²" if lang == "en" else "גרר המודל: {bc} ק\"ג/מ'²").format(bc=_v(v.get("bc")))
                        if x == "bc" else ("no drag" if lang == "en" else "בלי גרר"))
-        elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay", "fall") or (k == "v" and code in ("gap", "lag")):
+        elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay", "fall", "dur") or (k == "v" and code in ("gap", "lag")):
             vals[k] = secs(x) if isinstance(x, (int, float)) else "—"
         else:
             vals[k] = _v(x)
@@ -229,7 +263,8 @@ def element_name(name: str, lang: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ on the Store
 
-def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None) -> Dict:
+def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None,
+              series: bool = False) -> Dict:
     """One open file's chain: the plan from its names, every stage checked, the reasons in words. The bounds: the
     user's Settings, `opts` over them (the page's own copy), the recording's thresholds file over both (app/thresholds.py)."""
     from app import thresholds
@@ -260,8 +295,18 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             p["modelFile"] = mf
         except (OSError, ValueError) as e:
             model_err = f"{os.path.basename(mf)}: {e}"
+    # IN1: the site file beside the recording - the mission is judged against it, its bodies and points are places
+    sf = st_.find_site_file(lr.run.file_path)
+    site = None
+    site_err = None
+    if sf:
+        try:
+            site = st_.load(sf)
+            p["siteFile"] = sf
+        except (OSError, st_.SiteError) as e:
+            site_err = f"{os.path.basename(sf)}: {e}"
     lim = thresholds.for_run(store, rid, opts)
-    r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids)
+    r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site)
     r["thresholds"] = thresholds.public(lim)
     r["thresholdsWords"] = thresholds.words(lim, lang)
     p["stages"] = ch.found_stages(p) if not model else sorted(set(ch.found_stages(p)) | {"model"}, key=ch.STAGES.index)
@@ -274,7 +319,14 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         row["label"] = element_name(row["element"], lang)
         if row.get("record"):
             row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + record_words(row["record"], lang)
-    return {"runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
+    site_out = None
+    if sf:
+        key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf)).lower())[:20]
+        site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": st_.places(site, key) if site else [],
+                    "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
+    extra = {"_mission": r.get("missionSeries") or {}} if series else {}
+    return {**extra, "site": site_out,
+            "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
@@ -298,8 +350,8 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table",)
-H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of 8 stages recorded ({list}); each checked on its own, on every sample. "
+PART_STAGES = ch.STAGES + ("table", "fidelity")
+H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
@@ -309,7 +361,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
             "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"]},
-     "he": {"title": "השרשרת מקצה לקצה - {f}", "intro": "**{f}**: {n} מתוך 8 שלבים הוקלטו ({list}); כל אחד נבדק לבדו, על כל דגימה. "
+     "he": {"title": "השרשרת מקצה לקצה - {f}", "intro": "**{f}**: {n} מתוך {of} שלבים הוקלטו ({list}); כל אחד נבדק לבדו, על כל דגימה. "
                                                           "חוג שאינו בשליטה במוד אינו נספר בו.",
             "table": "כל שלב, כל רכיב", "head": ["שלב", "רכיב", "מצב", "למה"],
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לאותות ▸ מה להקליט בכל שלב).",
@@ -347,13 +399,21 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
     if not files:
         p.say("*%s*" % W["none"])
         return
+    if want == "fidelity":
+        _fidelity(p, files, L)
+        return
+    results = []
     for rid in files:
-        r = run_chain(p.store, rid, None, L)
+        r = run_chain(p.store, rid, None, L, series=True)
+        results.append(r)
         f = _name(p.store, rid)
+        if want == "mission" and len(files) > 3 and (r["stages"].get("mission") or {}).get("status") in ("ok", None):
+            continue                                     # many runs: only the ones with a finding in full; all in the table below
         stages = [want] if want and want != "table" else ([] if want == "table" else list(ch.STAGES))
         if not want:
             found = [s for s in ch.STAGES if s in r["stages"]]
-            p.say(W["intro"].format(f=f, n=len(found), list=", ".join(STAGE[L][s] for s in found)))
+            of = len(ch.STAGES) - (0 if r.get("site") else 1)        # the mission counts where a site file says what it was
+            p.say(W["intro"].format(f=f, n=len(found), of=of, list=", ".join(STAGE[L][s] for s in found)))
         for line in r["thresholdsWords"]:                    # which thresholds judged, when they are not the defaults
             p.say("*%s*" % line)
         for s in stages:
@@ -366,6 +426,8 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
             if row["status"] in ("error", "limit", "doubt"):
                 lvl = "fail" if row["status"] == "error" else "warn"
                 p.hl(lvl, 20 if lvl == "fail" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]))
+    if want in ("", "mission") and sum(1 for r in results if r["stages"].get("mission")) > 1:
+        _mission_runs(p, results, L)
 
 
 def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
@@ -420,6 +482,9 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
             rows.append([e["label"], sw[e["status"]], _v(n.get("r2")), "%.1f %%" % (100 * (n.get("saturated") or 0)), co])
         p.say(table(W["mix_head"], rows))
         return
+    if s == "mission":
+        _mission(p, r, els, o, L)
+        return
     if s == "navigation":
         p.say("\n".join("- **%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]) for e in els))
         return
@@ -458,3 +523,314 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool):
         where = ", ".join(dict.fromkeys(STAGE[L][x["stage"]] for x in bad + dbt + lim))
         said = ", ".join((W[k][0] if len(x) == 1 else W[k][1].format(n=len(x))) for k, x in (("v_err", bad), ("v_lim", lim), ("v_dbt", dbt)))
         p.say(W["verdict"].format(list=said, where=where))
+
+
+# ------------------------------------------------------------------------------------------------ the mission (IN1)
+
+M: Dict[str, Dict[str, Any]] = {
+    "en": {"site": "Judged against `{file}`: {b} bodies, {n} points to inspect; the sensor sees {range} m within {fov}°{inc}; to keep {clr} m from every body; {cov} % of the points required.",
+           "inc": ", a surface from at most {v}° off its front", "photos": " A point counts when a photograph was taken while it was in view (the shutter is recorded).",
+           "site_err": "*The site file could not be read - {e}. The mission is not judged.*",
+           "head": ["Point", "Inspected", "First at (s)", "Nearest while seen (m)", "For (s)", "The vehicle believes", "Why not"],
+           "yes": "✔", "no": "✖", "bel_yes": "seen", "bel_no": "not seen",
+           "why": {"far": "never inside the sensor's range (nearest {d} m at {t} s)", "aim": "in range, never inside the field of view", "side": "seen only from the side or from behind its surface",
+                   "hidden": "a body stood in between", "noPhoto": "in view, no photograph taken then"},
+           "seen_all": "Every point was inspected; the table lists the {n} seen from the farthest.", "bodies": ["Body", "Nearest (m)", "At (s)", "Status"],
+           "cov_plot": "Points inspected over time", "cov_y": "inspected [%]", "cov_nav": "believed [%]", "cov_need": "required [%]",
+           "clr_plot": "Distance to the nearest body", "clr_y": "truth [m]", "clr_track": "{o} [m]", "clr_nav": "by the navigation [m]", "clr_keep": "to keep [m]",
+           "map": "The path around the structure", "runs": "The mission over {n} recordings",
+           "runs_head": ["Recording", "Inspected", "Believed", "Nearest (m)", "Body", "Status"],
+           "runs_cov": "**The coverage required ({lim} %) was reached in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %.",
+           "runs_hit": "**A collision in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %; nearer than the distance to keep in {m}.",
+           "runs_note": "The interval is Wilson's, for a share seen in few runs: with {n} recordings the probability is known no better than that. To narrow it, run more.",
+           "runs_points": "Points most often missed: {list}.", "times": "{name} ({k}×)"},
+    "he": {"site": "נשפט מול `{file}`: {b} גופים, {n} נקודות לבדיקה; החיישן רואה {range} מ' בתוך {fov}°{inc}; לשמור {clr} מ' מכל גוף; נדרשים {cov} % מהנקודות.",
+           "inc": ", משטח מזווית של עד {v}° מחזיתו", "photos": " נקודה נספרת כשצולמה תמונה בזמן שהייתה בשדה הראייה (הצמצם מוקלט).",
+           "site_err": "*קובץ האתר לא נקרא - {e}. המשימה לא נשפטה.*",
+           "head": ["נקודה", "נבדקה", "לראשונה ב- (ש')", "הקרוב ביותר בזמן שנראתה (מ')", "למשך (ש')", "הכלי מאמין", "למה לא"],
+           "yes": "✔", "no": "✖", "bel_yes": "נראתה", "bel_no": "לא נראתה",
+           "why": {"far": "מעולם לא בטווח החיישן (הקרוב ביותר {d} מ' ב-{t} ש')", "aim": "בטווח, מעולם לא בשדה הראייה", "side": "נראתה רק מהצד או מאחורי המשטח",
+                   "hidden": "גוף עמד באמצע", "noPhoto": "בשדה הראייה, לא צולמה אז תמונה"},
+           "seen_all": "כל הנקודות נבדקו; בטבלה {n} הנקודות שנראו מהמרחק הגדול ביותר.", "bodies": ["גוף", "הקרוב ביותר (מ')", "ב- (ש')", "מצב"],
+           "cov_plot": "נקודות שנבדקו לאורך הזמן", "cov_y": "נבדקו [%]", "cov_nav": "לפי אמונת הכלי [%]", "cov_need": "נדרש [%]",
+           "clr_plot": "המרחק לגוף הקרוב ביותר", "clr_y": "אמת [מ']", "clr_track": "{o} [מ']", "clr_nav": "לפי הניווט [מ']", "clr_keep": "לשמור [מ']",
+           "map": "המסלול סביב המבנה", "runs": "המשימה על פני {n} הקלטות",
+           "runs_head": ["הקלטה", "נבדקו", "לפי אמונת הכלי", "הקרוב ביותר (מ')", "גוף", "מצב"],
+           "runs_cov": "**הכיסוי הנדרש ({lim} %) הושג ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %.",
+           "runs_hit": "**התנגשות ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %; קרוב מהמרחק שיש לשמור ב-{m}.",
+           "runs_note": "הרווח הוא של וילסון, לשיעור שנצפה במעט ריצות: עם {n} הקלטות ההסתברות אינה ידועה טוב מזה. כדי לצמצם אותו - להריץ עוד.",
+           "runs_points": "הנקודות שהוחמצו הכי הרבה: {list}.", "times": "{name} ({k} פעמים)"}}
+
+
+def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
+    W = M[L]
+    sw = r["statusWords"]
+    site = r.get("site") or {}
+    if site.get("error"):
+        p.say(W["site_err"].format(e=site["error"]))
+        return
+    S, lim = site.get("sensor") or {}, site.get("limits") or {}
+    cov = next((e for e in els if e.get("kind") == "coverage"), None)
+    clr = next((e for e in els if e.get("kind") == "clearance"), None)
+    n_pts = sum(1 for q in site.get("places") or [] if q["kind"] == "point")
+    def g(x: Any) -> str:
+        return "%g" % x if isinstance(x, (int, float)) else "—"
+    text = W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area"), n=n_pts,
+                            range=g(S.get("range")), fov=g(S.get("fov")), clr=g(lim.get("clearance")), cov=g(lim.get("coverage")),
+                            inc=W["inc"].format(v=g(S.get("incidence"))) if S.get("incidence", 90) < 90 else "")
+    if cov and (cov.get("numbers") or {}).get("photos"):
+        text += W["photos"]
+    p.say(text)
+    p.say("\n".join("- **%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]) for e in els))
+    series = r.get("_mission") or {}
+    pts = (cov.get("numbers") or {}).get("points") or [] if cov else []
+    if pts:
+        believed = any(q.get("believed") is not None for q in pts)
+        missed = [q for q in pts if not q["seen"]]
+        show = missed + sorted([q for q in pts if q["seen"]], key=lambda q: -(q.get("range") or 0))[:max(0, int(o.get("top", 12)) - len(missed))]
+        if not missed:
+            p.say(W["seen_all"].format(n=len(show)))
+        rows = []
+        for q in show:
+            why = "" if q["seen"] else W["why"].get(q.get("why") or "", "").format(d=_v(q.get("nearest")), t=secs(q.get("tNearest")))
+            row = [q["name"], W["yes"] if q["seen"] else W["no"], secs(q.get("t")) if q["seen"] else "—", _v(q.get("range")) if q["seen"] else "—",
+                   secs(q.get("dur")) if q["seen"] else "—"]
+            if believed:
+                row.append(W["bel_yes"] if q.get("believed") else W["bel_no"])
+            rows.append(row + [why])
+        head = [h for k, h in enumerate(W["head"]) if believed or k != 5]
+        p.say(table(head, rows))
+    if clr and len((clr.get("numbers") or {}).get("bodies") or []) > 1:
+        n = clr["numbers"]
+
+        def status(d: float) -> str:
+            return sw["error" if d < n["collision"] else "limit" if d < n["limit"] else "ok"]
+        p.say(table(W["bodies"], [[b["name"], _v(b["d"]), secs(b["t"]), status(b["d"])] for b in sorted(n["bodies"], key=lambda b: b["d"])]))
+    if o.get("table"):
+        return
+    by_truth = bool((cov or clr or {}).get("numbers", {}).get("byTruth", bool(r["plan"].get("truth"))))
+    track = (cov.get("numbers") or {}).get("track") if cov else (r["plan"].get("truth") or "")
+    if "tCoverage" in series:
+        t = series["tCoverage"]
+        lines = [sig_line(p.series(W["cov_y"], t, series["yCoverage"]), W["cov_y"], 0)]
+        if "tCoverageNav" in series:
+            lines.append(sig_line(p.series(W["cov_nav"], series["tCoverageNav"], series["yCoverageNav"]), W["cov_nav"], 1, style="dash"))
+        lines.append(sig_line(p.series(W["cov_need"], t[[0, -1]], np.full(2, float(lim.get("coverage") or 0))), W["cov_need"], 3, style="dot"))
+        p.plot(W["cov_plot"], lines, caption=cov["text"] if cov else "")
+    if "tClear" in series:
+        t = series["tClear"]
+        name = W["clr_y"] if by_truth else W["clr_track"].format(o=track)
+        near = np.minimum(series["yClear"], 5.0 * float(lim.get("clearance") or 3.0))       # far away is not the story: the plot is of the approach
+        lines = [sig_line(p.series(name, t, near), name, 0)]
+        if "tClearNav" in series:
+            lines.append(sig_line(p.series(W["clr_nav"], series["tClearNav"], np.minimum(series["yClearNav"], 5.0 * float(lim.get("clearance") or 3.0))), W["clr_nav"], 1, style="dash"))
+        lines.append(sig_line(p.series(W["clr_keep"], t[[0, -1]], np.full(2, float(lim.get("clearance") or 0))), W["clr_keep"], 3, style="dot"))
+        p.plot(W["clr_plot"], lines, caption=clr["text"] if clr else "")
+    # the path on a map with the bodies and the points (the points not seen in red)
+    ids = (cov or clr or {}).get("ids") or []
+    if len(ids) >= 2:
+        seen = {q["name"]: q["seen"] for q in pts}
+        places = [{**q, "color": "#d55e00"} if q["kind"] == "point" and seen.get(q["name"]) is False else q for q in site.get("places") or []]
+        objs = [{"name": track or "track", "color": "#0072b2", "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
+        bel = next((e for e in els if e.get("kind") == "belief"), None)
+        if bel and len(bel.get("ids") or []) >= 2:
+            b = bel["ids"]
+            objs.append({"name": bel["label"], "color": "#e69f00", "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
+        p.map(W["map"], objs, places=places)
+
+
+def _mission_runs(p: Part, results: List[Dict], L: str):
+    """Several recordings judged by a site: one row each, then how often the mission succeeded - the share and its 95 %
+    interval (a Monte-Carlo's answer is a probability known only as well as the number of runs allows)."""
+    W = M[L]
+    rows: List[List[str]] = []
+    covs: List[bool] = []
+    missed: Dict[str, int] = {}
+    hits, nears, lim = 0, 0, None
+    for r in results:
+        els = (r["stages"].get("mission") or {}).get("elements") or []
+        cov = next((e for e in els if e.get("kind") == "coverage"), None)
+        clr = next((e for e in els if e.get("kind") == "clearance"), None)
+        bel = next((e for e in els if e.get("kind") == "belief"), None)
+        if not (cov or clr):
+            continue
+        cn, kn = (cov or {}).get("numbers") or {}, (clr or {}).get("numbers") or {}
+        if cov and cov["status"] != "none":
+            covs.append(cov["status"] == "ok")
+            lim = cn.get("limit")
+            for q in cn.get("points") or []:
+                if not q["seen"]:
+                    missed[q["name"]] = missed.get(q["name"], 0) + 1
+        hits += 1 if clr and clr["status"] == "error" else 0
+        nears += 1 if clr and clr["status"] == "limit" else 0
+        st = ch.worst([e["status"] for e in els])
+        rows.append([r["file"], "%d / %d (%.0f %%)" % (cn["seen"], cn["of"], cn["coverage"]) if cn else "—",
+                     "%.0f %%" % bel["numbers"]["believed"] if bel else "—", _v(kn.get("d")), kn.get("body") or "—", r["statusWords"][st]])
+    if len(rows) < 2:
+        return
+    p.say("### %s" % W["runs"].format(n=len(rows)))
+    p.say(table(W["runs_head"], rows))
+
+    def share(k: int, n: int) -> Dict[str, str]:
+        lo, hi = st_.wilson(k, n)
+        return {"k": str(k), "n": str(n), "p": "%.0f" % (100.0 * k / n), "lo": "%.0f" % (100 * lo), "hi": "%.0f" % (100 * hi)}
+    if covs:
+        p.say(W["runs_cov"].format(lim="%g" % (lim or 0), **share(sum(covs), len(covs))))
+        if sum(covs) < len(covs):
+            p.hl("warn", 8, W["runs_cov"].format(lim="%g" % (lim or 0), **share(sum(covs), len(covs))).replace("**", ""))
+    p.say(W["runs_hit"].format(m=nears, **share(hits, len(rows))))
+    if hits:
+        p.hl("fail", 25, W["runs_hit"].format(m=nears, **share(hits, len(rows))).replace("**", ""))
+    if missed:
+        top = sorted(missed.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+        p.say(W["runs_points"].format(list=", ".join(W["times"].format(name=k, k=v) for k, v in top)))
+    p.say("*%s*" % W["runs_note"].format(n=len(rows)))
+
+
+# ------------------------------------------------------------------------------------------------ the model against reality (IN4)
+
+F: Dict[str, Dict[str, Any]] = {
+    "en": {"one": "*The model against reality needs two recordings open: the simulation first, then the test of the same mission.*",
+           "intro": "**{a}** is taken as the model (the first recording) and **{b}** as reality. Each element both have is measured on its own in each, on every sample; "
+                    "a measure counts as different beyond {tol} % (and beyond what the element's own noise explains). {n} of {of} measures agree.",
+           "head": ["Stage", "Element", "Measure", "Model", "Reality", "Difference", "What to check in the model"],
+           "agree": "**The model agrees with reality in every measure both recordings have.**", "only": "Only in one of the two (not compared): {list}.",
+           "top": "The largest differences first; {n} more agree and are not listed.",
+           "measure": {"delay": "delay (s)", "rms": "error RMS", "overshoot": "overshoot (%)", "rate": "fastest rate (/s)", "noise": "noise", "bias": "bias",
+                       "navRms": "error vs the truth, RMS (m)", "navMax": "error vs the truth, largest (m)", "saturated": "time saturated (%)",
+                       "level": "typical level", "coverage": "points inspected (%)", "clearance": "nearest to a body (m)", "gap": "longest gap (s)"},
+           "hint": {"delay+": "the vehicle answers later than the model: a time constant or a transport delay (actuator, motor, the estimator's filter, the link) is too small in the model",
+                    "delay-": "the vehicle answers sooner than the model: a time constant in the model is too large",
+                    "rms+": "more error in reality: a disturbance the model lacks (wind, vibration), or less control authority than modelled",
+                    "rms-": "less error in reality than in the model: the model's disturbance or noise is too strong",
+                    "overshoot+": "less damping in reality: inertia, the damping terms, or a delay missing in the model's loop",
+                    "overshoot-": "more damping in reality than in the model",
+                    "rate+": "the actuator moves faster than its model's rate limit", "rate-": "the actuator is slower than its model: lower the model's rate limit",
+                    "noise+": "the sensor is noisier than its model: raise the model's noise to this level", "noise-": "the sensor's model is noisier than the sensor",
+                    "bias+": "a bias the model does not have: calibration, installation, or a local disturbance (steel near a magnetometer, pressure under a structure)",
+                    "bias-": "the model carries a bias the sensor does not show",
+                    "navRms+": "the navigation is worse in reality: the model's IMU errors or its GPS outages (where, how long) are too mild",
+                    "navRms-": "the navigation is better in reality than modelled", "navMax+": "the largest navigation error is larger in reality: the model of what happens with no GPS",
+                    "navMax-": "the largest navigation error is smaller in reality than modelled",
+                    "saturated+": "at its stop more of the time in reality: less margin than modelled (thrust, a heavier vehicle, a stronger disturbance)",
+                    "saturated-": "at its stop less of the time than the model says",
+                    "level+": "works at a higher level in reality: for a thrust - the mass, the thrust curve or the battery's sag in the model",
+                    "level-": "works at a lower level in reality: for a thrust - the mass or the thrust curve in the model",
+                    "coverage-": "the mission did worse than the simulation said: start from the navigation and sensor rows above", "coverage+": "the mission did better than the simulation said",
+                    "clearance-": "nearer to the structure than the simulation said: the uncertainty in the model is too small for planning", "clearance+": "farther from the structure than the simulation said",
+                    "gap+": "longer gaps in reality: the model of the sensor's outages", "gap-": "shorter gaps in reality than modelled"}},
+    "he": {"one": "*המודל מול המציאות דורש שתי הקלטות פתוחות: קודם הסימולציה, אחריה הניסוי של אותה משימה.*",
+           "intro": "**{a}** נלקחת כמודל (ההקלטה הראשונה) ו-**{b}** כמציאות. כל רכיב שיש בשתיהן נמדד לבדו בכל אחת, על כל דגימה; "
+                    "מדד נחשב שונה מעבר ל-{tol} % (ומעבר למה שהרעש של הרכיב עצמו מסביר). {n} מתוך {of} מדדים תואמים.",
+           "head": ["שלב", "רכיב", "מדד", "מודל", "מציאות", "הפרש", "מה לבדוק במודל"],
+           "agree": "**המודל תואם את המציאות בכל מדד שיש בשתי ההקלטות.**", "only": "רק באחת מהשתיים (לא הושוו): {list}.",
+           "top": "ההבדלים הגדולים תחילה; עוד {n} מדדים תואמים ואינם ברשימה.",
+           "measure": {"delay": "השהיה (ש')", "rms": "RMS השגיאה", "overshoot": "חריגה (%)", "rate": "הקצב המהיר ביותר (/ש')", "noise": "רעש", "bias": "הטיה",
+                       "navRms": "שגיאה מול האמת, RMS (מ')", "navMax": "שגיאה מול האמת, הגדולה (מ')", "saturated": "זמן ברוויה (%)",
+                       "level": "רמה אופיינית", "coverage": "נקודות שנבדקו (%)", "clearance": "הקרוב ביותר לגוף (מ')", "gap": "הפער הארוך (ש')"},
+           "hint": {"delay+": "הכלי מגיב מאוחר מהמודל: קבוע זמן או השהיית תמסורת (מפעיל, מנוע, מסנן המשערך, הקישור) קטן מדי במודל",
+                    "delay-": "הכלי מגיב מהר מהמודל: קבוע זמן במודל גדול מדי",
+                    "rms+": "יותר שגיאה במציאות: הפרעה שחסרה במודל (רוח, רעידות), או פחות סמכות בקרה מהמודל",
+                    "rms-": "פחות שגיאה במציאות מבמודל: ההפרעה או הרעש במודל חזקים מדי",
+                    "overshoot+": "פחות ריסון במציאות: האינרציה, איברי הריסון, או השהיה שחסרה בחוג במודל",
+                    "overshoot-": "יותר ריסון במציאות מבמודל",
+                    "rate+": "המפעיל נע מהר מגבול הקצב שבמודל", "rate-": "המפעיל איטי מהמודל שלו: להוריד את גבול הקצב במודל",
+                    "noise+": "החיישן רועש מהמודל שלו: להעלות את הרעש במודל לרמה הזו", "noise-": "מודל החיישן רועש מהחיישן",
+                    "bias+": "הטיה שאין במודל: כיול, התקנה, או הפרעה מקומית (פלדה ליד מגנטומטר, לחץ מתחת למבנה)",
+                    "bias-": "במודל יש הטיה שהחיישן אינו מראה",
+                    "navRms+": "הניווט גרוע יותר במציאות: שגיאות ה-IMU במודל או הפסקות ה-GPS שלו (איפה, כמה זמן) מתונות מדי",
+                    "navRms-": "הניווט טוב יותר במציאות מבמודל", "navMax+": "שגיאת הניווט הגדולה ביותר גדולה יותר במציאות: המודל של מה שקורה בלי GPS",
+                    "navMax-": "שגיאת הניווט הגדולה ביותר קטנה יותר במציאות מבמודל",
+                    "saturated+": "בקצה יותר זמן במציאות: פחות שוליים מהמודל (דחף, כלי כבד יותר, הפרעה חזקה יותר)",
+                    "saturated-": "בקצה פחות זמן מכפי שהמודל אומר",
+                    "level+": "עובד ברמה גבוהה יותר במציאות: בדחף - המסה, עקומת הדחף או צניחת המתח של הסוללה במודל",
+                    "level-": "עובד ברמה נמוכה יותר במציאות: בדחף - המסה או עקומת הדחף במודל",
+                    "coverage-": "המשימה הצליחה פחות מכפי שהסימולציה אמרה: להתחיל משורות הניווט והחיישנים שלמעלה", "coverage+": "המשימה הצליחה יותר מכפי שהסימולציה אמרה",
+                    "clearance-": "קרוב יותר למבנה מכפי שהסימולציה אמרה: אי-הוודאות במודל קטנה מדי לתכנון", "clearance+": "רחוק יותר מהמבנה מכפי שהסימולציה אמרה",
+                    "gap+": "פערים ארוכים יותר במציאות: המודל של הפסקות החיישן", "gap-": "פערים קצרים יותר במציאות מבמודל"}}}
+FIDELITY_TOL = 30.0
+# the smallest difference that is a difference, per measure (below it two values are the same thing)
+_FLOOR = {"delay": 0.15, "rms": 0.0, "overshoot": 10.0, "rate": 0.0, "noise": 0.0, "bias": 0.0, "navRms": 0.5, "navMax": 1.0, "saturated": 2.0,
+          "level": 0.0, "coverage": 3.0, "clearance": 0.5, "gap": 0.5}
+
+
+def _measures(store, r: Dict) -> Dict[Tuple[str, str], Dict[str, float]]:
+    """what one recording's chain measured, by (stage, element without its object's prefix): the numbers that say how the
+    thing behaves, not whether it passed"""
+    out: Dict[Tuple[str, str], Dict[str, float]] = {}
+
+    def put(stage: str, el: str, **kv):
+        vals = {k: float(v) for k, v in kv.items() if isinstance(v, (int, float)) and math.isfinite(float(v))}
+        if vals:
+            out.setdefault((stage, el), {}).update(vals)
+    for stage, stg in r["stages"].items():
+        for e in stg["elements"]:
+            n = e.get("numbers") or {}
+            name = e["element"]
+            if stage in ("guidance", "control", "actuators") and e.get("kind") not in ("path", "target", "speedweight"):
+                put(stage, name, delay=n.get("delay"), rms=n.get("rms"), overshoot=n.get("overshoot"),
+                    rate=(n.get("ratelimit") or {}).get("rate") if isinstance(n.get("ratelimit"), dict) else None,
+                    saturated=100 * n["saturated"] if isinstance(n.get("saturated"), (int, float)) else None)
+            elif stage == "sensors":
+                if e.get("sensor") == "gps":
+                    put(stage, name, navRms=n.get("rms"), gap=n.get("longest"))
+                else:
+                    put(stage, name, noise=n.get("noise"), bias=n.get("bias"), delay=n.get("lag"), gap=n.get("longest"))
+            elif stage == "navigation" and e.get("kind") != "end":
+                put(stage, "navigation", navRms=n.get("rms"), navMax=n.get("max"))
+            elif stage == "mixer" and name != "type":
+                put(stage, name, saturated=100 * n["saturated"] if isinstance(n.get("saturated"), (int, float)) else None)
+            elif stage == "mission":
+                if e.get("kind") == "coverage":
+                    put(stage, "coverage", coverage=n.get("coverage"))
+                elif e.get("kind") == "clearance":
+                    put(stage, "clearance", clearance=n.get("d"))
+    for ax, sid in ((r["plan"].get("mixer") or {}).get("inputs") or {}).items():           # the level each mixer input works at
+        if ax == "thrust":
+            y = np.asarray(store.signal(sid)[1], dtype=np.float64)
+            if np.isfinite(y).any():
+                put("mixer", rp.bare(sid.split("/", 1)[1]), level=float(np.nanmedian(y)))
+    return out
+
+
+def _fidelity(p: Part, files: List[str], L: str):
+    """[[chain fidelity]]: the first recording (the model's simulation) against each other one (reality) - every measure
+    the chain takes of an element both have, side by side, the different ones first with what in the model to look at."""
+    W = F[L]
+    if len(files) < 2:
+        p.say(W["one"])
+        return
+    a = run_chain(p.store, files[0], None, L)
+    ma = _measures(p.store, a)
+    for rid in files[1:3]:
+        b = run_chain(p.store, rid, None, L)
+        mb = _measures(p.store, b)
+        rows = []
+        total = 0
+        for key in ma:
+            if key not in mb:
+                continue
+            for m, va in ma[key].items():
+                vb = mb[key].get(m)
+                if vb is None:
+                    continue
+                total += 1
+                big = max(abs(va), abs(vb))
+                diff = vb - va
+                if abs(diff) <= _FLOOR.get(m, 0.0) or big <= 0 or abs(diff) / big * 100.0 <= FIDELITY_TOL:
+                    continue
+                size = abs(diff) / big
+                sign = "+" if (abs(vb) > abs(va) if m in ("bias", "rms", "noise") else diff > 0) else "-"
+                rows.append((size, [STAGE[L][key[0]], element_name(key[1], L), W["measure"][m], _v(va), _v(vb),
+                                    ("%+.0f %%" % (100.0 * diff / abs(va))) if abs(va) > 1e-9 else "—", W["hint"].get(m + sign, "")], key, m))
+        only = sorted({element_name(k[1], L) for k in set(ma) ^ set(mb)})
+        p.say(W["intro"].format(a=a["file"], b=b["file"], tol="%g" % FIDELITY_TOL, n=total - len(rows), of=total))
+        if not rows:
+            p.say(W["agree"])
+        else:
+            rows.sort(key=lambda x: -x[0])
+            p.say(table(W["head"], [x[1] for x in rows]))
+            for x in rows[:6]:
+                p.hl("warn", 6 + 4 * min(1.0, x[0]), "%s · %s - %s: %s → %s. %s" % (x[1][0], x[1][1], x[1][2], x[1][3], x[1][4], x[1][6]))
+        if only:
+            p.say(W["only"].format(list=", ".join(only[:20])))

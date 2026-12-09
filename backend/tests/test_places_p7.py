@@ -185,3 +185,52 @@ def test_pages_and_pictures_draw_places():
         assert scene3d.render(sd)[:4] == b"\x89PNG"
     finally:
         store.remove(run.id)
+
+
+# ---- IN2: an area with a top is a body (a building, a bridge deck) ---------------------------------
+
+SQUARE = [[32.0, 35.0], [32.0, 35.001], [32.001, 35.001], [32.001, 35.0]]
+
+
+def test_clean_keeps_top_only_on_an_area():
+    a = clean({"kind": "area", "points": SQUARE, "top": 41.234, "alt": 30})
+    assert a["top"] == 41.23 and a["alt"] == 30
+    assert "top" not in clean({"kind": "point", "lat": 1, "lon": 2, "top": 5})
+    assert "top" not in clean({"kind": "line", "points": SQUARE, "top": 5})
+    assert "top" not in clean({"kind": "area", "points": SQUARE})
+    assert "top" not in clean({"kind": "area", "points": SQUARE, "top": float("nan")})
+
+
+def test_geojson_body_and_kml_round_trip(tmp_path):
+    import json
+    ring = [[lo, la] for la, lo in SQUARE] + [[SQUARE[0][1], SQUARE[0][0]]]
+    gj = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"name": "A", "height": 12, "base": 30}, "geometry": {"type": "Polygon", "coordinates": [ring]}},
+        {"type": "Feature", "properties": {"name": "B", "top": 50}, "geometry": {"type": "Polygon", "coordinates": [ring]}},
+        {"type": "Feature", "properties": {"name": "C", "height": 9}, "geometry": {"type": "Polygon", "coordinates": [ring]}},
+        {"type": "Feature", "properties": {"name": "D"}, "geometry": {"type": "Polygon", "coordinates": [ring]}}]}
+    f = tmp_path / "b.geojson"
+    f.write_text(json.dumps(gj))
+    a, b, c, d = read_places(str(f))[0]
+    assert (a["top"], a["alt"]) == (42, 30) and b["top"] == 50 and "alt" not in b and c["top"] == 9 and "top" not in d
+    kml = write_kml([], [a, d])
+    out = tmp_path / "b.kml"
+    out.write_text(kml, encoding="utf-8")
+    a2, d2 = read_places(str(out))[0]
+    assert a2["kind"] == "area" and a2["top"] == 42 and "top" not in d2
+
+
+def test_site_file_reads_as_places(tmp_path):
+    import json
+    doc = {"name": "S", "structures": [{"name": "Pier", "points": SQUARE, "top": 20, "base": 5},
+                                       {"name": "Deck", "points": SQUARE, "top": 30}],
+           "points": [{"name": "P1", "lat": 32.0, "lon": 35.0, "alt": 10}, {"name": "P2", "lat": 32.0, "lon": 35.001, "alt": 12}]}
+    f = tmp_path / "site.json"
+    f.write_text(json.dumps(doc))
+    pl, skipped = read_places(str(f))
+    assert skipped == 0 and [p["kind"] for p in pl] == ["area", "area", "point", "point"]
+    assert pl[0]["top"] == 20 and pl[0]["alt"] == 5 and pl[1]["top"] == 30 and pl[2]["icon"] == "camera"
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"structures": [{"name": "X", "points": SQUARE}]}))
+    with pytest.raises(ValueError, match="top"):
+        read_places(str(bad))

@@ -1,0 +1,146 @@
+---
+description: "An inspection mission end to end: what to record in the simulation and in the field test, the site file with the structure and the points to inspect, the Mission stage (coverage, clearance, what the vehicle believes), and the model against reality."
+---
+
+# An inspection mission, from the simulation to the field test
+
+A vehicle is sent to inspect a structure - a bridge, a mast, a tank. The plan is made in a simulation, the simulation
+is run many times with its uncertainties drawn at random, and at the end the real vehicle flies the mission. Three
+questions decide whether it worked, and none of them is a control loop's question:
+
+1. **Were the points inspected?** Not "was the waypoint reached" - was each point inside the sensor's range and field
+   of view, from the front of its surface, with nothing of the structure in between, when a photograph was taken.
+2. **How near did it come to the structure?** The nearest to each body, when, and for how long inside the distance to
+   keep.
+3. **Does the vehicle know?** Under a deck there is no GPS and steel bends a compass. The navigation drifts, the
+   controller flies the drifted position along the plan, and the vehicle *believes* it photographed points it never
+   saw. This is the execution uncertainty that planning has to allow for.
+
+Signal Viewer answers the three from the recording and one small file beside it - the **site file** - as the last
+stage of *End to end*: **Mission**. A fourth question comes with every simulation:
+
+4. **Is the model right?** The same measures taken on the simulation and on the test, side by side, the different ones
+   first with what in the model to look at: the report part **The model against reality**.
+
+The example **Help → Examples → a bridge inspection - simulation and field test** (`examples/bridge_inspection/`) has
+all of it: `sim_run.csv`, twelve Monte-Carlo runs in `montecarlo/`, `field_test.csv` and one `site.json` for them all.
+
+## What to record
+
+Record the same names in the simulation and on the vehicle, so one report reads both. The names are the ones of
+[Name your signals](naming.md); what matters for an inspection mission:
+
+| What | Names | In the simulation | In the field test | Why |
+|---|---|---|---|---|
+| **The truth** | `6dof.lat / lon / alt`, `6dof.att.roll / pitch / yaw`, `6dof.vel.n / e / d` (or `truth.*`) | the model's own state | the best reference you can get, processed after the flight: RTK, a total station, motion capture | the mission is judged on where the vehicle really was; without it, it is judged on what the vehicle believes (and the report says so) |
+| **The navigation** | `ins.lat / lon / alt`, `ins.att.*`, `ins.vel.*`, and its own uncertainty `ins.pos_std` | the filter that will fly | the same filter's log | what the vehicle believes; its error against the truth is the execution uncertainty |
+| **The sensors, raw** | `gps.lat / lon / alt`, `gps.sats`, `baro.alt`, `mag.heading`, `imu.acc_x..z`, `imu.gyro_x..z`, `lidar.range` | each sensor's model output | the raw logs, at their own rate | where the GPS is lost and for how long, the compass near steel, the noise - each is a parameter of the simulation that the test corrects |
+| **The plan** | `wp.lat / lon / alt` (the waypoint in force), `mode` as text | from the planner | from the autopilot | the path against its waypoints; the phases as bands over every plot |
+| **Guidance and control** | `gdn.alt_cmd` / `gdn.alt`, `gdn.speed_cmd` / `gdn.speed`, `gdn.heading_cmd` / `gdn.heading`, `ctrl.roll_cmd` / `ctrl.roll` …, `ctrl.p_cmd` / `ctrl.p` … | every loop: its command and what it got | the same | delay, overshoot and error of each loop - compared between the model and the vehicle |
+| **Actuators** | `mix.roll / pitch / yaw / thrust`, `act.motor1_cmd` / `act.motor1` … | the mixer and the motor model | commands and the ESC's feedback (RPM) | saturation, the motor's lag, the level the thrust works at (mass, battery) |
+| **The payload** | `gimbal.pitch` (and `gimbal.yaw`), `cam.shutter` | where the camera model points, when it fires | the gimbal's feedback, the shutter's pulse | a point counts only if it was in view *when a photograph was taken* |
+| **The environment** | `wind.n / e`, `batt.voltage`, `batt.current` | what was drawn for this run | the estimate, the measurement | explains a difference before the model is blamed |
+| **The site** | `site.json` beside the recordings | the same file | the same file | the structure, the points, the sensor and the limits the mission is judged by |
+
+For the Monte-Carlo runs a lean recording is enough: the truth, the navigation, the camera's signals. Put each run's
+drawn parameters in its file name (`mc_bias_0.03_wind_4.csv`) and `signalviewer-cli summarize` makes the table of
+runs for Sweeps.
+
+## The site file
+
+`<recording>.site.json` beside one recording, or one `site.json` for every recording of a folder:
+
+```json
+{
+  "name": "Bridge inspection",
+  "structures": [
+    {"name": "Deck",   "points": [[32.39996, 34.86957], [32.39996, 34.87043], [32.40004, 34.87043], [32.40004, 34.86957]], "base": 28, "top": 30},
+    {"name": "Pier 1", "points": [[32.39997, 34.86977], [32.39997, 34.86980], [32.40003, 34.86980], [32.40003, 34.86977]], "top": 28}
+  ],
+  "points": [
+    {"name": "S1", "lat": 32.39996, "lon": 34.86963, "alt": 29, "facing": 180}
+  ],
+  "sensor": {"range": 14, "minRange": 1.5, "fov": 80, "yaw": 0, "pitch": 0, "incidence": 75},
+  "limits": {"clearance": 3, "collision": 0.6, "coverage": 90}
+}
+```
+
+- A **structure** is a body: a footprint (latitude, longitude) between two heights above sea level. `base` left out:
+  from the ground up (a pier); with a `base`: a body in the air (a deck) - the vehicle may pass under it.
+- A **point** to inspect has a position and, when its surface matters, `facing`: the compass direction the surface
+  looks at (180 = it faces south). Left out, the point may be seen from any side (the underside of a deck).
+- The **sensor** looks along the vehicle's heading, turned by `yaw` and raised by `pitch` (degrees); a recorded
+  gimbal (`gimbal.pitch`, `gimbal.yaw`) is added to them. `fov` is the full angle of its cone; `incidence` the largest
+  angle between the line of sight and the surface's front.
+- The **limits**: the distance to keep from every body, the vehicle's own size (nearer than that is a collision),
+  the share of the points required.
+- A simulation in local metres: `"origin": [lat, lon, alt]`, a footprint as `"xy": [[east, north], ...]`, a point as
+  `"east"`, `"north"`, `"up"`, heights above the origin.
+
+The same file is a map layer: **End to end** adds its bodies and points to every map of the session, and
+*Places → Import…* reads it as it reads KML or GeoJSON. A place of kind *area* with a **top height** is drawn as a
+body on the 3D map (a building, a deck); Places lets you draw one by hand.
+
+## The Mission stage
+
+*Found in this file ▸ End to end* (or `[[chain mission]]` in a report) writes, for each recording with a site file:
+
+- **coverage** - how many of the points were inspected, against the share required, and for every point not seen the
+  reason: never inside the range (and how near it came), never inside the field of view, seen only from the side of
+  its surface, a body in between, in view with no photograph taken then;
+- **clearance** - the nearest to each body, when, the time spent inside the distance to keep; nearer than the
+  vehicle's own size is a collision;
+- **what the vehicle believes** (a recording with the truth and a navigation solution) - the same coverage computed
+  on the navigation's own position and heading. A point believed inspected and never seen is an error: the mission
+  report the vehicle would hand in is wrong.
+
+With several recordings open - the Monte-Carlo runs - the part ends with one row per recording and the two numbers a
+plan is chosen by: **in how many runs the coverage required was reached, in how many there was a collision**, each
+with its 95 % interval (Wilson's). Twelve runs that all succeed still leave the probability of a failure anywhere
+below 24 %: the interval says how many runs the claim needs.
+
+## The model against reality
+
+Open the simulation first and the test second; **Report → library → End to end → The model against reality**
+(`[[chain fidelity]]`). Every element the two recordings share is measured in each on its own - each loop's delay,
+error and overshoot, each actuator's fastest rate and time at its stop, each sensor's noise, bias and longest gap,
+the navigation's error against the truth, the level the thrust works at, the mission's coverage and clearance - and
+the measures that differ by more than 30 % are listed, the largest first, each with what in the model to check:
+
+| The test shows | Look in the model at |
+|---|---|
+| a loop answers later | a time constant or a transport delay: actuator, motor, the estimator's filter, the link |
+| more overshoot | inertia, the damping terms, a delay missing in the loop |
+| a noisier sensor | the sensor model's noise - the table gives the level to set |
+| a bias the simulation does not have | calibration, installation, a local disturbance (steel near the compass, pressure under the deck) |
+| a larger navigation error | the IMU's errors, and where and for how long the GPS is lost |
+| the thrust works at a higher level | the mass, the thrust curve, the battery's sag |
+| the mission did worse, or came nearer | the uncertainty the plan allowed for was too small - start from the navigation and sensor rows |
+
+The measures are taken on each recording separately, so the two need not be aligned in time or flown at the same
+speed. To look at one loop's response itself, both recordings on one plot: *Compare* with *Align*
+([a simulation against its flight](sim-vs-flight.md)).
+
+## From the command line
+
+```bash
+# one recording, every stage and the mission
+signalviewer-cli report examples/bridge_inspection/field_test.csv --doc mission.md --out field.html
+# the Monte-Carlo runs: one row each, the probabilities with their intervals
+signalviewer-cli report "examples/bridge_inspection/montecarlo/*.csv" --doc runs.md --out runs.html
+# the simulation against the test
+signalviewer-cli report examples/bridge_inspection/sim_run.csv examples/bridge_inspection/field_test.csv --doc fidelity.md --out fidelity.html
+```
+
+with `mission.md` holding `[[chain]]`, `runs.md` holding `[[chain mission | table]]` and `fidelity.md` holding
+`[[chain fidelity]]`.
+
+## What it does not do
+
+- A structure is a set of straight-sided bodies between two heights. A mesh (glTF, OBJ, a point cloud) is not read;
+  a sloped or curved surface is approximated by several bodies.
+- The site is taken as flat over its extent (hundreds of metres), and the sensor as a cone.
+- The line of sight is tested at 14 places along it: a body thinner than about a fourteenth of the range can be
+  stepped over.
+- The model against reality says *where* the model differs and what to look at; it does not fit the model's
+  parameters. Its 30 % tolerance is fixed.

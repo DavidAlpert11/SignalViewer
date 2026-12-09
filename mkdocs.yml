@@ -65,6 +65,8 @@ nav:
       - What works: features.md
       - Name your signals: naming.md
       - "תנו שמות לסיגנלים": naming.he.md
+      - An inspection mission end to end: inspection.md
+      - "משימת בדיקה מקצה לקצה": inspection.he.md
       - Writing a report: reports.md
       - "כתיבת דוח": reports.he.md
       - "Messages: from bytes to signals": messages.md

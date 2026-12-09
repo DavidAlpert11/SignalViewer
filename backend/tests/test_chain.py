@@ -196,7 +196,7 @@ def e2e():
 def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
     s, rid = e2e
     r = run_chain(s, rid, None, "en")
-    assert r["plan"]["stages"] == list(ch.STAGES) and r["plan"]["modelFile"].endswith("mission_run.model.json")
+    assert r["plan"]["stages"] == list(ch.STAGES[:-1]) and r["plan"]["modelFile"].endswith("mission_run.model.json")
     errors = {(x["stage"], x["element"]) for x in r["table"] if x["status"] == "error"}
     assert errors == {("sixdof", "6dof"), ("model", "aero.Cnb"), ("sensors", "mag.heading"), ("navigation", "ins"),
                       ("guidance", "waypoints"), ("control", "ctrl.q")}

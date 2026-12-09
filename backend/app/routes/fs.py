@@ -99,6 +99,9 @@ EXAMPLE_SETS = [
     {"id": "automations", "files": ["automations/platform_run.csv"]},
     # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
     {"id": "gncEndToEnd", "files": ["gnc_end_to_end/mission_run.csv"]},
+    # IN3: a multirotor inspects a bridge - the simulation and the field test of one mission, judged by the site file
+    # beside them (site.json: the bridge's bodies, the points to inspect, the camera, the limits)
+    {"id": "bridgeInspection", "files": ["bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv"]},
     {"id": "investigate", "files": ["investigate/heavy_payload.csv",                  # the Investigate tools,
                                     "investigate/light_payload.csv"]},                # with a known answer
     # TB6: an engine swept over speed and load - its map as contours (fuel per kWh over RPM x throttle), its vibration's

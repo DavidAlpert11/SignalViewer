@@ -244,5 +244,7 @@ export const en = {
   glPinned: "Pinned to at a glance: {label}",
   glSearchPinned: "Search pinned: {q}",
   exampleGnc: "guidance, control and navigation - end to end",
+  exampleBridge: "a bridge inspection - simulation and field test",
+  exampleBridgeDesc: "A multirotor inspects a bridge: the simulation and the field test of one mission, and a site file beside them - the bridge's bodies, the points to inspect, the camera, the limits. Found line ▸ End to end: the bridge on the map, the Mission stage (points really seen, the nearest to each body, what the vehicle believes against what it did); Report ▸ The model against reality: where the simulation differs from the test",
   exampleGncDesc: "Every stage of the chain named the way the app finds it - the 6-DOF and its model file, sensors, navigation, guidance loops with waypoints and a target, attitude and rate loops, servos, a V-tail mixer - and a fault planted in each. Found line ▸ End to end: a tab per stage, then the report with the final table",
 };

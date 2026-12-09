@@ -14,6 +14,9 @@ recorded as and whether it is sound, each stage on its own:
     control     attitude and rate loops
     actuators   servos: command against feedback - delay, rate limit, saturation
     mixer       the mixing matrix fitted from the data, its type, the residual per output, outputs saturated
+    mission     IN1: what the flight was for, judged against the site file beside the recording (svcore/site.py) - the
+                points to inspect really seen by the sensor, the clearance kept from each body, and what the vehicle
+                believes it covered (its navigation) against what it did (the truth)
 
 `plan(names)` finds the chain from the signals' names alone (chain_names.json - the app reads the same words);
 `check(plan, read, ...)` computes on every sample and gives each element a status: ok, limit (works, with a limitation:
@@ -33,6 +36,7 @@ import numpy as np
 
 from svcore import navcheck as nc
 from svcore import reportparts as rp
+from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
 from svcore.firstchange import lag as find_lag
@@ -40,7 +44,7 @@ from svcore.firstchange import lag as find_lag
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
 WORDS: Dict[str, Any] = json.load(open(os.path.join(os.path.dirname(__file__), "chain_names.json"), encoding="utf-8"))
-STAGES = ("sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer")
+STAGES = ("sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission")
 RANK = {"error": 4, "doubt": 3, "limit": 2, "ok": 1, "inactive": 1, "none": 0}
 
 # the defaults of every bound (the request's opts override; the app's Settings ▸ Events found by themselves)
@@ -234,6 +238,7 @@ def found_stages(p: Dict) -> List[str]:
         "control": any(lp["layer"] == "control" for lp in p["loops"]),
         "actuators": any(lp["layer"] == "actuators" for lp in p["loops"]) or bool(p.get("outputs")),
         "mixer": p.get("mixer") is not None,
+        "mission": bool(p.get("siteFile")),
     }
     return [s for s in STAGES if have[s]]
 
@@ -1350,13 +1355,135 @@ RECORD = {   # what to record for a stage that is not there (the guide's names)
     "control": "ctrl.roll_cmd / ctrl.roll, ctrl.p_cmd / ctrl.p …",
     "actuators": "act.<surface>_cmd / act.<surface>",
     "mixer": "mix.roll / pitch / yaw / thrust and the outputs act.*",
+    "mission": "a site file beside the recording: <name>.site.json or site.json (structures, points to inspect, sensor, limits); "
+               "the camera: gimbal.pitch / gimbal.yaw, cam.shutter",
 }
 
 
+# ------------------------------------------------------------------------------------------------ the mission (IN1)
+
+CAMERA_GROUPS = ("gimbal", "cam", "camera", "mount", "payload", "sensor_head")
+SHUTTER_LEAVES = ("shutter", "trigger", "photo", "capture", "exposure")
+
+
+def camera_signals(ids: Sequence[str]) -> Dict[str, str]:
+    """the camera's recorded signals by their names: the gimbal's pitch and yaw (not their commands), the shutter"""
+    out: Dict[str, str] = {}
+    for i in ids:
+        g, leaf = split(i.split("/", 1)[1])
+        if not _word_in(CAMERA_GROUPS, g) or leaf.endswith(("_cmd", "_sp", "_ref", "_des")):
+            continue
+        if leaf in ("pitch", "tilt", "elevation") and "pitch" not in out:
+            out["pitch"] = i
+        elif leaf in ("yaw", "pan", "azimuth") and "yaw" not in out:
+            out["yaw"] = i
+        elif leaf in SHUTTER_LEAVES and "shutter" not in out:
+            out["shutter"] = i
+    return out
+
+
+def _on(t: np.ndarray, s: Series, angle: bool = False) -> np.ndarray:
+    ts, ys = _f(s[0]), _f(s[1])
+    ok = np.isfinite(ys)
+    if ok.sum() < 2:
+        return np.full(len(t), np.nan)
+    ts, ys = ts[ok], ys[ok]
+    if angle:                                            # across 359° -> 0°: unwrapped, then back
+        return np.degrees(np.interp(t, ts, np.unwrap(np.radians(ys)))) % 360.0
+    return np.interp(t, ts, ys)
+
+
+def _fired(t: np.ndarray, s: Series) -> np.ndarray:
+    """a photograph at each of the track's samples: the shutter's pulses moved to the first sample at or after each"""
+    ts, ys = _f(s[0]), np.nan_to_num(_f(s[1]))
+    out = np.zeros(len(t))
+    k = np.searchsorted(t, ts[ys > 0], side="left")
+    out[k[k < len(t)]] = 1.0
+    return out
+
+
+def mission_of(obj: Dict, read: Reader, site: Dict, cam: Dict[str, str]) -> Dict:
+    """one object's path against the site (svcore/site.inspect): its position, its heading, the camera's own signals"""
+    pk = obj["picks"]
+    t, lat = read(pk["lat"]["id"])
+    lon = _on(t, read(pk["lon"]["id"]))
+    alt = _on(t, read(pk["alt"]["id"])) if pk.get("alt") else np.zeros(len(t))
+    yaw = _on(t, read(pk["yaw"]["id"]), angle=True) if pk.get("yaw") else None
+    if yaw is not None and not np.isfinite(yaw).any():
+        yaw = None
+    elif yaw is not None and float(np.nanmax(np.abs(read(pk["yaw"]["id"])[1]))) <= 6.4:      # radians
+        yaw = np.degrees(yaw)
+    return st_.inspect(site, t, lat, lon, alt, yaw=yaw,
+                       cam_yaw=_on(t, read(cam["yaw"])) if cam.get("yaw") else None,
+                       cam_pitch=_on(t, read(cam["pitch"])) if cam.get("pitch") else None,
+                       shutter=_fired(t, read(cam["shutter"])) if cam.get("shutter") else None)
+
+
+def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tuple[List[Dict], Dict[str, Any]]:
+    """The mission's elements - coverage, clearance, belief - and the series a report draws (coverage and clearance
+    over time). Judged on the truth when the recording has one; else on the navigation (said so)."""
+    lla = [o for o in ([p.get("truth")] + list(p["navigation"]) + list(p["receivers"])) if o and o.get("pos") == "lla"]
+    if not lla:
+        return [{"element": "coverage", "kind": "coverage", "status": "none", "why": [("noTrack", {})], "ids": []}], {}
+    ref = lla[0]
+    cam = camera_signals(ids)
+    L = {k: (int(v) if float(v).is_integer() else v) for k, v in site["limits"].items()}     # 90, not 90.0, in the words
+    r = mission_of(ref, read, site, cam)
+    by_truth = bool(p.get("truth")) and ref is p.get("truth")
+    nav = next((o for o in p["navigation"] if o.get("pos") == "lla" and o is not ref), None)
+    b = mission_of(nav, read, site, cam) if nav is not None else None
+    els: List[Dict] = []
+    track_ids = [ref["picks"][k]["id"] for k in ("lat", "lon", "alt") if ref["picks"].get(k)]
+    if r["of"]:
+        missed = [q["name"] for q in r["points"] if not q["seen"]]
+        ok = r["coverage"] >= L["coverage"]
+        why: List[Tuple[str, Dict]] = [("covOk" if ok else "covLow", {"n": r["seen"], "of": r["of"], "pct": r["coverage"], "lim": L["coverage"]})]
+        if missed:
+            why.append(("covMissed", {"names": missed[:8], "more": max(0, len(missed) - 8)}))
+        if r["omni"]:
+            why.append(("covOmni", {}))
+        if not by_truth:
+            why.append(("byNav", {"track": ref["name"]}))
+        believed = {q["name"]: q["seen"] for q in b["points"]} if b else {}
+        els.append({"element": "coverage", "kind": "coverage", "status": "ok" if ok else "error", "why": why, "ids": track_ids,
+                    "numbers": {"seen": r["seen"], "of": r["of"], "coverage": r["coverage"], "limit": L["coverage"], "photos": r["photos"],
+                                "track": ref["name"], "byTruth": by_truth,
+                                "points": [{**q, "believed": believed.get(q["name"])} for q in r["points"]]}})
+    if r["clearance"]:
+        c = r["clearance"]
+        near = st_.below(r["tClear"], r["yClear"], L["clearance"])
+        st = "error" if c["d"] < L["collision"] else "limit" if c["d"] < L["clearance"] else "ok"
+        code = {"error": "clrHit", "limit": "clrNear", "ok": "clrOk"}[st]
+        why = [(code, {"d": c["d"], "t": c["t"], "body": c["body"], "lim": L["collision"] if st == "error" else L["clearance"],
+                       "dur": near["dur"], "n": near["n"]})]
+        if b and b["clearance"] and abs(b["clearance"]["d"] - c["d"]) > 0.5:
+            why.append(("clrBelief", {"d": b["clearance"]["d"], "nav": nav["name"] if nav else ""}))
+        els.append({"element": "clearance", "kind": "clearance", "status": st, "why": why, "ids": track_ids,
+                    "numbers": {"d": c["d"], "t": c["t"], "body": c["body"], "limit": L["clearance"], "collision": L["collision"],
+                                "near": near, "bodies": r["bodies"], "believed": b["clearance"]["d"] if b and b["clearance"] else None}})
+    if b and by_truth and r["of"]:
+        real = {q["name"]: q["seen"] for q in r["points"]}
+        wrong = [q["name"] for q in b["points"] if q["seen"] and not real.get(q["name"])]
+        extra = [q["name"] for q in r["points"] if q["seen"] and not believed.get(q["name"])]
+        why = [("belWrong", {"n": len(wrong), "names": wrong[:8], "more": max(0, len(wrong) - 8), "pct": b["coverage"], "real": r["coverage"]})] if wrong \
+            else [("belOk", {"pct": b["coverage"], "real": r["coverage"]})]
+        if extra:
+            why.append(("belExtra", {"n": len(extra)}))
+        els.append({"element": nav["name"] if nav else "navigation", "kind": "belief", "status": "error" if wrong else "ok", "why": why,
+                    "ids": [nav["picks"][k]["id"] for k in ("lat", "lon", "alt") if nav and nav["picks"].get(k)],
+                    "numbers": {"believed": b["coverage"], "real": r["coverage"], "wrong": wrong, "extra": extra}})
+    series = {k: r[k] for k in ("tCoverage", "yCoverage", "tClear", "yClear") if k in r}
+    if b:
+        series.update({k + "Nav": b[k] for k in ("tCoverage", "yCoverage", "tClear", "yClear") if k in b})
+    return els, series
+
+
+
 def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, opts: Optional[Dict] = None,
-          model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = ()) -> Dict:
+          model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = (), site: Optional[Dict[str, Any]] = None) -> Dict:
     """Every stage of the plan checked: {stage: {status, elements: [...]}} and the final table rows (stage, element,
-    status, why codes). model: the parameters (a file's, else the signals'); ids: every signal id (6DOF extras)."""
+    status, why codes). model: the parameters (a file's, else the signals'); ids: every signal id (6DOF extras);
+    site: the site file's content (svcore/site.clean) - the mission is judged against it."""
     o = options(opts)
     stages: Dict[str, Dict] = {}
 
@@ -1483,8 +1610,18 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             put("mixer", check_mixer(p["mixer"], read, o))
         except Exception as e:
             put("mixer", [{"element": "mixer", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []}])
+    series: Dict[str, Any] = {}
+    if site:
+        try:
+            els, series = check_mission(p, read, site, ids)
+            if els:
+                put("mission", els)
+        except Exception as e:
+            put("mission", [{"element": "coverage", "kind": "coverage", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []}])
     table: List[Dict[str, Any]] = []
     for sname in STAGES:
+        if sname == "mission" and not site:              # a mission is judged only where a site file says what it was
+            continue
         if sname not in stages:
             table.append({"stage": sname, "element": "", "status": "none", "why": [("notRecorded", {})], "record": RECORD[sname]})
             continue
@@ -1495,4 +1632,4 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             el["why"] = [[c, v] for c, v in el["why"]]
     for r in table:
         r["why"] = [[c, v] for c, v in r["why"]]
-    return {"stages": stages, "table": table, "options": o}
+    return {"stages": stages, "table": table, "options": o, "missionSeries": series}

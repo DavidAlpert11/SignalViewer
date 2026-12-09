@@ -3,7 +3,7 @@
 A place is a plain dict (the app keeps it in the session, ``Workspace.places``, or in My places,
 ``~/.signalviewer/places.json``)::
 
-    {id, name, kind: "point" | "line" | "area" | "view", lat, lon, alt?, icon?, color?, note?,
+    {id, name, kind: "point" | "line" | "area" | "view", lat, lon, alt?, top?, icon?, color?, note?,
      points?: [[lat, lon], ...], view?: {heading, pitch, range}, hidden?}
 
 This module holds the one coordinate parser (decimal degrees or degrees-minutes-seconds), the readers of
@@ -22,6 +22,8 @@ import uuid
 import zipfile
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
+
+from svcore import site
 
 ICONS = ("pin", "airfield", "target", "antenna", "flag", "home", "camera")
 KINDS = ("point", "line", "area", "view")
@@ -135,6 +137,9 @@ def clean(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     alt = _f(p.get("alt"))
     if alt is not None:
         out["alt"] = round(alt, 2)
+    top = _f(p.get("top"))
+    if top is not None and kind == "area":      # IN2: a body (a building, a bridge deck) - alt is its base
+        out["top"] = round(top, 2)
     if pts:
         out["points"] = pts
     icon = p.get("icon")
@@ -217,21 +222,28 @@ def _kml_places(root: ET.Element) -> List[Dict[str, Any]]:
             else:
                 if tag == "Polygon" and len(pts) > 2 and pts[0][:2] == pts[-1][:2]:
                     pts = pts[:-1]                        # KML closes a ring by repeating the first point
-                out.append({"name": name, "kind": "area" if tag == "Polygon" else "line", "lat": pts[0][0], "lon": pts[0][1],
-                            "points": [[a, b] for a, b, _ in pts], "note": note})
+                place = {"name": name, "kind": "area" if tag == "Polygon" else "line", "lat": pts[0][0], "lon": pts[0][1],
+                         "points": [[a, b] for a, b, _ in pts], "note": note}
+                if tag == "Polygon":                  # IN2: an extruded / absolute polygon with altitudes is a body
+                    alts = [z for _, _, z in pts if z is not None and z > 0]
+                    flat = {_local(e.tag): (e.text or "").strip() for e in g.iter()}
+                    solid = flat.get("extrude") == "1" or flat.get("altitudeMode") in ("absolute", "relativeToGround")
+                    if alts and solid:
+                        place["top"] = max(alts)
+                out.append(place)
     return out
 
 
 def _geojson_places(doc: Any) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
 
-    def geom(g: Any, name: str, note: str) -> None:
+    def geom(g: Any, name: str, note: str, pr: Optional[Dict[str, Any]] = None) -> None:
         if not isinstance(g, dict):
             return
         t, c = g.get("type"), g.get("coordinates")
         if t == "GeometryCollection":
             for x in g.get("geometries") or []:
-                geom(x, name, note)
+                geom(x, name, note, pr)
         elif t == "Point" and isinstance(c, list) and len(c) >= 2:
             out.append({"name": name, "kind": "point", "lat": c[1], "lon": c[0], "alt": c[2] if len(c) > 2 else None, "note": note})
         elif t == "MultiPoint":
@@ -246,10 +258,20 @@ def _geojson_places(doc: Any) -> List[Dict[str, Any]]:
             ring = [[q[1], q[0]] for q in c[0] if isinstance(q, list) and len(q) >= 2]
             if len(ring) > 2 and ring[0] == ring[-1]:
                 ring = ring[:-1]
-            out.append({"name": name, "kind": "area", "points": ring, "note": note})
+            area: Dict[str, Any] = {"name": name, "kind": "area", "points": ring, "note": note}
+            props = pr or {}                          # IN2: a body - top, or height above the base
+            num = lambda *ks: next((v for v in (_f(props.get(k)) for k in ks) if v is not None), None)    # noqa: E731
+            base, top, hgt = num("base", "base_height", "min_height"), num("top"), num("height")
+            if top is None and hgt is not None:
+                top = (base or 0.0) + hgt
+            if top is not None:
+                area["top"] = top
+                if base is not None:
+                    area["alt"] = base
+            out.append(area)
         elif t == "MultiPolygon":
             for x in c or []:
-                geom({"type": "Polygon", "coordinates": x}, name, note)
+                geom({"type": "Polygon", "coordinates": x}, name, note, pr)
 
     def feature(f: Any) -> None:
         if not isinstance(f, dict):
@@ -261,7 +283,7 @@ def _geojson_places(doc: Any) -> List[Dict[str, Any]]:
             pr = f.get("properties") or {}
             name = str(next((pr[k] for k in ("name", "Name", "NAME", "title") if pr.get(k)), ""))
             note = str(pr.get("description") or pr.get("note") or "")
-            geom(f.get("geometry"), name, note)
+            geom(f.get("geometry"), name, note, pr if isinstance(pr, dict) else {})
         else:
             geom(f, "", "")
     feature(doc)
@@ -329,7 +351,13 @@ def read_places(path: str) -> Tuple[List[Dict[str, Any]], int]:
             raise ValueError(f"This KML file is not valid XML ({e}).") from e
     elif ext in (".geojson", ".json"):
         try:
-            raw = _geojson_places(json.loads(data.decode("utf-8-sig")))
+            doc = json.loads(data.decode("utf-8-sig"))
+            if site.is_site(doc):                     # IN2: a site file (bodies and points to inspect) is places too
+                raw = site.places(site.clean(doc))
+            else:
+                raw = _geojson_places(doc)
+        except site.SiteError as e:
+            raise ValueError(f"This site file could not be read: {e}.") from e
         except (ValueError, UnicodeDecodeError) as e:
             raise ValueError(f"This GeoJSON file could not be read ({e}).") from e
     elif ext in (".csv", ".txt"):

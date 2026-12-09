@@ -23,10 +23,12 @@ export default function PlaceDialog() {
   const [color, setColor] = useState(p0.color ?? PLACE_COLOR);
   const [pos, setPos] = useState(p0.lat !== undefined && p0.lon !== undefined ? `${fmt(p0.lat)}, ${fmt(p0.lon)}` : "");
   const [alt, setAlt] = useState(fmt(p0.alt));
+  const [top, setTop] = useState(fmt(p0.top));
   const [note, setNote] = useState(p0.note ?? "");
   const [where, setWhere] = useState<"session" | "mine">(req.where ?? "session");
   const [at, setAt] = useState<{ lat: number; lon: number } | null>(p0.lat !== undefined && p0.lon !== undefined ? { lat: p0.lat, lon: p0.lon } : null);
   const point = (p0.kind ?? "point") === "point";
+  const area = p0.kind === "area";
   // the position as typed, read by the backend's parser (a short pause after typing)
   useEffect(() => {
     if (!point) return;
@@ -40,7 +42,8 @@ export default function PlaceDialog() {
     if (height === undefined && point) {
       try { height = (await api.groundAt(at.lat, at.lon)).ground ?? undefined; } catch { /* no elevation here: on the sea */ }
     }
-    const body: Partial<Place> = { name: name.trim() || t("plDefaultName", { n: allPlaces().length + 1 }), lat: at.lat, lon: at.lon, alt: height,
+    const topH = area && top.trim() !== "" && Number.isFinite(Number(top)) ? Number(top) : undefined;    // IN2: a body
+    const body: Partial<Place> = { name: name.trim() || t("plDefaultName", { n: allPlaces().length + 1 }), lat: at.lat, lon: at.lon, alt: height, top: topH,
       ...(point ? { icon } : {}), color, note: note.trim() || undefined };
     if (editing) {
       actions.updatePlace(req.id!, body);
@@ -76,6 +79,11 @@ export default function PlaceDialog() {
           {point && !pos.trim() && <p className="hint place-need">{t("plPositionNeed")}</p>}
           {point && <label><span>{t("plAlt")}</span>
             <input className="place-alt" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plAltHint")} onChange={(e) => setAlt(e.target.value)} /></label>}
+          {area && <label><span>{t("plBase")}</span>
+            <input className="place-base" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plBaseHint")} onChange={(e) => setAlt(e.target.value)} /></label>}
+          {area && <label><span>{t("plTop")}</span>
+            <input className="place-top" dir="ltr" inputMode="decimal" value={top} placeholder={t("plTopHint")} title={t("plBodyHint")} onChange={(e) => setTop(e.target.value)} /></label>}
+          {area && <p className="hint">{t("plBodyHint")}</p>}
           <label><span>{t("plNote")}</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <div className="seg place-where" role="radiogroup" aria-label={t("plWhere")}>
             <span className="seg-label">{t("plWhere")}</span>

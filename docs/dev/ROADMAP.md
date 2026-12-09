@@ -2371,3 +2371,32 @@ version can be released" and "think also how it looks on a general recording, no
   be read among several is skipped). Tests: backend/tests/test_report_final.py, test_autoreport.py, test_report_doc.py.
   Left as it is, said: the Sweeps verdict's "set one in Sweeps…" (shared with the Sweeps screen); the merged two-file
   table is narrow in a Hebrew PDF (11 columns).
+
+## IN - an inspection mission end to end (owner, 2026-12-09)
+
+Owner (Hebrew, translated): "what is missing in the end-to-end report... say I plan a drone to find faults in bridges
+as in my paper (Inspection planning under execution uncertainty); a simulation with recordings, at the end an
+experiment with the drone... which recordings should I have... fix what the app needs to support such an example,
+perhaps a model of the bridge in the plots"; then "my physical model in the simulation does not always match reality -
+add checks and help exactly for that".
+
+- [x] IN1 - the Mission stage: `svcore/site.py` (the site file, bodies as prisms, coverage with range / field of
+  view / the surface's front / occlusion / the shutter, clearance, Wilson's interval), `svcore/chain.py`
+  (`STAGES` + "mission", `check_mission`, `camera_signals`; the stage is in the table only where a site file is),
+  `app/reportparts_chain.py` (`_mission`, `_mission_runs`, the words en + he; `run_chain(..., series=True)` for the
+  report's plots; `site` in /api/chain's answer), `Part.map(places=)`. Touches: reportReady.ts and namingGuide.ts
+  (`CHAIN_STAGES`), found.ts (`endToEnd` adds the site's places), places action `addPlaces(keepIds)`, i18n files /
+  live. Tests: backend/tests/test_site.py, test_chain.py, test_bridge_example.py.
+- [x] IN2 - a body on the maps: `Place.top` (optional; `alt` is the base) - svcore/places.py (clean, GeoJSON / KML /
+  site file import), svcore/kml.py (export), Globe3D (an extruded primitive), GeoChart and mapimage (a stronger fill),
+  PlaceDialog (two fields). Old sessions: no `top`, drawn as before.
+- [x] IN3 - the example `examples/bridge_inspection/` (svcore/example_data/make_bridge_inspection.py): sim_run,
+  field_test, montecarlo/mc_01..12, site.json; ExampleId `bridgeInspection`.
+- [x] IN4 - the model against reality: `[[chain fidelity]]` (`_measures`, `_fidelity` in reportparts_chain.py) - the
+  first recording against the next, per element both have; fixed 30 % tolerance with a floor per measure. No new
+  dependency.
+- [x] IN5 - docs/inspection.md (+ he): what to record, the site file, the stage, the fidelity part, what it does not do.
+- [ ] IN6 (not started - ideas the round left, for the owner to choose): the navigation's own uncertainty judged
+  (`ins.pos_std` against the real error: is the filter consistent); the Mission's coverage and clearance as signals in
+  the app (a Mission tab); meshes (glTF / OBJ) as structures; the fidelity tolerance in Settings; fitting a model's
+  parameter (a time constant, a noise level) from the test.

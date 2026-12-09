@@ -1,0 +1,361 @@
+"""IN1 (owner, 2026-12-09): the site a vehicle works at and the mission it has there - an inspection of a structure
+(a bridge, a mast, a tank), read from a site file kept beside the recording and checked against the path flown:
+
+    coverage    which of the points to inspect the sensor really saw - inside its range and field of view, from the
+                front of the surface, with nothing of the structure in between (and, when the shutter is recorded, in a
+                photograph)
+    clearance   the nearest the vehicle came to each body, when and where; touching one is a collision
+    belief      with the truth AND a navigation solution: what the vehicle believes it covered against what it did -
+                the drift of a navigation with no GPS under a deck turns into points believed seen and never seen
+
+The site file - `<recording>.site.json`, `<recording>_site.json`, or one `site.json` for every recording of a folder
+(a simulation, its Monte-Carlo runs and the field test judged by the same file)::
+
+    {"name": "Bridge",
+     "structures": [{"name": "Deck", "points": [[lat, lon], ...], "base": 18, "top": 20, "color": "#8b949e"}],
+     "points":     [{"name": "P01", "lat": .., "lon": .., "alt": .., "facing": 90}],
+     "sensor":     {"range": 12, "minRange": 1.5, "fov": 70, "yaw": 0, "pitch": 0, "incidence": 70},
+     "limits":     {"clearance": 3, "collision": 0.6, "coverage": 90}}
+
+A structure is a body: a footprint (latitude, longitude) between two heights above sea level (`base` left out: from
+the ground up). A point's `facing` is the compass direction its surface looks at (left out: seen from any side).
+Positions may also be local metres: `"origin": [lat, lon, alt]` with `"xy": [[east, north], ...]` for a footprint,
+`"east" / "north" / "up"` for a point and heights above the origin.
+
+The same bodies and points are places on every map (`places`: svcore/places.py's dicts - an area with `alt` and
+`top` is drawn as a body). Pure numpy, no app imports."""
+from __future__ import annotations
+
+import json
+import math
+import os
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+R_EARTH = 6371008.8
+SENSOR: Dict[str, float] = {"range": 15.0, "minRange": 0.0, "fov": 60.0, "yaw": 0.0, "pitch": 0.0, "incidence": 75.0}
+LIMITS: Dict[str, float] = {"clearance": 3.0, "collision": 0.5, "coverage": 90.0}
+MAX_BODIES, MAX_POINTS, MAX_CORNERS = 400, 5000, 500
+COLOR_BODY, COLOR_POINT = "#8b949e", "#0072b2"
+
+
+class SiteError(ValueError):
+    """The site file itself is wrong - said to the user; the mission is not checked."""
+
+
+def find_site_file(recording: Optional[str]) -> Optional[str]:
+    """the site file of a recording: <stem>.site.json, <stem>_site.json, else site.json in its folder"""
+    if not recording or recording.startswith("python:"):
+        return None
+    folder, base = os.path.split(os.path.abspath(recording))
+    stem = os.path.splitext(base)[0]
+    for name in (f"{stem}.site.json", f"{stem}_site.json", "site.json"):
+        p = os.path.join(folder, name)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _num(v: Any) -> Optional[float]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+        return None
+    return float(v)
+
+
+def _lla(east: float, north: float, origin: Sequence[float]) -> Tuple[float, float]:
+    lat = origin[0] + math.degrees(north / R_EARTH)
+    lon = origin[1] + math.degrees(east / (R_EARTH * math.cos(math.radians(origin[0]))))
+    return lat, lon
+
+
+def is_site(doc: Any) -> bool:
+    return isinstance(doc, dict) and (isinstance(doc.get("structures"), list) or (isinstance(doc.get("points"), list) and "sensor" in doc))
+
+
+def clean(doc: Any) -> Dict[str, Any]:
+    """A site as the checks use it (positions in latitude / longitude, heights above sea level, every number a number),
+    or SiteError saying what is wrong and where."""
+    if not isinstance(doc, dict):
+        raise SiteError("a site file is a JSON object with \"structures\" and \"points\"")
+    origin = None
+    if doc.get("origin") is not None:
+        o = doc["origin"]
+        if not (isinstance(o, (list, tuple)) and len(o) >= 2 and all(_num(x) is not None for x in o[:3])):
+            raise SiteError("\"origin\" must be [latitude, longitude, altitude]")
+        origin = [float(o[0]), float(o[1]), float(o[2]) if len(o) > 2 else 0.0]
+    h0 = origin[2] if origin else 0.0
+    bodies: List[Dict[str, Any]] = []
+    for k, s in enumerate((doc.get("structures") or [])[:MAX_BODIES]):
+        if not isinstance(s, dict):
+            raise SiteError(f"structure {k + 1} is not an object")
+        name = str(s.get("name") or f"Structure {k + 1}")[:120]
+        pts: List[List[float]] = []
+        if isinstance(s.get("xy"), list):
+            if origin is None:
+                raise SiteError(f"structure \"{name}\" is in metres (\"xy\") - the file needs an \"origin\": [lat, lon, alt]")
+            for q in s["xy"][:MAX_CORNERS]:
+                if isinstance(q, (list, tuple)) and len(q) >= 2 and _num(q[0]) is not None and _num(q[1]) is not None:
+                    pts.append(list(_lla(float(q[0]), float(q[1]), origin)))
+        else:
+            for q in (s.get("points") or [])[:MAX_CORNERS]:
+                if isinstance(q, (list, tuple)) and len(q) >= 2 and _num(q[0]) is not None and _num(q[1]) is not None \
+                        and abs(q[0]) <= 90 and abs(q[1]) <= 180:
+                    pts.append([float(q[0]), float(q[1])])
+        if len(pts) < 3:
+            raise SiteError(f"structure \"{name}\" needs a footprint of 3 corners or more (\"points\": [[lat, lon], ...])")
+        top, base = _num(s.get("top")), _num(s.get("base"))
+        if top is None:
+            raise SiteError(f"structure \"{name}\" needs \"top\": its height above sea level, in metres")
+        if base is not None and base >= top:
+            raise SiteError(f"structure \"{name}\": \"base\" ({base:g}) must be below \"top\" ({top:g})")
+        b: Dict[str, Any] = {"name": name, "points": [[round(a, 8), round(c, 8)] for a, c in pts], "top": top + h0}
+        if base is not None:
+            b["base"] = base + h0
+        if isinstance(s.get("color"), str):
+            b["color"] = s["color"]
+        bodies.append(b)
+    points: List[Dict[str, Any]] = []
+    for k, q in enumerate((doc.get("points") or [])[:MAX_POINTS]):
+        if not isinstance(q, dict):
+            raise SiteError(f"point {k + 1} is not an object")
+        name = str(q.get("name") or f"P{k + 1:02d}")[:120]
+        if _num(q.get("east")) is not None and _num(q.get("north")) is not None:
+            if origin is None:
+                raise SiteError(f"point \"{name}\" is in metres (east / north) - the file needs an \"origin\": [lat, lon, alt]")
+            lat, lon = _lla(float(q["east"]), float(q["north"]), origin)
+            alt = (_num(q.get("up")) or 0.0) + h0
+        else:
+            la, lo, al = _num(q.get("lat")), _num(q.get("lon")), _num(q.get("alt"))
+            if la is None or lo is None or abs(la) > 90 or abs(lo) > 180:
+                raise SiteError(f"point \"{name}\" needs \"lat\" and \"lon\" (or east / north with an origin)")
+            if al is None:
+                raise SiteError(f"point \"{name}\" needs \"alt\": its height above sea level, in metres")
+            lat, lon, alt = la, lo, al
+        p: Dict[str, Any] = {"name": name, "lat": round(lat, 8), "lon": round(lon, 8), "alt": round(alt, 3)}
+        f = _num(q.get("facing"))
+        if f is not None:
+            p["facing"] = f % 360.0
+        points.append(p)
+    if not bodies and not points:
+        raise SiteError("the site file has no \"structures\" and no \"points\"")
+
+    def numbers(key: str, defaults: Dict[str, float]) -> Dict[str, float]:
+        got = doc.get(key)
+        raw: Dict[str, Any] = got if isinstance(got, dict) else {}
+        out = dict(defaults)
+        for name_, v in raw.items():
+            if name_ in defaults and _num(v) is not None:
+                out[name_] = float(v)
+        return out
+    sensor, limits = numbers("sensor", SENSOR), numbers("limits", LIMITS)
+    if sensor["range"] <= 0 or not 0 < sensor["fov"] <= 360:
+        raise SiteError("\"sensor\": \"range\" must be above 0 m and \"fov\" between 0 and 360 degrees")
+    return {"name": str(doc.get("name") or "")[:120], "structures": bodies, "points": points, "sensor": sensor, "limits": limits}
+
+
+def load(path: str) -> Dict[str, Any]:
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            doc = json.load(f)
+    except json.JSONDecodeError as e:
+        raise SiteError(f"not valid JSON (line {e.lineno}: {e.msg})") from e
+    return clean(doc)
+
+
+def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
+    """The site as places of a map (svcore/places.py): each body an area with its heights, each point to inspect a
+    point. The ids are the same every time, so adding a site twice adds nothing."""
+    out: List[Dict[str, Any]] = []
+    for k, b in enumerate(site["structures"]):
+        p: Dict[str, Any] = {"id": f"{key}-s{k}"[:40], "name": b["name"], "kind": "area", "lat": b["points"][0][0], "lon": b["points"][0][1],
+                             "points": b["points"], "top": b["top"], "color": b.get("color") or COLOR_BODY}
+        if "base" in b:
+            p["alt"] = b["base"]
+        out.append(p)
+    for k, q in enumerate(site["points"]):
+        out.append({"id": f"{key}-p{k}"[:40], "name": q["name"], "kind": "point", "lat": q["lat"], "lon": q["lon"], "alt": q["alt"],
+                    "icon": "camera", "color": COLOR_POINT})
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ geometry
+
+def origin_of(site: Dict[str, Any]) -> Tuple[float, float]:
+    pts = [q for b in site["structures"] for q in b["points"]] + [[q["lat"], q["lon"]] for q in site["points"]]
+    a = np.asarray(pts, dtype=np.float64)
+    return float(a[:, 0].mean()), float(a[:, 1].mean())
+
+
+def to_local(lat, lon, o: Tuple[float, float]) -> Tuple[np.ndarray, np.ndarray]:
+    """east, north in metres about the site (flat: a site is hundreds of metres)"""
+    lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
+    return np.radians(lon - o[1]) * R_EARTH * math.cos(math.radians(o[0])), np.radians(lat - o[0]) * R_EARTH
+
+
+def _inside(poly: np.ndarray, e: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """each point inside the footprint (even-odd rule)"""
+    x0, y0 = poly[:, 0], poly[:, 1]
+    x1, y1 = np.roll(x0, -1), np.roll(y0, -1)
+    inside = np.zeros(e.shape, dtype=bool)
+    for a, b, c, d in zip(x0, y0, x1, y1):
+        if b == d:
+            continue
+        cross = ((b > n) != (d > n)) & (e < (c - a) * (n - b) / (d - b) + a)
+        inside ^= cross
+    return inside
+
+
+def _edge_distance(poly: np.ndarray, e: np.ndarray, n: np.ndarray) -> np.ndarray:
+    x0, y0 = poly[:, 0], poly[:, 1]
+    x1, y1 = np.roll(x0, -1), np.roll(y0, -1)
+    best = np.full(e.shape, np.inf)
+    for a, b, c, d in zip(x0, y0, x1, y1):
+        dx, dy = c - a, d - b
+        L2 = dx * dx + dy * dy
+        u = np.clip(((e - a) * dx + (n - b) * dy) / L2, 0.0, 1.0) if L2 > 0 else np.zeros(e.shape)
+        best = np.minimum(best, np.hypot(e - (a + u * dx), n - (b + u * dy)))
+    return best
+
+
+def body_distance(body: Dict[str, Any], e: np.ndarray, n: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """metres from each point to the body's surface (0 inside it)"""
+    poly = body["_xy"]
+    dh = np.where(_inside(poly, e, n), 0.0, _edge_distance(poly, e, n))
+    lo = body.get("base", -np.inf)
+    dv = np.maximum(np.maximum(lo - u, u - body["top"]), 0.0)
+    return np.hypot(dh, dv)
+
+
+def _prepare(site: Dict[str, Any]) -> Tuple[Tuple[float, float], List[Dict[str, Any]]]:
+    o = origin_of(site)
+    bodies = []
+    for b in site["structures"]:
+        a = np.asarray(b["points"], dtype=np.float64)
+        e, n = to_local(a[:, 0], a[:, 1], o)
+        bodies.append({**b, "_xy": np.column_stack([e, n])})
+    return o, bodies
+
+
+def _blocked(bodies: List[Dict[str, Any]], e, n, u, pe: float, pn: float, pu: float) -> np.ndarray:
+    """whether a body stands between each position and the point: 14 places along the line of sight tested (the last
+    8 % left out - the point is ON a surface)"""
+    out = np.zeros(e.shape, dtype=bool)
+    for f in np.linspace(0.04, 0.92, 14):
+        qe, qn, qu = e + f * (pe - e), n + f * (pn - n), u + f * (pu - u)
+        for b in bodies:
+            hit = (qu <= b["top"]) & (qu >= b.get("base", -np.inf))
+            if hit.any():
+                hit &= _inside(b["_xy"], qe, qn)
+                out |= hit
+    return out
+
+
+def inspect(site: Dict[str, Any], t, lat, lon, alt, yaw=None, cam_yaw=None, cam_pitch=None, shutter=None) -> Dict[str, Any]:
+    """One path against the site, on every sample. yaw: the vehicle's heading (deg from north; None: the sensor sees all
+    around); cam_yaw / cam_pitch: a gimbal's angles (deg, relative to the body / above the horizon), added to the
+    sensor's own; shutter: true at the samples a photograph was taken (None: the sensor sees all the time).
+
+    -> {"points": [{name, seen, t, range, dur, why}], "seen", "of", "coverage" (%), "tCoverage", "yCoverage",
+        "clearance": {d, t, body} | None, "tClear", "yClear", "bodies": [{name, d, t}], "omni"}"""
+    t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
+    ok = np.isfinite(lat) & np.isfinite(lon) & np.isfinite(alt) & np.isfinite(t)
+    keep = np.flatnonzero(ok)
+    t, lat, lon, alt = t[ok], lat[ok], lon[ok], alt[ok]
+
+    def on(v) -> Optional[np.ndarray]:
+        if v is None:
+            return None
+        a = np.asarray(v, dtype=np.float64)
+        return a[keep] if len(a) == len(ok) else None
+    yaw, cam_yaw, cam_pitch, shutter = on(yaw), on(cam_yaw), on(cam_pitch), on(shutter)
+    o, bodies = _prepare(site)
+    e, n = to_local(lat, lon, o)
+    S = site["sensor"]
+    dt = np.diff(t, append=t[-1] if len(t) else 0.0)
+    if len(dt) > 1:
+        dt[-1] = dt[-2]
+    out: Dict[str, Any] = {"points": [], "of": len(site["points"]), "omni": yaw is None, "photos": shutter is not None}
+    # the sensor's axis
+    axis = None
+    if yaw is not None:
+        h = np.radians(yaw + S["yaw"] + (cam_yaw if cam_yaw is not None else 0.0))
+        el = np.radians(S["pitch"] + (cam_pitch if cam_pitch is not None else 0.0)) * np.ones(len(t))
+        axis = (np.sin(h) * np.cos(el), np.cos(h) * np.cos(el), np.sin(el))
+    shot = (np.nan_to_num(shutter) > 0) if shutter is not None else None
+    first: List[float] = []
+    for q in site["points"]:
+        pe_, pn_ = to_local(q["lat"], q["lon"], o)
+        pe, pn, pu = float(pe_), float(pn_), float(q["alt"])
+        de, dn, du = pe - e, pn - n, pu - alt
+        r = np.sqrt(de * de + dn * dn + du * du)
+        near = (r <= S["range"]) & (r >= S["minRange"]) & (r > 0)
+        view = near.copy()
+        if axis is not None and S["fov"] < 360:
+            cosang = (de * axis[0] + dn * axis[1] + du * axis[2]) / np.where(r > 0, r, 1.0)
+            view &= cosang >= math.cos(math.radians(S["fov"] / 2.0))
+        front = view.copy()
+        if "facing" in q:
+            fa = math.radians(q["facing"])
+            cosinc = (-de * math.sin(fa) - dn * math.cos(fa)) / np.where(r > 0, r, 1.0)
+            front &= cosinc >= math.cos(math.radians(S["incidence"]))
+        seen = front.copy()
+        idx = np.flatnonzero(seen)
+        if len(idx) and bodies:
+            seen[idx[_blocked(bodies, e[idx], n[idx], alt[idx], pe, pn, pu)]] = False
+        clear = seen.copy()
+        if shot is not None:
+            seen &= shot
+        k = np.flatnonzero(seen)
+        row: Dict[str, Any] = {"name": q["name"], "seen": bool(len(k)), "nearest": float(r.min()) if len(r) else None,
+                               "tNearest": float(t[int(np.argmin(r))]) if len(r) else None}
+        if len(k):
+            row.update(t=float(t[k[0]]), range=float(r[k].min()), dur=float(dt[k].sum()))
+            first.append(float(t[k[0]]))
+        else:                                            # why not: the first test that nothing passed
+            row["why"] = ("far" if not near.any() else "aim" if not view.any() else "side" if not front.any()
+                          else "hidden" if not clear.any() else "noPhoto")
+        out["points"].append(row)
+    out["seen"] = len(first)
+    out["coverage"] = 100.0 * len(first) / len(site["points"]) if site["points"] else None
+    if site["points"] and len(t):
+        ft = np.sort(np.asarray(first))
+        out["tCoverage"] = t
+        out["yCoverage"] = 100.0 * np.searchsorted(ft, t, side="right") / len(site["points"])
+    # clearance
+    out["clearance"], out["bodies"] = None, []
+    if bodies and len(t):
+        best = np.full(len(t), np.inf)
+        which = np.zeros(len(t), dtype=np.int64)
+        for k_, b in enumerate(bodies):
+            d = body_distance(b, e, n, alt)
+            i = int(np.argmin(d))
+            out["bodies"].append({"name": b["name"], "d": float(d[i]), "t": float(t[i])})
+            closer = d < best
+            best[closer], which[closer] = d[closer], k_
+        i = int(np.argmin(best))
+        out["clearance"] = {"d": float(best[i]), "t": float(t[i]), "body": bodies[int(which[i])]["name"], "alt": float(alt[i])}
+        out["tClear"], out["yClear"] = t, best
+    return out
+
+
+def below(t: np.ndarray, d: np.ndarray, limit: float) -> Dict[str, Any]:
+    """the time spent nearer than `limit`: seconds in all, the number of stretches, the first one's start"""
+    m = d < limit
+    if not m.any():
+        return {"dur": 0.0, "n": 0, "t0": None}
+    dt = np.diff(t, append=t[-1])
+    edges = np.diff(np.r_[False, m, False].astype(np.int8))
+    starts = np.flatnonzero(edges == 1)
+    return {"dur": float(dt[m].sum()), "n": int(len(starts)), "t0": float(t[starts[0]])}
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> Tuple[float, float]:
+    """the 95 % interval of a share seen k times in n runs (Wilson's - sound for few runs and for 0 or n)"""
+    if n <= 0:
+        return 0.0, 1.0
+    p = k / n
+    den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return max(0.0, mid - half), min(1.0, mid + half)

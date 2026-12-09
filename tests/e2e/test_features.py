@@ -307,7 +307,8 @@ EXAMPLE_MENU = {"flight": "a drone flight", "car": "three car runs", "bench": "a
                 # RT1: the report templates
                 "reportFullTemplate": "Report template: a full flight", "reportSweepsTemplate": "Report template: Sweeps",
                 "reportCombinedTemplate": "Report template: recordings and Sweeps",
-                "gncEndToEnd": "guidance, control and navigation - end to end"}     # N13
+                "gncEndToEnd": "guidance, control and navigation - end to end",     # N13
+                "bridgeInspection": "a bridge inspection - simulation and field test"}
 
 
 def open_example(pg, ex):

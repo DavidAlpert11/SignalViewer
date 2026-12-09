@@ -2,6 +2,27 @@
 
 ## Next – unreleased
 
+- **An inspection mission end to end (IN): the structure on the maps, the Mission stage, the model against
+  reality.** For a vehicle sent to inspect a structure - a bridge, a mast, a tank - planned in a simulation and then
+  flown ([guide](docs/inspection.md)).
+  - *A site file beside the recording* (`<name>.site.json`, or one `site.json` for a folder): the structure's bodies
+    (a footprint between two heights), the points to inspect, the sensor's range and field of view, the distance to
+    keep. *End to end* puts the bodies and the points on every map; **an area place with a top height is a body on the
+    3D map** (Places ▸ edit an area ▸ *Base height*, *Top height*; GeoJSON and KML with heights are read and written).
+  - *End to end has a ninth stage, **Mission***: which points the sensor really saw (in range, in the field of view,
+    from the front of the surface, nothing in between, a photograph taken) and why each of the others was not; the
+    nearest to each body, when, and for how long inside the distance to keep - nearer than the vehicle's own size is a
+    collision; and, with the truth and a navigation solution, **what the vehicle believes it inspected against what
+    it did**. In the report: the points' table, the coverage and the distance over time, the path on a map with the
+    structure. With several recordings (Monte-Carlo runs): one row each and in how many the coverage was reached and
+    in how many there was a collision, with the 95 % interval.
+  - *The model against reality* (Report ▸ library ▸ End to end; `[[chain fidelity]]`): the simulation opened first,
+    the test second - every measure the chain takes of an element both have (each loop's delay, error, overshoot;
+    each actuator's rate and time at its stop; each sensor's noise, bias, gaps; the navigation's error; the level the
+    thrust works at; the mission), the ones more than 30 % apart first, each with what in the model to check.
+  - *The example* **a bridge inspection - simulation and field test** (Help ▸ Examples): a multirotor around a bridge,
+    the simulation, twelve Monte-Carlo runs and the field test, where no GPS under the deck and steel near the compass
+    make the vehicle believe it photographed points it never saw.
 - **A pass over every area as a first-time user (AU51): what was broken, unfinished or unfriendly in the existing
   features.** Nothing new to learn - the same controls, now doing what they say.
   - *Plots:* switching a plot from X-Y or Map to another type keeps the X signal as a line; saved sessions and the

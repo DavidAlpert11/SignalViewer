@@ -474,7 +474,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       if (pl.points && pl.points.length > 1) {
         ctx.beginPath();
         pl.points.forEach(([a, b], i) => { const px = X(mx(b)), py = Y(my(a)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
-        if (pl.kind === "area") { ctx.closePath(); ctx.globalAlpha = 0.2; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; }
+        if (pl.kind === "area") { ctx.closePath(); ctx.globalAlpha = pl.top !== undefined ? 0.45 : 0.2; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; }
         ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.stroke();
       }
       const [la, lo] = pl.points?.length ? pl.points[Math.floor(pl.points.length / 2)] : [pl.lat, pl.lon];
