@@ -193,6 +193,8 @@ Time and counter signals are not compared; signals in one file only are listed.
 
 ### Several runs: what sets some apart
 
+![Ten flights: the three where the vibration is above 20, and what sets them apart - the other axes, and one vehicle](images/66_report_runs.png)
+
 A result is different in a few of the runs - a temperature that climbs, an overshoot, a battery that sags - and the
 question is what those runs have in common. With the runs open together:
 

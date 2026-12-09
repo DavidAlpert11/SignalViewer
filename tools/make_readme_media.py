@@ -1099,6 +1099,24 @@ def img_49_report_differences(b, app):
     shot(pg, "49_report_differences"); ctx.close()
 
 
+def img_66_report_runs(b, app):
+    """1.50: several runs - a result with a rule names the different runs, and what else is different in exactly
+    those runs (ten flights: the vibration above 20 in three of them)."""
+    import glob
+    ctx, pg = page(b, app)
+    names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(ROOT, "examples", "folder_of_flights", "*.bin")))
+    open_api(pg, app, *("folder_of_flights/" + n for n in names))
+    pg.click(".areas button[data-area=report]")
+    pg.wait_for_selector(".rd-parts .rd-cat-compare", timeout=60000)
+    pg.evaluate("""() => window.__sv.state().commit(w => { w.report = { title: '', intro: '', summary: '', lang: 'en', theme: 'light', scope: 'tab', ...(w.report ?? {}),
+      doc: { v: 1, text: '# Ten flights\\n\\n[[summary]]\\n\\n## Vibration above 20\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n' } }; return w; })""")
+    pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('The different runs')", timeout=120000)
+    pg.click(".rd-head .seg button:nth-child(3)")          # Preview: the page at the screen's width
+    pg.wait_for_timeout(2500)
+    _preview_to(pg, "Vibration above 20")
+    shot(pg, "66_report_runs"); ctx.close()
+
+
 def img_51_report_map(b, app):
     """RE2: the trajectory part - both runs' tracks on the map; then navigation errors one plot per axis."""
     ctx, pg = page(b, app)
