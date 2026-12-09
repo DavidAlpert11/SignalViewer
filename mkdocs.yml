@@ -67,6 +67,8 @@ nav:
       - "תנו שמות לסיגנלים": naming.he.md
       - An inspection mission end to end: inspection.md
       - "משימת בדיקה מקצה לקצה": inspection.he.md
+      - "Exterior ballistics: a lecture": ballistics.md
+      - "בליסטיקה חיצונית: הרצאה": ballistics.he.md
       - Writing a report: reports.md
       - "כתיבת דוח": reports.he.md
       - "Messages: from bytes to signals": messages.md

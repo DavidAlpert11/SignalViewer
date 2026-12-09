@@ -5,7 +5,7 @@ app (Help -> User guide, F1) by the app's own renderer, so it stays plain Markdo
 direction here instead: the page's content is wrapped in dir="rtl" lang="he" (code, paths and
 shortcuts inside it stay left to right - stylesheets/extra.css)."""
 
-RTL_PAGES = {"GUIDE.he.md"}
+RTL_PAGES = {"GUIDE.he.md", "ballistics.he.md"}  # the lecture page too: its tables read right to left
 
 
 def on_page_content(html, page, config, files):
