@@ -152,6 +152,7 @@ export const en = {
   limitsInvalid: "Enter two different numbers, or leave both empty.",
   applyAllPlots: "Apply to every plot in this tab",
   limitsHint: "Empty = automatic. Reset zoom (R) returns to these limits.",
+  xNotState: "A state or text signal cannot be an X axis (its values are codes). Pick a numeric signal for X, or show this one as a lane in a time plot.",
   useAsX: "Use as X axis (X-Y plot)",
   signalTimeOffset: "Time offset (s)",
   limits: "Limits",

@@ -79,6 +79,13 @@ export default function HistChart({ plot, index, onLoading, onStats }: Props) {
       return [...c, c[c.length - 1] ?? 0];
     });
     const axis = axisStyle(theme);
+    // a state signal's bars sit on its codes: the tick that is a code reads as the state's name
+    const names: Record<string, string> = {};
+    for (const ps of plot.signals) {
+      const lb = runs.flatMap((r) => r.signals).find((x) => x.id === ps.sig)?.labels;
+      if (lb) Object.assign(names, lb);
+    }
+    const xTicks = (u: uPlot, splits: number[]) => tickValues(u, splits).map((s, i) => names[String(splits[i])] ?? s);
     const many = rows.length > 1;
     const opts: uPlot.Options = {
       width: size.w, height: size.h,
@@ -90,7 +97,7 @@ export default function HistChart({ plot, index, onLoading, onStats }: Props) {
         y: { auto: true, range: zoomRange(zoom, "y", (_mn, mx) => plot.ylim ?? [0, mx > 0 ? mx * 1.05 : 1]) },
       },
       hooks: { setSelect: [boxZoomSelect(zoom)] },
-      axes: [{ ...axis, size: 46, values: tickValues }, { ...axis, size: 60, values: tickValues, label: pct ? "%" : t("histCount"), labelSize: 14, labelGap: 2 }],
+      axes: [{ ...axis, size: 46, values: xTicks }, { ...axis, size: 60, values: tickValues, label: pct ? "%" : t("histCount"), labelSize: 14, labelGap: 2 }],
       series: [{}, ...rows.map(({ ps }) => ({
         stroke: ink(ps.color, theme), width: Math.max(1, ps.width - 0.5), fill: alpha(ink(ps.color, theme), many ? 0.3 : 0.5),
         paths: uPlot.paths.stepped!({ align: 1 }), points: { show: false } }))],

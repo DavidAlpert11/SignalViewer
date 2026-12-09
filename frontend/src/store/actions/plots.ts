@@ -515,6 +515,12 @@ export const plotActions = {
     });
   },
   setAsX(plotId: string, sig: string) {
+    const st = useApp.getState();
+    // a state / text signal is codes: they would be numbers on an axis that mean nothing
+    if (st.runs.flatMap((r) => r.signals).find((x) => x.id === sig)?.labels) {
+      st.toast({ kind: "info", text: translate(st.lang, "xNotState") });
+      return;
+    }
     useApp.getState().commit((ws) => {
       ws.tabs.forEach((t) => t.plots.forEach((p) => {
         if (p.id !== plotId) return;
