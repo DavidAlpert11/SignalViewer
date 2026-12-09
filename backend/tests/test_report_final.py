@@ -196,3 +196,19 @@ def test_the_changes_line_says_how_many_more(tmp_path):
     assert "Changes:" in out and ", and 3 more." in out, out
     he = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "states", "arg": "mode", "opts": [], "runs": [rid]}], "he", True)[0]
     assert ", ועוד 3." in he, he
+
+
+# ---------------------------------------------------------------- a column of no values: the loader leaves it out, the report says so
+def test_a_column_with_no_values_is_named_in_the_overview(tmp_path):
+    t = np.arange(0, 10, 0.1)
+    path = tmp_path / "e.csv"
+    pd.DataFrame({"t": t, "ok": np.sin(t), "nans": np.nan * t, "also": np.nan * t}).to_csv(path, index=False)
+    for _ in range(2):                                   # the second open may come from the loader's cache: the record stays
+        st = Store()
+        rid = st.open_file(str(path)).id
+        assert st.get(rid).load_report["skippedColumns"] == ["nans", "also"]
+        items = [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": [rid]}]
+        out = expand_all(st, "⟦0⟧", items, "en", True)[0]
+        assert "2 columns have no values and are left out: nans, also." in out and "no missing values" not in out
+    he = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": [rid]}], "he", True)[0]
+    assert "2 עמודות ללא ערכים הושמטו: nans, also." in he

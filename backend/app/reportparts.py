@@ -420,7 +420,13 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                 for r in bad[:8]) + (" …" if len(bad) > 8 else "")))
             p.hl("warn", 2.0, S_["ov_hl"].format(f=lr.name, n=_count(S_, "n_sigs", len(bad)), kinds=kinds))
         else:
-            p.say(S_["ov_clean"])
+            skipped_ = (lr.load_report or {}).get("skippedColumns") or []
+            if not skipped_:
+                p.say(S_["ov_clean"])
+        empty_ = [str(x) for x in ((lr.load_report or {}).get("skippedColumns") or [])]
+        if empty_:                                          # the loader left out columns with no values: say so, never "nothing to say"
+            p.say(S_["ov_empty"][len(empty_) != 1].format(n=len(empty_), list=", ".join(empty_[:8]) + (" …" if len(empty_) > 8 else "")))
+            p.hl("warn", 2.0, S_["ov_hl_empty"].format(f=lr.name, n=len(empty_), list=", ".join(empty_[:3])))
         rows = []
         for n in nums[:o.get("top", 60)]:
             t, y = _sig(st, f"{rid}/{n}")

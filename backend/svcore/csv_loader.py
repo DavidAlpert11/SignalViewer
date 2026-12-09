@@ -836,7 +836,8 @@ def load_csv(
 
             if key is not None and len(time_array):
                 _progress(1.0, "cache")
-                if _cache_store(key, {"delimiter": delimiter, "source": os.path.abspath(filepath), "timeIsIndex": time_is_index, "labels": {n: {str(k): v for k, v in l.items()}
+                if _cache_store(key, {"delimiter": delimiter, "source": os.path.abspath(filepath), "timeIsIndex": time_is_index,
+                                      "skipped": list(load_report["skippedColumns"]), "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
                     reopened = _cache_load(key)  # switch to mmap -> frees the RAM copy
@@ -870,7 +871,8 @@ def load_csv(
         run.time_source = None if time_is_index else columns[time_idx]
         run.time_is_index = time_is_index
         run.original_names = {n: o for n, o in zip(source_columns, columns) if n != o and n != "Time"}
-        run.load_report = load_report if cached is None else {"fromCache": True}
+        # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
+        run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or [])}
         run.load_report["timeByName"] = bool(time_by_name)
         run.delimiter = delimiter
         run.decimal = decimal                       # live mode reads the appended rows the same way
