@@ -4,8 +4,28 @@
 
 ## 1.50.0 – 2026-12-09
 
-**Highlights:** a track continued to the ground after a log cut in the air, and its shadow - where it would land if it fell now; events marked as findings in the report; the report's panels sized by dragging; the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
+**Highlights:** the automatic report on any recording - the verdict against the requirements, the app's own check, every signal plotted and each signal's mean in each phase; a track continued to the ground after a log cut in the air, and its shadow - where it would land if it fell now; events marked as findings in the report; the report's panels sized by dragging; the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
 
+- **The automatic report is everything found - on any recording, not only a flight log.** One click (Report ▸
+  *Automatic report*) now also writes: the **verdict against the requirements** first, when a checks file is beside the
+  recording; **the automatic check** - what Checks finds by itself in each file (a flight log's vibration, GPS, battery,
+  EKF and motors; any file's values that are not numbers, oscillations, commands and their responses; your own rules),
+  a row per finding and when, as the new part `[[health]]`; and the **chain's final table** when two stages of the
+  guidance-navigation-control chain or more are recorded. A bench or engine recording with a phase column gets a table
+  of **each signal's mean in each state** (time-weighted, on every sample), and **every signal is plotted** - those of
+  one unit that show in one range together, eight plots (`[[overview | plots N]]` for more or fewer; the option was
+  documented and refused before).
+- **What to look at says a thing once.** A signal that spikes five times in four seconds, or six signals that spike in
+  the same second, took all seven lines; they are one line each now (how many, from when to when, which signals), a
+  largest error that the commanded-vs-actual part states with its numbers is not repeated, a line says how many more
+  findings are below, and a note no longer carries two dots.
+- **A short burst is a spike.** The recording's own flags looked one sample to each side: a pressure jumping for ten
+  samples and back was in no list. A burst of up to a quarter of a second that leaves and returns in one sample each is
+  flagged (the overview strip, Special moments, What to look at); a quick manoeuvre is not.
+- **A state written twice is shown once** in the report (a mode's name and its number: *the same stretches as …*).
+- **Fixed: a whole-number measurement taken for a byte stream.** An engine's throttle in whole percent, swept 10..100 at
+  every speed, was framed as "messages" and left out of the report's statistics and plots; a signal that moves in small
+  steps is a measurement.
 - **The guidance-navigation-control chain, checked end to end - each stage on its own.** From the names alone the app
   finds the 6-DOF, its model data, the sensors, the navigation solutions, guidance loops (acceleration per axis,
   altitude, climb, speed, course - and the TECS speed weight per mode), attitude and rate loops, servos and a mixer, and

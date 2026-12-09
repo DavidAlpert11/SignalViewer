@@ -9,6 +9,10 @@ How the report works end to end: `docs/dev/REPORTS.md` ("How it works") - read i
 text as `[[name arg | opt, opt]]`; the server writes its Markdown in place of the marker **before** the document is
 parsed, so the page, the PDF and Word draw it with no new emitter code.
 
+One part is written by the page, not the server: `[[health]]` (1.50, the automatic check) - its sentences are the
+Checks panel's (`h_<code>_<level>`, `frontend/src/i18n/flightlog.ts`), so `reportDoc.ts healthText` writes its Markdown
+in place and sends its findings beside it (`highlights` on the item; `expand_all` gives them to `[[summary]]`).
+
 ## Where each piece goes
 
 1. **Numbers** - a pure function over arrays in `backend/svcore/reportparts.py` (or an existing svcore module:

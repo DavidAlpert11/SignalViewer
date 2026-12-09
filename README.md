@@ -187,8 +187,9 @@ Examples → an engine map*.
 
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
-writes it from ready-made parts you then edit (with several files: the signals that differ most and the central
-region of the change); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
+writes it from ready-made parts you then edit - on any recording: the verdict against its requirements, what the app's
+own check found, every signal plotted, each signal's mean in each phase (with several files: the signals that differ
+most and the central region of the change); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
 and kept as your own they serve the next flight (Help → Examples → Report templates). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
 preview offline with nothing to install, or a project for Overleaf. A plot, a tab or **the whole report** can also go
 **live onto a Confluence page**: paste the page's link, choose the spot (or mark it in the page with
