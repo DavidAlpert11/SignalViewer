@@ -383,6 +383,8 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   Sweeps: (14) *which settings hold* (decide), (15) *working assumptions* (Across, the decision page; takes
   sweepAcross), (16) *many runs / a folder of recordings* (takes monteCarlo and folderOfFlights), (17) *the smart
   sweep on your PC* (commonGains as its second study). Later: a live link. Welcome cards: 1, 2, 4, 8, 13, 15.
+  Owner's answers so far: the HTML reports stay ("keep them and put them as exhibits on the GitHub page" - done:
+  tools/mkdocs_hooks.py LIVE_REPORTS serves them under live/, Gallery ▸ *Reports to open*; one copy, in examples/).
   **Questions:** (1) the list above - what to keep that leaves, what to drop that stays; (2) which new examples;
   (3) the six welcome cards - which six; (4) keep the committed HTML reports or make them on demand; (5) rename the
   old recordings' signals to the naming guide (costly: tests and pictures) or leave their names.

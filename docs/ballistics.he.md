@@ -78,6 +78,7 @@ M = |v - w| / a(h)      S = pi d^2 / 4      w = the wind      g = (0, 0, -9.8066
    את הדף מתעדכן. שמרו אותו כ־HTML או PDF לסטודנטים.
 
 הדוח נמצא גם בתיקייה, מוכן: `lecture_report.html` ו־`lecture_report.he.html` (נפתחים בכל דפדפן, בלי האפליקציה).
+לפתיחה באתר הזה: [עברית](live/ballistics-lecture.he.html), [אנגלית](live/ballistics-lecture.html).
 
 ## לשנות את המודל ולהריץ שוב
 

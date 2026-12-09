@@ -77,7 +77,7 @@ account, no cloud, no telemetry, no internet.
   wind, temperature) every combination of them, the most likely first, and which one costs most when it is wrong
   (the report's charts live: hover, zoom); and the report opens on
   the **decision** for a manager - the recommendation, the decision needed and its price, each case one click away,
-  *Present* as slides, every chart below it, editable in the Report ([an example](examples/sweeps/mission_assumptions_report.html)).
+  *Present* as slides, every chart below it, editable in the Report ([an example, live](https://davidalpert11.github.io/SignalViewer/live/sweeps-working-assumptions.html)).
 - **Bytes to signals** – a link recorded byte by byte, or heard live on a serial port, UDP or TCP: the messages found
   by themselves and decoded into a recording; a channel's anomalies counted, each said to be the link's or the
   sniffer's.

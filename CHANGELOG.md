@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Reports to open on the site.** The Gallery opens with whole reports the app made of its examples - the ballistics
+  lecture (English and Hebrew), the Sweeps decision page, the Across report - live in the browser.
 - **A ballistics lecture, ready to teach (BL): a model, a firing, and the report the app makes.** Help ▸ Examples ▸
   *exterior ballistics - a model against a firing (lecture)* ([guide](docs/ballistics.md), in Hebrew too).
   - *The model* - `examples/ballistics/ballistic_model.py`, a point-mass exterior-ballistics model short enough to read

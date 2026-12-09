@@ -80,6 +80,7 @@ In vacuum the model's range is within 1e-8 m of v0² sin 2θ / g; the energy res
 
 The report is also in the folder, already made: `lecture_report.html` and `lecture_report.he.html` (open them in any
 browser, no app needed).
+Open it on this site: [English](live/ballistics-lecture.html), [Hebrew](live/ballistics-lecture.he.html).
 
 ## Change the model and run it again
 

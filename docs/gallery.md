@@ -4,6 +4,19 @@ description: "Pictures of Signal Viewer at work: what changed, guidance and cont
 
 # Gallery
 
+## Reports to open
+
+Reports the app made of its own examples - whole pages that open here in the browser, as they open from a file with
+no app and no network: move the time, hover the plots, drag along an axis, switch light / dark.
+
+| Report | What it is |
+|---|---|
+| [Exterior ballistics: a model checked against a firing](live/ballistics-lecture.html) · [עברית](live/ballistics-lecture.he.html) | The lecture example's report ([guide](ballistics.md)): the model and its equations, the four trajectories on a 3D map, the key numbers, the miss and its reasons, the model's own checks. |
+| [Three working assumptions: which settings to choose](live/sweeps-working-assumptions.html) | A Sweeps decision page: three offers (best result, compromise, safest), *Tune for…*, *Present* as slides, every chart of the Across report under it. |
+| [One tuning at every payload](live/sweeps-one-tuning-every-payload.html) · [עברית](live/sweeps-one-tuning-every-payload.he.html) | A Sweeps Across report: the set chosen for one payload flown at the others, live parallel plots (colour by a column, filter by dragging an axis). |
+
+## Pictures
+
 | | |
 |---|---|
 | <img src="images/44_satellite_flight.png" alt="A flight in 3D over satellite photos, the plots on the same time"><br>**Satellite photos in 3D** – the track over the photos and the terrain, the vehicle at the cursor, altitude and roll under it on the same time | <img src="images/45_sweeps_filter.gif" alt="Sweeps: filtering the runs"><br>**Sweeps, filtered** – a filter on an axis narrows 810 runs; the count and the table follow |
