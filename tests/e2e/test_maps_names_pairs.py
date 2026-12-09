@@ -229,9 +229,10 @@ def test_the_end_to_end_example_and_its_faults(pg):
     assert "the velocity changes as the IMU did not feel" in text and "m apart for" in text, text[:2000]
 
 
-def test_continue_to_the_ground_asks_which_objects(pg):
-    """owner, 2026-12-09: a map with several tracks (the physical model, the GPS...) - Continue to the ground asks which
-    of them, a box per object; one unticked gets no continued track."""
+def test_where_it_would_land_asks_which_objects_and_stays_on_the_map(pg):
+    """owner, 2026-12-09: a map with several tracks (the physical model, the GPS...) - *Where it would land if it fell
+    now* (the map's one command of this kind) asks which of them, a box per object; one unticked gets no impact point;
+    nothing but the map changes (no extra tab or plot)."""
     pg.evaluate("window.__sv.setState({ namingOpen: true })")
     dlg = pg.locator(".dialog.naming")
     dlg.wait_for()
@@ -242,8 +243,10 @@ def test_continue_to_the_ground_asks_which_objects(pg):
     pg.locator(".obj-suggest-add").click()
     pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 2")
     names = [o["name"] for o in S(pg, f"({MAP}).objects")]
+    tabs = S(pg, "window.__sv.state().ws.tabs.map(t => t.plots.length)")
     pg.locator(".plot").first.locator(".plot-more").click()
-    pg.get_by_text("Continue to the ground").first.click()
+    assert pg.get_by_text("Continue to the ground").count() == 0
+    pg.get_by_text("Where it would land if it fell now").first.click()
     boxes = pg.locator(".dialog.small .prompt-many input")
     boxes.first.wait_for()
     assert boxes.count() == 2 and all(boxes.nth(i).is_checked() for i in range(2))
@@ -253,11 +256,10 @@ def test_continue_to_the_ground_asks_which_objects(pg):
     ok = pg.locator(".dialog.small .btn.primary")
     ok.click()                                                               # which objects
     pg.locator(".dialog.small input:not([type=checkbox])").wait_for()
-    ok.click()                                                               # from: the recording's end
-    pg.wait_for_timeout(300)
     ok.click()                                                               # no ballistic coefficient
     pg.wait_for_function(f"(({MAP})?.objects ?? []).length === 3", timeout=30000)
     added = S(pg, f"({MAP}).objects")[2]
-    assert "-fall-" in added["id"] and names[0] in added["name"] and names[1] not in added["name"], added
+    assert "-shadow-" in added["id"] and added["aim"] == "impact" and names[0] in added["name"] and names[1] not in added["name"], added
+    assert S(pg, "window.__sv.state().ws.tabs.map(t => t.plots.length)") == tabs
     if os.environ.get("SV_SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "trail_row.png"))

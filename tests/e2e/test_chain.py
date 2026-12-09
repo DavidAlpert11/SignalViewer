@@ -59,8 +59,8 @@ def _answer(pg, value):
 
 
 def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
-    """N16b / N16c: the example ends in the air - End to end adds its fall to the ground on the map; the map's ⋯ continues a
-    track from the cursor, and *Where it would land if it fell now* gives a moving impact point; an event marked ☆ is a
+    """N16b / N16c: the example ends in the air - End to end adds its fall to the ground on the map; the map's ⋯ ▸
+    *Where it would land if it fell now* asks which tracks and gives a moving impact point; an event marked ☆ is a
     finding the ready report lists; the report's panels are sized by dragging the lines between them"""
     open_example(pg, "gncEndToEnd")
     pg.locator(".found-chip.found-gnc").click()
@@ -73,9 +73,12 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     plot = pg.locator(".plot").filter(has=pg.locator(".plot-more")).first
     plot.locator(".plot-more").click()
     pg.get_by_text("Where it would land if it fell now").first.click()
+    pg.locator(".dialog.small .prompt-many").wait_for()                    # several tracks: which of them (all ticked)
+    pg.locator(".dialog.small .btn.primary").click()
+    pg.locator(".dialog.small input:not([type=checkbox])").wait_for()
     _answer(pg, "")
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact' && o.name.endsWith('lands if it fell now'))))", timeout=60000)
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'If it fell now')", timeout=30000)
+    assert not S(pg, "s.ws.tabs.some(t => t.name === 'If it fell now')")       # on the map only: no plot of its own
     # an event marked as a finding, then the ready report lists it
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
     pg.locator(".log-tabs [data-tab='events']").click()

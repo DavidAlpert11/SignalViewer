@@ -1,6 +1,6 @@
 /* N16b (owner, 2026-12-09: "the log was cut, say by a crash - complete the expected flight up to the crash, ballistic
    for example"; "and from a chosen time, even when the recording goes on"): a map object's track continued to the ground
-   from the end of its recording, or from any moment (the cursor), as a body with no lift and no thrust - gravity, and
+   from the end of its recording, or from any moment, as a body with no lift and no thrust - gravity, and
    drag when its ballistic coefficient is known (backend/svcore/ballistic.py, operation "ballistic"). Three derived
    signals (lat, lon, alt: made again with the file, kept in the session) and an object of their own on the map. */
 import { api } from "./api";
@@ -52,34 +52,12 @@ export async function fallOf(plotId: string, o: MapObject, from: number | null, 
   return ids[2];
 }
 
-/** The map's ⋯ ▸ *Continue to the ground…*: from the cursor (if on) or the recording's end, the tracks chosen (pickTracks). */
-export async function continueToGround(plotId: string): Promise<void> {
-  const st = useApp.getState();
-  const L = st.lang;
-  const plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => p.id === plotId);
-  const every = flying(plot?.objects ?? []);
-  if (!plot || !every.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
-  const objs = await pickTracks(every, translate(L, "fallTitle"));
-  if (!objs?.length) return;
-  const { prompt } = await import("./components/Overlays");
-  const at = st.cursor.on && st.cursor.t1 !== null ? st.cursor.t1 : null;
-  const fromText = await prompt(translate(L, "fallTitle"), translate(L, "fallFrom"), at != null ? at.toPrecision(7) : "", false, translate(L, "fallNote"));
-  if (fromText === null) return;
-  const bcText = await prompt(translate(L, "fallTitle"), translate(L, "fallBc"), "", false, translate(L, "fallBcNote"));
-  if (bcText === null) return;
-  const from = fromText.trim() ? Number(fromText) : null;
-  const bc = bcText.trim() ? Number(bcText) : 0;
-  if ((from !== null && !Number.isFinite(from)) || !Number.isFinite(bc) || bc < 0) { st.toast({ kind: "error", text: translate(L, "fallBad") }); return; }
-  try {
-    for (const o of objs) await fallOf(plotId, o, from, bc);
-    useApp.getState().toast({ kind: "info", text: translate(L, "fallDone", { n: objs.length }) });
-  } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
-}
-
 /** N16b (owner, 2026-12-09: "a shadow track over the object's track that keeps saying what would happen if a ballistic
  *  flight began now"): for every moment of the recording, where the fall that began then would reach the ground - an
- *  impact point on the map that moves with the time (its trail: every such point so far), and the time it would take,
- *  in a plot of its own. Computed for every sample on the server (svcore/ballistic.impacts). */
+ *  impact point on the map that moves with the time (its trail: every such point so far). Computed for every sample on
+ *  the server (svcore/ballistic.impacts). The map's one command of this kind (owner, 2026-12-09: "Continue to the
+ *  ground is almost the same - keep only this one, with the choice of the objects; no extra plot, only on the map"):
+ *  at the recording's end the point is where the cut flight came down. */
 export async function shadowImpact(plotId: string): Promise<void> {
   const st = useApp.getState();
   const L = st.lang;
@@ -94,22 +72,19 @@ export async function shadowImpact(plotId: string): Promise<void> {
   const bc = bcText.trim() ? Number(bcText) : 0;
   if (!Number.isFinite(bc) || bc < 0) { st.toast({ kind: "error", text: translate(L, "fallBad") }); return; }
   try {
-    const falls: string[] = [];
     for (const o of objs) {
       const vel = o.vel && o.vel[2] ? [o.vel[0], o.vel[1], o.vel[2]] : velocityOf(o.lat);
       const src = [o.lat, o.lon, o.alt!, ...(vel ?? [])];
-      const grp = freeGroup(`${o.name} if it fell`.replace(/\//g, "∕"), useApp.getState().runs, ["lat", "lon", "fall"]);
+      const grp = freeGroup(`${o.name} if it fell`.replace(/\//g, "∕"), useApp.getState().runs, ["lat", "lon"]);
       const ids: string[] = [];
-      for (const out of ["impact_lat", "impact_lon", "impact_fall"]) {
+      for (const out of ["impact_lat", "impact_lon"]) {
         const r = await api.createDerived("ballistic", src, { out, ...(bc > 0 ? { bc } : {}), group: grp }, `${grp}.${out.slice(7)}`);
         useApp.setState({ runs: r.runs });
         ids.push(r.id);
       }
-      falls.push(ids[2]);
       actions.addObjects(plotId, [{ ...o, id: `${o.id}-shadow-${Date.now().toString(36)}`, name: translate(L, "shadowName", { name: o.name }), lat: ids[0], lon: ids[1], alt: null,
         roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, color: "#E03131", aim: "impact" } as MapObject]);
     }
-    actions.plotTabs([{ name: translate(L, "shadowTab"), plots: [{ title: translate(L, "shadowPlot"), ids: falls }] }]);
     useApp.getState().toast({ kind: "info", text: translate(L, "shadowDone", { n: objs.length }) });
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }

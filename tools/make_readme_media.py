@@ -1353,8 +1353,9 @@ def img_65_fall_shadow(b, app):
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, cursor: { ...s.cursor, on: true, t1: 150 }, panel: null }); }""")
     pg.locator(".plot").filter(has=pg.locator(".plot-more")).first.locator(".plot-more").click()
     pg.get_by_text("Where it would land if it fell now").first.click()
-    d = pg.locator(".dialog.small"); d.wait_for(); d.locator(".btn.primary").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'If it fell now')", timeout=60000)
+    d = pg.locator(".dialog.small"); d.locator(".prompt-many").wait_for(); d.locator(".btn.primary").click()     # which tracks: all
+    d.locator("input:not([type=checkbox])").wait_for(); d.locator(".btn.primary").click()                        # no drag
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')))", timeout=60000)
     pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')));
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id } }); }""")
     pg.wait_for_timeout(5000)

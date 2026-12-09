@@ -2439,5 +2439,9 @@ add checks and help exactly for that".
   view drew one aircraft whatever `MapObject.kind` was; attitude.ts BODIES (six kinds in body axes).
 - [x] MV4 the attitude view takes the maps' objects: mapObjects.mapObjectsFor (its tab's maps, else every tab's; what it
   has not yet), actions.useMapObjects (one Undo, the map's primary), PlotView UseMapObjects (`.att-use-map`).
-- [x] MV5 Continue to the ground / the shadow impact ask which objects: Overlays.chooseMany (the prompt dialog with a box
-  per option, `promptDialog.many`), fallToGround.pickTracks (one track: not asked). e2e test_maps_names_pairs.
+- [x] MV5 the fall on the map asks which objects, one command (owner: "tie it to the objects - sometimes all the models,
+  sometimes some"; then "it is almost the same as *if it fell now* - keep only that one, with the choice; no extra plot,
+  only on the map"): Overlays.chooseMany (the prompt dialog with a box per option, `promptDialog.many`),
+  fallToGround.pickTracks (one track: not asked); continueToGround and its menu line removed (fallOf stays: End to end
+  draws the fall of a recording that ends in the air), shadowImpact makes no tab and no `impact_fall` signal. e2e
+  test_maps_names_pairs, test_chain; media scene 65.

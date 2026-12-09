@@ -720,6 +720,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   (AttitudeChart only), continueToGround / shadowImpact (PlotView's menu), promptDialog (Overlays). Checks: tsc,
   Vitest mapObjects / attitude / mapTail, pytest test_round_n_templates + test_hidden_objects, e2e
   test_maps_names_pairs (9) and test_live_report (6) green; quick_check and the whole suite: see the round's end below.
+  Then (owner: "fix it also in *what if it crashed now*; they are almost the same - keep only that one with the choice
+  of the model; it opens another plot of the height etc. - no need, only on the map"): one command on the map's menu
+  (ROADMAP MV5), no tab. e2e test_maps_names_pairs (9), test_chain (4) green.
 - 2026-12-09 · IN - an inspection mission end to end, the model against reality, the physical model from the flight
   (owner, Hebrew: his paper *Inspection planning under execution uncertainty* as the example - a drone inspecting a
   bridge, a simulation and a field test; then "my physical model does not always match reality - add checks", then

@@ -16,7 +16,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   the values (an attitude against its velocity's course, a body rate against its angle's rate). The mixer is fitted as one
   fixed matrix: a gain-scheduled mix shows a lower fit (R²). A waypoint is a held position (`wp.lat` / `wp.lon`); a
   mission given only as a list, not over time, is not read.
-* *Continue to the ground* and *Where it would land if it fell now* (1.50) fly a body with no lift and no thrust over a
+* *Where it would land if it fell now* and End to end's fall to the ground (1.50) fly a body with no lift and no thrust over a
   flat Earth to the height the track started from (no terrain, no wind, the drag from one ballistic coefficient): a
   vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
   altitude (more than 10 m above its start) and speed - a log stopped on purpose in flight is taken for one too.

@@ -349,23 +349,20 @@ turns the whole track. See also the [limitations](limitations.md).
 ## Continued to the ground, and where it would land if it fell now (1.50) { #to-the-ground }
 
 A recording cut short in the air - a crash, a power loss, a logger that stopped - leaves the question where it came
-down. The map's ⋯ ▸ **Continue to the ground (ballistic)…** flies the map's tracks (with several - the physical model, the
-GPS, a navigation solution - it first asks which: a box per object) on from the end of the
-recording, or from the cursor (*From*, in seconds - also where the recording goes on, to see where the vehicle would
-have gone from that moment), as a body with no lift and no thrust: gravity, and drag when you give its ballistic
-coefficient m / (CD0 · S) in kg/m² (empty: no drag), in an exponential atmosphere, down to the height the track started
-from. Its velocity is the recorded one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The
-result is a red track of its own beside the recording, three signals (`… fall.lat / lon / alt`) kept in the session.
+down; and at any moment of a flight one may ask what losing everything then would mean. The map's ⋯ ▸ **Where it would
+land if it fell now (from every moment)…** answers both, on the map itself: for every sample it flies the track on as
+a body with no lift and no thrust - gravity, and drag when you give its ballistic coefficient m / (CD0 · S) in kg/m²
+(empty: no drag), in an exponential atmosphere, down to the height the track started from; its velocity is the recorded
+one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The result is an impact point that moves
+with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. At the end
+of a cut recording it is where the flight came down. With several tracks on the map - the physical model, the GPS, a
+navigation solution - it first asks **which objects** (a box per object, all ticked); each gets a point of its own.
+Nothing but the map changes. (Since 1.51 this one command replaces the menu's separate *Continue to the ground*.)
 
-**Where it would land if it fell now (from every moment)…** does the same for every sample at once: an impact point on
-the map that moves with the time (play, or move the cursor - its trail is every such point so far) and, in a tab *If it
-fell now*, the time it would take to reach the ground. It is the shadow of the track: at each moment, the consequence
-of losing everything then.
-
-*End to end* does the first by itself when a recording ends in the air (its last altitude more than 10 m above the start,
-still moving): the drag from the model's parameters file beside the recording, the fall on the map, and in the report the
-6-DOF's section says where and when it lands. Both are predictions under these assumptions - a vehicle still flying,
-gliding or under thrust lands elsewhere ([limitations](limitations.md)).
+*End to end* draws the whole fall by itself when a recording ends in the air (its last altitude more than 10 m above
+the start, still moving): the drag from the model's parameters file beside the recording, the fall as a red track on
+the map, and in the report the 6-DOF's section says where and when it lands. Both are predictions under these
+assumptions - a vehicle still flying, gliding or under thrust lands elsewhere ([limitations](limitations.md)).
 
 ![The end-to-end example continued to the ground (red tracks) with the moving impact point of *Where it would land if it fell now*, the cursor at 150 s](images/65_fall_shadow.png){ .sv-shot loading=lazy }
 

@@ -13,8 +13,10 @@
     an object's icon used to leave the same small aircraft.
   - *An attitude view opened on its own offers the map's objects*: **Use the map's objects (N)** beside *+ Add an
     object* brings the objects already set on the maps, with their sources, colours, icons and the reference.
-  - *Continue to the ground* and *Where it would land if it fell now* ask **which objects** when the map has several
-    tracks (the physical model, the GPS, a navigation solution…): a box per object, all ticked.
+  - *Where it would land if it fell now* asks **which objects** when the map has several tracks (the physical model,
+    the GPS, a navigation solution…): a box per object, all ticked - and adds only the impact point on the map, no
+    plot of its own. It is now the map's one command of this kind: the separate *Continue to the ground* left the
+    menu (at the end of a cut recording the point is where it came down; *End to end* still draws the whole fall).
 - **An inspection mission end to end (IN): the structure on the maps, the Mission stage, the model against
   reality.** For a vehicle sent to inspect a structure - a bridge, a mast, a tank - planned in a simulation and then
   flown ([guide](docs/inspection.md)).

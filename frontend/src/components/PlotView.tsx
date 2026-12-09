@@ -251,8 +251,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     ...(isMap ? [{ label: `${t("plPanel")}…`, run: () => useApp.setState({ placesPanel: plot.id }) },
       // N11: the objects' attitudes in one place, a plot beside the map
       { label: t("attBeside"), run: () => actions.attitudeBeside(plot.id) },
-      // N16b: a track continued to the ground - from the end of its recording, or from the cursor
-      { label: t("fallMenu"), run: () => { void import("../fallToGround").then((m) => m.continueToGround(plot.id)); }, disabled: !plot.objects?.some((o) => o.alt) },
+      // N16b: where each chosen track would land if it fell now - an impact point on this map that moves with the time
       { label: t("shadowMenu"), run: () => { void import("../fallToGround").then((m) => m.shadowImpact(plot.id)); }, disabled: !plot.objects?.some((o) => o.alt) }] : []),
     { label: "", run: () => {}, sep: true },
     // the error between two lines (a flight computer's X against the true X), here or in every such plot
