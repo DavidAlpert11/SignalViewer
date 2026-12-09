@@ -36,8 +36,8 @@ class RawLinkError(Exception):
     pass
 
 
-# a serial port's name: COM5, \\.\COM10, /dev/ttyUSB0, /dev/cu.usbserial-1410 (pyserial also takes URLs: socket://, rfc2217://)
-_SERIAL_NAME = re.compile(r"^(?:\\\\\.\\)?COM\d+$|^/dev/\S+$|^(?:socket|rfc2217|loop|spy)://\S*$", re.IGNORECASE)
+# a serial port's name: COM5, \\.\COM10, /dev/ttyUSB0, /dev/cu.usbserial-1410 (pyserial also takes URLs: socket://, rfc2217://, hwgrep://...)
+_SERIAL_NAME = re.compile(r"^(?:\\\\\.\\)?COM\d+$|^/dev/\S+$|^[a-z][a-z0-9+.-]*://\S*$", re.IGNORECASE)
 
 
 def _parse(conn: str) -> Tuple[str, str, int]:
