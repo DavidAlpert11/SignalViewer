@@ -456,6 +456,9 @@ export const api = {
       feature: opts.feature ?? null, maxLag: opts.maxLag ?? null }),
   /** null = nothing to judge in this file (the route answers an empty report, not an error) */
   runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length ? r : null)),
+  runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
+  keepThresholds: (id: string, thresholds: Record<string, number>) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, { thresholds }, "PUT"),
+  removeThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, undefined, "DELETE"),
   runChecksFile: (id: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file`),
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
@@ -851,6 +854,13 @@ export interface HealthFinding {
 /** CC12: the profiles that looked at the file - the flight log's, "any data", the user's (an unreadable one: its error) */
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }
 export interface HealthReport { findings: HealthFinding[]; errors: number; warnings: number; profiles?: HealthProfile[] }
+/** 1.50: the thresholds the automatic checks judge a file by (svcore/thresholds.py): the defaults, the user's Settings
+ *  over them, the recording's thresholds file over both */
+export interface ThresholdsInfo {
+  file: string | null; error: string | null; note: string; unknown: string[]; own: boolean; canKeep: boolean; wouldWrite: string | null;
+  changed: Record<string, { value: number; default: number; from: "settings" | "file" }>;
+  thresholds: Record<string, number>; defaults: Record<string, number>; fileThresholds: Record<string, number> | null;
+}
 /** RV2: the checks file kept with a recording, run on it (the CLI's verdict); file null = none beside it */
 export interface ChecksFileResult { name: string; status: "pass" | "fail" | "error" | "skipped"; lo?: number | null; hi?: number | null;
   window?: string; violations?: number; first?: number; worstT?: number; message?: string;

@@ -71,6 +71,9 @@
 /* D12: Settings - each group an eyebrow over its rows, the rows divided by hairlines */
 .set-group-title { margin: var(--sp-5) 0 var(--sp-1); padding-bottom: var(--sp-1); font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
 :lang(he) .set-group-title { text-transform: none; letter-spacing: 0; }
+/* 1.50: a long group (the automatic checks' thresholds) in parts - a quiet heading over each part's rows */
+.set-sub-title { margin: var(--sp-3) 0 0; font: inherit; font-weight: 600; color: var(--muted); }
+.settings-body > .set-sub-title + .set-row { border-top: 0; }
 .settings-body > .set-row { padding: var(--sp-1_5) 0; }
 .settings-body > .set-row + .set-row { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .settings-body > .set-group-title:first-child { margin-top: 0; }
@@ -104,3 +107,7 @@
 .set-brand-field input { min-width: 0; font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); }
 .set-brand-logo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .set-brand-logo img { max-height: 36px; max-width: 160px; object-fit: contain; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 2px; }
+
+/* 1.50: the Checks panel - the thresholds in force (a list of what the recording's file sets differently) */
+.chk-thr-list { margin: var(--sp-1) 0; padding-inline-start: var(--sp-4); color: var(--muted); font-size: var(--fs-sm, 12px); }
+.chk-thr-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }

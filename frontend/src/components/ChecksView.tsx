@@ -9,6 +9,8 @@ import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { signalLines } from "../quality";
 import HealthRow from "./HealthRow";
+import { ChecksThresholds } from "./ChecksThresholds";
+import { flushPrefs } from "../prefs";
 
 const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 const fmtVal = (v: number | string, lang: "en" | "he") => (typeof v === "number" ? fmtNum(v, lang, 7) : v);
@@ -72,6 +74,10 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   // review 2026-11-25 (C1): the automatic flags the strip shows (Motor3 flat at its limit) are findings too - a
   // verdict that left them out read "no problems" above a saturated motor
   const [flags, setFlags] = useState<RunOverview["flags"] | null>(null);
+  // 1.50: the findings are judged by the thresholds in force - asked again when the Settings' thresholds change or
+  // the recording's thresholds file is kept / removed
+  const auto = useApp((s) => s.autoEvents);
+  const [thrKey, setThrKey] = useState(0);
 
   useEffect(() => {
     if (q) return;
@@ -85,9 +91,9 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   }, [items, runKey]);
   useEffect(() => {
     let gone = false;
-    api.runHealth(runId).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
+    void flushPrefs().then(() => api.runHealth(runId)).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
     return () => { gone = true; };
-  }, [runId, runKey]);
+  }, [runId, runKey, auto, thrKey]);
 
   useEffect(() => {
     let gone = false;
@@ -250,6 +256,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         </section>
       )}
       {flagsLast && flagsSec}
+      <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
     </div>
   );
 }

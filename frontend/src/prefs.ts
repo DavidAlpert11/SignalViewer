@@ -51,11 +51,17 @@ export function setPref(key: string, value: unknown): void {
   flushSoon();
 }
 
+/** Write what is waiting now and wait for it: before asking the app for something judged by the saved settings
+ *  (the automatic checks' thresholds). */
+export async function flushPrefs(): Promise<void> {
+  window.clearTimeout(timer);
+  if (!Object.keys(pending).length) return;
+  const changes = pending;
+  pending = {};
+  try { await api.putSettings(changes); } catch { pending = { ...changes, ...pending }; }
+}
+
 function flushSoon() {
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => {
-    const changes = pending;
-    pending = {};
-    api.putSettings(changes).catch(() => { pending = { ...changes, ...pending }; });
-  }, 300);
+  timer = window.setTimeout(() => { void flushPrefs(); }, 300);
 }

@@ -1,5 +1,5 @@
-import { AUTO_DEFAULTS, type AutoSettings } from "../autoSettings";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, type AutoSettings } from "../autoSettings";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
 import { api, type ConfluenceInfo, type StorageInfo, type StorageKind } from "../api";
 import { LINE_STYLES, useApp, type LineStyle } from "../store";
@@ -347,25 +347,26 @@ function AutoEventsSection() {
   const t = useT();
   const o = useApp((s) => s.autoEvents);
   const set = (patch: Partial<AutoSettings>) => useApp.setState({ autoEvents: { ...o, ...patch } });
-  const num = (k: "trkFrac" | "trkMin" | "trkDelay" | "cmdStep" | "navErr" | "posvel" | "velimu" | "gyroatt" | "rollMax" | "alphaMax" | "nzMax"
-    | "rateMax" | "overshoot" | "wpRadius" | "xtrack" | "miss", unit: string, step: number, max: number) => (
+  const num = ({ k, unit, step, min, max }: (typeof AUTO_ROWS)[number]) => (
     <div className={`set-row set-auto-${k}`} key={k}><span>{t(`setAuto_${k}` as TKey)}<small>{t(`setAuto_${k}Hint` as TKey)}</small></span>
-      <span className="set-lines-ctl"><input type="number" className="set-num" aria-label={t(`setAuto_${k}` as TKey)} min={0} max={max} step={step} value={o[k]}
-        onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0 && v <= max) set({ [k]: v }); }} /> {unit}</span></div>
+      <span className="set-lines-ctl"><input type="number" dir="ltr" className="set-num" aria-label={t(`setAuto_${k}` as TKey)} min={min} max={max} step={step} value={o[k]}
+        onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v) && v >= min && v <= max) set({ [k]: v }); }} /> <bdi dir="ltr">{unit}</bdi></span></div>
   );
-  const onOff = (k: "inactive" | "shade" | "states") => (
+  const onOff = (k: "inactive" | "shade" | "states" | "modelSigns") => (
     <div className={`set-row set-auto-${k}`} key={k}><span>{t(`setAuto_${k}` as TKey)}<small>{t(`setAuto_${k}Hint` as TKey)}</small></span>
       <label className="check"><input type="checkbox" checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} aria-label={t(`setAuto_${k}` as TKey)} /></label></div>
   );
+  const changed = Object.keys(AUTO_DEFAULTS).filter((k) => o[k as keyof AutoSettings] !== AUTO_DEFAULTS[k as keyof AutoSettings]).length;
   return <>
     <h3 className="set-group-title">{t("setGrpAuto")}</h3>
-    {num("trkFrac", "%", 1, 100)}{num("trkMin", "s", 0.1, 60)}{num("trkDelay", "s", 0.1, 10)}
-    {onOff("inactive")}{onOff("shade")}{onOff("states")}
-    {num("cmdStep", "%", 1, 100)}{num("navErr", "m", 1, 10000)}
-    {num("posvel", "m/s", 0.1, 100)}{num("velimu", "m/s²", 0.1, 100)}{num("gyroatt", "deg/s", 0.5, 360)}
-    {/* N16: the chain end to end - the 6-DOF's bounds, a loop's overshoot, the path against its waypoints and target */}
-    {num("rollMax", "°", 1, 180)}{num("alphaMax", "°", 1, 90)}{num("nzMax", "g", 0.5, 50)}{num("rateMax", "°/s", 10, 3600)}
-    {num("overshoot", "%", 1, 500)}{num("wpRadius", "m", 1, 100000)}{num("xtrack", "m", 1, 100000)}{num("miss", "m", 0.5, 100000)}
+    {/* 1.50: every threshold of the automatic checks is here; a recording's thresholds file (the Checks panel) comes over them */}
+    <p className="hint set-auto-note" data-changed={changed}>{t("setAutoNote")} {changed ? t("setAutoChanged", { n: changed }) : t("setAutoAllDefault")}</p>
+    {AUTO_GROUPS.map((g) => <Fragment key={g}>
+      <h4 className="set-sub-title" data-auto-group={g}>{t(`setAutoGrp_${g}` as TKey)}</h4>
+      {AUTO_ROWS.filter((r) => r.grp === g).map(num)}
+      {g === "pairs" && <>{onOff("inactive")}{onOff("shade")}{onOff("states")}</>}
+      {g === "act" && onOff("modelSigns")}
+    </Fragment>)}
     <div className="set-row"><span /><button className="linklike set-auto-reset" onClick={() => useApp.setState({ autoEvents: AUTO_DEFAULTS })}>{t("setAutoReset")}</button></div>
   </>;
 }
