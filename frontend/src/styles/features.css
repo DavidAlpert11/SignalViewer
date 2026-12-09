@@ -551,7 +551,7 @@
 .pl-row .obj-eye.on { color: var(--ink); }
 .pl-kind { width: 16px; text-align: center; font-weight: 700; }
 .place-dialog { width: min(460px, 94vw); }
-.place-form { display: flex; flex-direction: column; gap: var(--sp-2); }
+.place-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); }
 .place-form > label { display: flex; flex-direction: column; gap: 2px; }
 .place-form > label > span { font-size: var(--fs-xs); color: var(--muted); }
 .place-icons { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }

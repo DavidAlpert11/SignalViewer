@@ -17,7 +17,7 @@
 .obj-chip.primary { box-shadow: 0 0 0 2px var(--select); }
 .obj-chip.secondary { outline: 2px dashed var(--select); outline-offset: -1px; }
 .obj-dialog { width: min(640px, 94vw); }
-.obj-dialog .dialog-body { padding: var(--sp-2) var(--sp-4); }
+.obj-dialog .dialog-body, .obj-found .dialog-body { padding: var(--sp-2) var(--sp-4); }
 /* N6: the map's controls and its one-line hint; the 3D camera's hint */
 .g3-cam-hint { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 1px var(--sp-1_5); border-radius: var(--r-m); background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; opacity: .9; z-index: 2; }
 .plot-canvas.geo:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
