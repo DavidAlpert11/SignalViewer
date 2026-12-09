@@ -6,6 +6,7 @@ import { isEmptyStart, offerStart } from "./smartStart";
 import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo } from "./api";
 import { actions, useApp } from "./store";
 import { clock, forgetNewer } from "./fileTimes";
+import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
 import { dictionaries, translate, type Lang, type TKey } from "./i18n";
 
@@ -346,7 +347,7 @@ export function currentState() {
 
 /** Re-open the files of a saved state (keeping their ids), recreate derived
  *  signals from formulas, and drop references to anything that is missing. */
-export async function applyState(state: any, opts: { announce?: boolean } = {}) {
+export async function applyState(state: any, opts: { announce?: boolean; resume?: boolean } = {}) {
   if (!state?.ws) return;
   const st = useApp.getState();
   st.set({ busy: st.busy + 1 });
@@ -398,6 +399,11 @@ export async function applyState(state: any, opts: { announce?: boolean } = {}) 
     useApp.setState({ ws, past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, selected: null,
       dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().markSaved();                          // W10: a session (or the autosave) just opened is not unsaved work
+    // a reload's restore (shell/effects.ts) keeps the session file the work came from and whether it had changes
+    if (opts.resume) {
+      if (typeof state.sessionPath === "string" && state.sessionPath) useApp.setState({ sessionPath: state.sessionPath });
+      if (state.unsaved === true) useApp.setState({ savedRev: -1 });
+    }
     const L = useApp.getState().lang;
     if (opts.announce !== false && res.restored.length) useApp.getState().toast({ kind: "info", text: translate(L, "restored") });
     if (res.missing.length) useApp.getState().toast({
@@ -451,11 +457,20 @@ export async function saveSession(): Promise<boolean> {
   return false;
 }
 
+/** Opening a session replaces the work on screen (and Undo with it): with changes not in a session file (W10, the same
+ *  `unsaved.ts` test the window's close uses) ask first. true = go on. */
+export async function confirmReplaceWork(): Promise<boolean> {
+  const st = useApp.getState();
+  if (!st.askBeforeClose || !unsavedParts().ws) return true;
+  const { confirmAsk } = await import("./components/Overlays");
+  return confirmAsk(translate(st.lang, "openOverUnsavedTitle"), translate(st.lang, "openOverUnsaved"), translate(st.lang, "openOverUnsavedOk"), true);
+}
+
 /** Open a session: the one at `given` (T54: a .svsession opened from outside), else one chosen in the dialog. */
 export async function openSession(given?: string) {
   const L = useApp.getState().lang;
   const path = given ?? await pickPath({ mode: "open", title: translate(L, "openSession"), exts: [".svsession", ".json"] });
-  if (!path) return;
+  if (!path || !(await confirmReplaceWork())) return;
   try {
     const r = await api.loadSession(path);
     await applyState(r.state, { announce: false });

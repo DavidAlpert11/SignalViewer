@@ -6,7 +6,7 @@ import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { addDataExts } from "../values";
-import { applyState, openLastWork, openPaths, startRetarget } from "../files";
+import { applyState, confirmReplaceWork, openLastWork, openPaths, startRetarget } from "../files";
 import { requestStudy } from "../sweeps/studyOpen";
 import { requestAreaExample } from "../areaExample";
 import { summarizeFolder } from "../folderSummary";
@@ -108,6 +108,7 @@ export default function Welcome() {
   const sessions = items.filter((x) => x.kind === "session").slice(0, 4);
   const openRecent = async (x: (typeof items)[number]) => {
     if (!x.exists) return;
+    if (x.kind === "session" && !(await confirmReplaceWork())) return;
     useApp.setState({ startOpen: false });
     if (x.kind === "file") openPaths([x.path]);
     else {
