@@ -23,7 +23,12 @@ table.data.cmp2 tbody + tbody tr.name-row td { border-top: 1px solid var(--line)
 .cmp-params { margin-top: var(--sp-3); }
 .cmp-params .card-title { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .cmp-params-scroll { max-height: 220px; overflow: auto; }
+.cmp-params table.data { table-layout: fixed; width: 100%; }   /* both files' values stay in view: the name column wraps */
+.cmp-params table.data th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-params table.data td:first-child { overflow-wrap: anywhere; }
+.cmp-params table.data th:first-child, .cmp-params table.data td:first-child { width: 40%; }
+table.data.cmp2 { min-width: 0; max-width: 100%; }
+table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .cmp-panel .sim-head h3.eyebrow { margin: 0; font: var(--eyebrow); }
 
 /* D5 What changed: the verdict card first (the sentence, the caveat folded in it), the onset rows with their time */

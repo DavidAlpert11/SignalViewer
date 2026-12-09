@@ -81,7 +81,7 @@ function ParamDiffs({ base, others, name, color }: { base: string; others: strin
             </p>
             {n > 0 && (
               <div className="cmp-params-scroll">
-                <table className="data"><thead><tr><th>{t("cmpParamCol")}</th><th className="num">{bn}</th><th className="num">{name(rid)}</th></tr></thead>
+                <table className="data"><thead><tr><th>{t("cmpParamCol")}</th><th className="num" title={bn}>{bn}</th><th className="num" title={name(rid)}>{name(rid)}</th></tr></thead>
                   <tbody>{d.differ.map((x) => (
                     <tr key={x.name} data-diff={x.name}>
                       <td>{x.name}<span className="muted"> · {t(`prmSource_${x.source}` as "prmSource_log")}</span></td>
