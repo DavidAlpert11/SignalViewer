@@ -582,12 +582,16 @@ export default function ComparePanel() {
                   </button>
                 );
               })}
-              {!list.length && <p className="hint">{t("noMatches", { q })}</p>}
+              {!list.length && (() => {
+                // nothing searched and every row failed: say why (the comparison table's own reason), not "no match for “”"
+                const why = !q.trim() && bucket === "all" && !counts.all ? (sim ?? []).find((x) => x.error)?.error : undefined;
+                return <p className="hint">{why ?? t("noMatches", { q })}</p>;
+              })()}
               {list.length > limit && <button className="btn outline sm" onClick={() => setLimit(limit + PAGE)}>{t("showMore", { n: list.length - limit })}</button>}
             </div>
             <div className="arow wrap">
               <button className="btn outline" onClick={() => sim && useApp.setState({ compareTable: { rows: sim, baseline, fileCount: active.length, tol: tolSet, segment: segment ?? undefined } })}>{t("compareTableBtn")}</button>
-              <button className="btn outline" onClick={exportList}>{t("exportResults")}</button>
+              <button className="btn outline" onClick={exportList} disabled={!list.length}>{t("exportResults")}</button>
             </div>
           </>
         )}
