@@ -151,7 +151,7 @@ export async function applyTimeAxis(runId: string, change: AxisChange, peers: st
   if (lost) parts.push(translate(L, "timeAxisLostPositions", { n: lost }));
   if (failed.length) parts.push(translate(L, "timeAxisPeerFailed", { names: failed.join(", ") }));
   useApp.getState().toast({
-    kind: failed.length ? "error" : "info", text: parts.join(" "), key: "time-axis", ms: 2 ** 31 - 1,   // stays until dismissed or the next change (the Undo stays reachable)
+    kind: failed.length ? "error" : "info", text: parts.join(" "), key: "time-axis", ms: 2 ** 31 - 1, undoesWs: true,   // stays until dismissed or the next workspace change (its Undo puts the saved workspace back: later edits must not go with it)
     action: { label: translate(L, "undo"), run: async () => {
       try {
         for (const d of done.slice().reverse()) {

@@ -43,6 +43,16 @@
     window 1100 px wide or narrower** (they were three strips a third of the height); with no recording open it says
     so and what to do; a Hebrew report says a failed requirement and what to record for a missing stage in Hebrew; a
     logo that cannot be used shows its reason in view; a saved PDF / Word's path stays on screen 12 s.
+  - *Closed after the pass:* creating a signal says **"Made X" with an Undo** that deletes the signal and its plot line
+    together; the Time axis message with its Undo stays until dismissed or the next change of the workspace; the start
+    card goes away once something is plotted; a histogram of a state signal labels its bars with the state names, and
+    *Use as X axis* on a state signal says why it cannot; a short, narrow plot with many signals puts their names beside
+    the plot so the curve stays visible; *Open last work* brings back the session name and the unsaved mark; a Sweeps
+    report chart that cannot be drawn is replaced by a line saying which columns and why; **a CSV that is not UTF-8
+    with Hebrew letters in its first lines is read as Windows-1255** (otherwise Windows-1252); a short headerless
+    semicolon file with decimal commas keeps its first row; Compare's "the runs do not overlap in time" is in Hebrew
+    too; the *Objects found* and *New place* dialogs have side padding. Docs: the GPS NMEA, end-to-end report and
+    fall-shadow pictures are in their pages; features and limitations follow the round.
 
 ## 1.50.0 – 2026-12-09
 

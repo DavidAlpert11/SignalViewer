@@ -2350,3 +2350,9 @@ version can be released" and "think also how it looks on a general recording, no
   `_req_msg` (reportparts.py) and `record_words` (reportparts_chain.py) for Hebrew; the logo's error scrolled into
   view (it was shown, below the fold); one no-TeX message; "1 more signal". A dotted name in `{{ }}` is written in
   braces - the message now suggests it that way (`{sim.alt [m]}`).
+- [x] AU51-L - the round's leftovers closed (owner, 2026-12-09: "in general do not leave things open"): `announceMade`
+  (derivedOps.ts: a *Made X* toast whose Undo is `deleteMadeSignals`), the Time axis toast (`key`, `undoesWs`, no
+  timeout), the start card dropped once a tab has content, state names on a histogram's ticks and `setAsX` refusing a
+  state signal, the auto legend beside a short narrow pane (PlotView.tsx), `resume` for Open last work, `#pointsFailed`
+  in the Sweeps report, `_legacy_encoding` (cp1255 / cp1252) and the decimal-comma rule of `detect_delimiter`
+  (csv_loader.py), `cmpNoOverlap`, pictures 54 / 64 / 65 embedded, features.md / limitations.md.

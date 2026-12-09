@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **AU51 - a pass over every area as a first-time user: what is broken, unfinished or unfriendly in the existing features, fixed (owner, 2026-12-09: "complete and fix whatever is needed so the current features feel whole, closed and friendly"; and "check also files worth cleaning")** | DONE 2026-12-09 (Log: AU51, AU51-R) - on main, after 1.50.0 (CHANGELOG *Next*) | read the changed judgement of the *not following* check (a 3-sigma noise floor) and the stage bar wrapping on a narrow window; open: Report screen at <= 1100 px, a bad logo's silent error, the no-data hint, English server text in Hebrew reports (ROADMAP AU51); decide on `docs/images/54_gps_nmea.png`, `64_chain_report.png`, `65_fall_shadow.png` (made by make_readme_media, shown by no page) |
+| **AU51 - a pass over every area as a first-time user: what is broken, unfinished or unfriendly in the existing features, fixed (owner, 2026-12-09: "complete and fix whatever is needed so the current features feel whole, closed and friendly"; and "check also files worth cleaning")** | DONE 2026-12-09 (Log: AU51, AU51-R) - on main, after 1.50.0 (CHANGELOG *Next*) | read the changed judgement of the *not following* check (a 3-sigma noise floor) and the stage bar wrapping on a narrow window; nothing else waits |
 | **R50-9 - every threshold of the automatic checks is the user's: seen and set in the app, a recording's thresholds file shown and controlled in Checks (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-9) - in 1.50.0 (not tagged yet), on main | the owner tags; try: Settings ▸ *Events found by themselves* (eight parts), Checks ▸ *Thresholds of the automatic checks* ▸ *Keep my Settings with this recording*, then Report ▸ *End to end* |
 | **R50-6..8 - the command line makes the report; several runs in the automatic report; what sets the runs where a result is different apart, from the recordings or a Sweeps table (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-6..8) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main and tag (the row below); try: `signalviewer-cli report --runs examples/folder_of_flights --out runs.html`, and in the app open a few runs ▸ Report ▸ *Several runs* |
 | **R50 - the automatic report before 1.50: everything found, on any recording (owner, 2026-12-08: "go over the main things, mainly the automatic report, and see whether it can be upgraded… think how it looks on a general recording, not necessarily ArduPilot")** | DONE 2026-12-08 (Log: R50) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main (`git merge --ff-only origin/claude/report-auto-1-50`), then `git tag v1.50.0 && git push origin main v1.50.0`; Help ▸ Examples ▸ the pump's bench run ▸ Report ▸ *Automatic report* (the verdict, the automatic check, each signal's mean in each phase); his own recording the same way |
@@ -732,6 +732,15 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   test_report_parts, test_report_doc, test_findings_report, test_live_report, test_settings, test_chain - green. By eye:
   the Report at 1000 px (stacked, full height, the no-data line) and at 1280 px (three columns, the splitters), the logo's
   message.
+- 2026-12-09 · AU51-L - the round's leftovers closed (owner: "in general do not leave things open"): everything the AU51
+  Log line said was not built or left to the owner - ROADMAP AU51-L. Two fixing sessions in worktrees, reviewed and
+  merged; added in review: the Time axis message is tied to the workspace (`undoesWs`), since its Undo puts the saved
+  workspace back. The three pictures were found useful and embedded, not removed. Still as it is, said: a Hebrew file
+  whose header has only single Hebrew letters is read as Windows-1252 (Import options has no encoding choice); the
+  *Made X* Undo removes the signal made, not copies linked into other files; a saved PDF / Word is not opened from the
+  app (HTML only, by design). From here commits keep the owner as author with the session as committer (signed), so
+  GitHub shows them verified; the round's earlier commits on main were pushed with the owner as committer. Checks: see
+  the next line.
 
 - 2026-12-08 · R50 - the automatic report reviewed before 1.50 (owner, Hebrew, translated: "go over the main things, mainly
   the automatic report, and see whether it can be upgraded; finish when the version can be released"; then "think also how
