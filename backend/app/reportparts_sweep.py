@@ -73,6 +73,8 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
             figs = []
             p.say("*%s*" % e)
         for _key, title, png in figs:
+            if not png:
+                p.say("*%s*" % title); continue
             p.say("### %s\n\n%s" % (title, _picture(title, png)) if title else _picture("", png))
     if not only_table and req.get("across") and _has_across(req):
         _across(p, req)

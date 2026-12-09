@@ -429,6 +429,7 @@ export const swHe: typeof swEn = {
   swCenterMap: "מפה",
   swCenterNext: "הריצות הבאות",
   swCenterScatter: "נקודות",
+  swPointsFailed: "אי אפשר היה לצייר את התרשים: {cols} ({why})",
   swKeepAll: "להחזיר את כל הריצות",
   swLeftOutN: "{n} ריצות הוצאו.",
   swMapAria: "{x} מול {y}",

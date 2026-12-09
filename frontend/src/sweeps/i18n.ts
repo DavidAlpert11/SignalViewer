@@ -430,6 +430,7 @@ export const swEn = {
   swCenterMap: "Map",
   swCenterNext: "Next runs",
   swCenterScatter: "Points",
+  swPointsFailed: "This chart could not be drawn: {cols} ({why})",
   swKeepAll: "Keep every run",
   swLeftOutN: "{n} runs left out.",
   swMapAria: "{x} against {y}",

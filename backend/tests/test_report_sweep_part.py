@@ -131,3 +131,20 @@ def test_the_part_goes_into_every_format(tmp_path):
     media = [x for x in zipfile.ZipFile(tmp_path / "r.docx").namelist() if x.startswith("word/media/")]
     assert len(media) >= n
     assert (tmp_path / "r.pdf").read_bytes().count(b"/Subtype /Image") >= n
+
+
+def test_a_chart_that_cannot_be_drawn_says_so(monkeypatch):
+    """A point chart that fails is replaced by one line saying which and why (in the report's language), the rest stays."""
+    pytest.importorskip("matplotlib")
+    from app import sweep_report
+
+    def boom(*a, **k):
+        raise ValueError("no finite values")
+    monkeypatch.setattr(sweep_report, "fig_scatter", boom)
+    sweep = _table_payload()
+    sweep["scatters"] = [{"x": "payload_kg", "y": "kp_roll"}]
+    for lang, template, line in (("en", "This chart could not be drawn: {cols} ({why})", "This chart could not be drawn: kp_roll / payload_kg (no finite values)"),
+                                 ("he", "אי אפשר היה לצייר את התרשים: {cols} ({why})", "אי אפשר היה לצייר את התרשים: kp_roll / payload_kg (no finite values)")):
+        sweep["labels"] = {**sweep["labels"], "#pointsFailed": template}
+        out, _ = _expand({"table": sweep}, lang=lang)
+        assert line in out and "### The best parameter sets" in out

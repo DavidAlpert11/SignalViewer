@@ -319,7 +319,8 @@ def maps_of(p, req: Dict) -> List[Dict]:
 
 
 def figures(p, q: Dict, a: Dict, req: Dict) -> List[Tuple[str, str, bytes]]:
-    """The figures asked for, in order, as (key, title, PNG); none (and no error) without matplotlib."""
+    """The figures asked for, in order, as (key, title, PNG); none (and no error) without matplotlib. A chart that
+    cannot be drawn comes as (key, the sentence saying so, b"") - the formats write the line where the picture would be."""
     inc = req.get("include") or {}
     out: List[Tuple[str, str, bytes]] = []
     labels = req.get("labels") or {}
@@ -350,8 +351,10 @@ def figures(p, q: Dict, a: Dict, req: Dict) -> List[Tuple[str, str, bytes]]:
                                                                 lambda x=x, y=y: fig_scatter(a, x, y, labels, st, req.get("colorBy")))))
                     except ReportNeedsExtra:
                         raise
-                    except Exception:
-                        continue
+                    except Exception as e:                # said in the report, in its place: nothing is left out silently
+                        msg = (labels.get("#pointsFailed") or "This chart could not be drawn: {cols} ({why})") \
+                            .replace("{cols}", f"{labels.get(y, y)} / {labels.get(x, x)}").replace("{why}", str(e) or type(e).__name__)
+                        out.append((f"points{k}", msg, b""))            # no picture: the line is the title
     except ReportNeedsExtra:
         if req.get("format") in ("docx", "pdf"):
             raise
@@ -446,6 +449,8 @@ def _docx(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]], path: str):
         for it in sec.get("items") or []:
             r(doc.add_paragraph(str(it), style="List Bullet"))
     for _key, title, png in figs:
+        if not png:
+            r(doc.add_paragraph(title)); continue
         r(doc.add_heading(title, 1))
         doc.add_picture(io.BytesIO(png), width=Inches(6.5))
     if (req.get("include") or {}).get("table", True):
@@ -482,7 +487,9 @@ def _pdf(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]], path: str):
         text_page(lines)
         for _key, title, png in figs:
             fig = plt.figure(figsize=(11.69, 8.27))
-            fig.text(X, 0.95, _bidi(title), ha=ha, fontsize=14)
+            fig.text(X, 0.95, _bidi(title), ha=ha, fontsize=14 if png else 11)
+            if not png:
+                pdf.savefig(fig); plt.close(fig); continue
             ax = fig.add_axes([0.04, 0.05, 0.92, 0.85]); ax.axis("off")
             ax.imshow(mpimg.imread(io.BytesIO(png), format="png"))
             pdf.savefig(fig); plt.close(fig)
@@ -562,7 +569,7 @@ def _html(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]]) -> str:
     sec = "".join(f"<h2>{_esc(s.get('title', ''))}</h2><ul>{''.join(f'<li>{_esc(x)}</li>' for x in s.get('items') or [])}</ul>"
                   for s in _sections(req))
     summary = "".join(f"<tr><td>{_esc(k)}</td><td>{_esc(v)}</td></tr>" for k, v in (req.get("summary") or []))
-    imgs = "".join(f"<h2>{_esc(title)}</h2><img alt='' src='data:image/png;base64,{base64.b64encode(png).decode()}'>"
+    imgs = "".join(f"<h2>{_esc(title)}</h2><img alt='' src='data:image/png;base64,{base64.b64encode(png).decode()}'>" if png else f"<p>{_esc(title)}</p>"
                    for k, title, png in figs if k != "plot")          # the plot itself is interactive
     notes = "".join(f"<p>{_esc(x)}</p>" for x in (req.get("notes") or "").split("\n") if x.strip())
     if req.get("plotOnly"):
