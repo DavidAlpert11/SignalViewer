@@ -306,23 +306,3 @@ export async function openAutoReport(id: ReadyId = "auto"): Promise<void> {
   }
   actions.openReport();
 }
-
-/** RT1: a report template's example - the template written from what is open (a report already written keeps its
- *  text: the template goes after it, without its title, unless it is there already), then the Report. One Undo step.
- *  Returns the template's text (what *Save as my report template* keeps). */
-export async function openTemplateReport(id: "fullTest" | "sweeps" | "combined"): Promise<string> {
-  const scan = await api.reportParts(undefined, useApp.getState().ws.messageStreams);
-  const st = useApp.getState();
-  const lang = st.ws.report?.lang ?? st.lang;
-  const text = readyText(id, scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st.ws.notes ?? []).length > 0);
-  const now = st.ws.report?.doc?.text ?? "";
-  const add = readyInsert(text, !now.trim());
-  if (!now.includes(add.text.trim()))
-    st.commit((w) => {
-      w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}),
-        doc: { v: 1, text: add.replace ? add.text : `${now.replace(/\s+$/, "")}\n\n${add.text}` } };
-      return w;
-    });
-  actions.openReport();
-  return text;
-}

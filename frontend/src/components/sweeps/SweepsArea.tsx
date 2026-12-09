@@ -241,7 +241,8 @@ function SweepsWelcome() {
     api.examples().then((xs) => {
       setFolderEx(xs.find((e) => e.id === "folderOfFlights") ?? null);
       const last = (id: string) => { const x = xs.find((e) => e.id === id); return x ? x.paths[x.paths.length - 1] : ""; };
-      setDemoPath(last("smartSweepDemo")); setGainsPath(last("commonGains"));
+      // the three drones' study is among the smart-sweep example's files (its guide's last step)
+      setDemoPath(last("smartSweepDemo")); setGainsPath(xs.find((e) => e.id === "smartSweepDemo")?.paths.find((p) => /drones\.svstudy\.json$/.test(p)) ?? "");
     }).catch(() => {});
   }, []);
   const busy = useSweeps((s) => s.busy);

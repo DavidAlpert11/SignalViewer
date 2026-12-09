@@ -305,10 +305,14 @@ function openChannel(run: string) {
   const [tx, rx] = [sigId(run, "tx_byte"), sigId(run, "rx_byte")];
   if (!tx || !rx) throw new Error("no tx_byte / rx_byte");
   keepChannel(tx, rx);
-  useApp.setState({ panel: "messages", msgFocus: { ids: [tx, rx], carries: "pair" } });
+  // the channel needs the stage's width (this once: the user's own choice for the panel is not changed)
+  useApp.setState({ panel: "messages", panelFull: { ...useApp.getState().panelFull, messages: true }, msgFocus: { ids: [tx, rx], carries: "pair" } });
   // UR19: the channel follows the four steps - the next step speaks of it, so it is brought into view once read
   const t0 = Date.now();
   const show = () => {
+    // with its structures made, the stream's page keeps the channel folded under the fields: opened here
+    const fold = document.querySelector<HTMLDetailsElement>(".ch-fold");
+    if (fold && !fold.open) fold.open = true;
     const el = document.querySelector(".ch-fold[open] .ch-view[data-total]");
     if (el) el.closest(".ch-fold")?.scrollIntoView({ block: "start", behavior: "smooth" });
     else if (Date.now() - t0 < 30000) window.setTimeout(show, 300);
