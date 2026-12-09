@@ -141,7 +141,7 @@ def test_the_hebrew_requirements_table_has_one_unit_style():
     items = [{"kind": "part", "part": "requirements", "arg": "", "opts": [], "runs": [rid]}]
     out = expand_all(st, "⟦0⟧", items, "he", True)[0]
     table_rows = [ln for ln in out.split("\n") if ln.startswith("|")]
-    assert table_rows and "נכשלה לראשונה בזמן (ש')" in table_rows[0]
+    assert table_rows and "נכשלה לראשונה (ש')" in table_rows[0]
     failed = next(ln for ln in table_rows if "✖" in ln).split("|")
     assert "ש'" in failed[3] and not re.search(r"\bs\b", failed[3]), failed          # the Measured cell, in the report's unit
 
@@ -239,3 +239,26 @@ def test_the_trajectory_says_its_speed_comes_from_the_positions(lang, word):
     items = [{"kind": "part", "part": "trajectory", "arg": "", "opts": ["table"], "runs": [rid]}]
     out = expand_all(st, "⟦0⟧", items, lang, True)[0]
     assert word in out and "(ground speed)" not in out
+
+
+# ---------------------------------------------------------------- a time plot in a picture says its unit
+@pytest.mark.parametrize("lang,label", [("en", "Time [s]"), ("he", "זמן [ש']")])
+def test_a_time_plot_in_a_picture_has_the_time_unit(tmp_path, lang, label):
+    from app import report as R
+    st = Store()
+    t = np.arange(0, 10, 0.1)
+    pd.DataFrame({"time": t, "A": np.sin(t)}).to_csv(tmp_path / "x.csv", index=False)
+    rid = st.open_file(str(tmp_path / "x.csv")).id
+    spec = {"title": "A", "mode": "time", "lang": lang, "signals": [{"id": rid + "/A", "label": "A", "color": "#000", "width": 1.5, "scale": 1, "offset": 0, "state": False, "tOffset": 0}]}
+    fig = R.render_figure(R.plot_data(st, spec, for_html=False))
+    texts = [ax.get_xlabel() for ax in fig.axes]
+    assert len(texts) == 1 and label.replace("[", "").replace("]", "") in texts[0].replace("[", "").replace("]", ""), texts
+
+
+def test_a_hebrew_caption_keeps_its_number_apart_from_the_word():
+    from app.reportparts import _req_msg
+    from app.reportparts_base import S
+    r = {"status": "fail", "violations": 1, "first": 412.0, "worst": 5.0, "worstT": 412.0, "message": "Pressure [bar]: 1 time outside, first at 412.000 s; worst 5 above hi at 412.000 s"}
+    msg = _req_msg(S["he"], r)
+    assert "1 חריגה," in msg and "1time" not in msg and not re.search(r"\d[א-ת]", msg), msg
+    assert "30 חריגות," in _req_msg(S["he"], {**r, "violations": 30, "message": r["message"].replace("1 time", "30 times")})

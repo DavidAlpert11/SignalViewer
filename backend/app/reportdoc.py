@@ -879,7 +879,7 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
                 ax.imshow(R._png_array(p["geo_png"])); ax.set_axis_off()
             else:
                 R.draw_axes(ax, p, "light")
-            st.y -= h + 6 * PT
+            st.y -= h + (16 if ax.get_xlabel() else 6) * PT          # room for the axis's label under its numbers
             if p.get("caption"):
                 text(p["caption"], 9.5, color=muted)
         else:

@@ -86,7 +86,8 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         return _scene_data(store, spec, for_html)
     rng = spec.get("range")
     out: dict = {"title": spec.get("title") or "", "caption": spec.get("caption") or "", "mode": mode,
-           "range": rng, "log": bool(spec.get("fftLog", True)), "signals": [], "notes": spec.get("notes") or []}
+           "range": rng, "log": bool(spec.get("fftLog", True)), "signals": [], "notes": spec.get("notes") or [],
+           "lang": "he" if spec.get("lang") == "he" else "en"}
     if mode == "spec":
         return _spec_data(store, spec, out)
     if mode == "env":
@@ -1041,6 +1042,9 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
             ax.set_yscale("log")
     elif mode == "xy":
         ax.set_xlabel(_bidi(pdata.get("xLabel", "")), color=th["axis"], fontsize=8)
+    elif mode == "time":                                     # seconds, once per figure, small (a picture has no hover to say it)
+        he = pdata.get("lang") == "he"
+        ax.set_xlabel(_bidi("זמן [ש']" if he else "Time [s]", he), color=th["axis"], fontsize=7)
     if mode == "time":
         for n in pdata.get("notes") or []:                   # the user's notes on time plots
             try:
