@@ -215,6 +215,9 @@ def _starts(b: np.ndarray, h: Tuple[int, int]) -> np.ndarray:
     return p
 
 
+PAUSE_TRUST = 0.5
+
+
 def pauses(t: np.ndarray) -> Optional[np.ndarray]:
     """MSG6 (owner, 2026-11-22: "the footer was found as the header too - maybe by the time: a footer ends a
     message"): which bytes come right after a pause - the line quiet for longer than between a message's own bytes
@@ -577,8 +580,10 @@ def _decode(t: np.ndarray, b: np.ndarray, params: Dict) -> Dict:
             cs = _find_checksum(raw, [(p, L) for p, L, _ok in frames], rule)
             sc *= 1 + (cs[2] if cs else 0)
             # MSG6: the time - a header comes right after a pause, a footer right before one
+            # only when most of the pattern's places sit at a pause: bytes stamped per chunk (a link recorded to a
+            # .svraw) have pauses at arbitrary bytes, a few per cent of any pattern, which is noise, not framing
             bt = by_time(g, P, 2)
-            if bt:
+            if bt and max(bt) >= PAUSE_TRUST:
                 sc *= max(0.2, 1 + bt[0] - bt[1])
         if best is None or sc > best[0] + 1e-9:
             best = (sc, h, P, rule, maxlen)
