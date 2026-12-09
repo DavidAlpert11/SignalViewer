@@ -189,7 +189,7 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .top-end { justify-content: flex-end; }
 .top-center { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 0 1 auto; }
 .topbar > .top-center { flex-shrink: 1; }
-.top-center .search-trigger { width: min(520px, 40vw); flex-shrink: 1; min-width: 150px; }
+.top-center .search-trigger { width: min(520px, 40vw); flex-shrink: 1; min-width: 36px; }   /* F-shell2: shrinks (text clipped) instead of covering File at 112% / 125% text */
 .work-name { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 220px; height: 30px; padding-inline: 8px; border: 0;
   border-radius: var(--r-m); background: none; color: var(--muted); font: inherit; cursor: pointer; white-space: nowrap; }
 .work-name:hover { background: var(--panel-2); color: var(--ink); }
