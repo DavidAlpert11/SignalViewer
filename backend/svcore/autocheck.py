@@ -238,6 +238,9 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None) -> 
     osc = [r for r in (oscillation(n, t, y, o) for n, t, y in sigs) if r]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]
+    if len(osc) > MAX_OSC:                                  # the rest in one finding: how many, and which first
+        rest = [r["vals"]["sig"] for r in osc[MAX_OSC:]]
+        found.append(_result("oscillationMore", "warning", {"n": len(rest), "list": ", ".join(rest[:5]) + (" …" if len(rest) > 5 else "")}))
     by = {n: (n, t, y) for n, t, y in sigs}
     for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by])[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]

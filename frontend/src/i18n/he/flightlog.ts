@@ -114,6 +114,8 @@ export const he: typeof en = {
   h_logClean_ok: "אין שגיאות או אזהרות בלוג",
   h_nonFinite_warning: "{sig}: {n} דגימות אינן מספרים (NaN / Inf) בתוך הריצה ({pct}%)",
   h_nonFinite_warning_one: "{sig}: דגימה אחת אינה מספר (NaN / Inf) בתוך הריצה ({pct}%)",
+  h_oscillationMore_warning: "עוד {n} סיגנלים מתנדנדים: {list}",
+  h_oscillationMore_warning_one: "עוד סיגנל אחד מתנדנד: {list}",
   h_oscillation_warning: "{sig} מתנדנד ב־{hz} הרץ – {pp} משיא לשיא, {pct}% מהתנועה שלו",
   h_tracking_ok: "{meas} עוקב אחרי {cmd} – שגיאת RMS {rms} ({pct}% מהטווח)",
   h_tracking_warning: "{meas} רחוק מ־{cmd} – שגיאת RMS \u2066{rms}\u2069 (\u2066{pct}\u2069% מהטווח), הגרועה \u2066{max}\u2069, היסט קבוע \u2066{bias}\u2069",

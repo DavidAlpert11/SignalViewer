@@ -115,6 +115,8 @@ export const en = {
   // CC12: the "Any data" profile (svcore/autocheck.py) and the user's own profiles
   h_nonFinite_warning: "{sig}: {n} samples are not numbers (NaN / Inf) inside the run ({pct} %)",
   h_nonFinite_warning_one: "{sig}: 1 sample is not a number (NaN / Inf) inside the run ({pct} %)",
+  h_oscillationMore_warning: "{n} more signals oscillate too: {list}",
+  h_oscillationMore_warning_one: "1 more signal oscillates too: {list}",
   h_oscillation_warning: "{sig} oscillates at {hz} Hz – {pp} peak to peak, {pct} % of its movement",
   h_tracking_ok: "{meas} follows {cmd} – RMS error {rms} ({pct} % of its range)",
   h_tracking_warning: "{meas} stays away from {cmd} – RMS error {rms} ({pct} % of its range), worst {max}, lasting offset {bias}",

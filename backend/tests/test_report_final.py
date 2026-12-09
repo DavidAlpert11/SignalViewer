@@ -212,3 +212,19 @@ def test_a_column_with_no_values_is_named_in_the_overview(tmp_path):
         assert "2 columns have no values and are left out: nans, also." in out and "no missing values" not in out
     he = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": [rid]}], "he", True)[0]
     assert "2 עמודות ללא ערכים הושמטו: nans, also." in he
+
+
+# ---------------------------------------------------------------- the automatic check says how many more it found
+def test_the_check_says_how_many_more_oscillations(tmp_path):
+    from app.reportparts_health import findings
+    t = np.arange(0, 60, 0.05)
+    pd.DataFrame({"t": t, **{"s%d" % j: (1 + j) * np.sin(2 * np.pi * 0.5 * t) for j in range(9)}}).to_csv(tmp_path / "o.csv", index=False)
+    st = Store()
+    rid = st.open_file(str(tmp_path / "o.csv")).id
+    found = findings(st, rid)["findings"]
+    osc = [f for f in found if f["code"] == "oscillation"]
+    more = [f for f in found if f["code"] == "oscillationMore"]
+    assert len(osc) == 5 and len(more) == 1 and more[0]["vals"]["n"] == 4, [f["code"] for f in found]
+    assert sentence(more[0], "en").startswith("4 more signals oscillate too: ")
+    assert sentence({**more[0], "vals": {"n": 1, "list": "s8"}}, "en") == "1 more signal oscillates too: s8"
+    assert sentence(more[0], "he").startswith("עוד 4 סיגנלים מתנדנדים: ")
