@@ -16,7 +16,7 @@ import numpy as np
 
 from svcore import reportparts as rp
 from svcore.docfields import format_value
-from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, S,
+from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, run_label, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, links, messages)
 
@@ -446,7 +446,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
     if len(rids) > 1:
         # several files: the first signals, one plot each - every file's line of a signal in one plot
         for n, ids in shown.items():
-            p.plot(n, [sig_line(i, _label(st, i, rids), k) for k, i in enumerate(ids)])
+            p.plot(n, [sig_line(i, run_label(st, i, rids), k) for k, i in enumerate(ids)])
         return
     # 1.50: one file - the recording at a glance: its signals in the file's order, those of one unit that show in one
     # range together (svcore plot_groups), `plots N` plots (8)
@@ -721,7 +721,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
             rng = [max(d["t0"], a - 0.5 * w), min(d["t1"], b + 0.5 * w)]
             ids = [d["bid"]] + [f"{r}/{onames[r][key(d['name'])]}" for r in others]
             p.plot(S_["diff_plot"].format(name=d["name"], a=secs(a), b=secs(b)),
-                   [sig_line(i, _label(st, i, rids), k, state=d["state"]) for k, i in enumerate(ids)], rng=rng,
+                   [sig_line(i, run_label(st, i, rids), k, state=d["state"]) for k, i in enumerate(ids)], rng=rng,
                    caption=S_["diff_cap"].format(others=others_name, base=base_name, o=pct(d["overall"]), p=pct(d["peak"])))
     # states whose sequence differs
     seqs = []

@@ -251,7 +251,7 @@ export const en = {
   rpOverview: "Recording overview", rpOverviewHint: "Any recording: its size and rate, data quality, every signal's statistics, its states, its first signals plotted",
   rpHRecording: "The recording",
   rpHHealth: "The automatic check", rpHealth: "The automatic check", rpHealthHint: "What the app's own check found in each file, as in Checks: a flight log's health (vibration, GPS, battery, EKF, motors…), any file's (values that are not numbers, oscillation, commands and their responses) and your own rules - a row per finding and when",
-  rpHRuns: "The runs side by side", rpHRunsWhy: "What sets the different runs apart", rpTitleRuns: "Runs review",
+  rpHRuns: "The runs side by side", rpHRunsWhy: "What sets the different runs apart", rpTitleRuns: "Runs review", rpFilesMany: "{n} runs ({first} … {last})",
   rpReadyRuns: "Several runs - what sets some apart", rpReadyRunsHint: "The runs side by side (the signals that differ most, a run that stands apart), the number that splits the runs into two groups and what else is different in exactly those runs, then the differences from the baseline",
   rpRunsAll: "The runs side by side", rpRunsAllHint: "One row per run: the signals whose mean differs most between the runs, a run far from the others, the plots with every run's line",
   rpRunsWhy: "What sets the different runs apart (found)", rpRunsWhyHint: "Finds the number that falls most clearly into two groups of runs, then ranks what else is different in exactly those runs",

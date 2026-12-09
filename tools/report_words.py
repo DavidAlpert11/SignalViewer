@@ -15,7 +15,7 @@ HEALTH = re.compile(r'\b(h_[A-Za-z]+_(?:ok|warning|error)(?:_one)?|healthAllOk|h
 LABEL = re.compile(r'\b(setAuto_[A-Za-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 # the automatic report's words (frontend/src/reportReady.ts readyText "auto" and "runs")
 REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHHealth", "rpHScenario", "rpHMoments",
-          "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpHCompare", "rpHRuns", "rpHRunsWhy", "rpHConclusion")
+          "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpFilesMany", "rpHCompare", "rpHRuns", "rpHRunsWhy", "rpHConclusion")
 HEAD = '''"""The page's strings the server also says (1.50) - the automatic check's findings for [[health]] (`h_<code>_<level>`,
 frontend/src/i18n/flightlog.ts) and the automatic report's title and headings (live.ts) for the command line's
 `report --auto`. WRITTEN BY `python tools/report_words.py` - change a sentence in the page's file and run it; a test

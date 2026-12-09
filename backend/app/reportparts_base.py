@@ -173,7 +173,7 @@ S: Dict[str, Dict[str, Any]] = {
         "rn_same": "No signal's mean differs between the runs by more than 1 % of its range.",
         "rn_far": "{run} stands apart from the other runs in: {list}.",
         "rn_mark_odd": "● different",
-        "rn_why_none": "No signal's maximum, mean or final value falls into two clear groups of runs (a gap at least three times any other).",
+        "rn_why_none": "No signal sets these runs apart: no signal's maximum, mean or final value falls into two clear groups of runs (a gap at least three times any other, at least 5 % of the signal's range and twice its usual spread).",
         "rn_why_few": "With {n} runs any number splits them by chance: five runs at least are needed to find by itself what sets some apart.",
         "rn_why_picked": "The number that splits the runs most clearly is **{what}**.",
         "rn_cap_result": "{what}: the different runs in orange, the others in blue.",
@@ -378,7 +378,7 @@ S: Dict[str, Dict[str, Any]] = {
         "rn_same": "אין סיגנל שהממוצע שלו שונה בין הריצות ביותר מ-1 % מהטווח שלו.",
         "rn_far": "{run} חריגה משאר הריצות ב: {list}.",
         "rn_mark_odd": "● שונה",
-        "rn_why_none": "אין סיגנל שהמקסימום, הממוצע או הערך הסופי שלו מתחלק לשתי קבוצות ריצות ברורות (רווח גדול לפחות פי שלושה מכל רווח אחר).",
+        "rn_why_none": "אין סיגנל שמייחד את הריצות האלה: המקסימום, הממוצע או הערך הסופי של אף סיגנל אינם מתחלקים לשתי קבוצות ריצות ברורות (רווח גדול לפחות פי שלושה מכל רווח אחר, לפחות 5% מטווח הסיגנל ולפחות פי שניים מהסטייה הרגילה שלו).",
         "rn_why_few": "עם {n} ריצות כל מספר מחלק אותן במקרה: צריך חמש ריצות לפחות כדי למצוא לבד מה מייחד חלק מהן.",
         "rn_why_picked": "המספר שמחלק את הריצות בצורה הברורה ביותר הוא **{what}**.",
         "rn_cap_result": "{what}: הריצות השונות בכתום, האחרות בכחול.",
@@ -656,6 +656,30 @@ def _name(store, rid: str) -> str:
 def _sig(store, sid: str):
     t, y = store.signal(sid)
     return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+
+
+def short_names(names: Sequence[str]) -> List[str]:
+    """Compact run labels for a legend: the extension and the start every name shares go ("X8-A_2026-09-02.bin" and
+    "X8-B_2026-10-17.bin" -> "A_2026-09-02", "B_2026-10-17"); never an empty or a repeated label."""
+    if len(names) < 2:
+        return list(names)
+    base = [re.sub(r"\.[A-Za-z0-9]{1,8}$", "", n) for n in names]
+    if len(set(base)) < len(base):
+        return list(names)
+    pre = 0
+    while all(len(b) > pre + 1 and b[pre] == base[0][pre] for b in base):
+        pre += 1
+    cut = max((m.end() for m in re.finditer(r"[^A-Za-z0-9]", base[0][:pre])), default=0)       # whole words only
+    out = [b[cut:] for b in base]
+    return out if len(set(out)) == len(out) and all(out) else base
+
+
+def run_label(store, sid: str, rids: Sequence[str]) -> str:
+    """A line of the signal a plot is titled with: only the run (compact) - the signal is the plot's title."""
+    rid = sid.partition("/")[0]
+    if len(rids) < 2 or rid not in rids:
+        return sid.partition("/")[2]
+    return short_names([_name(store, r) for r in rids])[list(rids).index(rid)]
 
 
 def _label(store, sid: str, rids: Sequence[str]) -> str:

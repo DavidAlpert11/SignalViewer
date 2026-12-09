@@ -159,7 +159,7 @@ test("1.50: several runs - the parts from three files, what sets some apart from
   expect(readyReports(SCAN, "en").map((r) => r.id)).not.toContain("runs");           // two files: Comparison is the report
   expect(readyReports(more(3), "en").map((r) => r.id)).toContain("runs");
   const text = readyText("runs", more(5), "en");
-  expect(text.startsWith("# Runs review - run_1.csv, run_2.csv, run_3.csv, run_4.csv, run_5.csv")).toBe(true);
+  expect(text.startsWith("# Runs review - 5 runs (run_1.csv … run_5.csv)")).toBe(true);
   expect(text).toContain("## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]");
   expect(readyText("runs", more(3), "en")).not.toContain("[[runs why]]");
   expect(readyText("auto", more(5), "en")).toContain("[[runs why]]");

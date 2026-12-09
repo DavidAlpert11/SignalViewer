@@ -30,7 +30,8 @@ def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_fi
     """The automatic report's text for what `scan` (app.reportparts.scan) found. `kind` "runs": the several-runs
     report. `for_file`: nobody will write in it - no prompts ("Write here what was tested"), no empty Conclusion."""
     W = WORDS.get(lang, WORDS["en"])
-    files = ", ".join(f["name"] for f in scan["files"])
+    names = [f["name"] for f in scan["files"]]
+    files = W["rpFilesMany"].format(n=len(names), first=names[0], last=names[-1]) if len(names) > 3 else ", ".join(names)
     n = len(scan["files"])
     has = {"pairs": bool(scan["pairs"]), "nav": len(scan["objects"]) >= 2, "states": bool(scan["states"]),
            "tracks": scan["tracks"] > 0, "many": n >= 2, "streams": bool(scan.get("streams"))}

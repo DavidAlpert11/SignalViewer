@@ -19,12 +19,14 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.reportparts_base import Part, PartError, _name, _sig, fmt, fmt_column, sig_line, table, PALETTE
+from app.reportparts_base import Part, PartError, _name, _sig, fmt, fmt_column, short_names, sig_line, table, PALETTE
 from svcore import apart as ap
 from svcore import reportparts as rp
 
 STATS = ("mean", "max", "min", "std", "final")
 MOST_SIGNALS = 400
+MIN_EFFECT = 0.05      # a signal sets runs apart only when the two groups are this far apart, as a share of its range over the runs
+MIN_NOISE = 2.0        # ... and at least this many times the signal's usual spread (std) within a run
 ODD, REST = PALETTE[1], PALETTE[0]
 _COUNTER = re.compile(r"(^|[._ \[])(time|timestamp|timeus|time_us|timems|time_boot_ms|t|tow|gms|gwk|lineno|seq|counter|index|sample)($|[._ \]])", re.I)
 
@@ -206,6 +208,14 @@ def clearest(columns: Dict[str, List[Any]], family: Dict[str, str], least: float
         if not g:
             continue
         have = [v for v in vals if v is not None]
+        sig = family[c]
+        his, los = [ap._num(v) for v in columns.get(f"{sig}\x1fmax", [])], [ap._num(v) for v in columns.get(f"{sig}\x1fmin", [])]
+        his, los = [v for v in his if v is not None], [v for v in los if v is not None]
+        span = (max(his) - min(los)) if his and los else max(have) - min(have)
+        sds = sorted(v for v in (ap._num(x) for x in columns.get(f"{sig}\x1fstd", [])) if v is not None)
+        noise = sds[len(sds) // 2] if sds else 0.0
+        if span <= 0 or g["gap"] < MIN_EFFECT * span or g["gap"] < MIN_NOISE * noise:       # noise: groups a hair apart beside the signal's own range / spread
+            continue
         ratio = g["gap"] / g["inside"] if g["inside"] > 0 else g["gap"] / (1e-9 * max(1.0, max(abs(v) for v in have)))
         # a group of runs before one run alone (a run far from the others is [[runs]]'s to say), then the clearest
         key = (sum(d is True for d in g["odd"]) >= 2, min(ratio, 1e6), c)
@@ -221,6 +231,7 @@ def runs(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % S_["rn_need"])
         return
     labels = [_name(st, r) for r in rids]
+    short = short_names(labels)                          # the plots' legends: the run only, compact
     numbers, family = [], {}
     for rid in rids:
         row, fam = run_numbers(st, rid, str(o.get("pattern") or ""))
@@ -232,7 +243,7 @@ def runs(p: Part, rids: List[str], arg: str, o: Dict):
     if not text:
         if rule:
             raise PartError(S_["rn_usage"])
-        _side_by_side(p, rids, labels, columns, family, o, top)
+        _side_by_side(p, rids, labels, columns, family, o, top, short)
         return
     if text.lower() == "why":
         # [[runs why]]: the result is found too - the number that falls most clearly into two groups of runs
@@ -275,7 +286,7 @@ def runs(p: Part, rids: List[str], arg: str, o: Dict):
     # signals that set them apart, the same way
     col = (lambda i: {"color": ODD if odd and odd[i] is True else REST}) if odd else (lambda i: {})
     order = sorted(range(len(rids)), key=lambda i: (odd[i] is True) if odd else 0)[:16]     # the different ones drawn last, on top
-    p.plot(real, [sig_line(f"{rids[i]}/{names[i]}", labels[i], k, **col(i)) for k, i in enumerate(order) if names[i]],
+    p.plot(real, [sig_line(f"{rids[i]}/{names[i]}", short[i], k, **col(i)) for k, i in enumerate(order) if names[i]],
            caption=S_["rn_cap_result"].format(what=what) if odd else "")
     done = {real}
     for f in (res.get("found") or res.get("follows") or []):
@@ -283,12 +294,13 @@ def runs(p: Part, rids: List[str], arg: str, o: Dict):
         if not sig or sig in done or len(done) > 3:
             continue
         done.add(sig)
-        lines = [sig_line(f"{rids[i]}/{sig}", labels[i], k, **col(i)) for k, i in enumerate(order) if sig in st.get(rids[i]).run.signals]
+        lines = [sig_line(f"{rids[i]}/{sig}", short[i], k, **col(i)) for k, i in enumerate(order) if sig in st.get(rids[i]).run.signals]
         if lines:
             p.plot(sig, lines, caption=S_["rn_cap_apart"] if odd else "")
 
 
-def _side_by_side(p: Part, rids: List[str], labels: List[str], columns: Dict[str, List[Any]], family: Dict[str, str], o: Dict, top: int):
+def _side_by_side(p: Part, rids: List[str], labels: List[str], columns: Dict[str, List[Any]], family: Dict[str, str], o: Dict, top: int,
+                  short: Sequence[str]):
     """[[runs]]: the signals whose mean differs most between the runs (against the signal's own range in the runs),
     one row per run; the runs far from the others; the plots."""
     st, S_ = p.store, p.S
@@ -327,7 +339,7 @@ def _side_by_side(p: Part, rids: List[str], labels: List[str], columns: Dict[str
     if o.get("table"):
         return
     for s in sigs[:3]:
-        lines = [sig_line(f"{rid}/{s}", labels[i], i) for i, rid in enumerate(rids[:16]) if s in st.get(rid).run.signals]
+        lines = [sig_line(f"{rid}/{s}", short[i], i) for i, rid in enumerate(rids[:16]) if s in st.get(rid).run.signals]
         p.plot(s, lines)
     if sigs and not p.final:
         p.say("*%s*" % p.hint("runs", s=rp.bare(sigs[0])))

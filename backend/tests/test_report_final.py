@@ -87,3 +87,45 @@ def test_only_the_preview_request_keeps_the_hints(many):
     req = {"text": "# R\n\n⟦0⟧", "lang": "en", "items": [{"kind": "part", "part": "overview", "arg": "", "opts": ["top 10", "plots 2"], "runs": rids[:1]}]}
     assert "| top N" in build_doc_html(st, {**req, "preview": True})
     assert "| top N" not in build_doc_html(st, req)
+
+
+# ---------------------------------------------------------------- several runs: title, legends, noise is not a difference
+def test_compact_run_labels():
+    from app.reportparts_base import short_names
+    assert short_names(["X8-A_2026-09-02.bin", "X8-B_2026-10-17.bin"]) == ["A_2026-09-02", "B_2026-10-17"]
+    assert short_names(["a.csv", "a.csv"]) == ["a.csv", "a.csv"]                # nothing to tell them apart: unchanged
+    assert short_names(["only.csv"]) == ["only.csv"]
+
+
+def test_the_title_names_the_count_and_the_ends_beyond_three_files():
+    scan = lambda n: {"files": [{"id": str(i), "name": "f%d.csv" % i} for i in range(n)], "pairs": [], "objects": [], "states": [], "tracks": 0}
+    assert autoreport.auto_text(scan(3), "en", "runs").startswith("# Runs review - f0.csv, f1.csv, f2.csv\n")
+    assert autoreport.auto_text(scan(10), "en", "runs").startswith("# Runs review - 10 runs (f0.csv … f9.csv)\n")
+    assert autoreport.auto_text(scan(10), "he", "runs").startswith("# סקירת ריצות - 10 ריצות (f0.csv … f9.csv)\n")
+
+
+@pytest.fixture()
+def noisy_runs(tmp_path):
+    """Six runs of the same wobbling signal; the mean of S differs by a hair (a 'group' of three runs), Flat is equal."""
+    st, rids = Store(), []
+    t = np.arange(0, 20, 0.05)
+    for k in range(6):
+        pd.DataFrame({"time": t, "S": 10 * np.sin(t) + (0.01 if k < 3 else 0.0), "Flat": 1.0 + 0 * t}).to_csv(tmp_path / ("n%d.csv" % k), index=False)
+        rids.append(st.open_file(str(tmp_path / ("n%d.csv" % k))).id)
+    return st, rids
+
+
+@pytest.mark.parametrize("lang,word", [("en", "No signal sets these runs apart"), ("he", "אין סיגנל שמייחד את הריצות האלה")])
+def test_runs_why_does_not_name_a_difference_that_is_noise(noisy_runs, lang, word):
+    st, rids = noisy_runs
+    items = [{"kind": "part", "part": "runs", "arg": "why", "opts": [], "runs": rids}]
+    out = expand_all(st, "⟦0⟧", items, lang, True)[0]
+    assert word in out and "splits the runs most clearly" not in out
+
+
+def test_the_legend_of_a_runs_plot_is_the_run_only(many):
+    st, rids = many
+    items = [{"kind": "part", "part": "runs", "arg": "", "opts": [], "runs": rids}]
+    expand_all(st, "⟦0⟧", items, "en", True)
+    labels = {s["label"] for it in items if it.get("kind") == "plots" for pl in it["plots"] for s in pl["signals"]}
+    assert labels == {"run%d" % k for k in range(6)}, labels

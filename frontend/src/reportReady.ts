@@ -137,7 +137,9 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   if (id === "chain") return chainText(scan, lang, notes);
   const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
   const base = diffOptions(scan, choice);
-  const files = scan.files.map((f) => f.name).join(", ");
+  // beyond three files the title says how many and the first and the last, not every name
+  const names = scan.files.map((f) => f.name);
+  const files = names.length > 3 ? t("rpFilesMany", { n: names.length, first: names[0], last: names[names.length - 1] }) : names.join(", ");
   const has = { pairs: scan.pairs.length > 0, nav: scan.objects.length >= 2, states: scan.states.length > 0, tracks: scan.tracks > 0, many: scan.files.length >= 2,
     streams: (scan.streams ?? []).length > 0 };
   const want = {
