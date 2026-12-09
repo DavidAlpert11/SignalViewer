@@ -935,6 +935,27 @@ FIG_THEME = {
 }
 
 
+def _fit_y_to_window(ax, ax2, pdata: Dict):
+    """A plot of a stretch (`range`) scales its y axis to the stretch, as the page's live plot does - not to the
+    whole recording, which squeezed a failure's few seconds into a line at the top."""
+    r0, r1 = pdata["range"]
+    for axis, right in ((ax, False), (ax2, True)):
+        if axis is None:
+            continue
+        lo, hi = np.inf, -np.inf
+        for s in pdata["signals"]:
+            x, y = s.get("x"), s.get("y")
+            if x is None or not len(x) or s.get("state") or (ax2 is not None and (s.get("axis") == "right") != right):
+                continue
+            x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+            v = y[(x >= r0) & (x <= r1) & np.isfinite(y)]
+            if len(v):
+                lo, hi = min(lo, float(v.min())), max(hi, float(v.max()))
+        if np.isfinite(lo) and np.isfinite(hi):
+            pad = (hi - lo) * 0.06 or max(abs(hi) * 0.05, 1e-9)
+            axis.set_ylim(lo - pad, hi + pad)
+
+
 def draw_axes(ax, pdata: Dict, theme: str = "light"):
     th = FIG_THEME.get(theme, FIG_THEME["light"])
     ax.set_facecolor(th["bg"])
@@ -1033,13 +1054,17 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
                         textcoords="offset points", fontsize=6.5, color="#3D8BFD")
     if mode == "time" and pdata.get("range"):
         ax.set_xlim(*pdata["range"])
+        _fit_y_to_window(ax, ax2, pdata)
+    if mode == "time" and any(x.get("state") for x in pdata["signals"]):
+        from matplotlib.ticker import MaxNLocator
+        ax.yaxis.set_major_locator(MaxNLocator(integer=True))         # a state's codes are whole numbers: no 0.5, 1.5
     if pdata["signals"]:
         if ax2 is not None:                          # one legend for both axes
             h1, l1 = ax.get_legend_handles_labels()
             h2, l2 = ax2.get_legend_handles_labels()
-            leg = ax2.legend(h1 + h2, l1 + l2, fontsize=7.5, loc="upper right", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
+            leg = ax2.legend(h1 + h2, l1 + l2, fontsize=7.5, loc="best", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
         else:
-            leg = ax.legend(fontsize=7.5, loc="upper right", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
+            leg = ax.legend(fontsize=7.5, loc="best", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
         for t in leg.get_texts():
             t.set_color(th["fg"])
 

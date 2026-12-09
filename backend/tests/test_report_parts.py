@@ -401,3 +401,17 @@ def test_overview_row_is_one_style_and_quality_names_the_kind_once(tmp_path):
     assert "," not in big.replace("| ", "").replace(" |", "")
     sig = [ln for ln in md.splitlines() if ln.startswith("| Sig")][0]
     assert "e-" not in sig                                            # the mean of 1e-17 is a zero
+
+
+def test_a_figure_of_a_stretch_scales_to_the_stretch_and_a_state_has_whole_ticks():
+    import numpy as np
+    from app import report as R
+    t = np.linspace(0, 600, 3000)
+    y = np.where(t < 560, 60 + (t - 460) * 0.2, 77.0)
+    sig = {"label": "Temp", "color": "#3D8BFD", "x": t, "y": y, "width": 1.5}
+    fig = R.render_figure({"mode": "time", "title": "x", "range": [460, 600], "signals": [sig]}, "light", size=(9, 3.4), dpi=50)
+    lo, hi = fig.axes[0].get_ylim()
+    assert lo > 55 and hi < 90                                      # not 0..90 of the whole recording
+    st = {"label": "Phase", "color": "#3D8BFD", "x": t, "y": np.round(t / 200), "state": True, "states": [], "width": 1.5}
+    fig = R.render_figure({"mode": "time", "title": "x", "range": None, "signals": [st]}, "light", size=(9, 3.4), dpi=50)
+    assert all(float(v).is_integer() for v in fig.axes[0].get_yticks())
