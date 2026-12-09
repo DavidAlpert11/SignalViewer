@@ -363,3 +363,5 @@ still moving): the drag from the model's parameters file beside the recording, t
 6-DOF's section says where and when it lands. Both are predictions under these assumptions - a vehicle still flying,
 gliding or under thrust lands elsewhere ([limitations](limitations.md)).
 
+![The end-to-end example continued to the ground (red tracks) with the moving impact point of *Where it would land if it fell now*, the cursor at 150 s](images/65_fall_shadow.png){ .sv-shot loading=lazy }
+

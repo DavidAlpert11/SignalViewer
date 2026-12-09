@@ -291,6 +291,8 @@ A **`.nmea`** file opens like any recording: its sentences by the NMEA structure
 `GGA.lat`, `GGA.lon`, `GGA.alt`, `RMC.speed`, `GSA.hdop`… - and its position is a track on the map. A sentence with
 a wrong checksum is left out; one the structure does not know is counted (the load report says which).
 
+![A GPS receiver's raw NMEA opened as a recording: the track on the map, the fix status as a lane above it](images/54_gps_nmea.png){ .sv-shot loading=lazy }
+
 ## Live: listen to a serial port, UDP or TCP
 
 *File ▾ → Live mode settings…* → **Listen to a link (serial / UDP / TCP)**:

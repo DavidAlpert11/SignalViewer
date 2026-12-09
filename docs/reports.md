@@ -117,6 +117,8 @@ area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside 
 
 ![The trajectory part: both runs' tracks on the map, then the special moments](images/51_report_map.png)
 
+![The ready report *End to end*: the final table - which part has errors or limitations, each element sound, doubtful or error, and why](images/64_chain_report.png){ .sv-shot loading=lazy }
+
 Options after `|`, separated by commas: `top 5` (how many plotted), `table` (tables only), `tol 2`, `outside 1%`,
 `skip yaw`, `ref NAME`, `base FILE`, `position` / `velocity` / `attitude`, `min 2s` (states shorter than that not
 listed). A part that finds nothing says so in one line; an unknown option is a red ⚠ that lists the known ones.
