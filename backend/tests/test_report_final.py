@@ -164,3 +164,35 @@ def test_two_files_with_the_same_signals_share_one_overview_table(tmp_path):
     items = [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": rids}]
     out = expand_all(st, "⟦0⟧", items, "en", True)[0]
     assert len([ln for ln in out.split("\n") if ln.startswith("| Signal")]) == 3
+
+
+# ---------------------------------------------------------------- a big log: constants take no plot, a free-text log is no scenario
+def test_free_text_is_not_a_scenario():
+    from svcore.overview import free_text
+    assert free_text({str(i): "ArduCopter V4.6.2 (8b2c1d7e)" + str(i) for i in range(17)})
+    assert not free_text({str(i): m for i, m in enumerate(["STABILIZE", "ALT_HOLD", "LOITER", "AUTO", "RTL", "LAND", "GUIDED", "BRAKE", "POSHOLD"])})
+    assert not free_text({"0": "a long label but", "1": "only two of them"})
+
+
+def test_a_constant_signal_takes_no_plot_and_is_marked_in_the_table(tmp_path):
+    st = Store()
+    t = np.arange(0, 10, 0.1)
+    pd.DataFrame({"time": t, "Flat": 3.0 + 0 * t, "Wave": np.sin(t)}).to_csv(tmp_path / "c.csv", index=False)
+    rid = st.open_file(str(tmp_path / "c.csv")).id
+    items = [{"kind": "part", "part": "overview", "arg": "", "opts": [], "runs": [rid]}]
+    out = expand_all(st, "⟦0⟧", items, "en", True)[0]
+    assert "| Flat (constant) |" in out and "| Wave |" in out
+    plotted = [s["id"] for it in items if it.get("kind") == "plots" for pl in it["plots"] for s in pl["signals"]]
+    assert plotted == [rid + "/Wave"], plotted
+
+
+def test_the_changes_line_says_how_many_more(tmp_path):
+    st = Store()
+    t = np.arange(0, 100, 0.1)
+    pd.DataFrame({"time": t, "mode": (t // 10).astype(int) % 9 + np.where(t >= 50, 0, 0)}).to_csv(tmp_path / "m.csv", index=False)
+    rid = st.open_file(str(tmp_path / "m.csv")).id
+    items = [{"kind": "part", "part": "states", "arg": "mode", "opts": [], "runs": [rid]}]
+    out = expand_all(st, "⟦0⟧", items, "en", True)[0]
+    assert "Changes:" in out and ", and 3 more." in out, out
+    he = expand_all(st, "⟦0⟧", [{"kind": "part", "part": "states", "arg": "mode", "opts": [], "runs": [rid]}], "he", True)[0]
+    assert ", ועוד 3." in he, he

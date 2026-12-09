@@ -19,6 +19,13 @@ MAX_FLAGS = 30
 MAX_PHASES = 300
 
 
+def free_text(labels: Optional[Dict[str, str]]) -> bool:
+    """A state signal that is a free-text log (a message per entry: "ArduCopter V4.6.2 (8b2c1d7e)", an event id), not a
+    scenario's mode or phase: many distinct labels, and long ones."""
+    vals = list((labels or {}).values())
+    return len(vals) >= 8 and sum(len(str(v)) for v in vals) / len(vals) >= 12
+
+
 def phase_candidates(names_labels: List[Tuple[str, bool]]) -> List[str]:
     """The signals that may name the run's phases, best first: the states named like a mode / phase, then the
     other signals with texts."""

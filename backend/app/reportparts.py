@@ -183,11 +183,11 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
 def state_signals(store, rids: Sequence[str]) -> List[str]:
     """The state signals worth a timeline: the run's mode / phase signal first (overview.phase_signal), then any
     signal with text values (a status, a mode by another name), then the numeric states named like a mode / phase."""
-    from svcore.overview import PHASE_NAMES, phase_signal
+    from svcore.overview import PHASE_NAMES, free_text, phase_signal
     out: List[str] = []
     for rid in rids:
         names = list(store.get(rid).run.signals)
-        lab = [(n, bool(store.labels(f"{rid}/{n}"))) for n in names]
+        lab = [(n, bool(store.labels(f"{rid}/{n}")) and not free_text(store.labels(f"{rid}/{n}"))) for n in names]
         first = phase_signal(lab)
         # then any text-valued signal (a status, a mode by another name) and the numeric states named like a mode
         texts = [n for n, has in lab if has and n != first and len(store.labels(f"{rid}/{n}") or {}) <= 50]
@@ -259,8 +259,8 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
             key = "%s → %s" % (a["label"], b["label"])
             ch[key] = ch.get(key, 0) + 1
         top = sorted(ch.items(), key=lambda kv: -kv[1])[:6]
-        p.say(S_["st_most"].format(s=most, p="%.0f" % (tot[most] / whole * 100),
-                                   list=", ".join("%s ×%d" % kv for kv in top) if top else "—"))
+        said = ", ".join("%s ×%d" % kv for kv in top) + (", " + S_["st_more"].format(n=len(ch) - len(top)) if len(ch) > len(top) else "")
+        p.say(S_["st_most"].format(s=most, p="%.0f" % (tot[most] / whole * 100), list=said if top else "—"))
         p.hl("info", 0.3, S_["st_hl"].format(name=name, n=max(0, len(tl) - 1), s=most, p="%.0f" % (tot[most] / whole * 100)))
         if not o.get("table"):
             p.plot(name, [sig_line(sid, name, 0, state=True)])
@@ -371,6 +371,11 @@ def _track_of_obj(store, c: dict) -> Optional[dict]:
 
 # ------------------------------------------------------------------------------------------------ overview
 
+def _constant(ss: Dict) -> bool:
+    """A signal with no variation (or no number at all): nothing to see in a plot."""
+    return ss.get("min") is None or ss.get("min") == ss.get("max")
+
+
 def _num(v) -> float:
     return float(v) if isinstance(v, (int, float)) and np.isfinite(v) else float("nan")
 
@@ -427,7 +432,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             mean = ss.get("mean")
             if isinstance(mean, (int, float)) and ss.get("std") and abs(mean) < 1e-6 * abs(ss["std"]):
                 mean = 0                                  # rounding noise (1.5e-11 beside a std of 0.13) is a zero
-            rows.append([n] + [fmt(v).replace(",", "") for v in (ss.get("min"), ss.get("max"), mean, ss.get("std"))] + [secs(tmax)])
+            rows.append([n + (" " + S_["ov_const"] if _constant(ss) else "")]
+                        + [fmt(v).replace(",", "") for v in (ss.get("min"), ss.get("max"), mean, ss.get("std"))] + [secs(tmax)])
         if rows:
             slots.append((len(p.md), lr.name, rows, len(nums)))
             p.say("")                                      # filled after the loop: one table for files with the same signals
@@ -437,10 +443,17 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             p.say(S_["ov_states"].format(list=", ".join("%s (%d)" % (n, len(st.labels(f"{rid}/{n}") or {}) or
                                                                      len(np.unique(_sig(st, f"{rid}/{n}")[1][np.isfinite(_sig(st, f"{rid}/{n}")[1])])))
                                                          for n in states_[:20])))
-        for n in nums[:o.get("plots", 4 if len(rids) > 1 else len(nums))]:
+        def stats_of(n: str) -> Dict:
+            if n not in rows_of:
+                rows_of[n] = compute_signal_stats(*_sig(st, f"{rid}/{n}")) or {}
+            return rows_of[n]
+
+        varying = [n for n in nums if not _constant(stats_of(n))]       # a signal that never moves takes no plot (the table lists it)
+        cap = o.get("plots", 4 if len(rids) > 1 else len(varying))
+        for n in varying[:cap]:
             shown.setdefault(n, []).append(f"{rid}/{n}")
-            ranges.setdefault(n, (_num(rows_of.get(n, {}).get("min")), _num(rows_of.get(n, {}).get("max"))))
-        left = len(nums) - min(len(nums), o.get("plots", 4 if len(rids) > 1 else len(nums)))
+            ranges.setdefault(n, (_num(rows_of[n].get("min")), _num(rows_of[n].get("max"))))
+        left = len(varying) - min(len(varying), cap)
     _overview_tables(p, slots)
     if o.get("table"):
         return
