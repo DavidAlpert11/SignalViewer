@@ -102,7 +102,7 @@ def test_the_title_names_the_count_and_the_ends_beyond_three_files():
     scan = lambda n: {"files": [{"id": str(i), "name": "f%d.csv" % i} for i in range(n)], "pairs": [], "objects": [], "states": [], "tracks": 0}
     assert autoreport.auto_text(scan(3), "en", "runs").startswith("# Runs review - f0.csv, f1.csv, f2.csv\n")
     assert autoreport.auto_text(scan(10), "en", "runs").startswith("# Runs review - 10 runs (f0.csv … f9.csv)\n")
-    assert autoreport.auto_text(scan(10), "he", "runs").startswith("# סקירת ריצות - 10 ריצות (f0.csv … f9.csv)\n")
+    assert autoreport.auto_text(scan(10), "he", "runs").startswith("# סקירת ריצות - 10 ריצות, מ-f0.csv עד f9.csv\n")
 
 
 @pytest.fixture()

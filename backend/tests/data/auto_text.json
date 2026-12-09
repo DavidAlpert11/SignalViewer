@@ -407,7 +407,7 @@
    ],
    "tracks": 2
   },
-  "text": "# דוח ניסוי - 5 ריצות (run_1.csv … run_5.csv)\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# דוח ניסוי - 5 ריצות, מ-run_1.csv עד run_5.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "five",
@@ -533,7 +533,7 @@
    ],
    "tracks": 2
   },
-  "text": "# סקירת ריצות - 5 ריצות (run_1.csv … run_5.csv)\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# סקירת ריצות - 5 ריצות, מ-run_1.csv עד run_5.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "all",

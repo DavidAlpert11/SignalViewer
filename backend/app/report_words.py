@@ -216,7 +216,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "rpHNav": "ניווט",
         "rpHChainTable": "באיזה חלק יש שגיאות או מגבלות",
         "rpChainGlance": "כל רכיב בשרשרת במבט אחד - בדוח המוכן *מקצה לקצה* כל שלב מפורט במלואו.",
-        "rpFilesMany": "{n} ריצות ({first} … {last})",
+        "rpFilesMany": "{n} ריצות, מ-{first} עד {last}",
         "rpHCompare": "ההבדלים בין הקבצים",
         "rpHRuns": "הריצות זו לצד זו",
         "rpHRunsWhy": "מה מייחד את הריצות השונות",
