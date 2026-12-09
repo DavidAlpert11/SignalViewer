@@ -2,6 +2,40 @@
 
 ## Next – unreleased
 
+- **The examples, rebuilt (EX): 17 examples, each a short finished story of one area.** Help ▸ Examples is now six
+  groups, in one style ([the examples](docs/examples/index.md), in Hebrew too). An example opens on a **prepared
+  layout in your language** - its tabs, its map, its written report - with a **guide line of two or three steps**
+  whose buttons do the step, ending in the report; every one has a page in the docs with "try it on your own data".
+  - *First look*: **a flight log, start to finish** (the track in the colours of the flight modes, 3D, the attitude
+    view, the health check that finds a loose propeller, the report) and **a pump on a test bench** (a new run in
+    Parquet: five requirements drawn as limits, two failing from one cause - a worn impeller - and the efficiency
+    made by a formula).
+  - *A model against its requirements and reality*: **a simulation against its requirements** (a Simulink servo and
+    an HDF5 process model, each judged), **a model against its flight** (two clocks aligned in one click, the
+    differences ranked), and the end-to-end chain, the bridge inspection and the ballistics lecture as before.
+  - *Find what went wrong*: **a fault in one of three flights** (a third run - the fix, flown - shows the cause is
+    the motor's headroom, not the payload: What changed?, the Runs matrix, conditions) and **an engine on a dyno**
+    (its map as contours, and a new run-up at 2 kHz: the spectrogram, the spectrum and the envelope find a mount
+    resonance and a bearing defect).
+  - *Bytes, messages and buses*: **a serial link, from bytes to signals** (five recordings: both directions in one
+    signal, structure files, bit fields and states used in conditions, a battery controller with CRC-16 and a 24-bit
+    field to repair by hand, the link's next day compared), **a GPS receiver under a bridge** (NMEA as a recording,
+    the fix lost and found by its checks, the serial port decoded), and new: **a CAN bus with its DBC** (a candump
+    log: named signals with units, value tables, a multiplexed message; a wheel-speed sensor drops out).
+  - *Reports*: **a report and its template** - the written report, kept as your template, a Sweeps table added.
+  - *Many runs (Sweeps)*: the settings that hold in every scenario, a tuning and its working assumptions, a folder of
+    recordings (and a Monte-Carlo folder), a smart sweep on your PC (and one gain set for three drones) - each now
+    with its guide line.
+  - The welcome screen's six cards: the flight log, the pump, the model against its flight, the fault in three
+    flights, the report, the working assumptions.
+  - The older entries left the menu (a drone flight, the same mission flown twice, three car runs, the process plant,
+    cruise control, Monte-Carlo, one tuning at every payload, three drones, messages to signals, one link recorded
+    twice, the three report templates): what each showed is inside one of the examples above; their files are still
+    in `examples/`.
+  - Along the way: a condition on a state's text (`{Mode} == "AUTO"`) on a file without that signal says the signal
+    is missing instead of an error; a report value of one file among several (`{file.csv:Roll}`) works from the
+    command line; an HTML report with a contour or histogram plot draws its other plots too; a report's `{{ }}`
+    value finds a signal by its name without the unit, as the command line does.
 - **Reports to open on the site.** The Gallery opens with whole reports the app made of its examples - the ballistics
   lecture (English and Hebrew), the Sweeps decision page, the Across report - live in the browser.
 - **A ballistics lecture, ready to teach (BL): a model, a firing, and the report the app makes.** Help ▸ Examples ▸

@@ -779,10 +779,12 @@ def img_30_sweeps_pareto(b, app):
 # ----------------------------------------------------------------------------- 1.28: the tutorials' pictures
 # the examples off the welcome screen (FR11), by their label in Help -> Examples
 # CC16: the welcome's six are the simulation examples (+ Investigate, the ArduPilot log); the rest via Help -> Examples
-MENU_LABEL = {"flight": "a drone flight", "car": "three car runs", "bench": "a pump on a test bench",
-                "twoFlights": "the same mission flown twice", "simVsFlight": "a simulation against its flight",
-                "folderOfFlights": "a folder of recordings", "smartSweepDemo": "smart sweep demo",
-              "sweepTable": "a sweep: which settings hold", "commonGains": "one gain set, three drones"}
+MENU_LABEL = {"servoStep": "a simulation against its requirements", "gncEndToEnd": "guidance, control and navigation - end to end",
+              "bridgeInspection": "a bridge inspection - simulation and field test",
+              "ballistics": "exterior ballistics - a model against a firing", "engineMap": "an engine on a dyno",
+              "serialLink": "a serial link, from bytes to signals", "gpsNmea": "a GPS receiver under a bridge",
+              "canBus": "a CAN bus with its DBC", "sweepTable": "the settings that hold in every scenario",
+              "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC"}
 
 
 def _example(pg, ex, ready, settle=1200):

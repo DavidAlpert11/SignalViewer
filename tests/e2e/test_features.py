@@ -297,19 +297,14 @@ def flat_maps(pg):
     pg.evaluate("window.__sv.setState({ mapFlat: true })")
 
 
-# FR11: the examples off the welcome screen - in Help -> Examples, by their label there
-# CC16: the welcome's six are the simulation examples (+ Investigate, the ArduPilot log); the rest via Help -> Examples
-EXAMPLE_MENU = {"flight": "a drone flight", "car": "three car runs", "bench": "a pump on a test bench",
-                "twoFlights": "the same mission flown twice", "simVsFlight": "a simulation against its flight",
-                "folderOfFlights": "a folder of recordings", "smartSweepDemo": "smart sweep demo",
-                "sweepTable": "a sweep: which settings hold", "sweepAcross": "a sweep: one tuning at every payload",
-                "sweepAssumptions": "a sweep: three working assumptions", "commonGains": "one gain set, three drones",
-                # RT1: the report templates
-                "reportFullTemplate": "Report template: a full flight", "reportSweepsTemplate": "Report template: Sweeps",
-                "reportCombinedTemplate": "Report template: recordings and Sweeps",
-                "gncEndToEnd": "guidance, control and navigation - end to end",     # N13
+# EX: the eleven examples off the welcome screen - in Help -> Examples, by their label there (the six cards: a flight
+# log, the pump's bench run, a model against its flight, a fault in one of three flights, the report, working assumptions)
+EXAMPLE_MENU = {"servoStep": "a simulation against its requirements", "gncEndToEnd": "guidance, control and navigation - end to end",
                 "bridgeInspection": "a bridge inspection - simulation and field test",
-                "ballistics": "exterior ballistics - a model against a firing"}                     # BL
+                "ballistics": "exterior ballistics - a model against a firing", "engineMap": "an engine on a dyno",
+                "serialLink": "a serial link, from bytes to signals", "gpsNmea": "a GPS receiver under a bridge",
+                "canBus": "a CAN bus with its DBC", "sweepTable": "the settings that hold in every scenario",
+                "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC"}
 
 
 def open_example(pg, ex):
