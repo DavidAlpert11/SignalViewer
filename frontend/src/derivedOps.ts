@@ -38,6 +38,16 @@ function mapRefs(ws: Workspace, f: (id: string) => string | null): Workspace {
   return walk(ws) as Workspace;
 }
 
+/** "Made X" with an Undo that deletes what was just made and takes it out of the plots (a made signal
+ *  lives on the server, so the workspace undo alone would leave it in the list). */
+export function announceMade(ids: string[]) {
+  const made = withDependents(ids);
+  if (!made.length) return;
+  useApp.getState().toast({ kind: "info", ms: 9000,
+    text: made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length }),
+    action: { label: tr("undo"), run: () => { void deleteMadeSignals(made.map((s) => s.id)); } } });
+}
+
 export async function deleteMadeSignals(ids: string[]) {
   const st = useApp.getState();
   const doomed = withDependents(ids);

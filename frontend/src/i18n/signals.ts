@@ -142,6 +142,8 @@ export const en = {
   dsDeleteN: "Delete {n} made signals",
   dsDeleteTitle: "Delete made signals",
   dsDeleteAlso: "Also deleted - made from these ({n}): {names}",
+  dsMade: "Made \"{name}\".",
+  dsMadeN: "Made {n} signals.",
   dsDeletedOne: "\"{name}\" deleted (and taken out of every plot).",
   dsDeletedN: "{n} made signals deleted (and taken out of every plot).",
   dsRename: "Rename",

@@ -7,6 +7,7 @@ import { translate } from "./i18n";
 import { actions, useApp, type MenuItem } from "./store";
 import { announceLinked, findDerived, linkNewDerived } from "./peers";
 import { selectionOps } from "./pairs";
+import { announceMade } from "./derivedOps";
 
 const QUICK = [["derivative", "opDerivative"], ["integral", "opIntegral"]] as const;
 
@@ -31,6 +32,7 @@ export function createSignalItem(sig: string | string[], plotId?: string): MenuI
     let linked = 0;
     for (const id of made) linked += await linkNewDerived(id, false);   // Link operations: the other files too
     announceLinked(linked);
+    announceMade(made);
     if (ids.length > 1) useApp.setState({ listSelUsed: true });
   };
   return {

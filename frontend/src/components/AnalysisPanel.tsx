@@ -5,7 +5,7 @@ import { api, type RunInfo } from "../api";
 import { showFileTags, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
-import { deleteMadeSignals } from "../derivedOps";
+import { announceMade, deleteMadeSignals } from "../derivedOps";
 import { defaultCutoff } from "../filterDefaults";
 import SignalPicker from "./SignalPicker";
 import FormulaInput from "./FormulaInput";
@@ -306,6 +306,7 @@ export default function AnalysisPanel() {
         warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
         await linkNewDerived(r.id);                               // Link operations: the other files too
+        announceMade([r.id]);
         setName("");
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }
@@ -316,6 +317,7 @@ export default function AnalysisPanel() {
     setBusy(true);
     let linked = 0;
     try {
+      const madeIds: string[] = [];
       for (const sources of jobs) {
         const [jOp, jParams, jSources] = kind === "py" ? ["py", pyParams, sources] : derivedCall(sources);
         // Link operations: Speed of run_a and of run_b both chosen - the second was made with the first
@@ -325,8 +327,10 @@ export default function AnalysisPanel() {
         warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
         linked += await linkNewDerived(r.id, false);
+        madeIds.push(r.id);
       }
       announceLinked(linked);
+      announceMade(madeIds);
       setName("");
       markUsed();
     } catch (e) {

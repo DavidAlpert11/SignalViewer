@@ -143,6 +143,8 @@ export const he: typeof en = {
   dsDeleteN: "מחיקת {n} סיגנלים שנוצרו",
   dsDeleteTitle: "מחיקת סיגנלים שנוצרו",
   dsDeleteAlso: "יימחקו גם הסיגנלים שנבנו מהם ({n}): {names}",
+  dsMade: "נוצר \"{name}\".",
+  dsMadeN: "נוצרו {n} אותות.",
   dsDeletedOne: "\"{name}\" נמחק (והוסר מכל הגרפים).",
   dsDeletedN: "{n} סיגנלים שנוצרו נמחקו (והוסרו מכל הגרפים).",
   dsRename: "שינוי שם",
