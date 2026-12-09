@@ -729,3 +729,4 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 /* TR23: the decision view in the tab (the saved page's own) */
 .sw-decision { display: block; flex: none; width: 100%; border: 0; min-height: 400px; background: transparent; }
 .sw-decision.present { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 9999; background: var(--bg); }
+.sw-nowrap { white-space: nowrap; }   /* a limit is never broken from its number */

@@ -12,6 +12,7 @@
   const RTL = SPEC.lang === "he";
   // in a right-to-left page a number, a condition or a set of values keeps its own order: each is isolated (FSI..PDI)
   const iso = s => (RTL ? "\u2068" + s + "\u2069" : s);
+  const ltr = s => (RTL ? "\u2066" + s + "\u2069" : s);       // a condition always reads left to right ("a <= 5", never "5 => a"), whatever its words
   const t = (k, o) => String(Wd[k] == null ? k : Wd[k]).replace(/\{(\w+)\}/g, (m, n) => (o && o[n] != null ? iso(o[n]) : m));
   const K = C.key, LW = C.LOWER_WORSE;
   const fmt0 = x => { if (x == null || !isFinite(x)) return "–"; const a = Math.abs(x); return a >= 1000 ? x.toFixed(0) : a >= 100 ? x.toFixed(1) : a >= 1 ? String(+x.toFixed(2)) : String(+x.toPrecision(3)); };
@@ -40,8 +41,8 @@
   // R48-B6: a set always with its parameters' names, compact ("kp 1.4 · kd 0.12 · filter_hz 60") - never bare values
   const setShort = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
   const setNamed = setShort;
-  const condName = k => iso(editable(k) ? `${ops[k].column} ${ops[k].op} ${fmt0(S.limits[k])}` : condLabel(k));
-  const condLabel = k => (SPEC.conditionLabels && SPEC.conditionLabels[k]) || `${ops[k].column} ${ops[k].op || ""} ${fmt(ops[k].limit)}`;
+  const condName = k => ltr(editable(k) ? `${ops[k].column} ${ops[k].op} ${fmt0(S.limits[k])}` : condLabel(k));
+  const condLabel = k => ltr((SPEC.conditionLabels && SPEC.conditionLabels[k]) || `${ops[k].column} ${ops[k].op || ""} ${fmt0(ops[k].limit)}`);
   const likely = (k, n) => (WHOLE ? "" : k === 0 ? t("mostLikely") : k === n - 1 && n > 1 ? t("leastLikely") : "");
   const levelsOf = c => { const out = [], seen = new Set(); for (const s of G.sets) { const v = s[P.indexOf(c)]; if (!seen.has(K(v))) { seen.add(K(v)); out.push(v); } } return out.sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)))); };
   const scenLevels = j => { const seen = new Map(); for (const cs of G.cases) if (cs.runs) for (const v of cs.runs.scenarios) seen.set(K(v[j]), v[j]); return [...seen.values()].sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)))); };
@@ -527,7 +528,7 @@
     // limits
     $("dConds").innerHTML = `<table><tr><th class="l">${esc(t("on"))}</th><th class="l">${esc(t("condition"))}</th><th>${esc(t("limit"))}</th><th>${esc(t("asSent"))}</th></tr>`
       + ops.map((c, k) => editable(k)
-        ? `<tr><td class="l"><input type="checkbox" data-act="on" data-k="${k}" ${S.on[k] ? "checked" : ""} aria-label="${esc(c.column)}"></td><td class="l">${esc(iso(c.column + " " + c.op))}</td><td><input type="number" step="any" data-act="lim" data-k="${k}" value="${S.limits[k]}" aria-label="${esc(t("limit"))} ${esc(c.column)}"></td><td class="mut">${fmt(c.limit)}${S.limits[k] !== c.limit ? ` <span class="warn">${pct((S.limits[k] - c.limit) / (Math.abs(c.limit) || 1))}</span>` : ""}</td></tr>`
+        ? `<tr><td class="l"><input type="checkbox" data-act="on" data-k="${k}" ${S.on[k] ? "checked" : ""} aria-label="${esc(c.column)}"></td><td class="l">${esc(ltr(c.column + " " + c.op))}</td><td><input type="number" step="any" data-act="lim" data-k="${k}" value="${S.limits[k]}" aria-label="${esc(t("limit"))} ${esc(c.column)}"></td><td class="mut">${fmt(c.limit)}${S.limits[k] !== c.limit ? ` <span class="warn">${pct((S.limits[k] - c.limit) / (Math.abs(c.limit) || 1))}</span>` : ""}</td></tr>`
         : `<tr><td class="l">✓</td><td class="l">${esc(condLabel(k))}</td><td colspan="2" class="mut">${esc(t("fixed"))}</td></tr>`).join("") + `</table>`;
     // stage 1: each case alone
     const N = Math.max(1, Math.min(10, S.topN || 3));

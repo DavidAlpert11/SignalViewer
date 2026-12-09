@@ -7,7 +7,7 @@
    a limit moves: the table in the middle sets them side by side (how many sets hold, the best,
    how robust), and a click makes one the goal the results show. */
 import { deskOf } from "./Desk";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Condition } from "../../sweeps/model";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
@@ -22,10 +22,13 @@ import BestSet from "./BestSet";
 
 export const goalName = (t: TFn, g: GoalVariant, i: number) => (g.name && Number.isNaN(Number(g.name)) ? g.name : t("swGoalN", { n: i + 1 }));
 
-export const goalSummary = (t: TFn, g: GoalVariant) => {
-  const conds = g.conditions.map(condText).join(g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `);
+/** The goal in one line; each limit is its own left-to-right piece, so Hebrew text around it cannot turn "a <= 5" into "5 => a". */
+export const goalSummary = (t: TFn, g: GoalVariant): ReactNode => {
+  const sep = g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `;
   const opt = g.optimize.map((o) => `${o.direction === "max" ? "↑" : "↓"} ${o.column}`).join(", ");
-  return [conds, opt].filter(Boolean).join(" · ") || t("swGoalEmpty");
+  const conds = g.conditions.map((c, i) => <Fragment key={i}>{i > 0 && sep}<bdi dir="ltr" className="sw-nowrap">{condText(c)}</bdi></Fragment>);
+  if (!conds.length && !opt) return t("swGoalEmpty");
+  return <>{conds}{conds.length > 0 && opt ? " · " : ""}{opt && <bdi dir="ltr">{opt}</bdi>}</>;
 };
 
 /** What the optimization does now, in a sentence: by what the sets that hold are ranked. */
