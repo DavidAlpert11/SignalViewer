@@ -62,7 +62,7 @@ def test_runs_why_finds_the_result_and_what_sets_the_runs_apart(bench):
 def test_runs_with_a_result_and_a_rule(bench):
     st, rids = bench
     body, summary, _ = _part(st, rids, "runs", "max Temp > 60")
-    assert "where max Temp [C] > 60" in body and "◀ different" in body
+    assert "where max Temp [C] > 60" in body and "● different" in body
     assert "Supply [V]" in body and "all below" in body
     assert "Temp [C] ·" not in body.split("How")[1].split("by luck")[0]   # the result's own signal explains nothing
     assert "only they have Supply [V]" in summary

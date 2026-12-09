@@ -141,29 +141,42 @@ def why(p: Part, what: str, labels: Sequence[str], result: Sequence[Optional[flo
           + (" " + S_["why_which"].format(list=_names(odd_names, 12)) if list_runs else ""))
     found = ap.apart(columns, odd, skip=skip, family=family)
     sep = [f for f in found if f["kind"] == "apart"]
+    shared = [f for f in found if f["kind"] == "shared"]
     lean = [f for f in found if f["kind"] == "leaning" and f.get("effect", 0) >= 1.0]
-    shown = (sep + lean)[:top]
+    shown = (sep + shared + lean)[:top]
     if not shown:
         p.say("*%s*" % S_["why_nothing"].format(n=len(columns), u=U))
         p.hl("info", 0.5, S_["why_hl_nothing"].format(what=what, no=n_o, n=n_o + n_r, u=U))
         return {"odd": odd, "found": []}
     rows = []
     for f in shown:
-        if f["side"] == "values":
+        if f["kind"] == "shared":
+            others = _rng(f["rest"]) if "rest" in f else ", ".join(f["rest_values"][:6])
+            rows.append([name_of(f["name"]), fmt(f["value"]), others, S_["why_k_shared"].format(pct=fmt(round(f["share"] * 100)))])
+        elif f["side"] == "values":
             rows.append([name_of(f["name"]), ", ".join(f["odd_values"][:6]), ", ".join(f["rest_values"][:6]), S_["why_k_values"]])
         else:
             kind = S_["why_k_apart"][f["side"]] if f["kind"] == "apart" else S_["why_k_lean"][f["side"]].format(d=fmt(round(f["effect"], 1)))
             rows.append([name_of(f["name"]), _rng(f["odd"]), _rng(f["rest"]), kind])
-    p.say(S_["why_found"].format(n=len(sep), u=U) if sep else S_["why_found_lean"].format(u=U))
+    p.say(S_["why_found"].format(n=len(sep), u=U) if sep else S_["why_found_shared"].format(u=U) if shared else S_["why_found_lean"].format(u=U))
     p.say(table(S_["why_head"][unit], rows))
+    tg = ap.together(columns, odd, shown)
+    if tg:
+        p.say(S_["why_together"].format(u=U, list=", ".join("%s = %s" % (name_of(n), fmt(v)) for n, v in zip(tg["names"], tg["values"])),
+                                        k=tg["rest"], nr=tg["n_rest"]))
     ch = ap.chance(n_o, n_r)
     tried = sum(1 for c in columns if c not in skip)
-    p.say("*%s*" % (S_["why_chance_high"] if ch * tried >= 0.5 else S_["why_chance"]).format(pct=fmt(round(ch * 100, 1 if ch < 0.1 else 0)), no=n_o, nr=n_r, n=tried, u=U))
+    pct_ = S_["why_tiny"] if ch < 0.001 else fmt(round(ch * 100, 1 if ch < 0.1 else 0))
+    p.say("*%s*" % (S_["why_chance_high"] if ch * tried >= 0.5 else S_["why_chance"]).format(pct=pct_, no=n_o, nr=n_r, n=tried, u=U))
     best = shown[0]
     if best["kind"] == "apart":
         said = (S_["why_hl_values"].format(c=name_of(best["name"]), v=", ".join(best["odd_values"][:4])) if best["side"] == "values"
                 else S_["why_hl_side"][best["side"]].format(c=name_of(best["name"]), o=_rng(best["odd"]), r=_rng(best["rest"])))
         p.hl("warn", 2.4, S_["why_hl"].format(what=what, no=n_o, n=n_o + n_r, u=U, runs=(" (%s)" % _names(odd_names, 4)) if list_runs else "", said=said))
+    elif best["kind"] == "shared":
+        said = (S_["why_hl_together"].format(list=", ".join("%s = %s" % (name_of(n), fmt(v)) for n, v in zip(tg["names"], tg["values"])), k=tg["rest"], nr=tg["n_rest"]) if tg
+                else S_["why_hl_shared"].format(c=name_of(best["name"]), v=fmt(best["value"]), pct=fmt(round(best["share"] * 100))))
+        p.hl("warn", 2.0, S_["why_hl"].format(what=what, no=n_o, n=n_o + n_r, u=U, runs=(" (%s)" % _names(odd_names, 4)) if list_runs else "", said=said))
     else:
         p.hl("info", 0.8, S_["why_hl_lean"].format(what=what, no=n_o, n=n_o + n_r, u=U, c=name_of(best["name"])))
     return {"odd": odd, "found": shown}

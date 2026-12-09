@@ -9,9 +9,17 @@ How the report works end to end: `docs/dev/REPORTS.md` ("How it works") - read i
 text as `[[name arg | opt, opt]]`; the server writes its Markdown in place of the marker **before** the document is
 parsed, so the page, the PDF and Word draw it with no new emitter code.
 
-One part is written by the page, not the server: `[[health]]` (1.50, the automatic check) - its sentences are the
-Checks panel's (`h_<code>_<level>`, `frontend/src/i18n/flightlog.ts`), so `reportDoc.ts healthText` writes its Markdown
-in place and sends its findings beside it (`highlights` on the item; `expand_all` gives them to `[[summary]]`).
+`[[health]]` (1.50, the automatic check) says the Checks panel's sentences (`h_<code>_<level>`,
+`frontend/src/i18n/flightlog.ts`) on the server: `python tools/report_words.py` copies them (and the automatic report's
+headings) into `backend/app/report_words.py`; a test fails when the copy is stale - run the tool after changing one.
+
+The command line makes reports without the page (`backend/app/autoreport.py`): `auto_text` is the twin of
+`reportReady.ts readyText("auto" | "runs")` - the fixture `backend/tests/data/auto_text.json` is read by both sides'
+tests (change readyText, then `SV_WRITE_FIXTURE=1 npx vitest run src/reportReady.test.ts`, then make `auto_text` agree);
+`prepare` resolves `[[part]]`, `[[plot A, B]]` and `{{ values }}`. A new part works there by itself.
+
+Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with `[[sweep why COLUMN]]` and the CLI's
+`why`), the ranking in `backend/svcore/apart.py`.
 
 ## Where each piece goes
 

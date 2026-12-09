@@ -4,7 +4,7 @@
 
 ## 1.50.0 – 2026-12-09
 
-**Highlights:** the automatic report on any recording - the verdict against the requirements, the app's own check, every signal plotted and each signal's mean in each phase; a track continued to the ground after a log cut in the air, and its shadow - where it would land if it fell now; events marked as findings in the report; the report's panels sized by dragging; the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
+**Highlights:** the automatic report on any recording - the verdict against the requirements, the app's own check, every signal plotted and each signal's mean in each phase; several runs in one report - side by side, and what sets the runs where a result is different apart (from the recordings, or a Sweeps table's columns); the automatic report from the command line; a track continued to the ground after a log cut in the air, and its shadow - where it would land if it fell now; events marked as findings in the report; the report's panels sized by dragging; the guidance-navigation-control chain checked end to end, each stage on its own - the 6-DOF, the model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path against its waypoints and target, attitude and rate loops, servos and the mixer - with a tab per stage, a report whose final table says which part has errors or limitations, and a guide of what to record at each stage; the end-to-end example with a fault in every stage; copy any text the app shows; *What can it do?*; the trail under the timeline.
 
 - **The automatic report is everything found - on any recording, not only a flight log.** One click (Report ▸
   *Automatic report*) now also writes: the **verdict against the requirements** first, when a checks file is beside the
@@ -15,6 +15,31 @@
   of **each signal's mean in each state** (time-weighted, on every sample), and **every signal is plotted** - those of
   one unit that show in one range together, eight plots (`[[overview | plots N]]` for more or fewer; the option was
   documented and refused before).
+- **Several runs in one report: side by side, and what sets the different ones apart.** With a few recordings open,
+  the new part `[[runs]]` writes a row per run - the signals whose mean differs most between the runs, a run far from
+  the others marked - and plots those signals with every run's line. To understand **why a result is different in
+  some of the runs**, write the result: `[[runs max Temp]]` finds the runs where it stands apart (the largest gap in
+  the values), `[[runs max Temp > 60]]` takes the ones your rule names. Every other number of the runs - each
+  signal's mean, maximum, minimum, spread and final value on all its samples, the recording's length, the file's
+  parameters, the parameters in the file names (`| pattern kp_{kp}_wind_{w}`) - is then asked whether exactly those
+  runs sit apart in it: first what separates them completely (*all above* / *all below*, the ranges do not overlap),
+  then what leans clearly to one side; the result and the top signals are plotted with the different runs in one
+  colour and the rest in another. A result that changes smoothly, with no group apart, gets what it rises and falls
+  with instead (rank correlation). The report says the odds that a meaningless number separates so few runs by luck -
+  it shows what goes with the difference, not its cause. `[[runs why]]` (five runs or more) finds the result by
+  itself: the number that splits the runs most clearly into two groups. A ready report **Several runs** (three files
+  or more) and the automatic report have them; keep your own with *Save as my report template…*.
+- **The same question in Sweeps:** `[[sweep why COLUMN]]` / `[[sweep NAME why COLUMN > 3]]` asks a table of runs
+  which other columns - numbers or text - set the rows where a column is different apart, on every row of the table.
+  In a grid of parameters the answer is usually a corner: *the crashes all have kp = 0.1, filter = 40, strong gusts and
+  the heavy payload - only 5 of the other 806 rows have all of these at once*.
+- **The command line makes the report.** `signalviewer-cli report --auto run_*.csv --out report.html` writes the
+  automatic report of the files together - the same parts under the same headings as the app's one click (`.html`,
+  `.pdf`, `.docx`; `--lang he`); `--out` a folder gives one report per file; `--runs` the several-runs report;
+  `--doc my_report.md` a report you wrote - Markdown with the ready-made parts, `[[plot A, B | 10..60]]` and
+  `{{ max(A) }}` values. `signalviewer-cli why table.csv --result overshoot [--rule "> 5"]` asks a table file what
+  sets the different rows apart (`summarize` makes such a table from a folder of recordings).
+- **A signal's name with brackets can be written in a part**: `[[runs max VIBE[0].VibeZ]]`.
 - **What to look at says a thing once.** A signal that spikes five times in four seconds, or six signals that spike in
   the same second, took all seven lines; they are one line each now (how many, from when to when, which signals), a
   largest error that the commanded-vs-actual part states with its numbers is not repeated, a line says how many more

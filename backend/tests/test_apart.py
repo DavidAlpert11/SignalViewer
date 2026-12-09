@@ -82,3 +82,29 @@ def test_missing_numbers_do_not_break_a_column():
     odd = [True, True, False, False, False]
     res = ap.apart({"a": [None, 9.0, 1.0, float("nan"), 2.0], "b": [None, None, 1.0, 2.0, 3.0]}, odd)
     assert [r["name"] for r in res] == ["a"]
+
+
+def test_a_sliver_of_a_gap_beside_the_others_wide_range_only_leans_and_an_id_column_is_not_an_answer():
+    odd = [True, False, False, False, False, False]
+    res = ap.apart({"press": [103237.0, 103233.0, 103234.0, 103235.0, 103236.0, 103233.5],     # 1 above a range of 3
+                    "volt": [15.3, 16.39, 16.4, 16.38, 16.41, 16.39],
+                    "date": ["d1", "d2", "d3", "d4", "d5", "d6"]}, odd)
+    kinds = {r["name"]: r["kind"] for r in res}
+    assert kinds["volt"] == "apart" and kinds.get("press") != "apart" and "date" not in kinds
+    assert res[0]["name"] == "volt"
+
+
+def test_one_shared_value_is_a_corner_of_the_parameters_and_the_values_count_together():
+    """A sweep: the failures all sit at kp = 1, wind = strong - values other rows have too, but rarely both."""
+    rows = [(kp, wind, m) for kp in (1, 2, 3) for wind in ("calm", "mild", "strong") for m in (10.0, 20.0)]
+    odd = [kp == 1 and wind == "strong" for kp, wind, _m in rows]
+    cols = {"kp": [float(r[0]) for r in rows], "wind": [r[1] for r in rows], "mass": [r[2] for r in rows]}
+    res = ap.apart(cols, odd)
+    by = {r["name"]: r for r in res}
+    assert by["kp"]["kind"] == "shared" and by["kp"]["value"] == 1.0 and by["kp"]["share"] == pytest.approx(4 / 16)
+    assert by["wind"]["kind"] == "shared" and by["wind"]["value"] == "strong"
+    assert "mass" not in by or by["mass"]["kind"] == "leaning"          # both masses on both sides
+    assert 1 < by["kp"]["score"] < 2                                      # between apart and leaning
+    tg = ap.together(cols, odd, res)
+    assert tg and set(tg["names"]) == {"kp", "wind"} and tg["rest"] == 0 and tg["n_rest"] == 16
+    assert ap.together(cols, odd, [r for r in res if r["name"] == "kp"]) is None      # one column: nothing to combine

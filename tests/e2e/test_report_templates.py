@@ -59,3 +59,12 @@ def test_combined_template(pg):
     preview_has(pg, "kp_roll", "Bank angle at most 25 deg")
     _keep(pg, "My round")
     # the kept template is offered in the library; picked again it writes the same parts (from what is open now)
+
+
+def test_sweep_why_what_sets_the_rows_where_a_column_is_different_apart(pg):
+    """1.50: [[sweep why COLUMN rule]] - the open table's rows where a result is different, and the columns that set
+    them apart: the crashes of the tuning table all sit in one corner of the parameters."""
+    _open(pg, "reportSweepsTemplate")
+    pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[sweep why crashed == 1]]\\n\\n[[sweep why nothing]]\\n'; return w; })")
+    preview_has(pg, "The different ones are where crashed == 1", "4 of the 810 rows", "kp_roll", "one value (20 % of the others have it)",
+                "only 5 of the other 806 have all of these at once", "crashed is different in 4 of 810 rows", "The table has no column")

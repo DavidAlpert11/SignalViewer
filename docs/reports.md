@@ -72,7 +72,7 @@ not one format:
 recording - 1.50: what to look at, the verdict against the requirements when a checks file is beside the recording,
 the recording with every signal plotted, the automatic check, the scenario with each signal's mean in each state,
 its moments, commanded vs actual, navigation, the chain's final table, the differences between the files - only the
-parts that have something to find), *Control review*, *Navigation review*, *Comparison of the files* (offered when they fit). A report nobody wrote yet
+parts that have something to find), *Control review*, *Navigation review*, *Comparison of the files*, *Several runs - what sets some apart* (1.50, three files or more) (offered when they fit). A report nobody wrote yet
 is replaced; otherwise the parts go in where the cursor is. Edit the result like any text - delete a part, move it,
 write around it. **Save as my report template…** keeps your report under a name and offers it again in any
 session; **My parts** (at the end of the list) keeps any piece you select in the text - a paragraph, a table, a few
@@ -107,8 +107,9 @@ area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside 
 | `[[trajectory]]` | the track's facts - duration, distance travelled, farthest from the start, highest, fastest - and **the tracks on a map** (every file's, on the map layer the app shows; only map tiles already kept are used, else the offline world map) |
 | `[[moments]]` | **special moments** on one time line: the phases, every change of a state (*gps.status OK → LOST*), leaving and returning to the ground, highest, farthest, the largest tracking errors, a signal stuck or at its limit, a gap, a spike (one sample, or a burst of up to a quarter of a second that leaves and returns at once) |
 | `[[differences]]` | **the files compared** (two or more open): see below |
+| `[[runs]]` `[[runs why]]` `[[runs max Temp > 60]]` | **several runs** (1.50): side by side - a row per run with the signals whose mean differs most, a run far from the others marked, those signals plotted with every run's line; and **what sets the runs where a result is different apart** - [below](#several-runs-what-sets-some-apart) |
 | `[[messages]]` | **the messages of a byte stream** (a serial link, a radio, a bus recorded byte by byte): see below |
-| `[[sweep]]` | **the answer of Sweeps** (1.41): what is open there - first the answer in words (how many parameter sets hold of how many; the best set, its goal and its margin to each limit; when none holds, the limit that blocks and the closest set), then a table's question, how the answer was reached, the journal, the figures on screen, the best parameter sets and where it comes from; with a study file open, the study's set-up, shared answer and rounds. Sweeps' *File ▾ → Report…* puts it here, by the table's name - `[[sweep NAME]]` (any table open in Sweeps, the extension optional; plain `[[sweep]]` is the active one), so several tables sit in one report beside the recordings' plots and changing the table in Sweeps does not change the report; a name not open says so in its place. `[[sweep \| table]]`: the best sets only; `[[sweep across KEY]]` / `[[sweep NAME across KEY]]`: one part of Decide (`sensitivity`: each working assumption alone wrong; in the HTML page its charts are live - the mouse shows each point, a legend entry hides its set, Ctrl+wheel zooms). Opened before Sweeps was (a reload, a session), the report opens the last studies by itself |
+| `[[sweep]]` | **the answer of Sweeps** (1.41): what is open there - first the answer in words (how many parameter sets hold of how many; the best set, its goal and its margin to each limit; when none holds, the limit that blocks and the closest set), then a table's question, how the answer was reached, the journal, the figures on screen, the best parameter sets and where it comes from; with a study file open, the study's set-up, shared answer and rounds. Sweeps' *File ▾ → Report…* puts it here, by the table's name - `[[sweep NAME]]` (any table open in Sweeps, the extension optional; plain `[[sweep]]` is the active one), so several tables sit in one report beside the recordings' plots and changing the table in Sweeps does not change the report; a name not open says so in its place. `[[sweep \| table]]`: the best sets only; `[[sweep across KEY]]` / `[[sweep NAME across KEY]]`: one part of Decide (`sensitivity`: each working assumption alone wrong; in the HTML page its charts are live - the mouse shows each point, a legend entry hides its set, Ctrl+wheel zooms). Opened before Sweeps was (a reload, a session), the report opens the last studies by itself 1.50: `[[sweep why COLUMN]]` / `[[sweep why COLUMN > 3]]` - which other columns set the rows where a column is different apart |
 | `[[chain]]` `[[chain guidance]]` `[[chain table]]` | **the guidance-navigation-control chain end to end** (N16): per recording with two stages of the chain or more, a section per stage - the 6-DOF on its own (its abnormal events), the model's data (each datum against its physical rule; a parameters file beside the recording, `<name>.model.json` / `.csv` / `.m`), the sensors against the truth (bias, noise, delay, rate, gaps), the navigation (against the truth, itself, its IMU and the IMU + GPS track), guidance, control and servo loops (how each follows, per mode; the path against its waypoints and target; the speed weight), the mixer (its type and each output's fit) - and **the final table**: every element, sound / limitation / doubtful / error / not checked, and why. `[[chain STAGE]]`: one stage (`sixdof`, `model`, `sensors`, `navigation`, `guidance`, `control`, `actuators`, `mixer`); `[[chain table]]`: the table and its verdict only; `\| top N`: how many loops are plotted per stage, `\| table`: no plots. The ready report *End to end* is made of them |
 | `[[summary]]` | **what to look at**: the most important things the other parts found, worst first (seven; a line says how many more) - put it at the top. A flag that repeats - one signal several times, or several signals within two seconds - is one line |
 | `[[toc]]` | **a table of contents**: the report's headings (`##`, `###`) - those the parts write too - as links that jump to them in the page |
@@ -189,6 +190,49 @@ first signal to diverge; a table of the top signals (one per family: *IMU.AccX/Y
 states whose sequence differs (*OK → LOST → OK*); **parameters that differ** (a log's parameters, a file's
 settings, numbers in the file names - often the cause); and the rest of the differences in a table at the end.
 Time and counter signals are not compared; signals in one file only are listed.
+
+### Several runs: what sets some apart
+
+A result is different in a few of the runs - a temperature that climbs, an overshoot, a battery that sags - and the
+question is what those runs have in common. With the runs open together:
+
+| Write | Asks |
+|---|---|
+| `[[runs]]` | the runs side by side: the signals whose mean differs most between them (against each signal's own range), one row per run; a run far from the others (five runs or more) in bold and named; the plots |
+| `[[runs max Temp]]` | one result per run - `max`, `min`, `mean`, `rms`, `std`, `range`, `first`, `final`, `argmax`, `argmin`, `overshoot`, `settle`, as in the Runs matrix - and **which runs stand apart** in it: the largest gap in the sorted values splits the runs in two, when it is at least twice any other gap; the smaller side is "the different ones" |
+| `[[runs max Temp > 60]]` | ... the different runs are the ones your rule names (`>`, `>=`, `<`, `<=`, `==`, `!=`) |
+| `[[runs why]]` | the result is found too (five runs or more): the signal maximum, mean or final value that falls most clearly into two groups - a group of runs before one run alone |
+| `\| pattern kp_{kp}_wind_{w}` | the parameters in the file names join the numbers asked (the Runs matrix's pattern) |
+| `\| top N`, `\| table` | how many rows of the answer; only each run's result |
+
+Then every other number of the runs is asked one question: **do exactly those runs sit apart in it?** The numbers
+are each numeric signal's time mean, maximum, minimum, spread and final value - on all its samples -, the
+recording's length, the parameters the file holds and the ones in its name. The answer is a table, the clearest
+first:
+
+- **all above / all below** - every different run is above (below) every other run, by a gap of at least half the
+  other runs' own range;
+- **mostly above / below (N spreads)** - the ranges overlap but the two groups' means are N pooled standard
+  deviations apart (from 1);
+- **one value** - every different run has one and the same value here (a parameter's setting) that only some of
+  the others have, with how many. When two such numbers or more are found the part counts them **together**: *every
+  one of the different rows has kp = 0.1, filter = 40, gusts = strong - and only 5 of the other 806 have all of
+  these at once* - the corner of the parameters where it happens;
+- **other values** - a text parameter: the different runs take values the others never take.
+
+One row per signal (its best number), never the result's own signal. The result is plotted with every run's line -
+the different runs in orange, the others in blue - and so are the top signals of the answer. When the result has
+no two groups (it changes smoothly, or the rule names all or none of the runs), the part lists what the result
+**rises and falls with** instead: the rank correlation (Spearman) of each number with it.
+
+**It shows what goes with the difference, not its cause** - and the part says how sure that is: with 3 runs against
+3 a number that means nothing separates them by luck 10 % of the time, with 1 against 5 a third of the time, and
+hundreds of numbers are compared. More runs, or a rule that names more of them, make the answer firmer.
+
+The same question of a **Sweeps table** - its rows are the runs, its columns the numbers: `[[sweep why overshoot]]`
+or `[[sweep gains.csv why overshoot > 5]]`, on every row of the table, text columns too. From the command line:
+`signalviewer-cli why table.csv --result overshoot` ([Command line](command-line.md#reports)); for more runs than
+are comfortable to open, `signalviewer-cli summarize` makes the table from a folder, one file at a time.
 
 ![The same automatic report in Hebrew](images/50_report_parts_hebrew.png)
 

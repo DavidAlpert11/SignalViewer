@@ -2303,5 +2303,20 @@ version can be released" and "think also how it looks on a general recording, no
   part states), says how many more, one dot.
 - [x] R50-4 a short burst is a spike (up to 0.25 s, sharp edges); a whole-number measurement is not a byte stream.
 - [x] R50-5 CLOSED, not built (not asked; said to the owner as what a next round could take): a numeric signal held
-  at a few levels (a dyno's RPM steps, a set point) read as the test's steps - a table per level as for a state; the
-  automatic report from the command line (the `[[ ]]` resolver is the page's, RE1.3).
+  at a few levels (a dyno's RPM steps, a set point) read as the test's steps - a table per level as for a state.
+  (The automatic report from the command line, first listed here, was asked the next day: R50-6.)
+- [x] R50-6 (owner, 2026-12-09: "let the command line make a report") `signalviewer-cli report --auto | --runs |
+  --doc FILE.md`: `app/autoreport.py` - `auto_text` (the twin of readyText "auto" / "runs"; one fixture read by Vitest
+  and pytest), `prepare` (parts, `[[plot]]`, `{{ }}` without a session), `make`. `[[health]]` moved to the server
+  (`app/reportparts_health.py`, also the health route) with the page's sentences copied by `tools/report_words.py`.
+  Done when: the three example runs give one report from one command, in html / pdf / docx (tests/test_autoreport.py).
+- [x] R50-7 (owner: "the automatic report with several runs, all kinds of comparisons between them, templates that can
+  be added") `[[runs]]` - the runs side by side, a run far from the others; the ready report *Several runs* and the
+  library's parts; the automatic report has them from three files. Templates: *Save as my report template…* as before.
+- [x] R50-8 (owner: "why is a result value different in some of the runs - what characterises those runs, by the
+  recording or in sweeps") `svcore/apart.py` (the split by a rule or the largest gap; apart before leaning; text
+  columns; the odds of chance; rank correlation for a smooth result); `[[runs OP SIGNAL [rule]]]`, `[[runs why]]`
+  (five runs), `[[sweep why COLUMN [rule]]]`, `signalviewer-cli why TABLE --result COLUMN`. A single `]` inside
+  `[[ ]]` is part of the reference (a signal's name). Not built, said: state signals as numbers (the share of time in
+  each state), several numbers together (a tree), a control in the Sweeps area itself (the report part and the command
+  line ask a table).

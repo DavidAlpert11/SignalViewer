@@ -233,3 +233,29 @@ def test_the_automatic_check_of_a_flight_log_in_the_report(pg):
     if SHOT:
         with open(os.path.join(SHOT, "health_copter.html"), "w", encoding="utf-8") as fh:
             fh.write(S(pg, "s.reportPreviewHtml"))
+
+
+def test_several_runs_what_sets_the_different_ones_apart(pg):
+    """1.50 (owner: "why is a result different in some of the runs - what characterises those runs"): ten flights open,
+    the ready report *Several runs* puts them side by side and finds a split by itself; a result written with a rule
+    names the runs, and what else is different in exactly those runs - a signal's name with brackets in the part."""
+    folder = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "folder_of_flights")
+    names = sorted(f for f in os.listdir(folder) if f.endswith(".bin"))
+    for f in names:
+        shutil.copy(os.path.join(folder, f), os.path.join(pg.env["data"], f))
+    open_files(pg, *names)
+    pg.locator(".areas button[data-area=report]").click()
+    lib = pg.locator(".rd-parts")
+    lib.locator(".rd-ready .rd-lib-item", has_text="Several runs").click()
+    committed(pg, "[[summary]]", "[[runs]]", "[[runs why]]", "[[differences]]")
+    preview_has(pg, "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
+                "splits the runs most clearly", "by luck")
+    pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n'; return w; })")
+    preview_has(pg, "The different ones are where mean VIBE[0].VibeZ [m/s/s] &gt; 20", "3 of the 10 runs", "X8-A_2026-10-07.bin",
+                "The different runs", "VIBE[0].VibeX [m/s/s] · mean", "● different", "is different in 3 of 10 runs")
+    h = S(pg, "s.reportPreviewHtml")
+    assert 'class="field-err"' not in h and h.count('class="plot') >= 2
+    shot(pg, "runs_why.png")
+    if SHOT:
+        with open(os.path.join(SHOT, "runs_why.html"), "w", encoding="utf-8") as fh:
+            fh.write(h)

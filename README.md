@@ -189,7 +189,8 @@ Examples → an engine map*.
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
 writes it from ready-made parts you then edit - on any recording: the verdict against its requirements, what the app's
 own check found, every signal plotted, each signal's mean in each phase (with several files: the signals that differ
-most and the central region of the change); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
+most and the central region of the change - and, when a result is different in some of the runs, what sets exactly
+those runs apart); the command line writes it too (`signalviewer-cli report --auto`); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
 and kept as your own they serve the next flight (Help → Examples → Report templates). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
 preview offline with nothing to install, or a project for Overleaf. A plot, a tab or **the whole report** can also go
 **live onto a Confluence page**: paste the page's link, choose the spot (or mark it in the page with
@@ -254,6 +255,7 @@ In the app, a plot's *Save / export ▸ Copy as pandas code* writes these lines 
 signalviewer-cli check   runs/*.parquet --checks checks.json --junit results.xml   # limits and requirements
 signalviewer-cli check   runs/*.mat                                                 # each file's own <name>.checks.json
 signalviewer-cli compare golden.csv runs/*.csv --tol-pct 2                          # against a golden run
+signalviewer-cli report  --auto runs/*.csv --out report.pdf                         # the automatic report, without the app
 signalviewer-cli validate                                                           # 32 passed, 0 failed
 ```
 

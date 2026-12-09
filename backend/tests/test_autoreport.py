@@ -119,6 +119,10 @@ def test_why_on_a_table_from_the_command_line(tmp_path, capsys):
     assert main(["why", str(p), "--result", "overshoot", "--rule", "> 5", "--json"]) == 0
     got = json.loads(capsys.readouterr().out)
     assert sum(1 for d in got["odd"] if d) == int((wind > 7).sum()) and got["found"][0]["name"] in ("wind", "site")
+    assert main(["why", os.path.join(ROOT, "examples", "sweeps", "drone_tuning.csv"), "--result", "crashed", "--rule", "== 1"]) == 0
+    out = capsys.readouterr().out                                      # a corner of the parameters: one value each, counted together
+    assert "| kp_roll | 0.1 |" in out and "one value (20 % of the others have it)" in out
+    assert "Together: every one of the different rows has kp_roll = 0.1, filter_hz = 40" in out and "only 5 of the other 806" in out
     assert main(["why", str(p), "--result", "nothing"]) == 2
     html = str(tmp_path / "why.html")
     assert main(["why", str(p), "--result", "overshoot", "--out", html]) == 0 and "wind" in open(html, encoding="utf-8").read()

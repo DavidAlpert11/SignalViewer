@@ -6,10 +6,12 @@ found (the largest gap in the sorted results). Every other column is then asked 
 sit apart from the rest in it?
 
   - *apart*: the two groups' ranges do not overlap - every different run is above (or below) every other run - by
-    a gap of at least half the wider group's own spread. Ranked by the gap against the spread inside the groups.
+    a gap of at least half the other runs' own range. Ranked by the gap against the spread inside the groups.
   - *leaning*: the ranges overlap but the groups' middles differ - ranked by the difference of the means against the
     pooled spread (an effect size); weaker, and said so.
   - a text column: the different runs take values the rest never take.
+  - *shared*: every different run has one and the same value (a parameter's setting) that only some of the others
+    have - between the two above; `together` then counts how many of the others have all those values at once.
 
 With no two groups (the result changes smoothly) `follows` ranks the columns by rank correlation with the result
 instead. Nothing here proves a cause: with few runs a column can separate them by chance - `chance` gives the odds of
@@ -75,6 +77,17 @@ def _spread(a: np.ndarray) -> float:
     return float(a.max() - a.min()) if len(a) else 0.0
 
 
+def _shared(o: Sequence[Any], r: Sequence[Any], n_odd: int, most: float = 0.6) -> Optional[Dict]:
+    """Every different run has ONE value here (two runs at least, none missing) that at most `most` of the others
+    have: a corner of the parameters. The rarer the value among the others, the higher."""
+    if n_odd < 2 or len(o) < n_odd or len(set(o)) != 1 or len(set(r)) < 2:
+        return None
+    share = sum(1 for v in r if v == o[0]) / len(r)
+    if share > most:
+        return None
+    return {"kind": "shared", "side": "one", "value": o[0], "share": float(share), "score": 1.0 + (1.0 - share)}
+
+
 def _numeric(col: Sequence[Any], odd: Sequence[Optional[bool]]) -> Optional[Dict]:
     o = np.array([f for v, d in zip(col, odd) if d is True and (f := _num(v)) is not None])
     r = np.array([f for v, d in zip(col, odd) if d is False and (f := _num(v)) is not None])
@@ -90,9 +103,13 @@ def _numeric(col: Sequence[Any], odd: Sequence[Optional[bool]]) -> Optional[Dict
                            "odd_mean": mo, "rest_mean": mr, "n_odd": len(o), "n_rest": len(r)}
     gap = max(float(o.min() - r.max()), float(r.min() - o.max()))
     inside = max(_spread(o), _spread(r))
-    if gap > 0 and gap >= 0.5 * inside:                    # a sliver of a gap beside a wide group is not "apart"
+    if gap > 0 and gap >= 0.5 * _spread(r):                # a sliver of a gap beside the others' wide range is not "apart"
         out.update(kind="apart", side="above" if o.min() > r.max() else "below", gap=gap,
                    score=2.0 + gap / (gap + inside) if gap + inside > 0 else 3.0)
+        return out
+    sh = _shared([float(x) for x in o], [float(x) for x in r], n_o)
+    if sh:
+        out.update(sh)
         return out
     so, sr = (float(o.std(ddof=1)) if len(o) > 1 else 0.0), (float(r.std(ddof=1)) if len(r) > 1 else 0.0)
     pooled = float(np.sqrt(((len(o) - 1) * so ** 2 + (len(r) - 1) * sr ** 2) / max(1, len(o) + len(r) - 2)))
@@ -106,10 +123,12 @@ def _numeric(col: Sequence[Any], odd: Sequence[Optional[bool]]) -> Optional[Dict
 def _text(col: Sequence[Any], odd: Sequence[Optional[bool]]) -> Optional[Dict]:
     o = [str(v) for v, d in zip(col, odd) if d is True and v is not None and str(v) != ""]
     r = [str(v) for v, d in zip(col, odd) if d is False and v is not None and str(v) != ""]
-    if not o or not r or len(set(o) | set(r)) < 2 or len(set(o) | set(r)) > max(12, (len(o) + len(r)) // 2):
-        return None                                        # one value everywhere, or a name / id in every row
+    kinds = len(set(o) | set(r))
+    if not o or not r or kinds < 2 or kinds > max(2, min(12, (len(o) + len(r)) // 2)):
+        return None                                        # one value everywhere, or a name / date / id of its own in most rows
     if set(o) & set(r):
-        return None
+        sh = _shared(o, r, sum(d is True for d in odd))
+        return {"n_odd": len(o), "n_rest": len(r), "rest_values": sorted(set(r)), **sh} if sh else None
     return {"kind": "apart", "side": "values", "odd_values": sorted(set(o)), "rest_values": sorted(set(r)),
             "n_odd": len(o), "n_rest": len(r), "score": 2.0 + 1.0 / len(set(o))}
 
@@ -141,6 +160,20 @@ def apart(columns: Mapping[str, Sequence[Any]], odd: Sequence[Optional[bool]], s
                 kept.append(r)
         out = kept
     return out
+
+
+def together(columns: Mapping[str, Sequence[Any]], odd: Sequence[Optional[bool]], found: Sequence[Dict], most: int = 5) -> Optional[Dict]:
+    """The shared values taken together: how many of the other runs have ALL of them (the different runs all do).
+    {names, values, rest, n_rest} for two shared columns or more, else None."""
+    sh = [f for f in found if f["kind"] == "shared"][:most]
+    if len(sh) < 2:
+        return None
+    def same(a: Any, b: Any) -> bool:
+        fa, fb = _num(a), _num(b)
+        return (fa == fb) if fa is not None and fb is not None else str(a) == str(b)
+    rest = [i for i, d in enumerate(odd) if d is False]
+    hit = sum(1 for i in rest if all(same(columns[f["name"]][i], f["value"]) for f in sh))
+    return {"names": [f["name"] for f in sh], "values": [f["value"] for f in sh], "rest": hit, "n_rest": len(rest)}
 
 
 def _ranks(a: np.ndarray) -> np.ndarray:

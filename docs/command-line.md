@@ -70,6 +70,41 @@ One report per file. A file with none of the template's signals is skipped and n
 every other file has its report, **1** a file could not be read or its report could not be made (or no report was
 made at all) - so a CI step fails on a broken recording.
 
+**The automatic report, and a report you wrote (1.50)** - with no template and no session:
+
+```bash
+signalviewer-cli report --auto run_*.csv --out report.html           # ONE report of the files together
+signalviewer-cli report --auto logs/ --out reports/ --format pdf     # a folder as --out: one report per file
+signalviewer-cli report --runs logs/ --out runs.pdf --lang he        # several runs: side by side, what sets some apart
+signalviewer-cli report --doc my_report.md flight.bin --out flight.docx
+```
+
+`--auto` is the app's *Automatic report - everything found* ([Writing a report](reports.md#ready-reports-and-ready-made-parts-132)):
+what to look at, the verdict against the requirements when a checks file is beside a recording, the recording, the
+automatic check, the scenario and its moments, commanded vs actual, navigation, messages, the chain's final table,
+and with several files the runs side by side and their differences - only the parts that have something to find.
+`--out` with `.html` / `.pdf` / `.docx` makes one report of all the files given (files, patterns or folders);
+`--out` a folder makes one per file. `--runs` is the ready report *Several runs*.
+
+`--doc FILE.md` is a report you wrote, in the report's own Markdown: every ready-made part (`[[overview]]`,
+`[[tracking | tol 2]]`, `[[runs max Temp > 60]]` …), `[[plot A, B | 10..60]]` and `{{ max(A) :.1f }}` values (a
+name in several files is read from the first). What belongs to a session in the app - a tab's plots, the notes,
+the verdict, Sweeps - is said in its place and listed on stderr. `--title`, `--lang en|he`, `--theme`, `--json`
+as above; exit code **1** when a file cannot be read or a report fails.
+
+**What sets some runs apart** - a results table (one row per run: `summarize` below makes one from a folder of
+recordings) asked why a column is different in some rows:
+
+```bash
+signalviewer-cli why table.csv --result overshoot                 # the rows that stand apart are found (the largest gap)
+signalviewer-cli why table.csv --result overshoot --rule "> 5" --out why.html --lang he
+```
+
+Markdown on the screen (or `--out` `.md` / `.html` / `.pdf` / `.docx`, `--json`): the columns that separate those
+rows from all the others first, then the ones that lean, and the odds of a chance separation - the report part
+`[[sweep why COLUMN]]`, explained in [Writing a report](reports.md#several-runs-what-sets-some-apart). Exit code
+**2** when the table or the column cannot be read.
+
 ## Disk space: `cache`
 
 ```
