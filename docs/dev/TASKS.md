@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **R50 - the automatic report before 1.50: everything found, on any recording (owner, 2026-12-08: "go over the main things, mainly the automatic report, and see whether it can be upgraded… think how it looks on a general recording, not necessarily ArduPilot")** | DONE 2026-12-08 (Log: R50) - in 1.50.0 (not tagged yet) | `git tag v1.50.0 && git push origin v1.50.0`; Help ▸ Examples ▸ the pump's bench run ▸ Report ▸ *Automatic report* (the verdict, the automatic check, each signal's mean in each phase); his own recording the same way |
 | **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | DONE 2026-12-09 - steps 1-6 and the owner's additions during the round (N16b the mass properties, continue to the ground, the shadow impact point; N16c events marked as findings, the report's panels sized); release **1.50.0 prepared** (Log) | `git tag v1.50.0 && git push origin v1.50.0` (v1.49.0 was never tagged: 1.50.0 has it all); try *End to end* and the map's ⋯ ▸ *Continue to the ground* on his own recording |
 | **N15 - getting to know the app: What can it do? (by task), the welcome's Prepare your recording, Ctrl+K (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N15) | the welcome screen ▸ *What can it do?* ▸ *Show me*; Ctrl+K ▸ "attitude" |
 | **N14 - the trail under the timeline, at once, with the modes' colours (owner, 2026-12-08)** | DONE 2026-12-08 (Log: N14) | the ArduPilot example ▸ the row *Trail* under the timeline (before pressing Play), the track coloured by MODE.Mode |
@@ -703,6 +704,31 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-08 · R50 - the automatic report reviewed before 1.50 (owner, Hebrew, translated: "go over the main things, mainly
+  the automatic report, and see whether it can be upgraded; finish when the version can be released"; then "think also how
+  it looks on a general recording, not necessarily ArduPilot"). Made on seven examples (the report demo, one and two files,
+  en + he; the end-to-end chain; a copter log; a UAV CSV; a pump's bench run; an engine dyno) and read as pictures. Found
+  and fixed: (1) a dyno's `Throttle_pct` (whole numbers swept 10..100) taken for a byte stream and left out of the
+  statistics - `bytestream.is_measurement` (nine of ten samples within 2 of the one before; a name like rx / uart still
+  decides); (2) `[[overview | plots N]]` was documented and refused (`options`); (3) What to look at filled by one event -
+  `_flag_highlights`: a signal's repeats one line, signals flagged within 2 s one line; a moment's largest error left out
+  when `[[tracking]]` says it (`Part.hl(key=, weak=)`); "and N more"; no dot inside the list's dot; (4) the automatic
+  report did not have the requirements' verdict, the Checks panel's findings or the chain. Built: the part `[[health]]`
+  (written by the page - the sentences are the Checks panel's, `reportDoc.ts healthText`; Markdown in place, `sections` in
+  a LaTeX report; its findings to `[[summary]]` through the item's `highlights`, `expand_all`); `readyText("auto")` =
+  requirements (a checks file), overview, health, scenario, messages, tracking, navigation, `[[chain table]]` (a chain),
+  differences; the full-test template has `[[health]]` too. For any recording: `[[states]]` writes each signal's mean in
+  each state of the file's first state (`rp.state_means`, time-weighted, all samples; counters, states and byte streams
+  left out; 12 signals, 8 states) and shows a state written twice once; `[[overview]]` of one file plots every signal,
+  those of one bracket unit that show in one range together (`rp.plot_groups`), 8 plots; the spike flag also takes a
+  burst of up to 0.25 s / 16 samples with sharp edges (`overview.scan`: a pump's ten-sample pressure jump was in no list;
+  an attitude doublet is not one - checked on the examples: the doublets flight 0 flags as before). Callers read:
+  `overview.scan` (Store.overview -> the strip, moments), `is_byte_stream` (quality, files route), `find_streams` (scan,
+  overview, messages), `summary` / `expand_all` (reportdoc.resolve, reportlatex). Tests: backend test_report_parts (+7),
+  test_overview (+1), test_quality; Vitest reportReady (+1), reportDoc (+3); e2e test_report_parts (+2: the pump's
+  automatic report, a flight log's `[[health]]`). Checks: quick_check green; E2E_RESULT. Not done, said to the owner: a
+  numeric signal held at a few levels (a dyno's RPM steps) is not yet read as the test's steps; the command line does not
+  make the automatic report (the `[[ ]]` resolver is the page's).
 - 2026-12-09 · N16b / N16c - the owner's additions during the round (Hebrew, translated): "in the report's screen, control
   the panels' sizes"; "the 6DOF template lacks examples of thrust, moments of inertia and CG"; "a log cut by a crash -
   complete the expected flight to the impact, ballistic"; "from a given time too, even where there is recording"; "a

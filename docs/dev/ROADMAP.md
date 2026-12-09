@@ -2288,3 +2288,20 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   would land if it fell now, at every moment (a moving impact point); the map's ⋯ and End to end.
 - [x] N16c (owner, 2026-12-09) events marked as findings (☆, Mark the warnings -> [[findings]]); the report's panels sized
   by dragging the lines between them.
+
+## R50 - the automatic report before 1.50 (owner, 2026-12-08)
+
+The owner: "go over the main things, mainly the automatic report, and see whether it can be upgraded; finish when the
+version can be released" and "think also how it looks on a general recording, not necessarily ArduPilot".
+
+- [x] R50-1 the automatic report is everything found: the requirements' verdict (a checks file), the automatic check
+  `[[health]]` (the Checks panel's findings, any file), the chain's final table. Done when: one click on a bench
+  recording with a checks file gives the verdict, the check and the phases' table (e2e test_report_parts).
+- [x] R50-2 any recording: each signal's mean in each state (`[[states]]`), every signal plotted with one unit together
+  (`[[overview]]`, `| plots N` accepted), a state written twice shown once.
+- [x] R50-3 What to look at says a thing once (a flag's repeats, signals flagged together, a largest error the tracking
+  part states), says how many more, one dot.
+- [x] R50-4 a short burst is a spike (up to 0.25 s, sharp edges); a whole-number measurement is not a byte stream.
+- [x] R50-5 CLOSED, not built (not asked; said to the owner as what a next round could take): a numeric signal held
+  at a few levels (a dyno's RPM steps, a set point) read as the test's steps - a table per level as for a state; the
+  automatic report from the command line (the `[[ ]]` resolver is the page's, RE1.3).
