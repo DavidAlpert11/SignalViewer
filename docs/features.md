@@ -120,6 +120,8 @@ Every feature, area by area. Each one is covered by an automated test that drive
   saw and why the others were not, the nearest to each body, and what the vehicle believes it inspected against what it
   did; over several recordings (Monte-Carlo), in how many the coverage was reached and in how many there was a collision,
   with the 95 % interval. The structure is drawn on the maps (an area place with a top height is a body in 3D).
+  **The physical model from the flight** (`[[chain identify]]`): thrust, drag, each axis's authority and damping and
+  each loop's time constant fitted from the recording, and the factor to put on each parameter of the model.
   **The model against reality** (`[[chain fidelity]]`): the simulation against the test, measure by measure, the different
   ones first with what in the model to check. The example *a bridge inspection - simulation and field test*.
 - **Continued to the ground (N16b):** a track cut in the air (a crash, a power loss) flown on ballistically - from the end of

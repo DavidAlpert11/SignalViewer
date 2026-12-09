@@ -2396,7 +2396,17 @@ add checks and help exactly for that".
   first recording against the next, per element both have; fixed 30 % tolerance with a floor per measure. No new
   dependency.
 - [x] IN5 - docs/inspection.md (+ he): what to record, the site file, the stage, the fidelity part, what it does not do.
+- [x] IN7 - the physical model from the flight (owner, 2026-12-09: "what about the 6-DOF's own physical model - can
+  the experiment strengthen the models, something automatic?"): `svcore/identify.py` (`ols` with an interval widened
+  for the residual's correlation and R² on interleaved unseen stretches; `fit` - thrust, drag, moments, time
+  constants; `compare`, `corrections`), `app/reportparts_identify.py` (`[[chain identify]]`, en + he), routed from
+  `chain()` (`PART_STAGES`); `run_chain(series=True)` also returns `_plan` / `_read`. reportReady.ts (library entry,
+  the ready report with two chain files), i18n live. The example's generator now has the physics to find (thrust for
+  the weight along the tilted axis, drag in the tilt, moments against damping; the field vehicle hovers at 0.58
+  instead of 0.50, 60 % more drag, 20 % less authority). Tests: backend/tests/test_identify.py. No new dependency.
+  Not done: a non-linear relation (thrust with the square of the command, the battery's voltage, a fixed wing's
+  aerodynamics), writing the corrections into the model's parameters file.
 - [ ] IN6 (not started - ideas the round left, for the owner to choose): the navigation's own uncertainty judged
   (`ins.pos_std` against the real error: is the filter consistent); the Mission's coverage and clearance as signals in
-  the app (a Mission tab); meshes (glTF / OBJ) as structures; the fidelity tolerance in Settings; fitting a model's
-  parameter (a time constant, a noise level) from the test.
+  the app (a Mission tab); meshes (glTF / OBJ) as structures; the fidelity tolerance in Settings; a sensor model's
+  noise level fitted from the test (the physics: IN7).

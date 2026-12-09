@@ -101,3 +101,31 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     assert "fr" in (body.get_attribute("style") or "")
     pg.locator(".rd-split-lib").dblclick()
     assert pg.locator(".rd-lib").bounding_box()["width"] == pytest.approx(lib0, abs=3)
+
+
+def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_report(pg):
+    """IN1-IN4: the bridge example - End to end adds the site file's bodies and points to the maps (once), the ready
+    report has the Mission stage and, with the simulation and the test open, The model against reality."""
+    open_example(pg, "bridgeInspection")
+    chip = pg.locator(".found-chip.found-gnc").first
+    chip.wait_for(timeout=30000)
+    chip.click()
+    pg.wait_for_function("(window.__sv.state().ws.places || []).length === 37", timeout=40000)
+    places = S(pg, "s.ws.places")
+    bodies = [p for p in places if p["kind"] == "area"]
+    assert sorted(b["name"] for b in bodies) == ["Deck", "East abutment", "Pier 1", "Pier 2", "West abutment"]
+    deck = next(b for b in bodies if b["name"] == "Deck")
+    assert deck["top"] == 30 and deck["alt"] == 28 and "alt" not in next(b for b in bodies if b["name"] == "Pier 1")
+    assert sum(1 for p in places if p["kind"] == "point" and p.get("icon") == "camera") == 32
+    toast = pg.locator(".toast", has_text="End to end is open").first
+    toast.wait_for(timeout=40000)
+    toast.locator("button", has_text="The report with the final table").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain mission]]')", timeout=20000)
+    text = S(pg, "s.ws.report.doc.text")
+    assert text.index("[[chain mixer]]") < text.index("[[chain mission]]") < text.index("[[chain fidelity]]") < text.index("[[chain identify]]") < text.index("[[chain table]]")
+    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model")
+    assert len(S(pg, "s.ws.places")) == 37
+    # the structure extruded on the 3D map End to end made (its tab chosen once End to end has finished opening tabs)
+    pg.evaluate("window.__sv.setState(s => ({ panel: 'data', ws: { ...s.ws, activeTab: s.ws.tabs.filter(t => t.name.includes('6-DOF')).pop().id } }))")
+    pg.wait_for_function("(window.__svBodiesDrawn || []).includes('Deck')", timeout=150000)
+    assert sorted(pg.evaluate("window.__svBodiesDrawn")) == ["Deck", "East abutment", "Pier 1", "Pier 2", "West abutment"]

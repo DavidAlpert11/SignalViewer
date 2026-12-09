@@ -776,6 +776,8 @@ def _att_rad(data: Dict[str, Series]) -> bool:
     unit agrees), else by their sizes (a roll past π, a pitch past π/2 or a yaw past 2π is in degrees)"""
     big = {r: float(np.nanmax(np.abs(data[r][1]))) for r in ("roll", "pitch", "yaw") if r in data and np.isfinite(data[r][1]).any()}
     by_size = bool(big) and big.get("roll", 0) <= 3.25 and big.get("pitch", 0) <= 1.65 and big.get("yaw", 0) <= 6.4
+    if big and not by_size:                              # a size only degrees reach settles it: a multirotor's heading is
+        return False                                     # not its course (it flies sideways along what it looks at)
     if all(k in data for k in ("yaw", "vn", "ve")):
         t, yaw = data["yaw"]
         vn, ve = np.interp(t, *data["vn"]), np.interp(t, *data["ve"])

@@ -20,6 +20,12 @@
     the test second - every measure the chain takes of an element both have (each loop's delay, error, overshoot;
     each actuator's rate and time at its stop; each sensor's noise, bias, gaps; the navigation's error; the level the
     thrust works at; the mission), the ones more than 30 % apart first, each with what in the model to check.
+  - *The physical model from the flight* (Report ▸ library ▸ End to end; `[[chain identify]]`): the vehicle's physics
+    fitted from the recording itself - thrust per unit of command and the command that holds the weight, drag forward
+    and sideways, each axis's authority and damping, each loop's and actuator's time constant - each with its 95 %
+    interval and how well the relation holds on the part of the recording the fit did not see; what the recording
+    does not move along enough is said to be not found. With the simulation first and a flight second: **the factor
+    to put on each parameter of the model**, what it usually means, and the corrections as data to apply.
   - *The example* **a bridge inspection - simulation and field test** (Help ▸ Examples): a multirotor around a bridge,
     the simulation, twelve Monte-Carlo runs and the field test, where no GPS under the deck and steel near the compass
     make the vehicle believe it photographed points it never saw.

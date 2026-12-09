@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **IN - an inspection mission end to end, the model against reality and the physical model from the flight (owner, 2026-12-09: the bridge inspection of his paper as the example; "my physical model does not always match reality"; "can the experiment strengthen the models, something automatic?")** | DONE 2026-12-09 (Log: IN) - on branch `ccr-d1c4b8d0-4j7ax8`, not merged into main | Help ▸ Examples ▸ *a bridge inspection - simulation and field test* ▸ the *End to end* chip (the bridge on the 3D map in the tab *6-DOF on its own*) ▸ *The report with the final table*: the Mission section, *The model against reality*, *The physical model from the flight*. Guide: docs/inspection.md. To decide: merge into main; the ideas left in ROADMAP IN6 |
 | **AR51 - the automatic report read as the person who receives it: nothing empty, no editing hints in a delivered file, Hebrew right to left, plots that show the failure, several runs judged beyond noise (owner, 2026-12-09)** | DONE 2026-12-09 (Log: AR51) - on main, after 1.50.0 (CHANGELOG *Next*) | try: `signalviewer-cli report --auto examples/bench/pump_run_07.parquet --lang he --format pdf --out pump.pdf`, `report --runs examples/folder_of_flights --out runs.html`; Report ▸ *Automatic report* in Hebrew |
 | **AU51 - a pass over every area as a first-time user: what is broken, unfinished or unfriendly in the existing features, fixed (owner, 2026-12-09: "complete and fix whatever is needed so the current features feel whole, closed and friendly"; and "check also files worth cleaning")** | DONE 2026-12-09 (Log: AU51, AU51-R) - on main, after 1.50.0 (CHANGELOG *Next*) | read the changed judgement of the *not following* check (a 3-sigma noise floor) and the stage bar wrapping on a narrow window; nothing else waits |
 | **R50-9 - every threshold of the automatic checks is the user's: seen and set in the app, a recording's thresholds file shown and controlled in Checks (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-9) - in 1.50.0 (not tagged yet), on main | the owner tags; try: Settings ▸ *Events found by themselves* (eight parts), Checks ▸ *Thresholds of the automatic checks* ▸ *Keep my Settings with this recording*, then Report ▸ *End to end* |
@@ -708,6 +709,22 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-09 · IN - an inspection mission end to end, the model against reality, the physical model from the flight
+  (owner, Hebrew: his paper *Inspection planning under execution uncertainty* as the example - a drone inspecting a
+  bridge, a simulation and a field test; then "my physical model does not always match reality - add checks", then
+  "what about the 6-DOF's own physical model - can the experiment strengthen the models, something automatic?").
+  ROADMAP IN1-IN7 for what changed and where: the ninth stage *Mission* from a site file (svcore/site.py), an area
+  place with a top height as a body on every map, `[[chain fidelity]]`, `[[chain identify]]` (svcore/identify.py),
+  the example `examples/bridge_inspection/`, docs/inspection.md (+ he). Found on the way and fixed: a multirotor
+  flying sideways had its angles read as radians (`_att_rad`); the site file is also looked for one folder up (a
+  Monte-Carlo folder). Sub-agents (a smaller model, the owner's request) did the places / bodies part, the example's
+  generator and the Hebrew guide; reviewed here (the generator was sent back once: its first data was not physical).
+  arxiv.org is not reachable from the cloud sandbox: the paper was not re-read, the example follows its idea, not its
+  numbers. Checks: `tools/quick_check.py` all green (tsc, lint baseline, Vitest 430, pytest 1901 passed, mypy);
+  `mkdocs build --strict`; e2e: test_chain.py (with the new bridge test), test_map_places_story_export.py,
+  test_maps_names_pairs.py, test_map_objects.py, test_features.py -k example. The whole e2e suite was NOT run (the
+  round is not merged: on branch `ccr-d1c4b8d0-4j7ax8`). Not done: the welcome card's picture of the new example;
+  the reports' pictures in the docs.
 - 2026-12-09 · AR51 - the automatic report read as its reader (owner, Hebrew: "is there still something to improve in the
   automatic reports? If so, fix"). ROADMAP AR51 for what changed and where. Two fixing sessions (worktrees), reviewed and
   merged; added in review: a Hebrew paragraph that opens with a name is right to left (page, PDF, Word), a stretch plot

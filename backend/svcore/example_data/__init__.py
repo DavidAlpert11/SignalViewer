@@ -108,6 +108,11 @@ def _gnc(root: str) -> None:
     make_automations_example.gnc_example(root)
 
 
+def _bridge(root: str) -> None:
+    from . import make_bridge_inspection
+    make_bridge_inspection.main(os.path.join(root, "bridge_inspection"))
+
+
 _MC = [f"simulation/montecarlo/mc_m{m}_f{f}_s{s}.csv" for m in ("0.8", "1", "1.3") for f in ("0.6", "1") for s in range(1, 5)]
 
 _FOLDER = [f"folder_of_flights/X8-{v}_2026-{d}.bin" for v, d in (
@@ -144,6 +149,9 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     (["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"], [], _payload_transfer),
     # TR9: a tuning chosen for a planned mission - three working assumptions, every combination of them
     (["sweeps/mission_assumptions.csv", "sweeps/mission_assumptions.svsweep"], [], _mission_assumptions),
+    # IN3: a multirotor inspects a bridge - a simulation, 12 Monte-Carlo runs and the field test, all judged by one site file
+    (["bridge_inspection/site.json", "bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
+      *[f"bridge_inspection/montecarlo/mc_{k:02d}.csv" for k in range(1, 13)]], [], _bridge),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
 

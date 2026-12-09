@@ -89,9 +89,11 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
       parts: (scan.chain ?? []).length ? [
         { label: t("rpChainAll"), insert: "[[chain]]", title: t("rpChainHint") },
         { label: t("rpChainTable"), insert: "[[chain table]]" },
-        ...CHAIN_STAGES.map((s) => ({ label: t(`gncStage_${s}` as TKey), insert: `[[chain ${s}]]` })),
+        ...CHAIN_STAGES.filter((s) => s !== "mission" || scan.site).map((s) => ({ label: t(`gncStage_${s}` as TKey), insert: `[[chain ${s}]]` })),
         // IN4: the first recording (the model's simulation) against the next (the test) - every measure both have
         ...((scan.chain ?? []).length > 1 ? [{ label: t("rpChainFidelity"), insert: "[[chain fidelity]]", title: t("rpChainFidelityHint") }] : []),
+        // IN7: the vehicle's physics fitted from the recording; with a simulation first, the factor on each parameter
+        { label: t("rpChainIdentify"), insert: "[[chain identify]]", title: t("rpChainIdentifyHint") },
       ] : [] },
     // COH-5: the Sweeps area's answer (a table's, or a study file's) - what is open there now
     { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),
@@ -195,7 +197,7 @@ function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
   }
   // IN1: the mission only where a site file says what it was; IN4: the model against reality with two recordings
   for (const s of CHAIN_STAGES) if (s !== "mission" || scan.site) out.push(`## ${t(`gncStage_${s}` as TKey)}`, `[[chain ${s}]]`);
-  if ((scan.chain?.length ?? 0) > 1) out.push(`## ${t("rpChainFidelity")}`, "[[chain fidelity]]");
+  if ((scan.chain?.length ?? 0) > 1) out.push(`## ${t("rpChainFidelity")}`, "[[chain fidelity]]", `## ${t("rpChainIdentify")}`, "[[chain identify]]");
   out.push(`## ${t("rpHChainTable")}`, "[[chain table]]");
   out.push(`## ${t("rpHMarked")}`, t("rpMarkedHint"), "[[findings]]");      // N16c: the events marked as findings
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");

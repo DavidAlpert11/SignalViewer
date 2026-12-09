@@ -142,7 +142,10 @@ def map_data(store, spec: Dict) -> Dict:
         k = len(o["t"]) - 1 if cur is None else int(np.clip(np.searchsorted(o["t"], float(cur)), 0, len(o["t"]) - 1))
         o["at"] = k
     base = str(geo.get("base") or "offline")
-    return {"title": spec.get("title") or "", "objects": objs, "bounds": (s_, w_, n_, e_), "cursor": cur,
+    # IN1: a map of a site (a structure tens of metres across) may ask for a smaller least span than a flight's 200 m
+    span = geo.get("minSpan")
+    return {"minSpan": float(span) if isinstance(span, (int, float)) and 10 <= span <= 200 else 200.0,
+            "title": spec.get("title") or "", "objects": objs, "bounds": (s_, w_, n_, e_), "cursor": cur,
             "base": base if base in ATTRIB or _mine(base) else "offline", "pair": {"primary": geo.get("primary"), "secondary": geo.get("secondary")},
             "places": page_places(geo), **page_look(geo)}
 
@@ -247,7 +250,7 @@ def render(mdata: Dict, fmt: str = "png", theme: str = "light", scale: float = 1
     fig = plt.figure(figsize=size, dpi=dpi, facecolor=paper)
     ax = fig.add_axes((0, 0, 1, 1))
     ax.set_axis_off()
-    s_, w_, n_, e_ = _padded(mdata["bounds"])
+    s_, w_, n_, e_ = _padded(mdata["bounds"], min_m=mdata.get("minSpan", 200.0))
     x0, x1, y0, y1 = float(mx(w_)), float(mx(e_)), float(my(n_)), float(my(s_))
     # keep the figure's aspect: widen the shorter side
     W, H = size[0] * dpi, size[1] * dpi
@@ -372,7 +375,7 @@ def page_parts(page: str) -> str:
 
 def _tiles_for(mdata: Dict, dark: bool, budget: int) -> Tuple[Dict[str, str], List[int], set]:
     """The tiles around the tracks' box at as many zoom levels as fit `budget` bytes (coarse first)."""
-    s_, w_, n_, e_ = _padded(mdata["bounds"], frac=0.75)        # wide: a frame wider than the tracks shows no blank edge
+    s_, w_, n_, e_ = _padded(mdata["bounds"], frac=0.75, min_m=mdata.get("minSpan", 200.0))        # wide: a frame wider than the tracks shows no blank edge
     z0 = max(1, _zoom_for((s_, w_, n_, e_), 900) - 1)
     out: Dict[str, str] = {}
     levels: List[int] = []
@@ -410,7 +413,7 @@ def build_html(mdata: Dict, theme: str = "light", budget: int = 15 * 1024 * 1024
     dark_t, dark_lv, used_d = _tiles_for(mdata, True, budget // 2)
     objs = [{"name": o["name"], "color": o["color"], "track": o.get("track"), "hidden": bool(o.get("hidden")), "t": np.round(o["t"], 3).tolist(), "lat": np.round(o["lat"], 7).tolist(),
              "lon": np.round(o["lon"], 7).tolist(), "alt": None if o["alt"] is None else np.round(o["alt"], 2).tolist()} for o in mdata["objects"]]
-    data = {"title": mdata["title"], "objects": objs, "bounds": list(_padded(mdata["bounds"])), "cursor": mdata["cursor"],
+    data = {"title": mdata["title"], "objects": objs, "bounds": list(_padded(mdata["bounds"], min_m=mdata.get("minSpan", 200.0))), "cursor": mdata["cursor"],
             "tiles": {"light": light_t, "dark": dark_t}, "levels": {"light": light_lv, "dark": dark_lv},
             "attribution": " · ".join(a for a in (attribution(s) for s in sorted((used_l | used_d) or {"offline"})) if a), "dark": theme == "dark",
             "pair": mdata.get("pair") or {}, "S": {**PAGE_STRINGS["he" if lang == "he" else "en"], "units": mdata.get("units", "metric")},

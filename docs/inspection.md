@@ -48,7 +48,7 @@ runs for Sweeps.
 
 ## The site file
 
-`<recording>.site.json` beside one recording, or one `site.json` for every recording of a folder:
+`<recording>.site.json` beside one recording, or one `site.json` for every recording of a folder (and of the folders in it - the Monte-Carlo runs in `montecarlo/`):
 
 ```json
 {
@@ -121,6 +121,40 @@ The measures are taken on each recording separately, so the two need not be alig
 speed. To look at one loop's response itself, both recordings on one plot: *Compare* with *Align*
 ([a simulation against its flight](sim-vs-flight.md)).
 
+## The physical model from the flight
+
+The part above says where the test and the simulation behave differently. **Report → library → End to end → The
+physical model from the flight** (`[[chain identify]]`) goes one step further and fits the vehicle's physics from the
+recording itself. A recording of the chain holds both sides of the equations of motion - what was commanded and what
+the body then did - and each relation is a straight line between the two, fitted on every sample:
+
+| Relation | What is fitted | Needs |
+|---|---|---|
+| thrust | the force along the thrust axis against the mixer's thrust: thrust per unit of command, the command that holds the weight | attitude and velocity, `mix.thrust`, better with `imu.acc_*` |
+| drag | the force along the body, forward and sideways, against the speed on that axis | attitude and velocity, better with `imu.acc_*` |
+| moments | the change of each body rate against the mixer's input and the rate: the axis's authority and its damping | `mix.roll` / `pitch` / `yaw`, better with `imu.gyro_*` |
+| response | each loop's and actuator's time constant | the command and the response (`ctrl.roll_cmd`, `ctrl.roll`) |
+
+Every value comes with its 95 % interval and with how much of the motion the relation explains, on the whole recording
+and on the stretches the fit did not see. A relation the recording does not move along enough is said to be **not
+found** - never given as a number: fly a short excitation (steps in roll, pitch, yaw and climb) to find it.
+
+With the simulation open first and the flight second, the same relations are fitted in both. The simulation's value is
+what the model really flies with, whatever its own parameters are called, so **the flight's value over it is the
+factor to put on the model's parameter**; the part lists the parameters that differ, what each usually means (a
+heavier vehicle, more drag than the bare frame, a larger inertia, a slower motor) and the corrections as data:
+
+```json
+{"thrust.hover": {"multiply": 1.164, "flight": 0.5833, "simulation": 0.501, "interval": 0.00025},
+ "drag.y": {"multiply": 1.573, "flight": 0.4019, "simulation": 0.2555, "interval": 0.0054}}
+```
+
+Apply the factors in the model, simulate the same mission again and run the part again: the factors come back as 1
+when the model has caught up. A fit says what the flight did, not why - a factor on the thrust can be the mass, the
+propellers or the battery - and one flight corrects the model for that day's vehicle and weather: keep a correction
+when a second flight gives the same factor. Whether the 6-DOF's own output is sound (no jumps, its velocity the
+derivative of its position, its energy, its mass properties) is the first stage of *End to end*, *6-DOF on its own*.
+
 ## From the command line
 
 ```bash
@@ -133,7 +167,7 @@ signalviewer-cli report examples/bridge_inspection/sim_run.csv examples/bridge_i
 ```
 
 with `mission.md` holding `[[chain]]`, `runs.md` holding `[[chain mission | table]]` and `fidelity.md` holding
-`[[chain fidelity]]`.
+`[[chain fidelity]]` and, under it, `[[chain identify]]`.
 
 ## What it does not do
 

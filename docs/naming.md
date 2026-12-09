@@ -73,6 +73,7 @@ Each stage is checked on its own, on every sample. The file's *End to end* find 
 | Control | `ctrl.roll_cmd / ctrl.roll`, `ctrl.p_cmd / ctrl.p` … | attitude and rate loops: the same, per mode |
 | Actuators (servos) | `act.<surface>_cmd / act.<surface>` | command against feedback: delay, rate limit, saturation |
 | Mixer | `mix.roll / pitch / yaw / thrust` and the outputs `act.*` | the mixing matrix fitted from the data, its type (quad X / +, hexa, octo, V-tail, elevon, conventional), each output's fit (R²) and saturation |
+| Mission | a site file beside the recording: `<name>.site.json` or one `site.json` for the folder (structures, points to inspect, the sensor, the limits); the camera: `gimbal.pitch`, `gimbal.yaw`, `cam.shutter` | the points to inspect really seen (range, field of view, the surface's front, nothing in between, a photograph), the nearest to each body, and what the vehicle believes it covered against what it did |
 
 The model's parameters file (the template - per radian, metres, kg, kg·m²):
 

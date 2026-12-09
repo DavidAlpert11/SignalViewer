@@ -324,7 +324,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf)).lower())[:20]
         site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": st_.places(site, key) if site else [],
                     "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
-    extra = {"_mission": r.get("missionSeries") or {}} if series else {}
+    extra = {"_mission": r.get("missionSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
@@ -350,7 +350,7 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table", "fidelity")
+PART_STAGES = ch.STAGES + ("table", "fidelity", "identify")
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
@@ -402,13 +402,17 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
     if want == "fidelity":
         _fidelity(p, files, L)
         return
+    if want == "identify":
+        from app.reportparts_identify import identify
+        identify(p, files, L)
+        return
     results = []
     for rid in files:
         r = run_chain(p.store, rid, None, L, series=True)
         results.append(r)
         f = _name(p.store, rid)
-        if want == "mission" and len(files) > 3 and (r["stages"].get("mission") or {}).get("status") in ("ok", None):
-            continue                                     # many runs: only the ones with a finding in full; all in the table below
+        if want == "mission" and len(files) > 3:
+            continue                                     # many runs (a Monte-Carlo): a row each in the table below, not a section each
         stages = [want] if want and want != "table" else ([] if want == "table" else list(ch.STAGES))
         if not want:
             found = [s for s in ch.STAGES if s in r["stages"]]
@@ -630,13 +634,15 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     ids = (cov or clr or {}).get("ids") or []
     if len(ids) >= 2:
         seen = {q["name"]: q["seen"] for q in pts}
-        places = [{**q, "color": "#d55e00"} if q["kind"] == "point" and seen.get(q["name"]) is False else q for q in site.get("places") or []]
+        # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
+        places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" else q
+                  for q in site.get("places") or []]
         objs = [{"name": track or "track", "color": "#0072b2", "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)
         if bel and len(bel.get("ids") or []) >= 2:
             b = bel["ids"]
             objs.append({"name": bel["label"], "color": "#e69f00", "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
-        p.map(W["map"], objs, places=places)
+        p.map(W["map"], objs, places=places, min_span=40.0)
 
 
 def _mission_runs(p: Part, results: List[Dict], L: str):
@@ -692,7 +698,7 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
 F: Dict[str, Dict[str, Any]] = {
     "en": {"one": "*The model against reality needs two recordings open: the simulation first, then the test of the same mission.*",
            "intro": "**{a}** is taken as the model (the first recording) and **{b}** as reality. Each element both have is measured on its own in each, on every sample; "
-                    "a measure counts as different beyond {tol} % (and beyond what the element's own noise explains). {n} of {of} measures agree.",
+                    "a measure counts as different beyond {tol} % (the level a thrust works at beyond 10 %, the mission's own outcome at any difference that is more than rounding; a bias only beyond the sensor's noise). {n} of {of} measures agree.",
            "head": ["Stage", "Element", "Measure", "Model", "Reality", "Difference", "What to check in the model"],
            "agree": "**The model agrees with reality in every measure both recordings have.**", "only": "Only in one of the two (not compared): {list}.",
            "top": "The largest differences first; {n} more agree and are not listed.",
@@ -701,8 +707,8 @@ F: Dict[str, Dict[str, Any]] = {
                        "level": "typical level", "coverage": "points inspected (%)", "clearance": "nearest to a body (m)", "gap": "longest gap (s)"},
            "hint": {"delay+": "the vehicle answers later than the model: a time constant or a transport delay (actuator, motor, the estimator's filter, the link) is too small in the model",
                     "delay-": "the vehicle answers sooner than the model: a time constant in the model is too large",
-                    "rms+": "more error in reality: a disturbance the model lacks (wind, vibration), or less control authority than modelled",
-                    "rms-": "less error in reality than in the model: the model's disturbance or noise is too strong",
+                    "rms+": "follows its command less closely in reality: a slower response than modelled (a lag, a rate limit), or a disturbance the model lacks (wind, vibration)",
+                    "rms-": "follows its command more closely in reality than in the model: the model's lag, disturbance or noise is too strong",
                     "overshoot+": "less damping in reality: inertia, the damping terms, or a delay missing in the model's loop",
                     "overshoot-": "more damping in reality than in the model",
                     "rate+": "the actuator moves faster than its model's rate limit", "rate-": "the actuator is slower than its model: lower the model's rate limit",
@@ -721,7 +727,7 @@ F: Dict[str, Dict[str, Any]] = {
                     "gap+": "longer gaps in reality: the model of the sensor's outages", "gap-": "shorter gaps in reality than modelled"}},
     "he": {"one": "*המודל מול המציאות דורש שתי הקלטות פתוחות: קודם הסימולציה, אחריה הניסוי של אותה משימה.*",
            "intro": "**{a}** נלקחת כמודל (ההקלטה הראשונה) ו-**{b}** כמציאות. כל רכיב שיש בשתיהן נמדד לבדו בכל אחת, על כל דגימה; "
-                    "מדד נחשב שונה מעבר ל-{tol} % (ומעבר למה שהרעש של הרכיב עצמו מסביר). {n} מתוך {of} מדדים תואמים.",
+                    "מדד נחשב שונה מעבר ל-{tol} % (הרמה שבה הדחף עובד מעבר ל-10 %, תוצאת המשימה עצמה בכל הפרש שאינו עיגול; הטיה רק מעבר לרעש החיישן). {n} מתוך {of} מדדים תואמים.",
            "head": ["שלב", "רכיב", "מדד", "מודל", "מציאות", "הפרש", "מה לבדוק במודל"],
            "agree": "**המודל תואם את המציאות בכל מדד שיש בשתי ההקלטות.**", "only": "רק באחת מהשתיים (לא הושוו): {list}.",
            "top": "ההבדלים הגדולים תחילה; עוד {n} מדדים תואמים ואינם ברשימה.",
@@ -730,8 +736,8 @@ F: Dict[str, Dict[str, Any]] = {
                        "level": "רמה אופיינית", "coverage": "נקודות שנבדקו (%)", "clearance": "הקרוב ביותר לגוף (מ')", "gap": "הפער הארוך (ש')"},
            "hint": {"delay+": "הכלי מגיב מאוחר מהמודל: קבוע זמן או השהיית תמסורת (מפעיל, מנוע, מסנן המשערך, הקישור) קטן מדי במודל",
                     "delay-": "הכלי מגיב מהר מהמודל: קבוע זמן במודל גדול מדי",
-                    "rms+": "יותר שגיאה במציאות: הפרעה שחסרה במודל (רוח, רעידות), או פחות סמכות בקרה מהמודל",
-                    "rms-": "פחות שגיאה במציאות מבמודל: ההפרעה או הרעש במודל חזקים מדי",
+                    "rms+": "עוקב אחרי הפקודה פחות טוב במציאות: תגובה איטית מהמודל (השהיה, גבול קצב), או הפרעה שחסרה במודל (רוח, רעידות)",
+                    "rms-": "עוקב אחרי הפקודה טוב יותר במציאות מבמודל: ההשהיה, ההפרעה או הרעש במודל חזקים מדי",
                     "overshoot+": "פחות ריסון במציאות: האינרציה, איברי הריסון, או השהיה שחסרה בחוג במודל",
                     "overshoot-": "יותר ריסון במציאות מבמודל",
                     "rate+": "המפעיל נע מהר מגבול הקצב שבמודל", "rate-": "המפעיל איטי מהמודל שלו: להוריד את גבול הקצב במודל",
@@ -749,6 +755,8 @@ F: Dict[str, Dict[str, Any]] = {
                     "clearance-": "קרוב יותר למבנה מכפי שהסימולציה אמרה: אי-הוודאות במודל קטנה מדי לתכנון", "clearance+": "רחוק יותר מהמבנה מכפי שהסימולציה אמרה",
                     "gap+": "פערים ארוכים יותר במציאות: המודל של הפסקות החיישן", "gap-": "פערים קצרים יותר במציאות מבמודל"}}}
 FIDELITY_TOL = 30.0
+# measures judged more closely: the level a thrust works at (mass, the thrust curve), and the mission's own outcome
+_TOL = {"level": 10.0, "coverage": 0.0, "clearance": 15.0}
 # the smallest difference that is a difference, per measure (below it two values are the same thing)
 _FLOOR = {"delay": 0.15, "rms": 0.0, "overshoot": 10.0, "rate": 0.0, "noise": 0.0, "bias": 0.0, "navRms": 0.5, "navMax": 1.0, "saturated": 2.0,
           "level": 0.0, "coverage": 3.0, "clearance": 0.5, "gap": 0.5}
@@ -793,6 +801,16 @@ def _measures(store, r: Dict) -> Dict[Tuple[str, str], Dict[str, float]]:
     return out
 
 
+def _change(a: float, b: float) -> str:
+    """how far reality is from the model: a percentage, or "×N" when it is several times larger or smaller"""
+    lo, hi = sorted((abs(a), abs(b)))
+    if a * b > 0 and hi / lo >= 3:
+        return "×%.0f" % (hi / lo) if abs(b) > abs(a) else "÷%.0f" % (hi / lo)
+    if abs(a) < 1e-9 or a * b < 0:
+        return "%+.2g" % (b - a)
+    return "%+.0f %%" % (100.0 * (b - a) / abs(a))
+
+
 def _fidelity(p: Part, files: List[str], L: str):
     """[[chain fidelity]]: the first recording (the model's simulation) against each other one (reality) - every measure
     the chain takes of an element both have, side by side, the different ones first with what in the model to look at."""
@@ -817,12 +835,15 @@ def _fidelity(p: Part, files: List[str], L: str):
                 total += 1
                 big = max(abs(va), abs(vb))
                 diff = vb - va
-                if abs(diff) <= _FLOOR.get(m, 0.0) or big <= 0 or abs(diff) / big * 100.0 <= FIDELITY_TOL:
+                floor = _FLOOR.get(m, 0.0)
+                if m == "bias":                          # a bias inside the sensor's own noise is not a bias
+                    floor = max([floor] + [x[key]["noise"] for x in (ma, mb) if "noise" in x[key]])
+                if abs(diff) <= floor or big <= 0 or abs(diff) / big * 100.0 <= _TOL.get(m, FIDELITY_TOL):
                     continue
                 size = abs(diff) / big
                 sign = "+" if (abs(vb) > abs(va) if m in ("bias", "rms", "noise") else diff > 0) else "-"
                 rows.append((size, [STAGE[L][key[0]], element_name(key[1], L), W["measure"][m], _v(va), _v(vb),
-                                    ("%+.0f %%" % (100.0 * diff / abs(va))) if abs(va) > 1e-9 else "—", W["hint"].get(m + sign, "")], key, m))
+                                    _change(va, vb), W["hint"].get(m + sign, "")], key, m))
         only = sorted({element_name(k[1], L) for k in set(ma) ^ set(mb)})
         p.say(W["intro"].format(a=a["file"], b=b["file"], tol="%g" % FIDELITY_TOL, n=total - len(rows), of=total))
         if not rows:

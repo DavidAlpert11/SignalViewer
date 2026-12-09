@@ -96,6 +96,8 @@ def test_the_file_says_what_is_wrong_and_becomes_places(tmp_path):
     assert st.find_site_file(str(f)) is None
     (tmp_path / "site.json").write_text(json.dumps({"origin": O, "structures": [{"xy": [[0, 0], [1, 0], [1, 1]], "top": 3}]}))
     assert st.find_site_file(str(f)).endswith("site.json")
+    (tmp_path / "mc").mkdir()
+    assert st.find_site_file(str(tmp_path / "mc" / "run_9.csv")) == str(tmp_path / "site.json")       # the folder above: a campaign's runs
     (tmp_path / "run_3.site.json").write_text("{not json")
     own = st.find_site_file(str(f))
     assert own.endswith("run_3.site.json")                                  # the recording's own file wins over the folder's

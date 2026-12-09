@@ -9,7 +9,7 @@
                 the drift of a navigation with no GPS under a deck turns into points believed seen and never seen
 
 The site file - `<recording>.site.json`, `<recording>_site.json`, or one `site.json` for every recording of a folder
-(a simulation, its Monte-Carlo runs and the field test judged by the same file)::
+and of the folders in it (a simulation, its Monte-Carlo runs and the field test judged by the same file)::
 
     {"name": "Bridge",
      "structures": [{"name": "Deck", "points": [[lat, lon], ...], "base": 18, "top": 20, "color": "#8b949e"}],
@@ -45,13 +45,14 @@ class SiteError(ValueError):
 
 
 def find_site_file(recording: Optional[str]) -> Optional[str]:
-    """the site file of a recording: <stem>.site.json, <stem>_site.json, else site.json in its folder"""
+    """the site file of a recording: <stem>.site.json, <stem>_site.json, else site.json in its folder or the one above"""
     if not recording or recording.startswith("python:"):
         return None
     folder, base = os.path.split(os.path.abspath(recording))
     stem = os.path.splitext(base)[0]
-    for name in (f"{stem}.site.json", f"{stem}_site.json", "site.json"):
-        p = os.path.join(folder, name)
+    # the last: the folder above - a campaign's runs kept in a folder of their own (montecarlo/) beside its site file
+    for p in (os.path.join(folder, f"{stem}.site.json"), os.path.join(folder, f"{stem}_site.json"), os.path.join(folder, "site.json"),
+              os.path.join(os.path.dirname(folder), "site.json")):
         if os.path.isfile(p):
             return p
     return None
