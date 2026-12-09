@@ -100,23 +100,42 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
             if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
-    # spike: one or two samples far from both neighbours (8x the usual sample-to-sample change), and back
+    # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
+    # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten
+    # samples was in no list. Each width w looks w samples to each side; a burst is one flag, from its start to its end.
     d = np.diff(yy)
     noise = float(np.median(np.abs(d - np.median(d)))) * 1.4826
     if noise > 0 and len(yy) > 4:
         idx = np.flatnonzero(ok)
         ys = yy
-        prev, nxt = ys[:-2], ys[2:]
-        mid = ys[1:-1]
-        jump = np.minimum(np.abs(mid - prev), np.abs(mid - nxt))
-        back = np.abs(nxt - prev) < 3 * noise
-        hit = np.flatnonzero((jump > 8 * noise + 0.02 * (hi - lo)) & back)
-        for k in hit[:5]:
-            if not inside(float(t[idx[k + 1]]), float(t[idx[k + 1]])):
+        tt = t[idx]
+        step = float(np.median(np.diff(tt))) if len(tt) > 1 else 0.0
+        widest = int(min(16, max(1, round(0.25 / step)))) if step > 0 else 1
+        far = 8 * noise + 0.02 * (hi - lo)
+        mark = np.zeros(len(ys), dtype=bool)
+        size = np.zeros(len(ys))
+        for w in sorted({x for x in (1, 2, 4, 8, 16) if x <= widest} | {widest}):
+            if 2 * w >= len(ys):
+                break
+            prev, nxt, mid = ys[:-2 * w], ys[2 * w:], ys[w:-w]
+            jump = np.minimum(np.abs(mid - prev), np.abs(mid - nxt))
+            h = (jump > far) & (np.abs(nxt - prev) < 3 * noise)
+            mark[w:-w] |= h
+            size[w:-w] = np.maximum(size[w:-w], np.where(h, jump, 0.0))
+        n_flags = 0
+        for a, b in _runs(mark):
+            if b - a > widest or n_flags >= 5:
                 continue
-            i = idx[k + 1]
-            flags.append({"kind": "spike", "signal": name, "a": float(t[i]), "b": float(t[i]), "value": float(y[i]),
-                          "score": float(jump[k] / noise)})
+            # it leaves and comes back in one sample each (a glitch, a burst); a quick manoeuvre - an attitude
+            # doublet - takes several samples to get there and is not one
+            if a < 1 or b >= len(ys) or abs(ys[a] - ys[a - 1]) < far / 2 or abs(ys[b - 1] - ys[b]) < far / 2:
+                continue
+            k = a + int(np.argmax(size[a:b]))
+            if not inside(float(tt[a]), float(tt[b - 1])):
+                continue
+            n_flags += 1
+            flags.append({"kind": "spike", "signal": name, "a": float(tt[a]), "b": float(tt[b - 1]), "value": float(ys[k]),
+                          "score": float(size[k] / noise)})
     return flags
 
 

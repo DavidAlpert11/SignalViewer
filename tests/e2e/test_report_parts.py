@@ -194,3 +194,42 @@ def test_a_saved_report_keeps_chart_text_readable_at_420(pg):
                 sw: document.documentElement.scrollWidth, iw: innerWidth, scrolls: b.scrollWidth > b.clientWidth}; }""")
     assert r["w"] >= r["vb"] - 1                      # at least 1 px per point: a 10 pt label is 10 px
     assert r["sw"] <= r["iw"]
+
+
+def test_the_automatic_report_of_a_general_recording(pg):
+    """1.50 (owner: "how it looks on a general recording, not only ArduPilot"): a pump's bench run with its checks
+    file - the automatic report has the verdict against the requirements, the app's own check, every signal plotted,
+    each signal's mean in each phase, and What to look at names the pressure burst the spike rule now finds."""
+    bench = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "bench")
+    for f in ("pump_run_07.parquet", "checks.json"):
+        shutil.copy(os.path.join(bench, f), os.path.join(pg.env["data"], f))
+    open_files(pg, "pump_run_07.parquet")
+    pg.locator(".areas button[data-area=report]").click()
+    lib = pg.locator(".rd-parts")
+    lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
+    committed(pg, "[[summary]]", "[[requirements]]", "[[overview]]", "[[health]]", "[[states]]", "[[moments]]")
+    text = S(pg, "s.ws.report.doc.text")
+    assert text.index("[[requirements]]") < text.index("[[overview]]") < text.index("[[health]]") and "[[chain" not in text
+    preview_has(pg, "What to look at", "Pressure below 16 bar", "The automatic check", "pump_run_07.parquet</strong> - ",
+                "Each signal's mean in each state of Phase", "STEADY", "Pressure [bar] spike")
+    h = S(pg, "s.reportPreviewHtml")
+    assert h.count('class="plot') >= 7                               # RPM, flow, pressure, current, temperature, vibration + the phase
+    shot(pg, "auto_general.png")
+    if SHOT:
+        with open(os.path.join(SHOT, "auto_general.html"), "w", encoding="utf-8") as fh:
+            fh.write(h)
+
+
+def test_the_automatic_check_of_a_flight_log_in_the_report(pg):
+    """1.50: [[health]] - the Checks panel's findings in the report's text, and in What to look at."""
+    shutil.copy(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "copter_flight.bin"), os.path.join(pg.env["data"], "copter_flight.bin"))
+    open_files(pg, "copter_flight.bin")
+    pg.locator(".areas button[data-area=report]").click()
+    lib = pg.locator(".rd-parts")
+    lib.locator(".rd-cat-summary .rd-lib-item", has_text="The automatic check").click()
+    committed(pg, "[[health]]")
+    pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n' + w.report.doc.text; return w; })")
+    preview_has(pg, "Vibration above 30", "accelerometer clipping events", "GPS kept its 3D fix", "⚠ Vibration above 30", "Finding")
+    if SHOT:
+        with open(os.path.join(SHOT, "health_copter.html"), "w", encoding="utf-8") as fh:
+            fh.write(S(pg, "s.reportPreviewHtml"))

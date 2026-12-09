@@ -2,6 +2,7 @@
 import os
 
 import numpy as np
+import pytest
 
 from app.store import Store
 from svcore.overview import gaps, phase_signal, phases, rank, scan
@@ -85,3 +86,20 @@ def test_a_text_signal_changing_at_every_message_is_not_the_runs_phases():
     run.signals.pop("status")
     o = st.overview(rid.id)
     assert o["phaseSignal"] is None and o["phases"] == [] and len(t) > MAX_PHASES
+
+
+def test_a_short_burst_is_a_spike_and_a_step_is_not():
+    """1.50: a pressure jumping for ten samples (0.2 s) and back was in no list - the spike rule looked one sample
+    to each side. A level that changes and stays is not a spike; nor is a bump half a second long."""
+    rng = np.random.default_rng(3)
+    t = np.arange(20000) * 0.02
+    y = 14.5 + 0.05 * rng.standard_normal(len(t))
+    y[10000:10010] += 6.5                                # ten samples
+    y[15000:] += 3.0                                     # a step that stays
+    y[5000:5030] += 6.5                                  # 0.6 s: an event with a length, not a glitch
+    fl = [f for f in scan("Pressure", t, y, False) if f["kind"] == "spike"]
+    assert len(fl) == 1 and fl[0]["a"] == pytest.approx(200.0) and fl[0]["b"] == pytest.approx(200.18) and fl[0]["value"] > 20
+    y2 = 14.5 + 0.05 * rng.standard_normal(len(t))
+    y2[7000] += 6.5                                      # the one-sample glitch, as before
+    fl = [f for f in scan("Pressure", t, y2, False) if f["kind"] == "spike"]
+    assert len(fl) == 1 and fl[0]["a"] == pytest.approx(140.0)

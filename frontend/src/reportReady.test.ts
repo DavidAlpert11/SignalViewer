@@ -132,3 +132,20 @@ test("N16: the chain end to end - its category, its ready report with a section 
   expect(text.indexOf("[[chain mixer]]")).toBeLessThan(text.indexOf("[[chain table]]"));
   expect(readyText("fullTest", scan, "en")).toContain("[[chain]]");
 });
+
+test("1.50: the automatic report is everything found - the requirements, the automatic check, the chain's table", () => {
+  const bare = readyText("auto", ONE, "en");
+  expect(bare).toContain("## The automatic check\n\n[[health]]");                 // any recording
+  expect(bare.indexOf("[[overview]]")).toBeLessThan(bare.indexOf("[[health]]"));
+  for (const p of ["[[requirements]]", "[[chain table]]"]) expect(bare).not.toContain(p);
+  const all = readyText("auto", { ...SCAN, checks: 1, chain: ["mission_ref.csv"] }, "en");
+  expect(all.indexOf("[[summary]]")).toBeLessThan(all.indexOf("[[requirements]]"));
+  expect(all.indexOf("[[requirements]]")).toBeLessThan(all.indexOf("[[overview]]"));    // the verdict before the recording
+  expect(all).toContain("[[chain table]]");
+  expect(all).not.toContain("[[chain sixdof]]");                                  // the whole chain is End to end's
+  expect(readyText("auto", { ...ONE, checks: 1 }, "he")).toContain("## הבדיקה האוטומטית");
+  expect(readyText("fullTest", ONE, "en")).toContain("[[health]]");
+  expect(readyText("control", SCAN, "en")).not.toContain("[[health]]");
+  const cat = partCategories(ONE, "en").find((x) => x.id === "summary")!;
+  expect(cat.parts.map((p) => p.insert)).toEqual(["[[summary]]", "[[health]]", "[[toc]]"]);
+});

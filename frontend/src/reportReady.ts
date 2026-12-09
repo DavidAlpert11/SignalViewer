@@ -94,6 +94,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpSweepTable"), insert: "[[sweep | table]]" },
       ] : [] },
     { id: "summary", title: t("rpCatSummary"), found: "", parts: [{ label: t("rpSummary"), insert: "[[summary]]", title: t("rpSummaryHint") },
+      { label: t("rpHealth"), insert: "[[health]]", title: t("rpHealthHint") },
       { label: t("rpToc"), insert: "[[toc]]", title: t("rpTocHint") }] },
   ];
   return out;
@@ -145,7 +146,10 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   const out = [`# ${t(title)}${files ? ` - ${files}` : ""}`, t("rpIntro"), "[[toc]]", "[[summary]]"];
   if (id === "compare") out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (id === "verification") out.push(`## ${t("rpHReq")}`, "[[requirements]]", `## ${t("rpHRecording")}`, "[[overview | table]]");
-  if (id === "auto") out.push(`## ${t("rpHRecording")}`, "[[overview]]");
+  // 1.50: the automatic report is everything found - the requirements first when a checks file is beside a
+  // recording (the verdict), the recording, then what the app's own check found in it (any file)
+  if (id === "auto" && scan.checks) out.push(`## ${t("rpHReq")}`, "[[requirements]]");
+  if (id === "auto") out.push(`## ${t("rpHRecording")}`, "[[overview]]", `## ${t("rpHHealth")}`, "[[health]]");
   if (want.scenario) {
     out.push(`## ${t("rpHScenario")}`);
     if (has.states) out.push("[[states]]");
@@ -155,6 +159,8 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   if (want.messages && has.streams) out.push(`## ${t("rpHMessages")}`, "[[messages]]");
   if (want.tracking && has.pairs) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
   if (want.nav && has.nav) out.push(`## ${t("rpHNav")}`, `[[navigation${ref}]]`);
+  // ... and the chain's final table when two of its stages or more are recorded (the whole of it: *End to end*)
+  if (id === "auto" && (scan.chain ?? []).length) out.push(`## ${t("rpHChainTable")}`, t("rpChainGlance"), "[[chain table]]");
   if (want.compare && id !== "compare" && has.many) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
   // CC15: how to judge the same files again, outside the app (CI) - the same verdict
@@ -203,6 +209,7 @@ function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, 
   if (id !== "sweeps") {
     out.push(`## ${t("rpHRecording")}`, "[[overview]]");
     if (scan.checks) out.push(`## ${t("rpHReq")}`, "[[requirements]]");
+    out.push(`## ${t("rpHHealth")}`, "[[health]]");
     out.push(`## ${t("rpHScenario")}`);
     if (scan.states.length) out.push("[[states]]");
     if (scan.tracks) out.push("[[trajectory]]");
