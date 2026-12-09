@@ -390,6 +390,7 @@ export const en = {
   plColor: "Colour",
   plPosition: "Position",
   plPositionHint: "Decimal degrees (32.687, 35.39) or degrees-minutes-seconds (32°41'13\"N 35°23'24\"E)",
+  plPositionNeed: "Type a position (latitude, longitude) to save - or right-click the map where you want it.",
   plPositionBad: "Not a position - write the latitude, then the longitude",
   plAlt: "Height (m above sea level)",
   plAltHint: "Empty: the ground there",
@@ -446,6 +447,8 @@ export const en = {
   miniMapHint: "The whole track from above - a click moves the camera there",
   // P10: Story mode
   storyBtn: "Story",
+  storyStop: "Stop",
+  storyStopHint: "The story is playing. Click here or press Esc to stop it",
   storyHint: "The recording tells itself: the time runs and stops at each moment that matters - the camera flies to it (Esc ends it)",
   storyPrev: "Previous moment", storyNext: "Next moment", storyStay: "Stop here and look around",
   storyNone: "No moments to tell in this recording",
