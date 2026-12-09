@@ -376,3 +376,28 @@ def test_requirement_sentences_count_in_the_singular_too():
     r = {"status": "fail", "message": "Bank: 1 time outside, first at 1.000 s; worst 2 above hi at 1.000 s",
          "violations": 1, "first": 1.0, "worst": 2.0, "worstT": 1.0}
     assert _req_msg(S["he"], r).startswith("Bank: 1 חריגה,")
+
+
+def test_overview_row_is_one_style_and_quality_names_the_kind_once(tmp_path):
+    import numpy as np
+    import pandas as pd
+    from app.store import Store
+    from app.reportparts import expand_all
+    t = np.arange(0, 20, 0.1)
+    y = np.sin(t * 40) * 3.0
+    y = y - y.mean()
+    g = 109818.0 + t * 2.1 + 0.5
+    g[0] = 109818.0
+    df = pd.DataFrame({"time": t, "Sig": y, "Big": g, "Other": t})
+    df.loc[50:52, "Sig"] = np.nan
+    df.loc[60:62, "Big"] = np.nan
+    pd.DataFrame(df).to_csv(tmp_path / "a.csv", index=False)
+    st = Store()
+    rid = st.open_file(str(tmp_path / "a.csv")).id
+    items = [{"kind": "part", "part": "overview", "runs": [rid], "opts": ["table"]}]
+    md, _ = expand_all(st, "\u27e60\u27e7", items, "en")
+    assert "Sig (missing values)" not in md and "Sig, Big" in md.replace("Big, Sig", "Sig, Big")
+    big = [ln for ln in md.splitlines() if ln.startswith("| Big")][0]
+    assert "," not in big.replace("| ", "").replace(" |", "")
+    sig = [ln for ln in md.splitlines() if ln.startswith("| Sig")][0]
+    assert "e-" not in sig                                            # the mean of 1e-17 is a zero

@@ -398,16 +398,18 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                 (states_ if st.is_state(f"{rid}/{n}") else nums).append(n)
         t0, t1 = float(run.start_time + (run.time_offset or 0)), float(run.end_time + (run.time_offset or 0))
         rate = (len(run.time) - 1) / (run.end_time - run.start_time) if run.end_time > run.start_time and len(run.time) > 1 else None
-        p.say(S_["ov_intro"].format(f=lr.name, n=len(names), d=secs(t1 - t0), t0=secs(t0), t1=secs(t1),
+        p.say(S_["ov_intro"].format(f=lr.name, n=_count(S_, "n_sigs", len(names)), d=secs(t1 - t0), t0=secs(t0), t1=secs(t1),
                                     r=(", " + S_["ov_rate"].format(r=fmt(rate))) if rate else ""))
         q = run_quality((n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}"))
                         for n, sg in ((n, run.signals[n]) for n in names))
         bad = [r for r in q["signals"] if r["issues"]]
         if bad:
             kinds = ", ".join("%s %d" % (S_["ov_kind"].get(k, k), c) for k, c in q["count"].items() if c)
-            p.say(S_["ov_quality"].format(n=len(bad), kinds=kinds, list=", ".join(
-                "%s (%s)" % (r["name"], ", ".join(S_["ov_kind"].get(k, k) for k in r["issues"])) for r in bad[:8]) + (" …" if len(bad) > 8 else "")))
-            p.hl("warn", 2.0, S_["ov_hl"].format(f=lr.name, n=len(bad), kinds=kinds))
+            one_kind = len(bad) > 1 and sum(1 for c in q["count"].values() if c) == 1       # the kind is in the sentence already: names only
+            p.say(S_["ov_quality1" if len(bad) == 1 else "ov_quality"].format(n=_count(S_, "n_sigs", len(bad)), kinds=kinds, list=", ".join(
+                r["name"] if one_kind else "%s (%s)" % (r["name"], ", ".join(S_["ov_kind"].get(k, k) for k in r["issues"]))
+                for r in bad[:8]) + (" …" if len(bad) > 8 else "")))
+            p.hl("warn", 2.0, S_["ov_hl"].format(f=lr.name, n=_count(S_, "n_sigs", len(bad)), kinds=kinds))
         else:
             p.say(S_["ov_clean"])
         rows = []
@@ -418,7 +420,10 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             tmax = None
             if len(y) and np.isfinite(y).any():
                 tmax = float(t[int(np.nanargmax(y))])
-            rows.append([n, fmt(ss.get("min")), fmt(ss.get("max")), fmt(ss.get("mean")), fmt(ss.get("std")), secs(tmax)])
+            mean = ss.get("mean")
+            if isinstance(mean, (int, float)) and ss.get("std") and abs(mean) < 1e-6 * abs(ss["std"]):
+                mean = 0                                  # rounding noise (1.5e-11 beside a std of 0.13) is a zero
+            rows.append([n] + [fmt(v).replace(",", "") for v in (ss.get("min"), ss.get("max"), mean, ss.get("std"))] + [secs(tmax)])
         if rows:
             p.say(table(S_["ov_head"], rows))
             if len(nums) > len(rows):
