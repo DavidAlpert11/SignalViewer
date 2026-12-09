@@ -73,6 +73,7 @@ export default function PlaceDialog() {
             <input className="place-pos" dir="ltr" value={pos} placeholder="32.687, 35.39" title={t("plPositionHint")} aria-invalid={!!pos && !at}
               onChange={(e) => setPos(e.target.value)} /></label>}
           {point && pos && !at && <p className="hint warn" role="alert">{t("plPositionBad")}</p>}
+          {point && !pos.trim() && <p className="hint place-need">{t("plPositionNeed")}</p>}
           {point && <label><span>{t("plAlt")}</span>
             <input className="place-alt" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plAltHint")} onChange={(e) => setAlt(e.target.value)} /></label>}
           <label><span>{t("plNote")}</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>

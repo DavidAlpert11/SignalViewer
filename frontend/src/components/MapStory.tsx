@@ -110,7 +110,7 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
   const m = idx >= 0 ? run.current.list[idx] : null;
   const host = btn.current?.closest(".globe3d, .plot-canvas") as HTMLElement | null;
   return <>
-    <button ref={btn} className={`g3-toggle map-story${playing ? " on" : ""}`} aria-pressed={playing} title={t("storyHint")} aria-label={t("storyBtn")} onClick={() => void start()}>▶<span className="story-txt"> {t("storyBtn")}</span></button>
+    <button ref={btn} className={`g3-toggle map-story${playing ? " on" : ""}`} aria-pressed={playing} title={t(playing ? "storyStopHint" : "storyHint")} aria-label={t(playing ? "storyStop" : "storyBtn")} onClick={() => void start()}>{playing ? "■" : "▶"}<span className="story-txt"> {t(playing ? "storyStop" : "storyBtn")}</span></button>
     {m && host && createPortal(
       <div className={`map-story-card ${m.level}`} role="status" aria-live="polite" title={t("storyStay")} onClick={() => end(true)}
         onMouseDown={(e) => e.stopPropagation()} dir={lang === "he" ? "rtl" : "ltr"}>

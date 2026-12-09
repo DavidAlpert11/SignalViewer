@@ -5,6 +5,7 @@ import io
 import os
 import sqlite3
 import sys
+import time
 import urllib.request
 
 import pytest
@@ -115,6 +116,7 @@ def test_a_server_on_the_internet_is_blocked_offline_a_local_one_is_not(env):
 def test_keep_a_servers_area_offline(env):
     _, calls = env
     m = mymaps.add("xyz", url="http://localhost:8080/{z}/{x}/{y}.png")
+    calls.clear()                                                # (adding asked the server for one tile)
     _offline()                                                   # a local server: allowed even so
     area = tilekeep.start(m["src"], [32.0, 34.8, 32.02, 34.83], 10, 12, "Field")
     import time
@@ -147,3 +149,30 @@ def test_bad_addresses_and_routes(env):
     assert c.post("/api/mymaps", json={"kind": "xyz", "url": "nope"}).status_code == 400
     assert c.delete(f"/api/mymaps/{src}").json()["maps"] == []
     assert c.delete(f"/api/mymaps/{src}").status_code == 404
+
+
+def test_adding_a_server_checks_it_and_a_dead_one_is_reported_down(env, monkeypatch):
+    _, calls = env
+    ok = mymaps.add("xyz", url="http://localhost:8080/{z}/{x}/{y}.png")
+    assert ok["reachable"] is True and calls == ["http://localhost:8080/0/0/0.png"] and not tiles.down(ok["src"])
+    assert "reachable" not in mymaps.add("mbtiles", make_mbtiles(env[0] / "r.mbtiles"))
+
+    def dead(req, timeout=0):
+        raise OSError("refused")
+    monkeypatch.setattr(urllib.request, "urlopen", dead)
+    bad = mymaps.add("xyz", url="http://127.0.0.1:1/{z}/{x}/{y}.png")
+    assert bad["reachable"] is False and tiles.down(bad["src"])          # still added; the status says the offline map shows
+    _offline()
+    far = mymaps.add("xyz", url="https://maps.example.org/{z}/{x}/{y}.png")
+    assert far["reachable"] is None                                      # never asks the internet when the network is off
+
+
+def test_the_reach_route_follows_a_failed_online_tile(env, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    assert c.get("/api/tiles/reach", params={"src": "osm"}).json() == {"down": False}
+    monkeypatch.setattr(tiles, "_offline_until", time.time() + 30)
+    assert c.get("/api/tiles/reach", params={"src": "osm"}).json() == {"down": True}
+    assert c.get("/api/tiles/reach", params={"src": "offline"}).json() == {"down": False}      # the drawn map needs no network

@@ -234,3 +234,21 @@ def test_keep_this_area_offline_refuses_what_the_terms_forbid(pg):
     assert "No area kept yet" in dlg.inner_text()
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".keep-dialog", state="detached")
+
+
+def test_the_picker_stays_reachable_and_the_status_tells_when_the_online_layer_is_unreachable(pg):
+    """The picker's last buttons stay reachable inside the plot; with an online layer chosen and the backend
+    reporting it unreachable, the status and the picker say the offline map is shown (no silent fallback)."""
+    pg.route("**/api/tiles/reach**", lambda route: route.fulfill(json={"down": True}))
+    pg.route("**/api/tiles/osm/**", lambda route: route.fulfill(status=204, body=""))
+    pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")
+    _map(pg)
+    pg.wait_for_selector(".status .net-state.down", timeout=15000)
+    assert "offline map shown" in pg.locator(".status .net-state.down").inner_text()
+    pg.locator(".map-layers-btn").first.click()
+    pg.wait_for_selector(".map-layers-pop .ml-down")
+    plot = pg.locator(".plot").first.bounding_box()
+    for btn in pg.locator(".map-layers-pop .ml-actions .btn").all():
+        pg.evaluate("el => el.scrollIntoView({ block: 'nearest' })", btn.element_handle())      # scrolls the popover only
+        box = btn.bounding_box()
+        assert box["y"] + box["height"] <= plot["y"] + plot["height"] + 1, (box, plot)

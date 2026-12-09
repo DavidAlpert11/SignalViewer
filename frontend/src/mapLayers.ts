@@ -1,7 +1,7 @@
 /* M1 / M3 / M4: the map's backgrounds beyond the built-in ones - My maps (an MBTiles file or the user's own tile
    server, layers "my:<id>", backend app/mymaps.py) and the kept areas (app/tilekeep.py). One small cache of My
    maps for every map view (the picker, the 2D map's zoom limit and attribution, the 3D globe). */
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { call } from "./api";
 
 export interface MyMap {
@@ -49,8 +49,24 @@ export const myMapsLoaded = (): boolean => loaded && maps !== INITIAL;
 export const isMyMap = (b: string): boolean => b.startsWith("my:");
 export const myMap = (b: string): MyMap | undefined => maps.find((m) => m.src === b);
 
-export async function addMyMap(body: { kind: string; path?: string; url?: string; name?: string; maxzoom?: number | null }): Promise<MyMap> {
-  const m = await call<MyMap>("/api/mymaps", body);
+/** Is the online layer (or My maps server) `src` not answering right now - so the offline map is what is drawn? The
+ *  backend knows from the last tile requests (nothing is asked of the network here); read again every few seconds
+ *  while `active`, never blocking anything. */
+export function useLayerDown(src: string, active: boolean): boolean {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    let stop = false;
+    const ask = () => { void call<{ down: boolean }>(`/api/tiles/reach?src=${encodeURIComponent(src)}`).then((r) => { if (!stop) setDown(r.down); }).catch(() => {}); };
+    const first = window.setTimeout(ask, 1500);                  // after the first tiles had their chance
+    const h = window.setInterval(ask, 4000);
+    return () => { stop = true; window.clearTimeout(first); window.clearInterval(h); };
+  }, [src, active]);
+  return active && down;
+}
+
+export async function addMyMap(body: { kind: string; path?: string; url?: string; name?: string; maxzoom?: number | null }): Promise<MyMap & { reachable?: boolean | null }> {
+  const m = await call<MyMap & { reachable?: boolean | null }>("/api/mymaps", body);
   await loadMyMaps();
   return m;
 }

@@ -80,7 +80,9 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
   const off = !!(P.hidden || S?.hidden);
   const p0 = off ? null : at(P), s0 = off || !S ? null : at(S), p1 = off ? null : at(P, 0.5), s1 = off || !S ? null : at(S, 0.5);
   const r = p0 && s0 ? relation(p0, s0, p1 ?? undefined, s1 ?? undefined, p1 && s1 ? 0.5 : 0) : null;
-  const deg = (v: number | null) => (v === null ? "—" : `${fmtNum(v, lang, 4)}°`);
+  // an angle: no exponent ("2.441e-4°" is 0°), no sign on a rounded zero
+  const deg = (v: number | null) => (v === null ? "—" : `${Math.abs(v) < 5e-4 ? "0" : fmtNum(v, lang, 4)}°`);
+  const signed = (m: number) => { const s = fmtDistance(m, lang); return `${m >= 0 && !/^0(\s|$)/.test(s) ? "+" : ""}${s}`; };
   const row = (k: TKey, v: string) => <div className="rel-row"><span>{t(k)}</span><bdi dir="ltr">{v}</bdi></div>;
   return (
     <div className="rel-panel" role="region" aria-label={t("relPanel")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
@@ -95,7 +97,7 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
         <div className="rel-body">
           {row("relRange", fmtDistance(r.slant ?? r.horiz, lang))}
           {r.slant !== null && row("relHoriz", fmtDistance(r.horiz, lang))}
-          {r.dalt !== null && row("relDalt", `${r.dalt >= 0 ? "+" : ""}${fmtDistance(r.dalt, lang)}`)}
+          {r.dalt !== null && row("relDalt", signed(r.dalt))}
           {row("relBearing", deg(r.bearing))}
           {r.relBearing !== null && row("relRelBearing", deg(r.relBearing))}
           {r.closure !== null && row("relClosure", `${fmtNum(r.closure, lang, 4)} m/s`)}

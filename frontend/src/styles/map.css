@@ -73,15 +73,18 @@
 .globe3d-light { border-radius: var(--r-l); background: var(--amber); color: var(--amber-ink); font-size: var(--fs-sm); }
 
 /* M1: the map's background - a glass button top-end, its picker under it */
-.map-layers { position: absolute; top: var(--sp-2); inset-inline-end: var(--sp-2); z-index: 4; }
+.map-layers { position: absolute; top: var(--sp-2); bottom: var(--sp-2); inset-inline-end: var(--sp-2); z-index: 4;
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1_5); pointer-events: none; }   /* full height: the popover below scrolls inside the plot */
+.map-layers-btn { flex: none; }
 .map-layers-btn { display: inline-flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); font: inherit; font-size: var(--fs-s);
   border-radius: var(--r-card); border: 1px solid color-mix(in srgb, var(--overlay-ink) 14%, transparent); cursor: pointer;
-  background: var(--overlay-bg); color: var(--overlay-ink); box-shadow: var(--shadow-md); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  background: var(--overlay-bg); color: var(--overlay-ink); box-shadow: var(--shadow-md); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: auto; }
 .map-layers-btn:hover, .map-layers-btn.on { border-color: color-mix(in srgb, var(--overlay-ink) 40%, transparent); }
 .ml-cloud { color: var(--amber); }
-.map-layers-pop { position: absolute; top: calc(100% + var(--sp-1_5)); inset-inline-end: 0; width: min(360px, calc(100vw - 32px));
+.map-layers-pop { width: min(360px, calc(100vw - 32px));
   display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2_5); border-radius: var(--r-card);
-  background: var(--raised); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); font-size: var(--fs-s); }
+  background: var(--raised); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); font-size: var(--fs-s);
+  min-height: 0; overflow-y: auto; pointer-events: auto; }   /* a short plot: the popover scrolls instead of being clipped */
 .ml-head { display: flex; align-items: center; gap: var(--sp-2); }
 .ml-head b { color: var(--ink-strong); font-size: var(--fs-m); margin-inline-end: auto; }
 .ml-net { padding: 0 var(--sp-1_5); border-radius: var(--r-round); font-size: var(--fs-xs); }
@@ -99,6 +102,7 @@
 .ml-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-remove { position: absolute; top: var(--sp-1); inset-inline-end: var(--sp-1); background: var(--raised); }
 .ml-note { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+.ml-note.ml-down { color: var(--warn); }
 .ml-actions { display: flex; gap: var(--sp-1_5); flex-wrap: wrap; }
 .g3-mini { top: calc(var(--sp-2) + 40px); }        /* under the background button */
 

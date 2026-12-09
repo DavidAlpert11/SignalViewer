@@ -548,6 +548,7 @@ table.vals.dq-table td.num { white-space: nowrap; }
 .net-state { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .net-state.online { color: var(--warn); font-weight: 600; }
 .net-state.off { color: var(--muted); }
+.net-state.down { color: var(--warn); font-weight: 600; }
 .dsig.broken .dsig-name { color: var(--danger); }
 .dsig .iconbtn { height: 26px; min-width: 26px; padding: 0; opacity: .6; }
 .dsig:hover .iconbtn { opacity: 1; }

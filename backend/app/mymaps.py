@@ -179,6 +179,33 @@ def _server_tile(m: Dict, z: int, x: int, y: int) -> Optional[bytes]:
         return cached
 
 
+def probe(m: Dict) -> Optional[bool]:
+    """Does a tile server answer with a tile (tile 0/0/0, 3 seconds)? None when it is not asked: a file, or "Never use
+    the network" and the server is not on this PC / the local network. A failure is remembered like a failed tile, so
+    the status says the offline map stands in (see `down`)."""
+    from app import tiles
+    if m.get("kind") == "mbtiles" or not (tiles.network_allowed() or local_only(m)):
+        return None
+    url = m["url"].replace("{z}", "0").replace("{x}", "0").replace("{y}", "0").replace("{-y}", "0")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": tiles.UA})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            ok = bool(r.read())
+    except Exception:
+        ok = False
+    if ok:
+        _failed_until.pop(m["id"], None)
+    else:
+        _failed_until[m["id"]] = time.time() + 30
+    return ok
+
+
+def down(src: str) -> bool:
+    """True while a tile server of My maps is not answering (a tile failed in the last half minute)."""
+    m = get(src)
+    return m is not None and m["kind"] != "mbtiles" and time.time() < _failed_until.get(m["id"], 0.0)
+
+
 # ---- the layer -------------------------------------------------------------------------------------
 
 def tile(src: str, z: int, x: int, y: int) -> Optional[Tuple[bytes, str]]:
@@ -264,7 +291,10 @@ def add(kind: str, path: str = "", url: str = "", name: str = "", maxzoom: Optio
     else:
         raise ValueError("A map is an MBTiles file ('mbtiles') or a tile server address ('xyz' / 'tms').")
     _save(_maps() + [m])
-    return {**m, "src": PREFIX + mid, "ok": True, "problem": "", "localOnly": local_only(m)}
+    out = {**m, "src": PREFIX + mid, "ok": True, "problem": "", "localOnly": local_only(m)}
+    if kind != "mbtiles":
+        out["reachable"] = probe(m)                    # True / False / None (not asked): the dialog warns when False
+    return out
 
 
 def remove(mid: str) -> None:

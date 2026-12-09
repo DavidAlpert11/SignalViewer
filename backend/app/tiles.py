@@ -78,6 +78,15 @@ def offline_forced() -> bool:
     return os.environ.get("SV_OFFLINE", "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def down(src: str) -> bool:
+    """True while the network (or the tile server of a My map) failed in the last half minute and `src` is a layer
+    that needs it: the map shows the offline map instead (the status says so)."""
+    if src.startswith("my:"):
+        from app import mymaps
+        return mymaps.down(src)
+    return (src in SOURCES or src in COMPOSITES) and time.time() < _offline_until
+
+
 def network_allowed() -> bool:
     """False when "Never use the network" is on (Settings or SV_OFFLINE)."""
     if offline_forced():

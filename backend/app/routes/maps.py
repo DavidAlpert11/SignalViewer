@@ -49,6 +49,14 @@ def tiles_sources() -> set:
     return set(tiles.SOURCES) | set(tiles.COMPOSITES)
 
 
+@router.get("/api/tiles/reach")
+def tiles_reach(src: str):
+    """Is the online layer `src` not answering right now (the offline map stands in)? Asks nobody: it reads what
+    the last tile requests found."""
+    from app import tiles
+    return {"down": tiles.down(src)}
+
+
 @router.get("/api/tiles/{src}/{z}/{x}/{y}")
 async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0):
     """A map tile (cached on disk). 204 (no content, nothing in the browser's console) when it could exist but is
