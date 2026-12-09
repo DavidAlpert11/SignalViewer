@@ -1,0 +1,612 @@
+{
+ "version": 2,
+ "id": "ballistics-lecture-he",
+ "name": "בליסטיקה חיצונית - מודל מול ירי (הרצאה)",
+ "description": "הלשוניות של ההרצאה: המסלולים על המפה, מבט מהצד, מהירות וגרר, המודל מול המכ\"ם, בדיקות המודל - והדוח הכתוב.",
+ "slots": [
+  {
+   "id": "vacuum",
+   "name": "ריק (בלי אוויר)",
+   "file": "vacuum.csv"
+  },
+  {
+   "id": "model",
+   "name": "המודל הנבדק",
+   "file": "model_nominal.csv"
+  },
+  {
+   "id": "radar",
+   "name": "הירי כפי שנמדד (מכ\"ם)",
+   "file": "radar_track.csv"
+  },
+  {
+   "id": "met",
+   "name": "המודל עם מברק המטאו",
+   "file": "model_with_met.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "מסלול",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "ארבעת המעופים",
+     "mode": "3d",
+     "signals": [],
+     "objects": [
+      {
+       "name": "model",
+       "kind": "missile",
+       "color": "#3D8BFD",
+       "roles": {
+        "lat": {
+         "name": "model.lat",
+         "slot": "model"
+        },
+        "lon": {
+         "name": "model.lon",
+         "slot": "model"
+        },
+        "alt": {
+         "name": "model.alt",
+         "slot": "model"
+        },
+        "pitch": {
+         "name": "model.att.pitch",
+         "slot": "model"
+        },
+        "yaw": {
+         "name": "model.att.yaw",
+         "slot": "model"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "truth",
+       "track": "line"
+      },
+      {
+       "name": "radar",
+       "kind": "missile",
+       "color": "#E5534B",
+       "roles": {
+        "lat": {
+         "name": "radar.lat",
+         "slot": "radar"
+        },
+        "lon": {
+         "name": "radar.lon",
+         "slot": "radar"
+        },
+        "alt": {
+         "name": "radar.alt",
+         "slot": "radar"
+        },
+        "pitch": {
+         "name": "radar.att.pitch",
+         "slot": "radar"
+        },
+        "yaw": {
+         "name": "radar.att.yaw",
+         "slot": "radar"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "receiver",
+       "track": "points"
+      },
+      {
+       "name": "met",
+       "kind": "missile",
+       "color": "#4CC38A",
+       "roles": {
+        "lat": {
+         "name": "met.lat",
+         "slot": "met"
+        },
+        "lon": {
+         "name": "met.lon",
+         "slot": "met"
+        },
+        "alt": {
+         "name": "met.alt",
+         "slot": "met"
+        },
+        "pitch": {
+         "name": "met.att.pitch",
+         "slot": "met"
+        },
+        "yaw": {
+         "name": "met.att.yaw",
+         "slot": "met"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "dash"
+      },
+      {
+       "name": "vacuum",
+       "kind": "missile",
+       "color": "#8B949E",
+       "roles": {
+        "lat": {
+         "name": "vacuum.lat",
+         "slot": "vacuum"
+        },
+        "lon": {
+         "name": "vacuum.lon",
+         "slot": "vacuum"
+        },
+        "alt": {
+         "name": "vacuum.alt",
+         "slot": "vacuum"
+        },
+        "pitch": {
+         "name": "vacuum.att.pitch",
+         "slot": "vacuum"
+        },
+        "yaw": {
+         "name": "vacuum.att.yaw",
+         "slot": "vacuum"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "dash"
+      },
+      {
+       "name": "target",
+       "kind": "missile",
+       "color": "#3D8BFD",
+       "aim": "target",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "target.lat",
+         "slot": "model"
+        },
+        "lon": {
+         "name": "target.lon",
+         "slot": "model"
+        },
+        "alt": {
+         "name": "target.alt",
+         "slot": "model"
+        }
+       }
+      },
+      {
+       "name": "impact",
+       "kind": "missile",
+       "color": "#E5534B",
+       "aim": "impact",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "impact.lat",
+         "slot": "radar"
+        },
+        "lon": {
+         "name": "impact.lon",
+         "slot": "radar"
+        },
+        "alt": {
+         "name": "impact.alt",
+         "slot": "radar"
+        }
+       }
+      },
+      {
+       "name": "met_impact",
+       "kind": "missile",
+       "color": "#4CC38A",
+       "aim": "impact",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "met_impact.lat",
+         "slot": "met"
+        },
+        "lon": {
+         "name": "met_impact.lon",
+         "slot": "met"
+        },
+        "alt": {
+         "name": "met_impact.alt",
+         "slot": "met"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "מבט מהצד",
+   "rows": 2,
+   "cols": 2,
+   "linkX": false,
+   "plots": [
+    {
+     "title": "ריק: גובה מול טווח",
+     "signals": [
+      {
+       "name": "vacuum.alt",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "vacuum.downrange",
+     "xSlot": "vacuum"
+    },
+    {
+     "title": "מודל: גובה מול טווח",
+     "signals": [
+      {
+       "name": "model.alt",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "model.downrange",
+     "xSlot": "model"
+    },
+    {
+     "title": "מכ\"ם: גובה מול טווח",
+     "signals": [
+      {
+       "name": "radar.alt",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "radar.downrange",
+     "xSlot": "radar"
+    },
+    {
+     "title": "מודל + מטאו: גובה מול טווח",
+     "signals": [
+      {
+       "name": "met.alt",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "met.downrange",
+     "xSlot": "met"
+    }
+   ]
+  },
+  {
+   "name": "מהירות וגרר",
+   "rows": 3,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "מהירות",
+     "signals": [
+      {
+       "name": "vacuum.speed",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.speed",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.speed",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.speed",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מספר מאך",
+     "signals": [
+      {
+       "name": "model.mach",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.mach",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.mach",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מקדם גרר Cd",
+     "signals": [
+      {
+       "name": "model.cd",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.cd",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "כוח גרר",
+     "signals": [
+      {
+       "name": "model.drag",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.drag",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "לחץ דינמי",
+     "signals": [
+      {
+       "name": "model.qbar",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.qbar",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "צפיפות האוויר",
+     "signals": [
+      {
+       "name": "model.rho",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "מודל מול מדידה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "גובה לאורך הזמן",
+     "signals": [
+      {
+       "name": "model.alt",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.alt",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.alt",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "טווח לאורך הזמן",
+     "signals": [
+      {
+       "name": "model.downrange",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.downrange",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.downrange",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מכ\"ם פחות מודל",
+     "signals": [
+      {
+       "name": "miss.downrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss.crossrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss.alt",
+       "slot": "radar",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מכ\"ם פחות מודל + מטאו",
+     "signals": [
+      {
+       "name": "miss_met.downrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss_met.crossrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss_met.alt",
+       "slot": "radar",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "בדיקות המודל",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "ריק פחות הפרבולה האנליטית",
+     "signals": [
+      {
+       "name": "check.d_downrange",
+       "slot": "vacuum",
+       "width": 1.5
+      },
+      {
+       "name": "check.d_alt",
+       "slot": "vacuum",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "שארית מאזן האנרגיה",
+     "signals": [
+      {
+       "name": "vacuum.energy_resid",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.energy_resid",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.energy_resid",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "אנרגיה סגולית",
+     "signals": [
+      {
+       "name": "vacuum.energy",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.energy",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.energy",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "זווית מסלול",
+     "signals": [
+      {
+       "name": "vacuum.att.pitch",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.att.pitch",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.att.pitch",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# בליסטיקה חיצונית: מודל שנבדק מול ירי\n\n[[toc]]\n\n## מה נבדק, ואיך\n\nמודל נקודת-מסה של מעוף פגז (`ballistic_model.py`, ליד ההקלטות) מורץ בארבע דרכים ומושווה:\n\n1. **בריק** - אותו אינטגרטור בלי אוויר: הוא חייב לשחזר את הפרבולה האנליטית עד שגיאת העיגול.\n2. **המודל הנבדק** - גרר מטבלת Cd מול מאך, האטמוספרה התקנית, בלי רוח.\n3. **הירי כפי שנמדד** - רישום של מכ\"ם עוקב של המעוף האמיתי. (כאן הוא מדומה: רוח פנים וצד של 15 מ'/ש', פגז שגוררו גדול ב-2% מהטבלה, מהירות לוע נמוכה ב-4 מ'/ש', סיבוב כדור הארץ, רעש מכ\"ם.)\n4. **המודל עם מברק המטאו** - המודל כשנותנים לו את הרוח שנמדדה ואת סיבוב כדור הארץ.\n\nהפגז: 43.5 ק\"ג, קוטר 155 מ\"מ, נורה ב-800 מ'/ש' ובהגבהה של 45° לאזימוט 285°, מגובה פני הים. פגז כללי בטווח כללי - מספרים של ספר לימוד, לא מערכת אמיתית.\n\n### המודל במילים\n\n- הפגז הוא נקודה בעלת מסה *m*. התאוצה שלו היא כובד ועוד כוח גרר לאורך המהירות ביחס לאוויר: *a* = −(ρ S C<sub>D</sub>(M) / 2m) · |v − w| (v − w) + g − 2 Ω × v.\n- ρ ומהירות הקול באים מהאטמוספרה התקנית הבינלאומית; M = |v − w| / a(h); S = π d² / 4.\n- C<sub>D</sub>(M) הוא טבלה: נמוך ושטוח מתחת למאך 0.8, עלייה תלולה במעבר מחסום הקול, ירידה איטית מעליו.\n- האינטגרציה ברונגה-קוטה מסדר רביעי בצעד 0.01 ש'; הצעד האחרון מקוצר כך שהמעוף נגמר בדיוק על הקרקע.\n\n### הנחות\n\n- כדור ארץ שטוח; כובד קבוע; רוח קבועה עם הגובה.\n- אין עילוי, אין זווית התקפה, אין סחיפת סיבוב; הגוף מצביע לאורך מהירותו (העלרוד שלו הוא זווית המסלול).\n\n## המסלולים על המפה\n\n[[trajectory]]\n\n## המספרים העיקריים\n\n| | ריק | מודל | נמדד (מכ\"ם) | מודל + מטאו |\n|---|---|---|---|---|\n| טווח [מ'] | {{ final(vacuum.downrange) :,.0f }} | {{ final(model.downrange) :,.0f }} | {{ final(radar.downrange) :,.0f }} | {{ final(met.downrange) :,.0f }} |\n| זמן מעוף [ש'] | {{ duration(vacuum.speed) :.1f }} | {{ duration(model.speed) :.1f }} | {{ duration(radar.speed) :.1f }} | {{ duration(met.speed) :.1f }} |\n| שיא הגובה [מ'] | {{ max(vacuum.alt) :,.0f }} | {{ max(model.alt) :,.0f }} | {{ max(radar.alt) :,.0f }} | {{ max(met.alt) :,.0f }} |\n| מהירות פגיעה [מ'/ש'] | {{ final(vacuum.speed) :.0f }} | {{ final(model.speed) :.0f }} | {{ final(radar.speed) :.0f }} | {{ final(met.speed) :.0f }} |\n| זווית פגיעה [°] | {{ -final(vacuum.att.pitch) :.1f }} | {{ -final(model.att.pitch) :.1f }} | {{ -final(radar.att.pitch) :.1f }} | {{ -final(met.att.pitch) :.1f }} |\n| סחיפה, ימינה + [מ'] | {{ final(vacuum.crossrange) :.0f }} | {{ final(model.crossrange) :.0f }} | {{ final(radar.crossrange) :.0f }} | {{ final(met.crossrange) :.0f }} |\n\nהאוויר לוקח בערך שני שלישים מטווח הריק: המודל נוחת ב-{{ final(model.downrange) / final(vacuum.downrange) * 100 :.0f }}% ממנו, ומגיע במהירות {{ final(model.speed) :.0f }} מ'/ש' במקום 800 מ'/ש'.\n\n[[plot xy model.downrange, model.alt]]\n\n## איך המעוף מתפתח\n\nהמהירות יורדת מהר כל עוד הפגז על-קולי והגרר הכי גדול; ליד שיא הגובה האוויר דליל והכובד שולט; הפגז יורד דרך מחסום הקול, שם C<sub>D</sub> בשיאו.\n\n[[plot model.speed, radar.speed]]\n\n[[plot model.mach]]\n\n[[plot model.cd]]\n\n[[plot model.drag]]\n\n## המודל מול המדידה\n\n| | מודל | מודל + מטאו |\n|---|---|---|\n| החטאה בטווח: מכ\"ם − מודל [מ'] | {{ final(radar.downrange) - final(model.downrange) :+,.0f }} | {{ final(radar.downrange) - final(met.downrange) :+,.0f }} |\n| החטאה בסחיפה: מכ\"ם − מודל [מ'] | {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} | {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} |\n| זמן מעוף: מכ\"ם − מודל [ש'] | {{ duration(radar.speed) - duration(model.speed) :+.2f }} | {{ duration(radar.speed) - duration(met.speed) :+.2f }} |\n\nלמה המודל מחטיא:\n\n- **הרוח.** המודל טס באוויר שקט; בירי נשבה רוח של 15 מ'/ש' מ-250° - רוח פנים שמקצרת את הטווח ורוח צד שדוחפת את הפגז ימינה. כשנותנים למודל את הרוח שנמדדה (מברק המטאו), רוב הפער בטווח נסגר וכמעט כל הפער בסחיפה.\n- **הגרר ומהירות הלוע.** מה שנשאר אחרי תיקון המטאו הוא הפגז עצמו: הוא גורר 2% יותר מהטבלה ויצא מהלוע לאט יותר ב-4 מ'/ש'. שניהם מקצרים את הטווח; מברק המטאו לא רואה אותם - ירי כיול כן.\n- **סיבוב כדור הארץ.** קוריוליס מזיז את נקודת הפגיעה בכמה עשרות מטרים בטווח הזה - מעט, אבל לא אפס.\n\nהפער לאורך המעוף (המכ\"ם פחות כל מודל באותו זמן מעוף):\n\n[[plot miss.downrange, miss.crossrange, miss.alt]]\n\n[[plot miss_met.downrange, miss_met.crossrange, miss_met.alt]]\n\n## הבדיקות של המודל עצמו\n\n- **מול הפרבולה האנליטית.** בריק הטווח הוא v₀² sin 2θ / g = {{ first(check.range_analytic) :,.2f }} מ'; של המודל {{ final(vacuum.downrange) :,.2f }} מ' (הפרש של {{ final(vacuum.downrange) - first(check.range_analytic) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax(check.d_downrange) :.1e }} מ' בטווח ו-{{ absmax(check.d_alt) :.1e }} מ' בגובה.\n- **מאזן האנרגיה.** האנרגיה הסגולית v²/2 + g h יורדת רק בעבודת הגרר; השארית נשארת {{ absmax(model.energy_resid) :.1e }} ג'אול/ק\"ג מתוך {{ first(model.energy) :,.0f }} ג'אול/ק\"ג.\n- **הצעד.** חציית הצעד (0.01 ← 0.005 ש') משנה את הטווח בפחות ממילימטר (הבדיקות של הדוגמה בודקות זאת).\n\n[[plot check.d_downrange, check.d_alt]]\n\n[[plot vacuum.energy_resid, model.energy_resid, met.energy_resid]]\n\n## מסקנות, ושאלות לסטודנטים\n\n- המודל נכון כתוכנה: הוא עומד במקרה האנליטי ושומר אנרגיה עד שגיאת העיגול.\n- הוא חלקי כחיזוי: בלי הרוח הוא מחטיא ב-{{ final(radar.downrange) - final(model.downrange) :+,.0f }} מ' בטווח וב-{{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} מ' בסחיפה; עם מברק המטאו ב-{{ final(radar.downrange) - final(met.downrange) :+,.0f }} מ' וב-{{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} מ'.\n\nשאלות:\n\n1. למה המהירות יורדת הכי מהר בשניות הראשונות, ולמה הפגז מאיץ שוב לזמן מה אחרי שיא הגובה?\n2. היכן במסלול הלחץ הדינמי הכי גדול - ביציאה מהלוע או במקום אחר?\n3. העריכו ביד כמה מההחטאה שנשארה מסביר הגרר העודף של 2%, וכמה ה-4 מ'/ש' - ואז בדקו עם `ballistic_model.py`.\n4. בטבלת הירי (Sweeps), איזו הגבהה נותנת את הטווח הגדול ביותר בכל מהירות לוע? למה היא מתחת ל-45° באוויר אחיד, ומעל 45° לפגז מהיר באטמוספרה התקנית?\n5. איזו מדידה הייתם מוסיפים לירי כדי להפריד בין שגיאת הגרר לשגיאת מהירות הלוע?\n"
+ }
+}

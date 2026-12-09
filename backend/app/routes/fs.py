@@ -1,5 +1,6 @@
 """The built-in file browser: folders, path completion, the example files."""
 
+import json
 import os
 import re
 import shutil
@@ -102,6 +103,12 @@ EXAMPLE_SETS = [
     # IN3: a multirotor inspects a bridge - the simulation and the field test of one mission, judged by the site file
     # beside them (site.json: the bridge's bodies, the points to inspect, the camera, the limits)
     {"id": "bridgeInspection", "files": ["bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv"]},
+    # a lecture in exterior ballistics: a model in vacuum, as tested, as fired (a radar's track) and with the met message;
+    # "open": "layout" = the recordings opened with a template of their own (the .json files: its tabs, map objects and
+    # written report - one per language, the app's language chosen), sent with the files by /prepare
+    {"id": "ballistics", "open": "layout", "files": ["ballistics/vacuum.csv", "ballistics/model_nominal.csv", "ballistics/radar_track.csv",
+                                                     "ballistics/model_with_met.csv", "ballistics/lecture.template.json",
+                                                     "ballistics/lecture.template.he.json"]},
     {"id": "investigate", "files": ["investigate/heavy_payload.csv",                  # the Investigate tools,
                                     "investigate/light_payload.csv"]},                # with a known answer
     # TB6: an engine swept over speed and load - its map as contours (fuel per kWh over RPM x throttle), its vibration's
@@ -145,6 +152,11 @@ def _example_root(ex: Dict[str, Any]) -> Optional[str]:
 def _example_entry(ex: Dict[str, Any], root: str) -> Dict[str, Any]:
     paths = [os.path.abspath(os.path.join(root, f)) for f in ex["files"]]
     return {"id": ex["id"], "paths": paths, **({"open": ex["open"]} if "open" in ex else {})}
+
+
+def _read_json(path: str) -> Any:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
 
 
 class NamingRecordingRequest(BaseModel):
@@ -209,7 +221,13 @@ def prepare_example(ex_id: str):
             except OSError as e:
                 fail(500, f"Could not write the example's files to {EXAMPLES_MADE}: {e}. "
                           "Check that this folder can be written (disk space, permissions) and try again.")
-    return _example_entry(ex, root)
+    entry = _example_entry(ex, root)
+    if ex.get("open") == "layout":                        # its templates, read here (the page reads no file itself)
+        try:
+            entry["templates"] = [_read_json(p) for p in entry["paths"] if p.endswith(".json")]
+        except (OSError, ValueError) as e:
+            fail(500, f"The example's layout could not be read: {e}. Run tools/make_*.py again (from source) or reinstall.")
+    return entry
 
 
 

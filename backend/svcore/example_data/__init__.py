@@ -113,6 +113,11 @@ def _bridge(root: str) -> None:
     make_bridge_inspection.main(os.path.join(root, "bridge_inspection"))
 
 
+def _ballistics(root: str) -> None:
+    from . import make_ballistics
+    make_ballistics.main(os.path.join(root, "ballistics"))
+
+
 _MC = [f"simulation/montecarlo/mc_m{m}_f{f}_s{s}.csv" for m in ("0.8", "1", "1.3") for f in ("0.6", "1") for s in range(1, 5)]
 
 _FOLDER = [f"folder_of_flights/X8-{v}_2026-{d}.bin" for v, d in (
@@ -152,6 +157,12 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # IN3: a multirotor inspects a bridge - a simulation, 12 Monte-Carlo runs and the field test, all judged by one site file
     (["bridge_inspection/site.json", "bridge_inspection/bridge.obj", "bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
       *[f"bridge_inspection/montecarlo/mc_{k:02d}.csv" for k in range(1, 13)]], [], _bridge),
+    # a lecture in exterior ballistics: a point-mass model in vacuum, as tested, as fired (a radar's track) and with the
+    # met message; a firing table for Sweeps; the lecture's layout and written report (the model's source beside them is
+    # a file of its own, examples/ballistics/ballistic_model.py - a test keeps it equal to svcore's)
+    ([f"ballistics/{n}" for n in ("vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv", "firing_table.csv",
+                                  "firing_table.svsweep", "lecture.template.json", "lecture.template.he.json", "lecture_report.md",
+                                  "lecture_report.he.md")], [], _ballistics),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
 

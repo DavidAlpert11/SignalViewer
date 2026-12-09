@@ -1,0 +1,138 @@
+{
+ "kind": "signalviewer-sweep",
+ "version": 1,
+ "path": "firing_table.csv",
+ "columns": [
+  {
+   "name": "run_id",
+   "role": "id",
+   "scale": "linear"
+  },
+  {
+   "name": "atmosphere",
+   "role": "hold",
+   "scale": "category"
+  },
+  {
+   "name": "v0_mps",
+   "role": "hold",
+   "scale": "ordinal"
+  },
+  {
+   "name": "elevation_deg",
+   "role": "param",
+   "scale": "linear"
+  },
+  {
+   "name": "range_m",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "tof_s",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "apex_m",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "impact_speed_mps",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "impact_angle_deg",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "drift_m",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "range_vacuum_m",
+   "role": "output",
+   "scale": "linear"
+  },
+  {
+   "name": "range_ratio",
+   "role": "output",
+   "scale": "linear"
+  }
+ ],
+ "question": {
+  "holdValues": {},
+  "goal": {
+   "column": "range_m",
+   "direction": "max"
+  },
+  "conditions": [],
+  "derived": [],
+  "outputAgg": "mean",
+  "objectives": [],
+  "exclude": [],
+  "active": 0,
+  "combine": "and",
+  "removed": [],
+  "goals": [
+   {
+    "name": "1",
+    "conditions": [],
+    "combine": "and",
+    "optimize": [
+     {
+      "column": "range_m",
+      "direction": "max",
+      "weight": 1
+     }
+    ]
+   }
+  ],
+  "across": {
+   "column": "v0_mps",
+   "top": 1,
+   "robust": false
+  }
+ },
+ "view": {
+  "mode": "sets",
+  "axes": [
+   "atmosphere",
+   "v0_mps",
+   "elevation_deg",
+   "range_m",
+   "tof_s",
+   "apex_m",
+   "impact_angle_deg",
+   "#goal",
+   "#rank"
+  ],
+  "colorBy": "#holds",
+  "filters": {},
+  "reversed": {},
+  "scales": {},
+  "hideConstant": true,
+  "hideFlat": false,
+  "rerun": [],
+  "onlyMissing": false,
+  "center": "across",
+  "mapX": null,
+  "mapY": null,
+  "scatterX": null,
+  "scatterY": null,
+  "left": "question",
+  "step": "results",
+  "follow": false,
+  "scope": {
+   "key": "",
+   "steps": []
+  }
+ },
+ "merged": [],
+ "log": [],
+ "iterations": []
+}

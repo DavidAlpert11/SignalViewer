@@ -1,0 +1,612 @@
+{
+ "version": 2,
+ "id": "ballistics-lecture-en",
+ "name": "Exterior ballistics - a model against a firing (lecture)",
+ "description": "The lecture's tabs: the trajectories on the map, the side view, speed and drag, the model against the radar, the model's checks - and its written report.",
+ "slots": [
+  {
+   "id": "vacuum",
+   "name": "Vacuum (no air)",
+   "file": "vacuum.csv"
+  },
+  {
+   "id": "model",
+   "name": "The model under test",
+   "file": "model_nominal.csv"
+  },
+  {
+   "id": "radar",
+   "name": "The firing as measured (radar)",
+   "file": "radar_track.csv"
+  },
+  {
+   "id": "met",
+   "name": "The model with the met message",
+   "file": "model_with_met.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "Trajectory",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "The four flights",
+     "mode": "3d",
+     "signals": [],
+     "objects": [
+      {
+       "name": "model",
+       "kind": "missile",
+       "color": "#3D8BFD",
+       "roles": {
+        "lat": {
+         "name": "model.lat",
+         "slot": "model"
+        },
+        "lon": {
+         "name": "model.lon",
+         "slot": "model"
+        },
+        "alt": {
+         "name": "model.alt",
+         "slot": "model"
+        },
+        "pitch": {
+         "name": "model.att.pitch",
+         "slot": "model"
+        },
+        "yaw": {
+         "name": "model.att.yaw",
+         "slot": "model"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "truth",
+       "track": "line"
+      },
+      {
+       "name": "radar",
+       "kind": "missile",
+       "color": "#E5534B",
+       "roles": {
+        "lat": {
+         "name": "radar.lat",
+         "slot": "radar"
+        },
+        "lon": {
+         "name": "radar.lon",
+         "slot": "radar"
+        },
+        "alt": {
+         "name": "radar.alt",
+         "slot": "radar"
+        },
+        "pitch": {
+         "name": "radar.att.pitch",
+         "slot": "radar"
+        },
+        "yaw": {
+         "name": "radar.att.yaw",
+         "slot": "radar"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "receiver",
+       "track": "points"
+      },
+      {
+       "name": "met",
+       "kind": "missile",
+       "color": "#4CC38A",
+       "roles": {
+        "lat": {
+         "name": "met.lat",
+         "slot": "met"
+        },
+        "lon": {
+         "name": "met.lon",
+         "slot": "met"
+        },
+        "alt": {
+         "name": "met.alt",
+         "slot": "met"
+        },
+        "pitch": {
+         "name": "met.att.pitch",
+         "slot": "met"
+        },
+        "yaw": {
+         "name": "met.att.yaw",
+         "slot": "met"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "dash"
+      },
+      {
+       "name": "vacuum",
+       "kind": "missile",
+       "color": "#8B949E",
+       "roles": {
+        "lat": {
+         "name": "vacuum.lat",
+         "slot": "vacuum"
+        },
+        "lon": {
+         "name": "vacuum.lon",
+         "slot": "vacuum"
+        },
+        "alt": {
+         "name": "vacuum.alt",
+         "slot": "vacuum"
+        },
+        "pitch": {
+         "name": "vacuum.att.pitch",
+         "slot": "vacuum"
+        },
+        "yaw": {
+         "name": "vacuum.att.yaw",
+         "slot": "vacuum"
+        }
+       },
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "dash"
+      },
+      {
+       "name": "target",
+       "kind": "missile",
+       "color": "#3D8BFD",
+       "aim": "target",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "target.lat",
+         "slot": "model"
+        },
+        "lon": {
+         "name": "target.lon",
+         "slot": "model"
+        },
+        "alt": {
+         "name": "target.alt",
+         "slot": "model"
+        }
+       }
+      },
+      {
+       "name": "impact",
+       "kind": "missile",
+       "color": "#E5534B",
+       "aim": "impact",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "impact.lat",
+         "slot": "radar"
+        },
+        "lon": {
+         "name": "impact.lon",
+         "slot": "radar"
+        },
+        "alt": {
+         "name": "impact.alt",
+         "slot": "radar"
+        }
+       }
+      },
+      {
+       "name": "met_impact",
+       "kind": "missile",
+       "color": "#4CC38A",
+       "aim": "impact",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "met_impact.lat",
+         "slot": "met"
+        },
+        "lon": {
+         "name": "met_impact.lon",
+         "slot": "met"
+        },
+        "alt": {
+         "name": "met_impact.alt",
+         "slot": "met"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Side view",
+   "rows": 2,
+   "cols": 2,
+   "linkX": false,
+   "plots": [
+    {
+     "title": "Vacuum: height over downrange",
+     "signals": [
+      {
+       "name": "vacuum.alt",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "vacuum.downrange",
+     "xSlot": "vacuum"
+    },
+    {
+     "title": "Model: height over downrange",
+     "signals": [
+      {
+       "name": "model.alt",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "model.downrange",
+     "xSlot": "model"
+    },
+    {
+     "title": "Radar: height over downrange",
+     "signals": [
+      {
+       "name": "radar.alt",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "radar.downrange",
+     "xSlot": "radar"
+    },
+    {
+     "title": "Model + met: height over downrange",
+     "signals": [
+      {
+       "name": "met.alt",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ],
+     "mode": "xy",
+     "xSignal": "met.downrange",
+     "xSlot": "met"
+    }
+   ]
+  },
+  {
+   "name": "Speed and drag",
+   "rows": 3,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "Speed",
+     "signals": [
+      {
+       "name": "vacuum.speed",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.speed",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.speed",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.speed",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Mach number",
+     "signals": [
+      {
+       "name": "model.mach",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.mach",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.mach",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Drag coefficient Cd",
+     "signals": [
+      {
+       "name": "model.cd",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.cd",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Drag force",
+     "signals": [
+      {
+       "name": "model.drag",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.drag",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Dynamic pressure",
+     "signals": [
+      {
+       "name": "model.qbar",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.qbar",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Air density",
+     "signals": [
+      {
+       "name": "model.rho",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Model vs measured",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "Height over time",
+     "signals": [
+      {
+       "name": "model.alt",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.alt",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.alt",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Downrange over time",
+     "signals": [
+      {
+       "name": "model.downrange",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.downrange",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      },
+      {
+       "name": "met.downrange",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Radar minus model",
+     "signals": [
+      {
+       "name": "miss.downrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss.crossrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss.alt",
+       "slot": "radar",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Radar minus model + met",
+     "signals": [
+      {
+       "name": "miss_met.downrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss_met.crossrange",
+       "slot": "radar",
+       "width": 1.5
+      },
+      {
+       "name": "miss_met.alt",
+       "slot": "radar",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Model checks",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "Vacuum minus the analytic parabola",
+     "signals": [
+      {
+       "name": "check.d_downrange",
+       "slot": "vacuum",
+       "width": 1.5
+      },
+      {
+       "name": "check.d_alt",
+       "slot": "vacuum",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Energy balance residual",
+     "signals": [
+      {
+       "name": "vacuum.energy_resid",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.energy_resid",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "met.energy_resid",
+       "slot": "met",
+       "color": "#4CC38A",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Specific energy",
+     "signals": [
+      {
+       "name": "vacuum.energy",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.energy",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.energy",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Flight-path angle",
+     "signals": [
+      {
+       "name": "vacuum.att.pitch",
+       "slot": "vacuum",
+       "color": "#8B949E",
+       "width": 1.5
+      },
+      {
+       "name": "model.att.pitch",
+       "slot": "model",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "radar.att.pitch",
+       "slot": "radar",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# Exterior ballistics: a model checked against a firing\n\n[[toc]]\n\n## What is checked, and how\n\nA point-mass model of a shell's flight (`ballistic_model.py`, beside the recordings) is run four ways and compared:\n\n1. **In vacuum** - the same integrator with no air: it must reproduce the analytic parabola to round-off.\n2. **The model under test** - drag from a table of Cd against Mach, the standard atmosphere, no wind.\n3. **The firing as measured** - a tracking radar's record of the real flight. (Here it is simulated: a head-and-cross wind of 15 m/s, a shell that drags 2 % more than the table, a muzzle velocity 4 m/s lower, the Earth's rotation, radar noise.)\n4. **The model with the met message** - the model given the measured wind and the Earth's rotation.\n\nThe shell: 43.5 kg, calibre 155 mm, fired at 800 m/s and 45° elevation toward azimuth 285°, from sea level. A generic shell on a generic range - textbook numbers, not a real system.\n\n### The model in words\n\n- The shell is a point of mass *m*. Its acceleration is gravity plus a drag force along the velocity relative to the air: *a* = −(ρ S C<sub>D</sub>(M) / 2m) · |v − w| (v − w) + g − 2 Ω × v.\n- ρ and the speed of sound come from the International Standard Atmosphere; M = |v − w| / a(h); S = π d² / 4.\n- C<sub>D</sub>(M) is a table: low and flat below Mach 0.8, a steep rise through the sound barrier, a slow fall above it.\n- Integrated with fourth-order Runge-Kutta at 0.01 s; the last step is shortened so the flight ends exactly on the ground.\n\n### Assumptions\n\n- A flat Earth; constant gravity; wind constant with height.\n- No lift, no yaw of repose, no spin drift; the body points along its velocity (its pitch is the flight-path angle).\n\n## The trajectories on the map\n\n[[trajectory]]\n\n## Key numbers\n\n| | Vacuum | Model | Measured (radar) | Model + met |\n|---|---|---|---|---|\n| Range [m] | {{ final(vacuum.downrange) :,.0f }} | {{ final(model.downrange) :,.0f }} | {{ final(radar.downrange) :,.0f }} | {{ final(met.downrange) :,.0f }} |\n| Time of flight [s] | {{ duration(vacuum.speed) :.1f }} | {{ duration(model.speed) :.1f }} | {{ duration(radar.speed) :.1f }} | {{ duration(met.speed) :.1f }} |\n| Apex [m] | {{ max(vacuum.alt) :,.0f }} | {{ max(model.alt) :,.0f }} | {{ max(radar.alt) :,.0f }} | {{ max(met.alt) :,.0f }} |\n| Impact speed [m/s] | {{ final(vacuum.speed) :.0f }} | {{ final(model.speed) :.0f }} | {{ final(radar.speed) :.0f }} | {{ final(met.speed) :.0f }} |\n| Impact angle [°] | {{ -final(vacuum.att.pitch) :.1f }} | {{ -final(model.att.pitch) :.1f }} | {{ -final(radar.att.pitch) :.1f }} | {{ -final(met.att.pitch) :.1f }} |\n| Drift, right + [m] | {{ final(vacuum.crossrange) :.0f }} | {{ final(model.crossrange) :.0f }} | {{ final(radar.crossrange) :.0f }} | {{ final(met.crossrange) :.0f }} |\n\nThe air takes away about two thirds of the vacuum range: the model lands at {{ final(model.downrange) / final(vacuum.downrange) * 100 :.0f }} % of it, and arrives at {{ final(model.speed) :.0f }} m/s instead of 800 m/s.\n\n[[plot xy model.downrange, model.alt]]\n\n## How the flight unfolds\n\nThe speed falls fast while the shell is supersonic and drag is largest; near the apex the air is thin and gravity takes over; the shell comes down through the sound barrier, where C<sub>D</sub> peaks.\n\n[[plot model.speed, radar.speed]]\n\n[[plot model.mach]]\n\n[[plot model.cd]]\n\n[[plot model.drag]]\n\n## The model against the measurement\n\n| | Model | Model + met |\n|---|---|---|\n| Miss in range: radar − model [m] | {{ final(radar.downrange) - final(model.downrange) :+,.0f }} | {{ final(radar.downrange) - final(met.downrange) :+,.0f }} |\n| Miss in drift: radar − model [m] | {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} | {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} |\n| Time of flight: radar − model [s] | {{ duration(radar.speed) - duration(model.speed) :+.2f }} | {{ duration(radar.speed) - duration(met.speed) :+.2f }} |\n\nWhy the model misses:\n\n- **The wind.** The model flew in still air; the firing had a 15 m/s wind from 250° - a head wind that shortens the range and a cross wind that pushes the shell to the right. Given the measured wind (the met message), the model closes most of the gap in range and nearly all of it in drift.\n- **The drag and the muzzle velocity.** What is left after the met correction is the shell itself: it drags 2 % more than the table and left the muzzle 4 m/s slower. Both shorten the range; the met message cannot see them - a calibration firing can.\n- **The Earth's rotation.** Coriolis moves the impact by a few tens of metres at this range - small, but not zero.\n\nThe gap along the flight (the radar minus each model at the same time of flight):\n\n[[plot miss.downrange, miss.crossrange, miss.alt]]\n\n[[plot miss_met.downrange, miss_met.crossrange, miss_met.alt]]\n\n## The model's own checks\n\n- **Against the analytic parabola.** In vacuum the range is v₀² sin 2θ / g = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ final(vacuum.downrange) - first(check.range_analytic) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.\n- **The energy balance.** The specific energy v²/2 + g h falls only by the work of the drag; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.\n- **The step.** Halving the step (0.01 → 0.005 s) changes the range by less than a millimetre (the example's tests check it).\n\n[[plot check.d_downrange, check.d_alt]]\n\n[[plot vacuum.energy_resid, model.energy_resid, met.energy_resid]]\n\n## Conclusions, and questions for the students\n\n- The model is right as a program: it meets the analytic case and conserves energy to round-off.\n- It is incomplete as a prediction: without the wind it misses by {{ final(radar.downrange) - final(model.downrange) :+,.0f }} m in range and {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} m in drift; with the met message by {{ final(radar.downrange) - final(met.downrange) :+,.0f }} m and {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} m.\n\nQuestions:\n\n1. Why does the speed fall fastest in the first seconds, and why does the shell speed up again after the apex for a while?\n2. Where on the trajectory is the dynamic pressure largest, and why not at the muzzle exit... or is it?\n3. Estimate by hand how much of the remaining miss the 2 % drag error explains, and how much the 4 m/s - then check it with `ballistic_model.py`.\n4. In the firing table (Sweeps), which elevation gives the most range at each muzzle velocity? Why is it below 45° in uniform air, and above 45° for a fast shell in the standard atmosphere?\n5. Which measurement would you add to the firing to separate the drag error from the muzzle-velocity error?\n"
+ }
+}
