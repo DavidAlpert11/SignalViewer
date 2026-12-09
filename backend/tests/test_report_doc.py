@@ -69,6 +69,11 @@ def test_field_errors_are_words(st):
     assert items[5].get("error")
 
 
+def test_the_pages_own_error_reaches_the_report(st):
+    _, items = resolve(st, {"text": "", "items": [{"kind": "value", "error": "Unknown signal: sim.alt. Did you mean sim.alt [m]?", "src": "max(sim.alt)"}]})
+    assert items[0]["error"] == "Unknown signal: sim.alt. Did you mean sim.alt [m]?"
+
+
 def test_format_value():
     assert format_value(12.3456) == "12.35" and format_value(0.012345) == "0.01235" and format_value(123456.7) == "123457"
     assert format_value(5_000_000) == "5,000,000" and format_value(3.0) == "3" and format_value(1e-7) == "1e-07"

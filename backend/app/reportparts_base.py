@@ -211,6 +211,7 @@ S: Dict[str, Dict[str, Any]] = {
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
         "hp_finding": "Finding", "hp_when": "When [s]", "hp_none": "No file is open.",
+        "bad_num": "{part}: \"{o}\" needs a number, e.g. {key} 2.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
     },
@@ -407,6 +408,7 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
         "hp_finding": "ממצא", "hp_when": "מתי [s]", "hp_none": "אין קובץ פתוח.",
+        "bad_num": "{part}: \"{o}\" דורש מספר, למשל {key} 2.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
     },
@@ -419,6 +421,13 @@ KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outsi
 
 class PartError(Exception):
     pass
+
+
+class NumberError(PartError):
+    """A numeric option (tol, top...) written without a number: `tol xx`."""
+    def __init__(self, o: str, key: str):
+        super().__init__(o)
+        self.key = key
 
 
 def fmt(v, digits: str = "") -> str:
@@ -560,6 +569,9 @@ def options(part: str, opts: Sequence[str]) -> Dict:
         elif lo in ("position", "velocity", "attitude"):
             out.setdefault("what", []).append(lo)
         else:
+            k = re.match(r"(top|plots|tol|min|outside|small|large)\b", o, re.I)
+            if k and (k.group(1).lower() != "plots" or part == "overview"):
+                raise NumberError(o, k.group(1).lower())
             raise PartError(o)
     return out
 

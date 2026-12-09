@@ -157,6 +157,8 @@ def evaluate_fields(fields: List[dict], ctx: Context) -> List[dict]:
 
 
 def _evaluate_one(f: dict, ctx: Context, env: Dict[str, float]):
+    if f.get("error"):                       # the page could not resolve a name: its message says which and what to write
+        raise FieldError(str(f["error"]))
     text = str(f.get("expr") or "").strip()
     if not text:
         raise FieldError("Write a value between {{ and }}, e.g. {{ max(Roll) }}.")

@@ -124,12 +124,20 @@ def test_the_demo_parts_in_hebrew_and_the_summary_first(demo):
     assert not [it for it in items if it.get("kind") == "error"]
 
 
+def test_the_chain_without_stages_has_no_stray_asterisks(demo):
+    from app.reportparts_chain import H
+    for lang in ("en", "he"):
+        assert "*" not in H[lang]["none"]
+
+
 def test_a_part_that_finds_nothing_says_so_and_a_bad_option_says_why(demo):
     s, a, b = demo
     md, items, _ = parts(s, [a], "differences")
     assert "One file is open" in md
     md, items, _ = parts(s, [a], "tracking", opts={"tracking": ["bogus"]})
     assert items[0]["kind"] == "error" and '"bogus"' in items[0]["error"] and "top N" in items[0]["error"]
+    md, items, _ = parts(s, [a], "tracking", opts={"tracking": ["tol xx"]})
+    assert items[0]["kind"] == "error" and "needs a number" in items[0]["error"] and "tol 2" in items[0]["error"]
     md, items, _ = parts(s, [a], "navigation", opts={"navigation": ["ref nothing"]})
     assert items[0]["kind"] == "error" and "nothing" in items[0]["error"]
 
