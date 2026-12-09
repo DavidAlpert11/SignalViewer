@@ -209,8 +209,8 @@ def clearest(columns: Dict[str, List[Any]], family: Dict[str, str], least: float
             continue
         have = [v for v in vals if v is not None]
         sig = family[c]
-        his, los = [ap._num(v) for v in columns.get(f"{sig}\x1fmax", [])], [ap._num(v) for v in columns.get(f"{sig}\x1fmin", [])]
-        his, los = [v for v in his if v is not None], [v for v in los if v is not None]
+        his = [x for x in (ap._num(v) for v in columns.get(f"{sig}\x1fmax", [])) if x is not None]
+        los = [x for x in (ap._num(v) for v in columns.get(f"{sig}\x1fmin", [])) if x is not None]
         span = (max(his) - min(los)) if his and los else max(have) - min(have)
         sds = sorted(v for v in (ap._num(x) for x in columns.get(f"{sig}\x1fstd", [])) if v is not None)
         noise = sds[len(sds) // 2] if sds else 0.0
