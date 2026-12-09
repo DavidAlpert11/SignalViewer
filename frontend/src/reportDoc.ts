@@ -259,7 +259,7 @@ export function resolveValue(ws: Workspace, raw: string, vars: string[], lang: L
   const masked = body.replace(/"([^"]*)"|'([^']*)'/g, (_w, d: string | undefined, s: string | undefined) => {
     strings.push(d ?? s ?? ""); return `\uE000${strings.length - 1}\uE000`;
   }).replace(/\bwhen\s*=/g, "\uE001");
-  const res = resolveFormula(masked, useApp.getState().runs, t, { funcs: DOC_FUNCS, names: vars, noSignalOk: true });
+  const res = resolveFormula(masked, useApp.getState().runs, t, { funcs: DOC_FUNCS, names: vars, noSignalOk: true, unitless: true });
   const back = (s: string) => s.replace(/\uE001/g, "when=").replace(/\uE000(\d+)\uE000/g, (_w, k: string) => JSON.stringify(strings[+k]));
   const conds: Record<string, unknown> = {};
   for (const name of strings) {

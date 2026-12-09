@@ -17,6 +17,14 @@ describe("resolveFormula errors", () => {
     expect(r.error).toContain("{GroundSpeed [m/s]}");
     expect(go("{GroundSpeed [m/s]} * 2").error).toBeUndefined();
   });
+  test("a report's value reads a name without its unit, as the command line does (F31) - a formula does not", () => {
+    const r = resolveFormula("mean(GroundSpeed) * 2", useApp.getState().runs, lang, { funcs: ["mean"], unitless: true });
+    expect(r.error).toBeUndefined();
+    expect(r.expr).toBe("mean(v0) * 2");
+    expect(r.sources).toEqual([useApp.getState().runs[0].signals[0].id]);
+    expect(resolveFormula("groundspeed", useApp.getState().runs, lang, { unitless: true }).error).toBeUndefined();
+    expect(resolveFormula("Speed", useApp.getState().runs, lang, { unitless: true }).error).toContain("Unknown signal");
+  });
   test("and / or / not between signals are not read as signal names", () => {
     const r = go("{GroundSpeed [m/s]} > 3 and Battery < 9");
     expect(r.error).toBeUndefined();

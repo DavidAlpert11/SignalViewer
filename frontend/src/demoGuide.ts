@@ -81,7 +81,8 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   // a servo (.mat) and a tank (HDF5), each judged by the requirements file beside it
   servoStep: { steps: [
     open("demoServo1", "demoChecksAct", "log"),
-    { text: "demoServo2", act: "demoServo2Act", go: () => showTab(2), done: onTab(2) },
+    // the tank's tab, and Checks on the tank's own requirements
+    { text: "demoServo2", act: "demoServo2Act", go: (runs) => { showTab(2); useApp.setState({ checksRun: runs[1] }); }, done: onTab(2) },
     toReport("demoServo3"),
   ], done: "demoServoDone" },
   simVsFlight: { steps: [

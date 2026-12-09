@@ -54,11 +54,13 @@ export function substituteParams(text: string, runs: RunInfo[], lang: (k: string
   return { text: out, error };
 }
 
-const withoutUnit = (name: string) => name.replace(/\s+\[[^\]]*\]$/, "");
-
 /** opts (RE1, a report's values): more function names (max, rms...), names that are not signals (the report's
  *  variables), and no error when the text uses no signal ({{ peak * 2 }}). */
-export interface ResolveOpts { funcs?: readonly string[]; names?: readonly string[]; noSignalOk?: boolean }
+export interface ResolveOpts { funcs?: readonly string[]; names?: readonly string[]; noSignalOk?: boolean;
+  /** a report's values read a name as the server's report does (F31, svcore/naming.py), so one text works in the app
+   *  and on the command line: a name with no such signal is tried without the signals' units - Flow for "Flow [l/min]" */
+  unitless?: boolean }
+const withoutUnit = (name: string) => name.replace(/\s+\[[^\]]*\]$/, "");
 
 export function resolveFormula(textIn: string, runs: RunInfo[], lang: (k: string, v?: Record<string, string | number>) => string,
   opts: ResolveOpts = {}): Resolved {
@@ -89,9 +91,8 @@ export function resolveFormula(textIn: string, runs: RunInfo[], lang: (k: string
     }
     let hits = candidates.filter(({ s }) => s.name === name);
     if (!hits.length) hits = candidates.filter(({ s }) => s.name.toLowerCase() === name.toLowerCase());
-    // F31, as scripts and the command line read a name (svcore/naming.py): without its unit - Flow for "Flow [l/min]"
-    if (!hits.length) hits = candidates.filter(({ s }) => withoutUnit(s.name) === name);
-    if (!hits.length) hits = candidates.filter(({ s }) => withoutUnit(s.name).toLowerCase() === name.toLowerCase());
+    if (!hits.length && opts.unitless) hits = candidates.filter(({ s }) => withoutUnit(s.name) === name);
+    if (!hits.length && opts.unitless) hits = candidates.filter(({ s }) => withoutUnit(s.name).toLowerCase() === name.toLowerCase());
     if (!hits.length) {
       const guess = fuzzySort(all, ({ s }) => s.name, name)[0];
       // a name with spaces or a unit is only read whole in braces: suggest it the way it can be typed
