@@ -45,7 +45,7 @@ export default function FormulaInput({ value, onChange, runs, error }: {
       <ExprInput value={value} onChange={onChange} vars={VARS} signals={options} params={params} multiline inputRef={ref}
         placeholder="2*Speed - RPM/95" ariaLabel={t("formula")} invalid={!!error || !!paren} />
       <div className="fx-quick">
-        {QUICK.map((q) => <button key={q} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => quick(q)}>{q}</button>)}
+        {QUICK.map((q) => <button key={q} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => quick(q)} dir="ltr">{q}</button>)}
       </div>
       {error ? <p className="hint err fx-err">{error}</p> : paren ? <p className="hint err fx-err">{t(paren)}</p> : <p className="hint fx-help">{t("fxHelp")}</p>}
     </div>
