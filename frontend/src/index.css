@@ -193,6 +193,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .work-name { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 220px; height: 30px; padding-inline: 8px; border: 0;
   border-radius: var(--r-m); background: none; color: var(--muted); font: inherit; cursor: pointer; white-space: nowrap; }
 .work-name:hover { background: var(--panel-2); color: var(--ink); }
+.top-center .search-trigger > svg { flex-shrink: 0; }
+.top-center .search-trigger .kbd { min-width: 0; overflow: hidden; padding-inline: 0; }   /* squeezed: the key hint goes first, the icon stays */
+.top-center .work-name { min-width: 40px; }   /* shrinks (ellipsis) with the Search box when the row is tight */
 .work-name-text { overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 .work-dot { color: var(--amber); font-size: var(--fs-2xs); line-height: 1; }
 /* a narrow window: the search keeps its icon and key, the top row fits */
