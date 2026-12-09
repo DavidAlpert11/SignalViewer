@@ -49,7 +49,7 @@ def test_a_ready_report_made_of_parts(demo):
     ref = lib.locator(".rd-cat-navigation select")
     assert "guessed" in ref.locator("option:checked").inner_text()          # the truth guessed as the reference
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[toc]]", "[[summary]]", "[[tracking]]", "[[navigation]]", "[[states]]", "[[moments]]", "[[differences]]")
+    committed(pg, "[[toc]]", "[[summary]]", "[[tracking]]", "[[navigation]]", "[[states]]", "[[moments | quiet]]", "[[differences]]")
     preview_has(pg, "What to look at", "commanded / measured pairs", "Navigation errors against", "mission.phase",
                 "The central region of the change: 141.0", "First to diverge", 'class="plot',
                 "Contents", 'href="#h-commanded-vs-actual"', 'id="h-commanded-vs-actual"', "The tracks on the map",
@@ -207,10 +207,10 @@ def test_the_automatic_report_of_a_general_recording(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[summary]]", "[[requirements]]", "[[overview]]", "[[health]]", "[[states]]", "[[moments]]")
+    committed(pg, "[[summary]]", "[[requirements]]", "[[overview]]", "[[health | quiet]]", "[[states]]", "[[moments | quiet]]")
     text = S(pg, "s.ws.report.doc.text")
-    assert text.index("[[requirements]]") < text.index("[[overview]]") < text.index("[[health]]") and "[[chain" not in text
-    preview_has(pg, "What to look at", "Pressure below 16 bar", "The automatic check", "pump_run_07.parquet</strong> - ",
+    assert text.index("[[requirements]]") < text.index("[[overview]]") < text.index("[[health | quiet]]") and "[[chain" not in text
+    preview_has(pg, "What to look at", "Pressure below 16 bar", "pump_run_07.parquet</strong> - ",
                 "Each signal's mean in each state of Phase", "STEADY", "Pressure [bar] spike")
     h = S(pg, "s.reportPreviewHtml")
     assert h.count('class="plot') >= 7                               # RPM, flow, pressure, current, temperature, vibration + the phase
