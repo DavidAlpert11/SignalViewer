@@ -455,7 +455,7 @@ export default function FileBrowser() {
             </div>
           ))}
           {!error && !filter && path && !entries.length && (
-            <p className="empty-note fs-empty">{t("fsEmpty")}{hidden > 0 ? ` ${t("fsHidden", { n: hidden })}` : ""}</p>
+            <p className="empty-note fs-empty">{t(saving ? "fsEmptySave" : "fsEmpty")}{hidden > 0 ? ` ${t("fsHidden", { n: hidden })}` : ""}</p>
           )}
           {!error && !filter && path && entries.length > 0 && !entries.some((e) => !e.dir) && !folderMode && (
             <p className="empty-note fs-empty">{t("fsNoFilesHere")}{hidden > 0 ? ` ${t("fsHidden", { n: hidden })}` : ""}</p>

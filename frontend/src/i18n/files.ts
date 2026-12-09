@@ -10,6 +10,7 @@ export const en = {
   fileTagHint: "The file's tag - it marks its signals in the legend",
   fileTagLimit: "up to 4 characters, shown on its signals in the legend",
   fsEmpty: "Nothing to open in this folder.",
+  fsEmptySave: "Nothing in this folder yet. Type a file name below to save here.",
   fsNoFilesHere: "Only folders here - no files to open.",
   fsHidden: "({n} files of other types are not shown.)",
   openAnotherCopy: "Open another copy",
