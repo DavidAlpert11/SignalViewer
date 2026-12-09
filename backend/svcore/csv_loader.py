@@ -32,6 +32,7 @@ size / age limits are applied then and at start. An entry an open file reads fro
 
 import logging
 import hashlib
+import codecs
 import csv
 import io
 import re
@@ -39,7 +40,7 @@ import json
 import os
 import shutil
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -113,6 +114,26 @@ class CSVImportSettings:
 # =============================================================================
 # HELPERS
 # =============================================================================
+
+FALLBACK_ENCODING = "cp1252"   # what a file that is not UTF-8 most likely is (Excel / Windows "ANSI")
+
+
+def _with_fallback_encoding(filepath: str, settings: CSVImportSettings) -> CSVImportSettings:
+    """A file read with the default encoding whose start is not valid UTF-8 (a Latin-1 / Windows header "tempé") is read
+    as Windows-1252 instead of showing U+FFFD. A chosen encoding is never replaced."""
+    if settings.encoding != DEFAULT_ENCODING:
+        return settings
+    try:
+        with open(filepath, "rb") as f:
+            head = f.read(1 << 20)
+        codecs.getincrementaldecoder("utf-8")().decode(head, final=False)   # (a character cut at the end is fine)
+    except UnicodeDecodeError:
+        log.info(f"{os.path.basename(filepath)} is not UTF-8: read as {FALLBACK_ENCODING}")
+        return replace(settings, encoding=FALLBACK_ENCODING)
+    except OSError:
+        pass
+    return settings
+
 
 def _read_head_lines(filepath: str, n: int, encoding: str = DEFAULT_ENCODING, skip: int = 0) -> List[str]:
     lines = []
@@ -613,7 +634,7 @@ def preview_csv(
     max_rows: int = 20,
 ) -> Tuple[List[List[str]], List[str]]:
     """Preview CSV file without full loading (reads only the first lines)."""
-    settings = settings or CSVImportSettings()
+    settings = _with_fallback_encoding(filepath, settings or CSVImportSettings())
     delimiter = settings.delimiter or detect_delimiter(filepath, skip_rows=settings.skip_rows or 0)
     try:
         lines = [l for l in _read_head_lines(filepath, max_rows, settings.encoding,
@@ -650,7 +671,7 @@ def load_csv(
 
     if isinstance(settings, dict):
         settings = CSVImportSettings.from_dict(settings)
-    settings = settings or CSVImportSettings()
+    settings = _with_fallback_encoding(filepath, settings or CSVImportSettings())
 
     try:
         st = os.stat(filepath)

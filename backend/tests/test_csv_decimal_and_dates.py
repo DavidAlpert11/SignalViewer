@@ -85,3 +85,15 @@ def test_a_headerless_file_keeps_its_first_row(tmp_path):
     h = tmp_path / "hdr.csv"                                         # a header with a number-like name next to words
     h.write_text("time,2nd\n0,1\n1,2\n")
     assert list(_load(h).signals) == ["2nd"]
+
+
+def test_a_latin1_file_is_read_as_windows_1252_not_with_replacement_characters(tmp_path):
+    from svcore.csv_loader import preview_csv
+    p = tmp_path / "latin.csv"
+    p.write_bytes("time,temp\u00e9\n0,1\n1,2\n2,3\n".encode("cp1252"))
+    r = _load(p)
+    assert list(r.signals) == ["temp\u00e9"] and r.encoding == "cp1252"
+    assert preview_csv(str(p))[1] == ["time", "temp\u00e9"]
+    u = tmp_path / "utf.csv"                                         # valid UTF-8 stays UTF-8
+    u.write_bytes("time,temp\u00e9\n0,1\n1,2\n".encode("utf-8"))
+    assert list(_load(u).signals) == ["temp\u00e9"] and _load(u).encoding.startswith("utf-8")
