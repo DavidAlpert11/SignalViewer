@@ -55,3 +55,19 @@ describe("commit / undo / redo", () => {
     expect(useApp.getState().toasts).toEqual([]);
   });
 });
+
+describe("X-Y / Map -> another mode", () => {
+  beforeEach(() => reset([run("a", ["Speed", "RPM"])]));
+  const plot = () => activeTab(useApp.getState().ws).plots[0];
+
+  test.each(["time", "fft", "hist", "xyz"] as const)("the X signal comes back as the first line (%s)", (mode) => {
+    actions.addSignal("a/Speed");
+    actions.addSignal("a/RPM");
+    actions.setPlotMode(plot().id, "xy");
+    expect(plot().xSignal).toBe("a/Speed");
+    expect(signals()).toEqual(["a/RPM"]);
+    actions.setPlotMode(plot().id, mode);
+    expect(plot().xSignal).toBeNull();
+    expect(signals()).toEqual(["a/Speed", "a/RPM"]);
+  });
+});

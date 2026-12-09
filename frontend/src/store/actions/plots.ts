@@ -419,8 +419,9 @@ export const plotActions = {
           // first signal becomes X, the rest stay as Y
           p.xSignal = p.signals[0].sig;
           p.signals = p.signals.slice(1);
-        } else if (mode === "xyz" && p.xSignal) {
-          // XYZ has no separate X: the plot's signals in threes are X, Y, Z - the X-Y / map X goes first
+        } else if (mode !== "xy" && mode !== "geo" && p.xSignal) {
+          // only X-Y and Map have a separate X; leaving them puts it back as the first line (XYZ: the plot's
+          // signals in threes are X, Y, Z - the X-Y / map X goes first)
           if (!p.signals.some((x) => x.sig === p.xSignal)) p.signals.unshift(newPlotSignal(p.xSignal, ws));
           p.xSignal = null;
         }
