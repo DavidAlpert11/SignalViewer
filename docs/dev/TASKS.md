@@ -368,6 +368,21 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   `simVsFlight`, the Sweeps entries (no guide line today). **Gaps, new examples to decide:** a vibration recording
   (spectrum / spectrogram), CAN + DBC, a live link. **Also:** one label style, one folder per example, the menu order
   = `EXAMPLE_SETS` order, the 9 MB of committed HTML reports under `examples/`.
+  **Second proposal (owner, the same day: "a new list may be proposed - the aim is to gather the app's abilities and
+  show them"): 17 examples, each a short story that gathers one area's abilities** - (1) *a flight log, start to
+  finish* (ArduPilot .bin: map / 3D, modes, the trail, the attitude view, the health check, the automatic report; takes
+  flight, twoFlights, ardupilot); (2) *a test bench* (Parquet pump: phases, requirements, formulas and new signals,
+  events, report); (3) *a simulation against its requirements* (servo .mat, the HDF5 plant as its second file);
+  (4) *a model against its flight* (simVsFlight: align, compare, tolerances, report; takes cruise); (5) *guidance,
+  navigation and control end to end* (takes automations; the fall, the attitude view); (6) *an inspection mission*
+  (bridge: site file, 3D model, Monte-Carlo); (7) *exterior ballistics (lecture)*; (8) *find what went wrong*
+  (Investigate; ranked differences of several runs - takes car); (9) *an engine on a dyno* (new data: contours,
+  histogram, and a vibration channel for spectrum / spectrogram / envelope; takes engineMap); (10) *a serial link, from
+  bytes to signals* (takes linkStructure and channel); (11) *a GPS receiver's NMEA*; (12) *a CAN bus with its DBC*
+  (new); (13) *a report and its template* (takes the three template entries; recordings + Sweeps as its last step);
+  Sweeps: (14) *which settings hold* (decide), (15) *working assumptions* (Across, the decision page; takes
+  sweepAcross), (16) *many runs / a folder of recordings* (takes monteCarlo and folderOfFlights), (17) *the smart
+  sweep on your PC* (commonGains as its second study). Later: a live link. Welcome cards: 1, 2, 4, 8, 13, 15.
   **Questions:** (1) the list above - what to keep that leaves, what to drop that stays; (2) which new examples;
   (3) the six welcome cards - which six; (4) keep the committed HTML reports or make them on demand; (5) rename the
   old recordings' signals to the naming guide (costly: tests and pictures) or leave their names.
