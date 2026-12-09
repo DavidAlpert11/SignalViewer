@@ -18,6 +18,10 @@ python tools/make_readme_media.py --only examples     # the welcome cards' pictu
   `shot(pg, "<NN>_<name>")` -> `docs/images/<NN>_<name>.png`. Reports: `_report_parts`, `_preview_to(pg, text)`.
 - `57_report_latex` needs a LaTeX installed and a Chromium with its PDF view (`SV_CHROMIUM=/opt/pw-browsers/chromium`;
   the default headless shell draws no PDF). Map / satellite scenes (05 28 31 44 46) need the internet; films need ffmpeg; `06_3d_terrain.png` is not made here.
+- **A picture with a map waits for the map (owner, 2026-12-09).** A 2D map or a 3D view is photographed only after it
+  has loaded - the base layer / tiles and the track drawn - or the picture shows nothing. Wait for it (a longer
+  `--wait` in `tools/view_example.py`; in a scene, wait for the tiles, not a fixed moment) and LOOK at the picture
+  before using it. Where the machine reaches no tile server (a sandbox), say so - do not judge or publish an empty map.
 - Long films: `tools/make_demo_video.py`, `tools/make_training_video.py`; after scene 00: `tools/make_social_preview.py` (it crops `00_hero.png`).
 - The training film is **narrated** (`tools/narration.py`): `pip install piper-tts`; the voice (en_US-lessac-medium) is
   fetched once into `~/.cache/signalviewer/voices` (or `SV_VOICE=<.onnx>`); `--silent` for none. A chapter's words are

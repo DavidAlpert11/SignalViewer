@@ -59,7 +59,7 @@ export default function TopBar() {
       { label: t("shortcuts"), keys: "?", run: () => useApp.setState({ helpOpen: true }) },
       { label: t("menuTour"), run: startTour },
       { label: t("nmTitle"), run: () => useApp.setState({ namingOpen: true }) },     // AU4
-      // CC16: by task - verify, against a test, many runs, a look, bytes, flight logs (generic first)
+      // EX: by what they show - a first look, a model against reality, a fault to find, bytes, reports, many runs
       ...(ex.length ? [{ label: t("menuExamples"), run: () => {},
         items: EXAMPLE_TASKS.flatMap((g, k) => {
           const xs = g.ids.map((id) => ex.find((x) => x.id === id)).filter((x): x is (typeof ex)[number] => !!x);

@@ -86,7 +86,11 @@ def main() -> int:
                 btn = pg.locator(".demo-guide .demo-next")
                 if not btn.count():
                     break
-                btn.first.click()
+                try:
+                    btn.first.click(timeout=4000)
+                except Exception:                  # a dialog the last step opened is over the line: closed as the user would
+                    pg.keyboard.press("Escape")
+                    btn.first.click(timeout=4000)
                 pg.wait_for_timeout(500)
                 # a step that asks for a name (a template to keep): its dialog accepted as it is offered
                 if pg.evaluate("!!window.__sv.state().promptDialog"):
