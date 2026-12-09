@@ -60,6 +60,13 @@ describe("X-Y / Map -> another mode", () => {
   beforeEach(() => reset([run("a", ["Speed", "RPM"])]));
   const plot = () => activeTab(useApp.getState().ws).plots[0];
 
+  test("the right-axis advice goes when the plot has no value axis any more", () => {
+    actions.addSignal("a/Speed");
+    useApp.getState().toast({ kind: "info", key: `flat|${plot().id}`, text: "advice" });
+    actions.setPlotMode(plot().id, "xy");
+    expect(useApp.getState().toasts.some((m) => m.text === "advice")).toBe(false);
+  });
+
   test.each(["time", "fft", "hist", "xyz"] as const)("the X signal comes back as the first line (%s)", (mode) => {
     actions.addSignal("a/Speed");
     actions.addSignal("a/RPM");

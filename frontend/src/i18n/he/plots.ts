@@ -178,7 +178,7 @@ export const he: typeof en = {
   plotMergeDrop: "Shift+שחרור: הוספת הקווים כאן", plotCopyDrop: "Ctrl+שחרור: העתק מלא כאן",
   plotCopyTo: "העתקה אל…", plotCopyNewPlot: "גרף חדש בטאב הזה", plotEmpty: "ריק", sigMoveTo: "העברה לגרף", sigCopyTo: "העתקה לגרף", cmdMovePlotNewTab: "העברת הגרף לטאב חדש", cmdMovePlotTab: "העברת הגרף לטאב: {name}",
   tabsLeftOut: "גרף מציג עד {n} סיגנלים - לא נוספו לגרף (אפשר להוסיף ידנית): {list}",
-  plotsRemoved: "הוסרו {n} גרפים עם סיגנלים",
+  plotsRemoved: "הוסרו גרפים שהיו בהם סיגנלים: {n}",
   axisLimits: "גבולות צירים",
   legend: "מקרא",
   legendAuto: "אוטומטי (למעלה, בצד כשיש הרבה)",
