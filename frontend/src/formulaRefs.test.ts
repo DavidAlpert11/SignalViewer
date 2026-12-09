@@ -5,7 +5,7 @@ import { translate } from "./i18n";
 import { reset, run } from "./test/fixtures";
 import { resolveFormula } from "./formulaRefs";
 
-const lang = (k: string, v?: Record<string, string | number>) => translate("en", k, v);
+const lang = (k: string, v?: Record<string, string | number>) => translate("en", k as never, v);
 
 describe("resolveFormula errors", () => {
   beforeEach(() => reset([run("a", ["GroundSpeed [m/s]", "Battery"])]));

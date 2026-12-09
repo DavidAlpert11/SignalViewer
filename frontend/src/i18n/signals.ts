@@ -155,6 +155,7 @@ export const en = {
   limits: "Limits",
   limitLo: "Lower limit (empty: none)",
   limitHi: "Upper limit (empty: none)",
+  limitOrder: "The lower limit must not be above the upper limit - the limit was not changed.",
   limitPass: "Within limits",
   limitFail: "{n} times outside · {s} s",
   limitWorst: "worst {v} at {t} s",

@@ -156,6 +156,7 @@ export const he: typeof en = {
   limits: "גבולות",
   limitLo: "גבול תחתון (ריק: אין)",
   limitHi: "גבול עליון (ריק: אין)",
+  limitOrder: "הגבול התחתון אינו יכול להיות מעל העליון - הגבול לא שונה.",
   limitPass: "בתוך הגבולות",
   limitFail: "{n} פעמים מחוץ · {s} s",
   limitWorst: "חריגה מרבית {v} ב־{t} s",
