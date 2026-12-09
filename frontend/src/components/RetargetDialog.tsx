@@ -82,6 +82,7 @@ export default function RetargetDialog() {
       const row = rows.find((x) => x.id === r.id);
       if (row && row.newPath !== r.path) { r.path = row.newPath; r.name = base(row.newPath); }
     }
+    if (changed) delete next.view;   // another recording: its own time range, not the zoom and cursors kept with the session
     try {
       close();
       await applyState(next, { announce: false });
