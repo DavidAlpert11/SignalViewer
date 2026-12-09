@@ -240,6 +240,9 @@ export interface PinnedSearch { q: string; label?: string }
 export type PlaceKind = "point" | "line" | "area" | "view";
 export type PlaceIcon = "pin" | "airfield" | "target" | "antenna" | "flag" | "home" | "camera";
 export const PLACE_ICONS: PlaceIcon[] = ["pin", "airfield", "target", "antenna", "flag", "home", "camera"];
+/** A 3D mesh model (OBJ / STL file on this machine) standing at a point place: the place's lat / lon / alt are the
+ *  file's point (0, 0, 0). heading: degrees clockwise seen from above (0); scale: file units to metres (1); up: the file's up axis ("z"). */
+export interface PlaceModel { file: string; heading?: number; scale?: number; up?: "z" | "y" }
 export interface Place {
   id: string; name: string; kind: PlaceKind;
   lat: number; lon: number;          // a point's position; a line's / area's first point; a view's camera
@@ -249,6 +252,7 @@ export interface Place {
   points?: [number, number][];       // line / area: [lat, lon] each
   view?: { heading: number; pitch: number; range: number };   // a saved view: degrees, degrees (down < 0), metres
   hidden?: boolean;                  // not drawn (its eye in the Places panel)
+  model?: PlaceModel;                // a point only: a 3D model standing at the point (see PlaceModel)
 }
 export interface SigGroupDef { name: string; sigs: string[] }
 /** A row of the overview strip: a state signal by NAME (every file), or a named condition. */

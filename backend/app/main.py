@@ -30,6 +30,7 @@ from app.routes import (
     jobs,
     live,
     maps,
+    mesh,
     messages,
     objects,
     push,
@@ -175,6 +176,7 @@ app.include_router(messages.router)      # MSG3
 app.include_router(compare.router)
 app.include_router(export.router)
 app.include_router(maps.router)
+app.include_router(mesh.router)
 app.include_router(pyops.router)
 app.include_router(readers.router)
 app.include_router(push.router)

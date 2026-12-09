@@ -1,0 +1,141 @@
+"""[[chain method]] (IN8, owner 2026-12-09: "maybe the report should start from what is going to be checked and by
+which methods, and be generic"): the opening of an end-to-end report - the principle, then per stage what is checked,
+how, against which bounds (the ones in force for this recording), whether the recording has it and what to record
+when it does not. The same for any vehicle: nothing here is read from the recording but which stages it has."""
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+from app.reportparts_base import Part, table
+from svcore import chain as ch
+
+W: Dict[str, Dict[str, Any]] = {
+    "en": {
+        "principle": "**The method.** The chain from the physical model to the mission is cut into stages, and each stage is judged **on its own, against "
+                     "the stage before it**, on every sample of the recording: the 6-DOF's output against physics; each sensor and each navigation "
+                     "solution against the truth; each loop's response against its own command; each actuator against its command; the mixer's "
+                     "outputs against its inputs. So an error is found in the stage that made it, not in the one where it shows. A loop is not "
+                     "judged in a mode where it is not in control. Numbers are computed on all the data; a plot may draw fewer points, never fewer extremes.",
+        "status": "**The verdicts.** ✔ sound: inside every bound. ◐ limitation: works, with a limit reached (a rate limit, a stop, a delay) - a property "
+                  "to know, not a fault. ? doubtful: unusual but possible - look. ✖ error: outside a bound, or physically wrong. – not active / not "
+                  "checked: not in control in the recording, or not recorded.",
+        "head": ["Stage", "In the recording", "What is checked, and how", "Judged against", "To record"],
+        "yes": "✔ {n} checked", "no": "– not recorded", "some": "in {k} of {n}",
+        "bounds": "The bounds are yours: Settings ▸ Events found by themselves, or a thresholds file beside the recording (the Checks panel). "
+                  "What to record, with a template to fill: Help ▸ Name your signals ▸ What to record at each stage.",
+        "files": "Recordings: {list}.",
+        "how": {
+            "sixdof": "The truth the simulation flies (or a reference system in a test). No missing values, time gaps or jumps; angles, incidence, load factor, "
+                      "rates and speed inside bounds; not below the ground it started from; no energy gained with no thrust; mass, thrust, inertia and the "
+                      "centre of gravity physical at every moment; its position the integral of its velocity. A recording that ends in the air is "
+                      "continued to the ground as a fall (with drag when it is known or can be fitted): where and when it lands.",
+            "model": "The parameters the 6-DOF flies with, each judged by physics: mass and inertia positive, the inertia triangle, the signs and usual "
+                     "sizes of the stability derivatives, the static margin, the centre of gravity between its limits, thrust rising with throttle.",
+            "sensors": "Each sensor against the truth, on the sensor's own samples: bias, noise, delay (the shift that fits best), rate and the longest gap.",
+            "navigation": "Each solution against the truth (position, velocity, attitude), against the other solutions, against itself "
+                          "(position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against its own IMU integrated with the GPS.",
+            "guidance": "Each loop's response against its command, by its kind: how closely it follows, delay, overshoot, a response held at its rate limit; "
+                        "who holds height and who speed; the path - the passing distance at each waypoint, the cross-track error, the miss at the target.",
+            "control": "The attitude and rate loops, the same way: response against command, per mode.",
+            "actuators": "Each actuator's feedback against its command: delay, the fastest rate against a rate limit, time at a stop.",
+            "mixer": "The mixing matrix fitted from the recording (inputs → outputs): its type, how well each output is explained, time at a stop.",
+            "mission": "Against a site file (structures, points to inspect, the sensor): which points the sensor really saw - in range, in the field of view, "
+                       "from the surface's front, nothing in between, a photograph - the nearest to each body, and what the vehicle believes it covered "
+                       "(its navigation) against what it did (the truth).",
+        },
+        "judge": {
+            "sixdof": "roll ≤ {rollMax}°, pitch ≤ {pitchMax}°, alpha {alphaMin}…{alphaMax}°, beta ≤ {betaMax}°, load factor {nzMin}…{nzMax}, rates ≤ {rateMax} °/s, "
+                      "speed ≤ {speedMax} m/s; ends in the air above {endHeight} m",
+            "model": "the rules of physics; {signs}",
+            "signs1": "the signs and sizes usual for a stable airframe", "signs0": "signs not judged (an airframe unstable by design)",
+            "sensors": "bias: altitude {biasAlt} m, heading {biasHeading}°, speed {biasSpeed} m/s, range {biasRange} m, position {biasPos} m; "
+                       "delay {sensorLag} s; gap {sensorGap} s",
+            "navigation": "error against the truth ≤ {navErr} m",
+            "guidance": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; "
+                        "waypoint within {wpRadius} m, cross-track ≤ {xtrack} m, miss ≤ {miss} m",
+            "control": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %",
+            "actuators": "the same following bound; at a stop ≤ {satShare} % of the time",
+            "mixer": "R² ≥ {r2}; at a stop ≤ {satShare} % of the time",
+            "mission": "the site file's limits: coverage ≥ {coverage} %, keep {clearance} m from a body, nearer than {collision} m is a collision",
+            "mission0": "the site file's limits (coverage, the distance to keep, the size that is a collision)",
+        }},
+    "he": {
+        "principle": "**השיטה.** השרשרת מהמודל הפיזיקלי ועד המשימה נחתכת לשלבים, וכל שלב נשפט **לבדו, מול השלב שלפניו**, על כל דגימה בהקלטה: "
+                     "הפלט של ה-6-DOF מול הפיזיקה; כל חיישן וכל פתרון ניווט מול האמת; התגובה של כל חוג מול הפקודה שלו; כל מפעיל מול הפקודה שלו; "
+                     "יציאות המיקסר מול הכניסות שלו. כך שגיאה נמצאת בשלב שיצר אותה, ולא בשלב שבו היא נראית. חוג אינו נשפט במוד שבו הוא לא בשליטה. "
+                     "המספרים מחושבים על כל הנתונים; גרף יכול לצייר פחות נקודות, אף פעם לא פחות קיצונים.",
+        "status": "**ההכרעות.** ✔ תקין: בתוך כל גבול. ◐ מגבלה: עובד, והגיע לגבול (גבול קצב, קצה מהלך, השהיה) - תכונה שצריך להכיר, לא תקלה. "
+                  "? מפוקפק: חריג אך אפשרי - להסתכל. ✖ שגיאה: מחוץ לגבול, או שגוי פיזיקלית. – לא פעיל / לא נבדק: לא בשליטה בהקלטה, או לא הוקלט.",
+        "head": ["שלב", "בהקלטה", "מה נבדק, ואיך", "נשפט מול", "מה להקליט"],
+        "yes": "✔ {n} נבדקו", "no": "– לא הוקלט", "some": "ב-{k} מתוך {n}",
+        "bounds": "הגבולות שלך: הגדרות ▸ אירועים שנמצאים מעצמם, או קובץ ספים ליד ההקלטה (חלונית הבדיקות). "
+                  "מה להקליט, עם תבנית למילוי: עזרה ▸ תנו שמות לאותות ▸ מה להקליט בכל שלב.",
+        "files": "הקלטות: {list}.",
+        "how": {
+            "sixdof": "האמת שהסימולציה טסה (או מערכת ייחוס בניסוי). בלי ערכים חסרים, פערי זמן או קפיצות; זוויות, זוויות התקפה, מקדם עומס, קצבים "
+                      "ומהירות בתוך גבולות; לא מתחת לקרקע שממנה התחיל; בלי אנרגיה שנצברת ללא דחף; מסה, דחף, אינרציה ומרכז כובד פיזיקליים בכל רגע; "
+                      "המיקום הוא האינטגרל של המהירות. הקלטה שנגמרת באוויר מושלמת עד הקרקע כנפילה (עם גרר כשהוא ידוע או ניתן להתאמה): איפה ומתי היא נוחתת.",
+            "model": "הפרמטרים שה-6-DOF טס איתם, כל אחד נשפט לפי הפיזיקה: מסה ואינרציה חיוביות, משולש האינרציה, הסימנים והגדלים הרגילים של "
+                     "נגזרות היציבות, שולי היציבות הסטטית, מרכז הכובד בין גבולותיו, דחף שעולה עם המצערת.",
+            "sensors": "כל חיישן מול האמת, על הדגימות של החיישן עצמו: הטיה, רעש, השהיה (ההזזה שמתאימה הכי טוב), קצב והפער הארוך ביותר.",
+            "navigation": "כל פתרון מול האמת (מיקום, מהירות, כיוון), מול הפתרונות האחרים, מול עצמו (מיקום ↔ מהירות ↔ מדי תאוצה, כיוון ↔ ג'ירו), "
+                          "ומול ה-IMU שלו כשהוא משולב עם ה-GPS.",
+            "guidance": "התגובה של כל חוג מול הפקודה שלו, לפי סוגו: עד כמה הוא עוקב, השהיה, חריגה, תגובה שנתקעת בגבול הקצב; מי מחזיק גובה ומי מהירות; "
+                        "המסלול - מרחק המעבר בכל נקודת ציון, הסטייה מהקו, ההחטאה במטרה.",
+            "control": "חוגי הזווית והקצב, באותה דרך: תגובה מול פקודה, בכל מוד.",
+            "actuators": "המשוב של כל מפעיל מול הפקודה שלו: השהיה, הקצב המהיר ביותר מול גבול קצב, הזמן בקצה המהלך.",
+            "mixer": "מטריצת הערבוב מותאמת מההקלטה (כניסות ← יציאות): הסוג שלה, עד כמה כל יציאה מוסברת, הזמן בקצה המהלך.",
+            "mission": "מול קובץ אתר (מבנים, נקודות לבדיקה, החיישן): אילו נקודות החיישן ראה באמת - בטווח, בשדה הראייה, מחזית המשטח, בלי שום דבר באמצע, "
+                       "עם תמונה - הקרוב ביותר לכל גוף, ומה שהכלי מאמין שכיסה (הניווט שלו) מול מה שכיסה (האמת).",
+        },
+        "judge": {
+            "sixdof": "גלגול ≤ {rollMax}°, עלרוד ≤ {pitchMax}°, alpha {alphaMin}…{alphaMax}°, beta ≤ {betaMax}°, מקדם עומס {nzMin}…{nzMax}, קצבים ≤ {rateMax} °/ש', "
+                      "מהירות ≤ {speedMax} מ'/ש'; נגמרת באוויר מעל {endHeight} מ'",
+            "model": "כללי הפיזיקה; {signs}",
+            "signs1": "הסימנים והגדלים הרגילים לכלי יציב", "signs0": "הסימנים אינם נשפטים (כלי לא יציב בתכנון)",
+            "sensors": "הטיה: גובה {biasAlt} מ', כיוון {biasHeading}°, מהירות {biasSpeed} מ'/ש', טווח {biasRange} מ', מיקום {biasPos} מ'; "
+                       "השהיה {sensorLag} ש'; פער {sensorGap} ש'",
+            "navigation": "שגיאה מול האמת ≤ {navErr} מ'",
+            "guidance": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; "
+                        "נקודת ציון בתוך {wpRadius} מ', סטייה מהקו ≤ {xtrack} מ', החטאה ≤ {miss} מ'",
+            "control": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %",
+            "actuators": "אותו גבול עקיבה; בקצה המהלך ≤ {satShare} % מהזמן",
+            "mixer": "R² ≥ {r2}; בקצה המהלך ≤ {satShare} % מהזמן",
+            "mission": "גבולות קובץ האתר: כיסוי ≥ {coverage} %, לשמור {clearance} מ' מגוף, קרוב מ-{collision} מ' הוא התנגשות",
+            "mission0": "גבולות קובץ האתר (כיסוי, המרחק שיש לשמור, הגודל שהוא התנגשות)",
+        }},
+}
+
+
+def _n(x: Any) -> str:
+    return "%g" % x if isinstance(x, (int, float)) else str(x)
+
+
+def method(p: Part, files: List[str], L: str):
+    from app.reportparts_chain import STAGE, record_words, run_chain
+    V = W[L]
+    runs = [run_chain(p.store, rid, None, L) for rid in files[:12]]
+    o = {k: _n(v) for k, v in runs[0]["options"].items()}
+    site = next((r["site"] for r in runs if r.get("site") and r["site"].get("limits")), None)
+    p.say(V["principle"])
+    rows = []
+    for s in ch.STAGES:
+        have = [r for r in runs if s in r["stages"] and r["stages"][s]["elements"]]
+        if s == "mission" and not any(r.get("site") for r in runs):
+            continue                                     # no site file anywhere: the mission is not part of this report
+        if len(runs) == 1 or len(have) in (0, len(runs)):
+            got = V["yes"].format(n=len(have[0]["stages"][s]["elements"])) if have else V["no"]
+        else:
+            got = V["some"].format(k=len(have), n=len(runs))
+        if s == "model":
+            judge = V["judge"]["model"].format(signs=V["judge"]["signs1" if float(runs[0]["options"].get("modelSigns", 1)) else "signs0"])
+        elif s == "mission":
+            judge = V["judge"]["mission"].format(**{k: _n(v) for k, v in site["limits"].items()}) if site else V["judge"]["mission0"]
+        else:
+            judge = V["judge"][s].format(**o)
+        rows.append([STAGE[L][s], got, V["how"][s], judge, "" if have and len(have) == len(runs) else record_words(ch.RECORD[s], L)])
+    p.say(table(V["head"], rows))
+    p.say(V["status"])
+    p.say("*%s*" % V["bounds"])
+    if len(runs) > 1:
+        p.say(V["files"].format(list=", ".join(r["file"] for r in runs)))

@@ -113,6 +113,16 @@ def new_id() -> str:
     return "pl" + uuid.uuid4().hex[:10]
 
 
+def _model(m: Any) -> Optional[Dict[str, Any]]:
+    """the 3D model of a point place, or None (dropped) when anything of it is malformed"""
+    if not isinstance(m, dict) or not isinstance(m.get("file"), str) or not m["file"].strip():
+        return None
+    heading, scale = _f(0.0 if m.get("heading") is None else m["heading"]), _f(1.0 if m.get("scale") is None else m["scale"])
+    if heading is None or scale is None or scale <= 0 or m.get("up") not in (None, "z", "y"):
+        return None
+    return {"file": m["file"].strip(), "heading": heading, "scale": scale, "up": m.get("up") or "z"}
+
+
 def clean(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """A place as the app keeps it, or None when it has no valid position. Unknown fields are dropped."""
     if not isinstance(p, dict):
@@ -147,6 +157,9 @@ def clean(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         out["icon"] = icon if icon in ICONS else "pin"
     if isinstance(p.get("color"), str) and re.fullmatch(r"#[0-9a-fA-F]{6}", p["color"]):
         out["color"] = p["color"]
+    model = _model(p.get("model")) if kind == "point" else None
+    if model:
+        out["model"] = model                     # a 3D model (an OBJ / STL file) whose origin is this place - svcore/mesh.py
     if p.get("note"):
         out["note"] = str(p["note"])[:2000]
     if kind == "view":

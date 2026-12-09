@@ -88,3 +88,40 @@ def test_the_bridge_example_what_the_flight_says_about_the_model():
     assert "R² unseen" in one and "Command that holds the weight (hover)" in one and "Factor on the model" not in one
     he = expand_all(s, "⟦0⟧", [_part([sim, field])], "he")[0]
     assert "מקדם על המודל" in he and "גרר, הצידה" in he
+
+
+def test_a_fall_with_the_drag_the_recording_shows():
+    """IN8: a recording that ends in the air and has no parameters file - the fall uses the drag fitted from it"""
+    import math
+
+    from svcore import ballistic as bl
+    from svcore import chain as ch
+    s0 = {"t": 0.0, "lat": 32.0, "lon": 34.0, "alt": 100.0, "vn": 20.0, "ve": 0.0, "vd": 0.0}
+    free, held = bl.fly(s0, 0.0)["impact"], bl.fly(s0, 0.0, lin=0.3)["impact"]
+    assert free["distance"] == pytest.approx(20.0 * math.sqrt(200.0 / 9.80665), rel=0.01)
+    assert held["distance"] == pytest.approx(20.0 / 0.3 * (1 - math.exp(-0.3 * held["fall"])), rel=0.01) and held["fall"] > free["fall"]
+    plan, read = _recording(drag=0.3, n=5750)                                # ends moving at 4 m/s
+    t = read("r/s.vn")[0]
+    extra = {"r/s.lat": 32.0 + np.cumsum(read("r/s.vn")[1]) * 0.02 / 111320.0, "r/s.lon": 34.0 + 0 * t, "r/s.alt": np.minimum(120.0, 4.0 * t)}      # climbs from the ground, ends 120 m up
+    read2 = lambda i: (t, extra[i]) if i in extra else read(i)                # noqa: E731
+    for k in ("lat", "lon", "alt"):
+        plan["truth"]["picks"][k] = {"id": "r/s." + k}
+    o = ch.options()
+    end = ch.end_of_recording(plan["truth"], read2, o, {}, plan)
+    assert end is not None and end["numbers"]["lin"] == pytest.approx(0.3, rel=0.1) and end["why"][0][1]["drag"] == "lin"
+    assert ch.end_of_recording(plan["truth"], read2, o, {})["why"][0][1]["drag"] == "none"          # nothing to fit from: said so
+    with_model = ch.end_of_recording(plan["truth"], read2, o, {"mass": 2.0, "aero.CD0": 0.5, "aero.S": 0.1}, plan)
+    assert with_model["why"][0][1]["drag"] == "bc" and with_model["numbers"]["lin"] == 0.0       # the model's own drag comes first
+
+
+def test_the_report_opens_with_what_is_checked_and_how():
+    s = Store()
+    field = s.open_file(os.path.join(BRIDGE, "field_test.csv")).id
+    part = {"kind": "part", "part": "chain", "arg": "method", "opts": [], "runs": [field]}
+    md = expand_all(s, "⟦0⟧", [part], "en")[0]
+    assert "**The method.**" in md and "What is checked, and how" in md and "**The verdicts.**" in md
+    assert "| Model data | – not recorded |" in md and "<name>.model.json" in md                    # what to record when it is not there
+    assert "coverage ≥ 90 %" in md and "error against the truth ≤ 10 m" in md and "| Mission | ✔ 3 checked |" in md
+    gnc = s.open_file(os.path.join(BRIDGE, "..", "gnc_end_to_end", "mission_run.csv")).id
+    he = expand_all(s, "⟦0⟧", [dict(part, runs=[gnc])], "he")[0]
+    assert "**השיטה.**" in he and "משימה" not in he.split("**ההכרעות.**")[0].split("|---|")[1]     # no site file: no mission row

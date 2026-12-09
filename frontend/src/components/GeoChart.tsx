@@ -23,6 +23,7 @@ import { isMapPlot, mapCamera, positionOpen } from "../mapObjects";
 const trackUpOf = (p: Plot) => p.mapUp === "track";
 import { geoViewBounds, mapCameraNow, mapFly, mapObjectAt } from "../globeBridge";
 import { nearestPlace, placeIconSvg, shownPlaces } from "../places";
+import { meshOf, requestMesh, useMeshVersion } from "../placeModel";
 import { fmtCoord } from "../mapDefaults";
 import { errorAlong, errorColor, pairOf, relation } from "../relation";
 import { labelsOf, stateColor } from "../values";
@@ -92,6 +93,8 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
   useApp((s) => s.myPlaces);
   const userPlaces = shownPlaces();
   const userPlacesKey = JSON.stringify(userPlaces);
+  const meshVer = useMeshVersion();             // a model's outline arrived (or failed): draw again
+  useEffect(() => { for (const pl of userPlaces) if (pl.model) requestMesh(pl); }, [userPlacesKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const placeImgs = useRef(new Map<string, HTMLImageElement>());
   const placeImg = (url: string) => {
     let im = placeImgs.current.get(url);
@@ -469,8 +472,19 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
 
     // P7: places - lines and areas on the map, points as their icon with the name; M5: under the tracks and
     //     objects (the data stays on top of every label)
+    const footprints: string[] = [];
     for (const pl of userPlaces) {
       const col = pl.color || "#d29922";
+      const ms = pl.model ? meshOf(pl) : null;
+      const rings = ms?.status === "ready" ? ms.mesh.footprint.filter((r) => r.length > 2) : [];
+      if (rings.length) {
+        // a 3D model: its outline seen from above, filled like a body
+        ctx.beginPath();
+        for (const ring of rings) { ring.forEach(([a, b], i) => { const px = X(mx(b)), py = Y(my(a)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); }
+        ctx.globalAlpha = 0.45; ctx.fillStyle = col; ctx.fill("evenodd"); ctx.globalAlpha = 1;
+        ctx.lineWidth = 2.5; ctx.strokeStyle = col; ctx.stroke();
+        footprints.push(pl.name);
+      }
       if (pl.points && pl.points.length > 1) {
         ctx.beginPath();
         pl.points.forEach(([a, b], i) => { const px = X(mx(b)), py = Y(my(a)); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
@@ -479,13 +493,14 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       }
       const [la, lo] = pl.points?.length ? pl.points[Math.floor(pl.points.length / 2)] : [pl.lat, pl.lon];
       const px = X(mx(lo)), py = Y(my(la)), sz = 22 * uiScale();
-      if (pl.kind === "point") { const im = placeImg(placeIconSvg(pl.icon, pl.color, 48)); if (im.complete) ctx.drawImage(im, px - sz / 2, py - sz, sz, sz); }
+      if (pl.kind === "point" && !rings.length) { const im = placeImg(placeIconSvg(pl.icon, pl.color, 48)); if (im.complete) ctx.drawImage(im, px - sz / 2, py - sz, sz, sz); }
       ctx.font = `600 ${Math.round(11 * uiScale())}px ${family}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.lineWidth = 3; ctx.strokeStyle = dark ? "rgba(14,22,32,.9)" : "rgba(255,255,255,.92)";
       ctx.strokeText(pl.name, px + sz * 0.55, py - sz * 0.55);
       ctx.fillStyle = dark ? "#e6edf3" : "#24292f"; ctx.fillText(pl.name, px + sz * 0.55, py - sz * 0.55);
     }
     (window as unknown as { __svMapPlaces?: string[] }).__svMapPlaces = userPlaces.map((p) => p.name);   // for tests
+    (window as unknown as { __svMapModels?: string[] }).__svMapModels = footprints;   // for tests: the models whose outline is drawn
     // 4. tracks, with a halo so they read on any map
     plot.signals.forEach((ps0) => {
       const t = tracks.find((x) => x.id === ps0.sig);
@@ -750,7 +765,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
    };
    drawRef.current = draw;
    draw();
-  }, [tracks, view, size.w, size.h, plot.mapUp, plot.camera, plot.followObject, plot.primaryObject, plot.relatedObjects, plot.relLines, theme, scale, cvals, plot.signals, plot.xSignal, countries, places, base, tick, lang, playMode, windowSec, plot.tail, plot.tailGhost, tailPreview, recEnd, objTracks, objects, streaming, objColors, borders, pointerT, userPlacesKey, mp, vecs]);
+  }, [tracks, view, size.w, size.h, plot.mapUp, plot.camera, plot.followObject, plot.primaryObject, plot.relatedObjects, plot.relLines, theme, scale, cvals, plot.signals, plot.xSignal, countries, places, base, tick, lang, playMode, windowSec, plot.tail, plot.tailGhost, tailPreview, recEnd, objTracks, objects, streaming, objColors, borders, pointerT, userPlacesKey, meshVer, mp, vecs]);
   // the time moves: follow the object (a new view, drawn by the effect above) or just draw again
   useEffect(() => useApp.subscribe((st, prev) => {
     if (st.cursor === prev.cursor) return;

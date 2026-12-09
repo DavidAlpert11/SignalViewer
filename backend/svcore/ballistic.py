@@ -74,8 +74,10 @@ def state(signals: Sequence[Series], t0: Optional[float] = None) -> Dict:
     return {"t": t, "lat": lat, "lon": lon, "alt": alt, "vn": vn, "ve": ve, "vd": vd}
 
 
-def fly(s: Dict, ground: float, bc: float = 0.0, dt: float = 0.02) -> Dict[str, Any]:
-    """the fall from state s to the ground: arrays t, lat, lon, alt, speed and the impact's facts"""
+def fly(s: Dict, ground: float, bc: float = 0.0, dt: float = 0.02, lin: float = 0.0) -> Dict[str, Any]:
+    """the fall from state s to the ground: arrays t, lat, lon, alt, speed and the impact's facts. Drag: the ballistic
+    coefficient bc (kg/m², quadratic in the speed), or `lin` (1/s: a deceleration per m/s, the drag a recording of a
+    rotorcraft shows - svcore/identify.py), or none"""
     n = e = 0.0
     h = s["alt"]
     v = np.array([s["vn"], s["ve"], s["vd"]], dtype=np.float64)
@@ -87,6 +89,8 @@ def fly(s: Dict, ground: float, bc: float = 0.0, dt: float = 0.02) -> Dict[str, 
             if bc > 0:
                 rho = RHO0 * math.exp(-max(hh, 0.0) / H_SCALE)
                 a -= rho * float(np.linalg.norm(vv)) * vv / (2.0 * bc)
+            elif lin > 0:
+                a -= lin * vv
             return a
         # RK4 on (position, velocity)
         k1v = acc(v, h); k1p = v

@@ -9,6 +9,7 @@ import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api } from "../api";
+import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { useMapBase } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
@@ -92,7 +93,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   useApp((s) => s.ws.places);
   useApp((s) => s.myPlaces);
   const places = shownPlaces();
-  const placesKey = JSON.stringify(places.map((p) => [p.id, p.kind, p.lat, p.lon, p.alt, p.top, p.icon, p.color, p.name, p.points]));
+  const placesKey = JSON.stringify(places.map((p) => [p.id, p.kind, p.lat, p.lon, p.alt, p.top, p.icon, p.color, p.name, p.points, p.model]));
+  const meshVer = useMeshVersion();                       // a model's triangles arrived (or failed): draw again
   const placesRef = useRef(places);
   placesRef.current = places;
   /* what the models, lines and labels are built from: they are rebuilt only when this changes - not
@@ -580,11 +582,34 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
     const ground = (lat: number, lon: number) => w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat)) ?? 0;
     const bodies: string[] = [];
+    const models: string[] = [];
     const POLE = 30;                                       // m: the icon stands this high over its point
     for (const p of placesRef.current) {
       const col = cz.Color.fromCssColorString(p.color || "#d29922");
       if (p.kind === "point") {
         const h = p.alt ?? ground(p.lat, p.lon);
+        const ms = requestMesh(p);
+        if (ms?.status === "ready") {
+          // a 3D model: one primitive, vertices in local east-north-up metres about the origin (both faces drawn -
+          // CAD normals are unreliable; the normals are computed here, faced to the camera for the light)
+          try {
+            const { mesh } = ms;
+            const pos = new Float64Array(mesh.vertices);
+            const geometry = cz.GeometryPipeline.computeNormal(new cz.Geometry({
+              attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as unknown as import("cesium").GeometryAttributes,
+              indices: new Uint32Array(mesh.indices), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: cz.BoundingSphere.fromVertices(mesh.vertices) }));
+            G.ground.push(w.scene.primitives.add(new cz.Primitive({
+              geometryInstances: new cz.GeometryInstance({ geometry, attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col) } }),
+              appearance: new cz.PerInstanceColorAppearance({ translucent: false, closed: false, faceForward: true }),
+              modelMatrix: cz.Transforms.eastNorthUpToFixedFrame(cz.Cartesian3.fromDegrees(p.lon, p.lat, h)),
+              asynchronous: false, compressVertices: false })));
+            models.push(p.name);
+            G.labels!.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h + mesh.bounds.max[2] + 2), text: visualOrder(p.name), font, fillColor: cz.Color.WHITE,
+              outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: cz.VerticalOrigin.BOTTOM,
+              disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });
+            continue;
+          } catch { /* a mesh the GPU cannot take: the pin below */ }
+        }
         const base = cz.Cartesian3.fromDegrees(p.lon, p.lat, h), top = cz.Cartesian3.fromDegrees(p.lon, p.lat, h + POLE);
         G.poles!.add({ positions: [base, top], width: 1.5, material: cz.Material.fromType("Color", { color: col.withAlpha(0.85) }) });
         G.bills!.add({ id: `place-${p.id}`, position: top, image: placeIconSvg(p.icon, p.color, 48), width: 26, height: 26,
@@ -637,10 +662,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       }
     }
     (window as unknown as { __svBodiesDrawn?: string[] }).__svBodiesDrawn = bodies;   // for tests
+    (window as unknown as { __svModelsDrawn?: string[] }).__svModelsDrawn = models;     // for tests: the 3D models whose mesh is in the scene
     (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = placesRef.current.map((p) => p.name);   // for tests
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, placesKey, lightMode]);
+  }, [cz, placesKey, lightMode, meshVer]);
 
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */

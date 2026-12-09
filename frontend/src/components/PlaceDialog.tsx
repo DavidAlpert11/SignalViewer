@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { actions, PLACE_ICONS, useApp, type Place, type PlaceIcon } from "../store";
+import { actions, pickPath, PLACE_ICONS, useApp, type Place, type PlaceIcon } from "../store";
 import { useT, type TKey } from "../i18n";
 import { api } from "../api";
 import { allPlaces, parsePlace, placeIconSvg, PLACE_COLOR } from "../places";
 import { mapFly } from "../globeBridge";
 import { useEscape } from "./Overlays";
+import { MODEL_EXTS, modelFields, modelFileName } from "../placeModel";
 
 /* P7: a new place (from a right-click on the Map - its position filled in -, from *Add a place…* typed, from
    *Mark this spot*) or an existing one: name, icon, colour, position (decimal degrees or
@@ -24,11 +25,22 @@ export default function PlaceDialog() {
   const [pos, setPos] = useState(p0.lat !== undefined && p0.lon !== undefined ? `${fmt(p0.lat)}, ${fmt(p0.lon)}` : "");
   const [alt, setAlt] = useState(fmt(p0.alt));
   const [top, setTop] = useState(fmt(p0.top));
+  // a 3D model (OBJ / STL) standing at the point: its file, heading, scale and up axis
+  const [modelFile, setModelFile] = useState(p0.model?.file ?? "");
+  const mf = modelFields({ file: modelFile, ...p0.model });
+  const [heading, setHeading] = useState(String(mf.heading));
+  const [scale, setScale] = useState(String(mf.scale));
+  const [up, setUp] = useState<"z" | "y">(mf.up);
   const [note, setNote] = useState(p0.note ?? "");
   const [where, setWhere] = useState<"session" | "mine">(req.where ?? "session");
   const [at, setAt] = useState<{ lat: number; lon: number } | null>(p0.lat !== undefined && p0.lon !== undefined ? { lat: p0.lat, lon: p0.lon } : null);
   const point = (p0.kind ?? "point") === "point";
   const area = p0.kind === "area";
+  const hasModel = point && !!modelFile;
+  const chooseFile = async () => {
+    const path = await pickPath({ mode: "open", title: t("plModelPick"), exts: MODEL_EXTS });
+    if (path) setModelFile(path);
+  };
   // the position as typed, read by the backend's parser (a short pause after typing)
   useEffect(() => {
     if (!point) return;
@@ -43,7 +55,11 @@ export default function PlaceDialog() {
       try { height = (await api.groundAt(at.lat, at.lon)).ground ?? undefined; } catch { /* no elevation here: on the sea */ }
     }
     const topH = area && top.trim() !== "" && Number.isFinite(Number(top)) ? Number(top) : undefined;    // IN2: a body
-    const body: Partial<Place> = { name: name.trim() || t("plDefaultName", { n: allPlaces().length + 1 }), lat: at.lat, lon: at.lon, alt: height, top: topH,
+    const num = (v: string, d: number) => (v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
+    const sc = num(scale, 1);
+    const model = hasModel ? { file: modelFile, heading: num(heading, 0), scale: sc > 0 ? sc : 1, up } : undefined;
+    const body: Partial<Place> = { model,
+       name: name.trim() || t("plDefaultName", { n: allPlaces().length + 1 }), lat: at.lat, lon: at.lon, alt: height, top: topH,
       ...(point ? { icon } : {}), color, note: note.trim() || undefined };
     if (editing) {
       actions.updatePlace(req.id!, body);
@@ -72,12 +88,27 @@ export default function PlaceDialog() {
               <label className="place-color" title={t("plColor")}><input type="color" value={color} aria-label={t("plColor")} onChange={(e) => setColor(e.target.value)} /></label>
             </div>
           )}
-          {point && <label><span>{t("plPosition")}</span>
+          {hasModel && <>
+            <label><span>{t("plModelFile")}</span>
+              <div className="place-model-file"><bdi dir="ltr" className="place-model-name" title={modelFile}>{modelFileName(modelFile)}</bdi>
+                <button type="button" className="btn sm place-model-choose" onClick={() => void chooseFile()}>{t("plModelChoose")}</button></div></label>
+            <label><span>{t("plHeading")}</span>
+              <input className="place-heading" dir="ltr" inputMode="decimal" value={heading} title={t("plHeadingHint")} onChange={(e) => setHeading(e.target.value)} /></label>
+            <label><span>{t("plScale")}</span>
+              <input className="place-scale" dir="ltr" inputMode="decimal" value={scale} title={t("plScaleHint")} onChange={(e) => setScale(e.target.value)} /></label>
+            <p className="hint">{t("plScaleHint")}</p>
+            <div className="seg place-up" role="radiogroup" aria-label={t("plUp")} title={t("plUpHint")}>
+              <span className="seg-label">{t("plUp")}</span>
+              {(["z", "y"] as const).map((k) => <button key={k} role="radio" aria-checked={up === k} className={up === k ? "on" : ""} onClick={() => setUp(k)}>{k.toUpperCase()}</button>)}
+            </div>
+          </>}
+          {point && <label><span>{t(hasModel ? "plModelOrigin" : "plPosition")}</span>
             <input className="place-pos" dir="ltr" value={pos} placeholder="32.687, 35.39" title={t("plPositionHint")} aria-invalid={!!pos && !at}
               onChange={(e) => setPos(e.target.value)} /></label>}
+          {hasModel && <p className="hint">{t("plModelOriginHint")}</p>}
           {point && pos && !at && <p className="hint warn" role="alert">{t("plPositionBad")}</p>}
           {point && !pos.trim() && <p className="hint place-need">{t("plPositionNeed")}</p>}
-          {point && <label><span>{t("plAlt")}</span>
+          {point && <label><span>{t(hasModel ? "plModelAlt" : "plAlt")}</span>
             <input className="place-alt" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plAltHint")} onChange={(e) => setAlt(e.target.value)} /></label>}
           {area && <label><span>{t("plBase")}</span>
             <input className="place-base" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plBaseHint")} onChange={(e) => setAlt(e.target.value)} /></label>}

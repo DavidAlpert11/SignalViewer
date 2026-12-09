@@ -123,7 +123,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain mission]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
     assert text.index("[[chain mixer]]") < text.index("[[chain mission]]") < text.index("[[chain fidelity]]") < text.index("[[chain identify]]") < text.index("[[chain table]]")
-    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model")
+    preview_has(pg, "points to inspect", "believes it inspected", "is taken as the model", "What to check in the model", "Factor on the model", "What is checked, and how")
     assert len(S(pg, "s.ws.places")) == 37
     # the structure extruded on the 3D map End to end made (its tab chosen once End to end has finished opening tabs)
     pg.evaluate("window.__sv.setState(s => ({ panel: 'data', ws: { ...s.ws, activeTab: s.ws.tabs.filter(t => t.name.includes('6-DOF')).pop().id } }))")

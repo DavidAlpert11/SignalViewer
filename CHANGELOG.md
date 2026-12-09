@@ -26,6 +26,13 @@
     interval and how well the relation holds on the part of the recording the fit did not see; what the recording
     does not move along enough is said to be not found. With the simulation first and a flight second: **the factor
     to put on each parameter of the model**, what it usually means, and the corrections as data to apply.
+  - *An end-to-end report opens with what is checked, and how* (`[[chain method]]`; first in the ready *End to end*
+    report): the principle - each stage judged on its own against the stage before it - then per stage what is
+    checked, how, against which bounds (the ones in force), whether the recording has it and what to record when it
+    does not. The same for any vehicle.
+  - *A recording that ends in the air*: with no drag in a parameters file, the fall to the ground now uses **the drag
+    the recording itself shows** (fitted from its forces and speed), and the report says which drag was used - the
+    model's, the fitted one, or none.
   - *The example* **a bridge inspection - simulation and field test** (Help ▸ Examples): a multirotor around a bridge,
     the simulation, twelve Monte-Carlo runs and the field test, where no GPS under the deck and steel near the compass
     make the vehicle believe it photographed points it never saw.

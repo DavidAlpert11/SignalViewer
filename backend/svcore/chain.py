@@ -1319,9 +1319,11 @@ def check_mixer(m: Dict, read: Reader, o: Dict) -> List[Dict]:
 
 # ------------------------------------------------------------------------------------------------ all of it
 
-def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any]) -> Optional[Dict]:
-    """N16b: the track ends in the air - the fall that follows, ballistically from its last state (drag from the model's
-    mass / (CD0 · S) when the parameters file has them); None when it ends on the ground"""
+def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any], p: Optional[Dict] = None) -> Optional[Dict]:
+    """N16b: the track ends in the air - the fall that follows, ballistically from its last state; None when it ends on
+    the ground. Drag: from the model's mass / (CD0 · S) when the parameters file has them; else (IN8, owner: "does it
+    try to estimate the drag?") the drag this recording itself shows, when its forces fit one (svcore/identify.py: the
+    deceleration per m/s along the body, forward and sideways); else none - and the words say which."""
     from svcore import ballistic as bl
     pk = track["picks"]
     if not all(pk.get(r) for r in ("lat", "lon", "alt")):
@@ -1340,12 +1342,20 @@ def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any]) 
         return None
     m, cd0, S = _get(model, "mass"), _get(model, "aero.CD0", "CD0"), _get(model, "aero.S", "S")
     bc = float(m) / (float(cd0) * float(S)) if all(isinstance(x, (int, float)) and x > 0 for x in (m, cd0, S)) else 0.0  # type: ignore[arg-type]
-    r = bl.fly(st0, air["ground"], bc)
+    lin = 0.0
+    if not bc and p is not None:
+        try:
+            from svcore import identify as idn
+            found = [x["value"] for x in idn.fit(p, read)["rows"] if x["key"].startswith("drag.") and x["found"] and x["value"] > 0]
+            lin = float(np.mean(found)) if found else 0.0
+        except Exception:
+            lin = 0.0                                    # the fit is a help: the fall is still predicted without it
+    r = bl.fly(st0, air["ground"], bc, lin=lin)
     imp = r["impact"]
     return {"element": "end of the recording", "kind": "end", "status": "doubt", "ids": ids + (vel if len(vel) == 3 else []),
-            "numbers": {**imp, "from": st0["t"], "height": air["height"], "ground": air["ground"], "bc": bc, "speed0": float(math.hypot(st0["vn"], st0["ve"]))},
+            "numbers": {**imp, "from": st0["t"], "height": air["height"], "ground": air["ground"], "bc": bc, "lin": lin, "speed0": float(math.hypot(st0["vn"], st0["ve"]))},
             "why": [("cut", {"t": st0["t"], "h": air["height"], "fall": imp["fall"], "d": imp["distance"], "v": imp["speed"],
-                             "drag": "bc" if bc else "none", "bc": bc})]}
+                             "drag": "bc" if bc else "lin" if lin else "none", "bc": bc, "lin": lin})]}
 
 
 RECORD = {   # what to record for a stage that is not there (the guide's names)
@@ -1527,7 +1537,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
     track = p.get("truth") or (p["navigation"][0] if p["navigation"] else None) or (p["receivers"][0] if p["receivers"] else None)
     if track is not None and track.get("pos") == "lla":
         try:
-            end = end_of_recording(track, read, o, dict(model or {}))
+            end = end_of_recording(track, read, o, dict(model or {}), p)
         except Exception:
             end = None
         if end is not None:

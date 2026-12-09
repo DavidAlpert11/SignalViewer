@@ -406,6 +406,19 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
   return res;
 }
 
+/** A placed 3D model as the server returns it: vertices flat x,y,z in local east-north-up metres (scaled, turned by
+ *  the heading), indices flat 3 per triangle, the outline seen from above as rings of [lat, lon]. */
+export interface MeshData {
+  name: string; triangles: number; vertices: number[]; indices: number[];
+  bounds: { min: [number, number, number]; max: [number, number, number] };
+  footprint: [number, number][][]; base: number; top: number;
+}
+export function meshQuery(m: import("./store").PlaceModel, lat: number, lon: number, alt?: number): string {
+  const q = new URLSearchParams({ path: m.file, lat: String(lat), lon: String(lon), heading: String(m.heading ?? 0), scale: String(m.scale ?? 1), up: m.up ?? "z" });
+  if (alt !== undefined) q.set("alt", String(alt));
+  return q.toString();
+}
+
 export async function call<T>(url: string, body?: unknown, method = body === undefined ? "GET" : "POST", signal?: AbortSignal): Promise<T> {
   return (await send(url, body, method, signal)).json() as Promise<T>;
 }
@@ -698,6 +711,9 @@ export const api = {
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>
     call<{ moments: StoryMoment[] }>("/api/story", body),
+  /** A 3D model file (OBJ / STL) as triangles in local east-north-up metres about the origin (routes/places.py) */
+  mesh: (m: import("./store").PlaceModel, lat: number, lon: number, alt?: number) =>
+    call<MeshData>(`/api/mesh?${meshQuery(m, lat, lon, alt)}`),
   /** P1: the objects (and places) as one KML file for Google Earth */
   exportKml: (path: string, title: string, objects: object[], rate = 10, places: object[] = []) =>
     call<FlightExport>("/api/export/kml", { path, title, objects, rate, places }),

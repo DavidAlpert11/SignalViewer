@@ -2406,6 +2406,11 @@ add checks and help exactly for that".
   instead of 0.50, 60 % more drag, 20 % less authority). Tests: backend/tests/test_identify.py. No new dependency.
   Not done: a non-linear relation (thrust with the square of the command, the battery's voltage, a fixed wing's
   aerodynamics), writing the corrections into the model's parameters file.
+- [x] IN8 - the report says what it checks and how (owner, 2026-12-09: "maybe the report should start from what is
+  going to be checked and the methods, generic"; "does the crash model try to estimate drag?"): `[[chain method]]`
+  (`app/reportparts_method.py`, en + he; first in reportReady's chainText and in the library); `end_of_recording(...,
+  p)` fits the recording's own linear drag (identify) when the parameters file gives no ballistic coefficient,
+  `ballistic.fly(lin=)`, the why says which drag. Tests: test_identify.py.
 - [ ] IN6 (not started - ideas the round left, for the owner to choose): the navigation's own uncertainty judged
   (`ins.pos_std` against the real error: is the filter consistent); the Mission's coverage and clearance as signals in
   the app (a Mission tab); meshes (glTF / OBJ) as structures; the fidelity tolerance in Settings; a sensor model's

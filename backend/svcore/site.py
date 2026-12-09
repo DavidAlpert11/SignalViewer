@@ -22,6 +22,12 @@ the ground up). A point's `facing` is the compass direction its surface looks at
 Positions may also be local metres: `"origin": [lat, lon, alt]` with `"xy": [[east, north], ...]` for a footprint,
 `"east" / "north" / "up"` for a point and heights above the origin.
 
+A 3D model is a body too - an OBJ or STL file from a CAD tool placed by an origin: `"models": [{"name": "Bridge",
+"file": "bridge.obj", "lat": .., "lon": .., "alt": .., "heading": 0, "scale": 1, "up": "z", "color": "#8b949e",
+"look": false}]` (`file` beside the site file or absolute; svcore/mesh.py says how the axes are read). It is checked
+like a structure - its nearest distance, a point hidden behind it - unless `"look": true`: then it is only drawn (use it
+when the structures already describe the same thing for the checks).
+
 The same bodies and points are places on every map (`places`: svcore/places.py's dicts - an area with `alt` and
 `top` is drawn as a body). Pure numpy, no app imports."""
 from __future__ import annotations
@@ -33,10 +39,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import mesh
+
 R_EARTH = 6371008.8
 SENSOR: Dict[str, float] = {"range": 15.0, "minRange": 0.0, "fov": 60.0, "yaw": 0.0, "pitch": 0.0, "incidence": 75.0}
 LIMITS: Dict[str, float] = {"clearance": 3.0, "collision": 0.5, "coverage": 90.0}
-MAX_BODIES, MAX_POINTS, MAX_CORNERS = 400, 5000, 500
+MAX_BODIES, MAX_POINTS, MAX_CORNERS, MAX_MODELS = 400, 5000, 500, 50
 COLOR_BODY, COLOR_POINT = "#8b949e", "#0072b2"
 
 
@@ -71,7 +79,8 @@ def _lla(east: float, north: float, origin: Sequence[float]) -> Tuple[float, flo
 
 
 def is_site(doc: Any) -> bool:
-    return isinstance(doc, dict) and (isinstance(doc.get("structures"), list) or (isinstance(doc.get("points"), list) and "sensor" in doc))
+    return isinstance(doc, dict) and (isinstance(doc.get("structures"), list) or isinstance(doc.get("models"), list)
+                                      or (isinstance(doc.get("points"), list) and "sensor" in doc))
 
 
 def clean(doc: Any) -> Dict[str, Any]:
@@ -138,8 +147,36 @@ def clean(doc: Any) -> Dict[str, Any]:
         if f is not None:
             p["facing"] = f % 360.0
         points.append(p)
-    if not bodies and not points:
-        raise SiteError("the site file has no \"structures\" and no \"points\"")
+    models: List[Dict[str, Any]] = []
+    for k, m in enumerate((doc.get("models") or [])[:MAX_MODELS]):
+        if not isinstance(m, dict):
+            raise SiteError(f"model {k + 1} is not an object")
+        name = str(m.get("name") or f"Model {k + 1}")[:120]
+        if not isinstance(m.get("file"), str) or not m["file"].strip():
+            raise SiteError(f"model \"{name}\" needs \"file\": the name of an .obj or .stl file")
+        if _num(m.get("east")) is not None and _num(m.get("north")) is not None:
+            if origin is None:
+                raise SiteError(f"model \"{name}\" is in metres (east / north) - the file needs an \"origin\": [lat, lon, alt]")
+            lat, lon = _lla(float(m["east"]), float(m["north"]), origin)
+            alt = (_num(m.get("up")) or 0.0) + h0
+        else:
+            la, lo, al = _num(m.get("lat")), _num(m.get("lon")), _num(m.get("alt"))
+            if la is None or lo is None or abs(la) > 90 or abs(lo) > 180:
+                raise SiteError(f"model \"{name}\" needs \"lat\" and \"lon\" - where the model's origin stands")
+            lat, lon, alt = la, lo, al if al is not None else 0.0
+        scale = _num(m.get("scale"))
+        if m.get("scale") is not None and (scale is None or scale <= 0):
+            raise SiteError(f"model \"{name}\": \"scale\" must be a number above 0 (the file's unit in metres: 0.001 for millimetres)")
+        if m.get("up", "z") not in ("z", "y"):
+            raise SiteError(f"model \"{name}\": \"up\" is \"z\" or \"y\" - the axis that points up in the file")
+        md: Dict[str, Any] = {"name": name, "file": m["file"].strip(), "lat": round(lat, 8), "lon": round(lon, 8), "alt": round(alt, 3),
+                              "heading": _num(m.get("heading")) or 0.0, "scale": scale if scale is not None else 1.0,
+                              "up": m.get("up", "z"), "look": bool(m.get("look"))}
+        if isinstance(m.get("color"), str):
+            md["color"] = m["color"]
+        models.append(md)
+    if not bodies and not points and not models:
+        raise SiteError("the site file has no \"structures\", no \"models\" and no \"points\"")
 
     def numbers(key: str, defaults: Dict[str, float]) -> Dict[str, float]:
         got = doc.get(key)
@@ -152,7 +189,7 @@ def clean(doc: Any) -> Dict[str, Any]:
     sensor, limits = numbers("sensor", SENSOR), numbers("limits", LIMITS)
     if sensor["range"] <= 0 or not 0 < sensor["fov"] <= 360:
         raise SiteError("\"sensor\": \"range\" must be above 0 m and \"fov\" between 0 and 360 degrees")
-    return {"name": str(doc.get("name") or "")[:120], "structures": bodies, "points": points, "sensor": sensor, "limits": limits}
+    return {"name": str(doc.get("name") or "")[:120], "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
 
 
 def load(path: str) -> Dict[str, Any]:
@@ -161,7 +198,15 @@ def load(path: str) -> Dict[str, Any]:
             doc = json.load(f)
     except json.JSONDecodeError as e:
         raise SiteError(f"not valid JSON (line {e.lineno}: {e.msg})") from e
-    return clean(doc)
+    site = clean(doc)
+    folder = os.path.dirname(os.path.abspath(path))
+    for m in site["models"]:                  # the file is beside the site file; a broken one is said now, not in the middle of a check
+        m["file"] = m["file"] if os.path.isabs(m["file"]) else os.path.normpath(os.path.join(folder, m["file"]))
+        try:
+            mesh.load_cached(m["file"])
+        except mesh.MeshError as e:
+            raise SiteError(f"model \"{m['name']}\" ({os.path.basename(m['file'])}): {e}") from e
+    return site
 
 
 def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
@@ -174,6 +219,10 @@ def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
         if "base" in b:
             p["alt"] = b["base"]
         out.append(p)
+    for k, m in enumerate(site.get("models") or []):
+        out.append({"id": f"{key}-m{k}"[:40], "name": m["name"], "kind": "point", "lat": m["lat"], "lon": m["lon"], "alt": m["alt"],
+                    "color": m.get("color") or COLOR_BODY,
+                    "model": {"file": m["file"], "heading": m["heading"], "scale": m["scale"], "up": m["up"]}})
     for k, q in enumerate(site["points"]):
         out.append({"id": f"{key}-p{k}"[:40], "name": q["name"], "kind": "point", "lat": q["lat"], "lon": q["lon"], "alt": q["alt"],
                     "icon": "camera", "color": COLOR_POINT})
@@ -183,7 +232,8 @@ def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
 # ------------------------------------------------------------------------------------------------ geometry
 
 def origin_of(site: Dict[str, Any]) -> Tuple[float, float]:
-    pts = [q for b in site["structures"] for q in b["points"]] + [[q["lat"], q["lon"]] for q in site["points"]]
+    pts = [q for b in site["structures"] for q in b["points"]] + [[q["lat"], q["lon"]] for q in site["points"]] \
+        + [[m["lat"], m["lon"]] for m in site.get("models") or []]
     a = np.asarray(pts, dtype=np.float64)
     return float(a[:, 0].mean()), float(a[:, 1].mean())
 
@@ -220,7 +270,9 @@ def _edge_distance(poly: np.ndarray, e: np.ndarray, n: np.ndarray) -> np.ndarray
 
 
 def body_distance(body: Dict[str, Any], e: np.ndarray, n: np.ndarray, u: np.ndarray) -> np.ndarray:
-    """metres from each point to the body's surface (0 inside it)"""
+    """metres from each point to the body's surface (0 inside a prism; a model: to its nearest triangle)"""
+    if "_mesh" in body:
+        return mesh.distance(*body["_mesh"], np.column_stack([e, n, u]))
     poly = body["_xy"]
     dh = np.where(_inside(poly, e, n), 0.0, _edge_distance(poly, e, n))
     lo = body.get("base", -np.inf)
@@ -235,6 +287,16 @@ def _prepare(site: Dict[str, Any]) -> Tuple[Tuple[float, float], List[Dict[str, 
         a = np.asarray(b["points"], dtype=np.float64)
         e, n = to_local(a[:, 0], a[:, 1], o)
         bodies.append({**b, "_xy": np.column_stack([e, n])})
+    for m in site.get("models") or []:
+        if m.get("look"):
+            continue
+        try:
+            v, f = mesh.load_cached(m["file"])
+        except mesh.MeshError as e:
+            raise SiteError(f"model \"{m['name']}\": {e}") from e
+        me, mn = to_local(m["lat"], m["lon"], o)
+        enu = mesh.place(v, m["heading"], m["scale"], m["up"]) + np.array([float(me), float(mn), m["alt"]])
+        bodies.append({"name": m["name"], "_mesh": (enu, f)})
     return o, bodies
 
 
@@ -242,9 +304,14 @@ def _blocked(bodies: List[Dict[str, Any]], e, n, u, pe: float, pn: float, pu: fl
     """whether a body stands between each position and the point: 14 places along the line of sight tested (the last
     8 % left out - the point is ON a surface)"""
     out = np.zeros(e.shape, dtype=bool)
+    for b in bodies:
+        if "_mesh" in b:                                 # exact: the segment against every triangle (its own margin at both ends)
+            out |= mesh.blocked(*b["_mesh"], np.column_stack([e, n, u]), np.array([pe, pn, pu]))
     for f in np.linspace(0.04, 0.92, 14):
         qe, qn, qu = e + f * (pe - e), n + f * (pn - n), u + f * (pu - u)
         for b in bodies:
+            if "_mesh" in b:
+                continue
             hit = (qu <= b["top"]) & (qu >= b.get("base", -np.inf))
             if hit.any():
                 hit &= _inside(b["_xy"], qe, qn)

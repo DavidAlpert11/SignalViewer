@@ -81,6 +81,23 @@ def page_look(geo: Dict) -> Dict:
             "units": "imperial" if geo.get("units") == "imperial" else "metric"}
 
 
+def _model_rings(p: Dict) -> List[List[List[float]]]:
+    """[lat, lon] rings of a model place's outline, or [] (no model, or a file that is missing / broken: the plain point
+    is drawn - a report must not fail on it)"""
+    m = p.get("model")
+    if not m:
+        return []
+    try:
+        from svcore import mesh
+        v, f = mesh.load_cached(m["file"])
+        rings = mesh.footprint(mesh.place(v, m["heading"], m["scale"], m["up"]), f)
+    except (mesh.MeshError, OSError, ValueError, KeyError):
+        return []
+    kn = math.degrees(1.0 / 6371008.8)
+    ke = kn / max(math.cos(math.radians(p["lat"])), 1e-9)
+    return [[[p["lat"] + n * kn, p["lon"] + e * ke] for e, n in r] for r in rings]
+
+
 def _draw_places(ax, places: List[Dict], scale: float, ink: str, paper: str) -> None:
     """P7: the places on a flat picture - lines / areas, and points as a marker with the name."""
     for p in places:
@@ -94,6 +111,13 @@ def _draw_places(ax, places: List[Dict], scale: float, ink: str, paper: str) -> 
             ax.plot(X, Y, color=col, lw=1.6 * scale, zorder=1.6)
             k = len(p["points"]) // 2
             x0, y0 = float(mx(p["points"][k][1])), float(my(p["points"][k][0]))
+        elif _model_rings(p):                      # a 3D model: its outline seen from above, as strong as a body
+            rings = _model_rings(p)
+            for r in rings:
+                X, Y = mx(np.asarray([q[1] for q in r] + [r[0][1]])), my(np.asarray([q[0] for q in r] + [r[0][0]]))
+                ax.fill(X, Y, color=col, alpha=0.45, zorder=1.5, lw=0)
+                ax.plot(X, Y, color=col, lw=1.6 * scale, zorder=1.6)
+            x0, y0 = float(mx(p["lon"])), float(my(p["lat"]))
         else:
             x0, y0 = float(mx(p["lon"])), float(my(p["lat"]))
             ax.plot([x0], [y0], marker="v", ms=8 * scale, mfc=col, mec=paper, mew=1.2 * scale, zorder=4)

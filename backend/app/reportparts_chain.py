@@ -242,7 +242,11 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = "%.0f" % x
         elif k == "drag":
             vals[k] = (("drag of the model: {bc} kg/m²" if lang == "en" else "גרר המודל: {bc} ק\"ג/מ'²").format(bc=_v(v.get("bc")))
-                       if x == "bc" else ("no drag" if lang == "en" else "בלי גרר"))
+                       if x == "bc" else
+                       ("drag fitted from this recording: {k} per second, linear in the speed" if lang == "en"
+                        else "גרר שהותאם מההקלטה הזו: {k} לשנייה, ליניארי במהירות").format(k=_v(v.get("lin"))) if x == "lin"
+                       else ("no drag: none in a parameters file, none that fits the recording" if lang == "en"
+                             else "בלי גרר: אין בקובץ פרמטרים, ואין כזה שמתאים להקלטה"))
         elif k in ("t", "t0", "t1", "tPeak", "time", "longest", "delay", "fall", "dur") or (k == "v" and code in ("gap", "lag")):
             vals[k] = secs(x) if isinstance(x, (int, float)) else "—"
         else:
@@ -350,7 +354,7 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table", "fidelity", "identify")
+PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method")
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
@@ -401,6 +405,10 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "fidelity":
         _fidelity(p, files, L)
+        return
+    if want == "method":
+        from app.reportparts_method import method
+        method(p, files, L)
         return
     if want == "identify":
         from app.reportparts_identify import identify
@@ -576,10 +584,10 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     S, lim = site.get("sensor") or {}, site.get("limits") or {}
     cov = next((e for e in els if e.get("kind") == "coverage"), None)
     clr = next((e for e in els if e.get("kind") == "clearance"), None)
-    n_pts = sum(1 for q in site.get("places") or [] if q["kind"] == "point")
+    n_pts = sum(1 for q in site.get("places") or [] if q["kind"] == "point" and not q.get("model"))
     def g(x: Any) -> str:
         return "%g" % x if isinstance(x, (int, float)) else "—"
-    text = W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area"), n=n_pts,
+    text = W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area" or q.get("model")), n=n_pts,
                             range=g(S.get("range")), fov=g(S.get("fov")), clr=g(lim.get("clearance")), cov=g(lim.get("coverage")),
                             inc=W["inc"].format(v=g(S.get("incidence"))) if S.get("incidence", 90) < 90 else "")
     if cov and (cov.get("numbers") or {}).get("photos"):
@@ -635,7 +643,7 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     if len(ids) >= 2:
         seen = {q["name"]: q["seen"] for q in pts}
         # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
-        places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" else q
+        places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
                   for q in site.get("places") or []]
         objs = [{"name": track or "track", "color": "#0072b2", "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)
