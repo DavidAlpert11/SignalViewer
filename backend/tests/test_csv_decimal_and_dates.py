@@ -97,3 +97,16 @@ def test_a_latin1_file_is_read_as_windows_1252_not_with_replacement_characters(t
     u = tmp_path / "utf.csv"                                         # valid UTF-8 stays UTF-8
     u.write_bytes("time,temp\u00e9\n0,1\n1,2\n".encode("utf-8"))
     assert list(_load(u).signals) == ["temp\u00e9"] and _load(u).encoding.startswith("utf-8")
+
+
+def test_a_hebrew_windows_file_is_read_as_windows_1255(tmp_path):
+    p = tmp_path / "heb.csv"
+    p.write_bytes("זמן,טמפרטורה\n0,1\n1,2\n2,3\n".encode("cp1255"))
+    r = _load(p)
+    assert list(r.signals) == ["טמפרטורה"] and r.encoding == "cp1255"
+    m = tmp_path / "mixed.csv"                                       # a Latin accent next to Hebrew letters is not Latin-1 text
+    m.write_bytes("time,גובה\n0,1\n1,2\n".encode("cp1255"))
+    assert list(_load(m).signals) == ["גובה"] and _load(m).encoding == "cp1255"
+    f = tmp_path / "fr.csv"                                          # French / German Latin-1 stays Windows-1252
+    f.write_bytes("time,été,Größe\n0,1,2\n1,2,3\n".encode("cp1252"))
+    assert list(_load(f).signals) == ["été", "Größe"] and _load(f).encoding == "cp1252"

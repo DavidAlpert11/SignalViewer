@@ -116,11 +116,26 @@ class CSVImportSettings:
 # =============================================================================
 
 FALLBACK_ENCODING = "cp1252"   # what a file that is not UTF-8 most likely is (Excel / Windows "ANSI")
+HEBREW_ENCODING = "cp1255"     # ... and a Hebrew Windows file: the same bytes 0xE0-0xFA are the letters א-ת
+_HEBREW_WORD = re.compile(rb"[\xe0-\xfa]{2,}")
+
+
+def _legacy_encoding(head: bytes) -> str:
+    """Windows-1255 when every non-ASCII byte of the head is a Hebrew letter (0xE0-0xFA) with at least two in a row
+    (a word) and it decodes cleanly; else Windows-1252. One accented Latin letter ("tempé", 0xE9) stays Latin."""
+    high = re.sub(rb"[\xe0-\xfa]+|[\x00-\x7f]+", b"", head)         # what is left is not a Hebrew letter or ASCII
+    if not high and _HEBREW_WORD.search(head):
+        try:
+            head.decode(HEBREW_ENCODING)
+            return HEBREW_ENCODING
+        except UnicodeDecodeError:
+            pass
+    return FALLBACK_ENCODING
 
 
 def _with_fallback_encoding(filepath: str, settings: CSVImportSettings) -> CSVImportSettings:
     """A file read with the default encoding whose first lines are not valid UTF-8 (a Latin-1 / Windows header "tempé") is read
-    as Windows-1252 instead of showing U+FFFD. A chosen encoding is never replaced."""
+    as Windows-1252 (Windows-1255 for Hebrew letters) instead of showing U+FFFD. A chosen encoding is never replaced."""
     if settings.encoding != DEFAULT_ENCODING:
         return settings
     try:
@@ -128,8 +143,9 @@ def _with_fallback_encoding(filepath: str, settings: CSVImportSettings) -> CSVIm
             head = b"".join(f.readline(1 << 16) for _ in range(5))      # the header and the first rows: a stray byte
         codecs.getincrementaldecoder("utf-8")().decode(head, final=False)   # deeper in the file stays "damaged text"
     except UnicodeDecodeError:
-        log.info(f"{os.path.basename(filepath)} is not UTF-8: read as {FALLBACK_ENCODING}")
-        return replace(settings, encoding=FALLBACK_ENCODING)
+        enc = _legacy_encoding(head)
+        log.info(f"{os.path.basename(filepath)} is not UTF-8: read as {enc}")
+        return replace(settings, encoding=enc)
     except OSError:
         pass
     return settings
