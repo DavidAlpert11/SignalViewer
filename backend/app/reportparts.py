@@ -245,7 +245,10 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
                     d = float(rp.distance_m(track["lat0"], track["lon0"], np.array([lat]), np.array([lon]))[0])
                     where = S_["st_where"].format(alt=fmt(alt) if alt is not None else "—", d=dist(d, p.lang))
             rows.append([str(k + 1), s["label"], secs(s["a"]), secs(s["b"]), secs(s["b"] - s["a"]), where])
-        p.say(table(S_["st_head"], rows))
+        head = S_["st_head"]
+        if all(r[-1] == "—" for r in rows):              # no position in the file: a column of dashes says nothing
+            head, rows = head[:-1], [r[:-1] for r in rows]
+        p.say(table(head, rows))
         tot: Dict[str, float] = {}
         for s in tl:
             tot[s["label"]] = tot.get(s["label"], 0.0) + (s["b"] - s["a"])
@@ -482,6 +485,8 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
                 continue
             t, y = _sig(st, sid)
             tl = rp.timeline(t, y, st.labels(sid))
+            if len(tl) > 1 and {round(float(b["a"]), 3) for b in tl[1:]} == {round(float(x["a"]), 3) for x in (ov.get("phases") or [])[1:]}:
+                continue                                 # the same stretches as the phase signal (ModeNum beside Mode): said once
             for a, b in list(zip(tl, tl[1:]))[:40]:
                 # a change of state is a moment, not a problem (review 2026-11-25: a log's boot messages filled What to
                 # look at, ahead of a saturated motor)

@@ -415,3 +415,19 @@ def test_a_figure_of_a_stretch_scales_to_the_stretch_and_a_state_has_whole_ticks
     st = {"label": "Phase", "color": "#3D8BFD", "x": t, "y": np.round(t / 200), "state": True, "states": [], "width": 1.5}
     fig = R.render_figure({"mode": "time", "title": "x", "range": None, "signals": [st]}, "light", size=(9, 3.4), dpi=50)
     assert all(float(v).is_integer() for v in fig.axes[0].get_yticks())
+
+
+def test_a_second_state_with_the_same_stretches_is_not_said_again_and_no_column_of_dashes(tmp_path):
+    import numpy as np
+    import pandas as pd
+    from app.store import Store
+    from app.reportparts import expand_all
+    t = np.arange(0, 60, 0.5)
+    mode = np.where(t < 20, "IDLE", np.where(t < 40, "RUN", "STOP"))
+    pd.DataFrame({"time": t, "Mode": mode, "ModeCopy": mode, "x": np.sin(t)}).to_csv(tmp_path / "m.csv", index=False)
+    st = Store()
+    rid = st.open_file(str(tmp_path / "m.csv")).id
+    items = [{"kind": "part", "part": "moments", "runs": [rid], "opts": []}, {"kind": "part", "part": "states", "runs": [rid], "opts": []}]
+    md, _ = expand_all(st, "\u27e60\u27e7\n\u27e61\u27e7", items, "en")
+    assert "RUN begins" in md and "ModeCopy:" not in md.split("| State |")[0]
+    assert "| Where |" not in md
