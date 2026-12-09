@@ -152,8 +152,8 @@ def runup(seed: int = 21):
     when = t[hit] + 0.08 * period * rng.normal(size=len(hit))
     amp = 0.6 * s[hit] * (1 + 0.15 * rng.normal(size=len(hit)))
     span = int(0.012 * FS)
-    for t0, a0, i0 in zip(when, amp, hit):
-        j = np.arange(max(0, i0 - 2), min(n, i0 + span))
+    for t0, a0, i0 in zip(when, amp, hit.tolist()):
+        j = np.arange(max(0, int(i0) - 2), min(n, int(i0) + span))
         tau = t[j] - t0
         acc[j] += np.where(tau >= 0, a0 * np.exp(-np.clip(tau, 0, None) / RING_TAU) * np.sin(2 * np.pi * RING_HZ * tau), 0.0)
     acc = acc + 0.02 * rng.normal(size=n)

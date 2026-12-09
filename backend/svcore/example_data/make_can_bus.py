@@ -20,7 +20,7 @@ Deterministic (a fixed seed, fixed number formats).    python tools/make_can_bus
 import json
 import math
 import os
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -142,7 +142,7 @@ def drive() -> Dict[str, np.ndarray]:
 
 # message: (id, name, sender, period s, first frame s, [(signal, start, length, intel, signed, factor, offset, min, max, unit,
 #           mux, value names, the drive's key)])
-MESSAGES = [
+MESSAGES: List[Tuple[int, str, str, float, float, List[Tuple[Any, ...]]]] = [
     (0x0C8, "WheelSpeeds", "ABS", 0.02, 0.001, [
         ("fl", 0, 16, True, False, 0.01, 0, 0, 655.35, "km/h", None, None, "ws_fl"),
         ("fr", 16, 16, True, False, 0.01, 0, 0, 655.35, "km/h", None, None, "ws_fr"),
@@ -289,7 +289,7 @@ C = {"fl": "#E5534B", "fr": "#F2A93B", "rl": "#3D8BFD", "rr": "#4CC38A", "cmd": 
      "pressure": "#E5534B", "pedal": "#F2A93B", "accel": "#4CC38A", "volt": "#3D8BFD", "cur": "#F2A93B", "soc": "#4CC38A",
      "temp": "#B083F0", "motor": "#E5534B", "inv": "#F2A93B", "cool": "#3D8BFD", "cabin": "#4CC38A", "steer": "#B083F0"}
 
-WORDS = {
+WORDS: Dict[str, Dict[str, Any]] = {
     "en": {"name": "A CAN bus with its DBC", "desc": "A car's CAN log decoded by the DBC beside it: the drive on the map, the "
            "wheels and brakes, the powertrain, the battery - a sensor that drops out, and what it costs.",
            "slot": "The vehicle's CAN log",

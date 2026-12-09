@@ -28,7 +28,7 @@ def src():
 def test_condition_in_every_file_with_texts_and_missing_signals():
     out = inv.evaluate_condition(src(), 'Gear == "HIGH"')
     assert out["A"]["intervals"][0][0] == pytest.approx(50, abs=0.1)
-    assert "error" in out["B"]                              # B has no Gear: it says so
+    assert out["B"] == {"missing": ["Gear"]}                # B has no Gear: it says so (EX: as missing, not as a state it lacks)
     with pytest.raises(inv.InvestigateError):
         inv.evaluate_condition(src(), "  ")
 

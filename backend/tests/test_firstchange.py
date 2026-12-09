@@ -59,7 +59,8 @@ def test_store_ranks_candidates(tmp_path):
 def test_the_investigate_example_is_offered():
     from app.routes.fs import list_examples
     ids = {x["id"]: x["paths"] for x in list_examples()}
-    assert "investigate" in ids and all(p.endswith(".csv") for p in ids["investigate"])
+    # EX: its recordings, then its layout's two templates (en, he)
+    assert "investigate" in ids and [p.rsplit(".", 1)[1] for p in ids["investigate"]] == ["csv"] * 3 + ["json"] * 2
 
 
 def test_find_similar_picks_the_signal_that_is_unusual_inside_the_selection():

@@ -76,6 +76,10 @@ nav:
       - "מנוע על דינמומטר": examples/engine-dyno.he.md
       - "A serial link, from bytes to signals": examples/serial-link.md
       - "קו תקשורת טורי, מבתים לסיגנלים": examples/serial-link.he.md
+      - "A GPS receiver under a bridge": examples/gps-nmea.md
+      - "מקלט GPS מתחת לגשר": examples/gps-nmea.he.md
+      - "A CAN bus with its DBC": examples/can-bus.md
+      - "אפיק CAN עם קובץ ה-DBC שלו": examples/can-bus.he.md
       - "A report and its template": examples/report.md
       - "דוח ותבנית שלו": examples/report.he.md
       - "Many runs: the Sweeps examples": examples/sweeps.md

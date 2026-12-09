@@ -61,99 +61,56 @@ def _entry(e: "os.DirEntry", is_dir: bool) -> dict:
 # (this file is app/routes/fs.py: three levels below the project root)
 EXAMPLES = os.environ.get("SV_EXAMPLES") or os.path.join(os.path.dirname(__file__), "..", "..", "..", "examples")
 
-# the welcome screen offers these; a set with a missing file (a trimmed install) is left out whole -
-# "the same mission flown twice" with one file would be wrong
+# EX (owner, 2026-12-09: "the old examples cleaned and renewed - new, orderly examples by the app's abilities"): 17
+# examples, each a short finished story that gathers one area's abilities. The order here is the order of Help ->
+# Examples (frontend exampleTasks.ts groups them). A set with a missing file (a trimmed install) is left out whole.
+# "open" says how: "layout" = the recordings opened with the example's own template (the two .json files at the end:
+# its tabs, map objects and written report, one per language - sent with the files by /prepare); "sweep" / "study" =
+# the last file opened in Sweeps; "summary" = the folder of the first file summed up, a row per recording in Sweeps.
+# A file that must sit beside a recording without being opened (checks.json, a .dbc, tolerances.json, a structure
+# file) is not listed: /prepare copies the folder's small files, and the generators write the rest.
 EXAMPLE_SETS = [
-    # CC16 (owner, 2026-11-26: simulations and tests of any kind first): a Simulink servo judged by its requirements
-    # (servo_step.checks.json beside it: Checks opens with the verdict), an HDF5 process simulation, a Monte-Carlo
-    # folder (a row per run in Sweeps, as the folder of flights), a car's cruise control: the model against its test
-    # EX: a simulation against its requirements - the servo (.mat) and the process plant (HDF5), each with its checks file beside it;
-    # opens on its own layout (the verdict's plots, the report); processPlant and cruiseSimVsTest left the menu
+    # --- first look
+    {"id": "ardupilot", "open": "layout", "files": ["copter_flight.bin", "ardupilot/flight.template.json", "ardupilot/flight.template.he.json"]},
+    {"id": "bench", "open": "layout", "files": ["bench/pump_run_08.parquet", "bench/pump_run_08.template.json", "bench/pump_run_08.template.he.json"]},
+    # --- a model against its requirements and against reality
     {"id": "servoStep", "open": "layout", "files": ["simulation/servo_step.mat", "simulation/process_plant.h5",
-                                                      "simulation/servo_step.template.json", "simulation/servo_step.template.he.json"]},
-    {"id": "monteCarlo", "open": "summary", "files": ["simulation/montecarlo/measures.json", "simulation/montecarlo/mc_m1_f1_s1.csv"]},
-    {"id": "flight", "files": ["uav_flight.csv"]},
-    {"id": "twoFlights", "files": ["uav_flight.csv", "uav_flight_windy.csv"]},     # T44: two tracks, Compare
-    {"id": "car", "files": ["run_012.csv", "run_013.csv", "run_014.csv"]},
-    # EX: a pump on a test bench - run 08, a worn impeller: "open": "layout" = the recording opened with its template (the
-    # tabs and the written report, one per language); pump_run_08.checks.json beside it is the requirements Checks opens with
-    {"id": "bench", "open": "layout", "files": ["bench/pump_run_08.parquet", "bench/pump_run_08.template.json",
-                                                "bench/pump_run_08.template.he.json"]},
-    # EX: a flight log start to finish (takes in the old "flight" and "twoFlights"): "open": "layout" = the log opened with its
-    # template (tabs, map objects, written report - one per language), sent with the file by /prepare
-    {"id": "ardupilot", "open": "layout", "files": ["copter_flight.bin", "ardupilot/flight.template.json",
-                                                    "ardupilot/flight.template.he.json"]},
-    {"id": "simVsFlight", "open": "layout",                                            # C13 / EX: a model against its flight
-     "files": ["sim_vs_flight/sim_attitude_doublets.mat", "sim_vs_flight/flight_attitude_doublets.bin",
-               "sim_vs_flight/sim_vs_flight.template.json", "sim_vs_flight/sim_vs_flight.template.he.json"]},
-    # RE2 / EX: two runs of one generic test mission (a requirements file beside each run), opened with a layout of their own
-    # (mission.template*.json: the two runs, the track, the navigation in the gust run, the requirements) and the written report
-    {"id": "reportDemo", "open": "layout", "files": ["report_demo/mission_ref.csv", "report_demo/mission_gust.csv",
-                                                     "report_demo/mission.template.json", "report_demo/mission.template.he.json"]},
-    # RT1 (owner, 2026-12-06): the three report templates, each on its data - "open": "template" = the data opened (the
-    # recordings in Recordings, the .svsweep in Sweeps), the template written from it in the Report, a step to keep it
-    {"id": "reportFullTemplate", "open": "template", "files": ["report_demo/mission_ref.csv", "report_demo/mission_ref.checks.json"]},
-    {"id": "reportSweepsTemplate", "open": "template", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
-    {"id": "reportCombinedTemplate", "open": "template", "files": ["report_demo/mission_ref.csv", "report_demo/mission_ref.checks.json",
-                                                                  "sweeps/drone_tuning.csv", "sweeps/drone_tuning.svsweep"]},
-    # EX: a serial link, from bytes to signals (takes in MSG2's linkStructure and CH5's channel; their files stay, tests
-    # use them) - the link (TX / RX), both ways in one signal, a sensor board (a footer), a battery controller (CRC-16
-    # Modbus, fields to repair) and the next day's recording, opened on the raw bytes with the example's layout and
-    # report; the structure files and the decoding template beside them are the guide's (a template lays out signals,
-    # not message streams). The first file must be link_tx_rx.csv: the guide reads link_tx / link_rx.svmsg.json beside it
-    {"id": "serialLink", "open": "layout", "files": ["serial_link/link_tx_rx.csv", "serial_link/link_mixed.csv",
-                                                     "serial_link/sensor_uart.csv", "serial_link/power_uart.csv",
-                                                     "serial_link/link_tx_rx_day2.csv", "serial_link/link.template.json",
-                                                     "serial_link/link.template.he.json"]},
-    # MSG2 / EX: a GPS receiver's raw NMEA opened as a recording at once (a city drive under a bridge, its checks beside
-    # it) and the minute around the bridge from its serial port byte by byte - with its layout and report ("layout")
-    {"id": "gpsNmea", "open": "layout", "files": ["gps_nmea/city_drive.nmea", "gps_nmea/city_drive_uart.csv",
-                                                  "gps_nmea/city_drive.template.json", "gps_nmea/city_drive.template.he.json"]},
-    # EX: a car's CAN bus (candump) decoded by the vehicle.dbc beside it (the reader finds it there - it is not opened as
-    # a file), its checks beside it too - a wheel-speed sensor drops out; the layout and its report ("layout")
-    {"id": "canBus", "open": "layout", "files": ["can_bus/vehicle.log", "can_bus/vehicle.template.json", "can_bus/vehicle.template.he.json"]},
-    # AU4: one platform named the way the app recognises by itself - the *Found in this file* line lights up
-    {"id": "automations", "files": ["automations/platform_run.csv"]},
+                                                    "simulation/servo_step.template.json", "simulation/servo_step.template.he.json"]},
+    {"id": "simVsFlight", "open": "layout", "files": ["sim_vs_flight/sim_attitude_doublets.mat", "sim_vs_flight/flight_attitude_doublets.bin",
+                                                      "sim_vs_flight/sim_vs_flight.template.json", "sim_vs_flight/sim_vs_flight.template.he.json"]},
     # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
     {"id": "gncEndToEnd", "files": ["gnc_end_to_end/mission_run.csv"]},
-    # IN3: a multirotor inspects a bridge - the simulation and the field test of one mission, judged by the site file
-    # beside them (site.json: the bridge's bodies, the points to inspect, the camera, the limits)
+    # IN3: a multirotor inspects a bridge - the simulation and the field test of one mission, judged by site.json
     {"id": "bridgeInspection", "files": ["bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv"]},
-    # a lecture in exterior ballistics: a model in vacuum, as tested, as fired (a radar's track) and with the met message;
-    # "open": "layout" = the recordings opened with a template of their own (the .json files: its tabs, map objects and
-    # written report - one per language, the app's language chosen), sent with the files by /prepare
     {"id": "ballistics", "open": "layout", "files": ["ballistics/vacuum.csv", "ballistics/model_nominal.csv", "ballistics/radar_track.csv",
                                                      "ballistics/model_with_met.csv", "ballistics/lecture.template.json",
                                                      "ballistics/lecture.template.he.json"]},
-    # EX: find what went wrong - three runs of one mission (the roll leaves its command in one; the fix flown as the
-    # third), opened on its layout: the tabs, two conditions and the written report (the Investigate tools, a known answer)
+    # --- find what went wrong
     {"id": "investigate", "open": "layout", "files": ["investigate/heavy_payload.csv", "investigate/light_payload.csv",
                                                       "investigate/heavy_payload_new_props.csv", "investigate/investigate.template.json",
                                                       "investigate/investigate.template.he.json"]},
-    # TB6 / EX: an engine on a dyno - a steady-state sweep (its map as contours, its spread as histograms) and a run-up's
-    # vibration at 2 kHz (spectrogram, spectrum, envelope: the orders, the mount's resonance, a bearing defect), opened
-    # on its layout with its written report
     {"id": "engineMap", "open": "layout", "files": ["engine_dyno/dyno_sweep.csv", "engine_dyno/runup_vibration.csv",
                                                     "engine_dyno/engine_dyno.template.json", "engine_dyno/engine_dyno.template.he.json"]},
-    # FL1: "open": "summary" = the folder of the first file summed up with its measures.json, one row per recording in Sweeps
-    # EX: its second step is the Monte-Carlo folder (monteCarlo's files: the second folder of `files`), the worst flight is the
-    # one a row opens
-    {"id": "folderOfFlights", "open": "summary", "files": ["folder_of_flights/measures.json", "folder_of_flights/X8-A_2026-09-02.bin",
-                                                          "folder_of_flights/X8-A_2026-10-07.bin", "simulation/montecarlo/measures.json",
-                                                          "simulation/montecarlo/mc_m1_f1_s1.csv"]},
-    # review (owner, 2026-11-13: a clear demo for everything): the single results table opens in Sweeps -
-    # "open" says where; the last file is what the area opens
+    # --- bytes, messages and buses
+    {"id": "serialLink", "open": "layout", "files": ["serial_link/link_tx_rx.csv", "serial_link/link_mixed.csv", "serial_link/sensor_uart.csv",
+                                                     "serial_link/power_uart.csv", "serial_link/link_tx_rx_day2.csv",
+                                                     "serial_link/link.template.json", "serial_link/link.template.he.json"]},
+    {"id": "gpsNmea", "open": "layout", "files": ["gps_nmea/city_drive.nmea", "gps_nmea/city_drive_uart.csv",
+                                                  "gps_nmea/city_drive.template.json", "gps_nmea/city_drive.template.he.json"]},
+    {"id": "canBus", "open": "layout", "files": ["can_bus/vehicle.log", "can_bus/vehicle.template.json", "can_bus/vehicle.template.he.json"]},
+    # --- reports
+    {"id": "reportDemo", "open": "layout", "files": ["report_demo/mission_ref.csv", "report_demo/mission_gust.csv",
+                                                     "report_demo/mission.template.json", "report_demo/mission.template.he.json"]},
+    # --- many runs (Sweeps)
     {"id": "sweepTable", "open": "sweep", "files": ["sweeps/drone_tuning.csv", "sweeps/drone_tuning_refine.csv", "sweeps/drone_tuning.svsweep"]},
-    # TR1: a tuning chosen for one payload, run at the others - opens on Results ▸ Across a column
-    {"id": "sweepAcross", "open": "sweep", "files": ["sweeps/payload_transfer.csv", "sweeps/payload_transfer.svsweep"]},
-    # TR9: three working assumptions (payload, wind, air temperature) - their combinations on Results ▸ Across
     {"id": "sweepAssumptions", "open": "sweep", "files": ["sweeps/mission_assumptions.csv", "sweeps/mission_assumptions.svsweep"]},
-    # --- lane W0 --- the 2026-11-13 round's two sets: "open": "study" = the card opens the study file
-    # (the last file) in the Sweeps panel, not the tables as recordings.
-    {"id": "commonGains", "open": "study",                                            # W14: one gain set, 3 drones
-     "files": ["drones/drone_a.csv", "drones/drone_b.csv", "drones/drone_c.csv", "drones/drones.svstudy.json"]},
-    {"id": "smartSweepDemo", "open": "study",                                         # W18: converge on your PC
-     "files": ["smart_sweep_demo/sim.py", "smart_sweep_demo/demo.svstudy.json"]},
+    # the folder of flights, and (the guide's last step) the Monte-Carlo folder of a simulation
+    {"id": "folderOfFlights", "open": "summary", "files": ["folder_of_flights/measures.json", "folder_of_flights/X8-A_2026-09-02.bin",
+                                                           "folder_of_flights/X8-A_2026-10-07.bin", "simulation/montecarlo/measures.json",
+                                                           "simulation/montecarlo/mc_m1_f1_s1.csv"]},
+    # the study opened is the last file; the three drones' study before it is the guide's last step (one gain set for all)
+    {"id": "smartSweepDemo", "open": "study", "files": ["drones/drone_a.csv", "drones/drone_b.csv", "drones/drone_c.csv", "drones/drones.svstudy.json",
+                                                        "smart_sweep_demo/sim.py", "smart_sweep_demo/demo.svstudy.json"]},
 ]
 
 

@@ -21,7 +21,7 @@ Deterministic (a fixed seed, fixed number formats).    python tools/make_gps_dri
 import json
 import math
 import os
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -264,7 +264,7 @@ CHECKS = {"checks": [
 COLORS = {"sats": "#3D8BFD", "hdop": "#E5534B", "alt": "#B083F0", "speed": "#4CC38A", "vtg": "#F2A93B", "inview": "#8B949E",
           "fix": "#F2A93B", "byte": "#3D8BFD", "pdop": "#8B949E", "vdop": "#B083F0"}
 
-WORDS = {
+WORDS: Dict[str, Dict[str, Any]] = {
     "en": {"name": "A GPS receiver under a bridge", "desc": "A car's GPS receiver on a city drive: the track, the satellites, "
            "the accuracy and the fix - and the same receiver's serial port byte by byte.",
            "slots": {"nmea": "The receiver's NMEA log", "uart": "Its serial port, byte by byte"},

@@ -573,24 +573,23 @@ def test_fs_list_and_complete(tmp_path):
 def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     from app.routes import fs as m
     r = client.get("/api/examples").json()
-    assert [x["id"] for x in r] == ["servoStep", "processPlant", "monteCarlo", "cruiseSimVsTest",           # CC16: simulations first
-                                    "flight", "twoFlights", "car", "bench", "ardupilot", "simVsFlight", "reportDemo",
-                                    "reportFullTemplate", "reportSweepsTemplate", "reportCombinedTemplate",          # RT1
-                                    "serialLink", "linkStructure", "channel", "gpsNmea", "automations", "gncEndToEnd", "bridgeInspection", "ballistics",
-                                    "investigate", "engineMap", "folderOfFlights", "sweepTable", "sweepAcross", "sweepAssumptions", "commonGains", "smartSweepDemo"] and len(r[6]["paths"]) == 3
-    assert [x.get("open") for x in r[-3:]] == ["sweep", "study", "study"] and r[-1]["paths"][-1].endswith("demo.svstudy.json")
+    # EX: 17 examples, in the order of Help -> Examples
+    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
+                                    "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
+                                    "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo"]
+    assert [x.get("open") for x in r[-4:]] == ["sweep", "sweep", "summary", "study"] and r[-1]["paths"][-1].endswith("demo.svstudy.json")
+    assert sum(x.get("open") == "layout" for x in r) == 11
     assert all(os.path.isfile(p) for x in r for p in x["paths"])
-    (tmp_path / "uav_flight.csv").write_text("t,a\n0,1\n")
+    (tmp_path / "copter_flight.bin").write_bytes(b"x")
     monkeypatch.setattr(m, "EXAMPLES", str(tmp_path))
     monkeypatch.setattr(m, "EXAMPLES_MADE", str(tmp_path / "made"))
     r = client.get("/api/examples").json()
     # owner, 2026-11-18: a recording the app can write counts as there (svcore/example_data); a set with a file
-    # that is neither shipped nor written by code (the sweeps' tables, a folder's measures.json) is left out
-    assert [x["id"] for x in r] == ["cruiseSimVsTest", "flight", "twoFlights", "car", "bench", "ardupilot", "simVsFlight", "reportDemo",
-                                    "serialLink", "linkStructure", "channel", "gpsNmea", "automations", "gncEndToEnd", "bridgeInspection", "ballistics", "investigate",
-                                    "engineMap", "sweepAcross", "sweepAssumptions"]
-    assert r[1]["paths"] == [str(tmp_path / "uav_flight.csv")]                      # all shipped: as they are
-    assert r[2]["paths"][1] == str(tmp_path / "made" / "uav_flight_windy.csv")      # else where they will be written
+    # that is neither shipped nor written by code (a hand-written study and its simulation) is left out
+    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
+                                    "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
+                                    "sweepTable", "sweepAssumptions", "folderOfFlights"]
+    assert r[0]["paths"][0] == str(tmp_path / "made" / "copter_flight.bin")         # one file missing: all where they will be written
 
 
 def test_automations_example_names_every_find():

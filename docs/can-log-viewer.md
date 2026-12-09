@@ -25,4 +25,11 @@ Then drop the file on the window, or *File → Open*. Nothing is uploaded: the a
 account or the internet. Headless, the same file opens in `signalviewer-cli` (info, export, checks, reports) -
 see [Command line](command-line.md).
 
+## An example to open
+
+**Help → Examples → Bytes and messages → a CAN bus with its DBC**: a car's candump log and its `.dbc` - eight messages
+at their own rates, value tables, a multiplexed message, Motorola byte order - with its checks, four prepared tabs and a
+written report; a wheel-speed sensor drops out and the ABS switches itself off. See [A CAN bus with its
+DBC](examples/can-bus.md).
+
 More: [Features: formats](features.md#formats) · [Messages: from bytes to signals](messages.md)
