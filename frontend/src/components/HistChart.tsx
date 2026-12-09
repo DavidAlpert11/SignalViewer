@@ -57,8 +57,11 @@ export default function HistChart({ plot, index, onLoading, onStats }: Props) {
   }, [idKey, plot.histBins, region?.[0], region?.[1], dataVersion, runsKey]);
   // the legend's value: mean ± standard deviation, and how many samples (written again on a language switch)
   useEffect(() => {
-    onStats(Object.fromEntries((data?.series ?? []).map((s) => [s.id, s.mean === null ? "" :
-      `${fmtNum(s.mean, lang, 4)} ± ${fmtNum(s.std ?? 0, lang, 3)} · n=${s.n.toLocaleString(lang === "he" ? "he-IL" : "en-US")}`])));
+    const n = (s: HistSeries) => `n=${s.n.toLocaleString(lang === "he" ? "he-IL" : "en-US")}`;
+    // a state signal's mean of codes means nothing: only how many samples
+    const isState = (id: string) => !!runs.flatMap((r) => r.signals).find((x) => x.id === id)?.labels;
+    onStats(Object.fromEntries((data?.series ?? []).map((s) => [s.id, s.mean === null ? "" : isState(s.id) ? n(s) :
+      `${fmtNum(s.mean, lang, 4)} ± ${fmtNum(s.std ?? 0, lang, 3)} · ${n(s)}`])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, lang]);
 
