@@ -557,6 +557,7 @@ export const swHe: typeof swEn = {
   swOfColumn: "של העמודה",
   swNoGoalYet: "עדיין אין מגבלות ביעד - כל {n} סטי הפרמטרים מוצגים, אף אחד לא נשפט.",
   rcNoGoalYet: "עדיין אין גבולות - כל {n} ההקלטות מוצגות, אף אחת לא נשפטה.",
+  swStNeedParam: "דרושה עמודת פרמטר",
   swStNoGoal: "עדיין אין מגבלות · {of} סטים",
   swNoGoalCell: "עדיין אין מגבלה ביעד - לא נשפט",
   swOfSetsHold: "מתוך {n} סטים עומדים",

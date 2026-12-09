@@ -805,3 +805,10 @@ def test_a_big_table_is_described_the_same_on_several_cores(monkeypatch):
     one = C.describe(df)
     monkeypatch.setattr(C, "PARALLEL_CELLS", 1)
     assert C.describe(df) == one
+
+
+def test_a_text_column_after_the_outputs_is_not_an_output():
+    df = pd.DataFrame({"kp": [1, 1, 2, 2, 3, 3], "wind": [0, 5] * 3, "err": [3.1, 8.7, 3.4, 9.1, 2.2, 7.5],
+                       "energy": [1.8, 1.2, 2.4, 1.9, 3.3, 2.7], "note": ["bad", "ok"] * 3})
+    roles = {c["name"]: c["role"] for c in sweep.describe(df)}
+    assert roles["err"] == "output" and roles["energy"] == "output" and roles["note"] == "hold"

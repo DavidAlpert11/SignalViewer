@@ -20,7 +20,7 @@ export default function ConditionRow({ study, i, c, outputs, met }: { study: Stu
   if (c.in) return (
     <div className="sw-cond">
       <div className="sw-cond-line">
-        <span className="mono">{condText(c)}</span>{met !== undefined && <span className="hint">{t("swMetBy", { n: met })}</span>}
+        <span className="mono"><bdi dir="ltr">{condText(c)}</bdi></span>{met !== undefined && <span className="hint">{t("swMetBy", { n: met })}</span>}
         <button className="iconbtn" aria-label={t("swRemove")} onClick={() => st.removeCondition(i)}>×</button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 /* The Sweeps area's open tables as pills in the top row (D1: one top row - TopBar mounts the area's own part there,
    as Recordings' tools; loaded lazily with the area). A click shows a table, its × closes it. They were tabs in the
    Sweeps bar: one control, one place. */
+import { useEffect, useRef } from "react";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
@@ -10,10 +11,13 @@ export default function SweepsTables() {
   const t = useT();
   const studies = useSweeps((s) => s.studies);
   const active = useSweeps((s) => s.active);
+  const strip = useRef<HTMLDivElement>(null);
+  // many tables: the strip scrolls - the one shown is kept in view
+  useEffect(() => { strip.current?.querySelector(".on")?.scrollIntoView?.({ inline: "nearest", block: "nearest" }); }, [active, studies.length]);
   if (!studies.length) return null;
   const show = (i: number) => useSweeps.setState({ active: i, part: "table" });
   return (
-    <div className="sw-pills" role="tablist" aria-label={t("swTablesOpen")}>
+    <div className="sw-pills" ref={strip} role="tablist" aria-label={t("swTablesOpen")}>
       {studies.map((s, i) => (
         <div key={s.tableId} role="tab" tabIndex={0} aria-selected={i === active} className={`pill sw-tbl-pill${i === active ? " on" : ""}`}
           title={s.path || s.name} onClick={() => show(i)} onKeyDown={(e) => { if (e.key === "Enter") show(i); }}>

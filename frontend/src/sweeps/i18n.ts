@@ -558,6 +558,7 @@ export const swEn = {
   swOfColumn: "Of the column",
   swNoGoalYet: "No limits in the goal yet - all {n} parameter sets are shown, none judged.",
   rcNoGoalYet: "No limits yet - all {n} recordings are shown, none judged.",
+  swStNeedParam: "needs a parameter",
   swStNoGoal: "No limits yet · {of} sets",
   swNoGoalCell: "No limit in the goal yet - not judged",
   swOfSetsHold: "of {n} parameter sets hold",

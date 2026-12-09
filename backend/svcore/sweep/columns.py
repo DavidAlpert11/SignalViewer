@@ -88,9 +88,9 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
             roles.append("recording")
         elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(c["name"]) or c.get("integer") or c["kind"] == "text"):
             roles.append("id")
-        elif i >= first_out:
+        elif i >= first_out and c["kind"] != "text":          # text (labels, notes) cannot be limited or optimized: a scenario
             roles.append("output")
-        elif _HOLD_NAME.search(c["name"]):
+        elif _HOLD_NAME.search(c["name"]) or i >= first_out:
             roles.append("hold")
         else:
             roles.append("param")
