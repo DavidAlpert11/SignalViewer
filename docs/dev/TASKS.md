@@ -751,7 +751,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   the count of the others that have all of them together (the corner of the grid where it happens). Checks:
   quick_check green (1817 backend tests); e2e run one file per process: test_report_parts, test_report_templates,
   test_report_doc, test_report_mixed, test_findings_report, test_report_brand, test_checks_view, test_sweeps_across,
-  test_sweeps_decision, test_features, test_workflows, test_event_navigation - all passed; mkdocs --strict. Not built, said to the owner: a state signal's share of time as a
+  test_sweeps_decision, test_features, test_workflows, test_event_navigation - all passed; mkdocs --strict. Then the whole
+  e2e, one file per process: 120 files, 667 passed, 1 skipped (LaTeX: no TeX here), 1 failed under load
+  (test_what_changed: 13 / 13 alone). Not built, said to the owner: a state signal's share of time as a
   number, several numbers together, a control inside the Sweeps area.
 - 2026-12-09 · N16b / N16c - the owner's additions during the round (Hebrew, translated): "in the report's screen, control
   the panels' sizes"; "the 6DOF template lacks examples of thrust, moments of inertia and CG"; "a log cut by a crash -
