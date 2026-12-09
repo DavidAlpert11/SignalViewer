@@ -10,6 +10,8 @@ import { create } from "zustand";
 import { getPrefValue, setPref } from "../prefs";
 import { sweepApi, type Role, type Scale, type SweepOpened } from "./api";
 import { notifyError } from "./notify";
+import { translate } from "../i18n";
+import { useApp } from "../store";
 import { decodeCol } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
@@ -638,6 +640,12 @@ export const useSweeps = create<SweepsState>((set, get) => {
       if (!s) return;
       const my = ++seq;
       evalSeq.set(s.tableId, my);
+      // no parameter column: the server would answer 400 - say what to do instead of asking it
+      if (!s.columns.some((c) => c.role === "param" && !s.question.removed.includes(c.name))) {
+        const why = translate(useApp.getState().lang, "swChooseParams");
+        set((st) => ({ studies: st.studies.map((x) => (x.tableId === s.tableId ? { ...x, answer: null, evaluating: false, evalError: why } : x)) }));
+        return;
+      }
       patch((x) => ({ ...x, evaluating: true }), false);
       const onItsTable = (f: (x: Study) => Study) => set((st) => ({ studies: st.studies.map((x) => (x.tableId === s.tableId ? f(x) : x)) }));
       const draw = s.view.mode === "runs" ? drawOf(s) : undefined;

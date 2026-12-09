@@ -141,12 +141,13 @@ export function tablePart(study: Study, lang: Lang): Record<string, unknown> | n
     ...(split && split.key === splitKey(study) && split.lang === lang ? [split.section] : []),
   ];
   const map = mapAxes(study);
+  const rows = tableRows(study);         // what the table shows: also after "show only the sets that hold"
   return {
     id: study.tableId, question: wireQuestion(study), title: study.name, subtitle: study.sources.join(" + "), sections, labels: reportLabels(t, study),
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], [t("swCombos"), a.counts.combos],
-      [t("swRepHolding"), `${a.counts.holding} / ${a.counts.sets}`], [t("swMissing"), a.counts.sets - a.counts.complete], [t("swRepShownNow"), shown.length]],
+      [t("swRepHolding"), `${a.counts.holding} / ${a.counts.sets}`], [t("swMissing"), a.counts.sets - a.counts.complete], [t("swRepShownNow"), rows.length]],
     // the table as on screen (S04): its columns, its sets in its order (only those that hold, sorted)
-    columns: ["#rank", ...tableColumns(study), "#holds"], rows: tableRows(study), axes: shownAxes(study), shown: shown.length < n ? shown : null, top: 25,
+    columns: ["#rank", ...tableColumns(study), "#holds"], rows, axes: shownAxes(study), shown: shown.length < n ? shown : null, top: 25,
     include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, table: true, provenance: true, iterations: true },
     scatters: figs.scatters, style: study.view.style ?? null, colorBy: study.view.colorBy && setCols.has(study.view.colorBy) ? study.view.colorBy : null,
     iterations: study.iterations.length > 1 ? study.iterations : null, mapX: map.x ?? null, mapY: map.y ?? null, maps: figs.maps,
