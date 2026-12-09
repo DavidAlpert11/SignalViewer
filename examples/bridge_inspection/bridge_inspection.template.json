@@ -1,0 +1,622 @@
+{
+ "version": 2,
+ "id": "bridge-inspection-en",
+ "name": "A bridge inspection - simulation and field test",
+ "description": "One inspection mission simulated and then flown: the two paths and what the vehicle believed on the maps, the navigation under the deck, the loops of the model against the vehicle's - and the written report.",
+ "slots": [
+  {
+   "id": "sim",
+   "name": "The simulation (CSV)",
+   "file": "sim_run.csv"
+  },
+  {
+   "id": "field",
+   "name": "The field test (CSV)",
+   "file": "field_test.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "The mission",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "rowSizes": [
+    1.7,
+    1
+   ],
+   "plots": [
+    {
+     "title": "The mission in 3D: simulated, flown, and what the vehicle believed",
+     "mode": "3d",
+     "tail": 0,
+     "signals": [],
+     "objects": [
+      {
+       "name": "field test",
+       "kind": "drone",
+       "color": "#E5534B",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "truth",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "truth.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "truth.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "truth.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "truth.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "truth.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "truth.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "believed (navigation)",
+       "kind": "drone",
+       "color": "#4CC38A",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "navigation",
+       "track": "dash",
+       "roles": {
+        "lat": {
+         "name": "ins.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "ins.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "ins.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "ins.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "ins.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "ins.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "simulation",
+       "kind": "drone",
+       "color": "#3D8BFD",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "6dof.lat",
+         "slot": "sim"
+        },
+        "lon": {
+         "name": "6dof.lon",
+         "slot": "sim"
+        },
+        "alt": {
+         "name": "6dof.alt",
+         "slot": "sim"
+        },
+        "roll": {
+         "name": "6dof.att.roll",
+         "slot": "sim"
+        },
+        "pitch": {
+         "name": "6dof.att.pitch",
+         "slot": "sim"
+        },
+        "yaw": {
+         "name": "6dof.att.yaw",
+         "slot": "sim"
+        }
+       }
+      },
+      {
+       "name": "waypoint",
+       "kind": "drone",
+       "color": "#F2A93B",
+       "aim": "waypoint",
+       "altRef": "msl",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "wp.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "wp.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "wp.alt",
+         "slot": "field"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "From above",
+     "mode": "geo",
+     "tail": 0,
+     "signals": [],
+     "objects": [
+      {
+       "name": "field test",
+       "kind": "drone",
+       "color": "#E5534B",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "truth",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "truth.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "truth.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "truth.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "truth.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "truth.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "truth.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "believed (navigation)",
+       "kind": "drone",
+       "color": "#4CC38A",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "navigation",
+       "track": "dash",
+       "roles": {
+        "lat": {
+         "name": "ins.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "ins.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "ins.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "ins.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "ins.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "ins.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "simulation",
+       "kind": "drone",
+       "color": "#3D8BFD",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "6dof.lat",
+         "slot": "sim"
+        },
+        "lon": {
+         "name": "6dof.lon",
+         "slot": "sim"
+        },
+        "alt": {
+         "name": "6dof.alt",
+         "slot": "sim"
+        },
+        "roll": {
+         "name": "6dof.att.roll",
+         "slot": "sim"
+        },
+        "pitch": {
+         "name": "6dof.att.pitch",
+         "slot": "sim"
+        },
+        "yaw": {
+         "name": "6dof.att.yaw",
+         "slot": "sim"
+        }
+       }
+      },
+      {
+       "name": "waypoint",
+       "kind": "drone",
+       "color": "#F2A93B",
+       "aim": "waypoint",
+       "altRef": "msl",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "wp.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "wp.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "wp.alt",
+         "slot": "field"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "Altitude (m above sea level)",
+     "signals": [
+      {
+       "name": "6dof.alt",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "truth.alt",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    },
+    {
+     "title": "Range to the structure (lidar, m)",
+     "signals": [
+      {
+       "name": "lidar.range",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "lidar.range",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Navigation under the deck",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "plots": [
+    {
+     "title": "The navigation's own uncertainty (m)",
+     "signals": [
+      {
+       "name": "ins.pos_std",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "ins.pos_std",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    },
+    {
+     "title": "GPS satellites - none under and beside the deck",
+     "signals": [
+      {
+       "name": "gps.sats",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "gps.sats",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    },
+    {
+     "title": "Field test: north velocity, the navigation against the truth",
+     "signals": [
+      {
+       "name": "ins.vel.n",
+       "slot": "field",
+       "color": "#4CC38A",
+       "width": 1.5,
+       "label": "believed (navigation)"
+      },
+      {
+       "name": "truth.vel.n",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "truth"
+      }
+     ]
+    },
+    {
+     "title": "Field test: the barometer against the true altitude",
+     "signals": [
+      {
+       "name": "baro.alt",
+       "slot": "field",
+       "color": "#39C5CF",
+       "width": 1.5,
+       "label": "barometer"
+      },
+      {
+       "name": "truth.alt",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "truth"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "The model against the vehicle",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Simulation: roll against its command",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "sim",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command"
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Field test: roll against its command",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command"
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Thrust level - the vehicle hovers higher than its model",
+     "signals": [
+      {
+       "name": "mix.thrust",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "mix.thrust",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    },
+    {
+     "title": "Motor 1 against its command (field test)",
+     "signals": [
+      {
+       "name": "act.motor1_cmd",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command"
+      },
+      {
+       "name": "act.motor1",
+       "slot": "field",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Camera and battery",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Camera gimbal against its command (field test)",
+     "signals": [
+      {
+       "name": "gimbal.pitch_cmd",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command"
+      },
+      {
+       "name": "gimbal.pitch",
+       "slot": "field",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Photographs taken (shutter)",
+     "signals": [
+      {
+       "name": "cam.shutter",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "cam.shutter",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    },
+    {
+     "title": "Battery voltage (V)",
+     "signals": [
+      {
+       "name": "batt.voltage",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "batt.voltage",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    },
+    {
+     "title": "Battery current (A)",
+     "signals": [
+      {
+       "name": "batt.current",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "simulation"
+      },
+      {
+       "name": "batt.current",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "field test"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# A bridge inspection: the simulation and the field test\n\n[[summary]]\n\n## The mission\n\nA small multirotor with a camera inspects a road bridge: 32 points to photograph on the deck's two faces, on the four faces of each pier and under the deck. The mission was planned and flown in a simulation (`sim_run.csv`), then flown for real (`field_test.csv`, its reference a track processed after the flight, `truth.*`). Both are judged by one file beside them, `site.json`: the bridge's bodies, the points, the camera's range and field of view, the distance to keep and the coverage required.\n\nThree questions decide whether an inspection worked, and a fourth comes with every simulation:\n\n1. Were the points inspected - in range, in view, from the front of their surface, nothing in between, when a photograph was taken?\n2. How near did the vehicle come to the structure?\n3. Does the vehicle know? Under the deck there is no GPS; the navigation drifts and the controller flies the drifted position along the plan.\n4. Is the model right - and what in it should change?\n\n## Inspected, clear of the structure - and what the vehicle believes\n\nThe simulation passes all three. The field test does not: the coverage falls below the share required, the vehicle comes nearer to an abutment than the distance to keep, and its navigation **believes every point was photographed**. The mission report the vehicle would hand in is wrong, and only the reference track shows it.\n\n[[chain mission]]\n\n## Where the navigation went\n\nEach recording's navigation against its own reference. In the simulation the error stays small under the deck; in the field the GPS is lost for longer and the error grows to several metres - the size of the gap between the camera and a pier's face.\n\n[[navigation | position, top 1]]\n\n## The model against reality\n\nThe same measures taken on the simulation and on the test, each on its own samples, the different ones first with what in the model to look at.\n\n[[chain fidelity]]\n\n## The physical model from the flight\n\nThe vehicle's physics fitted from each recording - thrust, drag, the moments, each loop's time constant. The flight's value over the simulation's is the factor to put on the model's parameter.\n\n[[chain identify]]\n\n## Conclusion\n\n- **The plan is not valid as simulated:** the simulation said 100 % with room to spare; the vehicle inspected fewer points than required and came inside the distance to keep.\n- **Why:** the navigation without GPS drifts more than the model allows (longer outages, a compass bent near the steel, a noisier barometer), and the vehicle answers slower and with more drag than its model.\n- **What to do:** put the factors of the last section into the model, widen the GPS outage and the sensors' errors to the levels measured, and run the Monte-Carlo again (`montecarlo/`, twelve runs here) - the plan is chosen by the share of runs that reach the coverage with no body approached, with its interval:\n\n```\nsignalviewer-cli report \"examples/bridge_inspection/montecarlo/*.csv\" --doc runs.md --out runs.html\n```\n\nwith `runs.md` holding `[[chain mission | table]]`.\n"
+ }
+}

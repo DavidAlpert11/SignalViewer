@@ -1,0 +1,622 @@
+{
+ "version": 2,
+ "id": "bridge-inspection-he",
+ "name": "בדיקת גשר - סימולציה וניסוי שדה",
+ "description": "משימת בדיקה אחת בסימולציה ואחר כך בטיסה: שני המסלולים ומה שהכלי האמין על המפות, הניווט מתחת לסיפון, החוגים של המודל מול אלה של הכלי - והדוח הכתוב.",
+ "slots": [
+  {
+   "id": "sim",
+   "name": "הסימולציה (CSV)",
+   "file": "sim_run.csv"
+  },
+  {
+   "id": "field",
+   "name": "ניסוי השדה (CSV)",
+   "file": "field_test.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "המשימה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "rowSizes": [
+    1.7,
+    1
+   ],
+   "plots": [
+    {
+     "title": "המשימה בתלת־ממד: הסימולציה, הטיסה, ומה שהכלי האמין",
+     "mode": "3d",
+     "tail": 0,
+     "signals": [],
+     "objects": [
+      {
+       "name": "ניסוי שדה",
+       "kind": "drone",
+       "color": "#E5534B",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "truth",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "truth.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "truth.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "truth.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "truth.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "truth.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "truth.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "האמין (ניווט)",
+       "kind": "drone",
+       "color": "#4CC38A",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "navigation",
+       "track": "dash",
+       "roles": {
+        "lat": {
+         "name": "ins.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "ins.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "ins.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "ins.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "ins.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "ins.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "סימולציה",
+       "kind": "drone",
+       "color": "#3D8BFD",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "6dof.lat",
+         "slot": "sim"
+        },
+        "lon": {
+         "name": "6dof.lon",
+         "slot": "sim"
+        },
+        "alt": {
+         "name": "6dof.alt",
+         "slot": "sim"
+        },
+        "roll": {
+         "name": "6dof.att.roll",
+         "slot": "sim"
+        },
+        "pitch": {
+         "name": "6dof.att.pitch",
+         "slot": "sim"
+        },
+        "yaw": {
+         "name": "6dof.att.yaw",
+         "slot": "sim"
+        }
+       }
+      },
+      {
+       "name": "נקודת ציון",
+       "kind": "drone",
+       "color": "#F2A93B",
+       "aim": "waypoint",
+       "altRef": "msl",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "wp.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "wp.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "wp.alt",
+         "slot": "field"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "מלמעלה",
+     "mode": "geo",
+     "tail": 0,
+     "signals": [],
+     "objects": [
+      {
+       "name": "ניסוי שדה",
+       "kind": "drone",
+       "color": "#E5534B",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "truth",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "truth.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "truth.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "truth.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "truth.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "truth.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "truth.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "האמין (ניווט)",
+       "kind": "drone",
+       "color": "#4CC38A",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "navigation",
+       "track": "dash",
+       "roles": {
+        "lat": {
+         "name": "ins.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "ins.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "ins.alt",
+         "slot": "field"
+        },
+        "roll": {
+         "name": "ins.att.roll",
+         "slot": "field"
+        },
+        "pitch": {
+         "name": "ins.att.pitch",
+         "slot": "field"
+        },
+        "yaw": {
+         "name": "ins.att.yaw",
+         "slot": "field"
+        }
+       }
+      },
+      {
+       "name": "סימולציה",
+       "kind": "drone",
+       "color": "#3D8BFD",
+       "angleUnit": "deg",
+       "altRef": "msl",
+       "trail": true,
+       "cls": "other",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "6dof.lat",
+         "slot": "sim"
+        },
+        "lon": {
+         "name": "6dof.lon",
+         "slot": "sim"
+        },
+        "alt": {
+         "name": "6dof.alt",
+         "slot": "sim"
+        },
+        "roll": {
+         "name": "6dof.att.roll",
+         "slot": "sim"
+        },
+        "pitch": {
+         "name": "6dof.att.pitch",
+         "slot": "sim"
+        },
+        "yaw": {
+         "name": "6dof.att.yaw",
+         "slot": "sim"
+        }
+       }
+      },
+      {
+       "name": "נקודת ציון",
+       "kind": "drone",
+       "color": "#F2A93B",
+       "aim": "waypoint",
+       "altRef": "msl",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "wp.lat",
+         "slot": "field"
+        },
+        "lon": {
+         "name": "wp.lon",
+         "slot": "field"
+        },
+        "alt": {
+         "name": "wp.alt",
+         "slot": "field"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "גובה (מ' מעל פני הים)",
+     "signals": [
+      {
+       "name": "6dof.alt",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "truth.alt",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    },
+    {
+     "title": "טווח אל המבנה (לידאר, מ')",
+     "signals": [
+      {
+       "name": "lidar.range",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "lidar.range",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ניווט מתחת לסיפון",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "plots": [
+    {
+     "title": "אי־הוודאות של הניווט עצמו (מ')",
+     "signals": [
+      {
+       "name": "ins.pos_std",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "ins.pos_std",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    },
+    {
+     "title": "לווייני GPS - אין מתחת לסיפון ולצידו",
+     "signals": [
+      {
+       "name": "gps.sats",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "gps.sats",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    },
+    {
+     "title": "ניסוי השדה: מהירות צפונה, הניווט מול האמת",
+     "signals": [
+      {
+       "name": "ins.vel.n",
+       "slot": "field",
+       "color": "#4CC38A",
+       "width": 1.5,
+       "label": "האמין (ניווט)"
+      },
+      {
+       "name": "truth.vel.n",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "אמת"
+      }
+     ]
+    },
+    {
+     "title": "ניסוי השדה: הברומטר מול הגובה האמיתי",
+     "signals": [
+      {
+       "name": "baro.alt",
+       "slot": "field",
+       "color": "#39C5CF",
+       "width": 1.5,
+       "label": "ברומטר"
+      },
+      {
+       "name": "truth.alt",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "אמת"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "המודל מול הכלי",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "plots": [
+    {
+     "title": "סימולציה: גלגול מול הפקודה",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "sim",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "ניסוי השדה: גלגול מול הפקודה",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "רמת הדחף - הכלי מרחף גבוה יותר מהמודל שלו",
+     "signals": [
+      {
+       "name": "mix.thrust",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "mix.thrust",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    },
+    {
+     "title": "מנוע 1 מול הפקודה (ניסוי השדה)",
+     "signals": [
+      {
+       "name": "act.motor1_cmd",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "act.motor1",
+       "slot": "field",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "מצלמה וסוללה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "field"
+    }
+   ],
+   "plots": [
+    {
+     "title": "גימבל המצלמה מול הפקודה (ניסוי השדה)",
+     "signals": [
+      {
+       "name": "gimbal.pitch_cmd",
+       "slot": "field",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "gimbal.pitch",
+       "slot": "field",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "צילומים (תריס)",
+     "signals": [
+      {
+       "name": "cam.shutter",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "cam.shutter",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    },
+    {
+     "title": "מתח הסוללה (V)",
+     "signals": [
+      {
+       "name": "batt.voltage",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "batt.voltage",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    },
+    {
+     "title": "זרם הסוללה (A)",
+     "signals": [
+      {
+       "name": "batt.current",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "סימולציה"
+      },
+      {
+       "name": "batt.current",
+       "slot": "field",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "ניסוי שדה"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# בדיקת גשר: הסימולציה וניסוי השדה\n\n[[summary]]\n\n## המשימה\n\nרחפן קטן עם מצלמה בודק גשר כביש: 32 נקודות לצילום על שתי הפאות של הסיפון, על ארבע הפאות של כל עמוד ומתחת לסיפון. המשימה תוכננה והוטסה בסימולציה (`sim_run.csv`), ואחר כך הוטסה באמת (`field_test.csv`; הייחוס שלו הוא מסלול שעובד אחרי הטיסה, `truth.*`). שתיהן נשפטות לפי קובץ אחד שלצידן, `site.json`: גופי הגשר, הנקודות, הטווח ושדה הראייה של המצלמה, המרחק שיש לשמור והכיסוי הנדרש.\n\nשלוש שאלות מכריעות אם בדיקה הצליחה, ורביעית באה עם כל סימולציה:\n\n1. האם הנקודות נבדקו - בטווח, בשדה הראייה, מול חזית המשטח שלהן, בלי שום דבר באמצע, ברגע שצולמה תמונה?\n2. כמה קרוב הכלי הגיע למבנה?\n3. האם הכלי יודע? מתחת לסיפון אין GPS; הניווט נסחף והבקר מטיס את המיקום הסחוף לאורך התוכנית.\n4. האם המודל נכון - ומה בו צריך להשתנות?\n\n## נבדק, רחוק מהמבנה - ומה שהכלי מאמין\n\nהסימולציה עוברת את שלוש השאלות. ניסוי השדה לא: הכיסוי יורד מתחת לנדרש, הכלי מתקרב לאחד מנציבי הקצה יותר מהמרחק שיש לשמור, והניווט שלו **מאמין שכל נקודה צולמה**. דוח המשימה שהכלי היה מגיש שגוי, ורק מסלול הייחוס מראה את זה.\n\n[[chain mission]]\n\n## לאן הלך הניווט\n\nהניווט של כל הקלטה מול הייחוס שלה. בסימולציה השגיאה נשארת קטנה מתחת לסיפון; בשדה ה-GPS אובד לזמן ארוך יותר והשגיאה גדלה לכמה מטרים - גודל המרווח שבין המצלמה לפאה של עמוד.\n\n[[navigation | position, top 1]]\n\n## המודל מול המציאות\n\nאותם מדדים נלקחים בסימולציה ובניסוי, כל אחד על הדגימות שלו; השונים ראשונים, ולצד כל אחד מה לבדוק במודל.\n\n[[chain fidelity]]\n\n## המודל הפיזיקלי מתוך הטיסה\n\nהפיזיקה של הכלי מותאמת מכל הקלטה - דחף, גרר, המומנטים, קבוע הזמן של כל חוג. הערך של הטיסה חלקי הערך של הסימולציה הוא המקדם שיש לשים על הפרמטר של המודל.\n\n[[chain identify]]\n\n## מסקנה\n\n- **התוכנית אינה תקפה כפי שהודמתה:** הסימולציה אמרה 100% עם מרווח; הכלי בדק פחות נקודות מהנדרש ונכנס לתוך המרחק שיש לשמור.\n- **למה:** הניווט בלי GPS נסחף יותר ממה שהמודל מניח (נפילות ארוכות יותר, מצפן שמוסט ליד הפלדה, ברומטר רועש יותר), והכלי מגיב לאט יותר ועם יותר גרר מהמודל שלו.\n- **מה לעשות:** להכניס למודל את המקדמים של הפרק האחרון, להרחיב את נפילת ה-GPS ואת שגיאות החיישנים לרמות שנמדדו, ולהריץ שוב את המונטה־קרלו (`montecarlo/`, כאן שתים־עשרה ריצות) - תוכנית נבחרת לפי חלק הריצות שמגיעות לכיסוי בלי להתקרב לאף גוף, עם רווח הסמך שלו:\n\n```\nsignalviewer-cli report \"examples/bridge_inspection/montecarlo/*.csv\" --doc runs.md --out runs.html\n```\n\nכש-`runs.md` מחזיק את `[[chain mission | table]]`.\n"
+ }
+}

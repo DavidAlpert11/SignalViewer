@@ -143,9 +143,19 @@ def _gnc(root: str) -> None:
     make_automations_example.gnc_example(root)
 
 
+def _gnc_layout(root: str) -> None:
+    from . import make_gnc_layout
+    make_gnc_layout.main(os.path.join(root, "gnc_end_to_end"))
+
+
 def _bridge(root: str) -> None:
     from . import make_bridge_inspection
     make_bridge_inspection.main(os.path.join(root, "bridge_inspection"))
+
+
+def _bridge_layout(root: str) -> None:
+    from . import make_bridge_layout
+    make_bridge_layout.main(os.path.join(root, "bridge_inspection"))
 
 
 def _ballistics(root: str) -> None:
@@ -209,6 +219,9 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     (["automations/platform_run.csv"], [], _automations),
     # N13 / N16: the chain end to end - 6-DOF, its model file, sensors, navigation, guidance, control, servos, mixer - a fault in each
     (["gnc_end_to_end/mission_run.csv", "gnc_end_to_end/mission_run.model.json"], [], _gnc),
+    # EX: the end-to-end example's layout (en + he) and written report; opens on mission_run.csv
+    ([f"gnc_end_to_end/{n}" for n in ("mission_run.template.json", "mission_run.template.he.json", "mission_run_report.md",
+                                      "mission_run_report.he.md")], [], _gnc_layout),
     # TB6: an engine swept over speed and load - the contour map and the histogram's example; EX: its run-up's vibration
     # at 2 kHz (spectra, envelope), the layout and its report
     ([f"engine_dyno/{n}" for n in ("dyno_sweep.csv", "runup_vibration.csv", "engine_dyno.template.json", "engine_dyno.template.he.json",
@@ -225,6 +238,9 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # IN3: a multirotor inspects a bridge - a simulation, 12 Monte-Carlo runs and the field test, all judged by one site file
     (["bridge_inspection/site.json", "bridge_inspection/bridge.obj", "bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
       *[f"bridge_inspection/montecarlo/mc_{k:02d}.csv" for k in range(1, 13)]], [], _bridge),
+    # EX: the bridge example's layout (en + he) and written report; opens on sim_run.csv + field_test.csv
+    ([f"bridge_inspection/{n}" for n in ("bridge_inspection.template.json", "bridge_inspection.template.he.json",
+                                         "bridge_inspection_report.md", "bridge_inspection_report.he.md")], [], _bridge_layout),
     # a lecture in exterior ballistics: a point-mass model in vacuum, as tested, as fired (a radar's track) and with the
     # met message; a firing table for Sweeps; the lecture's layout and written report (the model's source beside them is
     # a file of its own, examples/ballistics/ballistic_model.py - a test keeps it equal to svcore's)

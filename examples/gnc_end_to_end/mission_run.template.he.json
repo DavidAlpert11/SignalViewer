@@ -1,0 +1,568 @@
+{
+ "version": 2,
+ "id": "gnc-end-to-end-he",
+ "name": "הנחיה, ניווט ובקרה - מקצה לקצה",
+ "description": "הקלטה אחת של כל השרשרת של טייס אוטומטי: המסלול עם נקודות הציון, המצב הזוויתי, כל חוג מול הפקודה שלו, הניווט מול האמת - והדוח הכתוב שלה.",
+ "slots": [
+  {
+   "id": "run",
+   "name": "ההקלטה (CSV)",
+   "file": "mission_run.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "הטיסה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "run"
+    }
+   ],
+   "rowSizes": [
+    1.5,
+    1
+   ],
+   "plots": [
+    {
+     "title": "המסלול: אמת, ניווט, GPS, נקודות הציון והמטרה",
+     "mode": "3d",
+     "tail": 0,
+     "signals": [],
+     "objects": [
+      {
+       "name": "6dof",
+       "kind": "aircraft",
+       "color": "#3D8BFD",
+       "angleUnit": "deg",
+       "altRef": "home",
+       "trail": true,
+       "cls": "truth",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "6dof.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "6dof.lon",
+         "slot": "run"
+        },
+        "alt": {
+         "name": "6dof.alt",
+         "slot": "run"
+        },
+        "roll": {
+         "name": "6dof.att.roll",
+         "slot": "run"
+        },
+        "pitch": {
+         "name": "6dof.att.pitch",
+         "slot": "run"
+        },
+        "yaw": {
+         "name": "6dof.att.yaw",
+         "slot": "run"
+        }
+       }
+      },
+      {
+       "name": "ins",
+       "kind": "aircraft",
+       "color": "#4CC38A",
+       "angleUnit": "deg",
+       "altRef": "home",
+       "trail": true,
+       "cls": "navigation",
+       "track": "dash",
+       "roles": {
+        "lat": {
+         "name": "ins.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "ins.lon",
+         "slot": "run"
+        },
+        "alt": {
+         "name": "ins.alt",
+         "slot": "run"
+        },
+        "roll": {
+         "name": "ins.att.roll",
+         "slot": "run"
+        },
+        "pitch": {
+         "name": "ins.att.pitch",
+         "slot": "run"
+        },
+        "yaw": {
+         "name": "ins.att.yaw",
+         "slot": "run"
+        }
+       }
+      },
+      {
+       "name": "gps",
+       "kind": "aircraft",
+       "color": "#B083F0",
+       "altRef": "home",
+       "trail": true,
+       "cls": "receiver",
+       "track": "points",
+       "roles": {
+        "lat": {
+         "name": "gps.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "gps.lon",
+         "slot": "run"
+        },
+        "alt": {
+         "name": "gps.alt",
+         "slot": "run"
+        }
+       }
+      },
+      {
+       "name": "נקודת ציון",
+       "kind": "aircraft",
+       "color": "#F2A93B",
+       "aim": "waypoint",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "wp.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "wp.lon",
+         "slot": "run"
+        }
+       }
+      },
+      {
+       "name": "מטרה",
+       "kind": "aircraft",
+       "color": "#E5534B",
+       "aim": "target",
+       "altRef": "home",
+       "trail": false,
+       "roles": {
+        "lat": {
+         "name": "target.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "target.lon",
+         "slot": "run"
+        },
+        "alt": {
+         "name": "target.alt",
+         "slot": "run"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "מצב זוויתי: האמת והניווט",
+     "mode": "att",
+     "signals": [],
+     "objects": [
+      {
+       "name": "6dof",
+       "kind": "aircraft",
+       "color": "#3D8BFD",
+       "angleUnit": "deg",
+       "altRef": "home",
+       "trail": true,
+       "cls": "truth",
+       "track": "line",
+       "roles": {
+        "lat": {
+         "name": "6dof.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "6dof.lon",
+         "slot": "run"
+        },
+        "alt": {
+         "name": "6dof.alt",
+         "slot": "run"
+        },
+        "roll": {
+         "name": "6dof.att.roll",
+         "slot": "run"
+        },
+        "pitch": {
+         "name": "6dof.att.pitch",
+         "slot": "run"
+        },
+        "yaw": {
+         "name": "6dof.att.yaw",
+         "slot": "run"
+        }
+       }
+      },
+      {
+       "name": "ins",
+       "kind": "aircraft",
+       "color": "#4CC38A",
+       "angleUnit": "deg",
+       "altRef": "home",
+       "trail": true,
+       "cls": "navigation",
+       "track": "dash",
+       "roles": {
+        "lat": {
+         "name": "ins.lat",
+         "slot": "run"
+        },
+        "lon": {
+         "name": "ins.lon",
+         "slot": "run"
+        },
+        "alt": {
+         "name": "ins.alt",
+         "slot": "run"
+        },
+        "roll": {
+         "name": "ins.att.roll",
+         "slot": "run"
+        },
+        "pitch": {
+         "name": "ins.att.pitch",
+         "slot": "run"
+        },
+        "yaw": {
+         "name": "ins.att.yaw",
+         "slot": "run"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "title": "גובה מול הפקודה",
+     "signals": [
+      {
+       "name": "gdn.alt_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "gdn.alt",
+       "slot": "run",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "גלגול מול הפקודה - הטסה ידנית 112 - 132 ש'",
+     "signals": [
+      {
+       "name": "ctrl.roll_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "ctrl.roll",
+       "slot": "run",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "הנחיה ובקרה",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "run"
+    }
+   ],
+   "plots": [
+    {
+     "title": "כיוון מסלול מול הפקודה",
+     "signals": [
+      {
+       "name": "gdn.course_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "gdn.course",
+       "slot": "run",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "תאוצה צידית מול הפקודה",
+     "signals": [
+      {
+       "name": "gdn.acc_y_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "gdn.acc_y",
+       "slot": "run",
+       "color": "#39C5CF",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "קצב עלרוד מול הפקודה - החוג מתנדנד 160 - 170 ש'",
+     "signals": [
+      {
+       "name": "ctrl.q_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "ctrl.q",
+       "slot": "run",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "מאזנת ימין מול הפקודה - סרוו איטי",
+     "signals": [
+      {
+       "name": "act.aileron_r_cmd",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "פקודה"
+      },
+      {
+       "name": "act.aileron_r",
+       "slot": "run",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ניווט וחיישנים",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "run"
+    }
+   ],
+   "plots": [
+    {
+     "title": "מהירות צפונה: ניווט מול האמת - קפיצה ב-170 ש'",
+     "signals": [
+      {
+       "name": "ins.vel.n",
+       "slot": "run",
+       "color": "#4CC38A",
+       "width": 1.5,
+       "label": "ניווט"
+      },
+      {
+       "name": "6dof.vel.n",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "אמת"
+      }
+     ]
+    },
+    {
+     "title": "כיוון: המגנטומטר סוטה 8° מהאמת (הקטעים הישרים)",
+     "signals": [
+      {
+       "name": "mag.heading",
+       "slot": "run",
+       "color": "#F2A93B",
+       "width": 1.5,
+       "label": "מגנטומטר"
+      },
+      {
+       "name": "6dof.att.yaw",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "אמת"
+      }
+     ],
+     "ylim": [
+      20,
+      50
+     ]
+    },
+    {
+     "title": "גובה: GPS (שותק 60 - 64 ש') וברומטר מול האמת",
+     "signals": [
+      {
+       "name": "6dof.alt",
+       "slot": "run",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "אמת"
+      },
+      {
+       "name": "gps.alt",
+       "slot": "run",
+       "color": "#B083F0",
+       "width": 1.5,
+       "label": "GPS"
+      },
+      {
+       "name": "baro.alt",
+       "slot": "run",
+       "color": "#39C5CF",
+       "width": 1.5,
+       "label": "ברומטר"
+      }
+     ]
+    },
+    {
+     "title": "IMU: כוח סגולי בצירי הגוף (מ'/ש²)",
+     "signals": [
+      {
+       "name": "imu.acc_x",
+       "slot": "run",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "imu.acc_y",
+       "slot": "run",
+       "color": "#4CC38A",
+       "width": 1.5
+      },
+      {
+       "name": "imu.acc_z",
+       "slot": "run",
+       "color": "#E5534B",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "6DOF ומיקסר",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "mode",
+     "slot": "run"
+    }
+   ],
+   "plots": [
+    {
+     "title": "זווית התקפה - הקו הוא הגבול של 20°",
+     "signals": [
+      {
+       "name": "6dof.alpha",
+       "slot": "run",
+       "color": "#E5534B",
+       "width": 1.5,
+       "limits": {
+        "hi": 20.0
+       }
+      }
+     ]
+    },
+    {
+     "title": "מקדם עומס",
+     "signals": [
+      {
+       "name": "6dof.nz",
+       "slot": "run",
+       "color": "#3D8BFD",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "כניסות המיקסר: גלגול, עלרוד, סבסוב",
+     "signals": [
+      {
+       "name": "mix.roll",
+       "slot": "run",
+       "color": "#3D8BFD",
+       "width": 1.5
+      },
+      {
+       "name": "mix.pitch",
+       "slot": "run",
+       "color": "#4CC38A",
+       "width": 1.5
+      },
+      {
+       "name": "mix.yaw",
+       "slot": "run",
+       "color": "#F2A93B",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "פקודות המאזנות - הקווים הם המעצורים ב-‎±20°",
+     "signals": [
+      {
+       "name": "act.aileron_l_cmd",
+       "slot": "run",
+       "color": "#39C5CF",
+       "width": 1.5,
+       "limits": {
+        "lo": -20.0,
+        "hi": 20.0
+       }
+      },
+      {
+       "name": "act.aileron_r_cmd",
+       "slot": "run",
+       "color": "#B083F0",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# הקלטה של טייס אוטומטי, נבדקת מקצה לקצה\n\n[[summary]]\n\n## מה הוקלט\n\nטיסה סינתטית אחת של כלי אוטונומי גנרי, 240 שניות ב-10 הרץ: המראה, טיפוס, שיוט עם 20 שניות של הטסה ידנית, פנייה והנמכה. ההקלטה מחזיקה את כל השרשרת - האמת של הסימולציה (`6dof.*`) עם קובץ המודל שלה, החיישנים, פתרון הניווט (`ins.*`) וה-IMU שלו, ההנחיה עם נקודות הציון והמטרה (`gdn.*`, `wp.*`, `target.*`), חוגי המצב הזוויתי והקצב (`ctrl.*`), הסרווים (`act.*`) והמיקסר (`mix.*`). השמות הם אלה של *עזרה ▸ תנו שמות לסיגנלים*, ולכן האפליקציה מזהה כל שלב בעצמה ובודקת כל אחד מול הבא אחריו: פקודה מול מה שעקב אחריה, חיישן והניווט מול האמת, נתוני המודל מול הפיזיקה.\n\nבכל שלב הושתלה תקלה כדי שהבדיקות ימצאו אותה. שום דבר בהמשך לא סומן ביד.\n\n## פסק הדין: כל שלב, כל רכיב\n\n[[chain table]]\n\n## התרחיש\n\nהמודים נקראים מעמודת הטקסט `mode`. 20 השניות של `MANUAL` חשובות לפסק הדין: הגלגול לא עוקב שם אחרי פקודת הטייס האוטומטי (הוא רחוק ממנה עד {{ max(abs(ctrl.roll - ctrl.roll_cmd), 112, 132) :.0f }}°), והחוג **אינו נספר** כשהוא לא בשליטה - שלב ידני הוא אירוע, לא כישלון של הבקר.\n\n[[states mode | table]]\n\n## מה האפליקציה מצאה בעצמה\n\n[[moments]]\n\n## שלב אחרי שלב\n\n### הסימולציה לבדה\n\nזווית ההתקפה עוברת את הגבול של 20° לחצי שנייה ב-150 ש' (עד {{ max(6dof.alpha) :.0f }}°). ההקלטה גם נגמרת באוויר: האפליקציה ממשיכה את המסלול עד הקרקע כגוף בלי עילוי ובלי דחף, ואומרת איפה ומתי הוא היה מגיע (במפה: ⋯ ▸ *המשך עד הקרקע* מצייר את זה).\n\n[[chain sixdof]]\n\n### נתוני המודל\n\nקובץ הפרמטרים שלצד ההקלטה (`mission_run.model.json`) נבדק מול כללים פיזיקליים - סימנים, תחומים, מרכז הכובד מול הנקודה הנייטרלית. נתון אחד שגוי: ל-`Cnb` יש סימן של מטוס לא יציב כיוונית.\n\n[[chain model]]\n\n### חיישנים\n\nכל חיישן מול האמת: המגנטומטר סוטה ב-{{ mean(mag.heading - 6dof.att.yaw, 20, 60) :.0f }}°, ה-GPS שותק 4 שניות מ-60 ש', הברומטר גבוה ב-2 מ' (בתוך הגבול שלו).\n\n[[chain sensors]]\n\n### ניווט\n\nשתי תקלות שהאמת מראה, ושגם העקביות של הניווט עם עצמו מראה - בלי האמת: המהירות צפונה קופצת ב-6 מ'/ש' למשך 6 שניות מ-170 ש' (היא מפסיקה להתאים למיקום של הניווט עצמו ול-IMU), והמיקום מתרחק 25 מ' בין 185 ל-200 ש'.\n\n[[chain navigation]]\n\n[[navigation | ref 6dof, position, top 2]]\n\n### הנחיה\n\nהחוגים עוקבים; המסלול לא: נקודת הציון של השיוט נחלפת במרחק 150 מ', והקטע אליה רחוק מהקו שלו.\n\n[[chain guidance]]\n\n### בקרה\n\nחוג קצב העלרוד מתנדנד ב-1.5 הרץ בין 160 ל-170 ש' (הגבר גבוה מדי: עד {{ max(abs(ctrl.q - ctrl.q_cmd), 160, 170) :.0f }}°/ש' מהפקודה). חוג הגלגול תקין מחוץ לשלב הידני.\n\n[[chain control]]\n\n### מפעילים ומיקסר\n\nהסרוו של מאזנת ימין נע לכל היותר 30°/ש', בעוד השמאלי עומד בקצב הפקודה; המיקסר מזוהה כמיקסר של זנב V, ושתי המאזנות יושבות על המעצורים שלהן ב-‎±20° לאורך הפנייה.\n\n[[chain actuators]]\n\n[[chain mixer]]\n\n## מסקנה\n\n- **לא תקף כמו שהוא:** תקלת הניווט ב-170 - 200 ש', נקודת הציון שהוחמצה, חוג קצב העלרוד המתנדנד, ההטיה של המגנטומטר וה-`Cnb` של המודל - כל אחד דורש תיקון לפני הריצה הבאה; זווית ההתקפה ב-150 ש' דורשת הסבר.\n- **מגבלות לקבל או לתקן:** מאזנת ימין האיטית, המאזנות על המעצורים בפנייה, הפער ב-GPS.\n- **לא כישלון:** השלב הידני - נמצא כאירוע והושאר מחוץ לפסק הדין של חוג הגלגול.\n- **הלאה:** לתקן, להקליט שוב באותם שמות ולפתוח את הדוח הזה על הקובץ החדש - כל חלק מתמלא מעצמו.\n"
+ }
+}

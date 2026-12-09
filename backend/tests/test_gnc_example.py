@@ -1,0 +1,102 @@
+"""The end-to-end example (Help > Examples > guidance, navigation and control - end to end): its two layouts and its
+written report on the recording, and the story the data holds - a fault planted in each stage of the chain, a manual
+phase that is an event and not a failure."""
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+EX = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end"))
+RUN = os.path.join(EX, "mission_run.csv")
+PARTS = ["summary", "chain", "states", "moments", "chain", "chain", "chain", "chain", "navigation", "chain", "chain", "chain", "chain"]
+
+
+def _open():
+    from app.store import Store
+    st = Store()
+    return st, st.open_file(RUN).id
+
+
+def test_the_planted_faults_are_in_the_data():
+    st, rid = _open()
+
+    def sig(name):
+        t, y = st.signal(f"{rid}/{name}")
+        return np.asarray(t, float), np.asarray(y, float)
+
+    def between(name, a, b):
+        t, y = sig(name)
+        return y[(t >= a) & (t < b)]
+    t, alpha = sig("6dof.alpha")
+    assert alpha.max() == pytest.approx(24.0) and 150.0 <= t[np.argmax(alpha)] < 150.6        # past the 20 deg bound, half a second
+    assert np.mean(between("mag.heading", 20, 60) - between("6dof.att.yaw", 20, 60)) == pytest.approx(8.0, abs=0.5)
+    assert np.all(np.isnan(between("gps.lat", 60.05, 63.95)))                                 # the GPS is silent for 4 s
+    dv = sig("ins.vel.n")[1] - sig("6dof.vel.n")[1]
+    assert np.mean(dv[(t >= 170) & (t < 176)]) == pytest.approx(6.0, abs=0.3) and abs(np.mean(dv[t < 160])) < 0.1
+    dn = np.radians(sig("ins.lat")[1] - sig("6dof.lat")[1]) * 6378137.0
+    assert 24 < dn.max() < 28 and 199 < t[np.argmax(dn)] < 200.1 and np.abs(dn[t < 180]).max() < 5
+    off = np.abs(between("ctrl.roll", 112, 132) - between("ctrl.roll_cmd", 112, 132))         # flown by hand
+    assert 14 < off.max() < 16
+    ring = np.abs(between("ctrl.q", 160, 170) - between("ctrl.q_cmd", 160, 170))
+    assert 7.5 < ring.max() < 8.5 and np.abs(between("ctrl.q", 60, 100) - between("ctrl.q_cmd", 60, 100)).max() < 1
+    assert sig("6dof.alt")[1][-1] > 40                                                         # the recording ends in the air
+    with open(os.path.join(EX, "mission_run.model.json"), encoding="utf-8") as f:
+        assert json.load(f)["aero"]["Cnb"] < 0                                                 # the wrong sign
+
+
+def test_the_chain_finds_them():
+    """The final table: an error in the 6-DOF, the model's data, the sensors, the navigation, guidance and control;
+    the manual phase leaves the roll loop a limitation, not an error."""
+    from app.autoreport import prepare
+    from app.reportparts import expand_all
+    st, rid = _open()
+    out, items, problems = prepare(st, "[[chain table]]", [rid], "en")
+    assert problems == []
+    md, _ = expand_all(st, out, items, "en")
+    rows = {tuple(c.strip() for c in ln.strip("|").split("|")[:2]): ln for ln in md.splitlines() if ln.startswith("| ")}
+    for key in (("6-DOF on its own", "6dof"), ("Model data", "aero.Cnb"), ("Sensors", "mag.heading"), ("Navigation", "ins"),
+                ("Guidance", "waypoints"), ("Control", "ctrl.q")):
+        assert "✖" in rows[key], key
+    assert "◐" in rows[("Control", "ctrl.roll")] and "MANUAL" in rows[("Control", "ctrl.roll")]
+    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "✔" in rows[("Actuators (servos)", "act.aileron_l")]
+    assert "◐" in rows[("Sensors", "gps")] and "ends in the air" in rows[("6-DOF on its own", "end of the recording")]
+    assert "6 errors" in md
+
+
+@pytest.mark.parametrize("lang,suffix", [("en", ""), ("he", ".he")])
+def test_the_template_and_report_fit_the_recording(lang, suffix):
+    """The layout opens every plot and map object on the recording with nothing missing, and every part and value of
+    the written report (the same text as the .md the command line reads) is filled."""
+    from app.autoreport import prepare
+    from app.reportdoc import field_context
+    from app.reportparts import expand_all
+    from svcore import templates as tplm
+    from svcore.docfields import evaluate_fields
+    with open(os.path.join(EX, f"mission_run.template{suffix}.json"), encoding="utf-8") as f:
+        tpl = json.load(f)
+    with open(os.path.join(EX, f"mission_run_report{suffix}.md"), encoding="utf-8") as f:
+        assert tpl["report"]["text"] == f.read()
+    assert tpl["id"] == f"gnc-end-to-end-{lang}"
+    st, rid = _open()
+    runs = st.list()
+    bind = tplm.auto_bind(tplm.expand(tpl, [tpl]), runs)
+    assert bind["run"] == rid
+    res = tplm.resolve(tpl, [tpl], bind, runs)
+    assert res["missing"] == [] and res["dropped"] == [] and [len(t["plots"]) for t in res["tabs"]] == [4, 4, 4, 4]
+    first = res["tabs"][0]
+    assert [p["mode"] for p in first["plots"]] == ["3d", "att", "time", "time"] and first["sharedStates"]
+    assert [(o["cls"] if "cls" in o else o["aim"]) for o in first["plots"][0]["objects"]] == ["truth", "navigation", "receiver", "waypoint", "target"]
+    assert len(first["plots"][1]["objects"]) == 2 and all(o["roll"] and o["yaw"] for o in first["plots"][1]["objects"])
+    out, items, problems = prepare(st, tpl["report"]["text"], [rid], lang)
+    assert problems == [] and not [it for it in items if it.get("error")]
+    assert [it["part"] for it in items if it["kind"] == "part"] == PARTS
+    values = [it for it in items if it["kind"] == "value"]
+    got = evaluate_fields(values, field_context(st))
+    assert not [r for r in got if r.get("error")], [r for r in got if r.get("error")][:3]
+    assert [r["text"] for r in got] == ["15", "24", "8", "8"]
+    md, _ = expand_all(st, out, items, lang)
+    assert "⚠ [[" not in md and md.count("✖") >= 12                    # no part refused its options; the errors are said

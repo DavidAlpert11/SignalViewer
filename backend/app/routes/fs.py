@@ -79,9 +79,12 @@ EXAMPLE_SETS = [
     {"id": "simVsFlight", "open": "layout", "files": ["sim_vs_flight/sim_attitude_doublets.mat", "sim_vs_flight/flight_attitude_doublets.bin",
                                                       "sim_vs_flight/sim_vs_flight.template.json", "sim_vs_flight/sim_vs_flight.template.he.json"]},
     # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
-    {"id": "gncEndToEnd", "files": ["gnc_end_to_end/mission_run.csv"]},
+    {"id": "gncEndToEnd", "open": "layout", "files": ["gnc_end_to_end/mission_run.csv", "gnc_end_to_end/mission_run.template.json",
+                                                     "gnc_end_to_end/mission_run.template.he.json"]},
     # IN3: a multirotor inspects a bridge - the simulation and the field test of one mission, judged by site.json
-    {"id": "bridgeInspection", "files": ["bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv"]},
+    {"id": "bridgeInspection", "open": "layout", "files": ["bridge_inspection/sim_run.csv", "bridge_inspection/field_test.csv",
+                                                          "bridge_inspection/bridge_inspection.template.json",
+                                                          "bridge_inspection/bridge_inspection.template.he.json"]},
     {"id": "ballistics", "open": "layout", "files": ["ballistics/vacuum.csv", "ballistics/model_nominal.csv", "ballistics/radar_track.csv",
                                                      "ballistics/model_with_met.csv", "ballistics/lecture.template.json",
                                                      "ballistics/lecture.template.he.json"]},

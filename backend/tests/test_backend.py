@@ -578,7 +578,7 @@ def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
                                     "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo"]
     assert [x.get("open") for x in r[-4:]] == ["sweep", "sweep", "summary", "study"] and r[-1]["paths"][-1].endswith("demo.svstudy.json")
-    assert sum(x.get("open") == "layout" for x in r) == 11
+    assert sum(x.get("open") == "layout" for x in r) == 13
     assert all(os.path.isfile(p) for x in r for p in x["paths"])
     (tmp_path / "copter_flight.bin").write_bytes(b"x")
     monkeypatch.setattr(m, "EXAMPLES", str(tmp_path))
