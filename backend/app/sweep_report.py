@@ -186,13 +186,26 @@ def _grid(ax, st: Dict):
         ax.set_axisbelow(True)
 
 
+def _positions(v):
+    """A column's values as numbers for an axis: a text column's categories become 0..n-1 (as the page's
+    Points chart does), with the names for the ticks; (numbers, None) for a numeric column."""
+    arr = np.asarray(v)
+    try:
+        return np.asarray(arr, dtype=float), None
+    except (TypeError, ValueError):
+        cats = sorted({str(t) for t in arr})
+        pos = {c: i for i, c in enumerate(cats)}
+        return np.array([pos[str(t)] for t in arr], dtype=float), cats
+
+
 def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color_by: Optional[str] = None):
     """A point plot as on screen (S11): a point per parameter set, holds / the others (or the colour
     column, with the colour map), its axes' titles, the grid."""
     plt = _pyplot()
     d = a["data"]
     fig, ax = plt.subplots(figsize=(8.6, 3.8), dpi=150)       # R48-C3: the column's width, as the Across charts
-    xs, ys = np.asarray(d[x], dtype=float), np.asarray(d[y], dtype=float)
+    xs, xcats = _positions(d[x])
+    ys, ycats = _positions(d[y])
     size = st["size"] ** 2
     alpha = st["opacity"] if st["opacity"] is not None else 0.85
     c = d.get(color_by) if color_by and color_by != "#holds" else None
@@ -206,6 +219,10 @@ def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color
         ax.scatter(xs[h], ys[h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color=HOLDS, label=_bidi(labels.get("#holdsKey", "holds")))
         ax.legend(fontsize=8, frameon=False, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, borderaxespad=0)   # above the data
     ax.set_xlabel(_bidi(labels.get(x, x)), fontsize=9, color=INK2); ax.set_ylabel(_bidi(labels.get(y, y)), fontsize=9, color=INK2)
+    if xcats:
+        ax.set_xticks(range(len(xcats))); ax.set_xticklabels([_bidi(str(v)) for v in xcats], fontsize=8)
+    if ycats:
+        ax.set_yticks(range(len(ycats))); ax.set_yticklabels([_bidi(str(v)) for v in ycats], fontsize=8)
     _style(ax)
     _grid(ax, st)
     fig.tight_layout()
@@ -328,8 +345,13 @@ def figures(p, q: Dict, a: Dict, req: Dict) -> List[Tuple[str, str, bytes]]:
                 x, y = sp.get("x"), sp.get("y")
                 if x in a["data"] and y in a["data"]:
                     title = f"{labels.get('#pointsTitle', '')}: {labels.get(y, y)} / {labels.get(x, x)}"
-                    out.append((f"points{k}", title, _live(_png(fig_scatter(a, x, y, labels, st, req.get("colorBy"))),
-                                                            lambda x=x, y=y: fig_scatter(a, x, y, labels, st, req.get("colorBy")))))
+                    try:                                  # one chart that cannot be drawn must not take the report down
+                        out.append((f"points{k}", title, _live(_png(fig_scatter(a, x, y, labels, st, req.get("colorBy"))),
+                                                                lambda x=x, y=y: fig_scatter(a, x, y, labels, st, req.get("colorBy")))))
+                    except ReportNeedsExtra:
+                        raise
+                    except Exception:
+                        continue
     except ReportNeedsExtra:
         if req.get("format") in ("docx", "pdf"):
             raise
