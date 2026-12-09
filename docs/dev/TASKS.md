@@ -722,7 +722,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   arxiv.org is not reachable from the cloud sandbox: the paper was not re-read, the example follows its idea, not its
   numbers. Checks: `tools/quick_check.py` all green (tsc, lint baseline, Vitest 430, pytest 1901 passed, mypy);
   `mkdocs build --strict`; e2e: test_chain.py (with the new bridge test), test_map_places_story_export.py,
-  test_maps_names_pairs.py, test_map_objects.py, test_features.py -k example. The whole e2e suite was NOT run (the
+  test_maps_names_pairs.py, test_map_objects.py, test_report_parts.py - all green. The whole e2e suite was NOT run (the
   round is not merged: on branch `ccr-d1c4b8d0-4j7ax8`). Not done: the welcome card's picture of the new example;
   the reports' pictures in the docs.
 - 2026-12-09 · AR51 - the automatic report read as its reader (owner, Hebrew: "is there still something to improve in the
