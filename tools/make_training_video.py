@@ -16,7 +16,7 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_demo_video import Film, cut_and_encode, fresh  # noqa: E402
-from make_readme_media import MEDIA, MENU_LABEL, App, H, W, _wide_panel, no_toasts, reset  # noqa: E402
+from make_readme_media import MEDIA, MENU_LABEL, App, H, W, _wide_panel, no_toasts, open_dialog, reset  # noqa: E402
 import make_demo_video  # noqa: E402
 from narration import Narrator  # noqa: E402
 
@@ -185,6 +185,20 @@ def open_example(film, ex, ready, glide=True):
     no_toasts(film.pg)
 
 
+def open_files(film, app, names, ready, glide=True):
+    """Files of the examples' folder that are not an example of their own (EX: the three car runs, the drone flight) -
+    opened by the file dialog, then the start card's offer (Compare open files, the view that fits)."""
+    pg = film.pg
+    open_dialog(pg, app, *names, slow=True)
+    offer = pg.locator(".start-card .start-tpl .btn.primary").first
+    offer.wait_for(timeout=60000)
+    film.glide(offer) if glide else offer.click()
+    pg.wait_for_selector(ready, timeout=90000)
+    pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=90000)
+    pg.wait_for_timeout(1200)
+    no_toasts(pg)
+
+
 # ----------------------------------------------------------------------------- the chapters
 def ch_workspace(f, app):
     pg = f.pg
@@ -193,7 +207,7 @@ def ch_workspace(f, app):
     pg.mouse.wheel(0, 500); pg.wait_for_timeout(1400); pg.mouse.wheel(0, -500); pg.wait_for_timeout(800)
     f.cap("Open a file – or drop it on the window", "Here: three test runs of a car, as CSV",
           say="To open a file, use the Open button, or simply drop it on the window. Here we open three test runs of a car.", wait=False)
-    open_example(f, "car", ".grid canvas")
+    open_files(f, app, ["run_012.csv", "run_013.csv", "run_014.csv"], ".grid canvas")
     f.cap("Left: the files and their signals, grouped and searchable", "Units, rates and a sparkline for each signal",
           say="On the left are the files and their signals. Each signal shows its unit, its sample rate and a small picture of its shape. Type in the search box to find one by name.", hold=3.4)
     f.cap("Top: the three areas, files, templates, Undo", "Every change to the workspace can be undone (Ctrl+Z)",
@@ -261,10 +275,9 @@ def ch_investigate(f, app):
     f.cap("A known fault: a drone in three gusts – the heavy run loses its roll",
           say="Now a known fault. A drone flies through three gusts, and the heavy run loses its roll.", wait=False)
     open_example(f, "investigate", ".grid canvas")
-    roll = pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first
-    if roll.count():
-        f.glide(roll)
-        pg.wait_for_timeout(1400)
+    # EX: it opens on its layout - the second tab holds the heavy run alone (What changed? reads the tab on screen)
+    f.glide(pg.locator(".tabs .tab").nth(1))
+    pg.wait_for_timeout(1400)
     f.cap("What changed? – two cursors around the moment it went wrong",
           say="Put two cursors around the moment it went wrong, right-click, and ask: what changed?", wait=False)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
@@ -315,9 +328,9 @@ def ch_messages(f, app):
 
 def ch_report(f, app):
     pg = f.pg
-    f.cap("A report from ready-made parts – one click", say="Reports. This demo opens two test missions; one click and the app writes the report by itself.", wait=False)
-    help_example(f, "a test report, step by step")
-    pg.wait_for_selector(".demo-guide .demo-next", timeout=60000)
+    f.cap("A report from ready-made parts – one click", say="Reports. This demo opens two test missions with their written report, one click away.", wait=False)
+    open_example(f, "reportDemo", ".grid canvas")                   # EX: a welcome card, its first step opens the report
+    pg.wait_for_selector(".demo-guide[data-demo=reportDemo] .demo-next", timeout=60000)
     pg.locator(".demo-guide .demo-next").click()
     pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('class=\"plot')", timeout=120000)
     pg.wait_for_timeout(2500)
@@ -358,7 +371,7 @@ def prep_map(f, app):
     slide goes."""
     pg = f.pg
     pg.evaluate("window.__sv.setState({ geoBase: 'satroads' })")
-    open_example(f, "flight", ".grid", glide=False)
+    open_files(f, app, ["uav_flight.csv"], ".grid", glide=False)     # EX: the drone flight is a file, not an example
     globe_ready(pg)
     no_toasts(pg)
 

@@ -20,10 +20,12 @@ def overlap(a, b):
 
 
 def test_the_cursors_labels_are_off_the_plot_area(pg):
-    pg.locator(".examples-line button", has_text="Find out what went wrong").click()
+    pg.locator(".ex-card[data-example='investigate']").click()
     pg.wait_for_selector(".demo-guide[data-demo='investigate'] .btn.primary", timeout=30000)
-    pg.click(".demo-guide .btn.primary")                               # Put the cursors there
+    pg.click(".demo-guide .btn.primary")                               # What changed?: the heavy run's tab, the cursors on the first gust
     pg.wait_for_function("window.__sv.state().cursor.dual")
+    pg.evaluate("window.__sv.setState({ panel: null })")               # the plots alone (Investigate opened as a page over them)
+    pg.wait_for_selector(".grid .plot .u-cursor-layer")
     pg.wait_for_function("[...document.querySelectorAll('.plot .u-cursor-layer')].every((c) => c.dataset.flags && JSON.parse(c.dataset.flags).length === 2)")
     plots = pg.evaluate(BOXES)
     assert len(plots) >= 3

@@ -99,27 +99,38 @@ def test_first_run(fresh):
     pg.wait_for_function("document.documentElement.dir === 'ltr'")
 
 
-@pytest.mark.parametrize("example", ["flight", "twoFlights", "car", "ardupilot"])
+@pytest.mark.parametrize("example", ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "canBus"])
 def test_each_example_opens_ready(fresh, example):
-    """T48: an example opens with its view applied - for a new user too (FR11: from its card, or Help -> Examples)."""
+    """T48: an example opens with its view applied - for a new user too (FR11: from its card, or Help -> Examples).
+    EX: the five Recordings cards and one from the menu - each on its own layout, its report written, its line up."""
     from test_features import open_example
     pg, _ = fresh
     pg.wait_for_selector(".ex-card")
     open_example(pg, example)
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length || (p.objects || []).length))",
                          timeout=30000)
+    pg.wait_for_selector(f".demo-guide[data-demo='{example}'] .demo-next", timeout=30000)
+    assert pg.evaluate("window.__sv.state().ws.tabs.length") >= 3 and pg.evaluate("(window.__sv.state().ws.report?.doc?.text || '').startsWith('# ')")
 
 
 def test_a_package_writes_the_examples_recordings_on_first_use(packaged):
     """Owner, 2026-11-18: the packages carry no example recordings; a card writes its files (once per version, in
-    ~/.signalviewer/examples) and opens them as before - a flight log, and a folder summed up in Sweeps."""
+    ~/.signalviewer/examples) and opens them as before - a flight log, and a folder summed up in Sweeps (EX: the
+    folder of recordings is in Help -> Examples; its last step's Monte-Carlo folder is written with it)."""
+    from test_features import open_example
     pg, home = packaged
     pg.locator(".ex-card[data-example='ardupilot']").click()
     pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'bin')", timeout=60000)
     path = pg.evaluate("window.__sv.state().runs[0].path")
     assert path.startswith(os.path.join(home, ".signalviewer", "examples")) and os.path.getsize(path) > 100_000, path
+    # EX: the layout came with the written files (the templates are small files of the package, copied beside them)
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 4 && !!window.__sv.state().ws.report?.doc?.text", timeout=30000)
     pg.locator(".brand").click()                                        # back to the welcome screen
-    pg.locator(".ex-card[data-example='monteCarlo']").click()          # CC16: the Monte-Carlo folder
-    pg.wait_for_selector(".sw-steps", timeout=60000)                    # the folder's table in Sweeps
-    made = os.path.join(os.path.dirname(path), "simulation", "montecarlo")
+    pg.wait_for_selector(".ex-card")
+    open_example(pg, "folderOfFlights")                                 # Help -> Examples: the folder of recordings
+    pg.wait_for_selector(".sw-steps", timeout=90000)                    # the folder's table in Sweeps
+    root = os.path.dirname(path)
+    flights = os.path.join(root, "folder_of_flights")
+    assert len([f for f in os.listdir(flights) if f.endswith(".bin")]) == 10 and os.path.isfile(os.path.join(flights, "measures.json"))
+    made = os.path.join(root, "simulation", "montecarlo")
     assert len([f for f in os.listdir(made) if f.endswith(".csv")]) == 24 and os.path.isfile(os.path.join(made, "measures.json"))

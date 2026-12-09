@@ -16,7 +16,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_readme_media import MEDIA, App, H, W, no_toasts, reset  # noqa: E402
+from make_readme_media import MEDIA, MENU_LABEL, App, H, W, no_toasts, reset  # noqa: E402
 
 OUT = os.path.join(MEDIA, "demo_simulation.mp4")
 
@@ -123,10 +123,7 @@ def record(b, app, tmp) -> tuple:
 
     # 2 - two files, two clocks
     film.cap("A Simulink model (.mat) and the real flight (.bin)", "Opened together – every signal on one time axis")
-    # (CC16: not one of the welcome's six since 1.38 - Help -> Examples -> A simulation against a test)
-    film.glide(pg.locator(".topbar .menubar-btn", has_text="Help"))
-    film.glide(pg.locator(".menu.ctx button", has_text="Examples"))
-    film.glide(pg.locator(".menu.ctx.sub button", has_text="a simulation against its flight"))
+    film.glide(pg.locator(".ex-card[data-example='simVsFlight']").first)      # EX: one of the welcome's six cards again
     pg.wait_for_function("window.__sv.state().runs.filter((r) => r.format !== 'derived').length === 2", timeout=30000)
     pg.wait_for_selector(".grid canvas", timeout=30000)
     pg.wait_for_timeout(2400)
@@ -173,7 +170,16 @@ def record(b, app, tmp) -> tuple:
     film.title()
     pg.wait_for_timeout(600)
     film.cap("The smart-sweep demo: a drone model in Python", "Sweeps proposes the next runs, starts your program, reads the results")
-    film.glide(pg.locator(".ex-card[data-example='smartSweepDemo']").first)
+    # EX: not a welcome card - Help -> Examples; sideways into the submenu first, then down to the item (a diagonal
+    # path crosses the next item of the menu, which closes the submenu)
+    film.glide(pg.locator(".topbar .menubar-btn", has_text="Help").first)
+    examples = pg.locator(".menu.ctx button", has_text="Examples").first
+    film.glide(examples)
+    item = pg.locator(".menu.ctx.sub button", has_text=MENU_LABEL["smartSweepDemo"]).first
+    item.wait_for()
+    eb, ib = examples.bounding_box(), item.bounding_box()
+    pg.mouse.move(ib["x"] + ib["width"] / 2, eb["y"] + eb["height"] / 2, steps=12)
+    film.glide(item)
     pg.wait_for_selector(".dm-strip", timeout=60000)
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()

@@ -1,6 +1,6 @@
 """Measure the map / 3D view over repeated opening and closing (2026-11-16: Out of Memory on the owner's PC).
 
-Opens the examples that have a map (flight, ardupilot, twoFlights, simVsFlight) one after another, switches the
+Opens the examples that open on a map (ardupilot, gpsNmea, canBus, ballistics) one after another, switches the
 map's cameras and the tabs, closes the files and opens the next - CYCLES times - and after each opening records:
 
     heap      the page's JS heap after a forced garbage collection (MB, CDP Performance.getMetrics)
@@ -35,9 +35,13 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXAMPLES = ["flight", "ardupilot", "twoFlights", "simVsFlight"]
-# the cards' English titles (before 1.28 a card had no data-example)
-TITLES = {"flight": "a drone flight", "ardupilot": "an ArduPilot flight log", "twoFlights": "the same mission flown twice",
+# EX (2026-12-09): the examples that open on a map - the flight log's track, the GPS drive, the CAN drive, the shell in 3D.
+# An older checkout (--root) has others: --examples flight,ardupilot,twoFlights,simVsFlight
+EXAMPLES = ["ardupilot", "gpsNmea", "canBus", "ballistics"]
+# the labels in Help -> Examples of the ones that are not a welcome card (and of the older checkouts' examples)
+TITLES = {"gpsNmea": "a GPS receiver under a bridge", "canBus": "a CAN bus with its DBC",
+          "ballistics": "exterior ballistics - a model against a firing",
+          "flight": "a drone flight", "ardupilot": "an ArduPilot flight log", "twoFlights": "the same mission flown twice",
           "simVsFlight": "a simulation against its flight"}
 SOFT_GL = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 

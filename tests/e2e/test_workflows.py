@@ -222,28 +222,33 @@ def test_file_browser_autocomplete(page, server):
 
 
 def test_open_an_example_from_the_welcome_screen(page, server):
-    """T09: one click on the welcome screen opens the three car runs."""
-    from test_features import open_example                         # FR11: in Help -> Examples
-    open_example(page, "car")
-    page.wait_for_function("document.querySelectorAll('.run-head').length === 3")
-    assert page.locator(".run-head", has_text="run_013").count() == 1
-    # T48: it opens ready to look at - Compare open files, each run in its colour
-    page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))", timeout=20000)
+    """T09: one click on a welcome card opens its example (EX: the pump's bench run, on its prepared layout)."""
+    page.locator(".ex-card[data-example='bench']").click()
+    page.wait_for_function("document.querySelectorAll('.run-head').length === 1")
+    assert page.locator(".run-head", has_text="pump_run_08").count() == 1
+    # T48 / EX: it opens ready to look at - its own tabs, every plot of the first with its signal, and its guide line
+    page.wait_for_function("window.__sv.state().ws.tabs.length === 3 && window.__sv.state().ws.tabs[0].plots.every((p) => p.signals.length >= 1)", timeout=20000)
+    assert page.evaluate("window.__sv.state().ws.tabs.map((t) => t.name)") == ["Requirements", "One cause", "Pump curve"]
+    assert page.evaluate("window.__sv.state().ws.tabs[0].plots.length") == 4
+    page.wait_for_selector(".demo-guide[data-demo='bench'][data-step='1'] .demo-next")
 
 
-def test_open_the_two_flights_example(page, server):
-    """T44: the same mission flown twice - both files open, with the same signals."""
+def test_open_an_example_from_the_help_menu(page, server):
+    """T44 / FR11 (EX): an example that is not a welcome card opens from Help -> Examples - the bridge inspection's two
+    files (the simulation and the field test), ready to compare."""
     page.locator(".ex-card").first.wait_for()
-    open_example(page, "twoFlights")                                    # CC16: Help -> Examples
+    open_example(page, "bridgeInspection")
     page.wait_for_function("document.querySelectorAll('.run-head').length === 2")
-    assert page.locator(".run-head", has_text="uav_flight_windy").count() == 1
+    assert page.locator(".run-head", has_text="field_test").count() == 1 and page.locator(".run-head", has_text="sim_run").count() == 1
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length >= 2))", timeout=20000)   # T48
 
 
-def test_open_the_ardupilot_example(page, server):
-    """T45: the flight-log example opens with the vibration warning from its health check; T48: and
-    with its ArduPilot view already open (the card keeps only the findings)."""
-    page.locator(".examples-line button", has_text="ArduPilot").click()
+def test_open_an_ardupilot_log(page, server):
+    """T45: a flight log opens with the vibration warning from its health check; T48: once its suggested ArduPilot
+    view is open the card keeps only the findings. (EX: the welcome card *a flight log* opens the same log on its own
+    layout with a guide line - test_welcome_cards.py; here the log is opened as a file.)"""
+    _open(page, os.path.join(ROOT, "examples"), ["copter_flight.bin"])
+    page.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=20000)
     # U2: the findings do not cover the plots - docked beside the timeline, marks on it
     dock = page.locator(".findings-dock")

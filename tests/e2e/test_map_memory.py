@@ -65,7 +65,8 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
     cdp = ctx.new_cdp_session(pg)
     cdp.send("Performance.enable")
     heaps = []
-    for i, ex in enumerate(["flight", "ardupilot", "flight", "ardupilot", "flight", "ardupilot"]):
+    # EX: two examples that open on a map - the CAN bus' drive (Help -> Examples) and the flight log's card
+    for i, ex in enumerate(["canBus", "ardupilot", "canBus", "ardupilot", "canBus", "ardupilot"]):
         took = _open_map(pg, ex)
         assert took < DRAW_BUDGET_S
         on = pg.evaluate("window.__svProbe()")
@@ -90,7 +91,7 @@ def test_a_failed_render_falls_back_to_light_then_flat(env, gl_browser):
     """Full mode fails -> the 3D view is made again in the light mode (the badge says so); the light mode fails ->
     the map is drawn flat with its note. Cesium's error panel is never shown, the old view's context is lost."""
     ctx, pg, errors = _page(env, gl_browser, True)
-    _open_map(pg, "flight")
+    _open_map(pg, "canBus")
     assert pg.evaluate("window.__svGlobe.widget.scene.globe.enableLighting")          # full mode
     pg.evaluate(BREAK_RENDER)
     pg.wait_for_function("() => { const g = window.__svGlobe; return !!g && !g.widget.isDestroyed() && !g.widget.scene.globe.enableLighting; }",

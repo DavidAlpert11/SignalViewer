@@ -808,6 +808,8 @@ def img_20_sim_vs_flight(b, app):
     ctx, pg = page(b, app)
     _example(pg, "simVsFlight", ".grid canvas", 2500)
     shot(pg, "20_sim_vs_flight_before")
+    # the tutorial does the steps by hand: the example's line (it would keep offering *Align time*) is closed
+    pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")
     pg.locator(".run-head").filter(has_text="flight_attitude").first.click(button="right")
     pg.get_by_text("Align time with another file").first.click()
     pg.wait_for_selector("text=Signal correlation", timeout=60000); pg.wait_for_timeout(2500)
@@ -829,7 +831,10 @@ def img_32_replay(b, app):
     """32: a replay page in the browser (Report > Send it as one page); 33: the app as it was sent - two cursors
     with Δ in every chip, the plots' window on the timeline (RE1: then the report screen's HTML makes the page)."""
     ctx, pg = page(b, app)
-    _example(pg, "car", ".grid canvas", 1500)
+    open_dialog(pg, app, "run_012.csv", "run_013.csv", "run_014.csv")   # EX: the three car runs are files, not an example
+    pg.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)          # the start card's offer: Compare open files
+    pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))", timeout=30000)
+    pg.wait_for_selector(".grid canvas"); pg.wait_for_timeout(1500); no_toasts(pg)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 18, t2: 31, active: 2 } })")
     shot(pg, "33_send_replay_delta")
     pg.click(".areas button[data-area=report]")
@@ -855,7 +860,7 @@ def img_32_replay(b, app):
 def img_39_smart_sweep_demo(b, app):
     """The smart-sweep demo after three rounds: the next runs converge on the full grid's optimum."""
     ctx, pg = page(b, app)
-    pg.locator(".ex-card[data-example='smartSweepDemo']").first.click()
+    _help_example(pg, MENU_LABEL["smartSweepDemo"])                     # EX: no longer a welcome card
     pg.wait_for_selector(".dm-strip", timeout=60000)
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()
@@ -871,7 +876,11 @@ def img_39_smart_sweep_demo(b, app):
 def img_40_common_gains(b, app):
     """One set of gains for three drones: the shared answer, why the others fail."""
     ctx, pg = page(b, app)
-    _example(pg, "commonGains", "[data-shot][data-settled='1']", 2000)
+    # EX: the three drones' study is the last step of *a smart sweep on your PC* - here its file is opened
+    pg.evaluate("p => window.__svRequestStudy(p)", app.path(os.path.join("drones", "drones.svstudy.json")))
+    pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
+    pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=120000)
+    pg.wait_for_timeout(2000); no_toasts(pg)
     shot(pg, "40_common_gains"); ctx.close()
 
 
@@ -887,13 +896,13 @@ def img_41_sweeps_all_runs(b, app):
 
 
 def _what_changed(pg):
+    """The Investigate example with the first step of its line done: the heavy run's tab, the two cursors around the
+    roll's first jump, What changed? asked."""
     _example(pg, "investigate", ".grid canvas", 1500)
-    pg.locator(".sig").filter(has=pg.get_by_text("Roll", exact=True)).first.click()
-    pg.wait_for_timeout(800)
-    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
-    pg.locator(".plot.active .plot-more").first.click()             # CC4: the span's actions in the plot's menu
-    pg.locator(".menu.ctx button", has_text="What changed?").first.click()
+    _demo_steps(pg, "investigate", 1)
     pg.wait_for_selector(".wc-section", timeout=60000); pg.wait_for_timeout(2000)
+    pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")     # the answer, without the line
+    pg.wait_for_timeout(400)
 
 
 def img_42_report_process(b, app):
@@ -1160,6 +1169,14 @@ def _help_example(pg, text):
     pg.locator(".menu.ctx.sub button", has_text=text).click()
 
 
+def _demo_steps(pg, ex, n):
+    """The example's guide line (demoGuide.ts) taken `n` steps on: its button pressed, the line on the next step."""
+    for k in range(1, n + 1):
+        pg.wait_for_selector(f".demo-guide[data-demo={ex}][data-step='{k}'] .demo-next:not([disabled])", timeout=120000)
+        pg.locator(".demo-guide .demo-next").click()
+    pg.wait_for_selector(f".demo-guide[data-demo={ex}]:not([data-step='{n}'])", timeout=120000)   # the step's work is done
+
+
 def _finish_demo(pg):
     """A step-by-step example (demoGuide.ts) taken to its end at once: its line's *Show the result*."""
     pg.wait_for_selector(".demo-guide .demo-finish", timeout=60000)
@@ -1167,12 +1184,14 @@ def _finish_demo(pg):
 
 
 def img_52_messages_recording(b, app):
-    """MSG2: Help -> Examples -> messages to signals - the serial link's two directions decoded by their structures
-    (MSB / LSB first, 32-bit, float, bits, scales) into recordings of their own, plotted one plot per message."""
+    """MSG2: Help -> Examples -> a serial link, from bytes to signals, two steps of its line on - the link's two
+    directions decoded by their structures (MSB / LSB first, 32-bit, float, bits, scales) into recordings of their own,
+    plotted one plot per message."""
     ctx, pg = page(b, app)
-    _help_example(pg, "messages to signals")
-    _finish_demo(pg)
+    _help_example(pg, MENU_LABEL["serialLink"])
+    _demo_steps(pg, "serialLink", 2)
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'rx_byte - messages')", timeout=60000)
+    pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")     # the picture is the recordings' plots
     pg.wait_for_timeout(1500)
     pg.evaluate("() => { for (const t of [...document.querySelectorAll('.toast button[aria-label]')]) t.click(); }")
     pg.wait_for_timeout(2500)
@@ -1248,8 +1267,7 @@ def img_56_messages_steps(b, app):
 def img_54_gps_nmea(b, app):
     """MSG2: a GPS receiver's raw NMEA opened as a recording: the track on the map, the fix status as a lane."""
     ctx, pg = page(b, app)
-    _help_example(pg, "raw NMEA")
-    _finish_demo(pg)
+    _help_example(pg, MENU_LABEL["gpsNmea"])                 # EX: it opens on its layout, the drive on the map first
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.mode === 'geo' || p.mode === '3d') && (p.objects || []).length))", timeout=60000)
     pg.evaluate("() => { const st = window.__sv.state(); const tb = st.ws.tabs.find(t => t.plots.some(p => p.mode === 'geo' || p.mode === '3d')); window.__sv.setState({ ws: { ...st.ws, activeTab: tb.id } }); }")
     pg.wait_for_timeout(1500)
@@ -1259,13 +1277,13 @@ def img_54_gps_nmea(b, app):
 
 
 def img_58_channel(b, app):
-    """CH (1.39): one link recorded twice - the channel on the Messages page: every anomaly by kind and whose it is (the
-    link's, likely the sniffer's, no effect seen) on its time strip, and the second recording compared by itself."""
+    """CH (1.39): a link as one channel (EX: the third step of *a serial link, from bytes to signals*) - on the Messages
+    page: every anomaly by kind and whose it is (the link's, likely the sniffer's, no effect seen) on its time strip, and
+    the next day's recording compared by itself."""
     ctx, pg = page(b, app)
-    _help_example(pg, "one link recorded twice")
-    pg.wait_for_selector(".demo-guide[data-demo=channel] .demo-next", timeout=60000)
-    pg.locator(".demo-guide .demo-next").click()
-    pg.wait_for_selector(".ch-compare-t tr[data-file='link_run2.csv']", timeout=60000)
+    _help_example(pg, MENU_LABEL["serialLink"])
+    _demo_steps(pg, "serialLink", 3)
+    pg.wait_for_selector(".ch-compare-t tr[data-file='link_tx_rx_day2.csv']", timeout=60000)
     pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")
     pg.evaluate("() => document.querySelector('.ch-fold').scrollIntoView({block: 'start'})")   # UR19: after the steps
     pg.wait_for_timeout(1200)
@@ -1273,17 +1291,16 @@ def img_58_channel(b, app):
 
 
 def img_59_engine_map(b, app):
-    """TB6 (1.43): Help -> Examples -> an engine map - fuel per kWh and the exhaust as contours over RPM x throttle, beside
-    each other (the README's *The shape of the data*); then its spread - the vibration's histogram with its two humps."""
+    """TB6 (1.43): Help -> Examples -> an engine on a dyno - its map as contours over RPM x throttle, beside each other
+    (the README's *The shape of the data*); then its Spread tab - the histograms."""
     ctx, pg = page(b, app)
-    _help_example(pg, "an engine map")
+    _help_example(pg, MENU_LABEL["engineMap"])
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'contour'))", timeout=60000)
     pg.wait_for_selector(".contour-wrap canvas", timeout=30000)
     pg.evaluate("() => document.querySelector('.demo-guide button[aria-label]')?.click()")
     pg.wait_for_timeout(1500)
     shot(pg, "59_engine_map")
-    tab = pg.locator(".tabs .tab").nth(1)
-    tab.click()
+    pg.locator(".tabs .tab", has_text="Spread").first.click()
     pg.wait_for_selector(".hist-canvas[data-bins]", timeout=30000)
     pg.wait_for_timeout(1200)
     shot(pg, "59_engine_spread"); ctx.close()

@@ -1,5 +1,5 @@
 """W16: how many controls a new user sees without opening anything, on four screens - the welcome screen, one
-plotted tab (the drone-flight example), the Sweeps area, the Settings dialog. Counts every visible button,
+plotted tab (the drone flight, examples/uav_flight.csv), the Sweeps area, the Settings dialog. Counts every visible button,
 input, select, textarea and [role=button] (not inside a closed menu or a hidden element).
 
     python tools/count_controls.py [--root <checkout>] [--json]
@@ -37,9 +37,10 @@ def main() -> int:
             ctx, pg = M.page(b, app)
             pg.wait_for_selector(".examples-line button")
             out["welcome"] = pg.evaluate(COUNT)
-            pg.locator(".topbar .menubar-btn", has_text="Help").click()          # FR11: in Help -> Examples
-            pg.locator(".menu.ctx button", has_text="Examples").click()
-            pg.locator(".menu.ctx.sub button", has_text="a drone flight").click()
+            # EX: the drone flight is a file of the examples' folder (no longer an example) - opened by the dialog,
+            # then the view the start card offers
+            M.open_dialog(pg, app, "uav_flight.csv")
+            pg.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)
             pg.wait_for_function("window.__sv.state().busy === 0 && window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length || (p.objects || []).length))", timeout=60000)
             pg.wait_for_timeout(1500)
             M.no_toasts(pg)

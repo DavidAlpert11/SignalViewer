@@ -61,7 +61,15 @@ def tab_names(pg):
 
 
 def open_ardupilot_example(pg, attitude=False):
-    pg.locator(".examples-line button", has_text="ArduPilot").click()
+    """The ArduPilot log (examples/copter_flight.bin) opened as a file: the built-in review's default tabs, the rest on
+    offer. (EX: the welcome card *a flight log* opens the same log on its own layout - test_welcome_cards.py; the tests
+    that use this helper are about a log that was simply opened.)"""
+    from test_features import goto_folder
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, os.path.join(ROOT, "examples"))
+    pg.locator(".dialog .dialog-body .fs-row", has_text="copter_flight.bin").first.click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.locator(".start-card .start-tpl .btn.primary").click(timeout=30000)   # the start card's offer: ArduPilot · Full review
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=30000)
     pg.wait_for_selector(".more-tabs.has", timeout=10000)                 # U9: the views menu "▾" with their number
     if attitude:            # UR2: it opens on Flight (the map first) - the tests written for Attitude's three plots go there

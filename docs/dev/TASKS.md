@@ -369,6 +369,16 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   an unchanged screen. A budget: 2 s on the reference machine. [M]
   (5) **The welcome screen and the pictures** - the six cards' pictures, the README's and the Gallery's are made again
   from the new examples (`tools/make_readme_media.py`); a card's picture is the example's first tab. [S, part of EX's end]
+  (5b) **Country borders and names on the 3D map (owner, 2026-12-09: "does the map show countries' borders? verify,
+  or add such a map")** - checked by a read-only sub-agent with pictures: the flat 2D map draws them (GeoChart.tsx
+  386-468: dashed borders from the bundled Natural Earth 1:50m `worldCountries.ts`, lazy-loaded, country and town
+  names), but since P4 a Map plot is the 3D globe by default and Globe3D.tsx has no border layer - a user sees
+  terrain, coasts and roads with no border and no name, online or offline, and the *Borders* switch of the map's
+  picker (MapLayers.tsx 91-94) shows there and does nothing; docs/maps-and-3d.md 45-47 says otherwise. Build: the same
+  data and the same switch - a client-drawn imagery layer on the globe (tiles drawn on a canvas by the stroke code
+  moved from GeoChart into a helper in geoMap.ts; lies on the terrain, cheap without a GPU), names as labels by camera
+  height, the colours as CSS variables for both themes (GeoChart's are hard-coded rgba), the hint text and the docs
+  corrected; e2e beside test_offline_map's borders test, on the 3D map. FIRST of FI, right after EX lands. [M]
   *B. Things that look wrong (they cost trust more than any styling):*
   (6) ***Found in this file* claims a chain that is not there** - on the pump's bench run (Parquet: flow, pressure,
   current...) the line says "End to end: 2 stages of the chain (6-DOF -> sensors -> navigation -> guidance -> control
