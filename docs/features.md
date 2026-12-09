@@ -124,7 +124,10 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - **Events found by themselves (N6, N8):** for any file, in Checks ▸ Events and with ] / [: a response not following its
   command (shaded on its plot), a loop not in control (a mode where the response goes its own way, a frozen command -
   information, not a warning), state changes, command steps, a navigation solution far from its truth or not agreeing
-  with its IMU. Every threshold in Settings ▸ Events found by themselves.
+  with its IMU. Every threshold in Settings ▸ Events found by themselves - also the chain's (a sensor's bias against the
+  truth, the magnetic declination, the 6-DOF's bounds), a flight log's health and any file's own check; a recording can
+  carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the
+  reports and the command line.
 - **Several signals at once (MT6):** a selection pairs by itself - two files or two groups by name, one name difference
   (`vx` with `vx1`), or two Shift runs in order - *Differences* / *Sums in pairs* or any other operation, one group.
 

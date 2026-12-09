@@ -86,6 +86,19 @@ and with several files the runs side by side and their differences - only the pa
 `--out` with `.html` / `.pdf` / `.docx` makes one report of all the files given (files, patterns or folders);
 `--out` a folder makes one per file. `--runs` is the ready report *Several runs*.
 
+The automatic checks in a report judge by **thresholds**: the defaults, your app's Settings ▸ *Events found by
+themselves* over them (the same file the app saves, in `~/.signalviewer`), and over both the **thresholds file kept
+with a recording** - `<name>.thresholds.json` beside it, else `thresholds.json` in its folder (the app writes one from
+Checks ▸ *Keep my Settings with this recording*):
+
+```json
+{"thresholds": {"rollMax": 85, "biasHeading": 8, "magDecl": 4.5, "vibWarn": 25, "modelSigns": false}, "note": "the UAV"}
+```
+
+`--thresholds FILE` names one file for every recording of the call - the way to get the same verdict on a build
+machine, whatever its Settings. A report judged by anything but the defaults says where its thresholds came from
+and each one that is not the default. The names are the ones the app writes (a file kept from the app lists all).
+
 `--doc FILE.md` is a report you wrote, in the report's own Markdown: every ready-made part (`[[overview]]`,
 `[[tracking | tol 2]]`, `[[runs max Temp > 60]]` …), `[[plot A, B | 10..60]]` and `{{ max(A) :.1f }}` values (a
 name in several files is read from the first). What belongs to a session in the app - a tab's plots, the notes,

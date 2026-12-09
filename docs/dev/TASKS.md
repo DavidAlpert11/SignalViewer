@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **R50-9 - every threshold of the automatic checks is the user's: seen and set in the app, a recording's thresholds file shown and controlled in Checks (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-9) - in 1.50.0 (not tagged yet), on main | the owner tags; try: Settings ▸ *Events found by themselves* (eight parts), Checks ▸ *Thresholds of the automatic checks* ▸ *Keep my Settings with this recording*, then Report ▸ *End to end* |
 | **R50-6..8 - the command line makes the report; several runs in the automatic report; what sets the runs where a result is different apart, from the recordings or a Sweeps table (owner, 2026-12-09)** | DONE 2026-12-09 (Log: R50-6..8) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main and tag (the row below); try: `signalviewer-cli report --runs examples/folder_of_flights --out runs.html`, and in the app open a few runs ▸ Report ▸ *Several runs* |
 | **R50 - the automatic report before 1.50: everything found, on any recording (owner, 2026-12-08: "go over the main things, mainly the automatic report, and see whether it can be upgraded… think how it looks on a general recording, not necessarily ArduPilot")** | DONE 2026-12-08 (Log: R50) - in 1.50.0 (not tagged yet), on the branch `claude/report-auto-1-50` | merge the branch into main (`git merge --ff-only origin/claude/report-auto-1-50`), then `git tag v1.50.0 && git push origin main v1.50.0`; Help ▸ Examples ▸ the pump's bench run ▸ Report ▸ *Automatic report* (the verdict, the automatic check, each signal's mean in each phase); his own recording the same way |
 | **N16 - the guidance-navigation-control chain end to end: what each stage checks, a template, recognition, the report with a final table; the 6DOF on its own; model data (aero, inertia, thrust, CG) checked physically; the path against waypoints / target; text copy (owner, 2026-12-08)** | DONE 2026-12-09 - steps 1-6 and the owner's additions during the round (N16b the mass properties, continue to the ground, the shadow impact point; N16c events marked as findings, the report's panels sized); release **1.50.0 prepared** (Log) | `git tag v1.50.0 && git push origin v1.50.0` (v1.49.0 was never tagged: 1.50.0 has it all); try *End to end* and the map's ⋯ ▸ *Continue to the ground* on his own recording |
@@ -730,6 +731,27 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   automatic report, a flight log's `[[health]]`). Checks: quick_check green; the whole e2e one file per process - 120 files, 665 passed, 1 skipped (LaTeX: no TeX here), 1 failed under load (test_sweeps_flow: 40 / 40 alone); mkdocs --strict; validation page; pictures 48-51 refreshed. Pushed to the branch claude/report-auto-1-50 (this session's push to main was refused): the owner merges it, then tags. Not done, said to the owner: a
   numeric signal held at a few levels (a dyno's RPM steps) is not yet read as the test's steps; the command line does not
   make the automatic report (the `[[ ]]` resolver is the page's).
+- 2026-12-09 · R50-9 - the owner, after the automatic report of the end-to-end example (Hebrew, translated): "will the
+  automatic report fit the general case? what does a magnetometer's bias mean - against the 6-DOF? can the user control
+  the thresholds? are there models where such values are sound?", then: "if there is a limits file the user must know of
+  it and control it from the app itself. In general everything must be known to the user in the app and controllable
+  there. Fix it all and only then we tag." Found: the report's `[[chain]]` ran with the defaults whatever Settings said;
+  the sensors' bias / delay / gap, the model's sign rules, a flight log's health limits and the any-data check's were
+  constants; a magnetometer was compared with the truth's yaw with no declination. Built: every one an option with a
+  default (`chain.DEFAULTS` + biasAlt / biasHeading / biasSpeed / biasRange / biasPos / sensorLag / sensorGap / magDecl
+  / modelSigns, `health.DEFAULTS`, `autocheck.DEFAULTS`); `svcore/thresholds.py` (defaults < the user's < the
+  recording's file `<name>.thresholds.json` / `thresholds.json`; load / save / resolve with what changed and from
+  where), `app/thresholds.py` (the user's = ui_settings.json `autoEvents`, read by the server - one truth for the
+  Checks panel, End to end, the report and the command line; `words` for a report; `--thresholds FILE`); endpoints GET /
+  PUT / DELETE `/api/runs/{id}/thresholds`; the health sentences take their thresholds as values (`{warn}`, `{lo}`…);
+  Settings ▸ Events found by themselves drawn from one table in eight parts (negative values, units left-to-right in
+  Hebrew); Checks ▸ *Thresholds of the automatic checks* (`ChecksThresholds.tsx`). Named "thresholds" because
+  "limits" is a signal's lo / hi here (I first wrote over `svcore/limits.py` - restored from git before anything ran
+  on it). Decided, said to the owner: no per-finding "accept" list (the file states the vehicle's thresholds; the
+  model's sign rules have a switch), a file's numbers are changed through Settings (take - change - write back).
+  Checks: quick_check green (Vitest +3, pytest +9: tests/test_thresholds.py); e2e alone: test_thresholds (new),
+  test_chain, test_settings, test_checks_view, test_space_and_settings, test_report_parts, test_workflows - green;
+  mkdocs --strict ok. The whole e2e: see the next line.
 - 2026-12-09 · R50-6..8 - the owner (Hebrew, translated): "let the command line make a report. Also handle the
   automatic report with several runs, with all kinds of options to compare them, including templates that can be added.
   Say a case where one wants to understand why a certain result value is different in some of the runs and what

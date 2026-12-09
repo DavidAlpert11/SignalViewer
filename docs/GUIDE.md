@@ -461,7 +461,12 @@ shown change together – on the axis, in the list, in the legend – and it can
   the app found by itself - for a flight log its health check; for **any** file the numbers that are not numbers,
   a signal that oscillates, and each commanded / measured pair (`Pos_cmd` / `Pos`, `DesRoll` / `Roll`): how far it
   stays from its command, how its steps overshoot and settle. The line under them names the profiles that looked.
-  A card's signals plot with one click.
+  A card's signals plot with one click. Last, **Thresholds of the automatic checks**: what these findings are judged
+  by - your Settings ▸ *Events found by themselves* (every threshold is there: a sensor's bias, the 6-DOF's bounds, a
+  log's vibration and GPS limits…), or the recording's own **thresholds file** (`<name>.thresholds.json` beside it, or
+  `thresholds.json` in its folder), which comes first; the numbers where the file differs from your Settings are
+  listed. *Keep my Settings with this recording* writes the file, *Take the file's into Settings* brings its numbers
+  to where they are changed, *Remove the file* deletes it. The reports and the command line read the same.
 - **Events** (flight logs) – the modes, log events, errors, messages, findings, conditions and limit
   violations in one list, in time order.
 - **Parameters** – the parameters of the run, for every format, in one list: a flight log's parameters, a

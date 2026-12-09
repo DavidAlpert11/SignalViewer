@@ -7,9 +7,12 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * *The chain end to end* (N16) judges what it finds by the names (Help ▸ Name your signals ▸ *What to record at each
   stage*): a loop whose command and response are not named as a pair is not checked, and a sensor is compared only with
   the truth (a 6-DOF / simulation object) - in a flight log with no truth the sensors' bias and noise are not measured.
-  The 6-DOF's bounds are a small aircraft's (Settings ▸ Events found by themselves); the model's usual ranges are a
-  conventional aeroplane's - a missile, a flying wing or a rotorcraft may show *doubtful* where nothing is wrong (wrong
-  signs and the inertia triangle hold for all). Units are taken from the names (`[deg]`, `[rad]`) or, without them, from
+  The default thresholds are a small aircraft's - every one is set in Settings ▸ Events found by themselves, or kept
+  with the recording in a thresholds file (Checks shows it). The model's usual ranges are a conventional aeroplane's -
+  a missile, a flying wing or a rotorcraft may show *doubtful* where nothing is wrong: switch *The model: judge the
+  coefficients as a stable aeroplane's* off for such an airframe (the inertia triangle and positive mass hold for all).
+  A magnetometer's heading is compared with the truth's yaw after *Magnetic declination* (Settings) is added; with no
+  declination set, a constant bias of that size is the declination, not the sensor. Units are taken from the names (`[deg]`, `[rad]`) or, without them, from
   the values (an attitude against its velocity's course, a body rate against its angle's rate). The mixer is fitted as one
   fixed matrix: a gain-scheduled mix shows a lower fit (R²). A waypoint is a held position (`wp.lat` / `wp.lon`); a
   mission given only as a list, not over time, is not read.

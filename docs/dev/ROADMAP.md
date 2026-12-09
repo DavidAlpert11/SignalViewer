@@ -2320,3 +2320,18 @@ version can be released" and "think also how it looks on a general recording, no
   `[[ ]]` is part of the reference (a signal's name). Not built, said: state signals as numbers (the share of time in
   each state), several numbers together (a tree), a control in the Sweeps area itself (the report part and the command
   line ask a table).
+- [x] R50-9 (owner, after reading the automatic report of the end-to-end example: "is a magnetometer's bias against the
+  6-DOF? can the user control the thresholds? are there models where such values are sound?" - then "a limits file must
+  be known to the user and controlled from the app; everything must be known in the app and controllable there; fix it
+  all, then we tag") Every threshold of the automatic checks is an option with a default: `svcore/chain.py` (the
+  sensors' bias per quantity, delay, gap, `magDecl`, `modelSigns` - were constants), `svcore/health.py`,
+  `svcore/autocheck.py`; `svcore/thresholds.py` resolves defaults < the user's Settings (read by the server from
+  ui_settings.json: the report's `[[chain]]` / `[[health]]` and the command line judge as the app does - they used
+  the defaults) < the recording's thresholds file (`<name>.thresholds.json`, `thresholds.json`; `--thresholds FILE`).
+  The app: Settings ▸ Events found by themselves from one table (`autoSettings.ts` AUTO_ROWS, eight parts, 51 numbers
+  and four switches), Checks ▸ *Thresholds of the automatic checks* (`ChecksThresholds.tsx`: what judges, the file's
+  differences, keep / take / write / remove). A report says its thresholds when they are not the defaults. Named
+  "thresholds", not "limits": a signal's limits (Inspector, `svcore/limits.py`, `/api/limits`) are another thing.
+  Not built, said: accepting ONE finding as sound for a vehicle (the thresholds file is the vehicle's statement);
+  editing a file's numbers one by one in the panel (they are taken into Settings, changed there, written back - one
+  place a threshold is set).

@@ -13,6 +13,14 @@ parsed, so the page, the PDF and Word draw it with no new emitter code.
 `frontend/src/i18n/flightlog.ts`) on the server: `python tools/report_words.py` copies them (and the automatic report's
 headings) into `backend/app/report_words.py`; a test fails when the copy is stale - run the tool after changing one.
 
+A part that judges by a threshold takes it from `app/thresholds.py` (`for_run(store, rid)`: the defaults, the user's
+Settings ▸ Events found by themselves, the recording's thresholds file - `svcore/thresholds.py`), never from a constant,
+and says `thresholds.words(res, lang)` under its first line (nothing when all are the defaults). A new threshold: its
+default in the module that uses it (`chain.DEFAULTS`, `health.DEFAULTS`, `autocheck.DEFAULTS`), its unit in
+`svcore/thresholds.py` UNITS, its row in `frontend/src/autoSettings.ts` (AUTO_DEFAULTS, AUTO_ROWS), `setAuto_<k>` +
+`setAuto_<k>Hint` in `i18n/app.ts` (en + he), then `python tools/report_words.py` (`tests/test_thresholds.py` keeps
+the four equal).
+
 The command line makes reports without the page (`backend/app/autoreport.py`): `auto_text` is the twin of
 `reportReady.ts readyText("auto" | "runs")` - the fixture `backend/tests/data/auto_text.json` is read by both sides'
 tests (change readyText, then `SV_WRITE_FIXTURE=1 npx vitest run src/reportReady.test.ts`, then make `auto_text` agree);

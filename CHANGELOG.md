@@ -39,6 +39,29 @@
   `--doc my_report.md` a report you wrote - Markdown with the ready-made parts, `[[plot A, B | 10..60]]` and
   `{{ max(A) }}` values. `signalviewer-cli why table.csv --result overshoot [--rule "> 5"]` asks a table file what
   sets the different rows apart (`summarize` makes such a table from a folder of recordings).
+- **Every threshold of the automatic checks is yours - seen and set in the app.** Settings ▸ *Events found by
+  themselves* now holds all of them, in parts: a command and its response, navigation, the 6-DOF's bounds (pitch,
+  sideslip, the negative angle of attack and load factor, speed… were fixed numbers), **a sensor against the truth**
+  (the bias that is an error for altitude, heading, speed, range and position; the delay and the gap that are a
+  limitation), the path, actuators and the mixer, **a flight log's health** (vibration, clipping, GPS satellites and
+  HDop, EKF variance, board power, the motors' balance) and any file's own check (oscillation, a response away from
+  its command, a step's overshoot). A finding's sentence says the threshold in force (*Vibration above 25 m/s²*).
+  The same thresholds judge everywhere - the Checks panel, *End to end*, **the report** (its `[[chain]]` and
+  `[[health]]` used the defaults before, whatever Settings said) and the command line.
+- **A magnetometer is compared from true north.** *Magnetic declination* (Settings, east positive) is added to a
+  magnetometer's heading before it is compared with the truth's yaw - where the declination is 5° a sound
+  magnetometer no longer shows a 5° bias.
+- **An airframe that is not a conventional aeroplane.** *The model: judge the coefficients as a stable aeroplane's*
+  (Settings) can be switched off: only what physics requires is judged then (mass, inertia, the CG's limits).
+- **A recording's own thresholds file - shown and controlled in the Checks panel.** Checks ▸ *Thresholds of the
+  automatic checks* says what judges the open recording: your Settings (and how many are not the default), or the
+  thresholds file kept with it - `<name>.thresholds.json` beside the recording, else `thresholds.json` in its folder -
+  with each number that differs from your Settings. From there: *Keep my Settings with this recording* writes the
+  file (every threshold, so the recording is judged the same on any computer and in CI), *Take the file's into
+  Settings*, *Write my Settings into the file*, *Remove the file*. The file comes before Settings, in the app, in the
+  reports and in `signalviewer-cli report` (`--thresholds FILE` names one for every recording of the call). A report
+  judged by anything but the defaults says so under the part: where the thresholds came from and each one that is
+  not the default.
 - **A signal's name with brackets can be written in a part**: `[[runs max VIBE[0].VibeZ]]`.
 - **What to look at says a thing once.** A signal that spikes five times in four seconds, or six signals that spike in
   the same second, took all seven lines; they are one line each now (how many, from when to when, which signals), a
