@@ -119,14 +119,14 @@ FALLBACK_ENCODING = "cp1252"   # what a file that is not UTF-8 most likely is (E
 
 
 def _with_fallback_encoding(filepath: str, settings: CSVImportSettings) -> CSVImportSettings:
-    """A file read with the default encoding whose start is not valid UTF-8 (a Latin-1 / Windows header "tempé") is read
+    """A file read with the default encoding whose first lines are not valid UTF-8 (a Latin-1 / Windows header "tempé") is read
     as Windows-1252 instead of showing U+FFFD. A chosen encoding is never replaced."""
     if settings.encoding != DEFAULT_ENCODING:
         return settings
     try:
         with open(filepath, "rb") as f:
-            head = f.read(1 << 20)
-        codecs.getincrementaldecoder("utf-8")().decode(head, final=False)   # (a character cut at the end is fine)
+            head = b"".join(f.readline(1 << 16) for _ in range(5))      # the header and the first rows: a stray byte
+        codecs.getincrementaldecoder("utf-8")().decode(head, final=False)   # deeper in the file stays "damaged text"
     except UnicodeDecodeError:
         log.info(f"{os.path.basename(filepath)} is not UTF-8: read as {FALLBACK_ENCODING}")
         return replace(settings, encoding=FALLBACK_ENCODING)
