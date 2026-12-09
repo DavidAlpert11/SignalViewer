@@ -19,11 +19,11 @@ export default function StartCard() {
   const card = useApp((s) => s.startCard);
   const runs = useApp((s) => s.runs);
   const open = useApp((s) => s.findingsOpen);
-  // a suggested view is for the start: with two tabs of the user's own (a comparison's tabs, a plot
-  // moved to a new tab) it was still floating over them, on every tab
-  const underWay = useApp((s) => s.ws.tabs.filter(tabHasContent).length >= 2);
+  // a suggested view is for the start (the workspace was empty when it was offered): once anything is
+  // plotted - a signal added, a plot moved to a new tab - it goes, instead of floating over the plots
+  const underWay = useApp((s) => s.ws.tabs.some(tabHasContent));
   useEffect(() => {
-    if (card?.template && !card.files && underWay) useApp.setState({ startCard: card.health?.length || card.golden ? { ...card, template: null } : null });
+    if (card?.template && underWay) useApp.setState({ startCard: card.health?.length || card.golden ? { ...card, template: null } : null });
   }, [card, underWay]);
   if (!card || !runs.some((r) => r.id === card.runId)) return null;
   if (!card.template && !card.golden && !open) return null;   // docked: FindingsDock

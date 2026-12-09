@@ -31,6 +31,13 @@ def test_two_files_name_the_next_step_compare(pg):
     pg.wait_for_function("window.__sv.state().panel === 'compare'")
 
 
+def test_start_card_goes_when_a_signal_is_added(pg):
+    open_files(pg, "run_a.csv", "run_b.csv")
+    pg.locator(".start-card").wait_for()
+    sig(pg, "Speed").click()
+    pg.wait_for_selector(".start-card", state="detached")
+
+
 def test_click_places_the_cursor_only_when_the_setting_is_on(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
