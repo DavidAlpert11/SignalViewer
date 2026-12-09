@@ -50,10 +50,21 @@ describe("applyState", () => {
     const s = useApp.getState();
     expect([s.theme, s.lang, s.uiScale]).toEqual(["light", "en", 1]);
   });
+  test("zoom and cursors are saved and come back; a session without them opens with none", async () => {
+    useApp.setState({ ranges: { t1: [144, 360] }, cursor: { on: true, dual: true, t1: 200, t2: 300 } });
+    const saved = JSON.parse(JSON.stringify(currentState()));
+    await applyState({ ...saved, runs: [] }, { announce: false });
+    expect(useApp.getState().ranges).toEqual({ t1: [144, 360] });
+    expect(useApp.getState().cursor).toEqual({ on: true, dual: true, t1: 200, t2: 300 });
+    delete saved.view;
+    await applyState({ ...saved, runs: [] }, { announce: false });
+    expect(useApp.getState().ranges).toEqual({});
+    expect(useApp.getState().cursor.on).toBe(false);
+  });
   test("what is saved is what applyState reads back", async () => {
     useApp.setState({ runs: [restored] });
     const s = currentState();
-    expect(Object.keys(s).sort()).toEqual(["derived", "journal", "runs", "transforms", "ui", "ws"]);
+    expect(Object.keys(s).sort()).toEqual(["derived", "journal", "runs", "transforms", "ui", "view", "ws"]);
     expect(s.runs[0]).toMatchObject({ id: "r1", path: restored.path });
   });
 });

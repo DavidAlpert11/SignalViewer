@@ -341,6 +341,7 @@ export function currentState() {
       playMode: st.playMode, playSpeed: st.playSpeed, windowSec: st.windowSec, timelineOpen: st.timelineOpen },
     transforms: Object.fromEntries(st.runs.flatMap((r) => r.signals.filter((x) => x.transform).map((x) => [x.id, x.transform]))),
     journal: st.journal,                  // investigation step 6
+    view: { ranges: st.ranges, cursor: st.cursor },   // zoom and cursors (optional: older sessions have none)
   };
 }
 
@@ -397,6 +398,9 @@ export async function applyState(state: any, opts: { announce?: boolean } = {}) 
     if (!ws.tabs.length) return;
     useApp.setState({ ws, past: [], future: [], runs: await api.listRuns(), ranges: {}, yRanges: {}, selected: null,
       dataVersion: useApp.getState().dataVersion + 1 });
+    const v = state.view;
+    if (v?.ranges && typeof v.ranges === "object") useApp.setState({ ranges: v.ranges });
+    useApp.setState({ cursor: { on: false, dual: false, t1: null, t2: null, ...(v?.cursor && typeof v.cursor === "object" ? v.cursor : {}) } });
     useApp.getState().markSaved();                          // W10: a session (or the autosave) just opened is not unsaved work
     const L = useApp.getState().lang;
     if (opts.announce !== false && res.restored.length) useApp.getState().toast({ kind: "info", text: translate(L, "restored") });
