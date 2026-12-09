@@ -34,7 +34,14 @@ installErrorReporting();             // T38: UI errors into the local log
 installClosePrompt();                // W10: ask before closing with unsaved work
 
 // read-only hook for the automated conformance tests (tests/e2e)
-(window as unknown as { __sv: unknown }).__sv = { state: () => useApp.getState(), setState: useApp.setState };   // for the end-to-end tests
+(window as unknown as { __sv: unknown }).__sv = { state: () => useApp.getState(), setState: useApp.setState,   // for the end-to-end tests
+  // EX: an example opened by its id, as its menu entry does (tools/view_example.py; an id may not be in the menu yet)
+  openExample: async (id: string) => {
+    const [{ api }, { openExample }] = await Promise.all([import("./api"), import("./components/Welcome")]);
+    const ex = (await api.examples()).find((x) => x.id === id);
+    if (!ex) throw new Error(`no example ${id}`);
+    openExample(ex);
+  } };
 
 // T18 / F30: the user's settings first (the UI reads them while it starts)
 loadPrefs().finally(async () => {
