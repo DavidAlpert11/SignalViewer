@@ -71,3 +71,17 @@ def test_row_number_time_goes_on_in_live_mode(tmp_path):
         f.write("7,3\n1,4\n")
     assert append_new_rows(r) == 2
     assert r.time.tolist() == [0.0, 1.0, 2.0, 3.0] and r.signals["a"].data.tolist() == [5.0, 3.0, 7.0, 1.0]
+
+
+def test_a_headerless_file_keeps_its_first_row(tmp_path):
+    """A first line of only numbers is data (names Col0, Col1 ...), not a header - it was dropped without a word."""
+    from svcore.csv_loader import preview_csv
+    p = tmp_path / "nohdr.csv"
+    p.write_text("0,1,2\n1,2,3\n2,3,4\n3,4,5\n")
+    r = _load(p)
+    assert r.time.tolist() == [0.0, 1.0, 2.0, 3.0] and list(r.signals) == ["Col1", "Col2"]
+    rows, names = preview_csv(str(p))
+    assert names == ["Col0", "Col1", "Col2"] and rows[0] == ["0", "1", "2"]
+    h = tmp_path / "hdr.csv"                                         # a header with a number-like name next to words
+    h.write_text("time,2nd\n0,1\n1,2\n")
+    assert list(_load(h).signals) == ["2nd"]

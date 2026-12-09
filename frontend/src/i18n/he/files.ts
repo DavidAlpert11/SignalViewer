@@ -118,6 +118,7 @@ export const he: typeof en = {
   qInfiniteShort: "אינסוף → חסר",
   trustHead: "איך זה חושב:",
   dqNote: "{name}: {n} מתוך {of} אותות דורשים בדיקה - {what}.",
+  dqNoteOne: "{name}: אות אחד מתוך {of} דורש בדיקה - {what}.",
   dqShow: "הצגה",
   dqMenu: "איכות הנתונים…",
   dqTitle: "איכות הנתונים",

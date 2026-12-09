@@ -323,14 +323,32 @@ def _split_line(line: str, delimiter: str) -> List[str]:
                        dtype=str, keep_default_na=False).iloc[0].tolist()
 
 
+def _is_number(x: str) -> bool:
+    try:
+        float(x.strip().replace(",", ".") if x.count(",") == 1 else x.strip())
+        return True
+    except ValueError:
+        return False
+
+
+def _numeric_line(fields: List[str]) -> bool:
+    """Every cell of the line is a number: it is a data row, not column names (a file saved without a header)."""
+    return len(fields) > 0 and all(f.strip() != "" and _is_number(f) for f in fields)
+
+
 def _header_info(filepath: str, settings: CSVImportSettings, delimiter: str) -> Tuple[List[str], int]:
-    """Returns (column names, number of physical lines to skip before the data)."""
+    """Returns (column names, number of physical lines to skip before the data). A first line of only numbers is
+    kept as data (names Col0, Col1 ...) even when "has header" is on - it is the default, so a headerless file lost
+    its first row without a word; untick it in Import options if the names really are numbers."""
     skip = int(settings.skip_rows or 0)
     if settings.has_header:
         hdr_line_idx = skip + int(settings.header_row or 0)
         lines = _read_head_lines(filepath, 1, settings.encoding, skip=hdr_line_idx)
         if not lines:
             return [], hdr_line_idx + 1
+        first = _split_line(lines[0], delimiter)
+        if _numeric_line(first):
+            return [f"Col{i}" for i in range(len(first))], hdr_line_idx
         return _unique_names(_split_line(lines[0], delimiter)), hdr_line_idx + 1
     lines = _read_head_lines(filepath, 1, settings.encoding, skip=skip)
     if not lines:
@@ -605,6 +623,8 @@ def preview_csv(
         rows = [_split_line(l, delimiter) for l in lines]
         if settings.has_header:
             h = int(settings.header_row or 0)
+            if 0 <= h < len(rows) and _numeric_line(rows[h]):          # a data row: no names in the file
+                return rows[h:], [f"Col{i}" for i in range(len(rows[h]))]
             if 0 <= h < len(rows):
                 return rows[h + 1:], _unique_names(rows[h])
         return rows, [f"Col{i}" for i in range(len(rows[0]))]

@@ -119,6 +119,7 @@ export const en = {
   trustHead: "How this was computed:",
   // 26.U7: data quality
   dqNote: "{name}: {n} of {of} signals need a look - {what}.",
+  dqNoteOne: "{name}: {n} of {of} signals needs a look - {what}.",
   dqShow: "Show",
   dqMenu: "Data quality…",
   dqTitle: "Data quality",
