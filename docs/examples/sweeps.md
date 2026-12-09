@@ -10,7 +10,7 @@ question are already answered, so you start from the result. All work offline; t
 
 ## Which settings hold
 
-**a drone's tuning: which settings hold** - `examples/sweeps/drone_tuning.csv` and `drone_tuning.svsweep`: 810 runs of a
+**which settings hold** - `examples/sweeps/drone_tuning.csv` and `drone_tuning.svsweep`: 810 runs of a
 roll controller, 45 parameter sets (`kp_roll`, `ki_roll`, `filter_hz`) each flown in 18 scenarios (wind, payload, gusts).
 The steps: **Columns** (the app tells the scenarios you do not choose from the parameters you do), **Goal** (roll error
 at most 5, overshoot at most 15, `kp_roll` at most 0.25, in every scenario - then the least energy), **Results** (opens
@@ -21,7 +21,7 @@ times too high) for *Data health*; `drone_tuning_refine.csv` is a finer second s
 
 ## Working assumptions
 
-**working assumptions: payload, wind, temperature** - `mission_assumptions.csv` / `.svsweep`: 1,296 runs; the tuning is
+**working assumptions** - `mission_assumptions.csv` / `.svsweep`: 1,296 runs; the tuning is
 chosen for a planned mission (2 kg, 6 m/s, 20 °C) but none of the three is certain. It opens on **Decide / Across**: 26 of
 27 combinations, most likely first. The answer: **no setting holds in all of them** (0 of 24), so the page offers a
 recommendation with its risk (a limit broken in 19 of 25 other cases), a compromise, and the decision needed with three
@@ -31,7 +31,7 @@ look at the same question, one column only (the payload), is `payload_transfer.c
 
 ## A folder of recordings
 
-**many runs: a folder of flights** - `examples/folder_of_flights/`: ten ArduPilot logs of two copters and a `measures.json`
+**many runs: a folder of recordings** - `examples/folder_of_flights/`: ten ArduPilot logs of two copters and a `measures.json`
 (the highest vibration, the lowest battery voltage, vehicle and date from the file name). A folder becomes a table, a row per
 recording. **X8-A's vibration rises 18 → 67** over six flights (the last with clipping); X8-B stays near 17, but its flight of
 17 Oct sagged to 13.6 V. Tick the worst row and *Open in Recordings*: the flight opens with its health check. The second

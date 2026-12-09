@@ -13,9 +13,9 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 - **Windows:** install `SignalViewer-Setup-X.Y.Z.exe` (for you only, no administrator rights), or
   extract the portable `.zip` and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
-- The first screen offers **examples** (a simulation and its requirements, a model against its test, many runs of
-  a simulation, a fault to find, a smart sweep, a flight log…). One click opens one ready to look at – the quickest
-  way to learn the app.
+- The first screen offers **examples** (a flight log, a pump on a test bench, a model against its flight, a fault to
+  find, a report, working assumptions in Sweeps…); *Help → Examples* has all 17, by area ([the examples](examples/index.md)).
+  One click opens one ready to look at – the quickest way to learn the app.
 - Above them, two cards: **Prepare your recording** (how to name the signals you log so the app finds their pairs,
   objects, modes and navigation errors by itself – [Name your signals](naming.md)) and **What can it do?** – every
   ability by task: what it does, where it lives in the app and *Show me* (its example). The same from *Help → What
@@ -77,7 +77,7 @@ are told apart by them.
 - The button next to the plot's title (**Time ▾**) changes the plot's type: Time, X-Y, 3D (XYZ - any
   three signals on plain axes), Map, FFT, **Histogram** (how each signal's values are spread - every sample between the
   cursors, else all; mean ± std in the legend), **Contours (X-Y-Z)** (the third signal as colour bands over the first
-  two - an engine map; *Help → Examples → an engine map*), Spectrogram, Envelope (many runs of one quantity), Video.
+  two - an engine map; *Help → Examples → an engine on a dyno*), Spectrogram, Envelope (many runs of one quantity), Video.
   Right-click signals in the list for *Histogram of these* or, with three selected, *Contours*. The **Map**
   is the earth with its terrain; its bar has the camera *Free · On the object* (the object chosen beside it),
   + / − / fit, *Relation* (the relation box shown or hidden), and its extras (a third object, data,
@@ -110,10 +110,10 @@ are told apart by them.
   Under each, the same signal in the other runs: a change that a run without the problem has too
   does not explain it alone. On a long log, filter the list or take rows and groups out with ×.
   Asked again for another span, the one shown goes to *Asked before*: a click shows it again, ✕ removes it.
-  Try it all on the example *find out what went wrong*: [the tutorial](investigate-tutorial.md).
+  Try it all on the example *find out what went wrong*: [the example](examples/investigate.md), [the tutorial](investigate-tutorial.md).
 - **Runs matrix** (button under the conditions): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
-  click opens it at the stretch. *Open a folder of runs…* brings in a whole Monte-Carlo set.
+  click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
 - **The run at a glance**: the strip above the plots - flags (a frozen or saturated signal, a gap, a
   glitch) and rows of state signals or conditions (**+** adds one; click a row's name to replace,
   move or remove it). Click a stretch to pick it, Ctrl or Shift+click to add one (same row: *or*, another
@@ -500,8 +500,8 @@ shown change together – on the axis, in the list, in the legend – and it can
 its folder) holds ranges and requirements of other kinds - `settle` (in a band by a time), `overshoot` (% of the
 step), `rise` (10 → 90 %), `sserror`, `rate`, `track` (within a tolerance of a reference signal) and `order` (one
 moment before another). Checks shows the same verdict as `signalviewer-cli check` in CI, each failure with what was
-measured and a click to its moment. *A simulation and its requirements* (the welcome screen) is a Simulink servo
-judged this way. Your own automatic rules for every file whose signals match: a JSON file in
+measured and a click to its moment. *A simulation against its requirements* (Help → Examples) is a Simulink servo and an HDF5
+process model judged this way. Your own automatic rules for every file whose signals match: a JSON file in
 `~/.signalviewer/profiles` - `{"name": "Rig", "match": ["^Pos$"], "checks": [ … ]}`, the checks file's entries.
 
 **The run at a glance** (above the plots) names each run with up to four numbers – max altitude, battery
@@ -513,7 +513,7 @@ signal list (☆ beside the search box). The built-in ArduPilot, MAVLink and PX4
 template you save keeps yours, so a test bench or a simulation gets its own. A *Checks: n failed · m to
 look at* chip opens Checks on that run.
 
-**A test bench, pass / fail in CI.** *A pump on a test bench* (Help → Examples; `examples/bench`) is a
+**A test bench, pass / fail in CI.** *A pump on a test bench* (Help → Examples → First look; `examples/bench`) is a
 run recorded as Parquet - phases as a state, units, a 0.2 s pressure spike, a 2 s gap and a motor
 temperature that creeps over its limit. Its `checks.json` holds the same limits for the command line:
 
@@ -546,8 +546,7 @@ without one, the folder's first recording opens with the Runs matrix to define t
 them adds the verdict: a column per requirement (1 met, 0 not) and *requirements met* - filter on it in Sweeps.
 
 In Sweeps each row keeps a link to its recording (the *recording* column): tick the rows that need a look and
-*Open in Recordings* opens them together, their signals side by side. The welcome card *A folder of
-recordings* shows it on ten flights of two copters: X8-A's vibration grows flight after flight (18 → 67),
+*Open in Recordings* opens them together, their signals side by side. The example *many runs: a folder of recordings* (Help → Examples → Many runs) shows it on ten flights of two copters: X8-A's vibration grows flight after flight (18 → 67),
 X8-B's battery drops on its last flight.
 
 ## 12. Live data
@@ -573,7 +572,7 @@ silences, missing / late replies, retries, reconnects, a handshake out of order 
 is: the link's, the sniffer's (the link shows the bytes were fine) or no effect seen. A click on one goes there on the
 plots. TX and RX in two signals - even from two files, even with two clocks apart - become one channel with **Make one
 channel**; the same channel in the other open files is compared by itself, a row per file, with what stands out.
-Try *Help → Examples → one link recorded twice*.
+Try *Help → Examples → a serial link, from bytes to signals* (its guide ends on the channel: the anomalies by kind, and the second day's recording compared).
 Details: [Messages](messages.md).
 
 ## 13. Sweeps: which parameters hold
@@ -581,7 +580,7 @@ Details: [Messages](messages.md).
 **Sweeps** (the top bar, next to *Recordings*) is for the results of a sweep: a table with a
 row per run – the parameters you choose, the scenarios you don't (wind, payload, seed), and the
 outputs. It answers *which parameter sets hold in every scenario, and which of them is best?* Try
-*Try an example* on its first screen: a drone's roll controller swept over wind, payload and gusts.
+the examples under *Help → Examples → Many runs (Sweeps)*: a drone's roll controller swept over wind, payload and gusts.
 
 Four steps, left to right:
 
@@ -616,7 +615,7 @@ Four steps, left to right:
    report document as `[[sweep NAME]]` (the table by its name: several tables, and the recordings' plots, in one
    report) - **Report** in the top row shows it, saved there as HTML, PDF or Word, and
    pressing it again comes back to Sweeps. Its *Ready reports* add *Sweeps report* and *Recordings and Sweeps
-   together* - templates you keep as your own for the next round (Help → Examples → Report templates). *File ▾ → Clear ▸* empties the charts and lists, the
+   together* - templates you keep as your own for the next round (Help → Examples → *a report and its template*). *File ▾ → Clear ▸* empties the charts and lists, the
    goal, the whole study, or closes every study.
 
    **A big table.** The plot draws every run as a line up to *Settings → Sweeps: most lines to draw*
@@ -646,8 +645,8 @@ as a share of its limit), and how much worse its goal is than each value's own b
 the set that holds at every value with the best worst case. *Choose a set for* picks the values, *Best sets
 per value* follows the best k of each (a flat optimum), and *The report shows* the parts you want. *Save the
 report…* writes a page, PDF, Word, Markdown or the numbers as CSV; *Put in the report* carries it into the
-report document with the rest of the answer. The example *a sweep: one tuning at every payload* (Help ▸
-Examples) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
+report document with the rest of the answer. The example *working assumptions* (Help ▸
+Examples ▸ Many runs; its payload column alone is `payload_transfer.csv`) opens on it. From the command line: `signalviewer-cli sweep-across results.csv --question
 study.svsweep --out across.html`.
 
 **A parameter's options: a choice, not a guess.** Often the question is a parameter you hesitate to choose - a
@@ -673,7 +672,7 @@ the worst to the best set that holds there, that value's best, and each chosen s
 assumption alone wrong* takes each chosen set and the combinations that differ
 from its own in one assumption only: in how many it still holds and the largest loss there - the assumption that costs
 most when it is wrong is the one to pin down first. The work runs in the background (the bar and *Stop*), so a big
-table does not hold the app. The example *a sweep: three working assumptions* (Help ▸ Examples) opens on it; from the
+table does not hold the app. The example *working assumptions: payload, wind, temperature* (Help ▸ Examples ▸ Many runs) opens on it; from the
 command line `--column` once per assumption (`--pairing index`, `--drop 3,12,40`, `--order payload_kg=2,1,3`).
 
 *The price of a value other than planned, scenario by scenario.* Two charts show what a worst case hides. The
@@ -772,12 +771,12 @@ both back. A single table opened with *I have results* is saved as its own `.svs
 
 ## Start from an example
 
-The welcome screen shows six examples as cards with a picture of what each opens - a simulation and its
-requirements (a Simulink servo, Checks on its verdict), a model against its test (a car's cruise control), many runs
-(a Monte-Carlo folder, a row per run in Sweeps), *Find out what went wrong*, the smart-sweep demo and an ArduPilot
-log; **Help → Examples** lists every example by task - verify against requirements, a simulation against a test,
-many runs, look / compare / find what went wrong, bytes and messages, flight logs. The Sweeps ones open in the Sweeps area (see
-*One parameter set for many systems* and *The smart-sweep demo*); the others open their recordings with the view
+There are 17 examples, each a short finished story that gathers one area's abilities ([the list](examples/index.md)).
+The welcome screen shows six as cards with a picture of what each opens - a flight log, a pump on a test bench, a model
+against its flight, *find what went wrong*, a report and its template, and working assumptions in Sweeps;
+**Help → Examples** lists all of them by area - first look; a model against its requirements and its reality; find what
+went wrong; bytes, messages and buses; reports; many runs (Sweeps). The Sweeps ones open in the Sweeps area (see
+*One parameter set for many systems* and *The smart-sweep demo*, the last step of the smart-sweep example); the others open their recordings with the view
 that suits them. Then a line of two or three steps above the plots leads on: each says what is on screen and what
 to do next, and its button does it - play the flight, see what Checks found, rank where the runs differ, align a
 model with its flight, put the cursors around a fault and ask *What changed?*, and let the app write the report.
@@ -806,8 +805,8 @@ for the numbers.
 *Sweeps → File ▾ → New study…*: a study of one or several sweep tables, saved as a `.svstudy.json`
 (section 13). The values ranked together, why a value fails, the next runs and *Run them*
 (in Next runs) are explained in
-[One parameter set for many systems](common-gains.md) and [Launcher mode](launcher.md); the welcome screen's
-*Smart sweep demo* in [The smart-sweep demo](smart-sweep-demo.md).
+[One parameter set for many systems](common-gains.md) and [Launcher mode](launcher.md); the smart-sweep
+example in [The smart-sweep demo](smart-sweep-demo.md).
 
 ## Closing with unsaved work
 

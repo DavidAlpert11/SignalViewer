@@ -223,9 +223,10 @@ Nothing needs the internet at run time; nothing is sent unless you choose an onl
 
 ## Try it on a known answer
 
-Six examples on the welcome screen – a simulation judged by its requirements, a model against its test, many runs
-of a simulation, a fault to find, a smart sweep and an ArduPilot flight log – each with its answer and the next step;
-every other one is in *Help → Examples*, by task.
+[17 examples](examples/index.md), by area, in *Help → Examples* (six of them on the welcome screen): a flight log, a
+pump on a test bench, a simulation judged by its requirements, a model against its flight, a fault to find, a CAN bus
+with its DBC, a serial link, many runs in Sweeps… Each is a short finished story with its answer, a guide of two or
+three steps and a written report.
 
 [Download](https://github.com/DavidAlpert11/SignalViewer/releases/latest){ .md-button .md-button--primary }
 [Read the guide](GUIDE.md){ .md-button }

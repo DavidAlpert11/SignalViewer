@@ -4,7 +4,7 @@ description: "A CAN bus with its DBC: a car's candump log decoded by the .dbc be
 
 # A CAN bus with its DBC
 
-**Help → Examples → Bytes and messages → a CAN bus with its DBC** opens a generic electric car's vehicle bus,
+**Help → Examples → Bytes, messages and buses → a CAN bus with its DBC** opens a generic electric car's vehicle bus,
 recorded with `candump -l` on a 2.7-minute drive, decoded by the database beside it - on four prepared tabs and a
 written report. A guide line under the tabs leads to the checks, the fault and the report. Everything is made by code
 (`tools/make_can_bus.py`, plain Python - no CAN library) and works offline. The format support:
@@ -34,7 +34,7 @@ The messages, each at its own rate:
 
 A diagnostic tester's request and reply (0x7DF / 0x7E8) are in no database: they are counted, not decoded.
 
-## The answers planted in the data
+## What it shows: the answer planted in the data
 
 - **The sensor** - at 95.0 s, at 85 km/h with no one braking, the front-left wheel speed reads 0 for 1.0 s while the
   other wheels go on.
@@ -56,7 +56,7 @@ A diagnostic tester's request and reply (0x7DF / 0x7E8) are in no database: they
 3. **Powertrain** - torque and command, motor speed, accelerator pedal, battery current.
 4. **Battery and temperatures** - voltage and current, state of charge, the multiplexed temperatures and the battery's.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Check the vehicle** - Checks opens on `vehicle.checks.json`: two requirements fail, both at 95 s.
 2. **Show the fault** - the *Wheels and brakes* tab, the cursors around 95 s: the front-left wheel at 0, the ABS turning

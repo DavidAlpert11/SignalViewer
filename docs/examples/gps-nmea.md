@@ -4,7 +4,7 @@ description: "A GPS receiver under a bridge: its raw NMEA opened as a recording 
 
 # A GPS receiver under a bridge
 
-**Help → Examples → Bytes and messages → a GPS receiver under a bridge** opens a car's GPS receiver on a 2.3-minute
+**Help → Examples → Bytes, messages and buses → a GPS receiver under a bridge** opens a car's GPS receiver on a 2.3-minute
 city drive: its NMEA log as a recording, four prepared tabs and a written report. A guide line under the tabs leads to
 the checks, the report and, last, the receiver's serial port decoded byte by byte. Everything is made by code
 (`tools/make_gps_drive.py`) and works offline. How text sentences are decoded: [Messages: from bytes to
@@ -21,7 +21,7 @@ signals](../messages.md).
 
 (`receiver.nmea` and `receiver_uart.csv` beside them are an older, plainer drive kept for the tests.)
 
-## The answer planted in the data
+## What it shows: the answer planted in the data
 
 - **Before the bridge** (from about 64 s) the street narrows: the satellites in use fall from 12 to 7, the HDOP climbs
   past 2.5, the fix drops from differential (quality 2) to plain (1).
@@ -41,7 +41,7 @@ signals](../messages.md).
 3. **Speed and course** - RMC at 5 Hz against VTG at 1 Hz: the same speed and course, and the gap under the bridge.
 4. **The serial port** - `rx_byte` as the logger caught it: nothing but bytes.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Check the receiver** - Checks opens on `city_drive.checks.json`: four requirements fail, all between 64 and 84 s.
 2. **Open the report** - the written report: the drive on a map, the requirements, what happened under the bridge,

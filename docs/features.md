@@ -39,11 +39,10 @@ Every feature, area by area. Each one is covered by an automated test that drive
   it do?** - every ability (26) by task, each with where it lives in the app, *Show me* (its example, with its guided
   line) and *Open* (the place itself); a search over them. Also *Help → What can it do?* and Ctrl+K (each ability by its
   words). Tour and User guide beside them
-- Six examples in one click: a simulation and its requirements, a model against its test, many runs, *Find out what went wrong*, the smart-sweep demo and an ArduPilot flight log - opening on its map (the track coloured by the flight mode) beside altitude, roll and vibration (1.40); the others (a drone flight - its map beside altitude and speed -, three car runs, a pump on a bench, a results table, three drones, byte streams…) in *Help → Examples*, by task. Each is built in front of you (1.36): a line of two or three steps above it says what is on screen, its button does the next step (look, compare or check, the report the app writes; the serial link from raw bytes to its report), *Show the result* does the rest
+- **17 examples by area** ([the list](examples/index.md); *Help → Examples*, six of them as cards on the welcome screen): each is a short finished story with a known answer that gathers one area's abilities - it opens on a prepared layout in your language (Undo: an empty plot), a guide line of two or three steps above the plots says what is on screen and its button does the next (*Show the result* does the rest), a written report with its numbers filled in, and a closing *try it on your own data*. First look (an ArduPilot flight log, a pump on a test bench); a model against its requirements and reality (a Simulink servo with an HDF5 process model, a model against its flight, guidance-control-navigation end to end, a bridge inspection, exterior ballistics); find what went wrong (a known fault in three runs, an engine on a dyno - maps, spectrum, spectrogram, envelope); bytes, messages and buses (a serial link, a GPS receiver's NMEA, a CAN bus with its DBC); a report and its template; many runs in Sweeps (which settings hold, working assumptions, a folder of recordings, the smart sweep)
 - One frame for the workspaces (1.36): Investigate (while *What changed* is shown), Messages, Checks (with its ⤢) and the Report are pages in the plots' place - a head with the page's title, an index column (streams, conditions, the file's sections, the report's parts) and the thing worked on beside it; an action that needs the plots (a new tab, the cursor moved) brings them back with the panel beside them; the ⤢ / ⤡ is remembered. The Inspector belongs to the plots and is not shown beside a page. Sweeps' steps row is its page head, with the study's name
 - An empty start (1.40) is the welcome alone: no plots' bar, the side panel closed until a file opens or a panel is chosen (the rail stays)
 - The top row's middle (1.40): the work's name - its session file or *Untitled*, a dot while unsaved, a click saves it (Ctrl+S); in Sweeps the study file's name the same way, closing asks about an unsaved study too - and the search for every command and signal (Ctrl+K)
-- An example opens with its view already applied (Undo: an empty plot)
 
 ### Files
 
@@ -210,7 +209,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 
 ### CAN
 
-- Candump `.log`, Vector `.asc` and CAN `.csv` (time, id, data) decoded with the `.dbc` files next to the log or in the readers folder: Intel / Motorola, signed, scale / offset, value names, float, multiplexed, 29-bit ids, CAN FD payloads; unknown ids counted - our own decoder (MIT)
+- Candump `.log`, Vector `.asc` and CAN `.csv` (time, id, data) decoded with the `.dbc` files next to the log or in the readers folder: Intel / Motorola, signed, scale / offset, value names, float, multiplexed, 29-bit ids, CAN FD payloads; unknown ids counted - our own decoder (MIT). Example: *Help → Examples → a CAN bus with its DBC* (a car's candump log, the DBC beside it, a wheel-speed dropout found by the requirements; [its page](examples/can-bus.md))
 
 ### Your own formats
 
@@ -460,7 +459,7 @@ One kind of recording among the others - with its own ready views, its health ch
 ### Contours, X-Y-Z (1.43)
 - Z as colour bands over X and Y - the plot's first three signals (Y and Z read on X's samples, interpolated or the nearest): an engine map (fuel per kWh over RPM and throttle), a temperature over speed and altitude. Every sample (between the cursors, or the whole recording) counts: averaged per small cell, the cells joined by a linear interpolation; a triangle far wider than the samples' own spacing (a track's loop) is left empty rather than invented. 5 - 30 bands, a colour scale, X, Y and Z under the mouse. In reports as a picture
 - Ways in: the plot's type, three signals selected → right-click → *Contours: X … · Y … · colour …* (the menu says which is which), Ctrl+K → *This plot as contours*. Sweeps: a *Contours* chart (two columns on the axes, a third as the colour; *Add chart* offers it third)
-- Example: *Help → Examples → an engine map* - an engine swept over speed and load, opened on its map and its vibration's histogram (two humps: calm, and a resonance band)
+- Example: *Help → Examples → an engine on a dyno* - an engine swept over speed and load, opened on its map and its vibration's histogram (two humps: calm, and a resonance band), then a run-up's vibration at 2 kHz as spectrogram, spectrum and envelope (the mount's resonance and a bearing defect)
 
 ### Spectrogram
 
@@ -600,19 +599,20 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 
 ### Simulation examples (1.38)
 
-- *A simulation and its requirements*: a Simulink servo (`examples/simulation/servo_step.mat`, multi-rate) with its
+The servo and the process model are one example now, *a simulation against its requirements* (Help → Examples → a model against its requirements and reality); the car's cruise control is gone from the menu (*a model against its flight* shows a model against a test), the Monte-Carlo folder is the last step of *many runs: a folder of recordings*.
+
+- *A simulation against its requirements*: a Simulink servo (`examples/simulation/servo_step.mat`, multi-rate) with its
   `servo_step.checks.json` - Checks opens on the verdict: it settles, rises and holds, the drive's current stays in
   its 60 A, and it overshoots 11 % against 8 % (one requirement fails, on purpose)
 - *A process simulation (HDF5)*: a heated tank, the plant at 10 Hz and the controller at 1 Hz in groups of their
   own; a set-point change, then a disturbance the loop is slow to reject (its tracking requirement fails there)
 - *Many runs*: 24 runs of the servo with mass, friction and noise varied (`examples/simulation/montecarlo`, with
   `measures.json` and `checks.json`) - a row per run in Sweeps; the heavy, low-friction ones overshoot
-- *A model against its test*: a car's cruise control, the simulation beside the test drive (a hill and sensor noise
-  in the test only)
+- *A model against its test*: `examples/simulation/cruise_sim.csv` and `cruise_test.csv` stay (open them with *File → Open*)
 
 ### Test-bench example
 
-- *A pump on a test bench* in Help → Examples (`examples/bench/pump_run_07.parquet`): phases as a state, units, a 0.2 s pressure spike, a 2 s gap and a motor temperature that creeps over its limit. Its `checks.json` runs in CI: `signalviewer-cli check examples/bench/pump_run_07.parquet --checks examples/bench/checks.json` (2 of 4 checks fail, on purpose; exit code 1). The app runs the same file: a checks file beside a recording (`<name>.checks.json`, or `checks.json` in its folder) shows in Checks as its own card with the CLI's verdict, and counts in the *Checks* pill above the plots
+- *A pump on a test bench* in Help → Examples → First look (the example opens run 08, `examples/bench/pump_run_08.parquet`; run 07 and its `checks.json` stay for the command line: `examples/bench/pump_run_07.parquet`): phases as a state, units, a 0.2 s pressure spike, a 2 s gap and a motor temperature that creeps over its limit. Its `checks.json` runs in CI: `signalviewer-cli check examples/bench/pump_run_07.parquet --checks examples/bench/checks.json` (2 of 4 checks fail, on purpose; exit code 1). The app runs the same file: a checks file beside a recording (`<name>.checks.json`, or `checks.json` in its folder) shows in Checks as its own card with the CLI's verdict, and counts in the *Checks* pill above the plots
 - An example whose data no built-in view fits opens with *Quick look*
 
 ## Flight logs { #flight }
@@ -653,7 +653,7 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 - A `measures.json` beside the recordings (the Runs matrix's *Save measures*: `{"measures": [...], "pattern": "..."}`) is used at once; without one, the folder's first recording opens with the Runs matrix to define the measures on it, and its *Summarize a folder* remembers the folder. The same file runs from the command line: `signalviewer-cli summarize <folder> --measures measures.json`
 - The table opens in Sweeps with a *recording* column: tick rows and *Open in Recordings* opens them together (Compare-ready); a set's detail opens its runs' recordings
 - A table of recordings reads as one (2026-11-17): steps *Data → Columns → Limits → Results*, counted in recordings - no *Send runs*, no *Next runs*
-- The welcome card *A folder of recordings* (`examples/folder_of_flights`, ten flights of two copters with its `measures.json`): X8-A's vibration grows flight after flight (18 → 67), X8-B's battery drops on its last flight; the demo's line names it and *Show X8-A* puts its six flights on top, ticked
+- The example *many runs: a folder of recordings* (`examples/folder_of_flights`, ten flights of two copters with its `measures.json`): X8-A's vibration grows flight after flight (18 → 67), X8-B's battery drops on its last flight; the demo's line names it and *Show X8-A* puts its six flights on top, ticked
 
 ## Map and 3D { #map }
 
@@ -747,7 +747,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 - **The report editor's toolbar** (1.40): heading, bold, italic, lists and a link as buttons; **Insert ▾** puts in a table, math, a LaTeX block, a callout, a page break, a picture or a comment.
 - **The report editor's keys** ([Writing](reports.md#writing)): Ctrl+Z / Ctrl+Y undo and redo a run of typing or a piece put in (with the cursor), Ctrl+/ a comment (`<!-- -->`, `%` in LaTeX - left out of the report, references too), Tab / Shift+Tab, Alt+↑ / ↓, Ctrl+Shift+D on lines
 - **LaTeX in the report** (1.33, [Writing a report → LaTeX](reports.md#latex-as-in-overleaf-offline)): *Written in → LaTeX* makes the report a LaTeX document (your preamble and packages) in which `[[plots]]`, ready-made `[[parts]]` and `{{ values }}` still work - a figure as vector PDF, the part's sections and tables, the number on every sample; the preview is the PDF the computer's own TeX makes (TeX Live / MiKTeX / MacTeX - offline), an error at the line of the text; a ` ```latex ` block or a formula matplotlib cannot read (matrices, `aligned`, `align`) drawn by TeX in the page, the PDF and Word of a Markdown report; *PDF (LaTeX)* typeset here and *LaTeX (.zip)* for Overleaf (`main.tex`, figures, `latexmkrc`)
-- **Ready reports and ready-made parts** (1.32, [Writing a report](reports.md#ready-reports-and-ready-made-parts-132)): beside the text, what the open files have - commanded / measured pairs, objects with the guessed reference, states, files to compare; one click writes an *Automatic report* (1.50: everything found on any recording - the verdict against the requirements, the automatic check `[[health]]`, every signal plotted, each signal's mean in each state, the chain's final table), a *Control review*, a *Navigation review* or a *Comparison of the files* - and (1.45) the templates *Full flight / test report*, *Sweeps report* and *Recordings and Sweeps together*, each opened on its data in Help → Examples → Report templates, made of parts the user edits: `[[tracking]]` (error, delay, overshoot, settling, pass / fail), `[[navigation]]` (position / velocity / attitude errors against the reference), `[[states]]`, `[[trajectory]]`, `[[moments]]`, `[[differences]]` (signals ranked by how much they differ overall and in their own region, the central region of the change, the first to diverge, zoomed plots, states and parameters that differ), `[[summary]]` (what to look at), `[[plot A, B]]`; tables pasted from Word / Excel and pictures kept in the session; the user's own report templates; a session template carries its report; demo recordings in `examples/report_demo`
+- **Ready reports and ready-made parts** (1.32, [Writing a report](reports.md#ready-reports-and-ready-made-parts-132)): beside the text, what the open files have - commanded / measured pairs, objects with the guessed reference, states, files to compare; one click writes an *Automatic report* (1.50: everything found on any recording - the verdict against the requirements, the automatic check `[[health]]`, every signal plotted, each signal's mean in each state, the chain's final table), a *Control review*, a *Navigation review* or a *Comparison of the files* - and (1.45) the templates *Full flight / test report*, *Sweeps report* and *Recordings and Sweeps together*, each kept in Help → Examples → *a report and its template* and opened on its data, made of parts the user edits: `[[tracking]]` (error, delay, overshoot, settling, pass / fail), `[[navigation]]` (position / velocity / attitude errors against the reference), `[[states]]`, `[[trajectory]]`, `[[moments]]`, `[[differences]]` (signals ranked by how much they differ overall and in their own region, the central region of the change, the first to diverge, zoomed plots, states and parameters that differ), `[[summary]]` (what to look at), `[[plot A, B]]`; tables pasted from Word / Excel and pictures kept in the session; the user's own report templates; a session template carries its report; demo recordings in `examples/report_demo`
 - **Several runs: what sets some apart** (1.50, [Writing a report](reports.md#several-runs-what-sets-some-apart)):
   `[[runs]]` puts the open runs side by side; `[[runs max Temp]]` / `[[runs max Temp > 60]]` finds the runs where a
   result is different and ranks what else is different in exactly those runs (each signal's statistics, the file's

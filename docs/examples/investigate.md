@@ -16,7 +16,7 @@ and a written report. The same mission - takeoff, AUTO through three wind gusts,
 
 The step-by-step walk through every tool is the [tutorial](../investigate-tutorial.md); this page is the example.
 
-## The answer planted in the data
+## What it shows: the answer planted in the data
 
 Each gust is built in this order: the wind rises, the vibration (`Vibe_Z`) follows **0.1 s** later, motor 3 reaches its
 limit (2000) **0.1 s** after that - in the heavy run only - and the roll answers what the motor could not give
@@ -43,7 +43,7 @@ The payload alone is not the cause: the fix carries the same 2.4 kg. The headroo
 
 The layout brings the two conditions: the **Runs matrix** (Investigate panel) counts them in each run - 3 / 0 / 0.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **What changed?** - two cursors around the roll's first jump (38.4 - 39.3 s) and *What changed?*: the signals that
    left their usual level, in time order - Wind, Vibe_Z, Motor3, Roll - with the other runs at the same time under each.

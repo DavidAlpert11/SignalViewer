@@ -87,8 +87,7 @@ scenario and its moments, commanded vs actual, navigation, messages, the differe
 A template names no file: each part fills from what is open when the report is made, and a part with nothing open
 says so in its place - so keep it (*Save as my report template…*), then on the next flight open the recordings in
 Recordings and the table in Sweeps, and pick it under Ready reports (★). A report with `[[sweep]]` opened before
-Sweeps was visited opens the last studies by itself. **Help → Examples → Report templates** opens each one on its data
-(a test mission with its requirements file; a table of tuning runs; both) and its line keeps it as your template.
+Sweeps was visited opens the last studies by itself. **Help → Examples → a report and its template** opens the test mission on its data and its line keeps the report as your template; the Sweeps report is its last step (a table of tuning runs beside the recordings).
 Opened from Sweeps (the top row's *Report*) on a report nobody wrote yet, the Report offers the Sweeps report first -
 *Start with the Sweeps report*, one click, one Undo back; a report you wrote is never replaced. The Report is an
 area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside it - *Recordings* in the top row goes back.
@@ -170,7 +169,7 @@ message type, the length, the interval and the checksum good / bad - derived sig
 direction.
 `[[overview]]` leaves a byte stream's bytes out of its statistics (they are not measurements).
 
-*Help → Examples → a serial link, byte by byte* opens a demo (`examples/serial_link`): TX (header AA 55, a length
+*Help → Examples → a serial link, from bytes to signals* opens a demo (`examples/serial_link`): TX (header AA 55, a length
 byte, sum8) and RX (header EB 90, CRC-16) as two signals, and the same link as one signal with a `dir` column -
 with a handshake, commands answered by an ACK that echoes their sequence number, three commands lost, one sent
 again, a few checksum errors, a broken length byte and a 1.5 s dropout followed by a reconnect - in a *Link review*
@@ -252,7 +251,7 @@ are comfortable to open, `signalviewer-cli summarize` makes the table from a fol
 a scenario (`mission.phase`: IDLE, TAKEOFF, CRUISE, TURN, DESCENT, LAND), four commanded / measured pairs
 (`ctrl.alt_cmd`/`ctrl.alt`, speed, roll with steps, pitch), three objects (`sim.*` the truth, `nav.*` the estimate,
 `gps.*` the receiver) and a receiver status. `mission_gust.csv` is the same mission with a gust at 140–160 s and the
-receiver lost at 150–170 s. **Help → Examples → a test report, step by step** opens both, plotted, and a line above the plots whose button writes
+receiver lost at 150–170 s. **Help → Examples → a report and its template** opens both, plotted, and a line above the plots whose button writes
 the automatic report; or open them yourself, *Report*, *Automatic report*.
 
 **Other recordings:** the automatic report works on any open files - each part looks for what it needs by the

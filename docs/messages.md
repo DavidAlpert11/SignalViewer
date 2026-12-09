@@ -321,14 +321,15 @@ python tools/send_link_demo.py --what tx --to tcp:0.0.0.0:4001   # serve TCP; th
 
 then *Listen* on `udp:0.0.0.0:5600` with `examples/serial_link/sensor.svmsg.json` (or NMEA 0183).
 
-## The examples (Help → Examples → Bytes and messages)
+## The examples (Help → Examples → Bytes, messages and buses)
 
 | Example | What it shows |
 |---|---|
 | **a serial link, from bytes to signals** ([its page](examples/serial-link.md)) | one vehicle's wiring byte by byte, on a prepared layout with its report: the link's framing found by itself (TX: header AA 55, a length byte, sum8; RX: EB 90, CRC-16), both ways in one signal with a direction column (`link_mixed.csv`), the structure files (`link_tx.svmsg.json`, `link_rx.svmsg.json`: angles MSB / LSB first, a 32-bit altitude, a float, the bits `armed` / `auto`, the state `STATUS.mode`), a sensor board with a **footer** (`sensor_uart.csv`, xor8), a battery controller to repair by clicking bytes (`power_uart.csv`: CRC-16 Modbus, a 24-bit value, a double, texts), the next day's recording decoded by a decoding template (`link.svdecode.json`) and compared - a handshake, commands and their ACKs, lost ones, retries, a dropout, late replies |
-| **a GPS receiver under a bridge** | `city_drive.nmea` opens as a recording at once (the track coloured by HDOP, the fix lost for 4 s, the position jumping when it comes back, its checks beside it); `city_drive_uart.csv` is the same receiver byte by byte - open it in *Messages*: step 2 proposes NMEA and reads the maker's own `$PRCVS` by place. See [the example's page](examples/gps-nmea.md) |
+| **a GPS receiver under a bridge** ([its page](examples/gps-nmea.md)) | `city_drive.nmea` opens as a recording at once (the track coloured by HDOP, the fix lost for 4 s, the position jumping when it comes back, its checks beside it); `city_drive_uart.csv` is the same receiver byte by byte - open it in *Messages*: step 2 proposes NMEA and reads the maker's own `$PRCVS` by place. |
+| **a CAN bus with its DBC** ([its page](examples/can-bus.md)) | a car's candump log decoded by the `.dbc` beside it: named signals with units, value tables as states, a multiplexed message, Motorola byte order, a wheel-speed dropout found by the requirements; see [CAN log viewer with DBC](can-log-viewer.md) |
 
-`examples/channel/link_run1.csv` and `link_run2.csv` (no longer a menu entry; open them with *File → Open*) are one
+The channel's last step of the serial-link example (its next-day recording) shows the same; the older `examples/channel/link_run1.csv` and `link_run2.csv` (no longer a menu entry; open them with *File → Open*) are one
 link recorded twice with every kind of anomaly injected (the generator's table:
 `backend/svcore/example_data/make_channel.py`): 23 in the first, 42 in the second, with the sniffer's own glitches beside the link's (a misread request that was
 answered, a request missed with its reply there, an RX dropout through which the device's counter ran on): make one

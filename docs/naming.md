@@ -211,8 +211,8 @@ time,mode,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6
 ```
 <!-- /names-guide -->
 
-The example recording made this way: **Help → Examples → what the app finds by itself** (or *Open the example
-recording* in *Name your signals*) - `examples/automations/platform_run.csv`, written by
+The example recording made this way: *Open the example
+recording* in *Name your signals* (it was the menu entry *what the app finds by itself*; its abilities are in *Help → Examples → guidance, control and navigation - end to end*) - `examples/automations/platform_run.csv`, written by
 `tools/make_automations_example.py`: a 6-DOF truth and an INS of the same platform (the INS drifts), three commands
 and their responses, the flight phase as a text column, an accelerometer in two copies (the second drifts away after
 150 s) and two actuators (the throttle saturates in the climb).

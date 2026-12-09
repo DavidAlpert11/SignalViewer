@@ -6,7 +6,7 @@ description: "Find what went wrong in a recording in ten minutes: two cursors ar
 
 Ten minutes with the **Investigate** tools on two runs made for it, with a known answer.
 
-The welcome screen → **find out what went wrong (Investigate)** opens them (or open
+*Help → Examples → Find what went wrong* (the first one, **find out what went wrong**) opens them (or open
 `examples/investigate/heavy_payload.csv` and `light_payload.csv`). The same quadcopter mission
 flown twice through three wind gusts: with a **2.4 kg** payload and with **1.2 kg**. In the heavy run
 the roll leaves its set point three times; in the light one it holds. Why?

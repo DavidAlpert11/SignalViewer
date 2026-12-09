@@ -4,13 +4,13 @@ description: "A model against its flight: a Simulink run and the real flight of 
 
 # A model against its flight
 
-**Help → Examples → a model against its flight** opens a simulation (`sim_attitude_doublets.mat`, MATLAB) and the
+**Help → Examples → A model against its requirements and reality → a model against its flight** opens a simulation (`sim_attitude_doublets.mat`, MATLAB) and the
 real flight of the same test (`flight_attitude_doublets.bin`, an ArduPilot log), four prepared tabs and a written
 report. The pilot flew roll doublets of 10, 15 and 20 degrees and then pitch doublets; both sides follow the same
 commands. The full command-line walk-through is in [Simulation against flight](../sim-vs-flight.md); this page is the
 example as the app opens it.
 
-## What is planted
+## What it shows: the answer planted in the data
 
 | Difference | Where it shows |
 |---|---|
@@ -27,7 +27,7 @@ example as the app opens it.
 3. **Pitch doublets** - the same for pitch, which agrees.
 4. **Flight only: vibration** - the IMU's vertical acceleration and roll rate.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Align time** - correlates the two runs on the commands they share and shifts the flight by -104.37 s: the curves now lie on top of each other.
 2. **Open Compare** - every signal both files have, ranked by how much they differ, with *where in time* they part.

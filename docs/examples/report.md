@@ -12,7 +12,7 @@ template writes the report of the next recording - or of a Sweeps table. It work
 The vehicle is generic - a controller with commands and measured values, a simulated truth, a navigation estimate and a
 GPS receiver - not a flight log's names: the parts find their signals by rules, so the same report fits any test.
 
-## The two runs and the answer planted in them
+## What it shows: the two runs and the answer planted in them
 
 | File | What it is |
 |---|---|
@@ -35,7 +35,7 @@ central region of the change (141 - 171 s) by itself.
    the receiver's status as a band: the `LOST` stretch.
 4. **Requirements** - roll, elevator and speed with their limits drawn on them: the roll of the gust run goes through its line.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Open the report** - a draft written for you from the parts that fit these files: the verdict, the recordings, the automatic
    check, the scenario and its moments, commanded against actual, navigation, what changed between the runs, and three

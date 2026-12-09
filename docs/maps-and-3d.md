@@ -262,7 +262,7 @@ solution made here is also offered by the map's *Add an object*, beside the obje
 
 ![The end-to-end example's IMU integrated twice: alone it drifts 320 m up by the end; corrected by the GPS it stays on the 6-DOF truth - on the map and in the altitude plot under it](images/63_imu_track.png){ .sv-shot loading=lazy }
 
-To try it: open *Help → Examples → guidance, control and navigation – end to end*, make one solution with *Aiding: None* and one with the GPS on the same map, the file's 6-DOF beside them.
+To try it: open *Help → Examples → guidance, control and navigation - end to end*, make one solution with *Aiding: None* and one with the GPS on the same map, the file's 6-DOF beside them.
 
 - **Acceleration**: on the body axes - forward-right-down (ArduPilot, PX4) or forward-left-up (ROS) - or already in
   NED / ENU (a simulation's output: then no attitude is needed); m/s² or g. *The acceleration is*: measured by an

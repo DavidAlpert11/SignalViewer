@@ -4,7 +4,7 @@ description: "A lecture example in exterior ballistics: a point-mass model you c
 
 # Exterior ballistics: a model checked against a firing
 
-**Help → Examples → exterior ballistics - a model against a firing (lecture)** opens a complete lecture: four flights of one
+**Help → Examples → A model against its requirements and reality → exterior ballistics - a model against a firing (lecture)** opens a complete lecture: four flights of one
 shell, five prepared tabs and a written report with its numbers filled in from the data. Everything is computed by a
 short Python model that is in the example's folder (`examples/ballistics/ballistic_model.py`), so the students can
 read the code behind every curve. It works offline and gives the same numbers on every computer.

@@ -105,11 +105,14 @@ English and Hebrew (right to left) in light and dark themes.
 | **Python 3.9+** (64-bit) | `pip install signalviewer`, then `signalviewer` (the app) or `signalviewer-cli` (the command line) – [which Python](docs/install.md) |
 | **From source** | `git clone`, `pip install -r requirements.txt`, `python run.py` – the first start builds the UI (Node.js LTS, about half a minute) |
 
-Then pick an example on the welcome screen – a Simulink model judged by its requirements, a model against its
-test, many runs of a simulation, a fault to find, a smart sweep, an ArduPilot flight on the map beside its plots.
-Each has a known answer and is built in front of you in two or three steps – each step says what is on screen and
-its button does the next one (*Show the result* does the rest); every example (a process simulation in HDF5, a pump
-on a test bench, byte streams, flight logs, sweeps…) is in *Help → Examples*, by task.
+Then pick an example: **17 of them, by area** (*Help → Examples*; six on the welcome screen). Each is a short finished
+story with a known answer - it opens on a prepared layout in your language, a guide line of two or three steps
+(each says what is on screen and its button does the next one), and a written report; then you try it on your own data.
+First look (a flight log, a pump on a test bench) · a model against its requirements and its reality (a Simulink
+servo, a model against its flight, guidance-control-navigation end to end, a bridge inspection, exterior ballistics) ·
+find what went wrong (a known fault, an engine on a dyno: map, spectrum, spectrogram, envelope) · bytes, messages and
+buses (a serial link, a GPS receiver's NMEA, a CAN bus with its DBC) · reports · many runs in Sweeps.
+[All the examples](https://davidalpert11.github.io/SignalViewer/examples/)
 The packages are not code-signed yet – [what to do the first time](docs/install.md#first-start-windows-and-macos-warnings).
 
 ## A tour
@@ -168,7 +171,7 @@ fitted from the data) – a tab per stage, and a report whose final table says w
 loop not in control in a mode, as in a manual phase, is not counted as an error. A log cut short in the air is continued
 to the ground, and any track can carry its shadow – where it would land if it fell at each moment. Angles from quaternions,
 an attitude view of every object at once, aim points (target, impact, waypoint) and a Tacview-like trail slider under the timeline.
-Try *Help → Examples → guidance, control and navigation – end to end*.
+Try *Help → Examples → guidance, control and navigation - end to end*.
 [Name your signals](https://davidalpert11.github.io/SignalViewer/naming/)
 
 <p align="center"><a href="docs/images/61_gnc_end_to_end.png"><img src="docs/images/61_gnc_end_to_end.png" alt="The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and beside them the Events the app wrote by itself - not following, command steps, mode changes, navigation" width="100%"></a></p>
@@ -176,7 +179,7 @@ Try *Help → Examples → guidance, control and navigation – end to end*.
 **The shape of the data.** A histogram of any signals – every sample, or only those between the two cursors – and
 filled contours of one signal over two others (an engine map: fuel per kWh over RPM and throttle), drawn from every
 point and left empty where nothing was measured. The same contours in Sweeps, over two parameters. Try *Help →
-Examples → an engine map*.
+Examples → an engine on a dyno* - which adds a run-up's vibration as a spectrogram, a spectrum and an envelope (a bearing defect found at 3.57 x the shaft speed).
 
 <table>
 <tr>
@@ -191,7 +194,7 @@ writes it from ready-made parts you then edit - on any recording: the verdict ag
 own check found, every signal plotted, each signal's mean in each phase (with several files: the signals that differ
 most and the central region of the change - and, when a result is different in some of the runs, what sets exactly
 those runs apart); the command line writes it too (`signalviewer-cli report --auto`); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
-and kept as your own they serve the next flight (Help → Examples → Report templates). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
+and kept as your own they serve the next flight (Help → Examples → *a report and its template*). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
 preview offline with nothing to install, or a project for Overleaf. A plot, a tab or **the whole report** can also go
 **live onto a Confluence page**: paste the page's link, choose the spot (or mark it in the page with
 `[[signalviewer]]`), and it keeps its zoom to every sample, the cursor and the notes.
@@ -230,7 +233,7 @@ out marked.
 |---|---|---|
 | Tables | `.csv` / text, `.parquet`, `.h5` / `.hdf5` | the time column found by itself; in CSV and Parquet you can choose another |
 | MATLAB / Simulink | `.mat` (v5 and v7.3) | Simulink's *Structure with time* by its signals' names, each on its own rate |
-| CAN | candump, Vector `.asc`, CAN tables in CSV + `.dbc` | |
+| CAN | candump, Vector `.asc`, CAN tables in CSV + `.dbc` | named signals, units, value tables; try *a CAN bus with its DBC* |
 | Flight logs | ArduPilot `.bin`, MAVLink `.tlog`, PX4 `.ulg` | ready views and a health check; live MAVLink |
 | Robotics | ROS 2 / Foxglove `.mcap` | no ROS installation needed |
 | Binary packets | a layout (ICD) you describe | |
@@ -274,6 +277,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 ## Documentation
 
 [User guide](https://davidalpert11.github.io/SignalViewer/GUIDE/) ·
+[The 17 examples](docs/examples/index.md) ·
 [Everything it does](docs/features.md) ·
 [Install and build](docs/install.md) ·
 [Command line and Python](docs/command-line.md) ·
@@ -297,10 +301,12 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](examples/sweeps/mission_assumptions_report.html)).
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
-- **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט, חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט מקצה לקצה.
-- **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מפת מנוע.
+- **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט, חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.
+- **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מנוע על דינמומטר (גם ספקטרום, ספקטרוגרמה ומעטפת של רעידות).
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
 - **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון, PDF, ‏Word, פרויקט ל־Overleaf, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.
+
+- **17 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות והמציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 

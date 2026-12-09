@@ -4,7 +4,7 @@ description: "The smart-sweep demo: the next runs chosen by the app reach the fu
 
 # The smart-sweep demo – see it converge on your PC
 
-*Welcome → Smart sweep demo.* In under a minute on an ordinary laptop, watch the loop of *Next runs to try* and
+*Help → Examples → Many runs (Sweeps) → the smart sweep on your PC* ([the example](examples/sweeps.md#the-smart-sweep-on-your-pc)). In under a minute on an ordinary laptop, watch the loop of *Next runs to try* and
 *Launcher mode* find the gains three drones can share – and see what it saves compared with running the whole
 grid.
 

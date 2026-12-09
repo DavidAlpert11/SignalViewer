@@ -22,7 +22,7 @@ stage of *End to end*: **Mission**. A fourth question comes with every simulatio
 4. **Is the model right?** The same measures taken on the simulation and on the test, side by side, the different ones
    first with what in the model to look at: the report part **The model against reality**.
 
-The example **Help → Examples → a bridge inspection - simulation and field test** (`examples/bridge_inspection/`) has
+The example **Help → Examples → A model against its requirements and reality → a bridge inspection - simulation and field test** (`examples/bridge_inspection/`) has
 all of it: `sim_run.csv`, twelve Monte-Carlo runs in `montecarlo/`, `field_test.csv` and one `site.json` for them all.
 
 ## What to record

@@ -27,7 +27,7 @@ see [Command line](command-line.md).
 
 ## An example to open
 
-**Help → Examples → Bytes and messages → a CAN bus with its DBC**: a car's candump log and its `.dbc` - eight messages
+**Help → Examples → Bytes, messages and buses → a CAN bus with its DBC**: a car's candump log and its `.dbc` - eight messages
 at their own rates, value tables, a multiplexed message, Motorola byte order - with its checks, four prepared tabs and a
 written report; a wheel-speed sensor drops out and the ABS switches itself off. See [A CAN bus with its
 DBC](examples/can-bus.md).

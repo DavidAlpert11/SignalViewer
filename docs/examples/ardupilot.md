@@ -11,7 +11,7 @@ attitude and the command / response pairs by their names, and drew them. It work
 
 The flight: a hand take-off in STABILIZE, ALT_HOLD, LOITER, an AUTO mission of five waypoints at 40 m, RTL and LAND.
 
-## The answer planted in the log
+## What it shows: the answer planted in the data
 
 | What | Where | Found by |
 |---|---|---|
@@ -27,7 +27,7 @@ The flight: a hand take-off in STABILIZE, ALT_HOLD, LOITER, an AUTO mission of f
 3. **Attitude** - the *attitude view*: the copter tilts with its roll and pitch as you play, beside roll, pitch and yaw against their commands.
 4. **Health** - vibration (and where it clips), battery voltage and current: the burst and the rest of the log's health at a glance.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Play** - the copter flies its mission on the map; the **Trail** row under the timeline sets how much of its track behind it stays drawn.
 2. **Open Checks** - what the app found by itself in this log: the vibration burst, and a tick for each part that is healthy. A click on a finding puts the cursor there.

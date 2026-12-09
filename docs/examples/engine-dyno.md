@@ -13,7 +13,7 @@ plain CSV files - what any test cell or data system writes. It works offline.
 | `dyno_sweep.csv` | the engine held at steady points, 10 Hz, 9 minutes: 1000 to 6000 RPM in steps of 500, at each speed the throttle from 10 to 100 %; torque, power, fuel per kWh (`BSFC_g_kWh`), exhaust and coolant temperatures, the vibration level |
 | `runup_vibration.csv` | the engine block's accelerometer at **2 kHz** for 20 s (1.6 MB): idle, a run-up 1000 → 6000 RPM, a coast down to 3000 and a hold; `engine.rpm` with its command `engine.rpm_cmd`, `phase` (IDLE, RUN-UP, COAST, HOLD), `block.accel [g]` and the data system's envelope channel `block.accel_env [g]` (550 - 950 Hz band-pass, demodulated) |
 
-## The answers planted in the data
+## What it shows: the answer planted in the data
 
 - **The map.** The least fuel per kWh, 233 g/kWh, is an island near 3200 - 3500 RPM and 80 % throttle; light loads cost
   up to 434 g/kWh. Most power 138 kW.
@@ -40,7 +40,7 @@ plain CSV files - what any test cell or data system writes. It works offline.
 Every view is computed on all the samples: the spectra and spectrograms in the backend, the time plots reduced by
 min / max per pixel, so a single impact is still drawn.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Look at the hold** - the two cursors on the hold (14.5 - 20 s): the spectra now cover only the steady 3000 RPM -
    the envelope's line stands at 178.5 Hz. In the spectrum's *orders* list pick `engine.rpm`: the marks at 1 ×, 2 ×,

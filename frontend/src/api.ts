@@ -6,8 +6,11 @@ export type StorageKind = "cache" | "uploads" | "tiles" | "memory";
 /** memory (P2): not on disk - the results kept in memory to be fast, with its limit and per kind */
 export type StorageInfo = Record<StorageKind, { path: string; bytes: number; limit?: number; kinds?: Record<string, { bytes: number; entries: number }> }>;
 /** The welcome screen's examples (backend routes/fs.py EXAMPLE_SETS). */
-export type ExampleId = "servoStep" | "processPlant" | "monteCarlo" | "cruiseSimVsTest" | "flight" | "twoFlights" | "car" | "bench" | "ardupilot" | "simVsFlight" | "investigate" | "folderOfFlights" | "commonGains" | "smartSweepDemo" | "sweepTable" | "sweepAcross" | "sweepAssumptions" | "reportDemo" | "serialLink" | "linkStructure" | "channel" | "gpsNmea" | "automations" | "gncEndToEnd" | "bridgeInspection" | "engineMap"
-  | "reportFullTemplate" | "reportSweepsTemplate" | "reportCombinedTemplate" | "ballistics" | "canBus";
+export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "gncEndToEnd" | "bridgeInspection" | "ballistics" | "investigate" | "engineMap"
+  | "serialLink" | "gpsNmea" | "canBus" | "reportDemo" | "sweepTable" | "sweepAssumptions" | "folderOfFlights" | "smartSweepDemo";
+/** How an example opens: a study file or a table in Sweeps, a folder summed up, recordings with the example's own layout
+ *  (its templates, one per language, come with it); none: recordings with their suggested view. */
+export type ExampleOpen = "study" | "sweep" | "summary" | "layout";
 /** P1: what an export of a map's objects reports: the rate used (lowered for a long recording) and the
  *  objects left out because they have no position (P2). */
 export interface FlightExport { path: string; objects: number; size?: number; rate: number; lowered: boolean; leftOut: string[] }
@@ -650,12 +653,12 @@ export const api = {
   segments: (signal: string) => call<{ total: number;
     segments: { t0: number; t1: number; value: number; label: string | null }[];
     byValue: { value: number; label: string | null; duration: number; count: number }[] }>("/api/segments", { signal }),
-  examples: () => call<{ id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "template" | "layout" }[]>("/api/examples"),   // open "study": the last path is a .svstudy.json (W14 / W18)
+  examples: () => call<{ id: ExampleId; paths: string[]; open?: ExampleOpen }[]>("/api/examples"),   // open "study": the last path is a .svstudy.json (W14 / W18)
   // the example's files ready to open (the packages write the recordings on first use): the same entry, its paths
   /** MT4: a recording named the way the app finds things by itself, with these finds (Help ▸ Name your signals) */
   namingRecording: (parts: string[], position: "lla" | "xyz" | "ecef") => call<{ paths: string[]; columns: string[] }>("/api/naming/recording", { parts, position }),
   /** "layout": its templates (one per language) come with it - its recordings open with their tabs and report */
-  prepareExample: (id: string) => call<{ id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "template" | "layout"; templates?: Template[] }>(`/api/examples/${encodeURIComponent(id)}/prepare`, undefined, "POST"),
+  prepareExample: (id: string) => call<{ id: ExampleId; paths: string[]; open?: ExampleOpen; templates?: Template[] }>(`/api/examples/${encodeURIComponent(id)}/prepare`, undefined, "POST"),
   completePath: (text: string, base: string | null, exts?: string[]) =>
     call<{ dir: string | null; items: { name: string; path: string; dir: boolean }[]; common: string }>("/api/fs/complete", { text, base, exts }),
   listDir: (path?: string | null, exts?: string[]) => call<{ path: string; parent: string | null; entries: FsEntry[]; hidden?: number }>("/api/fs/list", { path, exts }),

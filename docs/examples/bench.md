@@ -11,7 +11,7 @@ measurements - so it shows what any bench, rig or test cell records. It works of
 
 The run: idle, a ramp to 2900 rpm, a 7-minute steady hold, stop.
 
-## The answer planted in the data
+## What it shows: the answer planted in the data
 
 From **330 s** the pump's impeller wears. Four signals move together while the speed stays on its command:
 
@@ -34,7 +34,7 @@ out from four signals, by a formula.
 2. **One cause** - flow, current and vibration against their early values (100 % = the first 300 s of the hold): all three leave 100 % at the same moment. Below, the current, and the speed with its command - it does not move.
 3. **Pump curve** - flow and current over speed (X-Y): the pump's characteristic, and the worn end of it where the same speed gives less flow.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Open Checks** - the verdict, a row per requirement with what was measured and when it first failed; a click puts the cursor there.
 2. **Make the efficiency** - the efficiency, a new signal made from flow, pressure, voltage and current with a formula (*Create ▸ New signal*), plotted in a tab of its own: 57 % falling to 47 % while the speed holds.

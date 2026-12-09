@@ -7,8 +7,7 @@ description: "Judge a simulation against its flight test: align the two runs, co
 A worked example from start to finish: the same attitude test flown in a model and on the vehicle,
 lined up in time, compared signal by signal, and turned into a pass / fail check for CI.
 
-The files are in `examples/sim_vs_flight/` (and on the welcome screen: *a simulation against its
-flight*); `tools/make_sim_vs_flight.py` writes them and says exactly what was put in.
+The files are in `examples/sim_vs_flight/` (and in *Help → Examples → a model against its flight*, [its page](examples/sim-vs-flight.md)); `tools/make_sim_vs_flight.py` writes them and says exactly what was put in.
 
 | File | What it is |
 |---|---|

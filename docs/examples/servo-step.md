@@ -4,12 +4,12 @@ description: "A simulation against its requirements: a Simulink servo and an HDF
 
 # A simulation against its requirements
 
-**Help → Examples → a simulation against its requirements** opens two simulation outputs of two kinds - a Simulink
+**Help → Examples → A model against its requirements and reality → a simulation against its requirements** opens two simulation outputs of two kinds - a Simulink
 servo (`servo_step.mat`, MATLAB) and a heated tank (`process_plant.h5`, HDF5) - each with the requirements file that
 sits beside it (`servo_step.checks.json`, `process_plant.checks.json`), four prepared tabs and a written report.
 Everything is made by code (`tools/make_simulation_examples.py`, `tools/make_servo_layout.py`) and works offline.
 
-## The answer planted in the data
+## What it shows: the answer planted in the data
 
 | File | Requirement | Result |
 |---|---|---|
@@ -28,7 +28,7 @@ Everything is made by code (`tools/make_simulation_examples.py`, `tools/make_ser
 3. **Process: set point** - the tank's temperature against its set point, and the heater power.
 4. **Process: disturbance** - the inflow that steps up at 1500 s above the temperature it drives off.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Open Checks** - the verdict of each file against its requirements, a row per requirement with what was measured.
 2. **Show the second file** - the same judgement on an HDF5 file, whose two groups have their own time axes.

@@ -74,7 +74,7 @@ propose at the smallest step.
 
 ## The example
 
-*Welcome → One gain set for three drones* (`examples/drones/`, made by `tools/make_drone_sweeps.py` from a toy
+The last step of *Help → Examples → the smart sweep on your PC* opens it (`examples/drones/`, made by `tools/make_drone_sweeps.py` from a toy
 attitude-loop model): a light quad (wind; overshoot < 8; fastest settling), a heavy hexa (mass × wind;
 overshoot < 12 and motor saturation < 0.9; least energy) and a VTOL whose columns are called `P_gain`,
 `I_gain`, `D_gain`, with a local filter and a few runs missing.

@@ -4,7 +4,7 @@ description: "A serial link, from bytes to signals: one vehicle's wiring recorde
 
 # A serial link, from bytes to signals
 
-**Help → Examples → Bytes and messages → a serial link, from bytes to signals** opens five recordings of one
+**Help → Examples → Bytes, messages and buses → a serial link, from bytes to signals** opens five recordings of one
 vehicle's wiring - nothing but bytes, whole numbers 0..255 with their times - on four prepared tabs and a written
 report. A guide line under the tabs walks from the raw bytes to named signals, the channel and the report. Everything
 is made by code (`tools/make_serial_link.py`, `tools/make_serial_link_example.py`) and works offline. How the
@@ -22,7 +22,7 @@ Messages page works: [Messages: from bytes to signals](../messages.md).
 | `link_tx_rx_day2.csv` | the same link the next day, the same signal names | a decoding template met on a second file; two recordings of one channel compared |
 | `link.svdecode.json` | the link's decoding template (signals `tx_byte` / `rx_byte`, both structures) | copy it to the structure library: every recording of this link decodes in one click |
 
-## The answers planted in the data
+## What it shows: the answer planted in the data
 
 - **The first day** - 1829 TX and 1992 RX messages in 30 s; 2 + 2 checksum errors and one broken frame (counted, never
   in the values); RX silent for 1.5 s from 18 s - 18 commands unanswered - then the handshake again; one command sent
@@ -48,7 +48,7 @@ Messages page works: [Messages: from bytes to signals](../messages.md).
 3. **Two more devices** - the sensor board and the battery controller, bytes and byte values.
 4. **The next day** - the second recording of the link.
 
-## The guide line (under the tabs)
+## The guide's steps
 
 1. **Find the messages** - the Messages page on `link_mixed.csv`'s byte signal: the direction column splits it into
    TX and RX, and each direction's header, length, type and checksum are found by themselves.
