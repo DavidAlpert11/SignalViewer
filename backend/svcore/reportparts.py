@@ -452,6 +452,54 @@ def timeline(t, y, labels: Optional[Dict[int, str]], end: Optional[float] = None
     return phases(_f(t), _f(y), lab, end)
 
 
+def state_means(tl: Sequence[Dict], t, y) -> Dict[str, float]:
+    """A signal's mean in each state of a time line (`timeline`'s stretches), over all its samples and weighted by
+    time (an uneven recording does not count its dense part more) - label -> mean; a state the signal has no
+    number in is left out."""
+    t, y = _f(t), _f(y)
+    if not len(tl) or len(t) != len(y) or not len(t):
+        return {}
+    w = np.abs(np.gradient(t)) if len(t) > 1 else np.ones(len(t))
+    w = np.where(np.isfinite(w) & (w > 0), w, 0.0)
+    if not w.any():
+        w = np.ones(len(t))
+    k = np.searchsorted(np.array([s["a"] for s in tl], dtype=np.float64), t, "right") - 1
+    ok = np.isfinite(y) & (k >= 0)
+    labels = sorted({s["label"] for s in tl})
+    code = np.array([labels.index(s["label"]) for s in tl])[np.clip(k, 0, len(tl) - 1)]
+    sw = np.bincount(code[ok], weights=w[ok], minlength=len(labels))
+    sy = np.bincount(code[ok], weights=(w * np.where(ok, y, 0.0))[ok], minlength=len(labels))
+    return {lab: float(sy[i] / sw[i]) for i, lab in enumerate(labels) if sw[i] > 0}
+
+
+_UNIT_OF = re.compile(r"\[([^\]]+)\]\s*$")
+
+
+def plot_groups(sigs: Sequence[Tuple[str, float, float]], most: int = 4) -> List[List[str]]:
+    """Which signals share a plot when a recording is shown at a glance: (name, min, max) in the file's order ->
+    groups of names. Signals share one only when they carry the same unit in brackets ("[deg]") and each still
+    shows in the common range (its own span at least a tenth of it - a latitude beside a longitude would be two
+    flat lines); at most `most` in a plot. A signal with no unit is alone."""
+    groups: List[Dict] = []
+    for name, lo, hi in sigs:
+        m = _UNIT_OF.search(name)
+        unit = m.group(1).strip().lower() if m else ""
+        placed = False
+        if unit and math.isfinite(lo) and math.isfinite(hi):
+            for g in groups:
+                if g["unit"] != unit or len(g["names"]) >= most:
+                    continue
+                a, b = min(g["lo"], lo), max(g["hi"], hi)
+                if b > a and min(hi - lo, *g["spans"]) >= 0.1 * (b - a):
+                    g["names"].append(name); g["spans"].append(hi - lo); g["lo"], g["hi"] = a, b
+                    placed = True
+                    break
+        if not placed:
+            ok = unit and math.isfinite(lo) and math.isfinite(hi)
+            groups.append({"unit": unit if ok else "", "names": [name], "spans": [hi - lo] if ok else [0.0], "lo": lo, "hi": hi})
+    return [g["names"] for g in groups]
+
+
 def distance_m(lat0: float, lon0: float, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     """Great-circle distance (m) from one point."""
     R = 6371008.8

@@ -41,6 +41,9 @@ S: Dict[str, Dict[str, Any]] = {
         "st_intro": "**{name}** - {n} stretches, {c} changes{dropped}.", "st_dropped": " ({n} shorter than {min} s not listed)",
         "st_head": ["#", "State", "From (s)", "To (s)", "Duration (s)", "Where"], "st_where": "alt {alt} m, {d} from start",
         "st_steady": "The same all the time: {list}.",
+        "st_same": "{name}: the same stretches as {other}.",
+        "st_means": "**Each signal's mean in each state of {name}** - on all its samples, weighted by time.",
+        "st_means_more": "The first {n} of {m} signals.", "st_means_cols": "The first {n} of {m} states.", "st_means_sig": "Signal",
         "st_most": "Most time in **{s}** ({p} %). Changes: {list}.", "st_hl": "{name}: {n} changes, most time in {s} ({p} %)",
         "none_tr": "No map object with a latitude and a longitude in the open files.",
         "tr_head": ["", "Value", "at (s)"], "tr_dur": "Duration", "tr_trav": "Distance travelled", "tr_far": "Farthest from the start",
@@ -70,11 +73,12 @@ S: Dict[str, Dict[str, Any]] = {
         "mo_det": {"stuck": "at {v} for {d} s", "saturated": "{v} for {d} s", "gap": "{d} s without samples", "spike": "{v}",
                    "highest": "{v} m", "farthest": "{v}", "error": "{v} (command {c})", "takeoff": "{v} m above the start", "landing": ""},
         "edge": {"max": "maximum", "min": "minimum"},
-        "mo_hl": "{f}: {what} at {t} s",
+        "mo_hl": "{f}: {what} at {t} s", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} signals at {t} s - {list}",
         "ov_intro": "**{f}** - {n} signals, {d} s (from {t0} to {t1} s){r}.", "ov_rate": "about {r} samples a second",
         "ov_quality": "Data quality: {n} signals need a look - {kinds}: {list}.", "ov_clean": "Data quality: nothing to say - no missing values, gaps, repeated or backward time stamps, or rate changes.",
         "ov_kind": {"missing": "missing values", "gaps": "gaps", "duplicates": "repeated time stamps", "backwards": "time going back", "rateChanges": "rate changes"},
         "ov_head": ["Signal", "Min", "Max", "Mean", "Std", "Max at (s)"], "ov_more": "The first {n} of {m} signals (| top N for more).",
+        "ov_plots_more": "{n} more signals are not plotted here (| plots N for more plots).",
         "ov_states": "State signals (distinct values): {list}.", "ov_hl": "{f}: {n} signals with data-quality problems ({kinds})",
         "sweep_none": "Nothing open in Sweeps - open a table of runs (or a study) there, then Sweeps' Report… puts its answer here.",
         "sweep_gone": "The Sweeps answer could not be made now: {e}",
@@ -147,6 +151,7 @@ S: Dict[str, Dict[str, Any]] = {
         "toc": "Contents", "toc_none": "No headings yet (## a heading).",
         "sum_none": "Nothing to point out: the report's automatic parts found nothing unusual.",
         "sum_intro": "**What to look at** - the most important things the parts below found:",
+        "sum_more": "and {n} more in the parts below.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
     },
@@ -176,6 +181,9 @@ S: Dict[str, Dict[str, Any]] = {
         "st_intro": "**{name}** - {n} קטעים, {c} מעברים{dropped}.", "st_dropped": " ({n} קצרים מ-{min} ש' לא ברשימה)",
         "st_head": ["#", "מצב", "מ- (ש')", "עד (ש')", "משך (ש')", "איפה"], "st_where": "גובה {alt} מ', {d} מנקודת ההתחלה",
         "st_steady": "ללא שינוי כל הזמן: {list}.",
+        "st_same": "{name}: אותם קטעים כמו {other}.",
+        "st_means": "**הממוצע של כל סיגנל בכל מצב של {name}** - על כל הדגימות שלו, משוקלל בזמן.",
+        "st_means_more": "{n} הראשונים מתוך {m} סיגנלים.", "st_means_cols": "{n} הראשונים מתוך {m} מצבים.", "st_means_sig": "סיגנל",
         "st_most": "רוב הזמן ב-**{s}** ({p} %). מעברים: {list}.", "st_hl": "{name}: {n} מעברים, רוב הזמן ב-{s} ({p} %)",
         "none_tr": "אין בקבצים הפתוחים אובייקט עם קו רוחב וקו אורך.",
         "tr_head": ["", "ערך", "בזמן (ש')"], "tr_dur": "משך", "tr_trav": "מרחק שעבר", "tr_far": "הכי רחוק מההתחלה",
@@ -204,11 +212,12 @@ S: Dict[str, Dict[str, Any]] = {
         "mo_det": {"stuck": "על {v} במשך {d} ש'", "saturated": "{v} במשך {d} ש'", "gap": "{d} ש' בלי דגימות", "spike": "{v}",
                    "highest": "{v} מ'", "farthest": "{v}", "error": "{v} (פקודה {c})", "takeoff": "{v} מ' מעל ההתחלה", "landing": ""},
         "edge": {"max": "מקסימום", "min": "מינימום"},
-        "mo_hl": "{f}: {what} בזמן {t} ש'",
+        "mo_hl": "{f}: {what} בזמן {t} ש'", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} סיגנלים בזמן {t} ש' - {list}",
         "ov_intro": "**{f}** - {n} סיגנלים, {d} ש' (מ-{t0} עד {t1} ש'){r}.", "ov_rate": "בערך {r} דגימות בשנייה",
         "ov_quality": "איכות הנתונים: {n} סיגנלים דורשים בדיקה - {kinds}: {list}.", "ov_clean": "איכות הנתונים: אין מה לציין - אין ערכים חסרים, חורים, חותמות זמן כפולות או אחורה, או שינויי קצב.",
         "ov_kind": {"missing": "ערכים חסרים", "gaps": "חורים", "duplicates": "חותמות זמן כפולות", "backwards": "זמן שחוזר אחורה", "rateChanges": "שינויי קצב"},
         "ov_head": ["סיגנל", "מינימום", "מקסימום", "ממוצע", "סטיית תקן", "מקסימום בזמן (ש')"], "ov_more": "{n} הראשונים מתוך {m} סיגנלים (| top N ליותר).",
+        "ov_plots_more": "עוד {n} סיגנלים לא משורטטים כאן (| plots N ליותר גרפים).",
         "ov_states": "סיגנלי מצב (מספר ערכים): {list}.", "ov_hl": "{f}: {n} סיגנלים עם בעיות איכות נתונים ({kinds})",
         "sweep_none": "אין דבר פתוח במעטפות ריצה - פתחו שם טבלת ריצות (או מחקר), ואז דוח… של מעטפות ריצה מכניס לכאן את התשובה שלה.",
         "sweep_gone": "לא ניתן היה להכין עכשיו את התשובה של מעטפות הריצה: {e}",
@@ -281,6 +290,7 @@ S: Dict[str, Dict[str, Any]] = {
         "toc": "תוכן העניינים", "toc_none": "אין עדיין כותרות (## כותרת).",
         "sum_none": "אין מה להדגיש: החלקים האוטומטיים של הדוח לא מצאו דבר חריג.",
         "sum_intro": "**על מה להסתכל** - הדברים החשובים ביותר שהחלקים שלהלן מצאו:",
+        "sum_more": "ועוד {n} בחלקים שלהלן.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
     },
@@ -407,10 +417,10 @@ def options(part: str, opts: Sequence[str]) -> Dict:
         o = o.strip()
         if not o:
             continue
-        m = re.fullmatch(r"(top|tol|min|outside|small|large)\s*[= ]?\s*(-?[\d.]+)\s*(%|s)?", o, re.I)
-        if m:
+        m = re.fullmatch(r"(top|plots|tol|min|outside|small|large)\s*[= ]?\s*(-?[\d.]+)\s*(%|s)?", o, re.I)
+        if m and (m.group(1).lower() != "plots" or part == "overview"):
             v = float(m.group(2))
-            out[m.group(1).lower()] = int(v) if m.group(1).lower() == "top" else (v / 100 if m.group(3) == "%" or m.group(1).lower() in ("small", "large") else v)
+            out[m.group(1).lower()] = int(v) if m.group(1).lower() in ("top", "plots") else (v / 100 if m.group(3) == "%" or m.group(1).lower() in ("small", "large") else v)
             continue
         m = re.fullmatch(r"(header|length|type|checksum)\s*[= ]\s*(\S+)", o, re.I)
         if m and part == "messages":
@@ -469,8 +479,10 @@ class Part:
         self.extra[sid] = (np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64))
         return sid
 
-    def hl(self, level: str, score: float, text: str):
-        self.highlights.append({"level": level, "score": float(score), "text": text})
+    def hl(self, level: str, score: float, text: str, key: str = "", weak: bool = False):
+        """`key`: what the finding is about; a `weak` one is left out of What to look at when another part says the
+        same thing (the same key) with its numbers."""
+        self.highlights.append({"level": level, "score": float(score), "text": text, "key": key, "weak": weak})
 
 
 def sig_line(sid: str, label: str, k: int, **kw) -> dict:

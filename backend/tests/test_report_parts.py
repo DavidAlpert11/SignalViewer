@@ -256,3 +256,90 @@ def test_the_differences_top_and_tolerance_are_the_users(demo):
     _, items3, _ = parts(s, [a, b], "differences", opts={"differences": ["top 2"]})
     zooms = lambda its: sum(1 for it in its if it.get("kind") == "plots" and it["plots"][0].get("range"))
     assert zooms(items3) == 2 < zooms(items)                             # each top signal zoomed on its region
+
+
+# ------------------------------------------------------------------------------------------------ 1.50: any recording
+
+def _bench(tmp_path):
+    """A bench run with nothing of a flight in it: a phase, two temperatures of one unit, a pressure, a counter."""
+    n = 3000
+    t = np.arange(n) * 0.1
+    phase = np.where(t < 60, "IDLE", np.where(t < 200, "RUN", "STOP"))
+    df = pd.DataFrame({"time": t, "Phase": phase, "sys.mode": np.where(t < 60, 0, np.where(t < 200, 1, 2)),
+                       "Inlet [degC]": 20 + 0.01 * t, "Outlet [degC]": 22 + 0.012 * t,
+                       "Pressure [bar]": np.where(t < 60, 1.0, np.where(t < 200, 5.0, 2.0)), "Flow": np.sin(t / 7.0), "seq": np.arange(n)})
+    f = tmp_path / "bench.csv"
+    df.to_csv(f, index=False)
+    s = Store()
+    return s, s.open_file(str(f)).id
+
+
+def test_a_signals_mean_in_each_state_weighted_by_time():
+    tl = [{"a": 0.0, "b": 10.0, "label": "A"}, {"a": 10.0, "b": 20.0, "label": "B"}, {"a": 20.0, "b": 30.0, "label": "A"}]
+    # A is sampled ten times denser in its first stretch than in its last: the mean counts time, not samples
+    t = np.concatenate([np.arange(0, 10, 0.1), np.arange(10, 20, 1.0), np.arange(20, 30.5, 1.0)])
+    y = np.where(t < 10, 1.0, np.where(t < 20, 5.0, 3.0))
+    m = rp.state_means(tl, t, y)
+    assert m["B"] == pytest.approx(5.0) and m["A"] == pytest.approx(2.0, abs=0.12)
+    assert rp.state_means(tl, t, np.full(len(t), np.nan)) == {}
+    y[5] = 1e6                                                                    # a needle counts
+    assert rp.state_means(tl, t, y)["A"] > 1000
+
+
+def test_signals_of_one_unit_share_a_plot_only_when_each_still_shows():
+    g = rp.plot_groups([("Roll [deg]", -10, 10), ("Lat [deg]", 32.08, 32.11), ("Pitch [deg]", -5, 8), ("Lon [deg]", 34.78, 34.81),
+                        ("Speed", 0, 20), ("Climb", 0, 20), ("Yaw [deg]", 0, 360)])
+    assert g == [["Roll [deg]", "Pitch [deg]"], ["Lat [deg]"], ["Lon [deg]"], ["Speed"], ["Climb"], ["Yaw [deg]"]]
+    assert [len(x) for x in rp.plot_groups([("s%d [V]" % k, 0, 1) for k in range(6)])] == [4, 2]
+
+
+def test_a_general_recording_its_states_means_and_its_plots(tmp_path):
+    s, a = _bench(tmp_path)
+    md, items, _ = parts(s, [a], "states")
+    assert "Each signal's mean in each state of Phase" in md and "| Signal | IDLE | RUN | STOP |" in md
+    assert "| Inlet [degC] | 20.3 | 21.3 | 22.5 |" in md and "| seq |" not in md         # a counter is not a measurement
+    assert "| Pressure [bar] |" not in md                                               # three levels: a state itself
+    assert "sys.mode: the same stretches as Phase." in md and md.count("stretches, 2 changes") == 1
+    md, items, _ = parts(s, [a], "overview")
+    titles = [it["plots"][0]["title"] for it in items if it.get("kind") == "plots"]
+    assert titles[0] == "Inlet, Outlet" and "Flow" in titles                           # every measurement is seen
+    md, items, _ = parts(s, [a], "overview", opts={"overview": ["plots 1"]})
+    assert sum(1 for it in items if it.get("kind") == "plots") == 1 and "more signals are not plotted here" in md
+
+
+def test_what_to_look_at_says_a_repeated_flag_once(tmp_path):
+    """A signal spiking five times, and three signals spiking in the same second, filled What to look at."""
+    n = 4000
+    t = np.arange(n) * 0.05
+    rng = np.random.default_rng(1)
+    a, b, c = (np.sin(t / 5.0) + 0.01 * rng.standard_normal(n) for _ in range(3))
+    for k in (1000, 1020, 1040, 1060, 1080):
+        a[k] += 40
+    for y in (b, c):
+        y[3000] += 40
+    a[3001] += 40
+    f = tmp_path / "spikes.csv"
+    pd.DataFrame({"time": t, "a": a, "b": b, "c": c}).to_csv(f, index=False)
+    s = Store()
+    r = s.open_file(str(f)).id
+    md, items, _ = parts(s, [r], "summary", "moments")
+    top = md[:md.index("moments worth a look")]
+    assert top.count("\n- ") == 2 and "a spike ×5 at 50.0 – 54.0 s" in top and "2 signals at 150.0 s - b spike, c spike" in top
+    assert "- • " not in md and "\n- ⚠ " in md
+
+
+def test_the_pages_own_findings_reach_what_to_look_at(demo):
+    s, a, b = demo
+    items = [{"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": [a]},
+             {"kind": "sections", "sections": [], "highlights": [{"level": "fail", "score": 3, "text": "Battery below its critical limit"},
+                                                                 {"level": "nonsense", "text": "x"}, "junk"]}]
+    out, _ = expand_all(s, "⟦0⟧\n\n⟦1⟧", items, "en")
+    assert "✖ Battery below its critical limit" in out and "nonsense" not in out
+
+
+def test_a_throttle_in_whole_percent_is_a_measurement(tmp_path):
+    s = Store()
+    r = s.open_file(os.path.join(HERE, "..", "..", "examples", "engine_dyno", "dyno_sweep.csv")).id
+    assert scan(s, [r])["streams"] == []
+    md, _, _ = parts(s, [r], "overview")
+    assert "| Throttle_pct |" in md and "Byte streams" not in md

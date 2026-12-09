@@ -62,7 +62,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         if fails:
             p.hl("fail", 10 + (r.get("outside") or 0), S_["trk_hl_fail"].format(m=m, tol=fmt(tol), out="%.2g" % r["outside"]))
         else:
-            p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])))
+            p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])))
     p.say(table(head, body))
     if o.get("table"):
         return
@@ -209,6 +209,9 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
         return
     mn = o.get("min", 0.0)
     steady: List[str] = []
+    seen: Dict[Tuple, str] = {}                         # a file's stretches -> the state that showed them first
+    same: List[str] = []
+    meaned: set = set()                                 # the files whose first state has its table of means
     for sid in cands[:8]:
         rid = sid.split("/")[0]
         t, y = _sig(st, sid)
@@ -220,9 +223,15 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
         if len(tl) == 1 and not flt:                    # never changes: one line, no table and no plot
             steady.append("%s: %s" % (_label(st, sid, rids), tl[0]["label"]))
             continue
+        name = _label(st, sid, rids)
+        # 1.50: a state written twice (a mode's name and its number: MODE.Mode / MODE.ModeNum) is shown once
+        stretches = (rid,) + tuple((round(s["a"], 6), round(s["b"], 6)) for s in tl)
+        if stretches in seen and not flt:
+            same.append(S_["st_same"].format(name=name, other=seen[stretches]))
+            continue
+        seen[stretches] = name
         shown = [s for s in tl if s["b"] - s["a"] >= mn]
         dropped = len(tl) - len(shown)
-        name = _label(st, sid, rids)
         p.say(S_["st_intro"].format(name=name, n=len(tl), c=max(0, len(tl) - 1),
                                     dropped=S_["st_dropped"].format(n=dropped, min=secs(mn)) if dropped else ""))
         track = _track_of(st, rid)
@@ -252,8 +261,35 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
         p.hl("info", 0.3, S_["st_hl"].format(name=name, n=max(0, len(tl) - 1), s=most, p="%.0f" % (tot[most] / whole * 100)))
         if not o.get("table"):
             p.plot(name, [sig_line(sid, name, 0, state=True)])
+        if rid not in meaned and 2 <= len(tot) <= 12:
+            meaned.add(rid)
+            _state_means(p, rid, sid, name, tl, tot)
+    if same:
+        p.say(" ".join(same))
     if steady:
         p.say(S_["st_steady"].format(list=", ".join(steady)))
+
+
+def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Dict[str, float]):
+    """1.50 (owner: "how it looks on a general recording"): what every signal does in each state - a test's phases,
+    a machine's modes - as one table: the mean of each numeric signal in each state, on all its samples, weighted
+    by time. The states in the order they first come; the first 12 signals (counters and byte streams left out)."""
+    st, S_ = p.store, p.S
+    run = st.get(rid).run
+    streams = set(byte_streams(st, rid))
+    nums = [n for n in run.signals if f"{rid}/{n}" != sid and n not in streams and not st.is_state(f"{rid}/{n}") and not _COUNTER.search(n)]
+    order = list(dict.fromkeys(s["label"] for s in tl))
+    cols = [c for c in order if c in tot][:8]
+    rows = []
+    for n in nums[:12]:
+        m = rp.state_means(tl, *_sig(st, f"{rid}/{n}"))
+        if m:
+            rows.append([n] + [fmt(m.get(c)) for c in cols])
+    if not rows:
+        return
+    p.say(S_["st_means"].format(name=name) + (" " + S_["st_means_more"].format(n=len(rows), m=len(nums)) if len(nums) > len(rows) else "")
+          + (" " + S_["st_means_cols"].format(n=len(cols), m=len(order)) if len(order) > len(cols) else ""))
+    p.say(table([S_["st_means_sig"]] + cols, rows))
 
 
 def _track_of(store, rid: str) -> Optional[dict]:
@@ -332,6 +368,10 @@ def _track_of_obj(store, c: dict) -> Optional[dict]:
 
 # ------------------------------------------------------------------------------------------------ overview
 
+def _num(v) -> float:
+    return float(v) if isinstance(v, (int, float)) and np.isfinite(v) else float("nan")
+
+
 def overview(p: Part, rids: List[str], arg: str, o: Dict):
     """Any recording, whatever it holds (owner, 2026-11-19: not only flight logs): each file's size and rate, its data
     quality (svcore/quality.py, the Quality dialog's checks), every numeric signal's statistics on all its samples,
@@ -340,7 +380,10 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
     from svcore.quality import run_quality
     st, S_ = p.store, p.S
     shown: Dict[str, List[str]] = {}
+    ranges: Dict[str, Tuple[float, float]] = {}
+    left = 0
     for rid in rids:
+        rows_of: Dict[str, Dict] = {}
         lr = st.get(rid)
         run = lr.run
         names = list(run.signals)
@@ -371,6 +414,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         for n in nums[:o.get("top", 60)]:
             t, y = _sig(st, f"{rid}/{n}")
             ss = compute_signal_stats(t, y) or {}
+            rows_of[n] = ss
             tmax = None
             if len(y) and np.isfinite(y).any():
                 tmax = float(t[int(np.nanargmax(y))])
@@ -385,12 +429,26 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             p.say(S_["ov_states"].format(list=", ".join("%s (%d)" % (n, len(st.labels(f"{rid}/{n}") or {}) or
                                                                      len(np.unique(_sig(st, f"{rid}/{n}")[1][np.isfinite(_sig(st, f"{rid}/{n}")[1])])))
                                                          for n in states_[:20])))
-        for n in nums[:o.get("plots", 4)]:
+        for n in nums[:o.get("plots", 4 if len(rids) > 1 else len(nums))]:
             shown.setdefault(n, []).append(f"{rid}/{n}")
-    # the first signals plotted, one plot each - a signal several files have: every file's line in one plot
-    if not o.get("table"):
+            ranges.setdefault(n, (_num(rows_of.get(n, {}).get("min")), _num(rows_of.get(n, {}).get("max"))))
+        left = len(nums) - min(len(nums), o.get("plots", 4 if len(rids) > 1 else len(nums)))
+    if o.get("table"):
+        return
+    if len(rids) > 1:
+        # several files: the first signals, one plot each - every file's line of a signal in one plot
         for n, ids in shown.items():
             p.plot(n, [sig_line(i, _label(st, i, rids), k) for k, i in enumerate(ids)])
+        return
+    # 1.50: one file - the recording at a glance: its signals in the file's order, those of one unit that show in one
+    # range together (svcore plot_groups), `plots N` plots (8)
+    groups = rp.plot_groups([(n, *ranges[n]) for n in shown])
+    most = o.get("plots", 8)
+    for g in groups[:most]:
+        p.plot(", ".join(rp.bare(n) for n in g) if len(g) > 1 else g[0], [sig_line(shown[n][0], n, k) for k, n in enumerate(g)])
+    rest = sum(len(g) for g in groups[most:]) + left
+    if rest > 0:
+        p.say("*%s*" % S_["ov_plots_more"].format(n=rest))
 
 
 # ------------------------------------------------------------------------------------------------ moments
@@ -450,13 +508,13 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
                 ts_, ys_ = _sig(st, q["setpoint"])
                 errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
         for sc, tm, m, mx, c in sorted(errs, reverse=True)[:3]:
-            rows.append((tm, M["error"].format(m=m), D["error"].format(v=fmt(mx), c=fmt(c)), "warn" if sc > 0.1 else "info"))
+            rows.append((tm, M["error"].format(m=m), D["error"].format(v=fmt(mx), c=fmt(c)), "warn" if sc > 0.1 else "info", 1.0, "trk:%s/%s" % (rid, m)))
         for fl in ov.get("flags") or []:
             k = fl["kind"]
             dur = secs(fl["b"] - fl["a"])
             title = M[k].format(sig=fl.get("signal", ""), edge=S_["edge"].get(fl.get("edge", ""), ""))
             det = D[k].format(v=fmt(fl.get("value")), d=dur)
-            rows.append((fl["a"], title, det, "warn", FLAG_WEIGHT.get(k, 1.0)))
+            rows.append((fl["a"], title, det, "warn"))
         if arg.strip():
             rows = [r for r in rows if arg.strip().lower() in (r[1] + " " + r[2]).lower()]
         if not rows:
@@ -467,10 +525,47 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         p.say(S_["mo_intro"].format(f=f_name, n=len(rows)))
         p.say(table(S_["mo_head"], [[secs(r[0]), r[1], r[2]] for r in rows[:o.get("top", 60)]]))
         for r in rows:
-            if r[3] == "warn":
-                p.hl("warn", r[4] if len(r) > 4 else 1.0, S_["mo_hl"].format(f=f_name, what=r[1], t=secs(r[0])))
+            if r[3] == "warn" and len(r) > 5:        # a largest error: [[tracking]] says it with its numbers (weak)
+                p.hl("warn", 1.0, S_["mo_hl"].format(f=f_name, what=r[1], t=secs(r[0])), key=r[5], weak=True)
+        _flag_highlights(p, f_name, ov.get("flags") or [])
     if not any_found:
         p.say("*%s*" % S_["mo_none"])
+
+
+def _flag_highlights(p: Part, f_name: str, flags: List[dict]):
+    """1.50: What to look at was filled by one event - a signal spiking five times in four seconds, or six signals
+    spiking in the same second, took its seven lines. The flags of one kind are said together: a signal's repeats in
+    one line (how many, from when to when), and signals flagged within 2 s of each other in one line (which)."""
+    S_ = p.S
+    M = S_["mo"]
+    for kind in dict.fromkeys(f["kind"] for f in flags):
+        fs = sorted((f for f in flags if f["kind"] == kind), key=lambda f: f["a"])
+        w = FLAG_WEIGHT.get(kind, 1.0)
+        per: Dict[str, List[dict]] = {}
+        for f in fs:
+            per.setdefault(str(f.get("signal", "")), []).append(f)
+        once: List[Tuple[float, float, str, int]] = []      # (from, to, the signal's words, how many)
+        for sig, g in per.items():
+            edges = list(dict.fromkeys(str(f.get("edge", "")) for f in g))
+            what = M[kind].format(sig=sig, edge=" / ".join(S_["edge"].get(e, "") for e in edges))
+            once.append((g[0]["a"], g[-1]["a"], what if len(g) == 1 else S_["mo_times"].format(what=what, n=len(g)), len(g)))
+        once.sort()
+        k = 0
+        while k < len(once):
+            j = k + 1
+            while j < len(once) and once[j][0] - once[j - 1][0] <= 2.0:
+                j += 1
+            grp = once[k:j]
+            a, b = grp[0][0], max(x[1] for x in grp)
+            when = secs(a) if b - a < 0.05 else "%s – %s" % (secs(a), secs(b))
+            if len(grp) == 1 or not grp[0][2] or kind == "gap":
+                for x in grp:
+                    p.hl("warn", w, S_["mo_hl"].format(f=f_name, what=x[2], t=secs(x[0]) if x[1] - x[0] < 0.05 else "%s – %s" % (secs(x[0]), secs(x[1]))))
+            else:
+                names = [x[2] for x in grp]
+                p.hl("warn", w + 0.1 * min(len(grp), 5), S_["mo_hl_many"].format(
+                    f=f_name, n=len(grp), list=", ".join(names[:4]) + (" …" if len(names) > 4 else ""), t=when))
+            k = j
 
 
 # ------------------------------------------------------------------------------------------------ differences
@@ -682,10 +777,16 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
         return
     order = {"fail": 0, "warn": 1, "info": 2}
     once = list({h["text"]: h for h in reversed(highlights)}.values())[::-1]      # two parts saying the same thing: once
-    hs = sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))[:o.get("top", 7)]
-    mark = {"fail": "✖", "warn": "⚠", "info": "•"}
+    said = {h["key"] for h in once if h.get("key") and not h.get("weak")}       # ... or one of them saying it better
+    once = [h for h in once if not (h.get("weak") and h.get("key") in said)]
+    ranked = sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))
+    hs = ranked[:o.get("top", 7)]
+    mark = {"fail": "✖ ", "warn": "⚠ "}                # a note has the list's own dot
     p.say(S_["sum_intro"])
-    p.say("\n".join("- %s %s" % (mark.get(h["level"], "•"), h["text"]) for h in hs))
+    p.say("\n".join("- %s%s" % (mark.get(h["level"], ""), h["text"]) for h in hs))
+    more = [h for h in ranked[len(hs):] if h["level"] in ("fail", "warn")]
+    if more:
+        p.say("*%s*" % S_["sum_more"].format(n=len(more)))
 
 
 # ------------------------------------------------------------------------------------------------ requirements
@@ -810,6 +911,11 @@ def expand_all(store, text: str, items: List[dict], lang: str) -> Tuple[str, Dic
             later.append(k)
             continue
         out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, it, items, extra, lang, highlights))
+    for it in items:                                    # 1.50: what the page's own items found ([[health]])
+        if it.get("kind") != "part":
+            for h in it.get("highlights") or []:
+                if isinstance(h, dict) and h.get("level") in ("fail", "warn", "info") and isinstance(h.get("text"), str):
+                    highlights.append({"level": h["level"], "score": float(h.get("score") or 1.0), "text": h["text"][:400]})
     for k in later:
         if items[k].get("part") == "toc":
             continue
