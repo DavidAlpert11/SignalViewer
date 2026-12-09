@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { fieldSize } from "../messages";
-import { useT } from "../i18n";
+import { translate, useT } from "../i18n";
 import { Icon } from "../icons";
 import { useApp } from "../store";
 import { confirmAsk } from "./Overlays";
@@ -15,6 +15,9 @@ const TXT = ["number", "int", "text", "lat", "lon", "hhmmss", "ddmmyy"];
 const SCHEMES = ["sum8", "xor8", "negsum8", "notsum8", "crc16ccitt", "crc16modbus", "fletcher16"];
 const hex = (v: number | string) => (typeof v === "number" ? "0x" + v.toString(16).toUpperCase().padStart(2, "0") : v);
 const num = (s: string, d = 0) => { const v = Number(s); return Number.isFinite(v) ? v : d; };
+
+/** A header / footer that is not hex pairs: marked, with the reason (the server refuses it too) */
+const hexMark = (v: string | null | undefined) => (v && /[^0-9a-fA-F\s,:-]/.test(v) ? { "aria-invalid": true as const, title: translate(useApp.getState().lang, "msgHexBad") } : {});
 
 export default function StructureEditor({ value, onChange }: { value: Structure; onChange: (s: Structure) => void }) {
   const t = useT();
@@ -91,7 +94,7 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                 <option value="binary">{t("msgBinary")}</option><option value="text">{t("msgText")}</option>
               </select></label>
             {bin ? <>
-              <label>{t("msgHeader")} <input className="msg-hdr" size={8} value={value.header ?? ""} onChange={(e) => set({ header: e.target.value })} /></label>
+              <label>{t("msgHeader")} <input className="msg-hdr" size={8} value={value.header ?? ""} {...hexMark(value.header)} onChange={(e) => set({ header: e.target.value })} /></label>
               <label>{t("msgLenAt")} <input type="number" min={0} className="msg-len-at" value={value.length?.offset ?? ""} placeholder="—"
                 onChange={(e) => set({ length: e.target.value === "" ? null : { offset: num(e.target.value), add: value.length?.add ?? 0 } })} /></label>
               {value.length && <label>{t("msgLenAdd")} <input type="number" className="msg-len-add" value={value.length.add}
@@ -102,7 +105,7 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
               <label>{t("msgCs")} <select className="msg-cs2" value={cs?.scheme ?? ""}
                 onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2 } : null })}>
                 <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-              <label>{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""}
+              <label>{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
                 onChange={(e) => set({ footer: e.target.value || null })} /></label>
               {cs && <label>{t("msgCsFrom")} <input type="number" min={0} value={cs.from} onChange={(e) => set({ checksum: { scheme: cs.scheme, from: num(e.target.value) } })} /></label>}
             </> : <>

@@ -167,7 +167,7 @@ export const en = {
   msgPropose: "Propose a structure", msgLoad: "Load…", msgSave: "Save…", msgNmea: "NMEA 0183", msgMake: "Make the recording",
   msgForm: "Form", msgJson: "Text (JSON)", msgJsonBad: "Not valid JSON: {msg}",
   msgKind: "Kind", msgBinary: "Binary (header, length, type, checksum)", msgText: "Text sentences ($GPGGA,…*HH)",
-  msgHeader: "Header (hex)", msgLenAt: "Length byte at", msgLenAdd: "frame = it +", msgTypeAt: "Type byte at", msgSize: "Size (no length byte)",
+  msgHexBad: "Not hex: use pairs of 0-9 and A-F, e.g. AA55.", msgHeader: "Header (hex)", msgLenAt: "Length byte at", msgLenAdd: "frame = it +", msgTypeAt: "Type byte at", msgSize: "Size (no length byte)",
   msgCs: "Checksum", msgCsFrom: "from byte", msgStart: "Starts with", msgSep: "Separator", msgCsNmea: "*HH (XOR)", msgNone2: "none",
   msgMsgId: "id", msgMsgName: "name", msgAddMsg: "Add a message", msgAddField: "Add a field", msgDel: "Remove",
   msgShowFields: "Show the fields", msgHideFields: "Fold the fields", msgNFields: "{n} fields", msgNFieldsOne: "1 field", msgNoFields: "No fields yet - add one, or click its bytes in step 2.",

@@ -81,6 +81,15 @@ NMEA: Dict[str, Any] = {
 
 # ------------------------------------------------------------------------------------------------ checks
 
+def _hex_only(v: Any, what: str, example: str) -> str:
+    """The hex digits of a header / footer (spaces, commas, colons and dashes between bytes are fine); anything else
+    is an error, not silently dropped (AAZZ was read as the header AA)."""
+    s = re.sub(r"[\s,:\-]", "", str(v or ""))
+    if re.search(r"[^0-9a-fA-F]", s):
+        raise ProtocolError(f"The {what} \"{v}\" has characters that are not hex: use pairs of 0-9 and A-F, e.g. {example}.")
+    return s
+
+
 def check(proto: Dict) -> Dict:
     """The structure, tidied; anything wrong raises ProtocolError (what and where)."""
     if not isinstance(proto, dict) or proto.get("kind") not in ("binary", "text"):
@@ -127,11 +136,11 @@ def check(proto: Dict) -> Dict:
                 if not isinstance(f.get("index"), (int, float)) or f["index"] < 0:
                     raise ProtocolError(f"{nm}.{fn}: give its index - its place after the sentence's name (the name is 0).")
     if proto["kind"] == "binary":
-        h = re.sub(r"[^0-9a-fA-F]", "", str(proto.get("header") or ""))
+        h = _hex_only(proto.get("header"), "header", "AA55")
         if len(h) < 2 or len(h) % 2:
             raise ProtocolError("The header is one or more bytes in hex, e.g. AA55.")
         if proto.get("footer") not in (None, ""):
-            f_ = re.sub(r"[^0-9a-fA-F]", "", str(proto["footer"]))
+            f_ = _hex_only(proto["footer"], "footer", "0D0A")
             if not f_ or len(f_) % 2:
                 raise ProtocolError("The footer is one or more bytes in hex, e.g. 0D0A.")
         if not proto.get("length") and not proto.get("size") and not proto.get("footer") and not all(m.get("size") for m in msgs):
