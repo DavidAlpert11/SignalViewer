@@ -97,13 +97,15 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   const geoBorders = useApp((s) => s.geoBorders);
   const sessionPath = useApp((s) => s.sessionPath);
   const unsaved = useApp((s) => s.wsRev !== s.savedRev);
+  const ranges = useApp((s) => s.ranges);     // the zoom and the cursors are restored too (the autosave's `view`)
+  const cursor = useApp((s) => s.cursor);
   useEffect(() => {
     if (!restored.current) return;
     // started empty: nothing is written over the last work until there is work of this start (files open)
     if (useApp.getState().lastWork && !runs.length) return;
     const h = window.setTimeout(() => { api.putAutosave({ ...currentState(), sessionPath, unsaved }).catch(() => {}); }, 800);
     return () => window.clearTimeout(h);
-  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders, sessionPath, unsaved]);
+  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders, sessionPath, unsaved, ranges, cursor]);
   return restored;
 }
 
