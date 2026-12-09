@@ -97,15 +97,28 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   const geoBorders = useApp((s) => s.geoBorders);
   const sessionPath = useApp((s) => s.sessionPath);
   const unsaved = useApp((s) => s.wsRev !== s.savedRev);
-  const ranges = useApp((s) => s.ranges);     // the zoom and the cursors are restored too (the autosave's `view`)
-  const cursor = useApp((s) => s.cursor);
   useEffect(() => {
     if (!restored.current) return;
     // started empty: nothing is written over the last work until there is work of this start (files open)
     if (useApp.getState().lastWork && !runs.length) return;
     const h = window.setTimeout(() => { api.putAutosave({ ...currentState(), sessionPath, unsaved }).catch(() => {}); }, 800);
     return () => window.clearTimeout(h);
-  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders, sessionPath, unsaved, ranges, cursor]);
+  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders, sessionPath, unsaved]);
+  // the zoom and the cursors are in the autosave too (its `view`): followed without rendering the app again on each
+  // frame of a playback (the cursor moves then), written once they rest
+  useEffect(() => {
+    let h = 0;
+    const un = useApp.subscribe((s, prev) => {
+      if (s.ranges === prev.ranges && s.cursor === prev.cursor) return;
+      window.clearTimeout(h);
+      h = window.setTimeout(() => {
+        const st = useApp.getState();
+        if (!restored.current || st.playing || (st.lastWork && !st.runs.length)) return;
+        api.putAutosave({ ...currentState(), sessionPath: st.sessionPath, unsaved: st.wsRev !== st.savedRev }).catch(() => {});
+      }, 1500);
+    });
+    return () => { un(); window.clearTimeout(h); };
+  }, []);
   return restored;
 }
 

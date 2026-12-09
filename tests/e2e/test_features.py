@@ -910,6 +910,7 @@ def test_E01_E02_session_and_locate_missing(pg):
     pg.keyboard.press("Control+Shift+O")
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .dialog-body .fs-row", has_text="sess.svsession").click(); pg.click(".dialog-foot .btn.primary")
+    pg.locator(".dialog .btn", has_text="Open anyway").click()   # removing the file changed the work: asked first
     pg.wait_for_selector(".toast:has-text('not found')")
     pg.locator(".toast button:has-text('Locate')").click()
     goto_folder(pg, moved_dir)
