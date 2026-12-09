@@ -112,3 +112,38 @@ def test_route_and_store(tmp_path):
     assert "GGA.alt" in lr.run.signals and len(lr.run.signals["GGA.alt"].data) == 21          # the GGA sentences among the 60 lines
     bad = c.post("/api/link/start", json={"conn": "udp:127.0.0.1:x"})
     assert bad.status_code == 400 and "port" in bad.json()["detail"]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_bytes_chunked_at_arbitrary_edges_frame_like_the_csv(tmp_path, seed):
+    """A link recorded as bytes: a chunk's bytes are 1 us apart and its edges (~10 ms) fall at arbitrary bytes. Those
+    pauses are not message starts: the framing is the one of the same bytes with their own times."""
+    from svcore import bytestream as bs
+    from svcore import protocol
+    data = _sensor_bytes()
+    rng = np.random.default_rng(seed)
+    path = str(tmp_path / "chunked.svraw")
+    with open(path, "wb") as f:
+        f.write(rawlink.MAGIC)
+        i, us = 0, 1_700_000_000_000_000
+        while i < len(data):
+            n = int(rng.integers(20, 200))
+            f.write(rawlink.REC.pack(us, len(data[i:i + n])) + data[i:i + n])
+            i, us = i + n, us + 10_000
+    t, b, _t0 = rawlink.read_svraw(path)
+    d = bs.decode([(t, b.astype(float))])
+    ref = bs.decode([(np.arange(len(b)) * 1e-4, b.astype(float))])
+    assert d["header"] == ref["header"] == "A5 5A"
+    assert d["framing"] == ref["framing"] and d["resyncs"] == 0
+    s = protocol.suggest([(t, b.astype(float))])
+    assert str(s["header"]).upper().replace(" ", "").replace("[", "").replace("]", "") in ("A55A", "165,90")
+
+
+def test_a_name_that_is_no_connection_is_refused_and_a_missing_port_says_so_once(tmp_path):
+    with pytest.raises(rawlink.RawLinkError, match="not a connection"):
+        rawlink.Receiver("garbage", str(tmp_path / "x.svraw"))
+    for ok in ("COM5", "/dev/ttyUSB0", "udp:0.0.0.0:5600", "tcp:127.0.0.1:4001"):
+        rawlink._parse(ok)
+    with pytest.raises(rawlink.RawLinkError) as e:
+        rawlink.Receiver("COM99", str(tmp_path / "y.svraw"))
+    assert str(e.value).count("Errno") == 1 and not str(e.value).startswith("Cannot open COM99")

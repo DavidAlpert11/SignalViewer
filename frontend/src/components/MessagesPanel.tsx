@@ -190,7 +190,7 @@ export default function MessagesPanel() {
     <section className="msgp-sec msgp-streams">
       <div className="msgp-sec-head">
         <h3 className="alist-head">{t("msgpStreams")}</h3>
-        <button className="btn outline sm msgp-add" onClick={() => setAdding(!formOpen)} aria-expanded={formOpen} disabled={!files.length}><Icon.Plus /> {t("msgpAdd")}</button>
+        <button className="btn outline sm msgp-add" onClick={() => setAdding(page && !current ? true : !formOpen)} aria-expanded={formOpen} disabled={!files.length}><Icon.Plus /> {t("msgpAdd")}</button>
       </div>
       {!page && <p className="hint">{t("msgpStreamsHint")}</p>}
       {rows === null && !groups.length && <p className="hint">{t("msgpLooking")}</p>}

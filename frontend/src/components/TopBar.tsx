@@ -391,15 +391,18 @@ function LiveSettings({ onClose }: { onClose: () => void }) {
   const newFiles = useApp((s) => s.liveNewFiles);
   useEffect(() => {
     const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };   // also when no control inside has focus
     window.addEventListener("mousedown", off);
-    return () => window.removeEventListener("mousedown", off);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc); };
   }, [onClose]);
   const rtl = document.documentElement.dir === "rtl";
+  // taller than the window: scroll inside, so "Listen" stays reachable
   const style: React.CSSProperties = anchor ? { position: "fixed", top: anchor.bottom + 6,
+    maxHeight: `calc(100vh - ${anchor.bottom + 6 + 12}px)`, overflowY: "auto",
     ...(rtl ? { left: anchor.left } : { right: window.innerWidth - anchor.right }) } : {};
   return (
-    <div className="popover live-pop" ref={box} style={style} role="dialog" aria-label={t("liveSettings")}
-      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+    <div className="popover live-pop" ref={box} style={style} role="dialog" aria-label={t("liveSettings")}>
       <h3>{t("liveSettings")}</h3>
       <p className="hint">{t("liveExplain")}</p>
       <label>{t("liveAutoStop")}

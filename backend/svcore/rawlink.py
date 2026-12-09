@@ -16,6 +16,7 @@ Nothing is ever sent.
 import json
 import logging
 import os
+import re
 import socket
 import struct
 import threading
@@ -35,6 +36,10 @@ class RawLinkError(Exception):
     pass
 
 
+# a serial port's name: COM5, \\.\COM10, /dev/ttyUSB0, /dev/cu.usbserial-1410 (pyserial also takes URLs: socket://, rfc2217://)
+_SERIAL_NAME = re.compile(r"^(?:\\\\\.\\)?COM\d+$|^/dev/\S+$|^(?:socket|rfc2217|loop|spy)://\S*$", re.IGNORECASE)
+
+
 def _parse(conn: str) -> Tuple[str, str, int]:
     kind, _, rest = conn.partition(":")
     kind = kind.lower()
@@ -44,6 +49,9 @@ def _parse(conn: str) -> Tuple[str, str, int]:
             return kind, host or "0.0.0.0", int(port)
         except ValueError:
             raise RawLinkError(f"{conn}: give the port as a number, e.g. udp:0.0.0.0:5600.") from None
+    if not _SERIAL_NAME.match(conn):
+        raise RawLinkError(f"\"{conn}\" is not a connection. Use udp:HOST:PORT, tcp:HOST:PORT, tcpin:0.0.0.0:PORT "
+                           "or a serial port such as COM5 or /dev/ttyUSB0.")
     return "serial", conn, 0
 
 
@@ -107,7 +115,11 @@ class Receiver:
         except RawLinkError:
             raise
         except OSError as e:
-            raise RawLinkError(f"Cannot open {self.conn_str}: {e}. Check the address / port, or that no other program "
+            why = re.sub(r"^\[Errno \d+\] ", "", str(e))
+            if self.kind == "serial" and self.host in why:     # pyserial's text already names the port: not twice
+                raise RawLinkError(f"Cannot open the serial port: {why}. Check its name, that it is plugged in, or that "
+                                   "no other program holds it.") from e
+            raise RawLinkError(f"Cannot open {self.conn_str}: {why}. Check the address / port, or that no other program "
                                "holds it.") from e
 
     def _read(self) -> bytes:

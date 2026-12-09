@@ -293,7 +293,7 @@ a wrong checksum is left out; one the structure does not know is counted (the lo
 
 ## Live: listen to a serial port, UDP or TCP
 
-*Live* (the ▾ beside it) → **Listen to a link (serial / UDP / TCP)**:
+*File ▾ → Live mode settings…* → **Listen to a link (serial / UDP / TCP)**:
 
 | Connection | Means |
 |---|---|

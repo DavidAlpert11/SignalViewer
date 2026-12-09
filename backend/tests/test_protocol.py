@@ -97,6 +97,12 @@ def test_structure_mistakes_said():
         P.check({"kind": "binary", "header": "AA55", "size": 8, "messages": [{"id": 1, "name": "A", "fields": [{"name": "x", "offset": 2, "type": "i17"}]}]})
     with pytest.raises(P.ProtocolError, match="how long"):
         P.check({"kind": "binary", "header": "AA55", "messages": [{"id": 1, "name": "A", "fields": []}]})
+    for bad in ("ZZ", "AAZZ", "AA5G"):                      # not hex: said, never dropped to a shorter header
+        with pytest.raises(P.ProtocolError, match="not hex"):
+            P.check({"kind": "binary", "header": bad, "size": 8, "messages": [{"id": 1, "name": "A", "fields": []}]})
+    with pytest.raises(P.ProtocolError, match="not hex"):
+        P.check({"kind": "binary", "header": "AA55", "footer": "0DXA", "messages": [{"id": 1, "name": "A", "fields": []}]})
+    P.check({"kind": "binary", "header": "AA 55", "size": 8, "messages": [{"id": 1, "name": "A", "fields": []}]})
     with pytest.raises(P.ProtocolError, match="No message matched"):
         P.to_run("x", "python:x", P.parse(_link("tx_byte"), {"kind": "binary", "header": "1234", "size": 8,
                                                              "messages": [{"id": 0, "name": "A", "fields": [{"name": "v", "offset": 2}]}]}))

@@ -103,7 +103,7 @@ export default function NamingDialog() {
                       <select className="naming-position" value={position} onChange={(e) => { setPosition(e.target.value as NamingPosition); setCopied(false); }}>
                         <option value="lla">lat / lon / alt</option><option value="xyz">posx / posy / posz (+ origin)</option><option value="ecef">posx / posy / posz (ECEF)</option>
                       </select></label>}</td>
-                  <td>{t(r.rule, vars)}</td>
+                  <td>{r.id === "guidance" ? t(r.rule, vars).replace(/\*/g, "") : t(r.rule, vars)}</td>
                   <td><code dir="ltr">{r.id === "objects" && position !== "lla" ? `uav.posx, uav.posy, uav.posz${position === "xyz" ? ", origin.lat, origin.lon, origin.alt" : ""}` : r.ex}</code></td>
                 </tr>
               ))}

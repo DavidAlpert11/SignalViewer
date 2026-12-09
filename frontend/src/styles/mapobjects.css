@@ -146,7 +146,7 @@
 /* AU4: Help -> Name your signals */
 .dialog.naming { width: min(920px, 96vw); }
 /* What can it do? (capabilities.ts): the abilities by job, three cards a row */
-.dialog.caps { width: min(1120px, 96vw); max-height: 92vh; display: flex; flex-direction: column; }
+.dialog.caps { width: min(1120px, 96vw); max-height: calc(88vh - 16px); display: flex; flex-direction: column; }   /* the scrim leaves 12vh above: stay inside the window */
 .dialog.caps .dialog-head { gap: var(--sp-3); }
 .dialog.caps .caps-search { flex: 1; max-width: 360px; margin-inline-start: auto; }
 .caps-body { overflow: auto; padding: var(--sp-3) var(--sp-5) var(--sp-5); }
@@ -160,7 +160,7 @@
 .cap-card .cap-where { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
 .cap-card .cap-where-label { font-weight: 600; }
 .cap-card .cap-acts { display: flex; gap: var(--sp-1_5); margin-top: auto; padding-top: var(--sp-1); }
-.naming-body { display: flex; flex-direction: column; gap: var(--sp-2); }
+.naming-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-5); }
 .naming-intro { margin: 0; color: var(--ink); }
 .naming-table { border-collapse: collapse; font-size: var(--fs-s); }
 .naming-table th, .naming-table td { text-align: start; vertical-align: top; padding: var(--sp-1) var(--sp-1_5); border-bottom: 1px solid var(--line); }

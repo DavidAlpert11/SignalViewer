@@ -933,6 +933,7 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .tol-fields { flex-wrap: wrap; }
 .tol-fields > .afield { flex: 1 1 40%; min-width: 0; }
 .tol-fields input[aria-invalid] { border-color: var(--danger); }
+.msg-frame input[aria-invalid] { border-color: var(--danger); }
 .tol-head, .tol-signal h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 600; display: flex; gap: var(--sp-2); align-items: baseline; }
 .tol-signal { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .sim-pct { grid-area: pct; text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }

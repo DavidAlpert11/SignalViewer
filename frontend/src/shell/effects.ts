@@ -250,7 +250,7 @@ export function useLivePoll() {
           if (reported.get(rid) === msg) continue;
           reported.set(rid, msg);
           const st = useApp.getState();
-          st.toast({ kind: "error", text: translate(st.lang, "liveReadError", { name: st.runs.find((x) => x.id === rid)?.name ?? rid, msg }) });
+          st.toast({ kind: "error", text: translate(st.lang, "liveReadError", { name: st.runs.find((x) => x.id === rid)?.name ?? rid, msg: msg.replace(/[.\s]+$/, "") }) });
         }
         for (const rid of Array.from(reported.keys())) if (!(r.errors ?? {})[rid]) reported.delete(rid);
       } catch { /* server busy; next tick */ } finally { polling = false; }
