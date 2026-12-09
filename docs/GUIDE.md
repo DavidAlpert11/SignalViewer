@@ -204,6 +204,19 @@ are told apart by them.
 - **▶ Story** (the Map's bar, and beside Play in a live HTML page): the flight tells itself - the time runs
   and stops at each moment that matters, the camera flies to the object, a card says what happened. ◀ ▶ step
   through the moments, Esc ends it, a click on the card stays there.
+- **The trail** (a row under the time slider, for every map of the tab, 2D and 3D, always there - as in Tacview): drag
+  the *Trail* slider - left, the object alone; between, the last seconds; right, from the start up to the object. The
+  seconds can be typed beside it and *The rest faint* draws the whole track behind. **Whole track** beside the slider
+  (pressed to begin with) draws all of each track; moving the slider leaves it. The trail goes into the report: a
+  picture draws only the trail set, and the HTML report's map and 3D pages have the same row under their time slider.
+- **Where it would land if it fell now** (the map's ⋯): the track's shadow - for every moment, where a ballistic fall
+  (no lift, no thrust) that began then would reach the ground, an impact point on the map that moves with the time. With
+  several tracks it asks which objects (a box per object). *End to end* draws the whole fall by itself when a recording
+  ends in the air. See [Maps](maps-and-3d.md#to-the-ground).
+- **Attitudes in one place:** the plot type *Attitude* (or the map's ⋯ ▸ *Attitudes in one place*) draws every object at
+  one centre, each as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle), turned only by its roll / pitch /
+  yaw, so differences are seen at a glance; opened on its own, **Use the map's objects (N)** beside *+ Add an object*
+  brings the map's objects. **Objects of all N files** beside *+ Object* adds every open file's objects at once.
 - **Settings → Map and objects** (for new things only - a session already open does not change): the icon
   a new object gets by its class (truth, navigation, receiver, other), the camera of a new Map, *Always
   flat* (the light drawing), the relation box and names shown or hidden, the track's width, the model size,
@@ -439,7 +452,7 @@ shown change together – on the axis, in the list, in the legend – and it can
   write the conclusion under *Summary*. **The HTML report is one live page**: a time bar at the bottom moves every
   plot's cursor, the map and the 3D view together, with Play and the log's marks, while each plot keeps its
   own zoom and statistics. The 3D view is in it live (turn, zoom, the camera *Free · On the object* on an
-  object; *Closest in* goes to that moment; a *Trail* of the last seconds; an attitude indicator; where the browser has no 3D graphics, its picture), and the map and the 3D
+  object; *Closest in* goes to that moment; the *Trail* slider and *Whole track* under the time slider, as in the app; an attitude indicator; where the browser has no 3D graphics, its picture), and the map and the 3D
   view have the same buttons and the same relation box as in the app (hide it with *Relation*); in PDF and Word every plot, the map and the 3D view are pictures. A plot that
   cannot go into a report (a video, occurrences) is listed greyed with the reason.
 - A plot's **⋯** menu ▸ **Save / export**: export the data (CSV), save the image (PNG, SVG), **save an image for a

@@ -119,6 +119,10 @@ area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside 
 
 ![The trajectory part: both runs' tracks on the map, then the special moments](images/51_report_map.png)
 
+**A map or a 3D view of a tab in the report** carries its trail: the picture (PDF, Word, PNG) draws only the trail set on the
+map's *Trail* slider (the rest faint when *The rest faint* is on), and the HTML report's map and 3D pages start on it and
+have the same *Trail* slider and *Whole track* button under their time slider.
+
 ![The ready report *End to end*: the final table - which part has errors or limitations, each element sound, doubtful or error, and why](images/64_chain_report.png){ .sv-shot loading=lazy }
 
 Options after `|`, separated by commas: `top 5` (how many plotted), `table` (tables only), `tol 2`, `outside 1%`,

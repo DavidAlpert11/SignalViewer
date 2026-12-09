@@ -357,7 +357,7 @@ one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The
 with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. At the end
 of a cut recording it is where the flight came down. With several tracks on the map - the physical model, the GPS, a
 navigation solution - it first asks **which objects** (a box per object, all ticked); each gets a point of its own.
-Nothing but the map changes. (Since 1.51 this one command replaces the menu's separate *Continue to the ground*.)
+Nothing but the map changes. This one command replaces the menu's earlier separate *Continue to the ground* line: the impact point is all it adds, with no plot of the time to the ground.
 
 *End to end* draws the whole fall by itself when a recording ends in the air (its last altitude more than 10 m above
 the start, still moving): the drag from the model's parameters file beside the recording, the fall as a red track on
