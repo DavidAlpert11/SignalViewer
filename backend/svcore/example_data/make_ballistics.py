@@ -29,7 +29,7 @@ import math
 import os
 import random
 import shutil
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -48,6 +48,7 @@ RADAR_POS_SIGMA, RADAR_POS_TAU, RADAR_VEL_SIGMA = 3.0, 2.0, 0.3     # m, s, m/s 
 
 FILES = ["vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv"]
 COLORS = {"vacuum": "#8B949E", "model": "#3D8BFD", "radar": "#E5534B", "met": "#4CC38A"}
+AXES = [("downrange", "#3D8BFD"), ("crossrange", "#F2A93B"), ("alt", "#B083F0")]      # the miss's three axes, a colour each
 
 
 def wind_vector(frm: float, speed: float) -> Tuple[float, float]:
@@ -235,8 +236,8 @@ def firing_table(path: str) -> None:
                 lines.append(",".join([str(k), air, "%g" % v0, "%g" % el, "%.1f" % f["range"], "%.2f" % f["tof"], "%.1f" % f["apex"],
                                        "%.1f" % f["impact_speed"], "%.2f" % f["impact_angle"], "%.2f" % f["drift"], "%.1f" % vac,
                                        "%.4f" % (f["range"] / vac)]))
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write("\n".join(lines) + "\n")
 
 
 def sweep_study() -> dict:
@@ -263,7 +264,7 @@ def sweep_study() -> dict:
 
 # ------------------------------------------------------------------------------------------------ the layout and report
 
-WORDS = {
+WORDS: Dict[str, Dict[str, Any]] = {
     "en": {
         "name": "Exterior ballistics - a model against a firing (lecture)",
         "desc": "The lecture's tabs: the trajectories on the map, the side view, speed and drag, the model against the radar, the model's checks - and its written report.",
@@ -330,10 +331,10 @@ def template(lang: str) -> dict:
             _plot(W["qbar"], over("qbar", ("model", "met"))), _plot(W["rho"], over("rho", ("model",)))]},
         {"name": W["tabs"][3], "rows": 2, "cols": 2, "linkX": True, "plots": [
             _plot(W["alt"], over("alt", ("model", "radar", "met"))), _plot(W["down"], over("downrange", ("model", "radar", "met"))),
-            _plot(W["miss"], [_sig(f"miss.{q}", "radar") for q in ("downrange", "crossrange", "alt")]),
-            _plot(W["miss_met"], [_sig(f"miss_met.{q}", "radar") for q in ("downrange", "crossrange", "alt")])]},
+            _plot(W["miss"], [_sig(f"miss.{q}", "radar", c) for q, c in AXES]),
+            _plot(W["miss_met"], [_sig(f"miss_met.{q}", "radar", c) for q, c in AXES])]},
         {"name": W["tabs"][4], "rows": 2, "cols": 2, "linkX": True, "plots": [
-            _plot(W["analytic"], [_sig("check.d_downrange", "vacuum"), _sig("check.d_alt", "vacuum")]),
+            _plot(W["analytic"], [_sig("check.d_downrange", "vacuum", AXES[0][1]), _sig("check.d_alt", "vacuum", AXES[2][1])]),
             _plot(W["resid"], over("energy_resid", ("vacuum", "model", "met"))),
             _plot(W["energy"], over("energy", ("vacuum", "model", "radar"))),
             _plot(W["gamma"], over("att.pitch", ("vacuum", "model", "radar")))]},
@@ -381,14 +382,14 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 | | Vacuum | Model | Measured (radar) | Model + met |
 |---|---|---|---|---|
-| Range [m] | {{ final(vacuum.downrange) :,.0f }} | {{ final(model.downrange) :,.0f }} | {{ final(radar.downrange) :,.0f }} | {{ final(met.downrange) :,.0f }} |
-| Time of flight [s] | {{ duration(vacuum.speed) :.1f }} | {{ duration(model.speed) :.1f }} | {{ duration(radar.speed) :.1f }} | {{ duration(met.speed) :.1f }} |
-| Apex [m] | {{ max(vacuum.alt) :,.0f }} | {{ max(model.alt) :,.0f }} | {{ max(radar.alt) :,.0f }} | {{ max(met.alt) :,.0f }} |
-| Impact speed [m/s] | {{ final(vacuum.speed) :.0f }} | {{ final(model.speed) :.0f }} | {{ final(radar.speed) :.0f }} | {{ final(met.speed) :.0f }} |
-| Impact angle [°] | {{ -final(vacuum.att.pitch) :.1f }} | {{ -final(model.att.pitch) :.1f }} | {{ -final(radar.att.pitch) :.1f }} | {{ -final(met.att.pitch) :.1f }} |
-| Drift, right + [m] | {{ final(vacuum.crossrange) :.0f }} | {{ final(model.crossrange) :.0f }} | {{ final(radar.crossrange) :.0f }} | {{ final(met.crossrange) :.0f }} |
+| Range [m] | {{ final({vacuum.downrange [m]}) :,.0f }} | {{ final({model.downrange [m]}) :,.0f }} | {{ final({radar.downrange [m]}) :,.0f }} | {{ final({met.downrange [m]}) :,.0f }} |
+| Time of flight [s] | {{ duration({vacuum.speed [m/s]}) :.1f }} | {{ duration({model.speed [m/s]}) :.1f }} | {{ duration({radar.speed [m/s]}) :.1f }} | {{ duration({met.speed [m/s]}) :.1f }} |
+| Apex [m] | {{ max({vacuum.alt [m]}) :,.0f }} | {{ max({model.alt [m]}) :,.0f }} | {{ max({radar.alt [m]}) :,.0f }} | {{ max({met.alt [m]}) :,.0f }} |
+| Impact speed [m/s] | {{ final({vacuum.speed [m/s]}) :.0f }} | {{ final({model.speed [m/s]}) :.0f }} | {{ final({radar.speed [m/s]}) :.0f }} | {{ final({met.speed [m/s]}) :.0f }} |
+| Impact angle [°] | {{ -final({vacuum.att.pitch [deg]}) :.1f }} | {{ -final({model.att.pitch [deg]}) :.1f }} | {{ -final({radar.att.pitch [deg]}) :.1f }} | {{ -final({met.att.pitch [deg]}) :.1f }} |
+| Drift, right + [m] | {{ final({vacuum.crossrange [m]}) :.0f }} | {{ final({model.crossrange [m]}) :.0f }} | {{ final({radar.crossrange [m]}) :.0f }} | {{ final({met.crossrange [m]}) :.0f }} |
 
-The air takes away about two thirds of the vacuum range: the model lands at {{ final(model.downrange) / final(vacuum.downrange) * 100 :.0f }} % of it, and arrives at {{ final(model.speed) :.0f }} m/s instead of 800 m/s.
+The air takes away about two thirds of the vacuum range: the model lands at {{ final({model.downrange [m]}) / final({vacuum.downrange [m]}) * 100 :.0f }} % of it, and arrives at {{ final({model.speed [m/s]}) :.0f }} m/s instead of 800 m/s.
 
 [[plot xy model.downrange, model.alt]]
 
@@ -408,9 +409,9 @@ The speed falls fast while the shell is supersonic and the air is dense. It cros
 
 | | Model | Model + met |
 |---|---|---|
-| Miss in range: radar − model [m] | {{ final(radar.downrange) - final(model.downrange) :+,.0f }} | {{ final(radar.downrange) - final(met.downrange) :+,.0f }} |
-| Miss in drift: radar − model [m] | {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} | {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} |
-| Time of flight: radar − model [s] | {{ duration(radar.speed) - duration(model.speed) :+.2f }} | {{ duration(radar.speed) - duration(met.speed) :+.2f }} |
+| Miss in range: radar − model [m] | {{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} | {{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} |
+| Miss in drift: radar − model [m] | {{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} | {{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} |
+| Time of flight: radar − model [s] | {{ duration({radar.speed [m/s]}) - duration({model.speed [m/s]}) :+.2f }} | {{ duration({radar.speed [m/s]}) - duration({met.speed [m/s]}) :+.2f }} |
 
 Why the model misses:
 
@@ -426,8 +427,8 @@ The gap along the flight (the radar minus each model at the same time of flight)
 
 ## The model's own checks
 
-- **Against the analytic parabola.** In vacuum the range is $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ first(check.range_error) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.
-- **The energy balance.** The specific energy $e = v^2/2 + g\,h$ falls only by the work of the drag, $e(t) - e(0) - W_{drag}(t) = 0$; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.
+- **Against the analytic parabola.** In vacuum the range is $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first({check.range_analytic [m]}) :,.2f }} m; the model's is {{ final({vacuum.downrange [m]}) :,.2f }} m (a difference of {{ first({check.range_error [m]}) :.1e }} m). Along the whole flight the largest difference is {{ absmax({check.d_downrange [m]}) :.1e }} m in range and {{ absmax({check.d_alt [m]}) :.1e }} m in height.
+- **The energy balance.** The specific energy $e = v^2/2 + g\,h$ falls only by the work of the drag, $e(t) - e(0) - W_{drag}(t) = 0$; the residual stays at {{ absmax({model.energy_resid [J/kg]}) :.1e }} J/kg of {{ first({model.energy [J/kg]}) :,.0f }} J/kg.
 - **The step.** Halving the step (0.01 → 0.005 s) changes the range by less than a millimetre (the example's tests check it).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -437,7 +438,7 @@ The gap along the flight (the radar minus each model at the same time of flight)
 ## Conclusions, and questions for the students
 
 - The model is right as a program: it meets the analytic case and conserves energy to round-off.
-- It is incomplete as a prediction: without the wind it misses by {{ final(radar.downrange) - final(model.downrange) :+,.0f }} m in range and {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} m in drift; with the met message by {{ final(radar.downrange) - final(met.downrange) :+,.0f }} m and {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} m.
+- It is incomplete as a prediction: without the wind it misses by {{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} m in range and {{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} m in drift; with the met message by {{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} m and {{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} m.
 
 Questions:
 
@@ -486,14 +487,14 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 | | ריק | מודל | נמדד (מכ"ם) | מודל + מטאו |
 |---|---|---|---|---|
-| טווח [מ'] | {{ final(vacuum.downrange) :,.0f }} | {{ final(model.downrange) :,.0f }} | {{ final(radar.downrange) :,.0f }} | {{ final(met.downrange) :,.0f }} |
-| זמן מעוף [ש'] | {{ duration(vacuum.speed) :.1f }} | {{ duration(model.speed) :.1f }} | {{ duration(radar.speed) :.1f }} | {{ duration(met.speed) :.1f }} |
-| שיא הגובה [מ'] | {{ max(vacuum.alt) :,.0f }} | {{ max(model.alt) :,.0f }} | {{ max(radar.alt) :,.0f }} | {{ max(met.alt) :,.0f }} |
-| מהירות פגיעה [מ'/ש'] | {{ final(vacuum.speed) :.0f }} | {{ final(model.speed) :.0f }} | {{ final(radar.speed) :.0f }} | {{ final(met.speed) :.0f }} |
-| זווית פגיעה [°] | {{ -final(vacuum.att.pitch) :.1f }} | {{ -final(model.att.pitch) :.1f }} | {{ -final(radar.att.pitch) :.1f }} | {{ -final(met.att.pitch) :.1f }} |
-| סחיפה, ימינה + [מ'] | {{ final(vacuum.crossrange) :.0f }} | {{ final(model.crossrange) :.0f }} | {{ final(radar.crossrange) :.0f }} | {{ final(met.crossrange) :.0f }} |
+| טווח [מ'] | {{ final({vacuum.downrange [m]}) :,.0f }} | {{ final({model.downrange [m]}) :,.0f }} | {{ final({radar.downrange [m]}) :,.0f }} | {{ final({met.downrange [m]}) :,.0f }} |
+| זמן מעוף [ש'] | {{ duration({vacuum.speed [m/s]}) :.1f }} | {{ duration({model.speed [m/s]}) :.1f }} | {{ duration({radar.speed [m/s]}) :.1f }} | {{ duration({met.speed [m/s]}) :.1f }} |
+| שיא הגובה [מ'] | {{ max({vacuum.alt [m]}) :,.0f }} | {{ max({model.alt [m]}) :,.0f }} | {{ max({radar.alt [m]}) :,.0f }} | {{ max({met.alt [m]}) :,.0f }} |
+| מהירות פגיעה [מ'/ש'] | {{ final({vacuum.speed [m/s]}) :.0f }} | {{ final({model.speed [m/s]}) :.0f }} | {{ final({radar.speed [m/s]}) :.0f }} | {{ final({met.speed [m/s]}) :.0f }} |
+| זווית פגיעה [°] | {{ -final({vacuum.att.pitch [deg]}) :.1f }} | {{ -final({model.att.pitch [deg]}) :.1f }} | {{ -final({radar.att.pitch [deg]}) :.1f }} | {{ -final({met.att.pitch [deg]}) :.1f }} |
+| סחיפה, ימינה + [מ'] | {{ final({vacuum.crossrange [m]}) :.0f }} | {{ final({model.crossrange [m]}) :.0f }} | {{ final({radar.crossrange [m]}) :.0f }} | {{ final({met.crossrange [m]}) :.0f }} |
 
-האוויר לוקח בערך שני שלישים מטווח הריק: המודל נוחת ב-{{ final(model.downrange) / final(vacuum.downrange) * 100 :.0f }}% ממנו, ומגיע במהירות {{ final(model.speed) :.0f }} מ'/ש' במקום 800 מ'/ש'.
+האוויר לוקח בערך שני שלישים מטווח הריק: המודל נוחת ב-{{ final({model.downrange [m]}) / final({vacuum.downrange [m]}) * 100 :.0f }}% ממנו, ומגיע במהירות {{ final({model.speed [m/s]}) :.0f }} מ'/ש' במקום 800 מ'/ש'.
 
 [[plot xy model.downrange, model.alt]]
 
@@ -513,9 +514,9 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 | | מודל | מודל + מטאו |
 |---|---|---|
-| החטאה בטווח: מכ"ם − מודל [מ'] | {{ final(radar.downrange) - final(model.downrange) :+,.0f }} | {{ final(radar.downrange) - final(met.downrange) :+,.0f }} |
-| החטאה בסחיפה: מכ"ם − מודל [מ'] | {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} | {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} |
-| זמן מעוף: מכ"ם − מודל [ש'] | {{ duration(radar.speed) - duration(model.speed) :+.2f }} | {{ duration(radar.speed) - duration(met.speed) :+.2f }} |
+| החטאה בטווח: מכ"ם − מודל [מ'] | {{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} | {{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} |
+| החטאה בסחיפה: מכ"ם − מודל [מ'] | {{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} | {{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} |
+| זמן מעוף: מכ"ם − מודל [ש'] | {{ duration({radar.speed [m/s]}) - duration({model.speed [m/s]}) :+.2f }} | {{ duration({radar.speed [m/s]}) - duration({met.speed [m/s]}) :+.2f }} |
 
 למה המודל מחטיא:
 
@@ -531,8 +532,8 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 ## הבדיקות של המודל עצמו
 
-- **מול הפרבולה האנליטית.** בריק הטווח הוא $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} מ'; של המודל {{ final(vacuum.downrange) :,.2f }} מ' (הפרש של {{ first(check.range_error) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax(check.d_downrange) :.1e }} מ' בטווח ו-{{ absmax(check.d_alt) :.1e }} מ' בגובה.
-- **מאזן האנרגיה.** האנרגיה הסגולית $e = v^2/2 + g\,h$ יורדת רק בעבודת הגרר, $e(t) - e(0) - W_{drag}(t) = 0$; השארית נשארת {{ absmax(model.energy_resid) :.1e }} ג'אול/ק"ג מתוך {{ first(model.energy) :,.0f }} ג'אול/ק"ג.
+- **מול הפרבולה האנליטית.** בריק הטווח הוא $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first({check.range_analytic [m]}) :,.2f }} מ'; של המודל {{ final({vacuum.downrange [m]}) :,.2f }} מ' (הפרש של {{ first({check.range_error [m]}) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax({check.d_downrange [m]}) :.1e }} מ' בטווח ו-{{ absmax({check.d_alt [m]}) :.1e }} מ' בגובה.
+- **מאזן האנרגיה.** האנרגיה הסגולית $e = v^2/2 + g\,h$ יורדת רק בעבודת הגרר, $e(t) - e(0) - W_{drag}(t) = 0$; השארית נשארת {{ absmax({model.energy_resid [J/kg]}) :.1e }} ג'אול/ק"ג מתוך {{ first({model.energy [J/kg]}) :,.0f }} ג'אול/ק"ג.
 - **הצעד.** חציית הצעד (0.01 ← 0.005 ש') משנה את הטווח בפחות ממילימטר (הבדיקות של הדוגמה בודקות זאת).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -542,7 +543,7 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 ## מסקנות, ושאלות לסטודנטים
 
 - המודל נכון כתוכנה: הוא עומד במקרה האנליטי ושומר אנרגיה עד שגיאת העיגול.
-- הוא חלקי כחיזוי: בלי הרוח הוא מחטיא ב-{{ final(radar.downrange) - final(model.downrange) :+,.0f }} מ' בטווח וב-{{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} מ' בסחיפה; עם מברק המטאו ב-{{ final(radar.downrange) - final(met.downrange) :+,.0f }} מ' וב-{{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} מ'.
+- הוא חלקי כחיזוי: בלי הרוח הוא מחטיא ב-{{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} מ' בטווח וב-{{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} מ' בסחיפה; עם מברק המטאו ב-{{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} מ' וב-{{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} מ'.
 
 שאלות:
 

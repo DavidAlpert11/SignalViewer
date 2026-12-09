@@ -123,4 +123,4 @@ def test_the_lecture_template_and_report_fit_the_recordings(lang, suffix):
     out = evaluate_fields(values, field_context(st))
     assert not [r for r in out if r.get("error")], [r for r in out if r.get("error")][:3]
     text = {v["src"].strip(): r["text"] for v, r in zip(values, out)}
-    assert text["final(vacuum.downrange) :,.0f"] == "65,262" and text["final(model.downrange) :,.0f"] == "22,173"
+    assert text["final({vacuum.downrange [m]}) :,.0f"] == "65,262" and text["final({model.downrange [m]}) :,.0f"] == "22,173"

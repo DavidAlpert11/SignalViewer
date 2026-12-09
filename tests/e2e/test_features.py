@@ -308,7 +308,8 @@ EXAMPLE_MENU = {"flight": "a drone flight", "car": "three car runs", "bench": "a
                 "reportFullTemplate": "Report template: a full flight", "reportSweepsTemplate": "Report template: Sweeps",
                 "reportCombinedTemplate": "Report template: recordings and Sweeps",
                 "gncEndToEnd": "guidance, control and navigation - end to end",     # N13
-                "bridgeInspection": "a bridge inspection - simulation and field test"}
+                "bridgeInspection": "a bridge inspection - simulation and field test",
+                "ballistics": "exterior ballistics - a model against a firing"}                     # BL
 
 
 def open_example(pg, ex):

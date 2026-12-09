@@ -36,14 +36,14 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 | | ריק | מודל | נמדד (מכ"ם) | מודל + מטאו |
 |---|---|---|---|---|
-| טווח [מ'] | {{ final(vacuum.downrange) :,.0f }} | {{ final(model.downrange) :,.0f }} | {{ final(radar.downrange) :,.0f }} | {{ final(met.downrange) :,.0f }} |
-| זמן מעוף [ש'] | {{ duration(vacuum.speed) :.1f }} | {{ duration(model.speed) :.1f }} | {{ duration(radar.speed) :.1f }} | {{ duration(met.speed) :.1f }} |
-| שיא הגובה [מ'] | {{ max(vacuum.alt) :,.0f }} | {{ max(model.alt) :,.0f }} | {{ max(radar.alt) :,.0f }} | {{ max(met.alt) :,.0f }} |
-| מהירות פגיעה [מ'/ש'] | {{ final(vacuum.speed) :.0f }} | {{ final(model.speed) :.0f }} | {{ final(radar.speed) :.0f }} | {{ final(met.speed) :.0f }} |
-| זווית פגיעה [°] | {{ -final(vacuum.att.pitch) :.1f }} | {{ -final(model.att.pitch) :.1f }} | {{ -final(radar.att.pitch) :.1f }} | {{ -final(met.att.pitch) :.1f }} |
-| סחיפה, ימינה + [מ'] | {{ final(vacuum.crossrange) :.0f }} | {{ final(model.crossrange) :.0f }} | {{ final(radar.crossrange) :.0f }} | {{ final(met.crossrange) :.0f }} |
+| טווח [מ'] | {{ final({vacuum.downrange [m]}) :,.0f }} | {{ final({model.downrange [m]}) :,.0f }} | {{ final({radar.downrange [m]}) :,.0f }} | {{ final({met.downrange [m]}) :,.0f }} |
+| זמן מעוף [ש'] | {{ duration({vacuum.speed [m/s]}) :.1f }} | {{ duration({model.speed [m/s]}) :.1f }} | {{ duration({radar.speed [m/s]}) :.1f }} | {{ duration({met.speed [m/s]}) :.1f }} |
+| שיא הגובה [מ'] | {{ max({vacuum.alt [m]}) :,.0f }} | {{ max({model.alt [m]}) :,.0f }} | {{ max({radar.alt [m]}) :,.0f }} | {{ max({met.alt [m]}) :,.0f }} |
+| מהירות פגיעה [מ'/ש'] | {{ final({vacuum.speed [m/s]}) :.0f }} | {{ final({model.speed [m/s]}) :.0f }} | {{ final({radar.speed [m/s]}) :.0f }} | {{ final({met.speed [m/s]}) :.0f }} |
+| זווית פגיעה [°] | {{ -final({vacuum.att.pitch [deg]}) :.1f }} | {{ -final({model.att.pitch [deg]}) :.1f }} | {{ -final({radar.att.pitch [deg]}) :.1f }} | {{ -final({met.att.pitch [deg]}) :.1f }} |
+| סחיפה, ימינה + [מ'] | {{ final({vacuum.crossrange [m]}) :.0f }} | {{ final({model.crossrange [m]}) :.0f }} | {{ final({radar.crossrange [m]}) :.0f }} | {{ final({met.crossrange [m]}) :.0f }} |
 
-האוויר לוקח בערך שני שלישים מטווח הריק: המודל נוחת ב-{{ final(model.downrange) / final(vacuum.downrange) * 100 :.0f }}% ממנו, ומגיע במהירות {{ final(model.speed) :.0f }} מ'/ש' במקום 800 מ'/ש'.
+האוויר לוקח בערך שני שלישים מטווח הריק: המודל נוחת ב-{{ final({model.downrange [m]}) / final({vacuum.downrange [m]}) * 100 :.0f }}% ממנו, ומגיע במהירות {{ final({model.speed [m/s]}) :.0f }} מ'/ש' במקום 800 מ'/ש'.
 
 [[plot xy model.downrange, model.alt]]
 
@@ -63,9 +63,9 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 | | מודל | מודל + מטאו |
 |---|---|---|
-| החטאה בטווח: מכ"ם − מודל [מ'] | {{ final(radar.downrange) - final(model.downrange) :+,.0f }} | {{ final(radar.downrange) - final(met.downrange) :+,.0f }} |
-| החטאה בסחיפה: מכ"ם − מודל [מ'] | {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} | {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} |
-| זמן מעוף: מכ"ם − מודל [ש'] | {{ duration(radar.speed) - duration(model.speed) :+.2f }} | {{ duration(radar.speed) - duration(met.speed) :+.2f }} |
+| החטאה בטווח: מכ"ם − מודל [מ'] | {{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} | {{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} |
+| החטאה בסחיפה: מכ"ם − מודל [מ'] | {{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} | {{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} |
+| זמן מעוף: מכ"ם − מודל [ש'] | {{ duration({radar.speed [m/s]}) - duration({model.speed [m/s]}) :+.2f }} | {{ duration({radar.speed [m/s]}) - duration({met.speed [m/s]}) :+.2f }} |
 
 למה המודל מחטיא:
 
@@ -81,8 +81,8 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 ## הבדיקות של המודל עצמו
 
-- **מול הפרבולה האנליטית.** בריק הטווח הוא $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} מ'; של המודל {{ final(vacuum.downrange) :,.2f }} מ' (הפרש של {{ first(check.range_error) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax(check.d_downrange) :.1e }} מ' בטווח ו-{{ absmax(check.d_alt) :.1e }} מ' בגובה.
-- **מאזן האנרגיה.** האנרגיה הסגולית $e = v^2/2 + g\,h$ יורדת רק בעבודת הגרר, $e(t) - e(0) - W_{drag}(t) = 0$; השארית נשארת {{ absmax(model.energy_resid) :.1e }} ג'אול/ק"ג מתוך {{ first(model.energy) :,.0f }} ג'אול/ק"ג.
+- **מול הפרבולה האנליטית.** בריק הטווח הוא $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first({check.range_analytic [m]}) :,.2f }} מ'; של המודל {{ final({vacuum.downrange [m]}) :,.2f }} מ' (הפרש של {{ first({check.range_error [m]}) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax({check.d_downrange [m]}) :.1e }} מ' בטווח ו-{{ absmax({check.d_alt [m]}) :.1e }} מ' בגובה.
+- **מאזן האנרגיה.** האנרגיה הסגולית $e = v^2/2 + g\,h$ יורדת רק בעבודת הגרר, $e(t) - e(0) - W_{drag}(t) = 0$; השארית נשארת {{ absmax({model.energy_resid [J/kg]}) :.1e }} ג'אול/ק"ג מתוך {{ first({model.energy [J/kg]}) :,.0f }} ג'אול/ק"ג.
 - **הצעד.** חציית הצעד (0.01 ← 0.005 ש') משנה את הטווח בפחות ממילימטר (הבדיקות של הדוגמה בודקות זאת).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -92,7 +92,7 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 ## מסקנות, ושאלות לסטודנטים
 
 - המודל נכון כתוכנה: הוא עומד במקרה האנליטי ושומר אנרגיה עד שגיאת העיגול.
-- הוא חלקי כחיזוי: בלי הרוח הוא מחטיא ב-{{ final(radar.downrange) - final(model.downrange) :+,.0f }} מ' בטווח וב-{{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} מ' בסחיפה; עם מברק המטאו ב-{{ final(radar.downrange) - final(met.downrange) :+,.0f }} מ' וב-{{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} מ'.
+- הוא חלקי כחיזוי: בלי הרוח הוא מחטיא ב-{{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} מ' בטווח וב-{{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} מ' בסחיפה; עם מברק המטאו ב-{{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} מ' וב-{{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} מ'.
 
 שאלות:
 

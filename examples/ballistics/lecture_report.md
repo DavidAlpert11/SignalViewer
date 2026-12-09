@@ -36,14 +36,14 @@ $$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,
 
 | | Vacuum | Model | Measured (radar) | Model + met |
 |---|---|---|---|---|
-| Range [m] | {{ final(vacuum.downrange) :,.0f }} | {{ final(model.downrange) :,.0f }} | {{ final(radar.downrange) :,.0f }} | {{ final(met.downrange) :,.0f }} |
-| Time of flight [s] | {{ duration(vacuum.speed) :.1f }} | {{ duration(model.speed) :.1f }} | {{ duration(radar.speed) :.1f }} | {{ duration(met.speed) :.1f }} |
-| Apex [m] | {{ max(vacuum.alt) :,.0f }} | {{ max(model.alt) :,.0f }} | {{ max(radar.alt) :,.0f }} | {{ max(met.alt) :,.0f }} |
-| Impact speed [m/s] | {{ final(vacuum.speed) :.0f }} | {{ final(model.speed) :.0f }} | {{ final(radar.speed) :.0f }} | {{ final(met.speed) :.0f }} |
-| Impact angle [°] | {{ -final(vacuum.att.pitch) :.1f }} | {{ -final(model.att.pitch) :.1f }} | {{ -final(radar.att.pitch) :.1f }} | {{ -final(met.att.pitch) :.1f }} |
-| Drift, right + [m] | {{ final(vacuum.crossrange) :.0f }} | {{ final(model.crossrange) :.0f }} | {{ final(radar.crossrange) :.0f }} | {{ final(met.crossrange) :.0f }} |
+| Range [m] | {{ final({vacuum.downrange [m]}) :,.0f }} | {{ final({model.downrange [m]}) :,.0f }} | {{ final({radar.downrange [m]}) :,.0f }} | {{ final({met.downrange [m]}) :,.0f }} |
+| Time of flight [s] | {{ duration({vacuum.speed [m/s]}) :.1f }} | {{ duration({model.speed [m/s]}) :.1f }} | {{ duration({radar.speed [m/s]}) :.1f }} | {{ duration({met.speed [m/s]}) :.1f }} |
+| Apex [m] | {{ max({vacuum.alt [m]}) :,.0f }} | {{ max({model.alt [m]}) :,.0f }} | {{ max({radar.alt [m]}) :,.0f }} | {{ max({met.alt [m]}) :,.0f }} |
+| Impact speed [m/s] | {{ final({vacuum.speed [m/s]}) :.0f }} | {{ final({model.speed [m/s]}) :.0f }} | {{ final({radar.speed [m/s]}) :.0f }} | {{ final({met.speed [m/s]}) :.0f }} |
+| Impact angle [°] | {{ -final({vacuum.att.pitch [deg]}) :.1f }} | {{ -final({model.att.pitch [deg]}) :.1f }} | {{ -final({radar.att.pitch [deg]}) :.1f }} | {{ -final({met.att.pitch [deg]}) :.1f }} |
+| Drift, right + [m] | {{ final({vacuum.crossrange [m]}) :.0f }} | {{ final({model.crossrange [m]}) :.0f }} | {{ final({radar.crossrange [m]}) :.0f }} | {{ final({met.crossrange [m]}) :.0f }} |
 
-The air takes away about two thirds of the vacuum range: the model lands at {{ final(model.downrange) / final(vacuum.downrange) * 100 :.0f }} % of it, and arrives at {{ final(model.speed) :.0f }} m/s instead of 800 m/s.
+The air takes away about two thirds of the vacuum range: the model lands at {{ final({model.downrange [m]}) / final({vacuum.downrange [m]}) * 100 :.0f }} % of it, and arrives at {{ final({model.speed [m/s]}) :.0f }} m/s instead of 800 m/s.
 
 [[plot xy model.downrange, model.alt]]
 
@@ -63,9 +63,9 @@ The speed falls fast while the shell is supersonic and the air is dense. It cros
 
 | | Model | Model + met |
 |---|---|---|
-| Miss in range: radar − model [m] | {{ final(radar.downrange) - final(model.downrange) :+,.0f }} | {{ final(radar.downrange) - final(met.downrange) :+,.0f }} |
-| Miss in drift: radar − model [m] | {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} | {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} |
-| Time of flight: radar − model [s] | {{ duration(radar.speed) - duration(model.speed) :+.2f }} | {{ duration(radar.speed) - duration(met.speed) :+.2f }} |
+| Miss in range: radar − model [m] | {{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} | {{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} |
+| Miss in drift: radar − model [m] | {{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} | {{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} |
+| Time of flight: radar − model [s] | {{ duration({radar.speed [m/s]}) - duration({model.speed [m/s]}) :+.2f }} | {{ duration({radar.speed [m/s]}) - duration({met.speed [m/s]}) :+.2f }} |
 
 Why the model misses:
 
@@ -81,8 +81,8 @@ The gap along the flight (the radar minus each model at the same time of flight)
 
 ## The model's own checks
 
-- **Against the analytic parabola.** In vacuum the range is $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ first(check.range_error) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.
-- **The energy balance.** The specific energy $e = v^2/2 + g\,h$ falls only by the work of the drag, $e(t) - e(0) - W_{drag}(t) = 0$; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.
+- **Against the analytic parabola.** In vacuum the range is $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first({check.range_analytic [m]}) :,.2f }} m; the model's is {{ final({vacuum.downrange [m]}) :,.2f }} m (a difference of {{ first({check.range_error [m]}) :.1e }} m). Along the whole flight the largest difference is {{ absmax({check.d_downrange [m]}) :.1e }} m in range and {{ absmax({check.d_alt [m]}) :.1e }} m in height.
+- **The energy balance.** The specific energy $e = v^2/2 + g\,h$ falls only by the work of the drag, $e(t) - e(0) - W_{drag}(t) = 0$; the residual stays at {{ absmax({model.energy_resid [J/kg]}) :.1e }} J/kg of {{ first({model.energy [J/kg]}) :,.0f }} J/kg.
 - **The step.** Halving the step (0.01 → 0.005 s) changes the range by less than a millimetre (the example's tests check it).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -92,7 +92,7 @@ The gap along the flight (the radar minus each model at the same time of flight)
 ## Conclusions, and questions for the students
 
 - The model is right as a program: it meets the analytic case and conserves energy to round-off.
-- It is incomplete as a prediction: without the wind it misses by {{ final(radar.downrange) - final(model.downrange) :+,.0f }} m in range and {{ final(radar.crossrange) - final(model.crossrange) :+,.0f }} m in drift; with the met message by {{ final(radar.downrange) - final(met.downrange) :+,.0f }} m and {{ final(radar.crossrange) - final(met.crossrange) :+,.0f }} m.
+- It is incomplete as a prediction: without the wind it misses by {{ final({radar.downrange [m]}) - final({model.downrange [m]}) :+,.0f }} m in range and {{ final({radar.crossrange [m]}) - final({model.crossrange [m]}) :+,.0f }} m in drift; with the met message by {{ final({radar.downrange [m]}) - final({met.downrange [m]}) :+,.0f }} m and {{ final({radar.crossrange [m]}) - final({met.crossrange [m]}) :+,.0f }} m.
 
 Questions:
 

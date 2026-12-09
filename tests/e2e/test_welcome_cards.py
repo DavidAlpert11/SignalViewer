@@ -77,7 +77,7 @@ def test_every_area_has_its_demo(pg):
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
     pg.locator(".topbar .menubar-btn", has_text="Help").click()          # every example is there, the six too
     pg.locator(".menu.ctx button", has_text="Examples").click()
-    assert pg.locator(".menu.ctx.sub button:not([disabled])").count() == 29   # IN3: + a bridge inspection; N13: + guidance, control and navigation end to end; TR9: + three working assumptions; RT1: + three report templates; AU4: + what the app finds by itself; CH5: + one link recorded twice; TB6: + the engine map; TR1: + one tuning at every payload
+    assert pg.locator(".menu.ctx.sub button:not([disabled])").count() == 30   # BL: + the exterior-ballistics lecture; IN3: + a bridge inspection; N13: + guidance, control and navigation end to end; TR9: + three working assumptions; RT1: + three report templates; AU4: + what the app finds by itself; CH5: + one link recorded twice; TB6: + the engine map; TR1: + one tuning at every payload
     heads = [x.strip() for x in pg.locator(".menu.ctx.sub button[disabled]").all_inner_texts()]
     assert heads[0] == "Verify against requirements" and heads[-1].startswith("Flight logs"), heads
     pg.keyboard.press("Escape")
@@ -210,6 +210,28 @@ def test_the_simulation_examples_open_where_they_promise(pg):
     pg.locator("footer.status", has_text="24 recordings").wait_for(timeout=90000)         # a row per run
     # CC13: the folder's checks.json judged on every run - a column per requirement and "requirements met"
     pg.wait_for_function("(() => { const s = window.__svSweeps.doc(); return JSON.stringify(s).includes('requirements met'); })()", timeout=60000)
+
+
+def test_the_ballistics_lecture_opens_with_its_layout_and_report(pg):
+    """BL: the lecture example opens its four recordings with its own template - five tabs (the map with the four
+    flights as missiles and the three points aimed at, the side view as X-Y), the written report set - then its line:
+    play, then the report."""
+    _open_demo(pg, "ballistics")
+    pg.wait_for_function("window.__sv.state().runs.length === 4 && window.__sv.state().ws.tabs.length === 5", timeout=30000)
+    got = pg.evaluate("""(() => { const s = window.__sv.state(), t = s.ws.tabs;
+      return { names: t.map((x) => x.name), map: t[0].plots[0].mode, kinds: [...new Set(t[0].plots[0].objects.map((o) => o.kind))],
+        aims: t[0].plots[0].objects.filter((o) => o.aim).map((o) => o.aim), side: t[1].plots.map((p) => p.mode),
+        report: (s.ws.report?.doc?.text || '').split(String.fromCharCode(10))[0] }; })()""")
+    assert got == {"names": ["Trajectory", "Side view", "Speed and drag", "Model vs measured", "Model checks"], "map": "3d",
+                   "kinds": ["missile"], "aims": ["target", "impact", "impact"], "side": ["xy"] * 4,
+                   "report": "# Exterior ballistics: a model checked against a firing"}, got
+    pg.click(".demo-guide .demo-next")                                  # Play
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    pg.click(".demo-guide .demo-next")                                  # Open the report
+    pg.wait_for_function("window.__sv.state().panel === 'report'")
+    pg.wait_for_selector(".rd .demo-guide[data-step='done']")
+    pg.frame_locator(".rd .rd-frame").get_by_text("22,173").first.wait_for(timeout=60000)   # its values computed (the model's range)
+    assert pg.locator(".rd", has_text="cannot be filled").count() == 0
 
 
 @pytest.mark.parametrize("lang,theme", [("en", "dark"), ("he", "light")])
