@@ -82,6 +82,12 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   reportFullTemplate: { ...one("demoTplFull", "demoTplSaveAct", () => keepTemplate("reportFullTemplate"), "demoTplSaved"), noFiles: true },
   reportSweepsTemplate: { ...one("demoTplSweeps", "demoTplSaveAct", () => keepTemplate("reportSweepsTemplate"), "demoTplSaved"), noFiles: true },
   reportCombinedTemplate: { ...one("demoTplCombined", "demoTplSaveAct", () => keepTemplate("reportCombinedTemplate"), "demoTplSaved"), noFiles: true },
+  // the lecture: its template opened the tabs and wrote the report (templateExample.ts) - play the flight on the map, then
+  // the report
+  ballistics: { steps: [
+    { text: "demoBallistics1", act: "demoBallistics1Act", go: () => { if (!useApp.getState().playing) actions.togglePlay(); }, done: (s) => s.playing },
+    { text: "demoBallistics2", act: "demoBallistics2Act", go: panel("report"), done: isOpen("report") },
+  ], done: "demoBallisticsDone" },
   // the two runs plotted, then the report the app writes from the parts that fit them
   // review 2026-11-24: two steps like the other runs' demos - what differs, then the report written from the parts
   reportDemo: { steps: [open("demoReport1", "demoCompareAct", "compare"), report("demoReport2")], done: "demoReportDone" },

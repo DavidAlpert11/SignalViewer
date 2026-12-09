@@ -15,9 +15,12 @@ The shell: 43.5 kg, calibre 155 mm, fired at 800 m/s and 45° elevation toward a
 
 ### The model in words
 
-- The shell is a point of mass *m*. Its acceleration is gravity plus a drag force along the velocity relative to the air: *a* = −(ρ S C<sub>D</sub>(M) / 2m) · |v − w| (v − w) + g − 2 Ω × v.
-- ρ and the speed of sound come from the International Standard Atmosphere; M = |v − w| / a(h); S = π d² / 4.
-- C<sub>D</sub>(M) is a table: low and flat below Mach 0.8, a steep rise through the sound barrier, a slow fall above it.
+- The shell is a point of mass $m$. Its acceleration is gravity, a drag force along its velocity relative to the air $\mathbf{w}$, and (optionally) the Coriolis term:
+
+$$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,(\mathbf{v}-\mathbf{w}) + \mathbf{g} - 2\,\Omega \times \mathbf{v}, \qquad \dot{\mathbf{r}} = \mathbf{v}$$
+
+- $\rho$ and the speed of sound $a$ come from the International Standard Atmosphere; $M = |\mathbf{v}-\mathbf{w}|\,/\,a(h)$; $S = \pi d^2/4$.
+- $C_D(M)$ is a table: low and flat below Mach 0.8, a steep rise through the sound barrier, a slow fall above it.
 - Integrated with fourth-order Runge-Kutta at 0.01 s; the last step is shortened so the flight ends exactly on the ground.
 
 ### Assumptions
@@ -46,7 +49,7 @@ The air takes away about two thirds of the vacuum range: the model lands at {{ f
 
 ## How the flight unfolds
 
-The speed falls fast while the shell is supersonic and drag is largest; near the apex the air is thin and gravity takes over; the shell comes down through the sound barrier, where C<sub>D</sub> peaks.
+The speed falls fast while the shell is supersonic and the air is dense. It crosses the sound barrier on the way up - $C_D$ peaks there, near Mach 1.05 - flies over the apex subsonic in thin air, and gains speed again on the way down, back toward Mach 1.
 
 [[plot model.speed, radar.speed]]
 
@@ -78,8 +81,8 @@ The gap along the flight (the radar minus each model at the same time of flight)
 
 ## The model's own checks
 
-- **Against the analytic parabola.** In vacuum the range is v₀² sin 2θ / g = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ final(vacuum.downrange) - first(check.range_analytic) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.
-- **The energy balance.** The specific energy v²/2 + g h falls only by the work of the drag; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.
+- **Against the analytic parabola.** In vacuum the range is $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ first(check.range_error) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.
+- **The energy balance.** The specific energy $e = v^2/2 + g\,h$ falls only by the work of the drag, $e(t) - e(0) - W_{drag}(t) = 0$; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.
 - **The step.** Halving the step (0.01 → 0.005 s) changes the range by less than a millimetre (the example's tests check it).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -94,7 +97,7 @@ The gap along the flight (the radar minus each model at the same time of flight)
 Questions:
 
 1. Why does the speed fall fastest in the first seconds, and why does the shell speed up again after the apex for a while?
-2. Where on the trajectory is the dynamic pressure largest, and why not at the muzzle exit... or is it?
+2. $C_D$ is largest near 22 s, yet the drag force is largest at the muzzle. Why? Where is the dynamic pressure largest?
 3. Estimate by hand how much of the remaining miss the 2 % drag error explains, and how much the 4 m/s - then check it with `ballistic_model.py`.
 4. In the firing table (Sweeps), which elevation gives the most range at each muzzle velocity? Why is it below 45° in uniform air, and above 45° for a fast shell in the standard atmosphere?
 5. Which measurement would you add to the firing to separate the drag error from the muzzle-velocity error?

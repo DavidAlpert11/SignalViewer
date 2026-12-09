@@ -246,5 +246,7 @@ export const en = {
   exampleGnc: "guidance, control and navigation - end to end",
   exampleBridge: "a bridge inspection - simulation and field test",
   exampleBridgeDesc: "A multirotor inspects a bridge: the simulation and the field test of one mission, and a site file beside them - the bridge's bodies, the points to inspect, the camera, the limits. Found line ▸ End to end: the bridge on the map, the Mission stage (points really seen, the nearest to each body, what the vehicle believes against what it did); Report ▸ The model against reality: where the simulation differs from the test",
+  exampleBallistics: "exterior ballistics - a model against a firing (lecture)",
+  exampleBallisticsDesc: "A point-mass model of a shell's flight, checked in vacuum against the analytic parabola, then against a radar's track of the firing and with the met message - opens with the lecture's tabs (the trajectories on the map, the side view, speed and drag, the model against the radar, the model's checks) and its written report. Beside it: the model's source and a firing table for Sweeps",
   exampleGncDesc: "Every stage of the chain named the way the app finds it - the 6-DOF and its model file, sensors, navigation, guidance loops with waypoints and a target, attitude and rate loops, servos, a V-tail mixer - and a fault planted in each. Found line ▸ End to end: a tab per stage, then the report with the final table",
 };

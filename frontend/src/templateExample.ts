@@ -5,13 +5,14 @@
    [[sweep]] report opened before Sweeps was opens the last studies by itself). So an example opens the data first -
    the recordings in Recordings, the table in Sweeps - then writes the template from it in the Report, and its one step
    keeps the template (Ready reports ★, any session). */
-import type { ExampleId } from "./api";
+import { api, type ExampleId, type Template } from "./api";
 import { openPaths } from "./files";
 import { useApp } from "./store";
 import { translate } from "./i18n";
 import { openTemplateReport, saveMyReport } from "./reportReady";
 import { startDemoGuide } from "./demoGuide";
 import { prompt } from "./components/Overlays";
+import { announceOpened, applyTemplate } from "./templates";
 
 type TemplateId = "fullTest" | "sweeps" | "combined";
 export const TEMPLATE_OF: Partial<Record<ExampleId, TemplateId>> = {
@@ -67,4 +68,21 @@ export async function keepTemplate(id: ExampleId): Promise<void> {
   if (!name?.trim()) { useApp.setState({ demoGuide: null }); return; }
   saveMyReport(name.trim(), text);
   useApp.getState().toast({ kind: "info", text: translate(lang, "rpSavedMine", { name: name.trim() }) });
+}
+
+/** An example that opens with a layout of its own (the exterior-ballistics lecture): its recordings, then its template
+ *  in the app's language - the same as a template opened from the library on those files: the tabs, the map's objects,
+ *  the written report (set when the session has none) - one Undo step; then the demo's line. */
+export async function openLayoutExample(id: ExampleId, paths: string[], templates: Template[]): Promise<void> {
+  const recs = paths.filter((p) => !p.endsWith(".json"));
+  const opened = await openPaths(recs, undefined, { noStart: true });
+  const ids = opened.length === recs.length ? opened
+    : recs.map((p) => useApp.getState().runs.find((r) => r.path === p)?.id).filter((x): x is string => !!x);
+  const lang = useApp.getState().lang;
+  const tpl = templates.find((t) => t.id.endsWith(`-${lang}`)) ?? templates[0];
+  if (tpl && ids.length) {
+    const { bind } = await api.bindTemplate(tpl, [tpl]);
+    announceOpened(tpl, await applyTemplate(tpl, [tpl], bind));
+  }
+  await startDemoGuide(id, ids);
 }

@@ -44,7 +44,7 @@ SEED = 20261209
 # the true conditions of the firing (what the radar sees) - the model under test knows none of them
 TRUE_WIND_FROM, TRUE_WIND_SPEED = 250.0, 15.0          # deg (where it blows FROM), m/s
 TRUE_CD_SCALE, TRUE_V0 = 1.02, 796.0
-RADAR_POS_SIGMA, RADAR_VEL_SIGMA = 3.0, 0.4             # m, m/s (each axis)
+RADAR_POS_SIGMA, RADAR_POS_TAU, RADAR_VEL_SIGMA = 3.0, 2.0, 0.3     # m, s, m/s (each axis)
 
 FILES = ["vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv"]
 COLORS = {"vacuum": "#8B949E", "model": "#3D8BFD", "radar": "#E5534B", "met": "#4CC38A"}
@@ -167,6 +167,7 @@ def recordings(folder: str) -> Dict[str, Dict[str, float]]:
     vac.update({"analytic.downrange [m]": xa, "analytic.alt [m]": ALT0 + ha,
                 "check.d_downrange [m]": vac["vacuum.downrange [m]"] - xa, "check.d_alt [m]": vac["vacuum.alt [m]"] - ALT0 - ha,
                 "check.range_analytic [m]": np.full(len(tr.t), V0 ** 2 * math.sin(2 * th) / bm.G0)})
+    vac["check.range_error [m]"] = np.full(len(tr.t), facts["vacuum"]["range"] - vac["check.range_analytic [m]"][0])
     write_csv(os.path.join(folder, "vacuum.csv"), tr.t, vac)
 
     tr, sh, cond = fl["model"]
@@ -184,9 +185,16 @@ def recordings(folder: str) -> Dict[str, Dict[str, float]]:
     tr, sh, cond = fl["truth"]
     rnd = random.Random(SEED)
     n = len(tr.t)
-    noisy_r = tr.r + np.array([[rnd.gauss(0, RADAR_POS_SIGMA) for _ in range(3)] for _ in range(n)])
+    # a tracking radar's position error wanders slowly (its filter): a first-order Gauss-Markov process from zero at
+    # the muzzle; its Doppler velocity has white noise
+    k = math.exp(-DT * EVERY / RADAR_POS_TAU)
+    err = np.zeros((n, 3))
+    for i in range(1, n):
+        err[i] = [k * err[i - 1, j] + math.sqrt(1 - k * k) * rnd.gauss(0, RADAR_POS_SIGMA) for j in range(3)]
+    noisy_r = tr.r + err
+    noisy_r[:, 2] = np.maximum(noisy_r[:, 2], 0.0)          # never below the ground it lands on
+    noisy_r[-1, 2] = 0.0
     noisy_v = tr.v + np.array([[rnd.gauss(0, RADAR_VEL_SIGMA) for _ in range(3)] for _ in range(n)])
-    noisy_r[-1, 2] = 0.0                                    # the impact: on the ground
     seen = bm.Trajectory(tr.t, noisy_r, noisy_v, np.zeros(n))
     ch = bm.channels(seen, sh, bm.Conditions(latitude=LAT0))
     lat, lon, alt = to_lla(ch["east"], ch["north"], ch["up"])
@@ -335,7 +343,7 @@ def template(lang: str) -> dict:
             "tabs": tabs, "report": {"v": 1, "text": REPORT[lang]}}
 
 
-REPORT_EN = """# Exterior ballistics: a model checked against a firing
+REPORT_EN = r"""# Exterior ballistics: a model checked against a firing
 
 [[toc]]
 
@@ -352,9 +360,12 @@ The shell: 43.5 kg, calibre 155 mm, fired at 800 m/s and 45° elevation toward a
 
 ### The model in words
 
-- The shell is a point of mass *m*. Its acceleration is gravity plus a drag force along the velocity relative to the air: *a* = −(ρ S C<sub>D</sub>(M) / 2m) · |v − w| (v − w) + g − 2 Ω × v.
-- ρ and the speed of sound come from the International Standard Atmosphere; M = |v − w| / a(h); S = π d² / 4.
-- C<sub>D</sub>(M) is a table: low and flat below Mach 0.8, a steep rise through the sound barrier, a slow fall above it.
+- The shell is a point of mass $m$. Its acceleration is gravity, a drag force along its velocity relative to the air $\mathbf{w}$, and (optionally) the Coriolis term:
+
+$$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,(\mathbf{v}-\mathbf{w}) + \mathbf{g} - 2\,\Omega \times \mathbf{v}, \qquad \dot{\mathbf{r}} = \mathbf{v}$$
+
+- $\rho$ and the speed of sound $a$ come from the International Standard Atmosphere; $M = |\mathbf{v}-\mathbf{w}|\,/\,a(h)$; $S = \pi d^2/4$.
+- $C_D(M)$ is a table: low and flat below Mach 0.8, a steep rise through the sound barrier, a slow fall above it.
 - Integrated with fourth-order Runge-Kutta at 0.01 s; the last step is shortened so the flight ends exactly on the ground.
 
 ### Assumptions
@@ -383,7 +394,7 @@ The air takes away about two thirds of the vacuum range: the model lands at {{ f
 
 ## How the flight unfolds
 
-The speed falls fast while the shell is supersonic and drag is largest; near the apex the air is thin and gravity takes over; the shell comes down through the sound barrier, where C<sub>D</sub> peaks.
+The speed falls fast while the shell is supersonic and the air is dense. It crosses the sound barrier on the way up - $C_D$ peaks there, near Mach 1.05 - flies over the apex subsonic in thin air, and gains speed again on the way down, back toward Mach 1.
 
 [[plot model.speed, radar.speed]]
 
@@ -415,8 +426,8 @@ The gap along the flight (the radar minus each model at the same time of flight)
 
 ## The model's own checks
 
-- **Against the analytic parabola.** In vacuum the range is v₀² sin 2θ / g = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ final(vacuum.downrange) - first(check.range_analytic) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.
-- **The energy balance.** The specific energy v²/2 + g h falls only by the work of the drag; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.
+- **Against the analytic parabola.** In vacuum the range is $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} m; the model's is {{ final(vacuum.downrange) :,.2f }} m (a difference of {{ first(check.range_error) :.1e }} m). Along the whole flight the largest difference is {{ absmax(check.d_downrange) :.1e }} m in range and {{ absmax(check.d_alt) :.1e }} m in height.
+- **The energy balance.** The specific energy $e = v^2/2 + g\,h$ falls only by the work of the drag, $e(t) - e(0) - W_{drag}(t) = 0$; the residual stays at {{ absmax(model.energy_resid) :.1e }} J/kg of {{ first(model.energy) :,.0f }} J/kg.
 - **The step.** Halving the step (0.01 → 0.005 s) changes the range by less than a millimetre (the example's tests check it).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -431,13 +442,13 @@ The gap along the flight (the radar minus each model at the same time of flight)
 Questions:
 
 1. Why does the speed fall fastest in the first seconds, and why does the shell speed up again after the apex for a while?
-2. Where on the trajectory is the dynamic pressure largest, and why not at the muzzle exit... or is it?
+2. $C_D$ is largest near 22 s, yet the drag force is largest at the muzzle. Why? Where is the dynamic pressure largest?
 3. Estimate by hand how much of the remaining miss the 2 % drag error explains, and how much the 4 m/s - then check it with `ballistic_model.py`.
 4. In the firing table (Sweeps), which elevation gives the most range at each muzzle velocity? Why is it below 45° in uniform air, and above 45° for a fast shell in the standard atmosphere?
 5. Which measurement would you add to the firing to separate the drag error from the muzzle-velocity error?
 """
 
-REPORT_HE = """# בליסטיקה חיצונית: מודל שנבדק מול ירי
+REPORT_HE = r"""# בליסטיקה חיצונית: מודל שנבדק מול ירי
 
 [[toc]]
 
@@ -454,9 +465,12 @@ REPORT_HE = """# בליסטיקה חיצונית: מודל שנבדק מול י�
 
 ### המודל במילים
 
-- הפגז הוא נקודה בעלת מסה *m*. התאוצה שלו היא כובד ועוד כוח גרר לאורך המהירות ביחס לאוויר: *a* = −(ρ S C<sub>D</sub>(M) / 2m) · |v − w| (v − w) + g − 2 Ω × v.
-- ρ ומהירות הקול באים מהאטמוספרה התקנית הבינלאומית; M = |v − w| / a(h); S = π d² / 4.
-- C<sub>D</sub>(M) הוא טבלה: נמוך ושטוח מתחת למאך 0.8, עלייה תלולה במעבר מחסום הקול, ירידה איטית מעליו.
+- הפגז הוא נקודה בעלת מסה $m$. התאוצה שלו היא כובד, כוח גרר לאורך המהירות ביחס לאוויר $\mathbf{w}$, ו(לבחירה) איבר קוריוליס:
+
+$$\dot{\mathbf{v}} = -\frac{\rho(h)\, S\, C_D(M)}{2m}\,|\mathbf{v}-\mathbf{w}|\,(\mathbf{v}-\mathbf{w}) + \mathbf{g} - 2\,\Omega \times \mathbf{v}, \qquad \dot{\mathbf{r}} = \mathbf{v}$$
+
+- $\rho$ ומהירות הקול $a$ באים מהאטמוספרה התקנית הבינלאומית; $M = |\mathbf{v}-\mathbf{w}|\,/\,a(h)$; $S = \pi d^2/4$.
+- $C_D(M)$ הוא טבלה: נמוך ושטוח מתחת למאך 0.8, עלייה תלולה במעבר מחסום הקול, ירידה איטית מעליו.
 - האינטגרציה ברונגה-קוטה מסדר רביעי בצעד 0.01 ש'; הצעד האחרון מקוצר כך שהמעוף נגמר בדיוק על הקרקע.
 
 ### הנחות
@@ -485,7 +499,7 @@ REPORT_HE = """# בליסטיקה חיצונית: מודל שנבדק מול י�
 
 ## איך המעוף מתפתח
 
-המהירות יורדת מהר כל עוד הפגז על-קולי והגרר הכי גדול; ליד שיא הגובה האוויר דליל והכובד שולט; הפגז יורד דרך מחסום הקול, שם C<sub>D</sub> בשיאו.
+המהירות יורדת מהר כל עוד הפגז על-קולי והאוויר צפוף. הוא חוצה את מחסום הקול בדרך למעלה - שם $C_D$ בשיאו, סביב מאך 1.05 - עובר את שיא הגובה בתת-קולי באוויר דליל, ומאיץ שוב בדרך למטה, חזרה לעבר מאך 1.
 
 [[plot model.speed, radar.speed]]
 
@@ -517,8 +531,8 @@ REPORT_HE = """# בליסטיקה חיצונית: מודל שנבדק מול י�
 
 ## הבדיקות של המודל עצמו
 
-- **מול הפרבולה האנליטית.** בריק הטווח הוא v₀² sin 2θ / g = {{ first(check.range_analytic) :,.2f }} מ'; של המודל {{ final(vacuum.downrange) :,.2f }} מ' (הפרש של {{ final(vacuum.downrange) - first(check.range_analytic) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax(check.d_downrange) :.1e }} מ' בטווח ו-{{ absmax(check.d_alt) :.1e }} מ' בגובה.
-- **מאזן האנרגיה.** האנרגיה הסגולית v²/2 + g h יורדת רק בעבודת הגרר; השארית נשארת {{ absmax(model.energy_resid) :.1e }} ג'אול/ק"ג מתוך {{ first(model.energy) :,.0f }} ג'אול/ק"ג.
+- **מול הפרבולה האנליטית.** בריק הטווח הוא $R = v_0^2 \sin 2\theta\,/\,g$ = {{ first(check.range_analytic) :,.2f }} מ'; של המודל {{ final(vacuum.downrange) :,.2f }} מ' (הפרש של {{ first(check.range_error) :.1e }} מ'). לאורך כל המעוף ההפרש הגדול ביותר הוא {{ absmax(check.d_downrange) :.1e }} מ' בטווח ו-{{ absmax(check.d_alt) :.1e }} מ' בגובה.
+- **מאזן האנרגיה.** האנרגיה הסגולית $e = v^2/2 + g\,h$ יורדת רק בעבודת הגרר, $e(t) - e(0) - W_{drag}(t) = 0$; השארית נשארת {{ absmax(model.energy_resid) :.1e }} ג'אול/ק"ג מתוך {{ first(model.energy) :,.0f }} ג'אול/ק"ג.
 - **הצעד.** חציית הצעד (0.01 ← 0.005 ש') משנה את הטווח בפחות ממילימטר (הבדיקות של הדוגמה בודקות זאת).
 
 [[plot check.d_downrange, check.d_alt]]
@@ -533,7 +547,7 @@ REPORT_HE = """# בליסטיקה חיצונית: מודל שנבדק מול י�
 שאלות:
 
 1. למה המהירות יורדת הכי מהר בשניות הראשונות, ולמה הפגז מאיץ שוב לזמן מה אחרי שיא הגובה?
-2. היכן במסלול הלחץ הדינמי הכי גדול - ביציאה מהלוע או במקום אחר?
+2. $C_D$ הכי גדול סביב 22 ש', אבל כוח הגרר הכי גדול ביציאה מהלוע. למה? היכן הלחץ הדינמי הכי גדול?
 3. העריכו ביד כמה מההחטאה שנשארה מסביר הגרר העודף של 2%, וכמה ה-4 מ'/ש' - ואז בדקו עם `ballistic_model.py`.
 4. בטבלת הירי (Sweeps), איזו הגבהה נותנת את הטווח הגדול ביותר בכל מהירות לוע? למה היא מתחת ל-45° באוויר אחיד, ומעל 45° לפגז מהיר באטמוספרה התקנית?
 5. איזו מדידה הייתם מוסיפים לירי כדי להפריד בין שגיאת הגרר לשגיאת מהירות הלוע?

@@ -88,6 +88,9 @@ def _signal_ids(store, rids: Sequence[str], name: str) -> List[str]:
 
 
 def _plot_item(store, rids: Sequence[str], body: str, opts: Sequence[str], lang: str, raw: str) -> Dict[str, Any]:
+    xy = bool(re.match(r"xy\s", body, re.I))                # `plot xy X, Y`: an X-Y, as the app's (reportDoc.ts plotRefItem)
+    if xy:
+        body = body[3:].strip()
     ids: List[str] = []
     for name in [x.strip() for x in body.split(",") if x.strip()]:
         hits = _signal_ids(store, rids, name)
@@ -107,12 +110,18 @@ def _plot_item(store, rids: Sequence[str], body: str, opts: Sequence[str], lang:
             tbl = "only"
         elif o not in ("all", "no table", "notable"):
             return {"kind": "error", "error": "%s?" % o, "src": raw}
+    if xy and len(ids) < 2:
+        return {"kind": "error", "error": "plot xy X, Y: %s?" % body, "src": raw}
+    xs, ids = (ids[0], ids[1:]) if xy else (None, ids)
     many = len({i.split("/", 1)[0] for i in ids}) > 1
     lines = [{"id": i, "label": ("%s: %s" % (store.get(i.split("/", 1)[0]).name, i.split("/", 1)[1])) if many else i.split("/", 1)[1],
               "color": PALETTE[k % len(PALETTE)], "width": 1.5, "scale": 1, "offset": 0, "state": bool(store.labels(i)), "tOffset": 0}
              for k, i in enumerate(ids)]
     title = ", ".join(dict.fromkeys(i.split("/", 1)[1] for i in ids))
-    return {"kind": "plots", "plots": [{"title": title, "caption": "", "mode": "time", "range": rng, "signals": lines}], "table": tbl, "tab": "", "src": raw}
+    plot: Dict[str, Any] = {"title": title, "caption": "", "mode": "xy" if xs else "time", "range": rng, "signals": lines}
+    if xs:
+        plot.update(xSignal=xs, xLabel=xs.split("/", 1)[1])
+    return {"kind": "plots", "plots": [plot], "table": tbl, "tab": "", "src": raw}
 
 
 _FMT = re.compile(r"\s:\s*([<>^=]?[+\- ]?#?0?\d*[,_]?(?:\.\d+)?[bcdeEfFgGnosxX%]?)\s*$")
