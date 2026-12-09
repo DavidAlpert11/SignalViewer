@@ -29,6 +29,10 @@
     the GPS, a navigation solution…): a box per object, all ticked - and adds only the impact point on the map, no
     plot of its own. It is now the map's one command of this kind: the separate *Continue to the ground* left the
     menu (at the end of a cut recording the point is where it came down; *End to end* still draws the whole fall).
+  - *The fall is more exact*: it is flown in the **standard atmosphere** (the density falls with height as in ISA, as
+    the lecture's model), and with the ballistic coefficient left empty **the drag is estimated from each track
+    itself** - from how fast it loses its energy; the message says the value found (0: no drag; a track under thrust
+    shows no drag and falls without one).
 - **An inspection mission end to end (IN): the structure on the maps, the Mission stage, the model against
   reality.** For a vehicle sent to inspect a structure - a bridge, a mast, a tank - planned in a simulation and then
   flown ([guide](docs/inspection.md)).

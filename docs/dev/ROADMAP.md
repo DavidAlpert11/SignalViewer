@@ -2456,3 +2456,11 @@ add checks and help exactly for that".
   45-minute lecture plan); mkdocs_hooks RTL for the Hebrew page. Tests: test_ballistics_example (the vacuum range to
   the closed form, the energy residual, halving the step, the files, the template and report en + he), test_backend
   lists, e2e test_welcome_cards (30 examples, the lecture opens), test_features.
+- [x] MV6 the fall in the standard atmosphere with the drag estimated (owner: "the lecture's model has an atmosphere
+  model - can the completed motion use it too, and an estimate of the drag, to be more exact?"): svcore/ballistic.py
+  density (ISA, replaces the exponential one in fly and impacts) and estimate_bc (bc from the slope of −de/dt against
+  ρ|v|³/2 through zero; found only with a positive slope, R² ≥ 0.5, ≥ 20 samples in the air); POST /api/objects/drag;
+  shadowImpact: an empty coefficient = estimated per track (the number kept in the derived signal's params), 0 = none.
+  The lecture's files give 8516 kg/m² for the model and 8155 for the radar's track (its Cd is 4 % higher). Tests:
+  test_chain (density, a body of bc 300 found from its positions within 5 %, no drag and a level flight not found, the
+  endpoint). End to end's own fall keeps its sources (the parameters file, else identify's drag).

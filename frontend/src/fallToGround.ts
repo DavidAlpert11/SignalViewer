@@ -1,7 +1,8 @@
 /* N16b (owner, 2026-12-09: "the log was cut, say by a crash - complete the expected flight up to the crash, ballistic
    for example"; "and from a chosen time, even when the recording goes on"): a map object's track continued to the ground
    from the end of its recording, or from any moment, as a body with no lift and no thrust - gravity, and
-   drag when its ballistic coefficient is known (backend/svcore/ballistic.py, operation "ballistic"). Three derived
+   drag by its ballistic coefficient - given, or estimated from the track's own loss of energy - in the standard
+   atmosphere (backend/svcore/ballistic.py, operation "ballistic"). Three derived
    signals (lat, lon, alt: made again with the file, kept in the session) and an object of their own on the map. */
 import { api } from "./api";
 import { actions, useApp, type MapObject } from "./store";
@@ -69,12 +70,20 @@ export async function shadowImpact(plotId: string): Promise<void> {
   const { prompt } = await import("./components/Overlays");
   const bcText = await prompt(translate(L, "shadowTitle"), translate(L, "fallBc"), "", false, translate(L, "shadowNote"));
   if (bcText === null) return;
-  const bc = bcText.trim() ? Number(bcText) : 0;
-  if (!Number.isFinite(bc) || bc < 0) { st.toast({ kind: "error", text: translate(L, "fallBad") }); return; }
+  // empty: the drag each track itself shows (its loss of energy, in the standard atmosphere - /api/objects/drag); 0: none
+  const given = bcText.trim() ? Number(bcText) : null;
+  if (given !== null && (!Number.isFinite(given) || given < 0)) { st.toast({ kind: "error", text: translate(L, "fallBad") }); return; }
   try {
+    const used: string[] = [];
     for (const o of objs) {
       const vel = o.vel && o.vel[2] ? [o.vel[0], o.vel[1], o.vel[2]] : velocityOf(o.lat);
       const src = [o.lat, o.lon, o.alt!, ...(vel ?? [])];
+      let bc = given ?? 0;
+      if (given === null) {
+        const est = await api.objectDrag(src).catch(() => null);
+        bc = est?.found ? Number(est.bc.toPrecision(3)) : 0;
+        used.push(translate(L, bc > 0 ? "shadowDragFound" : "shadowDragNone", { name: o.name, bc: String(bc) }));
+      }
       const grp = freeGroup(`${o.name} if it fell`.replace(/\//g, "∕"), useApp.getState().runs, ["lat", "lon"]);
       const ids: string[] = [];
       for (const out of ["impact_lat", "impact_lon"]) {
@@ -85,6 +94,6 @@ export async function shadowImpact(plotId: string): Promise<void> {
       actions.addObjects(plotId, [{ ...o, id: `${o.id}-shadow-${Date.now().toString(36)}`, name: translate(L, "shadowName", { name: o.name }), lat: ids[0], lon: ids[1], alt: null,
         roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, color: "#E03131", aim: "impact" } as MapObject]);
     }
-    useApp.getState().toast({ kind: "info", text: translate(L, "shadowDone", { n: objs.length }) });
+    useApp.getState().toast({ kind: "info", text: [translate(L, "shadowDone", { n: objs.length }), ...used].join("\n") });
   } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
 }

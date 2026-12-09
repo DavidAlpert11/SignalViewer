@@ -351,8 +351,10 @@ turns the whole track. See also the [limitations](limitations.md).
 A recording cut short in the air - a crash, a power loss, a logger that stopped - leaves the question where it came
 down; and at any moment of a flight one may ask what losing everything then would mean. The map's ⋯ ▸ **Where it would
 land if it fell now (from every moment)…** answers both, on the map itself: for every sample it flies the track on as
-a body with no lift and no thrust - gravity, and drag when you give its ballistic coefficient m / (CD0 · S) in kg/m²
-(empty: no drag), in an exponential atmosphere, down to the height the track started from; its velocity is the recorded
+a body with no lift and no thrust - gravity, and drag by its ballistic coefficient m / (CD0 · S) in kg/m² in the standard atmosphere (ISA) - left empty,
+the coefficient is **estimated from each track itself**: how fast it loses its energy (speed and height) gives its
+drag, and the message says the value found; a track that keeps its energy (a vehicle under thrust) shows none and is
+flown without drag; 0 means no drag - down to the height the track started from; its velocity is the recorded
 one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The result is an impact point that moves
 with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. At the end
 of a cut recording it is where the flight came down. With several tracks on the map - the physical model, the GPS, a

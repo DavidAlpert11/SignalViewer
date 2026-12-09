@@ -283,6 +283,37 @@ def test_a_ballistic_fall_lands_where_physics_says():
     assert bl.ends_in_air(t, np.zeros_like(t), None) is None
 
 
+def test_the_fall_uses_the_standard_atmosphere_and_the_tracks_own_drag():
+    """owner, 2026-12-09: the fall in the standard atmosphere (as the lecture's model), and the drag estimated from the
+    recording - a body's loss of energy gives its ballistic coefficient back; one that keeps its energy gives none."""
+    from svcore import ballistic as bl
+    assert float(bl.density(0.0)) == pytest.approx(1.225, abs=1e-3) and float(bl.density(11000.0)) == pytest.approx(0.3639, abs=1e-3)
+    assert float(bl.density(20000.0)) == pytest.approx(0.0880, abs=1e-3)
+    # a body thrown up and forward with bc = 300 kg/m²: its own flight as the recording
+    r = bl.fly({"t": 0.0, "lat": 32.0, "lon": 35.0, "alt": 50.0, "vn": 120.0, "ve": 40.0, "vd": -90.0}, 0.0, bc=300.0, dt=0.02)
+    sig = [(r["t"], r["lat"]), (r["t"], r["lon"]), (r["t"], r["alt"])]
+    est = bl.estimate_bc(bl.states(sig), 0.0)                              # from the positions alone
+    assert est["found"] and est["bc"] == pytest.approx(300.0, rel=0.05) and est["r2"] > 0.9
+    # no drag at all, and a level flight at a constant speed (thrust holds the energy): nothing found
+    v = bl.fly({"t": 0.0, "lat": 32.0, "lon": 35.0, "alt": 50.0, "vn": 120.0, "ve": 40.0, "vd": -90.0}, 0.0)
+    assert not bl.estimate_bc(bl.states([(v["t"], v["lat"]), (v["t"], v["lon"]), (v["t"], v["alt"])]), 0.0)["found"]
+    t = np.arange(0, 100, 0.1)
+    level = [(t, 32 + np.degrees(30 * t / 6378137.0)), (t, np.full_like(t, 35.0)), (t, 100 + np.sin(t / 5))]
+    assert not bl.estimate_bc(bl.states(level), 0.0)["found"]
+
+
+def test_the_drag_endpoint():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    rid = store.open_file(E2E).id
+    c = TestClient(app)
+    ids = [f"{rid}/6dof.{k}" for k in ("lat", "lon", "alt")]
+    j = c.post("/api/objects/drag", json={"sources": ids}).json()
+    assert set(j) == {"found", "bc", "r2", "n"} and j["n"] > 20
+    assert c.post("/api/objects/drag", json={"sources": ids[:2]}).status_code == 400
+
+
 def test_the_mass_properties_over_time():
     t = np.arange(0, 50, 0.1)
     truth = {"name": "6dof", "prefix": "6dof", "picks": {r: {"id": f"r/6dof.{r}"} for r in ("lat", "lon", "alt")}}

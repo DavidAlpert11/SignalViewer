@@ -696,6 +696,8 @@ export const api = {
   /** N16: one file's guidance-navigation-control chain, each stage checked (svcore/chain.py); opts: its bounds */
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string) => call<ChainResult>("/api/chain", { runId, lang, opts, model }),
   /** N10: how often each position changes (a point aimed at holds between steps) */
+  /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
+  objectDrag: (sources: string[]) => call<{ found: boolean; bc: number; r2: number; n: number }>("/api/objects/drag", { sources }),
   objectHeld: (objects: string[][]) => call<{ objects: ({ n: number; changes: number } | null)[] }>("/api/objects/held", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),

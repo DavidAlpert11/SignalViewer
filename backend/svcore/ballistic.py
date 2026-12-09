@@ -3,7 +3,8 @@ a ballistic flight for example?"): a recording that ends in the air continued to
 
 From the last state the recording has (position, and its velocity - recorded, or the position's own rate over its
 last second) the vehicle is flown on as a body with no lift and no thrust: gravity and, when its ballistic coefficient
-is known (mass / (CD0 · S), from the model's parameters file or given), drag in an exponential atmosphere. It stops at
+is known (mass / (CD0 · S): from the model's parameters file, given, or estimated from the recording's own loss of
+energy - estimate_bc), drag in the standard atmosphere (ISA: density). It stops at
 the ground - the height it started from, or a height given. The answer is a prediction under those assumptions (a
 vehicle still under control, gliding or with thrust lands elsewhere): the app says so where it shows it.
 
@@ -20,13 +21,23 @@ import numpy as np
 
 R_EARTH = 6378137.0
 G = 9.80665
-RHO0, H_SCALE = 1.225, 8500.0
+# the International Standard Atmosphere (as the lecture example's model, example_data/ballistic_model.py): the
+# temperature falls 6.5 K per km up to 11 km and is constant above it
+T0, P0, LAPSE, R_AIR, H_TROPO = 288.15, 101325.0, 0.0065, 287.05287, 11000.0
 MAX_S = 900.0                       # at most 15 minutes of fall (a glide from very high stops there)
 Series = Tuple[np.ndarray, np.ndarray]
 
 
 class BallisticError(ValueError):
     pass
+
+
+def density(h):
+    """the air's density (kg/m³) at height h (m above sea level; a number or an array) in the standard atmosphere"""
+    h = np.maximum(_f(h), 0.0)
+    T = T0 - LAPSE * np.minimum(h, H_TROPO)
+    p = P0 * (T / T0) ** (G / (LAPSE * R_AIR)) * np.exp(-G * np.maximum(h - H_TROPO, 0.0) / (R_AIR * T))
+    return p / (R_AIR * T)
 
 
 def _f(x) -> np.ndarray:
@@ -87,8 +98,7 @@ def fly(s: Dict, ground: float, bc: float = 0.0, dt: float = 0.02, lin: float = 
         def acc(vv, hh):
             a = np.array([0.0, 0.0, G])
             if bc > 0:
-                rho = RHO0 * math.exp(-max(hh, 0.0) / H_SCALE)
-                a -= rho * float(np.linalg.norm(vv)) * vv / (2.0 * bc)
+                a -= float(density(hh)) * float(np.linalg.norm(vv)) * vv / (2.0 * bc)
             elif lin > 0:
                 a -= lin * vv
             return a
@@ -143,6 +153,41 @@ def states(signals: Sequence[Series]) -> Dict[str, np.ndarray]:
     return {"t": t, "lat": lat, "lon": lon, "alt": alt, "vn": vn, "ve": ve, "vd": vd}
 
 
+def estimate_bc(S: Dict[str, np.ndarray], ground: float) -> Dict[str, Any]:
+    """The drag the recording itself shows (owner, 2026-12-09: "put an estimate of the drag in, so it is more exact"):
+    a body with no thrust loses its specific energy e = |v|²/2 + g·h only to drag, de/dt = −ρ|v|³ / (2·bc), so the
+    ballistic coefficient bc (kg/m²) is the slope of −de/dt against ρ|v|³/2 over the samples in the air (a line through
+    zero, least squares; the standard atmosphere's density). `found` only when that relation really holds - a positive
+    slope explaining at least half of the energy's changes over 20 samples or more: a vehicle under thrust keeps its
+    energy and gives no drag here (the fall is then flown without one, and the app says so). Returns found, bc, r2, n."""
+    t, h = S["t"], S["alt"]
+    sp2 = S["vn"] ** 2 + S["ve"] ** 2 + S["vd"] ** 2
+    e = sp2 / 2 + G * h
+    out: Dict[str, Any] = {"found": False, "bc": 0.0, "r2": 0.0, "n": 0}
+    if len(t) < 5:
+        return out
+    dt = float(np.nanmedian(np.diff(t)))
+    k = max(1, int(round(0.5 / dt))) if dt > 0 else 1          # the rate over about a second (noise of a measured track)
+    if len(t) <= 2 * k + 2:
+        return out
+    de = np.full(len(t), np.nan)
+    de[k:-k] = (e[2 * k:] - e[:-2 * k]) / (t[2 * k:] - t[:-2 * k])
+    x = density(np.where(np.isfinite(h), h, 0.0)) * sp2 ** 1.5 / 2
+    y = -de
+    ok = np.isfinite(x) & np.isfinite(y) & (h > ground + 5.0) & (sp2 > 25.0)
+    ok[:2 * k] = ok[-2 * k:] = False                          # the ends: a velocity taken from the positions is held there
+    out["n"] = int(ok.sum())
+    if out["n"] < 20 or float(np.sum(x[ok] ** 2)) <= 0:
+        return out
+    slope = float(np.sum(x[ok] * y[ok]) / np.sum(x[ok] ** 2))
+    tot = float(np.sum(y[ok] ** 2))
+    r2 = 1.0 - float(np.sum((y[ok] - slope * x[ok]) ** 2)) / tot if tot > 0 else 0.0
+    out["r2"] = r2
+    if slope > 0 and r2 >= 0.5 and 1.0 <= 1.0 / slope <= 1e6:
+        out.update(found=True, bc=1.0 / slope)
+    return out
+
+
 def impacts(S: Dict[str, np.ndarray], ground: float, bc: float = 0.0, dt: float = 0.05) -> Dict[str, np.ndarray]:
     """N16b (owner, 2026-12-09: "a shadow track that says, at every moment, what would happen if a ballistic flight began
     now"): from EVERY sample's state, the fall to the ground at once (all of them stepped together) - where and when each
@@ -158,7 +203,7 @@ def impacts(S: Dict[str, np.ndarray], ground: float, bc: float = 0.0, dt: float 
     while alive.any() and steps * dt < MAX_S:
         a = np.zeros_like(V[:, alive]); a[2] += G
         if bc > 0:
-            rho = RHO0 * np.exp(-np.maximum(H[alive], 0.0) / H_SCALE)
+            rho = density(H[alive])
             sp = np.linalg.norm(V[:, alive], axis=0)
             a -= rho * sp * V[:, alive] / (2.0 * bc)
         v_old = V[:, alive]

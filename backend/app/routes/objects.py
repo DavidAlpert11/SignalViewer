@@ -134,6 +134,27 @@ def objects_held(req: HeldRequest):
     return {"objects": out}
 
 
+class DragRequest(BaseModel):
+    sources: List[str] = Field(..., description="Latitude, longitude, altitude signal ids (and the velocity north, east, down).")
+
+
+@router.post("/api/objects/drag")
+def objects_drag(req: DragRequest):
+    """The drag a track itself shows (svcore/ballistic.estimate_bc): the ballistic coefficient its loss of energy fits,
+    or found = false for a vehicle that keeps its energy (under thrust) - for *Where it would land if it fell now*."""
+    from svcore import ballistic as bl
+    if len(req.sources) not in (3, 6):
+        fail(400, "Give latitude, longitude and altitude (and the velocity north, east, down).")
+    try:
+        sig = [_read(i) for i in req.sources]
+    except Exception as e:
+        fail(404, f"A signal of the track cannot be read ({e}). Open its file again.")
+    S = bl.states(sig)
+    alt = S["alt"][np.isfinite(S["alt"])]
+    r = bl.estimate_bc(S, float(alt[0]) if len(alt) else 0.0)
+    return {"found": bool(r["found"]), "bc": float(r["bc"]), "r2": float(r["r2"]), "n": int(r["n"])}
+
+
 @router.post("/api/objects/compare")
 def objects_compare(req: CompareRequest):
     """*Compare objects…* (L8): each object against the reference - values and errors (decimated for display), the
