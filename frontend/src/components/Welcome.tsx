@@ -1,7 +1,7 @@
 /* The welcome screen with no file open: what the app is for, open files, the examples (A3: moved
    out of App.tsx with the examples' labels). */
 import { useEffect, useState } from "react";
-import { api, type ExampleId, type Template } from "../api";
+import { api, type ExampleId, type ExampleOpen, type Template } from "../api";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -10,29 +10,23 @@ import { applyState, confirmReplaceWork, openLastWork, openPaths, startRetarget 
 import { requestStudy } from "../sweeps/studyOpen";
 import { requestAreaExample } from "../areaExample";
 import { summarizeFolder } from "../folderSummary";
-import { DEMOS, startDemoGuide } from "../demoGuide";
+import { startDemoGuide } from "../demoGuide";
 import { preloadMap } from "../mapPreload";
-import { openLayoutExample, openTemplateExample } from "../templateExample";
+import { openLayoutExample, studyOpened, sweepAnswered } from "../templateExample";
+import { FEATURED } from "../exampleTasks";
 import { startTour } from "./Tour";
 import { CAPABILITIES } from "../capabilities";
 
-export const EXAMPLE_LABEL = { servoStep: "exampleServoStep", processPlant: "exampleProcessPlant", monteCarlo: "exampleMonteCarlo", cruiseSimVsTest: "exampleCruise", flight: "exampleFlight", twoFlights: "exampleTwoFlights", car: "exampleCar", bench: "exampleBench", ardupilot: "exampleArdupilot", simVsFlight: "exampleSimVsFlight", investigate: "exampleInvestigate", folderOfFlights: "exampleFolderOfFlights", commonGains: "exampleCommonGains", smartSweepDemo: "exampleSmartSweepDemo", sweepTable: "exampleSweepTable", sweepAcross: "exampleSweepAcross", sweepAssumptions: "exampleSweepAssumptions", reportDemo: "exampleReportDemo", serialLink: "exampleSerialLink", linkStructure: "exampleLinkStructure", channel: "exampleChannel", gpsNmea: "exampleGpsNmea", automations: "exampleAutomations", gncEndToEnd: "exampleGnc", bridgeInspection: "exampleBridge", engineMap: "exampleEngineMap", reportFullTemplate: "exampleReportFull", reportSweepsTemplate: "exampleReportSweeps", reportCombinedTemplate: "exampleReportCombined", ballistics: "exampleBallistics", canBus: "exampleCanBus" } as const satisfies Record<ExampleId, string>;
-const EXAMPLE_DESC = { servoStep: "exampleServoStepDesc", processPlant: "exampleProcessPlantDesc", monteCarlo: "exampleMonteCarloDesc", cruiseSimVsTest: "exampleCruiseDesc", flight: "exampleFlightDesc", twoFlights: "exampleTwoFlightsDesc", car: "exampleCarDesc", bench: "exampleBenchDesc", ardupilot: "exampleArdupilotDesc", simVsFlight: "exampleSimVsFlightDesc", investigate: "exampleInvestigateDesc", folderOfFlights: "exampleFolderOfFlightsDesc", commonGains: "exampleCommonGainsDesc", smartSweepDemo: "exampleSmartSweepDemoDesc", sweepTable: "exampleSweepTableDesc", sweepAcross: "exampleSweepAcrossDesc", sweepAssumptions: "exampleSweepAssumptionsDesc", reportDemo: "exampleReportDemoDesc", serialLink: "exampleSerialLinkDesc", linkStructure: "exampleLinkStructureDesc", channel: "exampleChannelDesc", gpsNmea: "exampleGpsNmeaDesc", automations: "exampleAutomationsDesc", gncEndToEnd: "exampleGncDesc", bridgeInspection: "exampleBridgeDesc", engineMap: "exampleEngineMapDesc", reportFullTemplate: "exampleReportFullDesc", reportSweepsTemplate: "exampleReportSweepsDesc", reportCombinedTemplate: "exampleReportCombinedDesc", ballistics: "exampleBallisticsDesc", canBus: "exampleCanBusDesc" } as const satisfies Record<ExampleId, string>;
-const EXAMPLE_ICON = { servoStep: Icon.Analysis, processPlant: Icon.Analysis, monteCarlo: Icon.Table, cruiseSimVsTest: Icon.Compare, flight: Icon.Globe, twoFlights: Icon.Compare, car: Icon.Table, bench: Icon.Analysis, ardupilot: Icon.Log, simVsFlight: Icon.Analysis, investigate: Icon.Search, folderOfFlights: Icon.Table, commonGains: Icon.Merge, smartSweepDemo: Icon.Reload, sweepTable: Icon.Table, sweepAcross: Icon.Compare, sweepAssumptions: Icon.Compare, reportDemo: Icon.Report, serialLink: Icon.Log, linkStructure: Icon.Table, channel: Icon.Compare, gpsNmea: Icon.Globe, automations: Icon.Search, gncEndToEnd: Icon.Globe, bridgeInspection: Icon.Globe, engineMap: Icon.Analysis, reportFullTemplate: Icon.Report, reportSweepsTemplate: Icon.Report, reportCombinedTemplate: Icon.Report, ballistics: Icon.Globe, canBus: Icon.Log } satisfies Record<ExampleId, unknown>;
-
-/** FR11 / CC16 (owner, 2026-11-26: simulations and tests of any kind - ArduPilot is one example, not the centre): six
- *  cards, generic first - verify a simulation, a model against its test, many runs, find what went wrong, a
- *  simulation converging on the PC (Sweeps), a flight log; every example is in Help -> Examples, grouped by task (EXAMPLE_TASKS). */
-export const FEATURED: ExampleId[] = ["servoStep", "cruiseSimVsTest", "monteCarlo", "investigate", "smartSweepDemo", "ardupilot"];
-
+export const EXAMPLE_LABEL = { ardupilot: "exampleArdupilot", bench: "exampleBench", servoStep: "exampleServoStep", simVsFlight: "exampleSimVsFlight", gncEndToEnd: "exampleGnc", bridgeInspection: "exampleBridge", ballistics: "exampleBallistics", investigate: "exampleInvestigate", engineMap: "exampleEngineMap", serialLink: "exampleSerialLink", gpsNmea: "exampleGpsNmea", canBus: "exampleCanBus", reportDemo: "exampleReportDemo", sweepTable: "exampleSweepTable", sweepAssumptions: "exampleSweepAssumptions", folderOfFlights: "exampleFolderOfFlights", smartSweepDemo: "exampleSmartSweepDemo" } as const satisfies Record<ExampleId, string>;
+const EXAMPLE_DESC = { ardupilot: "exampleArdupilotDesc", bench: "exampleBenchDesc", servoStep: "exampleServoStepDesc", simVsFlight: "exampleSimVsFlightDesc", gncEndToEnd: "exampleGncDesc", bridgeInspection: "exampleBridgeDesc", ballistics: "exampleBallisticsDesc", investigate: "exampleInvestigateDesc", engineMap: "exampleEngineMapDesc", serialLink: "exampleSerialLinkDesc", gpsNmea: "exampleGpsNmeaDesc", canBus: "exampleCanBusDesc", reportDemo: "exampleReportDemoDesc", sweepTable: "exampleSweepTableDesc", sweepAssumptions: "exampleSweepAssumptionsDesc", folderOfFlights: "exampleFolderOfFlightsDesc", smartSweepDemo: "exampleSmartSweepDemoDesc" } as const satisfies Record<ExampleId, string>;
+const EXAMPLE_ICON = { ardupilot: Icon.Globe, bench: Icon.Analysis, servoStep: Icon.Analysis, simVsFlight: Icon.Compare, gncEndToEnd: Icon.Globe, bridgeInspection: Icon.Globe, ballistics: Icon.Globe, investigate: Icon.Search, engineMap: Icon.Analysis, serialLink: Icon.Log, gpsNmea: Icon.Globe, canBus: Icon.Log, reportDemo: Icon.Report, sweepTable: Icon.Table, sweepAssumptions: Icon.Compare, folderOfFlights: Icon.Table, smartSweepDemo: Icon.Reload } satisfies Record<ExampleId, unknown>;
 
 /** UR18: the examples that open on a map (their map's code is fetched as the pointer reaches the card) */
-const MAP_EXAMPLES = new Set<ExampleId>(["flight", "twoFlights", "ardupilot", "simVsFlight", "gpsNmea", "ballistics"]);
+const MAP_EXAMPLES = new Set<ExampleId>(["ardupilot", "ballistics", "gpsNmea", "canBus"]);
 
-type Example = { id: ExampleId; paths: string[]; open?: "study" | "sweep" | "summary" | "report" | "messages" | "structure" | "map" | "checks" | "template" | "layout";
-  templates?: Template[] };
+type Example = { id: ExampleId; paths: string[]; open?: ExampleOpen; templates?: Template[] };
 
-/** An example opened as a new user would: recordings with their suggested view, a study in Sweeps. */
+/** An example opened as a new user would: recordings with their layout (or their suggested view), a study in Sweeps. */
 export function openExample(example: Example): void {
   useApp.setState({ startOpen: false, demoGuide: null });
   if (MAP_EXAMPLES.has(example.id)) preloadMap();          // UR18: the map's code on its way while the files open
@@ -49,29 +43,16 @@ function opened(paths: string[], ids: string[] | undefined): string[] {
 }
 
 function openPrepared(ex: Example): void {
-  if (ex.open === "study") requestStudy(ex.paths[ex.paths.length - 1], ex.id === "smartSweepDemo");
-  else if (ex.open === "sweep") requestAreaExample("sweeps", ex.paths[ex.paths.length - 1]);   // its .svsweep: the table and its question
+  const last = ex.paths[ex.paths.length - 1];
+  // a Sweeps example's line comes once its study (its table, with its answer) is on screen
+  if (ex.open === "study") { requestStudy(last, ex.id === "smartSweepDemo"); void studyOpened().then((ok) => { if (ok) void startDemoGuide(ex.id, []); }); }
+  else if (ex.open === "sweep") { requestAreaExample("sweeps", last); void sweepAnswered(last).then((ok) => { if (ok) void startDemoGuide(ex.id, []); }); }   // its .svsweep: the table and its question
   // FL1: a folder of recordings (its measures.json beside them) summed up, a row per recording in Sweeps
   else if (ex.open === "summary") void summarizeFolder(ex.paths[0].replace(/[\\/][^\\/]*$/, "")).then((ok) => { if (ok) void startDemoGuide(ex.id, []); });
-  // owner, 2026-11-23: the report, the serial link, its structures and the NMEA open as they are - the demo's steps
-  // (demoGuide.ts) build the result in front of the user
-  else if (ex.open === "report") void openPaths(ex.paths, undefined, { autoView: true }).then((ids) => startDemoGuide(ex.id, opened(ex.paths, ids)));
-  else if (ex.open === "messages" || ex.open === "structure" || ex.open === "map") {
-    const paths = ex.open === "structure" ? ex.paths.slice(0, 1) : ex.paths;
-    void openPaths(paths, undefined, { noStart: true }).then((ids) => startDemoGuide(ex.id, opened(paths, ids)));
-  }
-  // RT1: a report template's example - its recordings and / or its Sweeps table opened, the template written from them
-  else if (ex.open === "template") void openTemplateExample(ex.id, ex.paths).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
-  // a lecture: the recordings opened with the example's own template (its tabs, the map's objects, the written report)
+  // the recordings opened with the example's own template (its tabs, the map's objects, the written report)
   else if (ex.open === "layout") void openLayoutExample(ex.id, ex.paths, ex.templates ?? []).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
-  // CC16: a simulation and its requirements file beside it - opened with Checks on its verdict
-  else if (ex.open === "checks") void openPaths(ex.paths.slice(0, 1), undefined, { autoView: true }).then((ids) => {
-    const id = opened(ex.paths.slice(0, 1), ids)[0];
-    if (id) useApp.setState({ panel: "log", checksRun: id });
-    void startDemoGuide(ex.id, id ? [id] : []);
-  });
-  // RV5: once its view is open, the demo's own setup and its line of what to do next
-  else void openPaths(ex.paths, undefined, { autoView: !DEMOS[ex.id]?.ownView }).then((ids) => startDemoGuide(ex.id, opened(ex.paths, ids)));
+  // RV5: once its view is open, the demo's line of what to do next (when it has one)
+  else void openPaths(ex.paths, undefined, { autoView: true }).then((ids) => startDemoGuide(ex.id, opened(ex.paths, ids)));
 }
 
 /** W1: an example as a card with its picture (made by tools/make_readme_media.py --only examples, one per

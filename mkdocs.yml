@@ -52,8 +52,6 @@ nav:
       - Install: install.md
       - User guide: GUIDE.md
       - מדריך למשתמש: GUIDE.he.md
-      - "Tutorial: what went wrong": investigate-tutorial.md
-      - "מדריך: מה השתבש": investigate-tutorial.he.md
   - Open your files:
       - ArduPilot logs (.bin, .tlog): ardupilot-log-viewer.md
       - PX4 logs (.ulg): px4-ulog-viewer.md
@@ -62,50 +60,62 @@ nav:
       - CAN with DBC: can-log-viewer.md
       - CSV, Parquet, HDF5: csv-time-series-viewer.md
   - Examples:
-      - "A flight log, start to finish": examples/ardupilot.md
-      - "קובץ טיסה, מההתחלה ועד הסוף": examples/ardupilot.he.md
-      - "A pump on a test bench": examples/bench.md
-      - "משאבה בעמדת ניסוי": examples/bench.he.md
-      - "A simulation against its requirements": examples/servo-step.md
-      - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
-      - "A model against its flight": examples/sim-vs-flight.md
-      - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
-      - "Find what went wrong": examples/investigate.md
-      - "למצוא מה השתבש": examples/investigate.he.md
-      - "An engine on a dyno": examples/engine-dyno.md
-      - "מנוע על דינמומטר": examples/engine-dyno.he.md
-      - "A serial link, from bytes to signals": examples/serial-link.md
-      - "קו תקשורת טורי, מבתים לסיגנלים": examples/serial-link.he.md
-      - "A GPS receiver under a bridge": examples/gps-nmea.md
-      - "מקלט GPS מתחת לגשר": examples/gps-nmea.he.md
-      - "A CAN bus with its DBC": examples/can-bus.md
-      - "אפיק CAN עם קובץ ה-DBC שלו": examples/can-bus.he.md
-      - "A report and its template": examples/report.md
-      - "דוח ותבנית שלו": examples/report.he.md
-      - "Many runs: the Sweeps examples": examples/sweeps.md
-      - "הרבה ריצות: דוגמאות Sweeps": examples/sweeps.he.md
+      - "The examples": examples/index.md
+      - "הדוגמאות": examples/index.he.md
+      - First look:
+          - "A flight log, start to finish": examples/ardupilot.md
+          - "קובץ טיסה, מההתחלה ועד הסוף": examples/ardupilot.he.md
+          - "A pump on a test bench": examples/bench.md
+          - "משאבה בעמדת ניסוי": examples/bench.he.md
+      - A model against its requirements and reality:
+          - "A simulation against its requirements": examples/servo-step.md
+          - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
+          - "A model against its flight": examples/sim-vs-flight.md
+          - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
+          - "Simulation against flight (command line)": sim-vs-flight.md
+          - "Guidance, control and navigation, end to end (recording)": naming.md
+          - "הנחיה, בקרה וניווט - הקלטה": naming.he.md
+          - An inspection mission end to end: inspection.md
+          - "משימת בדיקה מקצה לקצה": inspection.he.md
+          - "Exterior ballistics: a lecture": ballistics.md
+          - "בליסטיקה חיצונית: הרצאה": ballistics.he.md
+      - Find what went wrong:
+          - "Find what went wrong": examples/investigate.md
+          - "למצוא מה השתבש": examples/investigate.he.md
+          - "Tutorial: what went wrong": investigate-tutorial.md
+          - "מדריך: מה השתבש": investigate-tutorial.he.md
+          - "An engine on a dyno": examples/engine-dyno.md
+          - "מנוע על דינמומטר": examples/engine-dyno.he.md
+      - Bytes, messages and buses:
+          - "A serial link, from bytes to signals": examples/serial-link.md
+          - "קו תקשורת טורי, מבתים לסיגנלים": examples/serial-link.he.md
+          - "A GPS receiver under a bridge": examples/gps-nmea.md
+          - "מקלט GPS מתחת לגשר": examples/gps-nmea.he.md
+          - "A CAN bus with its DBC": examples/can-bus.md
+          - "אפיק CAN עם קובץ ה-DBC שלו": examples/can-bus.he.md
+      - Reports:
+          - "A report and its template": examples/report.md
+          - "דוח ותבנית שלו": examples/report.he.md
+      - Many runs (Sweeps):
+          - "Many runs: the Sweeps examples": examples/sweeps.md
+          - "הרבה ריצות: דוגמאות Sweeps": examples/sweeps.he.md
+          - The smart-sweep demo: smart-sweep-demo.md
+          - "הדגמת מעטפת הריצה החכמה": smart-sweep-demo.he.md
+          - One parameter set for many systems: common-gains.md
+          - "סט פרמטרים אחד לכמה מערכות": common-gains.he.md
   - Features:
       - What works: features.md
       - Name your signals: naming.md
       - "תנו שמות לסיגנלים": naming.he.md
-      - An inspection mission end to end: inspection.md
-      - "משימת בדיקה מקצה לקצה": inspection.he.md
-      - "Exterior ballistics: a lecture": ballistics.md
-      - "בליסטיקה חיצונית: הרצאה": ballistics.he.md
       - Writing a report: reports.md
       - "כתיבת דוח": reports.he.md
       - "Messages: from bytes to signals": messages.md
       - Command line, Python and formats: command-line.md
       - "API: objects, comparisons, maps": api.md
       - Offline map and 3D: maps-and-3d.md
-      - Simulation against flight: sim-vs-flight.md
       - Gallery: gallery.md
-      - One parameter set for many systems: common-gains.md
-      - "סט פרמטרים אחד לכמה מערכות": common-gains.he.md
       - "Launcher mode: the study on your farm": launcher.md
       - "מצב Launcher": launcher.he.md
-      - The smart-sweep demo: smart-sweep-demo.md
-      - "הדגמת מעטפת הריצה החכמה": smart-sweep-demo.he.md
   - Quality:
       - Validation: validation.md
       - Performance: performance.md

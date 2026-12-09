@@ -1,14 +1,17 @@
-/* CC16: the examples by task, for Help -> Examples (generic first, the flight logs last). */
+/* EX (owner, 2026-12-09: "new, orderly examples by the app's abilities"): the seventeen examples by what they show, for
+   Help -> Examples - the groups and their order are the server's (backend/app/routes/fs.py EXAMPLE_SETS). */
 import type { ExampleId } from "./api";
 import type { TKey } from "./i18n";
 
-/** CC16: Help -> Examples by what the user wants to do (a task each, the flight logs last). */
 export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
-  { label: "exTaskVerify", ids: ["servoStep", "processPlant", "bench"] },
-  { label: "exTaskSimVsTest", ids: ["cruiseSimVsTest", "simVsFlight", "bridgeInspection", "ballistics"] },
-  { label: "exTaskManyRuns", ids: ["monteCarlo", "sweepTable", "sweepAcross", "sweepAssumptions", "commonGains", "smartSweepDemo", "folderOfFlights"] },
-  { label: "exTaskLook", ids: ["automations", "gncEndToEnd", "car", "engineMap", "investigate", "reportDemo"] },
-  { label: "exTaskReports", ids: ["reportFullTemplate", "reportSweepsTemplate", "reportCombinedTemplate"] },     // RT1
-  { label: "exTaskBytes", ids: ["serialLink", "linkStructure", "channel", "gpsNmea"] },
-  { label: "exTaskFlight", ids: ["ardupilot", "flight", "twoFlights"] },
+  { label: "exTaskFirst", ids: ["ardupilot", "bench"] },
+  { label: "exTaskModel", ids: ["servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics"] },
+  { label: "exTaskFind", ids: ["investigate", "engineMap"] },
+  { label: "exTaskBytes", ids: ["serialLink", "gpsNmea", "canBus"] },
+  { label: "exTaskReports", ids: ["reportDemo"] },
+  { label: "exTaskManyRuns", ids: ["sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo"] },
 ];
+
+/** The welcome screen's six cards, one per area of the app: a flight log, a test bench, a model against its flight,
+ *  a fault to find, a report, a decision over many runs. Every example is in Help -> Examples (EXAMPLE_TASKS). */
+export const FEATURED: ExampleId[] = ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"];
