@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **EX - the examples put in order: fewer, each one finished (owner, 2026-12-09: "many examples, some from the beginning when the app could do little - list them, plan again which we want and what is in each, rebuild them modern and accessible, update the docs")** | SPEC WAITING FOR THE OWNER (below: *EX - the examples put in order*); nothing built | his answers to the spec's questions |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on the branch `claude/loving-maxwell-614m5i` (this session may push only there) | merge the branch into main; try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
 | **IN - an inspection mission end to end, the model against reality and the physical model from the flight (owner, 2026-12-09: the bridge inspection of his paper as the example; "my physical model does not always match reality"; "can the experiment strengthen the models, something automatic?")** | DONE 2026-12-09 (Log: IN, IN8 + IN9) - on main | Help ▸ Examples ▸ *a bridge inspection - simulation and field test* ▸ the *End to end* chip (the bridge on the 3D map in the tab *6-DOF on its own*) ▸ *The report with the final table*: the Mission section, *The model against reality*, *The physical model from the flight*. the bridge in 3D at the end of the Mission section; a map's menu ▸ Places… ▸ *3D model from a file…*. Guide: docs/inspection.md. To decide: the ideas left in ROADMAP IN6 |
@@ -342,7 +343,34 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
 
-## Specs (none open: every one below is built or closed - kept as the record of what the owner asked)
+## Specs (one open: EX; every other one below is built or closed - kept as the record of what the owner asked)
+
+- **EX - the examples put in order.** WAITING FOR THE OWNER (2026-12-09). Inventory by a read-only sub-agent: 30
+  entries in `EXAMPLE_SETS`; a guide line for 16 of them; a prepared layout + guide + report + docs page en + he (the
+  bar the new `ballistics` sets, open kind "layout") for one. Overlaps: seven "look at / compare two runs", four "a
+  model against its test", four report entries on two data sets, three byte-stream entries on one link.
+  **The bar for every example kept:** opens on a prepared layout in the UI's language, a guide line of 2-3 steps, a
+  report that comes with it, a section in the docs (en + he), names by docs/naming.md, a generator in `GENERATORS`.
+  **Proposed list (21 from 30), in six menu groups:**
+  1. *First look*: `flight` (takes `twoFlights` in as its compare step), `ardupilot`, `bench`.
+  2. *Verify against requirements*: `servoStep` (the HDF5 `processPlant` leaves the menu; its file stays for tests).
+  3. *A model against reality*: `simVsFlight`, `ballistics`, `bridgeInspection`, `gncEndToEnd` (takes `automations`
+     in); `cruiseSimVsTest` leaves.
+  4. *Find what went wrong*: `investigate`, `engineMap`.
+  5. *Reports*: `reportDemo` (takes `reportFullTemplate` in: the report, then keep it as a template),
+     `reportCombinedTemplate`.
+  6. *Bytes and messages*: `serialLink` (takes `linkStructure` in), `channel`, `gpsNmea`.
+  7. *Many runs (Sweeps)*: `sweepTable` (takes `reportSweepsTemplate` in), `sweepAssumptions` (takes `sweepAcross`
+     in), `monteCarlo`, `folderOfFlights`, `commonGains`, `smartSweepDemo`.
+  Leaving the menu: `twoFlights`, `car`, `processPlant`, `cruiseSimVsTest`, `automations`, `reportFullTemplate`,
+  `reportSweepsTemplate`, `linkStructure`, `sweepAcross` - their files stay where tests use them (`uav_flight*.csv`,
+  `run_01x.csv` are fixtures of dozens of tests). **To the bar first:** `bridgeInspection`, `gncEndToEnd`, `servoStep`,
+  `simVsFlight`, the Sweeps entries (no guide line today). **Gaps, new examples to decide:** a vibration recording
+  (spectrum / spectrogram), CAN + DBC, a live link. **Also:** one label style, one folder per example, the menu order
+  = `EXAMPLE_SETS` order, the 9 MB of committed HTML reports under `examples/`.
+  **Questions:** (1) the list above - what to keep that leaves, what to drop that stays; (2) which new examples;
+  (3) the six welcome cards - which six; (4) keep the committed HTML reports or make them on demand; (5) rename the
+  old recordings' signals to the naming guide (costly: tests and pictures) or leave their names.
 
 Nothing waits for the owner here since 2026-11-30: CH, AU, 1.38.0, the UX review, MSG1, MSG3, CLR1 built; SW2 (b)
 closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see REPORTS.md.
