@@ -144,3 +144,23 @@ def test_the_hebrew_requirements_table_has_one_unit_style():
     assert table_rows and "נכשלה לראשונה בזמן (ש')" in table_rows[0]
     failed = next(ln for ln in table_rows if "✖" in ln).split("|")
     assert "ש'" in failed[3] and not re.search(r"\bs\b", failed[3]), failed          # the Measured cell, in the report's unit
+
+
+# ---------------------------------------------------------------- overview of two files: one table with a column group per file
+def test_two_files_with_the_same_signals_share_one_overview_table(tmp_path):
+    st, rids = Store(), []
+    t = np.arange(0, 10, 0.1)
+    for tag, k in (("ref", 1.0), ("gust", 2.0)):
+        pd.DataFrame({"time": t, "A": k * t, "B": np.cos(t)}).to_csv(tmp_path / (tag + ".csv"), index=False)
+        rids.append(st.open_file(str(tmp_path / (tag + ".csv"))).id)
+    items = [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": rids}]
+    out = expand_all(st, "⟦0⟧", items, "en", True)[0]
+    heads = [ln for ln in out.split("\n") if ln.startswith("| Signal")]
+    assert len(heads) == 1 and "Max · ref" in heads[0] and "Max · gust" in heads[0], out
+    assert out.count("| A |") == 1
+    # a file with other signals: each keeps its own table
+    pd.DataFrame({"time": t, "C": t}).to_csv(tmp_path / "other.csv", index=False)
+    rids.append(st.open_file(str(tmp_path / "other.csv")).id)
+    items = [{"kind": "part", "part": "overview", "arg": "", "opts": ["table"], "runs": rids}]
+    out = expand_all(st, "⟦0⟧", items, "en", True)[0]
+    assert len([ln for ln in out.split("\n") if ln.startswith("| Signal")]) == 3

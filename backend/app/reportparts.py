@@ -385,6 +385,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
     shown: Dict[str, List[str]] = {}
     ranges: Dict[str, Tuple[float, float]] = {}
     left = 0
+    slots: List[Tuple[int, str, List[List[str]], int]] = []      # where each file's table goes: (place in p.md, file, rows, signals)
     for rid in rids:
         rows_of: Dict[str, Dict] = {}
         lr = st.get(rid)
@@ -428,9 +429,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                 mean = 0                                  # rounding noise (1.5e-11 beside a std of 0.13) is a zero
             rows.append([n] + [fmt(v).replace(",", "") for v in (ss.get("min"), ss.get("max"), mean, ss.get("std"))] + [secs(tmax)])
         if rows:
-            p.say(table(S_["ov_head"], rows))
-            if len(nums) > len(rows):
-                p.say(S_["ov_more"].format(n=len(rows), m=len(nums), h=p.hint("top")))
+            slots.append((len(p.md), lr.name, rows, len(nums)))
+            p.say("")                                      # filled after the loop: one table for files with the same signals
         if streams:
             p.say(S_["ov_streams"].format(list=", ".join(n for n in names if n in streams)))
         if states_:
@@ -441,6 +441,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             shown.setdefault(n, []).append(f"{rid}/{n}")
             ranges.setdefault(n, (_num(rows_of.get(n, {}).get("min")), _num(rows_of.get(n, {}).get("max"))))
         left = len(nums) - min(len(nums), o.get("plots", 4 if len(rids) > 1 else len(nums)))
+    _overview_tables(p, slots)
     if o.get("table"):
         return
     if len(rids) > 1:
@@ -457,6 +458,28 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
     rest = sum(len(g) for g in groups[most:]) + left
     if rest > 0:
         p.say("*%s*" % S_["ov_plots_more1" if rest == 1 else "ov_plots_more"].format(n=rest, h=p.hint("plots")))
+
+
+def _overview_tables(p: Part, slots: List[Tuple[int, str, List[List[str]], int]]) -> None:
+    """The statistics tables of the overview: files that have the same signals share one table with a column group per
+    file; files with different signals each have their own, in place."""
+    S_ = p.S
+    more = lambda rows, total: S_["ov_more"].format(n=len(rows), m=total, h=p.hint("top")) if total > len(rows) else ""
+    first = slots[0][2] if slots else []
+    if len(slots) > 1 and all(sorted(r[0] for r in s[2]) == sorted(r[0] for r in first) and s[3] == slots[0][3] for s in slots):
+        from app.reportparts_base import short_names
+        tags = short_names([s[1] for s in slots])
+        by = [{r[0]: r[1:] for r in s[2]} for s in slots]
+        head = [S_["ov_head"][0]] + ["%s · %s" % (h, tag) for tag in tags for h in S_["ov_head"][1:]]
+        rows = [[r[0]] + [c for b in by for c in b[r[0]]] for r in first]
+        text = table(head, rows) + ("\n\n*%s*" % more(first, slots[0][3]) if more(first, slots[0][3]) else "")
+        p.md[slots[0][0]] = text
+        for s in slots[1:]:
+            p.md[s[0]] = None  # type: ignore[call-overload]
+    else:
+        for at, _name_, rows, total in slots:
+            p.md[at] = table(S_["ov_head"], rows) + ("\n\n" + more(rows, total) if more(rows, total) else "")
+    p.md[:] = [x for x in p.md if x is not None and x != ""]
 
 
 # ------------------------------------------------------------------------------------------------ moments
