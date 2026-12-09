@@ -138,7 +138,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
   };
   // PNG (scale 2: high resolution, for a report or a slide), SVG, or the plot alone as an interactive page
   const saveImage = async (format: "png" | "svg" | "html", scale = 1, view = false) => {
-    const path = await pickPath({ mode: "save", title: t("saveImage"), exts: [`.${format}`], defaultName: `${baseName}${scale > 1 ? "_hires" : ""}.${format}` });
+    const path = await pickPath({ mode: "save", title: t(format === "html" ? "saveInteractivePage" : "saveImage"), exts: [`.${format}`], defaultName: `${baseName}${scale > 1 ? "_hires" : ""}.${format}` });
     if (!path) return;
     try { done((await api.image(path, format, theme, plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" }), view), scale, lang)).path); } catch (e) { failed(e); }
   };
