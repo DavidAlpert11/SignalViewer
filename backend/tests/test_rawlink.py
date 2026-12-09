@@ -137,3 +137,13 @@ def test_bytes_chunked_at_arbitrary_edges_frame_like_the_csv(tmp_path, seed):
     assert d["framing"] == ref["framing"] and d["resyncs"] == 0
     s = protocol.suggest([(t, b.astype(float))])
     assert str(s["header"]).upper().replace(" ", "").replace("[", "").replace("]", "") in ("A55A", "165,90")
+
+
+def test_a_name_that_is_no_connection_is_refused_and_a_missing_port_says_so_once(tmp_path):
+    with pytest.raises(rawlink.RawLinkError, match="not a connection"):
+        rawlink.Receiver("garbage", str(tmp_path / "x.svraw"))
+    for ok in ("COM5", "/dev/ttyUSB0", "udp:0.0.0.0:5600", "tcp:127.0.0.1:4001"):
+        rawlink._parse(ok)
+    with pytest.raises(rawlink.RawLinkError) as e:
+        rawlink.Receiver("COM99", str(tmp_path / "y.svraw"))
+    assert str(e.value).count("Errno") == 1 and not str(e.value).startswith("Cannot open COM99")

@@ -75,7 +75,7 @@ class LiveWatcher:
                 continue                                     # a copy / data sent from Python (T39): no file to follow
             st = _stat(lr.run.file_path)
             if st is None:
-                self.poll_errors[rid] = "The file is no longer there."
+                self.poll_errors[rid] = "The file is no longer there"
                 continue
             if st == lr.stat:
                 continue                                     # cheap path: untouched since last read
