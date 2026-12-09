@@ -9,8 +9,9 @@ import { DEMOS, currentStep, demoFinish, demoLineUp, demoNext } from "../demoGui
 export default function DemoGuide({ area }: { area?: "sweeps" }) {
   const t = useT();
   const g = useApp((s) => s.demoGuide);
-  // FR5: a demo of Sweeps has its line there, while its table of recordings is the one shown
-  const up = useApp(demoLineUp) || (!!area && !!g && DEMOS[g.id]?.area === area);
+  // FR5: a demo of Sweeps has its line there (in Recordings: over the report or the recordings it opened - demoLineUp)
+  const inRecordings = useApp(demoLineUp);
+  const up = area ? !!g && DEMOS[g.id]?.area === area : inRecordings;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const demo = g && DEMOS[g.id];

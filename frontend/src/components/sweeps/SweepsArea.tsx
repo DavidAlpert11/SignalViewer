@@ -185,7 +185,7 @@ function StudyFlow() {
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
       <FlowNav />
-      {study?.recordings && <DemoGuide area="sweeps" />}
+      <DemoGuide area="sweeps" />
       {body}
     </div>
     </Words.Provider>
