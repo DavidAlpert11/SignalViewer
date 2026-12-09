@@ -171,7 +171,7 @@ export const en = {
   cap_folder_w: "Sweeps ▸ File ▾ ▸ From a folder of recordings…",
   cap_live: "Live data",
   cap_live_d: "A file still being written, a MAVLink link, a serial port or data sent from Python - drawn as it arrives.",
-  cap_live_w: "Live (the top bar)",
+  cap_live_w: "File ▾ ▸ Live mode settings… (the top bar); the Live button once a file is open",
   cap_found: "Found in this file",
   cap_found_d: "What the app finds by itself in each file - command / response pairs, modes, sensors in copies, objects, the guidance-control-navigation chain - one click each.",
   cap_found_w: "Data ▸ the line Found in … under the files; Ctrl+K ▸ Found",
