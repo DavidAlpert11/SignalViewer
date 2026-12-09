@@ -22,7 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | IN WORK (2026-12-09, a new session; the list settled below under *EX - the list built*): the scaffold is in (`canBus`, `tools/view_example.py`), seven sub-agents build the examples by area, the lead integrates the menu, the guide lines, the cards, the tests and the docs | nothing to answer; he may still change the list |
-| **MS - Messages: the example's gaps and the area's missing abilities (owner asked, 2026-12-09)** | SPEC WAITING FOR THE OWNER (below: *MS*); the example's five additions go with EX | which abilities to build (recommended first: CRC by parameters, byte unstuffing, byte search + frame table) |
+| **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | GO (owner: "build the abilities - keep it simple; let the user recognise structures of the time between packets and of a packet, with histograms") - NOT STARTED, for the new session after / beside EX; the spec below (*MS*) | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on the branch `claude/loving-maxwell-614m5i` (this session may push only there) | merge the branch into main; try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
 | **IN - an inspection mission end to end, the model against reality and the physical model from the flight (owner, 2026-12-09: the bridge inspection of his paper as the example; "my physical model does not always match reality"; "can the experiment strengthen the models, something automatic?")** | DONE 2026-12-09 (Log: IN, IN8 + IN9) - on main | Help ▸ Examples ▸ *a bridge inspection - simulation and field test* ▸ the *End to end* chip (the bridge on the 3D map in the tab *6-DOF on its own*) ▸ *The report with the final table*: the Mission section, *The model against reality*, *The physical model from the flight*. the bridge in 3D at the end of the Mission section; a map's menu ▸ Places… ▸ *3D model from a file…*. Guide: docs/inspection.md. To decide: the ideas left in ROADMAP IN6 |
@@ -344,9 +344,17 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
 
-## Specs (open: EX - go, MS - waiting; every other one below is built or closed - kept as the record of what the owner asked)
+## Specs (open: EX - go, MS - go; every other one below is built or closed - kept as the record of what the owner asked)
 
-- **MS - Messages: what the examples do not reach and what the area lacks.** WAITING FOR THE OWNER (2026-12-09;
+- **MS - Messages: what the examples do not reach and what the area lacks.** GO (owner, 2026-12-09, after reading
+  the list below: "build the abilities - but it is important to keep it simple. Also let the user recognise structures
+  of the time between packets, the time of a packet and so on, with histograms"). Simple means: each ability one
+  plain choice in the guided panel's existing step, found by itself where it can be, no new screen. The timing wish:
+  per message type the time between messages and a message's own duration shown as histograms where the user meets
+  them (today `protocol._timing` makes `<msg>.timing.interval / duration / gap_before` signals and a histograms tab
+  exists - make it reachable in one step from the panel and the example's guide, and say what the shape shows: the
+  periods found (one rate, two rates, bursts), jitter, the gaps that are losses). Order: 1, 2, 4, the timing view,
+  then 6, 3, 5, 7. Was: WAITING FOR THE OWNER (2026-12-09;
   he asked "should the messages example get more? is some ability missing?"; a read-only sub-agent checked the code).
   *Into the example (cheap, part of EX):* (1) `serial_link/sensor_uart.csv` + `sensor.svmsg.json` (footer framing, no
   length byte, xor8) is opened by no entry; (2) the bit fields and enum labels the structures have (`armed`, `auto`,
