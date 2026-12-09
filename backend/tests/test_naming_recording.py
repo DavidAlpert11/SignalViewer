@@ -189,3 +189,22 @@ def test_every_part_together(tmp_path):
     """the builder's parts all at once (guidance's waypoint and the aim's waypoint once shared a name)"""
     p = auto.build(str(tmp_path / "all.csv"), auto.PARTS, "lla")
     assert len(_header(p)) == len(auto.columns(auto.PARTS))
+
+
+def test_poor_tracking_noise_floor_marks_only_the_real_stretches():
+    """a threshold (10 % of the command's span) below the pair's own noise must not flag the whole run: the three
+    ~0.8 s gusts of examples/investigate/heavy_payload.csv are what is marked"""
+    import numpy as np
+    from pathlib import Path
+    from svcore.reportparts import poor_tracking
+    rows = (Path(__file__).resolve().parents[2] / "examples/investigate/heavy_payload.csv").read_text().splitlines()
+    hdr = rows[0].split(",")
+    data = [r.split(",") for r in rows[1:]]
+    t = np.array([float(r[0]) for r in data])
+    cmd = np.array([float(r[hdr.index("DesRoll")]) for r in data])
+    roll = np.array([float(r[hdr.index("Roll")]) for r in data])
+    r = poor_tracking((t, cmd), (t, roll), "Roll", min_s=0.5)
+    assert r["threshold"] > 0.4
+    assert len(r["spans"]) == 3
+    for s, g in zip(r["spans"], (38.46, 63.46, 91.46)):
+        assert abs(s["t0"] - g) < 0.3 and s["t1"] - s["t0"] < 1.5

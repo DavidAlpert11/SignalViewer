@@ -242,7 +242,7 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
       - or the command is frozen - the stretch lies in one run of an unchanged command 3 s or longer while the response
         moves more than one threshold in it (`frozen`): "frozen" - a loop that is not running often leaves its command
         where it was;
-    else "error". `modes` per mode: its time, the share off and whether it was taken as inactive."""
+    else "error". The threshold is never below 3 sigma of the pair's own sample-to-sample noise. `modes` per mode: its time, the share off and whether it was taken as inactive."""
     ts, ys = _f(sp[0]), _f(sp[1])
     tm, ym = _f(ms[0]), _f(ms[1])
     if len(ts) < 2 or len(tm) < 2:
@@ -264,6 +264,11 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
     if size == 1.0 and span(y) != 1.0 and float(np.nanmax(c) - np.nanmin(c)) <= 0:
         size = span(y)
     thr = frac * size
+    # a threshold below the pair's own sample-to-sample noise only flags the noise (and the gap joining then bridges it
+    # into one span over the whole run): floor it at 3 sigma of that noise (robust: a slow error does not raise it)
+    de_ = np.diff(e[np.isfinite(e)])
+    if len(de_) > 20:
+        thr = max(thr, 3.0 * 1.4826 * float(np.median(np.abs(de_ - np.median(de_)))) / np.sqrt(2.0))
     bad = np.isfinite(e) & (np.abs(e) > thr)
     # N6: per mode - how much of its time the response is off
     by_mode: Dict[str, Dict] = {}
