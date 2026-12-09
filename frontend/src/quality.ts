@@ -22,7 +22,7 @@ export async function checkQuality(runIds: string[]) {
   const st = useApp.getState();
   for (const id of found.slice(0, 3)) {
     const q = st.quality[id];
-    st.toast({ kind: "info", text: translate(st.lang, "dqNote", { name: fileLabel(st.runs, id), n: q.withIssues, of: q.checked, what: kindsText(q, st.lang) }),
+    st.toast({ kind: "info", text: translate(st.lang, q.withIssues === 1 ? "dqNoteOne" : "dqNote", { name: fileLabel(st.runs, id), n: q.withIssues, of: q.checked, what: kindsText(q, st.lang) }),
       action: { label: translate(st.lang, "dqShow"), run: () => useApp.setState({ qualityFor: id }) } });
   }
 }

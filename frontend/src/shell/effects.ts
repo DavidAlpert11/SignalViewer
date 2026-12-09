@@ -78,7 +78,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
         // every file of the last work (and remaking its messages) made the start slow. The last work is offered
         // (start page, File ▾, Ctrl+K); it is put back by itself only when the window was reloaded (its files are
         // still open in the app).
-        if (state?.ws && open.some((r) => r.format !== "derived")) await applyState(state);
+        if (state?.ws && open.some((r) => r.format !== "derived")) await applyState(state, { resume: true });
         else useApp.setState({ runs: open, lastWork: files.length ? { state, files } : null });
       } finally {
         restored.current = true;
@@ -95,13 +95,15 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   const logMarkers = useApp((s) => s.logMarkers);
   const geoBase = useApp((s) => s.geoBase);
   const geoBorders = useApp((s) => s.geoBorders);
+  const sessionPath = useApp((s) => s.sessionPath);
+  const unsaved = useApp((s) => s.wsRev !== s.savedRev);
   useEffect(() => {
     if (!restored.current) return;
     // started empty: nothing is written over the last work until there is work of this start (files open)
     if (useApp.getState().lastWork && !runs.length) return;
-    const h = window.setTimeout(() => { api.putAutosave(currentState()).catch(() => {}); }, 800);
+    const h = window.setTimeout(() => { api.putAutosave({ ...currentState(), sessionPath, unsaved }).catch(() => {}); }, 800);
     return () => window.clearTimeout(h);
-  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders]);
+  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, geoBase, geoBorders, sessionPath, unsaved]);
   return restored;
 }
 

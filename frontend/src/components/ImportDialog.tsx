@@ -32,6 +32,7 @@ export default function ImportDialog() {
   if (!paths || !path) return null;
   const close = () => { useApp.setState({ importPaths: null }); setPv(null); };
   const header: string[] = pv?.header ?? [];
+  const nothing = !!pv && !err && !isMat && !header.length && !(pv.rows ?? []).length;   // an empty file: say so, no Open
   const timeIdx = (() => {
     if (!header.length) return -1;
     const want = s.time_column;
@@ -82,6 +83,7 @@ export default function ImportDialog() {
                 <input type="checkbox" checked={s.time_pairs} onChange={(e) => set({ time_pairs: e.target.checked })} /> {t("timePairsOpt")}</label>
             </div>
             {err && <p className="empty-note">{err}</p>}
+            {nothing && <p className="empty-note import-nothing">{t("importNothing")}</p>}
             <div className="preview-wrap">
               <table className="preview">
                 <thead><tr>{header.map((h, i) => <th key={i} className={i === timeIdx ? "time" : ""}>{h}</th>)}</tr></thead>
@@ -93,7 +95,7 @@ export default function ImportDialog() {
         <div className="dialog-foot">
           <span className="spacer" />
           <button className="btn outline" onClick={close}>{t("cancel")}</button>
-          <button className="btn primary" onClick={() => { const p = paths; close(); openPaths(p, settings()); }}>{t("open")}</button>
+          <button className="btn primary" disabled={nothing} onClick={() => { const p = paths; close(); openPaths(p, settings()); }}>{t("open")}</button>
         </div>
       </div>
     </div>

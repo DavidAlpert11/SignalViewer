@@ -32,6 +32,7 @@ size / age limits are applied then and at start. An entry an open file reads fro
 
 import logging
 import hashlib
+import codecs
 import csv
 import io
 import re
@@ -39,7 +40,7 @@ import json
 import os
 import shutil
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -113,6 +114,26 @@ class CSVImportSettings:
 # =============================================================================
 # HELPERS
 # =============================================================================
+
+FALLBACK_ENCODING = "cp1252"   # what a file that is not UTF-8 most likely is (Excel / Windows "ANSI")
+
+
+def _with_fallback_encoding(filepath: str, settings: CSVImportSettings) -> CSVImportSettings:
+    """A file read with the default encoding whose first lines are not valid UTF-8 (a Latin-1 / Windows header "tempé") is read
+    as Windows-1252 instead of showing U+FFFD. A chosen encoding is never replaced."""
+    if settings.encoding != DEFAULT_ENCODING:
+        return settings
+    try:
+        with open(filepath, "rb") as f:
+            head = b"".join(f.readline(1 << 16) for _ in range(5))      # the header and the first rows: a stray byte
+        codecs.getincrementaldecoder("utf-8")().decode(head, final=False)   # deeper in the file stays "damaged text"
+    except UnicodeDecodeError:
+        log.info(f"{os.path.basename(filepath)} is not UTF-8: read as {FALLBACK_ENCODING}")
+        return replace(settings, encoding=FALLBACK_ENCODING)
+    except OSError:
+        pass
+    return settings
+
 
 def _read_head_lines(filepath: str, n: int, encoding: str = DEFAULT_ENCODING, skip: int = 0) -> List[str]:
     lines = []
@@ -323,14 +344,32 @@ def _split_line(line: str, delimiter: str) -> List[str]:
                        dtype=str, keep_default_na=False).iloc[0].tolist()
 
 
+def _is_number(x: str) -> bool:
+    try:
+        float(x.strip().replace(",", ".") if x.count(",") == 1 else x.strip())
+        return True
+    except ValueError:
+        return False
+
+
+def _numeric_line(fields: List[str]) -> bool:
+    """Every cell of the line is a number: it is a data row, not column names (a file saved without a header)."""
+    return len(fields) > 0 and all(f.strip() != "" and _is_number(f) for f in fields)
+
+
 def _header_info(filepath: str, settings: CSVImportSettings, delimiter: str) -> Tuple[List[str], int]:
-    """Returns (column names, number of physical lines to skip before the data)."""
+    """Returns (column names, number of physical lines to skip before the data). A first line of only numbers is
+    kept as data (names Col0, Col1 ...) even when "has header" is on - it is the default, so a headerless file lost
+    its first row without a word; untick it in Import options if the names really are numbers."""
     skip = int(settings.skip_rows or 0)
     if settings.has_header:
         hdr_line_idx = skip + int(settings.header_row or 0)
         lines = _read_head_lines(filepath, 1, settings.encoding, skip=hdr_line_idx)
         if not lines:
             return [], hdr_line_idx + 1
+        first = _split_line(lines[0], delimiter)
+        if _numeric_line(first):
+            return [f"Col{i}" for i in range(len(first))], hdr_line_idx
         return _unique_names(_split_line(lines[0], delimiter)), hdr_line_idx + 1
     lines = _read_head_lines(filepath, 1, settings.encoding, skip=skip)
     if not lines:
@@ -595,7 +634,7 @@ def preview_csv(
     max_rows: int = 20,
 ) -> Tuple[List[List[str]], List[str]]:
     """Preview CSV file without full loading (reads only the first lines)."""
-    settings = settings or CSVImportSettings()
+    settings = _with_fallback_encoding(filepath, settings or CSVImportSettings())
     delimiter = settings.delimiter or detect_delimiter(filepath, skip_rows=settings.skip_rows or 0)
     try:
         lines = [l for l in _read_head_lines(filepath, max_rows, settings.encoding,
@@ -605,6 +644,8 @@ def preview_csv(
         rows = [_split_line(l, delimiter) for l in lines]
         if settings.has_header:
             h = int(settings.header_row or 0)
+            if 0 <= h < len(rows) and _numeric_line(rows[h]):          # a data row: no names in the file
+                return rows[h:], [f"Col{i}" for i in range(len(rows[h]))]
             if 0 <= h < len(rows):
                 return rows[h + 1:], _unique_names(rows[h])
         return rows, [f"Col{i}" for i in range(len(rows[0]))]
@@ -630,7 +671,7 @@ def load_csv(
 
     if isinstance(settings, dict):
         settings = CSVImportSettings.from_dict(settings)
-    settings = settings or CSVImportSettings()
+    settings = _with_fallback_encoding(filepath, settings or CSVImportSettings())
 
     try:
         st = os.stat(filepath)

@@ -65,6 +65,7 @@ export const en = {
   filesOpen: "{n} files",
   filesOpenOne: "1 file",
   importOptions: "Import options",
+  importNothing: "Nothing to show: the file is empty or has no readable rows. Cancel and choose another file, or change the options above (rows to skip, header row).",
   openWithOptions: "Show import options before opening",
   timeColumn: "Time column",
   restored: "Restored your last workspace",
@@ -120,6 +121,7 @@ export const en = {
   trustHead: "How this was computed:",
   // 26.U7: data quality
   dqNote: "{name}: {n} of {of} signals need a look - {what}.",
+  dqNoteOne: "{name}: {n} of {of} signals needs a look - {what}.",
   dqShow: "Show",
   dqMenu: "Data quality…",
   dqTitle: "Data quality",

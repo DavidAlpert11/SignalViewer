@@ -88,3 +88,48 @@ def test_palette_recent_first_groups_keys_and_icons(pg):
     pg.fill(".palette-input", "zoom")                                  # typing: no headers, the group shown
     pg.wait_for_function("!document.querySelector('.pal-head')")
     pg.keyboard.press("Escape")
+
+
+def _open_session_dialog(pg, name):
+    from test_features import goto_folder
+    pg.keyboard.press("Control+Shift+O")
+    goto_folder(pg, pg.env["out"])
+    pg.locator(".dialog .dialog-body .fs-row", has_text=name).click()
+    pg.click(".dialog-foot .btn.primary")
+
+
+_UNSAVED = "(() => { const s = window.__sv.state(); return s.wsRev !== s.savedRev; })()"
+
+
+def test_opening_a_session_over_unsaved_work_asks_first(pg):
+    """Opening a session replaces the work on screen: unsaved changes are asked about first (Cancel keeps them)."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.keyboard.press("Control+s")
+    save_as(pg, "ask1.svsession")
+    pg.wait_for_function("!" + _UNSAVED)
+    _open_session_dialog(pg, "ask1.svsession")                        # saved work: no question
+    pg.wait_for_selector(".toast:has-text('Session opened')")
+    sig(pg, "RPM").click()                                            # unsaved now
+    pg.wait_for_function(_UNSAVED)
+    _open_session_dialog(pg, "ask1.svsession")
+    pg.locator(".dialog .btn", has_text="Open anyway").wait_for()
+    pg.locator(".dialog .btn", has_text="Cancel").click()
+    assert pg.evaluate(_UNSAVED)                                      # still unsaved, untouched
+    _open_session_dialog(pg, "ask1.svsession")
+    pg.locator(".dialog .btn", has_text="Open anyway").click()
+    pg.wait_for_function("!" + _UNSAVED)
+
+
+def test_a_reload_keeps_the_session_name_and_the_unsaved_mark(pg):
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.keyboard.press("Control+s")
+    save_as(pg, "keepname.svsession")
+    pg.wait_for_function("window.__sv.state().sessionPath")
+    sig(pg, "RPM").click()
+    pg.wait_for_function(_UNSAVED)
+    pg.wait_for_timeout(2500)                                         # the autosave (debounced)
+    pg.reload()
+    pg.wait_for_selector(".run-head")
+    pg.wait_for_function("(window.__sv.state().sessionPath || '').endsWith('keepname.svsession') && " + _UNSAVED)
