@@ -122,10 +122,12 @@ def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
     lasts to it (AUTO-1: the last mode of a flight is not of zero length)."""
     def holds(ns: List[str]) -> Optional[List[bool]]:
         return [bool(is_state(n)) for n in ns] if is_state is not None else None
-    expr, names = resolve(text, labels)
-    missing = [n for n in names if read(n) is None]
+    # a signal this file does not have is said as missing - also one compared with a state's text (`{Mode} == "AUTO"`),
+    # which would otherwise read as a state the file lacks (a template's condition evaluated on every open file)
+    missing = [n for n in names_in(text) if read(n) is None]
     if missing:
         return {"missing": missing}
+    expr, names = resolve(text, labels)
     sigs: List[Signal] = [x for x in (read(n) for n in names) if x is not None]
     try:
         t, v = evaluate(expr, sigs, align, holds(names))

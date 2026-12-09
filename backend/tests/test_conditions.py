@@ -60,3 +60,17 @@ def test_store_evaluates_in_each_file_and_says_what_is_missing(tmp_path):
     assert "error" in st.evaluate_condition("Speed >", run_ids=[a])[a]
     with pytest.raises(LoadError):
         st.evaluate_condition("  ")
+
+
+def test_a_state_text_in_a_file_without_that_signal_is_missing_not_a_wrong_state():
+    """EX (the serial-link example): a template's `{STATUS.mode} == "AUTO"` is evaluated on every open file - one
+    without the signal says it is missing (as for any other name), not that the signal has no state AUTO."""
+    from svcore.conditions import evaluate_condition
+    t = np.arange(5.0)
+    have = {"Mode": (t, np.array([1.0, 1, 2, 2, 2]))}
+    lab = lambda n: {"1": "MANUAL", "2": "AUTO"} if n == "Mode" else None      # noqa: E731
+    align = lambda tt, ts, ys: np.interp(tt, ts, ys)                            # noqa: E731
+    assert evaluate_condition('{Mode} == "AUTO"', {}.get, lab, align) == {"missing": ["Mode"]}
+    assert evaluate_condition('{Mode} == "AUTO"', have.get, lab, align)["intervals"][0][0] == pytest.approx(2.0)
+    with pytest.raises(Exception, match='no state "HOVER"'):
+        evaluate_condition('{Mode} == "HOVER"', have.get, lab, align)

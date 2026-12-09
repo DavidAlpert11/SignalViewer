@@ -1,0 +1,297 @@
+{
+ "version": 2,
+ "id": "investigate-gusts-en",
+ "name": "Find what went wrong - the roll in the gusts",
+ "description": "Three runs of one quadcopter mission: the roll leaves its command in one of them. The tabs, the two conditions (the roll error, motor 3 at its limit) and the written report.",
+ "slots": [
+  {
+   "id": "heavy",
+   "name": "The run that went wrong (2.4 kg)",
+   "file": "heavy_payload.csv"
+  },
+  {
+   "id": "light",
+   "name": "The good run (1.2 kg)",
+   "file": "light_payload.csv"
+  },
+  {
+   "id": "props",
+   "name": "The fix, flown (2.4 kg, larger propellers)",
+   "file": "heavy_payload_new_props.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "Three runs",
+   "rows": 3,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Mode",
+     "slot": "heavy"
+    }
+   ],
+   "rowSizes": [
+    1.4,
+    1,
+    1
+   ],
+   "plots": [
+    {
+     "title": "Roll in the three runs (grey: the command)",
+     "signals": [
+      {
+       "name": "Roll",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Roll",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Roll",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      },
+      {
+       "name": "DesRoll",
+       "slot": "heavy",
+       "color": "#7F7F7F",
+       "width": 1.0
+      }
+     ]
+    },
+    {
+     "title": "Motor 3 in the three runs (its limit: 2000)",
+     "signals": [
+      {
+       "name": "Motor3",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Wind in the three runs",
+     "signals": [
+      {
+       "name": "Wind",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Wind",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Wind",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "The chain (heavy run)",
+   "rows": 4,
+   "cols": 1,
+   "linkX": true,
+   "lanes": [
+    {
+     "name": "Mode",
+     "slot": "heavy"
+    }
+   ],
+   "plots": [
+    {
+     "title": "Wind",
+     "signals": [
+      {
+       "name": "Wind",
+       "slot": "heavy",
+       "color": "#56B4E9",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Vibration (Vibe_Z)",
+     "signals": [
+      {
+       "name": "Vibe_Z",
+       "slot": "heavy",
+       "color": "#CC79A7",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Motor 3 and motor 1",
+     "signals": [
+      {
+       "name": "Motor3",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Motor1",
+       "slot": "heavy",
+       "color": "#0072B2",
+       "width": 1.0
+      }
+     ]
+    },
+    {
+     "title": "Roll and its command",
+     "signals": [
+      {
+       "name": "Roll",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "DesRoll",
+       "slot": "heavy",
+       "color": "#7F7F7F",
+       "width": 1.0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "The fix",
+   "rows": 2,
+   "cols": 2,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "Motor 3: heavy against new propellers",
+     "signals": [
+      {
+       "name": "Motor3",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Roll: heavy against new propellers",
+     "signals": [
+      {
+       "name": "Roll",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Roll",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "Battery voltage",
+     "signals": [
+      {
+       "name": "Battery_V",
+       "slot": "heavy",
+       "color": "#D55E00",
+       "width": 1.5
+      },
+      {
+       "name": "Battery_V",
+       "slot": "light",
+       "color": "#0072B2",
+       "width": 1.5
+      },
+      {
+       "name": "Battery_V",
+       "slot": "props",
+       "color": "#009E73",
+       "width": 1.5
+      }
+     ]
+    },
+    {
+     "title": "The four motors (new propellers)",
+     "signals": [
+      {
+       "name": "Motor1",
+       "slot": "props",
+       "width": 1.5
+      },
+      {
+       "name": "Motor2",
+       "slot": "props",
+       "width": 1.5
+      },
+      {
+       "name": "Motor3",
+       "slot": "props",
+       "width": 1.5
+      },
+      {
+       "name": "Motor4",
+       "slot": "props",
+       "width": 1.5
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "conditions": [
+  {
+   "id": "c_roll",
+   "name": "Roll error",
+   "color": "#D55E00",
+   "text": "abs({Roll} - {DesRoll}) > 5"
+  },
+  {
+   "id": "c_m3",
+   "name": "Motor 3 at its limit",
+   "color": "#E69F00",
+   "text": "{Motor3} > 1990"
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# Find what went wrong: the roll in the gusts\n\n[[toc]]\n\n## The question\n\nOne quadcopter mission - takeoff, AUTO through three wind gusts, loiter, land - flown three times:\n\n| Run | Payload | Largest roll error [°] | Motor 3, highest |\n|---|---|---|---|\n| `heavy_payload.csv` - went wrong | 2.4 kg | {{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }} | {{ max({heavy_payload.csv:Motor3}) :.0f }} |\n| `light_payload.csv` - good | 1.2 kg | {{ absmax({light_payload.csv:Roll} - {light_payload.csv:DesRoll}) :.1f }} | {{ max({light_payload.csv:Motor3}) :.0f }} |\n| `heavy_payload_new_props.csv` - the fix, flown | 2.4 kg, larger propellers | {{ absmax({heavy_payload_new_props.csv:Roll} - {heavy_payload_new_props.csv:DesRoll}) :.1f }} | {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} |\n\nIn the heavy run the roll leaves its command three times, at the three gusts - each time for about a second. Why there,\nand why not in the other runs?\n\n## The command and the response\n\n[[tracking roll]]\n\n## The runs compared, the differences ranked\n\nThe good run is the baseline; every signal the runs share is compared with it on every sample, and ranked by how far it\ndiffers as a share of how much it moves.\n\n[[differences | base light_payload.csv]]\n\nTwo kinds of difference: the motors differ all the run long - their level follows the weight and the propellers; the\nroll differs only in short regions, the first at 38.4 s. The short ones are the event.\n\n## What sets the bad run apart\n\nMotor 3 at its limit (above 1990) names the run that went wrong; the payload alone does not - the fix carries the same\n2.4 kg.\n\n[[runs max Motor3 > 1990]]\n\n## The order of events\n\nAround the first gust, in the heavy run: the wind rises first, the vibration about 0.1 s later, motor 3 reaches its\nlimit 0.1 s after that, and the roll leaves its command about 0.15 s after the motor (in the app: two cursors on the\nfirst bump, then **What changed?**).\n\n[[plot {heavy_payload.csv:Wind}, {heavy_payload.csv:Vibe_Z} | 36..42]]\n\n[[plot {heavy_payload.csv:Motor3}, {heavy_payload.csv:Motor1} | 36..42]]\n\n[[plot {heavy_payload.csv:Roll}, {heavy_payload.csv:DesRoll} | 36..42]]\n\n## The investigation\n\nThe layout's two conditions counted in each run, the steps taken here, and how to reproduce them.\n\n[[investigation]]\n\n## The answer\n\n- **The cause.** A gust asks motor 3 for more thrust. With 2.4 kg it already hovers near its limit: it saturates at\n  2000 for {{ integral({heavy_payload.csv:Motor3} > 1990) :.1f }} s over the three gusts, and the roll cannot be held - the error\n  reaches {{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }}°.\n- **Not the payload alone.** The light run (1.2 kg) meets the same gusts with room to spare (motor 3 at most\n  {{ max({light_payload.csv:Motor3}) :.0f }}); its roll holds.\n- **The fix holds.** Larger propellers give the same thrust at a lower output: with the same 2.4 kg motor 3 peaks at\n  {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} and the roll error stays at {{ absmax({heavy_payload_new_props.csv:Roll} - {heavy_payload_new_props.csv:DesRoll}) :.1f }}°. The margin is\n  {{ 2000 - max({heavy_payload_new_props.csv:Motor3}) :.0f }} - enough for these gusts; a stronger gust would find the limit again.\n"
+ }
+}

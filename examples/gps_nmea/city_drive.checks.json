@@ -1,0 +1,37 @@
+{
+ "checks": [
+  {
+   "name": "At least 6 satellites in use",
+   "signal": "GGA.sats",
+   "lo": 6
+  },
+  {
+   "name": "HDOP at most 2.5",
+   "signal": "GGA.hdop",
+   "hi": 2.5
+  },
+  {
+   "name": "A valid fix all the way (quality 1 or better)",
+   "signal": "GGA.fix",
+   "lo": 1
+  },
+  {
+   "name": "Altitude changes at most 4 m/s (a car on a road)",
+   "kind": "rate",
+   "signal": "GGA.alt",
+   "max": 4
+  },
+  {
+   "name": "Speed at most 60 km/h",
+   "signal": "RMC.speed",
+   "hi": 60,
+   "scale": 1.852
+  },
+  {
+   "name": "Altitude between 0 and 80 m",
+   "signal": "GGA.alt",
+   "lo": 0,
+   "hi": 80
+  }
+ ]
+}

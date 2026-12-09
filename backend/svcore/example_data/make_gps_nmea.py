@@ -8,6 +8,8 @@ receiver's output, a car driving a loop for 3 minutes:
                         messages…* recognises NMEA, proposes its structure, and makes the same recording
     faults              the fix lost for 5 s at 60 s (empty position, status V), one sentence with a wrong checksum
 
+(test fixtures; the example opened from Help -> Examples is make_gps_drive.py's city drive, in the same folder)
+
 Deterministic.    python tools/make_gps_nmea.py [folder]
 """
 import math

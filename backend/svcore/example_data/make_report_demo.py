@@ -17,10 +17,11 @@ Deterministic (a fixed seed, fixed number formats), so the files are the same on
     python tools/make_report_demo.py [folder]       (default: examples/report_demo)
 """
 import csv
+import json
 import math
 import os
 import sys
-from typing import Dict
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -143,9 +144,209 @@ def write(path: str, gust: bool):
             w.writerow(["" if not np.isfinite(c[1][i]) else (c[2] % c[1][i]).replace("-0.000", "0.000") for c in cols] + [phase[i], status[i]])
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# EX (owner, 2026-12-09): the example opens on a prepared layout, in the UI's language - the two recordings as slots of a
+# template (tabs: the two runs, the track, the navigation in the gust run, the requirements) and the written report
+# built from the report's ready-made parts. The requirements file is the one beside the reference run.
+
+CHECKS = {"checks": [
+    {"name": "Altitude follows its command within 3 m in level flight (50 - 170 s)", "kind": "track", "signal": "ctrl.alt",
+     "ref": "ctrl.alt_cmd", "abs": 3, "t0": 50, "t1": 170},
+    {"name": "Cruise speed 15 - 27 m/s", "signal": "ctrl.speed", "lo": 15, "hi": 27, "during": {"state": "mission.phase", "value": "CRUISE"}},
+    {"name": "Bank angle at most 25 deg", "signal": "ctrl.roll", "lo": -25, "hi": 25},
+    {"name": "Elevator within its travel (\u00b120 deg)", "signal": "act.elevator", "lo": -20, "hi": 20},
+    {"name": "Navigation altitude within 2 m of the truth", "kind": "track", "signal": "nav.alt", "ref": "sim.alt", "abs": 2},
+]}
+
+FILES = ["mission_ref.csv", "mission_gust.csv"]
+COLORS = {"ref": "#3D8BFD", "gust": "#E5534B", "cmd": "#8B949E", "nav": "#F2A93B", "gps": "#4CC38A"}
+
+WORDS: Dict[str, Dict[str, Any]] = {
+    "en": {
+        "name": "Test mission - two runs and their report",
+        "desc": "One test mission flown twice, the reference and one with a gust: the runs side by side, the track, the navigation in the gust run, the requirements - and the written report.",
+        "slots": {"ref": "The reference run", "gust": "The run with a gust"},
+        "tabs": ["Two runs", "Track", "Navigation in the gust", "Requirements"],
+        "roll": "Roll: commanded and flown", "alt": "Altitude", "speed": "Speed",
+        "map": "The track: the truth, the navigation, the receiver",
+        "obj": {"truth": "truth (reference run)", "nav": "navigation (gust run)", "gps": "receiver (gust run)"},
+        "nav_alt": "Altitude: truth, navigation, receiver", "nav_vn": "North velocity: truth and navigation", "nav_ve": "East velocity: truth and navigation",
+        "nav_roll": "Roll: truth and navigation",
+        "req_roll": "Bank angle (limit 25 deg)", "req_elev": "Elevator (travel 20 deg)", "req_speed": "Speed (cruise 15 - 27 m/s)",
+    },
+    "he": {
+        "name": "משימת ניסוי - שתי ריצות והדוח שלהן",
+        "desc": "משימת ניסוי אחת שבוצעה פעמיים, ייחוס ועם משב רוח: הריצות זו לצד זו, המסלול, הניווט בריצה עם המשב, הדרישות - והדוח הכתוב.",
+        "slots": {"ref": "ריצת הייחוס", "gust": "הריצה עם משב הרוח"},
+        "tabs": ["שתי ריצות", "מסלול", "ניווט במשב", "דרישות"],
+        "roll": "גלגול: פקודה וביצוע", "alt": "גובה", "speed": "מהירות",
+        "map": "המסלול: האמת, הניווט, המקלט",
+        "obj": {"truth": "האמת (ריצת הייחוס)", "nav": "ניווט (ריצה עם משב)", "gps": "מקלט (ריצה עם משב)"},
+        "nav_alt": "גובה: אמת, ניווט, מקלט", "nav_vn": "מהירות צפונה: אמת וניווט", "nav_ve": "מהירות מזרחה: אמת וניווט",
+        "nav_roll": "גלגול: אמת וניווט",
+        "req_roll": "זווית הטיה (גבול 25 מעלות)", "req_elev": "הגה גובה (מהלך 20 מעלות)", "req_speed": "מהירות (שייט 15 - 27 מ'/ש')",
+    },
+}
+
+
+def _sig(name: str, slot: str, color: Optional[str] = None, **kw: Any) -> dict:
+    return {"name": name, "slot": slot, **({"color": color} if color else {}), "width": 1.5, **kw}
+
+
+def _plot(title: str, sigs: Sequence[dict], **kw: Any) -> dict:
+    return {"title": title, "signals": list(sigs), **kw}
+
+
+def _object(prefix: str, slot: str, label: str, color: str, track: str = "line") -> dict:
+    roles = {r: {"name": f"{prefix}.{n}", "slot": slot} for r, n in (("lat", "lat"), ("lon", "lon"), ("alt", "alt"))}
+    return {"name": label, "kind": "aircraft", "color": color, "roles": roles, "angleUnit": "deg", "altRef": "msl", "trail": True, "track": track}
+
+
+def template(lang: str) -> dict:
+    """The example's layout as a Signal Viewer template (version 2): signals by name from two file slots - it opens on
+    these recordings, or on another mission recorded with the same names - and the written report."""
+    W = WORDS[lang]
+    both = (("ref", COLORS["ref"]), ("gust", COLORS["gust"]))
+    lane = [{"name": "mission.phase", "slot": "ref"}]
+
+    def two(q: str, cmd: Optional[str] = None, **kw: Any) -> List[dict]:
+        return ([_sig(cmd, "ref", COLORS["cmd"])] if cmd else []) + [_sig(q, s, c, **kw) for s, c in both]
+    tabs = [
+        {"name": W["tabs"][0], "rows": 3, "cols": 1, "linkX": True, "lanes": lane, "plots": [
+            _plot(W["roll"], two("ctrl.roll", "ctrl.roll_cmd")), _plot(W["alt"], two("ctrl.alt")), _plot(W["speed"], two("ctrl.speed"))]},
+        {"name": W["tabs"][1], "rows": 1, "cols": 1, "linkX": True, "plots": [
+            {"title": W["map"], "mode": "geo", "signals": [], "objects": [
+                _object("sim", "ref", W["obj"]["truth"], COLORS["ref"]), _object("nav", "gust", W["obj"]["nav"], COLORS["gust"]),
+                _object("gps", "gust", W["obj"]["gps"], COLORS["gps"], "points")]}]},
+        {"name": W["tabs"][2], "rows": 2, "cols": 2, "linkX": True, "lanes": [{"name": "gps.status", "slot": "gust"}], "plots": [
+            _plot(W["nav_alt"], [_sig("sim.alt", "gust", COLORS["cmd"]), _sig("nav.alt", "gust", COLORS["nav"]), _sig("gps.alt", "gust", COLORS["gps"])]),
+            _plot(W["nav_vn"], [_sig("sim.vel.north", "gust", COLORS["cmd"]), _sig("nav.vel.north", "gust", COLORS["nav"])]),
+            _plot(W["nav_ve"], [_sig("sim.vel.east", "gust", COLORS["cmd"]), _sig("nav.vel.east", "gust", COLORS["nav"])]),
+            _plot(W["nav_roll"], [_sig("sim.att.roll", "gust", COLORS["cmd"]), _sig("nav.att.roll", "gust", COLORS["nav"])])]},
+        {"name": W["tabs"][3], "rows": 3, "cols": 1, "linkX": True, "lanes": lane, "plots": [
+            _plot(W["req_roll"], two("ctrl.roll", limits={"lo": -25, "hi": 25})),
+            _plot(W["req_elev"], two("act.elevator", limits={"lo": -20, "hi": 20})),
+            _plot(W["req_speed"], two("ctrl.speed", limits={"lo": 15, "hi": 27}))]},
+    ]
+    return {"version": 2, "id": f"report-demo-{lang}", "name": W["name"], "description": W["desc"],
+            "slots": [{"id": s, "name": W["slots"][s], "file": f} for s, f in zip(("ref", "gust"), FILES)],
+            "tabs": tabs, "report": {"v": 1, "text": REPORT[lang]}}
+
+
+REPORT_EN = r"""# Test mission: two runs, one report
+
+[[toc]]
+
+[[summary]]
+
+## The mission and its verdict
+
+One test mission was flown twice: the **reference** run, and the same mission with a **gust** at 140 - 160 s and the GPS receiver lost at 150 - 170 s. Each run is judged against the requirements file that sits beside its recording.
+
+[[requirements]]
+
+## The recordings
+
+[[overview]]
+
+## The automatic check
+
+[[health]]
+
+## The scenario
+
+[[states]]
+
+[[trajectory]]
+
+### Special moments
+
+[[moments]]
+
+## Commanded against actual
+
+[[tracking]]
+
+## Navigation
+
+[[navigation]]
+
+## What changed between the runs
+
+[[differences]]
+
+## Conclusions
+
+- The reference run meets every requirement but the bank angle, which it overshoots in the turn by a small margin.
+- In the gust run the roll no longer follows its command in the middle of the mission, the navigation drifts while the receiver is lost, and the bank limit is broken by much more.
+- Write here what you would change before the next flight.
+"""
+
+REPORT_HE = r"""# משימת ניסוי: שתי ריצות, דוח אחד
+
+[[toc]]
+
+[[summary]]
+
+## המשימה והפסיקה
+
+משימת ניסוי אחת בוצעה פעמיים: ריצת **ייחוס**, ואותה משימה עם **משב רוח** בשניות 140 - 160 ועם איבוד המקלט ב-150 - 170. כל ריצה נבחנת מול קובץ הדרישות שלצד ההקלטה שלה.
+
+[[requirements]]
+
+## ההקלטות
+
+[[overview]]
+
+## הבדיקה האוטומטית
+
+[[health]]
+
+## התרחיש
+
+[[states]]
+
+[[trajectory]]
+
+### רגעים מיוחדים
+
+[[moments]]
+
+## פקודה מול ביצוע
+
+[[tracking]]
+
+## ניווט
+
+[[navigation]]
+
+## מה השתנה בין הריצות
+
+[[differences]]
+
+## מסקנות
+
+- ריצת הייחוס עומדת בכל הדרישות חוץ מזווית ההטיה, שהיא חורגת ממנה במעט בפנייה.
+- בריצה עם המשב הגלגול כבר לא עוקב אחרי הפקודה באמצע המשימה, הניווט נסחף כל עוד המקלט אבוד, וגבול ההטיה נחצה בהרבה יותר.
+- כתבו כאן מה הייתם משנים לפני הטיסה הבאה.
+"""
+
+REPORT = {"en": REPORT_EN, "he": REPORT_HE}
+
+
 def main(folder: str):
     write(os.path.join(folder, "mission_ref.csv"), False)
     write(os.path.join(folder, "mission_gust.csv"), True)
+    for n in ("mission_ref", "mission_gust"):            # the same requirements, a file beside each run: [[requirements]] judges both
+        with open(os.path.join(folder, f"{n}.checks.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(CHECKS, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+    for lang, suffix in (("en", ""), ("he", ".he")):
+        with open(os.path.join(folder, f"mission.template{suffix}.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(template(lang), f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        with open(os.path.join(folder, f"mission_report{suffix}.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(REPORT[lang])
 
 
 if __name__ == "__main__":
