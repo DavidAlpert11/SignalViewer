@@ -159,7 +159,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "h_nonFinite_warning": "{sig}: {n} דגימות אינן מספרים (NaN / Inf) בתוך הריצה ({pct}%)",
         "h_oscillation_warning": "{sig} מתנדנד ב־{hz} הרץ – {pp} משיא לשיא, {pct}% מהתנועה שלו",
         "h_tracking_ok": "{meas} עוקב אחרי {cmd} – שגיאת RMS {rms} ({pct}% מהטווח)",
-        "h_tracking_warning": "{meas} רחוק מ־{cmd} – שגיאת RMS \u2066{rms}\u2069 (\u2066{pct}\u2069% מהטווח), הגרועה \u2066{max}\u2069, היסט קבוע \u2066{bias}\u2069",
+        "h_tracking_warning": "{meas} רחוק מ־{cmd} – שגיאת RMS ⁦{rms}⁩ (⁦{pct}⁩% מהטווח), הגרועה ⁦{max}⁩, היסט קבוע ⁦{bias}⁩",
         "h_stepResponse_ok": "{meas}: {n} מדרגות – חריגה עד {os}%, מתייצב תוך {settle} ש׳",
         "h_stepResponse_warning": "{meas}: {n} מדרגות – חריגה עד {os}%, מתייצב תוך {settle} ש׳",
         "h_stepNoSettle_ok": "{meas}: {n} מדרגות – חריגה עד {os}%; אחת לא מתייצבת בתוך 5%",
