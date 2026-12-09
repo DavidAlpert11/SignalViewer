@@ -448,7 +448,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         p.plot(", ".join(rp.bare(n) for n in g) if len(g) > 1 else g[0], [sig_line(shown[n][0], n, k) for k, n in enumerate(g)])
     rest = sum(len(g) for g in groups[most:]) + left
     if rest > 0:
-        p.say("*%s*" % S_["ov_plots_more"].format(n=rest))
+        p.say("*%s*" % S_.get("ov_plots_more1" if rest == 1 else "ov_plots_more", S_["ov_plots_more"]).format(n=rest))
 
 
 # ------------------------------------------------------------------------------------------------ moments
@@ -863,7 +863,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     fails = [(rid, r) for rid, res in runs for r in res if r["status"] == "fail"]
     for rid, r in fails:
         who = r["name"] if len(runs) == 1 else "%s: %s" % (_name(st, rid), r["name"])
-        p.hl("fail", 20, S_["req_hl"].format(r=who, m=r.get("message", "").split(": ", 1)[-1]))
+        p.hl("fail", 20, S_["req_hl"].format(r=who, m=_req_msg(S_, r).split(": ", 1)[-1]))
     if o.get("table"):
         return
     for rid, r in fails[:o.get("top", 4)]:
@@ -885,7 +885,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
             if r.get(lim) is not None:
                 lines.append(sig_line(p.series("%s %s" % (lim, fmt(r[lim])), [t[0], t[-1]], [r[lim], r[lim]]), "%s %s" % (lim, fmt(r[lim])), k, style="dash", width=1))
         p.plot(S_["req_plot"].format(r=r["name"] if len(runs) == 1 else "%s · %s" % (_name(st, rid), r["name"])), lines, rng=rng,
-               caption=r.get("message", ""))
+               caption=_req_msg(S_, r))
 
 
 def chain(p: Part, rids: List[str], arg: str, o: Dict):
@@ -955,6 +955,16 @@ def toc_markdown(text: str, S_: Dict[str, Any]) -> str:
         return "\n\n*%s*\n\n" % S_["toc_none"]
     return "\n\n**%s**\n\n%s\n\n" % (S_["toc"], "\n".join(lines))
 
+
+def _req_msg(S_: Dict, r: dict) -> str:
+    """A failed requirement's sentence in the report's language: the checks write it in English (the CLI, the logs);
+    a limit that was left is said again from its numbers where the language has the words."""
+    msg = str(r.get("message") or "")
+    w = S_.get("req_msg")
+    if not w or r.get("status") != "fail" or "time(s) outside" not in msg or r.get("worst") is None or r.get("first") is None:
+        return msg
+    return msg.split(": ", 1)[0] + ": " + w.format(n=r.get("violations", 0), first="%.3f" % r["first"], w="%.4g" % abs(r["worst"]),
+                                                  side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t="%.3f" % r.get("worstT", r["first"]))
 
 def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict]) -> str:
     part = str(it.get("part") or "")

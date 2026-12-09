@@ -3,7 +3,7 @@
    panel (one way to make a report): an old session's report opens as the document its form made (reportDoc.ts).
    The top row's Report (TR5: beside the areas, for all of them) and Ctrl+K show it in place of the plots; the same
    button goes back. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
 import { translate, useT } from "../i18n";
 import { api, type TexStatus } from "../api";
@@ -296,7 +296,7 @@ export default function ReportScreen() {
       const r = await runJob<{ path: string }>("report", { ...body, path }, translate(lang, "creatingReport"));
       // COH-5: a report with the Sweeps answer in it is a step of that study's journal
       if (r && prepared.items.some((it) => it.kind === "part" && it.part === "sweep")) sweepForReport()?.made(r.path);
-      if (r) st.toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }), ms: format === "html" ? 12000 : undefined,
+      if (r) st.toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }), ms: 12000,
         ...(format === "html" ? { action: { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch(() => {}); } } } : {}) });
     } catch (e) {
       st.toast({ kind: "error", text: String((e as Error).message) });
@@ -467,6 +467,9 @@ export default function ReportScreen() {
           ])}><Icon.Settings /></button>
       </div>
       <DemoGuide />
+      {!runs.some((r) => r.format !== "derived") && !sweepNames.length && (
+        <p className="rd-start card info rd-nodata" role="status">{t("rdNoData")}</p>
+      )}
       {offerSweeps && (
         <div className="rd-start card info" role="region" aria-label={t("rdStartSweepsGo")}>
           <span>{t("rdStartSweeps", { name: sweepNames.join(", ") })}</span>
@@ -474,8 +477,8 @@ export default function ReportScreen() {
           <button className="btn ghost rd-start-no" onClick={() => setStartGone(true)}>{t("rdStartNo")}</button>
         </div>
       )}
-      <div className={`rd-body rd-${view}`} ref={bodyRef} style={view === "show" ? undefined : { gridTemplateColumns: view === "write"
-        ? `${cols.lib}px 6px minmax(0, 1fr)` : `${cols.lib}px 6px minmax(0, ${cols.ed}fr) 6px minmax(0, ${1 - cols.ed}fr)` }}>
+      <div className={`rd-body rd-${view}`} ref={bodyRef} style={view === "show" ? undefined : { "--rd-cols": view === "write"
+        ? `${cols.lib}px 6px minmax(0, 1fr)` : `${cols.lib}px 6px minmax(0, ${cols.ed}fr) 6px minmax(0, ${1 - cols.ed}fr)` } as CSSProperties}>
         {view !== "show" && (
           <aside className="rd-lib" aria-label={t("rdLibrary")}>
             <p className="hint">{t("rdLibHint")}</p>
@@ -564,7 +567,7 @@ export default function ReportScreen() {
         {view !== "write" && latex && (
           <section className="rd-preview rd-preview-tex">
             {!tex?.best && tex && <p className="rd-tex-none hint">{tex.hint}</p>}
-            {texErr && <p className="rd-tex-err" role="alert">⚠ {texErr.line ? <button className="linklike" onClick={() => goLine(texErr.line!)}>{texErr.msg}</button> : texErr.msg}</p>}
+            {texErr && !(tex && !tex.best) && <p className="rd-tex-err" role="alert">⚠ {texErr.line ? <button className="linklike" onClick={() => goLine(texErr.line!)}>{texErr.msg}</button> : texErr.msg}</p>}
             {pdf ? <>
               <iframe key={pdf} title={t("reportPreview")} className="rd-frame rd-pdf-frame" src={`/api/report/tex/pdf/${pdf}#navpanes=0&view=FitH`} />
               <button className="linklike rd-tex-open" onClick={() => { api.reportTexOpen(pdf).catch(() => {}); }}>{t("rdTexOpen")}</button>

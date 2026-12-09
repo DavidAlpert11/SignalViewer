@@ -351,3 +351,18 @@ def test_a_throttle_in_whole_percent_is_a_measurement(tmp_path):
     assert scan(s, [r])["streams"] == []
     md, _, _ = parts(s, [r], "overview")
     assert "| Throttle_pct |" in md and "Byte streams" not in md
+
+
+def test_hebrew_report_says_a_failed_requirement_and_what_to_record_in_hebrew():
+    from app.reportparts import _req_msg
+    from app.reportparts_base import S
+    from app.reportparts_chain import record_words
+    from svcore import chain as ch
+    r = {"status": "fail", "message": "Bank: 70 time(s) outside, first at 120.800 s; worst 1.76 above hi at 121.100 s",
+         "violations": 70, "first": 120.8, "worst": 1.76, "worstT": 121.1}
+    he = _req_msg(S["he"], r)
+    assert he.startswith("Bank: 70 ") and "time(s)" not in he and "120.800" in he and "1.76" in he and "121.100" in he
+    assert _req_msg(S["en"], r) == r["message"]                       # English: the check's own sentence
+    assert _req_msg(S["he"], {"status": "skipped", "message": "x has no samples"}) == "x has no samples"
+    assert "beside the recording" not in record_words(ch.RECORD["model"], "he") and "<name>.model.json" in record_words(ch.RECORD["model"], "he")
+    assert record_words(ch.RECORD["model"], "en") == ch.RECORD["model"]

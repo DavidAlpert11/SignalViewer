@@ -273,7 +273,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         row["text"] = whys(row["why"], lang)
         row["label"] = element_name(row["element"], lang)
         if row.get("record"):
-            row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + row["record"]
+            row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + record_words(row["record"], lang)
     return {"runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
@@ -285,6 +285,18 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
 
 
 # ------------------------------------------------------------------------------------------------ the report part
+
+_RECORD_HE = (("a parameters file beside the recording:", "קובץ פרמטרים ליד ההקלטה:"), ("and the truth:", "והאמת:"),
+              ("and the outputs", "והיציאות"))
+
+
+def record_words(text: str, lang: str) -> str:
+    """What to record for a missing stage (`chain.RECORD`: the guide's names) with its few words in the report's language."""
+    if lang == "he":
+        for en, he in _RECORD_HE:
+            text = text.replace(en, he)
+    return text
+
 
 PART_STAGES = ch.STAGES + ("table",)
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of 8 stages recorded ({list}); each checked on its own, on every sample. "
@@ -360,7 +372,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     if many:
         p.say("### %s%s" % (STAGE[L][s], "" if not st else " - " + STATUS[L][st["status"]]))
     if not st:
-        p.say(W["stage_none"].format(r=ch.RECORD[s]))
+        p.say(W["stage_none"].format(r=record_words(ch.RECORD[s], p.lang)))
         return
     els = st["elements"]
     sw = r["statusWords"]

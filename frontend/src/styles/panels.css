@@ -83,6 +83,8 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .rd-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); }
 .rd-body.rd-write { grid-template-columns: 260px minmax(0, 1fr); }
 .rd-body.rd-show { grid-template-columns: minmax(0, 1fr); }
+/* the dragged widths come as a variable, not an inline grid: the narrow-window rule below must be able to stack the parts */
+.rd-body.rd-write, .rd-body.rd-both { grid-template-columns: var(--rd-cols, 260px 6px minmax(0, 1fr) 6px minmax(0, 1fr)); }
 /* N16c: the lines between the report's panels, dragged to size them */
 .rd-split { cursor: col-resize; background: var(--line); opacity: .55; touch-action: none; }
 .rd-split:hover, .rd-split:focus-visible { background: var(--accent); opacity: 1; outline: none; }
@@ -140,7 +142,8 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .rd-frame { flex: 1; border: 0; width: 100%; height: 100%; background: var(--bg); }
 .rd-preview .empty-state { margin: auto; }
 @media (max-width: 1100px) {
-  .rd-body, .rd-body.rd-write { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rd-body, .rd-body.rd-write, .rd-body.rd-both { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rd-body > .rd-split { display: none; }      /* stacked: nothing to drag sideways */
   .rd-body.rd-both { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
   .rd-lib { max-height: 28vh; border-inline-end: 0; border-bottom: 1px solid var(--line); }
 }

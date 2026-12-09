@@ -39,7 +39,10 @@
     longer pick a wrong header); a structure header that is not hex is refused; Live errors name a missing serial port
     once and refuse a name that is no connection; *Name your signals* and *What can it do?* fit their dialogs.
   - *Report:* a `{{ }}` value with a name the page could not resolve shows the real reason (*Unknown signal… Did you
-    mean…*); `[[tracking | tol xx]]` says the option needs a number.
+    mean…*); `[[tracking | tol xx]]` says the option needs a number. The Report screen **stacks its parts in a
+    window 1100 px wide or narrower** (they were three strips a third of the height); with no recording open it says
+    so and what to do; a Hebrew report says a failed requirement and what to record for a missing stage in Hebrew; a
+    logo that cannot be used shows its reason in view; a saved PDF / Word's path stays on screen 12 s.
 
 ## 1.50.0 – 2026-12-09
 

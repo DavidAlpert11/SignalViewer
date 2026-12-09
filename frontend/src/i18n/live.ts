@@ -58,6 +58,7 @@ export const en = {
   rdWrite: "Write", rdBoth: "Both", rdShow: "Preview",
   rdPlaceholder: "Write the report here. # a heading, **bold**, - a list; [[tab.plot]] puts a plot in, {{ max(Roll) }} a value.",
   rdUpdating: "Updating…",
+  rdNoData: "No recording is open, so the report has nothing to show yet. Open a file (File ▸ Open) or an example (Help ▸ Examples), then come back to Report.",
   rdProblems: "{n} references cannot be filled",
   rdProblemsAsk: "{n} references cannot be filled - they will show as \"not available\":\n{list}\n\nMake the report anyway?",
   rdMakeAnyway: "Make it anyway",

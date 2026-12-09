@@ -306,7 +306,7 @@ function BrandSection() {
           <button className="btn sm outline set-brand-pick" onClick={() => file.current?.click()}>{t("setBrandLogoPick")}</button>
           {logo && <button className="btn sm outline set-brand-remove" onClick={() => { void api.clearReportLogo().then(() => setLogo(null)); }}>{t("setBrandLogoRemove")}</button>}
         </span>
-        {err && <small className="set-cf-state bad" role="alert">⚠ {err}</small>}
+        {err && <small className="set-cf-state bad" role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })}>⚠ {err}</small>}
       </span></div>}
     <div className="set-row set-brand-own"><span>{t(own ? "setBrandOwn" : "setBrandKeep")}<small>{t("setBrandKeepHint")}</small></span>
       {own ? <button className="btn sm outline set-brand-drop" onClick={drop}>{t("setBrandOwnRemove")}</button>

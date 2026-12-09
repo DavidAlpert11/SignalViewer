@@ -2345,5 +2345,8 @@ version can be released" and "think also how it looks on a general recording, no
   the first lines are not UTF-8), `svcore/sweep/io.py` + `columns.py`, `app/sweep_report.py`, `app/mymaps.py` +
   `tiles.py` (`down`, `probe`, `/api/tiles/reach`), `files.ts` (`view`, `sessionPath` / `unsaved` in the autosave -
   optional fields, old files open as before), `store/actions/plots.ts` `setPlotMode`, `formulaRefs.ts`.
-- [ ] AU51-R - the Report area's rest: the Report screen at <= 1100 px, a bad logo's message, the no-data hint,
-  Hebrew for the server's text in reports, dotted names in `{{ }}`.
+- [x] AU51-R - the Report area's rest (owner, 2026-12-09: "fix what you can in the reports part"): the dragged widths
+  reach `.rd-body` as `--rd-cols` so the narrow rule stacks the parts (ReportScreen.tsx, panels.css); `rdNoData`;
+  `_req_msg` (reportparts.py) and `record_words` (reportparts_chain.py) for Hebrew; the logo's error scrolled into
+  view (it was shown, below the fold); one no-TeX message; "1 more signal". A dotted name in `{{ }}` is written in
+  braces - the message now suggests it that way (`{sim.alt [m]}`).
