@@ -22,6 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | IN WORK (2026-12-09, a new session; the list settled below under *EX - the list built*): the scaffold is in (`canBus`, `tools/view_example.py`), seven sub-agents build the examples by area, the lead integrates the menu, the guide lines, the cards, the tests and the docs | nothing to answer; he may still change the list |
+| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | SPEC - GO after EX and MS (below: *FI*); not started | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | GO (owner: "build the abilities - keep it simple; let the user recognise structures of the time between packets and of a packet, with histograms") - NOT STARTED, for the new session after / beside EX; the spec below (*MS*) | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on main | try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
@@ -344,8 +345,64 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
 
-## Specs (open: EX - go, MS - go; every other one below is built or closed - kept as the record of what the owner asked)
+## Specs (open: EX - go, MS - go, FI - go after them; every other one below is built or closed - kept as the record of what the owner asked)
 
+- **FI - the first impression.** GO, after EX and MS (owner, 2026-12-09, asked "is some design needed to make the app
+  modern, or is it good enough?"; the lead's answer after looking at the EX examples' screens in both languages and
+  themes: the base design is good enough - no redesign; a short, focused polish of the first minute, and the wrong or
+  misleading things the EX builders met. He: "add it as a spec, edit in whatever else comes to mind; it is important
+  that the app makes a good impression in every aspect"). One item per commit, each with its e2e; what an item needs
+  is said from what was seen, the code is to be read before building (CLAUDE.md "Before changing anything").
+  *A. What the eye meets first:*
+  (1) **The guide line is too long** - it wraps to two lines and reads as a paragraph. One short sentence (a length
+  budget checked by a unit test over every demo string, en + he), the step count as dots, the button; the longer
+  explanation moves to the step's tooltip / the example's docs page. [S]
+  (2) **A map opens framed on its track** - a layout (and a template) with a map opens centred on the object's start,
+  zoomed out: the track is small (the flight log) or partly out of view (the CAN drive). Fit the camera to the tracks
+  once, when the template is applied and the user has not moved the camera. [S-M]
+  (3) **A template keeps a plot's settings** - `svcore/templates.py resolve` and the frontend's save / apply drop
+  `fftOrders`, `histBins`, `histNorm`, `contourLevels`, `specFmax`, `xlim`, `legend`: a prepared layout cannot show its
+  spectrum's range, its histogram's bins or its order marks, and a user's saved template loses them silently.
+  Optional fields, old templates unchanged. [M]
+  (4) **Opening feels instant** - measure every example's time from the click to the first drawn tab (a perf test like
+  test_perf_budget), say what is slow, and show progress at once (the tabs' skeleton while the files load) instead of
+  an unchanged screen. A budget: 2 s on the reference machine. [M]
+  (5) **The welcome screen and the pictures** - the six cards' pictures, the README's and the Gallery's are made again
+  from the new examples (`tools/make_readme_media.py`); a card's picture is the example's first tab. [S, part of EX's end]
+  *B. Things that look wrong (they cost trust more than any styling):*
+  (6) ***Found in this file* claims a chain that is not there** - on the pump's bench run (Parquet: flow, pressure,
+  current...) the line says "End to end: 2 stages of the chain (6-DOF -> sensors -> navigation -> guidance -> control
+  -> actuators -> mixer)"; the same on the investigate runs. The end-to-end offer needs real evidence (at least a
+  truth / navigation pair or a guidance stage), not two generic command / response pairs. [S-M]
+  (7) **A DBC's multiplexer switch is judged as a signal** - Checks warns "Thermal.page oscillates at 2 Hz" on the CAN
+  example: a false finding on every multiplexed message. The reader marks the switch; the automatic checks skip it. [S]
+  (8) **Files with no common time are called "the same"** - `[[differences]]` (and Compare) on two files whose clocks
+  do not overlap says "the same in every compared signal"; it must say there is no common time and offer Align. [S]
+  (9) **A short burst is missed by the spike finder** - `svcore/overview.py scan()` finds a spike of 1-8 samples and
+  misses one of 10-12 (0.2 s at 50 Hz): the per-sample 3-noise test drops a burst that does not reach the window's
+  edges. Against the needle rule's spirit; a test with bursts of 1..25 samples. [M]
+  (10) **Command / response pairs across groups** - `[[tracking]]` pairs `cmd` / response only inside one group:
+  Simulink's `cmd.pos_cmd` / `plant.pos` and ArduPilot's `CTUN.DAlt` / `CTUN.Alt` are not paired, so the servo and the
+  flight examples show tracking by plots, not by the part. Pair by the stem when the names say so (naming.md). [M]
+  (11) **A state read where a measurement is meant** - a whole-number measurement with 12 levels or fewer (a
+  temperature in whole degrees, an altitude in metres) is read as a state; the unit and the name should weigh in. [S-M]
+  (12) **A scaled signal keeps the old unit on its axis** - a template's `scale` (knots -> km/h) leaves "kn" on the
+  axis. [S]
+  *C. Words and reach:*
+  (13) **One Hebrew vocabulary** - the EX texts were written by several hands ("אות" / "סיגנל", "ספסל" / "עמדת ניסוי",
+  "בייטים" / "בתים", "עלרוד" / "הגבהה"): one glossary in docs/dev (the app's own words), a pass over the example
+  templates, reports, guide lines and docs; requirement names in a Hebrew report come from the checks file in English
+  - a checks file may carry a name per language. [S-M]
+  (14) **Keyboard and contrast pass on the new parts** - the guide line (focus on its button when a step arrives, Esc
+  closes), the Help ▸ Examples groups (arrow keys, headings announced), the welcome cards (alt texts of the new six);
+  the contrast of limit lines and state lanes in the light theme. [S]
+  (15) **`[[messages]]` on a text stream** - a byte stream of NMEA-like text is "no repeating messages" in the report
+  (only the panel decodes it); belongs with MS - listed here so it is not lost. Also from the builders, for MS: a
+  decoding template (`.svdecode.json`) is picked up only from the library folder, not from beside the recording; a
+  template cannot carry a message stream or a derived signal (the bench's efficiency, the dyno's envelope). [with MS]
+  *D. The two examples not yet at the bar:* `gncEndToEnd` and `bridgeInspection` open as before (no prepared layout,
+  no guide line): the sub-agent building them was stopped by the model's safeguards mid-read (Log: EX). To finish in
+  another session / with another model: the same brief as the other examples (the bar in *EX*).
 - **MS - Messages: what the examples do not reach and what the area lacks.** GO (owner, 2026-12-09, after reading
   the list below: "build the abilities - but it is important to keep it simple. Also let the user recognise structures
   of the time between packets, the time of a packet and so on, with histograms"). Simple means: each ability one
