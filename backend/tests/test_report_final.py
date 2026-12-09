@@ -34,6 +34,7 @@ def test_the_chain_verdict_has_plurals():
 
 
 # ---------------------------------------------------------------- editing hints: the preview keeps them, a delivered file has none
+import re
 import numpy as np
 import pandas as pd
 import pytest
@@ -129,3 +130,17 @@ def test_the_legend_of_a_runs_plot_is_the_run_only(many):
     expand_all(st, "⟦0⟧", items, "en", True)
     labels = {s["label"] for it in items if it.get("kind") == "plots" for pl in it["plots"] for s in pl["signals"]}
     assert labels == {"run%d" % k for k in range(6)}, labels
+
+
+# ---------------------------------------------------------------- Hebrew requirements table: one unit style
+def test_the_hebrew_requirements_table_has_one_unit_style():
+    import os
+    demo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "report_demo")
+    st = Store()
+    rid = st.open_file(os.path.join(demo, "mission_ref.csv")).id
+    items = [{"kind": "part", "part": "requirements", "arg": "", "opts": [], "runs": [rid]}]
+    out = expand_all(st, "⟦0⟧", items, "he", True)[0]
+    table_rows = [ln for ln in out.split("\n") if ln.startswith("|")]
+    assert table_rows and "נכשלה לראשונה בזמן (ש')" in table_rows[0]
+    failed = next(ln for ln in table_rows if "✖" in ln).split("|")
+    assert "ש'" in failed[3] and not re.search(r"\bs\b", failed[3]), failed          # the Measured cell, in the report's unit
