@@ -155,6 +155,7 @@ export const en = {
   limits: "Limits",
   limitLo: "Lower limit (empty: none)",
   limitHi: "Upper limit (empty: none)",
+  derivedAllMissing: "The result has no values: every sample is missing. Check the formula (a division by zero? a source with no values?).",
   limitOrder: "The lower limit must not be above the upper limit - the limit was not changed.",
   limitPass: "Within limits",
   limitFail: "{n} times outside · {s} s",

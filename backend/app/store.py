@@ -945,13 +945,14 @@ class Store:
             items = list(self.derived.items())
         for name, d in items:
             try:
-                t, _ = self.signal(f"{DERIVED_ID}/{name}")
+                t, y = self.signal(f"{DERIVED_ID}/{name}")
                 ok, n = True, len(t)
+                finite = int(np.count_nonzero(np.isfinite(np.asarray(y, dtype=float))))
             except (KeyError, ValueError):     # a source was closed / the formula fails now
-                ok, n = False, 0
+                ok, n, finite = False, 0, 0
             sigs.append({"id": f"{DERIVED_ID}/{name}", "name": name, "discrete": False, "op": d.op,
                          "sources": d.sources, "params": d.params, "formula": d.formula(self.short_name),
-                         "valid": ok, "samples": n, "version": _vkey(self.version(f"{DERIVED_ID}/{name}")),
+                         "valid": ok, "samples": n, "finite": finite, "version": _vkey(self.version(f"{DERIVED_ID}/{name}")),
                          **({"quality": d.report} if ok and d.report else {})})
         return {"id": DERIVED_ID, "name": "Derived", "path": "", "format": "derived", "samples": 0,
                 "start": 0, "end": 0, "timeOffset": 0, "importSettings": {}, "signals": sigs, "report": {}}

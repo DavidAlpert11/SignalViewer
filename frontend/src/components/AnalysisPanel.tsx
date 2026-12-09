@@ -1,11 +1,12 @@
 import TrustBadge from "./TrustBadge";
 import { createPairGroup, pairSides, pairSignals, signalName, type PairBy } from "../pairs";
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { api, type RunInfo } from "../api";
 import { showFileTags, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { deleteMadeSignals } from "../derivedOps";
+import { defaultCutoff } from "../filterDefaults";
 import SignalPicker from "./SignalPicker";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
@@ -84,7 +85,7 @@ export default function AnalysisPanel() {
   const [pairBy, setPairBy] = useState<PairBy>("names");
   // 26.A3: smooth / RMS windows in seconds - null = about 10 samples of the chosen signal (until typed)
   const [windowSecRaw, setWindowSec] = useState<number | null>(null);
-  const [cutoff, setCutoff] = useState(10);
+  const [cutoffRaw, setCutoff] = useState<number | null>(null);   // null = 10 Hz, or a tenth of the rate when that is not below half of it
   const [smoothSec, setSmoothSec] = useState(1);              // vector smoothing window (s)
   const [smoothLla, setSmoothLla] = useState(false);          // the components are lat / lon [/ alt]
   // a derivative / integral of the signal's real updates (owner, 2026-11-03): every sample, its own
@@ -207,6 +208,7 @@ export default function AnalysisPanel() {
   const rateOf = (id: string) => runs.flatMap((r) => r.signals).find((s) => s.id === id)?.rate ?? 0;
   const autoSec = (() => { const hz = rateOf(batch ? many[0] ?? "" : a); return hz > 0 ? Number((10 / hz).toPrecision(2)) : 0.1; })();
   const windowSec = windowSecRaw ?? autoSec;
+  const cutoff = cutoffRaw ?? defaultCutoff(rateOf(batch ? many[0] ?? "" : a));
   const updOp = op === "derivative" || op === "integral";
   const update = !updOp || upd === "every" ? undefined : upd === "hz" ? { hz: updHz } : { flag: true };
   // C3b: the operations with a missing-data choice (an integral of updates has its own samples: none)
@@ -245,6 +247,11 @@ export default function AnalysisPanel() {
   const batchSigs = many;
 
   const pairing = kind === "two" && paired ? pairSignals(sideA, sideB, pairBy, signalName(runs)) : null;
+  /** a made signal whose every sample is missing (x / 0): said at once, not left as an empty plot */
+  const warnEmpty = (id: string, rr: RunInfo[]) => {
+    const s = rr.flatMap((r) => r.signals).find((x) => x.id === id);
+    if (s && s.finite === 0) useApp.getState().toast({ kind: "error", text: t("derivedAllMissing") });
+  };
   const create = async () => {
     if (pairing) {
       if (!pairing.pairs.length) return;
@@ -296,6 +303,7 @@ export default function AnalysisPanel() {
       try {
         const r = await api.createDerived("expr", fxRes.sources, { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}) }, name);
         useApp.setState({ runs: r.runs });
+        warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
         await linkNewDerived(r.id);                               // Link operations: the other files too
         setName("");
@@ -314,6 +322,7 @@ export default function AnalysisPanel() {
         if (useApp.getState().linkEdits && findDerived(useApp.getState().runs, jOp, jParams, jSources)) continue;
         const r = await api.createDerived(jOp, jSources, jParams, jobs.length === 1 ? name : undefined);
         useApp.setState({ runs: r.runs });
+        warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
         linked += await linkNewDerived(r.id, false);
       }
@@ -371,6 +380,7 @@ export default function AnalysisPanel() {
     if (sources.some((x) => !x)) return;
     try {
       const d = await api.previewDerived(pOp, sources, pParams, r?.[0] ?? null, r?.[1] ?? null);
+      if (!d.y.some(Number.isFinite)) useApp.getState().toast({ kind: "error", text: t("derivedAllMissing") });
       showLines([{ label: pOp, x: d.x, y: d.y }], false);
     } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   };

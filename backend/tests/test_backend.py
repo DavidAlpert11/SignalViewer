@@ -132,6 +132,21 @@ def test_derived_integral_nonuniform_and_formula(tmp_path):
     client.delete(f"/api/runs/{run['id']}")
 
 
+def test_derived_says_how_many_samples_are_numbers(tmp_path):
+    t = np.arange(100.0)
+    sigs, run = _open(tmp_path, "fin.csv", ["Time", "One"], [t, np.ones_like(t)])
+    sid = sigs["One"]["id"]
+    ok = client.post("/api/derived", json={"op": "expr", "sources": [sid], "params": {"expr": "v0 * 2"}}).json()
+    bad = client.post("/api/derived", json={"op": "expr", "sources": [sid], "params": {"expr": "v0 / 0"}}).json()
+    runs = {r["id"]: r for r in bad["runs"]}
+    by_name = {s["name"]: s for s in runs["derived"]["signals"]}
+    assert by_name[ok["name"]]["finite"] == 100
+    assert by_name[bad["name"]]["finite"] == 0
+    for d in (ok, bad):
+        client.delete(f"/api/derived/{d['name']}")
+    client.delete(f"/api/runs/{run['id']}")
+
+
 def test_derived_recomputes_when_source_grows(tmp_path):
     t = np.arange(100) * 0.1
     sigs, run = _open(tmp_path, "g.csv", ["Time", "V"], [t, t])
