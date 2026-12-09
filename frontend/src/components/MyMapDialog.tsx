@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useT } from "../i18n";
-import { pickPath } from "../store";
+import { pickPath, useApp } from "../store";
 import { addMyMap } from "../mapLayers";
 import { useEscape } from "./Overlays";
 
@@ -25,6 +25,7 @@ export default function MyMapDialog({ onClose, onAdded }: { onClose: () => void;
       const m = await addMyMap(kind === "mbtiles" ? { kind, path: path.trim(), name: name.trim() }
         : { kind: tms ? "tms" : "xyz", url: url.trim(), name: name.trim(), maxzoom });
       onAdded(m.src);
+      if (m.reachable === false) useApp.getState().toast({ kind: "error", text: t("mmUnreachable", { name: m.name }), key: "mm-unreachable", ms: 9000 });
       onClose();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };

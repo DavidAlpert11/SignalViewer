@@ -102,6 +102,7 @@
 .ml-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-remove { position: absolute; top: var(--sp-1); inset-inline-end: var(--sp-1); background: var(--raised); }
 .ml-note { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+.ml-note.ml-down { color: var(--warn); }
 .ml-actions { display: flex; gap: var(--sp-1_5); flex-wrap: wrap; }
 .g3-mini { top: calc(var(--sp-2) + 40px); }        /* under the background button */
 

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { effectiveBase, isOnlineBase, isPhotoBase, type GeoBase } from "../mapBase";
-import { removeMyMap, tileAt, useMyMaps } from "../mapLayers";
+import { removeMyMap, tileAt, useLayerDown, useMyMaps } from "../mapLayers";
 import KeepAreaDialog, { type AreaOf } from "./KeepAreaDialog";
 import MyMapDialog from "./MyMapDialog";
 
@@ -32,6 +32,7 @@ export default function MapLayers({ where, areaOf }: {
   const rootRef = useRef<HTMLDivElement>(null);
   const shown = effectiveBase(chosen, netOff);
   const sel = chosen === "offline" ? "auto" : chosen;
+  const noLink = useLayerDown(shown, shown !== "offline");      // the offline map stands in for an unreachable layer
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +73,7 @@ export default function MapLayers({ where, areaOf }: {
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <path d="M8 2 1.5 5.5 8 9l6.5-3.5L8 2ZM1.5 8.5 8 12l6.5-3.5M1.5 11 8 14.5l6.5-3.5" /></svg>
         <span>{t("mlButton")}</span>
-        {isOnlineBase(shown) && <span className="ml-cloud" role="status" title={t("netOnlineHint")}>☁</span>}
+        {(isOnlineBase(shown) || noLink) && <span className="ml-cloud" role="status" title={t(noLink ? "netOnlineDownHint" : "netOnlineHint")}>{noLink ? "⚠" : "☁"}</span>}
       </button>
       {open && (
         <div className="map-layers-pop" role="dialog" aria-label={t("mlTitle")}>
@@ -80,6 +81,7 @@ export default function MapLayers({ where, areaOf }: {
             <b>{t("mlTitle")}</b>
             <span className={`ml-net ${netOff ? "warn" : "ok"}`}>{t(netOff ? (forced ? "mlNetForced" : "mlNetOff") : "mlNetOk")}</span>
           </div>
+          {noLink && <p className="ml-note ml-down" role="status">{t("netOnlineDown")}. {t("netOnlineDownHint")}</p>}
           <div className="ml-grid" role="radiogroup" aria-label={t("mlTitle")}>
             {BUILT_IN.map((b) => card(b, t(`ml_${b}` as TKey)))}
             {mine.map((m) => card(m.src as GeoBase, m.name, {

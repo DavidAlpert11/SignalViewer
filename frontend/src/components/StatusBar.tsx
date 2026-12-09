@@ -2,6 +2,7 @@ import { countRender } from "../perf";
 import { activeTab, useApp } from "../store";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { effectiveBase, isOnlineBase } from "../mapBase";
+import { useLayerDown } from "../mapLayers";
 
 export default function StatusBar() {
   countRender("StatusBar");
@@ -26,7 +27,11 @@ export default function StatusBar() {
   // "Network off" when the setting forbids it. Nothing is said in the default (nothing is sent).
   const netOff = useApp((s) => s.offlineOnly || s.offlineForced);
   const geoBase = useApp((s) => s.geoBase);
-  const online = !netOff && isOnlineBase(effectiveBase(geoBase, netOff)) && tab.plots.some((p) => p.mode === "geo" || p.mode === "3d");
+  const shownBase = effectiveBase(geoBase, netOff);
+  const onMap = tab.plots.some((p) => p.mode === "geo" || p.mode === "3d");
+  const online = !netOff && isOnlineBase(shownBase) && onMap;
+  // the layer chosen (an online one, or a tile server of My maps) does not answer: the offline map stands in
+  const noLink = useLayerDown(shownBase, shownBase !== "offline" && onMap);
   return (
     <footer className="status" role="status">
       <span>{runs.length === 1 ? t("filesOpenOne") : t("filesOpen", { n: runs.length })}</span>
@@ -41,7 +46,8 @@ export default function StatusBar() {
       {eventAt && cursor.on && cursor.t1 === eventAt.t && (
         <span className={`ev-at ${eventAt.level}`} title={t("hEvents")}>◆ {eventAt.n}/{eventAt.of} · {eventAt.text}</span>
       )}
-      {online && <span className="net-state online" title={t("netOnlineHint")}>● {t("netOnline")}</span>}
+      {noLink ? <span className="net-state down" title={t("netOnlineDownHint")}>● {t("netOnlineDown")}</span>
+        : online && <span className="net-state online" title={t("netOnlineHint")}>● {t("netOnline")}</span>}
       {netOff && <span className="net-state off" title={t("netOffHint")}>{t("netOff")}</span>}
       {streaming && <span className={`live${updating ? " on" : ""}`}>● {t("streamOn")} · {t("liveCount", { n: updating, total: followed.length })}
         {autoStop && idle > 5 ? ` · ${t("liveStopsIn", { s: Math.max(0, Math.ceil(autoStop - idle)) })}` : ""}</span>}
