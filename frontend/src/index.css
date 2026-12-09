@@ -187,6 +187,11 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 /* equal sides, so the middle is the window's middle (a side wider than its half pushes it, never covers it) */
 .topbar > .top-side { display: flex; align-items: center; gap: var(--sp-1); flex: 1 1 0; min-width: max-content; height: 100%; }
 .top-end { justify-content: flex-end; }
+/* many open tables (SweepsTables): the pills take the room and scroll (min-width 0), the brand and areas keep their size, the search narrows */
+.top-start > :not(.sw-pills) { flex: none; }
+.topbar:has(.sw-pills) > .top-start { flex-grow: 3; min-width: 410px; }
+.topbar:has(.sw-pills) > .top-center { min-width: 150px; }
+.topbar:has(.sw-pills) .top-center .search-trigger { width: 240px; }
 .top-center { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; flex: 0 1 auto; }
 .topbar > .top-center { flex-shrink: 1; }
 .top-center .search-trigger { width: min(520px, 40vw); flex-shrink: 1; min-width: 150px; }
