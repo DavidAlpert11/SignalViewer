@@ -107,7 +107,8 @@ export default function AttitudeChart({ plot, onLoading }: { plot: Plot; onLoadi
   const setView = (v: { az: number; el: number }) => actions.updatePlot(plot.id, { attAz: Math.round(v.az), attEl: Math.round(v.el) });
   const f1 = (v: number | null) => (v === null ? "—" : `${fmtNum(v, lang, 3)}°`);
   const d1 = (v: number | null, r: number | null) => (v === null || r === null ? "" : `${wrap(v - r) >= 0 ? "+" : ""}${fmtNum(wrap(v - r), lang, 3)}°`);
-  if (!objects.length) return <div className="plot-empty">{t("attNeedsObjects")}</div>;
+  // the wrapper is always the same element, so useSize(wrapRef) is attached from the first render (the empty state too)
+  if (!objects.length) return <div className="plot-canvas att-view" ref={wrapRef}><div className="plot-empty">{t("attNeedsObjects")}</div></div>;
   return (
     <div className="plot-canvas att-view" ref={wrapRef}
       onPointerDown={(e) => { if ((e.target as HTMLElement).closest("button, select, input, table")) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x: e.clientX, y: e.clientY, ...cam }); }}
