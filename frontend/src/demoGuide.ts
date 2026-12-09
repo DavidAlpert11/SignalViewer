@@ -5,12 +5,12 @@
    thing, and the line moves to the next step; *Show the result* does every step left at once.
    UI only: the line is not saved; it goes when closed, when its files close or when another demo opens. */
 import { api, type ExampleId } from "./api";
-import { actions, useApp, type AppState } from "./store";
+import { actions, rangeKey, useApp, type AppState } from "./store";
 import { translate, type TKey } from "./i18n";
 import { openPaths } from "./files";
 import { applySyncOffset } from "./sync";
 import { resolveFormula } from "./formulaRefs";
-import { applyDecoding, canTemplate, keepChannel, makeRecording, recordingName, saveDecodingTemplate, streamFor, streamsOf } from "./messages";
+import { keepChannel, makeRecording, recordingName, streamFor, streamsOf } from "./messages";
 import type { MessageStream } from "./store/model";
 import { openWhatChanged } from "./investigation";
 import { summarizeFolder } from "./folderSummary";
@@ -55,9 +55,13 @@ function tabAt(s: AppState, k: number): string | null {
   const i = s.ws.tabs.findIndex((t) => t.id === s.demoGuide?.tab);
   return i < 0 ? null : s.ws.tabs[i + k]?.id ?? null;
 }
-function showTab(k: number) {
+/** Show it - with `zoom`, its time plots on that stretch. */
+function showTab(k: number, zoom?: [number, number]) {
   const id = tabAt(useApp.getState(), k);
-  if (id) actions.switchTab(id);
+  if (!id) return;
+  actions.switchTab(id);
+  const tab = useApp.getState().ws.tabs.find((t) => t.id === id);
+  if (zoom && tab) tab.plots.forEach((p) => actions.setRange(rangeKey(tab, p), zoom));
 }
 function onTab(k: number) { return (s: AppState) => !!s.demoGuide?.tab && s.ws.activeTab === tabAt(s, k); }
 
@@ -95,9 +99,10 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoBallistics1", ...play },
     toReport("demoBallistics2"),
   ], done: "demoBallisticsDone" },
-  // the cursors are this demo's own (around the first gust): placed elsewhere by hand they do not count
+  // the cursors are this demo's own (around the first gust): placed elsewhere by hand they do not count; What changed?
+  // reads the signals of the tab on screen - the second tab holds the heavy run's alone
   investigate: { steps: [
-    { text: "demoInvestigate1", act: "demoInvestigate1Act", go: () => { cursorsOnFirstBump(); openWhatChanged({ a: 38.4, b: 39.3 }); }, done: (s) => !!s.whatChanged },
+    { text: "demoInvestigate1", act: "demoInvestigate1Act", go: () => { showTab(1); cursorsOnFirstBump(); openWhatChanged({ a: 38.4, b: 39.3 }); }, done: (s) => !!s.whatChanged },
     { text: "demoInvestigate2", act: "demoInvestigate2Act", go: () => useApp.setState({ panel: "investigate", matrixOpen: true }), done: (s) => s.matrixOpen },
     // the matrix is a dialog over the line: the report comes with it closed
     { text: "demoInvestigate3", act: "demoReportAct", go: () => useApp.setState({ matrixOpen: false, panel: "report" }), done: isOpen("report") },
@@ -108,12 +113,12 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoEngine2", act: "demoEngine2Act", go: spectraOfTheHold },
     toReport("demoEngine3"),
   ], done: "demoEngineDone" },
-  // raw bytes -> the messages found in them -> named fields, a recording per direction -> the next day decoded by the
-  // same template, the channel of both days -> the link's report
+  // raw bytes -> the messages found in them -> named fields, a recording per direction -> the link as one channel, the
+  // next day's recording compared with it -> the link's report
   serialLink: { steps: [
     { text: "demoLink1", act: "demoLink1Act", go: (runs) => openMixed(runs[1]), done: isOpen("messages") },
     { text: "demoLink2", act: "demoLink2Act", go: async (runs) => { await applyStructureFiles(runs[0]); await makeBothRecordings(runs[0]); } },
-    { text: "demoLink3", act: "demoLink3Act", go: decodeNextDay },
+    { text: "demoLink3", act: "demoLink3Act", go: (runs) => openChannel(runs[0]) },
     toReport("demoLink4"),
   ], done: "demoLinkDone" },
   // a receiver's NMEA read as a recording: its requirements, the report, then the same sentences from the port's bytes
@@ -126,7 +131,7 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   canBus: { steps: [
     open("demoCan1", "demoCan1Act", "log"),
     { text: "demoCan2", act: "demoCan2Act", go: () => {
-      showTab(1);
+      showTab(1, [90, 130]);          // the dropout at 95 s and the hard stop at 125 s
       useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, dual: true, t1: 94.5, t2: 96.5, active: 1 }, panel: null });   // the tab at its full width
     } },
     toReport("demoCan3"),
@@ -331,19 +336,6 @@ async function makeBothRecordings(run: string) {
   for (const side of ["TX", "RX"]) if (!await makeRecording(keptLink(run), side)) throw new Error("make");
 }
 
-/** The link's decoding kept as a template (asks its name; Messages ▸ Save as a decoding template), the next day's
- *  recording - the last of the example's files - decoded by it, then both days as one channel compared. */
-async function decodeNextDay(runs: string[]) {
-  const def = keptLink(runs[0]);
-  if (!canTemplate(def)) throw new Error("no structures");
-  await saveDecodingTemplate(def);
-  const m = (await api.decodingMatch([runs[runs.length - 1]])).matches[0];
-  // cancelled, nothing kept: the line goes (Help -> Examples offers it again)
-  if (!m) { useApp.setState({ demoGuide: null }); return; }
-  await applyDecoding(m);
-  openChannel(runs[0]);
-}
-
 /** The receiver's serial port, byte by byte: the structure the app proposes for it (NMEA, the maker's own sentence by
  *  place), a recording made of it, and the maker's sentence plotted - what the NMEA reader skipped. */
 async function decodeNmeaPort(run: string) {
@@ -401,6 +393,8 @@ async function openWorstFlight() {
 async function monteCarloFolder() {
   const path = await examplePath("folderOfFlights", /montecarlo[\\/]measures\.json$/);
   if (!await summarizeFolder(path.replace(/[\\/][^\\/]*$/, ""))) throw new Error("no table");
+  const g = useApp.getState().demoGuide;
+  if (g) useApp.setState({ demoGuide: { ...g, runs: [] } });       // back in Sweeps: no longer over the flight in Recordings
 }
 
 /** The smart sweep's own buttons (Next round, Run until converged), waited for: the line speaks of the result. */
@@ -424,4 +418,8 @@ async function threeDronesStudy() {
   requestStudy(path, false);
   await new Promise((r) => window.setTimeout(r, 0));
   if (!await studyOpened() || useSweeps.getState().common.demo) throw new Error("not opened");
+  // its answer: the three systems together (the demo stood on Next runs)
+  const end = Date.now() + 30000;
+  while (Date.now() < end && !useSweeps.getState().common.result) await new Promise((r) => window.setTimeout(r, 200));
+  useSweeps.setState({ part: "together" });
 }
