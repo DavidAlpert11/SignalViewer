@@ -468,6 +468,10 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             return rows_of[n]
 
         varying = [n for n in nums if not _constant(stats_of(n))]       # a signal that never moves takes no plot (the table lists it)
+        if "trajectory" in p.doc_parts:                  # AR 2: a latitude / longitude is the map's - two lines say nothing
+            on_map = {c["picks"][k]["id"].split("/", 1)[1] for c in detect_objects(st, [rid]) if c.get("pos") == "lla"
+                      for k in ("lat", "lon") if k in c["picks"]}
+            varying = [n for n in varying if n not in on_map]
         cap = o.get("plots", 4 if len(rids) > 1 else len(varying))
         for n in varying[:cap]:
             shown.setdefault(n, []).append(f"{rid}/{n}")
@@ -1042,9 +1046,11 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     # RP4: where each stage's own [[chain STAGE]] sits - [[chain strip]] links there
     stage_at = {str(it.get("arg") or "").strip().lower(): _section_of(text, "\u27e6%d\u27e7" % k) for k, it in enumerate(items)
                 if it.get("kind") == "part" and it.get("part") == "chain"}
+    doc_parts = sorted({str(it.get("part")) for it in items if it.get("kind") == "part"})   # a list: items stay JSON
     for k, it in enumerate(list(items)):
         if it.get("kind") != "part":
             continue
+        it["_parts"] = doc_parts
         if it.get("part") == "chain":
             it["_anchors"] = {a: h for a, h in stage_at.items() if a and h}
         if it.get("part") in ("summary", "toc", "answer"):
@@ -1143,6 +1149,7 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     p = Part(store, items, extra, lang, final)
     p.base = str(it.get("mapBase") or "")
     p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
+    p.doc_parts = set(it.get("_parts") or [])
     try:
         o = options(part, it.get("opts") or [])
         rids = _runs(store, it.get("runs"))

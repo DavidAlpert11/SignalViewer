@@ -358,11 +358,17 @@ if (!webgl()) {
     for (const ob of objs) { ob.line.computeBoundingBox(); b.union(ob.line.boundingBox); }
     const c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3());
     followOff.set(0, 0, 0);
-    glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 40 ? 20 : 200, Math.max(s.x, s.z, s.y) * 1.05), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
-    fitted = true;
+    /* AR 3: the whole track in view - the distance at which its extent fills the narrower of the view's angles (the
+       old 1.05 x the extent showed only its middle in a wide frame); a page that opens folded has no size yet: fitted
+       again when it gets one, unless the reader moved the camera meanwhile */
+    const W = canvas.clientWidth, H = canvas.clientHeight, asp = W && H ? W / H : 1.6, half = Math.tan(camera.fov * Math.PI / 360);
+    const ext = Math.max(s.x, s.z, s.y) / 2, r = ext / (half * Math.min(1, asp)) * 1.2;
+    glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 40 ? 20 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
+    fitted = true; fitAsp = W && H ? asp : 0;
   }
-  let fitted = false;
+  let fitted = false, fitAsp = 0, autoFit = true;
   onCam = (st, user) => {
+    if (user) autoFit = false;
     followOff.set(0, 0, 0);
     if (user && st.mode === "centre") glideTo({ r: Math.min(sph.r, 1500), free: false });
     else if (user && st.mode === "free") glideTo({});
@@ -415,6 +421,8 @@ if (!webgl()) {
   };
   const pts = new Map(); let pinch = null;
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("pointerdown", () => { autoFit = false; });
+  canvas.addEventListener("wheel", () => { autoFit = false; }, { passive: true });
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); canvas.classList.add("drag"); $("tip").style.display = "none"; });
   const up = (e) => { pts.delete(e.pointerId); pinch = null; if (!pts.size) canvas.classList.remove("drag"); };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
@@ -498,6 +506,7 @@ if (!webgl()) {
     const cs = getComputedStyle(document.documentElement);
     document.documentElement.classList.toggle("dark", dark);
     renderer.setSize(W, H, false); camera.aspect = W / H;
+    if (autoFit && !glide && Math.abs(W / H - fitAsp) > 0.15) { fitted = false; fit(); }     // AR 3: its first real size
     scene.background = skies[dark ? "dark" : "light"];
     if (scene.fog) scene.fog.color.set(dark ? 0x26303c : 0xe4edf5);
     const ftx = farTexs[dark ? "dark" : "light"] || farTexs.light || null;

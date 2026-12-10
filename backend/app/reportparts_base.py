@@ -638,6 +638,7 @@ class Part:
         self.facts: List[Dict] = []                      # AR 1: the key numbers [[answer]] puts at a glance
         self.base = ""                                   # the app's map layer (the part item's "mapBase")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
+        self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)
 
     def say(self, text: str):
         self.md.append(text)

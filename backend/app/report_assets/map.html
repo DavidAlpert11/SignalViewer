@@ -48,8 +48,12 @@ slider.min = t0; slider.max = t1; slider.value = D.cursor ?? t1;
 { const h = svHash.read(); if (h.t !== undefined && isFinite(+h.t)) slider.value = Math.min(t1, Math.max(t0, +h.t)); }   // a link to a moment
 // the view: centre (Mercator) and zoom (a float: 2^z tiles across the world)
 const view = { cx: 0.5, cy: 0.5, z: 2 };
+/* AR 3: a map that opens folded (RP 2) has no size yet - fitted on 800 x 500, it cut the track's top and bottom in its
+   real frame: fitted again once it has its size, unless the reader moved it meanwhile */
+let autoFit = true, fitSize = "";
 function fit() {
   const [s, w, n, e] = D.bounds, W = cv.clientWidth || 800, H = cv.clientHeight || 500;
+  fitSize = cv.clientWidth && cv.clientHeight ? W + "x" + H : "";
   const x0 = mx(w), x1 = mx(e), y0 = my(n), y1 = my(s);
   view.cx = (x0 + x1) / 2; view.cy = (y0 + y1) / 2;
   view.z = Math.log2(Math.min(W / Math.max(x1 - x0, 1e-9), H / Math.max(y1 - y0, 1e-9)) / TILE);
@@ -64,8 +68,9 @@ const trail = svTrail(S, D.tail, t1 - t0, () => draw());
 if (!rel.el) $("rel").hidden = true;
 rel.onShow = (on) => { $("rel").setAttribute("aria-pressed", String(on)); };
 $("rel").onclick = () => rel.show(!rel.shown());
-const cam = svToolbar(S, objs, { mode: "free", obj: rel.pair.p }, () => draw());
+const cam = svToolbar(S, objs, { mode: "free", obj: rel.pair.p }, () => { autoFit = false; draw(); });
 function draw() {
+  if (autoFit && cv.clientWidth && cv.clientHeight && fitSize !== cv.clientWidth + "x" + cv.clientHeight) fit();
   svHash.write(slider.value, cam.st);
   const W = cv.clientWidth, H = cv.clientHeight, r = devicePixelRatio || 1;
   if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
@@ -145,6 +150,7 @@ function draw() {
 }
 // pan, zoom, hover
 let drag = null;
+cv.addEventListener("pointerdown", () => { autoFit = false; });
 cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
 cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
 cv.addEventListener("pointermove", (e) => {
@@ -160,6 +166,7 @@ cv.addEventListener("pointermove", (e) => {
 });
 cv.addEventListener("pointerleave", () => { tip.style.display = "none"; });
 function zoomAt(dz, px, py) {
+  autoFit = false;
   const s0 = TILE * 2 ** view.z, W = cv.clientWidth, H = cv.clientHeight;
   const X = view.cx + (px - W / 2) / s0, Y = view.cy + (py - H / 2) / s0;
   view.z = Math.max(1, Math.min(20, view.z + dz));
@@ -183,6 +190,7 @@ addEventListener("message", (e) => {
   if (typeof m.t === "number" && isFinite(m.t)) slider.value = Math.min(t1, Math.max(t0, m.t));
   // P10: a Story moment centres its object; at the end the reader's own view comes back
   if (m.focus) { const i = objs.findIndex((o) => o.name === m.focus.object);
+    autoFit = false;
     if (i >= 0) { if (!saved) saved = { mode: cam.st.mode, obj: cam.st.obj, ...view }; cam.to("centre", i); } }
   else if (m.focus === null && saved) { const s0 = saved; saved = null; if (!m.keep) { cam.to(s0.mode, s0.obj); view.cx = s0.cx; view.cy = s0.cy; view.z = s0.z; } }
   draw();
