@@ -191,10 +191,10 @@ Examples → an engine on a dyno* - which adds a run-up's vibration as a spectro
 
 **Send the answer.** One HTML file that opens with the process in brief – the data, what was checked, what it
 shows, the conclusion – then the plots, map and 3D on one time bar. Any browser, no install. *Automatic report*
-writes it from ready-made parts you then edit - on any recording: the verdict against its requirements, what the app's
+writes it from ready-made parts you then edit - it opens on its answer and the key numbers, worked out - on any recording: the verdict against its requirements, what the app's
 own check found, every signal plotted, each signal's mean in each phase (with several files: the signals that differ
 most and the central region of the change - and, when a result is different in some of the runs, what sets exactly
-those runs apart); the command line writes it too (`signalviewer-cli report --auto`); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
+those runs apart); and on a Sweeps table before you ask it anything (the best set by its worst case over the scenarios, what moves each result, the failures, what to try next); the command line writes it too (`signalviewer-cli report --auto`, `--sweep results.csv`); the *Full flight / test*, *Sweeps* and *Recordings and Sweeps* templates write a whole round,
 and kept as your own they serve the next flight (Help → Examples → *a report and its template*). Or write it yourself in Markdown or **LaTeX** – the app's plots and values in it, a PDF
 preview offline with nothing to install, or a project for Overleaf; *Export ▸ Presentation* makes slides or a PowerPoint from the same text. A plot, a tab or **the whole report** can also go
 **live onto a Confluence page**: paste the page's link, choose the spot (or mark it in the page with
@@ -305,7 +305,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט, חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מנוע על דינמומטר (גם ספקטרום, ספקטרוגרמה ומעטפת של רעידות).
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
-- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון שנפתח בתשובה, PDF, ‏Word, פרויקט ל־Overleaf, מצגת (שקופיות או PowerPoint) מאותו טקסט, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.
+- **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון שנפתח בתשובה, PDF, ‏Word, פרויקט ל־Overleaf, מצגת (שקופיות או PowerPoint) מאותו טקסט, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. הדוח האוטומטי נפתח בתשובה ובמספרים העיקריים, וקורא גם טבלת Sweeps לפני ששואלים אותה דבר (הסט הטוב ביותר לפי המקרה הגרוע, מה מזיז כל תוצאה, כשלים, מה לנסות עכשיו). דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.
 
 - **17 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
