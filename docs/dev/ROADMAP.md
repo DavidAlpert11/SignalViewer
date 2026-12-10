@@ -2618,6 +2618,7 @@ add checks and help exactly for that".
 - RP 3 (2026-12-10) DONE - the problems list: `reportparts._section_of` gives each part's highlights `at` (the heading id above its marker); `summary` keeps the last `at` of a text said twice and writes ` · [details](#id)` (`sum_go`); the rest in `> [!MORE]` (`reportdoc.CALLOUTS` + MORE: its first line its title; HTML `<details class="more">`, printed formats open).
 
 - RP 4 (2026-12-10) DONE - `[[chain strip]]`: `reportparts_chain._strip` (worst row status per stage of `run_chain`'s table, `ch.STAGES` order, a link to `p.anchors[stage]`); `expand_all` sets each chain item's `_anchors` from where its `[[chain STAGE]]` markers sit (`_section_of`); `Part.anchors`. In `make_gnc_layout` (en / he) and `reportReady.chainText` before `[[summary]]`; the library entry `rpChainStrip`.
+- RP 5 (2026-12-10) DONE - a tab as its grid: `reportDoc.resolveRef` adds `grid` {rows, cols, colSizes, cells} to a whole tab of 2+ columns; `reportdoc._grid_html` (`.pgrid`, `minmax(0, Nfr)` per column, negative inline margins to 1480 px, one column under 900 px / print margin 0); `_with_hint` above the grid; `_paper_pairs`: PDF `plot_row`, Word `pair_rows` two a row.
 
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 

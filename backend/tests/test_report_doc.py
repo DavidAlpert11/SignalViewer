@@ -213,3 +213,25 @@ def test_sections_fold_under_their_status_and_first_sentence(st):
     assert "<details" not in preview[preview.index("<main>"):]
     he = build_doc_html(st, {"text": text, "items": [], "lang": "he"})
     assert "לפתוח הכול" in he
+
+
+def test_a_whole_tab_keeps_its_grid(st, tmp_path):
+    """RP5: a tab of 2 by 2 in the report is 2 by 2 on the page, with its column sizes; one plot (or a one-column tab)
+    is a plot per row as before."""
+    four = [plot_spec(st.rid) for _ in range(4)]
+    grid = {"rows": 2, "cols": 2, "colSizes": [2, 1], "cells": [0, 1, 2, 3]}
+    page = build_doc_html(st, {"text": "# R\n\n⟦0⟧\n\n⟦1⟧", "lang": "en", "preview": True,
+                               "items": [{"kind": "plots", "plots": four, "grid": grid}, {"kind": "plots", "plots": [plot_spec(st.rid)]}]})
+    body = page[page.index("<main>"):]
+    assert body.count('class="pgrid pgrid2"') == 1 and "grid-template-columns:minmax(0,2fr) minmax(0,1fr)" in body
+    inside = body[body.index('class="pgrid'):]
+    assert inside.count('<section class="plot"') == 5 and body.count('data-p="4"') == 1   # the 5th plot follows the grid
+    bad = build_doc_html(st, {"text": "⟦0⟧", "lang": "en", "items": [{"kind": "plots", "plots": four[:2], "grid": {"cols": "x"}}]})
+    assert "pgrid" not in bad[bad.index("<main>"):]
+    paper = {"text": "# R\n\n⟦0⟧", "lang": "en", "items": [{"kind": "plots", "plots": four[:3], "grid": grid}]}
+    build_doc_docx(st, paper, str(tmp_path / "g.docx"))                   # on paper: two plots a row
+    xml = zipfile.ZipFile(tmp_path / "g.docx").read("word/document.xml").decode()
+    first = xml[xml.index("<w:tbl>"):xml.index("</w:tbl>")]
+    assert first.count("<w:tr") == 2 and first.count("<pic:pic") == 3
+    build_doc_pdf(st, paper, str(tmp_path / "g.pdf"))
+    assert (tmp_path / "g.pdf").stat().st_size > 5000

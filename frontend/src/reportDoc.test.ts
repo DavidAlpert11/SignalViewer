@@ -35,6 +35,14 @@ describe("RE1: references in the written report", () => {
       .toMatchObject({ table: "none", plots: [{ range: [10, 60] }] });
   });
 
+  it("RP5: a whole tab of two columns keeps its grid; one plot of it, or a one-column tab, does not", () => {
+    const ws = useApp.getState().ws;
+    const two = { ...ws, tabs: [{ ...ws.tabs[0], rows: 1, cols: 2, colSizes: [2, 1] }, ...ws.tabs.slice(1)] };
+    expect(R(resolveRef(two, "Attitude", "en")).grid).toEqual({ rows: 1, cols: 2, colSizes: [2, 1], cells: [0, 1] });
+    expect(R(resolveRef(two, "Attitude.Roll", "en")).grid).toBeUndefined();
+    expect(R(resolveRef(ws, "Nav.Speed", "en")).grid).toBeUndefined();
+  });
+
   it("a tab named like a part: [[requirements]] is still the part, [[Requirements]] is the tab", () => {
     const base = useApp.getState().ws;
     const ws = { ...base, tabs: [{ ...base.tabs[0], name: "Requirements" }, ...base.tabs.slice(1)] };

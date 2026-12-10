@@ -406,6 +406,10 @@ def math_png(tex: str, size: int = 13, dpi: int = 200) -> Optional[bytes]:
 DOC_CSS = """
 .doc{max-width:960px}
 .stw{white-space:nowrap}
+.pgrid{display:grid;gap:14px 18px;align-items:start;margin-inline:calc(50% - min(740px, 50vw - 24px))}
+.pgrid>section.plot{min-width:0}.pgrid table{font-size:12px;display:block;overflow-x:auto}
+@media (max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)!important;margin-inline:0}}
+@media print{.pgrid{margin-inline:0}}
 .sec-ctl{display:flex;gap:8px;justify-content:flex-end;margin:4px 0 -4px}
 .sec-ctl button{font:inherit;font-size:12.5px;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
 details.sec{border-top:1px solid var(--line);margin:0}details.sec:last-of-type{border-bottom:1px solid var(--line)}
@@ -609,6 +613,32 @@ def blocks_html(blocks: List[dict], items: List[dict], S: Dict, theme: str, plot
     return "".join(out)
 
 
+def _paper_pairs(it: dict) -> bool:
+    """RP5: a tab of two columns or more goes on paper (PDF, Word) two plots a row (a page is too narrow for three)"""
+    g = it.get("grid")
+    try:
+        return isinstance(g, dict) and int(g.get("cols") or 1) > 1 and it.get("table") != "only"
+    except (TypeError, ValueError):
+        return False
+
+
+def _grid_html(grid, parts: List[str]) -> str:
+    """RP5 (owner, 2026-12-10): a whole tab keeps its grid on the page (2 by 2, 2 by 3...) - its columns with their
+    sizes, one plot per cell in the tab's order; the page's narrow screen and paper fall back to one column (CSS)."""
+    if not isinstance(grid, dict) or len(parts) < 2:
+        return "".join(parts)
+    try:
+        cols = max(1, min(4, int(grid.get("cols") or 1)))
+    except (TypeError, ValueError):
+        return "".join(parts)
+    if cols < 2:
+        return "".join(parts)
+    sizes = grid.get("colSizes")
+    sizes = [float(x) for x in sizes] if isinstance(sizes, list) and len(sizes) == cols and all(isinstance(x, (int, float)) and x > 0 for x in sizes) else [1.0] * cols
+    tpl = " ".join("minmax(0,%.3gfr)" % x for x in sizes)
+    return '<div class="pgrid pgrid%d" style="grid-template-columns:%s">%s</div>' % (cols, tpl, "".join(parts))
+
+
 def _item_html(it: dict, S: Dict, theme: str, plots_out: List[dict]) -> str:
     kind = it.get("kind")
     if it.get("error"):
@@ -625,7 +655,7 @@ def _item_html(it: dict, S: Dict, theme: str, plots_out: List[dict]) -> str:
                 continue
             parts.append(R.plot_section_html(p, len(plots_out), S, theme, table))
             plots_out.append(p)
-        return "".join(parts)
+        return _grid_html(it.get("grid"), parts)
     if kind == "sections":
         return R._sections_html(R._process_first(it.get("sections") or []))
     if kind == "notes":
@@ -726,6 +756,9 @@ def _with_hint(body: str, S: Dict, replay: Optional[Dict]) -> str:
     if at < 0:
         return body
     start = body.rfind('<section class="plot"', 0, at)
+    grid = body.rfind('<div class="pgrid', 0, at)
+    if grid >= 0 and body.find("</div>", grid, start) < 0 and start > grid:
+        start = grid                             # RP5: above the tab's grid, not in its first cell
     return body[:start] + R.hint_html(S, replay) + body[start:] if start >= 0 else body
 
 
@@ -982,6 +1015,30 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
             table(cols, [[s["label"]] + ["" if s["stats"].get(k) is None else "%.6g" % s["stats"][k] for k in ("min", "max", "mean", "rms", "std")]
                          for s in rows])
 
+    def plot_row(ps: List[dict], with_table: str):
+        """RP5: two plots of a tab's grid side by side, then their tables"""
+        h, w = 0.26, 0.8 / len(ps)
+        need(h + 24 * PT)
+        y0 = st.y
+        for j, p in enumerate(ps):
+            x = 0.1 + j * w
+            title = p["title"] or S["plot"]
+            rtl = rtl_of(title)
+            st.fig.text(x + w - 0.01 if rtl else x + 0.01, y0, R._bidi(title, rtl), ha="right" if rtl else "left", va="top",
+                        fontsize=10.5, weight="bold", color=ink)
+            ax = st.fig.add_axes((x + 0.055, y0 - 18 * PT - h + 0.02, w - 0.075, h - 0.04))
+            if p.get("geo_png"):
+                ax.imshow(R._png_array(p["geo_png"])); ax.set_axis_off()
+            else:
+                R.draw_axes(ax, p, "light")
+        st.y = y0 - 18 * PT - h - 16 * PT
+        for p in ps:
+            rows = [s for s in p["signals"] if s.get("stats")]
+            if rows and p["mode"] not in ("xy",) and with_table != "none":
+                table([S["signal"], S["min"], S["max"], S["mean"], S["rms"], S["std"]],
+                      [[s["label"]] + ["" if s["stats"].get(k) is None else "%.6g" % s["stats"][k] for k in ("min", "max", "mean", "rms", "std")]
+                       for s in rows])
+
     def walk(bs: List[dict], indent: float = 0.0, color: str = ink):
         for b in bs:
             t = b["t"]
@@ -991,9 +1048,13 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
                 if it.get("error"):
                     text(_plain_err(it), color="#c0392b", indent=indent)
                 elif it.get("kind") == "plots":
-                    for p in it.get("data") or []:
-                        if p["signals"] or p.get("env") is not None or p.get("geo_png"):
-                            plot(p, it.get("table") or "")
+                    shown = [p for p in it.get("data") or [] if p["signals"] or p.get("env") is not None or p.get("geo_png")]
+                    if _paper_pairs(it) and len(shown) > 1:
+                        for j in range(0, len(shown), 2):
+                            plot_row(shown[j:j + 2], it.get("table") or "")
+                        continue
+                    for p in shown:
+                        plot(p, it.get("table") or "")
                 elif it.get("kind") == "sections":
                     for sec in R._process_first(it.get("sections") or []):
                         text(str(sec.get("title") or ""), 13, "bold", gap=0.3)
@@ -1137,6 +1198,26 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                     for r in par.runs:
                         r.font.size = Pt(9)
 
+    def pair_rows(ps: List[dict], with_table: str):
+        """RP5: a tab's grid as a table of two pictures a row, then each plot's numbers"""
+        grid = doc.add_table(rows=0, cols=2)
+        for j in range(0, len(ps), 2):
+            cells = grid.add_row().cells
+            for c, p in zip(cells, ps[j:j + 2]):
+                head = c.paragraphs[0]; head.add_run(p["title"] or S["plot"]).bold = True
+                rtlize(head, p["title"] or "")
+                png = base64.b64decode(p["geo_png"]) if p.get("geo_png") else \
+                    R.figure_bytes(R.render_figure(p, "light", size=(6, 3.8), dpi=170), "png")
+                c.add_paragraph().add_run().add_picture(io.BytesIO(png), width=Inches(3.05))
+                if p.get("caption"):
+                    rtlize(c.add_paragraph(p["caption"]), p["caption"])
+        for p in ps:
+            rows = [s for s in p["signals"] if s.get("stats")]
+            if rows and p["mode"] != "xy" and with_table != "none":
+                small_table([S["signal"], S["min"], S["max"], S["mean"], S["rms"], S["std"]],
+                            [[s["label"]] + ["" if s["stats"].get(c) is None else f"{s['stats'][c]:.6g}" for c in ("min", "max", "mean", "rms", "std")]
+                             for s in rows])
+
     def walk(bs: List[dict], quoted: bool = False):
         for b in bs:
             t = b["t"]
@@ -1146,9 +1227,11 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                 if it.get("error"):
                     p = doc.add_paragraph(); r = p.add_run(_plain_err(it)); r.font.color.rgb = RGBColor(0xC0, 0x39, 0x2B)
                 elif it.get("kind") == "plots":
-                    for p in it.get("data") or []:
-                        if not (p["signals"] or p.get("env") is not None or p.get("geo_png")):
-                            continue
+                    shown = [p for p in it.get("data") or [] if p["signals"] or p.get("env") is not None or p.get("geo_png")]
+                    if _paper_pairs(it) and len(shown) > 1:
+                        pair_rows(shown, it.get("table") or "")
+                        continue
+                    for p in shown:
                         rtlize(doc.add_heading(p["title"] or S["plot"], 3), p["title"] or "")
                         if it.get("table") != "only":
                             png = base64.b64decode(p["geo_png"]) if p.get("geo_png") else \

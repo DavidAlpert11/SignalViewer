@@ -203,7 +203,10 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   if (pi !== null && !chosen[0].include) return { kind: "error", error: `${chosen[0].p.title || plotLabel.replace("{n}", String(pi + 1))}: ${t(chosen[0].why!)}`, src: raw };
   if (!chosen.length) return { kind: "error", error: t("rdEmptyTab", { name }), src: raw };
   const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel), ...(range !== undefined ? { range } : {}) }));
-  return { kind: "plots", plots, ...(table ? { table } : {}), tab: tab.name || `${translate(lang, "tab")} ${ws.tabs.indexOf(tab) + 1}`, src: raw };
+  // RP5 (owner, 2026-12-10: "the plots as in the tab itself, 2 by 2 or 2 by 3"): a whole tab keeps its grid
+  const grid = pi === null && tab.cols > 1 && chosen.length > 1
+    ? { grid: { rows: tab.rows, cols: tab.cols, ...(tab.colSizes ? { colSizes: tab.colSizes } : {}), cells: chosen.map((c) => c.pi) } } : {};
+  return { kind: "plots", plots, ...(table ? { table } : {}), ...grid, tab: tab.name || `${translate(lang, "tab")} ${ws.tabs.indexOf(tab) + 1}`, src: raw };
 }
 
 /** RE2: `[[plot Roll, RollDes | 10..60]]` - a plot made in the text from signal names, in no tab: what the
