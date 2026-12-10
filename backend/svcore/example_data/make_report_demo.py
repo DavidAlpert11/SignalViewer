@@ -150,12 +150,12 @@ def write(path: str, gust: bool):
 # built from the report's ready-made parts. The requirements file is the one beside the reference run.
 
 CHECKS = {"checks": [
-    {"name": "Altitude follows its command within 3 m in level flight (50 - 170 s)", "kind": "track", "signal": "ctrl.alt",
+    {"name": "Altitude follows its command within 3 m in level flight (50 - 170 s)", "names": {"he": "הגובה עוקב אחרי הפקודה שלו בתוך 3 מ' בטיסה ישרה (50 - 170 ש')"}, "kind": "track", "signal": "ctrl.alt",
      "ref": "ctrl.alt_cmd", "abs": 3, "t0": 50, "t1": 170},
-    {"name": "Cruise speed 15 - 27 m/s", "signal": "ctrl.speed", "lo": 15, "hi": 27, "during": {"state": "mission.phase", "value": "CRUISE"}},
-    {"name": "Bank angle at most 25 deg", "signal": "ctrl.roll", "lo": -25, "hi": 25},
-    {"name": "Elevator within its travel (\u00b120 deg)", "signal": "act.elevator", "lo": -20, "hi": 20},
-    {"name": "Navigation altitude within 2 m of the truth", "kind": "track", "signal": "nav.alt", "ref": "sim.alt", "abs": 2},
+    {"name": "Cruise speed 15 - 27 m/s", "names": {"he": "מהירות שיוט 15 - 27 מ'/ש'"}, "signal": "ctrl.speed", "lo": 15, "hi": 27, "during": {"state": "mission.phase", "value": "CRUISE"}},
+    {"name": "Bank angle at most 25 deg", "names": {"he": "זווית גלגול לכל היותר 25 מעלות"}, "signal": "ctrl.roll", "lo": -25, "hi": 25},
+    {"name": "Elevator within its travel (\u00b120 deg)", "names": {"he": "הגה הגובה בתוך הטווח שלו (±20 מעלות)"}, "signal": "act.elevator", "lo": -20, "hi": 20},
+    {"name": "Navigation altitude within 2 m of the truth", "names": {"he": "גובה הניווט בתוך 2 מ' מהאמת"}, "kind": "track", "signal": "nav.alt", "ref": "sim.alt", "abs": 2},
 ]}
 
 FILES = ["mission_ref.csv", "mission_gust.csv"]

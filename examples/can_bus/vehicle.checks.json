@@ -2,6 +2,9 @@
  "checks": [
   {
    "name": "Front wheel speeds agree within 5 km/h",
+   "names": {
+    "he": "מהירויות הגלגלים הקדמיים מתאימות בתוך 5 קמ\"ש"
+   },
    "kind": "track",
    "signal": "WheelSpeeds.fl",
    "ref": "WheelSpeeds.fr",
@@ -9,6 +12,9 @@
   },
   {
    "name": "Rear wheel speeds agree within 5 km/h",
+   "names": {
+    "he": "מהירויות הגלגלים האחוריים מתאימות בתוך 5 קמ\"ש"
+   },
    "kind": "track",
    "signal": "WheelSpeeds.rl",
    "ref": "WheelSpeeds.rr",
@@ -16,11 +22,17 @@
   },
   {
    "name": "No wheel-speed sensor fault",
+   "names": {
+    "he": "אין תקלה בחיישן מהירות גלגל"
+   },
    "signal": "Brake.wss_fault",
    "hi": 0
   },
   {
    "name": "The motor follows its torque command within 25 Nm",
+   "names": {
+    "he": "המנוע עוקב אחרי פקודת המומנט שלו בתוך 25 ניוטון־מטר"
+   },
    "kind": "track",
    "signal": "Motor.torque",
    "ref": "Motor.torque_cmd",
@@ -28,6 +40,9 @@
   },
   {
    "name": "Standing still in P",
+   "names": {
+    "he": "עומד במקום ב-P"
+   },
    "signal": "WheelSpeeds.rr",
    "hi": 0.5,
    "during": {
@@ -37,6 +52,9 @@
   },
   {
    "name": "At most 52 km/h in ECO",
+   "names": {
+    "he": "לכל היותר 52 קמ\"ש ב-ECO"
+   },
    "signal": "Drive.vehicle_speed",
    "hi": 52,
    "during": {
@@ -46,17 +64,26 @@
   },
   {
    "name": "Battery current within -150 to 350 A",
+   "names": {
+    "he": "זרם הסוללה בין ‎-150 ל-350 A"
+   },
    "signal": "Battery.current",
    "lo": -150,
    "hi": 350
   },
   {
    "name": "Battery temperature at most 45 °C",
+   "names": {
+    "he": "טמפרטורת הסוללה לכל היותר 45 °C"
+   },
    "signal": "Battery.temp",
    "hi": 45
   },
   {
    "name": "Motor temperature at most 120 °C",
+   "names": {
+    "he": "טמפרטורת המנוע לכל היותר 120 °C"
+   },
    "signal": "Thermal.motor_temp",
    "hi": 120
   }

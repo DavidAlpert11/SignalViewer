@@ -245,6 +245,7 @@ def test_the_requirements_part_judges_each_run_against_its_checks_file(tmp_path)
     assert "No checks file" in md
     md, _, _ = parts(s, [servo], "requirements", lang="he")
     assert "דרישות" in md
+    assert "חריגה לכל היותר 8 %" in md and "Overshoot at most 8 %" not in md     # FI 13: the file's Hebrew names
     assert scan(s, [servo])["checks"] == 1
 
 

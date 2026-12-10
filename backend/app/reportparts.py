@@ -850,10 +850,10 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
 
 # ------------------------------------------------------------------------------------------------ requirements
 
-def _verdicts(store, rids: Sequence[str]) -> Tuple[Optional[str], List[Tuple[str, List[dict]]], List[str]]:
+def _verdicts(store, rids: Sequence[str], lang: Optional[str] = None) -> Tuple[Optional[str], List[Tuple[str, List[dict]]], List[str]]:
     """Each run's checks file (`<name>.checks.json` beside it, else `checks.json` in its folder - what Checks and
     `signalviewer-cli check` read) run on the open file: (the first checks file, [(run id, results)], errors)."""
-    from app.checks import ChecksError, checks_file_for, load_checks, run_checks
+    from app.checks import ChecksError, checks_file_for, in_language, load_checks, run_checks
     first: Optional[str] = None
     out: List[Tuple[str, List[dict]]] = []
     errors: List[str] = []
@@ -864,7 +864,7 @@ def _verdicts(store, rids: Sequence[str]) -> Tuple[Optional[str], List[Tuple[str
         if not cf:
             continue
         try:
-            checks = load_checks(cf)
+            checks = in_language(load_checks(cf), lang)          # FI 13: the requirement's name in the report's language
         except ChecksError as e:
             errors.append(str(e))
             continue
@@ -879,7 +879,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     """CC15: the verification - every run against its checks file: a verdict line, the requirements table (a row
     per requirement, a column per run when there are several), and a plot of each failure where it failed."""
     st, S_ = p.store, p.S
-    cf, runs, errors = _verdicts(st, rids)
+    cf, runs, errors = _verdicts(st, rids, p.lang)
     flt = arg.strip().lower()
     if flt:
         runs = [(rid, [r for r in res if flt in str(r.get("name", "")).lower()]) for rid, res in runs]

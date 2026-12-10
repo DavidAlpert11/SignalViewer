@@ -61,16 +61,16 @@ def servo_step(out: str) -> None:
         "tout": t[:, None], "Kp": 90.0, "Kd": 7.2, "mass_kg": 1.0,
     }, do_compression=True)
     checks = {"checks": [
-        {"name": "Overshoot at most 8 %", "kind": "overshoot", "signal": "plant.pos", "ref": "cmd.pos_cmd", "max_pct": 8, "t0": 1.0, "t1": 3.99},
-        {"name": "Settles within 2 % in 1.5 s", "kind": "settle", "signal": "plant.pos", "ref": "cmd.pos_cmd", "band_pct": 2, "by": 1.5, "t0": 1.0, "t1": 3.99},
-        {"name": "Rises in 0.6 s", "kind": "rise", "signal": "plant.pos", "ref": "cmd.pos_cmd", "within": 0.6, "t0": 1.0, "t1": 3.99},
-        {"name": "Steady-state error at most 0.05", "kind": "sserror", "signal": "plant.pos", "ref": "cmd.pos_cmd", "max": 0.05, "last": 0.5, "t0": 1.0, "t1": 3.99},
-        {"name": "Current within the drive's 60 A", "signal": "drive.current", "lo": -60, "hi": 60},
-        {"name": "Command before motion", "kind": "order", "first": {"signal": "cmd.pos_cmd", "above": 1},
+        {"name": "Overshoot at most 8 %", "names": {"he": "חריגה לכל היותר 8 %"}, "kind": "overshoot", "signal": "plant.pos", "ref": "cmd.pos_cmd", "max_pct": 8, "t0": 1.0, "t1": 3.99},
+        {"name": "Settles within 2 % in 1.5 s", "names": {"he": "מתייצב בתוך 2 % תוך 1.5 ש'"}, "kind": "settle", "signal": "plant.pos", "ref": "cmd.pos_cmd", "band_pct": 2, "by": 1.5, "t0": 1.0, "t1": 3.99},
+        {"name": "Rises in 0.6 s", "names": {"he": "עולה תוך 0.6 ש'"}, "kind": "rise", "signal": "plant.pos", "ref": "cmd.pos_cmd", "within": 0.6, "t0": 1.0, "t1": 3.99},
+        {"name": "Steady-state error at most 0.05", "names": {"he": "שגיאה במצב מתמיד לכל היותר 0.05"}, "kind": "sserror", "signal": "plant.pos", "ref": "cmd.pos_cmd", "max": 0.05, "last": 0.5, "t0": 1.0, "t1": 3.99},
+        {"name": "Current within the drive's 60 A", "names": {"he": "הזרם בתוך 60 A של המגבר"}, "signal": "drive.current", "lo": -60, "hi": 60},
+        {"name": "Command before motion", "names": {"he": "הפקודה לפני התנועה"}, "kind": "order", "first": {"signal": "cmd.pos_cmd", "above": 1},
          "then": {"signal": "plant.pos", "above": 0.5}},
     ]}
     with open(os.path.join(out, "servo_step.checks.json"), "w", encoding="utf-8") as f:
-        json.dump(checks, f, indent=1)
+        json.dump(checks, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
 
@@ -109,14 +109,14 @@ def process_plant(out: str) -> None:
         c["output_kW"] = np.asarray(outc)
         f.attrs["model"] = "heated tank, PI temperature control"
     checks = {"checks": [
-        {"name": "Temperature within 1 °C of the set point", "kind": "track", "signal": "plant/temperature_C",
+        {"name": "Temperature within 1 °C of the set point", "names": {"he": "הטמפרטורה בתוך 1 °C מנקודת הקביעה"}, "kind": "track", "signal": "plant/temperature_C",
          "ref": "controller/setpoint_C", "abs": 1.0, "t0": 1200},
-        {"name": "Reaches the new set point in 6 minutes", "kind": "settle", "signal": "plant/temperature_C",
+        {"name": "Reaches the new set point in 6 minutes", "names": {"he": "מגיעה לנקודת הקביעה החדשה תוך 6 דקות"}, "kind": "settle", "signal": "plant/temperature_C",
          "target": 65, "band": 1.0, "by": 360, "t0": 600, "t1": 1500},
-        {"name": "Heater within 4 kW", "signal": "plant/heater_kW", "lo": 0, "hi": 4},
+        {"name": "Heater within 4 kW", "names": {"he": "המחמם בתוך 4 קילוואט"}, "signal": "plant/heater_kW", "lo": 0, "hi": 4},
     ]}
     with open(os.path.join(out, "process_plant.checks.json"), "w", encoding="utf-8") as f:
-        json.dump(checks, f, indent=1)
+        json.dump(checks, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
 
@@ -144,11 +144,11 @@ def montecarlo(out: str) -> None:
         json.dump(measures, f, indent=1)
         f.write("\n")
     checks = {"checks": [
-        {"name": "Overshoot at most 20 %", "kind": "overshoot", "signal": "pos", "ref": "pos_cmd", "max_pct": 20, "t0": 0.5},
-        {"name": "Settles within 2 % in 1.5 s", "kind": "settle", "signal": "pos", "ref": "pos_cmd", "band_pct": 2, "by": 1.5, "t0": 0.5},
+        {"name": "Overshoot at most 20 %", "names": {"he": "חריגה לכל היותר 20 %"}, "kind": "overshoot", "signal": "pos", "ref": "pos_cmd", "max_pct": 20, "t0": 0.5},
+        {"name": "Settles within 2 % in 1.5 s", "names": {"he": "מתייצב בתוך 2 % תוך 1.5 ש'"}, "kind": "settle", "signal": "pos", "ref": "pos_cmd", "band_pct": 2, "by": 1.5, "t0": 0.5},
     ]}
     with open(os.path.join(out, "checks.json"), "w", encoding="utf-8") as f:
-        json.dump(checks, f, indent=1)
+        json.dump(checks, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
 

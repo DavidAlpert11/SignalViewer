@@ -2,6 +2,9 @@
  "checks": [
   {
    "name": "Speed 2850 - 2950 rpm while steady",
+   "names": {
+    "he": "מהירות 2850 - 2950 סל\"ד בהחזקה היציבה"
+   },
    "signal": "RPM",
    "lo": 2850,
    "hi": 2950,
@@ -12,6 +15,9 @@
   },
   {
    "name": "Flow at least 115 l/min while steady",
+   "names": {
+    "he": "ספיקה של 115 ל'/דקה לפחות בהחזקה היציבה"
+   },
    "signal": "Flow",
    "lo": 115,
    "during": {
@@ -21,16 +27,25 @@
   },
   {
    "name": "Pressure below 25 bar",
+   "names": {
+    "he": "לחץ מתחת ל-25 בר"
+   },
    "signal": "Pressure",
    "hi": 25
   },
   {
    "name": "Motor temperature below 85 °C",
+   "names": {
+    "he": "טמפרטורת המנוע מתחת ל-85 °C"
+   },
    "signal": "MotorTemp",
    "hi": 85
   },
   {
    "name": "Vibration below 0.7 g",
+   "names": {
+    "he": "רעידות מתחת ל-0.7 g"
+   },
    "signal": "Vibration",
    "hi": 0.7
   }

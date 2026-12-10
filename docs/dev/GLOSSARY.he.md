@@ -1,0 +1,25 @@
+# Hebrew glossary - the app's own words (FI 13)
+
+One word per idea in every Hebrew text: the UI (`frontend/src/i18n/he/*.ts`, `sweeps/i18n.ts`), the report's words
+(`backend/app/report_words.py`, `reportparts_*.py`), the examples (their `*.he.json` templates, `*_report.he.md`,
+guide lines, checks files' `names.he`) and the docs (`docs/*.he.md`). The word in the first column is the one to use;
+the second column lists what it replaces. When a new text needs a word that is not here, take the one the UI already
+uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
+
+| English | Use | Not | Note |
+|---|---|---|---|
+| signal | סיגנל, סיגנלים | אות, אותות | "אות" stays only where it is not a data signal: a radio's signal strength (עוצמת אות, C/N0), a letter (אות או שתיים). |
+| recording | הקלטה | רישום | A log file is "לוג" (a flight log: לוג טיסה); a recording is any opened file of data. |
+| test bench | עמדת ניסוי | ספסל ניסוי | |
+| byte, bytes | בית, בתים | בייט, בייטים | Gigabytes: ג'יגה־בתים. |
+| roll / pitch / yaw (a vehicle's attitude) | גלגול / עלרוד / סבסוב | הגבהה, נטייה, סיבוב | "הגבהה" only for a gun's elevation angle (ballistics: firing table, the best elevation); "נטייה מגנטית" is magnetic declination. |
+| report | דוח, דוחות | דו"ח | |
+| requirement | דרישה, דרישות | | A checks file's requirement name in Hebrew: `"names": {"he": "..."}` (docs/command-line.md). |
+| limit (a line on a plot) | גבול, גבולות | | "סף" for a threshold that starts something (an event, a condition). |
+| template | תבנית | | |
+| tolerance | טולרנס | | |
+| run | ריצה, ריצות | | "הרצה" for the act of running (ההרצות הבאות - the runs to make next, in Sweeps). |
+| state (a signal of discrete values) | מצב | | |
+
+The check: `backend/tests/test_hebrew_glossary.py` fails on a word of the "Not" column (and on "אות" for a data
+signal) in those texts - add a kept use to its `KEEP` with the reason here.

@@ -2,6 +2,9 @@
  "checks": [
   {
    "name": "Overshoot at most 8 %",
+   "names": {
+    "he": "חריגה לכל היותר 8 %"
+   },
    "kind": "overshoot",
    "signal": "plant.pos",
    "ref": "cmd.pos_cmd",
@@ -11,6 +14,9 @@
   },
   {
    "name": "Settles within 2 % in 1.5 s",
+   "names": {
+    "he": "מתייצב בתוך 2 % תוך 1.5 ש'"
+   },
    "kind": "settle",
    "signal": "plant.pos",
    "ref": "cmd.pos_cmd",
@@ -21,6 +27,9 @@
   },
   {
    "name": "Rises in 0.6 s",
+   "names": {
+    "he": "עולה תוך 0.6 ש'"
+   },
    "kind": "rise",
    "signal": "plant.pos",
    "ref": "cmd.pos_cmd",
@@ -30,6 +39,9 @@
   },
   {
    "name": "Steady-state error at most 0.05",
+   "names": {
+    "he": "שגיאה במצב מתמיד לכל היותר 0.05"
+   },
    "kind": "sserror",
    "signal": "plant.pos",
    "ref": "cmd.pos_cmd",
@@ -40,12 +52,18 @@
   },
   {
    "name": "Current within the drive's 60 A",
+   "names": {
+    "he": "הזרם בתוך 60 A של המגבר"
+   },
    "signal": "drive.current",
    "lo": -60,
    "hi": 60
   },
   {
    "name": "Command before motion",
+   "names": {
+    "he": "הפקודה לפני התנועה"
+   },
    "kind": "order",
    "first": {
     "signal": "cmd.pos_cmd",

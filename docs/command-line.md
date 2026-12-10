@@ -153,6 +153,8 @@ A checks file ([example](https://github.com/DavidAlpert11/SignalViewer/blob/main
 ```
 
 `during.occurrence`: 1 = the first stretch of the state, 2 = the second…, -1 = the last, left out = all.
+`names` (optional): the requirement's name in another language - `"names": {"he": "…"}` - shown by the app and a
+report in that language; the results, JUnit and CI keep `name`.
 
 **Requirements beyond a range** (1.38): a check with a `"kind"` judges how a signal behaves - what a simulation or a
 control loop is verified by. Every kind takes the same `t0` / `t1` / `during` window; the target is a number

@@ -13,6 +13,8 @@ A checks file:
       {"signal": "ATT.Roll", "lo": -30, "hi": 30, "t0": 5, "t1": 120,
        "scale": 1, "offset": 0}
     ]}
+`names` (FI 13, optional): the requirement's name in another language - {"name": "Pressure below 25 bar",
+"names": {"he": "..."}}: a Hebrew report and the app in Hebrew show it; CI, JUnit and the measures keep `name`.
 `during.occurrence`: 1 = the first stretch, 2 = the second..., -1 = the last; left out = all.
 CC11 - requirements of other kinds (`"kind"`; without one a check is a range, as always - old files read the same):
       {"kind": "settle", "signal": "Pos", "target": 10, "band_pct": 2, "by": 1.5, "t0": 5},
@@ -75,10 +77,21 @@ def load_checks(path: str) -> List[dict]:
         bad = req.validate(c)                            # CC11: a range (lo / hi) or a requirement of another kind
         if bad:
             raise ChecksError(f"{path}: check {i} ({c.get('name') or c.get('signal') or c.get('kind')}): {bad}.")
+        if c.get("names") is not None and not (isinstance(c["names"], dict) and all(isinstance(v, str) for v in c["names"].values())):
+            raise ChecksError(f'{path}: check {i}: "names" is the name per language, e.g. {{"he": "..."}}.')
         dur = c.get("during")
         if dur is not None and (not isinstance(dur, dict) or not dur.get("state") or "value" not in dur):
             raise ChecksError(f"{path}: check {i}: \"during\" needs \"state\" and \"value\".")
     return items
+
+
+def in_language(checks: List[dict], lang: Optional[str]) -> List[dict]:
+    """FI 13: the checks with each requirement's name in `lang` where the file gives one (`names`), else as written."""
+    out = []
+    for c in checks:
+        alt = (c.get("names") or {}).get(lang) if lang and isinstance(c.get("names"), dict) else None
+        out.append({**c, "name": alt} if isinstance(alt, str) and alt.strip() else c)
+    return out
 
 
 def template_checks(template_ref: str, path: str) -> List[dict]:

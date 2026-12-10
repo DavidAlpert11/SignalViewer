@@ -1,7 +1,10 @@
 {
  "checks": [
   {
-   "name": "Temperature within 1 \u00b0C of the set point",
+   "name": "Temperature within 1 °C of the set point",
+   "names": {
+    "he": "הטמפרטורה בתוך 1 °C מנקודת הקביעה"
+   },
    "kind": "track",
    "signal": "plant/temperature_C",
    "ref": "controller/setpoint_C",
@@ -10,6 +13,9 @@
   },
   {
    "name": "Reaches the new set point in 6 minutes",
+   "names": {
+    "he": "מגיעה לנקודת הקביעה החדשה תוך 6 דקות"
+   },
    "kind": "settle",
    "signal": "plant/temperature_C",
    "target": 65,
@@ -20,6 +26,9 @@
   },
   {
    "name": "Heater within 4 kW",
+   "names": {
+    "he": "המחמם בתוך 4 קילוואט"
+   },
    "signal": "plant/heater_kW",
    "lo": 0,
    "hi": 4

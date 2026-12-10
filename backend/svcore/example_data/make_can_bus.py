@@ -271,15 +271,15 @@ def log_text() -> str:
 # ------------------------------------------------------------------------------------------------ the checks
 
 CHECKS = {"checks": [
-    {"name": "Front wheel speeds agree within 5 km/h", "kind": "track", "signal": "WheelSpeeds.fl", "ref": "WheelSpeeds.fr", "abs": 5},
-    {"name": "Rear wheel speeds agree within 5 km/h", "kind": "track", "signal": "WheelSpeeds.rl", "ref": "WheelSpeeds.rr", "abs": 5},
-    {"name": "No wheel-speed sensor fault", "signal": "Brake.wss_fault", "hi": 0},
-    {"name": "The motor follows its torque command within 25 Nm", "kind": "track", "signal": "Motor.torque", "ref": "Motor.torque_cmd", "abs": 25},
-    {"name": "Standing still in P", "signal": "WheelSpeeds.rr", "hi": 0.5, "during": {"state": "Drive.gear", "value": "P"}},
-    {"name": "At most 52 km/h in ECO", "signal": "Drive.vehicle_speed", "hi": 52, "during": {"state": "Drive.mode", "value": "ECO"}},
-    {"name": "Battery current within -150 to 350 A", "signal": "Battery.current", "lo": -150, "hi": 350},
-    {"name": "Battery temperature at most 45 °C", "signal": "Battery.temp", "hi": 45},
-    {"name": "Motor temperature at most 120 °C", "signal": "Thermal.motor_temp", "hi": 120},
+    {"name": "Front wheel speeds agree within 5 km/h", "names": {"he": "מהירויות הגלגלים הקדמיים מתאימות בתוך 5 קמ\"ש"}, "kind": "track", "signal": "WheelSpeeds.fl", "ref": "WheelSpeeds.fr", "abs": 5},
+    {"name": "Rear wheel speeds agree within 5 km/h", "names": {"he": "מהירויות הגלגלים האחוריים מתאימות בתוך 5 קמ\"ש"}, "kind": "track", "signal": "WheelSpeeds.rl", "ref": "WheelSpeeds.rr", "abs": 5},
+    {"name": "No wheel-speed sensor fault", "names": {"he": "אין תקלה בחיישן מהירות גלגל"}, "signal": "Brake.wss_fault", "hi": 0},
+    {"name": "The motor follows its torque command within 25 Nm", "names": {"he": "המנוע עוקב אחרי פקודת המומנט שלו בתוך 25 ניוטון־מטר"}, "kind": "track", "signal": "Motor.torque", "ref": "Motor.torque_cmd", "abs": 25},
+    {"name": "Standing still in P", "names": {"he": "עומד במקום ב-P"}, "signal": "WheelSpeeds.rr", "hi": 0.5, "during": {"state": "Drive.gear", "value": "P"}},
+    {"name": "At most 52 km/h in ECO", "names": {"he": "לכל היותר 52 קמ\"ש ב-ECO"}, "signal": "Drive.vehicle_speed", "hi": 52, "during": {"state": "Drive.mode", "value": "ECO"}},
+    {"name": "Battery current within -150 to 350 A", "names": {"he": "זרם הסוללה בין ‎-150 ל-350 A"}, "signal": "Battery.current", "lo": -150, "hi": 350},
+    {"name": "Battery temperature at most 45 °C", "names": {"he": "טמפרטורת הסוללה לכל היותר 45 °C"}, "signal": "Battery.temp", "hi": 45},
+    {"name": "Motor temperature at most 120 °C", "names": {"he": "טמפרטורת המנוע לכל היותר 120 °C"}, "signal": "Thermal.motor_temp", "hi": 120},
 ]}
 
 
@@ -424,7 +424,7 @@ REPORT_HE = r"""# אפיק ה-CAN של רכב, מפוענח בעזרת ה-DBC ש
 
 ## מה הוקלט
 
-אפיק הרכב של מכונית חשמלית כללית, שהוקלט ב-`candump -l` בנסיעה של {{ duration({WheelSpeeds.fl [km/h]}) / 60 :.1f }} דקות (`vehicle.log`). מסד הנתונים שלצידו (`vehicle.dbc`) הפך כל מסגרת לאותות בעלי שם ויחידות: שמונה הודעות משש יחידות, כל אחת בקצב שלה - מהירויות הגלגלים, המנוע, הבלמים וה-ABS, ההגה (בסדר בתים Motorola), בורר הנסיעה, הסוללה, הטמפרטורות (הודעה מרובבת: שני עמודים על מזהה אחד) וה-GPS. המסגרות של מכשיר האבחון (0x7DF / 0x7E8) אינן באף מסד נתונים: הן נספרות ולא מפוענחות. דרישות הרכב נמצאות לצד היומן, בקובץ `vehicle.checks.json`.
+אפיק הרכב של מכונית חשמלית כללית, שהוקלט ב-`candump -l` בנסיעה של {{ duration({WheelSpeeds.fl [km/h]}) / 60 :.1f }} דקות (`vehicle.log`). מסד הנתונים שלצידו (`vehicle.dbc`) הפך כל מסגרת לסיגנלים בעלי שם ויחידות: שמונה הודעות משש יחידות, כל אחת בקצב שלה - מהירויות הגלגלים, המנוע, הבלמים וה-ABS, ההגה (בסדר בתים Motorola), בורר הנסיעה, הסוללה, הטמפרטורות (הודעה מרובבת: שני עמודים על מזהה אחד) וה-GPS. המסגרות של מכשיר האבחון (0x7DF / 0x7E8) אינן באף מסד נתונים: הן נספרות ולא מפוענחות. דרישות הרכב נמצאות לצד היומן, בקובץ `vehicle.checks.json`.
 
 | | |
 |---|---|

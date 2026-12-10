@@ -41,13 +41,14 @@ function firstPlotted(tabs: Tab[], activeTab: string, runId: string) {
  *  the window's verdict is CI's. null while asked; {file: null} when there is none. */
 export function useChecksFile(runId: string | undefined, key: unknown): ChecksFile | null {
   const [res, setRes] = useState<ChecksFile | null>(null);
+  const lang = useApp((s) => s.lang);                   // FI 13: a requirement's name in the app's language, when the file has it
   useEffect(() => {
     if (!runId) { setRes({ file: null, results: [] }); return; }
     let gone = false;
     setRes(null);
-    api.runChecksFile(runId).then((r) => { if (!gone) setRes(r); }).catch(() => { if (!gone) setRes({ file: null, results: [] }); });
+    api.runChecksFile(runId, lang).then((r) => { if (!gone) setRes(r); }).catch(() => { if (!gone) setRes({ file: null, results: [] }); });
     return () => { gone = true; };
-  }, [runId, key]);
+  }, [runId, key, lang]);
   return res;
 }
 /** How many checks of a checks file failed / passed (an error or a skip counts as neither). */

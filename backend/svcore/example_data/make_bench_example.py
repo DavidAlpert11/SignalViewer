@@ -82,11 +82,11 @@ def run_07(out: str) -> None:
 
 # ----------------------------------------------------------------------------- run 08's requirements, layout and report
 CHECKS_08 = {"checks": [
-    {"name": "Speed 2850 - 2950 rpm while steady", "signal": "RPM", "lo": 2850, "hi": 2950, "during": {"state": "Phase", "value": "STEADY"}},
-    {"name": "Flow at least 115 l/min while steady", "signal": "Flow", "lo": 115, "during": {"state": "Phase", "value": "STEADY"}},
-    {"name": "Pressure below 25 bar", "signal": "Pressure", "hi": 25},
-    {"name": "Motor temperature below 85 °C", "signal": "MotorTemp", "hi": 85},
-    {"name": "Vibration below 0.7 g", "signal": "Vibration", "hi": 0.7},
+    {"name": "Speed 2850 - 2950 rpm while steady", "names": {"he": "מהירות 2850 - 2950 סל\"ד בהחזקה היציבה"}, "signal": "RPM", "lo": 2850, "hi": 2950, "during": {"state": "Phase", "value": "STEADY"}},
+    {"name": "Flow at least 115 l/min while steady", "names": {"he": "ספיקה של 115 ל'/דקה לפחות בהחזקה היציבה"}, "signal": "Flow", "lo": 115, "during": {"state": "Phase", "value": "STEADY"}},
+    {"name": "Pressure below 25 bar", "names": {"he": "לחץ מתחת ל-25 בר"}, "signal": "Pressure", "hi": 25},
+    {"name": "Motor temperature below 85 °C", "names": {"he": "טמפרטורת המנוע מתחת ל-85 °C"}, "signal": "MotorTemp", "hi": 85},
+    {"name": "Vibration below 0.7 g", "names": {"he": "רעידות מתחת ל-0.7 g"}, "signal": "Vibration", "hi": 0.7},
 ]}
 FILE = "pump_run_08.parquet"
 COLORS = {"rpm": "#3D8BFD", "cmd": "#8B949E", "flow": "#39C5CF", "pressure": "#B083F0", "temp": "#E5534B", "vib": "#F2A93B",
@@ -101,7 +101,7 @@ WORDS = {
            "rel_flow": "Flow %", "rel_cur": "Current %", "rel_vib": "Vibration %",
            "fvr": "Flow over speed", "cvr": "Current over speed"},
     "he": {"name": "משאבה בעמדת ניסוי (ריצה 08)",
-           "desc": "הלשוניות של הריצה - כל דרישה לצד האות שלה עם הגבול, סיבה אחת בזרם ובתנודות, עקומת המשאבה - והדוח הכתוב שלה.",
+           "desc": "הלשוניות של הריצה - כל דרישה לצד הסיגנל שלה עם הגבול, סיבה אחת בזרם ובתנודות, עקומת המשאבה - והדוח הכתוב שלה.",
            "slot": "ריצת העמדה (Parquet)", "tabs": ["דרישות", "סיבה אחת", "עקומת המשאבה"],
            "flow": "ספיקה (לפחות 115 ל'/דקה במצב יציב)", "press": "לחץ (מתחת ל-25 בר)", "temp": "טמפרטורת המנוע (מתחת ל-85 °C)",
            "vib": "תנודות (מתחת ל-0.7 g)", "speed": "מהירות ופקודת המהירות", "cur": "זרם המנוע (A)",
@@ -222,7 +222,7 @@ REPORT_HE = r"""# ריצת עמדה 08 של משאבה: האם היא עומדת
 | הספק הידראולי [קוט"ש] (ספיקה x לחץ / 600) | {{ mean(Flow * Pressure / 600, 100, 300) :.2f }} | {{ mean(Flow * Pressure / 600, 520, 560) :.2f }} |
 | נצילות [%] (הספק הידראולי / הספק חשמלי) | {{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 100, 300) :.1f }} | {{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 520, 560) :.1f }} |
 
-הנצילות יורדת ב-{{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 100, 300) - mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 520, 560) :.1f }} נקודות: אותו חשמל מזיז פחות מים. (אין בהקלטה אות כזה - האפליקציה מחשבת אותו מארבעה אותות, והנוסחה בטבלה.)
+הנצילות יורדת ב-{{ mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 100, 300) - mean(Flow * Pressure / 600 / (Voltage * Current / 1000) * 100, 520, 560) :.1f }} נקודות: אותו חשמל מזיז פחות מים. (אין בהקלטה סיגנל כזה - האפליקציה מחשבת אותו מארבעה סיגנלים, והנוסחה בטבלה.)
 
 [[plot Flow]]
 

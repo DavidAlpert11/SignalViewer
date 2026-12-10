@@ -250,12 +250,12 @@ def _uart_rows(ss: List[Tuple[float, str]]) -> List[str]:
 # ------------------------------------------------------------------------------------------------ the checks
 
 CHECKS = {"checks": [
-    {"name": "At least 6 satellites in use", "signal": "GGA.sats", "lo": 6},
-    {"name": "HDOP at most 2.5", "signal": "GGA.hdop", "hi": 2.5},
-    {"name": "A valid fix all the way (quality 1 or better)", "signal": "GGA.fix", "lo": 1},
-    {"name": "Altitude changes at most 4 m/s (a car on a road)", "kind": "rate", "signal": "GGA.alt", "max": 4},
-    {"name": "Speed at most 60 km/h", "signal": "VTG.speed_kmh", "hi": 60},
-    {"name": "Altitude between 0 and 80 m", "signal": "GGA.alt", "lo": 0, "hi": 80},
+    {"name": "At least 6 satellites in use", "names": {"he": "לפחות 6 לוויינים בשימוש"}, "signal": "GGA.sats", "lo": 6},
+    {"name": "HDOP at most 2.5", "names": {"he": "HDOP לכל היותר 2.5"}, "signal": "GGA.hdop", "hi": 2.5},
+    {"name": "A valid fix all the way (quality 1 or better)", "names": {"he": "קיבוע תקף לאורך כל הדרך (איכות 1 ומעלה)"}, "signal": "GGA.fix", "lo": 1},
+    {"name": "Altitude changes at most 4 m/s (a car on a road)", "names": {"he": "הגובה משתנה לכל היותר 4 מ'/ש' (מכונית על כביש)"}, "kind": "rate", "signal": "GGA.alt", "max": 4},
+    {"name": "Speed at most 60 km/h", "names": {"he": "מהירות לכל היותר 60 קמ\"ש"}, "signal": "VTG.speed_kmh", "hi": 60},
+    {"name": "Altitude between 0 and 80 m", "names": {"he": "גובה בין 0 ל-80 מ'"}, "signal": "GGA.alt", "lo": 0, "hi": 80},
 ]}
 
 

@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **One Hebrew vocabulary.** The Hebrew interface, reports, examples and guide use one word per idea (סיגנל, עמדת ניסוי, בתים, עלרוד…). A checks file can name each requirement in Hebrew too (`"names": {"he": "…"}`): a Hebrew report and the app in Hebrew show it, CI keeps the English name. The examples' requirements have Hebrew names. (FI 13)
 - **No pieces of trail left behind when the time moves.** Moving the time slider back and forth on a 3D map could leave stray pieces of trail where the vehicle had been. When the time lands where a vehicle has no position (before its start, after its end, or in a gap in its GPS), the glow of its last 10 seconds and its line to the ground now go with it. (FI 17)
 - **A map opens with its whole track in view.** The 3D view's fit stands as far back as the view's narrower angle needs: a wide, short map pane showed the CAN example's drive with its far end cut, and a small flight looked like a speck from 1.5 km. (FI 2)
 - **A scaled signal shows its new unit.** A plot's scale (a template's knots × 1.852) puts km/h on the axis and after
