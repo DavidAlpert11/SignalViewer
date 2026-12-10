@@ -9,7 +9,7 @@ this one example now; their tests went with them.)
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, open_example, pg  # noqa: E402,F401
+from test_features import S, env, open_example, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 DOC = "window.__sv.state().ws.report?.doc?.text || ''"
@@ -90,3 +90,19 @@ def test_sweep_why_what_sets_the_rows_where_a_column_is_different_apart(pg):
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[sweep why crashed == 1]]\\n\\n[[sweep why nothing]]\\n'; return w; })")
     preview_has(pg, "The different ones are where crashed == 1", "4 of the 810 rows", "kp_roll", "one value (20 % of the others have it)",
                 "only 5 of the other 806 have all of these at once", "crashed is different in 4 of 810 rows", "The table has no column")
+
+
+def test_ar4_the_open_table_read_by_itself(pg):
+    """AR 4: [[sweep auto]] - the table open in Sweeps read with no question: the best set by its worst case answers
+    first ([[answer]] quotes it), then what moves each result, the failures, the sets that hold up, what to try next."""
+    from test_sweeps_flow import _idle
+    open_example(pg, "sweepTable")
+    pg.wait_for_selector(".sw-study-wrap", timeout=30000)
+    _idle(pg)
+    pg.locator(".areas button[data-area=report]").click()
+    pg.wait_for_selector(".rd .rd-text")
+    pg.evaluate("() => window.__sv.state().commit(w => { w.report = { ...(w.report || {}), doc: { ...(w.report?.doc || {}), text: '# T\\n\\n[[answer]]\\n\\n## Tuning\\n\\n[[sweep auto]]\\n' } }; return w; })")
+    preview_has(pg, "The answer:", "the best set by its worst case", "What moves each result", "The sets that hold up",
+                "What to try next", "crashed: 4 of 810 runs", "data:image/png;base64")
+    html = S(pg, "s.reportPreviewHtml")
+    assert "Sweeps&#x27; guess" not in html and "Sweeps' guess" not in html          # the study's own roles: no guess said
