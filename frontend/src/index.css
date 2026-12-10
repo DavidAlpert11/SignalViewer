@@ -350,6 +350,9 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .menu .menu-check { display: inline-block; width: 1.1em; margin-inline-end: 4px; }
 .menu .menu-keys { margin-inline-start: auto; padding-inline-start: 18px; color: var(--muted); font-family: var(--mono); font-size: 0.85em; direction: ltr; }
 .menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
+/* FI 14: a group's title in a menu (Help > Examples) - not an item: the arrows pass it; its items indented under it */
+.menu-head { padding: 6px 10px 2px; color: var(--muted); font-size: 0.85em; font-weight: 600; cursor: default; }
+.menu-group > button { padding-inline-start: 22px; }
 .menu.ctx { position: fixed; top: auto; inset-inline-end: auto; z-index: 80; }
 .menu.ctx.long { max-height: calc(100vh - 16px); overflow-y: auto; }
 /* T21b: a submenu beside its item (the other side when there is no room) */

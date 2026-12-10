@@ -24,7 +24,9 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
   /** its keyboard shortcut, shown at the end (Ctrl+O) */
   keys?: string;
   /** a submenu (T21b): the item opens these instead of running */
-  items?: MenuItem[] }
+  items?: MenuItem[];
+  /** FI 14: a group's title - the items after it (to the next title or separator) are a group named by it */
+  heading?: boolean }
 export interface PickerRequest {
   mode: "open" | "save" | "folder";     // folder: choose a folder (only folders are listed)
   title: string;

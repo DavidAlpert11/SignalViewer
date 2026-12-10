@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **Keyboard and contrast.** Menus work with the keyboard: the first item is focused when a menu opens, ↑ ↓ Home End move, → opens a submenu and ← returns. *Help ▸ Examples* has real group titles that a screen reader announces. A step of an example's guide line takes the keyboard (Enter runs it, Esc closes the line), unless you are typing in a field. In the light theme a state lane's stretches are outlined, so pale states (yellow, pink, light blue) keep their shape on white. (FI 14)
 - **One Hebrew vocabulary.** The Hebrew interface, reports, examples and guide use one word per idea (סיגנל, עמדת ניסוי, בתים, עלרוד…). A checks file can name each requirement in Hebrew too (`"names": {"he": "…"}`): a Hebrew report and the app in Hebrew show it, CI keeps the English name. The examples' requirements have Hebrew names. (FI 13)
 - **No pieces of trail left behind when the time moves.** Moving the time slider back and forth on a 3D map could leave stray pieces of trail where the vehicle had been. When the time lands where a vehicle has no position (before its start, after its end, or in a gap in its GPS), the glow of its last 10 seconds and its line to the ground now go with it. (FI 17)
 - **A map opens with its whole track in view.** The 3D view's fit stands as far back as the view's narrower angle needs: a wide, short map pane showed the CAN example's drive with its far end cut, and a small flight looked like a speck from 1.5 km. (FI 2)

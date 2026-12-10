@@ -79,6 +79,7 @@ export function ModalFocus() {
 }
 
 /* ------------------------------------------------------------ context menu */
+const ITEM = '[role^="menuitem"]:not(:disabled)';
 export function openMenu(e: React.MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
@@ -114,9 +115,36 @@ export function ContextMenu() {
     const el = ref.current;
     const w = el?.offsetWidth ?? 220, h = el?.offsetHeight ?? 200;
     setPos({ x: Math.min(menu.x, window.innerWidth - w - 8), y: Math.min(menu.y, window.innerHeight - h - 8) });
+    // FI 14: the keyboard in the menu at once - its first item focused, the arrows move from there
+    el?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
     return () => { window.removeEventListener("mousedown", outside, true); window.removeEventListener("keydown", onKey); window.removeEventListener("blur", close); };
   }, [menu]);
+  // a submenu opened from its item (Enter, the arrow, a click): its first item takes the keyboard
+  useEffect(() => {
+    const el = subRef.current;
+    if (sub !== null && el && el.parentElement?.contains(document.activeElement)) el.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
+  }, [sub]);
   if (!menu) return null;
+  const rtl = document.documentElement.dir === "rtl";
+  // FI 14: up / down / Home / End among the enabled items of the menu the focus is in; back (left, right in RTL)
+  // from a submenu to its item
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    const at = document.activeElement as HTMLElement | null;
+    const own = at?.closest<HTMLElement>('[role="menu"]') ?? ref.current;
+    if (!own) return;
+    const items = Array.from(own.querySelectorAll<HTMLElement>(ITEM)).filter((x) => x.closest('[role="menu"]') === own);
+    const k = items.indexOf(at as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); e.stopPropagation(); items[(n + items.length) % items.length]?.focus(); };
+    if (e.key === "ArrowDown") go(k + 1);
+    else if (e.key === "ArrowUp") go(k < 0 ? items.length - 1 : k - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === (rtl ? "ArrowRight" : "ArrowLeft") && own !== ref.current) {
+      e.preventDefault(); e.stopPropagation();
+      const back = own.parentElement?.querySelector<HTMLElement>(':scope > [role="menuitem"]');
+      setSub(null); back?.focus();
+    }
+  };
   const leaf = (it: MenuItem, i: number) => it.sep ? <div key={i} className="menu-sep" /> : (
     <button key={i} role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
       disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "")}
@@ -126,9 +154,24 @@ export function ContextMenu() {
       {it.keys && <span className="menu-keys" aria-hidden="true">{it.keys}</span>}
     </button>
   );
-  const rtl = document.documentElement.dir === "rtl";
+  // FI 14: a title and the items under it as one named group (a screen reader says the group's name)
+  const list = (items: MenuItem[], base: string) => {
+    const out: React.ReactNode[] = [];
+    for (let i = 0; i < items.length;) {
+      const it = items[i];
+      if (!it.heading) { out.push(leaf(it, i)); i++; continue; }
+      let j = i + 1;
+      while (j < items.length && !items[j].heading && !items[j].sep) j++;
+      const id = `${base}-${i}`, from = i + 1;
+      out.push(<div key={i} role="group" aria-labelledby={id} className="menu-group">
+        <div id={id} className="menu-head">{it.label}</div>{items.slice(from, j).map((x, k) => leaf(x, from + k))}</div>);
+      i = j;
+    }
+    return out;
+  };
   return (
-    <div className={`menu ctx${menu.items.length > 14 && !menu.items.some((it) => it.items) ? " long" : ""}`} ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} onMouseDown={(e) => e.stopPropagation()}>
+    <div className={`menu ctx${menu.items.length > 14 && !menu.items.some((it) => it.items) ? " long" : ""}`} ref={ref} role="menu" style={{ left: pos.x, top: pos.y }} onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={onMenuKey}>
       {menu.items.map((it, i) => !it.items ? leaf(it, i) : (
         // a click opens the submenu, never toggles it: the hover that comes with the click has
         // opened it already, and a toggle closed it again (a flaky e2e)
@@ -141,7 +184,7 @@ export function ContextMenu() {
           {sub === i && (
             <div ref={subRef} role="menu" className={"menu ctx sub" + (subFlip.side ? " flip" : "")}
               style={subFlip.up ? { top: -5 - subFlip.up } : undefined}>
-              {it.items.map(leaf)}
+              {list(it.items, `menu-sub-${i}`)}
             </div>
           )}
         </div>

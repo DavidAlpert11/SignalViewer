@@ -54,7 +54,7 @@ export function fmtValue(runs: RunInfo[], sig: string, v: number, lang: Lang, un
    Distinct, calm colours that keep white or dark text readable; the same code always gets the
    same colour (in every plot and in the legend). */
 const STATE_LIGHT = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2",
-  "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#2E86AB", "#A0CBE8"];
+  "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#3189AE", "#A0CBE8"];
 const STATE_DARK = ["#5B8FD0", "#F59A3D", "#62B85A", "#C08CC0", "#EA6B6A", "#7FCAC4",
   "#B08A70", "#E6C547", "#FFA8B2", "#9A918E", "#3E9CC4", "#A9D1EE"];
 

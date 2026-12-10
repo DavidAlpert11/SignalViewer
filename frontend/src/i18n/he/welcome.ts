@@ -42,7 +42,7 @@ export const he: typeof en = {
   exampleAlt_bench: "ספיקה, טמפרטורה, לחץ ורעידות של משאבה, כל אחד מול הגבול שלו",
   exampleAlt_simVsFlight: "סימולציה והטיסה האמיתית של אותם תמרונים, זו לצד זו",
   exampleAlt_investigate: "הגלגול של שלוש טיסות מול הפקודה - אחת עוזבת אותה בכל משב",
-  exampleAlt_reportDemo: "שתי ריצות של משימת ניסוי: הגלגול מול הפקודה, עם שלבי המשימה",
+  exampleAlt_reportDemo: "שתי ריצות של משימת ניסוי: הגלגול מול הפקודה שלו, הגובה והמהירות",
   exampleAlt_sweepAssumptions: "דף ההחלטה של מעטפת ריצה: ההגדרה המומלצת והסיכון שלה תחת הנחות לא ודאיות",
   // the examples' lines (demoGuide.ts): what is on screen, what to do next, the button that does it
   demoPlayAct: "ניגון",

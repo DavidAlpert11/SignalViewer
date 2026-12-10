@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -18,6 +18,16 @@ export default function DemoGuide({ area }: { area?: "sweeps" }) {
   const up = area ? !!g && DEMOS[g.id]?.area === area : inRecordings;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // FI 14: a step that arrives takes the keyboard to its button (Enter runs it, Esc closes the line) - unless the
+  // user is typing somewhere: the line never takes focus from a field
+  const at = g ? `${g.id}/${g.step ?? 0}/${g.done ? 1 : 0}` : "";
+  useEffect(() => {
+    if (!at) return;
+    const a = document.activeElement as HTMLElement | null;
+    if (a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+    box.current?.querySelector<HTMLButtonElement>(".demo-next:not(:disabled), .demo-close")?.focus({ preventScroll: true });
+  }, [at]);
   const demo = g && DEMOS[g.id];
   if (!g || !demo || !up) return null;
   const step = currentStep(g);
@@ -31,13 +41,14 @@ export default function DemoGuide({ area }: { area?: "sweeps" }) {
   const n = demo.steps.length, i = g.step ?? 0;
   const key = done ? demo.done! : step!.text;
   return (
-    <div className="demo-guide" role="status" data-demo={g.id} data-step={done ? "done" : i + 1}>
+    <div className="demo-guide" role="status" ref={box} data-demo={g.id} data-step={done ? "done" : i + 1}
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
       {n > 1 && !done && <span className="demo-count" role="img" data-count={`${i + 1}/${n}`} aria-label={t("demoStepOf", { i: i + 1, n })}
         title={t("demoStepOf", { i: i + 1, n })}>{Array.from({ length: n }, (_, k) => <i key={k} className={k < i ? "past" : k === i ? "now" : undefined} />)}</span>}
       <span className="demo-text" dir="auto" title={t(key)} aria-description={t(key)}>{t(short(key))}{failed && <> · <b>{t("demoFailed")}</b></>}</span>
       {!done && step?.act && <button className="btn primary sm demo-next" disabled={busy} onClick={run(demoNext)}>{t(step.act)}</button>}
       {!done && n > 1 && i < n - 1 && <button className="linklike demo-finish" disabled={busy} onClick={run(demoFinish)}>{t("demoFinish")}</button>}
-      <button className="iconbtn sm" onClick={close} aria-label={t("close")} title={t("close")}><Icon.X width={12} height={12} /></button>
+      <button className="iconbtn sm demo-close" onClick={close} aria-label={t("close")} title={t("close")}><Icon.X width={12} height={12} /></button>
     </div>
   );
 }

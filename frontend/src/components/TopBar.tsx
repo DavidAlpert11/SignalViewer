@@ -63,8 +63,8 @@ export default function TopBar() {
       ...(ex.length ? [{ label: t("menuExamples"), run: () => {},
         items: EXAMPLE_TASKS.flatMap((g, k) => {
           const xs = g.ids.map((id) => ex.find((x) => x.id === id)).filter((x): x is (typeof ex)[number] => !!x);
-          return xs.length ? [...(k ? [{ label: "", run: () => {}, sep: true }] : []), { label: t(g.label), run: () => {}, disabled: true },
-            ...xs.map((x) => ({ label: "\u2003" + t(EXAMPLE_LABEL[x.id]), run: () => openExample(x) }))] : [];
+          return xs.length ? [...(k ? [{ label: "", run: () => {}, sep: true }] : []), { label: t(g.label), run: () => {}, heading: true },     // FI 14: a named group
+            ...xs.map((x) => ({ label: t(EXAMPLE_LABEL[x.id]), run: () => openExample(x) }))] : [];
         }) }] : []),
       { label: "", run: () => {}, sep: true },
       { label: t("copyErrorDetails"), run: () => copyErrorDetails(t, useApp.getState().toast) },

@@ -41,7 +41,7 @@ export const en = {
   exampleAlt_bench: "A pump's flow, temperature, pressure and vibration, each against its limit",
   exampleAlt_simVsFlight: "A simulation and the real flight of the same manoeuvres, side by side",
   exampleAlt_investigate: "The roll of three flights against its command - one leaves it at every gust",
-  exampleAlt_reportDemo: "Two runs of a test mission: the roll against its command, with the phases of the mission",
+  exampleAlt_reportDemo: "Two runs of a test mission: the roll against its command, the altitude and the speed",
   exampleAlt_sweepAssumptions: "The decision page of a sweep: the recommended setting and its risk under uncertain assumptions",
   // the examples' lines (demoGuide.ts): what is on screen, what to do next, the button that does it
   demoPlayAct: "Play",

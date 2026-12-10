@@ -90,7 +90,9 @@ def _examples_menu(pg, help_="Help", examples="Examples"):
     pg.locator(".topbar .menubar-btn", has_text=help_).click()
     pg.locator(".menu.ctx button", has_text=examples).click()
     pg.wait_for_selector(".menu.ctx.sub button")
-    return pg.locator(".menu.ctx.sub button").evaluate_all("els => els.map((b) => [b.disabled, b.innerText.trim()])")
+    # FI 14: each group a role=group named by its title (a screen reader says it), its items under it
+    return pg.locator(".menu.ctx.sub .menu-group").evaluate_all("""els => els.map((g) => [document.getElementById(g.getAttribute('aria-labelledby')).innerText.trim(),
+      [...g.querySelectorAll('button')].map((b) => b.innerText.trim())])""")
 
 
 def test_every_area_has_its_demo(pg):
@@ -106,16 +108,7 @@ def test_every_area_has_its_demo(pg):
                       "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
-    items = _examples_menu(pg)
-    groups, cur = [], None
-    for disabled, text in items:
-        if not text:                                                      # a separator between two groups
-            continue
-        if disabled:
-            cur = (text, [])
-            groups.append(cur)
-        else:
-            cur[1].append(text)
+    groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
     assert sum(len(g[1]) for g in groups) == 17 and len(groups) == 6
     pg.keyboard.press("Escape")
@@ -127,20 +120,52 @@ def test_every_area_has_its_demo(pg):
     pg.wait_for_selector(".demo-guide[data-demo='sweepTable'] .demo-next:has-text('Decide')")
 
 
+def test_the_examples_menu_by_keyboard(pg):
+    """FI 14: Help -> Examples with the keyboard: the menu opens with its first item focused, the arrows move (the
+    group titles are passed), the arrow into the submenu focuses its first example, back returns to Examples, Enter
+    opens one; the guide line's button then has the keyboard (Enter runs the step) and Esc closes the line."""
+    pg.wait_for_selector(".examples-line .ex-card")
+    pg.locator(".topbar .menubar-btn", has_text="Help").click()
+    pg.wait_for_function("document.activeElement?.closest('.menu.ctx') && document.activeElement.getAttribute('role') === 'menuitem'")
+    focused = "document.activeElement?.innerText.replace('›', '').trim()"          # (a submenu's item ends with its arrow)
+    for _ in range(12):
+        if pg.evaluate(focused) == "Examples":
+            break
+        pg.keyboard.press("ArrowDown")
+    assert pg.evaluate(focused) == "Examples"
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_function(f"{focused} === 'a flight log, start to finish'")
+    pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown")        # past "First look"'s last item and the next title
+    assert pg.evaluate(focused) == "a simulation against its requirements"
+    pg.keyboard.press("End")
+    assert pg.evaluate(focused) == MENU[-1][1][-1]
+    pg.keyboard.press("ArrowLeft")
+    pg.wait_for_function(f"{focused} === 'Examples' && !document.querySelector('.menu.ctx.sub')")
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_function(f"{focused} === 'a flight log, start to finish'")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                             # a pump on a test bench
+    pg.wait_for_selector(".demo-guide[data-demo='bench'] .demo-next", timeout=30000)
+    pg.wait_for_function("document.activeElement?.classList.contains('demo-next')", timeout=10000)
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".demo-guide", state="detached")
+
+
 def test_the_examples_menu_in_hebrew(pg):
     """The same menu in Hebrew: seventeen entries under six headings, every one in Hebrew words; an entry opens its
     example with its line (in Hebrew)."""
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
     pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.examples-line .ex-card .ex-title')?.innerText || '')")
-    items = [x for x in _examples_menu(pg, "עזרה", "דוגמאות") if x[1]]
-    assert len([x for x in items if x[0]]) == 6 and len([x for x in items if not x[0]]) == 17, items
+    groups = _examples_menu(pg, "עזרה", "דוגמאות")
+    texts = [h for h, _ in groups] + [x for _, xs in groups for x in xs]
+    assert len(groups) == 6 and len(texts) == 23, groups
     import re
-    assert all(re.search("[֐-׿]", text) for _, text in items), items
-    assert len({text for _, text in items}) == 23                          # no two alike
+    assert all(re.search("[֐-׿]", text) for text in texts), texts
+    assert len(set(texts)) == 23                                           # no two alike
     box = pg.locator(".menu.ctx.sub").bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 900 and box["x"] >= 0, box      # the whole list on screen
-    pg.locator(".menu.ctx.sub button:not([disabled])").nth(11).click()     # the CAN bus (the twelfth entry)
+    pg.locator(".menu.ctx.sub button").nth(11).click()                     # the CAN bus (the twelfth entry)
     pg.wait_for_selector(".demo-guide[data-demo='canBus'] .demo-next", timeout=30000)
     assert re.search("[֐-׿]", pg.locator(".demo-guide .demo-text").inner_text())
     assert S(pg, "s.ws.tabs.length") == 4 and re.search("[֐-׿]", S(pg, "s.ws.tabs[0].name"))   # its Hebrew layout

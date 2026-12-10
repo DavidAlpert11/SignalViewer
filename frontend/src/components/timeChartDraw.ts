@@ -180,7 +180,13 @@ export function drawStatesOn(u: uPlot, o: { stateSigs: PlotSignal[]; onlyStates:
       }
       const col = stateColor(v, theme);
       ctx.fillStyle = col; ctx.fillRect(x0, y, w, h);
-      ctx.fillStyle = pt.bg; ctx.fillRect(Math.round(x0), y, Math.max(1, Math.round(dpr())), h);   // separator
+      if (theme === "light") {
+        // FI 14: on white the pale states (yellow, pink, light blue: under 3:1) lose their band - each stretch
+        // outlined in the axis' colour (5.7:1), its edges seen whatever its colour
+        const lw = Math.max(1, Math.round(dpr()));
+        ctx.strokeStyle = pt.axis; ctx.lineWidth = lw; ctx.globalAlpha = 0.8;
+        ctx.strokeRect(Math.round(x0) + lw / 2, y + lw / 2, Math.max(lw, Math.round(w) - lw), h - lw); ctx.globalAlpha = 1;
+      } else { ctx.fillStyle = pt.bg; ctx.fillRect(Math.round(x0), y, Math.max(1, Math.round(dpr())), h); }   // separator
       const txt = labelText(labels, v) ?? (Number.isInteger(v * s.scale + s.offset) ? String(v * s.scale + s.offset) : fmtNum(v * s.scale + s.offset, "en", 4));
       const room = w - 8 * d;
       if (room < 10 * d || h < 11 * d) continue;       // too small for a word: the colour alone
