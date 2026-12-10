@@ -137,7 +137,8 @@ Every feature, area by area. Each one is covered by an automated test that drive
   command (shaded on its plot; the threshold never goes below 3 times the pair's own noise), a loop not in control (a mode where the response goes its own way, a frozen command -
   information, not a warning), state changes, command steps, a navigation solution far from its truth or not agreeing
   with its IMU. Every threshold in Settings ▸ Events found by themselves - also the chain's (a sensor's bias against the
-  truth, the magnetic declination, the 6-DOF's bounds), a flight log's health and any file's own check; a recording can
+  truth, the magnetic declination, the 6-DOF's bounds), a flight log's health and any file's own check; *Kind of
+  vehicle* (aeroplane, multirotor, missile, ground vehicle) sets the groups for that kind at once; a recording can
   carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the
   reports and the command line.
 - **Several signals at once (MT6):** a selection pairs by itself - two files or two groups by name, one name difference

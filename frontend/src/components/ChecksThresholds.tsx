@@ -42,13 +42,14 @@ export function ChecksThresholds({ runId, runKey, onChanged }: { runId: string; 
     if (!ft) return;
     const next: Record<string, number | boolean> = {};
     for (const [k, v] of Object.entries(ft)) if (k in auto) next[k] = typeof auto[k as keyof AutoSettings] === "boolean" ? !!v : v;
-    useApp.setState({ autoEvents: { ...auto, ...next } as AutoSettings });
+    useApp.setState({ autoEvents: { ...auto, ...next, vehicle: (info.fileVehicle ?? "generic") as AutoSettings["vehicle"] } as AutoSettings });
     useApp.getState().toast({ kind: "info", text: t("chkThrTaken", { file: fileName }) });
   };
   return (
     <section className="checks-sec chk-thr" aria-label={t("chkThr")} data-thr-file={fileName} data-thr-changed={nChanged} data-thr-diff={diff.length}>
       <h3 className="eyebrow">{t("chkThr")}</h3>
       {info.error && <p className="empty-state"><span>{t("chkThrBroken", { why: info.error })}</span></p>}
+      {info.vehicle && info.vehicle !== "generic" && <p className="card-meta chk-thr-vehicle" data-vehicle={info.vehicle}>{t("chkThrVehicle", { kind: t(`setVehicle_${info.vehicle}` as TKey) })}</p>}
       {info.file && !info.error ? (
         <>
           <p className="card-meta" title={info.file}>{t(info.own ? "chkThrFile" : "chkThrFolder", { file: fileName })}</p>
@@ -70,7 +71,7 @@ export function ChecksThresholds({ runId, runKey, onChanged }: { runId: string; 
           <button className="linklike" data-testid="thr-take" disabled={busy} title={t("chkThrTakeHint")} onClick={take}>{t("chkThrTake")}</button>)}
         {info.canKeep && (!info.file || info.error || diff.length > 0) && (
           <button className="linklike" data-testid="thr-keep" disabled={busy} title={t("chkThrKeepHint", { file: base(info.wouldWrite ?? "") })}
-            onClick={() => run(api.keepThresholds(runId, mine), "chkThrKept")}>{t(info.file ? "chkThrWrite" : "chkThrKeep")}</button>)}
+            onClick={() => run(api.keepThresholds(runId, mine, auto.vehicle), "chkThrKept")}>{t(info.file ? "chkThrWrite" : "chkThrKeep")}</button>)}
         {info.file && (
           <button className="linklike" data-testid="thr-remove" disabled={busy} title={t("chkThrRemoveHint", { file: fileName })}
             onClick={() => run(api.removeThresholds(runId), "chkThrRemoved")}>{t("chkThrRemove")}</button>)}

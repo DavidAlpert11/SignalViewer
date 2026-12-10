@@ -76,3 +76,44 @@ def test_settings_thresholds_and_a_recording_file_from_the_checks_panel(pg):
     pg.locator(f"{SEC} [data-testid=thr-remove]").click()
     _sec(pg, thrFile="", thrChanged="3")
     assert not os.path.exists(thr)
+
+
+def test_a_kind_of_vehicle_sets_its_thresholds_and_goes_with_the_recording(pg):
+    """REV B3: Settings ▸ Events found by themselves ▸ Kind of vehicle sets the groups at once; kept with the recording,
+    the file names the kind and the panel and the server's words say it."""
+    import json
+    rec = os.path.join(pg.env["data"], "mission_run.csv")
+    thr = os.path.join(pg.env["data"], "mission_run.thresholds.json")
+    shutil.copy(os.path.join(ROOT, "examples", "gnc_end_to_end", "mission_run.csv"), rec)
+    if os.path.exists(thr):
+        os.remove(thr)
+    open_files(pg, "mission_run.csv")
+    rid = S(pg, "s.runs.find(r => r.name.includes('mission_run')).id")
+    pg.locator(".rail button[aria-label='Checks']").click()
+    pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=30000)
+    sec = _sec(pg, thrFile="")
+    sec.locator("[data-testid=thr-settings]").click()
+    dlg = pg.locator(".settings-body")
+    dlg.locator(".set-auto-vehicle select").select_option("multirotor")
+    assert S(pg, "[s.autoEvents.vehicle, s.autoEvents.rollMax, s.autoEvents.rateMax, s.autoEvents.modelSigns]") == \
+        ["multirotor", 45, 360, False]
+    assert dlg.locator(".set-auto-rollMax input").input_value() == "45"
+    pg.keyboard.press("Escape")
+    sec = _sec(pg, thrFile="")
+    sec.locator("[data-testid=thr-keep]").click()
+    sec = _sec(pg, thrFile="mission_run.thresholds.json")
+    with open(thr, encoding="utf-8") as f:
+        assert json.load(f).get("vehicle") == "multirotor"
+    pg.wait_for_selector(f"{SEC} .chk-thr-vehicle[data-vehicle=multirotor]")
+    r = pg.evaluate(f"fetch('/api/chain', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, "
+                    f"body: JSON.stringify({{runId: '{rid}', lang: 'en'}})}}).then(r => r.json())")
+    assert any("Judged as a multirotor" in w for w in r["thresholdsWords"])
+    # Settings back to generic, then the file's thresholds taken: the kind comes with them
+    pg.evaluate("window.__sv.setState({ settingsOpen: true })")
+    pg.locator(".set-auto-reset").click()
+    pg.keyboard.press("Escape")
+    assert S(pg, "s.autoEvents.vehicle") == "generic"
+    pg.locator(f"{SEC} [data-testid=thr-take]").click()
+    pg.wait_for_function("window.__sv.state().autoEvents.vehicle === 'multirotor'")
+    pg.locator(f"{SEC} [data-testid=thr-remove]").click()
+    _sec(pg, thrFile="")

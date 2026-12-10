@@ -1,4 +1,4 @@
-import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, type AutoSettings } from "../autoSettings";
+import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, VEHICLE_KINDS, withVehicle, type AutoSettings, type VehicleKind } from "../autoSettings";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
 import { api, type ConfluenceInfo, type StorageInfo, type StorageKind } from "../api";
@@ -367,6 +367,11 @@ function AutoEventsSection() {
     <h3 className="set-group-title" data-sec="auto">{t("setGrpAuto")}</h3>
     {/* 1.50: every threshold of the automatic checks is here; a recording's thresholds file (the Checks panel) comes over them */}
     <p className="hint set-auto-note" data-changed={changed}>{t("setAutoNote")} {changed ? t("setAutoChanged", { n: changed }) : t("setAutoAllDefault")}</p>
+    {/* REV B3: the kind of vehicle sets its groups of thresholds at once (each one still changed below) */}
+    <div className="set-row set-auto-vehicle"><span>{t("setAutoVehicle")}<small>{t("setAutoVehicleHint")}</small></span>
+      <select aria-label={t("setAutoVehicle")} value={o.vehicle ?? "generic"} onChange={(e) => useApp.setState({ autoEvents: withVehicle(o, e.target.value as VehicleKind) })}>
+        {VEHICLE_KINDS.map((v) => <option key={v} value={v}>{t(`setVehicle_${v}` as TKey)}</option>)}
+      </select></div>
     {AUTO_GROUPS.map((g) => <Fragment key={g}>
       <h4 className="set-sub-title" data-auto-group={g}>{t(`setAutoGrp_${g}` as TKey)}</h4>
       {AUTO_ROWS.filter((r) => r.grp === g).map(num)}

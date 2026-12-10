@@ -8,9 +8,11 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   stage*): a loop whose command and response are not named as a pair is not checked, and a sensor is compared only with
   the truth (a 6-DOF / simulation object) - in a flight log with no truth the sensors' bias and noise are not measured.
   The default thresholds are a small aircraft's - every one is set in Settings ▸ Events found by themselves, or kept
-  with the recording in a thresholds file (Checks shows it). The model's usual ranges are a conventional aeroplane's -
-  a missile, a flying wing or a rotorcraft may show *doubtful* where nothing is wrong: switch *The model: judge the
-  coefficients as a stable aeroplane's* off for such an airframe (the inertia triangle and positive mass hold for all).
+  with the recording in a thresholds file (Checks shows it); *Kind of vehicle* (aeroplane, multirotor, missile, ground
+  vehicle) sets the attitude, angle of attack, load factor, rate and speed limits for that kind at once - their values
+  are typical, not any one airframe's. The model's usual ranges are a conventional aeroplane's - a flying wing may show
+  *doubtful* where nothing is wrong: switch *The model: judge the coefficients as a stable aeroplane's* off for such an
+  airframe (the other kinds switch it off by themselves; the inertia triangle and positive mass hold for all).
   A magnetometer's heading is compared with the truth's yaw after *Magnetic declination* (Settings) is added; with no
   declination set, a constant bias of that size is the declination, not the sensor. Units are taken from the names (`[deg]`, `[rad]`) or, without them, from
   the values (an attitude against its velocity's course, a body rate against its angle's rate). The mixer is fitted as one

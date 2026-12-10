@@ -14,10 +14,14 @@ EXPLICIT: Optional[str] = None
 S = {
     "en": {"file": "Thresholds of the checks: the file **{file}**", "settings": "Thresholds of the checks: the app's Settings",
            "changed": " - {n} not the default: {list}", "default": "default {v}", "broken": "The thresholds file was not used - {why}",
-           "on": "on", "off": "off", "unknown": "Unknown thresholds in the file, left out: {list}"},
+           "on": "on", "off": "off", "unknown": "Unknown thresholds in the file, left out: {list}",
+           "vehicle": "Judged as {kind}", "kinds": {"aeroplane": "an aeroplane", "multirotor": "a multirotor",
+                                                     "missile": "a missile", "ground": "a ground vehicle"}},
     "he": {"file": "ספי הבדיקות: הקובץ **{file}**", "settings": "ספי הבדיקות: ההגדרות של האפליקציה",
            "changed": " - {n} אינם ברירת המחדל: {list}", "default": "ברירת המחדל {v}", "broken": "קובץ הספים לא שימש - {why}",
-           "on": "פעיל", "off": "כבוי", "unknown": "ספים לא מוכרים בקובץ, לא נלקחו: {list}"},
+           "on": "פעיל", "off": "כבוי", "unknown": "ספים לא מוכרים בקובץ, לא נלקחו: {list}",
+           "vehicle": "נשפט כ{kind}", "kinds": {"aeroplane": "מטוס", "multirotor": "רב־להב",
+                                                  "missile": "טיל", "ground": "כלי רכב קרקעי"}},
 }
 
 
@@ -26,8 +30,14 @@ def user() -> Dict[str, float]:
     return lm.clean(prefs.ui_settings().get("autoEvents"))
 
 
+def user_vehicle() -> str:
+    """REV B3: the kind of vehicle chosen in Settings ▸ Events found by themselves ("generic" when none)"""
+    v = (prefs.ui_settings().get("autoEvents") or {}).get("vehicle")
+    return v if v in lm.VEHICLES else "generic"
+
+
 def for_path(path: Optional[str], opts: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
-    return lm.resolve(path, {**user(), **lm.clean(opts)}, EXPLICIT)
+    return lm.resolve(path, {**user(), **lm.clean(opts)}, EXPLICIT, user_vehicle())
 
 
 def recording_of(store, rid: str) -> Optional[str]:
@@ -57,6 +67,8 @@ def words(res: Mapping[str, Any], lang: str) -> List[str]:
     each one that is not the default; a thresholds file that could not be read is said too"""
     W = S[lang if lang in S else "en"]
     out: List[str] = []
+    if res.get("vehicle") in W["kinds"]:                  # REV B3: the kind of vehicle the thresholds are of
+        out.append(W["vehicle"].format(kind=W["kinds"][res["vehicle"]]) + ".")
     if res.get("error"):
         out.append("⚠ " + W["broken"].format(why=res["error"]))
     ch = res.get("changed") or {}
@@ -79,4 +91,4 @@ def words(res: Mapping[str, Any], lang: str) -> List[str]:
 def public(res: Mapping[str, Any]) -> Dict[str, Any]:
     """what the page is told of the thresholds in force"""
     return {"file": res.get("file"), "error": res.get("error"), "note": res.get("note") or "", "unknown": res.get("unknown") or [],
-            "changed": res.get("changed") or {}}
+            "changed": res.get("changed") or {}, "vehicle": res.get("vehicle") or "generic"}

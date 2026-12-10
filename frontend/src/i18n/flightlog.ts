@@ -217,6 +217,7 @@ export const en = {
   chkThr: "Thresholds of the automatic checks",
   chkThrSettings: "From Settings ▸ Events found by themselves - {n} changed from the defaults.",
   chkThrDefault: "From Settings ▸ Events found by themselves - all at their defaults.",
+  chkThrVehicle: "Judged as: {kind}",
   chkThrFile: "This recording has a thresholds file of its own: {file}. It comes before Settings - here, in the reports and in the command line.",
   chkThrFolder: "The thresholds file of this recording's folder: {file} (every recording in the folder). It comes before Settings - here, in the reports and in the command line.",
   chkThrDiff: "{n} differ from your Settings:", chkThrSame: "The same as your Settings.",

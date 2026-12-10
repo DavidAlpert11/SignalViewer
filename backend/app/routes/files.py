@@ -353,6 +353,7 @@ def run_health(run_id: str):
 class ThresholdsBody(BaseModel):
     thresholds: dict
     note: str = ""
+    vehicle: Optional[str] = None                 # REV B3: the kind of vehicle the thresholds are of
 
 
 def _thresholds_answer(run_id: str) -> dict:
@@ -364,6 +365,7 @@ def _thresholds_answer(run_id: str) -> dict:
     return {**thresholds.public(res), "thresholds": res["values"], "defaults": lm.DEFAULTS, "canKeep": bool(path),
             "own": bool(own and res["file"] and os.path.abspath(own) == os.path.abspath(res["file"])),
             "fileThresholds": lm.load(res["file"])["values"] if res["file"] and not res["error"] else None,
+            "fileVehicle": lm.load(res["file"])["vehicle"] if res["file"] and not res["error"] else None,
             "wouldWrite": res["file"] or own}
 
 
@@ -390,7 +392,9 @@ def run_thresholds_keep(run_id: str, body: ThresholdsBody):
         fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a thresholds file beside it.")
     target = lm.file_for(path) or lm.own_file(path)
     try:
-        lm.save(target, body.thresholds, body.note)
+        lm.save(target, body.thresholds, body.note, body.vehicle)
+    except ValueError as e:
+        fail(400, str(e))
     except OSError as e:
         fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
     return _thresholds_answer(run_id)

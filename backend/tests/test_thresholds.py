@@ -187,3 +187,44 @@ def test_the_command_line_reads_the_thresholds(tmp_path, capsys):
         assert 'has no "thresholds"' in capsys.readouterr().err
     finally:
         thresholds.EXPLICIT = None
+
+
+def test_a_vehicle_kind_sets_its_groups_of_thresholds(tmp_path, mission):
+    """REV B3: generic is the defaults (an old file and old Settings judge as before); a thresholds file that names its
+    vehicle fills what it does not give from that kind; Settings' kind is said in the report; the page mirrors them."""
+    assert lm.VEHICLES["generic"] == {} and set(lm.preset("generic").values()) <= set(lm.DEFAULTS.values())
+    assert lm.preset("generic") == {k: lm.DEFAULTS[k] for k in lm.PRESET_KEYS}
+    assert all(set(v) <= set(lm.DEFAULTS) for v in lm.VEHICLES.values())
+    rec = str(tmp_path / "run.csv")
+    open(rec, "w").close()
+    assert lm.resolve(rec)["vehicle"] == "generic" and lm.resolve(rec)["values"] == lm.DEFAULTS
+    with open(lm.own_file(rec), "w") as f:
+        json.dump({"vehicle": "missile", "thresholds": {"nzMax": 40}}, f)
+    res = lm.resolve(rec, {"rollMax": 60, "vibWarn": 20})
+    assert res["vehicle"] == "missile" and res["values"]["nzMax"] == 40                  # its own number first
+    assert res["values"]["rollMax"] == 180 and res["values"]["modelSigns"] == 0          # then its kind's
+    assert res["values"]["vibWarn"] == 20 and res["changed"]["rollMax"]["from"] == "file"  # a key no kind sets: Settings'
+    lm.save(lm.own_file(rec), res["values"], vehicle="ground")
+    with open(lm.own_file(rec)) as f:
+        assert json.load(f)["vehicle"] == "ground"
+    lm.save(lm.own_file(rec), res["values"])
+    with open(lm.own_file(rec)) as f:
+        assert "vehicle" not in json.load(f)                                             # generic: as every file before
+    with open(lm.own_file(rec), "w") as f:
+        json.dump({"vehicle": "boat", "thresholds": {}}, f)
+    assert "one of generic, aeroplane" in lm.resolve(rec)["error"]
+    # Settings' kind, said in the report's words
+    s, rid, path = mission
+    prefs.update_ui_settings({"autoEvents": {**lm.preset("multirotor"), "vehicle": "multirotor"}})
+    assert thresholds.user_vehicle() == "multirotor"
+    w = thresholds.words(thresholds.for_run(s, rid), "he")
+    assert w[0] == "נשפט כרב־להב." and thresholds.words(thresholds.for_run(s, rid), "en")[0] == "Judged as a multirotor."
+    # the page's presets are the server's
+    with open(os.path.join(ROOT, "frontend", "src", "autoSettings.ts"), encoding="utf-8") as f:
+        ts = f.read()
+    body = ts[ts.index("export const VEHICLES"):ts.index("};", ts.index("export const VEHICLES"))]
+    for kind, vals in lm.VEHICLES.items():
+        m = re.search(kind + r": \{([^}]*)\}", body)
+        assert m, kind
+        got = {k: (1.0 if v == "true" else 0.0 if v == "false" else float(v)) for k, v in re.findall(r"(\w+): (-?[\d.]+|true|false)", m.group(1))}
+        assert got == vals, kind

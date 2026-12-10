@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Kind of vehicle for the automatic checks.** Settings ▸ Events found by themselves ▸ *Kind of vehicle* - aeroplane,
+  multirotor, missile or ground vehicle - sets the attitude, angle of attack, load factor, rate and speed limits and the
+  model's check for that kind at once (each still yours to change). Kept with a recording's thresholds file, said in
+  Checks and in the report's words. Old settings and files stay *Generic* - judged as before.
 - **CAN: Vector `.blf` and ASAM `.mf4` logs, and CAN FD lines in `.asc`.** A BLF or MF4 bus log opens with the
   `.dbc` beside it, as a candump log does; an MF4 measurement file opens its channels with no `.dbc`; a file cut short
   keeps the frames before the cut and says so. BLF and MF4 need the optional `[can]` part (`pip install

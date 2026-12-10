@@ -264,5 +264,7 @@ export const en = {
   setAuto_anyTrkBias: "… or a lasting offset more than", setAuto_anyTrkBiasHint: "Of the pair's range, over the last tenth of the recording",
   setAuto_anyOvershoot: "A step's overshoot more than", setAuto_anyOvershootHint: "Of the step",
   setAutoReset: "Back to the defaults",
+  setAutoVehicle: "Kind of vehicle", setAutoVehicleHint: "Sets the attitude, angle of attack, load factor, rate and speed limits and the model check for this kind at once (change any of them below). A recording's thresholds file can name its own.",
+  setVehicle_generic: "Generic (the defaults)", setVehicle_aeroplane: "Aeroplane", setVehicle_multirotor: "Multirotor", setVehicle_missile: "Missile", setVehicle_ground: "Ground vehicle",
   pageWhyAtt: "the attitude view is in the app only - the map's 3D view carries the attitudes",
 };

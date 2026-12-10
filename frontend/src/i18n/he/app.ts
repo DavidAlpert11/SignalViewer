@@ -262,5 +262,7 @@ export const he: typeof en = {
   setAuto_anyTrkBias: "… או היסט מתמשך יותר מ־", setAuto_anyTrkBiasHint: "מהטווח של הזוג, בעשירית האחרונה של ההקלטה",
   setAuto_anyOvershoot: "חריגה של מדרגה יותר מ־", setAuto_anyOvershootHint: "מהמדרגה",
   setAutoReset: "חזרה לברירות המחדל",
+  setAutoVehicle: "סוג כלי", setAutoVehicleHint: "קובע בבת אחת את גבולות הזוויות, זווית ההתקפה, מקדם העומס, הקצבים והמהירות ואת בדיקת המודל לסוג הזה (כל אחד מהם עדיין משתנה למטה). קובץ הספים של הקלטה יכול לקבוע סוג משלו.",
+  setVehicle_generic: "כללי (ברירות המחדל)", setVehicle_aeroplane: "מטוס", setVehicle_multirotor: "רב־להב", setVehicle_missile: "טיל", setVehicle_ground: "כלי רכב קרקעי",
   pageWhyAtt: "תצוגת הכיוון קיימת רק באפליקציה - תצוגת ה־3D של המפה נושאת את הכיוונים",
 };

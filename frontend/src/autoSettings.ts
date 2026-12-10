@@ -13,7 +13,11 @@ export interface AutoSettings {
   vibWarn: number; vibErr: number; clipErr: number; satsWarn: number; satsErr: number; hdopMax: number; ekfWarn: number;
   vccLo: number; vccHi: number; vccErr: number; motorSpread: number; motorSat: number;
   anyOsc: number; anyTrkRms: number; anyTrkBias: number; anyOvershoot: number;
+  /** REV B3: the kind of vehicle - its groups of thresholds (VEHICLES); absent (older settings): generic */
+  vehicle?: VehicleKind;
 }
+export type VehicleKind = "generic" | "aeroplane" | "multirotor" | "missile" | "ground";
+export const VEHICLE_KINDS: VehicleKind[] = ["generic", "aeroplane", "multirotor", "missile", "ground"];
 export const AUTO_DEFAULTS: AutoSettings = { trkFrac: 10, trkMin: 0.5, trkDelay: 1, inactive: true, shade: true,
   states: true, cmdStep: 25, navErr: 10, posvel: 2, velimu: 2, gyroatt: 5,
   rollMax: 75, alphaMax: 20, nzMax: 6, rateMax: 300, overshoot: 30, wpRadius: 50, xtrack: 100, miss: 30,
@@ -23,7 +27,7 @@ export const AUTO_DEFAULTS: AutoSettings = { trkFrac: 10, trkMin: 0.5, trkDelay:
   magDecl: 0, modelSigns: true,
   vibWarn: 30, vibErr: 60, clipErr: 100, satsWarn: 6, satsErr: 4, hdopMax: 2, ekfWarn: 0.5,
   vccLo: 4.75, vccHi: 5.4, vccErr: 4.5, motorSpread: 10, motorSat: 2,
-  anyOsc: 60, anyTrkRms: 20, anyTrkBias: 5, anyOvershoot: 25 };
+  anyOsc: 60, anyTrkRms: 20, anyTrkBias: 5, anyOvershoot: 25, vehicle: "generic" };
 /** the keys of the first version: settings saved with only these are still valid (the defaults fill the rest in -
  *  withAutoDefaults) */
 const FIRST = new Set(["trkFrac", "trkMin", "trkDelay", "inactive", "shade", "states", "cmdStep", "navErr", "posvel", "velimu", "gyroatt"]);
@@ -32,7 +36,25 @@ export const validAuto = (v: unknown): v is AutoSettings => !!v && typeof v === 
     || (!FIRST.has(k) && (v as Record<string, unknown>)[k] === undefined));
 export const withAutoDefaults = (v: AutoSettings): AutoSettings => ({ ...AUTO_DEFAULTS, ...v });
 
-export type NumKey = { [K in keyof AutoSettings]: AutoSettings[K] extends number ? K : never }[keyof AutoSettings];
+/** REV B3: what each kind of vehicle sets (svcore/thresholds.py VEHICLES - a test keeps the two equal); generic: the
+ *  defaults. Not judged: an angle of attack / sideslip of ±90°. */
+export const VEHICLES: Record<VehicleKind, Partial<AutoSettings>> = {
+  generic: {},
+  aeroplane: { rollMax: 60, pitchMax: 30, alphaMin: -5, alphaMax: 15, betaMax: 10, nzMin: -1, nzMax: 3.8, rateMax: 120, modelSigns: true },
+  multirotor: { rollMax: 45, pitchMax: 45, alphaMin: -90, alphaMax: 90, betaMax: 90, nzMin: -1, nzMax: 3, rateMax: 360, speedMax: 30, modelSigns: false },
+  missile: { rollMax: 180, pitchMax: 90, alphaMin: -25, alphaMax: 25, betaMax: 25, nzMin: -30, nzMax: 30, rateMax: 720, speedMax: 1500, modelSigns: false },
+  ground: { rollMax: 30, pitchMax: 30, alphaMin: -90, alphaMax: 90, betaMax: 90, nzMin: -1, nzMax: 2, rateMax: 120, speedMax: 70, belowStart: 100, modelSigns: false },
+};
+const PRESET_KEYS = [...new Set(Object.values(VEHICLES).flatMap((v) => Object.keys(v)))] as (keyof AutoSettings)[];
+/** the settings with a kind of vehicle chosen: every key a kind sets takes this kind's value (else the default), the
+ *  others stay as the user set them */
+export function withVehicle(o: AutoSettings, v: VehicleKind): AutoSettings {
+  const out: Record<string, unknown> = { ...o, vehicle: v };
+  for (const k of PRESET_KEYS) out[k] = VEHICLES[v][k] ?? AUTO_DEFAULTS[k];
+  return out as unknown as AutoSettings;
+}
+
+export type NumKey = Exclude<{ [K in keyof AutoSettings]-?: AutoSettings[K] extends number ? K : never }[keyof AutoSettings], undefined>;
 export type AutoGroup = "pairs" | "nav" | "sixdof" | "sensors" | "path" | "act" | "health" | "any";
 /** Settings ▸ Events found by themselves: each number's row - its unit, step and range, under its group's heading */
 export const AUTO_ROWS: { k: NumKey; unit: string; step: number; min: number; max: number; grp: AutoGroup }[] = [

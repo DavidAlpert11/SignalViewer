@@ -493,7 +493,7 @@ export const api = {
   /** null = nothing to judge in this file (the route answers an empty report, not an error) */
   runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length ? r : null)),
   runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
-  keepThresholds: (id: string, thresholds: Record<string, number>) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, { thresholds }, "PUT"),
+  keepThresholds: (id: string, thresholds: Record<string, number>, vehicle?: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, { thresholds, vehicle: vehicle ?? null }, "PUT"),
   removeThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, undefined, "DELETE"),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
@@ -915,6 +915,8 @@ export interface ThresholdsInfo {
   file: string | null; error: string | null; note: string; unknown: string[]; own: boolean; canKeep: boolean; wouldWrite: string | null;
   changed: Record<string, { value: number; default: number; from: "settings" | "file" }>;
   thresholds: Record<string, number>; defaults: Record<string, number>; fileThresholds: Record<string, number> | null;
+  /** REV B3: the kind of vehicle judged by (the file's, else Settings'); the file's own when it names one */
+  vehicle?: string; fileVehicle?: string | null;
 }
 /** RV2: the checks file kept with a recording, run on it (the CLI's verdict); file null = none beside it */
 export interface ChecksFileResult { name: string; status: "pass" | "fail" | "error" | "skipped"; lo?: number | null; hi?: number | null;

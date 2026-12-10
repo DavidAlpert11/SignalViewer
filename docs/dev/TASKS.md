@@ -1005,6 +1005,13 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · REV B3 - kind of vehicle. Reproduced: Settings ▸ Events found by themselves had only the one switch *judge
+  the coefficients as a stable aeroplane's*; a multirotor or a missile had to change 8 numbers by hand, and the
+  thresholds file could not say what it was for. Built: *Kind of vehicle* (generic = the defaults, aeroplane, multirotor,
+  missile, ground vehicle) setting its groups at once (each still changeable); `"vehicle"` in the thresholds file (the
+  kind's values under the file's own), said in Checks (*Judged as*) and in the chain's / report's words; *Take into
+  Settings* brings the kind. Old files and settings: no field = generic. Tests: test_thresholds (backend, the two
+  tables equal), e2e test_thresholds 2 / 2, Vitest autoSettings.
 - 2026-12-10 · REV B2 - CAN formats. Reproduced: `.blf` / `.mf4` "Unsupported file type", an ASC CANFD line skipped
   (0 frames). Built: BLF / MF4 through python-can + asammdf as the optional `[can]` extra (reason: LGPL, and asammdf brings
   pandas / lxml / canmatrix / numexpr - kept out of the installer, the portable packages and requirements.txt; `pip
