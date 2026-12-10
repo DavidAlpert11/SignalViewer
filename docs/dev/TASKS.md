@@ -21,7 +21,8 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - spec written (Specs: RP); DONE 2026-12-10: 1, 9, 2, 3, 4, 5, 10, 7, 6, 8 (python-pptx: the owner said yes); end of the round: the whole e2e suite, mkdocs, README review |
+| **AR - automatic reports for recordings and Sweeps that answer by themselves: the answer and the key numbers first, plots that read, Sweeps without a question (owner, 2026-12-10: "let's make automatic reports for recordings and Sweeps - something good, it is important")** | IN PROGRESS 2026-12-10 - spec (Specs: AR) |
+| **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | DONE 2026-12-10 (Log: RP 1 … RP 8, RP round end) - spec (Specs: RP); DONE: 1, 9, 2, 3, 4, 5, 10, 7, 6, 8 (python-pptx: the owner said yes); the round closed: the whole e2e suite green (122 files), mkdocs --strict, README / docs review |
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
 | **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6, 12, 2, 17, 16, 13, 14, 18, 4; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
@@ -348,6 +349,34 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 
 ## Specs (open: EX - go, MS - go, FI - go after them; every other one below is built or closed - kept as the record of what the owner asked)
 
+- **AR - automatic reports that answer by themselves (owner, 2026-12-10, Hebrew, translated: "so let's make automatic
+  reports for recordings and for Sweeps. Make it something good, it is important").** Asked after: "are the reports
+  generic, adapted by themselves to different flight logs?" - the automatic report is (its parts find what they need by
+  the signals' names), but it opens on a table of contents and a list, with no answer; the examples' two-line answers
+  (RP 7) are written by hand. Sweeps has no automatic report: `[[sweep]]` tells the answer to the question the user
+  set (constraints, a goal) - with none set it has nothing to say. Findings (2026-12-10, `report --auto` on
+  copter_flight.bin and uav_flight.csv): the top is Contents + What to look at, no verdict, no key numbers; the
+  recording's section plots every signal one per plot (GPS.Lat and GPS.Lng as lines, the map shows them); a state
+  alone is a line of codes; the map opens zoomed into part of the track.
+  (1) **The answer, computed** - new part `[[answer]]` (after every other part, as `[[summary]]`): one sentence from
+  what the parts found (problems / warnings and the largest of each, or "nothing out of the ordinary") and **At a
+  glance**: the key numbers the parts know (duration, distance, highest, fastest, the mode most of the time, the
+  requirements met, the check's problems) - each part gives its facts (`Part.fact`). In the automatic report, the
+  ready reports and the templates in place of the top `[[toc]]`; the CLI's the same (`auto_text`, its twin readyText).
+  (2) **The recording's plots that read** - `[[overview]]`: no plot of a latitude / longitude when the map shows the
+  track; a state alone as its band; the signals grouped by family (ATT.Roll / Pitch / Yaw) and unit.
+  (3) **The map opens on the whole track** (the report's map page).
+  (4) **Sweeps automatic** - `svcore/sweep/auto.py` + `[[sweep auto]]` (and `[[sweep]]` on a table with no question):
+  the table at a glance (runs, parameters and their values, scenarios, results; missing / failed runs; the grid
+  complete or not); per result what moves it (the share of its variance each parameter / scenario explains, the mean
+  per value with its spread as a plot); failures (a 0/1 or text result: the rate, what sets the failed runs apart -
+  `runs_why`); the sets that hold up across the scenarios (directions guessed by the names - error, time, overshoot,
+  energy, crash: smaller is better - and said so; the best worst case, the Pareto front's size); what to try next (a
+  best value at the edge of its range: widen it).
+  (5) **CLI**: `signalviewer-cli report --auto --sweep table.csv` (with recordings too: one report of both).
+  (6) **App**: the ready reports (*Automatic*, *Sweeps*, *Recordings and Sweeps*) use (1) and (4).
+  (7) An example (the drone tuning table's automatic report), docs, tests (each part: its numbers on a known table /
+  recording; the answer's sentence; e2e the ready report in the app).
 - **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the
   app, and a deck from the same report (owner, 2026-12-10, Hebrew, translated: "take the examples and examine what the
   goal of each automatic report is and whether it is really short and to the point. Exporting a map: some of the map's
@@ -962,6 +991,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · RP round end - the whole e2e suite one file at a time: 122 files green (test_report_doc 1 skipped: TeX); mkdocs build --strict clean; README (formats, the Hebrew section) and docs/features.md, limitations.md reviewed against the round's CHANGELOG (the report that answers first, the decks).
 - 2026-12-10 · RP 8 - decks: *Export ▸ Presentation ▸ Short / Lecture* as slides (one offline HTML page: arrows, F full screen, N notes, P print a slide a page) or PowerPoint (.pptx, editable, Hebrew RTL) from the same report text (`app/reportdeck.py`: `outline` - short = the answer, *In short*, a slide per `##` (or its `###` when it has no text) with its first sentence and key plot; lecture = every section's points, formulas, a small table, each plot its own slide; notes = the full text); `build_doc` fmt `deck` / `pptx`, the job, the CLI (`--format pptx|deck`, `--deck short|lecture`). New dependency python-pptx (MIT, pure Python; requirements, the PyInstaller spec, extras). Examples: `examples/ballistics/lecture_slides(.he).html` (on the site, live/). Checks: test_report_deck (5 new), quick_check, e2e test_report_doc -k rp8 (new: Export ▸ Presentation, pptx + HTML); a look at the decks in en / he (HTML in Chromium, pptx through LibreOffice).
 - 2026-12-10 · RP 6 - the map in the HTML as in the app: the Map's page (scene3d - every report, replay page and saved map uses it since P4) colours a track by a state with its key or a value with a scale, marks a point aimed at (its kind's mark, the held points numbered, a dashed line and the distance from the primary or its aimFrom), the log's events on the tracks (*Events*), two signals as arrows (*Arrows*), the height profile when the map showed it; the footer says the video and the cockpit view stay in the app. Checks: test_scene3d (2 new), mypy; e2e test_map_places_story_export -k "layers or wow" (1 new); a look at the page in en / he (RTL).
 - 2026-12-10 · RP 7 - the examples' reports at the bar: each of the 13 generators (en + he) puts **The question** and **The answer** (the verdict and what to do; the lecture: *What you will learn*) before the first `##`, so the folded page (RP 2) answers on its first screen; `[[toc]]` dropped from the ten that opened with it; the examples regenerated with their tools (the ballistics `lecture_report*.html` with the CLI); the table goal / reader / take-away in docs/dev/REPORTS.md. Checks: new test_example_reports_answer (26 reports); the example tests' part sets without `toc`; the report tests.
