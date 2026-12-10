@@ -2619,6 +2619,7 @@ add checks and help exactly for that".
 
 - RP 4 (2026-12-10) DONE - `[[chain strip]]`: `reportparts_chain._strip` (worst row status per stage of `run_chain`'s table, `ch.STAGES` order, a link to `p.anchors[stage]`); `expand_all` sets each chain item's `_anchors` from where its `[[chain STAGE]]` markers sit (`_section_of`); `Part.anchors`. In `make_gnc_layout` (en / he) and `reportReady.chainText` before `[[summary]]`; the library entry `rpChainStrip`.
 - RP 5 (2026-12-10) DONE - a tab as its grid: `reportDoc.resolveRef` adds `grid` {rows, cols, colSizes, cells} to a whole tab of 2+ columns; `reportdoc._grid_html` (`.pgrid`, `minmax(0, Nfr)` per column, negative inline margins to 1480 px, one column under 900 px / print margin 0); `_with_hint` above the grid; `_paper_pairs`: PDF `plot_row`, Word `pair_rows` two a row.
+- RP 10 (2026-12-10) DONE - a tab's states strip: actions `addTabLane` / `moveTabLane` / `copyTabLanes` (one commit each), `lanes.bandMenuItems` (the lane's menu + Move up / down + *Copy the strip to* ▸ tabs / Every tab), `bandAddItems` (`alwaysState` signals), TabBand's `.band-add`; `plotSpec.tabLanes` (stacked: the top time plot; grid: each time plot) adds them as `state` signals to every page / picture spec.
 
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 

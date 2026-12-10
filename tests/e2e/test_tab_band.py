@@ -74,3 +74,29 @@ def test_a_plot_shows_the_lane_again_and_single_plot_tabs_keep_theirs(pg):
         ws.tabs[1].linkX = false; window.__sv.setState({ ws }); })()""")
     frames(pg, 3)
     assert "MODE" in _lane_title(pg, 1)
+
+
+def test_the_strip_takes_more_states_and_goes_to_other_tabs(pg):
+    """RP10 (owner, 2026-12-10): a states strip per tab - + state adds another (a control mode beside the flight mode),
+    the lane's menu moves it and copies the whole strip to another tab or every tab (one Undo step)."""
+    open_ardupilot_example(pg, attitude=True)
+    pg.locator(".ov-strip .ov-phase").first.wait_for(timeout=20000)
+    pg.locator(".ov-hide").click()
+    band = pg.locator(".tab-band")
+    band.locator(".band-seg").first.wait_for(timeout=20000)
+    before = pg.evaluate("(() => { const s = window.__sv.state(); return s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates || []; })()")
+    band.locator(".band-add").click()
+    pick = pg.locator(".menu.ctx button:not([disabled])").first
+    pick.wait_for()
+    pick.click()
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return (s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates || []).length === {len(before) + 1}; }})()")
+    band.locator(".band-row").nth(1).wait_for()
+    band.locator(".band-label").nth(1).click()
+    pg.locator(".menu.ctx button", has_text="Move up").click()
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates[0] !== {before[0]!r}; }})()")
+    band.locator(".band-label").first.click()
+    pg.locator(".menu.ctx button", has_text="Copy the strip to").click()
+    pg.locator(".menu.ctx button", has_text="Every tab").click()
+    pg.wait_for_function("(() => { const s = window.__sv.state(); const own = s.ws.tabs.find((t) => t.id === s.ws.activeTab).sharedStates;"
+                         " return s.ws.tabs.every((t) => own.every((id) => (t.sharedStates || []).includes(id))); })()")
+    pg.locator(".ov-show").click()

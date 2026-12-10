@@ -621,6 +621,35 @@ export const plotActions = {
       return ws;
     });
   },
+  /** RP10 (owner, 2026-12-10): the active tab's states strip - another state on it (flight mode, control mode...) */
+  addTabLane(sig: string) {
+    useApp.getState().commit((ws) => {
+      const tab = activeTab(ws);
+      if (tab && !(tab.sharedStates ?? []).includes(sig) && !(ws.globalStates ?? []).includes(sig)) tab.sharedStates = [...(tab.sharedStates ?? []), sig];
+      return ws;
+    });
+  },
+  /** RP10: a lane of the strip one place up (-1) or down (+1) */
+  moveTabLane(sig: string, by: -1 | 1) {
+    useApp.getState().commit((ws) => {
+      const tab = activeTab(ws);
+      const l = [...(tab?.sharedStates ?? [])], i = l.indexOf(sig), j = i + by;
+      if (!tab || i < 0 || j < 0 || j >= l.length) return ws;
+      [l[i], l[j]] = [l[j], l[i]];
+      tab.sharedStates = l;
+      return ws;
+    });
+  },
+  /** RP10: the active tab's strip onto another tab (its id) or every tab (null) - added to what each shows, in order */
+  copyTabLanes(to: string | null) {
+    useApp.getState().commit((ws) => {
+      const from = activeTab(ws);
+      const lanes = from?.sharedStates ?? [];
+      if (!lanes.length) return ws;
+      for (const t of ws.tabs) if (t !== from && (to === null || t.id === to)) t.sharedStates = [...new Set([...(t.sharedStates ?? []), ...lanes])];
+      return ws;
+    });
+  },
   /** "Always as a state" for a signal NAME (every file): every plot showing it follows at once,
    *  and every later add of it is a lane (newPlotSignal). */
   setAlwaysState(sig: string, on: boolean) {

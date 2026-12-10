@@ -5,7 +5,7 @@ import { api, latest } from "../api";
 import { actions, activeTab, onTimeAxis, signalName, tabBandLanes, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { inkOn, labelsOf, labelText, stateColor } from "../values";
-import { laneMenuItems } from "../lanes";
+import { bandAddItems, bandMenuItems } from "../lanes";
 import { openMenu } from "./Overlays";
 
 type Marks = Record<string, { points: [number, number | null][]; tooMany: boolean; end: number | null }>;
@@ -125,8 +125,8 @@ function Band() {
         return (
           <div key={id} className="band-row" data-lane={id}>
             <button className="band-label linklike" dir="auto" title={`${name} · ${t("bandLaneMenu")}`}
-              onClick={(e) => openMenu(e, laneMenuItems(first.id, id, true))}
-              onContextMenu={(e) => { e.preventDefault(); openMenu(e, laneMenuItems(first.id, id, true)); }}>{name}</button>
+              onClick={(e) => openMenu(e, bandMenuItems(first.id, id))}
+              onContextMenu={(e) => { e.preventDefault(); openMenu(e, bandMenuItems(first.id, id)); }}>{name}</button>
             <div className="band-track">
               {segs.map((s, k) => {
                 if (s.b < x0 || s.a > x1) return null;
@@ -149,6 +149,7 @@ function Band() {
           </div>
         );
       })}
+      <button className="band-add linklike" title={t("bandAddTip")} onClick={(e) => openMenu(e, bandAddItems())}>{t("bandAdd")}</button>
     </div>
   );
   return slot ? createPortal(band, slot) : band;

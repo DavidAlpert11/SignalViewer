@@ -1,4 +1,4 @@
-import { rangeKey, signalName, useApp, type Plot, type Tab } from "./store";
+import { onTimeAxis, rangeKey, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
 import { lineLook, setpointsIn } from "./desired";
 import { effectiveBase } from "./mapBase";
 import { geoViewBounds } from "./globeBridge";
@@ -87,14 +87,28 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     ...(plot.histNorm ? { histNorm: plot.histNorm } : {}),
     ...(plot.contourLevels ? { contourLevels: plot.contourLevels } : {}),
     range,
-    signals: plot.signals.map((s) => ({
+    signals: [...plot.signals.map((s) => ({
       // N3: the line's style as drawn (by hand, or a setpoint dashed by itself) - time plots only
       ...((plot.mode ?? "time") === "time" && lineLook(s, setpoints).dashed ? { style: lineLook(s, setpoints).style } : {}),
       id: s.sig, label: s.label || signalName(runs, s.sig), color: s.color, width: s.width,
       scale: s.scale, offset: s.offset, state: !!s.state, tOffset: s.tOffset ?? 0, limits: s.limits ?? null,
       ...(s.axis === "right" ? { axis: "right" } : {}),
-    })),
+    })), ...tabLanes(tab, plot).map((id) => ({ id, label: signalName(runs, id), color: "#888888", width: 1, scale: 1, offset: 0, state: true, tOffset: 0, limits: null }))],
   };
+}
+
+/** RP10 (owner, 2026-12-10): the tab's state lanes (and those on every tab) as the app shows them - in a tab whose
+ *  time plots share one band above them, the top time plot carries them (drawn once, above it); otherwise every time
+ *  plot does. Pages and pictures draw them as the band of a state (RP1). */
+export function tabLanes(tab: Tab, plot: Plot): string[] {
+  if (!onTimeAxis(plot)) return [];
+  const st = useApp.getState();
+  const open = (id: string) => st.runs.some((r) => r.signals.some((x) => x.id === id));
+  const all = [...new Set([...(st.ws.globalStates ?? []), ...(tab.sharedStates ?? [])])]
+    .filter((id) => open(id) && !plot.signals.some((s) => s.sig === id));
+  const band = tabBandLanes(st.ws.globalStates, tab);
+  if (!band.length || plot.ownBand) return all;
+  return tab.plots.find(onTimeAxis)?.id === plot.id ? all : all.filter((id) => !band.includes(id));
 }
 
 /** Time range for exporting data: between the cursors, else what is shown, else everything. */

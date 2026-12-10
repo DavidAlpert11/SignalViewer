@@ -294,6 +294,8 @@ show everything open.
 **A tab keeps its grid** (RP5): `[[Tab]]` of a tab laid out 2 by 2 or 2 by 3 is 2 by 2 or 2 by 3 on the page, with
 the tab's column widths (wider than the text, so each plot keeps its room); a narrow screen shows one plot a row.
 On paper (PDF, Word) a tab of two columns or more is two plots a row. One plot of a tab (`[[Tab.plot]]`) is one row.
+The tab's states strip comes along (RP10): its states (flight mode, control mode...) are bands above the tab's top plot,
+or above each plot of a grid - as the tab shows them.
 
 `# Heading`, `**bold**`, `*italic*`, `` `code` ``, `- list`, `1. numbered`, tables (`| a | b |` then `|---|---|`),
 `> quote`, callouts `> [!NOTE]` `> [!TIP]` `> [!WARNING]` `> [!IMPORTANT]` `> [!FINDING]`, a fold `> [!MORE] its title` (the lines under it open with a click in the page; printed, PDF and Word show them), `[a link](https://…)`,

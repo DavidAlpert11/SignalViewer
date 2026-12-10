@@ -380,6 +380,7 @@
    Physical left / right on purpose: the time axis runs left to right in Hebrew too. */
 .tab-band { position: relative; flex: none; direction: ltr; padding: 6px 0 0; }
 .band-row { position: relative; height: 20px; margin-bottom: 2px; }
+.band-add { display: block; width: calc(var(--band-left, 120px) - 6px); text-align: right; font-size: var(--fs-2xs); padding: 0; margin: -1px 0 2px; }
 .band-label { position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--band-left, 120px) - 6px); text-align: right;
   font-size: var(--fs-2xs); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0; }
 .band-track { position: absolute; top: 0; bottom: 0; left: var(--band-left, 120px); width: var(--band-width, calc(100% - 136px));
