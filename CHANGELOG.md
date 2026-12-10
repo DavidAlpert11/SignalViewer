@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Messages: find bytes, and the messages as a table.** *Find bytes* looks for a pattern (hex, `??` for any byte) in
+  the whole stream: how many places, how regularly, the message each one is in, the first places with the bytes
+  around them. *Save the messages as a table…* writes every message as a CSV row - time, message, id, length, status
+  and its bytes in hex, the bad ones included.
 - **Messages: links with byte stuffing.** SLIP, HDLC-like (7E / 7D: PPP, many radios) and COBS links have no header to
   find - their delimiters frame the packets and their escapes change the bytes inside. They are now found by
   themselves, the stuffing undone before the messages are read (the values as sent, a CRC over them found), or chosen in

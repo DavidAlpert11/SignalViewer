@@ -187,6 +187,48 @@ async def messages_inspect(req: InspectRequest):
         fail(400, str(e))
 
 
+class SearchRequest(StructureRequest):
+    pattern: str                                  # hex, ?? for any byte
+    n: int = 50
+
+
+@router.post("/api/messages/search")
+async def messages_search(req: SearchRequest):
+    """MS4: where a byte pattern sits in the whole stream - every place counted, the first shown, the message each is in."""
+    from svcore.msginspect import search
+    sigs = _stream_sources(req)
+    try:
+        return await heavy(search, sigs, req.params or {}, req.pattern, req.structure, max(1, min(int(req.n), 200)))
+    except ValueError as e:
+        fail(400, str(e))
+
+
+class FramesExportRequest(StructureRequest):
+    path: str
+
+
+@router.post("/api/messages/export-frames")
+async def messages_export_frames(req: FramesExportRequest):
+    """MS4: every message of the stream as a row of a CSV table (time, message, id, length, status, its bytes in hex)."""
+    import csv
+    import io
+    from app.routes.export import _check_target
+    from svcore.msginspect import frames_table
+    from svcore.protocol import ProtocolError
+    if not req.structure:
+        fail(400, "Read the messages first (step 2): the table lists them by their structure.")
+    path = _check_target(req.path, ".csv")
+    sigs = _stream_sources(req)
+    try:
+        rows = await heavy(frames_table, sigs, req.params or {}, req.structure)
+    except (ProtocolError, ValueError) as e:
+        fail(400, str(e))
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="\n").writerows(rows)
+    atomic_write(path, buf.getvalue().encode("utf-8"))
+    return {"path": path, "rows": len(rows) - 1}
+
+
 class StructurePath(BaseModel):
     path: str
 

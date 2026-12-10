@@ -160,6 +160,7 @@ export const he: typeof en = {
   msgDlgDirBad: "בעמודה הזו {n} ערכים שונים - לעמודת כיוון יש 2 עד {most}. בחרו עמודה אחרת.",
   msgDlgDirLeft: "{n} דגימות עם {k} הערכים האחרים של העמודה לא נכנסות לאף כיוון.",
   msgDlgFraming: "מסגור (נמצא לבד)", msgDlgHeader: "כותרת (hex)", msgDlgChecksum: "Checksum", msgDlgAuto: "נמצא לבד",
+  msgFind: "חיפוש בתים", msgFindGo: "חיפוש בכל הזרם", msgFindN: "{n} מקומות · כל {every} שנ' ({pc} % במרווח הזה)", msgFindNone: "לא נמצא בזרם.", msgFindBad: "הודעה פגומה", msgFindOutside: "מחוץ להודעה", msgTableSave: "שמירת ההודעות כטבלה…",
   msgStuffing: "ריפוד בתים (stuffing)", msgStuffHint: "קו שהחבילות בו יושבות בין תווים מפרידים, עם תווי בריחה לבתים שנראים כמותם: מבוטל לפני קריאת ההודעות", msgStuff_none: "אין", msgStuff_slip: "SLIP ‏(C0, בריחה DB)", msgStuff_hdlc: "HDLC ‏(7E, בריחה 7D)", msgStuff_cobs: "COBS ‏(00 בין חבילות)",
   msgDlgHint: "ההגדרה נשמרת בסשן ומשמשת את [[messages]] בדוח; לשונית חדשה מציגה את הבתים, סוג ההודעה, האורך, המרווח וה-checksum.",
   msgDlgGo: "פענח",

@@ -671,3 +671,37 @@ def test_a_slip_link_unstuffed_by_itself(pg):
     pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=30000)
     names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert any(n.startswith("MSG_21.") for n in names) and any(n.startswith("MSG_22.") for n in names), names
+
+
+def test_find_bytes_in_the_whole_stream_and_save_the_messages_as_a_table(pg):
+    """MS4 (owner, 2026-12-09): a byte pattern looked for in the whole stream (?? for any byte) - how many places, how
+    regularly, the message each is in, the first ones with the bytes around; every message saved as a CSV table."""
+    shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], "link_tx_rx.csv"))
+    open_files(pg, "link_tx_rx.csv")
+    sig(pg, "rx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    ed = pg.locator(".msgp-stream.open")
+    ed.locator(".msg-find-in").fill("EB 90 A0 ??")
+    ed.locator(".msg-find-in").press("Enter")
+    ed.locator(".msg-found-sum").wait_for(timeout=20000)
+    assert "places" in ed.locator(".msg-found-sum").inner_text() and "MSG_A0" in ed.locator(".msg-found-sum").inner_text()
+    assert 1 <= ed.locator(".msg-found-hits tr").count() <= 8
+    assert ed.locator(".msg-found-hits mark").first.inner_text().startswith("EB 90 A0")
+    ed.locator(".msg-found").scroll_into_view_if_needed()
+    shot(pg, "ms4_find.png")
+    ed.locator(".msg-find-in").fill("EB 9")
+    ed.locator(".msg-find-go").click()
+    ed.locator(".msg-find-err").wait_for()
+    ed.locator(".msg-table-save").click()
+    save_as(pg, "rx_messages.csv")
+    out = os.path.join(pg.env["out"], "rx_messages.csv")
+    for _ in range(100):
+        if os.path.exists(out):
+            break
+        pg.wait_for_timeout(200)
+    lines = open(out, encoding="utf-8").read().splitlines()
+    assert lines[0] == "time,message,id,length,status,bytes" and len(lines) > 1000
+    assert any(",bad," in x for x in lines[1:])                                 # the bad ones are rows too, marked

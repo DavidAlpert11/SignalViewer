@@ -63,6 +63,9 @@ export interface StreamLink { tx: string; rx: string; why: "names" | "replies" |
 export interface ChannelSide { label: string; sources: string[]; params: Record<string, unknown>; known?: number[] }
 /** CH12: the link shows it / the link shows the bytes were fine (the capture's) / nothing reacted */
 export type AnomalyCause = "link" | "capture" | "none";
+/** MS4: a byte pattern's places in the whole stream (the first few shown) */
+export interface MessagesSearch { count: number; every: number | null; regular: number; bytes: number; byMessage: Record<string, number>;
+  hits: { t: number; at: number; before: number[]; match: number[]; after: number[]; message: string | null }[] }
 export type AnomalyKind = "checksum" | "broken" | "length" | "unknown" | "counter" | "gap" | "unanswered" | "retry" | "late" | "reconnect" | "handshake";
 /** CH2: a channel's anomalies in time order (columns), counted per kind and direction, and the patterns found */
 export interface ChannelInfo { kinds: AnomalyKind[]; counts: Record<AnomalyKind, number>; byDir: Record<string, Partial<Record<AnomalyKind, number>>>;
@@ -509,6 +512,11 @@ export const api = {
     call<{ run: string; new: boolean; signals: string[]; runs: RunInfo[]; report: Record<string, unknown> }>("/api/messages/parse", { sources, params, structure, name, id: id ?? null }),
   messagesInspect: (sources: string[], params: Record<string, unknown>, structure: Structure | null, n = 12) =>
     call<MessagesInspect>("/api/messages/inspect", { sources, params, structure, n }),
+  /** MS4: where a byte pattern (hex, ?? any byte) sits in the whole stream; every message as a CSV row */
+  messagesSearch: (sources: string[], params: Record<string, unknown>, structure: Structure | null, pattern: string) =>
+    call<MessagesSearch>("/api/messages/search", { sources, params, structure, pattern, n: 8 }),
+  messagesExportFrames: (sources: string[], params: Record<string, unknown>, structure: Structure, path: string) =>
+    call<{ path: string; rows: number }>("/api/messages/export-frames", { sources, params, structure, path }),
   /** CH2: a channel's patterns beyond the content and its anomalies (svcore/channel.py) - one direction or two */
   messagesChannel: (sides: ChannelSide[]) => call<ChannelInfo>("/api/messages/channel", { sides }),
   /** CH10: the same channel in several files - each file's anomalies and what differs between them */

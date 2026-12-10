@@ -235,3 +235,108 @@ def inspect(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
     if not frames:
         out["error"] = "No message matches the structure: check the header and how long a message is."
     return out
+
+
+# ------------------------------------------------------------------------------------------------ MS4: search, table
+
+def _pattern(text: str) -> List[Optional[int]]:
+    """A byte pattern typed in hex: pairs, spaces allowed, `??` (or `..`) for any byte - `AA 55 ?? 10`."""
+    s = re.sub(r"[\s,:-]|0x", "", str(text or "")).upper().replace("..", "??")
+    if not s or len(s) % 2 or not re.fullmatch(r"([0-9A-F]{2}|\?\?)+", s) or set(s) <= {"?"}:
+        raise ValueError("Type the bytes in hex, e.g. AA 55 ?? 10 (?? for any byte).")
+    return [None if s[i:i + 2] == "??" else int(s[i:i + 2], 16) for i in range(0, len(s), 2)]
+
+
+def _bytes_as_sent(t: np.ndarray, raw: np.ndarray, proto: Optional[Dict], params: Dict):
+    """The stream's bytes as they were sent: a stuffed link's undone (by its structure, else as the stream says)."""
+    if proto and proto.get("kind") == "binary" and proto.get("stuffing"):
+        return P.unstuffed(t, raw, proto)[:2]
+    k = str(params.get("stuffing") or "").lower()
+    if k in ("slip", "hdlc", "cobs"):
+        from svcore.stuffing import unstuff
+        return unstuff(t, raw, k)[:2]
+    return t, raw
+
+
+@offloaded
+def search(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dict], pattern: str,
+           structure: Optional[Dict] = None, n: int = 50) -> Dict[str, Any]:
+    """MS4 (owner, 2026-12-09): where a byte pattern sits in the WHOLE stream - every place counted, the first `n`
+    shown (time, the bytes around it), how regularly it comes, and with a structure the message each one is in."""
+    params = params or {}
+    pat = _pattern(pattern)
+    t, raw = P.stream_of(signals, params)
+    proto = None
+    if structure:
+        try:
+            proto = P.check(dict(structure))
+        except P.ProtocolError:
+            proto = None
+    t, raw = _bytes_as_sent(t, raw, proto, params)
+    k = len(pat)
+    if len(raw) < k:
+        return {"count": 0, "hits": [], "every": None, "regular": 0.0, "byMessage": {}, "bytes": int(len(raw))}
+    win = np.lib.stride_tricks.sliding_window_view(raw, k)
+    hit = np.ones(len(win), dtype=bool)
+    for j, v in enumerate(pat):
+        if v is not None:
+            hit &= win[:, j] == v
+    at = np.flatnonzero(hit)
+    gaps = np.diff(t[at]) if len(at) > 1 else np.zeros(0)
+    every = float(np.median(gaps)) if len(gaps) else None
+    regular = float(np.mean(np.abs(gaps - every) <= 0.1 * every + 1e-9)) if every else 0.0
+    by_msg: Dict[str, int] = {}
+    where: Dict[int, str] = {}
+    if proto and proto.get("kind") == "binary":            # the message each place is in (the frames by the structure)
+        toff = (proto.get("type") or {}).get("offset")
+        names = {int(m["id"]) if toff is not None else 0: str(m.get("name") or m["id"]) for m in proto["messages"]}
+        packets = None
+        if proto.get("stuffing"):                           # raw is already unstuffed: its packets again, by the same rule
+            _tt, _uu, packets = P.unstuffed(*P.stream_of(signals, params), proto)
+        frames, _rep = P.frames_binary(raw.tobytes(), proto, packets=packets)
+        if frames:
+            st = np.array([f[0] for f in frames], dtype=np.int64)
+            en = st + np.array([f[1] for f in frames], dtype=np.int64)
+            i = np.searchsorted(st, at, side="right") - 1
+            inside = (i >= 0) & (at < en[np.clip(i, 0, None)])
+            for a, j, ok in zip(at.tolist(), i.tolist(), inside.tolist()):
+                nm = (names.get(frames[j][2], "? 0x%02X" % frames[j][2]) if frames[j][3] != "bad" else "bad") if ok else "outside"
+                by_msg[nm] = by_msg.get(nm, 0) + 1
+                if len(where) < n:
+                    where[a] = nm
+    hits = []
+    for a in at[:n].tolist():
+        hits.append({"t": float(t[a]), "at": int(a), "before": [int(x) for x in raw[max(0, a - 4):a]],
+                     "match": [int(x) for x in raw[a:a + k]], "after": [int(x) for x in raw[a + k:a + k + 4]],
+                     "message": where.get(a)})
+    return {"count": int(len(at)), "hits": hits, "every": every, "regular": round(regular, 3), "byMessage": by_msg,
+            "bytes": int(len(raw))}
+
+
+@offloaded
+def frames_table(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dict], structure: Dict) -> List[List[Any]]:
+    """MS4: every message of the stream by the structure as a row - time, message, id, length, status (ok / bad /
+    unknown), its bytes in hex (as sent). The table a colleague opens in a spreadsheet; nothing left out."""
+    params = params or {}
+    t, raw = P.stream_of(signals, params)
+    proto = P.check(dict(structure))
+    rows: List[List[Any]] = [["time", "message", "id", "length", "status", "bytes"]]
+    if proto.get("kind") == "text":
+        text = raw.tobytes().decode("latin-1")
+        start = str(proto.get("start") or "$")
+        names = {str(m["id"]).upper(): str(m.get("name") or m["id"]) for m in proto["messages"]}
+        for pos, line in P.sentences(text, start, proto.get("end") or None):
+            sid = line[len(start):].split("*")[0].split(str(proto.get("sep") or ","))[0].strip().upper()
+            ok = not (proto.get("checksum") == "nmea" and P.nmea_ok(line) is False)
+            nm = names.get(sid) or names.get(sid[2:])
+            rows.append(["%.6f" % float(t[min(pos, len(t) - 1)]), nm or sid, sid, len(line),
+                         "bad" if not ok else "ok" if nm else "unknown", line.encode("latin-1").hex(" ").upper()])
+        return rows
+    t, raw, pk = P.unstuffed(t, raw, proto)
+    toff = (proto.get("type") or {}).get("offset")
+    by_id = {int(m["id"]) if toff is not None else 0: str(m.get("name") or m["id"]) for m in proto["messages"]}
+    data = raw.tobytes()
+    frames, _rep = P.frames_binary(data, proto, packets=pk)
+    for p, L, mid, status in frames:
+        rows.append(["%.6f" % float(t[p]), by_id.get(mid, ""), "0x%02X" % mid, L, status, data[p:p + L].hex(" ").upper()])
+    return rows

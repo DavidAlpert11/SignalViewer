@@ -2483,6 +2483,12 @@ add checks and help exactly for that".
   CRC-32 would have raised) and `[[messages ... stuffing slip]]`. UI: *Framing ▸ Stuffing* and the structure's
   *Stuffing*. Tests: backend test_stuffing (9), e2e test_messages::test_a_slip_link_unstuffed_by_itself.
 
+- [x] MS4 - a byte pattern searched in the whole stream and the messages as a table: `msginspect.search` (hex with
+  `??`, every place by a sliding window, the interval and its share, the message each place is in by the structure's
+  frames, the first n with their context; the bytes as sent for a stuffed link) and `frames_table` (binary and text);
+  routes `/api/messages/search`, `/api/messages/export-frames` (CSV). Step 2: *Find bytes* and *Save the messages as a
+  table…*. Tests: test_msginspect (+2), e2e test_messages::test_find_bytes_in_the_whole_stream_and_save_the_messages_as_a_table.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

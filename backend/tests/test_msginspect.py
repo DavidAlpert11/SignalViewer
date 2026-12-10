@@ -112,3 +112,50 @@ def test_no_pauses_no_time():
     # bytes stamped in packets (one time per message): the packets are the bursts
     tp = np.repeat(np.arange(300) * 0.01, 12)
     assert bs.pauses(tp) is not None and bs.pauses(tp).sum() == 300
+
+
+# MS4 - a byte pattern searched in the whole stream; every message as a row of a table
+
+def test_a_byte_pattern_in_the_whole_stream_with_the_message_it_is_in():
+    import pytest
+    d = _csv("serial_link", "link_tx_rx.csv")
+    st = _struct("link_rx.svmsg.json")
+    sig = [(d["time"], d["rx_byte"])]
+    full = P.parse(sig, st)["report"]
+    r = M.search(sig, None, "EB 90", st, n=5)
+    # every header counted - the frames, the broken ones and the bytes outside any (nothing sampled)
+    assert r["count"] >= full["frames"] + full["bad"] and len(r["hits"]) == 5
+    assert r["hits"][0]["match"] == [0xEB, 0x90] and r["hits"][0]["message"] in r["byMessage"]
+    assert sum(v for k, v in r["byMessage"].items() if k not in ("bad", "outside")) == full["frames"]
+    att = next(m for m in st["messages"] if m["name"] == "ATTITUDE")
+    w = M.search(sig, None, "EB90 %02X ??" % int(att["id"]), st)          # a wildcard: the ATTITUDE messages
+    assert w["count"] >= full["messages"]["ATTITUDE"] and set(w["byMessage"]) <= {"ATTITUDE", "bad"}
+    assert w["every"] and w["every"] > 0
+    with pytest.raises(ValueError, match="hex"):
+        M.search(sig, None, "EB 9", st)
+    with pytest.raises(ValueError, match="hex"):
+        M.search(sig, None, "?? ??", st)
+
+
+def test_every_message_as_a_row_and_the_route_writes_the_table(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    d = _csv("serial_link", "link_tx_rx.csv")
+    st = _struct("link_rx.svmsg.json")
+    rows = M.frames_table([(d["time"], d["rx_byte"])], None, st)
+    full = P.parse([(d["time"], d["rx_byte"])], st)["report"]
+    assert rows[0] == ["time", "message", "id", "length", "status", "bytes"]
+    assert sum(1 for r in rows[1:] if r[4] == "ok") + sum(1 for r in rows[1:] if r[4] == "unknown") == full["frames"]
+    assert sum(1 for r in rows[1:] if r[4] == "bad") == full["bad"]
+    first = rows[1]
+    assert first[5].startswith("EB 90") and len(first[5].split()) == first[3]
+    c = TestClient(app)
+    run = store.open_file(os.path.join(EX, "serial_link", "link_tx_rx.csv"))
+    out = c.post("/api/messages/export-frames", json={"sources": [f"{run.id}/rx_byte"], "structure": st,
+                                                      "path": str(tmp_path / "frames")}).json()
+    assert out["rows"] == len(rows) - 1 and out["path"].endswith("frames.csv")
+    assert (tmp_path / "frames.csv").read_text().splitlines()[0] == "time,message,id,length,status,bytes"
+    hit = c.post("/api/messages/search", json={"sources": [f"{run.id}/rx_byte"], "structure": st, "pattern": "EB 90"}).json()
+    assert hit["count"] >= full["frames"]
+    assert c.post("/api/messages/search", json={"sources": [f"{run.id}/rx_byte"], "pattern": "zz"}).status_code == 400

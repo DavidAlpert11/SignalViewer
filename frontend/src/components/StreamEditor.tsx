@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { pickPath, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
-import { api, type LibraryItem, type MessagesInspect, latest } from "../api";
+import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
 import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor from "./StructureEditor";
@@ -146,6 +146,27 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
       } catch (e) { toast(e); }
     });
   };
+  // MS4: a byte pattern looked for in the whole stream (UI only: the answer is not kept)
+  const [find, setFind] = useState("");
+  const [found, setFound] = useState<MessagesSearch | null>(null);
+  const [findErr, setFindErr] = useState<string | null>(null);
+  const doFind = async () => {
+    if (!stream || !find.trim()) return;
+    try { setFound(await api.messagesSearch(stream.sources, stream.params, structure ?? null, find)); setFindErr(null); }
+    catch (e) { setFound(null); setFindErr(String((e as Error).message)); }
+  };
+  const saveTable = async () => {
+    if (!stream || !structure) return;
+    const path = await pickPath({ mode: "save", title: t("msgTableSave"), exts: [".csv"], defaultName: (def.sources.map((s) => s.split("/").pop()).join("_") + `_${cur}_messages.csv`).replace(/[\\/:*?"<>|]+/g, "_") });
+    if (!path) return;
+    await run(async () => {
+      try {
+        const r = await api.messagesExportFrames(stream.sources, stream.params, structure, path);
+        useApp.getState().toast({ kind: "info", text: t("msgSavedFile", { path: r.path, n: r.rows }) });
+      } catch (e) { toast(e); }
+    });
+  };
+  const hx = (b: number[]) => b.map((x) => x.toString(16).toUpperCase().padStart(2, "0")).join(" ");
   // step 3: each message's first shown frames, value by value
   const byMsg = useMemo(() => (structure?.messages ?? []).map((m) => ({ m, frames: (info?.frames ?? []).filter((f) => f.message === m.name && f.status === "ok").slice(0, 4) })), [structure, info]);
   const sum = info?.summary;
@@ -234,8 +255,23 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             {info?.error && <p className="hint msg-inspect-err">⚠ {info.error}</p>}
             {info && <ByteView info={info} onRole={onRole} />}
             {sum && (
-              <p className="hint msg-summary">{t("msgSummary", { n: fmtNum(sum.messages, lang, 6), bad: sum.bad, unknown: unknownN, outside: sum.outside })}</p>
+              <p className="hint msg-summary">{t("msgSummary", { n: fmtNum(sum.messages, lang, 6), bad: sum.bad, unknown: unknownN, outside: sum.outside })}
+                {" "}{structure && <button className="linklike msg-table-save" onClick={() => void saveTable()} disabled={busy}>{t("msgTableSave")}</button>}</p>
             )}
+            {info && !info.text && <div className="msg-find" dir="ltr">
+              <label>{t("msgFind")} <input className="msg-find-in" size={14} placeholder="AA 55 ?? 10" value={find}
+                onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void doFind(); }} /></label>
+              <button className="btn outline sm msg-find-go" onClick={() => void doFind()} disabled={!find.trim()}>{t("msgFindGo")}</button>
+              {findErr && <span className="hint msg-find-err" dir="auto">⚠ {findErr}</span>}
+              {found && <div className="msg-found" dir="auto">
+                <p className="hint msg-found-sum">{t(found.count ? "msgFindN" : "msgFindNone", { n: fmtNum(found.count, lang, 6), every: found.every ? fmtNum(found.every, lang, 3) : "—",
+                  pc: Math.round(found.regular * 100) })}{Object.keys(found.byMessage).length > 0 && " · " + Object.entries(found.byMessage)
+                  .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k === "bad" ? t("msgFindBad") : k === "outside" ? t("msgFindOutside") : k} ${fmtNum(n, lang, 6)}`).join(", ")}</p>
+                {found.hits.length > 0 && <table className="msg-found-hits" dir="ltr"><tbody>{found.hits.map((h) => (
+                  <tr key={h.at}><td className="num">{fmtNum(h.t, lang, 6)} s</td><td><span className="msg-found-ctx">{hx(h.before)}</span> <mark>{hx(h.match)}</mark> <span className="msg-found-ctx">{hx(h.after)}</span></td>
+                    <td>{h.message === "bad" ? t("msgFindBad") : h.message === "outside" ? t("msgFindOutside") : h.message ?? ""}</td></tr>))}</tbody></table>}
+              </div>}
+            </div>}
             <details className="msg-framing">
               <summary>{t("msgDlgFraming")}</summary>
               <div className="cmpobj-grid">

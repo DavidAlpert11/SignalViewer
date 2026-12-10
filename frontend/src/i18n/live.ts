@@ -159,6 +159,7 @@ export const en = {
   msgDlgDirBad: "This column has {n} different values - a direction column has 2 to {most}. Choose another column.",
   msgDlgDirLeft: "{n} samples with the column's other {k} values are in neither direction.",
   msgDlgFraming: "Framing (found by itself)", msgDlgHeader: "Header (hex)", msgDlgChecksum: "Checksum", msgDlgAuto: "found by itself",
+  msgFind: "Find bytes", msgFindGo: "Find in the whole stream", msgFindN: "{n} places · every {every} s ({pc} % at that interval)", msgFindNone: "Not in the stream.", msgFindBad: "a bad message", msgFindOutside: "outside a message", msgTableSave: "Save the messages as a table…",
   msgStuffing: "Stuffing", msgStuffHint: "A link whose packets sit between delimiters, with escapes for the bytes that look like them: undone before the messages are read", msgStuff_none: "none", msgStuff_slip: "SLIP (C0, DB escapes)", msgStuff_hdlc: "HDLC (7E, 7D escapes)", msgStuff_cobs: "COBS (00 between packets)",
   msgDlgHint: "The definition is kept in the session and used by the report's [[messages]]; a new tab shows the bytes, the message type, the length, the interval and the checksum.",
   msgDlgGo: "Decode",

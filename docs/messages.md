@@ -83,7 +83,11 @@ The app looks for **byte patterns that repeat** and proposes the message's templ
   between the commas; click a part to make it a field (number, text, latitude, longitude, time of day).
 - When no message is found yet, the stream's first bytes are shown: click the byte where a message starts.
 - Below: **the whole stream by this template** - how many messages, how many with a bad checksum, of types not
-  described, broken frames (every message counts).
+  described, broken frames (every message counts). **Save the messages as a table…** writes every message as a CSV
+  row: its time, message, id, length, status (ok / bad / unknown) and its bytes in hex (as sent) - the bad ones too.
+- **Find bytes**: a byte pattern in hex, `??` for any byte (`EB 90 A0 ??`), looked for in the whole stream - how many
+  places, how regularly they come (the usual interval and the share at it), the message each one is in (or a bad
+  message, or outside any), and the first places with the bytes around them.
 
 ![The Messages panel's steps: the repeating patterns with the header first, the first messages byte by byte coloured by role](images/56_messages_steps.png){ .sv-shot loading=lazy }
 
