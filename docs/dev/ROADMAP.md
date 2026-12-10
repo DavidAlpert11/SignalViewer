@@ -2580,6 +2580,12 @@ add checks and help exactly for that".
   letters, same group only). Docs: naming.md / .he.md (the table; the guide's words in i18n files gdCmdText, written into
   the docs by namingGuide.test). Tests: the shared cases, desired.test (8 copter pairs), e2e test_setpoint_pairs.
 
+- [x] FI 3 - templates.ts `templateFromTabs` / `applyTemplate` (`ownSettings`: histBins, histNorm, contourLevels,
+  specFmax, xlim, legend, legendW - only those set) and `fftOrders` as `{name, slot, unit, blades}`; svcore/templates.py
+  `resolve` passes them and resolves fftOrders' name (dropped when the file lacks it); batch reports draw the bins / bands.
+  api.ts TplPlot / ResolvedTab. Tests: test_round_n_templates (keeps / old template unchanged), Vitest
+  templatePlotSettings.test.ts.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

@@ -74,6 +74,7 @@ def _report_tabs(resolved: dict) -> List[dict]:
                 "xyAlign": p.get("xyAlign") or "linear", "fftWindow": p.get("fftWindow") or "hanning",
                 "fftMethod": p.get("fftMethod") or "fft", "fftLog": p.get("fftLog", True), "xyzEqual": True, "xyzFlipZ": False,
                 "range": None, "specN": p.get("specN"),
+                **{k: p[k] for k in ("histBins", "histNorm", "contourLevels") if p.get(k)},     # FI 3: as the app draws it
                 "signals": [{"id": s["sig"], "label": s.get("label") or s["sig"].split("/", 1)[-1], "color": s["color"],
                              "width": s.get("width") or 1.5, "scale": s.get("scale", 1) if s.get("scale") is not None else 1,
                              "offset": s.get("offset") or 0, "state": bool(s.get("state")), "tOffset": s.get("tOffset") or 0,

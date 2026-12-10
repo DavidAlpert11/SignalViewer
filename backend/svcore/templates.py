@@ -263,7 +263,17 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
             p = {"title": tp.get("title", ""), "mode": tp.get("mode") or "time", "signals": [], "ylim": tp.get("ylim"),
                  **{k: tp[k] for k in ("xyAlign", "fftWindow", "fftMethod", "fftLog", "fftFilters", "specN", "caption",
                                        # MT1 / N5: the map's own trail; N11: the attitude view's camera
-                                       "tail", "tailGhost", "attAz", "attEl", "attRelative") if tp.get(k) is not None}}
+                                       "tail", "tailGhost", "attAz", "attEl", "attRelative",
+                                       # FI 3: a histogram's bins, a contour's bands, a spectrogram's range, the axes'
+                                       # limits, where the names go - a prepared layout shows them as saved
+                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW")
+                    if tp.get(k) is not None}}
+            fo = tp.get("fftOrders")
+            if isinstance(fo, dict) and fo.get("name"):     # FI 3: the order marks' speed signal, by name like any other
+                rpm = ids(fo["name"], fo.get("slot"))
+                if rpm:
+                    p["fftOrders"] = {"sig": rpm[0], "unit": fo.get("unit") or "rpm",
+                                      **({"blades": fo["blades"]} if fo.get("blades") else {})}
             if tp.get("xSignal"):
                 xs = ids(tp["xSignal"], tp.get("xSlot"))
                 p["xSignal"] = xs[0] if xs else None

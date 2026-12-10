@@ -19,6 +19,14 @@ const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll",
    files that fit" (to overlay them). A template may include other templates by reference: a
    collection, which opens all their tabs (slots with the same id are the same file). */
 
+/** FI 3: a plot's settings a template keeps as they are (a histogram's bins, the contours' bands, a spectrogram's top,
+ *  the axes' limits, the legend's place) - only those set, so an older template and its plots stay as they were. */
+const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW"] as const;
+type Own = Pick<Plot, (typeof OWN)[number]>;
+function ownSettings(p: Partial<Record<(typeof OWN)[number], unknown>>): Own {
+  return Object.fromEntries(OWN.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])) as Own;
+}
+
 export const ALL = "*all";                  // slot binding: every open file that has the signal
 const nameOf = (sig: string) => sig.slice(sig.indexOf("/") + 1);
 const runOf = (sig: string) => sig.slice(0, sig.indexOf("/"));
@@ -108,6 +116,10 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       // MT1 / N5: the map's trail; N11: the attitude view's camera
       ...(p.tail !== undefined && p.tail !== null ? { tail: p.tail } : {}), ...(p.tailGhost ? { tailGhost: true } : {}),
       ...(p.attAz !== undefined ? { attAz: p.attAz } : {}), ...(p.attEl !== undefined ? { attEl: p.attEl } : {}), ...(p.attRelative ? { attRelative: true } : {}),
+      // FI 3: the plot's own settings - optional, an older template has none; the order marks' speed signal by name
+      ...ownSettings(p),
+      ...(p.fftOrders && keep(p.fftOrders.sig) ? { fftOrders: { name: nameOf(p.fftOrders.sig), slot: slotOf.get(runOf(p.fftOrders.sig)), unit: p.fftOrders.unit,
+        ...(p.fftOrders.blades ? { blades: p.fftOrders.blades } : {}) } } : {}),
       signals: p.signals.filter((s) => keep(s.sig)).map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
         ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
@@ -414,6 +426,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
           caption: rp.caption, ylim: rp.ylim ?? null, ...(rp.xSignal ? { xSignal: rp.xSignal } : {}),
           ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
           ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
+          ...ownSettings(rp), ...(rp.fftOrders ? { fftOrders: rp.fftOrders } : {}),
           signals: rp.signals.map((s) => ({ sig: s.sig, color: s.color ?? color(), width: s.width ?? 1.5, scale: s.scale ?? 1,
             offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
             ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),

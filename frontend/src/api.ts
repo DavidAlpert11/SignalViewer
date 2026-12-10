@@ -299,7 +299,10 @@ export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }
 export interface TplPlot { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
-  tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean }
+  tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
+  /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
+  histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number } }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
 export interface TplObject { name: string; kind: string; color?: string; roles: Partial<Record<TplObjectRole, { name: string; slot?: string }>>;
@@ -320,6 +323,8 @@ export interface ResolvedTab {
   sharedStates?: string[] | null;
   plots: { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
+    histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+    legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
       label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right" }[];
     objects?: { name: string; kind?: string; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;

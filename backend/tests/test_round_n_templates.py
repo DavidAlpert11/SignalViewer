@@ -72,3 +72,24 @@ def test_held_points_are_not_tracks_in_the_report():
     cands = {c["prefix"]: c for c in detect([(k, k[2:]) for k in data], "r", "f.csv")["candidates"]}
     read = lambda sid: data[sid]                                                     # noqa: E731
     assert held_point(cands["wp"], read) and not held_point(cands["tgt"], read)    # a moving target stays a track
+
+
+def test_template_keeps_a_plots_own_settings():
+    """FI 3: the spectrum's order marks (its speed signal by name, found in the next file), a histogram's bins and
+    norm, the contours' bands, a spectrogram's top, the axes' limits and the legend's place come back as saved; a
+    template without them resolves as before."""
+    runs = [{"id": "r", "name": "f.csv", "format": "csv", "signals": [{"name": n} for n in ("vib", "rpm [rpm]", "egt")]}]
+    tpl = {"id": "t", "name": "t", "version": 2, "slots": [{"id": "main", "name": "f"}], "tabs": [{"name": "A", "rows": 1, "cols": 4, "plots": [
+        {"title": "", "mode": "fft", "signals": [{"name": "vib"}], "fftOrders": {"name": "rpm", "unit": "rpm", "blades": 3}},
+        {"title": "", "mode": "hist", "signals": [{"name": "egt"}], "histBins": 40, "histNorm": "pct", "legend": "side", "legendW": 180},
+        {"title": "", "mode": "spec", "signals": [{"name": "vib"}], "specFmax": 250, "xlim": [10, 20]},
+        {"title": "", "mode": "contour", "signals": [{"name": "egt"}], "contourLevels": 14,
+         "fftOrders": {"name": "no_such_signal", "unit": "hz"}}]}]}
+    p = T.resolve(tpl, [tpl], {"main": "r"}, runs)["tabs"][0]["plots"]
+    assert p[0]["fftOrders"] == {"sig": "r/rpm [rpm]", "unit": "rpm", "blades": 3}
+    assert (p[1]["histBins"], p[1]["histNorm"], p[1]["legend"], p[1]["legendW"]) == (40, "pct", "side", 180)
+    assert p[2]["specFmax"] == 250 and p[2]["xlim"] == [10, 20]
+    assert p[3]["contourLevels"] == 14 and "fftOrders" not in p[3]            # its signal is not in this file
+    old = {**tpl, "tabs": [{"name": "A", "rows": 1, "cols": 1, "plots": [{"title": "", "mode": "fft", "signals": [{"name": "vib"}]}]}]}
+    q = T.resolve(old, [old], {"main": "r"}, runs)["tabs"][0]["plots"][0]
+    assert not {"fftOrders", "histBins", "xlim", "legend"} & set(q)

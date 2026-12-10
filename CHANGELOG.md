@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **A template keeps a plot's own settings.** A histogram's bins and percentages, the contours' bands, a
+  spectrogram's top frequency, the axes' limits, the legend's place and the spectrum's order marks (their speed
+  signal found by name in the next file) come back as saved; older templates open as before.
 - **Command / response pairs across groups.** A group of commands pairs with the one signal of that name in another
   group - Simulink's `cmd.pos_cmd` / `plant.pos` - and ArduPilot's `CTUN.DAlt` / `CTUN.Alt` and `DCRt` / `CRt` are
   pairs: the servo example and the flight log now show their tracking in `[[tracking]]` and Checks.
