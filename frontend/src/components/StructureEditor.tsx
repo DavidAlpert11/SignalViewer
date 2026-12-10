@@ -10,6 +10,8 @@ import type { StructField, StructMessage, Structure } from "../store/model";
    form - the framing (binary: header, length byte, type byte, checksum; text: the start, the separator, *HH) and
    each message with its fields (binary: byte, type, LSB / MSB first, scale, add, unit; text: place, type, unit) - or
    as its JSON, the same thing written out (a field's bits, labels, hemisphere live there too). */
+/** MS6: a device clock's tick, as an engineer names it */
+const TICK_NAMES: Record<number, string> = { 1: "1 s", 1e-3: "1 ms", 1e-4: "100 µs", 1e-5: "10 µs", 1e-6: "1 µs", 1e-9: "1 ns" };
 const BIN = ["u8", "i8", "u16", "i16", "u24", "i24", "u32", "i32", "f32", "f64", "ascii"];
 const TXT = ["number", "int", "text", "lat", "lon", "hhmmss", "ddmmyy"];
 // MS1: the sums, the common CRCs (svcore/bytestream.CRC_PRESETS), Fletcher-16, and any CRC by its parameters
@@ -163,6 +165,8 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                       const more = openF.includes(fk);
                       const plain = f.type === "ascii" || f.type === "text";
                       const conv = plain ? "" : f.formula ? f.formula : [f.scale != null && f.scale !== 1 ? `×${f.scale}` : "", f.add ? (f.add > 0 ? `+${f.add}` : `${f.add}`) : ""].join(" ").trim();
+                      const whole = bin && !plain && !/^f/.test(f.type ?? "u8");     // MS6: a counter / a clock is a whole number
+                      const roleMark = f.role === "counter" ? "№" : f.role === "time" ? "⏱" : "";
                       return (
                         <div key={j} className={`msg-f${more ? " more" : ""}`} role="row">
                           <input className="msg-f-name" aria-label={t("msgFName")} value={f.name} onChange={(e) => setField(i, j, { name: e.target.value })} />
@@ -178,9 +182,9 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                                 onChange={(e) => setField(i, j, { endian: e.target.value as "le" | "be" })}>
                                 <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>) : <span />}
                           <input className="msg-f-unit" aria-label={t("msgFUnit")} value={f.unit ?? ""} onChange={(e) => setField(i, j, { unit: e.target.value })} />
-                          <button className={`msg-f-conv${conv ? " set" : ""}`} aria-expanded={more} disabled={plain}
+                          <button className={`msg-f-conv${conv || roleMark ? " set" : ""}`} aria-expanded={more} disabled={plain}
                             title={t("msgFConvHint")} onClick={() => setOpenF((o) => (more ? o.filter((k) => k !== fk) : [...o, fk]))}>
-                            {conv || "ƒ"}</button>
+                            {[roleMark, conv].filter(Boolean).join(" ") || "ƒ"}</button>
                           <button className="iconbtn msg-f-del" aria-label={t("msgFieldRemove", { name: f.name })} title={t("msgFieldRemove", { name: f.name })}
                             onClick={() => removeField(i, j)}><Icon.X /></button>
                           {more && (
@@ -189,6 +193,18 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                               <label>{t("msgFAdd")} <input size={4} className="msg-f-add" value={f.add ?? 0} disabled={!!f.formula} onChange={(e) => setField(i, j, { add: num(e.target.value) })} /></label>
                               <label title={t("msgFFormulaHint")}>{t("msgFFormula")} <input size={14} className="msg-f-formula" dir="ltr" placeholder="x*0.01-40" value={f.formula ?? ""}
                                 onChange={(e) => setField(i, j, { formula: e.target.value || undefined })} /></label>
+                              {bin && (
+                                <label title={t("msgFRoleHint")}>{t("msgFRole")} <select className="msg-f-role" value={f.role ?? ""} disabled={!whole && !f.role}
+                                  onChange={(e) => setField(i, j, { role: (e.target.value || undefined) as StructField["role"], ...(e.target.value === "time" ? {} : { tick: undefined }) })}>
+                                  <option value="">{t("msgFRole_value")}</option><option value="counter">{t("msgFRole_counter")}</option>
+                                  <option value="time">{t("msgFRole_time")}</option></select></label>
+                              )}
+                              {bin && f.role === "time" && (
+                                <label title={t("msgFTickHint")}>{t("msgFTick")} <select className="msg-f-tick" value={f.tick ?? ""}
+                                  onChange={(e) => setField(i, j, { tick: e.target.value ? Number(e.target.value) : undefined })}>
+                                  <option value="">{t("msgFTickAuto")}</option>
+                                  {[1, 1e-3, 1e-4, 1e-5, 1e-6, 1e-9].map((x) => <option key={x} value={x}>{TICK_NAMES[x] ?? `${x} s`}</option>)}</select></label>
+                              )}
                             </div>
                           )}
                         </div>

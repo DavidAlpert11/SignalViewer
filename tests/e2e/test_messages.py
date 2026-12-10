@@ -569,6 +569,12 @@ def test_message_timing_as_histograms(pg):
     row = pg.locator(".msgp-stream.open .msg-list-row:not(.unknown)").first
     row.locator(".msg-list-timing").wait_for(timeout=30000)
     pg.wait_for_function("[...document.querySelectorAll('.msgp-stream.open .msg-list-timing')].some(e => /one rate: every 20 ms/.test(e.textContent))", timeout=30000)
+    # MS6: the proposed structure marks ACK's sequence byte as the counter by itself - its numbers beside it
+    pg.wait_for_function("[...document.querySelectorAll('.msgp-stream.open .msg-list-timing')].some(e => /counted by counter: \\d+ missing/.test(e.textContent))", timeout=30000)
+    conv = pg.locator(".msgp-stream.open .msg-f-conv", has_text="№").first          # the field's mark in the form
+    conv.click()
+    assert pg.locator(".msgp-stream.open .msg-f-role").first.input_value() == "counter"
+    conv.click()
     row.scroll_into_view_if_needed()
     shot(pg, "msg_timing_list.png")
     pg.locator(".msgp-stream.open .msg-timing").click()                          # the recording made by itself
@@ -576,6 +582,7 @@ def test_message_timing_as_histograms(pg):
     modes = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Timing')).plots.map(p => p.mode)")
     assert modes and all(m == "hist" for m in modes) and len(modes) % 2 == 0
     names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
+    assert "MSG_90.timing.lost" in names
     assert "MSG_A0.timing.duration [s]" in names and "MSG_A0.timing.gap_before [s]" in names and "MSG_A0.timing.bytes [B]" in names
     pg.wait_for_selector(".plot .hist-canvas[data-bins]")
     shot(pg, "msg_timing_hist.png")

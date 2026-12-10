@@ -130,6 +130,13 @@ def check(proto: Dict) -> Dict:
                     raise ProtocolError(f"{nm}.{fn}: give its offset - the byte it starts at, counted from 0 at the header.")
                 if f.get("endian", "le") not in ("le", "be"):
                     raise ProtocolError(f"{nm}.{fn}: endian is \"le\" (LSB first) or \"be\" (MSB first).")
+                if f.get("role") is not None:                # MS6: the sequence counter / the device's clock
+                    if f["role"] not in ROLES:
+                        raise ProtocolError(f"{nm}.{fn}: role is \"counter\" (a sequence number) or \"time\" (the device's clock).")
+                    if ty not in BIN_TYPES or BIN_TYPES[ty][0] == "f":
+                        raise ProtocolError(f"{nm}.{fn}: a {f['role']} is a whole number - give it an integer type (u8, u16, u32...).")
+                    if f.get("tick") is not None and not (isinstance(f["tick"], (int, float)) and f["tick"] > 0):
+                        raise ProtocolError(f"{nm}.{fn}: tick is the seconds one count of the clock is (0.001 for ms), above 0.")
             else:
                 if ty not in TEXT_TYPES:
                     raise ProtocolError(f"{nm}.{fn}: the type \"{ty}\" is not known (use {', '.join(TEXT_TYPES)}).")
@@ -377,6 +384,10 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
             rows.append((str(by_id[mid].get("name") or by_id[mid].get("id")), float(t[p]), end_t, int(L)))
         last_end = end_t
     _timing(rows, prev_end, signals, units)
+    for mid, ps in frames.items():                      # MS6: the counter's missing messages, the device's clock
+        m = by_id[mid]
+        at = np.asarray(ps, dtype=np.int64)
+        field_roles(str(m.get("name") or m.get("id")), m, t[at], lambda f, at=at: _value(raw, at, f), signals, units, report)
     return {"signals": signals, "labels": labels, "report": report, "units": units,
             "sequence": _sequence(seq, [str(m.get("name") or m.get("id")) for m in msgs])}
 
@@ -409,6 +420,76 @@ def _timing(rows: List[Tuple[str, float, float, int]], prev_end: Dict[int, float
             # to the nanosecond: a difference of two float64 times carries ~1e-16 s of noise, not a real spread
             signals[key] = (st, cols[k] if k == "bytes" else np.round(cols[k], 9))
             units[key] = TIMING_UNITS[k]
+
+
+ROLES = ("counter", "time")
+TICKS = (1.0, 1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9)
+
+
+def unwrap(v: np.ndarray, bits: int) -> np.ndarray:
+    """A counter / clock of `bits` bits that wraps (255 -> 0): the steps taken modulo 2^bits, summed from its first value."""
+    v = np.asarray(v, dtype=np.float64)
+    if len(v) < 2 or not 1 <= bits <= 52:
+        return v
+    d = np.mod(np.diff(v), float(2 ** bits))
+    return np.concatenate([[v[0]], v[0] + np.cumsum(d)])
+
+
+def clock_tick(v: np.ndarray, tm: np.ndarray, bits: int) -> Optional[float]:
+    """MS6: a field that is the device's clock - it moves forward with every message (wraps allowed), by as many ticks
+    as the receive times moved: the tick (s per count, a power of ten) whose reading follows the receive time within
+    20 % (the median of their ratios). None when the field is not a clock."""
+    v = np.asarray(v, dtype=np.float64)
+    if len(v) < 10 or not np.isfinite(v).all():
+        return None
+    dv = np.diff(unwrap(v, bits))
+    dt = np.diff(np.asarray(tm, dtype=np.float64))
+    ok = dt > 0
+    if ok.sum() < 9 or np.mean(dv[ok] > 0) < 0.95 or len(np.unique(v)) < 0.9 * len(v):
+        return None
+    k = float(np.median(dv[ok] / dt[ok]))                 # counts per second
+    for tick in TICKS:
+        if abs(k * tick - 1) <= 0.2:
+            # a clock never runs far ahead of the receive time (an angle ramping at the same rate wraps at 360 deg:
+            # a step of thousands of counts in 20 ms), and follows it within 20 % at 9 messages of 10
+            ahead = dv * tick > 5 * np.maximum(dt, 0) + 10 * tick
+            near = np.abs(dv[ok] * tick - dt[ok]) <= 0.2 * dt[ok] + 2 * tick
+            return tick if not ahead.any() and float(np.mean(near)) >= 0.9 else None
+    return None
+
+
+def field_roles(name: str, m: Dict, tm: np.ndarray, value, signals: Dict, units: Dict, report: Dict) -> None:
+    """MS6 (owner, 2026-12-09: "a field marked as the sequence counter (any width, wrap-aware) and as the device's
+    time"): per message type, from every message of it -
+      counter  <msg>.timing.lost   the messages missing before each one (its step - 1, modulo the field's width); the
+               report's `counters`: lost, the jumps, the repeats (a step of 0)
+      time     <msg>.timing.delay  receive time - the device's time (its tick; unwrapped), less the smallest: how much
+               later than the quickest each message came; the report's `clocks`: the largest delay, its spread, and the
+               device clock's drift against the capture's (ppm)
+    `value(f)`: the field's values, one per message."""
+    for f in m.get("fields") or []:
+        role = f.get("role")
+        if role not in ROLES or f.get("type") not in BIN_TYPES or BIN_TYPES[f["type"]][0] == "f" or len(tm) < 2:
+            continue
+        bits = BIN_TYPES[f["type"]][1] * 8
+        raw_v = np.asarray(value({k: v for k, v in f.items() if k not in ("scale", "add", "formula")}), dtype=np.float64)
+        if role == "counter":
+            d = np.mod(np.diff(raw_v), float(2 ** bits))
+            lost = np.concatenate([[np.nan], np.where(d == 0, 0, d - 1)])
+            key = f"{name}.timing.lost"
+            signals[key], units[key] = (tm, lost), ""
+            report.setdefault("counters", {})[name] = {"field": f["name"], "lost": int(np.nansum(lost)),
+                                                        "jumps": int(np.count_nonzero(d > 1)), "repeats": int(np.count_nonzero(d == 0))}
+        else:
+            tick = float(f.get("tick") or 0) or clock_tick(raw_v, tm, bits) or 1.0
+            dev = unwrap(raw_v, bits) * tick
+            lag = tm - dev
+            delay = lag - np.min(lag)
+            key = f"{name}.timing.delay"
+            signals[key], units[key] = (tm, np.round(delay, 9)), "s"
+            slope = float(np.polyfit(dev - dev[0], tm - tm[0], 1)[0]) if np.ptp(dev) > 0 else 1.0
+            report.setdefault("clocks", {})[name] = {"field": f["name"], "tick": tick, "delayMax": float(np.max(delay)),
+                                                      "delaySpread": float(np.std(delay)), "driftPpm": round((slope - 1) * 1e6, 1)}
 
 
 def _sequence(seq: List[Tuple[float, str]], names: List[str]) -> Tuple[np.ndarray, np.ndarray, Dict[int, str]]:
@@ -624,7 +705,7 @@ def _rough(v: np.ndarray) -> float:
     return float(np.median(np.abs(np.diff(v)))) / spread
 
 
-def _guess_fields(raw: np.ndarray, at: np.ndarray, first: int, last: int) -> List[Dict]:
+def _guess_fields(raw: np.ndarray, at: np.ndarray, first: int, last: int, tm: Optional[np.ndarray] = None) -> List[Dict]:
     """The payload bytes first..last (inclusive, from the frame's start) as fields, guessed from how they move
     from one message to the next: a 32-bit float, a 32-bit integer (its top bytes only a sign), a 16-bit value LSB or
     MSB first - whichever reads smooth - signed when it crosses zero, a counter, flags, else a byte."""
@@ -655,7 +736,7 @@ def _guess_fields(raw: np.ndarray, at: np.ndarray, first: int, last: int) -> Lis
     while j <= last:
         best: Optional[Dict] = None
         if j + 1 <= last and (counter(j) and carries(j, j + 1) or counter(j + 1) and carries(j + 1, j)):
-            out.append({"name": "counter", "type": "u16", "offset": j, "endian": "le" if counter(j) and carries(j, j + 1) else "be"})
+            out.append({"name": "counter", "type": "u16", "offset": j, "endian": "le" if counter(j) and carries(j, j + 1) else "be", "role": "counter"})
             j += 2
             continue
         # MSG9: text - 3 or more printable characters in every message (a NUL or the payload's end closes it)
@@ -679,7 +760,7 @@ def _guess_fields(raw: np.ndarray, at: np.ndarray, first: int, last: int) -> Lis
                 j += 8
                 continue
         if counter(j):                                  # a sequence number: one byte, +1 each message
-            out.append({"name": "counter", "type": "u8", "offset": j})
+            out.append({"name": "counter", "type": "u8", "offset": j, "role": "counter"})
             j += 1
             continue
         if j + 3 <= last:
@@ -736,6 +817,13 @@ def _guess_fields(raw: np.ndarray, at: np.ndarray, first: int, last: int) -> Lis
         best["name"] = "value_%d" % j
         out.append(best)
         j += BIN_TYPES[best["type"]][1]
+    if tm is not None and len(tm) == len(at):             # MS6: the device's own clock - the first that fits
+        for f in out:
+            if f.get("role") is None and f["type"] in ("u16", "u32", "i32", "u24"):
+                tick = clock_tick(val(f), tm, BIN_TYPES[f["type"]][1] * 8)
+                if tick:
+                    f.update(name="time", role="time", tick=tick)
+                    break
     names: Dict[str, int] = {}
     for f in out:                                         # unique names (two counters...)
         n = str(f["name"])
@@ -823,7 +911,8 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
         sel = ((m["type"] == x["type"]) if toff is not None else np.ones(len(m["t"]), dtype=bool)) & ok
         L = x["lengths"][0]
         at = m["start"][sel & (m["len"] == L)]
-        fields = _guess_fields(r["raw"], at, first, L - k - 1) if len(at) else []
+        tm_ = m["t"][sel & (m["len"] == L)]
+        fields = _guess_fields(r["raw"], at, first, L - k - 1, tm_) if len(at) else []
         msg = {"id": x["type"] if toff is not None else 0, "name": "MSG_%02X" % x["type"] if toff is not None else "MSG",
                "fields": fields}
         if rule["how"] == "type":

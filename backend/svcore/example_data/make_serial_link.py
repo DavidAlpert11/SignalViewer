@@ -174,7 +174,7 @@ TX_STRUCTURE = {
     "messages": [
         {"id": 0x01, "name": "HELLO", "fields": [_fld("version", 4, "u8")]},
         {"id": 0x02, "name": "CONFIG", "fields": [_fld("rate", 4, "u8", unit="Hz"), _fld("mode", 5, "u8")]},
-        {"id": 0x05, "name": "HEARTBEAT", "fields": [_fld("counter", 4, "u8")]},
+        {"id": 0x05, "name": "HEARTBEAT", "fields": [_fld("counter", 4, "u8", role="counter")]},
         {"id": 0x10, "name": "COMMAND", "fields": [_fld("seq", 4, "u8"), _fld("cmd", 5, "u8", labels={"1": "GOTO", "2": "HOLD", "3": "LAND"}),
                                                     _fld("param", 6, "f32")]},
         {"id": 0x20, "name": "SETPOINT", "fields": [

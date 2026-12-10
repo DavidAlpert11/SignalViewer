@@ -53,7 +53,8 @@
      "name": "counter",
      "offset": 4,
      "type": "u8",
-     "endian": "le"
+     "endian": "le",
+     "role": "counter"
     }
    ]
   },

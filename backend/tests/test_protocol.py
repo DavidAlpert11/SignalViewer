@@ -281,3 +281,37 @@ def test_text_message_timing():
     s = out["signals"]
     assert np.allclose(s["AAA.timing.bytes"][1], [11, 11]) and np.allclose(s["AAA.timing.duration"][1], [0.010, 0.010])
     assert np.isclose(s["AAA.timing.interval"][1][1], 0.013)
+
+
+def test_a_counter_and_the_devices_clock_marked_or_found():
+    """MS6: a field marked as the sequence counter (any width, wrapping) gives the messages missing before each message;
+    one marked as the device's time (its tick found by itself) the delay from the device and its clock's drift. A
+    proposed structure marks both by itself - never an angle that ramps at a clock's rate (it wraps at 360 deg)."""
+    import struct
+    rng = np.random.default_rng(3)
+    n = 3000
+    keep = np.ones(n, dtype=bool)
+    keep[[500, 501, 502, 1700]] = False                       # four messages lost on the way
+    tx = []
+    for i in range(n):
+        body = bytes([0x30, 9]) + struct.pack("<HIh", i % 65536, (1_000_000 + i * 20) % 2 ** 32, int(1000 * np.sin(i / 50)))
+        tx.append(b"\xAA\x55" + body + bytes([sum(body) & 0xFF]))
+    t, b = [], []
+    for i in np.flatnonzero(keep):
+        t0 = i * 0.020 * (1 + 20e-6) + 0.002 + rng.uniform(0, 0.003)      # the capture's clock 20 ppm faster
+        for k, x in enumerate(tx[i]):
+            t.append(t0 + k * 1e-4)
+            b.append(x)
+    sig = (np.asarray(t), np.asarray(b, dtype=float))
+    st = P.suggest([sig])
+    roles = {f.get("role"): f for f in st["messages"][0]["fields"] if f.get("role")}
+    assert roles["counter"]["type"] == "u16" and roles["time"]["tick"] == 0.001, st["messages"][0]["fields"]
+    out = P.parse([sig], st)
+    nm = st["messages"][0]["name"]
+    c, k = out["report"]["counters"][nm], out["report"]["clocks"][nm]
+    assert c["lost"] == 4 and c["jumps"] == 2 and c["repeats"] == 0
+    assert 0.002 < k["delayMax"] < 0.0045 and abs(k["driftPpm"] - 20) < 5
+    lost = out["signals"][nm + ".timing.lost"][1]
+    assert np.nansum(lost) == 4 and out["units"][nm + ".timing.delay"] == "s"
+    with pytest.raises(P.ProtocolError, match="whole number"):
+        P.check({**st, "messages": [{**st["messages"][0], "fields": [{"name": "x", "type": "f32", "offset": 4, "role": "time"}]}]})

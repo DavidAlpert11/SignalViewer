@@ -265,7 +265,7 @@ export async function plotMessage(def: MessageStream, label: string, msg: string
 }
 
 /** MT1: a recording's timing signals (svcore/protocol.py _timing): "<msg>.timing.duration [s]"... */
-const isTiming = (id: string) => /\.timing\.(duration|interval|gap_before|bytes)( \[|$)/.test(bare(id));
+const isTiming = (id: string) => /\.timing\.(duration|interval|gap_before|bytes|lost|delay)( \[|$)/.test(bare(id));
 
 /** MT1 (owner, 2026-12-02: "how long each whole message took - shown as a histogram and more"): the messages' timing
  *  in a tab of its own - per message type, the histogram of how long each message took (first byte to last) and of the
@@ -290,6 +290,9 @@ export async function plotTiming(def: MessageStream, label: string, shapes?: Rec
     // MS-T: what the intervals show, on the histogram itself
     { title: `${msg} · ${tr("msgTimingInterval")}${shapes?.[msg] ? ` - ${timingWords(shapes[msg], tr)}` : ""}`, ids: [sig(msg, "interval")!], mode: "hist" as const,
       extra: shapes?.[msg] ? { caption: `${msg}: ${timingWords(shapes[msg], tr)}` } : undefined },
+    // MS6: a marked device clock - how much later than the quickest each message came; a counter - where some were missing
+    { title: `${msg} · ${tr("msgTimingDelay")}`, ids: [sig(msg, "delay")!], mode: "hist" as const },
+    { title: `${msg} · ${tr("msgTimingLost")}`, ids: [sig(msg, "lost")!] },
   ]).filter((p) => p.ids[0]);
   actions.plotTabs([{ name: tr("msgTimingTab", { name: recordingName(def, label) }), cols: 2, plots }]);
   if (msgs.length > 6) useApp.getState().toast({ kind: "info", text: tr("msgTimingMore", { n: msgs.length - 6 }) });

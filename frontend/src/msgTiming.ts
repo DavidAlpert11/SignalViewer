@@ -31,3 +31,12 @@ export function timingWords(sh: TimingShape | undefined, tr: Tr): string {
   if (sh.lost?.gaps) w += ` · ${tr("msgShapeLost", { g: sh.lost.gaps, m: sh.lost.messages })}`;
   return w;
 }
+
+/** MS6: what a marked sequence counter and device clock say (protocol.field_roles), in words */
+export interface CounterInfo { field: string; lost: number; jumps: number; repeats: number }
+export interface ClockInfo { field: string; tick: number; delayMax: number; delaySpread: number; driftPpm: number }
+
+export function roleWords(c: CounterInfo | undefined, k: ClockInfo | undefined, tr: Tr): string {
+  return [c ? tr("msgCounterWords", { f: c.field, lost: c.lost, rep: c.repeats }) : "",
+    k ? tr("msgClockWords", { f: k.field, d: fmtDt(k.delayMax), ppm: k.driftPpm }) : ""].filter(Boolean).join(" · ");
+}

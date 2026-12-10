@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtDt, timingWords } from "./msgTiming";
+import { fmtDt, roleWords, timingWords } from "./msgTiming";
 import { translate } from "./i18n";
 
 const tr = (k: string, v: Record<string, string | number> = {}) => translate("en", k as never, v);
@@ -21,5 +21,15 @@ describe("message timing in words (MS-T)", () => {
     const two = timingWords({ n: 1000, kind: "two", modes: [{ at: 0.1, share: 0.5, jitter: 0 }, { at: 0.02, share: 0.5, jitter: 0 }] }, tr);
     expect(two.indexOf("20 ms")).toBeLessThan(two.indexOf("100 ms"));
     expect(timingWords(undefined, tr)).toBe("");
+  });
+});
+
+describe("a marked counter and device clock in words (MS6)", () => {
+  it("says the messages missing and the clock's delay and drift", () => {
+    const w = roleWords({ field: "seq", lost: 4, jumps: 2, repeats: 1 }, { field: "time", tick: 1e-3, delayMax: 0.0042, delaySpread: 1e-3, driftPpm: 20 }, tr);
+    expect(w).toContain("seq: 4 missing, 1 repeated");
+    expect(w).toContain("4.2 ms");
+    expect(w).toContain("20 ppm");
+    expect(roleWords(undefined, undefined, tr)).toBe("");
   });
 });

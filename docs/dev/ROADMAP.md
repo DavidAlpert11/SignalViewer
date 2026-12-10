@@ -2498,6 +2498,16 @@ add checks and help exactly for that".
   lines stay at four steps). Tests: test_msginspect::test_the_time_between_messages_in_words, e2e
   test_messages::test_message_timing_as_histograms, test_welcome_cards (serialLink).
 
+- [x] MS6 - a field's `role`: `counter` / `time` (+ `tick`, s a count; `protocol.check` - whole-number types only).
+  `protocol.unwrap` (any width), `clock_tick` (a power of ten whose reading follows the receive time within 20 %, never
+  ahead of it - the serial example's yaw ramps at 1000 cdeg/s and wraps at 360 deg: not a clock), `field_roles`
+  (`<msg>.timing.lost`, `<msg>.timing.delay`; report `counters` - lost, jumps, repeats - and `clocks` - delayMax,
+  delaySpread, driftPpm by a line fit); `_guess_fields` marks counters (u8 / u16) and the first clock; msginspect
+  `summary.counters` / `clocks`. UI: *It is* (+ *One count*) in the field's ƒ menu (the button shows № / ⏱), the words in
+  step 4's list (`msgTiming.roleWords`), Message timing's delay histogram and lost plot. The serial link's HEARTBEAT
+  counter marked (generator + files). The report part reads the framing only (no fields): not in [[messages]]. Tests:
+  test_protocol::test_a_counter_and_the_devices_clock_marked_or_found, Vitest msgTiming, e2e test_message_timing_as_histograms.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

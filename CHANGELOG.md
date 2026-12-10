@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Messages: the sequence counter and the device's time.** A field can be marked as the sequence counter (any width,
+  wrapping) or as the device's own clock - a proposed structure finds both by itself. The recording then has the
+  messages missing before each message and the delay from the device; the panel says how many were missing or
+  repeated, the largest delay and the device clock's drift in ppm.
 - **Messages: what the timing shows, in words.** Beside each message in the list (step 4), from all its messages: one
   rate (every 20 ms, its jitter), two rates, bursts (5 messages 2 ms apart, every 108 ms) or no steady rate - and the
   gaps where messages were lost, with how many. The same words are on its interval histogram (*Message timing*); the

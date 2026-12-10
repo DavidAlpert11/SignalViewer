@@ -134,6 +134,14 @@ whole message goes only from its own 🗑, after a question that says how many f
   histograms - per message type, how long it took and its interval; the others are in the Data list for any plot, a
   condition (`MSG_A0.timing.duration > 0.002`) or Checks. The report's table per type has the duration (median /
   longest) beside the jitter.
+- **The sequence counter and the device's time** - a field's *ƒ* menu says what it is: *a value*, *the sequence
+  counter* (+1 each message of its type, wrapping at its width - 8, 16, 32 bits) or *the device's time* (its own clock;
+  one count = 1 ms, 1 µs... found by itself). A proposed structure marks both by itself (a clock only when it follows
+  the receive time and never runs ahead of it - an angle that ramps at the same rate is not taken for one). The
+  recording then has `<message>.timing.lost` (the messages missing before each one) and `<message>.timing.delay` (how
+  much later than the quickest each message came from the device); step 4's list says *counted by seq: 4 missing, 1
+  repeated* and *device time: delay up to 4.2 ms, clock drift 20 ppm* (the device's clock against the capture's), and
+  *Message timing* adds their plots.
 - **What the timing shows** - step 4's list of messages says beside each one, from all its messages, what the time
   between them shows: **one rate** (every 20 ms, with its jitter - one narrow hump in the interval histogram), **two
   rates** (a while at one, a while at the other), **bursts** (n messages a short time apart, every so long - a short

@@ -175,7 +175,9 @@ export interface StructChecksum { scheme: string; from: number; to?: number | nu
 export interface StructField { name: string; type?: string; offset?: number; index?: number; endian?: "le" | "be";
   /** MSG8: an ascii field's length in bytes; a conversion formula on the raw value x (instead of scale and add) */
   size?: number; formula?: string;
-  scale?: number; add?: number; unit?: string; bits?: [number, number]; hemi?: number; labels?: Record<string, string> }
+  scale?: number; add?: number; unit?: string; bits?: [number, number]; hemi?: number; labels?: Record<string, string>;
+  /** MS6: the message's sequence counter (wrap-aware: the messages missing) or the device's own clock (`tick` s a count) */
+  role?: "counter" | "time"; tick?: number }
 export interface StructMessage { id: number | string; name: string; size?: number | null; fields: StructField[] }
 export interface Structure { kind: "binary" | "text"; name?: string; header?: string; length?: { offset: number; add: number } | null;
   type?: { offset: number } | null; size?: number | null; checksum?: StructChecksum | string | null;

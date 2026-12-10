@@ -3,7 +3,7 @@ import { pickPath, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
-import { timingWords } from "../msgTiming";
+import { roleWords, timingWords } from "../msgTiming";
 import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor from "./StructureEditor";
 import ChannelView from "./ChannelView";
@@ -349,7 +349,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                           <td className="msg-list-bar"><span style={{ width: `${Math.max(1, pc)}%` }} /></td>
                           <td className="msg-list-n">{fmtNum(x.n, lang, 6)} · {pc < 1 ? pc.toFixed(1) : Math.round(pc)}%</td>
                           {/* MS-T: the time between its messages in words - one rate, two, bursts; the messages lost */}
-                          <td className="hint msg-list-timing" title={t("msgShapeHint")}>{x.known ? timingWords(sum.timing?.[x.name], (k, v) => t(k as never, v)) : ""}</td>
+                          <td className="hint msg-list-timing" title={t("msgShapeHint")}>{x.known ? [timingWords(sum.timing?.[x.name], (k, v) => t(k as never, v)),
+                            roleWords(sum.counters?.[x.name], sum.clocks?.[x.name], (k, v) => t(k as never, v))].filter(Boolean).join(" · ") : ""}</td>
                           <td>{x.known
                             ? <button className="btn outline sm msg-list-plot" disabled={busy || skipped || !can}
                                 title={skipped ? t("msgListPlotOff") : t("msgListPlotHint", { msg: x.name })}

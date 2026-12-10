@@ -149,6 +149,13 @@ def _binary(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[D
     summary = {"messages": int(report["frames"]), "bad": int(report["bad"]), "outside": int(report["outside"]),
                "unknown": {str(k): int(v) for k, v in report["unknown"].items()}, "byMessage": counts, "bytes": int(len(raw)),
                "timing": _timing(t, when)}
+    rep: Dict[str, Any] = {}                                    # MS6: the marked counter's and clock's numbers
+    for m in proto["messages"]:
+        nm = str(m.get("name") or m.get("id"))
+        if nm in when and any(f.get("role") for f in m.get("fields") or []):
+            at = np.asarray([p for p, _e in when[nm]], dtype=np.int64)
+            P.field_roles(nm, m, t[at], lambda f, at=at: P._value(raw, at, f), {}, {}, rep)
+    summary.update(counters=rep.get("counters", {}), clocks=rep.get("clocks", {}))
     return frames, summary
 
 

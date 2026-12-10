@@ -1,4 +1,4 @@
-import type { TimingShape } from "./msgTiming";
+import type { ClockInfo, CounterInfo, TimingShape } from "./msgTiming";
 import type { Structure } from "./store/model";
 import { translate } from "./i18n";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
@@ -108,7 +108,8 @@ export interface MessagesInspect { bytes: number; head: number[]; text: boolean;
   pauses?: boolean;
   structure?: Structure; suggested?: boolean; error?: string;
   summary: { messages: number; bad: number; outside: number; unknown: Record<string, number>; byMessage: Record<string, number>; bytes: number;
-    /** MS-T: per message, what the time between its messages shows */ timing?: Record<string, TimingShape> } | null }
+    /** MS-T: per message, what the time between its messages shows */ timing?: Record<string, TimingShape>;
+    /** MS6: per message, its marked counter's and clock's numbers */ counters?: Record<string, CounterInfo>; clocks?: Record<string, ClockInfo> } | null }
 /** RE3: the LaTeX on this computer (svcore/latex.py) - nothing is fetched */
 export interface TexStatus { engines: Record<string, string | null>; tools: Record<string, string | null>; best: string | null;
   snippets: boolean; folder: string | null; hint: string | null }
