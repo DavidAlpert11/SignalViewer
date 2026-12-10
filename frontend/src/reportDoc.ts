@@ -160,7 +160,10 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   const name = target.trim();
   if ((SPECIALS as readonly string[]).includes(name.toLowerCase())) return { kind: "special", special: name.toLowerCase(), opts };
   const head = name.split(/\s+/)[0].toLowerCase();
-  if ((PARTS as readonly string[]).includes(head) && !findTab(ws, name)) {
+  // a tab named like a part takes its place only when written as the tab is: with a tab "Requirements" on screen
+  // [[requirements]] is still the part (EX: two examples' reports showed plots where their verdict was promised)
+  const shadow = findTab(ws, name);
+  if ((PARTS as readonly string[]).includes(head) && !(shadow && (shadow.name ?? "").trim() === name)) {
     const sw = head === "sweep" ? sweepRef(name.slice(head.length)).name : "";
     if (sw && !sweepSource?.has(sw)) return { kind: "error", error: t("rdSweepNotOpen", { name: sw }), src: raw };
     // the options keep their case (a reference object's or a file's name)

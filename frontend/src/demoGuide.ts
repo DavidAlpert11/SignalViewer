@@ -90,7 +90,9 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     toReport("demoServo3"),
   ], done: "demoServoDone" },
   simVsFlight: { steps: [
-    { text: "demoSimVsFlight1", act: "demoAlignAct", go: alignSecond },
+    // aligned by hand too (Align time, a typed offset): the second file's clock has moved - the line goes on by itself
+    { text: "demoSimVsFlight1", act: "demoAlignAct", go: alignSecond,
+      done: (s) => !!s.runs.find((r) => r.id === s.demoGuide?.runs[1])?.timeOffset },
     open("demoSimVsFlight2", "demoCompareAct", "compare"),
     toReport("demoSimVsFlight3"),
   ], done: "demoSimVsFlightDone" },

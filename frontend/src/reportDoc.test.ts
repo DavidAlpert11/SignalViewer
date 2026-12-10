@@ -35,6 +35,14 @@ describe("RE1: references in the written report", () => {
       .toMatchObject({ table: "none", plots: [{ range: [10, 60] }] });
   });
 
+  it("a tab named like a part: [[requirements]] is still the part, [[Requirements]] is the tab", () => {
+    const base = useApp.getState().ws;
+    const ws = { ...base, tabs: [{ ...base.tabs[0], name: "Requirements" }, ...base.tabs.slice(1)] };
+    expect(R(resolveRef(ws, "requirements", "en"))).toMatchObject({ kind: "part", part: "requirements" });
+    expect(R(resolveRef(ws, "Requirements", "en")).kind).toBe("plots");
+    expect(R(resolveRef({ ...ws, tabs: [{ ...ws.tabs[0], name: "requirements" }] }, "requirements", "en")).kind).toBe("plots");   // written as the tab is
+  });
+
   it("what cannot be found says so", () => {
     const ws = useApp.getState().ws;
     expect(resolveRef(ws, "Nope", "en")).toMatchObject({ kind: "error" });

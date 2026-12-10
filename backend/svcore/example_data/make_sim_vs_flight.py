@@ -198,7 +198,7 @@ def write_tolerances(path: str):
 
 
 # ----------------------------------------------------------------------------- EX: the layout and the written report
-GREY, BLUE, RED, AMBER = "#8B949E", "#3D8BFD", "#E5534B", "#F2A93B"
+GREY, BLUE, RED, AMBER = "#8B949E", "#3D8BFD", "#E5677A", "#F2A93B"
 WORDS: Dict[str, Dict[str, Any]] = {
     "en": {
         "name": "A model against its flight",
