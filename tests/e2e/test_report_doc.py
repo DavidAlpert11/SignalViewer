@@ -243,3 +243,32 @@ def test_editor_undo_a_comment_and_line_keys(pg):
     assert ta.input_value() == "# Title\n\nfirst line\nsecond line"
     pg.keyboard.press("Alt+ArrowUp")                                         # the line moves up
     assert ta.input_value() == "# Title\n\nsecond line\nfirst line"
+
+
+def test_rp8_export_a_presentation(pg):
+    """RP 8 (owner, 2026-12-10): Export > Presentation makes a deck from the same report - a PowerPoint file and one
+    HTML page of slides, the plot on a slide."""
+    open_files(pg, "run_a.csv")
+    sig(pg, "Speed").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
+    pg.evaluate("() => window.__sv.state().commit(ws => { ws.tabs[0].name = 'Drive'; ws.tabs[0].plots[0].title = 'Speed'; return ws; })")
+    pg.locator(".areas button[data-area=report]").click()
+    pg.wait_for_selector(".rd .rd-text")
+    write(pg, "# Drive test\n\nThe car kept its speed.\n\n## Speed\n\nTop speed {{ max(Speed) }}.\n\n[[Drive.Speed]]\n")
+    import zipfile
+    for item, name in (("Lecture - PowerPoint", "drive.pptx"), ("Short - slides (HTML)", "drive_slides.html")):
+        pg.locator(".rd-export").click()
+        pg.locator(".menu.ctx button", has_text="Presentation").hover()
+        pg.locator(".menu.ctx button", has_text=item).click()
+        save_as(pg, name)
+        path = os.path.join(pg.env["out"], name)
+        for _ in range(300):
+            if os.path.exists(path) and os.path.getsize(path) > 0:
+                break
+            pg.wait_for_timeout(200)
+        pg.wait_for_timeout(500)
+    with zipfile.ZipFile(os.path.join(pg.env["out"], "drive.pptx")) as z:
+        slides = [n for n in z.namelist() if n.startswith("ppt/slides/slide")]
+        assert len(slides) >= 3 and any(n.startswith("ppt/media/") for n in z.namelist())
+    html = open(os.path.join(pg.env["out"], "drive_slides.html"), encoding="utf-8").read()
+    assert "window.__deck" in html and "Drive test" in html and "data:image/png;base64" in html
