@@ -74,7 +74,7 @@ def test_the_template_and_report_fit_the_recordings(lang, suffix):
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
     parts = {it["part"] for it in items if it["kind"] == "part"}
-    assert {"toc", "summary", "requirements", "overview", "health", "states", "trajectory", "moments", "tracking", "navigation",
+    assert {"summary", "requirements", "overview", "health", "states", "trajectory", "moments", "tracking", "navigation",
             "differences"} <= parts
 
 

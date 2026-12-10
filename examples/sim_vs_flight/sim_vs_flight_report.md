@@ -1,6 +1,8 @@
 # A model against its flight
 
-[[toc]]
+**The question:** does the simulation model fly like the vehicle?
+
+**The answer:** in pitch, yes; in roll, no - the vehicle is less damped (about 0.5 against the model's 0.8, so the roll angle and rate fail their tolerances) and answers about 25 ms later. Raise the model's roll damping, add the lag, and run the same check again.
 
 ## The test and the question
 

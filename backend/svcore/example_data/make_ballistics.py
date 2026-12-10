@@ -346,7 +346,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# Exterior ballistics: a model checked against a firing
 
-[[toc]]
+**What you will learn:** how a point-mass model of a shell is checked - first as a program (the vacuum case, its energy), then as a prediction against a measured firing - and what the miss that remains says about the wind, the drag and the muzzle velocity.
+
+**The answer:** the model is right as a program but incomplete as a prediction: without the wind it misses the measured range by {{ abs(final({radar.downrange [m]}) - final({model.downrange [m]})) :,.0f }} m; given the met message, by {{ abs(final({radar.downrange [m]}) - final({met.downrange [m]})) :,.0f }} m.
 
 ## What is checked, and how
 
@@ -451,7 +453,9 @@ Questions:
 
 REPORT_HE = r"""# בליסטיקה חיצונית: מודל שנבדק מול ירי
 
-[[toc]]
+**מה לומדים:** איך בודקים מודל נקודת-מסה של פגז - קודם כתוכנה (המקרה בריק, האנרגיה שלו), אחר כך כחיזוי מול ירי שנמדד - ומה ההחטאה שנשארת מספרת על הרוח, על הגרר ועל מהירות הלוע.
+
+**התשובה:** המודל נכון כתוכנה אבל חלקי כחיזוי: בלי הרוח הוא מחטיא את הטווח שנמדד ב-{{ abs(final({radar.downrange [m]}) - final({model.downrange [m]})) :,.0f }} מ'; עם מברק המטאו ב-{{ abs(final({radar.downrange [m]}) - final({met.downrange [m]})) :,.0f }} מ'.
 
 ## מה נבדק, ואיך
 

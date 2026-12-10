@@ -58,7 +58,7 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
     assert res["missing"] == [] and res["dropped"] == [] and len(res["tabs"]) == 4
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "requirements"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"requirements"}
     values = [it for it in items if it["kind"] == "value"]
     out = evaluate_fields(values, field_context(st))
     assert not [r for r in out if r.get("error")], [r for r in out if r.get("error")][:3]

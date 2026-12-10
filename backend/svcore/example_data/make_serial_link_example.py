@@ -233,7 +233,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = """# A serial link, from bytes to signals
 
-[[toc]]
+**The question:** what was on the vehicle's serial lines, and how did the link differ between the two days?
+
+**The answer:** every frame was decoded and counted (a bad checksum is left out of the values, and counted); on the first day the RX went silent for 1.5 s (18 commands unanswered), on the next there was no dropout but five replies came 60 ms late instead of about 5 ms.
 
 ## What is on the line
 
@@ -284,7 +286,9 @@ made (the guide's second step, or *Make the recording* in Messages):
 
 REPORT_HE = """# קו תקשורת טורי, מבתים לסיגנלים
 
-[[toc]]
+**השאלה:** מה עבר על הקווים הטוריים של הכלי, ובמה הקו היה שונה בין שני הימים?
+
+**התשובה:** כל מסגרת פוענחה ונספרה (סכום ביקורת שגוי לא נכנס לערכים, ונספר); ביום הראשון ה-RX שתק 1.5 שניות (18 פקודות בלי תשובה), למחרת לא הייתה נפילה אבל חמש תשובות הגיעו באיחור של 60 ms במקום כ-5 ms.
 
 ## מה עובר בקו
 

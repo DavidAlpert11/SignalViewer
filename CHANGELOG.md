@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **Every example's report answers on its first screen.** The 13 examples' reports open with their question and its answer in two lines (the verdict and what to do; the ballistics lecture with what the students will learn); the details stay folded below, and the table of contents that only repeated the folded headings is gone. (RP 7)
 - **A states strip per tab, with as many states as you need.** The band of states above a tab's plots takes more states: *+ state* adds one (a control mode beside the flight mode), a lane's menu moves it up or down, and *Copy the strip to* puts the strip on another tab or every tab. A report, a picture or a replay page of the tab now shows the strip too (it was left out): once above a stacked tab, on each plot of a grid. (RP 10)
 - **A tab in the report looks like the tab.** A tab laid out 2 by 2 or 2 by 3 that you put in a report is 2 by 2 or 2 by 3 in the HTML, with the tab's column widths; a narrow window shows one plot a row. In PDF and Word such a tab is two plots a row. (RP 5)
 - **The chain in one line.** New report part `[[chain strip]]`: the stages of the guidance-navigation-control chain in order (6-DOF → model → sensors → navigation → guidance → control → actuators → mixer), each with a dot for its worst finding and a link that opens its section. It heads the end-to-end example's report and the ready *chain* report. (RP 4)

@@ -168,7 +168,9 @@ def _err(f: str) -> str:
 
 REPORT_EN = """# Find what went wrong: the roll in the gusts
 
-[[toc]]
+**The question:** why is the roll lost in the gusts on the heavy run, and do the new propellers fix it?
+
+**The answer:** with 2.4 kg motor 3 saturates at 2000 in each gust, so the roll cannot be held (the error reaches {{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }}°); the light run has room to spare; with larger propellers the same 2.4 kg keeps motor 3 at most {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} - the fix holds for these gusts.
 
 ## The question
 
@@ -230,7 +232,9 @@ first bump, then **What changed?**).
 
 REPORT_HE = """# למצוא מה השתבש: הגלגול במשבים
 
-[[toc]]
+**השאלה:** למה הגלגול אובד במשבים בטיסה הכבדה, והאם המדחפים החדשים מתקנים זאת?
+
+**התשובה:** עם 2.4 ק"ג מנוע 3 נתקע על 2000 בכל משב, והגלגול לא מוחזק (השגיאה מגיעה ל-{{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }}°); בטיסה הקלה יש מרווח; עם מדחפים גדולים אותם 2.4 ק"ג משאירים את מנוע 3 לכל היותר על {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} - התיקון מחזיק במשבים האלה.
 
 ## השאלה
 

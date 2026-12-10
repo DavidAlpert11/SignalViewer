@@ -1,5 +1,9 @@
 # An autopilot's recording, checked end to end
 
+**The question:** is the whole chain - the model, the sensors, the navigation, guidance, control, the actuators - valid on this run?
+
+**The answer:** not as it is: the navigation fault at 170 - 200 s, the missed waypoint, the ringing pitch-rate loop, the magnetometer's bias and the model's `Cnb` each need a fix. The strip below gives each stage's status; a click opens it.
+
 [[chain strip]]
 
 [[summary]]

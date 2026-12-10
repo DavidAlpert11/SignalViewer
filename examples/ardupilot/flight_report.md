@@ -1,6 +1,8 @@
 # A flight log, start to finish
 
-[[toc]]
+**The question:** was the flight sound, and is there anything to fix before the next one?
+
+**The answer:** sound - the modes, the altitude and the attitude followed their commands; inspect the propellers before the next flight: one vibration burst mid-mission (137 - 143 s) is the only thing the check marks.
 
 [[summary]]
 

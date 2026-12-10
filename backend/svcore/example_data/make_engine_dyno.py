@@ -249,7 +249,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = """# An engine on a dyno: its map, and what its vibration says
 
-[[toc]]
+**The question:** where does the engine use the least fuel, and what makes it vibrate?
+
+**The answer:** the least fuel per kWh is at high load in the middle of the speed range (the map's island); the vibration hump at 4000-4500 RPM is the mount's resonance, not the engine; and the envelope shows an outer-race bearing defect - replace the bearing.
 
 ## The two recordings
 
@@ -319,7 +321,9 @@ the rate of the impacts. The bearing's data sheet gives its outer-race defect fr
 
 REPORT_HE = """# מנוע על דינמומטר: המפה שלו, ומה הרעידות שלו מספרות
 
-[[toc]]
+**השאלה:** היכן המנוע צורך הכי מעט דלק, ומה גורם לו לרעוד?
+
+**התשובה:** הדלק הנמוך ביותר לקוט"ש בעומס גבוה באמצע תחום המהירויות (האי שבמפה); גבשושית הרעידות ב-4000-4500 סל"ד היא התהודה של התושבת, לא המנוע; והמעטפת מראה פגם במסלול החיצוני של המיסב - להחליף את המיסב.
 
 ## שתי ההקלטות
 

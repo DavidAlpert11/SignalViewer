@@ -132,6 +132,10 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# An autopilot's recording, checked end to end
 
+**The question:** is the whole chain - the model, the sensors, the navigation, guidance, control, the actuators - valid on this run?
+
+**The answer:** not as it is: the navigation fault at 170 - 200 s, the missed waypoint, the ringing pitch-rate loop, the magnetometer's bias and the model's `Cnb` each need a fix. The strip below gives each stage's status; a click opens it.
+
 [[chain strip]]
 
 [[summary]]
@@ -213,6 +217,10 @@ The right aileron's servo moves at most 30°/s where the left one keeps up with 
 """
 
 REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה לקצה
+
+**השאלה:** האם השרשרת כולה - המודל, החיישנים, הניווט, ההנחיה, הבקרה, המפעילים - תקפה בריצה הזאת?
+
+**התשובה:** לא כמו שהיא: תקלת הניווט ב-170 - 200 ש', נקודת הציון שהוחמצה, חוג קצב העלרוד המתנדנד, ההטיה של המגנטומטר וה-`Cnb` של המודל - כל אחד דורש תיקון. הרצועה למטה נותנת את המצב של כל שלב; לחיצה פותחת אותו.
 
 [[chain strip]]
 

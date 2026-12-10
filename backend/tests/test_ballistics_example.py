@@ -116,7 +116,7 @@ def test_the_lecture_template_and_report_fit_the_recordings(lang, suffix):
     assert all(o["kind"] == "missile" for o in res["tabs"][0]["plots"][0]["objects"])
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "trajectory"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"trajectory"}
     xy = [p for it in items if it["kind"] == "plots" for p in it["plots"] if p["mode"] == "xy"]
     assert len(xy) == 1 and xy[0]["xSignal"].endswith("model.downrange [m]")
     values = [it for it in items if it["kind"] == "value"]

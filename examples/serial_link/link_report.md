@@ -1,6 +1,8 @@
 # A serial link, from bytes to signals
 
-[[toc]]
+**The question:** what was on the vehicle's serial lines, and how did the link differ between the two days?
+
+**The answer:** every frame was decoded and counted (a bad checksum is left out of the values, and counted); on the first day the RX went silent for 1.5 s (18 commands unanswered), on the next there was no dropout but five replies came 60 ms late instead of about 5 ms.
 
 ## What is on the line
 

@@ -84,7 +84,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# A simulation against its requirements
 
-[[toc]]
+**The question:** do two simulations - a servo and a heated tank - meet the requirements files beside them?
+
+**The answer:** each fails one: the servo its overshoot (raise `Kd` or rate-limit the command), the tank staying within 1 °C of the set point after the inflow returns (add feed-forward from the inflow); every other requirement holds.
 
 ## The question
 
@@ -133,7 +135,9 @@ The tank is read from an HDF5 file with its time axes in two groups (`plant/` at
 
 REPORT_HE = r"""# סימולציה מול הדרישות שלה
 
-[[toc]]
+**השאלה:** האם שתי סימולציות - סרוו ומיכל מחומם - עומדות בקובצי הדרישות שלידן?
+
+**התשובה:** כל אחת נכשלת באחת: הסרוו בחריגה (להגדיל את `Kd` או להגביל את קצב הפקודה), המיכל בהישארות בטווח 1 °C מנקודת הקביעה אחרי שהזרימה חוזרת (להוסיף קדימה-הזנה מהזרימה); כל שאר הדרישות מתקיימות.
 
 ## השאלה
 

@@ -78,6 +78,32 @@ review of any recording (signals, rate, quality, statistics, plots), first in th
 | 7 | Packages | Only what basic TeX Live / MiKTeX carry; the app's needs loaded when the user's preamble has not (`NEEDS`, on the `\begin{document}` line so the lines stay) | offline: nothing to fetch |
 | 8 | Exports | *PDF (LaTeX)* (typeset here) and *LaTeX (.zip)* (Overleaf) beside HTML / PDF / Word; a LaTeX report keeps only those two | a LaTeX report is a PDF document |
 
+## The examples' reports at the bar (RP 7, 2026-12-10)
+
+Each example's report is written by its generator (`backend/svcore/example_data/make_*.py`, en + he; regenerate
+with `python tools/make_<name>.py`, never edit the `.md` by hand). The rule: the first screen answers - a
+**question** (the goal in one sentence; the lecture: *what you will learn*) and **the answer** (the verdict and what
+to do), before the first `##`, which the HTML folds (RP 2); no `[[toc]]` on top (it only repeated the folded
+headings); the Conclusion stays last, for reading in full. Before RP 7 ten of the 13 opened with `[[toc]]` and all
+13 put their answer in the last section, folded: the first screen answered in none. Test:
+`backend/tests/test_example_reports_answer.py`.
+
+| Example (report) | Goal | Reader | Take-away (the answer on the first screen) |
+|---|---|---|---|
+| ardupilot (`flight_report`) | was the flight sound? | the pilot / the field engineer | sound; inspect the propellers - one vibration burst mid-mission |
+| ballistics (`lecture_report`) | check a model against a firing (lecture) | students | right as a program, incomplete as a prediction: the miss in range without / with the met message |
+| bench (`pump_run_08_report`) | does run 08 meet its requirements? | the test engineer | fail: flow and motor temperature late in the hold; inspect the impeller and inlet |
+| bridge_inspection | does the plan that passed in simulation hold in the field? | the mission planner | no: fewer points, too close - the navigation without GPS and the response worse than the model |
+| can_bus (`vehicle_report`) | what does the bus say about the drive? | the vehicle engineer | the front-left wheel-speed sensor dropped out at 95 s, the ABS off after it |
+| engine_dyno | where is the least fuel, what makes it vibrate? | the powertrain engineer | the map's island; the hump is the mount; a bearing defect |
+| gnc_end_to_end (`mission_run_report`) | is the whole chain valid on this run? | the GNC engineer | not as it is: five faults named; the strip gives each stage |
+| gps_nmea (`city_drive_report`) | can the position be trusted under a bridge? | the navigation engineer | under it yes (it says so), just after it no (30 m off for seconds) |
+| investigate | why is the roll lost in the gusts, does the fix hold? | the engineer chasing the fault | motor 3 saturates with 2.4 kg; larger propellers hold |
+| report_demo (`mission_report`) | does the mission meet its requirements, calm and gusty? | the test lead | reference: all but the bank angle; gust: the roll, the navigation drift, the bank limit |
+| serial_link (`link_report`) | what was on the lines, how did the days differ? | the integration engineer | every frame counted; day 1 a 1.5 s RX dropout, day 2 five late replies |
+| sim_vs_flight | does the model fly like the vehicle? | the modelling engineer | pitch yes; roll less damped and 25 ms late |
+| simulation (`servo_step_report`) | do two simulations meet their requirements? | the control engineer | each fails one: the servo's overshoot, the tank's 1 °C band |
+
 ## Closed (2026-11-30, the completion round)
 
 None of the items below is open: each was closed with its reason in ROADMAP (RE1.3-RE1.6, RE2.6, RE2.7) and TASKS

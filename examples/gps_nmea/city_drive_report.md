@@ -1,6 +1,8 @@
 # A GPS receiver under a bridge
 
-[[toc]]
+**The question:** can the receiver's position be trusted under a bridge and just after it?
+
+**The answer:** under it, yes - it said it had no fix (fix void, HDOP up) rather than guess; just after it, no - for a few seconds it reported a confident position 30 m off the road. Weigh the position by its HDOP and satellites, and distrust the first seconds after a fix returns.
 
 ## What was recorded
 

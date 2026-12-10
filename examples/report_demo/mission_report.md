@@ -1,6 +1,8 @@
 # Test mission: two runs, one report
 
-[[toc]]
+**The question:** does the mission meet its requirements - in calm air, and in a gust with the GPS receiver lost?
+
+**The answer:** the reference run meets all but the bank angle (a small overshoot in the turn); in the gust run the roll stops following its command mid-mission, the navigation drifts while the receiver is lost, and the bank limit is broken by far more.
 
 [[summary]]
 

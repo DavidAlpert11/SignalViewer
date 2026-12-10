@@ -1,6 +1,8 @@
 # A vehicle's CAN bus, decoded with its DBC
 
-[[toc]]
+**The question:** what does the vehicle bus say about this drive - is anything wrong?
+
+**The answer:** one fault: the front-left wheel-speed sensor dropped out at 95 s and the ABS stayed off for the rest of the drive - check its connector, wire and tone ring. The motor, the battery, the gear and the speed limit are fine; the battery controller restarted once.
 
 ## What was recorded
 

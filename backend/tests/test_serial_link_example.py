@@ -128,7 +128,7 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
         assert all("error" not in r for r in got.values())
     marked, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert [it["part"] for it in items if it["kind"] == "part"] == ["toc", "messages", "states", "messages", "messages"]
+    assert [it["part"] for it in items if it["kind"] == "part"] == ["messages", "states", "messages", "messages"]
     text, _series = expand_all(st, marked, items, lang)
     assert "⚠" not in text and "AUTO" in text and "MANUAL" in text
     for found in ("AA 55", "EB 90", "C3 3C", "A5 5A", "crc16modbus", "xor8", "sum8", "crc16ccitt"):

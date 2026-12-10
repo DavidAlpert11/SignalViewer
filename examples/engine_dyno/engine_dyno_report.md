@@ -1,6 +1,8 @@
 # An engine on a dyno: its map, and what its vibration says
 
-[[toc]]
+**The question:** where does the engine use the least fuel, and what makes it vibrate?
+
+**The answer:** the least fuel per kWh is at high load in the middle of the speed range (the map's island); the vibration hump at 4000-4500 RPM is the mount's resonance, not the engine; and the envelope shows an outer-race bearing defect - replace the bearing.
 
 ## The two recordings
 

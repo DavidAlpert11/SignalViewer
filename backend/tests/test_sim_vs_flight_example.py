@@ -33,7 +33,7 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
     assert [len(p["signals"]) for p in res["tabs"][0]["plots"]] == [2, 2, 2]      # both runs in each plot: apart before the align
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "differences"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"differences"}
 
 
 def test_the_differences_after_the_alignment():

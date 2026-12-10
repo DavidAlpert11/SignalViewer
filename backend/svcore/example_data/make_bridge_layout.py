@@ -125,6 +125,10 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# A bridge inspection: the simulation and the field test
 
+**The question:** does the inspection plan that passed in the simulation hold in the field?
+
+**The answer:** no - the simulation said 100 % with room to spare; in the field the vehicle inspected fewer points than required and came inside the distance to keep, because its navigation without GPS drifts more, and it answers slower, than its model allows.
+
 [[summary]]
 
 ## The mission
@@ -176,6 +180,10 @@ with `runs.md` holding `[[chain mission | table]]`.
 """
 
 REPORT_HE = r"""# בדיקת גשר: הסימולציה וניסוי השדה
+
+**השאלה:** האם תוכנית הבדיקה שעברה בסימולציה מחזיקה בשדה?
+
+**התשובה:** לא - הסימולציה אמרה 100% עם מרווח; בשדה הכלי בדק פחות נקודות מהנדרש ונכנס לתוך המרחק שיש לשמור, כי הניווט שלו בלי GPS נסחף יותר, והוא מגיב לאט יותר, ממה שהמודל שלו מניח.
 
 [[summary]]
 

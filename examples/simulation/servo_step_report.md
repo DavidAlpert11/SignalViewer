@@ -1,6 +1,8 @@
 # A simulation against its requirements
 
-[[toc]]
+**The question:** do two simulations - a servo and a heated tank - meet the requirements files beside them?
+
+**The answer:** each fails one: the servo its overshoot (raise `Kd` or rate-limit the command), the tank staying within 1 °C of the set point after the inflow returns (add feed-forward from the inflow); every other requirement holds.
 
 ## The question
 

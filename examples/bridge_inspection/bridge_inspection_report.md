@@ -1,5 +1,9 @@
 # A bridge inspection: the simulation and the field test
 
+**The question:** does the inspection plan that passed in the simulation hold in the field?
+
+**The answer:** no - the simulation said 100 % with room to spare; in the field the vehicle inspected fewer points than required and came inside the distance to keep, because its navigation without GPS drifts more, and it answers slower, than its model allows.
+
 [[summary]]
 
 ## The mission

@@ -323,7 +323,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# A GPS receiver under a bridge
 
-[[toc]]
+**The question:** can the receiver's position be trusted under a bridge and just after it?
+
+**The answer:** under it, yes - it said it had no fix (fix void, HDOP up) rather than guess; just after it, no - for a few seconds it reported a confident position 30 m off the road. Weigh the position by its HDOP and satellites, and distrust the first seconds after a fix returns.
 
 ## What was recorded
 
@@ -376,7 +378,9 @@ The same receiver's bytes for 50 - 110 s, as a logger on its serial port caught 
 
 REPORT_HE = r"""# מקלט GPS מתחת לגשר
 
-[[toc]]
+**השאלה:** האם אפשר לסמוך על המיקום של המקלט מתחת לגשר ומיד אחריו?
+
+**התשובה:** מתחתיו כן - הוא דיווח שאין לו קיבוע (קיבוע לא תקף, HDOP גבוה) במקום לנחש; מיד אחריו לא - במשך כמה שניות דיווח בביטחון על מיקום 30 מטר מחוץ לכביש. לשקלל את המיקום לפי ה-HDOP ומספר הלוויינים, ולא לסמוך על השניות הראשונות אחרי שהקיבוע חוזר.
 
 ## מה הוקלט
 

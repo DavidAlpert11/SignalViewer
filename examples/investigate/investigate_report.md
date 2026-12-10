@@ -1,6 +1,8 @@
 # Find what went wrong: the roll in the gusts
 
-[[toc]]
+**The question:** why is the roll lost in the gusts on the heavy run, and do the new propellers fix it?
+
+**The answer:** with 2.4 kg motor 3 saturates at 2000 in each gust, so the roll cannot be held (the error reaches {{ absmax({heavy_payload.csv:Roll} - {heavy_payload.csv:DesRoll}) :.1f }}°); the light run has room to spare; with larger propellers the same 2.4 kg keeps motor 3 at most {{ max({heavy_payload_new_props.csv:Motor3}) :.0f }} - the fix holds for these gusts.
 
 ## The question
 

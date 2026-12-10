@@ -65,7 +65,7 @@ def test_the_template_and_report_fit_the_log(lang, suffix):
     assert all(t["sharedStates"] for t in (res["tabs"][0], res["tabs"][2], res["tabs"][3]))
     _, items, problems = prepare(st, tpl["report"]["text"], [rid], lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "summary", "trajectory", "states", "tracking", "health"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"summary", "trajectory", "states", "tracking", "health"}
     values = [it for it in items if it["kind"] == "value"]
     out = evaluate_fields(values, field_context(st))
     assert not [r for r in out if r.get("error")], [r for r in out if r.get("error")][:3]

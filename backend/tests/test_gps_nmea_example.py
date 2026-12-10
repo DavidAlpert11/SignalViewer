@@ -92,7 +92,7 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
     assert obj["lat"].endswith("GGA.lat [deg]") and obj["colorSig"].endswith("GGA.hdop")
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "summary", "trajectory", "requirements", "states", "messages"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"summary", "trajectory", "requirements", "states", "messages"}
     values = [it for it in items if it["kind"] == "value"]
     out = evaluate_fields(values, field_context(st))
     assert not [r for r in out if r.get("error")]

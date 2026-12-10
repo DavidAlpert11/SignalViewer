@@ -66,7 +66,7 @@ def test_the_layout_and_report_fit_the_runs(lang, suffix):
     assert len(res["tabs"][0]["plots"][0]["signals"]) == 4             # three runs' roll and the command
     _, items, problems = prepare(st, md, rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "tracking", "differences", "runs"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"tracking", "differences", "runs"}
     assert all(it.get("plots") and it["plots"][0]["range"] == [36.0, 42.0] for it in items if it["kind"] == "plots")
     values = [it for it in items if it["kind"] == "value"]
     out = evaluate_fields(values, field_context(st))

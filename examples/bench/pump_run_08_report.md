@@ -1,5 +1,7 @@
 # Pump bench run 08: does it meet its requirements?
 
+**The answer:** no - the flow dropped below 115 l/min and the motor passed 85 °C, both late in the hold; the speed, the pressure and the vibration stay inside their limits. Inspect the impeller and the inlet, then repeat run 08.
+
 [[summary]]
 
 ## The verdict

@@ -144,6 +144,8 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# Pump bench run 08: does it meet its requirements?
 
+**The answer:** no - the flow dropped below 115 l/min and the motor passed 85 °C, both late in the hold; the speed, the pressure and the vibration stay inside their limits. Inspect the impeller and the inlet, then repeat run 08.
+
 [[summary]]
 
 ## The verdict
@@ -200,6 +202,8 @@ Yes - the app paired `RPM_cmd` with `RPM` by their names. The pump follows its c
 """
 
 REPORT_HE = r"""# ריצת עמדה 08 של משאבה: האם היא עומדת בדרישות?
+
+**התשובה:** לא - הספיקה ירדה מתחת ל-115 ל'/דקה והמנוע עבר 85 °C, שניהם בסוף ההחזקה; המהירות, הלחץ והתנודות נשארו בגבולות. לבדוק את גלגל המשאבה ואת הכניסה, ואז להריץ שוב את ריצה 08.
 
 [[summary]]
 

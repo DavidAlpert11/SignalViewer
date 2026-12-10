@@ -98,7 +98,7 @@ def test_the_layout_and_report_fit_the_log(lang, suffix):
     assert res["tabs"][1]["sharedStates"] == [f"{rid}/Brake.abs_state", f"{rid}/Brake.wss_fault"]
     _, items, problems = prepare(st, tpl["report"]["text"], [rid], lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "summary", "trajectory", "states", "moments", "requirements",
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"summary", "trajectory", "states", "moments", "requirements",
                                                                     "tracking", "overview"}
     values = [it for it in items if it["kind"] == "value"]
     out = evaluate_fields(values, field_context(st))

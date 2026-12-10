@@ -87,7 +87,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# A flight log, start to finish
 
-[[toc]]
+**The question:** was the flight sound, and is there anything to fix before the next one?
+
+**The answer:** sound - the modes, the altitude and the attitude followed their commands; inspect the propellers before the next flight: one vibration burst mid-mission (137 - 143 s) is the only thing the check marks.
 
 [[summary]]
 
@@ -138,7 +140,9 @@ One thing to look at: the vibration. In the middle of the AUTO mission, at 137 -
 
 REPORT_HE = r"""# קובץ טיסה מההתחלה ועד הסוף
 
-[[toc]]
+**השאלה:** האם הטיסה הייתה תקינה, ויש מה לתקן לפני הטיסה הבאה?
+
+**התשובה:** תקינה - המצבים, הגובה והעמדה עקבו אחרי הפקודות; לבדוק את המדחפים לפני הטיסה הבאה: פרץ רעידות אחד באמצע המשימה (137 - 143 ש') הוא הדבר היחיד שהבדיקה מסמנת.
 
 [[summary]]
 

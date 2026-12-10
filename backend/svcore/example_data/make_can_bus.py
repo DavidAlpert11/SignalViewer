@@ -353,7 +353,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# A vehicle's CAN bus, decoded with its DBC
 
-[[toc]]
+**The question:** what does the vehicle bus say about this drive - is anything wrong?
+
+**The answer:** one fault: the front-left wheel-speed sensor dropped out at 95 s and the ABS stayed off for the rest of the drive - check its connector, wire and tone ring. The motor, the battery, the gear and the speed limit are fine; the battery controller restarted once.
 
 ## What was recorded
 
@@ -420,7 +422,9 @@ The app finds the gap by itself - the recording's data quality:
 
 REPORT_HE = r"""# אפיק ה-CAN של רכב, מפוענח בעזרת ה-DBC שלו
 
-[[toc]]
+**השאלה:** מה אפיק הרכב מספר על הנסיעה הזאת - האם משהו לא תקין?
+
+**התשובה:** תקלה אחת: חיישן מהירות הגלגל הקדמי השמאלי נפל ב-95 ש' וה-ABS נשאר כבוי עד סוף הנסיעה - לבדוק את המחבר, החוט וטבעת החיישן. המנוע, הסוללה, ההילוך וגבול המהירות תקינים; בקר הסוללה אותחל פעם אחת.
 
 ## מה הוקלט
 

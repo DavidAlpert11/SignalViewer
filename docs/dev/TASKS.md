@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - spec written (Specs: RP); DONE so far: 1, 9, 2, 3, 4, 5, 10; NEXT: 7 (started, see its Status), 6, 8; the rest in the spec's order |
+| **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - spec written (Specs: RP); DONE so far: 1, 9, 2, 3, 4, 5, 10, 7; NEXT: 6, 8 (python-pptx: the owner said yes, 2026-12-10); the rest in the spec's order |
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
 | **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6, 12, 2, 17, 16, 13, 14, 18, 4; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
@@ -388,7 +388,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   a narrow page or in print); Word / PDF two plots a row when the tab has two columns or more. [M]
   (6) **The map in the HTML as in the app** - colour by value / state with its key, aim points (waypoints, target),
   event marks, velocity arrows, the height profile; what cannot go (video, the cockpit view) said in one line. [M-L]
-  (7) **The examples' reports at the bar** - each example's report: its goal in one sentence, its reader, what he must
+  (7) DONE 2026-12-10 (Log: RP 7). **The examples' reports at the bar** - each example's report: its goal in one sentence, its reader, what he must
   take away; cut to that (the first screen answers; the rest folded); a table of the 13 in docs/dev/REPORTS.md. [M]
   STARTED 2026-12-10 - findings so far (a new session continues): the 13 reports are written by their generators
   (`backend/svcore/example_data/make_*.py`, en + he; regenerate with the generator, never edit the .md by hand):
@@ -402,7 +402,9 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   (d) the lecture keeps its order (teaching) but opens with what students will learn; (e) the table in
   docs/dev/REPORTS.md: example, goal, reader, take-away, before / after (closed page height, first-screen answer yes / no).
   Tests that pin the reports' parts (test_gnc_example PARTS, test_example_reports*, reportReady.test) to update.
-  (8) **Decks** - *Export ▸ Presentation*: short (the answer + one slide per section) or lecture (every section,
+  Built as planned (a)-(e), with (c) kept as it was (each Conclusion stays the full reading; the answer is its two-line
+  digest). The table: docs/dev/REPORTS.md *The examples' reports at the bar*.
+  (8) **Decks** (python-pptx: the owner said yes, 2026-12-10) - *Export ▸ Presentation*: short (the answer + one slide per section) or lecture (every section,
   speaker notes); a self-contained HTML deck (offline, arrows, full screen, print = one slide a page) and PowerPoint
   (.pptx, editable - python-pptx, a new dependency: the owner decides); the ballistics lecture and the end-to-end
   example as the examples of each. [L]
@@ -960,6 +962,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · RP 7 - the examples' reports at the bar: each of the 13 generators (en + he) puts **The question** and **The answer** (the verdict and what to do; the lecture: *What you will learn*) before the first `##`, so the folded page (RP 2) answers on its first screen; `[[toc]]` dropped from the ten that opened with it; the examples regenerated with their tools (the ballistics `lecture_report*.html` with the CLI); the table goal / reader / take-away in docs/dev/REPORTS.md. Checks: new test_example_reports_answer (26 reports); the example tests' part sets without `toc`; the report tests.
 - 2026-12-10 · RP 10 - a tab's states strip: the band above a stacked tab takes more states (*+ state*: signals with texts or always a state), a lane's menu moves it and copies the strip to another tab / every tab (`addTabLane`, `moveTabLane`, `copyTabLanes`; `lanes.bandMenuItems` / `bandAddItems`); `plotSpec.tabLanes` sends the tab's lanes to reports, pictures and the replay page as the app draws them (they were left out). `sharedStates` stays the saved field. Checks: Vitest tabStrip (new); e2e test_tab_band (new), test_state_lanes, test_plot_room, the report files. test_report_mixed failed once on RP 5's run and passed again on its own (flaky).
 - 2026-12-10 · RP 5 - a tab as its grid: `reportDoc.ts` gives a whole tab of 2+ columns `grid` (rows, cols, colSizes, cells); `reportdoc._grid_html` draws its plots in a CSS grid with the tab's column sizes, wider than the text column (one column under 900 px); the zoom hint above the grid; PDF (`plot_row`) and Word (`pair_rows`) two plots a row. Checks: test_report_doc (new), Vitest reportDoc (new); e2e the report files.
 - 2026-12-10 · RP 4 - the chain by stage: new `[[chain strip]]` - the stages in order, each with its worst status, linked to the section where its own `[[chain STAGE]]` sits (`expand_all` notes them; the page opens it); first in the end-to-end example (above What to look at) and in the app's ready chain report, and in the Insert library. With RP 2 each stage is a folded section with its table and plots, the 40-row table folded under The verdict. Checks: test_gnc_example (new), Vitest reportReady; e2e the report files.

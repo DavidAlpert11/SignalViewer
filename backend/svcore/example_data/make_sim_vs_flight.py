@@ -254,7 +254,9 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# A model against its flight
 
-[[toc]]
+**The question:** does the simulation model fly like the vehicle?
+
+**The answer:** in pitch, yes; in roll, no - the vehicle is less damped (about 0.5 against the model's 0.8, so the roll angle and rate fail their tolerances) and answers about 25 ms later. Raise the model's roll damping, add the lag, and run the same check again.
 
 ## The test and the question
 
@@ -288,7 +290,9 @@ Raise the model's roll damping to about 0.5 (or lower the roll gains in the vehi
 
 REPORT_HE = r"""# מודל מול הטיסה שלו
 
-[[toc]]
+**השאלה:** האם מודל הסימולציה טס כמו הכלי?
+
+**התשובה:** בעלרוד כן; בגלגול לא - הכלי מרוסן פחות (כ-0.5 מול 0.8 של המודל, ולכן זווית הגלגול וקצבו נכשלים בסבולות) ומגיב כ-25 אלפיות השנייה מאוחר יותר. להעלות את השיכוך של הגלגול במודל, להוסיף את ההשהיה ולהריץ את אותה בדיקה שוב.
 
 ## הניסוי והשאלה
 
