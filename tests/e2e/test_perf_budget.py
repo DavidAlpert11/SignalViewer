@@ -24,3 +24,26 @@ def test_the_largest_example_opens_within_budget(pg):
     took = time.perf_counter() - t0
     print(f"W13.9: the largest example opened in {took:.2f} s on {os.cpu_count()} CPUs")
     assert took < BUDGET_S, f"{took:.1f} s > {BUDGET_S} s"
+
+
+# FI 4 (2026-12-10): every example that opens on a layout shows its tabs at once and its first tab drawn within
+# 2 s (measured on a 4-CPU sandbox: tabs 0.4 - 1.2 s, drawn 0.5 - 1.3 s); the 3D view loads after (Cesium,
+# its own chunk) and is not counted. The budget here is about 3x, for CI's slower machines.
+LAYOUT_EXAMPLES = ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
+                   "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo"]
+TABS_S, DRAWN_S = 3.0, 6.0
+
+
+@pytest.mark.parametrize("ex", LAYOUT_EXAMPLES)
+def test_every_example_opens_within_budget(pg, ex):
+    pg.locator(".ex-card").first.wait_for()
+    t0 = time.perf_counter()
+    pg.evaluate(f"window.__sv.openExample('{ex}')")
+    pg.wait_for_function("window.__sv.state().ws.tabs.length > 1 && document.querySelectorAll('.grid .plot').length > 0",
+                         timeout=30000)
+    tabs = time.perf_counter() - t0
+    pg.wait_for_function("window.__sv.state().busy === 0 && document.querySelectorAll('.grid .plot canvas').length > 0"
+                         " && !document.querySelector('.plot-loading')", timeout=30000)
+    drawn = time.perf_counter() - t0
+    print(f"FI 4: {ex} - tabs in {tabs:.2f} s, the first tab drawn in {drawn:.2f} s ({os.cpu_count()} CPUs)")
+    assert tabs < TABS_S and drawn < DRAWN_S, f"{ex}: tabs {tabs:.1f} s, drawn {drawn:.1f} s"
