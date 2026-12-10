@@ -736,7 +736,8 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         live = ' open' if 'class="pic-live"' in inner else ''
         out.append('<details class="sec sec%d"%s><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
                    % (level, live, head, '<span class="sec-st">%s</span>' % st if st else "",
-                      '<span class="sec-gist" dir="auto">%s</span>' % _esc(gist) if gist else "", inner))
+                      # a Hebrew line that opens with a file or signal name is still right to left (para_rtl)
+                      '<span class="sec-gist" dir="%s">%s</span>' % ("rtl" if HEB.search(gist) else "auto", _esc(gist)) if gist else "", inner))
     return "".join(out)
 
 

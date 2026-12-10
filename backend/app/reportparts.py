@@ -341,18 +341,21 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         rows = [[S_["tr_dur"], secs(f["t1"] - f["t0"]) + (" s" if p.lang == "en" else " ש'"), ""],
                 [S_["tr_trav"], dist(f["travelled"], p.lang), ""],
                 [S_["tr_far"], dist(f["farthest"], p.lang), secs(f["tFarthest"])]]
+        m, ms = (" m", " m/s") if p.lang == "en" else (" מ'", " מ'/ש'")       # the report's language, as the facts
+        alt = tr.get("alt") if tr else None
+        a0 = rp.at(tr["t"], alt, f["t0"]) if alt is not None and tr else None        # where the track starts (a fix)
+        start = a0 is not None and np.isfinite(a0)
+        rel = (lambda v: " (%s)" % S_["tr_above"].format(v=fmt(v - a0) + m)) if start else (lambda v: "")   # noqa: E731
         if "highest" in f:
-            rows += [[S_["tr_high"], fmt(f["highest"]) + " m", secs(f["tHighest"])], [S_["tr_low"], fmt(f["lowest"]) + " m", ""]]
+            rows += [[S_["tr_high"], fmt(f["highest"]) + m + rel(f["highest"]), secs(f["tHighest"])],
+                     [S_["tr_low"], fmt(f["lowest"]) + m + rel(f["lowest"]), ""]]
         if "speed" in f:
-            rows.append([S_["tr_speed"], fmt(f["speed"]) + " m/s", ""])
+            rows.append([S_["tr_speed"], fmt(f["speed"]) + ms, ""])
         p.say(table(S_["tr_head"], rows))
         p.hl("info", 0.2, S_["tr_hl"].format(o=name, d=dist(f["travelled"], p.lang), far=dist(f["farthest"], p.lang)))
         p.fact("trav", dist(f["travelled"], p.lang), 20)
         p.fact("far", dist(f["farthest"], p.lang), 25)
-        m, ms = (" m", " m/s") if p.lang == "en" else (" מ'", " מ'/ש'")
-        alt = tr.get("alt") if tr else None
-        a0 = rp.at(tr["t"], alt, f["t0"]) if alt is not None and tr else None        # where the track starts (a fix)
-        if "highest" in f and a0 is not None and np.isfinite(a0):
+        if "highest" in f and start and a0 is not None:
             p.fact("high", fmt(f["highest"] - a0) + m, 30)     # above the start: an absolute altitude says little
         if "speed" in f:
             p.fact("speed", fmt(f["speed"]) + ms, 40)
