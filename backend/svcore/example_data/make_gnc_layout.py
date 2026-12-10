@@ -158,7 +158,7 @@ The modes are read from the text column `mode`. The 20 s of `MANUAL` matter to t
 
 ### The simulation on its own
 
-The angle of attack passes its {{ALPHA}}° bound for half a second at 150 s (to {{ max(6dof.alpha) :.0f }}°). The recording also ends in the air: the app continues the track to the ground as a body with no lift and no thrust and says where and when it would arrive (a map's ⋯ ▸ *Continue to the ground* draws it).
+The angle of attack passes its {{ALPHA}}° bound for half a second at 150 s (to {{ max({6dof.alpha}) :.0f }}°). The recording also ends in the air: the app continues the track to the ground as a body with no lift and no thrust and says where and when it would arrive (a map's ⋯ ▸ *Continue to the ground* draws it).
 
 [[chain sixdof]]
 
@@ -170,7 +170,7 @@ The parameters file beside the recording (`mission_run.model.json`) is checked a
 
 ### Sensors
 
-Each sensor against the truth: the magnetometer reads {{ mean(mag.heading - 6dof.att.yaw, 20, 60) :.0f }}° off, the GPS is silent for 4 s from 60 s, the barometer is 2 m high (inside its bound).
+Each sensor against the truth: the magnetometer reads {{ mean({mag.heading} - {6dof.att.yaw}, 20, 60) :.0f }}° off, the GPS is silent for 4 s from 60 s, the barometer is 2 m high (inside its bound).
 
 [[chain sensors]]
 
@@ -238,7 +238,7 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ### הסימולציה לבדה
 
-זווית ההתקפה עוברת את הגבול של {{ALPHA}}° לחצי שנייה ב-150 ש' (עד {{ max(6dof.alpha) :.0f }}°). ההקלטה גם נגמרת באוויר: האפליקציה ממשיכה את המסלול עד הקרקע כגוף בלי עילוי ובלי דחף, ואומרת איפה ומתי הוא היה מגיע (במפה: ⋯ ▸ *המשך עד הקרקע* מצייר את זה).
+זווית ההתקפה עוברת את הגבול של {{ALPHA}}° לחצי שנייה ב-150 ש' (עד {{ max({6dof.alpha}) :.0f }}°). ההקלטה גם נגמרת באוויר: האפליקציה ממשיכה את המסלול עד הקרקע כגוף בלי עילוי ובלי דחף, ואומרת איפה ומתי הוא היה מגיע (במפה: ⋯ ▸ *המשך עד הקרקע* מצייר את זה).
 
 [[chain sixdof]]
 
@@ -250,7 +250,7 @@ REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה �
 
 ### חיישנים
 
-כל חיישן מול האמת: המגנטומטר סוטה ב-{{ mean(mag.heading - 6dof.att.yaw, 20, 60) :.0f }}°, ה-GPS שותק 4 שניות מ-60 ש', הברומטר גבוה ב-2 מ' (בתוך הגבול שלו).
+כל חיישן מול האמת: המגנטומטר סוטה ב-{{ mean({mag.heading} - {6dof.att.yaw}, 20, 60) :.0f }}°, ה-GPS שותק 4 שניות מ-60 ש', הברומטר גבוה ב-2 מ' (בתוך הגבול שלו).
 
 [[chain sensors]]
 

@@ -26,7 +26,7 @@ The modes are read from the text column `mode`. The 20 s of `MANUAL` matter to t
 
 ### The simulation on its own
 
-The angle of attack passes its 20° bound for half a second at 150 s (to {{ max(6dof.alpha) :.0f }}°). The recording also ends in the air: the app continues the track to the ground as a body with no lift and no thrust and says where and when it would arrive (a map's ⋯ ▸ *Continue to the ground* draws it).
+The angle of attack passes its 20° bound for half a second at 150 s (to {{ max({6dof.alpha}) :.0f }}°). The recording also ends in the air: the app continues the track to the ground as a body with no lift and no thrust and says where and when it would arrive (a map's ⋯ ▸ *Continue to the ground* draws it).
 
 [[chain sixdof]]
 
@@ -38,7 +38,7 @@ The parameters file beside the recording (`mission_run.model.json`) is checked a
 
 ### Sensors
 
-Each sensor against the truth: the magnetometer reads {{ mean(mag.heading - 6dof.att.yaw, 20, 60) :.0f }}° off, the GPS is silent for 4 s from 60 s, the barometer is 2 m high (inside its bound).
+Each sensor against the truth: the magnetometer reads {{ mean({mag.heading} - {6dof.att.yaw}, 20, 60) :.0f }}° off, the GPS is silent for 4 s from 60 s, the barometer is 2 m high (inside its bound).
 
 [[chain sensors]]
 

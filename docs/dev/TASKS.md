@@ -888,7 +888,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   i18n welcome / templates (en + he), test_backend (the count), e2e test_welcome_cards (the two in LAYOUTS, a
   walk-through each), test_chain (the example's written report put aside before the ready report *End to end* is
   asked for - a ready report never replaces a written one). Checks: backend pytest 1988 passed + the two new files,
-  mypy clean, mkdocs --strict; e2e and quick_check - the next Log line. Seen with tools/view_example.py in en and he:
+  mypy clean, mkdocs --strict, tools/quick_check.py all green (Vitest 464); e2e one file per process - test_chain 4,
+  test_maps_names_pairs 9, test_welcome_cards 37, test_fresh_user 8, test_workflows 28, test_capabilities 2,
+  test_thresholds 1, test_first_minute 6 (the whole suite was not run again: it ran at the end of EX, the day before).
+  Found by the walk-through: `{{ max(6dof.alpha) }}` is filled by the command line and not by the app's page (a name
+  that starts with a digit) - the report writes such names in braces, `{6dof.alpha}`; the page's reader is worth a fix (FI). Seen with tools/view_example.py in en and he:
   this sandbox has no GPU and no map tiles (the offline base layer only, "Reduced quality"), so the 3D pictures show
   the tracks, the bridge's outline and labels but not the scene as a user's machine draws it - to be looked at by the
   owner. Not merged: waits for the owner's word.
