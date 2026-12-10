@@ -155,6 +155,8 @@ export interface ReportBrand { org?: string; author?: string; footer?: string; l
 /*  carries "pair": two signals, the first TX and the second RX (tx_byte / rx_byte). */
 export interface MessageStream { id: string; sources: string[]; carries: "tx" | "rx" | "both" | "pair";
   dir?: string | null; txValue?: number | null; header?: string; checksum?: string;
+  /** MS2: the link's byte stuffing - "" / absent: found by itself, "none", "slip", "hdlc", "cobs" */
+  stuffing?: string;
   /** MSG5 (owner, 2026-11-22): the direction column's value for RX - any column with several values; the bytes with
    *  its other values are left out. Absent (older sessions): every value but TX's is RX. */
   rxValue?: number | null;
@@ -177,6 +179,8 @@ export interface StructField { name: string; type?: string; offset?: number; ind
 export interface StructMessage { id: number | string; name: string; size?: number | null; fields: StructField[] }
 export interface Structure { kind: "binary" | "text"; name?: string; header?: string; length?: { offset: number; add: number } | null;
   type?: { offset: number } | null; size?: number | null; checksum?: StructChecksum | string | null;
+  /** MS2: a stuffed link (slip / hdlc / cobs) - its delimiters frame the messages; the header is then optional */
+  stuffing?: string | null;
   start?: string; sep?: string; messages: StructMessage[];
   /** binary: fixed end bytes in hex ("0D0A") - without a length / size a message ends at it; text: a sentence's end */
   footer?: string | null; end?: string | null }

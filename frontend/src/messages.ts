@@ -85,6 +85,7 @@ export function streamsOf(def: MessageStream): { label: string; sources: string[
   const prm: Record<string, unknown> = {};
   if (def.header) prm.header = def.header;
   if (def.checksum) prm.checksum = def.checksum;
+  if (def.stuffing) prm.stuffing = def.stuffing;
   if (def.carries === "pair") return def.sources.slice(0, 2).map((s, i) => ({ label: i ? "RX" : "TX", sources: [s], params: prm }));
   if (def.carries !== "both" || !def.dir) return [{ label: def.carries.toUpperCase(), sources: def.sources, params: prm }];
   // MSG5: the user's two values - TX and RX (the column's other values left out)
@@ -470,7 +471,7 @@ export async function saveDecodingTemplate(def: MessageStream) {
   const tpl: DecodingTemplate = { name: name.trim(), sources: def.sources.map(nameOf), carries: def.carries,
     dir: def.dir ? nameOf(def.dir) : null, txValue: def.txValue ?? null, rxValue: def.rxValue ?? null,
     ...(def.header ? { header: def.header } : {}), ...(def.checksum ? { checksum: def.checksum } : {}),
-    ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
+    ...(def.stuffing ? { stuffing: def.stuffing } : {}), ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
   try {
     let r;
     try { r = await api.decodingSave(tpl, name.trim()); }
@@ -489,6 +490,7 @@ export async function applyDecoding(m: DecodingMatch): Promise<string[]> {
   const d = m.template;
   const def: MessageStream = { id: uid(), sources: m.sources, carries: d.carries, dir: m.dir, txValue: d.txValue ?? null,
     rxValue: d.rxValue ?? null, ...(d.header ? { header: d.header } : {}), ...(d.checksum ? { checksum: d.checksum } : {}),
+    ...(d.stuffing ? { stuffing: d.stuffing } : {}),
     ...(d.skip ? { skip: d.skip } : {}), structures: d.structures };
   const key = def.sources.join(",");
   useApp.getState().commit((ws) => {

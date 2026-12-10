@@ -583,7 +583,7 @@ def _type_off(b: np.ndarray, frames, rule: Dict, force: Dict) -> Optional[int]:
     if len(st) < 3:
         return None
     best, score = None, (-1.0, 0)
-    for o in (2, 3, 4):
+    for o in range(int(rule.get("first", 2)), 5):
         if rule["how"] == "length" and o == rule["off"]:
             continue
         if np.any(ln <= o + 1):                        # inside the frame and before its checksum
@@ -653,7 +653,7 @@ def decode(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
         signals = one_direction(signals, params["dir"])
     t, b = join_stream(signals)
     key = hashlib.sha1(b.tobytes() + t.tobytes() + repr(sorted((k, str(v)) for k, v in params.items()
-                                                             if k in ("header", "length", "type", "checksum", "dir"))).encode()).hexdigest()
+                                                             if k in ("header", "length", "type", "checksum", "dir", "stuffing"))).encode()).hexdigest()
     if key in _CACHE:
         _CACHE.move_to_end(key)
         return _CACHE[key]
@@ -666,7 +666,65 @@ def decode(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
 
 @offloaded
 def _decode(t: np.ndarray, b: np.ndarray, params: Dict) -> Dict:
+    from svcore import stuffing as SF
     force = parse_options(params)
+    kind = str(params.get("stuffing") or "").lower()
+    if kind in SF.KINDS:
+        return _decode_packets(t, b, kind, force)
+    if kind in ("", "auto") and "header" not in force:     # MS2: a stuffed link has no header - its delimiters frame it
+        k = SF.found(b)
+        if k:
+            try:
+                return _decode_packets(t, b, k, force)
+            except StreamError:
+                pass
+    return _decode_headers(t, b, force)
+
+
+def _decode_packets(t: np.ndarray, b: np.ndarray, kind: str, force: Dict) -> Dict:
+    """MS2: the messages of a stuffed link - each packet between delimiters, its escapes undone (svcore/stuffing.py);
+    a packet whose stuffing is broken is a broken message (counted). The rest as for a framed stream: a common header
+    (shown when the packets start alike), the type byte, the checksum found over the packets."""
+    from svcore import stuffing as SF
+    n = len(b)
+    t2, u, (st, ln, broken) = SF.unstuff(t, b, kind)
+    if len(st) < 2:
+        raise StreamError("No %s packets in the stream (fewer than 2 between its delimiters)." % kind.upper())
+    raw = u.tobytes()
+    pairs = [(int(p), int(L)) for p, L in zip(st, ln)]
+    hd = Counter(raw[p:p + 2] for p, L in pairs if L >= 2).most_common(1)
+    head = hd[0][0] if hd and hd[0][1] >= 0.9 * len(pairs) else b""
+    rule = {"how": "packets", "kind": kind, "fit": 1.0, "first": len(head)}   # the type byte after the header, if any
+    if "checksum" in force:
+        cs = force["checksum"]
+        check = None
+        if cs:
+            f2 = np.mean([checksum_ok(raw[p:p + L], cs, 2) for p, L in pairs[:400]])
+            f0 = np.mean([checksum_ok(raw[p:p + L], cs, 0) for p, L in pairs[:400]])
+            check = (cs, 2 if f2 > f0 else 0)
+    else:
+        found = _find_checksum(raw, [(p, L) for p, L, bad in zip(st.tolist(), ln.tolist(), broken.tolist()) if not bad] or pairs, rule)
+        check = (found[0], found[1]) if found else None
+    ck = Check(check[0]) if check else None
+    skip = check[1] if check else 0
+    okl: List[bool] = [not bad and (ck is None or checksum_ok(raw[p:p + L], ck, skip))
+                       for (p, L), bad in zip(pairs, broken.tolist())]
+    ok = np.asarray(okl, dtype=np.bool_)
+    frames = [(p, L, bool(o)) for (p, L), o in zip(pairs, ok)]
+    toff = _type_off(u, frames, rule, force)
+    ty = u[np.minimum(st + toff, len(u) - 1)].astype(np.int64) if toff is not None else np.zeros(len(st), dtype=np.int64)
+    tm = t2[st]
+    out = {"bytes": n, "header": " ".join("%02X" % x for x in head), "framing": _rule_text(rule), "rule": rule,
+           "stuffing": kind, "byTime": None, "typeOffset": toff,
+           "checksum": None if not check else {"scheme": check[0], "over": "without the header" if check[1] else "with the header"},
+           "messages": {"t": tm, "type": ty, "len": ln, "ok": ok, "start": st},
+           "count": int(len(st)), "errors": int((~ok).sum()), "resyncs": int(broken.sum()), "outside": 0,
+           "broken": tm[broken], "inFrames": int(ln.sum()), "raw": u, "ckLen": ck_len(check[0]) if check else 0}
+    out.update(characterise(tm, ty, ln, ok, bool(check) or bool(broken.any()), t2[np.minimum(st + ln - 1, len(t2) - 1)]))
+    return out
+
+
+def _decode_headers(t: np.ndarray, b: np.ndarray, force: Dict) -> Dict:
     n = len(b)
     raw = b.tobytes()
     if "header" in force:
@@ -742,6 +800,9 @@ def _rule_text(rule: Dict) -> str:
         return "length byte at offset %d (frame = byte %s %d)" % (rule["off"], "+" if rule["add"] >= 0 else "−", abs(rule["add"]))
     if rule["how"] == "type":
         return "each type has its own length (type byte at offset %d)" % rule["off"]
+    if rule["how"] == "packets":
+        return {"slip": "SLIP packets (C0 between them, DB escapes undone)", "hdlc": "HDLC frames (7E between them, 7D escapes undone)",
+                "cobs": "COBS packets (00 between them, decoded)"}[rule["kind"]]
     return "fixed length %d bytes" % rule["len"]
 
 

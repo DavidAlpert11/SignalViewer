@@ -2474,6 +2474,15 @@ add checks and help exactly for that".
   from, to}` checked by `protocol.check`. The form: the presets, *CRC by its parameters…* (a row of its own), *to
   byte*. Found by itself like the sums (a 1 MB stream: 0.34 -> 0.56 s). e2e test_messages::test_a_crc_found_by_itself_and_one_given_by_its_parameters.
 
+- [x] MS2 - byte stuffing undone before framing: `svcore/stuffing.py` (`unstuff` SLIP / HDLC / COBS vectorised or per
+  code byte, each byte with the time of the raw byte it came from, broken packets marked; `found` - delimiter recurring,
+  every escape valid with one seen / COBS chains landing, lengths repeating, never a quantity in small steps or a few
+  states); `bytestream._decode_packets` (rule `packets`, the header only when all packets share one, the type byte
+  from offset 0); `protocol.unstuffed` + `frames_binary(packets=)`, `check` (stuffing: no header / length needed),
+  `suggest` (`stuffing`); msginspect, the report's structure table (`msg_w.stuffed`; `msg_last` up to 4 bytes - a
+  CRC-32 would have raised) and `[[messages ... stuffing slip]]`. UI: *Framing ▸ Stuffing* and the structure's
+  *Stuffing*. Tests: backend test_stuffing (9), e2e test_messages::test_a_slip_link_unstuffed_by_itself.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

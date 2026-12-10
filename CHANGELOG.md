@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Messages: links with byte stuffing.** SLIP, HDLC-like (7E / 7D: PPP, many radios) and COBS links have no header to
+  find - their delimiters frame the packets and their escapes change the bytes inside. They are now found by
+  themselves, the stuffing undone before the messages are read (the values as sent, a CRC over them found), or chosen in
+  *Framing ▸ Stuffing* and in the structure. A packet whose stuffing is broken is counted as a broken message.
 - **Messages: any CRC.** A link whose messages end in a CRC that is not one of the seven fixed checksums read as having
   no checksum. Now the common CRCs are found by themselves - CRC-8, CRC-8/MAXIM, CRC-16 CCITT, XMODEM, KERMIT, X-25,
   Modbus, ARC, CRC-32, CRC-32C - and any other is given by its parameters in the structure (*Checksum ▸ CRC by its

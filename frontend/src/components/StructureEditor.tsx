@@ -109,6 +109,9 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                   ...(e.target.value === "crc" ? { width: 16, poly: "0x1021", init: "0xFFFF", refin: false, refout: false, xorout: "0x0000", order: "big" } : {}) } : null })}>
                 <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
                 <option value="crc">{t("msgCsCustom")}</option></select></label>
+              <label title={t("msgStuffHint")}>{t("msgStuffing")} <select className="msg-stuff2" value={value.stuffing ?? ""}
+                onChange={(e) => set({ stuffing: e.target.value || null })}>
+                {["", "slip", "hdlc", "cobs"].map((c) => <option key={c} value={c}>{t(`msgStuff_${c || "none"}` as never)}</option>)}</select></label>
               <label>{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
                 onChange={(e) => set({ footer: e.target.value || null })} /></label>
               {cs && <label>{t("msgCsFrom")} <input type="number" min={0} value={cs.from} onChange={(e) => set({ checksum: { ...cs, from: num(e.target.value) } })} /></label>}

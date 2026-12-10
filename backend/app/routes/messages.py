@@ -499,7 +499,7 @@ def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, An
             row["error"] = s["error"]
         else:
             r = s["r"]
-            row.update(count=r["count"], bytes=r["bytes"], header=r["header"], framing=r["framing"],
+            row.update(count=r["count"], bytes=r["bytes"], header=r["header"] or (r.get("stuffing") or "").upper(), framing=r["framing"],
                        checksum=(r["checksum"] or {}).get("scheme"), errors=r["errors"], duration=r["duration"],
                        types=[{"type": x["type"], "count": x["count"], "rate": x["rate"]} for x in r["types"][:12]],
                        typed=r["typeOffset"] is not None)

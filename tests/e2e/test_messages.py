@@ -643,3 +643,31 @@ def test_a_crc_found_by_itself_and_one_given_by_its_parameters(pg):
     assert any(c and c.get("scheme") == "crc" and c.get("poly") == "0x8005" for c in cs), cs
     names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert any(n.startswith("MSG_10.") for n in names) and any(n.startswith("MSG_11.") for n in names), names
+
+
+def test_a_slip_link_unstuffed_by_itself(pg):
+    """MS2 (owner, 2026-12-09): a link with byte stuffing (SLIP: C0 between packets, DB escapes) has no header to find
+    - it is found by itself, its escapes undone, every packet a message; the structure says SLIP and the recording
+    holds the values as sent (C0 / DB inside them)."""
+    def slip(p):
+        return bytes(sum(([0xDB, 0xDC] if x == 0xC0 else [0xDB, 0xDD] if x == 0xDB else [x] for x in p), [])) + b"\xc0"
+    rows = []
+    for i in range(150):
+        rows += list(slip(bytes([0x21 + i % 2, 0xC0, i % 256, 0xDB, (i * 13) % 256])))
+    with open(os.path.join(pg.env["data"], "slip_link.csv"), "w") as f:
+        f.write("time,rx_byte\n")
+        for k, v in enumerate(rows):
+            f.write(f"{k * 1e-3:.4f},{v}\n")
+    open_files(pg, "slip_link.csv")
+    sig(pg, "rx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.wait_for_function("(document.querySelector('.msgp-stream.open')?.innerText || '').includes('SLIP')", timeout=30000)
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    assert pg.locator(".msgp-stream.open .msg-stuff2").input_value() == "slip"
+    shot(pg, "ms2_slip.png")
+    pg.locator(".msgp-stream.open .msg-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=30000)
+    names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
+    assert any(n.startswith("MSG_21.") for n in names) and any(n.startswith("MSG_22.") for n in names), names

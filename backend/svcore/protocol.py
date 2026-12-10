@@ -136,14 +136,18 @@ def check(proto: Dict) -> Dict:
                 if not isinstance(f.get("index"), (int, float)) or f["index"] < 0:
                     raise ProtocolError(f"{nm}.{fn}: give its index - its place after the sentence's name (the name is 0).")
     if proto["kind"] == "binary":
+        from svcore.stuffing import KINDS
+        stuffed = proto.get("stuffing") not in (None, "", "none")
+        if stuffed and proto["stuffing"] not in KINDS:
+            raise ProtocolError(f"Unknown stuffing \"{proto['stuffing']}\": use one of {', '.join(KINDS)} or none.")
         h = _hex_only(proto.get("header"), "header", "AA55")
-        if len(h) < 2 or len(h) % 2:
+        if (len(h) < 2 and not stuffed) or len(h) % 2:     # MS2: a stuffed link's delimiters frame it - a header is optional
             raise ProtocolError("The header is one or more bytes in hex, e.g. AA55.")
         if proto.get("footer") not in (None, ""):
             f_ = _hex_only(proto["footer"], "footer", "0D0A")
             if not f_ or len(f_) % 2:
                 raise ProtocolError("The footer is one or more bytes in hex, e.g. 0D0A.")
-        if not proto.get("length") and not proto.get("size") and not proto.get("footer") and not all(m.get("size") for m in msgs):
+        if not stuffed and not proto.get("length") and not proto.get("size") and not proto.get("footer") and not all(m.get("size") for m in msgs):
             raise ProtocolError("Say how long a message is: a length byte, one size for all, a size for each message, or a footer it ends with.")
         if len(msgs) > 1 and not proto.get("type"):
             raise ProtocolError("Several messages need the byte that tells them apart (\"type\").")
@@ -234,7 +238,17 @@ def _value(raw: np.ndarray, at: np.ndarray, f: Dict) -> np.ndarray:
     return v
 
 
-def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None) -> Tuple[List[Tuple[int, int, int, str]], Dict[str, Any]]:
+def unstuffed(t: np.ndarray, raw: np.ndarray, proto: Dict):
+    """MS2: a stuffed link's bytes as sent and its packets (svcore/stuffing.py); else the stream as it is, no packets."""
+    k = proto.get("stuffing")
+    if k in (None, "", "none"):
+        return t, raw, None
+    from svcore.stuffing import unstuff
+    t2, u, pk = unstuff(t, raw, str(k))
+    return t2, u, pk
+
+
+def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets=None) -> Tuple[List[Tuple[int, int, int, str]], Dict[str, Any]]:
     """The frames by a (checked) binary structure: [(start, length, message id, status)] - status "ok", "bad" (its
     checksum or footer does not match: left out of the recording and counted) or "unknown" (a type the structure has
     no message for) - and the counts. `limit`: stop after that many frames (the guided view's first frames)."""
@@ -248,6 +262,24 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None) -> Tupl
     ft = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", str(proto.get("footer") or "")))
     out: List[Tuple[int, int, int, str]] = []
     report: Dict[str, Any] = {"frames": 0, "bad": 0, "unknown": {}, "outside": 0}
+    if packets is not None:                               # MS2: the packets between a stuffed link's delimiters
+        for p, L, broken in zip(*(x.tolist() for x in packets)):
+            fr = data[p:p + L]
+            mid = fr[toff] if toff is not None and toff < L else 0
+            bad = broken or (h and not fr.startswith(h)) or (ft and not fr.endswith(ft)) \
+                or (ck is not None and not bs.checksum_ok(fr[:L - len(ft)], ck, int((cs or {}).get("from", 0)), (cs or {}).get("to")))
+            if bad:
+                report["bad"] += 1
+                out.append((p, L, mid, "bad"))
+            else:
+                report["frames"] += 1
+                m = by_id.get(mid)
+                if m is None:
+                    report["unknown"][hex(mid)] = report["unknown"].get(hex(mid), 0) + 1
+                out.append((p, L, mid, "ok" if m is not None else "unknown"))
+            if limit is not None and len(out) >= limit:
+                break
+        return out, report
     i, j = 0, 0
     n = len(data)
     while j < len(starts):
@@ -305,7 +337,8 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
     msgs = proto["messages"]
     toff = (proto.get("type") or {}).get("offset")
     by_id = {int(m["id"]) if toff is not None else 0: m for m in msgs}
-    found, report = frames_binary(raw.tobytes(), proto)
+    t, raw, pk = unstuffed(t, raw, proto)
+    found, report = frames_binary(raw.tobytes(), proto, packets=pk)
     frames: Dict[int, List[int]] = {}
     for p, _L, mid, status in found:
         if status == "ok":
@@ -754,6 +787,8 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
                    "checksum": None if not r["checksum"] else {"scheme": r["checksum"]["scheme"],
                                                                 "from": 2 if r["checksum"]["over"].startswith("without") else 0},
                    "messages": []}
+    if r.get("stuffing"):                                 # MS2: the delimiters frame it; the header only if all share one
+        proto["stuffing"] = r["stuffing"]
     k = r["ckLen"]
     m = r["messages"]
     ok = m["ok"]
@@ -783,7 +818,7 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
             k = bs.ck_len(best[0])
         k += len(foot)
     used = [o for o in (rule.get("off") if rule["how"] == "length" else None, toff) if o is not None]
-    first = max([1] + used) + 1
+    first = max([len(proto["header"]) // 2 - 1] + used) + 1     # after the header (2 bytes, or none when stuffed)
     for x in sorted(r["types"], key=lambda x: x["type"]):
         sel = ((m["type"] == x["type"]) if toff is not None else np.ones(len(m["t"]), dtype=bool)) & ok
         L = x["lengths"][0]

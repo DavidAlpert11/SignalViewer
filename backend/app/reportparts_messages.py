@@ -31,7 +31,7 @@ def defined_streams(store, rids: Sequence[str], defs: Sequence[Dict]) -> List[Tu
             continue
         rid = src[0].split("/")[0]
         name = src[0].split("/", 1)[1] if len(src) == 1 else "%s…%s" % (src[0].split("/", 1)[1], src[-1].split("/", 1)[1])
-        prm = {k: d[k] for k in ("header", "checksum") if d.get(k)}
+        prm = {k: d[k] for k in ("header", "checksum", "stuffing") if d.get(k)}
         carries = d.get("carries") or "tx"
         dir_ = d.get("dir")
         if carries == "pair" and len(src) == 2:         # two signals: the first TX, the second RX
@@ -124,7 +124,7 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
     quantity (messages per second by type, the interval by type, the checksum errors) with every stream's lines."""
     from svcore import bytestream as bs
     st, S_ = p.store, p.S
-    force = {k: o[k] for k in ("header", "length", "type", "checksum") if k in o}
+    force = {k: o[k] for k in ("header", "length", "type", "checksum", "stuffing") if k in o}
     streams = find_streams(st, rids, defs)
     for s_ in [x for x in streams if x.get("error")]:
         p.say("⚠ **%s**: %s" % (s_["name"], s_["error"]))
@@ -154,7 +154,7 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         cs = r["checksum"]
         cst = S_["msg_cs"].format(s=cs["scheme"], e=r["errors"]) if cs else S_["msg_nocs"]
         lost = S_["msg_lost"].format(r=r["resyncs"], o=r["outside"]) if r["resyncs"] or r["outside"] else ""
-        p.say(S_["msg_intro"].format(name=name, file=file, n=r["count"], d=secs(r["duration"]), bytes=r["bytes"], h=r["header"], cs=cst) + lost)
+        p.say(S_["msg_intro"].format(name=name, file=file, n=r["count"], d=secs(r["duration"]), bytes=r["bytes"], h=r["header"] or r.get("stuffing", "").upper(), cs=cst) + lost)
         p.say(S_["msg_struct"])
         p.say(table(S_["msg_struct_head"], structure(r, S_)))
         rows = [[hexb(x["type"]) if r["typeOffset"] is not None else "—", str(x["count"]), pct(x["share"]),
@@ -183,7 +183,7 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
             p.hl("warn", 3 + g["dt"], S_["msg_hl_gap"].format(name=label, dt=secs(g["dt"]), a=secs(g["from"])))
         if r["resyncs"]:
             p.hl("info", 1 + r["resyncs"], S_["msg_hl_resync"].format(name=label, r=r["resyncs"]))
-        p.hl("info", 0.5, S_["msg_hl"].format(name=label, n=r["count"], k=len(r["types"]), h=r["header"]))
+        p.hl("info", 0.5, S_["msg_hl"].format(name=label, n=r["count"], k=len(r["types"]), h=r["header"] or r.get("stuffing", "").upper()))
         m = r["messages"]
         t = np.asarray(m["t"], dtype=np.float64)
         if len(t) < 2:
@@ -356,7 +356,10 @@ def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
     F, W = S_["msg_f"], S_["msg_w"]
     rule, toff, cs = r["rule"], r["typeOffset"], r["checksum"]
     k = ck_len(cs["scheme"]) if cs else 0
-    rows = [[F["header"], "0–1", W["header"].format(h=r["header"])]]
+    hl = len(r["header"].split())
+    rows = [[F["header"], "0–%d" % (hl - 1), W["header"].format(h=r["header"])]] if hl else []
+    if rule["how"] == "packets":                          # MS2: a stuffed link
+        rows.insert(0, ["", "", W["stuffed"].format(kind=rule["kind"].upper())])
     fields = []
     if rule["how"] == "length":
         fields.append((rule["off"], [F["length"], str(rule["off"]), W["length"].format(a=rule["add"])]))
@@ -365,7 +368,7 @@ def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
         fields.append((toff, [F["type"], str(toff), W["type_len" if rule["how"] == "type" else "type"].format(n=len(r["types"]), list=kinds)]))
     fields.sort()
     rows += [f for _o, f in fields]
-    start = max([1] + [o for o, _f in fields]) + 1
+    start = max([hl - 1] + [o for o, _f in fields]) + 1
     lens = sorted({L for x in r["types"] for L in x["lengths"]})
     if len(lens) == 1:
         rows.append([F["payload"], "%d–%d" % (start, lens[0] - k - 1), W["payload_fixed"].format(n=lens[0] - k - start)])

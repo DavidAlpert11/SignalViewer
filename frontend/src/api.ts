@@ -348,7 +348,7 @@ export interface Template {
 export interface DecodingTemplate {
   kind?: "signalviewer-decoding"; version?: 1; name?: string;
   sources: string[]; carries: "tx" | "rx" | "both" | "pair"; dir?: string | null; txValue?: number | null; rxValue?: number | null;
-  header?: string; checksum?: string; skip?: Record<string, string[]>; structures: Record<string, import("./store").Structure>;
+  header?: string; checksum?: string; stuffing?: string; skip?: Record<string, string[]>; structures: Record<string, import("./store").Structure>;
 }
 export interface DecodingItem { key: string; name: string; path: string; file: string; template?: DecodingTemplate; error?: string }
 export interface DecodingMatch { key: string; name: string; run: string; sources: string[]; dir: string | null; template: DecodingTemplate }

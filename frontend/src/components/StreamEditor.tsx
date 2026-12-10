@@ -17,6 +17,8 @@ import { openMenu } from "./Overlays";
    1 what the signal carries, 2 the messages in the bytes (the patterns that recur, the first messages byte by byte,
    a click on a byte says what it is), 3 the variables (each field's value in the first messages, the form / JSON),
    4 the recording (made, saved as CSV / Parquet / MAT / HDF5, plotted, in the report). */
+// MS2: a stuffed link's delimiters frame it - found by itself, or said here
+const STUFFING = ["", "none", "slip", "hdlc", "cobs"];
 const CHECKSUMS = ["", "none", "sum8", "xor8", "negsum8", "notsum8", "crc8", "crc8maxim", "crc16ccitt", "crc16xmodem", "crc16kermit", "crc16x25",
   "crc16modbus", "crc16arc", "crc32", "crc32c", "fletcher16"];
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, "0");
@@ -71,7 +73,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const valName = (x: { v: number; label: string | null }) => x.label ? `${x.label} (${fmtNum(x.v, lang)})` : fmtNum(x.v, lang);
   const leftOut = dirVals && def.rxValue != null ? dirVals.values.filter((x) => x.v !== def.txValue && x.v !== def.rxValue).reduce((a, x) => a + x.n, 0) : 0;
   const can = !both || !!def.dir;
-  const eff = { ...def, dir: both ? def.dir : null, header: def.header?.trim() || undefined, checksum: def.checksum || undefined };
+  const eff = { ...def, dir: both ? def.dir : null, header: def.header?.trim() || undefined, checksum: def.checksum || undefined, stuffing: def.stuffing || undefined };
   const sides = streamsOf(eff).map((x) => x.label);
   const cur = sides.includes(side) ? side : sides[0];
   const stream = streamsOf(eff).find((x) => x.label === cur);
@@ -222,7 +224,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             {info?.pauses && <p className="hint msg-bytime">{t("msgByTime")}</p>}
             {structure && structure.kind === "binary" && (
               <p className="hint msg-framing-line" dir="auto">{t("msgFramingLine", {
-                h: structure.header ?? "—",
+                h: structure.header || structure.stuffing?.toUpperCase() || "—",
                 len: structure.length ? t("msgLenByte", { at: structure.length.offset, add: structure.length.add }) : structure.size ? t("msgFixedSize", { n: structure.size }) : structure.footer ? t("msgToFooter") : t("msgSizePerType"),
                 type: structure.type ? t("msgTypeByte", { at: structure.type.offset }) : t("msgOneType"),
                 cs: typeof structure.checksum === "object" && structure.checksum ? structure.checksum.scheme : t("msgNone2"),
@@ -242,6 +244,10 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                 <label className="cmpobj-label" htmlFor="msg-cs">{t("msgDlgChecksum")}</label>
                 <select id="msg-cs" className="msg-cs" value={def.checksum ?? ""} onChange={(e) => set({ checksum: e.target.value })}>
                   {CHECKSUMS.map((c) => <option key={c} value={c}>{c ? c : t("msgDlgAuto")}</option>)}
+                </select>
+                <label className="cmpobj-label" htmlFor="msg-stuff" title={t("msgStuffHint")}>{t("msgStuffing")}</label>
+                <select id="msg-stuff" className="msg-stuff" value={def.stuffing ?? ""} onChange={(e) => set({ stuffing: e.target.value })}>
+                  {STUFFING.map((c) => <option key={c} value={c}>{c ? t(`msgStuff_${c}` as never) : t("msgDlgAuto")}</option>)}
                 </select>
               </div>
             </details>

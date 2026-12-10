@@ -118,10 +118,11 @@ def _roles(L: int, proto: Dict, m: Optional[Dict]) -> Tuple[List[str], List[Opti
 
 
 def _binary(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    t, raw, pk = P.unstuffed(t, raw, proto)                       # MS2: a stuffed link's bytes as sent
     data = raw.tobytes()
     toff = (proto.get("type") or {}).get("offset")
     by_id = {int(m["id"]) if toff is not None else 0: m for m in proto["messages"]}
-    every, report = P.frames_binary(data, proto)                  # the whole stream: every message counted
+    every, report = P.frames_binary(data, proto, packets=pk)      # the whole stream: every message counted
     counts: Dict[str, int] = {}
     for _p, _L, mid, status in every:
         if status == "ok":

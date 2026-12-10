@@ -253,6 +253,12 @@ values, each direction's structure, and the messages left out.
 - `footer`: fixed bytes every message ends with, in hex (`"0D0A"`, `"03"`). A message whose end is not its footer is
   broken (left out, counted); without a length byte or a size, a message ends at its footer. A checksum sits just
   before the footer. The app proposes a footer when every message ends with the same bytes.
+- `stuffing`: a link whose packets sit between delimiters, with escapes for the bytes that look like them -
+  `"slip"` (C0 between packets, DB DC / DB DD for C0 / DB), `"hdlc"` (7E flags, 7D x for x ^ 20: PPP, many radios),
+  `"cobs"` (00 between packets). The stuffing is undone first and every packet is a message: no header, length or
+  size is needed (offsets count from 0 at the packet's first byte, the bytes as sent). Found by itself, or chosen in
+  *Framing ▸ Stuffing* (and `stuffing slip` in `[[messages]]`). A packet whose stuffing is broken (an escape with
+  nothing valid after it, a COBS chain that runs past its 00) is a broken message, counted.
 - `type`: the byte that tells the messages apart (`id` is its value).
 - `checksum`: in the last 1, 2 or 4 bytes, over the bytes from `from` up to it (or up to `to`, counted from the
   message's start, when a few bytes between are not covered) - `sum8`, `xor8`, `negsum8`, `notsum8`, `fletcher16`

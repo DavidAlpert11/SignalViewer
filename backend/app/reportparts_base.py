@@ -127,8 +127,9 @@ S: Dict[str, Dict[str, Any]] = {
         "msg_f": {"header": "Header", "length": "Length", "type": "Message type", "payload": "Payload", "checksum": "Checksum"},
         "msg_w": {"header": "fixed {h}", "length": "the message's length: frame = this byte + {a}", "type": "{n} kinds: {list}",
                   "type_len": "{n} kinds: {list} - each kind its own length", "payload": "{list}",
-                  "payload_fixed": "{n} bytes", "checksum": "{s} over the bytes from {a} up to it", "none": "no checksum found", "fixed": "every message {n} bytes"},
-        "msg_last": ["the last byte", "the last 2 bytes"], "msg_per": "{t}: {n} bytes",
+                  "payload_fixed": "{n} bytes", "checksum": "{s} over the bytes from {a} up to it", "none": "no checksum found", "fixed": "every message {n} bytes",
+                  "stuffed": "{kind}: its delimiters frame the messages, the escapes undone before they are read"},
+        "msg_last": ["the last byte", "the last 2 bytes", "the last 3 bytes", "the last 4 bytes"], "msg_per": "{t}: {n} bytes",
         "msg_seq": "**The messages in order** (the first {n}, from {t} s): {list}",
         "msg_seq_plot": "Message type in order - the first {s} s", "msg_seq_cap": "Each message a step: which kind came after which.",
         "msg_link": "**{a} ↔ {b} - requests and replies** (a reply is the answer in the other direction within {to} s):",
@@ -335,8 +336,9 @@ S: Dict[str, Dict[str, Any]] = {
         "msg_f": {"header": "כותרת", "length": "אורך", "type": "סוג ההודעה", "payload": "תוכן", "checksum": "Checksum"},
         "msg_w": {"header": "קבועה {h}", "length": "אורך ההודעה: המסגרת = הבית הזה + {a}", "type": "{n} סוגים: {list}",
                   "type_len": "{n} סוגים: {list} - לכל סוג אורך משלו", "payload": "{list}",
-                  "payload_fixed": "{n} בתים", "checksum": "{s} על הבתים מ-{a} ועד לפניו", "none": "לא נמצא checksum", "fixed": "כל הודעה {n} בתים"},
-        "msg_last": ["הבית האחרון", "2 הבתים האחרונים"], "msg_per": "{t}: {n} בתים",
+                  "payload_fixed": "{n} בתים", "checksum": "{s} על הבתים מ-{a} ועד לפניו", "none": "לא נמצא checksum", "fixed": "כל הודעה {n} בתים",
+                  "stuffed": "{kind}: התווים המפרידים שלו תוחמים את ההודעות, ותווי הבריחה בוטלו לפני הקריאה"},
+        "msg_last": ["הבית האחרון", "2 הבתים האחרונים", "3 הבתים האחרונים", "4 הבתים האחרונים"], "msg_per": "{t}: {n} בתים",
         "msg_seq": "**ההודעות לפי הסדר** ({n} הראשונות, מ-{t} ש'): {list}",
         "msg_seq_plot": "סוג ההודעה לפי הסדר - {s} השניות הראשונות", "msg_seq_cap": "כל הודעה מדרגה: איזה סוג בא אחרי איזה.",
         "msg_link": "**{a} ↔ {b} - בקשות ותשובות** (תשובה היא ההודעה בכיוון השני בתוך {to} ש'):",
@@ -433,7 +435,7 @@ S: Dict[str, Dict[str, Any]] = {
 }
 KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "toc": "", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
-         "messages": "header AA55, length N, type N, checksum NAME, table",
+         "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
 
 
@@ -565,7 +567,7 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             v = float(m.group(2))
             out[m.group(1).lower()] = int(v) if m.group(1).lower() in ("top", "plots") else (v / 100 if m.group(3) == "%" or m.group(1).lower() in ("small", "large") else v)
             continue
-        m = re.fullmatch(r"(header|length|type|checksum)\s*[= ]\s*(\S+)", o, re.I)
+        m = re.fullmatch(r"(header|length|type|checksum|stuffing)\s*[= ]\s*(\S+)", o, re.I)
         if m and part == "messages":
             out[m.group(1).lower()] = m.group(2)
             continue
