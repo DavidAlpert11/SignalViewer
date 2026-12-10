@@ -290,7 +290,12 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 /* RV5: a demo's one line of what to do next, above the plots */
 .demo-guide { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-1) var(--sp-3) 0; padding: 3px 6px; padding-inline-start: var(--sp-3);
   border: 1px solid var(--info); border-radius: var(--r-m); background: var(--info-soft); color: var(--ink); font-size: var(--fs-base); }
-.demo-guide .demo-text { flex: 1; min-width: 0; }
+.demo-guide .demo-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* FI 1: the step count as dots - done, this one, to come */
+.demo-guide .demo-count { display: inline-flex; gap: 3px; flex: none; }
+.demo-guide .demo-count i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--info); }
+.demo-guide .demo-count i.past { background: var(--info); opacity: .5; }
+.demo-guide .demo-count i.now { background: var(--info); }
 .demo-guide .btn { flex: none; }
 /* W13.7: a pressed state and a focus ring visible in both themes, for every button kind */
 .btn:focus-visible, .iconbtn:focus-visible, .chipbtn:focus-visible, .linkbtn:focus-visible, .linklike:focus-visible,

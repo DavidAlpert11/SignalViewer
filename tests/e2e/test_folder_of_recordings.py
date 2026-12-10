@@ -91,7 +91,7 @@ def test_a_folder_of_recordings_reads_as_recordings(pg, lang):
     assert pg.locator(".sw-open-ticked").inner_text() == ("Open 6 in Recordings" if lang == "en" else pg.locator(".sw-open-ticked").inner_text())
     # not offered again: the line moved on to its second step (the worst flight)
     pg.wait_for_selector(".demo-guide[data-demo='folderOfFlights'][data-step='2'] .demo-next")
-    assert pg.locator(".demo-guide .demo-count").inner_text() == "2/3"
+    assert pg.locator(".demo-guide .demo-count").get_attribute("data-count") == "2/3"
     no_words()
     pg.click(".sw-step-btn[data-flow='results']")
     pg.wait_for_timeout(800)

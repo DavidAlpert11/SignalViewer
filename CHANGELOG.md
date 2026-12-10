@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **An example's guide line is one short sentence.** What it shows and the next step fit on one line, the step count
+  is dots, and the longer explanation is the line's tooltip.
 - **Messages: text streams in the report, decoding templates that travel with the files.** `[[messages]]` on a port's
   NMEA-like text gives a table per sentence id (count, rate, period, the bad checksums) instead of "no messages"; the
   GPS example's report shows it. A `.svdecode.json` beside the recording is offered as the file opens, and a layout

@@ -180,7 +180,7 @@ def _close_all(pg):
 LAYOUT = """(() => { const s = window.__sv.state(), at = s.ws.tabs.find((t) => t.id === s.ws.activeTab);
   return { files: s.runs.filter((r) => r.format !== 'derived').map((r) => r.name), tabs: s.ws.tabs.map((t) => t.name), on: at.name,
            modes: at.plots.map((p) => p.mode || 'time'), report: (s.ws.report?.doc?.text || '').split(String.fromCharCode(10))[0],
-           steps: document.querySelector('.demo-guide .demo-count')?.innerText, next: document.querySelector('.demo-guide .demo-next')?.innerText }; })()"""
+           steps: document.querySelector('.demo-guide .demo-count')?.dataset.count, next: document.querySelector('.demo-guide .demo-next')?.innerText }; })()"""
 
 # what each example of recordings opens on: its files, its tabs (the first on screen, with these plots), the title of
 # its written report, the number of its steps and the first one's button
@@ -475,7 +475,7 @@ def test_show_the_result_does_every_step_left(pg):
     """UX5.4: *Show the result* does what is left at once - from the first step (the model against its flight: aligned,
     compared, the report) and from the middle (the CAN bus after its Checks)."""
     _open_demo(pg, "simVsFlight")
-    assert pg.locator(".demo-guide .demo-count").inner_text() == "1/3"
+    assert pg.locator(".demo-guide .demo-count").get_attribute("data-count") == "1/3"
     pg.click(".demo-guide .demo-finish")
     pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=60000)
     assert S(pg, "s.runs.some((r) => Math.abs((r.timeOffset || 0) + 104.37) < 0.05)")

@@ -2548,6 +2548,13 @@ add checks and help exactly for that".
   Tests: test_gps_nmea_example::test_the_report_reads_the_port_s_sentences, test_decoding_templates (beside), e2e
   test_messages::test_a_template_beside_the_file_and_a_layout_template_carry_the_decoding.
 
+## FI - the remaining items (2026-12-10)
+
+- [x] FI 1 - the guide line: `<key>Line` (en + he) beside each step's / done words, at most 100 characters (Vitest
+  `demoGuide.test.ts`: every line of every example in both languages); DemoGuide shows it on one line (ellipsis), the
+  long words as its tooltip and `aria-description`; the count as dots (`data-count` "i/n" for tests, the label
+  *Step i of n*). e2e: the files that read `.demo-guide` (test_welcome_cards, test_folder_of_recordings...).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

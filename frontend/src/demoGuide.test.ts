@@ -27,8 +27,19 @@ describe("the examples' lines", () => {
       for (const s of d.steps) expect(typeof s.go, `${id}: ${s.text}`).toBe("function");
     }
   });
+  it("each line is one short sentence (FI 1): at most 100 characters, en and he; the longer words are its tooltip", () => {
+    for (const [id, d] of Object.entries(DEMOS))
+      for (const k of [...d.steps.map((s) => s.text), d.done].filter(Boolean)) {
+        for (const [lang, w] of [["en", words], ["he", hebrew]] as const) {
+          const line = w[`${k}Line`];
+          expect(line, `${id}: ${k}Line (${lang})`).toBeTruthy();
+          expect(line.length, `${id}: ${k}Line (${lang}) is ${line.length} characters`).toBeLessThanOrEqual(100);
+        }
+      }
+  });
   it("no words are left of a step that is gone", () => {
-    const used = new Set(Object.values(DEMOS).flatMap((d) => [...d.steps.flatMap((s) => [s.text, s.act]), d.done]) as string[]);
+    const used = new Set(Object.values(DEMOS).flatMap((d) => [...d.steps.flatMap((s) => [s.text, s.act]), d.done])
+      .flatMap((k) => [k, `${k}Line`]) as string[]);
     const extra = new Set(["demoFailed", "demoStepOf", "demoFinish", "demoBenchEffTab"]);       // the line's own words; a tab a step makes
     expect(Object.keys(words).filter((k) => k.startsWith("demo") && !used.has(k) && !extra.has(k))).toEqual([]);
   });
