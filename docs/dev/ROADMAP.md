@@ -2559,6 +2559,10 @@ add checks and help exactly for that".
   `_numeric` skips it (it was "Thermal.page oscillates at 2 Hz" on the CAN example). Not labels: as a lane it filled
   [[states]] / [[moments]] with 640 page changes. Test: test_can_bus_example (the switch, no finding).
 
+- [x] FI 8 - `reportparts.differences`: a pair with no common time is counted apart (never compared, never "same");
+  with no row left the part says `diff_apart` (en + he: each file's span, *Align time with another file…*). Compare
+  already said "do not overlap". Test: test_sim_vs_flight_example (before the align).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

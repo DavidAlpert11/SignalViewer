@@ -47,7 +47,8 @@ def test_the_differences_after_the_alignment():
     def diff():
         items = [{"kind": "part", "part": "differences", "arg": "", "opts": [], "runs": [a, b]}]
         return expand_all(st, "⟦0⟧", items, "en")[0]
-    assert "the same in every compared signal" in diff()
+    before = diff()                                   # FI 8: apart, the files are never called "the same"
+    assert "no common time" in before and "the same" not in before and "Align time with another file" in before
     st.get(b).run.time_offset = -104.37
     md = diff()
     assert "4.5 – 36.9 s" in md and "First to diverge: **RATE.R** at 30.8 s" in md

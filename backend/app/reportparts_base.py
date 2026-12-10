@@ -70,7 +70,9 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_states": "**States that differ:**", "diff_params": "**Parameters that differ** ({n})",
         "diff_rest": "**All differences** ({n})", "diff_hl": "{name} differs from {base} mostly in {a} – {b} s ({p} in its region)",
         "diff_hl_region": "The files differ most in {a} – {b} s; first to diverge: {name} at {t} s",
-        "diff_same": "The files are the same in every compared signal.", "param": "Parameter",
+        "diff_same": "The files are the same in every compared signal.",
+        "diff_apart": "**Nothing compared: the files have no common time.** {base} covers {b0} – {b1} s, {other} {o0} – {o1} s. "
+                      "Align their time first (a file's menu ▸ *Align time with another file…*), then make the report again.", "param": "Parameter",
         "mo_head": ["Time (s)", "Moment", "Detail"], "mo_intro": "**{f}** - {n} moments worth a look, in time order.",
         "mo_none": "Nothing special found in the open files.",
         "mo": {"phase": "{s} begins", "state": "{name}: {a} → {b}", "takeoff": "Leaves the ground", "landing": "Back on the ground",
@@ -281,7 +283,9 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_states": "**מצבים שונים:**", "diff_params": "**פרמטרים שונים** ({n})",
         "diff_rest": "**כל ההבדלים** ({n})", "diff_hl": "{name} שונה מ-{base} בעיקר ב-{a} – {b} ש' ({p} באזור שלו)",
         "diff_hl_region": "הקבצים שונים בעיקר ב-{a} – {b} ש'; הראשון שסטה: {name} בזמן {t} ש'",
-        "diff_same": "הקבצים זהים בכל הסיגנלים שהושוו.", "param": "פרמטר",
+        "diff_same": "הקבצים זהים בכל הסיגנלים שהושוו.",
+        "diff_apart": "**לא הושווה דבר: אין לקבצים זמן משותף.** {base} מכסה {b0} – {b1} ש', {other} ‏{o0} – {o1} ש'. "
+                      "יש ליישר קודם את הזמן שלהם (התפריט של קובץ ▸ *יישור זמן מול קובץ אחר…*), ואז להפיק את הדוח שוב.", "param": "פרמטר",
         "mo_head": ["זמן (ש')", "רגע", "פירוט"], "mo_intro": "**{f}** - {n} רגעים ששווה להסתכל עליהם, לפי סדר הזמן.",
         "mo_none": "לא נמצא שום דבר מיוחד בקבצים הפתוחים.",
         "mo": {"phase": "{s} מתחיל", "state": "{name}: {a} → {b}", "takeoff": "עוזב את הקרקע", "landing": "חוזר לקרקע",

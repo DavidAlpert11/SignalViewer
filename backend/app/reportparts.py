@@ -659,7 +659,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
                   | {st.get(r).name + ": " + n for r in others for k, n in onames[r].items() if k not in bnames})
     small = o.get("small", 0.02)
     large = max(o.get("large", 0.10), small)            # TR18: a tolerance above 10 % - nothing under it is "large"
-    rows, skipped = [], 0
+    rows, skipped, apart = [], 0, []
     for k in common:
         name = bnames[k]
         bid = f"{base}/{name}"
@@ -676,6 +676,9 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
             olab = st.labels(oid)
             if blab or olab:                             # text states: each file numbers its texts its own way
                 yb, yo, common_lab = _same_codes(yb, blab or {}, yo, olab or {})
+            if len(tb) and len(to) and max(tb[0], to[0]) >= min(tb[-1], to[-1]):
+                apart.append((r, (float(tb[0]), float(tb[-1])), (float(to[0]), float(to[-1]))))
+                continue                                 # FI 8: no common time - nothing compared, never "the same"
             d: Optional[Dict] = {"overall": 0.0, "peak": 0.0, "same": True}
             if not (len(tb) == len(to) and np.array_equal(tb, to) and np.allclose(yb, yo, equal_nan=True, rtol=0, atol=0)):
                 d = rp.difference((tb, yb), (to, yo), name, state)
@@ -688,6 +691,10 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
                 worst = d
         if worst is not None:
             rows.append(worst)
+    if not rows and apart:
+        r, (b0, b1), (o0, o1) = apart[0]
+        p.say(S_["diff_apart"].format(base=st.get(base).name, other=st.get(r).name, b0=secs(b0), b1=secs(b1), o0=secs(o0), o1=secs(o1)))
+        return
     if not rows:
         p.say("*%s*" % S_["diff_same"])
         return

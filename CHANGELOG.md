@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Files with no common time are no longer called "the same".** `[[differences]]` on two recordings whose clocks do
+  not overlap says so, with each file's time span, and points to *Align time with another file*.
 - **A CAN multiplexer's switch is no longer judged as a signal.** The DBC's `M` signal (which page a frame carries)
   is marked as the switch; Checks no longer warns that it oscillates.
 - **An example's guide line is one short sentence.** What it shows and the next step fit on one line, the step count
