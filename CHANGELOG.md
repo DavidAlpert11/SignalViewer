@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **End to end is offered only for a real chain.** *Found in this file* no longer claims a guidance-navigation-control
+  chain on a pump's bench run or on loops alone: it needs a guidance stage (an altitude, speed or course loop, a
+  guidance group, waypoints) or a truth with a navigation solution; the chain's ready report follows the same rule.
 - **A template keeps a plot's own settings.** A histogram's bins and percentages, the contours' bands, a
   spectrogram's top frequency, the axes' limits, the legend's place and the spectrum's order marks (their speed
   signal found by name in the next file) come back as saved; older templates open as before.

@@ -141,12 +141,40 @@ export function gncLayers(run: RunInfo): string[] {
   const sensorWords = Object.entries(CHAIN_WORDS.sensors).filter(([k]) => k !== "gps" && k !== "imu").flatMap(([, ws]) => ws);
   if (has(sensorWords)) out.push("sensors");
   if (navInputs(run) || truthNavPairs(cands).length) out.push("navigation");
-  if (guidanceSignals(run).length) out.push("guidance");
-  if (setpointPairs(data(run).map((s) => s.id)).length) out.push("control");
+  const loops = setpointPairs(data(run).map((s) => s.id)).map((p) => loopLayer(p.measured.slice(p.measured.indexOf("/") + 1)));
+  // FI 6: an altitude / speed / course loop is guidance too (ArduPilot's CTUN.DAlt / CTUN.Alt), as the server's plan says
+  if (guidanceSignals(run).length || loops.includes("guidance")) out.push("guidance");
+  if (loops.length) out.push("control");
   if (effortNames(run).length) out.push("actuators");
   if (has(CHAIN_WORDS.layers.mixer)) out.push("mixer");
   return out;
 }
+/** A command / response loop's layer from its response's name - the server's chain.layer_of / kind_of on the same
+ *  word list: the innermost group word of a layer, else the kind (altitude, speed, course... are guidance). */
+function loopLayer(name: string): string {
+  const segs = name.replace(/ \[[^\]]*\]$/, "").split(/[./]/).filter(Boolean);
+  const norm = (g: string) => g.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "").replace(/^_+|_+$/g, "") || g.toLowerCase();
+  const group = segs.slice(0, -1).map(norm), leaf = (segs.at(-1) ?? "").toLowerCase();
+  for (const g of [...group].reverse())
+    for (const [layer, ws] of Object.entries(CHAIN_WORDS.layers)) if ((ws as string[]).includes(g)) return layer === "mixer" ? "actuators" : layer;
+  const kinds = CHAIN_WORDS.kinds as Record<string, string[]>;
+  let kind: string | undefined;
+  if (group.some((g) => CHAIN_WORDS.rate_groups.includes(g))) kind = "rate";
+  else kind = Object.keys(kinds).find((k) => kinds[k].includes(leaf))
+    ?? leaf.split("_").filter((x) => x.length > 1).map((tok) => Object.keys(kinds).find((k) => kinds[k].includes(tok))).find(Boolean);
+  if (kind && CHAIN_WORDS.guidance_kinds.includes(kind)) return "guidance";
+  return kind === "actuator" ? "actuators" : "control";
+}
+
+/** FI 6: a file is offered *End to end* only with real evidence of a chain - a guidance stage, or a truth with a
+ *  navigation solution to check against it (the server's chain.is_chain); two command / response loops and an output
+ *  (a pump's speed and current) are loops, not a chain. */
+export function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
+  if (layers.includes("guidance")) return true;
+  const c = detectObjects(run).candidates.filter(addable);
+  return c.some((x) => x.cls === "truth") && c.some((x) => x.cls === "navigation");
+}
+
 /** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
  *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
  *  with its status, the command dashed, the mode as a lane), the objects on a map (truth, solutions, waypoints, target),
@@ -270,8 +298,9 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   const pairs = setpointPairs(data(run).map((s) => s.id));
   // N9: end to end - two layers or more of guidance, control, actuators, navigation: one click opens them all
   const layers = gncLayers(run);
-  // a truth and its navigation alone are *Truth vs navigation*; the chain needs a loop, a sensor or a mixer besides
-  if (layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l))) out.push({ id: "gnc", n: layers.length, why: layers });
+  // a truth and its navigation alone are *Truth vs navigation*; the chain needs a loop, a sensor or a mixer besides -
+  // and (FI 6) the evidence of a chain, never two generic loops
+  if (layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l)) && isChain(run, layers)) out.push({ id: "gnc", n: layers.length, why: layers });
   if (pairs.length) out.push({ id: "pairs", n: pairs.length, why: cut(pairs.map((p) => `${leaf(p.setpoint)} → ${leaf(p.measured)}`)) });
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));

@@ -355,3 +355,18 @@ def test_where_it_would_land_from_every_moment():
     # with no velocity recorded it is the position's own rate
     _, d3 = bl.ballistic(sig[:3], {"out": "impact_dist", "ground": 0})
     assert d3[50] == pytest.approx(dist[50], rel=0.02)
+
+
+def test_a_chain_is_offered_only_with_its_evidence():
+    """FI 6: the pump's bench run and the investigate runs (loops and outputs, nothing of guidance or navigation) are
+    no chain; the end-to-end example and an ArduPilot log (its altitude loop is guidance) are."""
+    from app.reportparts_chain import chain_files
+    from app.store import Store
+    ex = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
+    st = Store()
+    got = {}
+    for f in ("bench/pump_run_07.parquet", "investigate/heavy_payload.csv", "gnc_end_to_end/mission_run.csv", "copter_flight.bin"):
+        rid = st.open_file(os.path.join(ex, f)).id
+        got[f] = bool(chain_files(st, [rid]))
+    assert got == {"bench/pump_run_07.parquet": False, "investigate/heavy_payload.csv": False,
+                   "gnc_end_to_end/mission_run.csv": True, "copter_flight.bin": True}

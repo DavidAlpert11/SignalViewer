@@ -58,10 +58,19 @@ describe("findIn (AU1)", () => {
   it("each find from its names: pairs, objects, modes, copies, actuators, byte columns", () => {
     const r = run(["time", "ctrl.roll_cmd", "ctrl.roll", "mode", ...obj("uav"), "imu[0].ax", "imu[1].ax", "act.throttle", "byte_0", "byte_1"], { labels: ["mode"] });
     const f = findIn(r, [r]);
-    expect(f.map((x) => x.id)).toEqual(["gnc", "pairs", "objects", "states", "copies", "effort", "bytes"]);   // N9: control + actuators
-    expect(f.find((x) => x.id === "gnc")!.why).toEqual(["control", "actuators"]);
+    // FI 6: a control loop and an actuator are no chain - End to end is not offered without its evidence
+    expect(f.map((x) => x.id)).toEqual(["pairs", "objects", "states", "copies", "effort", "bytes"]);
     expect(f.find((x) => x.id === "pairs")!.why).toEqual(["ctrl.roll_cmd → ctrl.roll"]);
     expect(f.find((x) => x.id === "states")!.why).toEqual(["mode"]);
+  });
+  it("End to end needs the evidence of a chain: a guidance stage or a truth with its navigation (FI 6)", () => {
+    const pump = run(["Phase", "RPM", "Flow [l/min]", "Pressure [bar]", "Current [A]", "MotorTemp [°C]", "Vibration [g]"], { labels: ["Phase"] });
+    expect(ids(pump)).not.toContain("gnc");
+    const heavy = run(["Mode", "Alt", "DesRoll", "Roll", "Pitch", "Motor1", "Motor2", "Motor3", "Motor4", "Vibe_Z", "Wind"]);
+    expect(ids(heavy)).not.toContain("gnc");
+    // ArduPilot: the altitude loop (CTUN.DAlt / CTUN.Alt) is guidance, beside the attitude loops and the outputs
+    const ardu = run(["ATT.DesRoll", "ATT.Roll", "CTUN.DAlt [m]", "CTUN.Alt [m]", "RCOU.C1", "RCOU.C2"]);
+    expect(findIn(ardu, [ardu]).find((x) => x.id === "gnc")?.why).toEqual(expect.arrayContaining(["guidance", "control"]));
   });
   it("an object already on a map is not offered again", () => {
     const r = run(obj("uav"));

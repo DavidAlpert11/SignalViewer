@@ -2586,6 +2586,11 @@ add checks and help exactly for that".
   api.ts TplPlot / ResolvedTab. Tests: test_round_n_templates (keeps / old template unchanged), Vitest
   templatePlotSettings.test.ts.
 
+- [x] FI 6 - `chain.is_chain` (guidance in the stages, or a truth and a navigation) gates `chain_files`; found.ts
+  `isChain` the same for the *End to end* find, and `gncLayers` counts a loop as guidance by the server's
+  layer_of / kind_of on chain_names.json (`loopLayer`) - ArduPilot's altitude loop. Tests: test_chain (pump,
+  investigate: no; gnc example, copter: yes), found.test.ts.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

@@ -243,6 +243,13 @@ def found_stages(p: Dict) -> List[str]:
     return [s for s in STAGES if have[s]]
 
 
+def is_chain(p: Dict) -> bool:
+    """FI 6: a recording is offered as a chain (End to end, the chain's report) only with real evidence of one - a
+    guidance stage, or a truth with a navigation solution to check against it; two command / response pairs and an
+    output (a pump's speed and current, a bench's valves) are loops, not a guidance-navigation-control chain."""
+    return "guidance" in p["stages"] or (p.get("truth") is not None and bool(p.get("navigation")))
+
+
 # ------------------------------------------------------------------------------------------------ small measures
 
 def gaps(t: np.ndarray, y: Optional[np.ndarray] = None) -> Dict:

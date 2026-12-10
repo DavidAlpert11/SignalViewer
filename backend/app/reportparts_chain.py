@@ -383,7 +383,8 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
 
 
 def chain_files(store, rids: Sequence[str]) -> List[str]:
-    """the open files with at least two stages of the chain (the library offers the part, the ready report, for them)"""
+    """the open files with at least two stages of the chain and the evidence of one (ch.is_chain): the library offers
+    the part, the ready report, for them"""
     from svcore.objects import detect
     out = []
     for rid in rids:
@@ -392,7 +393,7 @@ def chain_files(store, rids: Sequence[str]) -> List[str]:
         objs = detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"]
         p = ch.plan(ids, objs, [i for i in ids if store.labels(i)])
         n = len(p["stages"]) + (1 if "model" not in p["stages"] and ch.find_model_file(lr.run.file_path) else 0)
-        if n >= 2:
+        if n >= 2 and ch.is_chain(p):
             out.append(rid)
     return out
 
