@@ -2519,6 +2519,17 @@ add checks and help exactly for that".
   every*. Tests: test_protocol::test_wide_lengths_two_byte_ids_a_layout_by_mode_byte_and_arrays, e2e
   test_messages::test_a_two_byte_length_found_and_an_array_by_its_count.
 
+- [x] MS5 - `svcore/structimport.py`: `from_c` (structs typedef or not, packed; bit fields; `char[N]` ascii; arrays
+  `count`; nested structs `outer.inner`; ids from `#define` / enum / `// id:`; a header struct -> length / type and a
+  `#define ..._SYNC` -> header), `from_csv` (columns by name, any order, `,` `;` tab; type names of C / ICD tables),
+  `from_mavlink` (wire order by type size, extensions after, crc_extra (HEARTBEAT 50, ATTITUDE 39 checked), enums ->
+  labels, v1 FE / v2 FD with a 3-byte id and `zeroTail`), `merge` (the current frame kept, fields moved after
+  `payload_start`), `load`. `bytestream.Check` scheme `mavlink` (CRC-16/MCRF4XX over the frame + crc_extra[id]);
+  `protocol`: a field past a short frame's end reads NaN (0 with `zeroTail`); type id up to 4 bytes. Route
+  `/api/messages/import` (a structure that `check` refuses is returned with `error`). UI: *Import a definition…* in step
+  3's library menu (`api.messagesImport`), a toast with the notes; a non-preset checksum shown in the form's menu. Tests:
+  backend test_structimport (5), e2e test_messages::test_a_c_header_imported_into_the_frame_found.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

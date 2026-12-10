@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Messages: import the definition you have.** Step 3's library menu imports a C header (structs, bit fields, arrays,
+  ids from `#define`s), an ICD table as CSV (columns by their names, any order) or a MAVLink XML (wire order, enums,
+  and MAVLink's own CRC with crc_extra). What the file does not say of the frame is taken from the frame the app found.
 - **Messages: wider lengths and ids, layouts by a mode byte, arrays.** A length of 2-4 bytes in either order (a
   2-byte one found by itself), a 2-byte message id, one id whose layout a mode byte chooses (*if byte … = …* beside
   the message), and arrays - a field repeated a number of times or as many as another field says (satellites in view),

@@ -525,6 +525,9 @@ export const api = {
   /** CH10: the same channel in several files - each file's anomalies and what differs between them */
   messagesChannelCompare: (files: { name: string; sides: ChannelSide[] }[]) => call<ChannelCompare>("/api/messages/channel-compare", { files }),
   messagesStructure: (path: string) => call<{ structure: Structure }>("/api/messages/structure", { path }),
+  /** MS5: a C header, an ICD table (CSV) or a MAVLink XML as a structure - in the current one's frame when it has none */
+  messagesImport: (path: string, current: Structure | null) =>
+    call<{ structure: Structure; notes: string[]; error?: string }>("/api/messages/import", { path, current }),
   messagesNmea: () => call<{ structure: Structure }>("/api/messages/nmea"),
   // MSG3: the structure library and the open files' byte streams (the Messages panel)
   messagesLibrary: () => call<{ folder: string; items: LibraryItem[] }>("/api/messages/library"),

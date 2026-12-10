@@ -302,6 +302,28 @@ values, each direction's structure, and the messages left out.
   the app knows: `"x*0.01 - 40"`, `"(x - 32) / 1.8"`, `"where(x > 32767, x - 65536, x)"` (then scale and add are not used); `bits: [first, how many]` takes bits out of it;
   `labels` gives text to values.
 
+### Imported from the definition you have
+
+Step 3's library menu, *Import a definition (C header, ICD table, MAVLink XML)…*, reads the messages from the file
+the protocol is already written in:
+
+- **A C header** (`.h`) - every `struct` is a message, its fields in order (packed: no padding), `uint8_t mode : 3`
+  bit fields in their byte, `char name[16]` as text, `float q[4]` as an array, a struct inside a struct as
+  `outer.inner`. The id: `#define <NAME>_ID 0x20` (or `MSG_<NAME>`, an enum constant) or a `// id: 0x20` comment on the
+  struct. A struct named like a header (`frame_header_t`) frames the rest: its `len` / `length` field the length, its
+  `id` / `type` field the type, a `#define ..._SYNC 0xAA55` the header (as written: the bytes on the wire).
+- **An ICD table** (`.csv`, `,` `;` or tab) - a row per field; the columns by their names in any order: message, id,
+  field (or signal / name), offset (or byte), type (`uint16`, `int32`, `float`, `u8`...), scale (factor), add (bias,
+  offset value), unit, order (LSB / MSB, le / be), count.
+- **A MAVLink definition** (`common.xml` and the like) - every `<message>` in MAVLink's wire order (largest type
+  first, the `<extensions/>` after), `char[N]` as text, arrays, enums as labels; the frame (MAVLink 1 `FE`, or 2 `FD`
+  with its 3-byte id and the trailing zeros it drops - read as 0) and its CRC with each message's *crc_extra*, so a
+  corrupted message is counted like any bad checksum. MAVLink 1 when the frame found starts with FE.
+
+What the file does not say - most headers and tables say nothing of the frame - comes from the frame the app found (or
+yours): its header, length, type and checksum stay, the fields are moved to after its payload's start. A message
+says what was assumed (*the fields start at byte 4*) and what is still missing.
+
 ### A text structure (NMEA and the like)
 
 ```json

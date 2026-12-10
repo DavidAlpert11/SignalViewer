@@ -131,6 +131,17 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
       try { setStructure((await api.messagesStructure(p)).structure); } catch (e) { toast(e); }
       return;
     }
+    if (key === "import") {                     // MS5: the definition the engineer already has
+      const p = await pickPath({ mode: "open", title: t("msgImportTitle"), exts: [".h", ".hpp", ".c", ".csv", ".tsv", ".xml"] });
+      if (!p) return;
+      try {
+        const r = await api.messagesImport(p, structure ?? null);
+        setStructure(r.structure);
+        useApp.getState().toast({ kind: r.error ? "error" : "info", key: "msg-import",
+          text: [t("msgImported", { n: r.structure.messages.length }), ...r.notes, r.error ? `⚠ ${r.error}` : ""].filter(Boolean).join(" · ") });
+      } catch (e) { toast(e); }
+      return;
+    }
     try { setStructure((await api.messagesLibraryGet(key)).structure); } catch (e) { toast(e); }
   };
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } finally { setBusy(false); } };
@@ -300,6 +311,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
               <option value="">{t("msgpFromLib")}</option>
               {library.filter((i) => !i.error).map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
               <option value="file">{t("msgpFile")}</option>
+              <option value="import">{t("msgImport")}</option>
             </select>
             <button className="btn outline sm msg-save" disabled={!structure} onClick={async () => { if (structure && await saveToLibrary(structure)) onLibrary(); }}>{t("msgpSaveLib")}</button>
           </div>

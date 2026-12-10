@@ -761,3 +761,27 @@ def test_a_two_byte_length_found_and_an_array_by_its_count(pg):
     pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=30000)
     names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert {"SATS.snr[0]", "SATS.snr[5]"} <= set(names) and "SATS.snr[6]" not in names, names
+
+
+def test_a_c_header_imported_into_the_frame_found(pg):
+    """MS5 (owner, 2026-12-09): step 3's library menu imports a definition the engineer has - here a C header with one
+    struct and its id in a comment; the frame the app found (EB 90, its length, type and CRC) stays, the fields start
+    after it, and the messages of that id decode."""
+    shutil.copy(os.path.join(DEMO, "link_tx_rx.csv"), os.path.join(pg.env["data"], "link_tx_rx.csv"))
+    h = os.path.join(pg.env["data"], "status.h")
+    with open(h, "w") as f:
+        f.write("// id: 0xA1\nstruct STATUS { uint16_t battery; int16_t current; int8_t temp; uint8_t sats; uint8_t mode; };\n")
+    open_files(pg, "link_tx_rx.csv")
+    sig(pg, "rx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    pg.locator(".msgp-stream.open .msg-lib").select_option("import")
+    pg.wait_for_function("!!window.__sv.state().picker")
+    pg.evaluate("(p) => window.__sv.state().picker.resolve(p)", h)
+    pg.wait_for_function("[...document.querySelectorAll('.msgp-stream.open .msg-name')].some(e => e.value === 'STATUS')", timeout=30000)
+    st = pg.locator(".msgp-stream.open .msg-struct")
+    assert st.locator(".msg-hdr").input_value() == "EB90" and st.locator(".msg-cs2").input_value() == "crc16ccitt"
+    assert [x.input_value() for x in st.locator(".msg-f-at").all()][:3] == ["4", "6", "8"]
+    pg.wait_for_function("(document.querySelector('.msgp-stream.open')?.innerText || '').match(/STATUS · ×\\d+/)", timeout=30000)

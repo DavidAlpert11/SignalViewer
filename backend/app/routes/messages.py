@@ -265,6 +265,32 @@ def messages_structure_load(req: StructurePath):
         fail(400, f"{os.path.basename(req.path)}: {e}")
 
 
+class ImportRequest(BaseModel):
+    path: str
+    current: Optional[dict] = None
+
+
+@router.post("/api/messages/import")
+def messages_import(req: ImportRequest):
+    """MS5: a structure from a definition the engineer has - a C header, an ICD table (CSV), a MAVLink XML - in the
+    current structure's frame when the file has none; `notes` says what was assumed, `error` what is still missing."""
+    from svcore import structimport as SI
+    from svcore.protocol import ProtocolError, check
+    try:
+        with open(os.path.expanduser(req.path), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        out = SI.load(req.path, text, req.current)
+    except FileNotFoundError:
+        fail(404, f"No such file: {req.path}")
+    except SI.ImportError_ as e:
+        fail(400, f"{os.path.basename(req.path)}: {e}")
+    try:
+        out["structure"] = check(out["structure"])
+    except ProtocolError as e:                      # kept: the form shows it and says what to set
+        out["error"] = str(e)
+    return out
+
+
 @router.get("/api/messages/nmea")
 def messages_nmea():
     """The built-in NMEA 0183 structure (GGA, RMC, VTG, GSA, GSV, GLL, ZDA), to start from."""

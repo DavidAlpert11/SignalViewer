@@ -204,6 +204,8 @@ class Check:
         name = str(d.get("scheme") or "").lower().replace("-", "").replace("_", "").replace("/", "")
         self.name = name
         self.crc: Optional[Tuple[int, int, int, bool, bool, int, str]] = None
+        self.extra: Dict[int, int] = {}
+        self.id_at, self.id_size = 4, 1
         if name in CRC_PRESETS:
             self.crc = CRC_PRESETS[name]
         elif name == "crc":
@@ -219,6 +221,10 @@ class Check:
             m = (1 << w) - 1
             self.crc = (w, num("poly", 0x1021) & m, num("init") & m, bool(d.get("refin", False)),
                         bool(d.get("refout", d.get("refin", False))), num("xorout") & m, "big")
+        elif name == "mavlink":                           # MS5: MAVLink's CRC - over the frame and its message's crc_extra
+            self.crc = (16, 0x1021, 0xFFFF, True, True, 0, "little")
+            self.extra = {int(k): int(v) for k, v in (d.get("extra") or {}).items()}
+            self.id_at, self.id_size = int(d.get("idAt", 4)), int(d.get("idSize", 1))
         elif name not in SCHEMES_1 and name != "fletcher16":
             raise StreamError("Unknown checksum \"%s\": use one of %s, crc (by its parameters) or none."
                               % (d.get("scheme"), ", ".join(SCHEMES)))
@@ -239,6 +245,11 @@ class Check:
             return bytes(((sm if n == "sum8" else -sm if n == "negsum8" else ~sm) & 0xFF,))
         p = self.crc
         assert p is not None                              # neither a sum nor Fletcher: a CRC
+        if n == "mavlink":
+            mid = int.from_bytes(bytes(body[self.id_at:self.id_at + self.id_size]), "little")
+            if mid not in self.extra:                     # a message it has no definition for: cannot be checked
+                return b""
+            return crc_value(bytes(body) + bytes((self.extra[mid],)), p).to_bytes(2, "little")
         w, poly, init, refin, refout, xo, order = p
         if n == "crc16ccitt" or (w, poly, init, refin, refout, xo) == (16, 0x1021, 0, False, False, 0):
             c = binascii.crc_hqx(bytes(body), init)                     # the C ones where there is one

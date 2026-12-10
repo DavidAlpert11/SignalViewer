@@ -115,7 +115,7 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                 onChange={(e) => set({ type: e.target.value === "" ? null : { ...(value.type ?? {}), offset: num(e.target.value) } })} /></label>
               {value.type && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-type-size" value={value.type.size ?? 1}
                 onChange={(e) => { const n = Number(e.target.value); set({ type: { ...value.type!, size: n > 1 ? n : undefined, endian: n > 1 ? value.type!.endian ?? "le" : undefined } }); }}>
-                {[1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+                {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
               {(value.type?.size ?? 1) > 1 && <select className="msg-type-endian" aria-label={t("msgFEndian")} value={value.type!.endian ?? "le"}
                 onChange={(e) => set({ type: { ...value.type!, endian: e.target.value as "le" | "be" } })}>
                 <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
@@ -123,7 +123,8 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                 onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2, ...(cs?.to != null ? { to: cs.to } : {}),
                   ...(e.target.value === "crc" ? { width: 16, poly: "0x1021", init: "0xFFFF", refin: false, refout: false, xorout: "0x0000", order: "big" } : {}) } : null })}>
                 <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
-                <option value="crc">{t("msgCsCustom")}</option></select></label>
+                <option value="crc">{t("msgCsCustom")}</option>
+                {cs && cs.scheme !== "crc" && !SCHEMES.includes(cs.scheme) && <option value={cs.scheme}>{cs.scheme}</option>}</select></label>
               <label title={t("msgStuffHint")}>{t("msgStuffing")} <select className="msg-stuff2" value={value.stuffing ?? ""}
                 onChange={(e) => set({ stuffing: e.target.value || null })}>
                 {["", "slip", "hdlc", "cobs"].map((c) => <option key={c} value={c}>{t(`msgStuff_${c || "none"}` as never)}</option>)}</select></label>

@@ -158,7 +158,7 @@ def check(proto: Dict) -> Dict:
             raise ProtocolError("Say how long a message is: a length byte, one size for all, a size for each message, or a footer it ends with.")
         if len(msgs) > 1 and not proto.get("type"):
             raise ProtocolError("Several messages need the byte that tells them apart (\"type\").")
-        for key, most in (("length", 4), ("type", 2)):              # MS3: a 2-4 byte length, a 2-byte id
+        for key, most in (("length", 4), ("type", 4)):              # MS3: a 2-4 byte length, an id of 1-4 (MAVLink 2: 3)
             spec = proto.get(key)
             if spec:
                 if not isinstance(spec, dict) or not isinstance(spec.get("offset"), (int, float)) or spec["offset"] < 0:
@@ -440,11 +440,21 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
     found, report = frames_binary(data, proto, packets=pk)
     named: Dict[int, str] = {}                            # each ok frame's message (a mode byte may choose it)
     frames: Dict[str, List[int]] = {}
-    for p, _L, mid, status in found:
+    flen: Dict[int, int] = {}
+    for p, L_, mid, status in found:
         if status == "ok":
             nm_ = msg_name(pick(by_id.get(mid), data, p) or {"id": mid})
             named[p] = nm_
+            flen[p] = L_
             frames.setdefault(nm_, []).append(p)
+    tail = 0.0 if proto.get("zeroTail") else np.nan     # MS5: a field past a short frame's end (MAVLink 2 drops trailing zeros)
+
+    def _in(f: Dict, at: np.ndarray, Ls: np.ndarray) -> np.ndarray:
+        v = np.asarray(_value(raw, at, f), dtype=np.float64)
+        past = int(f.get("offset", 0)) + field_size(f) > Ls
+        if past.any():                                  # dropped zeros read as a raw 0 (converted); else nothing
+            v = np.where(past, convert(f, np.zeros(len(v))) if tail == 0.0 else np.nan, v)
+        return v
     by_name = {msg_name(m): m for m in msgs}
     signals: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
     labels: Dict[str, Dict[int, str]] = {}
@@ -453,12 +463,13 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
     for name, ps in frames.items():
         m = by_name[name]
         at = np.asarray(ps, dtype=np.int64)
+        Ls = np.asarray([flen[x] for x in ps], dtype=np.int64)
         tm = t[at]
         counts[name] = len(at)
         for f in m.get("fields") or []:
             if f.get("count") is not None and f.get("type") != "ascii":      # MS3: an array - a signal per element
                 by_f = {g["name"]: g for g in m.get("fields") or []}
-                for nm2, v in array_columns(f, lambda g, at=at: _value(raw, at, g), lambda c, at=at: _value(raw, at, by_f[c])):
+                for nm2, v in array_columns(f, lambda g, at=at, Ls=Ls: _in(g, at, Ls), lambda c, at=at, Ls=Ls: _in(by_f[c], at, Ls)):
                     signals[f"{name}.{nm2}"] = (tm, v)
                     if f.get("unit"):
                         units_extra[f"{name}.{nm2}"] = str(f["unit"])
@@ -468,7 +479,7 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
                 signals[f"{name}.{f['name']}"] = (tm, v)
                 labels[f"{name}.{f['name']}"] = lab
                 continue
-            signals[f"{name}.{f['name']}"] = (tm, _value(raw, at, f))
+            signals[f"{name}.{f['name']}"] = (tm, _in(f, at, Ls))
             if f.get("labels"):
                 labels[f"{name}.{f['name']}"] = {int(a): str(b) for a, b in f["labels"].items()}
     report["messages"] = counts
