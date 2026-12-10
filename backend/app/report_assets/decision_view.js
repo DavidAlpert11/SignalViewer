@@ -268,7 +268,35 @@
       : WHOLE ? `${esc(t("showing"))} <b>${esc(setNamed(top))}</b> · ${fails ? `<span class="bad">✗ ${esc(whyW(A.W[0]))}</span>` : `<span class="ok">${esc(t("wholeHolds"))}</span>`}`
       : `${esc(t("showing"))} <b>${esc(setShort(top))}</b> · ${fails ? `<span class="bad">${esc(t("breaksIn", { n: fails, of: scope.length }))}</span>` : `<span class="ok">${esc(t("holdsAll", { n: scope.length }))}</span>`}`;
     save();
+    remember();
   }
+
+  // ---------- Undo / Redo (owner, 2026-12-10: "a solution that changes the limits - no way back"): every change of the
+  // settings is kept, whatever made it (a limit typed, a proposal tried, Reset); a slider's drag is one step
+  const H = { undo: [], redo: [], now: null, quiet: false, merge: false, at: 0 };
+  const snap = () => JSON.stringify(S, (k, v) => (k === "edit" ? undefined : v));
+  function remember() {
+    if (P0) return;                              // Present walks the settings itself and gives them back
+    const cur = snap();
+    if (H.now === null || H.quiet) { H.now = cur; H.quiet = false; }
+    else if (cur !== H.now) {
+      if (!(H.merge && Date.now() - H.at < 800 && H.undo.length)) { H.undo.push(H.now); if (H.undo.length > 200) H.undo.shift(); }
+      H.redo = []; H.now = cur; H.at = Date.now();
+    }
+    H.merge = false;
+    $("undoBtn").disabled = !H.undo.length; $("redoBtn").disabled = !H.redo.length;
+    $("undoBtn").title = t(H.undo.length ? "undoTip" : "nothing"); $("redoBtn").title = t("redoTip");
+    $("undoBtn").setAttribute("aria-label", t("undoName")); $("redoBtn").setAttribute("aria-label", t("redoName"));
+  }
+  function travel(from, to) {
+    if (P0 || !from.length) return;
+    to.push(H.now);
+    const edit = S.edit;
+    S = Object.assign(defaults(), JSON.parse(from.pop()), { edit });
+    H.quiet = true;
+    render();
+  }
+  const undo = () => travel(H.undo, H.redo), redo = () => travel(H.redo, H.undo);
 
   function renderQuestion(A, statLab) {
     const on = ops.map((c, k) => k).filter(k => S.on[k]);
@@ -702,7 +730,16 @@
     else return;
     render();
   });
-  $("tol").addEventListener("input", e => { S.tol = +e.target.value; render(); });
+  $("tol").addEventListener("input", e => { S.tol = +e.target.value; H.merge = true; render(); });
+  $("undoBtn").onclick = undo; $("redoBtn").onclick = redo;
+  document.addEventListener("keydown", e => {
+    if (P0 || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const tg = e.target, typing = tg && (tg.tagName === "TEXTAREA" || (tg.tagName === "INPUT" && /^(text|number|search)$/.test(tg.type)));
+    if (typing) return;                          // a field being typed in keeps its own undo
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+    else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+  });
   $("editBtn").onclick = () => { S.edit = !S.edit; render(); };
   $("resetAll").onclick = () => { S = defaults(); render(); };
   $("copyRec").onclick = () => { const el = $("record"); el.select(); const ok = () => ($("copyMsg").textContent = t("copied")); try { navigator.clipboard.writeText(el.value).then(ok, () => { document.execCommand("copy"); ok(); }); } catch (e) { document.execCommand("copy"); ok(); } };
@@ -763,7 +800,7 @@
     else if (e.key === back || e.key === "PageUp") { e.preventDefault(); showSlide(slide - 1); }
     else if (e.key === "Escape") { e.preventDefault(); present(false); }
   });
-  window.__svDecision = { state: () => S, answer: () => A, present, slide: () => slide };
+  window.__svDecision = { state: () => S, answer: () => A, present, slide: () => slide, undo, redo, history: () => ({ undo: H.undo.length, redo: H.redo.length }) };
   render();
   if (/present=1/.test(location.hash)) present(true);
 })();

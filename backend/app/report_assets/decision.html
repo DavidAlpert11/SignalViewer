@@ -31,6 +31,7 @@ section{padding:20px 0;border-top:1px solid var(--line);scroll-margin-top:56px}
 .grow{flex:1}
 button,select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-height:30px}
 button{cursor:pointer}button:hover:not(:disabled){background:var(--panel)}button:disabled{opacity:.5;cursor:default}
+button.hist{min-width:34px;padding:4px 8px;font-size:16px;line-height:1}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 input[type=number]{width:90px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.spread{justify-content:space-between}
@@ -129,6 +130,7 @@ body.inapp .bar .in{padding-top:6px;padding-bottom:6px}
  <div class="mut" id="hdrQ"></div>
 </div></header>
 <div class="bar"><div class="in"><span id="steps"></span><span id="verdict" class="sm"></span><span class="grow"></span>
+ <button id="undoBtn" class="hist" data-w="undo" disabled></button><button id="redoBtn" class="hist" data-w="redo" disabled></button>
  <button id="presentBtn" data-w="present"></button><button id="resetAll" data-w="reset"></button></div></div>
 <main>
 <section id="q">

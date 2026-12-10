@@ -80,7 +80,8 @@ WORDS: Dict[str, Dict[str, str]] = {
         "navRec": "Recommendation", "navTune": "Tune for…", "navAll": "All options", "navEng": "For engineers",
         "showing": "Showing", "breaksIn": "breaks a limit in {n} of {of}", "holdsAll": "holds in all {n}",
         "noneSolvable": "No case can be solved under these limits.",
-        "present": "Present", "reset": "Reset", "endPresent": "End (Esc)",
+        "present": "Present", "reset": "Reset", "undo": "↶", "redo": "↷", "undoName": "Undo", "redoName": "Redo",
+        "undoTip": "Undo the last change of the settings (Ctrl+Z)", "redoTip": "Redo (Ctrl+Y)", "nothing": "Nothing to undo yet", "endPresent": "End (Esc)",
         "question": "Choose {params} ({n} sets) to {goal} ({stat} over the scenarios), so that {conds} in every "
                     "scenario ({scen}), not knowing {assume}: {order} (most likely first).",
         "noLimits": "no limits", "noScenarios": "no scenario columns", "changed": "changed from the study",
@@ -245,7 +246,8 @@ WORDS: Dict[str, Dict[str, str]] = {
         "navRec": "המלצה", "navTune": "כוונון עבור…", "navAll": "כל האפשרויות", "navEng": "למהנדסים",
         "showing": "מוצג", "breaksIn": "חורג ממגבלה ב-{n} מתוך {of}", "holdsAll": "עומד בכל {n}",
         "noneSolvable": "אף מקרה אינו פתיר במגבלות האלה.",
-        "present": "הצגה", "reset": "איפוס", "endPresent": "סיום (Esc)",
+        "present": "הצגה", "reset": "איפוס", "undo": "↶", "redo": "↷", "undoName": "ביטול", "redoName": "חזרה",
+        "undoTip": "ביטול השינוי האחרון בהגדרות (Ctrl+Z)", "redoTip": "חזרה (Ctrl+Y)", "nothing": "אין עדיין מה לבטל", "endPresent": "סיום (Esc)",
         "question": "לבחור {params} ({n} סטים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש "
                     "({scen}), בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
         "noLimits": "אין מגבלות", "noScenarios": "אין עמודות תרחיש", "changed": "שונה מהמחקר",

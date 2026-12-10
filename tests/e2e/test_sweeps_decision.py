@@ -169,3 +169,33 @@ def test_the_trade_off_chooses_between_the_best(browser):
     box = he.page.locator("iframe.sv-dec").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= vw + 1                       # not cut on the right
     assert not he.errors
+
+
+def test_undo_and_redo_on_the_page(browser):
+    """The owner (2026-12-10): choosing a solution that changes the limits had no way back. Every change of the
+    settings is undone and redone - the buttons and Ctrl+Z / Ctrl+Y - Apply, a limit typed, Reset; the page as it was."""
+    page = _page(browser, EXAMPLE)
+    page.evaluate("localStorage.clear()")
+    undo, redo = page.locator("#undoBtn"), page.locator("#redoBtn")
+    assert undo.is_disabled() and redo.is_disabled() and undo.get_attribute("aria-label") == "Undo"
+    before = page.locator("#mVerdict .big").inner_text()
+    page.locator("#trade button[data-act=apply]").click()                       # the loosened limits
+    page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the setting')")
+    assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85] and not undo.is_disabled()
+    undo.click()
+    page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4,12,85]'")
+    assert page.locator("#mVerdict .big").inner_text() == before and not redo.is_disabled()
+    assert "Same answer as Signal Viewer" in page.locator("#check").text_content()     # the settings as sent again
+    redo.click()
+    page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4.21,12.2,85]'")
+    page.locator("body").click(position={"x": 5, "y": 5})
+    page.keyboard.press("Control+z")                                             # the keys too
+    page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4,12,85]'")
+    page.keyboard.press("Control+y")
+    page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4.21,12.2,85]'")
+    page.locator("#resetAll").click()                                            # Reset is a step too
+    page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4,12,85]'")
+    undo.click()
+    page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4.21,12.2,85]'")
+    assert page.evaluate("window.__svDecision.history()") == {"undo": 1, "redo": 1}         # Apply back, Reset ahead
+    assert not page.errors
