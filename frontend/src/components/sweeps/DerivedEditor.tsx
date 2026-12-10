@@ -3,7 +3,7 @@
    range_m over scenario 2 and 3"). The formula completes column names (with their role and kind)
    and functions (with what they do) as it is typed - Tab or Enter takes the one marked, a name with
    spaces comes as col("...") - and shows its value in the first run, or what is wrong. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
 import { SET_OPS, type Derived, type SetOp } from "../../sweeps/model";
@@ -76,9 +76,17 @@ export default function DerivedEditor({ study, edit, onDone }: { study: Study; e
     if (word.inCol) { const close = expr.slice(caret).match(/^[^"]*"\s*\)?/); end = caret + (close ? close[0].length : 0); }
     const next = expr.slice(0, start) + s.insert + expr.slice(end);
     const pos = start + s.insert.length;
-    setExpr(next); setOpen(false); setAt(0);
-    requestAnimationFrame(() => { input.current?.setSelectionRange(pos, pos); setCaret(pos); input.current?.focus(); });
+    setExpr(next); setOpen(false); setAt(0); setCaret(pos);
+    placeCaret.current = pos;
   };
+  // the caret goes after what was taken in the same commit that shows it: a frame later, keys typed meanwhile were
+  // already in the field and the caret jumped back between them ("energy_wh 2 *" - A1)
+  const placeCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (placeCaret.current === null || !input.current) return;
+    input.current.setSelectionRange(placeCaret.current, placeCaret.current); input.current.focus();
+    placeCaret.current = null;
+  }, [expr]);
   // the value in the first run, or what is wrong - as it is typed
   const [pv, setPv] = useState<{ ok: boolean; value?: number | string | null; text?: boolean; error?: string } | null>(null);
   useEffect(() => {

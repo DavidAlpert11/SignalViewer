@@ -176,6 +176,9 @@ def live_settings(pg):
 
 
 def goto_folder(pg, folder):
+    # the dialog shows the folder as the server resolved it ("a/../b" -> "b"): compare with that, or the wait passes
+    # only when it polls before the server's answer (A1: test_checks_view failed ~1 run in 3)
+    folder = os.path.abspath(folder)
     try:
         pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''", timeout=8000)
         pg.fill(".crumbs input", folder); pg.press(".crumbs input", "Enter")

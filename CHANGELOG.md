@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Completing a column name in a Sweeps formula no longer scrambles what you type next.** Pressing Tab on a suggested
+  name and typing straight on (" * 2") could put the characters in the wrong order ("energy_wh 2 *"); the caret is now
+  after the completed name before the next key is read.
+
 ## 1.51.0 – 2026-12-10
 
 **Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map
