@@ -85,3 +85,25 @@ def test_exit_code_only_skipped_or_missing_files(tmp_path, capsys):
     rc, so, se = run(capsys, "report", "--template", "speed and rpm", "--out", str(tmp_path / "b"),
                      os.path.join(EX, "run_012.csv"), str(tmp_path / "nope.csv"))
     assert rc == 1 and "1 of 2" in so and "1 failed" in so and "nope.csv" in se
+
+
+def test_a_template_with_its_written_report_makes_that_report(tmp_path, capsys):
+    """REV B1: the written report a template carries (1.32) - of all its slots' files together, as in the app."""
+    b = os.path.join(EX, "ballistics")
+    files = [os.path.join(b, f) for f in ("vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv")]
+    out = tmp_path / "o"
+    rc, so, se = run(capsys, "report", "--template", os.path.join(b, "lecture.template.json"), "--out", str(out), "--json", *files)
+    assert rc == 0, se
+    res = json.loads(so)
+    assert len(res) == 1 and res[0]["files"] == files and res[0]["problems"] == []
+    html = open(res[0]["report"], encoding="utf-8").read()
+    assert "Exterior ballistics: a model checked against a firing" in html and "What is checked, and how" in html
+    # one slot: one written report per file
+    one = {**TPL, "id": "w", "name": "Written", "report": {"v": "1", "text": "# Drive\n\nThe speed:\n\n[[plot Speed]]\n"}}
+    p = tmp_path / "w.json"
+    p.write_text(json.dumps(one))
+    rc, so, se = run(capsys, "report", "--template", str(p), "--out", str(tmp_path / "w"), "--json",
+                     os.path.join(EX, "run_012.csv"), os.path.join(EX, "run_013.csv"))
+    assert rc == 0, se
+    assert sorted(os.listdir(tmp_path / "w")) == ["run_012.html", "run_013.html"]
+    assert "The speed:" in (tmp_path / "w" / "run_012.html").read_text(encoding="utf-8")

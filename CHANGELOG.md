@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **Notes are drawn on the interactive HTML report's plots.** A note on a plot (a moment or a stretch) is a dashed line,
+  or a shaded stretch, with its text at the bottom of the plot - as in the PDF and Word reports. Before, the HTML report
+  only listed the notes under its summary.
+- **`report --template` makes the template's written report.** A template saved with the report you wrote in the app
+  now makes that report from the command line too - of all the files together when the template has several slots
+  (as the ballistics lecture) - instead of only the report of its tabs.
 - **State names on report plots no longer overlap.** On a plot of a flight mode (or any state) in the HTML report, the
   PDF, Word and the decks, each name stays over its own stretch: a short stretch shows "ALT_…" or nothing instead of
   writing "LOITER" over "ALT_HOLD". Click the plot in the HTML report and the legend names the state at that moment in

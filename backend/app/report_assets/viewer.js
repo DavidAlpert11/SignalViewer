@@ -163,6 +163,29 @@
       });
       ctx.restore();
     };
+    // B1: the user's notes on a time plot - a dashed line at its time, a note over a range shaded, its text beside it
+    // (as the PDF and Word pictures); they were only listed under the summary
+    var drawNotes = function (u) {
+      var notes = spec.notes || [];
+      if (!notes.length) return;
+      var b = u.bbox, ctx = u.ctx, r = devicePixelRatio || 1, right = b.left + b.width; ctx.save();
+      ctx.font = 10 * r + "px " + getComputedStyle(document.body).fontFamily; ctx.textBaseline = "top"; ctx.textAlign = "left";
+      notes.forEach(function (n) {
+        var t = +n.t, t2 = n.t2 != null ? +n.t2 : null;
+        if (!isFinite(t)) return;
+        var x = Math.round(u.valToPos(t, "x", true)) + 0.5;
+        if (t2 !== null && isFinite(t2) && t2 > t) {
+          var xa = Math.max(x, b.left), xz = Math.min(u.valToPos(t2, "x", true), right);
+          if (xz > xa) { ctx.fillStyle = "rgba(61,139,253,0.1)"; ctx.fillRect(xa, b.top, xz - xa, b.height); }
+        }
+        if (x < b.left || x > right) return;
+        ctx.strokeStyle = "#3D8BFD"; ctx.globalAlpha = 0.8; ctx.lineWidth = r; ctx.setLineDash([4 * r, 3 * r]);
+        ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        var txt = cut(ctx, String(n.text || "").slice(0, 40), right - x - 6 * r);
+        if (txt) { ctx.fillStyle = "#3D8BFD"; ctx.fillText(txt, x + 3 * r, b.top + b.height - 14 * r); }
+      });
+      ctx.restore();
+    };
     var series = [{}].concat(spec.signals.map(function (s, k) {
       var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k] && !laneOf(s), label: s.label };
       if (spec.mode === "xy") o.paths = orderedLines;
@@ -206,7 +229,7 @@
           .concat(hasRight ? [Object.assign({}, axis, { scale: "y2", side: 1, size: 56, values: ticks, grid: { show: false },
             label: sideNames(true), labelSize: 16, labelFont: "bold 11px sans-serif", stroke: rightColor })] : []),
         series: series,
-        hooks: { draw: [drawLanes, drawStates, drawCursor], setSelect: [function (u) {
+        hooks: { draw: [drawLanes, drawNotes, drawStates, drawCursor], setSelect: [function (u) {
           // sideways: the time (every linked plot); up / down: this plot's values; diagonal: both
           var sl = { left: u.select.left, top: u.select.top, width: u.select.width, height: u.select.height };
           u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);

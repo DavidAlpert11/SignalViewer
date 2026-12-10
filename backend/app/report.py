@@ -1183,7 +1183,7 @@ def build_plot_html(store, spec: Dict, theme: str = "light", lang: str = "en") -
     if spec.get("mode") == "3d":                                  # 1.26: the 3D view's live page (three.js, offline)
         from app import scene3d
         return scene3d.build_html(scene3d.scene_data(store, spec), theme, lang)
-    return build_html(store, {"title": spec.get("title") or "", "lang": lang, "theme": theme,
+    return build_html(store, {"title": spec.get("title") or "", "lang": lang, "theme": theme, "notes": spec.get("notes") or [],
                               "tabs": [{"name": "", "plots": [spec]}]})
 
 

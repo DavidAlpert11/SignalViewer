@@ -2697,3 +2697,6 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   not drawn when its estimated size cannot fit the budget.
 - [x] A5 state names on report plots - over their own stretch only, cut with "…" or left out (viewer.js `cut`,
   report.py `_state_names` fitted when drawn), the legend names the state at the cursor; test_report_state_names.
+- [ ] B1 limitations.md's "not yet" lines - each fixed with a test (the line removed / rewritten) or one line in TASKS
+  Open specs. Fixed: notes drawn on the HTML report's plots (viewer.js `drawNotes`, test_report_state_names);
+  `report --template` makes the template's written report (cli.py, test_batch_reports).

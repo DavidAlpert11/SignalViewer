@@ -90,7 +90,19 @@ def cmd_report(a) -> int:
     if not a.template:
         print("error: report needs --template NAME (one report per file), --auto (the automatic report), --runs (several runs) or --doc FILE.md (a report you wrote).", file=sys.stderr)
         return 1
-    from app.batch import batch_reports
+    from app.batch import BatchError, all_templates, batch_reports, find_template
+    try:
+        t = find_template(a.template, all_templates())
+    except BatchError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    text = ((t.get("report") or {}).get("text") or "").strip()
+    if text:
+        # REV B1: a template saved with its written report (1.32) makes that report, as the app does - of all the
+        # files together when the template has several slots (its text names them), else one per file
+        a.doc_text, a.doc_slots = text, len(t.get("slots") or [])
+        a.doc_name = str(t.get("name", "report")).lstrip("@")
+        return _report_doc(a)
     files = [f for pat in a.files for f in (sorted(glob.glob(pat)) or [pat])]    # Windows shells do not expand *
     res = batch_reports(a.template, files, a.out, a.format or "html", a.lang, a.theme, a.title,
                         log=lambda m: print(m, file=sys.stderr))
@@ -124,7 +136,7 @@ def _report_doc(a) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
         thresholds.EXPLICIT = a.thresholds
-    doc = None
+    doc = getattr(a, "doc_text", None)
     if a.doc:
         try:
             with open(a.doc, encoding="utf-8-sig") as f:
@@ -177,6 +189,9 @@ def _report_doc(a) -> int:
         return 1
     if one:
         make(files, a.out)
+    elif getattr(a, "doc_slots", 0) > 1:                     # a template's written report of several runs: one report
+        os.makedirs(a.out, exist_ok=True)
+        make(files, _target(a.out, a.doc_name, autoreport.FORMATS.get(fmt, ".html"), taken))
     else:
         os.makedirs(a.out, exist_ok=True)
         for path in files:
