@@ -785,3 +785,21 @@ def test_a_c_header_imported_into_the_frame_found(pg):
     assert st.locator(".msg-hdr").input_value() == "EB90" and st.locator(".msg-cs2").input_value() == "crc16ccitt"
     assert [x.input_value() for x in st.locator(".msg-f-at").all()][:3] == ["4", "6", "8"]
     pg.wait_for_function("(document.querySelector('.msgp-stream.open')?.innerText || '').match(/STATUS · ×\\d+/)", timeout=30000)
+
+
+def test_a_capture_stream_decoded_in_the_panel(pg):
+    """MS7 (owner, 2026-12-09): a .pcapng opens with one byte signal per UDP / TCP stream; the panel finds the messages
+    in the UDP stream as in any byte signal."""
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    from test_capture import _packets, _pcapng
+    with open(os.path.join(pg.env["data"], "link.pcapng"), "wb") as f:
+        f.write(_pcapng(_packets()))
+    open_files(pg, "link.pcapng")
+    sig(pg, "udp 14550>14555").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    assert pg.locator(".msgp-stream.open .msg-struct .msg-hdr").input_value() == "AA55"
+    pg.wait_for_function("(document.querySelector('.msgp-stream.open')?.innerText || '').match(/· ×60/)", timeout=30000)

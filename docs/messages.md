@@ -346,6 +346,17 @@ says what was assumed (*the fields start at byte 4*) and what is still missing.
 - The time of a sentence is the time of its first byte in a recorded stream; in a `.nmea` file, its own time field
   (a sentence without one takes the last seen).
 
+## Captures and raw dumps
+
+A **`.pcap` / `.pcapng`** (Wireshark, tcpdump) opens as a recording of bytes: each UDP or TCP stream is one signal,
+named by its ports (`udp 14550>14555`; with the addresses when two hosts use the same ports), each byte at its
+packet's time - the Messages panel then finds the messages in it as in any byte signal. Ethernet, VLAN, Linux
+"cooked" and raw IP captures are read; other packets (ARP and the like) are counted in the load report.
+
+A **raw dump** - `.raw`, `.dump`, or a `.bin` that is not an ArduPilot log - opens as one signal `byte`. It has no
+times, so the bytes are timed as a 115200-baud line would send them (the load report says so); the order of the
+messages and their counts are exact, their times are not.
+
 ## A raw NMEA file
 
 A **`.nmea`** file opens like any recording: its sentences by the NMEA structure, the time from their own clock -

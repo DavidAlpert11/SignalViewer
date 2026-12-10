@@ -2530,6 +2530,15 @@ add checks and help exactly for that".
   3's library menu (`api.messagesImport`), a toast with the notes; a non-preset checksum shown in the form's menu. Tests:
   backend test_structimport (5), e2e test_messages::test_a_c_header_imported_into_the_frame_found.
 
+- [x] MS7 - `svcore/capture.py`: pcap (both byte orders, µs / ns) and pcapng (SHB / IDB with `if_tsresol` / EPB / SPB)
+  read without a dependency; link types Ethernet (+ VLAN), raw IP, Linux cooked v1 / v2, loopback; IPv4 / IPv6, UDP
+  and TCP (a repeated TCP segment skipped); one byte signal per stream `udp|tcp <sport>><dport>` (addresses when ports
+  collide), each byte at its packet's time from the first packet; other packets counted. A raw dump (`.raw`, `.dump`,
+  a `.bin` without DataFlash's `A3 95`) -> one signal `byte` timed at 115200 baud (the report says so). Files: open
+  dialog / filecheck / live watch know the extensions. CLI `messages` (`--signal`, `--structure` incl. imported C /
+  CSV / XML, `--decode` template, `--out` one file per stream, `--max-bad`, `--max-unknown`, `--junit`, `--json`).
+  Tests: backend/tests/test_capture.py.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

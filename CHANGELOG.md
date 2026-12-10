@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Captures and raw dumps open as byte signals; messages decoded from the command line.** A `.pcap` / `.pcapng` gives
+  one signal per UDP or TCP stream (each byte at its packet's time); a `.raw`, `.dump` or a `.bin` that is not an
+  ArduPilot log gives one signal of bytes. `signalviewer-cli messages` decodes a byte signal by a structure or a
+  decoding template, writes the recording, and fails a CI job when messages are bad (`--max-bad`, `--junit`).
 - **Messages: import the definition you have.** Step 3's library menu imports a C header (structs, bit fields, arrays,
   ids from `#define`s), an ICD table as CSV (columns by their names, any order) or a MAVLink XML (wire order, enums,
   and MAVLink's own CRC with crc_extra). What the file does not say of the frame is taken from the frame the app found.

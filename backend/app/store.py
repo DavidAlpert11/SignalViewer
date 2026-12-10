@@ -81,6 +81,15 @@ class LoadedRun:
     read_at: float = 0.0                          # time.time() when its data was last read from the disk
 
 
+def _dataflash(path: str) -> bool:
+    """An ArduPilot DataFlash log starts with a message header (A3 95); a .bin without it is a raw dump (MS7)."""
+    try:
+        with open(path, "rb") as f:
+            return f.read(2) == b"\xa3\x95"
+    except OSError:
+        return True
+
+
 def _vkey(v) -> str:
     """A short text for a version tuple (F34: sent to the UI as a cache key)."""
     import hashlib
@@ -188,6 +197,15 @@ class Store:
             except ProtocolError as e:
                 raise LoadError(f"{os.path.basename(path)}: {e}", "noSignals") from None
             report["messages"] = rep
+        elif ext in (".pcap", ".pcapng", ".cap") or ext in (".raw", ".dump") or (ext == ".bin" and not _dataflash(path)):
+            # MS7: a network capture (a byte signal per UDP / TCP stream), or a raw dump of a wire (a .bin that is not
+            # an ArduPilot log) - bytes for the Messages panel
+            from svcore.capture import CaptureError, load_capture, load_raw
+            try:
+                run, rep = (load_capture if ext in (".pcap", ".pcapng", ".cap") else load_raw)(path, name)
+            except CaptureError as e:
+                raise LoadError(str(e), "noSignals") from None
+            report["bytes"] = rep
         elif ext == ".svraw":                           # LINK1: a byte link recorded, by its structure if any
             from svcore.protocol import ProtocolError
             from svcore.rawlink import RawLinkError, load_svraw

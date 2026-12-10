@@ -24,6 +24,8 @@
         [--tolerance position=2m,attitude=1deg --junit r.xml] [--json]
     python cli.py compare-similar flight.bin [--leaf att.roll] [--ref truth] [--csv d.csv] [--json]
     python cli.py map flight.bin [--objects all] --out map.png|map.html
+    python cli.py messages link.csv --decode link.svdecode.json --out link.parquet [--max-bad 5 --junit m.xml]   # MS7
+    python cli.py messages capture.pcapng --structure mavlink.xml [--json]   # a byte stream decoded (found by itself without)
 
 MATLAB:  status = system('python cli.py export flight.bin --out f.mat'); d = load('f.mat');
 Exit code 0 = done, 1 = the file or a signal could not be read (the message says why). report: 1 also when any
@@ -668,6 +670,123 @@ def cmd_compare_similar(a) -> int:
     return 0
 
 
+def _structure_file(path: str, current=None) -> dict:
+    """A structure: .svmsg.json, an ICD layout (.icd.json), or a definition imported (C header, ICD table, MAVLink)."""
+    from svcore import protocol as P
+    from svcore import structimport as SI
+    if path.lower().endswith((".h", ".hpp", ".c", ".csv", ".tsv", ".xml")):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return P.check(SI.load(path, f.read(), current)["structure"])
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    return P.check(P.from_icd(d) if isinstance(d, dict) and "packets" in d and "messages" not in d else d)
+
+
+def cmd_messages(a) -> int:
+    """MS7 (owner, 2026-12-09: "signalviewer-cli messages for CI"): the bytes of a recording decoded by a structure (or
+    the one found by itself) - the counts per message, the bad / unknown / outside, a counter's missing messages; the
+    recording written with --out; the exit code says whether the link is clean (--max-bad, --max-unknown)."""
+    from svcore import protocol as P
+    from svcore.naming import resolve_signal_name
+    rec = load(a.file)
+    names = rec.signals
+
+    def sig(n):
+        return rec.signal(resolve_signal_name(names, n, rec.name))
+
+    streams = []                                          # (label, [(t, y)], params, structure or None)
+    if a.decode:
+        with open(a.decode, encoding="utf-8") as f:
+            tpl = json.load(f)
+        prm = {k: tpl[k] for k in ("header", "checksum", "stuffing") if tpl.get(k)}
+        src = list(tpl.get("sources") or [])
+        sts = tpl.get("structures") or {}
+        carries = tpl.get("carries", "rx")
+        if carries == "pair":
+            streams = [(lab, [sig(src[i])], prm, sts.get(lab)) for i, lab in enumerate(("TX", "RX")) if i < len(src)]
+        elif carries == "both":
+            if tpl.get("dir") is None or tpl.get("txValue") is None or tpl.get("rxValue") is None:
+                raise ValueError("%s: a link with a direction column needs its TX and RX values in the template." % a.decode)
+            streams = [(lab, [sig(src[0]), sig(tpl["dir"])], {**prm, "dir": tpl[k]}, sts.get(lab))
+                       for lab, k in (("TX", "txValue"), ("RX", "rxValue"))]
+        else:
+            streams = [(carries.upper(), [sig(x) for x in src], prm, sts.get(carries.upper()))]
+    else:
+        wanted = [x.strip() for x in a.signal.split(",") if x.strip()] if a.signal else \
+            [n for n in names if _bytes_like(sig(n)[1])]
+        if not wanted:
+            raise ValueError("%s has no signal of bytes (values 0-255): name one with --signal." % rec.name)
+        st = _structure_file(a.structure) if a.structure else None
+        streams = [(n, [sig(n)], {}, st) for n in wanted]
+    results, recordings = [], []
+    for label, sigs, prm, st in streams:
+        found = st is None
+        out = P.parse(sigs, P.suggest(sigs, prm) if st is None else st, prm)
+        rep = out["report"]
+        unknown = int(sum((rep.get("unknown") or {}).values()))
+        lost = {k: v["lost"] for k, v in (rep.get("counters") or {}).items() if v.get("lost")}
+        r = {"stream": label, "found": found, "messages": int(rep.get("frames", rep.get("sentences", 0)) or 0),
+             "byMessage": rep.get("messages") or {}, "bad": int(rep.get("bad", 0)), "unknown": unknown,
+             "outside": int(rep.get("outside", 0) or 0), "counterLost": lost,
+             "ok": int(rep.get("bad", 0)) <= a.max_bad and unknown <= a.max_unknown}
+        results.append(r)
+        if a.out and out["signals"]:
+            recordings.append((label, P.to_run("%s - messages" % label, rec.path, out)))
+    if a.out:
+        _write_messages(a.out, recordings, rec)
+    if a.junit:
+        _junit_messages(a.junit, results, rec.name)
+    if a.json:
+        print(json.dumps({"file": rec.path, "streams": results}, ensure_ascii=False))
+    else:
+        for r in results:
+            mark = "ok" if r["ok"] else "FAIL"
+            by = ", ".join("%s %d" % kv for kv in sorted(r["byMessage"].items(), key=lambda kv: -kv[1]))
+            print("%s [%s] %d messages%s · %d bad · %d unknown · %d bytes outside%s" % (
+                r["stream"], mark, r["messages"], " (%s)" % by if by else "", r["bad"], r["unknown"], r["outside"],
+                " · missing by counter: " + ", ".join("%s %d" % kv for kv in r["counterLost"].items()) if r["counterLost"] else ""))
+            if r["found"]:
+                print("  (the structure found by itself - give yours with --structure or --decode)")
+    return 0 if all(r["ok"] for r in results) else 1
+
+
+def _bytes_like(y) -> bool:
+    y = np.asarray(y, dtype=np.float64)
+    y = y[np.isfinite(y)]
+    return len(y) >= 16 and bool(np.all((y >= 0) & (y <= 255) & (y == np.round(y)))) and len(np.unique(y)) >= 16
+
+
+def _write_messages(out: str, recordings, rec) -> None:
+    """The decoded recordings as files - one per stream (<out>_<stream>.<ext> when there are several)."""
+    from svcore import subset
+    ext = os.path.splitext(out)[1].lower()
+    if ext not in (*subset.FORMATS, ".hdf5"):
+        raise ValueError(f"--out must end with {', '.join(subset.FORMATS)}")
+    for label, run in recordings:
+        lr, _new = rec._store.add_pushed(run.csv_display_name, run, replace=False)
+        sigs = [{"id": f"{lr.id}/{n}", "label": n} for n in run.signals]
+        path = out if len(recordings) == 1 else "%s_%s%s" % (os.path.splitext(out)[0], re.sub(r"[^\w.-]+", "_", label), ext)
+        sub = subset.from_store(rec._store, sigs, timing="fastest")
+        subset.write(path, sub, {"source": rec.path, "stream": label})
+        print(f"{path}: {len(sub.t)} rows, {len(sub.cols)} signals", file=sys.stderr)
+
+
+def _junit_messages(path: str, results, name: str) -> None:
+    from xml.sax.saxutils import escape, quoteattr
+    fails = sum(not r["ok"] for r in results)
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<testsuite name=%s tests="%d" failures="%d">' % (quoteattr("messages: " + name), len(results), fails)]
+    for r in results:
+        lines.append('  <testcase classname=%s name=%s>' % (quoteattr(name), quoteattr(r["stream"])))
+        if not r["ok"]:
+            lines.append('    <failure message=%s/>' % quoteattr("%d bad, %d unknown in %d messages" % (r["bad"], r["unknown"], r["messages"])))
+        lines.append('    <system-out>%s</system-out>' % escape(json.dumps(r["byMessage"])))
+        lines.append("  </testcase>")
+    lines.append("</testsuite>")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def cmd_map(a) -> int:
     import signalviewer as sv
     rec = load(a.file)
@@ -838,6 +957,16 @@ def main(argv=None) -> int:
     p.add_argument("--out", required=True); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--3d", dest="three_d", action="store_true", help="the map seen in 3D (terrain, models with attitude)")
     p.set_defaults(fn=cmd_map)
+    p = sub.add_parser("messages", help="the messages in a recording's bytes, by a structure or found by itself (exit code for CI)")
+    p.add_argument("file")
+    p.add_argument("--signal", help="the byte signal(s), comma-separated (default: every signal of bytes)")
+    p.add_argument("--structure", help="a structure: .svmsg.json, .icd.json, or a C header / ICD table (.csv) / MAVLink .xml")
+    p.add_argument("--decode", help="a decoding template (.svdecode.json): its signals, directions and structures")
+    p.add_argument("--out", help="the decoded recording as .csv / .parquet / .mat / .h5 (one per stream when several)")
+    p.add_argument("--max-bad", type=int, default=0, help="bad messages (checksum, footer) allowed before exit code 1 (default 0)")
+    p.add_argument("--max-unknown", type=int, default=10 ** 9, help="messages of types the structure does not describe allowed")
+    p.add_argument("--junit", help="JUnit XML for CI: a test per stream")
+    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_messages)
     p = sub.add_parser("templates", help="list the templates (built-in and yours)")
     p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_templates)
     a = ap.parse_args(argv)

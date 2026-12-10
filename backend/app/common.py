@@ -14,6 +14,7 @@ from fastapi import HTTPException
 
 from app import prefs
 from svcore.atomic import atomic_open, atomic_path, atomic_write  # noqa: F401  (O3: every save goes through these)
+from app.filecheck import SUPPORTED_EXTS
 from app.store import LoadedRun, LoadError, _stat, store
 from svcore.bin_loader import bin_signal_names
 
@@ -66,8 +67,8 @@ def write_autosave(path: str, state) -> dict:
         json.dump(state, f)
     return {"ok": True}
 
-SUPPORTED = (".csv", ".txt", ".tsv", ".dat", ".mat", ".bin", ".tlog", ".ulg", ".mcap", ".h5", ".hdf5", ".parquet", ".pq",
-             ".asc", ".log")
+# The open dialog lists what the loader opens: one list (filecheck's), so a new format is not left out of the dialog.
+SUPPORTED = SUPPORTED_EXTS
 
 
 def supported_now() -> tuple:

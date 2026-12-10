@@ -391,6 +391,22 @@ def read_kv(path):
 Return one time for all signals, or a tuple `(time, values)` for a signal with its own time, or
 `None` for "not my file". Saving the file is enough - no restart.
 
+## Decode messages in CI: `messages`
+
+```bash
+signalviewer-cli messages link.pcapng --signal "udp 14550>14555" --structure link.svmsg.json --out decoded.csv
+signalviewer-cli messages uart.csv --decode link.svdecode.json --max-bad 5 --junit messages.xml
+signalviewer-cli messages dump.bin --structure telemetry.h --json
+```
+
+Decodes a byte signal (a CSV / log column, a capture's stream, a raw dump) by a structure - a `.svmsg.json`, an ICD
+layout, or a C header / ICD table / MAVLink XML imported as in the panel - or by a decoding template (its signals,
+directions and structures). Without either, the structure saved beside the file is used, else the one the app
+proposes. It prints the messages by type, the bad ones (checksum, footer) and the unknown ones; `--out` writes the
+recording (one file per stream when there are several). The exit code is 1 when more than `--max-bad` messages are bad
+(default 0) or more than `--max-unknown` are of types the structure does not describe; `--junit` writes a test per
+stream.
+
 ## Raw binary packets (ICD layouts)
 
 A `<name>.icd.json` in the readers folder describes packets as they come off the wire; files with
