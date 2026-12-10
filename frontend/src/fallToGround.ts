@@ -9,6 +9,8 @@ import { actions, useApp, type MapObject } from "./store";
 import { translate } from "./i18n";
 import { freeGroup } from "./frames";
 import { detectObjects } from "./objectDetect";
+import { fallChoices } from "./fallPick";
+import { deleteMadeSignals } from "./derivedOps";
 
 /** the recorded velocity of the object whose latitude this is (a candidate's vn / ve / vd), when it has one */
 function velocityOf(latId: string): string[] | null {
@@ -19,19 +21,28 @@ function velocityOf(latId: string): string[] | null {
   return v;
 }
 
-/** the tracks of a vehicle on a map: an altitude, not a point aimed at (a target, a waypoint), not "other" (a target
- *  recorded as a track), not one of these predictions itself */
-const flying = (objs: MapObject[]) => objs.filter((o) => o.alt && !o.aim && o.cls !== "other" && !o.id.includes("-fall-") && !o.id.includes("-shadow-"));
+const WHY = { aim: "fallWhyAim", noAlt: "fallWhyNoAlt", prediction: "fallWhyPrediction", missing: "fallWhyMissing" } as const;
 
-/** Which of the map's tracks (owner, 2026-12-09: "a recording with the physical model and the GPS on the map - sometimes
- *  all of them, sometimes only some"): one track is taken as it is; with several, a box per object (all ticked). */
-async function pickTracks(objs: MapObject[], title: string): Promise<MapObject[] | null> {
-  if (objs.length < 2) return objs;
-  const L = useApp.getState().lang;
+/** Which of the map's objects (owner, 2026-12-09: "a recording with the physical model and the GPS on the map - sometimes
+ *  all of them, sometimes only some"; FI 5c, 2026-12-10: every object of the map listed, every file's, one that cannot
+ *  continue greyed with its reason): one track that can, and nothing else on the map, is taken as it is; otherwise a box
+ *  per object, those that can ticked. None that can: the message says why for each. */
+async function pickTracks(all: MapObject[], title: string): Promise<MapObject[] | null> {
+  const st = useApp.getState();
+  const L = st.lang;
+  const list = fallChoices(all, st.runs);
+  const can = list.filter((c) => !c.reason);
+  if (!can.length) {
+    st.toast({ kind: "info", text: [translate(L, "fallNoTrack"), ...list.map((c) => `${c.label}: ${translate(L, WHY[c.reason!])}`)].join("\n") });
+    return null;
+  }
+  if (list.length === 1) return [list[0].o];
   const { chooseMany } = await import("./components/Overlays");
-  const ids = await chooseMany(title, translate(L, "fallWhich"), objs.map((o) => ({ value: o.id, label: o.name })), objs.map((o) => o.id), translate(L, "fallWhichNote"));
+  const ids = await chooseMany(title, translate(L, "fallWhich"),
+    list.map((c) => ({ value: c.o.id, label: c.label, ...(c.reason ? { off: translate(L, WHY[c.reason]) } : {}) })),
+    can.map((c) => c.o.id), translate(L, "fallWhichNote"));
   if (ids === null) return null;
-  return objs.filter((o) => ids.includes(o.id));
+  return can.filter((c) => ids.includes(c.o.id)).map((c) => c.o);
 }
 
 /** One object continued to the ground: its three signals, then the object beside it on the same map. */
@@ -63,9 +74,8 @@ export async function shadowImpact(plotId: string): Promise<void> {
   const st = useApp.getState();
   const L = st.lang;
   const plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => p.id === plotId);
-  const every = flying(plot?.objects ?? []);
-  if (!plot || !every.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
-  const objs = await pickTracks(every, translate(L, "shadowTitle"));
+  if (!plot?.objects?.length) { st.toast({ kind: "info", text: translate(L, "fallNoTrack") }); return; }
+  const objs = await pickTracks(plot.objects, translate(L, "shadowTitle"));
   if (!objs?.length) return;
   const { prompt } = await import("./components/Overlays");
   const bcText = await prompt(translate(L, "shadowTitle"), translate(L, "fallBc"), "", false, translate(L, "shadowNote"));
@@ -73,6 +83,7 @@ export async function shadowImpact(plotId: string): Promise<void> {
   // empty: the drag each track itself shows (its loss of energy, in the standard atmosphere - /api/objects/drag); 0: none
   const given = bcText.trim() ? Number(bcText) : null;
   if (given !== null && (!Number.isFinite(given) || given < 0)) { st.toast({ kind: "error", text: translate(L, "fallBad") }); return; }
+  const made: string[] = [], adds: MapObject[] = [];
   try {
     const used: string[] = [];
     for (const o of objs) {
@@ -90,10 +101,18 @@ export async function shadowImpact(plotId: string): Promise<void> {
         const r = await api.createDerived("ballistic", src, { out, ...(bc > 0 ? { bc } : {}), group: grp }, `${grp}.${out.slice(7)}`);
         useApp.setState({ runs: r.runs });
         ids.push(r.id);
+        made.push(r.id);
       }
-      actions.addObjects(plotId, [{ ...o, id: `${o.id}-shadow-${Date.now().toString(36)}`, name: translate(L, "shadowName", { name: o.name }), lat: ids[0], lon: ids[1], alt: null,
-        roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, color: "#E03131", aim: "impact" } as MapObject]);
+      adds.push({ ...o, id: `${o.id}-shadow-${Date.now().toString(36)}${adds.length}`, name: translate(L, "shadowName", { name: o.name }), lat: ids[0], lon: ids[1], alt: null,
+        roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, color: "#E03131", aim: "impact" } as MapObject);
     }
-    useApp.getState().toast({ kind: "info", text: [translate(L, "shadowDone", { n: objs.length }), ...used].join("\n") });
-  } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+    actions.addObjects(plotId, adds);            // FI 5c: every object's point in one commit - one Undo
+    // the message's Undo takes the made signals away too, and their points with them (they live on the server: the
+    // workspace undo alone, Ctrl+Z, takes the points off the map in one step and leaves the signals listed)
+    useApp.getState().toast({ kind: "info", ms: 12000, text: [translate(L, "shadowDone", { n: objs.length }), ...used].join("\n"),
+      action: { label: translate(L, "undo"), run: () => { void deleteMadeSignals(made); } } });
+  } catch (e) {
+    if (adds.length) actions.addObjects(plotId, adds);   // what was made before the failure stays, in one step
+    useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
+  }
 }

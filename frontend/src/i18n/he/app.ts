@@ -16,6 +16,7 @@ export const he: typeof en = {
   remove: "הסרה",
   removeSigNamed: "הסרת {name}",
   cancel: "ביטול",
+  pickAll: "הכול ({n})", pickNone: "אף אחד",
   notes: "הערות",
   noteAdd: "הוספת הערה בסמן",
   noteEdit: "עריכת הערה",

@@ -167,8 +167,9 @@ export function choose(title: string, label: string, options: { value: string; l
   return new Promise((resolve) => useApp.setState({ promptDialog: { title, label, value, options, note, resolve } }));
 }
 
-/** Several choices from a list (the same dialog, a box per option); null when cancelled. */
-export function chooseMany(title: string, label: string, options: { value: string; label: string }[], values: string[], note?: string): Promise<string[] | null> {
+/** Several choices from a list (the same dialog, a box per option, and one button for all of them); null when
+ *  cancelled. An option with `off` (its reason, in a few words) is listed greyed and cannot be ticked (FI 5c). */
+export function chooseMany(title: string, label: string, options: { value: string; label: string; off?: string }[], values: string[], note?: string): Promise<string[] | null> {
   return new Promise((resolve) => useApp.setState({ promptDialog: { title, label, value: values.join("\n"), options, many: true, note,
     resolve: (v: string | null) => resolve(v === null ? null : v ? v.split("\n") : []) } }));
 }
@@ -187,9 +188,18 @@ export function PromptDialog() {
         onKeyDown={(e) => { if (e.key === "Escape") done(null); if (e.key === "Enter" && !d.multiline) done(v); }}>
         <div className="dialog-head"><h2>{d.title}</h2><button className="iconbtn" onClick={() => done(null)} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-pad">
-          {d.options && d.many ? <div className="afield"><span>{d.label}</span><span className="prompt-many" role="group" aria-label={d.label}>{d.options.map((o) => { const on = v.split("\n").includes(o.value); return (
-              <label key={o.value} className="acheck"><input type="checkbox" checked={on}
-                onChange={() => setV(d.options!.map((x) => x.value).filter((x) => (x === o.value ? !on : v.split("\n").includes(x))).join("\n"))} /><bdi>{o.label}</bdi></label>); })}</span></div>
+          {d.options && d.many ? (() => {
+            const can = d.options.filter((o) => !o.off).map((o) => o.value);
+            const picked = v.split("\n").filter((x) => can.includes(x));
+            const every = can.length > 0 && picked.length === can.length;
+            return <div className="afield"><span className="prompt-many-head">{d.label}
+              {can.length > 1 && <button type="button" className="btn ghost sm prompt-many-all" aria-pressed={every}
+                onClick={() => setV(every ? "" : can.join("\n"))}>{every ? t("pickNone") : t("pickAll", { n: can.length })}</button>}</span>
+              <span className="prompt-many" role="group" aria-label={d.label}>{d.options.map((o) => { const on = !o.off && v.split("\n").includes(o.value); return (
+              <label key={o.value} className={"acheck" + (o.off ? " off" : "")} title={o.off}><input type="checkbox" checked={on} disabled={!!o.off}
+                onChange={() => setV(can.filter((x) => (x === o.value ? !on : v.split("\n").includes(x))).join("\n"))} /><bdi>{o.label}</bdi>
+                {o.off && <span className="prompt-many-why">{o.off}</span>}</label>); })}</span></div>;
+          })()
             : (d as { confirmOnly?: boolean }).confirmOnly ? <p className="confirm-text">{d.label}</p> : <label className="afield"><span>{d.label}</span>
             {d.options ? <select autoFocus className="prompt-choice" value={v} onChange={(e) => setV(e.target.value)}>
                 {d.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>

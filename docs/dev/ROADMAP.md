@@ -2465,7 +2465,17 @@ add checks and help exactly for that".
   test_chain (density, a body of bc 300 found from its positions within 5 %, no drag and a level flight not found, the
   endpoint). End to end's own fall keeps its sources (the parameters file, else identify's drag).
 
-## FI 5b - country borders and names on the 3D map (owner, 2026-12-10)
+## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
+
+- [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also
+  dropped every object classed `"other"` (a name with no truth / navigation / receiver word) - on the ballistics example
+  `met` and `vacuum`, so two of four tracks were offered; marked points were left out silently. Now `fallPick.ts`
+  (`fallChoices`, Vitest `fallPick.test.ts`) lists every object of the map with the reason one cannot continue (`aim`,
+  `noAlt`, `prediction`, `missing` - its file closed) and its file's name beside a shared name; `chooseMany` (Overlays)
+  takes `off` per option (greyed, the reason beside it) and has an *All (n)* / *None* button; `shadowImpact` adds all
+  the points in one commit and its message's Undo is `deleteMadeSignals` (the signals and their points). e2e
+  `test_maps_names_pairs::test_where_it_would_land_offers_every_files_tracks_and_one_undo_takes_them_away`.
+
 
 - [x] FI 5b (owner: "I see countries' borders in some of the map layers, but what about the Offline map itself? There
   are no borders there"): a Map plot is the globe since P4, and only the flat map drew borders - the *Borders* switch

@@ -574,6 +574,7 @@ export const en = {
   aimDist: "{d} to {name}",
   modeAtt: "Attitude",
   fallWhich: "Which objects", fallWhichNote: "Each ticked object gets an impact point of its own on this map.",
+  fallWhyAim: "a marked point, not a track", fallWhyNoAlt: "no altitude signal", fallWhyPrediction: "a prediction itself", fallWhyMissing: "its file is not open",
   fallBc: "Ballistic coefficient m / (CD0 · S), kg/m² - empty: estimated from each track; 0: no drag", fallBcNote: "Empty: the drag each track itself shows - how fast it loses its energy (speed and height) in the standard atmosphere; a track that keeps its energy (under thrust) gives none and falls without drag. From a model: mass 13.5 kg, CD0 0.032, S 0.95 m² give 444 kg/m².",
   fallBad: "The ballistic coefficient must be a number ≥ 0.", fallNoTrack: "No track with an altitude on this map to continue.", fallName: "{name} · to the ground",
   shadowMenu: "Where it would land if it fell now (from every moment)…", shadowTitle: "Where it would land if it fell now",

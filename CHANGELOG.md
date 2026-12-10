@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **"Where it would land if it fell now" offers every track on the map.** On a map with many objects it offered only
+  some of them (on the Ballistics example two of the four flights): a track whose name says neither truth, navigation
+  nor receiver was left out silently. Now every track of every open file is offered and ticked; an object that cannot
+  be continued - a marked point (target, waypoint, impact), one with no altitude, a prediction itself - is still
+  listed, greyed, with the reason beside it. *All* / *None* is one click, the points of all the chosen objects come in
+  one step (one Ctrl+Z takes them off the map), and the message's *Undo* removes the signals made as well.
 - **Country borders and names on the 3D map.** The 3D map now draws what the flat map did: the dashed country
   borders, lying on the ground, and the names of countries and places (in the app's language, more as you come
   closer) over the offline map and the satellite photos. The *Borders* switch of the *Map* background picker turns

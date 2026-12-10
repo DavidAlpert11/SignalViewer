@@ -15,6 +15,7 @@ export const en = {
   remove: "Remove",
   removeSigNamed: "Remove {name}",
   cancel: "Cancel",
+  pickAll: "All ({n})", pickNone: "None",
   notes: "Notes",
   noteAdd: "Add a note at the cursor",
   noteEdit: "Edit note",

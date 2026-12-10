@@ -380,10 +380,8 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   height, the colours as CSS variables for both themes (GeoChart's are hard-coded rgba), the hint text and the docs
   corrected; e2e beside test_offline_map's borders test, on the 3D map. FIRST of FI, right after EX lands. [M]
   (5c) **"Where it would land if it fell now" offers only two of a map's objects (owner, 2026-12-10: "I tried it on an
-  example that puts many objects on the map and it offers only two objects to continue, not all")** - NOT DONE: the
-  sub-agent sent to reproduce and fix it (which objects the dialog lists and why; every object that can be continued
-  offered, the others shown with the reason, all in one click, one Undo) was stopped by the model's safeguards after
-  building its probe; nothing of it is in the tree. For another session / model; ask the owner which example. [S-M]
+  example that puts many objects on the map and it offers only two objects to continue, not all")** - DONE 2026-12-10
+  (Log: FI 5c). [S-M]
   *B. Things that look wrong (they cost trust more than any styling):*
   (6) ***Found in this file* claims a chain that is not there** - on the pump's bench run (Parquet: flow, pressure,
   current...) the line says "End to end: 2 stages of the chain (6-DOF -> sensors -> navigation -> guidance -> control
@@ -877,6 +875,17 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · FI 5c - *Where it would land if it fell now* offered two of the ballistics example's seven map objects.
+  Cause: fallToGround's `flying` kept a track only if `cls !== "other"` - every track whose name has no truth /
+  navigation / receiver word (ballistics: met, vacuum; bridgeInspection: simulation) was dropped, and marked points
+  (target, impact, waypoint) were left out silently; nothing depended on the active file. Reproduced on ballistics
+  (offered model, radar; left out met, vacuum + 3 aims), reportDemo / gncEndToEnd (all their tracks offered; the
+  waypoint with no altitude and the target hidden), bridgeInspection (simulation dropped), canBus (one GPS track: not
+  asked). Fix: `fallPick.ts` lists every object with its reason (marked point / no altitude / a prediction / its file not
+  open), `chooseMany` greys those with the reason beside them and has *All (n)* / *None*; the points in one commit (one
+  Ctrl+Z), the message's Undo removes the made signals too. Checks: Vitest fallPick (3) + all 467, quick_check green
+  (tsc, oxlint none new, backend pytest 1988, mypy); e2e test_maps_names_pairs (10, one new: 4 tracks from 2 files),
+  test_chain 4, test_map_objects 11, test_globe3d 20. Looked at the dialog on ballistics in en (dark) and he (light).
 - 2026-12-10 · EX-b (branch claude/ex-gnc-bridge-examples, a separate session): `gncEndToEnd` and `bridgeInspection`
   to the bar - FI item D closed. Each opens on a layout of four tabs in the UI's language with its written report
   (`gnc_end_to_end/mission_run.template*.json`, `mission_run_report*.md`; `bridge_inspection/bridge_inspection.template*.json`,

@@ -528,6 +528,11 @@ table.data tr.sel, table.data tr[aria-selected="true"] { background: var(--selec
 .afield select, .afield input { width: 100%; height: 30px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 8px; color: var(--ink); }
 .afield select:focus, .afield input:focus { border-color: var(--focus); outline: none; }
 .acheck { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 8px; color: var(--ink); font-size: var(--fs-ml); }
+.acheck.off { color: var(--muted); cursor: default; }
+/* FI 5c: a list of boxes with its "all" button on the label's line; an object that cannot be chosen says why */
+.prompt-many-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.prompt-many-all { flex: none; }
+.prompt-many-why { margin-inline-start: auto; color: var(--muted); font-size: var(--fs-m); }
 .alist-head { margin: 20px 0 8px; font-size: var(--fs-ml); font-weight: 600; color: var(--ink-strong); padding-top: 12px; border-top: 1px solid var(--line); }
 .dsig { display: flex; align-items: center; gap: var(--sp-1_5); padding: 5px 4px; border-radius: var(--r-m); }
 .dsig:hover { background: var(--panel-2); }

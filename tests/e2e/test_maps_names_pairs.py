@@ -263,3 +263,64 @@ def test_where_it_would_land_asks_which_objects_and_stays_on_the_map(pg):
     assert S(pg, "window.__sv.state().ws.tabs.map(t => t.plots.length)") == tabs
     if os.environ.get("SV_SHOTS"):
         pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "trail_row.png"))
+
+
+def _two_bodies(path, lat0):
+    """a file with two falling tracks (one named for no class: "other") and a fixed target point"""
+    t = np.arange(0, 40, 0.5)
+    with open(path, "w") as f:
+        f.write("time,uav.lat,uav.lon,uav.alt,probe.lat,probe.lon,probe.alt,target.lat,target.lon,target.alt\n")
+        for x in t:
+            f.write(f"{x:.1f},{lat0 + 1e-4 * x:.7f},{35.0 + 1e-4 * x:.7f},{900 - 5 * x:.1f},"
+                    f"{lat0 + 2e-4 * x:.7f},{35.01 + 1e-4 * x:.7f},{1200 - 8 * x:.1f},{lat0 + 0.01:.7f},35.02,0\n")
+
+
+def test_where_it_would_land_offers_every_files_tracks_and_one_undo_takes_them_away(pg):
+    """FI 5c (owner, 2026-12-10: "it offers only two objects to continue, not all the objects"): four tracks of two
+    files on one map - all four offered and ticked (the class "other" no longer leaves a track out), a marked point
+    listed greyed with its reason, "All" one click; the points come in one commit (one Ctrl+Z takes all of them off the
+    map) and the message's Undo takes the made signals away too."""
+    _two_bodies(os.path.join(pg.env["data"], "fi_a.csv"), 32.0)
+    _two_bodies(os.path.join(pg.env["data"], "fi_b.csv"), 32.05)
+    open_files(pg, "fi_a.csv", "fi_b.csv")
+    btn = pg.locator(".obj-suggest-all-files")
+    btn.wait_for()
+    btn.click()
+    pg.wait_for_function(f"(({MAP})?.objects ?? []).filter(o => !o.aim).length === 4", timeout=20000)
+    before = S(pg, f"({MAP}).objects.length")
+    tracks = S(pg, f"({MAP}).objects.filter(o => !o.aim).map(o => o.id)")
+    derived0 = S(pg, "(s.runs.find(r => r.format === 'derived')?.signals ?? []).length")
+    pg.locator(".plot").filter(has=pg.locator(".plot-more")).first.locator(".plot-more").click()
+    pg.get_by_text("Where it would land if it fell now").first.click()
+    dlg = pg.locator(".dialog.small")
+    dlg.locator(".prompt-many").wait_for()
+    boxes = dlg.locator(".prompt-many input")
+    assert boxes.count() == before                                           # every object of the map listed
+    on = dlg.locator(".prompt-many input:not([disabled])")
+    assert on.count() == 4 and all(on.nth(i).is_checked() for i in range(4))
+    if before > 4:                                                            # a marked point: greyed, with why
+        off = dlg.locator(".prompt-many .acheck.off")
+        assert off.count() == before - 4 and "a marked point" in off.first.inner_text()
+    every = dlg.locator(".prompt-many-all")
+    assert every.inner_text() == "None"
+    every.click()                                                             # none
+    assert not any(on.nth(i).is_checked() for i in range(4))
+    assert every.inner_text() == "All (4)"
+    every.click()                                                             # all: one click
+    assert all(on.nth(i).is_checked() for i in range(4))
+    dlg.locator(".btn.primary").click()
+    pg.locator(".dialog.small input:not([type=checkbox])").wait_for()
+    pg.locator(".dialog.small .btn.primary").click()                         # the drag estimated from each track
+    pg.wait_for_function(f"({MAP}).objects.length === {before + 4}", timeout=60000)
+    added = S(pg, f"({MAP}).objects.slice({before})")
+    assert sorted(o["id"].split("-shadow-")[0] for o in added) == sorted(tracks)
+    assert all(o["aim"] == "impact" for o in added)
+    assert S(pg, "s.runs.find(r => r.format === 'derived').signals.length") == derived0 + 8
+    pg.evaluate("document.activeElement && document.activeElement.blur()")
+    pg.keyboard.press("Control+z")                                            # one step: all four points off the map
+    pg.wait_for_function(f"({MAP}).objects.length === {before}")
+    pg.keyboard.press("Control+y")
+    pg.wait_for_function(f"({MAP}).objects.length === {before + 4}")
+    pg.locator(".toast", has_text="where each would land").locator("button", has_text="Undo").click()
+    pg.wait_for_function(f"({MAP}).objects.length === {before}", timeout=20000)
+    pg.wait_for_function(f"(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length === {derived0}", timeout=20000)

@@ -362,7 +362,10 @@ flown without drag; 0 means no drag - down to the height the track started from;
 one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The result is an impact point that moves
 with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. At the end
 of a cut recording it is where the flight came down. With several tracks on the map - the physical model, the GPS, a
-navigation solution - it first asks **which objects** (a box per object, all ticked); each gets a point of its own.
+navigation solution - it first asks **which objects**: every object of the map, from every open file, a box each - those that can be
+continued ticked (*All* / *None* toggles them in one click); a marked point (target, waypoint, impact), an object with
+no altitude or a prediction itself is listed greyed with the reason beside it. Each chosen object gets a point of its
+own, all in one step (one Undo takes them off; the message's *Undo* also removes the signals made).
 Nothing but the map changes. This one command replaces the menu's earlier separate *Continue to the ground* line: the impact point is all it adds, with no plot of the time to the ground.
 
 *End to end* draws the whole fall by itself when a recording ends in the air (its last altitude more than 10 m above
