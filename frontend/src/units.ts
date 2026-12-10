@@ -103,3 +103,22 @@ export function signalUnit(runs: { id: string; signals: { id: string; name: stri
   const s = runs.find((r) => r.id === rid)?.signals.find((x) => x.id === sigId);
   return s?.transform?.unit || (label ? unitOf(label) : null) || unitOf(s?.name ?? sigId.slice(sigId.indexOf("/") + 1));
 }
+
+/** FI 12: the unit a plotted signal is drawn in - its plot's own scale / offset (a template's knots × 1.852) change it:
+ *  a known conversion gives its unit (km/h), any other scale is written beside the unit ("kn ×2"). A label the user
+ *  wrote with a unit in it is taken as it is. */
+export function plotSignalUnit(runs: Parameters<typeof signalUnit>[0],
+  s: { sig: string; label?: string | null; scale?: number; offset?: number }): string | null {
+  const u = signalUnit(runs, s.sig, s.label);
+  return s.label && unitOf(s.label) ? u : scaledUnit(u, s.scale ?? 1, s.offset ?? 0);
+}
+
+export function scaledUnit(u: string | null, scale: number, offset: number): string | null {
+  if (!u || (scale === 1 && !offset)) return u;
+  const c = canonUnit(u);
+  const hit = c ? CONVERSIONS.find((x) => x.from === c && Math.abs(x.scale / scale - 1) < 1e-3
+    && Math.abs((x.offset ?? 0) - offset) <= 1e-3 * Math.max(1, Math.abs(offset))) : undefined;
+  if (hit) return hit.to;
+  const k = (v: number) => String(+v.toPrecision(4));
+  return `${u} ×${k(scale)}${offset ? ` ${offset > 0 ? "+" : "−"}${k(Math.abs(offset))}` : ""}`;
+}

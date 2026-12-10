@@ -2591,6 +2591,10 @@ add checks and help exactly for that".
   layer_of / kind_of on chain_names.json (`loopLayer`) - ArduPilot's altitude loop. Tests: test_chain (pump,
   investigate: no; gnc example, copter: yes), found.test.ts.
 
+- [x] FI 12 - units.ts `plotSignalUnit` / `scaledUnit`: the plot's scale / offset matched against CONVERSIONS (its
+  `to`), else `u ×k ±b`; a label with its own unit wins. TimeChart's axis, PlotView's legend value, plots.ts's
+  right-axis offer. Vitest units.test.ts. (The report's plots carry no axis unit.)
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

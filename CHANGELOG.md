@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **A scaled signal shows its new unit.** A plot's scale (a template's knots × 1.852) puts km/h on the axis and after
+  the value; a scale that is no known conversion is written beside the unit (`kn ×2`).
 - **End to end is offered only for a real chain.** *Found in this file* no longer claims a guidance-navigation-control
   chain on a pump's bench run or on loops alone: it needs a guidance stage (an altitude, speed or course loop, a
   guidance group, waypoints) or a truth with a navigation solution; the chain's ready report follows the same rule.

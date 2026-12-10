@@ -4,7 +4,7 @@ import { translate } from "../../i18n";
 import { clone, MAX_PLOTS, TRACE_COLORS, newPlot, uid, type MapObject, type Plot, type PlotMode, type PlotSignal, type Tab } from "../model";
 import { activeTab, colorByFile, sameSignalKey, fileMark, emptyPlot, findPlot, fitLayout, forgetObjects, newPlotSignal, placePlot, signalName, tabFullMessage } from "../selectors";
 import { useApp } from "../state";
-import { signalUnit } from "../../units";
+import { plotSignalUnit } from "../../units";
 import { peersOf } from "../../peers";
 import { contrastColor, pairWithPlots } from "../../pairing";
 import { applyLook, type LineLook, type LineRef } from "../../styleLines";
@@ -36,7 +36,7 @@ function offerRightAxis(plotId: string, sig: string) {
   const plot = findPlot(st.ws, plotId);
   if (!plot || (plot.mode && plot.mode !== "time")) return;
   const ps = plot.signals.find((s) => s.sig === sig);
-  const unit = (s: PlotSignal) => signalUnit(st.runs, s.sig, s.label);
+  const unit = (s: PlotSignal) => plotSignalUnit(st.runs, s);
   const u = ps && !ps.state ? unit(ps) : null;
   if (!ps || ps.state || ps.axis === "right") return;
   const rightUsed = plot.signals.some((s) => s.axis === "right");

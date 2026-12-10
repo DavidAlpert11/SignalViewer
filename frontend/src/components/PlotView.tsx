@@ -12,7 +12,7 @@ import { plotHasContent, actions, onTimeAxis, tabBandLanes, fileMark, pickPath, 
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
-import { signalUnit, withUnit } from "../units";
+import { plotSignalUnit, withUnit } from "../units";
 import { labelsOf, labelText } from "../values";
 import { Icon } from "../icons";
 import TimeChart from "./TimeChart";
@@ -474,7 +474,7 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             const tagged = showFileTags(runs);
             const raw = cvals[s.sig]?.[0];
             let val: string | null = null;
-            const unit = signalUnit(runs, s.sig, s.label);
+            const unit = plotSignalUnit(runs, s);          // FI 12: a scaled signal in its new unit
             let hv = false;
             let vu: string | null = null;              // B2: the value's unit, after it in its own muted span
             if (mode === "fft") val = Number.isFinite(peaks[s.sig]) ? `${fmtNum(peaks[s.sig], lang, 4)} Hz` : null;

@@ -49,7 +49,7 @@ def test_the_first_plot_draws_in_once_per_tab(pg):
 
 
 def test_a_flight_logs_message_part_is_dimmed_in_a_flat_list(pg):
-    pg.locator(".examples-line button", has_text="ArduPilot").click()
+    pg.evaluate("window.__sv.openExample('ardupilot')")                # EX: no longer among the six welcome cards
     pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'bin')")
     pg.fill(".filter input", "ATT.DesRoll")                        # one match: listed flat, with its message
     pg.wait_for_selector(".sig .nm .nm-grp")

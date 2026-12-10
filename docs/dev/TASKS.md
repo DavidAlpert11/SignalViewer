@@ -22,7 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
-| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
+| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6, 12; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on main | try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
@@ -399,7 +399,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   flight examples show tracking by plots, not by the part. Pair by the stem when the names say so (naming.md). [M]
   (11) DONE 2026-12-10 (Log: FI 11). **A state read where a measurement is meant** - a whole-number measurement with 12 levels or fewer (a
   temperature in whole degrees, an altitude in metres) is read as a state; the unit and the name should weigh in. [S-M]
-  (12) **A scaled signal keeps the old unit on its axis** - a template's `scale` (knots -> km/h) leaves "kn" on the
+  (12) DONE 2026-12-10 (Log: FI 12). **A scaled signal keeps the old unit on its axis** - a template's `scale` (knots -> km/h) leaves "kn" on the
   axis. [S]
   *C. Words and reach:*
   (13) **One Hebrew vocabulary** - the EX texts were written by several hands ("אות" / "סיגנל", "ספסל" / "עמדת ניסוי",
@@ -875,6 +875,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · FI 12 - a plot's scale / offset change the unit drawn (kn ×1.852 -> km/h; other scales written beside the unit). Checks: Vitest; e2e test_plot_polish, test_plot_style, test_cursor_labels.
 - 2026-12-10 · FI 6 - *End to end* needs the evidence of a chain (guidance, or a truth with its navigation): the pump's bench run and the investigate runs no longer offer it. Checks: backend pytest, Vitest; e2e test_found, test_chain, test_less_clutter, test_fresh_user.
 - 2026-12-10 · FI 3 - a template keeps a plot's bins, bands, spectrogram top, axis limits, legend and order marks (the speed signal by name); optional fields, old templates unchanged. Checks: backend pytest, Vitest; e2e test_template_tabs, test_object_templates, test_templates_recent_badfiles, test_hist_contour.
 - 2026-12-10 · FI 10 - command / response pairs across groups (`cmd.pos_cmd` / `plant.pos`, one candidate only) and ArduPilot's bare D (`CTUN.DAlt` / `CTUN.Alt`), in both twins. Checks: backend pytest, Vitest; e2e test_found, test_maps_names_pairs, test_report_parts, test_setpoint_pairs, test_setpoint_style, test_signal_pairs, test_thresholds, test_tuning_tools, test_welcome_cards, test_chain, test_less_clutter, test_fresh_user.

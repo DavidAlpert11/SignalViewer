@@ -6,7 +6,7 @@ import { joinTables } from "../joinTables";
 import { actions, DEFAULT_LINE_WIDTH, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
 import { labelsOf, labelText, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
-import { signalUnit } from "../units";
+import { plotSignalUnit } from "../units";
 import { timeUnitOf } from "../timeAxis";
 import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
 import { spanFallback } from "../spanActions";
@@ -371,7 +371,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     // T47: signals on the right axis have their own scale ("y2"), range and unit label
     const onRight = (s: PlotSignal) => s.axis === "right" && !s.state;
     const hasRight = sigs.some(onRight);
-    const unitOfSig = (s: PlotSignal) => signalUnit(runsRef.current, s.sig, s.label);   // a converted signal: its new unit
+    const unitOfSig = (s: PlotSignal) => plotSignalUnit(runsRef.current, s);   // a converted or scaled signal: its new unit (FI 12)
     const units = sigs.filter((s) => !onRight(s) && !(hasRight && s.state)).map(unitOfSig);
     const xUnit = timeUnitOf(runsRef.current, sigs.map((x) => x.sig));
     const commonUnit = units.length && units.every((x) => x && x === units[0]) ? units[0] : null;
