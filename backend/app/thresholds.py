@@ -15,14 +15,15 @@ S = {
     "en": {"file": "Thresholds of the checks: the file **{file}**", "settings": "Thresholds of the checks: the app's Settings",
            "changed": " - {n} not the default: {list}", "default": "default {v}", "broken": "The thresholds file was not used - {why}",
            "on": "on", "off": "off", "unknown": "Unknown thresholds in the file, left out: {list}",
-           "vehicle": "Judged as {kind}", "kinds": {"aeroplane": "an aeroplane", "multirotor": "a multirotor",
-                                                     "missile": "a missile", "ground": "a ground vehicle"}},
+           "vehicle": "Judged as {kind}"},
     "he": {"file": "ספי הבדיקות: הקובץ **{file}**", "settings": "ספי הבדיקות: ההגדרות של האפליקציה",
            "changed": " - {n} אינם ברירת המחדל: {list}", "default": "ברירת המחדל {v}", "broken": "קובץ הספים לא שימש - {why}",
            "on": "פעיל", "off": "כבוי", "unknown": "ספים לא מוכרים בקובץ, לא נלקחו: {list}",
-           "vehicle": "נשפט כ{kind}", "kinds": {"aeroplane": "מטוס", "multirotor": "רב־להב",
-                                                  "missile": "טיל", "ground": "כלי רכב קרקעי"}},
+           "vehicle": "נשפט כ{kind}"},
 }
+# REV B3: the kinds of vehicle as the words say them
+KINDS = {"en": {"aeroplane": "an aeroplane", "multirotor": "a multirotor", "missile": "a missile", "ground": "a ground vehicle"},
+         "he": {"aeroplane": "מטוס", "multirotor": "רב־להב", "missile": "טיל", "ground": "כלי רכב קרקעי"}}
 
 
 def user() -> Dict[str, float]:
@@ -67,8 +68,9 @@ def words(res: Mapping[str, Any], lang: str) -> List[str]:
     each one that is not the default; a thresholds file that could not be read is said too"""
     W = S[lang if lang in S else "en"]
     out: List[str] = []
-    if res.get("vehicle") in W["kinds"]:                  # REV B3: the kind of vehicle the thresholds are of
-        out.append(W["vehicle"].format(kind=W["kinds"][res["vehicle"]]) + ".")
+    K = KINDS[lang if lang in KINDS else "en"]
+    if res.get("vehicle") in K:                           # REV B3: the kind of vehicle the thresholds are of
+        out.append(W["vehicle"].format(kind=K[res["vehicle"]]) + ".")
     if res.get("error"):
         out.append("⚠ " + W["broken"].format(why=res["error"]))
     ch = res.get("changed") or {}
