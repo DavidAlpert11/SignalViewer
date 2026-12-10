@@ -39,7 +39,7 @@ def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_fi
     out = ["# %s%s" % (W["rpTitleAuto" if auto else "rpTitleRuns"], " - " + files if files else "")]
     if not for_file:
         out.append(W["rpIntro"])
-    out += ["[[toc]]", "[[summary]]"]
+    out += ["[[answer]]", "[[summary]]"]          # AR 1: the answer and its key numbers first (the folded sections are the contents)
     if auto and scan.get("checks"):
         out += ["## " + W["rpHReq"], "[[requirements]]"]
     if auto:

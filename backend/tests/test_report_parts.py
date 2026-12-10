@@ -432,3 +432,42 @@ def test_a_second_state_with_the_same_stretches_is_not_said_again_and_no_column_
     md, _ = expand_all(st, "\u27e60\u27e7\n\u27e61\u27e7", items, "en")
     assert "RUN begins" in md and "ModeCopy:" not in md.split("| State |")[0]
     assert "| Where |" not in md
+
+
+def test_ar1_the_answer_is_computed_from_what_the_parts_found(demo, tmp_path):
+    """AR 1 (owner, 2026-12-10): [[answer]] - one sentence from the parts' findings (the worst first, linked to its
+    section) and the key numbers at a glance - in the automatic report in place of the table of contents."""
+    s, a, b = demo
+    md, items, _ = parts(s, [a], "answer", "overview", "states", "trajectory", "tracking", "summary")
+    head = md.split("What to look at")[0]
+    assert head.lstrip().startswith("**The answer:**")
+    assert "At a glance:**" in head and "Duration **" in head and "Travelled **" in head and "Most of the time **" in head
+    assert "Highest above the start **" in head
+    assert not [it for it in items if it.get("kind") == "error"]
+    # nothing found: says so; Hebrew keeps each number with its unit whole (isolated) in the right-to-left line
+    p = tmp_path / "quiet.csv"
+    t = np.arange(0, 60, 0.1)
+    pd.DataFrame({"time": t, "Temp [C]": 20 + 0 * t}).to_csv(p, index=False)
+    q = Store()
+    rid = q.open_file(str(p)).id
+    md, _, _ = parts(q, [rid], "answer", "overview", "summary")
+    assert "nothing out of the ordinary" in md and "Duration **59.9 s**" in md
+    md, _, _ = parts(q, [rid], "answer", "overview", lang="he")
+    assert "**התשובה:** לא נמצא דבר חריג" in md and "משך **⁨59.9 ש'⁩**" in md
+
+
+def test_ar1_the_answer_counts_problems_and_warnings_once():
+    from app.reportparts import Part, answer
+    hl = [{"level": "warn", "score": 1, "text": "A: slow; more words", "at": "a"},
+          {"level": "fail", "score": 5, "text": "B: off its command; and so on", "at": "b"},
+          {"level": "fail", "score": 9, "text": "C: outside its limit", "at": "c"},
+          {"level": "fail", "score": 9, "text": "C: outside its limit", "at": "c2"},       # said twice: once, the later link
+          {"level": "info", "score": 1, "text": "D: a note"}]
+    p = Part(Store(), [], {}, "en")
+    answer(p, hl, [{"key": "dur", "label": "Duration", "value": "10 s", "order": 10},
+                   {"key": "dur", "label": "Duration", "value": "99 s", "order": 10}], {})
+    assert p.md[0] == "**The answer:** 2 problems to look at - the largest: C: outside its limit ([details](#c2)); and one warning."
+    assert p.md[1] == "**At a glance:** Duration **10 s**"                 # the first file's number
+    p = Part(Store(), [], {}, "en")
+    answer(p, hl[:1], [], {})
+    assert p.md == ["**The answer:** no problem found; one point to check - A: slow ([details](#a))."]

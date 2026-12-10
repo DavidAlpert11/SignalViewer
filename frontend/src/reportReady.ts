@@ -104,7 +104,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpSweepTable"), insert: "[[sweep | table]]" },
         { label: t("rpSweepWhy"), insert: "[[sweep why COLUMN]]", title: t("rpSweepWhyHint") },
       ] : [] },
-    { id: "summary", title: t("rpCatSummary"), found: "", parts: [{ label: t("rpSummary"), insert: "[[summary]]", title: t("rpSummaryHint") },
+    { id: "summary", title: t("rpCatSummary"), found: "", parts: [{ label: t("rpAnswer"), insert: "[[answer]]", title: t("rpAnswerHint") },
+      { label: t("rpSummary"), insert: "[[summary]]", title: t("rpSummaryHint") },
       { label: t("rpHealth"), insert: "[[health]]", title: t("rpHealthHint") },
       { label: t("rpToc"), insert: "[[toc]]", title: t("rpTocHint") }] },
   ];
@@ -158,7 +159,7 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
     messages: { scenario: false, tracking: false, nav: false, compare: false, messages: true },
   }[id];
   const title = { verification: "rpTitleVerify", auto: "rpTitleAuto", control: "rpTitleControl", navigation: "rpTitleNav", compare: "rpTitleCompare", runs: "rpTitleRuns", messages: "rpTitleMessages" }[id] as TKey;
-  const out = [`# ${t(title)}${files ? ` - ${files}` : ""}`, t("rpIntro"), "[[toc]]", "[[summary]]"];
+  const out = [`# ${t(title)}${files ? ` - ${files}` : ""}`, t("rpIntro"), "[[answer]]", "[[summary]]"];      // AR 1: the answer first
   if (id === "compare") out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (id === "verification") out.push(`## ${t("rpHReq")}`, "[[requirements]]", `## ${t("rpHRecording")}`, "[[overview | table]]");
   // 1.50: the automatic report is everything found - the requirements first when a checks file is beside a
@@ -191,7 +192,7 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
  *  limitations"): a section per stage of the chain, the scenario before them, the final table after. */
 function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const out = [`# ${t("rpTitleChain")}${scan.chain?.length ? ` - ${scan.chain.join(", ")}` : ""}`, t("rpIntroChain"), "[[toc]]", "[[chain strip]]", "[[summary]]",
+  const out = [`# ${t("rpTitleChain")}${scan.chain?.length ? ` - ${scan.chain.join(", ")}` : ""}`, t("rpIntroChain"), "[[answer]]", "[[chain strip]]", "[[summary]]",
     `## ${t("rpChainMethod")}`, "[[chain method]]"];       // IN8: what is checked and how, before any result
   if (scan.states.length || scan.tracks) {
     out.push(`## ${t("rpHScenario")}`);
@@ -224,7 +225,7 @@ function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, 
   const base = diffOptions(scan, choice);
   const sweeps = choice.sweeps ?? (choice.sweep ? [choice.sweep] : []);
   const title = { fullTest: "rpTitleFull", sweeps: "rpTitleSweeps", combined: "rpTitleCombined" }[id] as TKey;
-  const out = [`# ${t(title)}`, t(id === "sweeps" ? "rpIntroSweeps" : id === "combined" ? "rpIntroCombined" : "rpIntroFull"), "[[toc]]"];
+  const out = [`# ${t(title)}`, t(id === "sweeps" ? "rpIntroSweeps" : id === "combined" ? "rpIntroCombined" : "rpIntroFull"), "[[answer]]"];
   if (id !== "sweeps") out.push("[[summary]]");
   if (id !== "fullTest") out.push(`## ${t(id === "combined" ? "rpHTuning" : "rpHSweeps")}`, ...sweepLines(sweeps));
   if (id !== "sweeps") {

@@ -253,7 +253,7 @@ export const en = {
   msgpReplace: "\"{name}\" is already in the structure library. Replace it?",
   msgpSaveAsk: "The structure's name in the library:", msgpAddReport: "Add to the report", msgpPlot: "Plot the messages",
   msgpRaw: "{name}: bytes without a structure - describe its messages in the Messages panel.",
-  rpCatSummary: "What to look at", rpSummary: "What to look at (at the top)", rpSummaryHint: "The most important things the other parts found, worst first",
+  rpCatSummary: "What to look at", rpAnswer: "The answer and the key numbers (at the top)", rpAnswerHint: "One sentence from what the other parts found - the problems, else the warnings, else nothing unusual - and the key numbers at a glance", rpSummary: "What to look at (at the top)", rpSummaryHint: "The most important things the other parts found, worst first",
   rpSaveMine: "Save as my report template…", rpSaveMineAsk: "A name for this report template (it is offered again under Ready reports, for any session):",
   rpSavedMine: "Saved as the report template \"{name}\".", rpMineHint: "Your report template", rpMineDelete: "Delete this report template",
   rpOverview: "Recording overview", rpOverviewHint: "Any recording: its size and rate, data quality, every signal's statistics, its states, its first signals plotted",

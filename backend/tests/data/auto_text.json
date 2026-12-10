@@ -17,7 +17,7 @@
    "states": [],
    "tracks": 0
   },
-  "text": "# Test report - bench.csv\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n### Special moments\n\n[[moments | quiet]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Test report - bench.csv\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n### Special moments\n\n[[moments | quiet]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "one",
@@ -37,7 +37,7 @@
    "states": [],
    "tracks": 0
   },
-  "text": "# דוח ניסוי - bench.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# דוח ניסוי - bench.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "one",
@@ -57,7 +57,7 @@
    "states": [],
    "tracks": 0
   },
-  "text": "# Runs review - bench.csv\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Runs review - bench.csv\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "one",
@@ -77,7 +77,7 @@
    "states": [],
    "tracks": 0
   },
-  "text": "# סקירת ריצות - bench.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# סקירת ריצות - bench.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "two",
@@ -128,7 +128,7 @@
    ],
    "tracks": 2
   },
-  "text": "# Test report - mission_ref.csv, mission_gust.csv\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments | quiet]]\n\n## Commanded vs actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Test report - mission_ref.csv, mission_gust.csv\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments | quiet]]\n\n## Commanded vs actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "two",
@@ -179,7 +179,7 @@
    ],
    "tracks": 2
   },
-  "text": "# דוח ניסוי - mission_ref.csv, mission_gust.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# דוח ניסוי - mission_ref.csv, mission_gust.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "two",
@@ -230,7 +230,7 @@
    ],
    "tracks": 2
   },
-  "text": "# Runs review - mission_ref.csv, mission_gust.csv\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Runs review - mission_ref.csv, mission_gust.csv\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "two",
@@ -281,7 +281,7 @@
    ],
    "tracks": 2
   },
-  "text": "# סקירת ריצות - mission_ref.csv, mission_gust.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# סקירת ריצות - mission_ref.csv, mission_gust.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "five",
@@ -344,7 +344,7 @@
    ],
    "tracks": 2
   },
-  "text": "# Test report - 5 runs (run_1.csv … run_5.csv)\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments | quiet]]\n\n## Commanded vs actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Test report - 5 runs (run_1.csv … run_5.csv)\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments | quiet]]\n\n## Commanded vs actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "five",
@@ -407,7 +407,7 @@
    ],
    "tracks": 2
   },
-  "text": "# דוח ניסוי - 5 ריצות, מ-run_1.csv עד run_5.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# דוח ניסוי - 5 ריצות, מ-run_1.csv עד run_5.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "five",
@@ -470,7 +470,7 @@
    ],
    "tracks": 2
   },
-  "text": "# Runs review - 5 runs (run_1.csv … run_5.csv)\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Runs review - 5 runs (run_1.csv … run_5.csv)\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "five",
@@ -533,7 +533,7 @@
    ],
    "tracks": 2
   },
-  "text": "# סקירת ריצות - 5 ריצות, מ-run_1.csv עד run_5.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# סקירת ריצות - 5 ריצות, מ-run_1.csv עד run_5.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מה מייחד את הריצות השונות\n\n[[runs why]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "all",
@@ -599,7 +599,7 @@
     }
    ]
   },
-  "text": "# Test report - mission_ref.csv, mission_gust.csv, c.csv\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## Requirements\n\n[[requirements]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments | quiet]]\n\n## Messages\n\n[[messages]]\n\n## Commanded vs actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## Which part has errors or limitations\n\nEvery element of the chain at a glance - the ready report *End to end* has each stage in full.\n\n[[chain table]]\n\n## The runs side by side\n\n[[runs]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Test report - mission_ref.csv, mission_gust.csv, c.csv\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## Requirements\n\n[[requirements]]\n\n## The recording\n\n[[overview]]\n\n## The automatic check\n\n[[health | quiet]]\n\n## The scenario\n\n[[states]]\n\n[[trajectory]]\n\n### Special moments\n\n[[moments | quiet]]\n\n## Messages\n\n[[messages]]\n\n## Commanded vs actual\n\n[[tracking]]\n\n## Navigation\n\n[[navigation]]\n\n## Which part has errors or limitations\n\nEvery element of the chain at a glance - the ready report *End to end* has each stage in full.\n\n[[chain table]]\n\n## The runs side by side\n\n[[runs]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "all",
@@ -665,7 +665,7 @@
     }
    ]
   },
-  "text": "# דוח ניסוי - mission_ref.csv, mission_gust.csv, c.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## דרישות\n\n[[requirements]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## הודעות\n\n[[messages]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## באיזה חלק יש שגיאות או מגבלות\n\nכל רכיב בשרשרת במבט אחד - בדוח המוכן *מקצה לקצה* כל שלב מפורט במלואו.\n\n[[chain table]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# דוח ניסוי - mission_ref.csv, mission_gust.csv, c.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## דרישות\n\n[[requirements]]\n\n## ההקלטה\n\n[[overview]]\n\n## הבדיקה האוטומטית\n\n[[health | quiet]]\n\n## התרחיש\n\n[[states]]\n\n[[trajectory]]\n\n### רגעים מיוחדים\n\n[[moments | quiet]]\n\n## הודעות\n\n[[messages]]\n\n## פקודה מול ביצוע\n\n[[tracking]]\n\n## ניווט\n\n[[navigation]]\n\n## באיזה חלק יש שגיאות או מגבלות\n\nכל רכיב בשרשרת במבט אחד - בדוח המוכן *מקצה לקצה* כל שלב מפורט במלואו.\n\n[[chain table]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  },
  {
   "name": "all",
@@ -731,7 +731,7 @@
     }
    ]
   },
-  "text": "# Runs review - mission_ref.csv, mission_gust.csv, c.csv\n\nWrite here what was tested and why.\n\n[[toc]]\n\n[[summary]]\n\n## The runs side by side\n\n[[runs]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
+  "text": "# Runs review - mission_ref.csv, mission_gust.csv, c.csv\n\nWrite here what was tested and why.\n\n[[answer]]\n\n[[summary]]\n\n## The runs side by side\n\n[[runs]]\n\n## Differences between the files\n\n[[differences]]\n\n## Conclusion\n\nWrite the conclusion here.\n"
  },
  {
   "name": "all",
@@ -797,6 +797,6 @@
     }
    ]
   },
-  "text": "# סקירת ריצות - mission_ref.csv, mission_gust.csv, c.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[toc]]\n\n[[summary]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
+  "text": "# סקירת ריצות - mission_ref.csv, mission_gust.csv, c.csv\n\nכתבו כאן מה נבדק ולמה.\n\n[[answer]]\n\n[[summary]]\n\n## הריצות זו לצד זו\n\n[[runs]]\n\n## ההבדלים בין הקבצים\n\n[[differences]]\n\n## מסקנה\n\nכתבו כאן את המסקנה.\n"
  }
 ]

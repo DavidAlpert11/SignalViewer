@@ -262,6 +262,7 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
         said = ", ".join("%s ×%d" % kv for kv in top) + (", " + S_["st_more"].format(n=len(ch) - len(top)) if len(ch) > len(top) else "")
         p.say(S_["st_most"].format(s=most, p="%.0f" % (tot[most] / whole * 100), list=said if top else "—"))
         p.hl("info", 0.3, S_["st_hl"].format(name=name, n=max(0, len(tl) - 1), s=most, p="%.0f" % (tot[most] / whole * 100)))
+        p.fact("mode", "%s (%.0f %%)" % (most, tot[most] / whole * 100), 60)
         if not o.get("table"):
             p.plot(name, [sig_line(sid, name, 0, state=True)])
         if rid not in meaned and 2 <= len(tot) <= 12:
@@ -346,6 +347,15 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
             rows.append([S_["tr_speed"], fmt(f["speed"]) + " m/s", ""])
         p.say(table(S_["tr_head"], rows))
         p.hl("info", 0.2, S_["tr_hl"].format(o=name, d=dist(f["travelled"], p.lang), far=dist(f["farthest"], p.lang)))
+        p.fact("trav", dist(f["travelled"], p.lang), 20)
+        p.fact("far", dist(f["farthest"], p.lang), 25)
+        m, ms = (" m", " m/s") if p.lang == "en" else (" מ'", " מ'/ש'")
+        alt = tr.get("alt") if tr else None
+        a0 = rp.at(tr["t"], alt, f["t0"]) if alt is not None and tr else None        # where the track starts (a fix)
+        if "highest" in f and a0 is not None and np.isfinite(a0):
+            p.fact("high", fmt(f["highest"] - a0) + m, 30)     # above the start: an absolute altitude says little
+        if "speed" in f:
+            p.fact("speed", fmt(f["speed"]) + ms, 40)
         pk = c["picks"]
         tracks.append({"name": name, "color": PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
                        "alt": pk["alt"]["id"] if "alt" in pk else None, "track": None})
@@ -391,6 +401,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
     ranges: Dict[str, Tuple[float, float]] = {}
     left = 0
     slots: List[Tuple[int, str, List[List[str]], int]] = []      # where each file's table goes: (place in p.md, file, rows, signals)
+    if len(rids) > 1:
+        p.fact("files", str(len(rids)), 0)
     for rid in rids:
         rows_of: Dict[str, Dict] = {}
         lr = st.get(rid)
@@ -407,6 +419,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                 (states_ if st.is_state(f"{rid}/{n}") else nums).append(n)
         t0, t1 = float(run.start_time + (run.time_offset or 0)), float(run.end_time + (run.time_offset or 0))
         rate = (len(run.time) - 1) / (run.end_time - run.start_time) if run.end_time > run.start_time and len(run.time) > 1 else None
+        p.fact("dur", secs(t1 - t0) + (" s" if p.lang == "en" else " ש'"), 10)
         p.say(S_["ov_intro"].format(f=lr.name, n=_count(S_, "n_sigs", len(names)), d=secs(t1 - t0), t0=secs(t0), t1=secs(t1),
                                     r=(", " + S_["ov_rate"].format(r=fmt(rate))) if rate else ""))
         q = run_quality((n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}"))
@@ -829,11 +842,8 @@ def _same(a, b) -> bool:
 
 # ------------------------------------------------------------------------------------------------ summary
 
-def summary(p: Part, highlights: List[Dict], o: Dict):
-    S_ = p.S
-    if not highlights:
-        p.say("*%s*" % S_["sum_none"])
-        return
+def ranked_highlights(highlights: List[Dict]) -> List[Dict]:
+    """What the parts found, each once, the worst first (What to look at and [[answer]] read the same list)."""
     order = {"fail": 0, "warn": 1, "info": 2}
     once = list({h["text"]: h for h in reversed(highlights)}.values())[::-1]      # two parts saying the same thing: once
     said = {h["key"] for h in once if h.get("key") and not h.get("weak")}       # ... or one of them saying it better
@@ -841,7 +851,50 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
     # a finding said twice (the verdict table, then its stage): its link goes to the later, more specific section
     at = {h["text"]: h["at"] for h in highlights if h.get("at")}
     once = [{**h, "at": at.get(h["text"], h.get("at"))} for h in once]
-    ranked = sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))
+    return sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))
+
+
+def _gist(text: str, most: int = 170) -> str:
+    """A finding's first clause - the answer quotes it, the full one is in What to look at."""
+    t = re.split(r";\s", text, maxsplit=1)[0].strip()
+    return t if len(t) <= most else t[:most].rsplit(" ", 1)[0] + " …"
+
+
+def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
+    """AR 1: the report's answer, computed - one sentence from what the parts found (the problems, else the warnings,
+    with the largest quoted and linked to where it was found) and *At a glance*: the key numbers the parts gave."""
+    S_ = p.S
+    ranked = ranked_highlights(highlights)
+    fails = [h for h in ranked if h["level"] == "fail"]
+    warns = [h for h in ranked if h["level"] == "warn"]
+
+    def top(h: Dict) -> str:
+        go = " ([%s](#%s))" % (S_["sum_go"], h["at"]) if h.get("at") else ""
+        return _gist(h["text"]).rstrip(".") + go
+
+    iso = (lambda v: v) if p.lang == "en" else (lambda v: "\u2068%s\u2069" % v)      # a number with its unit stays whole in RTL
+
+    if fails:
+        tail = (S_["ans_warn_tail1"] if len(warns) == 1 else S_["ans_warn_tail"].format(n=len(warns))) if warns else ""
+        p.say((S_["ans_fail1"] if len(fails) == 1 else S_["ans_fail"]).format(n=len(fails), top=top(fails[0]), warn=tail))
+    elif warns:
+        p.say((S_["ans_warn1"] if len(warns) == 1 else S_["ans_warn"]).format(n=len(warns), top=top(warns[0])))
+    else:
+        p.say(S_["ans_ok"])
+    seen: Dict[str, Dict] = {}
+    for f in facts:
+        seen.setdefault(f["key"], f)
+    if seen:
+        p.say("%s %s" % (S_["ans_glance"], " · ".join("%s **%s**" % (f["label"], iso(f["value"]))
+                                                    for f in sorted(seen.values(), key=lambda f: f["order"]))))
+
+
+def summary(p: Part, highlights: List[Dict], o: Dict):
+    S_ = p.S
+    if not highlights:
+        p.say("*%s*" % S_["sum_none"])
+        return
+    ranked = ranked_highlights(highlights)
     hs = ranked[:o.get("top", 7)]
     mark = {"fail": "✖ ", "warn": "⚠ "}                # a note has the list's own dot
 
@@ -899,6 +952,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     n_pass = sum(1 for _, res in runs for r in res if r["status"] == "pass")
     n_fail = sum(1 for _, res in runs for r in res if r["status"] == "fail")
     bad_runs = [rid for rid, res in runs if any(r["status"] == "fail" for r in res)]
+    p.fact("req", "%d / %d" % (n_pass, n_pass + n_fail), 5)
     p.say(S_["req_intro"].format(n=len({r["name"] for _, res in runs for r in res}), runs=_count(S_, "n_runs", len(runs)), file=os.path.basename(cf or ""),
                                  ok=n_pass, bad=n_fail))
     if len(runs) == 1:
@@ -981,6 +1035,7 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     highlights). Returns the new text and the inline series the parts' plots draw."""
     extra: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
     highlights: List[Dict] = []
+    facts: List[Dict] = []                               # AR 1: the key numbers for [[answer]]
     later: List[int] = []
     out = text
     quiet_gap = False
@@ -992,11 +1047,11 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
             continue
         if it.get("part") == "chain":
             it["_anchors"] = {a: h for a, h in stage_at.items() if a and h}
-        if it.get("part") in ("summary", "toc"):
+        if it.get("part") in ("summary", "toc", "answer"):
             later.append(k)
             continue
         n0 = len(highlights)
-        md = _one(store, k, it, items, extra, lang, highlights, final)
+        md = _one(store, k, it, items, extra, lang, highlights, final, facts)
         at = _section_of(out, "\u27e6%d\u27e7" % k)          # RP3: where it was found - What to look at links there
         for h in highlights[n0:]:
             h.setdefault("at", at)
@@ -1012,7 +1067,7 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     for k in later:
         if items[k].get("part") == "toc":
             continue
-        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, items[k], items, extra, lang, highlights, final))
+        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, items[k], items, extra, lang, highlights, final, facts))
     for k in later:                                      # the table of contents last: the parts' headings are in
         if items[k].get("part") == "toc":
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
@@ -1082,7 +1137,8 @@ def _req_msg(S_: Dict, r: dict) -> str:
     return msg.split(": ", 1)[0] + ": " + w.format(n=n, times=S_["req_time"][n != 1] if "req_time" in S_ else "", first="%.3f" % r["first"], w="%.4g" % abs(r["worst"]),
                                                   side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t="%.3f" % r.get("worstT", r["first"]))
 
-def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict], final: bool = False) -> str:
+def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict], final: bool = False,
+         facts: Optional[List[Dict]] = None) -> str:
     part = str(it.get("part") or "")
     p = Part(store, items, extra, lang, final)
     p.base = str(it.get("mapBase") or "")
@@ -1092,6 +1148,8 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
         rids = _runs(store, it.get("runs"))
         if part == "summary":
             summary(p, highlights, o)
+        elif part == "answer":
+            answer(p, highlights, facts if facts is not None else [], o)
         elif part == "messages":
             messages(p, rids, str(it.get("arg") or ""), o, it.get("streams"))
         elif part == "sweep":                            # COH-5: the Sweeps area's answer, sent by the page
@@ -1111,6 +1169,8 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
         items[k] = {"kind": "error", "error": "%s: %s" % (part, e)}
         return "\u27e6%d\u27e7" % k
     highlights += p.highlights
+    if facts is not None:
+        facts += p.facts
     items[k] = {"kind": "done"}
     return "\n\n" + "\n\n".join(p.md) + "\n\n"
 

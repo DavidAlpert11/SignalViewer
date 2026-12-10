@@ -158,7 +158,7 @@ test("1.50: the automatic report is everything found - the requirements, the aut
   expect(readyText("fullTest", ONE, "en")).toContain("[[health]]");
   expect(readyText("control", SCAN, "en")).not.toContain("[[health]]");
   const cat = partCategories(ONE, "en").find((x) => x.id === "summary")!;
-  expect(cat.parts.map((p) => p.insert)).toEqual(["[[summary]]", "[[health]]", "[[toc]]"]);
+  expect(cat.parts.map((p) => p.insert)).toEqual(["[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
 });
 
 test("1.50: several runs - the parts from three files, what sets some apart from five, the ready report", () => {
