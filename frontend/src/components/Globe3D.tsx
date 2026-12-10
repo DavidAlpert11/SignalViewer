@@ -1,7 +1,10 @@
 import { declutter, type LabelBox } from "../declutter";
 import { useVectors } from "../mapVectors";
 import { pathThin } from "../thin";
-import { boundsOf, isMyMap, layerMaxZoom, myMapAttribution } from "../mapLayers";
+import { boundsOf, isMyMap, layerMaxZoom, myMapAttribution, useLayerDown } from "../mapLayers";
+import { borderTileStats, loadCountries, loadPlaces, mapInk, type Place } from "./geoMap";
+import { borderProvider, globeNames, type Rect } from "./globeBorders";
+import type { Country } from "../worldCountries";
 import MapLayers from "./MapLayers";
 import HeightProfile from "./HeightProfile";
 import { countRender } from "../perf";
@@ -11,7 +14,7 @@ import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api } from "../api";
 import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
-import { useMapBase } from "../mapBase";
+import { isPhotoBase, useMapBase } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
@@ -58,6 +61,21 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   const lang = useApp((s) => s.lang);
   const theme = useApp((s) => s.theme);
   const base = useMapBase();
+  // FI 5b: borders and names over the offline map and the photos (the Borders switch of the background picker),
+  // and whenever the offline map stands in for an online layer that does not answer - as on the flat map
+  const borders = useApp((s) => s.geoBorders);
+  const layerDown = useLayerDown(base, base !== "offline");
+  const ownBorders = (borders && (base === "offline" || isPhotoBase(base))) || layerDown;
+  const onPhoto = isPhotoBase(base) && !layerDown;
+  const [countries, setCountries] = useState<Country[] | null>(null);
+  const [mapPlaces, setMapPlaces] = useState<Place[] | null>(null);
+  useEffect(() => {
+    if (!ownBorders) return;                                  // (the data is loaded when first needed)
+    let alive = true;
+    void loadCountries().then((c) => { if (alive) setCountries(c); });
+    void loadPlaces().then((p) => { if (alive) setMapPlaces(p); });
+    return () => { alive = false; };
+  }, [ownBorders]);
   // U6: the time under the pointer over a time plot of this tab - a faint point for each object there
   const pointerT = useApp((s) => (s.pointer && activeTab(s.ws).plots.some((p) => p.id === s.pointer!.plotId) ? s.pointer.t : null));
   const pointerRef = useRef<number | null>(null);
@@ -279,6 +297,39 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     }
     w.scene.requestRender();
   }, [cz, base, theme]);
+
+  /* FI 5b: country borders (a layer of tiles drawn in the page, on top of the map's) and names (labels) - added and
+     taken away by themselves, so the switch does not reload the map under them */
+  useEffect(() => {
+    const w = widgetRef.current;
+    const hook = window as unknown as { __svGlobeBorders?: { layer: boolean; names: string[]; zoom: number; passMs: number; tiles: typeof borderTileStats } };
+    hook.__svGlobeBorders = { layer: false, names: [], zoom: NaN, passMs: 0, tiles: borderTileStats };      // for tests
+    if (!cz || !w || !ownBorders || !countries) return;
+    const ink = mapInk(onPhoto);
+    const layer = w.imageryLayers.addImageryProvider(borderProvider(cz, countries, ink, lightMode ? 0.7 : 0.85));
+    hook.__svGlobeBorders.layer = true;
+    // the names keep off what the Map itself writes: the objects' names (and the objects), the events, the places
+    const taken = (): Rect[] => {
+      const out: Rect[] = [];
+      const add = (l: import("cesium").Label, body = false) => {
+        if (!l.show) return;
+        const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
+        if (!p) return;
+        out.push({ x: p.x + l.pixelOffset.x - 4, y: p.y + l.pixelOffset.y - 9, w: l.text.length * 6.6 + 12, h: 18 });
+        if (body) out.push({ x: p.x - 16, y: p.y - 16, w: 32, h: 32 });
+      };
+      for (const d of scene3.current.drawn.values()) if (d.label) add(d.label, true);
+      for (const c of [scene3.current.eventLabels, placeGfx.current.labels]) if (c) for (let i = 0; i < c.length; i++) add(c.get(i));
+      return out;
+    };
+    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, taken,
+      onShown: (names, zoom, ms) => { const h = hook.__svGlobeBorders; if (h) { h.names = names; h.zoom = zoom; h.passMs = Math.max(h.passMs, ms); } } });
+    w.scene.requestRender();
+    return () => {
+      stop();
+      if (!w.isDestroyed() && w.imageryLayers.contains(layer)) { w.imageryLayers.remove(layer); w.scene.requestRender(); }
+    };
+  }, [cz, base, theme, ownBorders, onPhoto, countries, mapPlaces, lang, lightMode]);
 
   /* P5: finer ground arrived (terrarium fetched in the background): the tiles asked from now on carry the new
      version (those on screen keep theirs until the view asks them again - no reload of the whole globe) */

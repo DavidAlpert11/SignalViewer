@@ -11,7 +11,7 @@ export const en = {
   placeDocuments: "Documents",
   placeDownloads: "Downloads",
   geoBorders: "Borders",
-  geoBordersHint: "Country borders and names (and on the offline map the places) over the offline map and the satellite photos - they work with no internet; the street maps show their own",
+  geoBordersHint: "Country borders and the names of countries and places over the offline map and the satellite photos, on the flat map and in 3D - they work with no internet; the street maps show their own",
   geoLayerHintOff: "Map layer. Never use the network is on (Settings): the online layers are off and the offline map is drawn.",
   netOnline: "Online map",
   netOnlineDown: "Online map - no connection, offline map shown",

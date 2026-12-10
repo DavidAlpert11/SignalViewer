@@ -620,3 +620,48 @@ def test_small_pane_camera_bar_is_one_compact_row(g3):
     assert bar["height"] < pane["height"] / 4
     for sel in (".g3-cam-free", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit", ".map-more-btn"):
         assert pg.locator(f".map-bar {sel}").first.is_visible(), sel
+
+
+def test_borders_and_names_on_the_3d_map(g3):
+    """FI 5b (owner: "what about the Offline map itself? There are no borders there"): the 3D map draws the country
+    borders (a layer of its own over the offline map) and the names of countries and places, in the UI's language;
+    the background picker's *Borders* switch takes both away and brings them back; a street map has neither (its
+    tiles carry their own) - unless it does not answer and the offline map stands in for it."""
+    pg, _ = g3
+    down = {"v": False}
+    pg.route("**/api/tiles/reach**", lambda route: route.fulfill(json={"down": down["v"]}))
+    pg.route("**/api/tiles/osm/**", lambda route: route.fulfill(status=204, body=""))        # no real download in tests
+    layers = "window.__svGlobe.widget.imageryLayers.length"
+    pg.wait_for_function("window.__svGlobeBorders && window.__svGlobeBorders.layer === true", timeout=60000)
+    assert pg.evaluate(layers) == 2                                        # the offline map, the borders over it
+    # the region from above: border tiles were drawn (in the page), the countries are named
+    pg.evaluate("""(() => { const { widget: w, Cesium: C } = window.__svGlobe;
+      w.camera.setView({ destination: C.Cartesian3.fromDegrees(34.5, 30.5, 1500000) }); w.scene.requestRender(); })()""")
+    pg.wait_for_function("window.__svGlobeBorders.names.includes('Egypt') && window.__svGlobeBorders.names.includes('Jordan')", timeout=60000)
+    stats = pg.evaluate("window.__svGlobeBorders.tiles")
+    assert stats["drawn"] > stats["empty"] and stats["maxMs"] < 500, stats
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_function("window.__svGlobeBorders.layer && window.__svGlobeBorders.names.includes('מצרים')", timeout=60000)
+    assert "Egypt" not in pg.evaluate("window.__svGlobeBorders.names")
+    pg.evaluate("window.__sv.setState({ lang: 'en' })")
+    pg.wait_for_function("window.__svGlobeBorders.names.includes('Egypt')", timeout=60000)
+    # the switch (the same one as the flat map's)
+    pg.locator(".map-layers-btn").first.click()
+    box = pg.locator(".plot .ml-borders input")
+    box.wait_for()
+    assert box.is_checked()
+    box.uncheck()
+    pg.wait_for_function(f"window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0 && {layers} === 1", timeout=30000)
+    box.check()
+    pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 2", timeout=60000)
+    pg.keyboard.press("Escape")
+    # a street map: its own borders and names (no layer of ours, no switch)
+    pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")
+    pg.wait_for_function(f"window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0 && {layers} === 2", timeout=30000)
+    pg.locator(".map-layers-btn").first.click()
+    pg.wait_for_selector(".map-layers-pop")
+    assert pg.locator(".plot .ml-borders").count() == 0
+    pg.keyboard.press("Escape")
+    # ... but when it does not answer, the offline map shows under it - with the borders and the names
+    down["v"] = True
+    pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 3", timeout=60000)

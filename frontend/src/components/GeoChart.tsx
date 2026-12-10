@@ -30,7 +30,7 @@ import { labelsOf, stateColor } from "../values";
 import { fmtNum, useT } from "../i18n";
 import { getPrefValue, setPref } from "../prefs";
 import type { Country } from "../worldCountries";
-import { ATTRIB, fitView, getTile, HINT_PREF, latOf, loadCountries, loadPlaces, lonOf, mx, my, normLon, OFFLINE_MAXZ, offlineSrc, onTile, OVERLAY, reducedMotion, tileState, type Place, type Track, type View } from "./geoMap";
+import { ATTRIB, borderRings, countryShown, fitView, getTile, HINT_PREF, latOf, loadCountries, loadPlaces, lonOf, mapInk, mx, my, normLon, OFFLINE_MAXZ, offlineSrc, onTile, OVERLAY, placeShown, reducedMotion, strokeBorders, tileState, type Place, type Track, type View } from "./geoMap";
 import { dpr, indexSpan, ink, PLOT_THEME, uiScale, useSize, wheelZoom } from "./chartUtil";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; emptyText: string; notDegrees: string }
@@ -388,35 +388,10 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     //    and dashed, so it is not taken for a road.
     const ownLayer = borders && (base === "offline" || isPhotoBase(base));
     const ownNames = ownLayer || offlineUsed > 0 || tilesShown < tilesWanted / 2;
-    const onDark = dark || isPhotoBase(base);                 // names and borders light on a photo
+    const inkOf = mapInk(isPhotoBase(base));                  // index.css: --map-* (names and borders light on a photo)
     if (countries && (ownLayer || offlineUsed > 0)) {
-      const z = view.z, w = z < 3 ? 0.8 : z < 4 ? 1.1 : z < 7 ? 1.5 : 2;
-      const path = (c: Country) => {
-        let any = false;
-        ctx.beginPath();
-        for (const poly of c.p) {
-          let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
-          for (let i = 0; i < poly.length; i += 2) {
-            const px = X(mx(poly[i] / 100)), py = Y(my(poly[i + 1] / 100));
-            if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.closePath();
-          if (!(maxx < 0 || minx > W || maxy < 0 || miny > H)) any = true;
-        }
-        return any;
-      };
-      for (const c of countries) {
-        if (!path(c)) continue;
-        if (z >= 3) {                                            // the whole world: no halo (too busy)
-          ctx.setLineDash([]); ctx.lineWidth = w + 2.2;
-          ctx.strokeStyle = onDark ? "rgba(0,0,0,.45)" : "rgba(255,255,255,.75)"; ctx.stroke();
-        }
-        ctx.setLineDash([7, 3]); ctx.lineWidth = w;
-        ctx.strokeStyle = isPhotoBase(base) ? "rgba(255,226,140,.95)" : onDark ? "rgba(214,196,245,.9)" : "rgba(118,62,160,.9)";
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
+      // (the same line as the 3D map's border layer: geoMap.strokeBorders)
+      strokeBorders(ctx, borderRings(countries), view.cx - W / 2 / S, view.cy - H / 2 / S, S, W, H, view.z, inkOf);
     }
     const labelBoxes: [number, number, number, number][] = [];
     const overlaps = (box: [number, number, number, number]) =>
@@ -424,8 +399,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     // places first (by importance, more as you zoom in), then the country names where there is room
     if (places && ownNames && view.z >= 3) {
       // cities first; towns from zoom ~9; villages only from zoom 11 (else the names cover the map)
-      const maxRank = view.z < 4 ? 2 : view.z < 5 ? 3 : view.z < 6 ? 4 : view.z < 9 ? 5 : view.z < 11 ? 6 : view.z < 12 ? 8 : 9;
-      const list = places.filter((p) => p.r <= maxRank && (!p.a || view.z >= 8));
+      const list = places.filter((p) => placeShown(p, view.z));
       list.sort((a, b) => a.r - b.r);
       for (const p of list) {
         const px = X(mx(p.x)), py = Y(my(p.y));
@@ -439,18 +413,18 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
         const box: [number, number, number, number] = [px + 4, py - h / 2, px + 4 + w, py + h / 2];
         if (overlaps(box)) continue;
         labelBoxes.push(box);
-        if (!p.a) { ctx.beginPath(); ctx.arc(px, py, p.r <= 3 ? 2.6 : 2, 0, Math.PI * 2); ctx.fillStyle = onDark ? "#e6edf3" : "#30363d"; ctx.fill(); }
+        if (!p.a) { ctx.beginPath(); ctx.arc(px, py, p.r <= 3 ? 2.6 : 2, 0, Math.PI * 2); ctx.fillStyle = inkOf.name; ctx.fill(); }
         ctx.textAlign = "left"; ctx.textBaseline = "middle";
-        ctx.lineWidth = 3; ctx.strokeStyle = onDark ? "rgba(14,22,32,.9)" : "rgba(255,255,255,.92)";
+        ctx.lineWidth = 3; ctx.strokeStyle = inkOf.nameHalo;
         ctx.strokeText(label, px + 6, py);
-        ctx.fillStyle = onDark ? "#e6edf3" : "#24292f"; ctx.fillText(label, px + 6, py);
+        ctx.fillStyle = inkOf.name; ctx.fillText(label, px + 6, py);
       }
     }
     if (countries && ownNames) {
       ctx.font = `600 ${Math.round(11 * uiScale())}px ${family}`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const boxes = labelBoxes;
-      const list = countries.filter((c) => c.r <= view.z + 2.5 && view.z < 9).sort((a, b) => a.r - b.r);
+      const list = countries.filter((c) => countryShown(c, view.z)).sort((a, b) => a.r - b.r);
       for (const c of list) {
         const px = X(mx(c.x)), py = Y(my(c.y));
         if (px < 0 || px > W || py < 0 || py > H) continue;
@@ -459,9 +433,9 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
         const box: [number, number, number, number] = [px - w / 2, py - h / 2, px + w / 2, py + h / 2];
         if (boxes.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
         boxes.push(box);
-        ctx.lineWidth = 3; ctx.strokeStyle = onDark ? "rgba(14,22,32,.85)" : "rgba(255,255,255,.85)";
+        ctx.lineWidth = 3; ctx.strokeStyle = inkOf.nameHalo;
         ctx.strokeText(name, px, py);
-        ctx.fillStyle = onDark ? "#c9d4e0" : "#4a4f57"; ctx.fillText(name, px, py);
+        ctx.fillStyle = inkOf.country; ctx.fillText(name, px, py);
       }
     }
 
