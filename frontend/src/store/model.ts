@@ -157,6 +157,8 @@ export interface MessageStream { id: string; sources: string[]; carries: "tx" | 
   dir?: string | null; txValue?: number | null; header?: string; checksum?: string;
   /** MS2: the link's byte stuffing - "" / absent: found by itself, "none", "slip", "hdlc", "cobs" */
   stuffing?: string;
+  /** REV B1: how long a request waits for its reply (s) - absent: 0.5 */
+  reply?: number;
   /** MSG5 (owner, 2026-11-22): the direction column's value for RX - any column with several values; the bytes with
    *  its other values are left out. Absent (older sessions): every value but TX's is RX. */
   rxValue?: number | null;

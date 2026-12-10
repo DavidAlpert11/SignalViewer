@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1: test_checks_view and test_sweeps_data_columns reproduced and fixed (10 / 10 alone each), test_report_mixed 10 / 10 alone (not reproduced alone), test_welcome_cards running; A2, A3, A4, A5 DONE; B1 in progress (notes on HTML plots, CLI written report done); the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
+| **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1 DONE alone (test_checks_view, test_sweeps_data_columns fixed; test_report_mixed and test_welcome_cards 10 / 10 alone - not reproduced alone; the whole suite at the end); A2, A3, A4, A5, B1, B2 DONE; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
 | **REL 1.51.0 - decks that fit their slides, Undo / Redo on the decision page, the reports polished; the release prepared (owner, 2026-12-10: "check again that the automatic presentations look good - parts go past the slide; the HTML files that can be edited have no undo / redo; fix everything, make the reports look good, and prepare a release")** | READY 2026-12-10 (Log: RP 8b, TR14b, AR polish, REL 1.51.0) - the version 1.51.0 in the five files, CHANGELOG, docs, validation page, on main | the owner tags: `git tag v1.51.0 && git push origin v1.51.0`; try: `signalviewer-cli report --auto examples/copter_flight.bin --lang he --deck lecture --out flight.pptx`, and `examples/sweeps/mission_assumptions_report.html` ▸ Apply ▸ ↶ |
 | **AR - automatic reports for recordings and Sweeps that answer by themselves: the answer and the key numbers first, plots that read, Sweeps without a question (owner, 2026-12-10: "let's make automatic reports for recordings and Sweeps - something good, it is important")** | DONE 2026-12-10 - spec (Specs: AR); 1-7 done, the round checked (the whole e2e suite, fixes forward - Log) |
 | **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | DONE 2026-12-10 (Log: RP 1 … RP 8, RP round end) - spec (Specs: RP); DONE: 1, 9, 2, 3, 4, 5, 10, 7, 6, 8 (python-pptx: the owner said yes); the round closed: the whole e2e suite (122 files; 4 failures fixed forward, Log), mkdocs --strict, README / docs review |
@@ -348,6 +348,18 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 14 | W13.3, F7, the 3D / exported-page items, M30 "Next", Sweeps leftovers (ROADMAP ~666) | close | impossible here (frame rate), superseded (CP5 drag out, HTML pages) or not worth it (see ROADMAP) | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 15 | TASKS rows: AU proposed checks, CH later, RW C2 C7 C9 C12-C19, owner-only rows | close | each with its reason in its row | - | DONE (closed; reasons in ROADMAP / Current state) |
 | 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
+
+## Open specs (REV, 2026-12-10) - what the review found too large for this round; each waits for the owner's go
+
+- **REV-S1 "Stretches together" in reports.** The app's occurrences view (each stretch where a condition held, lined up
+  at its start) has no report part: `[[stretches CONDITION signal...]]` would draw them as the app does (one line per
+  stretch, its start at 0, the mean and its band), with the count and the longest; PDF / Word through matplotlib, the
+  HTML through viewer.js (a plot of several series on a relative time axis). Needs: the condition's stretches computed in
+  the report (`svcore/conditions` already gives them), a new plot kind in `plot_data` / `draw_axes` / viewer.js, en / he.
+- **REV-S2 a shared library of conditions.** Conditions live in the session (and travel in a layout template, by name).
+  A library as *My places* has: Settings' folder `conditions/`, *Save to my conditions* / *Add from my conditions…* in the
+  Conditions panel, export / import as a file; by signal name, so they hold on any file with the names. Needs: prefs
+  storage + two routes (as `/api/report/library/*`), the panel's two buttons, en / he.
 
 ## Specs (open: EX - go, MS - go, FI - go after them; every other one below is built or closed - kept as the record of what the owner asked)
 
@@ -993,6 +1005,22 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · REV B2 - CAN formats. Reproduced: `.blf` / `.mf4` "Unsupported file type", an ASC CANFD line skipped
+  (0 frames). Built: BLF / MF4 through python-can + asammdf as the optional `[can]` extra (reason: LGPL, and asammdf brings
+  pandas / lxml / canmatrix / numexpr - kept out of the installer, the portable packages and requirements.txt; `pip
+  install "signalviewer[can]"`; the app says it in en / he, `needsCan`); an MF4 without frames read as a measurement
+  file; damaged copies (cut half way, header zeroed) keep the frames before the damage or say what happened; CAN FD lines in
+  ASC by our own reader. Example `examples/can_bus/vehicle_start.blf|.mf4` (the drive's first 30 s, 54 + 37 KB; not
+  in GENERATORS: written with the extra by `tools/make_can_bus.py --vector`). Tests: test_can_vector (7), test_extras,
+  test_can, test_example_data.
+- 2026-12-10 · REV B1 (rest) - every "not yet" of limitations.md. Reproduced each: a formula over a gap stayed missing
+  with no choice; a device answering in 0.7 s had no request / reply pair (0.5 s fixed); `params.csv` beside runs was
+  not read; the report library had no file; a template saved with a group lost it. Built: *Bridge the gap* for formulas
+  (`nan: bridge`), *Reply within (s)* on a stream, the side file of parameters, *Export my templates… / Import
+  templates…*, `Template.groups`. Two too large: Open specs REV-S1 (Stretches together in reports), REV-S2 (a library of
+  conditions). A1 closed alone: test_welcome_cards runs 3-12 green in a row (run 2's errors: my rebase rebuilt the UI).
+  Tests: test_missing_policy, test_channel, test_run_parameters, test_report_library, Vitest templatePlotSettings; e2e
+  test_missing_choice 3, test_report_parts 9, test_template_groups 1 (new), test_messages -k (3).
 - 2026-12-10 · REV B1 (part) - limitations. Reproduced: an HTML report of a plot with a note drew no line (the note only
   listed; `build_plot_html` dropped the spec's notes too); `report --template examples/ballistics/lecture.template.json`
   of the four files made four reports of tabs with no written text. Fixed: viewer.js `drawNotes` (dashed line / shaded

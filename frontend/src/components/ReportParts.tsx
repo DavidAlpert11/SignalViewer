@@ -3,11 +3,11 @@
    changeable; the user's own report templates kept and offered again. */
 import { useEffect, useState } from "react";
 import { api, type ReportScan } from "../api";
-import { useApp } from "../store";
+import { pickPath, useApp } from "../store";
 import { useT } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
-import { deleteMyPart, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, readyText, saveMyReport, type Choice, type MyReport } from "../reportReady";
+import { deleteMyPart, deleteMyReport, mergeLibrary, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, readyText, saveMyReport, type Choice, type MyReport } from "../reportReady";
 
 export default function ReportParts({ block, ready, text, selected }: { block: (s: string) => void; ready: (s: string) => void; text: string;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
@@ -49,6 +49,26 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     setOwn(saveMyPart(name.trim(), sel));
     useApp.getState().toast({ kind: "info", text: t("rpMyPartSaved", { name: name.trim() }) });
   };
+  // REV B1: my templates and parts to a file (to send a colleague) and back
+  const exportLib = async () => {
+    if (!mine.length && !own.length) { useApp.getState().toast({ kind: "error", text: t("rpLibEmpty") }); return; }
+    const path = await pickPath({ mode: "save", title: t("rpLibExport"), exts: [".json"], defaultName: "report_library.json" });
+    if (!path) return;
+    try {
+      const r = await api.exportReportLibrary(path, mine, own);
+      useApp.getState().toast({ kind: "info", text: t("rpLibExported", { n: r.reports, m: r.parts, path: r.path }) });
+    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+  };
+  const importLib = async () => {
+    const path = await pickPath({ mode: "open", title: t("rpLibImport"), exts: [".json"] });
+    if (!path) return;
+    try {
+      const r = await api.importReportLibrary(path);
+      const n = mergeLibrary(r.reports, r.parts);
+      setMine(myReports()); setOwn(myParts());
+      useApp.getState().toast({ kind: "info", text: t("rpLibImported", { n: n.reports, m: n.parts }) });
+    } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+  };
   // TR18: the differences' top N and tolerance - Settings' defaults, changed here for this report
   const top = choice.top ?? diffTop, small = choice.small ?? diffSmall;
   const cats = partCategories(scan, lang, { ...choice, top, small, sweep: sweepForReport()?.name() || null });
@@ -68,6 +88,10 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
           </span>
         ))}
         <button className="btn outline rd-save-mine" onClick={save}>{t("rpSaveMine")}</button>
+        <span className="rd-lib-file">
+          <button className="btn ghost sm rd-lib-export" title={t("rpLibExportHint")} onClick={exportLib}>{t("rpLibExport")}</button>
+          <button className="btn ghost sm rd-lib-import" title={t("rpLibImportHint")} onClick={importLib}>{t("rpLibImport")}</button>
+        </span>
       </div>
       <h3 className="eyebrow">{t("rpParts")}</h3>
       {cats.map((c) => (

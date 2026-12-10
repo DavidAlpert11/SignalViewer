@@ -16,13 +16,13 @@ import numpy as np
 
 from svcore.decimate import minmax_decimate, path_thin
 from svcore.memcache import CACHE as MEMCACHE
-from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, cumulative_trapezoid, moving_average,
+from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, cumulative_trapezoid, missing_stretches, moving_average,
                         nearest_indices, on_updates, uniform_samples)
 
 # C3: the operations a missing-data policy (`params.nan`) applies to, and the policies. A recipe saved
 # before 1.23 has no `nan` and is restored as "legacy" (its numbers unchanged); new ones get "propagate".
 NAN_OPS = {"sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"}
-NAN_POLICIES = ("propagate", "skip", "legacy")
+NAN_POLICIES = ("propagate", "skip", "legacy", "bridge")
 
 UNARY = {"derivative", "integral", "abs", "negate", "normalize", "smooth", "rms", "lowpass", "highpass", "affine"}
 FORMULA = {"expr"}
@@ -262,8 +262,40 @@ def nan_policy(params: Optional[Dict]) -> str:
     """C3: the missing-data policy of an operation; an unknown value is an error, not a guess."""
     v = (params or {}).get("nan", "propagate")
     if v not in NAN_POLICIES:
-        raise OpError(f"Unknown missing-data choice \"{v}\": use propagate (a missing value stays missing) or skip.")
+        raise OpError(f"Unknown missing-data choice \"{v}\": use propagate (a missing value stays missing), skip or bridge.")
     return str(v)
+
+
+def bridge_gaps(signals: List[Tuple[np.ndarray, np.ndarray]], states: Optional[Sequence[bool]], rep: Dict) -> List[Tuple[np.ndarray, np.ndarray]]:
+    """REV B1: "bridge" - each input's missing values inside its own record drawn as a straight line between the
+    values on either side (a state's: the value before held); missing at a record's start or end stays missing.
+    rep["bridged"]: the stretches bridged (said on the result, never silent)."""
+    out, said = [], []
+    for k, (ts, ys) in enumerate(signals):
+        t, y = _f64(ts), _f64(ys)
+        bad = ~np.isfinite(y)
+        ok = np.flatnonzero(~bad)
+        if not bad.any() or len(ok) < 2:
+            out.append((ts, ys))
+            continue
+        inner = bad.copy()
+        inner[:ok[0]] = False
+        inner[ok[-1] + 1:] = False
+        if not inner.any():
+            out.append((ts, ys))
+            continue
+        y = y.copy()
+        held = states is not None and k < len(states) and bool(states[k])
+        if held:
+            y[inner] = y[ok[np.searchsorted(ok, np.flatnonzero(inner)) - 1]]
+        else:
+            y[inner] = np.interp(t[inner], t[ok], y[ok])
+        said += missing_stretches(t, np.where(inner, np.nan, 0.0))
+        out.append((t, y))
+    if said:
+        rep["bridged"] = sorted(said)[:200]
+        rep["nan"] = "bridge"
+    return out
 
 
 def wrap_period(wrap) -> Optional[float]:
@@ -294,6 +326,8 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
     params = params or {}
     policy = nan_policy(params) if op in NAN_OPS else "propagate"
     rep: Dict = {} if report is None else report
+    if policy == "bridge":                            # the gaps drawn over first, then as "skip" (integ() bridges too)
+        signals, policy = bridge_gaps(signals, states, rep), "skip"
     align = _aligner(params, states, rep)
     if op not in OPS:
         raise OpError(f"Unknown operation: {op}")

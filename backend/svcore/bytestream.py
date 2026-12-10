@@ -991,10 +991,27 @@ def link_sides(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Dict) -
     return decode([signals[0]], keep), decode([signals[1]], keep)
 
 
+REPLY_WITHIN = 0.5      # s: a reply this long after its request is paired with it, unless the stream says otherwise
+
+
+def reply_within(*params: Optional[Dict]) -> float:
+    """REV B1: how long a request waits for its reply - the stream definition's `reply` (s; the longer of a link's
+    two), else REPLY_WITHIN. A value that is not a positive number is ignored."""
+    vals = []
+    for p in params:
+        try:
+            v = float((p or {}).get("reply") or 0)
+        except (TypeError, ValueError):
+            continue
+        if 0 < v < 3600:
+            vals.append(v)
+    return max(vals) if vals else REPLY_WITHIN
+
+
 def latency_signal(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tuple[np.ndarray, np.ndarray]:
     """Each answered request's reply latency (s), at the request's time - every pair type in one signal."""
     a, b = link_sides(signals, params)
-    e = exchange(a, b)
+    e = exchange(a, b, timeout=reply_within(params))
     t = np.array([x for p_ in e["pairs"] for x in p_["t"]], dtype=np.float64)
     y = np.array([x for p_ in e["pairs"] for x in p_["lat"]], dtype=np.float64)
     if not len(t):

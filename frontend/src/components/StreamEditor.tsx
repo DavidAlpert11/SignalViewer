@@ -74,7 +74,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
   const valName = (x: { v: number; label: string | null }) => x.label ? `${x.label} (${fmtNum(x.v, lang)})` : fmtNum(x.v, lang);
   const leftOut = dirVals && def.rxValue != null ? dirVals.values.filter((x) => x.v !== def.txValue && x.v !== def.rxValue).reduce((a, x) => a + x.n, 0) : 0;
   const can = !both || !!def.dir;
-  const eff = { ...def, dir: both ? def.dir : null, header: def.header?.trim() || undefined, checksum: def.checksum || undefined, stuffing: def.stuffing || undefined };
+  const eff = { ...def, dir: both ? def.dir : null, header: def.header?.trim() || undefined, checksum: def.checksum || undefined, stuffing: def.stuffing || undefined, reply: def.reply || undefined };
   const sides = streamsOf(eff).map((x) => x.label);
   const cur = sides.includes(side) ? side : sides[0];
   const stream = streamsOf(eff).find((x) => x.label === cur);
@@ -297,6 +297,11 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                 <select id="msg-stuff" className="msg-stuff" value={def.stuffing ?? ""} onChange={(e) => set({ stuffing: e.target.value })}>
                   {STUFFING.map((c) => <option key={c} value={c}>{c ? t(`msgStuff_${c}` as never) : t("msgDlgAuto")}</option>)}
                 </select>
+                {(def.carries === "both" || def.carries === "pair") && <>
+                  <label className="cmpobj-label" htmlFor="msg-reply" title={t("msgReplyHint")}>{t("msgReply")}</label>
+                  <input id="msg-reply" className="msg-reply" type="number" min={0.01} step="any" dir="ltr" placeholder="0.5" title={t("msgReplyHint")}
+                    value={def.reply ?? ""} onChange={(e) => { const v = parseFloat(e.target.value); set({ reply: v > 0 ? v : undefined }); }} />
+                </>}
               </div>
             </details>
           </>}

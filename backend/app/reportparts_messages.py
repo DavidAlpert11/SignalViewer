@@ -31,7 +31,7 @@ def defined_streams(store, rids: Sequence[str], defs: Sequence[Dict]) -> List[Tu
             continue
         rid = src[0].split("/")[0]
         name = src[0].split("/", 1)[1] if len(src) == 1 else "%s…%s" % (src[0].split("/", 1)[1], src[-1].split("/", 1)[1])
-        prm = {k: d[k] for k in ("header", "checksum", "stuffing") if d.get(k)}
+        prm = {k: d[k] for k in ("header", "checksum", "stuffing", "reply") if d.get(k)}
         carries = d.get("carries") or "tx"
         dir_ = d.get("dir")
         if carries == "pair" and len(src) == 2:         # two signals: the first TX, the second RX
@@ -260,7 +260,7 @@ def links(p: Part, streams: List[Dict], rids: Sequence[str]) -> List[dict]:
         # the side that sends (TX) first
         ss = sorted(ss, key=lambda x: (0 if re.search(r"tx|send|out|up", x["name"], re.I) else 1, x["name"]))
         a, b = ss[0]["name"], ss[1]["name"]
-        e = bs.exchange(ss[0]["r"], ss[1]["r"], (a, b))
+        e = bs.exchange(ss[0]["r"], ss[1]["r"], (a, b), bs.reply_within(ss[0].get("params"), ss[1].get("params")))
         hs = e["handshake"]
         if hs:
             seq = lambda h: " → ".join("%s %s" % (x["dir"], hexb(x["type"])) for x in h["steps"])
@@ -320,7 +320,10 @@ def anomaly_table(p: Part, streams: List[Dict], rids: Sequence[str]):
     with several files, each cell against the first file's (the same channel in similar recordings)."""
     from svcore.channel import KINDS, anomalies
     S_ = p.S
-    rows = [(rid, name, anomalies(sides)) for rid, name, sides in channels(streams)]
+    from svcore.bytestream import reply_within
+    within = {(s_["rid"], s_["name"]): s_.get("params") for s_ in streams}
+    rows = [(rid, name, anomalies(sides, timeout=reply_within(*[within.get((rid, n)) for n in name.split(" ↔ ")])))
+            for rid, name, sides in channels(streams)]
     if not rows:
         return
     kinds = [k for k in KINDS if any(r["counts"][k] for _i, _n, r in rows)]

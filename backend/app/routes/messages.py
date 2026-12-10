@@ -107,7 +107,7 @@ class ChannelRequest(BaseModel):
 
 
 def _channel(req: ChannelRequest) -> Dict[str, Any]:
-    from svcore.bytestream import decode
+    from svcore.bytestream import decode, reply_within
     from svcore.channel import anomalies
     sides: List[Tuple[str, Dict[str, Any]]] = []
     known: Dict[str, Sequence[int]] = {}
@@ -115,7 +115,7 @@ def _channel(req: ChannelRequest) -> Dict[str, Any]:
         sides.append((s.label, decode([store.signal(x) for x in s.sources], s.params or {})))
         if s.known is not None:
             known[s.label] = s.known
-    return anomalies(sides, known)
+    return anomalies(sides, known, reply_within(*[s.params for s in req.sides[:2]]))
 
 
 @router.post("/api/messages/channel")
@@ -518,7 +518,7 @@ def _links(free: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """CH1 / CH8: streams that look like the two directions of one link - in one file by their names (exactly one
     TX-like and one RX-like), or anywhere (two files too) when the messages of one answer the other's (a request ->
     reply pair with an echoed id, or a handshake), their times overlapping. TX: the side that asks."""
-    from svcore.bytestream import exchange
+    from svcore.bytestream import exchange, reply_within
     from svcore.channel import clock_offset
     out: List[Dict[str, Any]] = []
     used: set = set()
@@ -542,7 +542,7 @@ def _links(free: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 continue
             good = []
             if min(ta[-1], tb[-1]) > max(ta[0], tb[0]):        # their times overlap: does one answer the other?
-                e = exchange(ra, rb, ("A", "B"))
+                e = exchange(ra, rb, ("A", "B"), reply_within(a["params"], b["params"]))
                 good = [q for q in e["pairs"] if q["replies"] >= 2 and (q["how"] == "id" or q["requests"] <= 10)]
             if good:
                 first = max(good, key=lambda q: q["replies"])["from"] == "A"
@@ -561,6 +561,7 @@ def _links(free: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, Any]:
     from app.reportparts import find_streams
+    from svcore.bytestream import reply_within
     from svcore.channel import anomalies
     rids = [i for i in store.order if i in store.runs and (only is None or i in only)]
     owner: Dict[str, str] = {}                    # a source signal -> the definition it belongs to (sources joined)
@@ -592,7 +593,7 @@ def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, An
     for key, idx in by_key.items():
         idx = sorted(idx, key=lambda i: 0 if re.search(r"(^|[^a-z])tx([^a-z]|$)", out[i]["name"], re.I) else 1)
         sides = [(("TX", "RX")[k] if len(idx) == 2 else "TX", found[i]["r"]) for k, i in enumerate(idx[:2])]
-        res = anomalies(sides)
+        res = anomalies(sides, timeout=reply_within(*[found[i]["params"] for i in idx[:2]]))
         for k, i in enumerate(idx[:2]):
             ev = res["events"]
             out[i]["anomalies"] = {"total": sum(res["byDir"].get(sides[k][0], {}).values()), "counts": res["byDir"].get(sides[k][0], {}),

@@ -290,6 +290,7 @@ export const he: typeof en = {
   prmNone: "לא נמצאו פרמטרים – אין פרמטרים של לוג, הגדרות בקובץ, סיגנלים בעלי ערך אחד או מספרים בשם הקובץ.",
   prmSource_log: "לוג",
   prmSource_file: "קובץ",
+  prmSource_side: "קובץ פרמטרים",
   prmSource_constant: "קבוע",
   prmSource_name: "שם הקובץ",
   prmCompareWith: "השוואה עם",

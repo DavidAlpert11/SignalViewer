@@ -65,3 +65,20 @@ def test_integral_choice_only_where_it_applies(pg):
     assert "bridged" in pg.locator(".dsig .dsig-quality").inner_text()
     pg.click("button:has-text('Change this signal')")                    # in place: no choice (a transform)
     assert pg.locator(".nan-field").count() == 0
+
+
+def test_a_formula_can_bridge_a_gap(pg):
+    """REV B1: a formula offers Missing values too - kept missing (default) or bridged by a straight line, marked."""
+    _write(pg.env["data"])
+    open_files(pg, "holes.csv")
+    pg.click("[aria-label='Create signals']"); pg.locator(".analysis select.kind-select").select_option("fx")
+    pg.fill(".fx-input", "A + B")
+    box = pg.locator(".nan-field")
+    assert box.locator("select").input_value() == "propagate"
+    box.locator("select").select_option("skip")
+    assert "Bridge" in box.locator("select option:checked").inner_text()
+    pg.get_by_role("button", name="Create signal", exact=True).click()
+    pg.wait_for_function("document.querySelectorAll('.dsig').length === 1")
+    d = _derived(pg)
+    assert d[0]["nan"] == "bridge" and len(d[0]["q"]["bridged"]) == 1, d
+    assert "bridged" in pg.locator(".dsig .dsig-quality").inner_text()

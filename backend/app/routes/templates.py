@@ -183,3 +183,52 @@ def template_reveal():
     except Exception as e:
         fail(400, f"Could not open the folder: {e}")
     return {"folder": prefs.TEMPLATE_DIR}
+
+
+# REV B1: the report library's own templates and parts (kept in this computer's settings, frontend reportReady.ts)
+# to a file a colleague imports - {"kind": "signalviewer.reportLibrary", "reports": [...], "parts": [...]}
+LIBRARY_KIND = "signalviewer.reportLibrary"
+
+
+class ReportLibrary(BaseModel):
+    path: str
+    reports: List[dict] = []
+    parts: List[dict] = []
+
+
+def _named(items, what: str, where: str) -> List[dict]:
+    out = []
+    for x in items or []:
+        if not isinstance(x, dict) or not str(x.get("name", "")).strip() or not isinstance(x.get("text"), str):
+            raise ValueError(f"{where}: a {what} without a name or a text - not a report library file?")
+        out.append({"name": str(x["name"]).strip(), "text": x["text"], "at": x.get("at") or 0})
+    return out
+
+
+@router.post("/api/report/library/export")
+def report_library_export(req: ReportLibrary):
+    path = _check_target(req.path, ".json")
+    if not req.reports and not req.parts:
+        fail(400, "Nothing to export: save a report template or a part first (Report ▸ Insert ▸ Save as mine).")
+    try:
+        reports, parts = _named(req.reports, "report", "export"), _named(req.parts, "part", "export")
+    except ValueError as e:
+        fail(400, str(e))
+    with atomic_open(path) as f:
+        json.dump({"kind": LIBRARY_KIND, "v": 1, "reports": reports, "parts": parts}, f, ensure_ascii=False, indent=1)
+    return {"path": path, "reports": len(reports), "parts": len(parts)}
+
+
+@router.post("/api/report/library/import")
+def report_library_import(req: TemplatePath):
+    if not os.path.isfile(req.path):
+        fail(404, f"File not found: {req.path}")
+    name = os.path.basename(req.path)
+    try:
+        with open(req.path, encoding="utf-8-sig") as f:
+            d = json.load(f)
+        if not isinstance(d, dict) or d.get("kind") != LIBRARY_KIND:
+            raise ValueError(f"{name} is not a report library file (made by Report ▸ Insert ▸ Export my templates…)")
+        return {"reports": _named(d.get("reports"), "report", name), "parts": _named(d.get("parts"), "part", name)}
+    except (OSError, ValueError) as e:
+        fail(400, f"Could not import: {e}.")

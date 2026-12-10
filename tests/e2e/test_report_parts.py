@@ -109,6 +109,22 @@ def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
     item.click()                                   # (with text selected the part replaces it, as any insert)
     pg.wait_for_function("n => (window.__sv.state().ws.report.doc.text.match(/\\*\\*Results\\*\\*/g) || []).length === n + 1", arg=n, timeout=10000)
     assert S(pg, "s.ws.report.assets") and len(S(pg, "Object.keys(s.ws.report.assets)")) == 1
+    # REV B1: my templates and parts to a file, deleted here, back from the file
+    from test_features import goto_folder, save_as
+    pg.locator(".rd-lib-export").click()
+    save_as(pg, "my_library")
+    lib = os.path.join(pg.env["out"], "my_library.json")
+    pg.wait_for_function("() => [...document.querySelectorAll('.toast')].some(t => t.innerText.includes('my_library.json'))", timeout=10000)
+    assert os.path.isfile(lib)
+    pg.locator(".rd-mine:has-text('Bench report') .rd-mine-del").click()
+    pg.locator(".rd-cat-mine .rd-mine:has-text('Results line') .rd-mine-del").click()
+    pg.wait_for_function("() => !document.querySelector('.rd-mine .rd-lib-item')")
+    pg.locator(".rd-lib-import").click()
+    goto_folder(pg, pg.env["out"])
+    pg.locator(".dialog .dialog-body .fs-row", has_text="my_library.json").first.click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".rd-mine .rd-lib-item:has-text('Bench report')")
+    pg.wait_for_selector(".rd-cat-mine .rd-lib-item:has-text('Results line')")
 
 
 def test_the_report_demo_example_opens_its_written_report(pg):

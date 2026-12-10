@@ -291,6 +291,7 @@ export const en = {
   prmNone: "No parameters found – no log parameters, settings in the file, signals that hold one value, or numbers in the file name.",
   prmSource_log: "log",
   prmSource_file: "file",
+  prmSource_side: "parameters file",
   prmSource_constant: "constant",
   prmSource_name: "file name",
   prmCompareWith: "Compare with",

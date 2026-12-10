@@ -2,6 +2,21 @@
 
 ## Next – unreleased
 
+- **CAN: Vector `.blf` and ASAM `.mf4` logs, and CAN FD lines in `.asc`.** A BLF or MF4 bus log opens with the
+  `.dbc` beside it, as a candump log does; an MF4 measurement file opens its channels with no `.dbc`; a file cut short
+  keeps the frames before the cut and says so. BLF and MF4 need the optional `[can]` part (`pip install
+  "signalviewer[can]"` - python-can and asammdf, not in the installer or the portable packages); without it the app
+  says what to install. CAN FD lines in Vector `.asc` logs are read everywhere.
+- **A formula can bridge a gap.** *Create signals ▸ Formula ▸ Missing values ▸ Bridge the gap* draws a straight line over
+  an input's missing stretch (a state holds its value); the new signal is marked with the gaps bridged.
+- **A slow device's replies are paired.** A message stream has *Reply within (s)* in its framing (0.5 s when empty): a
+  device that answers in 0.7 s gets its latency and its unanswered requests, kept with the session.
+- **A side file of parameters.** `<recording>.params.json` beside a recording, or a `params.csv` in its folder (a `file`
+  column and a column per parameter), gives the run's parameters - in the Log panel, Compare's two runs and the Runs
+  matrix, ahead of constant signals and numbers in the file name.
+- **Report templates to a file.** *Export my templates…* / *Import templates…* in the report's Insert library move your
+  report templates and parts as one file, to send a colleague.
+- **A layout template carries your groups of signals** (by signal name), made again when it opens on another file.
 - **Notes are drawn on the interactive HTML report's plots.** A note on a plot (a moment or a stretch) is a dashed line,
   or a shaded stretch, with its text at the bottom of the plot - as in the PDF and Word reports. Before, the HTML report
   only listed the notes under its summary.

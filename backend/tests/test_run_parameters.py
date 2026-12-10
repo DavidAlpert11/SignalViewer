@@ -45,6 +45,26 @@ def test_two_csv_runs_differ_in_constants_and_name_numbers(tmp_path):
     assert d["same"] == 2 and d["onlyA"] == [] and d["onlyB"] == []      # mass, Seed
 
 
+def test_a_side_file_of_parameters(tmp_path):
+    """REV B1: `<name>.params.json` beside a recording, else `params.csv` in its folder (a row per file); it wins
+    over a constant signal and a number in the name; a file that cannot be read is said in the list."""
+    for k in (1, 2, 3):
+        (tmp_path / f"run_{k}.csv").write_text("Time,Gain,Speed\n0,0.5,1\n1,0.5,3\n")
+    (tmp_path / "params.csv").write_text("file,mass,config,run\nrun_1.csv,2.4,B,10\nrun_2,3.1,A,\n")
+    (tmp_path / "run_3.params.json").write_text('{"mass": 5, "Gain": 0.9, "ok": true}')
+    ids = [open_(tmp_path / f"run_{k}.csv") for k in (1, 2, 3)]
+    by = [{r["name"]: r for r in client.get(f"/api/runs/{i}/parameters").json()["params"]} for i in ids]
+    assert by[0]["mass"] == {"name": "mass", "value": 2.4, "source": "side"} and by[0]["config"]["value"] == "B"
+    assert by[0]["run"]["value"] == 10 and by[0]["run"]["source"] == "side"     # the table wins over the name's 1
+    assert by[1]["mass"]["value"] == 3.1 and by[1]["run"]["source"] == "name"     # an empty cell: the name's number
+    assert by[2]["mass"]["value"] == 5 and by[2]["Gain"] == {"name": "Gain", "value": 0.9, "source": "side"}
+    assert "config" not in by[2] and "ok" not in by[2]                             # its own file, not the table
+    assert store.run_params(ids)[ids[0]]["mass"] == 2.4                           # the Runs matrix's numbers
+    (tmp_path / "run_3.params.json").write_text("{mass: 5")
+    rows = {r["name"]: r for r in runinfo.parameters(store.get(ids[2]).run)}
+    assert "run_3.params.json" in rows["parameters file"]["value"] and rows["Gain"]["source"] == "constant"
+
+
 def test_two_mat_runs_differ_in_scalars_texts_and_struct_fields(tmp_path):
     from scipy.io import savemat
     t = np.linspace(0, 1, 11)

@@ -2683,7 +2683,7 @@ add checks and help exactly for that".
 ## REV - the review of 1.51.0: verify, fix, find what was missed (owner, 2026-12-10)
 
 Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recorded so, with the evidence.
-- [ ] A1 unstable e2e - the cause, not a retry: `goto_folder` compares the resolved path; Sweeps' formula completion
+- [x] A1 unstable e2e - the cause, not a retry: `goto_folder` compares the resolved path; Sweeps' formula completion
   places the caret in the same commit (an app race). Each file 10 runs alone, the whole suite once.
 - [x] A2 decks - a lecture shows at most three plot slides a section (the first two on their own, the rest one slide of
   small multiples, past six named in its notes); in Hebrew a plot slide is titled by its section, the plot's title on
@@ -2697,6 +2697,14 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   not drawn when its estimated size cannot fit the budget.
 - [x] A5 state names on report plots - over their own stretch only, cut with "…" or left out (viewer.js `cut`,
   report.py `_state_names` fitted when drawn), the legend names the state at the cursor; test_report_state_names.
-- [ ] B1 limitations.md's "not yet" lines - each fixed with a test (the line removed / rewritten) or one line in TASKS
+- [x] B1 limitations.md's "not yet" lines - each fixed with a test (the line removed / rewritten) or one line in TASKS
   Open specs. Fixed: notes drawn on the HTML report's plots (viewer.js `drawNotes`, test_report_state_names);
-  `report --template` makes the template's written report (cli.py, test_batch_reports).
+  `report --template` makes the template's written report (cli.py, test_batch_reports); a formula's *Bridge the gap*
+  (analysis `bridge_gaps`, nan "bridge"); a stream's *Reply within* (`bytestream.reply_within`, `MessageStream.reply`);
+  a side file of parameters (`runinfo.side_params`: `<name>.params.json`, `params.csv`); report templates and parts to a
+  file (`/api/report/library/export|import`, ReportParts); layout templates carry the groups (`Template.groups`).
+  Specs (TASKS Open specs): REV-S1 "Stretches together" in reports, REV-S2 a library of conditions.
+- [x] B2 CAN: Vector BLF and ASAM MF4 through the optional `[can]` extra (python-can, asammdf; LGPL and heavy - in no
+  package: `extras.ALWAYS_OPTIONAL`, SignalViewer.spec excludes, requirements-dev for the tests), an MF4 measurement
+  file's channels, a damaged / cut file keeps what was read (`cutOff`), `needsCan` said in en / he; CAN FD lines in ASC
+  (`_asc_fd`, no extra). Example `can_bus/vehicle_start.blf|.mf4` (`tools/make_can_bus.py --vector`); test_can_vector.

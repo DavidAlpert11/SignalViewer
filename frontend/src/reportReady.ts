@@ -300,6 +300,15 @@ export function saveMyPart(name: string, text: string): MyPart[] {
   setPref(PKEY, list);
   return list;
 }
+/** REV B1: a colleague's library (a file) added to mine - the same name replaced by theirs; how many came. */
+export function mergeLibrary(reports: MyReport[], parts: MyPart[]): { reports: number; parts: number } {
+  const r = myReports().filter((x) => !reports.some((y) => y.name === x.name));
+  setPref(KEY, [...reports, ...r]);
+  const p = myParts().filter((x) => !parts.some((y) => y.name === x.name));
+  setPref(PKEY, [...p, ...parts]);
+  for (const f of mineListeners) f();
+  return { reports: reports.length, parts: parts.length };
+}
 export function deleteMyPart(name: string): MyPart[] {
   const list = myParts().filter((r) => r.name !== name);
   setPref(PKEY, list);

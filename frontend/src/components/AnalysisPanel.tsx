@@ -99,7 +99,7 @@ export default function AnalysisPanel() {
   const multiSigs = Array.from(new Set(multi.map((m) => m.sig)));
   const [alignment, setAlignment] = useState("linear");
   // C3b: a missing input - the sample stays missing (default), or the inputs that have a value are used
-  const [nanPolicy, setNanPolicy] = useState<"propagate" | "skip">("propagate");
+  const [nanPolicy, setNanPolicy] = useState<"propagate" | "skip" | "bridge">("propagate");
   const [name, setName] = useState("");
   const [fx, setFx] = useState("");
   const [output, setOutput] = useState<"new" | "edit">("new");
@@ -212,9 +212,12 @@ export default function AnalysisPanel() {
   const updOp = op === "derivative" || op === "integral";
   const update = !updOp || upd === "every" ? undefined : upd === "hz" ? { hz: updHz } : { flag: true };
   // C3b: the operations with a missing-data choice (an integral of updates has its own samples: none)
-  const nanOp = kind === "many" ? NAN_MANY.has(op) : kind === "one" && op === "integral" && output === "new" && !update;
+  const nanOp = kind === "many" ? NAN_MANY.has(op) : kind === "fx" || (kind === "one" && op === "integral" && output === "new" && !update);
+  // REV B1: a formula bridges an input's gap (a straight line) - "skip" does not apply to it
+  const nanFx = kind === "fx";
+  const nanSent = nanFx && nanPolicy === "skip" ? "bridge" : nanPolicy;
   const params = { seconds: windowSec, cutoff, alignment, gain, bias, expr: xCanon?.text ?? xexpr, ...(update ? { update } : {}),
-    ...(nanOp ? { nan: nanPolicy } : {}) };
+    ...(nanOp ? { nan: nanSent } : {}) };
   const xProblem = !isX ? null : !xexpr.trim() ? "" : (() => {
     const p = parenProblem(xexpr);
     if (p) return t(p);
@@ -301,7 +304,7 @@ export default function AnalysisPanel() {
       if (!fxRes || fxRes.error) return;
       setBusy(true);
       try {
-        const r = await api.createDerived("expr", fxRes.sources, { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}) }, name);
+        const r = await api.createDerived("expr", fxRes.sources, { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}), ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, name);
         useApp.setState({ runs: r.runs });
         warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
@@ -378,7 +381,7 @@ export default function AnalysisPanel() {
     }
     if (kind === "fx" && (!fxRes || fxRes.error)) return;
     const sources0 = kind === "fx" ? fxRes!.sources : kind === "py" ? pySources : kind === "one" ? [a] : kind === "two" ? [a, b] : many;
-    const [pOp, pParams, sources] = kind === "fx" ? ["expr", { expr: fxRes!.expr, text: fx, alignment }, sources0] as const
+    const [pOp, pParams, sources] = kind === "fx" ? ["expr", { expr: fxRes!.expr, text: fx, alignment, ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, sources0] as const
       : kind === "py" ? ["py", pyParams, sources0] as const : derivedCall(sources0);
     if (kind === "py" && !py) return;
     if (sources.some((x) => !x)) return;
@@ -571,10 +574,10 @@ export default function AnalysisPanel() {
             <div className="afield nan-field"><span>{t("nanTitle")}</span>
               <select aria-label={t("nanTitle")} value={nanPolicy} onChange={(e) => setNanPolicy(e.target.value as typeof nanPolicy)}>
                 <option value="propagate">{t("nanPropagate")}</option>
-                <option value="skip">{t(op === "integral" ? "nanBridge" : "nanSkip")}</option>
+                <option value="skip">{t(op === "integral" || nanFx ? "nanBridge" : "nanSkip")}</option>
               </select>
               <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "4px 0 0" }}>
-                {t(nanPolicy === "propagate" ? (op === "integral" ? "nanPropagateHintInt" : "nanPropagateHint") : op === "integral" ? "nanBridgeHint" : "nanSkipHint")}</p>
+                {t(nanPolicy === "propagate" ? (op === "integral" ? "nanPropagateHintInt" : "nanPropagateHint") : op === "integral" || nanFx ? "nanBridgeHint" : "nanSkipHint")}</p>
             </div>
           )}
 

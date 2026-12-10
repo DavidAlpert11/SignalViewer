@@ -144,8 +144,12 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   // FI 15: the message streams defined on the template's files, by signal names (the bytes decoded on the next file)
   const decodings = (st.ws.messageStreams ?? []).filter((d) => Object.keys(d.structures ?? {}).length && d.sources.every((s) => slotOf.has(runOf(s))))
     .map((d) => ({ ...decodingOf(d), slot: slotOf.get(runOf(d.sources[0])) }));
+  // REV B1: the groups of signals, each signal by its name on its file's slot (signals of other files left out)
+  const groups = (st.ws.sigGroups ?? []).map((g) => ({ name: g.name, signals: g.sigs.filter((s) => slotOf.has(runOf(s)))
+    .map((s) => ({ name: nameOf(s), slot: slotOf.get(runOf(s)) })) })).filter((g) => g.signals.length);
   // D14: the run-at-a-glance numbers and the pinned searches - a template is a profile
   return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds } : {}), ...(places.length ? { places } : {}),
+    ...(groups.length ? { groups } : {}),
     ...(decodings.length ? { decodings } : {}), ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
       ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}),
       ...(st.ws.report.brand ? { brand: st.ws.report.brand } : {}) } } : {}) }, skipped, slotRuns };
@@ -460,6 +464,21 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     if (rep && !opts.rest && !ws.report?.doc) {
       ws.report = { title: "", intro: "", summary: "", lang: st.lang, theme: "light", scope: "tab", ...(ws.report ?? {}), doc: { v: 1, text: rep.text },
         ...(rep.assets ? { assets: { ...(ws.report?.assets ?? {}), ...rep.assets } } : {}), ...(rep.brand ? { brand: rep.brand } : {}) };
+    }
+    // REV B1: its groups of signals on the files bound (a signal the file does not have is left out; same name: joined)
+    if (!opts.rest) {
+      const first = e.slots[0]?.id;
+      for (const g of withIncluded.flatMap((x) => x.groups ?? [])) {
+        const ids = g.signals.map((s) => {
+          const rid = rbind[s.slot ?? first ?? ""];
+          const run = st.runs.find((r) => r.id === rid);
+          return run?.signals.some((x) => x.name === s.name) ? `${rid}/${s.name}` : null;
+        }).filter((x): x is string => !!x);
+        if (!ids.length) continue;
+        const gs = ws.sigGroups ?? [];
+        const same = gs.find((x) => x.name === g.name);
+        ws.sigGroups = same ? gs.map((x) => (x === same ? { ...x, sigs: Array.from(new Set([...x.sigs, ...ids])) } : x)) : [...gs, { name: g.name, sigs: ids }];
+      }
     }
     // P7: its places not in the session yet (the same name at the same position is the same place)
     const key = (p: { name: string; lat: number; lon: number }) => `${p.name}|${p.lat.toFixed(6)}|${p.lon.toFixed(6)}`;

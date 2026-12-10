@@ -63,6 +63,9 @@ def test_decode_as_messages_both_ways_with_a_direction_column(pg):
     assert pg.locator(".msgp-stream.open input[value=both]").is_checked()
     assert pg.locator(".msgp-stream.open .msg-dir").input_value().endswith("/dir")
     assert pg.locator(".msgp-stream.open .msg-txv option:checked").inner_text().startswith("TX")
+    # REV B1: how long a request waits for its reply - the stream's own (kept with it)
+    pg.locator(".msgp-stream.open .msg-framing summary").click()
+    pg.locator(".msgp-stream.open .msg-reply").fill("0.8")
     pg.locator(".msgp-stream.open .msg-go").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Messages: byte'))", timeout=30000)
     pg.wait_for_timeout(1500)
@@ -74,6 +77,7 @@ def test_decode_as_messages_both_ways_with_a_direction_column(pg):
     assert S(pg, "s.runs.find(r => r.format === 'derived').signals.some(x => x.params?.what === 'latency' && x.samples === 284)")
     ms = S(pg, "s.ws.messageStreams")
     assert len(ms) == 1 and ms[0]["carries"] == "both"               # the definition kept in the session
+    assert ms[0]["reply"] == 0.8
 
 
 def test_any_column_says_the_direction_the_user_picks_tx_and_rx(pg, tmp_path):

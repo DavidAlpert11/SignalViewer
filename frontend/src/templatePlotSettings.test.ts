@@ -20,3 +20,14 @@ test("a plot's bins, bands, spectrogram top, limits, legend and order marks go i
   const q = templateFromTabs(useApp.getState().ws.tabs, "T").template.tabs[0].plots[0];
   for (const k of ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "fftOrders"]) expect(q).not.toHaveProperty(k);
 });
+
+test("REV B1: the groups of signals go into the template by name on their slot, other files' signals left out", () => {
+  reset([run("a", ["vib", "rpm [rpm]", "egt"]), run("b", ["x"])]);
+  const id = useApp.getState().ws.tabs[0].plots[0].id;
+  actions.updatePlot(id, { signals: [{ sig: "a/egt", color: "#000000", width: 1, scale: 1, offset: 0 }] });
+  useApp.getState().commit((ws) => { ws.sigGroups = [{ name: "Engine", sigs: ["a/egt", "a/rpm [rpm]", "b/x"] }, { name: "Other", sigs: ["b/x"] }]; return ws; });
+  const t = templateFromTabs(useApp.getState().ws.tabs, "T").template;
+  expect(t.groups).toEqual([{ name: "Engine", signals: [{ name: "egt", slot: "main" }, { name: "rpm [rpm]", slot: "main" }] }]);
+  useApp.getState().commit((ws) => { ws.sigGroups = []; return ws; });
+  expect(templateFromTabs(useApp.getState().ws.tabs, "T").template).not.toHaveProperty("groups");
+});

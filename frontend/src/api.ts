@@ -347,6 +347,8 @@ export interface Template {
   /** FI 15: the session's message streams by signal names, each on a slot - decoded (and their recordings made) when
    *  the template opens on files that have those signals */
   decodings?: (DecodingTemplate & { slot?: string })[];
+  /** REV B1: the user's groups of signals, by signal name on a slot - added (joined by name) when the template opens */
+  groups?: { name: string; signals: { name: string; slot?: string }[] }[];
   places?: import("./store").Place[];   // P7: the session's places: added (by name and position) when the template opens
   /** D14 (a profile): its run-at-a-glance numbers and its pinned searches - added when the template opens (optional) */
   glance?: GlanceItem[]; searches?: PinnedSearch[]; instruments?: string[];   // + F4
@@ -362,7 +364,7 @@ export interface Template {
 export interface DecodingTemplate {
   kind?: "signalviewer-decoding"; version?: 1; name?: string;
   sources: string[]; carries: "tx" | "rx" | "both" | "pair"; dir?: string | null; txValue?: number | null; rxValue?: number | null;
-  header?: string; checksum?: string; stuffing?: string; skip?: Record<string, string[]>; structures: Record<string, import("./store").Structure>;
+  header?: string; checksum?: string; stuffing?: string; reply?: number; skip?: Record<string, string[]>; structures: Record<string, import("./store").Structure>;
 }
 export interface DecodingItem { key: string; name: string; path: string; file: string; template?: DecodingTemplate; error?: string }
 export interface DecodingMatch { key: string; name: string; run: string; sources: string[]; dir: string | null; template: DecodingTemplate }
@@ -792,6 +794,11 @@ export const api = {
   setTemplateFolder: (path: string | null) => call<TemplateFolderInfo & { copied: number }>("/api/templates/folder", { path }),
   saveTemplate: (template: Template, replace = true) => call<{ template: Template }>("/api/templates", { template, replace }),
   deleteTemplate: (id: string) => call<{ ok: boolean }>(`/api/templates/${encodeURIComponent(id)}`, undefined, "DELETE"),
+  /** REV B1: the report library's own templates and parts to a file a colleague imports */
+  exportReportLibrary: (path: string, reports: { name: string; text: string; at: number }[], parts: { name: string; text: string; at: number }[]) =>
+    call<{ path: string; reports: number; parts: number }>("/api/report/library/export", { path, reports, parts }),
+  importReportLibrary: (path: string) =>
+    call<{ reports: { name: string; text: string; at: number }[]; parts: { name: string; text: string; at: number }[] }>("/api/report/library/import", { path }),
   importTemplates: (path: string) => call<{ templates: Template[] }>("/api/templates/import", { path, ids: [] }),
   exportTemplates: (ids: string[], path: string) => call<{ path: string }>("/api/templates/export", { path, ids }),
   revealTemplates: () => call<{ folder: string }>("/api/templates/reveal", {}),
@@ -868,7 +875,7 @@ export interface FileStructure { format: string; columns: number; timeVectors: n
 /** F2: the visible window's statistics; mean weighted by time on uneven sampling (R48-I1, as the Runs matrix). */
 export interface WindowStat { n: number; min: number; max: number; mean: number; t0: number; t1: number }
 /** F3: one parameter of a run and where it comes from. */
-export interface RunParam { name: string; value: number | string; source: "log" | "file" | "constant" | "name";
+export interface RunParam { name: string; value: number | string; source: "log" | "file" | "side" | "constant" | "name";
   last?: number; changes?: [number, number][]; default?: number }
 export interface ParamDiff { differ: { name: string; a: number | string; b: number | string; source: RunParam["source"];
   aLast?: number; bLast?: number; delta?: number }[]; onlyA: RunParam[]; onlyB: RunParam[]; same: number }

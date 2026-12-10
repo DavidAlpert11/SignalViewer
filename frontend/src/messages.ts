@@ -87,6 +87,7 @@ export function streamsOf(def: MessageStream): { label: string; sources: string[
   if (def.header) prm.header = def.header;
   if (def.checksum) prm.checksum = def.checksum;
   if (def.stuffing) prm.stuffing = def.stuffing;
+  if (def.reply) prm.reply = def.reply;
   if (def.carries === "pair") return def.sources.slice(0, 2).map((s, i) => ({ label: i ? "RX" : "TX", sources: [s], params: prm }));
   if (def.carries !== "both" || !def.dir) return [{ label: def.carries.toUpperCase(), sources: def.sources, params: prm }];
   // MSG5: the user's two values - TX and RX (the column's other values left out)
@@ -473,7 +474,7 @@ export function decodingOf(def: MessageStream, name?: string): DecodingTemplate 
   return { ...(name ? { name } : {}), sources: def.sources.map(nameOf), carries: def.carries,
     dir: def.dir ? nameOf(def.dir) : null, txValue: def.txValue ?? null, rxValue: def.rxValue ?? null,
     ...(def.header ? { header: def.header } : {}), ...(def.checksum ? { checksum: def.checksum } : {}),
-    ...(def.stuffing ? { stuffing: def.stuffing } : {}), ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
+    ...(def.stuffing ? { stuffing: def.stuffing } : {}), ...(def.reply ? { reply: def.reply } : {}), ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
 }
 
 /** FI 15: a layout template's message streams decoded on the file bound to each one's slot (its signals there, the
@@ -517,7 +518,7 @@ export async function applyDecoding(m: DecodingMatch): Promise<string[]> {
   const d = m.template;
   const def: MessageStream = { id: uid(), sources: m.sources, carries: d.carries, dir: m.dir, txValue: d.txValue ?? null,
     rxValue: d.rxValue ?? null, ...(d.header ? { header: d.header } : {}), ...(d.checksum ? { checksum: d.checksum } : {}),
-    ...(d.stuffing ? { stuffing: d.stuffing } : {}),
+    ...(d.stuffing ? { stuffing: d.stuffing } : {}), ...(d.reply ? { reply: d.reply } : {}),
     ...(d.skip ? { skip: d.skip } : {}), structures: d.structures };
   const key = def.sources.join(",");
   useApp.getState().commit((ws) => {

@@ -24,7 +24,7 @@ def _serial(ev):
     return np.array(t_out), np.array(b_out, dtype=np.float64)
 
 
-def link(fault=None, n=600):
+def link(fault=None, n=600, lat0=0.004, every=5):
     """A clean link: a handshake, TX SETPOINT 0x20 at 50 Hz with a counter byte, COMMAND 0x10 at 10 Hz answered by
     RX ACK 0x90 (the seq echoed) 4 ms later, RX ATTITUDE 0xA0 at 50 Hz - and one fault."""
     tx, rx = [], []
@@ -51,10 +51,10 @@ def link(fault=None, n=600):
             tx.append((t, bytes(f)))
         if fault == "unknown" and k == 333:
             tx.append((t + 0.005, tx_frame(0x77, bytes([1, 2]))))
-        if k % 5 == 0:
+        if k % every == 0:
             p = bytes([seq & 0xFF, 1]) + struct.pack("<f", 1.0)
             tx.append((t + 0.002, tx_frame(0x10, p)))
-            lat = 0.004 + 0.0002 * (seq % 5)
+            lat = lat0 + 0.0002 * (seq % 5)
             if fault == "late" and seq == 50:
                 lat = 0.06
             if fault == "retry" and seq == 40:
@@ -236,3 +236,18 @@ def test_one_direction_alone_does_not_call_a_dropout_the_capture():
     b = np.array([float(r[2]) if r[2] else np.nan for r in rows])
     r = anomalies([("RX", decode([(t, b)]))])
     assert r["counts"]["gap"] == 3 and r["byCause"]["capture"] == 0
+
+
+def test_the_reply_window_is_the_streams_own():
+    """REV B1: a slow device - a command a second, answered in 0.7 s: not paired within the 0.5 s default (no latency,
+    no unanswered), paired when its stream says `reply: 1.0` (a link's two definitions: the longer)."""
+    from svcore.bytestream import REPLY_WITHIN, reply_within
+    assert reply_within() == REPLY_WITHIN == 0.5
+    assert reply_within({"reply": 1.0}, {"reply": "0.2"}) == 1.0 and reply_within({"reply": "x"}, None, {"reply": -1}) == 0.5
+    (ta, ya), (tb, yb) = link("unanswered", n=3000, lat0=0.7, every=50)
+    sides = [("TX", decode([(ta, ya)])), ("RX", decode([(tb, yb)]))]
+    assert not [p for p in anomalies(sides)["pairs"] if p["request"] == 0x10]
+    r = anomalies(sides, timeout=reply_within({"reply": 1.0}))
+    assert r["counts"]["unanswered"] == 2, r["counts"]
+    pair = [p for p in r["pairs"] if p["request"] == 0x10][0]
+    assert pair["reply"] == 0x90 and pair["mean"] == pytest.approx(0.70, abs=0.006)

@@ -105,3 +105,19 @@ def test_new_recipe_is_marked_propagate_old_restored_as_legacy(tmp_path):
     assert "quality" not in listed[new.name]                    # nothing skipped or bridged: no mark
     skip_row = listed["skip"]
     assert skip_row["quality"]["skipped"] == 1 and skip_row["quality"]["nan"] == "skip"
+
+
+def test_bridge_draws_a_straight_line_over_an_inputs_gap_and_says_so():
+    """REV B1: a formula (or any of the several-signal operations) bridges an input's missing values: the line
+    between its values on either side; a gap at the record's end stays missing; a state holds its value."""
+    ramp = (T, np.array([0, np.nan, np.nan, 3, np.nan]))
+    rep: dict = {}
+    _, y = compute("expr", [ramp, ONE], {"expr": "v0 + v1", "nan": "bridge"}, report=rep)
+    assert y[:4] == pytest.approx([1, 2, 3, 4]) and np.isnan(y[4])
+    assert rep["nan"] == "bridge" and rep["bridged"] == [[1.0, 2.0]]
+    _, y = compute("expr", [ramp, ONE], {"expr": "v0 + v1"})                  # the default: missing stays missing
+    assert np.isnan(y[1]) and np.isnan(y[2])
+    _, y = compute("expr", [(T, np.array([1, np.nan, 5, 5, 5.0])), ONE], {"expr": "v0", "nan": "bridge"}, states=[True, False])
+    assert y[1] == 1.0                                                        # a state: the value before, held
+    _, y = compute("sum", [ONE, HOLE, THREE], {"nan": "bridge"})
+    assert y[1] == 6.0
