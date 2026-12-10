@@ -52,6 +52,9 @@ def _shown(it: dict) -> List[dict]:
     return [p for p in it.get("data") or [] if p.get("signals") or p.get("env") is not None or p.get("geo_png")]
 
 
+_PIC = re.compile(r"!\[([^\]]*)\]\(data:image/png;base64,([A-Za-z0-9+/=]+)\)")
+
+
 def _content(blocks: List[dict], items: List[dict]) -> Dict:
     """What a run of blocks holds, for slides: paragraphs (their text), list points, formulas, tables, plots."""
     out: Dict = {"paras": [], "points": [], "math": [], "tables": [], "plots": []}
@@ -64,6 +67,10 @@ def _content(blocks: List[dict], items: List[dict]) -> Dict:
                 it = items[k]
                 if it.get("kind") == "plots" and not it.get("error"):
                     out["plots"].extend(_shown(it))
+                continue
+            m = _PIC.fullmatch(b["text"].strip()) if t == "para" else None
+            if m:                                   # a figure a part drew (Sweeps): a picture on its slide
+                out["plots"].append({"geo_png": m.group(2), "title": m.group(1), "signals": []})
                 continue
             if t == "para":
                 txt = _line(b["text"], items)

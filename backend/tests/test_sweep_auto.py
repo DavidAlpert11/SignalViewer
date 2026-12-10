@@ -119,3 +119,18 @@ def test_the_command_line(tmp_path):
     assert r.returncode == 1 and "one report" in r.stderr
     r = run("--auto", "--sweep", str(tmp_path / "none.csv"), "--out", str(out))
     assert r.returncode == 1 and "no such results table" in r.stderr
+
+
+def test_its_deck_carries_the_figures(tmp_path):
+    """The figures a part draws (pictures in the text) go on their slides as pictures, not as their alt text."""
+    from pptx import Presentation
+    path = tmp_path / "gains.csv"
+    known().drop(columns=["rep"]).to_csv(path, index=False)
+    out = tmp_path / "r.pptx"
+    r = subprocess.run([sys.executable, "-m", "signalviewer.cli", "report", "--auto", "--sweep", str(path), "--out", str(out)],
+                       cwd=os.path.join(ROOT, "backend"), env={**os.environ, "SV_OFFLINE": "1"}, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    deck = Presentation(str(out))
+    pics = sum(1 for s in deck.slides for sh in s.shapes if sh.shape_type == 13)
+    texts = " ".join(sh.text_frame.text for s in deck.slides for sh in s.shapes if sh.has_text_frame)
+    assert pics >= 2 and "[What moves each result]" not in texts and "[Failures]" not in texts
