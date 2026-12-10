@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Messages: what the timing shows, in words.** Beside each message in the list (step 4), from all its messages: one
+  rate (every 20 ms, its jitter), two rates, bursts (5 messages 2 ms apart, every 108 ms) or no steady rate - and the
+  gaps where messages were lost, with how many. The same words are on its interval histogram (*Message timing*); the
+  serial-link example opens the RX timing in its second step.
 - **Messages: find bytes, and the messages as a table.** *Find bytes* looks for a pattern (hex, `??` for any byte) in
   the whole stream: how many places, how regularly, the message each one is in, the first places with the bytes
   around them. *Save the messages as a table…* writes every message as a CSV row - time, message, id, length, status

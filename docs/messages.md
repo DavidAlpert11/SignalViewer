@@ -134,6 +134,12 @@ whole message goes only from its own 🗑, after a question that says how many f
   histograms - per message type, how long it took and its interval; the others are in the Data list for any plot, a
   condition (`MSG_A0.timing.duration > 0.002`) or Checks. The report's table per type has the duration (median /
   longest) beside the jitter.
+- **What the timing shows** - step 4's list of messages says beside each one, from all its messages, what the time
+  between them shows: **one rate** (every 20 ms, with its jitter - one narrow hump in the interval histogram), **two
+  rates** (a while at one, a while at the other), **bursts** (n messages a short time apart, every so long - a short
+  hump and a long one), or **no steady rate** (sent when something happens); and the **gaps** at whole multiples of
+  the period, with how many messages are missing in them. The same words are on each interval histogram of *Message
+  timing* (and its caption in the report). The serial-link example opens the RX timing in its second step.
 - **Save as a file (CSV, Parquet, MAT, HDF5)…** - the recording's values written as a file the app (or anything else)
   opens like any input.
 - **Plot the messages** - a tab of the stream itself: the bytes, the message type, the length, the interval,

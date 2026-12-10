@@ -10,7 +10,7 @@ import { translate, type TKey } from "./i18n";
 import { openPaths } from "./files";
 import { applySyncOffset } from "./sync";
 import { resolveFormula } from "./formulaRefs";
-import { keepChannel, makeRecording, recordingName, streamFor, streamsOf } from "./messages";
+import { keepChannel, makeRecording, plotTiming, recordingName, streamFor, streamsOf } from "./messages";
 import type { MessageStream } from "./store/model";
 import { openWhatChanged } from "./investigation";
 import { summarizeFolder } from "./folderSummary";
@@ -134,7 +134,7 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   // next day's recording compared with it -> the link's report
   serialLink: { steps: [
     { text: "demoLink1", act: "demoLink1Act", go: (runs) => openMixed(runs[1]), done: isOpen("messages") },
-    { text: "demoLink2", act: "demoLink2Act", go: async (runs) => { await applyStructureFiles(runs[0]); await makeBothRecordings(runs[0]); } },
+    { text: "demoLink2", act: "demoLink2Act", go: async (runs) => { await applyStructureFiles(runs[0]); await makeBothRecordings(runs[0]); await linkTiming(runs[0]); } },
     { text: "demoLink3", act: "demoLink3Act", go: (runs) => openChannel(runs[0]) },
     toReport("demoLink4"),
   ], done: "demoLinkDone" },
@@ -382,6 +382,16 @@ const keptLink = (run: string) => { const def = linkDef(run); return useApp.getS
 
 async function makeBothRecordings(run: string) {
   for (const side of ["TX", "RX"]) if (!await makeRecording(keptLink(run), side)) throw new Error("make");
+}
+
+/** MS-T: the RX direction's timing - per message type the histograms of the interval and of the duration, the
+ *  interval's shape (one rate, the messages lost) in each title. */
+async function linkTiming(run: string) {
+  const def = keptLink(run), side = streamsOf(def).find((x) => x.label === "RX");
+  if (!side) throw new Error("no RX");
+  const r = await api.messagesInspect(side.sources, side.params, def.structures?.RX ?? null, 1);
+  if (!await plotTiming(def, "RX", r.summary?.timing)) throw new Error("timing");
+  useApp.setState({ panel: null });                 // the histograms at their full width
 }
 
 /** The receiver's serial port, byte by byte: the structure the app proposes for it (NMEA, the maker's own sentence by

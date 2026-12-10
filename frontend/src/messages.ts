@@ -6,6 +6,7 @@ import type { MessageStream, StructMessage, Structure } from "./store/model";
 import type { ByteRole } from "./components/ByteView";
 import { freeGroup } from "./frames";
 import { appendToDoc } from "./reportDoc";
+import { timingWords, type TimingShape } from "./msgTiming";
 import { confirmAsk, prompt } from "./components/Overlays";
 
 /* MSG1: *Decode as messages…* - a signal of bytes (or byte columns, one message per row) defined as a stream of
@@ -270,7 +271,7 @@ const isTiming = (id: string) => /\.timing\.(duration|interval|gap_before|bytes)
  *  in a tab of its own - per message type, the histogram of how long each message took (first byte to last) and of the
  *  interval since the previous one of its type (its rate and jitter); the recording made first when it is not yet.
  *  The silence before each message and its length are in the recording too (Data list), for any other plot. */
-export async function plotTiming(def: MessageStream, label: string): Promise<boolean> {
+export async function plotTiming(def: MessageStream, label: string, shapes?: Record<string, TimingShape>): Promise<boolean> {
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const made = def.made?.find((m) => m.label === label);
@@ -286,7 +287,9 @@ export async function plotTiming(def: MessageStream, label: string): Promise<boo
   }
   const plots = msgs.slice(0, 6).flatMap((msg) => [
     { title: `${msg} · ${tr("msgTimingDuration")}`, ids: [sig(msg, "duration")!], mode: "hist" as const },
-    { title: `${msg} · ${tr("msgTimingInterval")}`, ids: [sig(msg, "interval")!], mode: "hist" as const },
+    // MS-T: what the intervals show, on the histogram itself
+    { title: `${msg} · ${tr("msgTimingInterval")}${shapes?.[msg] ? ` - ${timingWords(shapes[msg], tr)}` : ""}`, ids: [sig(msg, "interval")!], mode: "hist" as const,
+      extra: shapes?.[msg] ? { caption: `${msg}: ${timingWords(shapes[msg], tr)}` } : undefined },
   ]).filter((p) => p.ids[0]);
   actions.plotTabs([{ name: tr("msgTimingTab", { name: recordingName(def, label) }), cols: 2, plots }]);
   if (msgs.length > 6) useApp.getState().toast({ kind: "info", text: tr("msgTimingMore", { n: msgs.length - 6 }) });

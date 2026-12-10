@@ -124,10 +124,12 @@ def _binary(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[D
     by_id = {int(m["id"]) if toff is not None else 0: m for m in proto["messages"]}
     every, report = P.frames_binary(data, proto, packets=pk)      # the whole stream: every message counted
     counts: Dict[str, int] = {}
+    when: Dict[str, List[Tuple[int, int]]] = {}
     for _p, _L, mid, status in every:
         if status == "ok":
             nm = str(by_id[mid].get("name") or mid)
             counts[nm] = counts.get(nm, 0) + 1
+            when.setdefault(nm, []).append((_p, _p + _L - 1))
     frames = []
     for p, L, mid, status in every[:n]:
         m = by_id.get(mid)
@@ -145,8 +147,20 @@ def _binary(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[D
         frames.append({"t": float(t[p]), "at": int(p), "len": int(L), "id": int(mid), "message": str((m or {}).get("name") or ""),
                        "status": status, "bytes": [int(x) for x in data[p:p + L]], "roles": role, "fields": fld, "values": values})
     summary = {"messages": int(report["frames"]), "bad": int(report["bad"]), "outside": int(report["outside"]),
-               "unknown": {str(k): int(v) for k, v in report["unknown"].items()}, "byMessage": counts, "bytes": int(len(raw))}
+               "unknown": {str(k): int(v) for k, v in report["unknown"].items()}, "byMessage": counts, "bytes": int(len(raw)),
+               "timing": _timing(t, when)}
     return frames, summary
+
+
+def _timing(t: np.ndarray, when: Dict[str, List[Tuple[int, int]]]) -> Dict[str, Dict]:
+    """MS-T: per message, what its intervals show (bytestream.timing_shape) - from every message of the stream."""
+    out: Dict[str, Dict] = {}
+    for nm, pe in when.items():
+        a = np.asarray(pe, dtype=np.int64).reshape(-1, 2)
+        a = np.clip(a, 0, len(t) - 1)
+        ts, te = t[a[:, 0]], t[a[:, 1]]
+        out[nm] = bs.timing_shape(np.diff(ts), te - ts)
+    return out
 
 
 def _text(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -157,6 +171,7 @@ def _text(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dic
     counts: Dict[str, int] = {}
     bad = 0
     unknown: Dict[str, int] = {}
+    when: Dict[str, List[Tuple[int, int]]] = {}
     shown: List[Dict[str, Any]] = []
     for pos, line in all_:
         ok = not (proto.get("checksum") == "nmea" and P.nmea_ok(line) is False)
@@ -170,6 +185,7 @@ def _text(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dic
         else:
             nm = str(m.get("name") or m["id"])
             counts[nm] = counts.get(nm, 0) + 1
+            when.setdefault(nm, []).append((pos, pos + len(line) - 1))
         if len(shown) < n:
             values: List[Any] = []
             for f in (m or {}).get("fields") or []:
@@ -186,7 +202,7 @@ def _text(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dic
                           "id": sid, "message": str((m or {}).get("name") or ""),
                           "status": "bad" if not ok else ("ok" if m is not None else "unknown"), "values": values})
     summary = {"messages": int(sum(counts.values())), "bad": bad, "outside": 0, "unknown": unknown, "byMessage": counts,
-               "bytes": int(len(raw))}
+               "bytes": int(len(raw)), "timing": _timing(t, when) if len(t) else {}}
     return shown, summary
 
 

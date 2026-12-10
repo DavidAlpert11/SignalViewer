@@ -3,6 +3,7 @@ import { pickPath, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
 import type { MessageStream, Structure } from "../store/model";
+import { timingWords } from "../msgTiming";
 import { addStreamToReport, applyRole, decodeAsMessages, directionCandidates, guessDirections, makeRecording, plotMessage, plotTiming, saveToLibrary, streamFor, streamsOf, withFieldNames } from "../messages";
 import StructureEditor from "./StructureEditor";
 import ChannelView from "./ChannelView";
@@ -347,6 +348,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                           <th scope="row" dir="ltr">{x.known ? x.name : t("msgListUnknown", { id: x.name })}</th>
                           <td className="msg-list-bar"><span style={{ width: `${Math.max(1, pc)}%` }} /></td>
                           <td className="msg-list-n">{fmtNum(x.n, lang, 6)} · {pc < 1 ? pc.toFixed(1) : Math.round(pc)}%</td>
+                          {/* MS-T: the time between its messages in words - one rate, two, bursts; the messages lost */}
+                          <td className="hint msg-list-timing" title={t("msgShapeHint")}>{x.known ? timingWords(sum.timing?.[x.name], (k, v) => t(k as never, v)) : ""}</td>
                           <td>{x.known
                             ? <button className="btn outline sm msg-list-plot" disabled={busy || skipped || !can}
                                 title={skipped ? t("msgListPlotOff") : t("msgListPlotHint", { msg: x.name })}
@@ -365,7 +368,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             <button className="btn outline sm msg-go" disabled={busy || !can} onClick={() => run(() => decodeAsMessages(eff))}>{t("msgpPlot")}</button>
             {/* MT1: how long each message took, the interval between them - histograms (the recording made first) */}
             <button className="btn outline sm msg-timing" disabled={busy || !can || !structure} title={t("msgTimingHint")}
-              onClick={() => run(() => plotTiming(eff, cur))}>{t("msgTimingBtn")}</button>
+              onClick={() => run(() => plotTiming(eff, cur, sum?.timing))}>{t("msgTimingBtn")}</button>
             <button className="btn outline sm msg-report" disabled={busy || !can} onClick={() => addStreamToReport(eff)}>{t("msgpAddReport")}</button>
           </div>
           {madeRun && <p className="hint msg-made">✓ {t("msgMadeLine", { name: madeRun.name, k: madeRun.signals.length })}</p>}

@@ -159,3 +159,27 @@ def test_every_message_as_a_row_and_the_route_writes_the_table(tmp_path):
     hit = c.post("/api/messages/search", json={"sources": [f"{run.id}/rx_byte"], "structure": st, "pattern": "EB 90"}).json()
     assert hit["count"] >= full["frames"]
     assert c.post("/api/messages/search", json={"sources": [f"{run.id}/rx_byte"], "pattern": "zz"}).status_code == 400
+
+
+def test_the_time_between_messages_in_words():
+    """MS-T: per message, what its intervals show - one rate with its jitter, two rates, bursts - and the gaps at whole
+    multiples of the period counted as lost messages; the serial link's ATTITUDE every 20 ms, its silence counted."""
+    from svcore.bytestream import timing_shape
+    rng = np.random.default_rng(1)
+    one = 0.02 + rng.normal(0, 3e-4, 1000)
+    one[[100, 500]] = 0.04
+    one[700] = 0.06
+    sh = timing_shape(one)
+    assert sh["kind"] == "one" and abs(sh["period"] - 0.02) < 1e-3 and 1e-4 < sh["jitter"] < 6e-4
+    assert sh["lost"] == {"gaps": 3, "messages": 4}
+    two = np.r_[np.full(500, 0.02), np.full(500, 0.1)] + rng.normal(0, 1e-4, 1000)
+    assert timing_shape(two)["kind"] == "two"                                  # 50 Hz a while, then 10 Hz
+    burst = timing_shape(np.tile(np.r_[np.full(4, 0.002), 0.1], 200))
+    assert burst["kind"] == "bursts" and burst["burst"]["size"] == 5
+    assert timing_shape(rng.exponential(0.05, 1000))["kind"] == "irregular"   # sent when something happens
+    assert timing_shape(np.full(5, 0.1))["kind"] == "few"
+    d = _csv("serial_link", "link_tx_rx.csv")
+    r = M.inspect([(d["time"], d["rx_byte"])], None, _struct("link_rx.svmsg.json"))
+    att = r["summary"]["timing"]["ATTITUDE"]
+    assert att["kind"] == "one" and abs(att["period"] - 0.02) < 1e-6 and att["lost"]["messages"] > 0
+    assert 0 < att["duration"] < 0.01

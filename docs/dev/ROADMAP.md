@@ -2489,6 +2489,15 @@ add checks and help exactly for that".
   routes `/api/messages/search`, `/api/messages/export-frames` (CSV). Step 2: *Find bytes* and *Save the messages as a
   table…*. Tests: test_msginspect (+2), e2e test_messages::test_find_bytes_in_the_whole_stream_and_save_the_messages_as_a_table.
 
+- [x] MS-T - the timing's shape in words where the user meets it: `bytestream.timing_shape` (the intervals' humps on a
+  x1.5 log jump: one rate with a robust jitter (1.48 x MAD, a clock's rounding zeroed), two rates or bursts told apart by
+  how often short and long alternate in time, one wide hump = no steady rate; gaps = small humps at whole multiples of
+  the period, with the messages missing) in `characterise` and per message in msginspect's `summary.timing` (every
+  message). UI: `msgTiming.ts` (`timingWords`, `fmtDt`; Vitest), a cell per message in step 4's list, the interval
+  histograms' titles and captions (`plotTiming(..., shapes)`); the serial-link guide's step 2 opens the RX timing (the
+  lines stay at four steps). Tests: test_msginspect::test_the_time_between_messages_in_words, e2e
+  test_messages::test_message_timing_as_histograms, test_welcome_cards (serialLink).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

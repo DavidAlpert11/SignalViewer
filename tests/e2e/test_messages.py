@@ -565,6 +565,12 @@ def test_message_timing_as_histograms(pg):
     pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
     pg.locator(".msgp-stream.open .msg-propose").click()
     pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    # MS-T: beside each message, what the time between its messages shows - from all of them
+    row = pg.locator(".msgp-stream.open .msg-list-row:not(.unknown)").first
+    row.locator(".msg-list-timing").wait_for(timeout=30000)
+    pg.wait_for_function("[...document.querySelectorAll('.msgp-stream.open .msg-list-timing')].some(e => /one rate: every 20 ms/.test(e.textContent))", timeout=30000)
+    row.scroll_into_view_if_needed()
+    shot(pg, "msg_timing_list.png")
     pg.locator(".msgp-stream.open .msg-timing").click()                          # the recording made by itself
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Timing'))", timeout=30000)
     modes = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Timing')).plots.map(p => p.mode)")
@@ -572,6 +578,7 @@ def test_message_timing_as_histograms(pg):
     names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert "MSG_A0.timing.duration [s]" in names and "MSG_A0.timing.gap_before [s]" in names and "MSG_A0.timing.bytes [B]" in names
     pg.wait_for_selector(".plot .hist-canvas[data-bins]")
+    shot(pg, "msg_timing_hist.png")
 
 
 def test_no_stream_the_page_says_what_to_do_in_its_main_area(pg):

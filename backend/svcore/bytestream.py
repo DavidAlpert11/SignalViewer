@@ -825,7 +825,9 @@ def characterise(tm: np.ndarray, ty: np.ndarray, ln: np.ndarray, ok: np.ndarray,
                       "first": float(tt[0]), "last": float(tt[-1]), "errors": int((~ok[m]).sum()) if checked else 0,
                       # MT1: how long a whole message took on the line (its first byte to its last), median and longest
                       **({"duration": float(np.round(np.median(te[m] - tt), 9)), "maxDuration": float(np.round(np.max(te[m] - tt), 9))}
-                         if te is not None else {})})
+                         if te is not None else {}),
+                      # MS-T: what the intervals show - one rate, two, bursts, irregular - and the gaps that are losses
+                      "shape": timing_shape(d, (te[m] - tt) if te is not None else None)})
     types.sort(key=lambda x: -int(x["count"]))
     order: Dict = {"period": None, "sequence": [], "fit": None, "transitions": []}
     if len(np.unique(ty)) > 1 and n >= 4:
@@ -846,6 +848,70 @@ def characterise(tm: np.ndarray, ty: np.ndarray, ln: np.ndarray, ok: np.ndarray,
         gaps.sort(key=lambda g: g["from"])
     return {"types": types, "order": order, "gaps": gaps,
             "duration": float(tm[-1] - tm[0]) if n > 1 else 0.0}
+
+
+def timing_shape(d: np.ndarray, dur: Optional[np.ndarray] = None) -> Dict:
+    """MS-T (owner, 2026-12-09: "let the user recognise structures of the time between packets and of a packet, with
+    histograms"): what the intervals of one message type show, in words the panel and the histograms carry.
+
+    The intervals are grouped where their sorted values jump by more than x1.5 (on a log scale: the histogram's
+    separate humps). One hump: one rate (its period, its jitter as 1.48 x the median deviation); two with the short one
+    most of them: bursts (how many messages a burst, spaced how, every how long); two otherwise: two rates; more:
+    irregular. Small humps (< 5 % of the intervals) at whole multiples of the period are gaps where messages were lost
+    - counted, with how many messages they miss. `dur`: each message's own duration on the line (first byte to last)."""
+    d = np.asarray(d, dtype=np.float64)
+    d = d[np.isfinite(d) & (d > 0)]
+    out: Dict = {"n": int(len(d))}
+    if dur is not None and len(dur):
+        out["duration"] = float(np.median(dur))
+        out["maxDuration"] = float(np.max(dur))
+    if len(d) < 8:
+        out["kind"] = "few"
+        return out
+    x = np.sort(d)
+    cut = np.flatnonzero(x[1:] > 1.5 * x[:-1]) + 1
+    groups = np.split(x, cut)
+    big = [g for g in groups if len(g) >= 0.05 * len(d)]
+    small = [g for g in groups if len(g) < 0.05 * len(d)]
+    modes = [{"at": float(np.median(g)), "share": round(len(g) / len(d), 3),
+              "jitter": float(1.4826 * np.median(np.abs(g - np.median(g))))} for g in big]
+    for m in modes:                                             # a clock's rounding is not jitter (1e-15 s on 0.1 s)
+        if m["jitter"] < 1e-6 * m["at"]:
+            m["jitter"] = 0.0
+    out["modes"] = modes
+    out["longest"] = float(x[-1])
+    main = max(big, key=len) if big else x
+    period = float(np.median(main))
+    if len(big) == 1 and modes[0]["jitter"] <= 0.25 * period:
+        out.update(kind="one", period=period, jitter=modes[0]["jitter"])
+    elif len(big) == 1:                                         # one wide hump: sent when something happens, no rate
+        out.update(kind="irregular", period=period)
+    elif len(big) == 2:
+        a, b = sorted(modes, key=lambda m: m["at"])
+        # bursts: the short intervals come in runs, each ended by a long one (they alternate in time); two rates: each
+        # holds for a while (a 50 Hz part, then a 10 Hz part) - few changes between them
+        long_ = d > np.sqrt(a["at"] * b["at"])
+        changes = int(np.count_nonzero(long_[1:] != long_[:-1]))
+        if a["share"] >= 0.5 and b["at"] >= 3 * a["at"] and changes >= 1.5 * min(long_.sum(), (~long_).sum()):
+            size = 1.0 + a["share"] / max(b["share"], 1e-9)
+            out.update(kind="bursts", period=b["at"], burst={"size": round(size, 1), "inside": a["at"], "every": b["at"] + (size - 1) * a["at"]},
+                       jitter=b["jitter"])
+            period = b["at"]
+        else:
+            out.update(kind="two", period=period, jitter=max(modes, key=lambda m: m["share"])["jitter"])
+    else:
+        out.update(kind="irregular", period=period)
+    # the gaps: intervals of the small humps at a whole multiple (>= 2) of the period - messages missing there
+    gaps, missing = 0, 0
+    if out["kind"] in ("one", "bursts"):
+        for g in small:
+            r = g / period
+            k = np.round(r)
+            hit = (k >= 2) & (np.abs(r - k) <= 0.15 * k)
+            gaps += int(hit.sum())
+            missing += int((k[hit] - 1).sum())
+    out["lost"] = {"gaps": gaps, "messages": missing}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ as signals

@@ -416,6 +416,9 @@ def test_the_serial_link_goes_from_bytes_to_its_report(pg):
     assert "ATTITUDE.roll [deg]" in sigs and "STATUS.mode" in sigs, sigs
     st = S(pg, "s.ws.messageStreams.map((m) => [m.carries, Object.keys(m.structures || {}).sort()])")
     assert st == [["pair", ["RX", "TX"]]], st
+    # MS-T: and the RX timing as histograms, what each shows in its title
+    titles = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Timing')).plots.map(p => p.title)")
+    assert any("ATTITUDE" in x and "every 20 ms" in x and "messages missing" in x for x in titles), titles
     _next(pg, "Make one channel")
     view = pg.locator(".ch-view[data-total]")
     view.first.wait_for(timeout=60000)
