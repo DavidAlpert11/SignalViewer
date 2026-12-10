@@ -1,6 +1,6 @@
 """FL1 (owner, 2026-11-16): a folder of recordings summed up as one Sweeps table - a row per recording, the same
 measures in each, parameters from the names - and the rows' recordings opened together in Recordings. Two ways in:
-the welcome card (examples/folder_of_flights with its measures.json) and Sweeps > Data > From a folder of
+the example (Help -> Examples; examples/folder_of_flights with its measures.json) and Sweeps > Data > From a folder of
 recordings (no measures.json: the first recording opens with the Runs matrix to define them on it)."""
 import os
 import shutil
@@ -15,7 +15,7 @@ EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "folde
 
 def test_the_card_sums_up_the_folder_and_opens_ticked_rows_together(pg):
     pg.wait_for_selector(".ex-card")
-    open_example(pg, "folderOfFlights")                                             # CC16: Help -> Examples, Many runs
+    open_example(pg, "folderOfFlights")                                             # Help -> Examples, Many runs
     pg.wait_for_function("window.__sv.state().area === 'sweeps'", timeout=60000)
     rows = pg.locator(".sw-raw tbody tr")
     rows.nth(9).wait_for(timeout=60000)
@@ -89,11 +89,38 @@ def test_a_folder_of_recordings_reads_as_recordings(pg, lang):
     first = [r.split("\t") for r in pg.locator(".sw-raw tbody tr").all_inner_texts()[:6]]
     assert all("X8-A" in r[2] for r in first), first                        # sorted by vibration: X8-A's six on top
     assert pg.locator(".sw-open-ticked").inner_text() == ("Open 6 in Recordings" if lang == "en" else pg.locator(".sw-open-ticked").inner_text())
-    assert pg.locator(".demo-guide .btn.primary").count() == 0              # not offered again
+    # not offered again: the line moved on to its second step (the worst flight)
+    pg.wait_for_selector(".demo-guide[data-demo='folderOfFlights'][data-step='2'] .demo-next")
+    assert pg.locator(".demo-guide .demo-count").inner_text() == "2/3"
     no_words()
     pg.click(".sw-step-btn[data-flow='results']")
     pg.wait_for_timeout(800)
     no_words()
+
+
+def test_the_line_opens_the_worst_flight_then_a_monte_carlo_folder(pg):
+    """EX: the example's second and third steps - X8-A's last flight opened as a recording with Checks beside it (the
+    line goes with it to Recordings), then a second folder summed up the same way: 24 Monte-Carlo runs of a simulation,
+    a row each, its checks.json judged on every run (CC13: a column per requirement and "requirements met")."""
+    pg.wait_for_selector(".ex-card")
+    open_example(pg, "folderOfFlights")
+    pg.wait_for_selector(".sw-raw tbody tr:nth-child(10)", timeout=60000)
+    guide = pg.locator(".demo-guide[data-demo='folderOfFlights']")
+    guide.locator(".demo-next", has_text="Show X8-A").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-raw tbody input:checked').length === 6")
+    guide.locator(".demo-next", has_text="Open the worst flight").click()
+    pg.wait_for_function("window.__sv.state().area === 'recordings' && window.__sv.state().panel === 'log'"
+                         " && window.__sv.state().runs.map((r) => r.name).join() === 'X8-A_2026-10-07.bin'", timeout=60000)
+    pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1'], .page.log-panel .checks[data-checks-ready='1']", timeout=60000)
+    assert pg.evaluate("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))")     # with its view
+    step3 = pg.locator(".demo-guide[data-demo='folderOfFlights'][data-step='3'] .demo-next")    # the line came along
+    step3.wait_for(timeout=30000)
+    assert step3.inner_text() == "Show the Monte-Carlo folder"
+    step3.click()
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'", timeout=60000)
+    pg.locator("footer.status", has_text="24 recordings").wait_for(timeout=90000)         # a row per run
+    pg.wait_for_function("(() => { const s = window.__svSweeps.doc(); return JSON.stringify(s).includes('requirements met'); })()", timeout=60000)
+    pg.wait_for_selector(".demo-guide[data-demo='folderOfFlights'][data-step='done']", timeout=30000)
 
 
 def test_a_results_table_still_has_its_five_steps(pg):

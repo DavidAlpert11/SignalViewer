@@ -18,7 +18,7 @@ MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench
         ("A model against its requirements and reality", ["a simulation against its requirements", "a model against its flight",
                                                           "guidance, control and navigation - end to end",
                                                           "a bridge inspection - simulation and field test",
-                                                          "exterior ballistics - a model against a firing"]),
+                                                          "exterior ballistics - a model against a firing (lecture)"]),
         ("Find what went wrong", ["a fault in one of three flights", "an engine on a dyno"]),
         ("Bytes, messages and buses", ["a serial link, from bytes to signals", "a GPS receiver under a bridge", "a CAN bus with its DBC"]),
         ("Reports", ["a report and its template"]),
@@ -327,7 +327,7 @@ def test_the_model_is_aligned_with_its_flight_then_compared(pg):
     pg.wait_for_function("window.__sv.state().panel === 'compare'")
     pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
     _next(pg, "Open the report")
-    _report_filled(pg, "at a shift of", "104.37", "10 signals in both", "The central region of the change", "First to diverge: RATE.R")
+    _report_filled(pg, "at a shift of", "104.37", "10 signals</strong> in both", "The central region of the change", "First to diverge: <strong>RATE.R")
 
 
 def test_the_fault_is_found_in_the_heavy_run(pg):

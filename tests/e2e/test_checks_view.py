@@ -158,18 +158,21 @@ def test_a_logs_own_findings_come_before_the_automatic_flags(pg):
     assert f"{n} automatic flags" in chip.inner_text() and f"{n} automatic flags" in verdict
 
 
-@pytest.mark.parametrize("text", ["a simulation and its requirements", "a process simulation (HDF5)"])
-def test_opening_a_checks_example_logs_no_console_error(pg, text):
+@pytest.mark.parametrize("steps", [1, 2], ids=["the servo (.mat)", "the tank (HDF5)"])
+def test_opening_a_checks_example_logs_no_console_error(pg, steps):
     """R48-G1: Checks asks the health route for a file that has nothing to judge - it answers an empty report, so the
-    browser's console stays clean (it was a 404 "Failed to load resource")."""
+    browser's console stays clean (it was a 404 "Failed to load resource"). EX: the servo and the tank are one example
+    (*a simulation against its requirements*): its first step opens Checks on the servo, its second on the tank."""
+    from test_features import open_example
     errors = []
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text=text).click()
-    pg.wait_for_function("window.__sv.state().runs.length > 0", timeout=20000)
-    # the example opens Checks by itself (its verdict is the point of it)
-    pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
+    open_example(pg, "servoStep")
+    pg.wait_for_selector(".demo-guide[data-demo='servoStep'] .demo-next", timeout=30000)
+    for k in range(steps):
+        pg.locator(f".demo-guide[data-step='{k + 1}'] .demo-next").click()
+        pg.wait_for_selector(f".demo-guide[data-step='{k + 2}']")
+    name = ["servo_step.checks.json", "process_plant.checks.json"][steps - 1]
+    pg.wait_for_selector(f"aside.log-panel .checks[data-checks-ready='1'] [data-checks-file='{name}'], aside.log-panel .checks[data-checks-ready='1'][data-checks-file='{name}']", timeout=30000)
     assert errors == [], errors
 
 
@@ -179,9 +182,19 @@ def test_no_limits_line_opens_the_inspector_on_a_plotted_signal(pg, lang):
     signal of the file; there is no second limits control in Checks."""
     if lang == "he":
         set_language(pg, "he")
-    pg.locator(".topbar .menubar-btn", has_text="Help" if lang == "en" else "עזרה").click()
-    pg.locator(".menu.ctx button", has_text="Examples" if lang == "en" else "דוגמאות").click()
-    pg.locator(".menu.ctx.sub button", has_text="a simulation and its requirements" if lang == "en" else "סימולציה").first.click()
+    # the servo's recording opened as a file (EX: the example's own layout draws a limit - the line is for a file
+    # that has none), one of its signals plotted, Checks beside it
+    from test_features import goto_folder
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, os.path.join(os.path.dirname(__file__), "..", "..", "examples", "simulation"))
+    pg.locator(".dialog .dialog-body .fs-row", has_text="servo_step.mat").first.click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("window.__sv.state().runs.length === 1", timeout=30000)
+    pg.wait_for_function("window.__sv.state().busy === 0")
+    if not S(pg, "s.ws.tabs.some(t => t.plots.some(p => p.signals.length))"):
+        pg.locator(".sig", has_text="plant.pos").first.click()
+        pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.signals.length))")
+    pg.evaluate("window.__sv.setState({ panel: 'log', inspectorOpen: false, selected: null })")
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
     btn = pg.locator("aside.log-panel [data-testid=chk-set-limits]")
     btn.wait_for(timeout=10000)

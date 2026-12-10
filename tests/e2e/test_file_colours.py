@@ -5,21 +5,29 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import S, env, open_files, open_example, pg, sig  # noqa: E402,F401
 
+# the plots that hold one line of each file (the same signal of A and of B): [signal, its colour, its file's colour]
+PAIRS = """() => { const s = window.__sv.state(); const col = Object.fromEntries(s.runs.map((r) => [r.id, r.color.toUpperCase()]));
+  const file = (x) => x.sig.split('/')[0];
+  return s.ws.tabs.flatMap((t) => t.plots.filter((p) => p.signals.length === 2 && file(p.signals[0]) !== file(p.signals[1]))
+    .flatMap((p) => p.signals.map((x) => [x.sig, x.color.toUpperCase(), col[file(x)]]))); }"""
+
 LINES = """() => { const s = window.__sv.state(); const col = Object.fromEntries(s.runs.map((r) => [r.id, r.color.toUpperCase()]));
   return s.ws.tabs.flatMap((t) => t.plots.flatMap((p) => p.signals.map((x) => [x.sig, x.color.toUpperCase(), col[x.sig.split('/')[0]]]))); }"""
 
 
 def test_a_simulation_against_its_flight_in_the_files_colours(pg):
     pg.locator(".ex-card").first.wait_for()
-    open_example(pg, "simVsFlight")                                            # CC16: Help -> Examples
+    open_example(pg, "simVsFlight")                                            # EX: its welcome card
     pg.wait_for_selector(".demo-guide[data-demo='simVsFlight']", timeout=30000)
-    lines = pg.evaluate(LINES)
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 4")
+    lines = pg.evaluate(PAIRS)                                                 # EX: its layout - the model and the flight, pair by pair
     assert len(lines) >= 10
-    for sigid, color, file_color in lines:
-        assert color == file_color, (sigid, color, file_color)            # every line of A blue, of B rose
-    # the chips' A / B badges are drawn in the same two colours as the lines
+    # the chips' A / B badges are drawn in the files' two colours ...
     tags = pg.eval_on_selector_all(".plot .chip .file-tag", "els => els.map((e) => getComputedStyle(e).getPropertyValue('--tag').trim().toUpperCase())")
     assert tags and set(tags) == {c for _, _, c in lines}
+    # ... and so is every line of a pair: A blue, B rose (a badge and its line never in two colours)
+    for sigid, color, file_color in lines:
+        assert color == file_color, (sigid, color, file_color)
 
 
 def test_a_hand_colour_stays_when_its_namesake_joins(pg):

@@ -17,10 +17,20 @@ AREA = """() => { const o = [...document.querySelectorAll('.plot .u-over')].map(
            top: Math.min(...o.map((r) => r.top)) }; }"""
 
 
+def ardupilot_log(pg):
+    """FR1's measure: the log opened as a file with the built-in review, on Attitude's three plots (EX: the welcome
+    card opens the same log on a layout of its own - a map, an attitude view, 2 x 2 plots; the room is measured on the
+    three stacked plots it was set for)."""
+    from test_template_tabs import open_ardupilot_example
+    open_ardupilot_example(pg, attitude=True)
+    pg.wait_for_function("document.querySelectorAll('.plot .u-over').length === 3 && !document.querySelector('.plot .globe3d, .plot .geo')")
+    assert not S(pg, "s.inspectorOpen")
+
+
 def ardupilot_demo(pg):
     pg.locator(".ex-card[data-example='ardupilot']").click()
     pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'bin')")
-    # EX: it opens on Flight (the map beside three plots); the room is measured on Health's four plots
+    # EX: it opens on Flight (the map beside three plots); the rows above the plots are counted on Health's four plots
     pg.wait_for_function("window.__sv.state().ws.tabs.length === 4 && !!window.__sv.state().demoGuide")
     pg.locator(".stage-bar .tab", has_text="Health").click()
     pg.wait_for_function("document.querySelectorAll('.plot .u-over').length === 4 && !document.querySelector('.plot .globe3d, .plot .geo')")
@@ -41,11 +51,11 @@ def settled(pg):
 
 @pytest.mark.parametrize("lang,theme", [("en", "light"), ("he", "light"), ("en", "dark"), ("he", "dark")])
 def test_the_plots_take_the_window(pg, lang, theme):
-    ardupilot_demo(pg)
+    ardupilot_log(pg)
     pg.evaluate(f"window.__sv.setState({{ lang: '{lang}', theme: '{theme}' }})")
     pg.wait_for_function(f"document.documentElement.dir === '{'rtl' if lang == 'he' else 'ltr'}'")
     a = settled(pg)
-    assert a["n"] == 4
+    assert a["n"] == 3
     assert a["share"] >= MIN_SHARE, a
     assert a["top"] <= TOP_MAX, a
     # the head and the legend share one row: each card's head is one line high
@@ -108,8 +118,8 @@ def test_two_rows_above_the_plots_and_the_demo_line_moves_on(pg):
     assert pg.locator("button", has_text="Open Checks").count() == 0
     pg.click(".demo-guide button[aria-label='Close']")
     pg.wait_for_function("!document.querySelector('.demo-guide')")
-    pg.wait_for_selector(".ov-strip .ov-head .ov-gl")
-    assert pg.evaluate(ROWS) == 2                                        # the glance + one track
+    pg.wait_for_selector(".ov-strip .ov-head .ov-name")
+    assert pg.evaluate(ROWS) == 2                                        # the strip's head + one track
     assert settled(pg)["top"] <= TOP_MAX
 
 

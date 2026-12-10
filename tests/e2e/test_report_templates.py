@@ -68,6 +68,7 @@ def test_a_sweeps_table_joins_the_report(pg):
     # the table is open in Sweeps, once
     pg.evaluate("window.__sv.setState({ panel: null, area: 'sweeps' })")
     pg.wait_for_selector(".sw-study-wrap", timeout=30000)
+    pg.locator(".sw-pills .sw-tbl-pill").first.wait_for(timeout=30000)
     assert pg.locator(".sw-pills .sw-tbl-pill").count() == 1
     # one Undo takes the section back out of the report
     pg.evaluate("window.__sv.setState({ area: 'recordings' })")

@@ -16,7 +16,7 @@ BUDGET_S = 30.0
 def test_the_largest_example_opens_within_budget(pg):
     t0 = time.perf_counter()
     pg.locator(".ex-card").first.wait_for()
-    open_example(pg, "simVsFlight")                                            # CC16: Help -> Examples
+    open_example(pg, "simVsFlight")                                            # EX: its welcome card
     pg.wait_for_function("window.__sv.state().busy === 0 && window.__sv.state().ws.tabs.some((t) => t.plots.filter((p) => p.signals.length).length >= 2)",
                          timeout=int(BUDGET_S * 1000) + 30000)
     pg.wait_for_function("document.querySelectorAll('.grid .plot canvas').length >= 2 && !document.querySelector('.plot-loading')",

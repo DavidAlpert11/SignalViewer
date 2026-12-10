@@ -87,11 +87,13 @@ def test_one_link_recorded_twice_is_compared(pg):
     open_files(pg, "link_run1.csv", "link_run2.csv")
     messages_page(pg)
     pg.locator(".ch-offer", has_text="link_run1.csv").locator(".ch-make").click(timeout=30000)
-    pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).length === 1", timeout=30000)
-    # CH13: the second file's TX / RX offered once, saying its file (the first one's is made)
-    offer = pg.locator(".ch-offer")
-    offer.wait_for(timeout=30000)
-    assert offer.count() == 1 and offer.inner_text().startswith("link_run2.csv: ")
+    # made by hand, the same link in the second file becomes a channel with it: nothing left to offer
+    pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).filter(m => m.carries === 'pair').length === 2", timeout=30000)
+    pg.wait_for_selector(".ch-offer", state="detached")
+    key = S(pg, "(() => { const r = s.runs.find(x => x.name === 'link_run1.csv').id; return r + '/tx_byte,' + r + '/rx_byte'; })()")
+    if pg.locator(".msgp-current").get_attribute("data-key") != key:      # the first recording's channel on the page
+        pg.locator(f".msgp-stream[data-key='{key}'] .msgp-stream-head").click()
+    pg.wait_for_selector(f".msgp-current[data-key='{key}']")
     view = pg.locator(".ch-view[data-total]")
     view.wait_for(timeout=30000)
     assert view.get_attribute("data-total") == "23"                     # make_channel.py: run1's anomalies
