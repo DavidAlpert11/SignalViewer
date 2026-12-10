@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - spec written (Specs: RP); building 1-8 in order |
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
 | **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6, 12, 2, 17, 16, 13, 14, 18, 4; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
@@ -346,6 +347,54 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 | 16 | The round's end: build, quick_check, mkdocs, the whole e2e, release prep 1.40.0 | do | - | L | DONE (see Current state) |
 
 ## Specs (open: EX - go, MS - go, FI - go after them; every other one below is built or closed - kept as the record of what the owner asked)
+
+- **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the
+  app, and a deck from the same report (owner, 2026-12-10, Hebrew, translated: "take the examples and examine what the
+  goal of each automatic report is and whether it is really short and to the point. Exporting a map: some of the map's
+  abilities in the app do not show in the HTML. When adding a tab, the plots should appear as in the tab itself, 2 by 2
+  or 2 by 3. When examining a 6DOF end to end, an HTML that can expand or collapse: the 6DOF sound or not, then every
+  relevant plot in a place that can expand for whoever wants to look; and so on - navigation and the sensors and the
+  errors; then guidance, all the commands against the execution; then control - each with an optional expansion to
+  focus on the main thing. If problems are found, one concentrated list with expansion and opening. And can examples of
+  exporting to a presentation be supported, to give as a lecture. It must be focused." Then: "the goal is not only that
+  the existing reports run fast, but to think how to specify them and how they should look, well and efficiently - as
+  HTML and as a presentation for students, or a clear short presentation with the main points").*
+  *What was seen (2026-12-10, the examples' reports made from the command line):* every report is one long page -
+  7,400 to 13,400 px (8 - 15 screens), up to 3,600 words - with nothing folded (no `<details>` anywhere); the end-to-end
+  report puts a 40-row verdict table before anything else; a plot's title is an `<h2>` inside an `<h3>` section (the
+  outline breaks); a text state (`mode`) is drawn as a numeric line 0..5 on the value axis, in nearly the command's
+  colour; the status mark ◐ is a glyph many fonts lack (a stray "‹"); a tab's plots are stacked one per row whatever
+  its grid; the exported map lacks colour by value / state and its key, aim points, event marks, velocity arrows, the
+  height profile; there is no deck at all (only Sweeps' decision page has *Present*).
+  *The design - one document, three readings:* the **report** (HTML: the answer on the first screen, every section
+  folded under a one-line status, opened by a click or a link from the problems list; Word / PDF / print: all open);
+  the **short deck** (the answer, then one slide per section: its line and its key plot); the **lecture deck** (every
+  section, its text as points, formulas, plots, the full paragraphs as speaker notes). Nothing is written twice: the
+  decks are made from the same Markdown and parts.
+  (1) **Plots read right** - a state signal in a report plot is a band of states (as the app's lane), not a numeric
+  line; distinct colours for a signal and its command; a plot's title is a caption, not a heading; statuses as
+  coloured badges (CSS), no glyph that a font may lack. [S]
+  (2) **The answer first, the details folded** - in the HTML every `##` section is a `<details>`: its heading, a status
+  badge (the worst of what its parts found: ✖ / ◐ / ✔) and its first sentence; closed, except the text before the first
+  section (the answer); *Open all / Close all*; a link to a section (the TOC, the problems list) opens it; print, PDF,
+  Word and LaTeX show everything open. [M]
+  (3) **One concentrated problems list** - `[[summary]]`'s items link to the section / plot that found them and open
+  it; *N more* unfolds in place (not "in the parts below"). [S]
+  (4) **The chain report by stage** - `gncEndToEnd`: a strip of the seven stages with their status at the top (a click
+  opens the stage); each stage a folded section - its verdict line, its rows of the verdict table, its plots (6-DOF;
+  model; sensors and navigation with the errors; guidance - every command against its execution; control; actuators);
+  the full 40-row table folded at the end. [M]
+  (5) **A tab as its grid** - `[[Tab]]` keeps the tab's rows x cols and sizes (2 x 2, 2 x 3) in the HTML (one column on
+  a narrow page or in print); Word / PDF two plots a row when the tab has two columns or more. [M]
+  (6) **The map in the HTML as in the app** - colour by value / state with its key, aim points (waypoints, target),
+  event marks, velocity arrows, the height profile; what cannot go (video, the cockpit view) said in one line. [M-L]
+  (7) **The examples' reports at the bar** - each example's report: its goal in one sentence, its reader, what he must
+  take away; cut to that (the first screen answers; the rest folded); a table of the 13 in docs/dev/REPORTS.md. [M]
+  (8) **Decks** - *Export ▸ Presentation*: short (the answer + one slide per section) or lecture (every section,
+  speaker notes); a self-contained HTML deck (offline, arrows, full screen, print = one slide a page) and PowerPoint
+  (.pptx, editable - python-pptx, a new dependency: the owner decides); the ballistics lecture and the end-to-end
+  example as the examples of each. [L]
+  Order: 1, 2, 3, 4, 5, 7, 6, 8 - each pushed to main with its e2e.
 
 - **FI - the first impression.** GO, after EX and MS (owner, 2026-12-09, asked "is some design needed to make the app
   modern, or is it good enough?"; the lead's answer after looking at the EX examples' screens in both languages and
