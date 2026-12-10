@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1: test_checks_view and test_sweeps_data_columns reproduced and fixed (10 / 10 alone each), test_report_mixed 10 / 10 alone (not reproduced alone), test_welcome_cards running; A2 DONE; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
+| **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1: test_checks_view and test_sweeps_data_columns reproduced and fixed (10 / 10 alone each), test_report_mixed 10 / 10 alone (not reproduced alone), test_welcome_cards running; A2, A3, A4 DONE; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
 | **REL 1.51.0 - decks that fit their slides, Undo / Redo on the decision page, the reports polished; the release prepared (owner, 2026-12-10: "check again that the automatic presentations look good - parts go past the slide; the HTML files that can be edited have no undo / redo; fix everything, make the reports look good, and prepare a release")** | READY 2026-12-10 (Log: RP 8b, TR14b, AR polish, REL 1.51.0) - the version 1.51.0 in the five files, CHANGELOG, docs, validation page, on main | the owner tags: `git tag v1.51.0 && git push origin v1.51.0`; try: `signalviewer-cli report --auto examples/copter_flight.bin --lang he --deck lecture --out flight.pptx`, and `examples/sweeps/mission_assumptions_report.html` ▸ Apply ▸ ↶ |
 | **AR - automatic reports for recordings and Sweeps that answer by themselves: the answer and the key numbers first, plots that read, Sweeps without a question (owner, 2026-12-10: "let's make automatic reports for recordings and Sweeps - something good, it is important")** | DONE 2026-12-10 - spec (Specs: AR); 1-7 done, the round checked (the whole e2e suite, fixes forward - Log) |
 | **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | DONE 2026-12-10 (Log: RP 1 … RP 8, RP round end) - spec (Specs: RP); DONE: 1, 9, 2, 3, 4, 5, 10, 7, 6, 8 (python-pptx: the owner said yes); the round closed: the whole e2e suite (122 files; 4 failures fixed forward, Log), mkdocs --strict, README / docs review |
@@ -993,6 +993,21 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · REV A3 + A4 - the report's map and 3D pages. Reproduced on `report --auto examples/copter_flight.bin
+  --lang he`: the map page said "246.01 s" and its footer "Embedded: 6 light and 6 dark map tiles, zoom levels [13, 14]
+  ..." in English; the 3D page also "light, dark" and "aircraft"; the map was zoom 13-14 only for a 340 m track (the
+  runway a few blurred pixels wide - screenshot). Fixed A3: the time's unit (`S.sec` / viewer.js `T.sec`: "ש'"), the
+  footer's line (`embedded` / `embedded3d` with the texture and model names), the sources' words ("© התורמים של
+  OpenStreetMap", `attribution_in`) in the page's language; the HTML comment stays English for whoever reads the source.
+  Fixed A4: the levels are chosen from the track's box - from one coarser than the level that fits it at 900 px to one
+  finer; the offline map is drawn past its data's last level for exported maps (`basemap.DEEP_ZOOM` 18, `tiles.tile(...,
+  deep=True)`, the app's tile server unchanged at 14) - the copter's map is now zoom 16-18, sharp; a track of kilometres
+  keeps its levels (the report demo 12-14 as before); the PNG / PDF map and the 3D ground picture take the deeper level
+  too (`max_zoom("offline")`). A first version went to 18 on every track: a fresh tile cache took 65 s for the report
+  demo and test_welcome_cards' report steps timed out (2 failures in each of 3 runs) - a level is now drawn only when
+  the track needs it, and not at all when its estimated size cannot fit the budget (12.6 s cold). Checks: backend
+  test_report_map_pages (new), the map / scene / basemap / report tests; e2e test_report_doc, test_report_xy_zoom,
+  test_map_objects, test_live_report, test_globe3d; the map page and the 3D page looked at in Chromium (he).
 - 2026-12-10 · REV A2 - decks. Reproduced: `report --auto --format deck --deck lecture` made 22 slides for
   copter_flight.bin and 34 for gnc_end_to_end/mission_run.csv (8 and 11 plot slides of one section in a row); the Hebrew
   plot titles read "[Pa] BARO[0].Press · ההקלטה". Fixed: a lecture's section shows its first two plots on slides of

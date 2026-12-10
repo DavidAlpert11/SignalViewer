@@ -199,6 +199,13 @@ def _mine(base: str) -> bool:
     return mymaps.is_mine(base) and mymaps.get(base) is not None
 
 
+def attribution_in(text: str, lang: str) -> str:
+    """A3: the sources' credits in the page's language - their names as they are, the words around them translated."""
+    if lang != "he":
+        return text
+    return text.replace("© OpenStreetMap contributors", "© התורמים של OpenStreetMap").replace("Tiles ©", "אריחים ©")
+
+
 def attribution(src: str) -> str:
     if src.startswith("my:"):
         from app import mymaps
@@ -208,7 +215,7 @@ def attribution(src: str) -> str:
 
 def max_zoom(base: str) -> int:
     if base == "offline":
-        return basemap.MAX_ZOOM
+        return basemap.DEEP_ZOOM                  # A4: drawn sharp past its data's last level (tile_bytes)
     if base.startswith("my:"):
         from app import mymaps
         return mymaps.max_zoom(base)
@@ -244,10 +251,7 @@ def tile_bytes(base: str, dark: bool, z: int, x: int, y: int) -> Tuple[Optional[
         if data:
             return data, base
     style = "offline_topo_dark" if dark else "offline_topo"
-    zz = min(z, basemap.MAX_ZOOM)
-    if zz != z:                                                       # deeper than the offline data: its parent tile
-        return None, "offline"
-    got = tiles.tile(style, z, x, y)
+    got = tiles.tile(style, z, x, y, deep=True)                       # past zoom 14: drawn from the same data, sharp
     return (got[0] if got else None), "offline"
 
 
@@ -395,7 +399,12 @@ PAGE_STRINGS = {
            "profile": "Height profile", "profileHint": "The height of {name} and the ground under it along the track; the line is the time",
            "ground": "ground", "events": "Events", "eventsHint": "The log's events on the tracks: mode changes, warnings, errors",
            "arrows": "Arrows", "arrowsHint": "{n}: the two signals (north, east) as arrows along its track",
-           "notHere": "Not in this page: the video and the cockpit view - open the session in Signal Viewer for them."},
+           "notHere": "Not in this page: the video and the cockpit view - open the session in Signal Viewer for them.",
+           # A3: the time's unit and the footer's line in the page's language
+           "sec": "s", "none": "none", "gridOf": " (a {w} grid)", "light": "light", "dark": "dark",
+           "kinds": {"aircraft": "aircraft", "drone": "drone", "uav": "UAV", "ship": "ship", "vehicle": "vehicle", "missile": "missile"},
+           "embedded": "Embedded: {light} light and {dark} dark map tiles, zoom levels {lz} / {dz} (budget {mb} MB); {n} tracks of at most 3000 points.",
+           "embedded3d": "Embedded: three.js r159 (MIT), the ground picture ({tex}), terrain {grid} x {grid}{step}, {n} tracks of at most {pts} points, models: {kinds}."},
     "he": {"camera": "מצלמה", "camFree": "חופשית", "camCentre": "על האובייקט",
            "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
            "trailHint": "כמה מכל מסלול מצויר מאחורי האובייקט: שמאלה - כלום, ימינה - מההתחלה; כל המסלול - כולו, גם מה שעוד לפניו", "tcaGo": "לעבור לרגע הכי קרוב",
@@ -418,7 +427,11 @@ PAGE_STRINGS = {
            "profile": "פרופיל גובה", "profileHint": "הגובה של {name} והקרקע מתחתיו לאורך המסלול; הקו הוא הזמן",
            "ground": "קרקע", "events": "אירועים", "eventsHint": "האירועים של היומן על המסלולים: החלפות מצב, אזהרות, שגיאות",
            "arrows": "חצים", "arrowsHint": "{n}: שני הסיגנלים (צפון, מזרח) כחצים לאורך המסלול שלו",
-           "notHere": "לא בדף הזה: הווידאו ותצוגת תא הטייס - פתחו את הסשן ב-Signal Viewer כדי לראות אותם."},
+           "notHere": "לא בדף הזה: הווידאו ותצוגת תא הטייס - פתחו את הסשן ב-Signal Viewer כדי לראות אותם.",
+           "sec": "ש'", "none": "אין", "gridOf": " (רשת של {w})", "light": "בהירה", "dark": "כהה",
+           "kinds": {"aircraft": "מטוס", "drone": "רחפן", "uav": "כטב\"ם", "ship": "ספינה", "vehicle": "רכב", "missile": "טיל"},
+           "embedded": "מוטמעים: {light} אריחי מפה בהירים ו-{dark} כהים, רמות זום {lz} / {dz} (תקציב {mb} MB); {n} מסלולים של עד 3000 נקודות.",
+           "embedded3d": "מוטמעים: three.js r159 (MIT), תמונת הקרקע ({tex}), קרקע {grid} x {grid}{step}, {n} מסלולים של עד {pts} נקודות, מודלים: {kinds}."},
 }
 
 
@@ -432,16 +445,23 @@ def page_parts(page: str) -> str:
 def _tiles_for(mdata: Dict, dark: bool, budget: int) -> Tuple[Dict[str, str], List[int], set]:
     """The tiles around the tracks' box at as many zoom levels as fit `budget` bytes (coarse first)."""
     s_, w_, n_, e_ = _padded(mdata["bounds"], frac=0.75, min_m=mdata.get("minSpan", 200.0))        # wide: a frame wider than the tracks shows no blank edge
-    z0 = max(1, _zoom_for((s_, w_, n_, e_), 900) - 1)
+    # A4: from one level coarser than the one that shows the whole box at 900 px to one finer - as before for a track
+    # of kilometres (to zoom 14, the offline data's last level; an online layer's cache to 16), and for a 200 m flight
+    # 16-18 instead of 13-14 stretched and blurred
+    base = mdata["base"]
+    fit = _zoom_for((s_, w_, n_, e_), 900, max_zoom(base))
+    z0 = max(1, fit - 1)
+    top = min(max_zoom(base), max(fit + 1, basemap.MAX_ZOOM if base == "offline" else basemap.MAX_ZOOM + 2))
     out: Dict[str, str] = {}
     levels: List[int] = []
     used = set()
     total = 0
-    for z in range(z0, basemap.MAX_ZOOM + 3):
+    each = 0.0                                              # a tile's size at the last level: a level that cannot fit
+    for z in range(z0, top + 1):                            # the budget is not drawn at all
         n = 2 ** z
         xs = range(int(math.floor(float(mx(w_)) * n)), int(math.floor(float(mx(e_)) * n)) + 1)
         ys = range(max(0, int(math.floor(float(my(n_)) * n))), min(n - 1, int(math.floor(float(my(s_)) * n))) + 1)
-        if len(xs) * len(ys) > 400:
+        if len(xs) * len(ys) > 400 or total + each * len(xs) * len(ys) > budget:
             break
         got = {}
         for x in xs:
@@ -452,6 +472,7 @@ def _tiles_for(mdata: Dict, dark: bool, budget: int) -> Tuple[Dict[str, str], Li
         size = sum(len(d) * 4 // 3 for d, _ in got.values())
         if not got or total + size > budget:
             break
+        each = size / len(got)
         for k, (d, src) in got.items():
             mime = "image/png" if d[:4] == b"\x89PNG" else "image/jpeg"
             out[k] = f"data:{mime};base64,{base64.b64encode(d).decode()}"
@@ -471,18 +492,21 @@ def build_html(mdata: Dict, theme: str = "light", budget: int = 15 * 1024 * 1024
              "lon": np.round(o["lon"], 7).tolist(), "alt": None if o["alt"] is None else np.round(o["alt"], 2).tolist()} for o in mdata["objects"]]
     data = {"title": mdata["title"], "objects": objs, "bounds": list(_padded(mdata["bounds"], min_m=mdata.get("minSpan", 200.0))), "cursor": mdata["cursor"],
             "tiles": {"light": light_t, "dark": dark_t}, "levels": {"light": light_lv, "dark": dark_lv},
-            "attribution": " · ".join(a for a in (attribution(s) for s in sorted((used_l | used_d) or {"offline"})) if a), "dark": theme == "dark",
+            "attribution": attribution_in(" · ".join(a for a in (attribution(s) for s in sorted((used_l | used_d) or {"offline"})) if a), lang),
+            "dark": theme == "dark",
             "pair": mdata.get("pair") or {}, "S": {**PAGE_STRINGS["he" if lang == "he" else "en"], "units": mdata.get("units", "metric")},
             "places": mdata.get("places") or [], "names": mdata.get("names", True), "trackWidth": mdata.get("trackWidth", 2.5),
             "tail": mdata.get("tail"), "tailGhost": bool(mdata.get("tailGhost"))}
     note = (f"Embedded: {len(light_t)} light and {len(dark_t)} dark map tiles, zoom levels {light_lv or '-'} / {dark_lv or '-'} "
             f"(budget {budget // (1024 * 1024)} MB); {len(objs)} tracks of at most 3000 points.")
+    shown = data["S"]["embedded"].format(light=len(light_t), dark=len(dark_t), lz=light_lv or "-", dz=dark_lv or "-",
+                                         mb=budget // (1024 * 1024), n=len(objs))
     with open(os.path.join(os.path.dirname(__file__), "report_assets", "map.html"), encoding="utf-8") as f:
         page = f.read()
     page = page_parts(page)
     return (page.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
                 .replace("<!--__NOTE__-->", f"<!-- {note} -->")
-                .replace("__NOTE_TEXT__", note)
+                .replace("__NOTE_TEXT__", _esc(shown))
                 .replace("__TITLE__", _esc(mdata["title"] or "Map"))
                 .replace("__LANG__", "he" if lang == "he" else "en")
                 .replace("__DIR__", "rtl" if lang == "he" else "ltr"))

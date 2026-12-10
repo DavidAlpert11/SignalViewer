@@ -2690,3 +2690,8 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   the caption line; every line of the HTML deck its direction as the PowerPoint's (`para_rtl`), the counter LTR.
   Checked: every example's report (13 + 3 Sweeps tables) en / he, short / lecture, HTML in Chromium at 1280x720 and
   1000x800 (`__deck.overflow()` empty) and PowerPoint (shapes within, LibreOffice pictures).
+- [x] A3 the map / 3D pages in the report's language - the time's unit, the footer's line, the sources' words
+  (`PAGE_STRINGS` sec / embedded / embedded3d / kinds, `attribution_in`, viewer.js `T.sec`); test_report_map_pages.
+- [x] A4 the report's map sharp for a small track - levels from the track's box (fit - 1 .. fit + 1, never shallower than
+  before), the offline map drawn past zoom 14 for exported maps (`basemap.DEEP_ZOOM`, `tiles.tile(deep=True)`), a level
+  not drawn when its estimated size cannot fit the budget.

@@ -40,7 +40,7 @@
 <div id="wrap"><canvas id="gl"></canvas><canvas id="adi" aria-hidden="true" hidden></canvas><canvas id="mini" hidden></canvas><div id="errscale" hidden></div><div id="ckey" hidden></div><div id="labels"></div><div id="legend"></div><div id="tip" role="tooltip"></div><div id="help"></div>
   <img id="fallback" alt="" hidden><p id="nogl" role="status" hidden></p><p id="coarse" role="status" hidden></p></div>
 <canvas id="prof" hidden></canvas>
-<div id="time"><span id="timeT">t</span><input id="slider" type="range" min="0" max="1" step="any"><span id="tval"></span></div>
+<div id="time"><span id="timeT"></span><input id="slider" type="range" min="0" max="1" step="any"><span id="tval"></span></div>
 <div id="trailrow"><span id="trailT"></span><input id="trail" type="range" min="0" max="1000" step="1" dir="ltr"><span id="trailV"></span><label><input id="trailAll" type="checkbox"><span id="trailAllT"></span></label></div>
 <footer><span id="att"></span> · <span id="tgrid"></span> · <span id="nothere"></span> · <span>__NOTE_TEXT__</span></footer>
 <script>/*__THREE__*/</script>
@@ -87,7 +87,7 @@ window.__scene = { get t() { return Number(slider.value); }, get state() { retur
 window.__page = { places: () => (D.places || []).map((p) => p.name), hidden: () => lg.list(), trail: () => trail.sec, cam: () => cam.st, rel: () => rel.el ? { shown: rel.shown(), pair: rel.pair, value: rel.value } : null };
 
 function webgl() { try { const c = document.createElement("canvas"); return !!(window.THREE && (c.getContext("webgl2") || c.getContext("webgl"))); } catch (e) { return false; } }
-let draw = () => { tval.textContent = Number(slider.value).toFixed(2) + " s"; if (rel.el && rel.shown()) rel.update(Number(slider.value)); };
+let draw = () => { tval.textContent = Number(slider.value).toFixed(2) + " " + S.sec; if (rel.el && rel.shown()) rel.update(Number(slider.value)); };
 if (!webgl()) {
   // no WebGL (remote desktop, a virtual machine, a blocked driver): the picture made with the page
   const img = $("fallback"); img.src = D.fallback; img.hidden = false; $("nogl").textContent = S.noGl; $("nogl").hidden = false;
@@ -452,7 +452,7 @@ if (!webgl()) {
   const lerpAng = (a, b, f) => { if (a === null || b === null) return a ?? b ?? 0; const d = ((b - a + 540) % 360) - 180; return a + d * f; };
   function update() {
     const t = Number(slider.value);
-    tval.textContent = t.toFixed(2) + " s";
+    tval.textContent = t.toFixed(2) + " " + S.sec;
     for (const ob of objs) {
       const o = ob.o, n = o.t.length, k = idxAt(o, t), k2 = Math.min(n - 1, k + 1);
       const f = k2 > k && o.t[k2] > o.t[k] ? Math.min(1, Math.max(0, (t - o.t[k]) / (o.t[k2] - o.t[k]))) : 0;
@@ -493,7 +493,7 @@ if (!webgl()) {
     if (!best) { tip.style.display = "none"; return; }
     const { o, i } = best, [la0, lo0] = D.origin;
     const lat = la0 + o.n[i] / 6378137 / R, lon = lo0 + o.e[i] / (6378137 * Math.cos(la0 * R)) / R;
-    tip.textContent = `${o.name} · t ${o.t[i].toFixed(2)} s · ${lat.toFixed(6)}, ${lon.toFixed(6)} · ${svDist(o.u[i], S.units)} · ${svDist(o.u[i] - o.g[i], S.units)} ${S.agl}`;
+    tip.textContent = `${o.name} · t ${o.t[i].toFixed(2)} ${S.sec} · ${lat.toFixed(6)}, ${lon.toFixed(6)} · ${svDist(o.u[i], S.units)} · ${svDist(o.u[i] - o.g[i], S.units)} ${S.agl}`;
     tip.style.display = "block"; tip.style.left = (mx + 12) + "px"; tip.style.top = (my + 12) + "px";
   }
   canvas.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
@@ -578,7 +578,7 @@ if (!webgl()) {
       if (shown && evOn) for (const ev of o.events || []) {
         const s2 = toScreen(...posAt(o, ev.t));
         if (s2[2] >= 1) continue;
-        const d = put("evm", s2[0], s2[1]); d.style.background = EVC[ev.kind]; d.title = `${ev.t.toFixed(1)} s · ${ev.text}`;
+        const d = put("evm", s2[0], s2[1]); d.style.background = EVC[ev.kind]; d.title = `${ev.t.toFixed(1)} ${S.sec} · ${ev.text}`;
         put("evt", s2[0], s2[1], ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text);
         nEv++;
       }

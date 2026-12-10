@@ -163,18 +163,19 @@ def addressable(src: str, z: int, x: int, y: int) -> bool:
     return src in SOURCES and z <= SOURCES[src]["max"]
 
 
-def tile(src: str, z: int, x: int, y: int) -> Optional[tuple]:
-    """(bytes, media type) of a tile, or None when it is not available (offline and not cached)."""
+def tile(src: str, z: int, x: int, y: int, deep: bool = False) -> Optional[tuple]:
+    """(bytes, media type) of a tile, or None when it is not available (offline and not cached). `deep`: the offline
+    map drawn past its last level of data (basemap.DEEP_ZOOM) - for exported maps, not the app's tile server."""
     global _offline_until
     from app import basemap
     if src in basemap.STYLES:                                   # drawn here from bundled data: no network
-        if not (0 <= z <= basemap.MAX_ZOOM) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+        if not (0 <= z <= (basemap.DEEP_ZOOM if deep else basemap.MAX_ZOOM)) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
             return None
         path = os.path.join(CACHE, f"{src}-{basemap.data_version()}-{basemap.LOOK}", str(z), str(x), f"{y}.jpg")   # M5: a new look, new tiles
         if os.path.isfile(path):
             with open(path, "rb") as f:
                 return f.read(), "image/jpeg"
-        data = basemap.render_tile(src, z, x, y)
+        data = basemap.render_tile(src, z, x, y, deep=deep)
         if data is None:
             return None
         try:

@@ -17,7 +17,7 @@
   <button id="theme">◐</button>
 </header>
 <div id="wrap"><canvas id="map"></canvas><div id="labels"></div><div id="legend"></div><div id="tip" role="tooltip"></div><div id="help"></div></div>
-<div id="time"><span id="timeT">t</span><input id="slider" type="range" min="0" max="1" step="any"><span id="tval"></span></div>
+<div id="time"><span id="timeT"></span><input id="slider" type="range" min="0" max="1" step="any"><span id="tval"></span></div>
 <div id="trailrow"><span id="trailT"></span><input id="trail" type="range" min="0" max="1000" step="1" dir="ltr"><span id="trailV"></span><label><input id="trailAll" type="checkbox"><span id="trailAllT"></span></label></div>
 <footer><span id="att"></span> · <span>__NOTE_TEXT__</span></footer>
 <script>/*__RELATION__*/</script>
@@ -93,7 +93,7 @@ function draw() {
       ctx.drawImage(im, px, py, s + 0.5, s + 0.5);
     }
   }
-  tval.textContent = t.toFixed(2) + " s";
+  tval.textContent = t.toFixed(2) + " " + S.sec;
   // P7: lines and areas of the places under the tracks
   for (const p of places) {
     if (p.P.length < 2) continue;
@@ -161,7 +161,7 @@ cv.addEventListener("pointermove", (e) => {
   for (const o of objs) o.X.forEach((X, i) => { const [px, py] = toPx(X, o.Y[i]); const d = Math.hypot(px - mxp, py - myp); if (d < dmin) { dmin = d; best = { o, i }; } });
   if (!best) { tip.style.display = "none"; return; }
   const { o, i } = best;
-  tip.textContent = `${o.name} · t ${o.t[i].toFixed(2)} s · ${o.lat[i].toFixed(6)}, ${o.lon[i].toFixed(6)}` + (o.alt ? ` · ${svDist(o.alt[i], S.units)}` : "");
+  tip.textContent = `${o.name} · t ${o.t[i].toFixed(2)} ${S.sec} · ${o.lat[i].toFixed(6)}, ${o.lon[i].toFixed(6)}` + (o.alt ? ` · ${svDist(o.alt[i], S.units)}` : "");
   tip.style.display = "block"; tip.style.left = (e.clientX - b.left + 12) + "px"; tip.style.top = (e.clientY - b.top + 12) + "px";
 });
 cv.addEventListener("pointerleave", () => { tip.style.display = "none"; });

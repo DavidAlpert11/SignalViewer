@@ -30,7 +30,7 @@ LEVELS = (4000, 40000, 150000)         # min/max points per level for long time 
 RAW_LIMIT = 150000                     # signals up to this length are embedded raw
 
 STRINGS = {
-    "en": {"generated": "Generated", "summary": "Summary", "notes": "Notes", "toggle": "Click to show or hide", "openAll": "Open all", "closeAll": "Close all", "theme": "Light / dark",
+    "en": {"generated": "Generated", "summary": "Summary", "notes": "Notes", "sec": "s", "toggle": "Click to show or hide", "openAll": "Open all", "closeAll": "Close all", "theme": "Light / dark",
            "link": "Zoom and cursor together in every time plot of the tab - click to zoom each plot on its own",
            "unlink": "Each time plot zooms on its own - click to zoom them all together",
            "min": "Min", "max": "Max", "mean": "Mean", "rms": "RMS", "std": "Std", "samples": "Samples",
@@ -44,7 +44,7 @@ STRINGS = {
            "rpStoryPrev": "Previous moment", "rpStoryNext": "Next moment", "rpStoryStay": "Stop here and look around",
            "rpPlay": "Play", "rpPause": "Pause", "rpSpeed": "Speed", "rpStart": "To the start", "rpTimeline": "Timeline",
            "rpMade": "Made with Signal Viewer", "rpTag": "offline flight log & test data analysis", "rpGet": "Get it free"},
-    "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "toggle": "לחיצה להצגה או הסתרה", "openAll": "לפתוח הכול", "closeAll": "לסגור הכול", "theme": "בהיר / כהה",
+    "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "sec": "ש'", "toggle": "לחיצה להצגה או הסתרה", "openAll": "לפתוח הכול", "closeAll": "לסגור הכול", "theme": "בהיר / כהה",
            "link": "זום וסמן יחד בכל גרפי הזמן בטאב - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
            "min": "מינ׳", "max": "מקס׳", "mean": "ממוצע", "rms": "RMS", "std": "סטיית תקן", "samples": "דגימות",
@@ -649,7 +649,7 @@ def build_html(store, req: Dict, progress=None, clip: bool = False) -> str:
         replay["story"] = [story_of(store, tab, replay, lang) for tab in req.get("tabs", [])]
         sl = (req.get("replay") or {}).get("storyLength")
         replay["storyLength"] = float(sl) if isinstance(sl, (int, float)) and 20 <= sl <= 600 else 90.0
-    payload = {"lang": lang, "strings": {"toggle": S["toggle"], "link": S["link"], "unlink": S["unlink"], **({k: S[k] for k in ("rpPlay", "rpPause", "rpStory", "rpStoryHint", "rpStoryPrev", "rpStoryNext", "rpStoryStay")} if replay else {})},
+    payload = {"lang": lang, "strings": {"toggle": S["toggle"], "link": S["link"], "unlink": S["unlink"], "sec": S["sec"], **({k: S[k] for k in ("rpPlay", "rpPause", "rpStory", "rpStoryHint", "rpStoryPrev", "rpStoryNext", "rpStoryStay")} if replay else {})},
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
     nav_items = []
     for i, t in enumerate(tabs):

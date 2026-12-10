@@ -84,7 +84,7 @@ function svRelation(host, objs, S, pair, onPair, onSeek) {
       const v = [(de1 - de) / 0.5, (dn1 - dn) / 0.5, du !== null ? (du1 - du) / 0.5 : 0], rr = [de, dn, du || 0];
       const vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
       const tca = vv > 1e-9 ? -(rr[0] * v[0] + rr[1] * v[1] + rr[2] * v[2]) / vv : null;
-      if (tca !== null && tca > 0 && tca < 3600) rows.push([S.tca, tca.toFixed(1) + " s", t + tca]);   // a click: go there
+      if (tca !== null && tca > 0 && tca < 3600) rows.push([S.tca, tca.toFixed(1) + " " + S.sec, t + tca]);   // a click: go there
     }
     if (p0.yaw !== null && s0.yaw !== null) rows.push([S.hdgDiff, deg(wrap(s0.yaw - p0.yaw))]);
     rows.forEach(function (r) { const d = document.createElement("div"); const a = document.createElement("span"); const b = document.createElement("bdi");
@@ -156,7 +156,7 @@ function svTrail(S, tail, len, onChange) {
   rng.title = S.trailHint; rng.setAttribute("aria-label", S.trail);
   const show = function () {
     all.checked = st.sec === null; rng.value = toPos(st.sec); rng.classList.toggle("whole", st.sec === null);
-    val.textContent = st.sec === null ? "" : st.sec < 0 ? S.trailNone : st.sec === 0 ? S.trailStart : st.sec + " s";
+    val.textContent = st.sec === null ? "" : st.sec < 0 ? S.trailNone : st.sec === 0 ? S.trailStart : st.sec + " " + S.sec;
   };
   rng.addEventListener("input", function () { st.sec = toSec(+rng.value); show(); onChange(); });
   all.addEventListener("change", function () { st.sec = all.checked ? null : 0; show(); onChange(); });

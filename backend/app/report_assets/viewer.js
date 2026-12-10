@@ -8,6 +8,7 @@
   var R = JSON.parse(document.getElementById("sv-data").textContent);
   var root = document.documentElement;
   var T = R.strings;
+  var SEC = T.sec || "s";            // A3: the time's unit in the report's language
   // R1: a replay page has one time for the whole page (report.py's _replay); a report keeps a cursor per plot
   var RP = R.replay || null;
   // one zoom and one cursor for the time plots of a tab (the 🔗 button; a replay page: RP.link)
@@ -237,7 +238,7 @@
         cursor: { y: false, drag: box },
         scales: { x: { time: false, auto: true, range: fit("x", 0) }, y: { auto: true, distr: spec.log ? 3 : 1, range: fit("y", 0.1, spec.log) } },
         hooks: { setSelect: [boxSelect] },
-        axes: [Object.assign({}, axis, { size: 46, label: spec.mode === "step" ? "s" : "Hz", labelSize: 14, labelGap: 2 }), Object.assign({}, axis, { size: 60, values: ticks })],
+        axes: [Object.assign({}, axis, { size: 46, label: spec.mode === "step" ? SEC : "Hz", labelSize: 14, labelGap: 2 }), Object.assign({}, axis, { size: 60, values: ticks })],
         series: series };
     }
     this.u = new uPlot(opts, data, this.canvas);
@@ -412,7 +413,7 @@
       });
       frames().forEach(function (f) { tell(f); });
       head.style.left = frac(RP.t) * 100 + "%"; fill.style.width = frac(RP.t) * 100 + "%";
-      clock.textContent = RP.t.toFixed(dec) + " s";
+      clock.textContent = RP.t.toFixed(dec) + " " + SEC;
       track.setAttribute("aria-valuetext", clock.textContent);
       if (settle) { try { history.replaceState(null, "", "#t=" + RP.t.toFixed(3)); } catch (e) { /* a frame without history */ } }
     };
@@ -421,7 +422,7 @@
     RP.events.forEach(function (ev) {
       if (ev.t < lo || ev.t > hi) return;
       var i = document.createElement("i");
-      i.className = ev.level; i.style.left = frac(ev.t) * 100 + "%"; i.title = ev.t.toFixed(dec) + " s · " + ev.text;
+      i.className = ev.level; i.style.left = frac(ev.t) * 100 + "%"; i.title = ev.t.toFixed(dec) + " " + SEC + " · " + ev.text;
       i.addEventListener("pointerdown", function (e) { e.stopPropagation(); stop(); setTime(ev.t, true); });
       marks.appendChild(i);
     });
@@ -482,7 +483,7 @@
       story.index = k;
       card.hidden = false; card.className = m.level || "info";
       document.getElementById("rp-story-title").textContent = m.title;
-      document.getElementById("rp-story-text").textContent = m.kind === "event" ? m.t.toFixed(dec) + " s" : m.text;
+      document.getElementById("rp-story-text").textContent = m.kind === "event" ? m.t.toFixed(dec) + " " + SEC : m.text;
       document.getElementById("rp-story-n").textContent = (k + 1) + " / " + story.list.length;
       focusFrames(m);
     };
@@ -523,7 +524,7 @@
       sbtn.hidden = !story.list.length;
       story.list.forEach(function (m, k) {
         var i = document.createElement("i");
-        i.className = "story"; i.style.left = frac(m.t) * 100 + "%"; i.title = m.t.toFixed(dec) + " s · " + m.title;
+        i.className = "story"; i.style.left = frac(m.t) * 100 + "%"; i.title = m.t.toFixed(dec) + " " + SEC + " · " + m.title;
         i.addEventListener("pointerdown", function (e) { e.stopPropagation(); stop(); goMoment(k); });
         marks.appendChild(i);
       });

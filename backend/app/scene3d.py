@@ -571,7 +571,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
         "pole": _pole(sd),
-        "attribution": " · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a),
+        "attribution": mapimage.attribution_in(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), lang),
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": "data:image/png;base64," + base64.b64encode(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)).decode(),
@@ -585,6 +585,10 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     note = (f"Embedded: three.js r159 (MIT), the ground picture ({', '.join(tex) or 'none'}), terrain {GRID} x {GRID}"
             + (f" (a {_grid_words(step)} grid)" if step else "") + ", "
             f"{len(data['objects'])} tracks of at most {POINTS} points, models: {', '.join(kinds)}.")
+    S = data["S"]
+    shown = S["embedded3d"].format(tex=", ".join(S[k] for k in tex) or S["none"], grid=GRID,
+                                   step=S["gridOf"].format(w=_grid_words(step)) if step else "", n=len(data["objects"]), pts=POINTS,
+                                   kinds=", ".join(S["kinds"].get(k, k) for k in kinds))
     with open(os.path.join(ASSETS, "scene3d.html"), encoding="utf-8") as f:
         page = f.read()
     with open(os.path.join(ASSETS, "three.min.js"), encoding="utf-8") as f:
@@ -593,7 +597,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     page = mapimage.page_parts(page)
     return (page.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
                 .replace("<!--__NOTE__-->", f"<!-- {note} -->")
-                .replace("__NOTE_TEXT__", mapimage._esc(note))
+                .replace("__NOTE_TEXT__", mapimage._esc(shown))
                 .replace("__TITLE__", mapimage._esc(sd["title"] or "3D"))
                 .replace("__LANG__", "he" if lang == "he" else "en")
                 .replace("__DIR__", "rtl" if lang == "he" else "ltr")

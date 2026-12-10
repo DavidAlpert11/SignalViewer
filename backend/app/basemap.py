@@ -23,6 +23,8 @@ import numpy as np
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "basemap_data")
 MAX_ZOOM = 14
+DEEP_ZOOM = 18          # A4: a map exported in a report is drawn this deep - the data is no finer than at 14, but a
+                        # 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
 STYLES = ("offline_topo", "offline_topo_dark")
 REGION = (27.5, 31.5, 35.5, 39.0)                 # the built-in pack (Israel and around): s, w, n, e
 PACKS = "packs"                                    # more detailed areas: basemap_data/packs/<name>/ (tools/make_basemap.py --pack)
@@ -254,8 +256,8 @@ def _visible(name, b, pad, keep=None):
     return [(xy[off[i]:off[i + 1]].astype(np.float64), int(L["k"][i]), int(L["r"][i])) for i in np.flatnonzero(m)]
 
 
-def render_tile(style: str, z: int, x: int, y: int) -> Optional[bytes]:
-    if style not in STYLES or not (0 <= z <= MAX_ZOOM) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optional[bytes]:
+    if style not in STYLES or not (0 <= z <= (DEEP_ZOOM if deep else MAX_ZOOM)) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
         return None
     if not available():
         return None

@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **A sharp map for a short flight in the report.** The map page of a saved report chooses its zoom levels from the
+  track's size: a flight of a few hundred metres gets map tiles at zoom 16-18 (it got 13-14, stretched and blurred), drawn
+  from the same offline map; a long flight keeps the levels it had. The map picture in PDF and Word and the 3D ground
+  are sharper for a small track too.
+- **The map and 3D pages of a Hebrew report are in Hebrew.** The time reads "12.30 ש'" (it read "s"), and the line at the
+  bottom (what the page holds, the map's sources) is in the report's language.
 - **A lecture deck no longer shows eight plots in a row.** In *Lecture*, a section's first two plots get a slide each
   and the rest share one slide of small plots (the ones past six are named in its notes): the end-to-end example went
   from 34 slides to 20, the ArduPilot flight from 22 to 16. *Short* is unchanged.
