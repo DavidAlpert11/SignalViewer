@@ -2710,13 +2710,29 @@ def test_signals_of_two_files_copied_to_a_new_run(pg):
     pg.wait_for_function(f"window.__sv.state().runs.find(r => r.format === 'derived').signals.length === {n0}")
 
 
+def test_N_f5_never_reloads_the_window(pg):
+    """Owner, 2026-12-10: F5 in Sweeps reloaded the window (only Recordings kept it), and a reload whose files did not
+    come left "did not start". F5 and Ctrl+R in every area: the area refreshes, the page stays."""
+    for area in ("sweeps", "report", "recordings"):
+        pg.evaluate(f"window.__sv.setState({{ area: '{area}' }}); window.__stillHere = '{area}'")
+        pg.locator("body").click(position={"x": 2, "y": 2})
+        pg.keyboard.press("F5"); pg.keyboard.press("Control+r")
+        pg.wait_for_timeout(800)
+        assert pg.evaluate("window.__stillHere") == area, area                 # the same page: not reloaded
+
+
 def test_N_blank_window_says_why(pg):
     """F45: when the app's code does not start (an engine too old for it, a missing file), the page
-    says why after a while instead of staying blank."""
+    says why after a while instead of staying blank - and the right why: a missing file on a new engine is not the
+    engine's fault."""
     page = pg.context.new_page()
     page.route(re.compile(r".*/assets/index-[^/]*\.js$"), lambda route: route.abort())
     page.goto(pg.env["url"])
     page.wait_for_selector("#sv-boot-fail:not([hidden])", timeout=30000)
+    # owner, 2026-12-10: a new engine (this Chromium) whose file did not come is not told to install a newer one -
+    # the files are named, the server asked: it answers, so the files are missing (built again while open)
+    page.wait_for_function("document.querySelector('#sv-boot-fail').innerText.includes('the server answers')", timeout=10000)
     text = page.locator("#sv-boot-fail").inner_text()
-    assert "did not start" in text and "Chrome" in text and "לא עלה" in text
+    assert "did not start" in text and "לא עלה" in text and "Could not load" in text and "start it again" in text
+    assert "WebView2 Runtime" not in text, text
     page.close()

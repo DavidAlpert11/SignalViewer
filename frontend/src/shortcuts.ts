@@ -30,7 +30,14 @@ export function useShortcuts() {
       // F22: next / previous tab (Ctrl+Tab too where the window lets it through - a browser keeps it)
       if (rec && mod && (e.key === "PageDown" || e.key === "PageUp")) { e.preventDefault(); actions.cycleTab(e.key === "PageDown" ? 1 : -1); return; }
       if (rec && e.ctrlKey && e.key === "Tab") { e.preventDefault(); actions.cycleTab(e.shiftKey ? -1 : 1); return; }
-      if (rec && (e.key === "F5" || (mod && e.key.toLowerCase() === "r"))) { e.preventDefault(); refreshAll(); return; }   // not a page reload
+      // never a page reload, in any area (owner, 2026-12-10: F5 in Sweeps reloaded the window, and a reload whose files
+      // did not come left "Signal Viewer did not start"): Recordings reads its files again, Sweeps its table
+      if (e.key === "F5" || (mod && !e.shiftKey && e.key.toLowerCase() === "r")) {
+        e.preventDefault();
+        if (rec) refreshAll();
+        else if (st.area === "sweeps") void import("./sweeps/state").then(({ useSweeps }) => useSweeps.getState().reload());
+        return;
+      }
       if (typing || st.paletteOpen || st.browserOpen || st.picker || st.importPaths || st.helpOpen || st.guideOpen || st.settingsOpen) return;
       if (e.key === "?") { useApp.setState({ helpOpen: true }); return; }
       if (e.key === "F1") { e.preventDefault(); useApp.setState({ guideOpen: true }); return; }   // T55

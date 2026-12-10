@@ -57,6 +57,29 @@ background:#0e131a;color:#e6edf3;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-s
         if ((m = /Firefox\/(\d+)/.exec(ua))) return "Firefox " + m[1];
         return ua;
       }
+      // a new enough engine: Chromium 87+ (Edge / WebView2 / Chrome) or Firefox 78+ - then the engine is not the reason
+      function modern() {
+        var ua = navigator.userAgent, m = /Chrome\/(\d+)/.exec(ua) || /Firefox\/(\d+)/.exec(ua);
+        return !!m && +m[1] >= (/Firefox/.test(m[0]) ? 78 : 87);
+      }
+      // owner, 2026-12-10: a WebView2 158 window told to install a newer WebView2 - its files had not come. A new
+      // engine whose files did not load: the app's own server stopped (the log says why), or its UI was built again
+      // while this window was open (python run.py after an update); either way: start it again
+      function filesMissing(box, alive) {
+        box.innerHTML =
+          "<h2>Signal Viewer did not start</h2>" +
+          "<p>This window could not read the app's files from its own server on this computer" +
+          (alive ? ": the server answers, but the files it was asked for are not there - the interface was built again while this window was open." :
+                   ": the server does not answer - it stopped.") + "</p>" +
+          "<p>What to do: close Signal Viewer and start it again. If it happens again, send the log: " +
+          "<code>%USERPROFILE%\\.signalviewer\\logs\\signalviewer.log</code>.</p>" +
+          (errors.length ? "<pre style='white-space:pre-wrap;background:#f3f3f3;padding:8px'>" + esc(errors.slice(0, 5).join("\n")) + "</pre>" : "") +
+          "<hr><div dir='rtl' lang='he'><h2>Signal Viewer לא עלה</h2>" +
+          "<p>החלון לא הצליח לקרוא את קבצי האפליקציה מהשרת שלה במחשב הזה" +
+          (alive ? ": השרת עונה, אבל הקבצים שהתבקשו אינם - הממשק נבנה מחדש בזמן שהחלון היה פתוח." : ": השרת לא עונה - הוא נעצר.") + "</p>" +
+          "<p>מה לעשות: לסגור את Signal Viewer ולהפעיל אותו שוב. אם זה חוזר, לשלוח את היומן: " +
+          "<code dir='ltr'>%USERPROFILE%\\.signalviewer\\logs\\signalviewer.log</code>.</p></div>";
+      }
       function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
       function show(nomodule) {
         var box = document.getElementById("sv-boot-fail");
@@ -64,6 +87,11 @@ background:#0e131a;color:#e6edf3;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-s
         var sp = document.getElementById("sv-splash");
         if (sp) sp.remove();                                  // the reason, not the splash
         box.hidden = false;
+        if (!nomodule && modern() && errors.some(function (x) { return x.indexOf("Could not load ") === 0; })) {
+          filesMissing(box, false);
+          try { fetch("/api/diagnostics", { cache: "no-store" }).then(function (r) { if (r.ok) filesMissing(box, true); }, function () {}); } catch (e) { /* (old engines: no fetch) */ }
+          return;
+        }
         box.innerHTML =
           "<h2>Signal Viewer did not start</h2>" +
           "<p>This window's web engine is <b>" + esc(engine()) + "</b>. The app needs Chromium 87 or newer " +
