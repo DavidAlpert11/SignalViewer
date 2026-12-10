@@ -2613,6 +2613,8 @@ add checks and help exactly for that".
 
 - RP 9 (2026-12-10) DONE - the difference on its own axis: `reportparts_chain._difference` (execution minus the command interpolated on its samples; course / yaw / heading wrapped) as a right-axis series in the loops' plots; `plotActions.addSignal` puts a derived `sub` / `absdiff` of two signals already in the plot on the right axis when it is free.
 
+- RP 2 (2026-12-10) DONE - folded sections: `reportdoc._folded` / `_fold` (## then ### nested `<details class="sec secN">`, summary = heading + `.sec-st` worst mark + `.sec-gist` first sentence), only when `preview` is not set; strings `openAll` / `closeAll` (report.STRINGS en + he); viewer.js: the buttons, `openTo` on link click / hashchange / load hash, `beforeprint` opens all, `toggle` sends a resize; `window.__svSections` for tests. Word / PDF / LaTeX unchanged (all open).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

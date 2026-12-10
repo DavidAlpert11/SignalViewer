@@ -283,6 +283,13 @@ picture can still be linked from a file: `![name](C:/pictures/rig.png)`.
 
 ## Writing
 
+**The saved page reads in a minute** (RP2): the text before the first `##` heading - the answer, *What to look at* - is
+always open; every `##` section, and every `###` inside it, is folded to one line - its heading, a dot with the worst
+it holds (red an error, half amber a limitation, green sound) and its first sentence. A click opens it; *Open all* /
+*Close all* at the top; a link to a heading (the `[[toc]]`, the problems list) opens its section. So write the answer
+first and keep each section's first sentence its gist. The preview while you write, printing, PDF, Word and LaTeX
+show everything open.
+
 `# Heading`, `**bold**`, `*italic*`, `` `code` ``, `- list`, `1. numbered`, tables (`| a | b |` then `|---|---|`),
 `> quote`, callouts `> [!NOTE]` `> [!TIP]` `> [!WARNING]` `> [!IMPORTANT]` `> [!FINDING]`, `[a link](https://…)`,
 a picture `![alt](C:/pictures/rig.png)` (put into the page; or pasted - see above), `---` a line, `\newpage` a page break (PDF, Word), and

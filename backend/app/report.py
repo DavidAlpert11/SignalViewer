@@ -30,7 +30,7 @@ LEVELS = (4000, 40000, 150000)         # min/max points per level for long time 
 RAW_LIMIT = 150000                     # signals up to this length are embedded raw
 
 STRINGS = {
-    "en": {"generated": "Generated", "summary": "Summary", "notes": "Notes", "toggle": "Click to show or hide", "theme": "Light / dark",
+    "en": {"generated": "Generated", "summary": "Summary", "notes": "Notes", "toggle": "Click to show or hide", "openAll": "Open all", "closeAll": "Close all", "theme": "Light / dark",
            "link": "Zoom and cursor together in every time plot of the tab - click to zoom each plot on its own",
            "unlink": "Each time plot zooms on its own - click to zoom them all together",
            "min": "Min", "max": "Max", "mean": "Mean", "rms": "RMS", "std": "Std", "samples": "Samples",
@@ -44,7 +44,7 @@ STRINGS = {
            "rpStoryPrev": "Previous moment", "rpStoryNext": "Next moment", "rpStoryStay": "Stop here and look around",
            "rpPlay": "Play", "rpPause": "Pause", "rpSpeed": "Speed", "rpStart": "To the start", "rpTimeline": "Timeline",
            "rpMade": "Made with Signal Viewer", "rpTag": "offline flight log & test data analysis", "rpGet": "Get it free"},
-    "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "toggle": "לחיצה להצגה או הסתרה", "theme": "בהיר / כהה",
+    "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "toggle": "לחיצה להצגה או הסתרה", "openAll": "לפתוח הכול", "closeAll": "לסגור הכול", "theme": "בהיר / כהה",
            "link": "זום וסמן יחד בכל גרפי הזמן בטאב - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
            "min": "מינ׳", "max": "מקס׳", "mean": "ממוצע", "rms": "RMS", "std": "סטיית תקן", "samples": "דגימות",
@@ -884,7 +884,7 @@ TEMPLATE = """<!doctype html>
 <title>{title}</title><style>{uplot_css}</style><style>{css}</style></head>
 <body{body_class}><main>
 <header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{generated} {date}{author}</div></div>
-{link_btn}<button id="theme" title="{theme_label}">&#9680;</button></header>
+{link_btn}<button id="theme" title="{theme_label}" aria-label="{theme_label}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
 {intro}
 {hint}
 {nav}{panes}

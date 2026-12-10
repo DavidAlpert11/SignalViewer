@@ -402,7 +402,23 @@ def math_png(tex: str, size: int = 13, dpi: int = 200) -> Optional[bytes]:
 
 DOC_CSS = """
 .doc{max-width:960px}
-.stw{white-space:nowrap}.st{display:inline-block;width:10px;height:10px;border-radius:50%;font-size:0;vertical-align:0;margin-inline-end:3px}
+.stw{white-space:nowrap}
+.sec-ctl{display:flex;gap:8px;justify-content:flex-end;margin:4px 0 -4px}
+.sec-ctl button{font:inherit;font-size:12.5px;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+details.sec{border-top:1px solid var(--line);margin:0}details.sec:last-of-type{border-bottom:1px solid var(--line)}
+details.sec>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;padding:10px 2px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin-inline-end:4px;align-self:center;transition:transform .15s}
+[dir=rtl] details.sec>summary::before{transform:rotate(135deg)}
+details.sec[open]>summary::before,[dir=rtl] details.sec[open]>summary::before{transform:rotate(45deg)}
+details.sec>summary h2{margin:0;font-size:19px}details.sec>summary h3{margin:0;font-size:16px}
+details.sec3{border-top:1px dashed var(--line);margin-inline-start:6px}details.sec3:last-of-type{border-bottom:0}details.sec3>summary{padding:7px 2px}
+.sec-st{font-size:13px;white-space:nowrap;color:var(--muted)}
+.sec-gist{flex-basis:100%;font-size:13.5px;color:var(--muted);padding-inline-start:19px}
+details.sec[open]>summary .sec-gist{display:none}
+details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px}
+.sec-body{padding:0 0 14px}
+@media print{.sec-ctl,.sec-gist,details.sec>summary::before{display:none}details.sec{border:0}}.st{display:inline-block;width:10px;height:10px;border-radius:50%;font-size:0;vertical-align:middle;margin-inline-end:3px;position:relative;top:-1px}
 .st-ok{background:#2E9E5B}.st-limit{background:linear-gradient(90deg,#D08A00 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px #D08A00}
 .st-error{background:#D64545}
 .doc p,.doc li{overflow-wrap:anywhere}
@@ -617,7 +633,10 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     if blocks and blocks[0]["t"] == "heading" and blocks[0]["level"] == 1:
         blocks = blocks[1:]                      # the first heading is the page's title (its header)
     plots: List[dict] = []
-    body = blocks_html(blocks, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
+    def render(bs):
+        return blocks_html(bs, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
+    # RP2: the page being written shows every section open; the delivered page folds them under their status line
+    body = render(blocks) if req.get("preview") else _folded(blocks, render, S)
     if lang == "he":
         body = _hebrew_dirs(body)
     body = _status_dots(body)
@@ -630,6 +649,49 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
     return R.fill_page({**req, "title": title}, S, payload, replay, intro="", nav="",
                        panes='<div class="tabpane doc">%s</div>' % _with_hint(body, S, replay), summary="", css=DOC_CSS, hint=False)
+
+
+_TAG = re.compile(r"<[^>]+>")
+_SENTENCE = re.compile(r"^(.{20,}?[.!?])(\s|$)")
+
+
+def _folded(blocks: List[dict], render, S: Dict) -> str:
+    """RP2 (owner, 2026-12-10: "an HTML that can expand or collapse ... each with an optional expansion"): the text
+    before the first `##` is the answer and stays open; every `##` section - and inside it every `###` - is a <details>
+    closed under its heading, the worst status its text holds (✖ an error, ◐ or ⚠ a limitation, else ✔ - no count:
+    one finding is said in a table, a caption and the text) and its first sentence (shown while closed). A page with
+    no `##` is as it was. Print opens them all (viewer.js)."""
+    if not any(b["t"] == "heading" and b["level"] == 2 for b in blocks):
+        return render(blocks)
+    ctl = '<div class="sec-ctl"><button type="button" data-sec="open">%s</button><button type="button" data-sec="close">%s</button></div>' % (
+        _esc(S["openAll"]), _esc(S["closeAll"]))
+    return ctl + _fold(blocks, 2, render)
+
+
+def _fold(blocks: List[dict], level: int, render) -> str:
+    starts = [i for i, b in enumerate(blocks) if b["t"] == "heading" and b["level"] == level]
+    if not starts:
+        return render(blocks)
+    out = [render(blocks[:starts[0]])]
+    for k, i in enumerate(starts):
+        part = blocks[i + 1: starts[k + 1] if k + 1 < len(starts) else len(blocks)]
+        head = render([blocks[i]])
+        inner = _fold(part, level + 1, render) if level < 3 else render(part)
+        text = _TAG.sub("", inner)
+        # the worst status only: a count would repeat one finding said in a table, a caption and the text
+        st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""
+        lead = part[:next((j for j, b in enumerate(part) if b["t"] == "heading"), len(part))]   # its own text, not a subsection's
+        para = next((b for b in lead if b["t"] == "para"), None)
+        gist = ""
+        if para is not None:
+            plain = html.unescape(_TAG.sub("", render([para]))).strip()
+            m = _SENTENCE.match(plain)
+            one = m.group(1) if m else plain
+            gist = one[:180] + ("…" if len(one) > 180 else "")
+        out.append('<details class="sec sec%d"><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
+                   % (level, head, '<span class="sec-st">%s</span>' % st if st else "",
+                      '<span class="sec-gist" dir="auto">%s</span>' % _esc(gist) if gist else "", inner))
+    return "".join(out)
 
 
 _STATUS_MARK = {"✔": "ok", "◐": "limit", "✖": "error"}   # ⚠ is in every font: kept as it is

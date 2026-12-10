@@ -188,3 +188,28 @@ def test_a_state_beside_values_is_a_band_and_statuses_are_dots(st, tmp_path):
     out = tmp_path / "r.pdf"                                 # the picture's band, in the PDF too
     build_doc_pdf(st, {"text": "# R\n\n⟦0⟧", "lang": "en", "items": [{"kind": "plots", "plots": [spec]}]}, str(out))
     assert out.stat().st_size > 1000
+
+
+def test_sections_fold_under_their_status_and_first_sentence(st):
+    """RP2: the delivered page - the answer open, each ## (and ### inside it) a closed <details> with the worst status
+    its text holds and its first sentence; the page being written (preview) keeps everything open."""
+    text = ("# R\n\nThe answer: two faults.\n\n## Sensors\n\nThe magnetometer is off by 8 degrees. More words.\n\n"
+            "✖ error: bias\n\n### GPS\n\n◐ limitation: a gap of 4 s.\n\n## Control\n\nEvery loop follows. ✔ sound\n\n## Notes\n\nNothing.")
+    page = build_doc_html(st, {"text": text, "items": [], "lang": "en"})
+    body = page[page.index("<main>"):]
+    assert body.index("The answer: two faults.") < body.index('<details class="sec sec2">')
+    assert body.count('<details class="sec sec2">') == 3 and body.count('<details class="sec sec3">') == 1
+    sensors = body[body.index('<details class="sec sec2">'):body.index('<details class="sec sec3">')]
+    assert "st-error" in sensors.split("</summary>")[0]                     # the worst under it: the error
+    assert '<span class="sec-gist" dir="auto">The magnetometer is off by 8 degrees.</span>' in sensors
+    gps = body[body.index('<details class="sec sec3">'):]
+    assert "st-limit" in gps.split("</summary>")[0]
+    control = body[body.index('id="h-control"'):]
+    assert "st-ok" in control.split("</summary>")[0]
+    notes = body[body.index('id="h-notes"'):]
+    assert "sec-st" not in notes.split("</summary>")[0]                    # nothing to say: no mark
+    assert 'data-sec="open"' in body and "Open all" in body
+    preview = build_doc_html(st, {"text": text, "items": [], "lang": "en", "preview": True})
+    assert "<details" not in preview[preview.index("<main>"):]
+    he = build_doc_html(st, {"text": text, "items": [], "lang": "he"})
+    assert "לפתוח הכול" in he

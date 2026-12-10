@@ -178,7 +178,7 @@
     };
     var box = { x: true, y: true, uni: 20, setScale: false };
     // RE2: with a second axis, each axis says whose it is - its lines' names, the right one in its line's colour
-    var sideNames = function (right) { return spec.signals.filter(function (s) { return (s.axis === "right") === right; })
+    var sideNames = function (right) { return spec.signals.filter(function (s) { return (s.axis === "right") === right && !laneOf(s); })
       .map(function (s) { return s.label; }).join(", "); };
     var rightColor = hasRight ? spec.signals.filter(function (s) { return s.axis === "right"; })[0].color : null;
     if (spec.mode === "time") {
@@ -543,6 +543,30 @@
       get story() { return { on: story.on, index: story.index, count: story.list.length }; } };   // for tests
     setTime(RP.t, true);
     if (storyHash) setTimeout(startStory, 600);
+  })();
+  // RP2: the folded sections - Open all / Close all, a link to a heading (the TOC, the problems list) opens its section,
+  // print opens them all; a plot drawn while its section was closed takes its width when the section opens
+  (function () {
+    var secs = Array.prototype.slice.call(document.querySelectorAll("details.sec"));
+    if (!secs.length) return;
+    var all = function (open) { secs.forEach(function (d) { d.open = open; }); };
+    Array.prototype.forEach.call(document.querySelectorAll(".sec-ctl button"), function (b) {
+      b.addEventListener("click", function () { all(b.getAttribute("data-sec") === "open"); });
+    });
+    var openTo = function (id) {
+      var el = id && document.getElementById(id);
+      for (var d = el && el.closest("details.sec"); d; d = d.parentElement && d.parentElement.closest("details.sec")) d.open = true;
+      return el;
+    };
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (a) openTo(decodeURIComponent(a.getAttribute("href").slice(1)));
+    });
+    window.addEventListener("hashchange", function () { openTo(decodeURIComponent(location.hash.slice(1))); });
+    if (location.hash) { var el = openTo(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
+    secs.forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) window.dispatchEvent(new Event("resize")); }); });
+    window.addEventListener("beforeprint", function () { all(true); });
+    window.__svSections = { openTo: openTo, all: all };
   })();
   renderTab(0);
   if (RP) setTime(RP.t, true);
