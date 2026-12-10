@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | IN WORK (2026-12-09, a new session; the list settled below under *EX - the list built*): the scaffold is in (`canBus`, `tools/view_example.py`), seven sub-agents build the examples by area, the lead integrates the menu, the guide lines, the cards, the tests and the docs | nothing to answer; he may still change the list |
+| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX) for 15 of the 17; `gncEndToEnd` and `bridgeInspection` in a separate session (branch claude/ex-gnc-bridge-examples) | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
 | **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | SPEC - GO after EX and MS (below: *FI*); not started | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | GO (owner: "build the abilities - keep it simple; let the user recognise structures of the time between packets and of a packet, with histograms") - NOT STARTED, for the new session after / beside EX; the spec below (*MS*) | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
@@ -369,7 +369,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   an unchanged screen. A budget: 2 s on the reference machine. [M]
   (5) **The welcome screen and the pictures** - the six cards' pictures, the README's and the Gallery's are made again
   from the new examples (`tools/make_readme_media.py`); a card's picture is the example's first tab. [S, part of EX's end]
-  (5b) **Country borders and names on the 3D map (owner, 2026-12-09: "does the map show countries' borders? verify,
+  (5b) DONE 2026-12-10 (Log: FI 5b). **Country borders and names on the 3D map (owner, 2026-12-09: "does the map show countries' borders? verify,
   or add such a map")** - checked by a read-only sub-agent with pictures: the flat 2D map draws them (GeoChart.tsx
   386-468: dashed borders from the bundled Natural Earth 1:50m `worldCountries.ts`, lazy-loaded, country and town
   names), but since P4 a Map plot is the 3D globe by default and Globe3D.tsx has no border layer - a user sees
@@ -379,6 +379,11 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   moved from GeoChart into a helper in geoMap.ts; lies on the terrain, cheap without a GPU), names as labels by camera
   height, the colours as CSS variables for both themes (GeoChart's are hard-coded rgba), the hint text and the docs
   corrected; e2e beside test_offline_map's borders test, on the 3D map. FIRST of FI, right after EX lands. [M]
+  (5c) **"Where it would land if it fell now" offers only two of a map's objects (owner, 2026-12-10: "I tried it on an
+  example that puts many objects on the map and it offers only two objects to continue, not all")** - NOT DONE: the
+  sub-agent sent to reproduce and fix it (which objects the dialog lists and why; every object that can be continued
+  offered, the others shown with the reason, all in one click, one Undo) was stopped by the model's safeguards after
+  building its probe; nothing of it is in the tree. For another session / model; ask the owner which example. [S-M]
   *B. Things that look wrong (they cost trust more than any styling):*
   (6) ***Found in this file* claims a chain that is not there** - on the pump's bench run (Parquet: flow, pressure,
   current...) the line says "End to end: 2 stages of the chain (6-DOF -> sensors -> navigation -> guidance -> control
@@ -871,6 +876,34 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · FI 5b - country borders and names on the 3D map (owner: "what about the Offline map itself? There are no
+  borders there"): the Borders switch did nothing on the globe. geoMap.ts holds the one stroke for the flat map and the
+  globe (borderRuns / strokeBorders) and the one rule for names; globeBorders.ts draws the borders into the offline
+  map's tiles (a layer of their own only over a photo - a separate layer cost the light mode 40 % of its frame rate)
+  and the names as labels by the camera's distance, in the UI's language; colours are --map-* variables. Built by a
+  sub-agent in a worktree, cherry-picked. Checks there: quick_check green; Vitest geoMap.test.ts (11); e2e test_globe3d
+  20 (new test_borders_and_names_on_the_3d_map), test_offline_map 10, test_map_objects 11, test_needle 2. Looked at:
+  dark / light, en / he, street scale to the whole earth, the offline map only (no online tiles in the sandbox; GPU
+  mode not seen). Noticed, not touched: the places' ranks in /api/basemap/places put small towns before capitals.
+- 2026-12-10 · EX - the examples put in order (owner: "map the abilities, propose the comprehensive examples, then do
+  it"; "the old examples cleaned and renewed... to show the abilities precisely and in a modern way"). The list: the
+  spec's second proposal - 17 examples in six groups (*EX - the list built*). How: seven sub-agents by area built the
+  data, the layout templates (en + he), the written reports, backend tests and docs pages, never touching the
+  frontend and proposing their guide lines; one agent integrated the frontend (ExampleId = the 17, exampleTasks.ts
+  with the groups and FEATURED, demoGuide.ts - 15 guide lines, labels in one style in i18n/welcome.ts, capabilities
+  re-pointed) and walked every guide; one synced the docs (docs/examples/index + a page per example, README, GUIDE);
+  two brought the e2e tests and the tools in line and remade the pictures. New data: bench/pump_run_08 (a worn
+  impeller), investigate/heavy_payload_new_props, engine_dyno/runup_vibration (2 kHz), serial_link/power_uart +
+  link_tx_rx_day2 + link.svdecode.json, gps_nmea/city_drive*, can_bus/vehicle.log + .dbc; generators for the Sweeps
+  tables and the drones. Fixes met on the way: a condition on a state's text on a file without the signal = missing;
+  `{file.csv:Roll}` from the command line; viewer.js with a contour / histogram plot; a report's `{{ }}` value by a
+  name without its unit; `[[requirements]]` beside a tab named Requirements. NOT at the bar: `gncEndToEnd` and
+  `bridgeInspection` - their sub-agent was stopped by the model's safeguards; a separate session (*Signal Viewer -
+  EX: the GNC and bridge-inspection examples to the bar*, branch claude/ex-gnc-bridge-examples) works on them. Old
+  files stay in examples/ (tests read almost all of them). Pictures: the six cards and scenes 14 20-24 32 33 38-43 52
+  58 59 62 remade; the map scenes (05 28 31 44 46 54) need the internet - not remade (54 kept as it was). Checks:
+  backend pytest, mypy, Vitest (464), oxlint baseline, mkdocs --strict; the e2e files of every area one at a time by
+  the two agents (their reports: all pass after the two template bugs were fixed); the whole suite: see the next line.
 - 2026-12-09 · End of the round MV + BL: the whole e2e one file per process - 121 files; two were disturbed by an
   edit of frontend/src while the suite ran (test_maps_names_pairs 9 errors, test_messages 2 errors: *Connection
   refused*, the rule in CLAUDE.md) and pass alone afterwards (9, 22); test_chain (4) and test_welcome_cards (16) ran

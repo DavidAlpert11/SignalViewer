@@ -2487,3 +2487,18 @@ add checks and help exactly for that".
   turning the camera 8 with borders and names against 9.5 without; the page's heap + ~10 MB. worldCountries stays its own chunk (464 kB).
   Tests: `components/geoMap.test.ts` (11), `tests/e2e/test_globe3d.py::test_borders_and_names_on_the_3d_map` (hook
   `window.__svGlobeBorders`: layer, names, zoom, tiles). Docs: maps-and-3d.md, GUIDE.md; the hint en + he.
+
+## EX - the examples put in order (owner, 2026-12-09 / 10)
+
+- [x] EX 17 examples in six groups, each a short finished story of one area (TASKS: *EX*, *EX - the list built*, Log).
+  The bar: opens on a prepared layout in the UI's language (open kind "layout": the example's own template, en + he,
+  written by its generator), a guide line of 2-3 steps (demoGuide.ts), a written report, a docs page en + he
+  (docs/examples/), a generator in GENERATORS, a backend test of the story (test_<name>_example.py). Sweeps examples
+  keep `sweep` / `study` / `summary` and gained guide lines (DemoGuide renders over any Sweeps study). Touches:
+  fs.py EXAMPLE_SETS (the menu's order), api.ts ExampleId, exampleTasks.ts (groups + FEATURED), Welcome.tsx,
+  templateExample.ts (keepCurrentReport, addSweepSection), capabilities.ts, i18n/welcome.ts, reportDoc.ts (a part
+  beside a tab of its name; `{{ }}` by a name without its unit), conditions.py, autoreport.py, viewer.js,
+  tools/view_example.py (an example as the user gets it, a picture per tab and per guide step).
+- [ ] EX-b `gncEndToEnd`, `bridgeInspection` to the bar (a separate session, branch claude/ex-gnc-bridge-examples).
+- Later (TASKS *FI*): the guide line shorter; a map framed on its track; templates keep plot settings (fftOrders,
+  histBins, contourLevels, specFmax, xlim, legend); a decoding template beside the recording; the map pictures.
