@@ -77,15 +77,18 @@ def test_the_channel_block_counts_and_shows_the_anomalies(pg):
     pg.wait_for_function(f"document.querySelector('.ch-view')?.dataset.total === '{total}'", timeout=30000)
 
 
-def test_the_channel_example_compares_two_recordings(pg):
-    """CH4 / CH5: Help -> Examples -> one link recorded twice: one channel in a step, its anomalies, the second
-    recording beside it (each count against the first's), then the report with the files' table."""
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text="one link recorded twice").click()
-    pg.wait_for_selector(".demo-guide[data-demo=channel][data-step='1'] .demo-next", timeout=30000)
-    pg.locator(".demo-guide .demo-next").click()
-    # CH13: the second file's TX / RX offered once, saying its file (the first one's is made by the demo's step)
+def test_one_link_recorded_twice_is_compared(pg):
+    """CH4 / CH5: one link recorded twice (examples/channel - the files themselves; EX: the example of its own went into
+    the serial link's, whose third step makes the channel and compares the next day - test_welcome_cards.py,
+    test_messages.py): one channel in a click, its anomalies, the second recording beside it (each count against the
+    first's)."""
+    for n in ("link_run1.csv", "link_run2.csv"):
+        shutil.copy(os.path.join(DEMO, "..", "channel", n), os.path.join(pg.env["data"], n))
+    open_files(pg, "link_run1.csv", "link_run2.csv")
+    messages_page(pg)
+    pg.locator(".ch-offer", has_text="link_run1.csv").locator(".ch-make").click(timeout=30000)
+    pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).length === 1", timeout=30000)
+    # CH13: the second file's TX / RX offered once, saying its file (the first one's is made)
     offer = pg.locator(".ch-offer")
     offer.wait_for(timeout=30000)
     assert offer.count() == 1 and offer.inner_text().startswith("link_run2.csv: ")
@@ -119,10 +122,6 @@ def test_the_channel_example_compares_two_recordings(pg):
     pg.locator(".msg-go").click()
     pg.wait_for_selector(".main .side.messages .ch-view", timeout=30000)
     pg.wait_for_function("document.querySelector('.ch-view')?.dataset.total === '23' && !!document.querySelector('.ch-chip[data-kind=unknown]')", timeout=30000)
-    pg.locator(".demo-guide[data-step='2'] .demo-next").click()
-    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[messages]]')", timeout=30000)
-    from test_report_doc import preview_has
-    preview_has(pg, "the same channel in 2 files", "link_run2.csv")
 
 
 def _two_loggers(folder, shift=0.0):

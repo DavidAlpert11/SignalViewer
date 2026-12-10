@@ -23,26 +23,27 @@ def shot(pg, name):
 
 
 def test_the_serial_link_example_opens_the_link_review(pg):
-    """Owner, 2026-11-23: the example is built in front of the user - the raw bytes, then each step's button: the
-    messages found (the Messages page on the link), their plots (the panel beside them), the link's report."""
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text="a serial link").click()
+    """Owner, 2026-11-23: the example is built in front of the user - the raw bytes, then each step's button. EX: the
+    messages found in the link recorded as one signal (the Messages page, split by its direction column), the fields
+    named and a recording per direction (test below), the link as one channel, then the link's written report."""
+    example(pg, "a serial link")
     pg.wait_for_selector(".demo-guide[data-demo=serialLink][data-step='1'] .demo-next", timeout=30000)
     assert not S(pg, "s.ws.messageStreams?.length") and S(pg, "s.panel") != "messages"          # only the raw bytes yet
-    assert S(pg, "s.ws.tabs.length") == 1 and S(pg, "s.ws.tabs[0].plots.length") == 2       # UR10: no empty Tab 1 before
+    assert S(pg, "s.ws.tabs.length") == 4 and S(pg, "s.ws.tabs[0].plots.length") == 4       # UR10: its own tabs, no empty Tab 1 before
     assert "nothing readable" not in pg.locator(".demo-guide").inner_text()
     pg.locator(".demo-guide .demo-next").click()
     pg.wait_for_selector(".stage-panel .page.messages .msgp-current .msgp-edit", timeout=30000)   # Messages as a page
     pg.wait_for_selector(".page.messages .demo-guide[data-step='2'] .demo-next")                # the line follows
-    pg.locator(".demo-guide .demo-next").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Messages: tx_byte'))", timeout=30000)
-    pg.wait_for_selector(".main .side.messages")                          # a new tab: the plots back, the panel beside them
-    pg.locator(".demo-guide[data-step='3'] .demo-next").click()
+    # the one signal with its direction column: both ways guessed, each direction's header found by itself
+    pg.wait_for_function("(() => { const t = document.querySelector('.page.messages .msgp-current')?.innerText || ''; return t.includes('AA 55') && t.includes('EB 90'); })()", timeout=30000)
+    pg.locator(".demo-guide .demo-finish").click()                   # Show the result: the three steps left
+    pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=120000)
     pg.wait_for_selector(".rd .rd-text", timeout=30000)
-    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[messages]]')", timeout=30000)
+    assert "[[messages tx_byte, rx_byte]]" in S(pg, "s.ws.report.doc.text")                # the example's written report
+    assert S(pg, "s.ws.tabs.some(t => t.name.startsWith('rx_byte - messages'))")           # the recordings' tabs made on the way
     # the packet's make-up, requests and replies, the handshake and its reconnect - in the preview
     preview_has(pg, "fixed AA 55", "fixed EB 90", "requests and replies", "The handshake", "a reconnect", "Unanswered")
+    preview_has(pg, "the same channel in 2 files", "link_tx_rx_day2.csv")   # CH5: the next day's recording in the files' table
     shot(pg, "msg_report.png")
     if SHOT:                                                         # further down: the link's part and its plots
         pg.frame_locator(".rd-preview iframe, .rd iframe").first.locator("text=requests and replies").first.scroll_into_view_if_needed()
@@ -135,13 +136,14 @@ def example(pg, text):
 
 
 def test_messages_to_signals_example_makes_two_recordings(pg):
-    """MSG2: the serial link with its two structure files -> two recordings of their own, plotted."""
-    example(pg, "messages to signals")
-    pg.wait_for_selector(".demo-guide[data-demo=linkStructure] .demo-next", timeout=30000)
+    """MSG2: the serial link with its two structure files -> two recordings of their own, plotted (EX: the second step
+    of the serial link example - *Name the fields*)."""
+    example(pg, "a serial link")
+    pg.wait_for_selector(".demo-guide[data-demo=serialLink] .demo-next", timeout=30000)
     assert not S(pg, "s.runs.some(r => r.name.endsWith(' - messages'))")       # nothing made before the steps
-    for step in ("1", "2", "3"):                                              # open the link, its structure files, make
-        pg.locator(f".demo-guide[data-step='{step}'] .demo-next").click()
-    pg.wait_for_selector(".demo-guide[data-step=done]", timeout=60000)
+    pg.locator(".demo-guide[data-step='1'] .demo-next").click()               # the messages found
+    pg.locator(".demo-guide[data-step='2'] .demo-next").click()               # its structure files, a recording per direction
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next", timeout=60000)
     pg.wait_for_function("['tx_byte - messages', 'rx_byte - messages'].every(n => window.__sv.state().runs.some(r => r.name === n))", timeout=60000)
     sigs = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert "ATTITUDE.roll [deg]" in sigs and "ATTITUDE.alt [m]" in sigs and "STATUS.mode" in sigs
@@ -234,19 +236,20 @@ def test_propose_a_binary_structure_rename_and_make(pg):
 
 
 def test_gps_nmea_example_and_uart_proposes_nmea(pg):
-    example(pg, "raw NMEA")
-    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.endsWith('receiver.nmea'))", timeout=60000)
-    pg.locator(".demo-guide[data-demo=gpsNmea] .demo-finish").click()          # its two steps: the track, the side plots
-    sigs = S(pg, "s.runs.find(r => r.name.endsWith('receiver.nmea')).signals.map(x => x.name)")
+    """The receiver's NMEA log opened as a recording (its track on a map at once); its serial port's bytes propose
+    NMEA with the maker's own sentence; the example's last step decodes them into a recording of their own."""
+    example(pg, "a GPS receiver under a bridge")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.endsWith('city_drive.nmea'))", timeout=60000)
+    pg.wait_for_selector(".demo-guide[data-demo=gpsNmea] .demo-finish", timeout=30000)
+    sigs = S(pg, "s.runs.find(r => r.name.endsWith('city_drive.nmea')).signals.map(x => x.name)")
     assert "GGA.lat [deg]" in sigs and "RMC.speed [kn]" in sigs
-    # the track on a map at once, speed / satellites / altitude beside it
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.mode === 'geo' || p.mode === '3d') && (p.objects || []).length))", timeout=30000)
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.endsWith('receiver.nmea'))", timeout=30000)
+    # the track on a map at once, the plots beside it
+    assert S(pg, "(() => { const p = s.ws.tabs[0].plots[0]; return (p.mode === 'geo' || p.mode === '3d') && (p.objects || []).length; })()") >= 1
     if SHOT:
-        pg.evaluate("() => { const st = window.__sv.state(); const tb = st.ws.tabs.find(t => t.plots.some(p => p.mode === 'geo' || p.mode === '3d')); window.__sv.setState({ ws: { ...st.ws, activeTab: tb.id } }); }")
         pg.wait_for_timeout(3000)
         shot(pg, "msg2_gps_map.png")
-    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.endsWith('receiver_uart.csv'))", timeout=60000)
+    assert S(pg, "s.runs.some(r => r.name.endsWith('city_drive_uart.csv'))")
+    pg.locator(".stage-bar .tab", has_text="The serial port").click()
     sig(pg, "rx_byte").click(button="right")
     pg.locator(".menu.ctx button", has_text="Decode as messages").click()
     pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
@@ -254,11 +257,15 @@ def test_gps_nmea_example_and_uart_proposes_nmea(pg):
     pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
     assert pg.locator(".msgp-stream.open .msg-kind").input_value() == "text"
     names = pg.locator(".msgp-stream.open .msg-name").evaluate_all("els => els.map(e => e.value)")
-    assert {"GGA", "RMC", "PDEMO"} <= set(names)
+    assert {"GGA", "RMC", "PRCVS"} <= set(names)
     shot(pg, "msg2_propose_nmea.png")
-    pg.locator(".msgp-stream.open .msg-make").click()
-    pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=30000)
-    assert S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.some(x => x.name === 'PDEMO.f1')")
+    pg.locator(".demo-guide[data-demo=gpsNmea] .demo-finish").click()          # its three steps: Checks, the report, the port decoded
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=60000)
+    pg.wait_for_selector(".demo-guide[data-step='done']", timeout=30000)
+    assert S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.some(x => x.name === 'PRCVS.f1')")
+    # the maker's sentence plotted in a tab of its own, at its full width
+    tab = S(pg, "(() => { const t = s.ws.tabs.find(x => x.id === s.ws.activeTab); return [t.name, t.plots.map(p => p.title), s.panel]; })()")
+    assert tab == ["rx_byte - messages", ["PRCVS.f1", "PRCVS.f2"], None], tab
 
 
 def test_listen_to_a_udp_link_decoded_live(pg):

@@ -111,23 +111,22 @@ def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
     assert S(pg, "s.ws.report.assets") and len(S(pg, "Object.keys(s.ws.report.assets)")) == 1
 
 
-def test_the_report_demo_example_opens_the_automatic_report(pg):
-    """Help -> Examples -> a test report, step by step: the two runs plotted, the demo's line - Compare first, then its
-    button writes the automatic report on the Report screen, where the line says what was made."""
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text="a test report, step by step").click()
+def test_the_report_demo_example_opens_its_written_report(pg):
+    """EX: the welcome card *a report and its template* - the two runs on their layout, the report already written with
+    it (from the parts that fit them) but not on screen before the click; the line's first step opens it on the Report
+    screen, filled from the two recordings. (Keeping it as a template and the Sweeps table: test_report_templates.py.)"""
+    from test_features import open_example
+    open_example(pg, "reportDemo")
     pg.wait_for_selector(".demo-guide[data-demo=reportDemo] .demo-next", timeout=30000)
-    assert S(pg, "s.panel") != "report" and not S(pg, "s.ws.report?.doc")              # nothing made before the click
-    pg.locator(".demo-guide .demo-next").click()                                       # 1: rank where A and B differ
-    pg.wait_for_function("window.__sv.state().panel === 'compare'")
-    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
-    assert not S(pg, "s.ws.report?.doc")
-    pg.locator(".demo-guide .demo-next").click()                                       # 2: write the report
+    assert S(pg, "s.panel") != "report"                                               # nothing shown before the click
+    assert S(pg, "s.ws.report.doc.text").startswith("# Test mission: two runs, one report")
+    pg.locator(".demo-guide .demo-next").click()                                       # 1: read the report
     pg.wait_for_selector(".rd .rd-text", timeout=30000)
-    pg.wait_for_selector(".rd .demo-guide[data-step=done]")
-    committed(pg, "[[toc]]", "[[tracking]]", "[[navigation]]", "[[differences]]", timeout=30000)
+    pg.wait_for_selector(".rd .demo-guide[data-step='2'] .demo-next")
+    committed(pg, "[[toc]]", "[[requirements]]", "[[tracking]]", "[[navigation]]", "[[differences]]", timeout=30000)
     preview_has(pg, "The central region of the change", "commanded / measured pairs")
+    # [[requirements]]: each run judged by the requirements file beside it - the verdict's table names the requirements
+    preview_has(pg, "Bank angle at most 25 deg", "Cruise speed 15 - 27 m/s")
 
 
 def test_the_editors_tools_one_row_and_one_undo(pg):

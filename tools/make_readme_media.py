@@ -957,7 +957,9 @@ def img_47_what_changed_film(b, app):
 
 
 # ----------------------------------------------------------------------------- W2: the example cards' pictures
-EX_PICS = os.path.join(ROOT, "frontend", "public", "examples")
+# (SV_EX_PICS: another folder - frontend/public is one of the UI's sources, a file written there makes the next
+# `python run.py` build the UI again; e2e running at that moment would wait for it)
+EX_PICS = os.environ.get("SV_EX_PICS") or os.path.join(ROOT, "frontend", "public", "examples")
 EX_W, EX_H, EX_MAX_BYTES = 480, 270, 40_000
 # what is hidden while the picture is taken: every text of the interface, so a picture serves both languages
 EX_NO_TEXT = """.plot-head, .legend, .plot-title, .mode-bar, .plot-mode, .stage-bar, .toasts, .start-card, .tpl-strip, .plot-empty,
@@ -965,13 +967,19 @@ EX_NO_TEXT = """.plot-head, .legend, .plot-title, .mode-bar, .plot-mode, .stage-
   .g3-readout, .g3-cam-hint, .g3-seg-label, .globe3d-light, .map-layers, .map-cam-line { visibility: hidden !important; }"""
 
 
+EX_DECISION = "iframe.sw-decision"
+
+
 def _ex_ready(pg, ex):
     """The example's view has settled: nothing loading, the plots (or the study's view) drawn."""
     pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=60000)
     if ex.get("open") == "study":                      # the Sweeps panel marks its picture area when its answer is in
         pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
-    elif ex.get("open") == "sweep":                    # the table and its question: the results' parallel plot
-        pg.wait_for_selector(".pp canvas", timeout=60000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
+    elif ex.get("open") == "sweep":                    # the table and its question: the results' parallel plot, or -
+        # a study that opens on Decide (working assumptions) - its decision page with the offers in
+        pg.wait_for_selector(f".pp canvas, {EX_DECISION}", state="attached", timeout=120000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
+        if pg.locator(EX_DECISION).count():
+            pg.wait_for_function("document.querySelector('iframe.sw-decision')?.contentDocument?.querySelector('#props .prop')", timeout=120000)
     elif ex.get("open") == "summary":                  # FL1: the folder summed up, a row per recording in Sweeps
         pg.wait_for_selector(".sw-raw tbody tr:nth-child(10)", timeout=120000)
         pg.locator(".sw-center-tabs [role=tab]").nth(1).click()                     # its parallel plot: a line per recording
@@ -1027,20 +1035,14 @@ def img_examples(browser, app):
         for theme in ("dark", "light"):
             ctx, pg = page(browser, app, dark=theme == "dark", scale=2)
             try:
-                pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', geoBase: 'offline' }})")   # maps: the built-in basemap
+                # maps: the built-in basemap while it opens. SV_CARD_MAP=offline (no internet): the map drawn flat on
+                # it - the whole track fitted in its plot (the 3D view zoomed in on the built-in map is a blur)
+                offline = os.environ.get("SV_CARD_MAP") == "offline"
+                pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', geoBase: 'offline', mapFlat: {'true' if offline else 'false'} }})")
                 pg.wait_for_selector(".ex-card")
                 if not pg.locator(f".ex-card[data-example='{ex['id']}']").count():      # a Help -> Examples one: no card
                     continue
                 pg.locator(f".ex-card[data-example='{ex['id']}']").click()
-                if ex["id"] == "smartSweepDemo":                # the demo's picture: after two rounds, its chart drawn
-                    pg.wait_for_selector(".dm-strip", timeout=60000)
-                    if pg.locator(".dm-reset").is_enabled():
-                        pg.locator(".dm-reset").click()
-                        pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
-                    for k in (1, 2):
-                        pg.locator(".dm-next").click()
-                        pg.wait_for_function(f"document.querySelector('.dm-chart')?.dataset.points === '{k}' && "
-                                             "document.querySelector('[data-shot=demo]').dataset.settled === '1'", timeout=180000)
                 _ex_ready(pg, ex)
                 if pg.locator(".globe3d").count():              # UR2: a map card - the track filling its plot
                     # the owner (2026-11-29): a clear map, the satellite picture (SV_CARD_MAP=offline
@@ -1051,6 +1053,8 @@ def img_examples(browser, app):
                     pg.wait_for_timeout(1500)
                     pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)
                     pg.wait_for_timeout(6000)
+                elif pg.locator(".plot-canvas.geo").count():    # the flat map: its built-in tiles are local - a moment
+                    pg.wait_for_timeout(4000)
                 # texts drawn inside the plots and the map (the log's event names, object names): off for the picture
                 pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ logMarkers: 'off', mapPrefs: { ...s.mapPrefs, names: 'hidden' } }); })()")
                 pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", 6)
@@ -1059,9 +1063,20 @@ def img_examples(browser, app):
                 no_toasts(pg)
                 pg.mouse.move(W - 5, 5)
                 # a study: its shared-values chart (the values tried, which hold, the best) - no table, no words
-                area = {"study": "[data-shot] .cp-space-svg", "sweep": ".pp", "summary": ".pp"}.get(ex.get("open", ""), ".grid")
-                area = pg.locator(area).first
-                size = _ex_save(area.screenshot(), os.path.join(EX_PICS, f"{ex['id']}.{theme}.webp"))
+                if pg.locator(EX_DECISION).count():
+                    # the decision page as it opens: from its offers down (the recommendation, the compromise, the
+                    # decision needed), 16:9 of its width - its words are the page's own, too small to read on a card
+                    offers = pg.frame_locator(EX_DECISION).locator("#props")
+                    offers.evaluate("e => e.scrollIntoView({ block: 'start' })")
+                    pg.evaluate("document.querySelector('iframe.sw-decision').scrollIntoView({ block: 'start' })")
+                    offers.evaluate("e => e.scrollIntoView({ block: 'start' })")
+                    pg.wait_for_timeout(600)
+                    box = offers.bounding_box()
+                    png = pg.screenshot(clip={"x": box["x"], "y": box["y"], "width": box["width"], "height": box["width"] * 9 / 16})
+                else:
+                    area = {"study": "[data-shot] .cp-space-svg", "sweep": ".pp", "summary": ".pp"}.get(ex.get("open", ""), ".grid")
+                    png = pg.locator(area).first.screenshot()
+                size = _ex_save(png, os.path.join(EX_PICS, f"{ex['id']}.{theme}.webp"))
                 print("example picture", ex["id"], theme, f"{size / 1000:.1f} kB")
             except Exception as e:                          # one card failing must not stop the others
                 print("FAILED example", ex["id"], theme, "-", str(e)[:300])

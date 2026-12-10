@@ -18,12 +18,12 @@ AREA = """() => { const o = [...document.querySelectorAll('.plot .u-over')].map(
 
 
 def ardupilot_demo(pg):
-    pg.locator(".examples-line button", has_text="ArduPilot").click()
+    pg.locator(".ex-card[data-example='ardupilot']").click()
     pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'bin')")
-    # UR2: it opens on Flight (the map beside three plots); the room is measured on Attitude's three plots
-    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2 && !!window.__sv.state().demoGuide")
-    pg.locator(".stage-bar .tab").nth(1).click()
-    pg.wait_for_function("document.querySelectorAll('.plot .u-over').length === 3 && !document.querySelector('.plot .globe3d, .plot .geo')")
+    # EX: it opens on Flight (the map beside three plots); the room is measured on Health's four plots
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 4 && !!window.__sv.state().demoGuide")
+    pg.locator(".stage-bar .tab", has_text="Health").click()
+    pg.wait_for_function("document.querySelectorAll('.plot .u-over').length === 4 && !document.querySelector('.plot .globe3d, .plot .geo')")
     assert not S(pg, "s.inspectorOpen")
 
 
@@ -45,7 +45,7 @@ def test_the_plots_take_the_window(pg, lang, theme):
     pg.evaluate(f"window.__sv.setState({{ lang: '{lang}', theme: '{theme}' }})")
     pg.wait_for_function(f"document.documentElement.dir === '{'rtl' if lang == 'he' else 'ltr'}'")
     a = settled(pg)
-    assert a["n"] == 3
+    assert a["n"] == 4
     assert a["share"] >= MIN_SHARE, a
     assert a["top"] <= TOP_MAX, a
     # the head and the legend share one row: each card's head is one line high
@@ -97,11 +97,14 @@ def test_two_rows_above_the_plots_and_the_demo_line_moves_on(pg):
     pg.wait_for_function("!!window.__sv.state().stripSel")
     pg.keyboard.press("Escape")
     # its button pressed: the line no longer offers it; the run at a glance has its row back
-    assert pg.locator(".demo-guide button", has_text="Open Checks").count() == 1
+    assert pg.locator(".demo-guide button", has_text="Play").count() == 1
+    pg.locator(".demo-guide button", has_text="Play").click()
+    pg.wait_for_function("window.__sv.state().playing")
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next:has-text('Open Checks')")
     pg.locator(".demo-guide button", has_text="Open Checks").click()
-    pg.wait_for_function("window.__sv.state().panel === 'log'")
+    pg.wait_for_function("window.__sv.state().panel === 'log' && !window.__sv.state().playing")
     # UX5.4: the line moves on to the next step (the report) - it never offers again what was just done
-    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next:has-text('Write the report')")
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next:has-text('Open the report')")
     assert pg.locator("button", has_text="Open Checks").count() == 0
     pg.click(".demo-guide button[aria-label='Close']")
     pg.wait_for_function("!document.querySelector('.demo-guide')")
@@ -111,29 +114,24 @@ def test_two_rows_above_the_plots_and_the_demo_line_moves_on(pg):
 
 
 def test_a_demo_line_with_a_next_step_changes_to_it(pg):
-    pg.locator(".examples-line button", has_text="Find out what went wrong").click()
+    pg.locator(".ex-card[data-example='investigate']").click()
     pg.wait_for_selector(".demo-guide[data-demo='investigate'] .btn.primary", timeout=30000)
     before = pg.locator(".demo-guide .demo-text").inner_text()
-    pg.click(".demo-guide .btn.primary")
-    pg.wait_for_function("window.__sv.state().cursor.dual")
+    assert pg.locator(".demo-guide .btn.primary").inner_text() == "What changed?"
+    pg.click(".demo-guide .btn.primary")                                 # the cursors around the first gust, the question asked
+    pg.wait_for_function("window.__sv.state().cursor.dual && !!window.__sv.state().whatChanged")
     pg.wait_for_selector(".demo-guide[data-step='2']")
-    assert pg.locator(".demo-guide .btn.primary").inner_text() == "What changed?"   # not the same click again
+    assert pg.locator(".demo-guide .btn.primary").inner_text() == "Runs matrix"     # not the same click again
     assert pg.locator(".demo-guide .demo-text").inner_text() != before   # ... the line says what comes next
-    pg.click(".demo-guide .btn.primary")                                 # UX5.4: its second step asks the question
-    pg.wait_for_selector(".demo-guide[data-step='done']")
-    pg.wait_for_function("!!window.__sv.state().whatChanged")
-    # review C6: the last line stays while its answer is on screen (no timer), and goes once the user leaves it
+    pg.click(".demo-guide .btn.primary")                                 # UX5.4: its second step counts the conditions in each run
+    pg.wait_for_selector(".mx-dialog")
+    pg.wait_for_function("window.__sv.state().demoGuide?.step === 2")
+    pg.keyboard.press("Escape")                                          # the matrix read and closed
+    pg.wait_for_selector(".mx-dialog", state="detached")
+    pg.click(".demo-guide .btn.primary")                                 # the last step: the written report
+    pg.wait_for_selector(".rd .demo-guide[data-step='done']")
+    # review C6: the last line stays while its page is on screen (no timer), and goes once the user leaves it
     pg.wait_for_timeout(1500)
     assert pg.locator(".demo-guide[data-step='done']").count() == 1
     pg.click("nav.areas button[data-area=report]")
     pg.wait_for_function("!window.__sv.state().demoGuide && !document.querySelector('.demo-guide')")
-
-
-def test_a_plain_file_and_a_session_with_two_lanes_keep_their_rows(pg):
-    """Old sessions open unchanged: the strip's saved rows are all shown; a file with no lane keeps the flags' row."""
-    open_files(pg, "run_a.csv")
-    pg.wait_for_selector(".ov-strip")
-    assert pg.locator(".ov-flags.over").count() == 0
-    pg.evaluate("window.__sv.state().commit((w) => { w.overviewRows = [{ kind: 'state', name: 'Gear' }, { kind: 'state', name: 'Gear' }]; return w; })")
-    pg.wait_for_function("document.querySelectorAll('.ov-strip .ov-track.ov-row').length === 2")
-    assert pg.locator(".ov-row .ov-flags.over").count() == 1             # on the first lane only

@@ -26,10 +26,11 @@ def test_next_round_twice(pg):
 def test_run_until_converged_writes_the_answer(pg, lang):
     """M34 FR6: at convergence the loop's page writes the best set in words - Kp = ..., Ki = ..., Kd = ... and its value."""
     import re
-    if lang == "he":
-        pg.evaluate("window.__sv.setState({ lang: 'he' })")
     open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")
+    if lang == "he":                                    # (after the menu: open_example reads its English labels)
+        pg.evaluate("window.__sv.setState({ lang: 'he' })")
+        pg.wait_for_function("document.documentElement.dir === 'rtl'")
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()
         pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
@@ -39,3 +40,14 @@ def test_run_until_converged_writes_the_answer(pg, lang):
     for gain in ("Kp", "Ki", "Kd"):
         assert re.search(rf"\b{gain}\w* = -?[0-9.]+", text, re.I), text
     assert re.search(r"[0-9]", text.split("·")[-1]), text                  # and its value
+    if lang == "en":
+        # EX: the example's last step (it took in *one gain set, three drones*) - the line offers the three drones'
+        # study once the sweep has converged; its button opens it on the shared answer
+        nxt = pg.locator(".demo-guide[data-demo='smartSweepDemo'][data-step='3'] .demo-next")
+        nxt.wait_for(timeout=30000)
+        assert nxt.inner_text() == "Open the three drones' study"
+        nxt.click()
+        pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
+        pg.wait_for_function("document.querySelector('.cp-count')?.innerText.startsWith('14 of 150 values hold in every table')", timeout=60000)
+        pg.wait_for_selector(".demo-guide[data-demo='smartSweepDemo'][data-step='done']")
+        assert "14 of 150 gain values hold for every drone" in pg.locator(".demo-guide .demo-text").inner_text()

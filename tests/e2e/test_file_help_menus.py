@@ -67,7 +67,7 @@ def test_file_and_help_menus(pg):
 
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
     pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text="three car runs").click()
+    pg.locator(".menu.ctx.sub button", has_text="a fault in one of three flights").click()   # EX: the six cards are in the menu too
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 3", timeout=20000)
     # with files open: Live in the area's tools, gone in another area
     pg.locator(".area-tools .live-btn").wait_for()

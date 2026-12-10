@@ -1,10 +1,29 @@
 """W1 (2026-11-13): the welcome screen's example cards show a picture (per theme, language-neutral), the title
 and line under it; 3 columns on a wide window, 2 at 1280, 1 on a narrow one; a missing picture falls back to the
-icon card; the pictures are files (not inlined), loaded lazily, their place reserved."""
+icon card; the pictures are files (not inlined), loaded lazily, their place reserved.
+EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the seventeen examples in six groups; an
+example of recordings opens on its own layout (tabs, objects, the written report) and its line leads through the
+work in two to four steps, ending in the report."""
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg, open_example  # noqa: E402,F401
+from test_features import S, env, pg, open_example  # noqa: E402,F401
+from test_report_doc import preview_has  # noqa: E402
+
+
+# EX: the six cards (frontend/src/exampleTasks.ts FEATURED) and Help -> Examples (EXAMPLE_TASKS; the groups' order is
+# the server's EXAMPLE_SETS), by the labels in i18n/welcome.ts
+CARDS = ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"]
+MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench"]),
+        ("A model against its requirements and reality", ["a simulation against its requirements", "a model against its flight",
+                                                          "guidance, control and navigation - end to end",
+                                                          "a bridge inspection - simulation and field test",
+                                                          "exterior ballistics - a model against a firing"]),
+        ("Find what went wrong", ["a fault in one of three flights", "an engine on a dyno"]),
+        ("Bytes, messages and buses", ["a serial link, from bytes to signals", "a GPS receiver under a bridge", "a CAN bus with its DBC"]),
+        ("Reports", ["a report and its template"]),
+        ("Many runs (Sweeps)", ["the settings that hold in every scenario", "a tuning and its working assumptions",
+                                "a folder of recordings, a row each", "a smart sweep on your PC"])]
 
 
 def _cols(pg):
@@ -20,13 +39,14 @@ def test_cards_show_their_picture_in_each_theme(pg, theme):
     pg.evaluate(f"window.__sv.setState({{ theme: '{theme}' }})")
     pg.wait_for_selector(".ex-card.pic img")
     srcs = pg.eval_on_selector_all(".ex-card.pic img", "els => els.map((e) => e.getAttribute('src'))")
+    assert [s.split("/")[1].split(".")[0] for s in srcs] == CARDS, srcs      # every card has its picture
     assert srcs and all(s.startswith("examples/") and s.endswith(f".{theme}.webp") for s in srcs)   # files, not data: URIs
     for img in pg.locator(".ex-card.pic img").all():
         img.scroll_into_view_if_needed()
     _pictures_loaded(pg)
     assert all(pg.eval_on_selector_all(".ex-card.pic img", "els => els.map((e) => e.loading === 'lazy' && !!e.alt)"))
     # the title stays real text in the button (the other e2e files click the cards by it)
-    assert pg.locator(".examples-line button", has_text="Find out what went wrong").count() == 1
+    assert pg.locator(".examples-line button", has_text="a fault in one of three flights").count() == 1
 
 
 def test_columns_follow_the_window(pg):
@@ -66,36 +86,75 @@ def test_the_picture_space_is_reserved(pg):
     assert abs(h - 9 / 16) < 0.02
 
 
+def _examples_menu(pg, help_="Help", examples="Examples"):
+    pg.locator(".topbar .menubar-btn", has_text=help_).click()
+    pg.locator(".menu.ctx button", has_text=examples).click()
+    pg.wait_for_selector(".menu.ctx.sub button")
+    return pg.locator(".menu.ctx.sub button").evaluate_all("els => els.map((b) => [b.disabled, b.innerText.trim()])")
+
+
 def test_every_area_has_its_demo(pg):
-    """CC16 (owner, 2026-11-26: simulations and tests of any kind first, ArduPilot one example): six cards in one grid,
-    generic first; every example in Help -> Examples, grouped by task (a disabled heading each), the flight logs last.
-    The sweep example opens the table with its question answered."""
+    """EX (owner, 2026-12-09: orderly examples by the app's abilities): six cards in one grid, one per area; every
+    example in Help -> Examples - seventeen entries under six headings (disabled), the cards' own among them, in the
+    order of the work: a first look, a model, a fault, bytes, reports, many runs. The sweep example opens the table
+    with its question answered."""
     pg.wait_for_selector(".examples-line .ex-card")
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
-    assert cards == ["servoStep", "cruiseSimVsTest", "monteCarlo", "investigate", "smartSweepDemo", "ardupilot"], cards
+    assert cards == CARDS, cards
+    titles = [x.strip() for x in pg.locator(".examples-line .ex-card .ex-title").all_inner_texts()]
+    assert titles == ["a flight log, start to finish", "a pump on a test bench", "a model against its flight",
+                      "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()          # every example is there, the six too
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    assert pg.locator(".menu.ctx.sub button:not([disabled])").count() == 30   # BL: + the exterior-ballistics lecture; IN3: + a bridge inspection; N13: + guidance, control and navigation end to end; TR9: + three working assumptions; RT1: + three report templates; AU4: + what the app finds by itself; CH5: + one link recorded twice; TB6: + the engine map; TR1: + one tuning at every payload
-    heads = [x.strip() for x in pg.locator(".menu.ctx.sub button[disabled]").all_inner_texts()]
-    assert heads[0] == "Verify against requirements" and heads[-1].startswith("Flight logs"), heads
+    items = _examples_menu(pg)
+    groups, cur = [], None
+    for disabled, text in items:
+        if not text:                                                      # a separator between two groups
+            continue
+        if disabled:
+            cur = (text, [])
+            groups.append(cur)
+        else:
+            cur[1].append(text)
+    assert groups == MENU, groups
+    assert sum(len(g[1]) for g in groups) == 17 and len(groups) == 6
     pg.keyboard.press("Escape")
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     pg.wait_for_selector(".sw-step-btn[data-step='results']")
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
     pg.locator(".status", has_text="12 of 45 sets hold").wait_for()                   # the question came with it
+    pg.wait_for_selector(".demo-guide[data-demo='sweepTable'] .demo-next:has-text('Decide')")
+
+
+def test_the_examples_menu_in_hebrew(pg):
+    """The same menu in Hebrew: seventeen entries under six headings, every one in Hebrew words; an entry opens its
+    example with its line (in Hebrew)."""
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_function("document.documentElement.dir === 'rtl'")
+    pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.examples-line .ex-card .ex-title')?.innerText || '')")
+    items = [x for x in _examples_menu(pg, "עזרה", "דוגמאות") if x[1]]
+    assert len([x for x in items if x[0]]) == 6 and len([x for x in items if not x[0]]) == 17, items
+    import re
+    assert all(re.search("[֐-׿]", text) for _, text in items), items
+    assert len({text for _, text in items}) == 23                          # no two alike
+    box = pg.locator(".menu.ctx.sub").bounding_box()
+    assert box["y"] >= 0 and box["y"] + box["height"] <= 900 and box["x"] >= 0, box      # the whole list on screen
+    pg.locator(".menu.ctx.sub button:not([disabled])").nth(11).click()     # the CAN bus (the twelfth entry)
+    pg.wait_for_selector(".demo-guide[data-demo='canBus'] .demo-next", timeout=30000)
+    assert re.search("[֐-׿]", pg.locator(".demo-guide .demo-text").inner_text())
+    assert S(pg, "s.ws.tabs.length") == 4 and re.search("[֐-׿]", S(pg, "s.ws.tabs[0].name"))   # its Hebrew layout
+    assert re.search("[֐-׿]", S(pg, "s.ws.report.doc.text.split('\\n')[0]"))
 
 
 def test_the_start_page_opens_over_open_files(pg):
     """Owner (2026-11-16): after one example was open there was no way back to the others. The brand (and Ctrl+K)
     opens the start page over the open files; Back returns to them; an example opened from it replaces the page."""
-    open_example(pg, "car")
+    open_example(pg, "investigate")
     pg.wait_for_function("window.__sv.state().runs.length > 0")
     pg.wait_for_selector(".ex-card", state="detached")
     pg.click(".topbar .brand")
-    pg.wait_for_selector(".ex-card[data-example='servoStep']")
+    pg.wait_for_selector(".ex-card[data-example='ardupilot']")
     pg.click(".welcome-back")
     pg.wait_for_selector(".ex-card", state="detached")
     assert pg.evaluate("window.__sv.state().runs.length") > 0          # the files stayed open
@@ -107,43 +166,7 @@ def test_the_start_page_opens_over_open_files(pg):
 
 def _open_demo(pg, ex):
     open_example(pg, ex)
-    pg.wait_for_selector(f".demo-guide[data-demo='{ex}']", timeout=30000)
-
-
-def test_each_demo_opens_what_its_card_promises(pg):
-    """RV5 (review 2026-11-16, B4 / B5 / §4.4 / §4.8): each demo opens what its card says, with one line of what to do
-    next and the click that does it."""
-    # the plain CSV flight: its own position on the map, not a view made for another format's logs
-    _open_demo(pg, "flight")
-    tabs = pg.evaluate("window.__sv.state().ws.tabs.map((t) => t.name)")
-    assert not any("ArduPilot" in n for n in tabs), tabs
-    assert pg.evaluate("window.__sv.state().ws.tabs[0].plots[0].mode") == "geo"
-    # UR2: the map beside the altitude and the speed, one time axis (Play moves both)
-    side = pg.evaluate("(() => { const t = window.__sv.state().ws.tabs[0]; return [t.linkX, t.plots.length, t.plots[1].signals.map((s) => s.sig.slice(s.sig.indexOf('/') + 1))]; })()")
-    assert side == [True, 2, ["GPS.Alt [m]", "GroundSpeed [m/s]"]], side
-    pg.click(".demo-guide button[aria-label='Close']")
-    assert pg.locator(".demo-guide").count() == 0
-    # two flights: both tracks on one map, the first tab; then Compare
-    _close_all(pg)
-    _open_demo(pg, "twoFlights")
-    first = pg.evaluate("(() => { const t = window.__sv.state().ws.tabs[0]; return { mode: t.plots[0].mode, n: (t.plots[0].objects || []).length,"
-                        " runs: [...new Set(t.plots[0].objects.map((o) => o.lat.split('/')[0]))].length }; })()")
-    assert first == {"mode": "geo", "n": 2, "runs": 2}, first
-    pg.click(".demo-guide .btn.primary")
-    pg.wait_for_function("window.__sv.state().panel === 'compare'")
-
-
-def test_sim_demo_aligns_in_one_click_and_investigate_puts_the_cursors(pg):
-    _open_demo(pg, "simVsFlight")
-    pg.click(".demo-guide .btn.primary")                        # Align time
-    pg.wait_for_function("window.__sv.state().runs.some((r) => Math.abs((r.timeOffset || 0) + 104.37) < 0.05)", timeout=30000)
-    pg.locator(".demo-guide", has_text="Aligned").wait_for()
-    _close_all(pg)
-    _open_demo(pg, "investigate")
-    pg.click(".demo-guide .btn.primary")                        # the cursors around the first bump
-    c = pg.evaluate("window.__sv.state().cursor")
-    assert c["on"] and c["dual"] and (c["t1"], c["t2"]) == (38.4, 39.3)
-    pg.locator(".inv-wc").wait_for()                            # What changed? is one click away
+    pg.wait_for_selector(f".demo-guide[data-demo='{ex}'] .demo-next", timeout=30000)
 
 
 def _close_all(pg):
@@ -153,48 +176,280 @@ def _close_all(pg):
     pg.wait_for_selector(".ex-card[data-example='ardupilot']")
 
 
-def test_a_demo_leads_on_to_its_report(pg):
-    """UX5.4 (owner, 2026-11-23: load, then lead the user): the car demo's steps - Compare, then the report the app
-    writes from the parts that fit; *Show the result* does what is left, and the line ends on the Report's page."""
-    _open_demo(pg, "car")
-    assert pg.locator(".demo-guide .demo-count").inner_text() == "1/2"
-    pg.click(".demo-guide .demo-next")                                  # Rank the differences
-    pg.wait_for_function("window.__sv.state().panel === 'compare'")
-    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
-    pg.click(".demo-guide .demo-next")                                  # Write the report
-    pg.wait_for_function("window.__sv.state().panel === 'report' && !!window.__sv.state().ws.report?.doc?.text")
-    pg.wait_for_selector(".rd .demo-guide[data-step='done']")
-    pg.evaluate("window.__sv.setState({ panel: null })")
-    _close_all(pg)
-    _open_demo(pg, "flight")
-    assert pg.locator(".demo-guide .demo-count").inner_text() == "1/3"
-    pg.click(".demo-guide .demo-finish")                                # Show the result: every step left
+LAYOUT = """(() => { const s = window.__sv.state(), at = s.ws.tabs.find((t) => t.id === s.ws.activeTab);
+  return { files: s.runs.filter((r) => r.format !== 'derived').map((r) => r.name), tabs: s.ws.tabs.map((t) => t.name), on: at.name,
+           modes: at.plots.map((p) => p.mode || 'time'), report: (s.ws.report?.doc?.text || '').split(String.fromCharCode(10))[0],
+           steps: document.querySelector('.demo-guide .demo-count')?.innerText, next: document.querySelector('.demo-guide .demo-next')?.innerText }; })()"""
+
+# what each example of recordings opens on: its files, its tabs (the first on screen, with these plots), the title of
+# its written report, the number of its steps and the first one's button
+LAYOUTS = {
+    "ardupilot": (["copter_flight.bin"], ["Flight", "3D", "Attitude", "Health"], ["geo", "time", "time", "time"],
+                  "# A flight log, start to finish", "1/3", "Play"),
+    "bench": (["pump_run_08.parquet"], ["Requirements", "One cause", "Pump curve"], None, None, "1/3", "Open Checks"),
+    "servoStep": (["servo_step.mat", "process_plant.h5"], ["Step response", "Drive current", "Process: set point", "Process: disturbance"],
+                  ["time", "time"], "# A simulation against its requirements", "1/3", "Open Checks"),
+    "simVsFlight": (["sim_attitude_doublets.mat", "flight_attitude_doublets.bin"],
+                    ["Two clocks", "Roll doublets", "Pitch doublets", "Flight only: vibration"], ["time", "time", "time"], None, "1/3", "Align time"),
+    "ballistics": (["vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv"],
+                   ["Trajectory", "Side view", "Speed and drag", "Model vs measured", "Model checks"], None,
+                   "# Exterior ballistics: a model checked against a firing", "1/2", "Play"),
+    "investigate": (["heavy_payload.csv", "light_payload.csv", "heavy_payload_new_props.csv"], ["Three runs", "The chain (heavy run)", "The fix"],
+                    ["time", "time", "time"], "# Find what went wrong: the roll in the gusts", "1/3", "What changed?"),
+    "engineMap": (["dyno_sweep.csv", "runup_vibration.csv"], ["Engine map", "Run-up", "Spectrum and envelope", "Spread"],
+                  ["contour"] * 4, "# An engine on a dyno: its map, and what its vibration says", "1/3", "Show the run-up"),
+    "serialLink": (["link_tx_rx.csv", "link_mixed.csv", "sensor_uart.csv", "power_uart.csv", "link_tx_rx_day2.csv"],
+                   ["The link's bytes", "Both ways in one signal", "Two more devices", "The next day"], ["time", "hist", "time", "hist"],
+                   "# A serial link, from bytes to signals", "1/4", "Find the messages"),
+    "gpsNmea": (["city_drive.nmea", "city_drive_uart.csv"], ["The drive", "Under the bridge", "Speed and course", "The serial port"],
+                ["geo", "time", "time", "time"], "# A GPS receiver under a bridge", "1/3", "Check the receiver"),
+    "canBus": (["vehicle.log"], ["The drive", "Wheels and brakes", "Powertrain", "Battery and temperatures"], ["geo", "time", "time", "time"],
+               "# A vehicle's CAN bus, decoded with its DBC", "1/3", "Check the vehicle"),
+    "reportDemo": (["mission_ref.csv", "mission_gust.csv"], ["Two runs", "Track", "Navigation in the gust", "Requirements"],
+                   ["time", "time", "time"], "# Test mission: two runs, one report", "1/3", "Open the report"),
+}
+
+
+@pytest.mark.parametrize("ex", list(LAYOUTS))
+def test_an_example_opens_on_its_own_layout(pg, ex):
+    """EX: each of the eleven examples of recordings opens its files with its own template - its tabs (and nothing
+    else: no empty "Tab 1", no view made for another format), the first one on screen, the report written - and its
+    line says the first step. Nothing is done before a click: no panel over the plots, no cursor, nothing playing."""
+    files, tabs, modes, report, steps, nxt = LAYOUTS[ex]
+    _open_demo(pg, ex)
+    pg.wait_for_function("n => window.__sv.state().ws.tabs.length === n && !!window.__sv.state().ws.report?.doc?.text", arg=len(tabs), timeout=30000)
+    got = pg.evaluate(LAYOUT)
+    assert (got["files"], got["tabs"], got["on"], got["steps"], got["next"]) == (files, tabs, tabs[0], steps, nxt), got
+    if modes:
+        assert got["modes"] == modes, got
+    assert got["report"].startswith("# ") and (report is None or got["report"] == report), got
+    assert S(pg, "[s.panel === 'report', s.playing, s.cursor.dual, !!s.whatChanged, (s.ws.messageStreams || []).length]") == [False, False, False, False, 0]
+    # every tab has something drawn: a signal or an object in each of its plots
+    empty = S(pg, "s.ws.tabs.flatMap((t) => t.plots.filter((p) => !p.signals.length && !(p.objects || []).length).map((p) => t.name + ' / ' + (p.title || p.id)))")
+    assert not empty, empty
+    pg.click(".demo-guide button[aria-label='Close']")                  # the line goes when closed; the layout stays
+    assert pg.locator(".demo-guide").count() == 0 and S(pg, "s.ws.tabs.length") == len(tabs)
+
+
+def _next(pg, label):
+    """The line's button, by its words - pressed."""
+    btn = pg.locator(".demo-guide .demo-next")
+    assert btn.inner_text() == label, btn.inner_text()
+    btn.click()
+
+
+def _report_filled(pg, *parts):
+    """The example ends on the Report's page, the line's last text there, the written report filled from the data:
+    these values / words in the page, no reference left unfilled."""
+    pg.wait_for_function("window.__sv.state().panel === 'report'")
     pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=30000)
-    assert not pg.evaluate("window.__sv.state().playing")
+    preview_has(pg, *parts)
+    html = S(pg, "s.reportPreviewHtml")
+    assert 'class="field-err"' not in html and 'class="plot"' in html
+    assert pg.locator(".rd .rd-problems").count() == 0 and pg.locator(".rd", has_text="cannot be filled").count() == 0
+
+
+def val(v):
+    return f">{v}</span>"                                                # a computed value in the report's page
+
+
+def test_the_flight_log_plays_then_checks_then_its_report(pg):
+    """ardupilot: the track coloured by the flight mode beside three plots; Play, the health check (the playing
+    stops), the report with the flight's numbers."""
+    _open_demo(pg, "ardupilot")
+    fl = pg.evaluate("(() => { const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab);"
+                     " return [t.name, t.linkX, t.plots.map((p) => p.mode), t.plots[0].objects[0].trackColor]; })()")
+    assert fl == ["Flight", True, ["geo", "time", "time", "time"], "state"], fl
+    assert S(pg, "s.ws.tabs.map((t) => t.plots[0].mode)") == ["geo", "3d", "att", "time"]
+    _next(pg, "Play")
+    pg.wait_for_function("window.__sv.state().playing")
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    t1 = S(pg, "s.cursor.t1")
+    pg.wait_for_function("t => window.__sv.state().cursor.t1 > t", arg=t1)                # the cursor really moves
+    _next(pg, "Open Checks")
+    pg.wait_for_function("window.__sv.state().panel === 'log' && !window.__sv.state().playing")
+    pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1'], .page.log-panel .checks[data-checks-ready='1']", timeout=60000)
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    _next(pg, "Open the report")
+    _report_filled(pg, "climbed to", val("40.5"), "most time in AUTO")
 
 
 def test_a_step_done_by_hand_moves_the_line_on(pg):
-    """Review 2026-11-24 (#4): the line never offers what is already done - Checks opened from the rail moves the
-    ArduPilot demo's line to its next step (the report), as its own button would."""
+    """Review 2026-11-24 (#4): the line never offers what is already done - the flight played from the timeline, Checks
+    opened from the rail, the Report from the areas: each moves the ArduPilot example's line on as its own button
+    would, to its last text on the Report's page."""
     _open_demo(pg, "ardupilot")
-    # UR2: it opens on Flight - the map (its track coloured by the flight mode) beside three plots, one time axis
-    fl = pg.evaluate("(() => { const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab);"
-                     " return [t.name, t.rows, t.cols, t.linkX, t.plots.map((p) => p.mode), t.plots[0].objects[0].trackColor]; })()")
-    assert fl == ["Flight", 2, 2, True, ["geo", "time", "time", "time"], "state"], fl
-    assert pg.locator(".demo-guide .demo-next").inner_text() == "Open Checks"
+    assert pg.locator(".demo-guide .demo-next").inner_text() == "Play"
+    pg.click(".tl-play")
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next:has-text('Open Checks')")
+    pg.click(".tl-play")                                             # stopped by hand: the line does not go back
     pg.click("nav.rail button[aria-label='Checks']")
-    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next:has-text('Write the report')")
-    pg.click("nav.areas button[data-area=report]")                   # the Report opened by hand, nothing written yet:
-    pg.wait_for_selector(".rd .demo-guide[data-step='2'] .demo-next")  # ... its button still writes the report
-    pg.click(".rd .demo-guide .demo-next")
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next:has-text('Open the report')")
+    assert pg.locator("button", has_text="Open Checks").count() == 0
+    pg.click("nav.areas button[data-area=report]")                   # the Report opened by hand: the written report, the last line
     pg.wait_for_selector(".rd .demo-guide[data-step='done']")
+    assert S(pg, "s.ws.report.doc.text").startswith("# A flight log, start to finish")     # not replaced by an automatic one
 
 
-def test_the_simulation_examples_open_where_they_promise(pg):
-    """CC16: the Simulink servo opens with Checks on its requirements (servo_step.checks.json beside it - the verdict
-    CI gives: the overshoot fails, the rest pass, the signals named as the model names them); the Monte-Carlo folder
-    becomes a row per run in Sweeps; the cruise control's model and test open together."""
-    open_example(pg, "servoStep")
+def test_the_bench_run_is_judged_then_gets_its_efficiency(pg):
+    """bench: the five requirements' verdict (two fail), the efficiency made by a formula (a derived signal, a tab of
+    its own), the report - its numbers on every sample."""
+    _open_demo(pg, "bench")
+    assert S(pg, "s.runs[0].format") == "parquet"
+    _next(pg, "Open Checks")
+    panel = pg.locator("aside.log-panel")
+    panel.locator("[data-checks-file]").wait_for(timeout=30000)
+    pg.wait_for_function("document.querySelectorAll('aside.log-panel .card[data-status]').length >= 5", timeout=30000)
+    assert (panel.locator(".card[data-status='fail']").count(), panel.locator(".card[data-status='pass']").count()) == (2, 3)
+    assert not S(pg, "s.runs.some((r) => r.signals.some((x) => x.name === 'Efficiency [%]'))")     # not in the file
+    _next(pg, "Make the efficiency")
+    pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'derived' && r.signals.some((x) => x.name === 'Efficiency [%]'))", timeout=30000)
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    tab = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [s.ws.tabs.length, t.name, t.plots.map((p) => p.signals.length)]; })()")
+    assert tab == [4, "Efficiency", [1, 2]], tab
+    _next(pg, "Open the report")
+    # the flow early and late in the steady hold; the efficiency's fall (the report's own formula, on every sample)
+    _report_filled(pg, val("121.8"), val("109.7"), val("56.8"), val("46.8"))
+
+
+def test_the_model_is_aligned_with_its_flight_then_compared(pg):
+    """simVsFlight: two clocks 104.37 s apart; Align time lays the flight on the simulation, Compare ranks the
+    signals, the report says where they part - on the aligned clock."""
+    _open_demo(pg, "simVsFlight")
+    assert S(pg, "s.runs.map((r) => r.timeOffset || 0)") == [0, 0]
+    _next(pg, "Align time")
+    pg.wait_for_function("window.__sv.state().runs.some((r) => Math.abs((r.timeOffset || 0) + 104.37) < 0.05)", timeout=30000)
+    pg.locator(".demo-guide[data-step='2']", has_text="Aligned").wait_for()
+    _next(pg, "Rank the differences")
+    pg.wait_for_function("window.__sv.state().panel === 'compare'")
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    _next(pg, "Open the report")
+    _report_filled(pg, "at a shift of", "104.37", "10 signals in both", "The central region of the change", "First to diverge: RATE.R")
+
+
+def test_the_fault_is_found_in_the_heavy_run(pg):
+    """investigate: What changed? on the heavy run's own tab, between two cursors around the first gust; the Runs
+    matrix counts the layout's conditions in each run; the report."""
+    _open_demo(pg, "investigate")
+    assert len(S(pg, "s.ws.conditions || []")) >= 2                    # the layout brought its conditions
+    _next(pg, "What changed?")
+    pg.wait_for_function("!!window.__sv.state().whatChanged")
+    c = S(pg, "s.cursor")
+    assert c["on"] and c["dual"] and (c["t1"], c["t2"]) == (38.4, 39.3)
+    on = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [t.name, [...new Set(t.plots.flatMap((p) => p.signals.map((x) => x.sig.split('/')[0])))].length]; })()")
+    assert on == ["The chain (heavy run)", 1], on                      # the heavy run alone
+    pg.locator(".inv-wc").wait_for()                                   # its answer on screen
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    _next(pg, "Runs matrix")
+    rows = pg.locator(".mx-dialog .mx-table tbody tr")
+    pg.wait_for_function("document.querySelectorAll('.mx-dialog .mx-table tbody tr').length === 3", timeout=30000)
+    cells = rows.evaluate_all("trs => trs.map((r) => [...r.cells].map((c) => c.innerText.trim()))")
+    by = {r[0].split("\n")[0]: r[1:] for r in cells}
+    heavy = next(v for k, v in by.items() if "heavy_payload.csv" in k)
+    others = [v for k, v in by.items() if "heavy_payload.csv" not in k]
+    assert "3" in heavy and all("3" not in v and "0" in v for v in others), cells      # 3, 0, 0: only the heavy run
+    pg.wait_for_function("window.__sv.state().demoGuide?.step === 2")
+    pg.keyboard.press("Escape")                                        # the matrix is a dialog: read, then closed
+    pg.wait_for_selector(".mx-dialog", state="detached")
+    _next(pg, "Open the report")
+    _report_filled(pg, val("16.3"), val("2000"), val("1885"), "commanded / measured pairs")
+
+
+def test_the_serial_link_goes_from_bytes_to_its_report(pg):
+    """serialLink: five recordings of bytes. Messages splits the link recorded as one signal; the structure files
+    name the fields and each direction becomes a recording; the two directions as one channel (the next day beside
+    it); the link's report."""
+    _open_demo(pg, "serialLink")
+    assert not S(pg, "s.runs.some((r) => r.name.endsWith(' - messages'))")
+    _next(pg, "Find the messages")
+    pg.wait_for_selector(".stage-panel .page.messages .msgp-current .msgp-edit", timeout=30000)   # Messages as a page
+    mixed = S(pg, "s.runs.find((r) => r.name === 'link_mixed.csv').signals.find((x) => x.name === 'byte').id")
+    assert S(pg, "s.msgFocus.ids") == [mixed]                           # the link recorded as one signal
+    pg.wait_for_selector(".page.messages .demo-guide[data-step='2'] .demo-next")                # the line follows
+    _next(pg, "Name the fields")
+    pg.wait_for_function("['tx_byte - messages', 'rx_byte - messages'].every((n) => window.__sv.state().runs.some((r) => r.name === n))", timeout=60000)
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next", timeout=30000)
+    sigs = S(pg, "s.runs.find((r) => r.name === 'rx_byte - messages').signals.map((x) => x.name)")
+    assert "ATTITUDE.roll [deg]" in sigs and "STATUS.mode" in sigs, sigs
+    st = S(pg, "s.ws.messageStreams.map((m) => [m.carries, Object.keys(m.structures || {}).sort()])")
+    assert st == [["pair", ["RX", "TX"]]], st
+    _next(pg, "Make one channel")
+    view = pg.locator(".ch-view[data-total]")
+    view.first.wait_for(timeout=60000)
+    assert int(view.first.get_attribute("data-total")) > 0              # the anomalies counted (RX silent at 18 s)
+    pg.locator(".ch-compare-t tr[data-file='link_tx_rx_day2.csv']").wait_for(timeout=60000)    # the next day beside it
+    pg.wait_for_selector(".demo-guide[data-step='4'] .demo-next")
+    _next(pg, "Open the report")
+    _report_filled(pg, "fixed AA 55", "fixed EB 90", "requests and replies", "1829 messages")
+
+
+def test_the_can_bus_fault_is_shown_between_two_cursors(pg):
+    """canBus: the candump log decoded by its DBC (29 named signals); the requirements (two fail at 95 s); the
+    moment itself on the wheels' tab between two cursors, the plots on 90 - 130 s; the report."""
+    _open_demo(pg, "canBus")
+    assert S(pg, "s.runs[0].signals.length") == 29
+    _next(pg, "Check the vehicle")
+    panel = pg.locator("aside.log-panel")
+    pg.wait_for_function("document.querySelectorAll('aside.log-panel .card[data-status=fail]').length === 2", timeout=30000)
+    assert "wheel" in " ".join(panel.locator(".card[data-status='fail']").all_inner_texts()).lower()
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    _next(pg, "Show the fault")
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    got = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [t.name, s.panel, s.cursor.on && s.cursor.dual, s.cursor.t1, s.cursor.t2]; })()")
+    assert got == ["Wheels and brakes", None, True, 94.5, 96.5], got
+    pg.wait_for_function("""(() => { const us = [...document.querySelectorAll('.grid .plot .u-over')]; return us.length >= 2; })()""")
+    assert S(pg, "Object.values(s.ranges || {}).filter((r) => r && r[0] === 90 && r[1] === 130).length") >= 1
+    _next(pg, "Open the report")
+    _report_filled(pg, val("8,000"), val("1,585"), "Front wheel speeds agree within 5 km/h", "2.06 km travelled")
+
+
+def test_the_report_is_read_kept_as_a_template_and_takes_a_sweeps_table(pg):
+    """reportDemo (RT1): two runs and their written report; read it, keep it as the user's template (Ready reports ★),
+    then a Sweeps table's answer joins it - [[sweep drone_tuning]] live beside the other parts."""
+    _open_demo(pg, "reportDemo")
+    doc = S(pg, "s.ws.report.doc.text")
+    assert "[[sweep" not in doc
+    _next(pg, "Open the report")
+    pg.wait_for_selector(".rd .demo-guide[data-step='2'] .demo-next")
+    pg.wait_for_selector(".rd .rd-text")
+    preview_has(pg, "The mission and its verdict", "What changed between the runs", 'class="plot"')
+    _next(pg, "Keep as my template…")
+    pg.locator(".dialog input").fill("My mission")
+    pg.locator(".dialog .btn.primary").click()
+    pg.wait_for_selector(".rd .demo-guide[data-step='3'] .demo-next")
+    pg.wait_for_selector(".rd-mine .rd-lib-item:has-text('My mission')")
+    _next(pg, "Add the Sweeps table")
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep drone_tuning]]')", timeout=60000)
+    assert S(pg, "s.ws.report.doc.text").startswith(doc.rstrip()[:200])   # the written report kept, the table added to it
+    _report_filled(pg, "The mission and its verdict", "kp_roll", "drone_tuning")
+
+
+def test_show_the_result_does_every_step_left(pg):
+    """UX5.4: *Show the result* does what is left at once - from the first step (the model against its flight: aligned,
+    compared, the report) and from the middle (the CAN bus after its Checks)."""
+    _open_demo(pg, "simVsFlight")
+    assert pg.locator(".demo-guide .demo-count").inner_text() == "1/3"
+    pg.click(".demo-guide .demo-finish")
+    pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=60000)
+    assert S(pg, "s.runs.some((r) => Math.abs((r.timeOffset || 0) + 104.37) < 0.05)")
+    pg.evaluate("window.__sv.setState({ panel: null })")
+    pg.wait_for_function("!window.__sv.state().demoGuide")             # review C6: the last line goes once its page is left
+    _close_all(pg)
+    _open_demo(pg, "canBus")
+    pg.click(".demo-guide .demo-next")
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-finish")
+    pg.click(".demo-guide .demo-finish")
+    pg.wait_for_selector(".rd .demo-guide[data-step='done']", timeout=60000)
+    assert S(pg, "[s.cursor.t1, s.cursor.t2]") == [94.5, 96.5]
+    assert pg.locator(".rd .demo-guide .demo-next, .rd .demo-guide .demo-finish").count() == 0     # nothing left to offer
+
+
+def test_the_simulation_example_is_judged_by_the_files_beside_it(pg):
+    """CC16 / EX: the Simulink servo opens with its layout; Checks judges it by servo_step.checks.json beside it - the
+    verdict CI gives: the overshoot fails, the rest pass, the signals named as the model names them; the second step
+    shows the process model (HDF5) on its own tab, judged by its own requirements; then the report."""
+    _open_demo(pg, "servoStep")
+    _next(pg, "Open Checks")
     pg.wait_for_function("window.__sv.state().panel === 'log'", timeout=30000)
     panel = pg.locator("aside.log-panel")
     panel.locator("[data-checks-file='servo_step.checks.json']").wait_for(timeout=30000)
@@ -204,12 +459,16 @@ def test_the_simulation_examples_open_where_they_promise(pg):
     assert "overshoot" in panel.locator(".card[data-status='fail'] .card-meta").inner_text()
     names = pg.evaluate("window.__sv.state().runs[0].signals.map((s) => s.name)")
     assert {"plant.pos", "cmd.pos_cmd", "drive.current"} <= set(names), names
-    _close_all(pg)
-    open_example(pg, "monteCarlo")
-    pg.wait_for_function("window.__sv.state().area === 'sweeps'", timeout=60000)
-    pg.locator("footer.status", has_text="24 recordings").wait_for(timeout=90000)         # a row per run
-    # CC13: the folder's checks.json judged on every run - a column per requirement and "requirements met"
-    pg.wait_for_function("(() => { const s = window.__svSweeps.doc(); return JSON.stringify(s).includes('requirements met'); })()", timeout=60000)
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    _next(pg, "Show the HDF5 file")
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    tank = S(pg, "s.runs.find((r) => r.format === 'hdf5').id")
+    got = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [t.name, s.checksRun, [...new Set(t.plots.flatMap((p) => p.signals.map((x) => x.sig.split('/')[0])))]]; })()")
+    assert got == ["Process: set point", tank, [tank]], got
+    panel.locator("[data-checks-file='process_plant.checks.json']").wait_for(timeout=30000)      # the tank's own requirements
+    assert panel.locator(".card[data-status='fail']").count() >= 1
+    _next(pg, "Open the report")
+    _report_filled(pg, val("10.8"))                                     # the overshoot, in per cent
 
 
 def test_the_ballistics_lecture_opens_with_its_layout_and_report(pg):

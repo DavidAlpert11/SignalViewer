@@ -49,14 +49,22 @@ def test_contour_plot(pg):
 
 
 def test_engine_map_example(pg):
-    """TB6: Help -> Examples -> the engine map: a tab of contours (fuel per kWh, the exhaust over RPM x throttle), a tab of
-    histograms; the demo's line goes from the map to the spread."""
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text="engine map").click()
+    """TB6 / EX: Help -> Examples -> an engine on a dyno: a tab of four contours (fuel per kWh, power, vibration, the
+    exhaust over RPM x throttle), the run-up at 2 kHz (its spectrogram), the spectra of the steady hold, a tab of
+    histograms. The line goes from the map to the run-up, then to the hold's spectra (two cursors on 14.5 - 20 s, the
+    engine's orders marked on the vibration's spectrum)."""
+    from test_features import open_example
+    open_example(pg, "engineMap")
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'contour'))", timeout=30000)
-    assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.map(p => p.mode).join()") == "contour,contour"
+    assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.map(p => p.mode).join()") == "contour,contour,contour,contour"
     pg.wait_for_function(PAINTED, arg=".plot .contour-wrap canvas")
-    pg.locator(".demo-guide .btn", has_text="Show the spread").click()
+    pg.locator(".demo-guide .btn", has_text="Show the run-up").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].mode === 'spec'")
+    pg.locator(".demo-guide .btn", has_text="Spectra of the hold").click()
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    got = S(pg, "(() => { const t = s.ws.tabs.find(x => x.id === s.ws.activeTab); return [t.name, t.plots.map(p => p.mode || 'time').join(), s.cursor.dual, s.cursor.t1, s.cursor.t2,"
+                " t.plots.filter(p => p.mode === 'fft' && p.fftOrders).map(p => p.fftOrders.unit)]; })()")
+    assert got == ["Spectrum and envelope", "fft,fft,time,spec", True, 14.5, 20, ["rpm"]], got
+    pg.locator(".stage-bar .tab", has_text="Spread").click()            # the histograms: the sweep's spread
     pg.wait_for_function("window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots.every(p => p.mode === 'hist')")
-    pg.wait_for_selector(".plot .hist-canvas[data-bins='50']")
+    pg.wait_for_function(PAINTED, arg=".plot .hist-canvas canvas")
