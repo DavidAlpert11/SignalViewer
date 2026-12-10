@@ -362,7 +362,9 @@ def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
         rows.insert(0, ["", "", W["stuffed"].format(kind=rule["kind"].upper())])
     fields = []
     if rule["how"] == "length":
-        fields.append((rule["off"], [F["length"], str(rule["off"]), W["length"].format(a=rule["add"])]))
+        n2 = int(rule.get("size", 1))
+        fields.append((rule["off"], [F["length"], str(rule["off"]) if n2 == 1 else "%d–%d" % (rule["off"], rule["off"] + n2 - 1),
+                                     W["length"].format(a=rule["add"]) if n2 == 1 else W["length2"].format(n=n2, o="LSB" if rule.get("endian", "le") == "le" else "MSB", a=rule["add"])]))
     if toff is not None:
         kinds = ", ".join(hexb(x["type"]) for x in sorted(r["types"], key=lambda x: x["type"]))
         fields.append((toff, [F["type"], str(toff), W["type_len" if rule["how"] == "type" else "type"].format(n=len(r["types"]), list=kinds)]))

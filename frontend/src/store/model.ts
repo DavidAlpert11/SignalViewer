@@ -177,10 +177,16 @@ export interface StructField { name: string; type?: string; offset?: number; ind
   size?: number; formula?: string;
   scale?: number; add?: number; unit?: string; bits?: [number, number]; hemi?: number; labels?: Record<string, string>;
   /** MS6: the message's sequence counter (wrap-aware: the messages missing) or the device's own clock (`tick` s a count) */
-  role?: "counter" | "time"; tick?: number }
-export interface StructMessage { id: number | string; name: string; size?: number | null; fields: StructField[] }
-export interface Structure { kind: "binary" | "text"; name?: string; header?: string; length?: { offset: number; add: number } | null;
-  type?: { offset: number } | null; size?: number | null; checksum?: StructChecksum | string | null;
+  role?: "counter" | "time"; tick?: number;
+  /** MS3: an array - how many times (a number, or the field that says it) and how many bytes apart */
+  count?: number | string; stride?: number }
+export interface StructMessage { id: number | string; name: string; size?: number | null; fields: StructField[];
+  /** MS3: one id with several layouts - this one when the mode byte at `offset` holds `value` */
+  when?: { offset: number; value: number; size?: number } }
+export interface Structure { kind: "binary" | "text"; name?: string; header?: string;
+  /** MS3: `size` 1-4 bytes (length) / 1-2 (type), `endian` le / be */
+  length?: { offset: number; add: number; size?: number; endian?: "le" | "be" } | null;
+  type?: { offset: number; size?: number; endian?: "le" | "be" } | null; size?: number | null; checksum?: StructChecksum | string | null;
   /** MS2: a stuffed link (slip / hdlc / cobs) - its delimiters frame the messages; the header is then optional */
   stuffing?: string | null;
   start?: string; sep?: string; messages: StructMessage[];

@@ -186,3 +186,9 @@
 .msg-found-hits td:nth-child(2) { font-family: var(--mono); }
 .msg-found-hits mark { background: var(--select-soft); color: var(--ink-strong); border-radius: var(--r-s); padding: 0 2px; }
 .msg-found-ctx { color: var(--muted); }
+
+/* MS3: the mode byte that chooses a message's layout - two small numbers beside its name */
+.msg-msg-head .msg-when { display: inline-flex; align-items: center; gap: 4px; flex: none; white-space: nowrap; color: var(--muted); font-size: var(--fs-s); }
+.msg-msg-head .msg-when input { width: 4.5em; flex: none; }
+.msg-f-more label { white-space: nowrap; }
+.msg-f-count, .msg-f-stride { width: 5em; }

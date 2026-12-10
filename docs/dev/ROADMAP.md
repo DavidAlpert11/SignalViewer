@@ -2508,6 +2508,17 @@ add checks and help exactly for that".
   counter marked (generator + files). The report part reads the framing only (no fields): not in [[messages]]. Tests:
   test_protocol::test_a_counter_and_the_devices_clock_marked_or_found, Vitest msgTiming, e2e test_message_timing_as_histograms.
 
+- [x] MS3 - `bytestream`: `_lenval` (1-4 bytes, le / be), `_frame_rule` tries a 2-byte length either order (taken only
+  when it fits clearly better than one byte), `_len_at` / `_lens_at` / `_type_off` / `_rule_text` with `size`;
+  `protocol`: `head_value` (length / type `size`, `endian`), `messages_by_id` + `pick` (a message's `when`: the mode
+  byte's offset and value; one without `when` the default), `msg_name`, `array_columns` (`count` a number or a field's
+  name, `stride`; NaN past the count), `check` (sizes, `when`, `count`, two ids without `when` refused);
+  `frames_binary` / `parse_binary` group by the message picked; msginspect (`_roles` length / type bytes and every
+  array element, search, frames_table) through `pick`; `suggest` carries a 2-byte length; the report's structure row
+  says it. The form: *bytes* (+ order) beside the length and the type, *if byte … = …* on a message, *ƒ ▸ Repeats /
+  every*. Tests: test_protocol::test_wide_lengths_two_byte_ids_a_layout_by_mode_byte_and_arrays, e2e
+  test_messages::test_a_two_byte_length_found_and_an_array_by_its_count.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

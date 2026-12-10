@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Messages: wider lengths and ids, layouts by a mode byte, arrays.** A length of 2-4 bytes in either order (a
+  2-byte one found by itself), a 2-byte message id, one id whose layout a mode byte chooses (*if byte … = …* beside
+  the message), and arrays - a field repeated a number of times or as many as another field says (satellites in view),
+  each element a signal of its own.
 - **Messages: the sequence counter and the device's time.** A field can be marked as the sequence counter (any width,
   wrapping) or as the device's own clock - a proposed structure finds both by itself. The recording then has the
   messages missing before each message and the delay from the device; the panel says how many were missing or

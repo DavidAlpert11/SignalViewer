@@ -100,12 +100,25 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
             {bin ? <>
               <label>{t("msgHeader")} <input className="msg-hdr" size={8} value={value.header ?? ""} {...hexMark(value.header)} onChange={(e) => set({ header: e.target.value })} /></label>
               <label>{t("msgLenAt")} <input type="number" min={0} className="msg-len-at" value={value.length?.offset ?? ""} placeholder="—"
-                onChange={(e) => set({ length: e.target.value === "" ? null : { offset: num(e.target.value), add: value.length?.add ?? 0 } })} /></label>
+                onChange={(e) => set({ length: e.target.value === "" ? null : { ...(value.length ?? { add: 0 }), offset: num(e.target.value) } })} /></label>
               {value.length && <label>{t("msgLenAdd")} <input type="number" className="msg-len-add" value={value.length.add}
-                onChange={(e) => set({ length: { offset: value.length!.offset, add: num(e.target.value) } })} /></label>}
+                onChange={(e) => set({ length: { ...value.length!, add: num(e.target.value) } })} /></label>}
+              {/* MS3: a length of 2-4 bytes, a 2-byte id - LSB or MSB first */}
+              {value.length && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-len-size" value={value.length.size ?? 1}
+                onChange={(e) => { const n = Number(e.target.value); set({ length: { ...value.length!, size: n > 1 ? n : undefined, endian: n > 1 ? value.length!.endian ?? "le" : undefined } }); }}>
+                {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+              {(value.length?.size ?? 1) > 1 && <select className="msg-len-endian" aria-label={t("msgFEndian")} value={value.length!.endian ?? "le"}
+                onChange={(e) => set({ length: { ...value.length!, endian: e.target.value as "le" | "be" } })}>
+                <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
               {!value.length && <label>{t("msgSize")} <input type="number" min={1} value={value.size ?? ""} onChange={(e) => set({ size: e.target.value === "" ? null : num(e.target.value) })} /></label>}
               <label>{t("msgTypeAt")} <input type="number" min={0} className="msg-type-at" value={value.type?.offset ?? ""} placeholder="—"
-                onChange={(e) => set({ type: e.target.value === "" ? null : { offset: num(e.target.value) } })} /></label>
+                onChange={(e) => set({ type: e.target.value === "" ? null : { ...(value.type ?? {}), offset: num(e.target.value) } })} /></label>
+              {value.type && <label title={t("msgWideHint")}>{t("msgBytesN")} <select className="msg-type-size" value={value.type.size ?? 1}
+                onChange={(e) => { const n = Number(e.target.value); set({ type: { ...value.type!, size: n > 1 ? n : undefined, endian: n > 1 ? value.type!.endian ?? "le" : undefined } }); }}>
+                {[1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+              {(value.type?.size ?? 1) > 1 && <select className="msg-type-endian" aria-label={t("msgFEndian")} value={value.type!.endian ?? "le"}
+                onChange={(e) => set({ type: { ...value.type!, endian: e.target.value as "le" | "be" } })}>
+                <option value="le">{t("msgLe")}</option><option value="be">{t("msgBe")}</option></select>}
               <label>{t("msgCs")} <select className="msg-cs2" value={cs?.scheme ?? ""}
                 onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2, ...(cs?.to != null ? { to: cs.to } : {}),
                   ...(e.target.value === "crc" ? { width: 16, poly: "0x1021", init: "0xFFFF", refin: false, refout: false, xorout: "0x0000", order: "big" } : {}) } : null })}>
@@ -148,6 +161,12 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                 <input className="msg-id" size={6} title={t("msgMsgId")} aria-label={t("msgMsgId")} value={bin ? hex(m.id) : String(m.id)}
                   onChange={(e) => setMsg(i, { id: bin ? (parseInt(e.target.value, e.target.value.toLowerCase().startsWith("0x") ? 16 : 10) || 0) : e.target.value })} />
                 <input className="msg-name" size={14} title={t("msgMsgName")} aria-label={t("msgMsgName")} value={m.name} onChange={(e) => setMsg(i, { name: e.target.value })} />
+                {/* MS3: one id, layouts chosen by a mode byte - this layout when byte [at] holds [value] */}
+                {bin && <label className="msg-when" title={t("msgWhenHint")}>{t("msgWhen")} <input type="number" min={0} className="msg-when-at" placeholder="—"
+                  value={m.when?.offset ?? ""} aria-label={t("msgWhenAt")}
+                  onChange={(e) => setMsg(i, { when: e.target.value === "" ? undefined : { value: m.when?.value ?? 0, offset: num(e.target.value) } })} />
+                  {m.when && <> = <input type="number" min={0} className="msg-when-v" value={m.when.value} aria-label={t("msgWhenV")}
+                    onChange={(e) => setMsg(i, { when: { ...m.when!, value: num(e.target.value) } })} /></>}</label>}
                 <span className="msg-msg-count" dir="auto">{m.fields.length === 1 ? t("msgNFieldsOne") : t("msgNFields", { n: m.fields.length })}</span>
                 <button className="iconbtn msg-msg-del" aria-label={t("msgMsgRemoveN", { msg: m.name })} title={t("msgMsgRemoveN", { msg: m.name })}
                   onClick={() => void removeMsg(i)}><Icon.Trash /></button>
@@ -166,7 +185,7 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                       const plain = f.type === "ascii" || f.type === "text";
                       const conv = plain ? "" : f.formula ? f.formula : [f.scale != null && f.scale !== 1 ? `×${f.scale}` : "", f.add ? (f.add > 0 ? `+${f.add}` : `${f.add}`) : ""].join(" ").trim();
                       const whole = bin && !plain && !/^f/.test(f.type ?? "u8");     // MS6: a counter / a clock is a whole number
-                      const roleMark = f.role === "counter" ? "№" : f.role === "time" ? "⏱" : "";
+                      const roleMark = [f.role === "counter" ? "№" : f.role === "time" ? "⏱" : "", f.count != null ? `[${f.count}]` : ""].filter(Boolean).join(" ");
                       return (
                         <div key={j} className={`msg-f${more ? " more" : ""}`} role="row">
                           <input className="msg-f-name" aria-label={t("msgFName")} value={f.name} onChange={(e) => setField(i, j, { name: e.target.value })} />
@@ -193,6 +212,14 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
                               <label>{t("msgFAdd")} <input size={4} className="msg-f-add" value={f.add ?? 0} disabled={!!f.formula} onChange={(e) => setField(i, j, { add: num(e.target.value) })} /></label>
                               <label title={t("msgFFormulaHint")}>{t("msgFFormula")} <input size={14} className="msg-f-formula" dir="ltr" placeholder="x*0.01-40" value={f.formula ?? ""}
                                 onChange={(e) => setField(i, j, { formula: e.target.value || undefined })} /></label>
+                              {bin && !plain && (
+                                <label title={t("msgFCountHint")}>{t("msgFCount")} <input size={5} className="msg-f-count" placeholder="—" value={f.count ?? ""}
+                                  onChange={(e) => { const v = e.target.value.trim(); setField(i, j, { count: v === "" ? undefined : /^\d+$/.test(v) ? Number(v) : v }); }} /></label>
+                              )}
+                              {bin && f.count != null && (
+                                <label title={t("msgFStrideHint")}>{t("msgFStride")} <input type="number" min={1} className="msg-f-stride" placeholder={String(fieldSize(f))}
+                                  value={f.stride ?? ""} onChange={(e) => setField(i, j, { stride: e.target.value === "" ? undefined : num(e.target.value) })} /></label>
+                              )}
                               {bin && (
                                 <label title={t("msgFRoleHint")}>{t("msgFRole")} <select className="msg-f-role" value={f.role ?? ""} disabled={!whole && !f.role}
                                   onChange={(e) => setField(i, j, { role: (e.target.value || undefined) as StructField["role"], ...(e.target.value === "time" ? {} : { tick: undefined }) })}>

@@ -315,3 +315,62 @@ def test_a_counter_and_the_devices_clock_marked_or_found():
     assert np.nansum(lost) == 4 and out["units"][nm + ".timing.delay"] == "s"
     with pytest.raises(P.ProtocolError, match="whole number"):
         P.check({**st, "messages": [{**st["messages"][0], "fields": [{"name": "x", "type": "f32", "offset": 4, "role": "time"}]}]})
+
+
+def test_wide_lengths_two_byte_ids_a_layout_by_mode_byte_and_arrays():
+    """MS3: a 2-byte length (MSB first) found by itself and given; a 2-byte message id; one id whose layout a mode byte
+    chooses (`when`); a fixed array and one whose count is another field (a GSV's satellites) - one signal per element,
+    NaN past the count."""
+    import struct
+    from svcore import msginspect as M
+    rng = np.random.default_rng(5)
+    frames = []
+    for i in range(400):
+        if i % 2:
+            mode = i % 4 // 2 + 1                                   # 1: a position, 2: a status - same id 0x0102
+            body = struct.pack("<B", mode) + (struct.pack("<ii", 32_000_000 + i, 34_000_000 - i) if mode == 1 else struct.pack("<HB", 1200 + i, 7))
+            mid = 0x0102
+        else:
+            n = 3 + i % 5                                            # satellites in view: their SNRs
+            body = struct.pack("<B", n) + bytes(int(30 + (i + k) % 20) for k in range(n)) + struct.pack("<hhh", 1, -2, 3)
+            mid = 0x0201
+        pay = struct.pack(">H", mid) + body
+        fr = b"\xC0\xDE" + struct.pack(">H", len(pay) + 300) + pay   # a length that needs two bytes
+        fr += b"\x00" * 300 + bytes([sum(fr[2:] + b"\x00" * 0) & 0xFF])
+        frames.append(fr)
+    t, b = [], []
+    for i, fr in enumerate(frames):
+        for k, x in enumerate(fr):
+            t.append(i * 0.05 + k * 1e-5)
+            b.append(x)
+    sig = (np.asarray(t), np.asarray(b, dtype=float))
+    from svcore import bytestream as bs
+    r = bs.decode([sig])
+    assert r["rule"]["how"] == "length" and r["rule"].get("size") == 2 and r["rule"]["endian"] == "be", r["rule"]
+    st = {"kind": "binary", "header": "C0DE", "length": {"offset": 2, "size": 2, "endian": "be", "add": 5 - 4 + 1},
+          "type": {"offset": 4, "size": 2, "endian": "be"}, "checksum": None,
+          "messages": [
+              {"id": 0x0102, "name": "POS", "when": {"offset": 6, "value": 1},
+               "fields": [{"name": "lat", "type": "i32", "offset": 7, "scale": 1e-6}, {"name": "lon", "type": "i32", "offset": 11, "scale": 1e-6}]},
+              {"id": 0x0102, "name": "STAT", "when": {"offset": 6, "value": 2},
+               "fields": [{"name": "volts", "type": "u16", "offset": 7, "scale": 0.01}]},
+              {"id": 0x0201, "name": "SATS", "fields": [{"name": "n", "type": "u8", "offset": 6},
+                                                        {"name": "snr", "type": "u8", "offset": 7, "count": "n"}]}]}
+    st["length"]["add"] = r["rule"]["add"]
+    out = P.parse([sig], st)
+    assert out["report"]["messages"] == {"POS": 100, "STAT": 100, "SATS": 200}, out["report"]
+    assert abs(out["signals"]["POS.lat"][1][0] - 32.000001) < 1e-9
+    snr6 = out["signals"]["SATS.snr[6]"][1]                       # only messages with 7 satellites have it
+    assert np.isnan(snr6).sum() == 160 and np.isfinite(snr6).sum() == 40
+    assert "SATS.snr[7]" not in out["signals"]
+    fixed = {**st, "messages": [*st["messages"][:2], {"id": 0x0201, "name": "SATS", "fields": [
+        {"name": "snr", "type": "u8", "offset": 7, "count": 3}]}]}
+    assert set(k for k in P.parse([sig], fixed)["signals"] if k.startswith("SATS.snr")) == {"SATS.snr[0]", "SATS.snr[1]", "SATS.snr[2]"}
+    ins = M.inspect([sig], None, fixed, n=4)
+    f0 = ins["frames"][0]
+    assert f0["roles"][2:6] == ["length", "length", "type", "type"] and f0["roles"][7:10] == ["field"] * 3
+    assert ins["summary"]["byMessage"] == {"POS": 100, "STAT": 100, "SATS": 200}
+    with pytest.raises(P.ProtocolError, match="when"):
+        P.check({**st, "messages": [{**m, "when": None} for m in st["messages"]]})
+    with pytest.raises(P.ProtocolError, match="count"):
+        P.check({**st, "messages": [{"id": 1, "name": "A", "fields": [{"name": "x", "type": "u8", "offset": 6, "count": "nope"}]}]})

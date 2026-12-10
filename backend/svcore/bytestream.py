@@ -379,17 +379,20 @@ def _frame_rule(b: np.ndarray, P: np.ndarray, force: Dict) -> Optional[Dict]:
     lo = force.get("length")
     offs = [lo] if lo is not None and lo >= 0 else ([] if lo == -1 else [2, 3, 4])
     for o in offs:
-        ok = Pn + o < len(b)
-        if ok.sum() < 3:
-            continue
-        v = b[Pn[ok] + o].astype(int)
-        c, f = _mode(dn[ok] - v)
-        # a length byte counts the payload (or the frame): the frame is it plus the header / checksum, never less
-        if not 2 <= c <= 16 and c != 0:
-            continue
-        # frames all of one length: any constant byte "fits" - the length byte is the first that fits (nearly) as well
-        if f >= 0.7 and (best is None or f > best["fit"] + 0.02):
-            best = {"how": "length", "off": o, "add": c, "fit": f}
+        # MS3: a length of one byte, or of two in either order (a 2-byte one only when it fits clearly better: the low
+        # byte of a short frame's 2-byte length reads as one byte just as well)
+        for size, en in ((1, "le"), (2, "le"), (2, "be")):
+            ok = Pn + o + size - 1 < len(b)
+            if ok.sum() < 3:
+                continue
+            v = _lenval(b, Pn[ok] + o, size, en)
+            c, f = _mode(dn[ok] - v)
+            # a length byte counts the payload (or the frame): the frame is it plus the header / checksum, never less
+            if not 2 <= c <= 16 and c != 0:
+                continue
+            # frames all of one length: any constant byte "fits" - the length byte is the first that fits (nearly) as well
+            if f >= 0.7 and (best is None or f > best["fit"] + 0.02):
+                best = {"how": "length", "off": o, "add": c, "fit": f, **({"size": 2, "endian": en} if size == 2 else {})}
     if best and best["fit"] >= 0.9:
         return best
     to = force.get("type")
@@ -414,15 +417,25 @@ def _frame_rule(b: np.ndarray, P: np.ndarray, force: Dict) -> Optional[Dict]:
     return best
 
 
+def _lenval(b: np.ndarray, at: np.ndarray, size: int = 1, endian: str = "le") -> np.ndarray:
+    """MS3: a length field of 1-4 bytes at each position, LSB (le) or MSB (be) first."""
+    at = np.asarray(at, dtype=np.int64)
+    v = np.zeros(len(at), dtype=np.int64)
+    for k in range(size):
+        byte = b[at + k].astype(np.int64)
+        v += byte << (8 * (k if endian == "le" else size - 1 - k))
+    return v
+
+
 def _len_at(b: np.ndarray, p: int, rule: Dict) -> int:
     if rule["how"] == "fixed":
         return int(rule["len"])
-    if p + rule["off"] >= len(b):
+    size = int(rule.get("size", 1)) if rule["how"] == "length" else 1
+    if p + rule["off"] + size - 1 >= len(b):
         return -1
-    v = int(b[p + rule["off"]])
     if rule["how"] == "length":
-        return v + int(rule["add"])
-    return int(rule["lens"].get(v, -1))
+        return int(_lenval(b, np.asarray([p + rule["off"]]), size, rule.get("endian", "le"))[0]) + int(rule["add"])
+    return int(rule["lens"].get(int(b[p + rule["off"]]), -1))
 
 
 def _lens_at(b: np.ndarray, P: np.ndarray, rule: Dict) -> np.ndarray:
@@ -431,6 +444,11 @@ def _lens_at(b: np.ndarray, P: np.ndarray, rule: Dict) -> np.ndarray:
     if rule["how"] == "fixed":
         return np.full(len(P), int(rule["len"]), dtype=np.int64)
     at = P + int(rule["off"])
+    if rule["how"] == "length" and int(rule.get("size", 1)) > 1:      # MS3: a 2-4 byte length
+        size = int(rule["size"])
+        inside = at + size - 1 < n
+        v = _lenval(b, np.where(inside, at, 0), size, rule.get("endian", "le")) if n else np.zeros(len(P), dtype=np.int64)
+        return np.where(inside, v + int(rule["add"]), -1)
     inside = at < n
     v = np.where(inside, b[np.minimum(at, n - 1)].astype(np.int64), -1) if n else np.full(len(P), -1, dtype=np.int64)
     if rule["how"] == "length":
@@ -584,7 +602,7 @@ def _type_off(b: np.ndarray, frames, rule: Dict, force: Dict) -> Optional[int]:
         return None
     best, score = None, (-1.0, 0)
     for o in range(int(rule.get("first", 2)), 5):
-        if rule["how"] == "length" and o == rule["off"]:
+        if rule["how"] == "length" and rule["off"] <= o < rule["off"] + int(rule.get("size", 1)):
             continue
         if np.any(ln <= o + 1):                        # inside the frame and before its checksum
             continue
@@ -741,7 +759,7 @@ def _decode_headers(t: np.ndarray, b: np.ndarray, force: Dict) -> Dict:
         rule = _frame_rule(b, P, force)
         if not rule:
             continue
-        maxlen = 1024 if rule["how"] == "length" else 4 * int(max(rule.get("lens", {}).values() or [rule.get("len", 8)]))
+        maxlen = (1024 if int(rule.get("size", 1)) == 1 else 65535 + 16) if rule["how"] == "length" else 4 * int(max(rule.get("lens", {}).values() or [rule.get("len", 8)]))
         frames, _r, _o = _walk(b, P, rule, h, None, maxlen)
         covered = sum(L for _p, L, _ok in frames)
         # the pair that frames most of the stream; on a tie (the same frames shifted by a byte) the one whose frames
@@ -797,6 +815,9 @@ def _decode_headers(t: np.ndarray, b: np.ndarray, force: Dict) -> Dict:
 
 def _rule_text(rule: Dict) -> str:
     if rule["how"] == "length":
+        if int(rule.get("size", 1)) > 1:
+            return "length of %d bytes at offset %d, %s first (frame = it %s %d)" % (rule["size"], rule["off"], "LSB" if rule.get("endian", "le") == "le" else "MSB",
+                                                                                   "+" if rule["add"] >= 0 else "−", abs(rule["add"]))
         return "length byte at offset %d (frame = byte %s %d)" % (rule["off"], "+" if rule["add"] >= 0 else "−", abs(rule["add"]))
     if rule["how"] == "type":
         return "each type has its own length (type byte at offset %d)" % rule["off"]

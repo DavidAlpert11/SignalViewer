@@ -267,7 +267,8 @@ values, each direction's structure, and the messages left out.
 
 - Offsets count from **0 at the header's first byte**.
 - `length`: the frame's length = that byte + `add` (no length byte: `"size"` for all, a `"size"` per message, or a
-  footer it ends with).
+  footer it ends with). A length of 2-4 bytes: `{"offset": 2, "size": 2, "endian": "be", "add": 4}` - a 2-byte one,
+  either order, is found by itself (frames longer than 255 bytes); in the form, *bytes* beside it.
 - `footer`: fixed bytes every message ends with, in hex (`"0D0A"`, `"03"`). A message whose end is not its footer is
   broken (left out, counted); without a length byte or a size, a message ends at its footer. A checksum sits just
   before the footer. The app proposes a footer when every message ends with the same bytes.
@@ -277,7 +278,16 @@ values, each direction's structure, and the messages left out.
   size is needed (offsets count from 0 at the packet's first byte, the bytes as sent). Found by itself, or chosen in
   *Framing ▸ Stuffing* (and `stuffing slip` in `[[messages]]`). A packet whose stuffing is broken (an escape with
   nothing valid after it, a COBS chain that runs past its 00) is a broken message, counted.
-- `type`: the byte that tells the messages apart (`id` is its value).
+- `type`: the byte that tells the messages apart (`id` is its value); a 2-byte id: `{"offset": 4, "size": 2,
+  "endian": "be"}`.
+- `when` (on a message): one id with several layouts, chosen by a mode byte - `{"id": 258, "name": "POS", "when":
+  {"offset": 6, "value": 1}, ...}` and `{"id": 258, "name": "STAT", "when": {"offset": 6, "value": 2}, ...}`; a message of
+  the id without `when` is the usual layout. In the form: *if byte … = …* beside the message's name.
+- `count` (on a field): an array - `{"name": "snr", "type": "u8", "offset": 7, "count": "n_sats"}` repeats it as many
+  times as the field `n_sats` says (or a number: `"count": 4`), `stride` bytes apart (its size by default). Each
+  element is a signal of its own (`snr[0]`, `snr[1]`…), empty in a message that has fewer. In the form: *ƒ ▸ Repeats*.
+- `role` (on a whole-number field): `"counter"` - the sequence counter, or `"time"` - the device's clock (`tick`: the
+  seconds of one count); see *The sequence counter and the device's time* above.
 - `checksum`: in the last 1, 2 or 4 bytes, over the bytes from `from` up to it (or up to `to`, counted from the
   message's start, when a few bytes between are not covered) - `sum8`, `xor8`, `negsum8`, `notsum8`, `fletcher16`
   (as UBX) and the common CRCs, each found by itself: `crc8`, `crc8maxim`, `crc16ccitt` (CCITT-FALSE, MSB first),

@@ -158,6 +158,37 @@ def check(proto: Dict) -> Dict:
             raise ProtocolError("Say how long a message is: a length byte, one size for all, a size for each message, or a footer it ends with.")
         if len(msgs) > 1 and not proto.get("type"):
             raise ProtocolError("Several messages need the byte that tells them apart (\"type\").")
+        for key, most in (("length", 4), ("type", 2)):              # MS3: a 2-4 byte length, a 2-byte id
+            spec = proto.get(key)
+            if spec:
+                if not isinstance(spec, dict) or not isinstance(spec.get("offset"), (int, float)) or spec["offset"] < 0:
+                    raise ProtocolError(f"The {key} says the byte it is at: {{\"offset\": 2}}.")
+                if not 1 <= int(spec.get("size") or 1) <= most:
+                    raise ProtocolError(f"The {key} is 1 to {most} bytes long (size).")
+                if spec.get("endian", "le") not in ("le", "be"):
+                    raise ProtocolError(f"The {key}'s endian is \"le\" (LSB first) or \"be\" (MSB first).")
+        ids: Dict[Any, int] = {}
+        for m in msgs:
+            nm = str(m.get("name") or m.get("id"))
+            w = m.get("when")
+            if w is not None:                                       # MS3: a layout chosen by a mode byte
+                if not isinstance(w, dict) or not isinstance(w.get("offset"), (int, float)) or not isinstance(w.get("value"), (int, float)):
+                    raise ProtocolError(f"{nm}: \"when\" names the mode byte and its value: {{\"offset\": 5, \"value\": 2}}.")
+            else:
+                ids[m.get("id")] = ids.get(m.get("id"), 0) + 1
+            for f in m.get("fields") or []:
+                c = f.get("count")
+                if c is None:
+                    continue
+                names_ = {g.get("name") for g in m.get("fields") or []}
+                if isinstance(c, str):
+                    if c not in names_ or c == f.get("name"):
+                        raise ProtocolError(f"{nm}.{f.get('name')}: count names the field that says how many (\"{c}\" is not one).")
+                elif not isinstance(c, (int, float)) or not 1 <= int(c) <= 255:
+                    raise ProtocolError(f"{nm}.{f.get('name')}: count is how many times it repeats (1-255), or the field that says it.")
+        twice = [str(k) for k, v in ids.items() if v > 1]
+        if twice:
+            raise ProtocolError(f"Two messages have the id {twice[0]}: give one a \"when\" (the mode byte that tells them apart).")
         cs = proto.get("checksum")
         if cs:
             try:
@@ -255,14 +286,74 @@ def unstuffed(t: np.ndarray, raw: np.ndarray, proto: Dict):
     return t2, u, pk
 
 
+def head_value(data: bytes, p: int, spec: Optional[Dict]) -> Optional[int]:
+    """MS3: a frame's length / type field - `offset` from the frame's start, `size` 1-4 bytes, `endian` le / be. None:
+    past the data's end."""
+    if not spec:
+        return None
+    o, size = p + int(spec["offset"]), int(spec.get("size") or 1)
+    if o + size > len(data):
+        return None
+    return int.from_bytes(data[o:o + size], "big" if spec.get("endian") == "be" else "little")
+
+
+def messages_by_id(proto: Dict) -> Dict[int, List[Dict]]:
+    """Each message id's messages - more than one when a mode byte chooses the layout (MS3 `when`); those with a `when`
+    are tried first, one without is the default."""
+    toff = (proto.get("type") or {}).get("offset")
+    out: Dict[int, List[Dict]] = {}
+    for m in proto["messages"]:
+        out.setdefault(int(m["id"]) if toff is not None else 0, []).append(m)
+    for v in out.values():
+        v.sort(key=lambda m: 0 if m.get("when") else 1)
+    return out
+
+
+def pick(cands: Optional[List[Dict]], data: bytes, p: int) -> Optional[Dict]:
+    """MS3: the message a frame at p is - its id's message whose `when` (a mode byte's value: {offset, value, size?})
+    matches, else the one without a `when`. None: no message fits."""
+    for m in cands or ():
+        w = m.get("when")
+        if not w:
+            return m
+        if head_value(data, p, w) == int(w["value"]):
+            return m
+    return None
+
+
+def msg_name(m: Dict) -> str:
+    return str(m.get("name") or m.get("id"))
+
+
+def array_columns(f: Dict, value, count_of=None) -> List[Tuple[str, np.ndarray]]:
+    """MS3: a field repeated `count` times (a number, or the name of the field holding how many: a GSV's satellites),
+    `stride` bytes apart (its size by default) - one signal per element, NaN where a message has fewer."""
+    stride = int(f.get("stride") or field_size(f))
+    c = f["count"]
+    if isinstance(c, str):
+        k = np.asarray(count_of(c), dtype=np.float64)
+        n = int(min(255, np.nanmax(k))) if len(k) and np.isfinite(k).any() else 0
+    else:
+        k, n = None, int(c)
+    out = []
+    for j in range(n):
+        g = {kk: vv for kk, vv in f.items() if kk not in ("count", "stride")}
+        g["offset"] = int(f.get("offset", 0)) + j * stride
+        v = np.asarray(value(g), dtype=np.float64)
+        if k is not None:
+            v = np.where(k > j, v, np.nan)
+        out.append(("%s[%d]" % (f["name"], j), v))
+    return out
+
+
 def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets=None) -> Tuple[List[Tuple[int, int, int, str]], Dict[str, Any]]:
     """The frames by a (checked) binary structure: [(start, length, message id, status)] - status "ok", "bad" (its
     checksum or footer does not match: left out of the recording and counted) or "unknown" (a type the structure has
     no message for) - and the counts. `limit`: stop after that many frames (the guided view's first frames)."""
     h = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", str(proto["header"])))
-    msgs = proto["messages"]
-    toff = (proto.get("type") or {}).get("offset")
-    by_id = {int(m["id"]) if toff is not None else 0: m for m in msgs}
+    tspec = proto.get("type") or None
+    toff = (tspec or {}).get("offset")
+    by_id = messages_by_id(proto)
     starts = [m.start() for m in re.finditer(re.escape(h), data)] if len(h) else []
     cs = proto.get("checksum")
     ck = bs.Check(cs) if cs else None
@@ -272,7 +363,7 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets
     if packets is not None:                               # MS2: the packets between a stuffed link's delimiters
         for p, L, broken in zip(*(x.tolist() for x in packets)):
             fr = data[p:p + L]
-            mid = fr[toff] if toff is not None and toff < L else 0
+            mid = (head_value(fr, 0, tspec) or 0) if toff is not None else 0
             bad = broken or (h and not fr.startswith(h)) or (ft and not fr.endswith(ft)) \
                 or (ck is not None and not bs.checksum_ok(fr[:L - len(ft)], ck, int((cs or {}).get("from", 0)), (cs or {}).get("to")))
             if bad:
@@ -280,7 +371,7 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets
                 out.append((p, L, mid, "bad"))
             else:
                 report["frames"] += 1
-                m = by_id.get(mid)
+                m = pick(by_id.get(mid), fr, 0)
                 if m is None:
                     report["unknown"][hex(mid)] = report["unknown"].get(hex(mid), 0) + 1
                 out.append((p, L, mid, "ok" if m is not None else "unknown"))
@@ -295,15 +386,16 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None, packets
             j += 1
             continue
         if toff is not None:
-            if p + toff >= n:
+            v_ = head_value(data, p, tspec)
+            if v_ is None:
                 break
-            mid = data[p + toff]
+            mid = v_
         else:
             mid = 0
-        m = by_id.get(mid)
+        m = pick(by_id.get(mid), data, p)
         if proto.get("length"):
-            lo = int(proto["length"]["offset"])
-            L = data[p + lo] + int(proto["length"].get("add", 0)) if p + lo < n else -1
+            lv = head_value(data, p, proto["length"])
+            L = lv + int(proto["length"].get("add", 0)) if lv is not None else -1
         elif (m or {}).get("size") or proto.get("size"):
             L = int((m or {}).get("size") or proto.get("size") or -1)
         else:                                             # no length: the message ends at its footer
@@ -342,24 +434,35 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
     """The frames by the structure (its header, length / size, type, checksum) -> the fields as signals."""
     proto = check(proto)
     msgs = proto["messages"]
-    toff = (proto.get("type") or {}).get("offset")
-    by_id = {int(m["id"]) if toff is not None else 0: m for m in msgs}
+    by_id = messages_by_id(proto)
     t, raw, pk = unstuffed(t, raw, proto)
-    found, report = frames_binary(raw.tobytes(), proto, packets=pk)
-    frames: Dict[int, List[int]] = {}
+    data = raw.tobytes()
+    found, report = frames_binary(data, proto, packets=pk)
+    named: Dict[int, str] = {}                            # each ok frame's message (a mode byte may choose it)
+    frames: Dict[str, List[int]] = {}
     for p, _L, mid, status in found:
         if status == "ok":
-            frames.setdefault(mid, []).append(p)
+            nm_ = msg_name(pick(by_id.get(mid), data, p) or {"id": mid})
+            named[p] = nm_
+            frames.setdefault(nm_, []).append(p)
+    by_name = {msg_name(m): m for m in msgs}
     signals: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
     labels: Dict[str, Dict[int, str]] = {}
+    units_extra: Dict[str, str] = {}
     counts = {}
-    for mid, ps in frames.items():
-        m = by_id[mid]
+    for name, ps in frames.items():
+        m = by_name[name]
         at = np.asarray(ps, dtype=np.int64)
         tm = t[at]
-        name = str(m.get("name") or m.get("id"))
         counts[name] = len(at)
         for f in m.get("fields") or []:
+            if f.get("count") is not None and f.get("type") != "ascii":      # MS3: an array - a signal per element
+                by_f = {g["name"]: g for g in m.get("fields") or []}
+                for nm2, v in array_columns(f, lambda g, at=at: _value(raw, at, g), lambda c, at=at: _value(raw, at, by_f[c])):
+                    signals[f"{name}.{nm2}"] = (tm, v)
+                    if f.get("unit"):
+                        units_extra[f"{name}.{nm2}"] = str(f["unit"])
+                continue
             if f.get("type") == "ascii":                 # MSG8: text in a binary message - a state of its texts
                 v, lab, _texts = ascii_values(raw, at, f)
                 signals[f"{name}.{f['name']}"] = (tm, v)
@@ -369,9 +472,9 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
             if f.get("labels"):
                 labels[f"{name}.{f['name']}"] = {int(a): str(b) for a, b in f["labels"].items()}
     report["messages"] = counts
-    seq = [(float(t[p]), str(by_id[mid].get("name") or by_id[mid].get("id")) if status == "ok" else "? 0x%02X" % mid)
+    seq = [(float(t[p]), named[p] if status == "ok" else "? 0x%02X" % mid)
            for p, _L, mid, status in found if status != "bad"]
-    units = _units(msgs)
+    units = {**_units(msgs), **units_extra}
     # MT1: each message's timing - its first and last byte's times, the line's silence before it (any frame, bad too)
     rows: List[Tuple[str, float, float, int]] = []
     prev_end: Dict[int, float] = {}
@@ -381,13 +484,12 @@ def parse_binary(t: np.ndarray, raw: np.ndarray, proto: Dict) -> Dict:
         if status == "ok":
             if last_end is not None:
                 prev_end[len(rows)] = last_end
-            rows.append((str(by_id[mid].get("name") or by_id[mid].get("id")), float(t[p]), end_t, int(L)))
+            rows.append((named[p], float(t[p]), end_t, int(L)))
         last_end = end_t
     _timing(rows, prev_end, signals, units)
-    for mid, ps in frames.items():                      # MS6: the counter's missing messages, the device's clock
-        m = by_id[mid]
+    for name, ps in frames.items():                     # MS6: the counter's missing messages, the device's clock
         at = np.asarray(ps, dtype=np.int64)
-        field_roles(str(m.get("name") or m.get("id")), m, t[at], lambda f, at=at: _value(raw, at, f), signals, units, report)
+        field_roles(name, by_name[name], t[at], lambda f, at=at: _value(raw, at, f), signals, units, report)
     return {"signals": signals, "labels": labels, "report": report, "units": units,
             "sequence": _sequence(seq, [str(m.get("name") or m.get("id")) for m in msgs])}
 
@@ -869,7 +971,8 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
     r = bs.decode(signals, params)
     rule, toff = r["rule"], r["typeOffset"]
     proto: Dict = {"kind": "binary", "name": "Found in the stream", "header": r["header"].replace(" ", ""),
-                   "length": {"offset": rule["off"], "add": rule["add"]} if rule["how"] == "length" else None,
+                   "length": {"offset": rule["off"], "add": rule["add"], **({"size": rule["size"], "endian": rule.get("endian", "le")} if int(rule.get("size", 1)) > 1 else {})}
+                   if rule["how"] == "length" else None,
                    "type": {"offset": toff} if toff is not None else None,
                    "size": rule["len"] if rule["how"] == "fixed" else None,
                    "checksum": None if not r["checksum"] else {"scheme": r["checksum"]["scheme"],
@@ -905,7 +1008,7 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
             proto["checksum"] = {"scheme": best[0], "from": best[1]}
             k = bs.ck_len(best[0])
         k += len(foot)
-    used = [o for o in (rule.get("off") if rule["how"] == "length" else None, toff) if o is not None]
+    used = [o for o in ((rule["off"] + int(rule.get("size", 1)) - 1) if rule["how"] == "length" else None, toff) if o is not None]
     first = max([len(proto["header"]) // 2 - 1] + used) + 1     # after the header (2 bytes, or none when stuffed)
     for x in sorted(r["types"], key=lambda x: x["type"]):
         sel = ((m["type"] == x["type"]) if toff is not None else np.ones(len(m["t"]), dtype=bool)) & ok

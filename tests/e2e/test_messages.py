@@ -3,6 +3,7 @@ messages…* on a signal with a direction column (both ways) makes the tab with 
 
     python -m pytest tests/e2e/test_messages.py -q
 """
+import json
 import os
 import shutil
 
@@ -719,3 +720,44 @@ def test_find_bytes_in_the_whole_stream_and_save_the_messages_as_a_table(pg):
     lines = open(out, encoding="utf-8").read().splitlines()
     assert lines[0] == "time,message,id,length,status,bytes" and len(lines) > 1000
     assert any(",bad," in x for x in lines[1:])                                 # the bad ones are rows too, marked
+
+
+def test_a_two_byte_length_found_and_an_array_by_its_count(pg):
+    """MS3 (owner, 2026-12-09): frames longer than 255 bytes - their 2-byte length (MSB first) is found by itself and
+    shown in the form; a field repeated as many times as another field says (satellites in view) becomes a signal per
+    element, NaN past the count; the form's *Repeats* sets an array."""
+    rows, t = [], 0.0
+    for i in range(120):
+        n = 3 + i % 4
+        pay = bytes([0x21, n]) + bytes(30 + (i + k) % 20 for k in range(n)) + bytes(300)
+        fr = b"\xC0\xDE" + len(pay).to_bytes(2, "big") + pay
+        for k, x in enumerate(fr):
+            rows.append("%.6f,%d" % (t + k * 1e-5, x))
+        t += 0.05
+    with open(os.path.join(pg.env["data"], "wide_link.csv"), "w") as f:
+        f.write("time,rx_byte\n" + "\n".join(rows) + "\n")
+    open_files(pg, "wide_link.csv")
+    sig(pg, "rx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    st = pg.locator(".msgp-stream.open .msg-struct")
+    st.locator(".msg-msg").first.wait_for(timeout=30000)
+    assert st.locator(".msg-len-size").input_value() == "2" and st.locator(".msg-len-endian").input_value() == "be"
+    conv = st.locator(".msg-f-conv").first
+    conv.click()
+    st.locator(".msg-f-count").first.fill("3")
+    pg.wait_for_function("[...document.querySelectorAll('.msgp-stream.open .msg-f-conv')].some(b => b.textContent.includes('[3]'))")
+    st.locator(".msg-frame").scroll_into_view_if_needed()
+    shot(pg, "ms3_wide_length_array.png")
+    st.locator(".seg button", has_text="Text (JSON)").click()
+    js = json.loads(st.locator(".msg-json").input_value())
+    assert js["length"]["size"] == 2 and any(f.get("count") == 3 for m in js["messages"] for f in m["fields"])
+    js["messages"] = [{"id": 0, "name": "SATS", "fields": [{"name": "n", "type": "u8", "offset": 5},
+                                                         {"name": "snr", "type": "u8", "offset": 6, "count": "n"}]}]
+    js["type"] = None
+    st.locator(".msg-json").fill(json.dumps(js))
+    pg.locator(".msgp-stream.open .msg-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=30000)
+    names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
+    assert {"SATS.snr[0]", "SATS.snr[5]"} <= set(names) and "SATS.snr[6]" not in names, names

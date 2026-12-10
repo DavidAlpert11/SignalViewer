@@ -97,16 +97,19 @@ def _roles(L: int, proto: Dict, m: Optional[Dict]) -> Tuple[List[str], List[Opti
     fld: List[Optional[int]] = [None] * L
     for j, f in enumerate((m or {}).get("fields") or []):
         size = P.field_size(f)
-        for x in range(int(f.get("offset", 0)), min(L, int(f.get("offset", 0)) + size)):
-            role[x], fld[x] = "field", j
+        reps = int(f["count"]) if isinstance(f.get("count"), (int, float)) else 1      # MS3: a fixed array's every element
+        stride = int(f.get("stride") or size)
+        for r_ in range(reps):
+            o_ = int(f.get("offset", 0)) + r_ * stride
+            for x in range(o_, min(L, o_ + size)):
+                role[x], fld[x] = "field", j
     for x in range(min(hl, L)):
         role[x] = "header"
-    lo = (proto.get("length") or {}).get("offset")
-    if lo is not None and lo < L:
-        role[int(lo)] = "length"
-    to = (proto.get("type") or {}).get("offset")
-    if to is not None and to < L:
-        role[int(to)] = "type"
+    for key in ("length", "type"):                                  # MS3: 1-4 bytes each
+        spec = proto.get(key) or {}
+        if spec.get("offset") is not None:
+            for x in range(int(spec["offset"]), min(L, int(spec["offset"]) + int(spec.get("size") or 1))):
+                role[x] = key
     for x in range(max(0, L - ft - ck), max(0, L - ft)):
         role[x] = "checksum"
     for x in range(max(0, L - ft), L):
@@ -120,19 +123,18 @@ def _roles(L: int, proto: Dict, m: Optional[Dict]) -> Tuple[List[str], List[Opti
 def _binary(t: np.ndarray, raw: np.ndarray, proto: Dict, n: int) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     t, raw, pk = P.unstuffed(t, raw, proto)                       # MS2: a stuffed link's bytes as sent
     data = raw.tobytes()
-    toff = (proto.get("type") or {}).get("offset")
-    by_id = {int(m["id"]) if toff is not None else 0: m for m in proto["messages"]}
+    cands = P.messages_by_id(proto)
     every, report = P.frames_binary(data, proto, packets=pk)      # the whole stream: every message counted
     counts: Dict[str, int] = {}
     when: Dict[str, List[Tuple[int, int]]] = {}
     for _p, _L, mid, status in every:
         if status == "ok":
-            nm = str(by_id[mid].get("name") or mid)
+            nm = P.msg_name(P.pick(cands.get(mid), data, _p) or {"id": mid})
             counts[nm] = counts.get(nm, 0) + 1
             when.setdefault(nm, []).append((_p, _p + _L - 1))
     frames = []
     for p, L, mid, status in every[:n]:
-        m = by_id.get(mid)
+        m = P.pick(cands.get(mid), data, p)
         role, fld = _roles(L, proto, m)
         values: List[Any] = []
         for f in (m or {}).get("fields") or []:
@@ -311,19 +313,20 @@ def search(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Di
     by_msg: Dict[str, int] = {}
     where: Dict[int, str] = {}
     if proto and proto.get("kind") == "binary":            # the message each place is in (the frames by the structure)
-        toff = (proto.get("type") or {}).get("offset")
-        names = {int(m["id"]) if toff is not None else 0: str(m.get("name") or m["id"]) for m in proto["messages"]}
+        cands = P.messages_by_id(proto)
         packets = None
         if proto.get("stuffing"):                           # raw is already unstuffed: its packets again, by the same rule
             _tt, _uu, packets = P.unstuffed(*P.stream_of(signals, params), proto)
-        frames, _rep = P.frames_binary(raw.tobytes(), proto, packets=packets)
+        data_ = raw.tobytes()
+        frames, _rep = P.frames_binary(data_, proto, packets=packets)
         if frames:
             st = np.array([f[0] for f in frames], dtype=np.int64)
             en = st + np.array([f[1] for f in frames], dtype=np.int64)
             i = np.searchsorted(st, at, side="right") - 1
             inside = (i >= 0) & (at < en[np.clip(i, 0, None)])
             for a, j, ok in zip(at.tolist(), i.tolist(), inside.tolist()):
-                nm = (names.get(frames[j][2], "? 0x%02X" % frames[j][2]) if frames[j][3] != "bad" else "bad") if ok else "outside"
+                fm = P.pick(cands.get(frames[j][2]), data_, frames[j][0]) if ok and frames[j][3] == "ok" else None
+                nm = (P.msg_name(fm) if fm else "? 0x%02X" % frames[j][2]) if ok and frames[j][3] != "bad" else ("bad" if ok else "outside")
                 by_msg[nm] = by_msg.get(nm, 0) + 1
                 if len(where) < n:
                     where[a] = nm
@@ -356,10 +359,10 @@ def frames_table(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optio
                          "bad" if not ok else "ok" if nm else "unknown", line.encode("latin-1").hex(" ").upper()])
         return rows
     t, raw, pk = P.unstuffed(t, raw, proto)
-    toff = (proto.get("type") or {}).get("offset")
-    by_id = {int(m["id"]) if toff is not None else 0: str(m.get("name") or m["id"]) for m in proto["messages"]}
+    cands = P.messages_by_id(proto)
     data = raw.tobytes()
     frames, _rep = P.frames_binary(data, proto, packets=pk)
     for p, L, mid, status in frames:
-        rows.append(["%.6f" % float(t[p]), by_id.get(mid, ""), "0x%02X" % mid, L, status, data[p:p + L].hex(" ").upper()])
+        fm = P.pick(cands.get(mid), data, p)
+        rows.append(["%.6f" % float(t[p]), P.msg_name(fm) if fm else "", "0x%02X" % mid, L, status, data[p:p + L].hex(" ").upper()])
     return rows
