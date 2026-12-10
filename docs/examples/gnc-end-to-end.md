@@ -2,9 +2,9 @@
 description: "Guidance, navigation and control end to end: one recording of an autopilot's whole chain with a fault planted in each stage - the path and its waypoints, each loop against its command, the navigation against the truth, a manual phase, the report with the final table."
 ---
 
-# Guidance, navigation and control - end to end
+# Guidance, control and navigation - end to end
 
-**Help → Examples → A model against its requirements and reality → guidance, navigation and control - end to end** opens one
+**Help → Examples → A model against its requirements and reality → guidance, control and navigation - end to end** opens one
 recording of a generic autonomous vehicle's autopilot (`mission_run.csv`, 240 s at 10 Hz, with its model file
 `mission_run.model.json`), four prepared tabs and a written report. The recording holds the whole chain - the
 simulation's truth, the sensors, the navigation solution and its IMU, guidance with its waypoints, the attitude and

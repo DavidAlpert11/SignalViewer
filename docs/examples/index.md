@@ -23,8 +23,8 @@ the same on your own data. Everything works offline; the recordings are written 
 |---|---|---|
 | [A simulation against its requirements](servo-step.md) | a servo and a process model each judged by a requirements file: the failing requirement on the plot, the step measures | MATLAB `.mat`, HDF5 |
 | [A model against its flight](sim-vs-flight.md) | two clocks, aligning them, every shared signal ranked by how much it differs, the tolerances ([the command-line walk-through](../sim-vs-flight.md)) | `.mat` and ArduPilot `.bin` |
-| Guidance, control and navigation - end to end | the chain stage by stage with a fault planted in each - no page of its own: the recording is explained in [Name your signals](../naming.md#a-recording-from-end-to-end-guidance-navigation-control) | CSV and a model file |
-| [A bridge inspection - simulation and field test](../inspection.md) | the points really inspected, the nearest to each body, what the vehicle believes against what it did, the model against reality | CSV and a site file |
+| [Guidance, control and navigation - end to end](gnc-end-to-end.md) | one recording of an autopilot's whole chain with a fault planted in each stage: each loop against its command, the navigation against the truth, a manual phase found as an event, the track continued to the ground, the final table ([the names](../naming.md#a-recording-from-end-to-end-guidance-navigation-control)) | CSV and a model file |
+| [A bridge inspection - simulation and field test](bridge-inspection.md) | the bridge's 3D model on the maps, the points really inspected, the nearest to each body, what the vehicle believes against what it did, the model against reality ([the method](../inspection.md)) | CSV and a site file |
 | [Exterior ballistics - a model against a firing (lecture)](../ballistics.md) | a model checked in vacuum against the parabola, then against a radar's track; trajectories on the map, speed and drag | CSV |
 
 ## Find what went wrong

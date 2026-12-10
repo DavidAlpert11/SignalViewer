@@ -73,6 +73,10 @@ nav:
           - "A model against its flight": examples/sim-vs-flight.md
           - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
           - "Simulation against flight (command line)": sim-vs-flight.md
+          - "Guidance, control and navigation - end to end": examples/gnc-end-to-end.md
+          - "הנחיה, בקרה וניווט - מקצה לקצה": examples/gnc-end-to-end.he.md
+          - "A bridge inspection - simulation and field test": examples/bridge-inspection.md
+          - "בדיקת גשר - סימולציה וניסוי שדה": examples/bridge-inspection.he.md
           - "Guidance, control and navigation, end to end (recording)": naming.md
           - "הנחיה, בקרה וניווט - מקצה לקצה (ההקלטה)": naming.he.md
           - An inspection mission end to end: inspection.md

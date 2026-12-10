@@ -16,7 +16,13 @@
     made by a formula).
   - *A model against its requirements and reality*: **a simulation against its requirements** (a Simulink servo and
     an HDF5 process model, each judged), **a model against its flight** (two clocks aligned in one click, the
-    differences ranked), and the end-to-end chain, the bridge inspection and the ballistics lecture as before.
+    differences ranked), **guidance, control and navigation - end to end** (one recording of an autopilot's whole
+    chain on four tabs - the path with its waypoints, the attitude view, each loop against its command, the navigation
+    against the truth; the guide shows the events found by themselves and continues the track to the ground; the
+    report has the final table of every stage), **a bridge inspection - simulation and field test** (the two paths
+    and what the vehicle believed on the 3D map and from above; the guide puts the bridge's 3D model and the points
+    to photograph on the maps; the report has the mission, the model against reality and the physical model from
+    the flight) and the ballistics lecture.
   - *Find what went wrong*: **a fault in one of three flights** (a third run - the fix, flown - shows the cause is
     the motor's headroom, not the payload: What changed?, the Runs matrix, conditions) and **an engine on a dyno**
     (its map as contours, and a new run-up at 2 kHz: the spectrogram, the spectrum and the envelope find a mount
