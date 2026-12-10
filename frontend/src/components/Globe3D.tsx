@@ -950,14 +950,17 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       }
       const p = objectAt(tr, tNow, angleUnitOf(o, allObjs));
       const m = S.models.get(o.id);
-      if (!p) { if (m) m.show = false; if (d.label) d.label.show = false; continue; }
+      // FI 17: no place at this time (before / after the track, a gap in it) - the glow of the last 10 s, the drop
+      // line and its disc go too, or they stay where the last place drew them (pieces of trail left behind)
+      const hideNow = () => { if (m) m.show = false; for (const x of [d.label, d.recent, d.drop, d.disc]) if (x) x.show = false; };
+      if (!p) { hideNow(); continue; }
       // values at the time, by the nearest samples (altitude / attitude)
       let lo = 0, hi = tr.t.length - 1;
       while (hi - lo > 1) { const k = (lo + hi) >> 1; if (tr.t[k] <= tNow) lo = k; else hi = k; }
       const f = tr.t[hi] > tr.t[lo] ? (tNow - tr.t[lo]) / (tr.t[hi] - tr.t[lo]) : 0;
       const lerp = (a: number, b: number) => (Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * f : Number.isFinite(a) ? a : b);
       const h = lerp(heightAt(o, tr, lo), heightAt(o, tr, hi));
-      if (!Number.isFinite(h)) { if (m) m.show = false; if (d.label) d.label.show = false; continue; }
+      if (!Number.isFinite(h)) { hideNow(); continue; }
       if (o.aim && S.ghosts) {                            // N10: the point aimed at, marked where it is now
         const c = cz.Color.fromCssColorString(o.color);
         S.ghosts.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h), pixelSize: 15, color: c.withAlpha(0.3), outlineColor: c,

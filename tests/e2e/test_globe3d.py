@@ -231,6 +231,17 @@ def test_camera_on_the_object_zooms_towards_it(g3multi):
 @pytest.fixture
 def g3move(env, gl_browser):
     """One object moving north: latitude 32.0 + t * 1e-4 (t = 0..100 s), at 300 m."""
+    pg = _g3move(env, gl_browser)
+    yield pg
+    pg.context.close()
+
+
+# the GPU's name as a graphics card's: the full effects (P9 - the last 10 s, the drop line) instead of the light mode
+FAKE_GPU = """(() => { const f = WebGLRenderingContext.prototype.getParameter;
+  WebGLRenderingContext.prototype.getParameter = function (p) { return (p === 0x9246 || p === 0x1F01) ? 'ANGLE (NVIDIA GeForce)' : f.call(this, p); }; })()"""
+
+
+def _g3move(env, gl_browser, gpu=False):
     d = env["data"]
     with open(os.path.join(d, "obj_move.csv"), "w") as f:
         f.write("Time,Lat,Lon,Alt\n" + "".join(f"{i * 0.5},{32.0 + i * 0.5e-4:.6f},34.5,300\n" for i in range(201)))
@@ -244,6 +255,8 @@ def g3move(env, gl_browser):
             os.remove(f)
     ctx = gl_browser.new_context(viewport={"width": 1200, "height": 800}, locale="en-US")
     pg = ctx.new_page()
+    if gpu:
+        pg.add_init_script(FAKE_GPU)
     pg.goto(env["url"])
     pg.wait_for_selector(".app")
     pg.evaluate("fetch('/api/runs').then(r => r.json()).then(runs => window.__sv.setState({ runs }))")
@@ -254,8 +267,38 @@ def g3move(env, gl_browser):
         p.mode = '3d'; p.objects = [{{ id: 'm', name: 'M', kind: 'drone', color: '#ff3030', lat: '{rid}/Lat', lon: '{rid}/Lon', alt: '{rid}/Alt' }}]; return ws; }})() }})""")
     pg.wait_for_function("!!window.__svGlobe", timeout=90000)
     pg.wait_for_selector(".globe3d-readout", timeout=60000)
-    yield pg
-    ctx.close()
+    return pg
+
+
+# the shown lines of the scene that end at the object (the glow of its last 10 s, the drop line to the ground)
+AT_OBJECT = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; let m = null; const cols = [];
+  for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i); if (p instanceof C.Model && p.show) m = p; if (p instanceof C.PolylineCollection) cols.push(p); }
+  const at = m ? C.Matrix4.getTranslation(m.modelMatrix, new C.Cartesian3()) : null; let n = 0;
+  for (const c of cols) for (let i = 0; i < c.length; i++) { const l = c.get(i); if (!l.show || l.positions.length < 2) continue;
+    if (at && l.positions.some((q) => C.Cartesian3.distance(q, at) < 0.5) && l.positions.length < 40) n++; }
+  return { model: !!m, n, lines: cols.reduce((k, c) => { for (let i = 0; i < c.length; i++) if (c.get(i).show) k.push(c.get(i).positions.length); return k; }, []) }; })()"""
+
+
+def test_no_trail_left_behind_when_the_time_leaves_the_track(env, gl_browser):
+    """FI 17 (owner, 2026-12-10: scrubbing back and forth left pieces of trail drawn before): where the object has no
+    place - past its end, before its start - its glow of the last 10 s and its drop line go with its model, and they
+    come back at the new place when the time is on the track again."""
+    pg = _g3move(env, gl_browser, gpu=True)
+    try:
+        pg.wait_for_function("Object.values(window.__svWow || {}).some((v) => v.light === false)", timeout=30000)
+        at_lat(pg, 32.0 + 20 * 1e-4)
+        pg.wait_for_function(f"{AT_OBJECT}.n >= 2", timeout=20000)          # the glow and the drop line, at the object
+        shown = pg.evaluate(AT_OBJECT)["lines"]
+        pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 150 } })")   # past the end (100 s)
+        pg.wait_for_function(f"!{AT_OBJECT}.model", timeout=20000)
+        frames(pg, 3)
+        after = pg.evaluate(AT_OBJECT)["lines"]
+        assert len(after) <= len(shown) - 2, (shown, after)                 # the glow and the drop line went too
+        pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 60 } })")
+        at_lat(pg, 32.0 + 60 * 1e-4)
+        pg.wait_for_function(f"{AT_OBJECT}.n >= 2", timeout=20000)          # back, at the new place
+    finally:
+        pg.context.close()
 
 
 MODEL_LAT = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; let m = null;

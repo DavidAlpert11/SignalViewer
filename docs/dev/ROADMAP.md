@@ -2597,6 +2597,8 @@ add checks and help exactly for that".
 
 - FI 2 (2026-12-10) DONE - the map framed on its tracks: `globe3dParts.fitRange(radius, w, h)` - the distance from the narrower of the view's two angles (Cesium: 60° across the wider side), 15 % room, at least 800 m (a still object: the ground around it, not the camera on it); `Globe3D` fit uses it instead of 2.6 radii / 1.5 km. Vitest `fitRange.test.ts`.
 
+- FI 17 (2026-12-10) DONE - pieces of trail left behind (owner, 2026-12-10): in `Globe3D`'s update, an object with no place at the time (`objectAt` null: before / after its track, a gap in it; or no height) hid its model and name but not the glow of its last 10 s (`d.recent`), the drop line and its disc - they stayed where the last place drew them. Now all go (`hideNow`). Only with the full effects (a graphics card): the light mode has no glow. e2e `test_no_trail_left_behind_when_the_time_leaves_the_track` (a faked graphics card's name; fails without the fix).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also
