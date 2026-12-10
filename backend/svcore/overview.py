@@ -110,6 +110,7 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
     # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten
     # samples was in no list. Each width w looks w samples to each side; a burst is one flag, from its start to its end.
+    # FI 9: up to 32 samples (a quarter of a second at 128 Hz) - capped at 16, a 0.2 s burst at 100 Hz was missed.
     d = np.diff(yy)
     noise = float(np.median(np.abs(d - np.median(d)))) * 1.4826
     if noise > 0 and len(yy) > 4:
@@ -117,18 +118,25 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
         ys = yy
         tt = t[idx]
         step = float(np.median(np.diff(tt))) if len(tt) > 1 else 0.0
-        widest = int(min(16, max(1, round(0.25 / step)))) if step > 0 else 1
+        widest = int(min(32, max(1, round(0.25 / step)))) if step > 0 else 1
         far = 8 * noise + 0.02 * (hi - lo)
         mark = np.zeros(len(ys), dtype=bool)
         size = np.zeros(len(ys))
-        for w in sorted({x for x in (1, 2, 4, 8, 16) if x <= widest} | {widest}):
+        for w in sorted({x for x in (1, 2, 4, 8, 16, 32) if x <= widest} | {widest}):
             if 2 * w >= len(ys):
                 break
             prev, nxt, mid = ys[:-2 * w], ys[2 * w:], ys[w:-w]
             jump = np.minimum(np.abs(mid - prev), np.abs(mid - nxt))
-            h = (jump > far) & (np.abs(nxt - prev) < 3 * noise)
+            h = (jump > far) & (np.abs(nxt - prev) < 4 * noise)
             mark[w:-w] |= h
             size[w:-w] = np.maximum(size[w:-w], np.where(h, jump, 0.0))
+        # FI 9: the before / after test of one sample can fail by its noise alone (3 noise: one in ~300) and broke a
+        # burst into pieces none of which leaves in one sample - a hole of one or two samples inside a burst is closed
+        m = mark.copy()
+        m[1:-1] |= mark[:-2] & mark[2:]
+        m[1:-2] |= mark[:-3] & mark[3:]
+        m[2:-1] |= mark[:-3] & mark[3:]
+        mark = m
         n_flags = 0
         for a, b in _runs(mark):
             if b - a > widest or n_flags >= 5:
@@ -136,6 +144,10 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             # it leaves and comes back in one sample each (a glitch, a burst); a quick manoeuvre - an attitude
             # doublet - takes several samples to get there and is not one
             if a < 1 or b >= len(ys) or abs(ys[a] - ys[a - 1]) < far / 2 or abs(ys[b - 1] - ys[b]) < far / 2:
+                continue
+            # FI 9: and the samples just outside are the signal's own level, not the rest of a longer event
+            if (abs(ys[a - 1] - np.median(ys[max(0, a - widest):a])) > far / 2
+                    or abs(ys[b] - np.median(ys[b:b + widest])) > far / 2):
                 continue
             k = a + int(np.argmax(size[a:b]))
             if not inside(float(tt[a]), float(tt[b - 1])):

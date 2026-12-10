@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Short bursts are found whole.** A burst of up to a quarter of a second - 25 samples at 100 Hz - is one spike from
+  its start to its end; before, a 0.2 s burst at 100 Hz was missed, and one noisy sample could split a burst so that
+  no piece of it counted.
 - **Files with no common time are no longer called "the same".** `[[differences]]` on two recordings whose clocks do
   not overlap says so, with each file's time span, and points to *Align time with another file*.
 - **A CAN multiplexer's switch is no longer judged as a signal.** The DBC's `M` signal (which page a frame carries)

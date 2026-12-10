@@ -103,3 +103,25 @@ def test_a_short_burst_is_a_spike_and_a_step_is_not():
     y2[7000] += 6.5                                      # the one-sample glitch, as before
     fl = [f for f in scan("Pressure", t, y2, False) if f["kind"] == "spike"]
     assert len(fl) == 1 and fl[0]["a"] == pytest.approx(140.0)
+
+
+@pytest.mark.parametrize("hz,longest", [(50, 12), (100, 25)])
+def test_every_burst_up_to_a_quarter_second_is_one_spike_from_its_start_to_its_end(hz, longest):
+    """FI 9: a burst of 1..25 samples - flat, noisy or a bump - is found whole. Capped at 16 samples, a 0.2 s burst at
+    100 Hz was missed; one sample failing the before / after test by its noise broke a burst into pieces none of which
+    counted. A longer event (0.3 s) is not a spike, nor a piece of it."""
+    for n in range(1, longest + 1):
+        for shape in ("flat", "noisy", "bump"):
+            rng = np.random.default_rng(n)
+            t = np.arange(20000) / hz
+            y = 14.5 + 0.05 * rng.standard_normal(len(t))
+            a = 10000
+            y[a:a + n] += {"flat": 6.5 + 0 * t[:n], "noisy": 6.5 + 0.8 * rng.standard_normal(n),
+                           "bump": 6.5 * (0.6 + 0.4 * np.sin(np.linspace(0, np.pi, n)))}[shape]
+            fl = [f for f in scan("P", t, y, False) if f["kind"] == "spike"]
+            assert len(fl) == 1, (n, shape, fl)
+            assert fl[0]["a"] == pytest.approx(t[a]) and fl[0]["b"] == pytest.approx(t[a + n - 1]), (n, shape)
+    t = np.arange(20000) / 50
+    y = 14.5 + 0.05 * np.random.default_rng(1).standard_normal(len(t))
+    y[10000:10015] += 6.5 + 0.8 * np.random.default_rng(2).standard_normal(15)
+    assert not [f for f in scan("P", t, y, False) if f["kind"] == "spike"]

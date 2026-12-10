@@ -2563,6 +2563,12 @@ add checks and help exactly for that".
   with no row left the part says `diff_apart` (en + he: each file's span, *Align time with another file…*). Compare
   already said "do not overlap". Test: test_sim_vs_flight_example (before the align).
 
+- [x] FI 9 - `overview.scan` spikes: widths up to 32 samples (was 16: a 0.25 s burst at 100 Hz was out of reach);
+  the before / after test at 4 noise (3 failed by noise once in ~300 samples) and holes of one or two samples inside a
+  burst closed; the samples just outside must be the signal's own level (median of the window beside), so a longer
+  event is not reported as its piece. Test: test_overview (bursts 1..12 at 50 Hz, 1..25 at 100 Hz, flat / noisy /
+  bump, each one spike from its start to its end; 0.3 s not a spike).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also
