@@ -2708,6 +2708,7 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   package: `extras.ALWAYS_OPTIONAL`, SignalViewer.spec excludes, requirements-dev for the tests), an MF4 measurement
   file's channels, a damaged / cut file keeps what was read (`cutOff`), `needsCan` said in en / he; CAN FD lines in ASC
   (`_asc_fd`, no extra). Example `can_bus/vehicle_start.blf|.mf4` (`tools/make_can_bus.py --vector`); test_can_vector.
+- [x] B4 spec only: REV-S3 (TASKS Open specs) - one names file + Checks ▸ What was found; waits for the owner.
 - [x] B3 kind of vehicle (generic / aeroplane / multirotor / missile / ground vehicle) in Settings ▸ Events found by
   themselves: sets the attitude, alpha / beta, load factor, rate, speed groups and *stable aeroplane* at once
   (`svcore/thresholds.VEHICLES` = `autoSettings.VEHICLES`, a test keeps them equal); kept in the thresholds file

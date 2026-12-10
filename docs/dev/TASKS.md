@@ -360,6 +360,26 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   A library as *My places* has: Settings' folder `conditions/`, *Save to my conditions* / *Add from my conditions…* in the
   Conditions panel, export / import as a file; by signal name, so they hold on any file with the names. Needs: prefs
   storage + two routes (as `/api/report/library/*`), the panel's two buttons, en / he.
+- **REV-S3 (B4) one place to correct what was guessed from names - waits for the owner's go.** Today the app guesses
+  from signal names in at least seven places, each with its own fix or none: (1) a loop's command / response pairs
+  (`reportparts.setpoint_pairs`, the chain, Checks, `[[tracking]]`) - no fix, a pair named otherwise is not checked;
+  (2) the chain's roles: sensor / truth / navigation / model (`chain_names.json`) - no fix; (3) objects (position,
+  attitude, origin; `object_names.json`) - *Advanced…* in Objects, kept in the session only; (4) units from `[deg]` /
+  `[rad]` or the values - no fix but a formula; (5) state signals - no fix; (6) Sweeps roles and directions - fixed in
+  Sweeps (the study file); (7) Compare's pairing by name - the tolerances file's `"as"`. Proposed: **a names file** -
+  `<recording>.names.json` (or `names.json` in the folder, as the thresholds file), with Settings ▸ *My names* for the
+  rules that hold for every file: `pairs` ([command, response, kind?]), `roles` (signal → sensor / truth / nav /
+  state / ignore), `objects` (an object's position / attitude / origin signals, what *Advanced…* writes today),
+  `units` (signal → unit) and `words` (prefixes / suffixes added to the tables: "my commands start `cmd_`, their
+  responses `meas_`"). Every guesser reads its part first and guesses only the rest; what was taken from the file is
+  marked *from the names file* where it is shown. One screen to see and fix it: **Checks ▸ What was found** - each
+  guess in a row (pair, role, object, unit, state) with *Change…* / *Not this* / *Add a pair…*, written to the names
+  file (Undo: the file is not workspace - the row's change is undone by *Undo* in that screen, as the thresholds'
+  keep / remove); the report and the command line read the same file (`--names FILE`, as `--thresholds`). Sweeps keeps
+  its study file (it is already the place); Compare's `"as"` stays and the names file's pairs feed it. Order: (1) the
+  file and the readers (pairs, roles, units) with tests; (2) the Checks screen; (3) objects moved from the session's
+  *Advanced…* into the file (the session's still read - old sessions open); (4) docs. Questions for the owner: one
+  file per recording beside it (as thresholds), or rules in Settings only? Should *Advanced…* of Objects move into it?
 
 ## Specs (open: EX - go, MS - go, FI - go after them; every other one below is built or closed - kept as the record of what the owner asked)
 
@@ -1005,6 +1025,11 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · REV B4 - spec only (as asked). Reproduced the gap: `setpoint_pairs` (what Checks, the chain and
+  `[[tracking]]` pair by) finds RATE.RDes / RATE.R, but with RATE.RDes renamed `cmd_roll_rate` the pair is gone, and
+  nowhere in the app can it be paired by hand; the chain's roles
+  and the units have no fix either; Objects' *Advanced…* and Sweeps / Compare each fix their own. Spec REV-S3 in Open
+  specs, shown to the owner; nothing built.
 - 2026-12-10 · REV B3 - kind of vehicle. Reproduced: Settings ▸ Events found by themselves had only the one switch *judge
   the coefficients as a stable aeroplane's*; a multirotor or a missile had to change 8 numbers by hand, and the
   thresholds file could not say what it was for. Built: *Kind of vehicle* (generic = the defaults, aeroplane, multirotor,
