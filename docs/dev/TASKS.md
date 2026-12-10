@@ -876,6 +876,15 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · End of the round EX (+ FI 5b): the whole e2e one file per process - 121 files, 695 passed, 5 failed in
+  three files: test_report_mixed (1, under load - 2 / 2 alone), test_start_empty (the six cards' new descriptions ran
+  to three lines and pushed the second row under the status bar at 1411 x 885 - shortened to two lines, en + he; 4 / 4),
+  test_map_memory (the globe has a fourth postRender listener since FI 5b, the names following the camera - measured
+  constant over four openings and gone when the map closes, the bound raised from 3 to 4; 3 / 3). After those two
+  changes, run again alone: test_welcome_cards 33, test_fresh_user 8, test_first_minute 6, test_capabilities 2,
+  test_workflows 28, test_globe3d 20, test_offline_map 10, test_report_mixed 2. quick_check's parts green (tsc, oxlint
+  none new, Vitest 464, backend pytest, mypy), `mkdocs build --strict` clean. Pushed to main (owner: "and then push
+  to main").
 - 2026-12-10 · FI 5b - country borders and names on the 3D map (owner: "what about the Offline map itself? There are no
   borders there"): the Borders switch did nothing on the globe. geoMap.ts holds the one stroke for the flat map and the
   globe (borderRuns / strokeBorders) and the one rule for names; globeBorders.ts draws the borders into the offline
