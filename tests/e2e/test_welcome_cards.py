@@ -101,7 +101,7 @@ def test_every_area_has_its_demo(pg):
     pg.wait_for_selector(".examples-line .ex-card")
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
     assert cards == CARDS, cards
-    titles = [x.strip() for x in pg.locator(".examples-line .ex-card .ex-title").all_inner_texts()]
+    titles = [x.strip().lower() for x in pg.locator(".examples-line .ex-card .ex-title").all_inner_texts()]   # (shown with a capital)
     assert titles == ["a flight log, start to finish", "a pump on a test bench", "a model against its flight",
                       "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
@@ -162,6 +162,7 @@ def test_the_start_page_opens_over_open_files(pg):
     open_example(pg, "bench")
     pg.wait_for_selector(".ex-card", state="detached")
     pg.wait_for_function("window.__sv.state().startOpen === false")
+    pg.wait_for_selector(".demo-guide[data-demo='bench'] .demo-next", timeout=30000)   # the example itself, in place of the page
 
 
 def _open_demo(pg, ex):
@@ -310,6 +311,8 @@ def test_the_bench_run_is_judged_then_gets_its_efficiency(pg):
     _next(pg, "Open the report")
     # the flow early and late in the steady hold; the efficiency's fall (the report's own formula, on every sample)
     _report_filled(pg, val("121.8"), val("109.7"), val("56.8"), val("46.8"))
+    # [[requirements]]: the verdict of the five requirements, from the requirements file beside the run
+    preview_has(pg, "5 requirements", "pump_run_08.checks.json")
 
 
 def test_the_model_is_aligned_with_its_flight_then_compared(pg):
@@ -338,7 +341,7 @@ def test_the_fault_is_found_in_the_heavy_run(pg):
     assert c["on"] and c["dual"] and (c["t1"], c["t2"]) == (38.4, 39.3)
     on = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [t.name, [...new Set(t.plots.flatMap((p) => p.signals.map((x) => x.sig.split('/')[0])))].length]; })()")
     assert on == ["The chain (heavy run)", 1], on                      # the heavy run alone
-    pg.locator(".inv-wc").wait_for()                                   # its answer on screen
+    pg.locator(".wc-section .wc-sum, .wc-section .wc-name").first.wait_for(timeout=30000)   # its answer on screen
     pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
     _next(pg, "Runs matrix")
     rows = pg.locator(".mx-dialog .mx-table tbody tr")
@@ -364,7 +367,7 @@ def test_the_serial_link_goes_from_bytes_to_its_report(pg):
     _next(pg, "Find the messages")
     pg.wait_for_selector(".stage-panel .page.messages .msgp-current .msgp-edit", timeout=30000)   # Messages as a page
     mixed = S(pg, "s.runs.find((r) => r.name === 'link_mixed.csv').signals.find((x) => x.name === 'byte').id")
-    assert S(pg, "s.msgFocus.ids") == [mixed]                           # the link recorded as one signal
+    assert pg.locator(".page.messages .msgp-current").get_attribute("data-key") == mixed    # the link recorded as one signal
     pg.wait_for_selector(".page.messages .demo-guide[data-step='2'] .demo-next")                # the line follows
     _next(pg, "Name the fields")
     pg.wait_for_function("['tx_byte - messages', 'rx_byte - messages'].every((n) => window.__sv.state().runs.some((r) => r.name === n))", timeout=60000)
@@ -422,6 +425,7 @@ def test_the_report_is_read_kept_as_a_template_and_takes_a_sweeps_table(pg):
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep drone_tuning]]')", timeout=60000)
     assert S(pg, "s.ws.report.doc.text").startswith(doc.rstrip()[:200])   # the written report kept, the table added to it
     _report_filled(pg, "The mission and its verdict", "kp_roll", "drone_tuning")
+    preview_has(pg, "Bank angle at most 25 deg")                       # [[requirements]]: the verdict by the files beside the runs
 
 
 def test_show_the_result_does_every_step_left(pg):
@@ -463,8 +467,8 @@ def test_the_simulation_example_is_judged_by_the_files_beside_it(pg):
     _next(pg, "Show the HDF5 file")
     pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
     tank = S(pg, "s.runs.find((r) => r.format === 'hdf5').id")
-    got = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [t.name, s.checksRun, [...new Set(t.plots.flatMap((p) => p.signals.map((x) => x.sig.split('/')[0])))]]; })()")
-    assert got == ["Process: set point", tank, [tank]], got
+    got = S(pg, "(() => { const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab); return [t.name, [...new Set(t.plots.flatMap((p) => p.signals.map((x) => x.sig.split('/')[0])))]]; })()")
+    assert got == ["Process: set point", [tank]], got
     panel.locator("[data-checks-file='process_plant.checks.json']").wait_for(timeout=30000)      # the tank's own requirements
     assert panel.locator(".card[data-status='fail']").count() >= 1
     _next(pg, "Open the report")
