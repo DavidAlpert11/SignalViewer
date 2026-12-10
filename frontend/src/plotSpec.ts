@@ -63,7 +63,9 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
     const objs = plot.objects, nameOf = (id?: string | null) => objs.find((o) => o.id === id)?.name ?? null;
     return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", mode: "3d", signals: [], geo: geoSpec(plot, false),
       scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), ...(o.hidden ? { hidden: true } : {}) })), follow: nameOf(plot.followObject),
-        camera: mapCamera(plot) === "object" ? "centre" : "free", ...pairNames(plot) } };
+        camera: mapCamera(plot) === "object" ? "centre" : "free", ...pairNames(plot),
+        // RP 6: the page draws what the map showed - its height profile, the log's events (shown unless turned off)
+        ...(plot.showProfile ? { profile: true } : {}), ...(plot.showEvents === false ? { events: false } : {}) } };
   }
   if (plot.mode === "geo" && plot.objects?.length) {
     return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", mode: "geo", signals: [], geo: geoSpec(plot, view) };

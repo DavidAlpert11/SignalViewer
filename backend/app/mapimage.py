@@ -391,7 +391,11 @@ PAGE_STRINGS = {
            "agl": "above ground",
            "display": "Display", "displayHint": "The flight display of the object the camera is on: attitude, speed, altitude, heading",
            "errs": "Error surface", "errsHint": "Between the two tracks of one vehicle (truth and a solution): coloured by their distance",
-           "gs": "GS", "alt": "ALT"},
+           "gs": "GS", "alt": "ALT",
+           "profile": "Height profile", "profileHint": "The height of {name} and the ground under it along the track; the line is the time",
+           "ground": "ground", "events": "Events", "eventsHint": "The log's events on the tracks: mode changes, warnings, errors",
+           "arrows": "Arrows", "arrowsHint": "{n}: the two signals (north, east) as arrows along its track",
+           "notHere": "Not in this page: the video and the cockpit view - open the session in Signal Viewer for them."},
     "he": {"camera": "מצלמה", "camFree": "חופשית", "camCentre": "על האובייקט",
            "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
            "trailHint": "כמה מכל מסלול מצויר מאחורי האובייקט: שמאלה - כלום, ימינה - מההתחלה; כל המסלול - כולו, גם מה שעוד לפניו", "tcaGo": "לעבור לרגע הכי קרוב",
@@ -410,7 +414,11 @@ PAGE_STRINGS = {
            "agl": "מעל הקרקע",
            "display": "תצוגה", "displayHint": "תצוגת הטיסה של האובייקט שהמצלמה עליו: מצב, מהירות, גובה, כיוון",
            "errs": "משטח שגיאה", "errsHint": "בין שני המסלולים של כלי אחד (אמת ופתרון): צבוע לפי המרחק ביניהם",
-           "gs": "מה\"ק", "alt": "גובה"},
+           "gs": "מה\"ק", "alt": "גובה",
+           "profile": "פרופיל גובה", "profileHint": "הגובה של {name} והקרקע מתחתיו לאורך המסלול; הקו הוא הזמן",
+           "ground": "קרקע", "events": "אירועים", "eventsHint": "האירועים של היומן על המסלולים: החלפות מצב, אזהרות, שגיאות",
+           "arrows": "חצים", "arrowsHint": "{n}: שני הסיגנלים (צפון, מזרח) כחצים לאורך המסלול שלו",
+           "notHere": "לא בדף הזה: הווידאו ותצוגת תא הטייס - פתחו את הסשן ב-Signal Viewer כדי לראות אותם."},
 }
 
 

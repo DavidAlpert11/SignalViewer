@@ -157,7 +157,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * A Python measure of a folder summary runs in the same process as the Python operations, one file at a time; a slow
   one is stopped after 2 minutes per file (that file named, the rest go on).
 * The attitude view (Attitude plot type) is not drawn in reports or HTML pages - the map's 3D view carries the
-  attitudes there; the 3D page draws a point aimed at as its points (no kind mark).
+  attitudes there. The 3D page has no video and no cockpit view (it says so in its footer).
 * Events found by themselves are worked out per file from its names: a loop not in control is a likely reading (a mode
   where the response goes its own way most of the time, or a frozen command it does not close on), said as such; the
   navigation check needs the IMU's accelerometers in the body frame (forward, right, down).

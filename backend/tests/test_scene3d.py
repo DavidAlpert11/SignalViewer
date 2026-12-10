@@ -178,3 +178,58 @@ def test_scene_page_has_its_sun_and_wow(rid):
     html = scene3d.build_html(sd, "light", "en", fallback_png=b"x")
     for k in ('data-cam="centre"', 'id="disp"', 'id="errs"', 'id="mini"', "glideTo", '"sun":'):
         assert k in html, k
+
+
+# ---- RP 6: what the app's map draws over the tracks, in the page ----------------------------------------
+
+@pytest.fixture(scope="module")
+def layered(tmp_path_factory):
+    """A short flight with a text mode, its velocity and a target that moves twice (three points held)."""
+    os.environ["SV_OFFLINE"] = "1"
+    p = tmp_path_factory.mktemp("rp6") / "layered.csv"
+    t = np.arange(0, 120, 0.5)
+    lat, lon = 32.0 + t * 1e-5, 35.0 + np.sin(t / 20) * 5e-4
+    mode = np.where(t < 40, "TAKEOFF", np.where(t < 90, "AUTO", "LAND"))
+    tl = np.where(t < 50, 32.0005, np.where(t < 100, 32.0010, 32.0012))
+    rows = ["time,lat,lon,alt,mode,vn,ve,tlat,tlon"] + [f"{a:.2f},{b:.7f},{c:.7f},{100 + a:.1f},{m},{3.0},{np.cos(a / 20) * 2:.3f},{d:.6f},35.0003"
+                                                       for a, b, c, m, d in zip(t, lat, lon, mode, tl)]
+    p.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    r = load_csv(str(p), [str(p)])
+    run = store.add_pushed("rp6_layers", r)[0]
+    yield run.id
+    store.remove(run.id)
+
+
+def layered_spec(rid, **scene):
+    veh = {"id": "v", "name": "Vehicle", "kind": "drone", "color": "#3d8bfd", "lat": f"{rid}/lat", "lon": f"{rid}/lon", "alt": f"{rid}/alt",
+           "trackColor": "state", "colorSig": f"{rid}/mode", "vecN": f"{rid}/vn", "vecE": f"{rid}/ve"}
+    tgt = {"id": "g", "name": "Target", "kind": "aircraft", "color": "#e5534b", "lat": f"{rid}/tlat", "lon": f"{rid}/tlon", "aim": "target", "track": "points"}
+    return {"mode": "3d", "title": "Layers", "signals": [], "geo": {"objects": [veh, tgt], "base": "offline", "primary": "Vehicle", "cursor": 110.0},
+            "scene": {"objects": [veh, tgt], "primary": "Vehicle", **scene}}
+
+
+def test_rp6_the_scene_carries_the_maps_layers(layered):
+    sd = scene3d.scene_data(store, layered_spec(layered, profile=True))
+    veh, tgt = sd["objects"]
+    # colour by a state: its value at every point and the key in the order seen, with the texts
+    assert veh["cmode"] == "state" and len(veh["cval"]) == len(veh["t"])
+    assert [lab for _, lab in veh["ckey"]] == ["TAKEOFF", "AUTO", "LAND"]
+    # the velocity as arrows along the track, at the track's height
+    assert veh["vec"]["max"] > 3 and 10 <= len(veh["vec"]["e"]) <= 40
+    assert tgt["aim"] == "target" and "cmode" not in tgt and sd["profile"] is True
+    page = scene3d.build_html(sd, "light", "en")
+    data = json.loads(re.search(r"const D = (\{.*?\});\n", page, re.S).group(1))
+    assert data["profile"] is True and data["objects"][1]["aim"] == "target"
+    assert data["objects"][0]["ckey"][0][1] == "TAKEOFF" and "vec" in data["objects"][0]
+    assert data["S"]["notHere"].startswith("Not in this page")
+    # a value instead of a state: a scale, no key of texts; no layer when its signal is gone
+    spec = layered_spec(layered)
+    spec["scene"]["objects"][0] = {**spec["scene"]["objects"][0], "trackColor": "value", "colorSig": f"{layered}/alt", "vecN": f"{layered}/nope"}
+    veh2 = scene3d.scene_data(store, spec)["objects"][0]
+    assert veh2["cmode"] == "value" and "ckey" not in veh2 and "vec" not in veh2
+
+
+def test_rp6_the_page_in_hebrew_says_what_only_the_app_shows(layered):
+    page = scene3d.build_html(scene3d.scene_data(store, layered_spec(layered)), "light", "he")
+    data = json.loads(re.search(r"const D = (\{.*?\});\n", page, re.S).group(1))
+    assert "הווידאו" in data["S"]["notHere"] and data["profile"] is False

@@ -234,9 +234,10 @@ def scene_data(store, spec: Dict) -> Dict:
         g = np.where(np.isfinite(g), g, float(np.median(H)))
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
         places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
+    _layers(store, objs, want, sc, lat0, lon0)
     base = str(geo.get("base") or "offline")
     base = base if base in mapimage.ATTRIB or mapimage._mine(base) else "offline"
-    return {"title": spec.get("title") or "", "objects": objs, "origin": (lat0, lon0), "bounds": box,
+    return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
             "step": basemap.step_at(lat0, lon0), "places": places, **mapimage.page_look(geo), **mapimage.page_trail(geo),
@@ -244,6 +245,65 @@ def scene_data(store, spec: Dict) -> Dict:
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
+
+
+def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lon0: float) -> None:
+    """RP 6: what the app's map draws over the tracks, for the page - each object's track coloured by a state (a
+    colour per value, with its key) or a value (a colour scale), a point aimed at (its mark and the points it held),
+    the log's events on the track (modes, warnings, errors) and two signals (north, east) as arrows along it.
+    Each is a bonus: a signal that cannot be read leaves that layer out, never the page."""
+    from app.heightprofile import vectors_along
+    from svcore.analysis import align_to
+    by_name = {str(w.get("name")): w for w in want}
+    for o in objs:
+        w = by_name.get(o["name"]) or {}
+        o["aim"] = w.get("aim") if w.get("aim") in mapimage.AIM_MARK else None
+        o["aimFrom"] = w.get("aimFrom") if o["aim"] else None
+        mode, sig = w.get("trackColor"), w.get("colorSig")
+        if mode in ("state", "value") and isinstance(sig, str) and sig:
+            try:
+                ts, ys = store.signal(sig)
+                v = align_to(o["t"], np.asarray(ts, dtype=np.float64), np.asarray(ys, dtype=np.float64), "hold" if mode == "state" else "linear")
+                if np.isfinite(v).any():
+                    o["cmode"], o["cval"] = mode, v
+                    o["cname"] = sig.split("/", 1)[-1]
+                    if mode == "state":
+                        labels = store.labels(sig) or {}
+                        seen: List[float] = []
+                        for x in v[np.isfinite(v)]:
+                            if float(x) not in seen:
+                                seen.append(float(x))
+                                if len(seen) >= 24:
+                                    break
+                        o["ckey"] = [[x, labels.get(int(x), f"{x:g}") if float(x).is_integer() else f"{x:g}"] for x in seen]
+            except (KeyError, ValueError):
+                pass
+        vn, ve = w.get("vecN"), w.get("vecE")
+        if vn and ve and w.get("lat") and w.get("lon"):
+            try:
+                t, la = store.signal(w["lat"])
+                _, lo = store.signal(w["lon"])
+                t = np.asarray(t, dtype=np.float64)
+                def on(sid: str) -> np.ndarray:
+                    ts, ys = store.signal(sid)
+                    return align_to(t, np.asarray(ts, dtype=np.float64), np.asarray(ys, dtype=np.float64), "linear")
+                vv = vectors_along(t, np.asarray(la, dtype=np.float64), np.asarray(lo, dtype=np.float64), on(vn), on(ve), None, 40)
+                e, n = _enu(vv["lat"], vv["lon"], lat0, lon0)
+                u = np.interp(np.asarray(vv["t"], dtype=np.float64), o["t"], o["u"])
+                o["vec"] = {"e": e, "n": n, "u": u, "vn": np.asarray(vv["vn"], dtype=np.float64), "ve": np.asarray(vv["ve"], dtype=np.float64),
+                            "max": float(vv["max"] or 0)}
+            except (KeyError, ValueError, TypeError):
+                pass
+        o["events"] = []
+        run = str(w.get("lat") or "").split("/", 1)[0]
+        if sc.get("events", True) and run and hasattr(store, "log_info"):
+            info = store.log_info(run) or {}
+            off = float(info.get("timeOffset") or 0.0)
+            for ev in info.get("events") or []:
+                kind = "mode" if ev.get("kind") == "mode" else ev.get("level") if ev.get("level") in ("error", "warning") else None
+                te = float(ev.get("t", math.nan)) + off
+                if kind and math.isfinite(te) and o["t"][0] <= te <= o["t"][-1] and len(o["events"]) < 200:
+                    o["events"].append({"t": te, "kind": kind, "text": str(ev.get("text") or "")[:60]})
 
 
 # ---- the picture ----------------------------------------------------------------------------------
@@ -444,6 +504,25 @@ def model(kind: str) -> Optional[Dict]:
         return None                                   # a missing / unreadable model: the page draws a dart
 
 
+def _layer_data(o: Dict) -> Dict:
+    """RP 6: an object's layers as the page reads them (absent when it has none)."""
+    out: Dict = {}
+    if o.get("aim"):
+        out["aim"] = o["aim"]
+        if o.get("aimFrom"):
+            out["aimFrom"] = o["aimFrom"]
+    if o.get("cmode"):
+        out["cmode"], out["cval"], out["cname"] = o["cmode"], _nan_none(o["cval"], 4), o["cname"]
+        if o.get("ckey"):
+            out["ckey"] = o["ckey"]
+    if o.get("vec") and o["vec"]["max"] > 0:
+        v = o["vec"]
+        out["vec"] = {"e": _r(v["e"], 1), "n": _r(v["n"], 1), "u": _r(v["u"], 1), "vn": _nan_none(v["vn"], 3), "ve": _nan_none(v["ve"], 3), "max": v["max"]}
+    if o.get("events"):
+        out["events"] = o["events"]
+    return out
+
+
 def _r(a, d):
     return np.round(np.asarray(a, dtype=np.float64), d).tolist()
 
@@ -498,7 +577,9 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "fallback": "data:image/png;base64," + base64.b64encode(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)).decode(),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
-                     "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2)} for o in sd["objects"]],
+                     "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
+                     **_layer_data(o)} for o in sd["objects"]],
+        "profile": bool(sd.get("profile")),
     }
     step = sd.get("step")
     note = (f"Embedded: three.js r159 (MIT), the ground picture ({', '.join(tex) or 'none'}), terrain {GRID} x {GRID}"

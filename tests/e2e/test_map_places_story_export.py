@@ -275,6 +275,34 @@ def test_the_wow_in_the_3d_page(env, tmp_path, gl_browser):
     ctx.close()
 
 
+def test_the_maps_layers_in_the_3d_page(env, tmp_path, gl_browser):
+    """RP 6: the 3D page draws what the app's map draws over the tracks - a track coloured by a value with its key,
+    two signals as arrows along it (and off with their button), a point aimed at with the points it held numbered and
+    its line from the primary, the height profile; and it says in one line what only the app shows."""
+    import json
+    _, r = _tabor_page(env, tmp_path, replay=True)
+    o = lambda n, c, **x: {"name": n, "kind": "aircraft", "color": c, "lat": f"{r}/{n}.lat", "lon": f"{r}/{n}.lon", "alt": f"{r}/{n}.alt", **x}   # noqa: E731
+    objs = [o("truth", "#e5677a", trackColor="value", colorSig=f"{r}/truth.alt", vecN=f"{r}/truth.att.pitch", vecE=f"{r}/truth.att.roll"),
+            o("gps", "#2da44e", aim="waypoint", track="points")]
+    plot = {"mode": "3d", "title": "Layers", "signals": [], "geo": {"objects": objs, "base": "offline", "cursor": 290, "primary": "truth"},
+            "scene": {"objects": objs, "primary": "truth", "profile": True}}
+    path = str(tmp_path / "layers_3d.html")
+    _post(env, "/api/export/image", {"path": path, "format": "html", "theme": "light", "plot": plot})
+    ctx = gl_browser.new_context(viewport={"width": 1300, "height": 800})
+    page = ctx.new_page()
+    page.goto("file://" + path)
+    page.wait_for_function("window.__scene && window.__scene.state.gl && window.__scene.state.ground && window.__scene.state.layers.arrows > 0")
+    L = page.evaluate("window.__scene.state.layers")
+    assert L["coloured"] == ["truth"] and "truth · truth.alt" in L["key"] and L["profile"]
+    assert L["aims"] and L["aims"][-1] == "◆" and L["aims"][0] == "1"                 # the held points, the one in force marked
+    assert page.locator("#ckey .ramp").count() == 1 and page.locator("#prof").is_visible()
+    assert "video" in page.locator("#nothere").inner_text()
+    page.click("#arr")
+    page.wait_for_function("window.__scene.state.layers.arrows === 0")
+    assert json.loads(json.dumps(page.evaluate("window.__scene.state.layers.coloured"))) == ["truth"]
+    ctx.close()
+
+
 def test_story_in_the_live_page(env, tmp_path, gl_browser):
     """P10: the live page's ▶ Story - a card within 30 s, ◀ ▶ move the time, the 3D frame's camera goes to the
     moment's object, Esc ends it and the reader's camera comes back; the moments are diamonds on the timeline."""
