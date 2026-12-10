@@ -53,7 +53,7 @@ export interface LibraryItem { key: string; name: string; kind?: "binary" | "tex
 /** MSG3: a byte stream of an open file (one direction), its messages at a glance. `key`: its definition's sources. */
 export interface StreamRow { key: string; name: string; rid: string; file: string; ids: string[]; params: Record<string, unknown>;
   error?: string; count?: number; bytes?: number; header?: string; framing?: string; checksum?: string | null; errors?: number;
-  duration?: number; typed?: boolean; types?: { type: number; count: number; rate: number | null }[];
+  duration?: number; typed?: boolean; text?: boolean; names?: Record<number, string>; types?: { type: number; count: number; rate: number | null }[];
   /** CH7: this direction's anomalies (svcore/channel.py; a definition's two directions read together) */
   anomalies?: { total: number; counts: Partial<Record<AnomalyKind, number>>; capture?: number } }
 /** CH1 / CH8: two streams that look like one link's two directions - by their names, or one answers the other */
@@ -339,6 +339,9 @@ export interface Template {
   /** U1: the tabs (by name, over the included templates too) opened without asking; absent = all */
   defaultTabs?: string[];
   conditions?: TplCondition[];       // the investigation's conditions: added (by name) when the template opens
+  /** FI 15: the session's message streams by signal names, each on a slot - decoded (and their recordings made) when
+   *  the template opens on files that have those signals */
+  decodings?: (DecodingTemplate & { slot?: string })[];
   places?: import("./store").Place[];   // P7: the session's places: added (by name and position) when the template opens
   /** D14 (a profile): its run-at-a-glance numbers and its pinned searches - added when the template opens (optional) */
   glance?: GlanceItem[]; searches?: PinnedSearch[]; instruments?: string[];   // + F4

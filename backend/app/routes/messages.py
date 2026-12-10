@@ -395,8 +395,9 @@ def _check_decoding(d: Any) -> Dict[str, Any]:
     return out
 
 
-def _decodings() -> List[Dict[str, Any]]:
-    folder = structures_dir()
+def _decodings(folder: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The decoding templates in a folder: the library's, or (FI 15) a recording's own folder."""
+    folder = folder or structures_dir()
     try:
         names = sorted(fn for fn in os.listdir(folder) if fn.lower().endswith(DECODE_SUFFIX) and not fn.startswith((".", "_")))
     except OSError:
@@ -451,14 +452,25 @@ class DecodingMatch(BaseModel):
 def messages_decodings_match(req: DecodingMatch):
     """Which open files a decoding template fits: every signal it names (and its direction column) is in the file -
     with the ids to decode them by. A file and a template once each, the template saved last first."""
-    items = [x for x in _decodings() if "template" in x]
+    lib = [x for x in _decodings() if "template" in x]
+    beside: Dict[str, List[Dict[str, Any]]] = {}
     out = []
     for rid in (req.runs or list(store.order)):
         try:
-            names = set(store.get(rid).run.signals)
+            run = store.get(rid).run
         except KeyError:
             continue
-        for x in items:
+        names = set(run.signals)
+        # FI 15: a template beside the recording first (it came with the files), then the library's
+        folder = os.path.dirname(os.path.abspath(run.file_path)) if run.file_path else ""
+        if folder and folder not in beside:
+            beside[folder] = [x for x in _decodings(folder) if "template" in x] if os.path.isdir(folder) else []
+        seen: set = set()
+        for x in beside.get(folder, []) + lib:
+            same = json.dumps({k: v for k, v in x["template"].items() if k != "name"}, sort_keys=True)
+            if x["key"] in seen or same in seen:            # the library's copy of the one beside the file
+                continue
+            seen.update((x["key"], same))
             d = x["template"]
             need = list(d["sources"]) + ([d["dir"]] if d.get("dir") else [])
             if all(n in names for n in need):
@@ -570,12 +582,12 @@ def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, An
             row.update(count=r["count"], bytes=r["bytes"], header=r["header"] or (r.get("stuffing") or "").upper(), framing=r["framing"],
                        checksum=(r["checksum"] or {}).get("scheme"), errors=r["errors"], duration=r["duration"],
                        types=[{"type": x["type"], "count": x["count"], "rate": x["rate"]} for x in r["types"][:12]],
-                       typed=r["typeOffset"] is not None)
+                       typed=r["typeOffset"] is not None, **({"text": True, "names": r["names"]} if r.get("text") else {}))
         out.append(row)
     # CH7: each stream's anomalies at once - a key's two directions read together (requests and replies), else alone
     by_key: Dict[str, List[int]] = {}
     for i, row in enumerate(out):
-        if "error" not in row:
+        if "error" not in row and not row.get("text"):             # FI 15: text has no frames to find anomalies in
             by_key.setdefault(row["key"], []).append(i)
     for key, idx in by_key.items():
         idx = sorted(idx, key=lambda i: 0 if re.search(r"(^|[^a-z])tx([^a-z]|$)", out[i]["name"], re.I) else 1)
@@ -585,7 +597,7 @@ def _streams(defs: List[dict], only: Optional[List[str]] = None) -> Dict[str, An
             ev = res["events"]
             out[i]["anomalies"] = {"total": sum(res["byDir"].get(sides[k][0], {}).values()), "counts": res["byDir"].get(sides[k][0], {}),
                                    "capture": sum(1 for d, c in zip(ev["dir"], ev["cause"]) if d == sides[k][0] and c == "capture")}
-    free = [s for s, row in zip(found, out) if "error" not in row and len(s["ids"]) == 1 and s["params"].get("dir") is None
+    free = [s for s, row in zip(found, out) if "error" not in row and not row.get("text") and len(s["ids"]) == 1 and s["params"].get("dir") is None
             and s["ids"][0] not in owner and row["key"] == s["ids"][0]]
     return {"streams": out, "links": _links(free)}
 

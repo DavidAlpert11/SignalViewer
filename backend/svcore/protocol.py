@@ -783,6 +783,32 @@ def looks_text(raw: np.ndarray) -> Optional[str]:
     return None
 
 
+def text_stream(t: np.ndarray, raw: np.ndarray) -> Optional[Dict]:
+    """FI 15: a byte stream of NMEA-like text described as the binary decode describes frames (`bytestream.decode`'s
+    keys), each sentence id a type (`names`: its code -> the id): the counts, rates, periods, the order, the gaps, the
+    NMEA checksum's errors. None when the bytes are not sentences of text."""
+    start = looks_text(raw)
+    if not start:
+        return None
+    rows = sentences(raw.tobytes().decode("latin-1"), start)
+    if len(rows) < 3:
+        return None
+    last = len(t) - 1
+    ids = [(ln[len(start):].split("*")[0].split(",")[0].strip().upper() or "?") for _p, ln in rows]
+    oks = [nmea_ok(ln) for _p, ln in rows]
+    names = sorted(set(ids))
+    code = {n: i for i, n in enumerate(names)}
+    tm = np.array([t[min(p_, last)] for p_, _l in rows], dtype=np.float64)
+    te = np.array([t[min(p_ + len(ln) - 1, last)] for p_, ln in rows], dtype=np.float64)
+    ty = np.array([code[i] for i in ids])
+    ok = np.array([o is not False for o in oks])
+    checked = any(o is not None for o in oks)
+    ch = bs.characterise(tm, ty, np.array([len(ln) for _p, ln in rows]), ok, checked, te)
+    return {"text": True, "names": dict(enumerate(names)), "bytes": int(len(raw)), "count": len(rows), "header": start,
+            "framing": "text sentences from %s to the line's end" % start, "checksum": {"scheme": "NMEA"} if checked else None, "errors": int((~ok).sum()) if checked else 0,
+            "resyncs": 0, "outside": 0, "typeOffset": 0, "messages": {"t": tm, "type": ty, "ok": ok}, **ch}
+
+
 # ------------------------------------------------------------------------------------------------ from a stream
 
 def stream_of(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[Dict] = None) -> Tuple[np.ndarray, np.ndarray]:

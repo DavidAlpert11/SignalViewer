@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Messages: text streams in the report, decoding templates that travel with the files.** `[[messages]]` on a port's
+  NMEA-like text gives a table per sentence id (count, rate, period, the bad checksums) instead of "no messages"; the
+  GPS example's report shows it. A `.svdecode.json` beside the recording is offered as the file opens, and a layout
+  template keeps the message streams of its files - opened on the next recording, it decodes them by itself.
 - **Captures and raw dumps open as byte signals; messages decoded from the command line.** A `.pcap` / `.pcapng` gives
   one signal per UDP or TCP stream (each byte at its packet's time); a `.raw`, `.dump` or a `.bin` that is not an
   ArduPilot log gives one signal of bytes. `signalviewer-cli messages` decodes a byte signal by a structure or a

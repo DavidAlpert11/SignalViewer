@@ -8,6 +8,7 @@ import { addedSummary } from "./objectAdd";
 import { trackOfClass } from "./mapObjects";
 import { mergeProfile, profileOf } from "./store/actions/profile";   // D14
 import { usedAssets } from "./reportPaste";
+import { applyTemplateDecodings, decodingOf } from "./messages";
 
 const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz"];
 
@@ -128,9 +129,12 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   const conds = (st.ws.conditions ?? []).map(({ visible: _v, ...c }) => c);
   // P7: the session's places too (the range, the ground station of this kind of test)
   const places = st.ws.places ?? [];
+  // FI 15: the message streams defined on the template's files, by signal names (the bytes decoded on the next file)
+  const decodings = (st.ws.messageStreams ?? []).filter((d) => Object.keys(d.structures ?? {}).length && d.sources.every((s) => slotOf.has(runOf(s))))
+    .map((d) => ({ ...decodingOf(d), slot: slotOf.get(runOf(d.sources[0])) }));
   // D14: the run-at-a-glance numbers and the pinned searches - a template is a profile
   return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds } : {}), ...(places.length ? { places } : {}),
-    ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
+    ...(decodings.length ? { decodings } : {}), ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
       ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}),
       ...(st.ws.report.brand ? { brand: st.ws.report.brand } : {}) } } : {}) }, skipped, slotRuns };
 }
@@ -455,6 +459,9 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     if (more.length || ws.moreTabs) ws.moreTabs = more;
     return ws;
   });
+  // FI 15: its message streams decoded on the files bound (their recordings made, each stream one Undo step)
+  const decs = opts.rest ? [] : [t, ...(t.includes ?? []).map((id) => all.find((x) => x.id === id))].flatMap((x) => x?.decodings ?? []);
+  if (decs.length) await applyTemplateDecodings(decs, bind);
   return res;
 }
 

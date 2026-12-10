@@ -366,6 +366,8 @@ The same receiver's bytes for 50 - 110 s, as a logger on its serial port caught 
 
 [[plot rx_byte | 70..72]]
 
+[[messages rx_byte]]
+
 ## Conclusions
 
 - The receiver did what receivers do under a bridge: it said so (fix void, HDOP up) rather than guess - except for the first few seconds after it, when it reported a confident position 30 m off the road.
@@ -416,6 +418,8 @@ REPORT_HE = r"""# מקלט GPS מתחת לגשר
 הבתים של אותו מקלט בין 50 ל-110 שניות, כפי שרשם אותם רשם שהיה מחובר ליציאה הטורית שלו. כשמפענחים אותם כהודעות מתקבלים אותם משפטים - ועוד אחד שקורא ה-NMEA דילג עליו: `$PRCVS`, משפט הסטטוס של היצרן (עוצמת האות הממוצעת C/N0 ב-dB-Hz, מדד שיבוש ומצב האנטנה). ה-C/N0 שלו צונח מתחת לגשר, ומדד השיבוש נשאר במקומו: השמיים הוסתרו, איש לא שיבש את המקלט. משפט אחד נפגם בדרך (סכום הביקורת שלו לא מתאים). הלכידה: {{ samples({rx_byte}) :,.0f }} בתים ב-{{ duration({rx_byte}) :.0f }} שניות.
 
 [[plot rx_byte | 70..72]]
+
+[[messages rx_byte]]
 
 ## מסקנות
 

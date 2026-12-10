@@ -153,7 +153,8 @@ whole message goes only from its own 🗑, after a question that says how many f
 - **Plot the messages** - a tab of the stream itself: the bytes, the message type, the length, the interval,
   checksum good / bad, and with both directions the reply latency.
 - **Add to the report** - `[[messages <its name>]]` at the end of the report: the framing, a table per message type,
-  the order, rates, gaps, requests and replies, the handshake (see
+  the order, rates, gaps, requests and replies, the handshake; a stream of NMEA-like text gets the same table by
+  sentence id (`GNGGA`, `GPGSV`…) with the sentences whose checksum is wrong (see
   [Writing a report](reports.md#messages-in-a-byte-stream)). *Report → Ready reports → Link review* writes it all.
 
 ## A communication channel: patterns, anomalies, similar files
@@ -244,6 +245,10 @@ values, each direction's structure, and the messages left out.
   written as `<name>.svdecode.json` in the structure library's folder - a file to copy to a colleague.
 - **Use:** a file with the same signal names is offered the template as it opens (a note with **Decode**) and at the
   top of the Messages page. *Decode* defines the stream (one Undo) and makes a recording for each direction.
+- **Beside the recording:** a `.svdecode.json` in the recording's own folder is offered too (before the library's) -
+  the template travels with the files it was made for.
+- **In a layout template:** a template saved from the tabs keeps the streams defined on its files; opened on the next
+  file with the same signal names, it decodes them and makes their recordings by itself.
 - The library lists the decoding templates under the structures (*Decoding templates*); a broken file is listed with
   what is wrong.
 

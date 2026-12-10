@@ -163,7 +163,7 @@ export default function MessagesPanel() {
                 {r.anomalies.capture ? <span className="ch-chip-cap"> ({t("chChipCapture", { n: r.anomalies.capture })})</span> : null}</span>
             : <span className="msgp-anom ok">{" · "}✓ {t("chNoAnomalies")}</span>)}</span>
         {r.typed && <span className="msgp-types" dir="ltr">{(r.types ?? []).slice(0, 8).map((x) => (
-          <span key={x.type} className="chip-s" title={`${x.count}`}>{hex(x.type)} {x.rate ? `${fmtNum(x.rate, lang, 3)} Hz` : `×${x.count}`}</span>))}</span>}
+          <span key={x.type} className="chip-s" title={`${x.count}`}>{r.text ? r.names?.[x.type] ?? x.type : hex(x.type)} {x.rate ? `${fmtNum(x.rate, lang, 3)} Hz` : `×${x.count}`}</span>))}</span>}
       </>}
     </div>
   ));

@@ -43,6 +43,8 @@ The same receiver's bytes for 50 - 110 s, as a logger on its serial port caught 
 
 [[plot rx_byte | 70..72]]
 
+[[messages rx_byte]]
+
 ## Conclusions
 
 - The receiver did what receivers do under a bridge: it said so (fix void, HDOP up) rather than guess - except for the first few seconds after it, when it reported a confident position 30 m off the road.

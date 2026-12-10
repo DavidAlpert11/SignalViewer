@@ -2539,6 +2539,15 @@ add checks and help exactly for that".
   CSV / XML, `--decode` template, `--out` one file per stream, `--max-bad`, `--max-unknown`, `--junit`, `--json`).
   Tests: backend/tests/test_capture.py.
 
+- [x] FI 15 (with MS) - `protocol.text_stream` (a text stream described with `bytestream.decode`'s keys, each sentence
+  id a type, `names`); `reportparts_messages`: `_text` before the binary decode, `tname`, a text line instead of the
+  packet table, links / anomalies on binary streams only; `/api/messages/streams` rows `text` + `names` (chips by id);
+  the GPS example's report has `[[messages rx_byte]]`. `/api/messages/decodings/match`: the recording's folder's
+  `.svdecode.json` first, one copy of the same template. Layout templates: `decodings` (DecodingTemplate + slot, from
+  `ws.messageStreams` on the template's files; `messages.decodingOf`, `applyTemplateDecodings` after the apply).
+  Tests: test_gps_nmea_example::test_the_report_reads_the_port_s_sentences, test_decoding_templates (beside), e2e
+  test_messages::test_a_template_beside_the_file_and_a_layout_template_carry_the_decoding.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

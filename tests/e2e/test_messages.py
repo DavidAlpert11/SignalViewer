@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from test_features import S, env, live_settings, open_files, pg, save_as, sig  # noqa: E402,F401
+from test_features import S, env, live_settings, menu_item, open_files, pg, save_as, sig, template_strip  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "serial_link")
@@ -803,3 +803,31 @@ def test_a_capture_stream_decoded_in_the_panel(pg):
     pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
     assert pg.locator(".msgp-stream.open .msg-struct .msg-hdr").input_value() == "AA55"
     pg.wait_for_function("(document.querySelector('.msgp-stream.open')?.innerText || '').match(/· ×60/)", timeout=30000)
+
+
+def test_a_template_beside_the_file_and_a_layout_template_carry_the_decoding(pg):
+    """FI 15: link.svdecode.json beside the recording is offered when the file opens (no library needed); the decoded
+    link saved in a layout template is decoded again, its recordings made, when the template opens on the next day."""
+    for f in ("link_tx_rx.csv", "link_tx_rx_day2.csv", "link.svdecode.json"):
+        shutil.copy(os.path.join(DEMO, f), os.path.join(pg.env["data"], f))
+    open_files(pg, "link_tx_rx.csv")
+    pg.locator(".toast", has_text="link_tx_rx.csv").locator("button", has_text="Decode").click()
+    pg.wait_for_function("(window.__sv.state().ws.messageStreams || []).some(d => (d.made || []).length === 2)", timeout=60000)
+    sig(pg, "tx_byte").click()
+    template_strip(pg); pg.locator(".tpl-strip-save").click()
+    pg.wait_for_selector(".tpl-editor")
+    pg.locator(".tpl-editor input").first.fill("Link layout")
+    pg.locator(".tpl-editor .btn.primary").click()
+    pg.wait_for_selector(".tpl-details h3:has-text('Link layout')")
+    pg.keyboard.press("Escape")
+    for r in S(pg, "s.runs.map(r => r.id)"):
+        pg.evaluate(f"fetch('/api/runs/{r}', {{method: 'DELETE'}})")
+    pg.evaluate("window.__sv.setState({ runs: [], ws: { ...window.__sv.state().ws, messageStreams: [] } })")
+    open_files(pg, "link_tx_rx_day2.csv", clear=False)
+    pg.click(".stage-bar .more-tabs"); menu_item(pg, "Open a template")
+    pg.locator(".tpl-item", has_text="Link layout").click()
+    pg.wait_for_selector(".tpl-details .btn.primary:not([disabled])")
+    pg.locator(".tpl-details .btn.primary").click()
+    day2 = S(pg, "s.runs.find(r => r.name === 'link_tx_rx_day2.csv').id")
+    pg.wait_for_function(f"(window.__sv.state().ws.messageStreams || []).some(d => d.sources[0] === '{day2}/tx_byte' && (d.made || []).length === 2)",
+                         timeout=60000)

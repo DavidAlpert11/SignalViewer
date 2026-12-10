@@ -92,10 +92,30 @@ def test_the_layout_and_report_fit_the_recordings(lang, suffix):
     assert obj["lat"].endswith("GGA.lat [deg]") and obj["colorSig"].endswith("GGA.hdop")
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]
-    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "summary", "trajectory", "requirements", "states"}
+    assert {it["part"] for it in items if it["kind"] == "part"} == {"toc", "summary", "trajectory", "requirements", "states", "messages"}
     values = [it for it in items if it["kind"] == "value"]
     out = evaluate_fields(values, field_context(st))
     assert not [r for r in out if r.get("error")]
     text = {v["src"].strip(): r["text"] for v, r in zip(values, out)}
     assert text["min({GGA.sats}) :.0f"] == "0" and text["max({GGA.hdop}) :.1f"] == "4.3"
 
+
+
+def test_the_report_reads_the_port_s_sentences():
+    """FI 15: `[[messages]]` on the receiver's port byte by byte - NMEA text, no binary frames - reports its sentences:
+    a row per sentence id with its count and period, the one with a wrong checksum counted."""
+    from app.reportparts import Part, find_streams, messages
+    from app.store import Store
+    st = Store()
+    st.open_file(os.path.join(EX, "city_drive_uart.csv"))
+    rids = [r for r in st.runs if r != "derived"]
+    found = find_streams(st, rids)
+    assert [s_["name"] for s_ in found] == ["rx_byte"] and found[0]["r"]["text"]
+    items, extra = [], {}
+    p = Part(st, items, extra, "en")
+    messages(p, rids, "", {})
+    md = "\n".join(p.md)
+    assert "1002 messages" in md and "**Text sentences** - each starts with `$`" in md and "checksum NMEA: **1 errors**" in md
+    row = next(ln for ln in md.splitlines() if ln.startswith("| GNGGA |"))
+    assert "| 300 |" in row and "| 0.2 |" in row
+    assert "GPGSV" in md and "PRCVS" in md and items                          # the rate / interval plots

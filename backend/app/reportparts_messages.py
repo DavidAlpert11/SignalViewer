@@ -62,6 +62,18 @@ def _has(store, sid: str) -> bool:
         return False
 
 
+def _text(sigs, prm: Dict) -> Optional[Dict]:
+    """FI 15: the stream's sentences when its bytes are NMEA-like text (the binary framing would find none)."""
+    from svcore import protocol as P
+    t, raw = P.stream_of(sigs, prm)
+    return P.text_stream(t, raw)
+
+
+def tname(r: Dict, v: int) -> str:
+    """A message type as the report writes it: a text stream's sentence id, a binary one's type byte in hex."""
+    return str(r["names"].get(int(v), v)) if r.get("text") else hexb(v)
+
+
 def find_streams(store, rids: Sequence[str], defs: Optional[Sequence[Dict]] = None) -> List[Dict]:
     """The byte streams of these files, decoded: the ones the user defined (TX / RX / both with a direction column),
     and in the other signals the ones found by themselves - a byte-by-byte signal (split by a direction column beside
@@ -72,7 +84,8 @@ def find_streams(store, rids: Sequence[str], defs: Optional[Sequence[Dict]] = No
     taken = {i for _r, _n, ids, _p in mine for i in ids}
     for rid, name, ids, prm in mine:
         try:
-            out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "r": bs.decode([_sig(store, i) for i in ids], prm)})
+            sigs = [_sig(store, i) for i in ids]
+            out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "r": _text(sigs, prm) or bs.decode(sigs, prm)})
         except bs.StreamError as e:
             out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "error": str(e)})
     for rid in rids:
@@ -111,8 +124,9 @@ def find_streams(store, rids: Sequence[str], defs: Optional[Sequence[Dict]] = No
             if not split:
                 tried.append((n, [sid], {}))
         for name, ids, prm in tried:
+            sigs = [_sig(store, i) for i in ids]
             try:
-                r = bs.decode([_sig(store, i) for i in ids], prm)
+                r = _text(sigs, prm) or bs.decode(sigs, prm)
             except bs.StreamError:
                 continue
             out.append({"name": name, "rid": rid, "ids": ids, "params": prm, "r": r})
@@ -155,9 +169,12 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         cst = S_["msg_cs"].format(s=cs["scheme"], e=r["errors"]) if cs else S_["msg_nocs"]
         lost = S_["msg_lost"].format(r=r["resyncs"], o=r["outside"]) if r["resyncs"] or r["outside"] else ""
         p.say(S_["msg_intro"].format(name=name, file=file, n=r["count"], d=secs(r["duration"]), bytes=r["bytes"], h=r["header"] or r.get("stuffing", "").upper(), cs=cst) + lost)
-        p.say(S_["msg_struct"])
-        p.say(table(S_["msg_struct_head"], structure(r, S_)))
-        rows = [[hexb(x["type"]) if r["typeOffset"] is not None else "—", str(x["count"]), pct(x["share"]),
+        if r.get("text"):
+            p.say(S_["msg_text"].format(s=r["header"]))
+        else:
+            p.say(S_["msg_struct"])
+            p.say(table(S_["msg_struct_head"], structure(r, S_)))
+        rows = [[tname(r, x["type"]) if r["typeOffset"] is not None else "—", str(x["count"]), pct(x["share"]),
                  ", ".join(str(v) for v in x["lengths"]), fmt(x["rate"]), secs(x["period"]),
                  "—" if x["jitter"] is None else "0" if x["jitter"] < 1e-9 else "%.3g" % (x["jitter"] * 1000),
                  "—" if x.get("duration") is None else "%.3g / %.3g" % (x["duration"] * 1000, x["maxDuration"] * 1000),
@@ -166,14 +183,14 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         p.say(table(S_["msg_head"], rows))
         od = r["order"]
         if od["period"]:
-            seq = " ".join(hexb(v) for v in od["sequence"][:24]) + (" …" if len(od["sequence"]) > 24 else "")
+            seq = " ".join(tname(r, v) for v in od["sequence"][:24]) + (" …" if len(od["sequence"]) > 24 else "")
             p.say(S_["msg_order"].format(p=od["period"], seq=seq, f=pct(od["fit"])))
         elif od["transitions"]:
-            p.say(S_["msg_trans"].format(list=", ".join("%s → %s (%d)" % (hexb(x["from"]), hexb(x["to"]), x["count"]) for x in od["transitions"][:6])))
+            p.say(S_["msg_trans"].format(list=", ".join("%s → %s (%d)" % (tname(r, x["from"]), tname(r, x["to"]), x["count"]) for x in od["transitions"][:6])))
         if r["typeOffset"] is not None and r["count"] > 1:
             ty = r["messages"]["type"]
             k_ = min(40, len(ty))
-            p.say(S_["msg_seq"].format(n=k_, t=secs(float(r["messages"]["t"][0])), list=" ".join(hexb(v) for v in ty[:k_])))
+            p.say(S_["msg_seq"].format(n=k_, t=secs(float(r["messages"]["t"][0])), list=" ".join(tname(r, v) for v in ty[:k_])))
         if r["gaps"]:
             p.say(S_["msg_gaps"].format(list=", ".join(S_["msg_gap"].format(dt=secs(g["dt"]), a=secs(g["from"])) for g in r["gaps"])))
         label = name + file
@@ -194,7 +211,7 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
         for x in r["types"][:8]:
             sel = m["type"] == x["type"] if r["typeOffset"] is not None else np.ones(len(t), dtype=bool)
             tt = t[sel]
-            lab = "%s %s" % (name, hexb(x["type"])) if r["typeOffset"] is not None else name
+            lab = "%s %s" % (name, tname(r, x["type"])) if r["typeOffset"] is not None else name
             cnt, _e = np.histogram(tt, edges)
             rate_lines.append(sig_line(p.series(lab, edges[:-1] + 0.5, cnt.astype(np.float64)), lab, k))
             if len(tt) > 1:
@@ -205,8 +222,9 @@ def messages(p: Part, rids: List[str], arg: str, o: Dict, defs: Optional[Sequenc
             seq_lines.append((sig_line(p.series(name + " type", t, m["type"].astype(np.float64)), name, len(seq_lines), state=True), t[0], span))
         if cs and r["errors"]:
             err_lines.append(sig_line(p.series(name + " errors", t, np.cumsum(~m["ok"]).astype(np.float64)), name, len(err_lines)))
-    lat_lines = links(p, streams, rids)
-    anomaly_table(p, streams, rids)
+    binary = [x for x in streams if not x["r"].get("text")]       # the link's pairs and anomalies read frames
+    lat_lines = links(p, binary, rids)
+    anomaly_table(p, binary, rids)
     if o.get("table"):
         return
     if lat_lines:

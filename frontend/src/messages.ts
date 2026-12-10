@@ -468,16 +468,37 @@ export function canTemplate(def: MessageStream | undefined): def is MessageStrea
   return files.size === 1;
 }
 
+/** A stream's set-up by signal names - a decoding template's content (also carried by a layout template, FI 15). */
+export function decodingOf(def: MessageStream, name?: string): DecodingTemplate {
+  return { ...(name ? { name } : {}), sources: def.sources.map(nameOf), carries: def.carries,
+    dir: def.dir ? nameOf(def.dir) : null, txValue: def.txValue ?? null, rxValue: def.rxValue ?? null,
+    ...(def.header ? { header: def.header } : {}), ...(def.checksum ? { checksum: def.checksum } : {}),
+    ...(def.stuffing ? { stuffing: def.stuffing } : {}), ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
+}
+
+/** FI 15: a layout template's message streams decoded on the file bound to each one's slot (its signals there, the
+ *  stream not defined yet) - the recordings made as with a decoding template. */
+export async function applyTemplateDecodings(decs: (DecodingTemplate & { slot?: string })[], bind: Record<string, string>) {
+  const st = useApp.getState();
+  for (const d of decs) {
+    const rid = bind[d.slot ?? "main"] ?? Object.values(bind)[0];
+    const run = st.runs.find((r) => r.id === rid);
+    const names = new Set(run?.signals.map((x) => x.name) ?? []);
+    if (!run || ![...d.sources, ...(d.dir ? [d.dir] : [])].every((n) => names.has(n))) continue;
+    const sources = d.sources.map((n) => `${rid}/${n}`);
+    if ((useApp.getState().ws.messageStreams ?? []).some((x) => x.sources.join(",") === sources.join(","))) continue;
+    const { slot: _s, ...template } = d;
+    await applyDecoding({ key: "", name: d.name ?? "", run: rid, sources, dir: d.dir ? `${rid}/${d.dir}` : null, template });
+  }
+}
+
 /** The stream's set-up as a template (signals by name), saved in the library folder (asks before replacing one). */
 export async function saveDecodingTemplate(def: MessageStream) {
   const st = useApp.getState();
   const tr = (k: string, v: Record<string, string | number> = {}) => translate(st.lang, k as never, v);
   const name = await prompt(tr("dtSaveTitle"), tr("dtSaveLabel"), def.sources.map(nameOf).join(" + "));
   if (!name?.trim()) return;
-  const tpl: DecodingTemplate = { name: name.trim(), sources: def.sources.map(nameOf), carries: def.carries,
-    dir: def.dir ? nameOf(def.dir) : null, txValue: def.txValue ?? null, rxValue: def.rxValue ?? null,
-    ...(def.header ? { header: def.header } : {}), ...(def.checksum ? { checksum: def.checksum } : {}),
-    ...(def.stuffing ? { stuffing: def.stuffing } : {}), ...(def.skip ? { skip: def.skip } : {}), structures: def.structures ?? {} };
+  const tpl = decodingOf(def, name.trim());
   try {
     let r;
     try { r = await api.decodingSave(tpl, name.trim()); }
