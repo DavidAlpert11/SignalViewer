@@ -624,7 +624,7 @@ def test_small_pane_camera_bar_is_one_compact_row(g3):
 
 def test_borders_and_names_on_the_3d_map(g3):
     """FI 5b (owner: "what about the Offline map itself? There are no borders there"): the 3D map draws the country
-    borders (a layer of its own over the offline map) and the names of countries and places, in the UI's language;
+    borders (drawn into the offline map's tiles - no layer more) and the names of countries and places, in the UI's language;
     the background picker's *Borders* switch takes both away and brings them back; a street map has neither (its
     tiles carry their own) - unless it does not answer and the offline map stands in for it."""
     pg, _ = g3
@@ -633,13 +633,14 @@ def test_borders_and_names_on_the_3d_map(g3):
     pg.route("**/api/tiles/osm/**", lambda route: route.fulfill(status=204, body=""))        # no real download in tests
     layers = "window.__svGlobe.widget.imageryLayers.length"
     pg.wait_for_function("window.__svGlobeBorders && window.__svGlobeBorders.layer === true", timeout=60000)
-    assert pg.evaluate(layers) == 2                                        # the offline map, the borders over it
+    assert pg.evaluate(layers) == 1                                        # the offline map, the borders in its tiles
+    assert pg.evaluate("window.__svGlobeBorders.how") == "in the map"
     # the region from above: border tiles were drawn (in the page), the countries are named
     pg.evaluate("""(() => { const { widget: w, Cesium: C } = window.__svGlobe;
       w.camera.setView({ destination: C.Cartesian3.fromDegrees(34.5, 30.5, 1500000) }); w.scene.requestRender(); })()""")
     pg.wait_for_function("window.__svGlobeBorders.names.includes('Egypt') && window.__svGlobeBorders.names.includes('Jordan')", timeout=60000)
-    stats = pg.evaluate("window.__svGlobeBorders.tiles")
-    assert stats["drawn"] > stats["empty"] and stats["maxMs"] < 500, stats
+    pg.wait_for_function("(() => { const t = window.__svGlobeBorders.tiles; return t.drawn > t.empty && t.ms > 0; })()", timeout=60000)
+    assert pg.evaluate("window.__svGlobeBorders.tiles.maxMs") < 500
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("window.__svGlobeBorders.layer && window.__svGlobeBorders.names.includes('מצרים')", timeout=60000)
     assert "Egypt" not in pg.evaluate("window.__svGlobeBorders.names")
@@ -650,11 +651,19 @@ def test_borders_and_names_on_the_3d_map(g3):
     box = pg.locator(".plot .ml-borders input")
     box.wait_for()
     assert box.is_checked()
+    drawn = pg.evaluate("window.__svGlobeBorders.tiles.drawn")
     box.uncheck()
-    pg.wait_for_function(f"window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0 && {layers} === 1", timeout=30000)
+    pg.wait_for_function("window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0", timeout=30000)
+    pg.wait_for_function("(() => { const g = window.__svGlobe.widget; g.scene.requestRender(); return g.scene.globe.tilesLoaded; })()", timeout=60000)
+    assert pg.evaluate("window.__svGlobeBorders.tiles.drawn") == drawn         # the map's plain tiles: nothing drawn here
     box.check()
-    pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 2", timeout=60000)
+    pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && window.__svGlobeBorders.tiles.drawn > {drawn}", timeout=60000)
+    assert pg.evaluate(layers) == 1
     pg.keyboard.press("Escape")
+    # a photo: the borders as a layer of their own over it (the photo's tiles come and fail by themselves)
+    pg.route("**/api/tiles/satellite/**", lambda route: route.fulfill(status=204, body=""))
+    pg.evaluate("window.__sv.setState({ geoBase: 'satellite' })")
+    pg.wait_for_function(f"window.__svGlobeBorders.how === 'over' && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 3", timeout=60000)
     # a street map: its own borders and names (no layer of ours, no switch)
     pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")
     pg.wait_for_function(f"window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0 && {layers} === 2", timeout=30000)
@@ -664,4 +673,4 @@ def test_borders_and_names_on_the_3d_map(g3):
     pg.keyboard.press("Escape")
     # ... but when it does not answer, the offline map shows under it - with the borders and the names
     down["v"] = True
-    pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 3", timeout=60000)
+    pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 2", timeout=60000)

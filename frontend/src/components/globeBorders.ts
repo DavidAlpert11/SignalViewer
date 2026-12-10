@@ -1,10 +1,14 @@
 /* FI 5b: what the 3D map draws over the offline map and the satellite photos, as the flat map does - country
-   borders (a layer of tiles drawn here by the flat map's own stroke, geoMap.strokeBorders: it lies on the terrain
-   by itself and costs the graphics card one more texture per ground tile) and the names of countries and places
-   (labels, by the camera's distance, in the UI's language; the few on screen are made, the rest do not exist). */
+   borders (in the map's tiles, by the flat map's own stroke, geoMap.strokeBorders: they lie on the terrain by
+   themselves) and the names of countries and places (labels, by the camera's distance, in the UI's language; the
+   few on screen are made, the rest do not exist).
+   Two ways for the borders. Over the offline map they are drawn INTO its tiles (mapWithBorders): one layer as
+   before, so the globe pays nothing per frame - a layer of their own cost the light mode (no graphics card) 40 %
+   of its frame rate (6 against 10.5 frames a second, measured). Over a photo they are a layer of their own
+   (borderProvider): the photo's tiles come and fail by themselves. */
 import type { Country } from "../worldCountries";
 import { visualOrder } from "../mapObjects";
-import { BORDER_TILE, borderTile, countryShown, placeMaxRank, placeShown, type MapInk, type Place } from "./geoMap";
+import { BORDER_TILE, borderRings, borderRuns, borderTile, borderTileStats, borderWidth, countryShown, strokeBorders, placeMaxRank, placeShown, type MapInk, type Place } from "./geoMap";
 import type { C } from "./globe3dParts";
 
 type Widget = import("cesium").CesiumWidget;
@@ -24,16 +28,69 @@ export function borderProvider(cz: C, countries: Country[], ink: MapInk, thin = 
   return provider as unknown as import("cesium").ImageryProvider;
 }
 
+const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, fail) => {
+  const img = new Image();
+  img.onload = () => ok(img); img.onerror = () => fail(new Error(`map tile ${url}`));
+  img.src = url;
+});
+
+/** The offline map's tiles with the borders drawn into them. A tile no border crosses is the map's own picture,
+ *  untouched. Past the map's last level (`mapMax`) only the tiles a border crosses are made - the map's last tile
+ *  enlarged, the line drawn thin over it; the others are left to the globe, which enlarges the last tile itself
+ *  (as it did before) - so near the ground the line stays a line and nothing else costs anything. */
+export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => string, mapMax: number, credit: string,
+  countries: Country[], ink: MapInk, thin = 1): import("cesium").ImageryProvider {
+  const tilingScheme = new cz.WebMercatorTilingScheme();
+  const rings = borderRings(countries);
+  const SKIP = document.createElement("canvas");               // "no tile of ours here": the globe uses the level above
+  const parents = new Map<string, Promise<HTMLImageElement>>();   // the last-level tiles being enlarged (a few are shared by many)
+  const parent = (z: number, x: number, y: number) => {
+    const k = `${z}/${x}/${y}`;
+    let p = parents.get(k);
+    if (p) { parents.delete(k); parents.set(k, p); return p; }
+    p = loadImage(url(z, x, y));
+    parents.set(k, p);
+    if (parents.size > 24) parents.delete(parents.keys().next().value!);
+    return p;
+  };
+  const provider = {
+    tilingScheme, rectangle: tilingScheme.rectangle, tileWidth: BORDER_TILE, tileHeight: BORDER_TILE, minimumLevel: 0, maximumLevel: 18,
+    tileDiscardPolicy: { isReady: () => true, shouldDiscardImage: (img: unknown) => img === SKIP },
+    errorEvent: new cz.Event(), credit: new cz.Credit(credit), proxy: undefined, hasAlphaChannel: false,
+    getTileCredits: () => [],
+    pickFeatures: () => undefined,
+    requestImage: async (x: number, y: number, level: number) => {
+      const n = 2 ** level, scale = BORDER_TILE * n;
+      const crossed = borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
+      borderTileStats.drawn++;
+      if (!crossed) { borderTileStats.empty++; return level > mapMax ? SKIP : loadImage(url(level, x, y)); }
+      const up = Math.max(0, level - mapMax), f = 2 ** up;
+      const img = await (up ? parent(mapMax, Math.floor(x / f), Math.floor(y / f)) : loadImage(url(level, x, y)));
+      const t0 = performance.now();
+      const c = Object.assign(document.createElement("canvas"), { width: BORDER_TILE, height: BORDER_TILE });
+      const ctx = c.getContext("2d")!;
+      const sw = img.width / f, sh = img.height / f;
+      ctx.drawImage(img, (x % f) * sw, (y % f) * sh, sw, sh, 0, 0, BORDER_TILE, BORDER_TILE);
+      strokeBorders(ctx, rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, level, ink, thin);
+      const ms = performance.now() - t0;
+      borderTileStats.ms += ms; if (ms > borderTileStats.maxMs) borderTileStats.maxMs = ms;
+      return c;
+    },
+  };
+  return provider as unknown as import("cesium").ImageryProvider;
+}
+
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface NamesInput {
   countries: Country[]; places: Place[]; lang: string; ink: MapInk; family: string;
+  /** the most names at once (each is a few textured squares a frame: fewer in the light mode) */
+  max: number;
   /** what the names must not cover: the objects' own labels, the events, the user's places (screen boxes) */
   taken: () => Rect[];
   /** for the tests: the names on screen after each pass, and what the pass cost */
   onShown?: (names: string[], zoom: number, ms: number) => void;
 }
 
-const MAX_NAMES = 90;
 const R_EARTH = 6371008;
 
 /** The zoom of a flat map that would show the ground at the middle of the screen at this size, and the camera's
@@ -78,7 +135,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
     if (name) cands.push({ key: `c${name}`, text: name, font: fonts.country, lon: c.x, lat: c.y, place: null, country: c, pos: null });
   }
   const live = new Map<string, { label: import("cesium").Label; dot: import("cesium").PointPrimitive | null }>();
-  const scratch = new cz.Cartographic(), toCam = new cz.Cartesian3();
+  const scratch = new cz.Cartographic(), toCam = new cz.Cartesian3(), win = new cz.Cartesian2();
 
   const pass = () => {
     if (w.isDestroyed()) return;
@@ -90,7 +147,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
     const want = new Map<string, { c: Cand; pos: import("cesium").Cartesian3 }>();
     const horizon = R_EARTH * R_EARTH, maxRank = placeMaxRank(z);
     for (const c of cands) {
-      if (want.size >= MAX_NAMES) break;
+      if (want.size >= inp.max) break;
       if (c.place ? c.place.r > maxRank : !countryShown(c.country!, z)) continue;           // (z: the nearest ground)
       const p0 = (c.pos ??= cz.Cartesian3.fromDegrees(c.lon, c.lat, 0));
       if (cz.Cartesian3.dot(p0, cam) < horizon) continue;                    // behind the earth's edge
@@ -100,19 +157,20 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
       if (cz.Cartesian3.dot(far, p0) / (d * cz.Cartesian3.magnitude(p0)) < 0.3) continue;
       const zc = Math.min(z, z + Math.log2(dist / Math.max(1, d)));
       if (c.place ? !placeShown(c.place, zc) : !countryShown(c.country!, zc)) continue;
-      // near the ground the name stands on the ground (else it slides off its place as the camera tilts)
+      const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, p0, win);
+      if (!s || s.x < -40 || s.x > W + 40 || s.y < -10 || s.y > H + 10) continue;
+      const tw = widthOf(c.font, c.text) + 8;
+      const box = c.place ? { x: s.x + 4, y: s.y - 8, w: tw, h: 16 } : { x: s.x - tw / 2, y: s.y - 7, w: tw, h: 14 };
+      if (!free(box)) continue;
+      boxes.push(box);
+      // near the ground the name stands on the ground (else it slides off its place as the camera tilts); asked
+      // only for the names that are shown - the ground's height is a search in the loaded tiles
       let pos = p0;
       if (z >= 7) {
         scratch.longitude = (c.lon * Math.PI) / 180; scratch.latitude = (c.lat * Math.PI) / 180; scratch.height = 0;
         const g = w.scene.globe.getHeight(scratch);
         if (g !== undefined && Number.isFinite(g) && g > 1) pos = cz.Cartesian3.fromDegrees(c.lon, c.lat, g);
       }
-      const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, pos);
-      if (!s || s.x < -40 || s.x > W + 40 || s.y < -10 || s.y > H + 10) continue;
-      const tw = widthOf(c.font, c.text) + 8;
-      const box = c.place ? { x: s.x + 4, y: s.y - 8, w: tw, h: 16 } : { x: s.x - tw / 2, y: s.y - 7, w: tw, h: 14 };
-      if (!free(box)) continue;
-      boxes.push(box);
       want.set(c.key, { c, pos });
     }
     let changed = false;

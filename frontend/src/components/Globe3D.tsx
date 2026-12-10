@@ -3,7 +3,7 @@ import { useVectors } from "../mapVectors";
 import { pathThin } from "../thin";
 import { boundsOf, isMyMap, layerMaxZoom, myMapAttribution, useLayerDown } from "../mapLayers";
 import { borderTileStats, loadCountries, loadPlaces, mapInk, type Place } from "./geoMap";
-import { borderProvider, globeNames, type Rect } from "./globeBorders";
+import { borderProvider, globeNames, mapWithBorders, type Rect } from "./globeBorders";
 import type { Country } from "../worldCountries";
 import MapLayers from "./MapLayers";
 import HeightProfile from "./HeightProfile";
@@ -67,6 +67,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   const layerDown = useLayerDown(base, base !== "offline");
   const ownBorders = (borders && (base === "offline" || isPhotoBase(base))) || layerDown;
   const onPhoto = isPhotoBase(base) && !layerDown;
+  const bordersInMap = ownBorders && !onPhoto;              // drawn into the offline map's tiles (globeBorders.ts)
   const [countries, setCountries] = useState<Country[] | null>(null);
   const [mapPlaces, setMapPlaces] = useState<Place[] | null>(null);
   useEffect(() => {
@@ -288,26 +289,30 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     w.scene.globe.baseColor = cz.Color.fromCssColorString(dark ? "#111e2b" : "#c0d4e6");     // = basemap._WATER
     const merc = new cz.WebMercatorTilingScheme();
     const off = dark ? "offline_topo_dark" : "offline_topo";
-    w.imageryLayers.addImageryProvider(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${off}/{z}/{x}/{y}`, maximumLevel: 14, tilingScheme: merc,
-      credit: "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors" }));
+    const offCredit = "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors";
+    // FI 5b: with Borders on, the offline map's tiles carry the borders (drawn into them here - no layer more)
+    w.imageryLayers.addImageryProvider(bordersInMap && countries
+      ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${off}/${z}/${x}/${y}`, 14, offCredit, countries, mapInk(false), lightMode ? 0.7 : 0.85)
+      : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${off}/{z}/{x}/{y}`, maximumLevel: 14, tilingScheme: merc, credit: offCredit }));
     const online = base;                                        // O1: "offline" unless an online layer is chosen
     if (online !== "offline") {                                // M4: My maps too ("my:<id>", their own last zoom and credit)
       w.imageryLayers.addImageryProvider(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(online)}/{z}/{x}/{y}`,
         maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : {}) }));
     }
     w.scene.requestRender();
-  }, [cz, base, theme]);
+  }, [cz, base, theme, bordersInMap, countries, lightMode]);
 
-  /* FI 5b: country borders (a layer of tiles drawn in the page, on top of the map's) and names (labels) - added and
-     taken away by themselves, so the switch does not reload the map under them */
+  /* FI 5b: the names (labels) and, over a photo, the borders as a layer of their own on top of it - added and
+     taken away by themselves */
   useEffect(() => {
     const w = widgetRef.current;
-    const hook = window as unknown as { __svGlobeBorders?: { layer: boolean; names: string[]; zoom: number; passMs: number; tiles: typeof borderTileStats } };
-    hook.__svGlobeBorders = { layer: false, names: [], zoom: NaN, passMs: 0, tiles: borderTileStats };      // for tests
+    const hook = window as unknown as { __svGlobeBorders?: { layer: boolean; how: string; names: string[]; zoom: number; passMs: number; tiles: typeof borderTileStats } };
+    hook.__svGlobeBorders = { layer: false, how: "", names: [], zoom: NaN, passMs: 0, tiles: borderTileStats };      // for tests
     if (!cz || !w || !ownBorders || !countries) return;
     const ink = mapInk(onPhoto);
-    const layer = w.imageryLayers.addImageryProvider(borderProvider(cz, countries, ink, lightMode ? 0.7 : 0.85));
+    const layer = onPhoto ? w.imageryLayers.addImageryProvider(borderProvider(cz, countries, ink, lightMode ? 0.7 : 0.85)) : null;
     hook.__svGlobeBorders.layer = true;
+    hook.__svGlobeBorders.how = layer ? "over" : "in the map";
     // the names keep off what the Map itself writes: the objects' names (and the objects), the events, the places
     const taken = (): Rect[] => {
       const out: Rect[] = [];
@@ -322,12 +327,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       for (const c of [scene3.current.eventLabels, placeGfx.current.labels]) if (c) for (let i = 0; i < c.length; i++) add(c.get(i));
       return out;
     };
-    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, taken,
+    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken,
       onShown: (names, zoom, ms) => { const h = hook.__svGlobeBorders; if (h) { h.names = names; h.zoom = zoom; h.passMs = Math.max(h.passMs, ms); } } });
     w.scene.requestRender();
     return () => {
       stop();
-      if (!w.isDestroyed() && w.imageryLayers.contains(layer)) { w.imageryLayers.remove(layer); w.scene.requestRender(); }
+      if (layer && !w.isDestroyed() && w.imageryLayers.contains(layer)) { w.imageryLayers.remove(layer); w.scene.requestRender(); }
     };
   }, [cz, base, theme, ownBorders, onPhoto, countries, mapPlaces, lang, lightMode]);
 

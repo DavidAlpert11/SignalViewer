@@ -2472,15 +2472,18 @@ add checks and help exactly for that".
   did nothing in 3D. Now: `components/geoMap.ts` holds the one stroke (`borderRings` - the rings projected once,
   `borderRuns` - clipped to the picture with the dash phase kept across a tile's edge, `strokeBorders`, `borderTile` -
   256 px tiles drawn in the page, an empty tile is one shared 1-pixel picture, the last 64 kept) and the one rule for
-  names (`placeShown`, `countryShown`); GeoChart draws through it. `components/globeBorders.ts`: `borderProvider` (a
-  Cesium imagery provider over the map's layers - it lies on the terrain by itself) and `globeNames` (labels for the
-  names on screen only, at most 90, picked by each place's own scale, behind the horizon and edge-on ground left out,
-  off the objects' / events' / places' labels; a pass at most 5 times a second after the camera moved). Globe3D: an
-  effect of its own (the switch does not reload the map), on over offline / photo layers and whenever an online layer
+  names (`placeShown`, `countryShown`); GeoChart draws through it. `components/globeBorders.ts`: `mapWithBorders` (the offline map's tiles with the
+  borders drawn INTO them - one layer as before, nothing per frame; a layer of their own cost the light mode 40 % of
+  its frame rate, 6 against 10.5 fps measured; past the map's level 14 only the tiles a border crosses are made, the
+  rest left to the globe through the discard policy), `borderProvider` (a layer of their own, over a photo only) and
+  `globeNames` (labels for the
+  names on screen only, at most 90 - 60 in the light mode, picked by each place's own scale, behind the horizon and edge-on ground left out,
+  off the objects' / events' / places' labels; a pass at most 5 times a second after the camera moved). Globe3D: on over offline / photo layers and whenever an online layer
   is down (`useLayerDown`), line 0.85 x the flat map's width (0.7 in the light mode, where a tile is shown 2-4 times
   its size). Colours: `--map-border`, `--map-border-halo`, `--map-name`, `--map-name-halo`, `--map-country` and
   `--map-photo-*` (index.css, both themes; GeoChart's hard-coded ones moved there). No saved field changed
-  (`geoBorders` as before). Measured (software GL): a tile 0.5-2.5 ms, the first 21-35 ms (the projection), ~170
-  tiles for a zoom-out from 40 km to the whole earth. worldCountries stays its own chunk (464 kB).
+  (`geoBorders` as before). Measured (software GL): a tile 0.5-1 ms, the first ~10-35 ms (the projection), ~170
+  tiles for a zoom-out from 40 km to the whole earth; a names pass <= 55 ms worst, usually a few; frames a second
+  turning the camera 8 with borders and names against 9.5 without; the page's heap + ~10 MB. worldCountries stays its own chunk (464 kB).
   Tests: `components/geoMap.test.ts` (11), `tests/e2e/test_globe3d.py::test_borders_and_names_on_the_3d_map` (hook
   `window.__svGlobeBorders`: layer, names, zoom, tiles). Docs: maps-and-3d.md, GUIDE.md; the hint en + he.
