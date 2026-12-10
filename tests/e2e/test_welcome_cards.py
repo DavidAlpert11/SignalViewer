@@ -192,6 +192,11 @@ LAYOUTS = {
                   ["time", "time"], "# A simulation against its requirements", "1/3", "Open Checks"),
     "simVsFlight": (["sim_attitude_doublets.mat", "flight_attitude_doublets.bin"],
                     ["Two clocks", "Roll doublets", "Pitch doublets", "Flight only: vibration"], ["time", "time", "time"], None, "1/3", "Align time"),
+    "gncEndToEnd": (["mission_run.csv"], ["The flight", "Guidance and control", "Navigation and sensors", "6-DOF and mixer"],
+                    ["3d", "att", "time", "time"], "# An autopilot's recording, checked end to end", "1/3", "Open Checks"),
+    "bridgeInspection": (["sim_run.csv", "field_test.csv"],
+                         ["The mission", "Navigation under the deck", "The model against the vehicle", "Camera and battery"],
+                         ["3d", "geo", "time", "time"], "# A bridge inspection: the simulation and the field test", "1/3", "Show the bridge"),
     "ballistics": (["vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv"],
                    ["Trajectory", "Side view", "Speed and drag", "Model vs measured", "Model checks"], None,
                    "# Exterior ballistics: a model checked against a firing", "1/2", "Play"),
@@ -213,7 +218,7 @@ LAYOUTS = {
 
 @pytest.mark.parametrize("ex", list(LAYOUTS))
 def test_an_example_opens_on_its_own_layout(pg, ex):
-    """EX: each of the eleven examples of recordings opens its files with its own template - its tabs (and nothing
+    """EX: each of the thirteen examples of recordings opens its files with its own template - its tabs (and nothing
     else: no empty "Tab 1", no view made for another format), the first one on screen, the report written - and its
     line says the first step. Nothing is done before a click: no panel over the plots, no cursor, nothing playing."""
     files, tabs, modes, report, steps, nxt = LAYOUTS[ex]
@@ -252,6 +257,41 @@ def _report_filled(pg, *parts):
 
 def val(v):
     return f">{v}</span>"                                                # a computed value in the report's page
+
+
+def test_the_chain_end_to_end_its_events_its_fall_then_its_report(pg):
+    """gncEndToEnd: the path, the attitude view and two loops; Checks, the truth's track continued to the ground on
+    the example's own map (a derived track, one object more), the written report with the final table."""
+    _open_demo(pg, "gncEndToEnd")
+    objs = S(pg, "s.ws.tabs[0].plots[0].objects.map((o) => o.cls || o.aim)")
+    assert objs == ["truth", "navigation", "receiver", "waypoint", "target"], objs
+    _next(pg, "Open Checks")
+    pg.wait_for_function("window.__sv.state().panel === 'log'")
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    _next(pg, "Continue to the ground")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].objects.some((o) => o.name === '6dof · to the ground')", timeout=60000)
+    assert S(pg, "[s.panel, s.ws.tabs.length, s.ws.activeTab === s.ws.tabs[0].id]") == ["data", 4, True]
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    _next(pg, "Open the report")
+    _report_filled(pg, "6 errors", "not in control in MANUAL", "ends in the air", "a V-tail mixer")
+
+
+def test_the_bridge_inspection_its_site_played_then_its_report(pg):
+    """bridgeInspection: the simulated path, the path flown and what the vehicle believed on two maps; the site file's
+    bodies, points and 3D model as places (once), Play, the written report with the mission and the model against reality."""
+    _open_demo(pg, "bridgeInspection")
+    assert S(pg, "(s.ws.places || []).length") == 0
+    _next(pg, "Show the bridge")
+    pg.wait_for_function("(window.__sv.state().ws.places || []).length === 38", timeout=60000)
+    assert S(pg, "s.ws.places.filter((p) => p.model).map((p) => p.name)") == ["Bridge (model)"]
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    _next(pg, "Play")
+    pg.wait_for_function("window.__sv.state().playing")
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    _next(pg, "Open the report")
+    pg.wait_for_function("window.__sv.state().panel === 'report' && !window.__sv.state().playing")
+    _report_filled(pg, "only 28 of 32 points inspected", "believes it inspected", "What to check in the model", "Factor on the model")
+    assert S(pg, "[s.ws.places.length, s.ws.tabs.length]") == [38, 4]
 
 
 def test_the_flight_log_plays_then_checks_then_its_report(pg):

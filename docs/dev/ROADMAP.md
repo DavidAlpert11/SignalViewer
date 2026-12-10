@@ -2499,6 +2499,11 @@ add checks and help exactly for that".
   templateExample.ts (keepCurrentReport, addSweepSection), capabilities.ts, i18n/welcome.ts, reportDoc.ts (a part
   beside a tab of its name; `{{ }}` by a name without its unit), conditions.py, autoreport.py, viewer.js,
   tools/view_example.py (an example as the user gets it, a picture per tab and per guide step).
-- [ ] EX-b `gncEndToEnd`, `bridgeInspection` to the bar (a separate session, branch claude/ex-gnc-bridge-examples).
+- [x] EX-b `gncEndToEnd`, `bridgeInspection` to the bar (branch claude/ex-gnc-bridge-examples, 2026-12-10; TASKS Log: EX-b).
+  Generators make_gnc_layout.py / make_bridge_layout.py (the templates en + he and `<name>_report.md` / `.he.md`; the
+  recordings' bytes untouched), tests test_gnc_example.py / test_bridge_layout_example.py, guide lines in demoGuide.ts
+  (continueToTheGround: fallToGround.fallOf on the example's map; showTheSite: /api/chain's site places, no tabs),
+  pages docs/examples/gnc-end-to-end, bridge-inspection. A template cannot carry a site (a 3D model's place holds a
+  full path) nor a derived track: both are guide steps.
 - Later (TASKS *FI*): the guide line shorter; a map framed on its track; templates keep plot settings (fftOrders,
   histBins, contourLevels, specFmax, xlim, legend); a decoding template beside the recording; the map pictures.

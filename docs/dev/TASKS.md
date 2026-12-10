@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX) for 15 of the 17; `gncEndToEnd` and `bridgeInspection` in a separate session (branch claude/ex-gnc-bridge-examples) | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
+| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` on the branch claude/ex-gnc-bridge-examples, waiting for the owner's word to merge | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
 | **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | SPEC - GO after EX and MS (below: *FI*); not started | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | GO (owner: "build the abilities - keep it simple; let the user recognise structures of the time between packets and of a packet, with histograms") - NOT STARTED, for the new session after / beside EX; the spec below (*MS*) | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
@@ -415,9 +415,10 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   (only the panel decodes it); belongs with MS - listed here so it is not lost. Also from the builders, for MS: a
   decoding template (`.svdecode.json`) is picked up only from the library folder, not from beside the recording; a
   template cannot carry a message stream or a derived signal (the bench's efficiency, the dyno's envelope). [with MS]
-  *D. The two examples not yet at the bar:* `gncEndToEnd` and `bridgeInspection` open as before (no prepared layout,
-  no guide line): the sub-agent building them was stopped by the model's safeguards mid-read (Log: EX). To finish in
-  another session / with another model: the same brief as the other examples (the bar in *EX*).
+  *D. The two examples not yet at the bar:* CLOSED 2026-12-10 (Log: EX-b) - `gncEndToEnd` and `bridgeInspection`
+  open on a prepared layout with a guide line and a written report, on the branch claude/ex-gnc-bridge-examples.
+  Left for this round from them: the bridge's maps open framed on the whole area, not on the bridge (item: a map
+  framed on its track), and the 32 point names overlap until zoomed in.
 - **MS - Messages: what the examples do not reach and what the area lacks.** GO (owner, 2026-12-09, after reading
   the list below: "build the abilities - but it is important to keep it simple. Also let the user recognise structures
   of the time between packets, the time of a packet and so on, with histograms"). Simple means: each ability one
@@ -876,6 +877,21 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · EX-b (branch claude/ex-gnc-bridge-examples, a separate session): `gncEndToEnd` and `bridgeInspection`
+  to the bar - FI item D closed. Each opens on a layout of four tabs in the UI's language with its written report
+  (`gnc_end_to_end/mission_run.template*.json`, `mission_run_report*.md`; `bridge_inspection/bridge_inspection.template*.json`,
+  `bridge_inspection_report*.md` - new generators make_gnc_layout.py, make_bridge_layout.py in GENERATORS; no existing
+  file's bytes changed), a guide line of three steps (gnc: Checks, the truth's track continued to the ground on the
+  example's map, the report; bridge: the site's bodies, points and 3D model on the maps, Play, the report), a docs page
+  en + he. What a template cannot carry and so is a step: the site (a 3D model's place holds a full path) and a
+  derived track. Touches: fs.py EXAMPLE_SETS (13 layouts), demoGuide.ts (+ test: every example has a line),
+  i18n welcome / templates (en + he), test_backend (the count), e2e test_welcome_cards (the two in LAYOUTS, a
+  walk-through each), test_chain (the example's written report put aside before the ready report *End to end* is
+  asked for - a ready report never replaces a written one). Checks: backend pytest 1988 passed + the two new files,
+  mypy clean, mkdocs --strict; e2e and quick_check - the next Log line. Seen with tools/view_example.py in en and he:
+  this sandbox has no GPU and no map tiles (the offline base layer only, "Reduced quality"), so the 3D pictures show
+  the tracks, the bridge's outline and labels but not the scene as a user's machine draws it - to be looked at by the
+  owner. Not merged: waits for the owner's word.
 - 2026-12-10 · End of the round EX (+ FI 5b): the whole e2e one file per process - 121 files, 695 passed, 5 failed in
   three files: test_report_mixed (1, under load - 2 / 2 alone), test_start_empty (the six cards' new descriptions ran
   to three lines and pushed the second row under the status bar at 1411 x 885 - shortened to two lines, en + he; 4 / 4),

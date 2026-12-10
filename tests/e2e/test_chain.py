@@ -11,8 +11,16 @@ from test_features import S, env, open_example, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 
+def no_written_report(pg):
+    """EX: the example opens with a written report of its own, and a ready report never takes a written one's place -
+    these tests are about the ready report *End to end*, so the example's is put aside first."""
+    pg.wait_for_function("!!window.__sv.state().ws.report?.doc?.text", timeout=30000)
+    pg.evaluate("window.__sv.state().commit(ws => { const { doc, ...rest } = ws.report; ws.report = rest; return ws; })")
+
+
 def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     open_example(pg, "gncEndToEnd")
+    no_written_report(pg)
     chip = pg.locator(".found-chip.found-gnc")
     chip.wait_for(timeout=30000)
     assert "7 stages of the chain" in chip.inner_text()
@@ -110,6 +118,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     """IN1-IN4: the bridge example - End to end adds the site file's bodies and points to the maps (once), the ready
     report has the Mission stage and, with the simulation and the test open, The model against reality."""
     open_example(pg, "bridgeInspection")
+    no_written_report(pg)
     chip = pg.locator(".found-chip.found-gnc").first
     chip.wait_for(timeout=30000)
     chip.click()
