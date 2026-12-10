@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from app.report_words import WORDS
 from app.reportparts_base import PALETTE, PARTS
 
-FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx"}
+FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx"}   # RP 8: + the HTML deck ("deck", .html) by --format only
 # the parts' own words in what `prepare` says of a reference only the app can fill
 ONLY_APP = {"en": "[[{ref}]] is filled from a session in the app (a tab, notes, a verdict, Sweeps): the command line has the ready-made parts ({parts}), [[plot A, B]] and {{{{ values }}}}.",
             "he": "[[{ref}]] מתמלא מתוך סשן באפליקציה (לשונית, הערות, הכרעה, מעטפות ריצה): בשורת הפקודה יש את החלקים המוכנים ({parts}), ‎[[plot A, B]] ו-{{{{ ערכים }}}}."}
@@ -220,19 +220,20 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en") -> Tuple[st
 
 
 def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: str = "en", theme: str = "light",
-         title: Optional[str] = None, doc: Optional[str] = None, kind: str = "auto") -> Dict[str, Any]:
+         title: Optional[str] = None, doc: Optional[str] = None, kind: str = "auto", deck: str = "short") -> Dict[str, Any]:
     """One report of the open runs `rids` written to `out`: the automatic report (`kind` "auto" / "runs"), or the
-    text `doc` (Markdown). Returns {report, format, parts, plots, problems}."""
+    text `doc` (Markdown); as a presentation (`fmt` deck / pptx, RP 8) its `deck` reading - short or lecture.
+    Returns {report, format, parts, plots, problems}."""
     from app import reportdoc
     from app.reportparts import scan
     fmt = fmt or {v: k for k, v in FORMATS.items()}.get(os.path.splitext(out)[1].lower(), "html")
-    if fmt not in FORMATS:
-        raise ValueError("The report is .html, .pdf or .docx.")
+    if fmt not in FORMATS and fmt != "deck":
+        raise ValueError("The report is .html, .pdf, .docx or .pptx (a presentation; --format deck: one HTML page of slides).")
     text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True)
     body, items, problems = prepare(store, text, rids, lang)
     m = re.search(r"^#\s+(.+)$", text, re.M)
     req: Dict[str, Any] = {"path": out, "format": fmt, "title": title or (m.group(1).strip() if m else ""), "lang": lang, "theme": theme,
-           "text": body if not title or not m else body.replace(m.group(0), "# " + title, 1), "items": items, "notes": [], "assets": {}}
+           "text": body if not title or not m else body.replace(m.group(0), "# " + title, 1), "items": items, "notes": [], "assets": {}, "deck": deck}
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     page = reportdoc.build_doc(store, req, fmt, out)
     if page is not None:

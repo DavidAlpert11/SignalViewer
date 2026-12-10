@@ -294,6 +294,17 @@ show everything open.
 **A tab keeps its grid** (RP5): `[[Tab]]` of a tab laid out 2 by 2 or 2 by 3 is 2 by 2 or 2 by 3 on the page, with
 the tab's column widths (wider than the text, so each plot keeps its room); a narrow screen shows one plot a row.
 On paper (PDF, Word) a tab of two columns or more is two plots a row. One plot of a tab (`[[Tab.plot]]`) is one row.
+
+**The report as a presentation** (RP8): *Export ▸ Presentation* makes a deck from the same text - nothing written twice.
+*Short*: the title and the report's first line, *In short* (the rest of the answer, *What to look at*), then one slide
+per `##` section - its first sentence and its key plot (a section that is only `###` parts, such as the chain's
+stages, a slide for each). *Lecture*: every `##` and `###` section - its paragraphs as points (each one's first
+sentence), its lists, formulas and a small table; each plot on a slide of its own. The full text goes into the speaker
+notes. Each comes as **slides (HTML)** - one offline page: ← → or Space, F full screen, N the notes, P print (one slide a
+page) - or as **PowerPoint** (.pptx, editable: titles, points, pictures, tables; Hebrew right to left). So write the
+answer first and each section's gist as its first sentence: the deck shows exactly that. Example:
+`examples/ballistics/lecture_slides.html` (the lecture), and from the command line
+`signalviewer-cli report mission_run.csv --doc mission_run_report.md --out mission.pptx` in `examples/gnc_end_to_end` (short).
 The tab's states strip comes along (RP10): its states (flight mode, control mode...) are bands above the tab's top plot,
 or above each plot of a grid - as the tab shows them.
 

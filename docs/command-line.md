@@ -77,6 +77,8 @@ signalviewer-cli report --auto run_*.csv --out report.html           # ONE repor
 signalviewer-cli report --auto logs/ --out reports/ --format pdf     # a folder as --out: one report per file
 signalviewer-cli report --runs logs/ --out runs.pdf --lang he        # several runs: side by side, what sets some apart
 signalviewer-cli report --doc my_report.md flight.bin --out flight.docx
+signalviewer-cli report --doc my_report.md flight.bin --out flight.pptx --deck lecture     # RP 8: a presentation (PowerPoint)
+signalviewer-cli report --doc my_report.md flight.bin --format deck --out slides.html      # the same as one HTML page of slides
 ```
 
 `--auto` is the app's *Automatic report - everything found* ([Writing a report](reports.md#ready-reports-and-ready-made-parts-132)):

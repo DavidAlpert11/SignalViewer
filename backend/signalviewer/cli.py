@@ -155,7 +155,7 @@ def _report_doc(a) -> int:
                         print(f"skip {p}: {str(ex) or ex.__class__.__name__}", file=sys.stderr)
             if not rids:
                 raise ValueError("none of the files could be read as a recording")
-            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto"))
+            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
             for pr in res["problems"]:
                 print(f"  not filled - {pr}", file=sys.stderr)
@@ -172,7 +172,7 @@ def _report_doc(a) -> int:
     else:
         os.makedirs(a.out, exist_ok=True)
         for path in files:
-            make([path], _target(a.out, path, autoreport.FORMATS[fmt], taken))
+            make([path], _target(a.out, path, autoreport.FORMATS.get(fmt, ".html"), taken))
     made = [r for r in results if r.get("report")]
     if a.json:
         print(json.dumps(results, ensure_ascii=False))
@@ -842,7 +842,10 @@ def main(argv=None) -> int:
     p.add_argument("--doc", help="1.50: a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
     p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
                    "ONE report of all the files together")
-    p.add_argument("--format", choices=["html", "pdf", "docx"], help="default: html (or what --out's extension says)")
+    p.add_argument("--format", choices=["html", "pdf", "docx", "pptx", "deck"],
+                   help="default: html (or what --out's extension says); pptx / deck: the report as a presentation (PowerPoint / one HTML page of slides)")
+    p.add_argument("--deck", choices=["short", "lecture"], default="short",
+                   help="RP 8: a presentation's reading - short (the answer, a slide per section) or lecture (every section, speaker notes)")
     p.add_argument("--lang", default="en", choices=["en", "he"]); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--title", help="report title (default: file name · template name)")
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")

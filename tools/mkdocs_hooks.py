@@ -12,6 +12,8 @@ import os
 LIVE_REPORTS = {
     "ballistics-lecture.html": "ballistics/lecture_report.html",
     "ballistics-lecture.he.html": "ballistics/lecture_report.he.html",
+    "ballistics-lecture-slides.html": "ballistics/lecture_slides.html",          # RP 8: the same report as a lecture deck
+    "ballistics-lecture-slides.he.html": "ballistics/lecture_slides.he.html",
     "sweeps-working-assumptions.html": "sweeps/mission_assumptions_report.html",
     "sweeps-one-tuning-every-payload.html": "sweeps/payload_transfer_report.html",
     "sweeps-one-tuning-every-payload.he.html": "sweeps/payload_transfer_report_he.html",

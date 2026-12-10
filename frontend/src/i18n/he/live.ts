@@ -72,6 +72,7 @@ export const he: typeof en = {
   msgTimingTab: "תזמון · {name}", msgTimingDelay: "השהיה מההתקן", msgTimingLost: "הודעות חסרות (מונה)", msgTimingDuration: "משך", msgTimingInterval: "מרווח",
   msgTimingNone: "אין תזמון: המבנה לא פענח אף הודעה.", msgTimingMore: "עוד {n} סוגי הודעות: התזמון שלהם נמצא בהקלטה (…timing.*) - אפשר לשרטט מרשימת הנתונים.",
   rdSaveHtml: "שמירה כ-HTML", rdExportFormats: "\u2066PDF, Word…\u2069", rdSendConfluence: "שליחת הדוח כולו ל-Confluence…",
+  rdDeck: "מצגת", rdDeckShortHtml: "קצרה - שקופיות (HTML)", rdDeckLectureHtml: "הרצאה - שקופיות (HTML)", rdDeckShortPptx: "קצרה - PowerPoint", rdDeckLecturePptx: "הרצאה - PowerPoint",
   rdExportHint: "הדוח כדף HTML, ‏PDF, ‏Word, דרך LaTeX, או שליחה לדף Confluence",
   rdOptions: "אפשרויות הדוח: השפה שלו, Markdown או LaTeX, ערכת הנושא; לרוקן או להתחיל מחדש",
   rdEmpty: "ריק - להתחיל מדף חלק",

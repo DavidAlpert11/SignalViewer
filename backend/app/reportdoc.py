@@ -1351,6 +1351,13 @@ def build_doc(store, req: Dict, fmt: str, path: str, progress=None) -> Optional[
     """One entry for the job: the page's text for html (written by the caller), else the file written here."""
     if fmt == "html":
         return build_doc_html(store, req, progress)
+    if fmt == "deck":                            # RP 8: the report as a deck - one offline page of slides
+        from app.reportdeck import build_deck_html
+        return build_deck_html(store, req, progress)
+    if fmt == "pptx":                            # RP 8: the report as an editable PowerPoint deck
+        from app.reportdeck import build_deck_pptx
+        build_deck_pptx(store, req, path, progress)
+        return None
     if fmt == "pdf":
         build_doc_pdf(store, req, path, progress)
     elif fmt == "docx":

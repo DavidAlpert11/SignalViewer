@@ -21,7 +21,7 @@ hidden = (
     + collect_submodules("app", filter=lambda m: True)
     + collect_submodules("svcore")
     + collect_submodules("signalviewer")       # W17 / W18: `SignalViewer.exe study ...` (run.py imports it inside main)
-    + ["scipy.io.matlab", "h5py", "docx", "bidi", "bidi.algorithm", "multipart", "python_multipart",
+    + ["scipy.io.matlab", "h5py", "docx", "pptx", "bidi", "bidi.algorithm", "multipart", "python_multipart",
        "openpyxl",   # pandas imports it by name for .xlsx
        "latex2mathml", "latex2mathml.converter",   # RE4: imported inside a function
        "matplotlib.backends.backend_agg", "matplotlib.backends.backend_pdf", "matplotlib.backends.backend_svg",
@@ -54,7 +54,7 @@ datas = [
     (os.path.join(ROOT, "backend", "svcore", "ap_names.json"), "svcore"),
     # L12: the names map objects are found by - one table for the app's UI and Python (svcore/objects.py)
     (os.path.join(ROOT, "backend", "svcore", "object_names.json"), "svcore"),
-] + collect_data_files("docx") + collect_data_files("webview")
+] + collect_data_files("docx") + collect_data_files("pptx") + collect_data_files("webview")
 # "Open an example" on the welcome screen - without its recordings: the app writes them on first use
 # (svcore/example_data, owner 2026-11-18)
 _ex = os.path.join(ROOT, "examples")

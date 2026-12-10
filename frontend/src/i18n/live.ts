@@ -71,6 +71,8 @@ export const en = {
   msgTimingTab: "Timing · {name}", msgTimingDelay: "delay from the device", msgTimingLost: "messages missing (counter)", msgTimingDuration: "duration", msgTimingInterval: "interval",
   msgTimingNone: "No timing: no message was decoded by this structure.", msgTimingMore: "{n} more message types: their timing is in the recording (…timing.*) - plot it from the Data list.",
   rdSaveHtml: "Save as HTML", rdExportFormats: "PDF, Word…", rdSendConfluence: "Send the whole report to Confluence…",
+  // RP 8: the report as a deck
+  rdDeck: "Presentation", rdDeckShortHtml: "Short - slides (HTML)", rdDeckLectureHtml: "Lecture - slides (HTML)", rdDeckShortPptx: "Short - PowerPoint", rdDeckLecturePptx: "Lecture - PowerPoint",
   rdExportHint: "The report as an HTML page, PDF, Word, through LaTeX, or sent to a Confluence page",
   rdOptions: "The report's options: its language, Markdown or LaTeX, its theme; empty it or start again",
   rdEmpty: "Empty - start from a blank page",

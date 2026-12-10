@@ -350,7 +350,7 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
 }
 
 /** The body the server takes (preview, the job of a file). */
-export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf", path: string, typed?: string, preview = false) {
+export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx", path: string, typed?: string, preview = false) {
   const st = useApp.getState();
   const meta = metaOf(st.ws, st.lang);
   const text = typed ?? docText(st.ws, st.lang);     // the preview: the text being typed, before it is committed

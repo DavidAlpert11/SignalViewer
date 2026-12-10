@@ -80,6 +80,10 @@ M = |v - w| / a(h)      S = pi d^2 / 4      w = the wind      g = (0, 0, -9.8066
 הדוח נמצא גם בתיקייה, מוכן: `lecture_report.html` ו־`lecture_report.he.html` (נפתחים בכל דפדפן, בלי האפליקציה).
 לפתיחה באתר הזה: [עברית](live/ballistics-lecture.he.html), [אנגלית](live/ballistics-lecture.html).
 
+**כדי להעביר אותו כהרצאה**: אותו דוח כשקופיות - `lecture_slides.he.html` / `lecture_slides.html` בתיקייה
+([עברית](live/ballistics-lecture-slides.he.html), [אנגלית](live/ballistics-lecture-slides.html)): ← → למעבר, F מסך מלא,
+N ההערות שלכם (הפסקאות המלאות של הדוח). באפליקציה: דוח ▸ *ייצוא ▸ מצגת ▸ הרצאה* - כשקופיות או כ-PowerPoint לעריכה.
+
 ## לשנות את המודל ולהריץ שוב
 
 המודל הוא קובץ אחד, בלי תלות מלבד numpy. לבד:

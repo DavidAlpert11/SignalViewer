@@ -105,7 +105,8 @@ async def export_recording(req: ExportRecordingRequest):
 
 class ReportRequest(BaseModel):
     path: str
-    format: str = "html"             # html | pdf | docx | tex (a LaTeX project, .zip) | texpdf (typeset by LaTeX)
+    format: str = "html"             # html | pdf | docx | tex (a LaTeX project, .zip) | texpdf (typeset by LaTeX) | deck | pptx (RP 8)
+    deck: str = "short"              # RP 8: a presentation's reading - short (the answer + a slide per section) | lecture
     engine: str = ""                 # RE3: xelatex | lualatex | pdflatex (default: the best on this computer)
     title: str = ""
     intro: str = ""

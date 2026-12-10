@@ -82,6 +82,11 @@ The report is also in the folder, already made: `lecture_report.html` and `lectu
 browser, no app needed).
 Open it on this site: [English](live/ballistics-lecture.html), [Hebrew](live/ballistics-lecture.he.html).
 
+**To give it as a lecture**: the same report as slides - `lecture_slides.html` / `lecture_slides.he.html` in the folder
+([English](live/ballistics-lecture-slides.html), [Hebrew](live/ballistics-lecture-slides.he.html)): ← → to move, F full
+screen, N your notes (the report's full paragraphs). In the app: Report ▸ *Export ▸ Presentation ▸ Lecture* - as slides
+or as PowerPoint to edit.
+
 ## Change the model and run it again
 
 The model is a single file with no dependency other than numpy. On its own:

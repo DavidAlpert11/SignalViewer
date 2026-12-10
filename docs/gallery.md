@@ -11,7 +11,7 @@ no app and no network: move the time, hover the plots, drag along an axis, switc
 
 | Report | What it is |
 |---|---|
-| [Exterior ballistics: a model checked against a firing](live/ballistics-lecture.html) · [עברית](live/ballistics-lecture.he.html) | The lecture example's report ([guide](ballistics.md)): the model and its equations, the four trajectories on a 3D map, the key numbers, the miss and its reasons, the model's own checks. |
+| [Exterior ballistics: a model checked against a firing](live/ballistics-lecture.html) · [עברית](live/ballistics-lecture.he.html) | The lecture example's report ([guide](ballistics.md)): the model and its equations, the four trajectories on a 3D map, the key numbers, the miss and its reasons, the model's own checks. As slides for the lecture: [English](live/ballistics-lecture-slides.html) · [עברית](live/ballistics-lecture-slides.he.html). |
 | [Three working assumptions: which settings to choose](live/sweeps-working-assumptions.html) | A Sweeps decision page: three offers (best result, compromise, safest), *Tune for…*, *Present* as slides, every chart of the Across report under it. |
 | [One tuning at every payload](live/sweeps-one-tuning-every-payload.html) · [עברית](live/sweeps-one-tuning-every-payload.he.html) | A Sweeps Across report: the set chosen for one payload flown at the others, live parallel plots (colour by a column, filter by dragging an axis). |
 

@@ -23,7 +23,7 @@ import { readyInsert, readyText } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
-type Format = "html" | "pdf" | "docx" | "tex" | "texpdf";
+type Format = "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx";
 
 /** RE3: the callouts' words in the report's language (the LaTeX conversion writes them as the page does) */
 const calloutWords = (lang: "en" | "he") => ({ calloutNOTE: translate(lang, "rdNote"), calloutTIP: translate(lang, "rdTip"),
@@ -277,9 +277,9 @@ export default function ReportScreen() {
   };
   const pictureInput = useRef<HTMLInputElement>(null);
 
-  const make = async (format: Format) => {
+  const make = async (format: Format, deck: "short" | "lecture" = "short") => {
     commitText(text);
-    const ext = { html: ".html", pdf: ".pdf", docx: ".docx", tex: ".zip", texpdf: ".pdf" }[format];
+    const ext = { html: ".html", pdf: ".pdf", docx: ".docx", tex: ".zip", texpdf: ".pdf", deck: ".html", pptx: ".pptx" }[format];
     const st = useApp.getState();
     const first = st.runs.find((r) => r.format !== "derived");
     // the file is named after the report's title; an untouched default report keeps the replay page's name (RV8)
@@ -289,15 +289,16 @@ export default function ReportScreen() {
     const { body, prepared } = await docBody(format, "");
     if (prepared.problems.length && !await confirmAsk(t("rdProblems", { n: prepared.problems.length }),
       translate(lang, "rdProblemsAsk", { n: prepared.problems.length, list: prepared.problems.slice(0, 8).join("\n") }), t("rdMakeAnyway"))) return;
-    const path = await pickPath({ mode: "save", title: t("saveReport"), exts: [ext], defaultName: name });
+    // RP 8: a deck keeps its reading in the name (the report and its decks sit side by side)
+    const path = await pickPath({ mode: "save", title: t("saveReport"), exts: [ext], defaultName: format === "deck" || format === "pptx" ? name.replace(/(\.\w+)$/, ` - ${t(deck === "lecture" ? "rdDeckLectureHtml" : "rdDeckShortHtml").split(" ")[0]}$1`) : name });
     if (!path) return;
     setBusy(format);
     try {
-      const r = await runJob<{ path: string }>("report", { ...body, path }, translate(lang, "creatingReport"));
+      const r = await runJob<{ path: string }>("report", { ...body, path, ...(format === "deck" || format === "pptx" ? { deck } : {}) }, translate(lang, "creatingReport"));
       // COH-5: a report with the Sweeps answer in it is a step of that study's journal
       if (r && prepared.items.some((it) => it.kind === "part" && it.part === "sweep")) sweepForReport()?.made(r.path);
       if (r) st.toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }), ms: 12000,
-        ...(format === "html" ? { action: { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch(() => {}); } } } : {}) });
+        ...(format === "html" || format === "deck" ? { action: { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch(() => {}); } } } : {}) });
     } catch (e) {
       st.toast({ kind: "error", text: String((e as Error).message) });
     } finally { setBusy(null); }
@@ -443,6 +444,11 @@ export default function ReportScreen() {
               { label: "HTML", run: () => make("html") },
               { label: "PDF", run: () => make("pdf") },
               { label: "Word", run: () => make("docx") },
+              { label: t("rdDeck"), run: () => {}, items: [
+                { label: t("rdDeckShortHtml"), run: () => make("deck", "short") },
+                { label: t("rdDeckLectureHtml"), run: () => make("deck", "lecture") },
+                { label: t("rdDeckShortPptx"), run: () => make("pptx", "short") },
+                { label: t("rdDeckLecturePptx"), run: () => make("pptx", "lecture") }] },
               { label: "", sep: true, run: () => {} },
               { label: t("rdSendConfluence"), run: () => { void toConfluence(); } },
               { label: "", sep: true, run: () => {} },

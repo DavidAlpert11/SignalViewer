@@ -11,6 +11,7 @@ pywebview>=5.0       # native desktop window (optional; falls back to the browse
 python-bidi>=0.4; platform_machine != 'ARM64'      # Hebrew text in PDF/PNG reports
 matplotlib>=3.7       # PDF / Word / image export
 python-docx>=1.1      # Word reports
+python-pptx>=1.0      # RP 8: the report as an editable PowerPoint deck (owner, 2026-12-10); MIT, pure Python (lxml, Pillow, XlsxWriter)
 pymavlink>=2.4.40     # MAVLink telemetry logs (.tlog): message definitions
 pyserial>=3.5         # live MAVLink from a serial telemetry radio (T12); pure Python, used by pymavlink
 pyulog>=1.0           # PX4 flight logs (.ulg)

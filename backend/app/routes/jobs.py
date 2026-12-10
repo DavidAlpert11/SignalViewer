@@ -43,10 +43,13 @@ def start_job(req: JobRequest):
             return {"opened": opened, "errors": errors}
     elif req.kind == "report":
         rr = ReportRequest(**b)
-        ext = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "tex": ".zip", "texpdf": ".pdf"}.get(rr.format)
+        ext = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "tex": ".zip", "texpdf": ".pdf", "deck": ".html", "pptx": ".pptx"}.get(rr.format)
         if not ext:
             fail(400, "Unknown report format.")
         path = _check_target(rr.path, ext)
+
+        if rr.format in ("deck", "pptx") and rr.text is None:
+            fail(400, "A presentation is made from a written report: open Report and write or insert one first.")
 
         def work(job):
             body = rr.model_dump()

@@ -16,7 +16,7 @@ EXTRAS = {
     "mavlink": ["pymavlink", "pyserial"],                     # .tlog and live MAVLink
     "px4": ["pyulog"],                                        # .ulg
     "ros": ["mcap", "mcap-ros2-support", "lz4", "zstandard"],  # .mcap
-    "reports": ["matplotlib", "python-docx", "python-bidi"],  # PDF / Word reports, images
+    "reports": ["matplotlib", "python-docx", "python-pptx", "python-bidi"],  # PDF / Word reports, PowerPoint decks, images
     "excel": ["openpyxl"],                                    # Sweeps tables as .xlsx (export, open)
     "desktop": ["pywebview"],                                 # its own window instead of the browser
 }
