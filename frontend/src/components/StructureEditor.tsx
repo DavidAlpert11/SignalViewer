@@ -12,7 +12,9 @@ import type { StructField, StructMessage, Structure } from "../store/model";
    as its JSON, the same thing written out (a field's bits, labels, hemisphere live there too). */
 const BIN = ["u8", "i8", "u16", "i16", "u24", "i24", "u32", "i32", "f32", "f64", "ascii"];
 const TXT = ["number", "int", "text", "lat", "lon", "hhmmss", "ddmmyy"];
-const SCHEMES = ["sum8", "xor8", "negsum8", "notsum8", "crc16ccitt", "crc16modbus", "fletcher16"];
+// MS1: the sums, the common CRCs (svcore/bytestream.CRC_PRESETS), Fletcher-16, and any CRC by its parameters
+const SCHEMES = ["sum8", "xor8", "negsum8", "notsum8", "crc8", "crc8maxim", "crc16ccitt", "crc16xmodem", "crc16kermit", "crc16x25",
+  "crc16modbus", "crc16arc", "crc32", "crc32c", "fletcher16"];
 const hex = (v: number | string) => (typeof v === "number" ? "0x" + v.toString(16).toUpperCase().padStart(2, "0") : v);
 const num = (s: string, d = 0) => { const v = Number(s); return Number.isFinite(v) ? v : d; };
 
@@ -103,11 +105,25 @@ export default function StructureEditor({ value, onChange }: { value: Structure;
               <label>{t("msgTypeAt")} <input type="number" min={0} className="msg-type-at" value={value.type?.offset ?? ""} placeholder="—"
                 onChange={(e) => set({ type: e.target.value === "" ? null : { offset: num(e.target.value) } })} /></label>
               <label>{t("msgCs")} <select className="msg-cs2" value={cs?.scheme ?? ""}
-                onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2 } : null })}>
-                <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+                onChange={(e) => set({ checksum: e.target.value ? { scheme: e.target.value, from: cs?.from ?? 2, ...(cs?.to != null ? { to: cs.to } : {}),
+                  ...(e.target.value === "crc" ? { width: 16, poly: "0x1021", init: "0xFFFF", refin: false, refout: false, xorout: "0x0000", order: "big" } : {}) } : null })}>
+                <option value="">{t("msgNone2")}</option>{SCHEMES.map((s) => <option key={s} value={s}>{s}</option>)}
+                <option value="crc">{t("msgCsCustom")}</option></select></label>
               <label>{t("msgFooter")} <input className="msg-footer" size={6} placeholder="—" value={value.footer ?? ""} {...hexMark(value.footer)}
                 onChange={(e) => set({ footer: e.target.value || null })} /></label>
-              {cs && <label>{t("msgCsFrom")} <input type="number" min={0} value={cs.from} onChange={(e) => set({ checksum: { scheme: cs.scheme, from: num(e.target.value) } })} /></label>}
+              {cs && <label>{t("msgCsFrom")} <input type="number" min={0} value={cs.from} onChange={(e) => set({ checksum: { ...cs, from: num(e.target.value) } })} /></label>}
+              {cs && <label title={t("msgCsToHint")}>{t("msgCsTo")} <input type="number" min={1} className="msg-cs-to" value={cs.to ?? ""} placeholder="—"
+                onChange={(e) => { const { to: _old, ...rest } = cs; set({ checksum: e.target.value === "" ? rest : { ...rest, to: num(e.target.value) } }); }} /></label>}
+              {cs?.scheme === "crc" && <span className="msg-crc" dir="ltr">
+                <label>{t("msgCsWidth")} <select className="msg-crc-width" value={cs.width ?? 16} onChange={(e) => set({ checksum: { ...cs, width: Number(e.target.value) as 8 | 16 | 32 } })}>
+                  {[8, 16, 32].map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
+                {(["poly", "init", "xorout"] as const).map((k) => <label key={k}>{k} <input className={`msg-crc-${k}`} size={10} value={cs[k] ?? ""}
+                  onChange={(e) => set({ checksum: { ...cs, [k]: e.target.value } })} /></label>)}
+                <label><input type="checkbox" className="msg-crc-refin" checked={!!cs.refin} onChange={(e) => set({ checksum: { ...cs, refin: e.target.checked } })} />{t("msgCsRefin")}</label>
+                <label><input type="checkbox" className="msg-crc-refout" checked={!!cs.refout} onChange={(e) => set({ checksum: { ...cs, refout: e.target.checked } })} />{t("msgCsRefout")}</label>
+                <label>{t("msgCsOrder")} <select className="msg-crc-order" value={cs.order ?? "big"} onChange={(e) => set({ checksum: { ...cs, order: e.target.value as "big" | "little" } })}>
+                  <option value="big">{t("msgBe")}</option><option value="little">{t("msgLe")}</option></select></label>
+              </span>}
             </> : <>
               <label>{t("msgStart")} <input size={2} value={value.start ?? "$"} onChange={(e) => set({ start: e.target.value })} /></label>
               <label>{t("msgSep")} <input size={2} value={value.sep ?? ","} onChange={(e) => set({ sep: e.target.value })} /></label>

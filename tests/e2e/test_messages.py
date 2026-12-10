@@ -593,3 +593,53 @@ def test_no_stream_the_page_says_what_to_do_in_its_main_area(pg):
     pg.wait_for_selector(".page.messages .msgp-body .msgp-addform", timeout=15000)   # the form, in the main area
     assert pg.locator(".page.messages .msgp-body .msgp-addform select").count() >= 1
     shot(pg, "msg_nostream.png")
+
+
+def _crc_link(path, n=200):
+    """a link whose messages end in a CRC-16/ARC (poly 8005, reflected, little-endian) - not one of the old seven"""
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
+    from svcore.bytestream import Check
+    ck = Check("crc16arc")
+    rows = []
+    for i in range(n):
+        body = bytes([0x10 + i % 2, i % 256, (i * 7) % 256, 0x20, 0x30])
+        fr = b"\xc3\x3c" + bytes([len(body) + 5]) + body
+        fr += ck.value(fr[2:])
+        rows += list(fr)
+    with open(path, "w") as f:
+        f.write("time,rx_byte\n")
+        for k, v in enumerate(rows):
+            f.write(f"{k * 1e-3:.4f},{v}\n")
+
+
+def test_a_crc_found_by_itself_and_one_given_by_its_parameters(pg):
+    """MS1 (owner, 2026-12-09): a CRC that is not one of the seven fixed schemes - CRC-16/ARC - is found by itself
+    (it read as no checksum); the same CRC given by its parameters (poly, init, reflected, xorout, byte order) in the
+    structure decodes every message."""
+    _crc_link(os.path.join(pg.env["data"], "crc_link.csv"))
+    open_files(pg, "crc_link.csv")
+    sig(pg, "rx_byte").click(button="right")
+    pg.locator(".menu.ctx button", has_text="Decode as messages").click()
+    pg.wait_for_selector(".messages .msgp-stream.open .msgp-edit")
+    pg.wait_for_function("(document.querySelector('.msgp-stream.open')?.innerText || '').includes('crc16arc')", timeout=30000)
+    pg.locator(".msgp-stream.open .msg-propose").click()
+    pg.wait_for_selector(".msgp-stream.open .msg-struct .msg-msg")
+    st = pg.locator(".msgp-stream.open .msg-struct")
+    assert st.locator(".msg-cs2").input_value() == "crc16arc"
+    st.locator(".msg-cs2").select_option("crc")                                   # the same CRC by its parameters
+    crc = st.locator(".msg-crc")
+    crc.wait_for()
+    crc.locator(".msg-crc-poly").fill("0x8005")
+    crc.locator(".msg-crc-init").fill("0")
+    crc.locator(".msg-crc-xorout").fill("0")
+    crc.locator(".msg-crc-refin").check()
+    crc.locator(".msg-crc-refout").check()
+    crc.locator(".msg-crc-order").select_option("little")
+    shot(pg, "ms1_crc_parameters.png")
+    pg.locator(".msgp-stream.open .msg-make").click()
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'rx_byte - messages')", timeout=30000)
+    cs = S(pg, "s.ws.messageStreams.flatMap(m => Object.values(m.structures || {})).map(x => x.checksum)")
+    assert any(c and c.get("scheme") == "crc" and c.get("poly") == "0x8005" for c in cs), cs
+    names = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
+    assert any(n.startswith("MSG_10.") for n in names) and any(n.startswith("MSG_11.") for n in names), names

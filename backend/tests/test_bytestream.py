@@ -286,8 +286,10 @@ def test_the_checksum_found_for_frames_at_once_is_the_one_checked_frame_by_frame
                 tail = bs.crc16_ccitt(body).to_bytes(2, "big")
             elif scheme == "crc16modbus":
                 tail = bs.crc16_modbus(body).to_bytes(2, "little")
-            else:
+            elif scheme == "fletcher16":
                 tail = bytes(bs.fletcher16(body))
+            else:
+                tail = bs.Check(scheme).value(body)
             assert bs.checksum_ok(b"\xaa\x55" + body + tail, scheme, 2)
             fr = b"\xaa\x55" + body + (tail if i % 7 else bytes([tail[0] ^ 1]) + tail[1:])
             frames.append((len(raw), len(fr)))
@@ -364,3 +366,61 @@ def test_each_type_says_how_long_its_messages_took():
     assert set(d) == {1, 2} and r["count"] == 40
     assert abs(d[1]["duration"] - 0.005) < 1e-9 and abs(d[2]["duration"] - 0.0025) < 1e-9
     assert abs(d[1]["maxDuration"] - 0.005) < 1e-9
+
+
+# MS1 - a checksum by its parameters: the catalogue's check values ("123456789"), found by itself, a custom CRC, `to`
+
+CHECK_VALUES = {"crc8": 0xF4, "crc8maxim": 0xA1, "crc16ccitt": 0x29B1, "crc16xmodem": 0x31C3, "crc16kermit": 0x2189,
+                "crc16x25": 0x906E, "crc16modbus": 0x4B37, "crc16arc": 0xBB3D, "crc32": 0xCBF43926, "crc32c": 0xE3069283}
+
+
+@pytest.mark.parametrize("name", sorted(CHECK_VALUES))
+def test_the_crc_catalogue_gives_its_check_values(name):
+    p = bs.CRC_PRESETS[name]
+    assert bs.crc_value(b"123456789", p) == CHECK_VALUES[name]
+    assert bs.Check(name).value(b"123456789") == CHECK_VALUES[name].to_bytes(p[0] // 8, p[6])
+    custom = {"scheme": "crc", "width": p[0], "poly": hex(p[1]), "init": hex(p[2]), "refin": p[3], "refout": p[4],
+              "xorout": p[5], "order": p[6]}
+    assert bs.Check(custom).value(b"123456789") == bs.Check(name).value(b"123456789")   # the same by its parameters
+
+
+def _crc_stream(name, n=300, order=None):
+    rng = np.random.default_rng(11)
+    ck = bs.Check({"scheme": name, **({"order": order} if order else {})})
+    out = []
+    for i in range(n):
+        body = bytes([i % 3]) + bytes(rng.integers(0, 256, 9, dtype=np.uint8))
+        fr = b"\xaa\x55" + bytes([len(body) + 2 + ck.size]) + body
+        out.append(fr + ck.value(fr[2:]))
+    return np.frombuffer(b"".join(out), dtype=np.uint8)
+
+
+@pytest.mark.parametrize("name", ["crc16arc", "crc16x25", "crc32", "crc32c", "crc8maxim"])
+def test_a_crc_of_the_catalogue_is_found_by_itself(name):
+    b = _crc_stream(name)
+    r = bs.decode([(np.arange(len(b)) * 1e-3, b.astype(float))])
+    assert r["checksum"] and r["checksum"]["scheme"] == name, r["checksum"]
+    assert r["count"] == 300 and r["errors"] == 0 and r["ckLen"] == bs.CRC_PRESETS[name][0] // 8
+
+
+def test_a_custom_crc_and_its_range_in_a_structure():
+    from svcore import protocol as P
+    # CRC-16 poly 0x3D65 (CRC-16/EN-13757: init 0, xorout FFFF), big-endian, over bytes 3..10 only (a spare byte after)
+    spec = {"scheme": "crc", "width": 16, "poly": "0x3D65", "init": 0, "refin": False, "refout": False,
+            "xorout": "0xFFFF", "order": "big", "from": 3, "to": 11}
+    ck = bs.Check(spec)
+    assert bs.crc_value(b"123456789", ck.crc) == 0xC2B7               # the catalogue's check value
+    frames = []
+    for i in range(20):
+        fr = b"\xaa\x55\x0e" + bytes(range(i, i + 8)) + b"\x00"
+        frames.append(fr + ck.value(fr[3:11]))
+    bad = bytearray(frames[5])
+    bad[4] ^= 0xFF
+    frames[5] = bytes(bad)
+    proto = {"kind": "binary", "header": "AA55", "length": {"offset": 2, "add": 0}, "checksum": spec,
+             "messages": [{"id": 0, "name": "M", "fields": [{"name": "a", "offset": 3, "type": "u8"}]}]}
+    out, rep = P.frames_binary(b"".join(frames), P.check(proto))
+    assert rep["bad"] == 1 and sum(1 for f in out if f[3] == "ok") == 19
+    assert bs.checksum_ok(frames[0], spec, 3, 11) and not bs.checksum_ok(frames[0], spec, 3)   # `to` matters
+    with pytest.raises(P.ProtocolError, match="8, 16 or 32"):
+        P.check({**proto, "checksum": {**spec, "width": 12}})

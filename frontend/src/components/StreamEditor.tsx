@@ -17,7 +17,8 @@ import { openMenu } from "./Overlays";
    1 what the signal carries, 2 the messages in the bytes (the patterns that recur, the first messages byte by byte,
    a click on a byte says what it is), 3 the variables (each field's value in the first messages, the form / JSON),
    4 the recording (made, saved as CSV / Parquet / MAT / HDF5, plotted, in the report). */
-const CHECKSUMS = ["", "none", "sum8", "xor8", "negsum8", "notsum8", "crc16ccitt", "crc16modbus", "fletcher16"];
+const CHECKSUMS = ["", "none", "sum8", "xor8", "negsum8", "notsum8", "crc8", "crc8maxim", "crc16ccitt", "crc16xmodem", "crc16kermit", "crc16x25",
+  "crc16modbus", "crc16arc", "crc32", "crc32c", "fletcher16"];
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, "0");
 
 export default function StreamEditor({ ids, carries, library, onLibrary }: {

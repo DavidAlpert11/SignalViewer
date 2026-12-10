@@ -148,8 +148,11 @@ def check(proto: Dict) -> Dict:
         if len(msgs) > 1 and not proto.get("type"):
             raise ProtocolError("Several messages need the byte that tells them apart (\"type\").")
         cs = proto.get("checksum")
-        if cs and cs.get("scheme") not in bs.SCHEMES:
-            raise ProtocolError(f"Unknown checksum \"{cs.get('scheme')}\": use one of {', '.join(bs.SCHEMES)}.")
+        if cs:
+            try:
+                bs.Check(cs)                              # MS1: a name, or a CRC by its parameters
+            except bs.StreamError as e:
+                raise ProtocolError(str(e))
     return proto
 
 
@@ -241,6 +244,7 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None) -> Tupl
     by_id = {int(m["id"]) if toff is not None else 0: m for m in msgs}
     starts = [m.start() for m in re.finditer(re.escape(h), data)] if len(h) else []
     cs = proto.get("checksum")
+    ck = bs.Check(cs) if cs else None
     ft = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", str(proto.get("footer") or "")))
     out: List[Tuple[int, int, int, str]] = []
     report: Dict[str, Any] = {"frames": 0, "bad": 0, "unknown": {}, "outside": 0}
@@ -271,7 +275,7 @@ def frames_binary(data: bytes, proto: Dict, limit: Optional[int] = None) -> Tupl
         if good and ft and data[end - len(ft):end] != ft:  # its end is not the footer: a broken frame
             report["bad"] += 1
             good = False
-        if good and cs and not bs.checksum_ok(data[p:end - len(ft)], cs["scheme"], int(cs.get("from", 0))):
+        if good and cs and not bs.checksum_ok(data[p:end - len(ft)], ck, int(cs.get("from", 0)), cs.get("to")):
             nxt_ok = end == n or data[end:end + len(h)] == h
             report["bad"] += 1
             if nxt_ok:                                    # a frame whose end is right: its bytes were hit - skip it
@@ -776,7 +780,7 @@ def suggest(signals: Sequence[Tuple[np.ndarray, np.ndarray]], params: Optional[D
                     best = (scheme, skip, f)
         if best:
             proto["checksum"] = {"scheme": best[0], "from": best[1]}
-            k = 1 if best[0] in bs.SCHEMES_1 else 2
+            k = bs.ck_len(best[0])
         k += len(foot)
     used = [o for o in (rule.get("off") if rule["how"] == "length" else None, toff) if o is not None]
     first = max([1] + used) + 1

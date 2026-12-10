@@ -173,7 +173,7 @@ export const he: typeof en = {
   msgForm: "טופס", msgJson: "טקסט (JSON)", msgJsonBad: "JSON לא תקין: {msg}",
   msgKind: "סוג", msgBinary: "בינארי (כותרת, אורך, סוג, checksum)", msgText: "משפטי טקסט ($GPGGA,…*HH)",
   msgHexBad: "לא hex: השתמשו בזוגות של 0-9 ו־A-F, למשל AA55.", msgHeader: "כותרת (hex)", msgLenAt: "בית האורך במקום", msgLenAdd: "המסגרת = הוא +", msgTypeAt: "בית הסוג במקום", msgSize: "גודל (בלי בית אורך)",
-  msgCs: "Checksum", msgCsFrom: "מהבית", msgStart: "מתחיל ב-", msgSep: "מפריד", msgCsNmea: "*HH (XOR)", msgNone2: "אין",
+  msgCs: "Checksum", msgCsFrom: "מהבית", msgCsTo: "עד הבית", msgCsToHint: "איפה נגמרים הבתים שה-checksum מכסה (הבית שאחרי האחרון, נספר מתחילת ההודעה); ריק: עד ה-checksum עצמו", msgCsCustom: "CRC לפי הפרמטרים שלו…", msgCsWidth: "ביטים", msgCsRefin: "קלט הפוך", msgCsRefout: "פלט הפוך", msgCsOrder: "סדר בקו", msgStart: "מתחיל ב-", msgSep: "מפריד", msgCsNmea: "*HH (XOR)", msgNone2: "אין",
   msgMsgId: "מזהה", msgMsgName: "שם", msgAddMsg: "הוסף הודעה", msgAddField: "הוסף שדה", msgDel: "הסר",
   msgShowFields: "הצג את השדות", msgHideFields: "קפל את השדות", msgNFields: "{n} שדות", msgNFieldsOne: "שדה אחד", msgNoFields: "אין שדות עדיין - הוסף שדה, או לחץ על הבתים שלו בשלב 2.",
   msgMsgRemove: "הסר את ההודעה", msgMsgRemoveN: "הסר את ההודעה {msg}", msgMsgRemoveAsk: "להסיר את {msg} ואת {n} השדות שלה?",

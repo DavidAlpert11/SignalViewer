@@ -2465,6 +2465,15 @@ add checks and help exactly for that".
   test_chain (density, a body of bc 300 found from its positions within 5 %, no drag and a level flight not found, the
   endpoint). End to end's own fall keeps its sources (the parameters file, else identify's drag).
 
+## MS - Messages: the area's missing abilities (owner, 2026-12-09)
+
+- [x] MS1 - a checksum by its parameters: `bytestream.Check` (a name or a structure's dict), `CRC_PRESETS` (CRC-8,
+  -8/MAXIM, -16 CCITT-FALSE / XMODEM / KERMIT / X-25 / Modbus / ARC, -32, -32C; tested on the catalogue's check values),
+  `crc_value` / `crc_table` (8, 16, 32 bits, reflected or not), `_batch_check` (every frame at once by the table),
+  `ck_len`; `checksum_ok(..., to)`; the structure's `{"scheme": "crc", width, poly, init, refin, refout, xorout, order,
+  from, to}` checked by `protocol.check`. The form: the presets, *CRC by its parameters…* (a row of its own), *to
+  byte*. Found by itself like the sums (a 1 MB stream: 0.34 -> 0.56 s). e2e test_messages::test_a_crc_found_by_itself_and_one_given_by_its_parameters.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

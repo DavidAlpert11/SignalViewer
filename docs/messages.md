@@ -254,9 +254,14 @@ values, each direction's structure, and the messages left out.
   broken (left out, counted); without a length byte or a size, a message ends at its footer. A checksum sits just
   before the footer. The app proposes a footer when every message ends with the same bytes.
 - `type`: the byte that tells the messages apart (`id` is its value).
-- `checksum`: in the last 1 or 2 bytes, over the bytes from `from` up to it - `sum8`, `xor8`, `negsum8`, `notsum8`,
-  `crc16ccitt` (MSB first), `crc16modbus` (LSB first), `fletcher16` (as UBX). A message whose checksum fails is left
-  out and counted.
+- `checksum`: in the last 1, 2 or 4 bytes, over the bytes from `from` up to it (or up to `to`, counted from the
+  message's start, when a few bytes between are not covered) - `sum8`, `xor8`, `negsum8`, `notsum8`, `fletcher16`
+  (as UBX) and the common CRCs, each found by itself: `crc8`, `crc8maxim`, `crc16ccitt` (CCITT-FALSE, MSB first),
+  `crc16xmodem`, `crc16kermit`, `crc16x25`, `crc16modbus`, `crc16arc` (LSB first), `crc32`, `crc32c`. Any other CRC
+  by its parameters - in the form, *Checksum ▸ CRC by its parameters…*:
+  `{"scheme": "crc", "width": 16, "poly": "0x3D65", "init": "0", "refin": false, "refout": false, "xorout": "0xFFFF",
+  "order": "big", "from": 3}` (width 8, 16 or 32; `order` the bytes on the wire: `big` = MSB first). A message whose
+  checksum fails is left out and counted.
 - Field types: `u8 i8 u16 i16 u24 i24 u32 i32 f32 f64` (f64: a **double**, 8 bytes) and `ascii` (text of `size` bytes -
   up to a NUL; a recording's text value, like a flight mode); `endian`: `le` = **LSB first** (little-endian), `be` =
   **MSB first** (big-endian). The value = raw × `scale` + `add`, or a **`formula`** on the raw value `x` - any formula

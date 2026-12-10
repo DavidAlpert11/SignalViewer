@@ -24,6 +24,7 @@ import binascii
 import hashlib
 import operator
 import re
+import zlib
 from collections import Counter, OrderedDict
 from functools import reduce
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -33,9 +34,23 @@ import numpy as np
 from svcore.offload import offloaded
 
 MAX_TYPES = 32
-SCHEMES_1 = ("sum8", "xor8", "negsum8", "notsum8")
-SCHEMES_2 = ("crc16ccitt", "crc16modbus", "fletcher16")
-SCHEMES = SCHEMES_1 + SCHEMES_2
+SCHEMES_1 = ("sum8", "xor8", "negsum8", "notsum8")          # the one-byte sums (fast for every frame at once)
+# MS1 (owner, 2026-12-09: "an unknown CRC reads as no checksum"): the common CRCs of the catalogue, each by its
+# parameters - width, poly, init, reflected in / out, xorout - and the order of its bytes on the wire. Found by
+# themselves like the sums; any other CRC is given by its parameters (a structure's checksum {"scheme": "crc", ...}).
+CRC_PRESETS: Dict[str, Tuple[int, int, int, bool, bool, int, str]] = {
+    "crc8": (8, 0x07, 0x00, False, False, 0x00, "big"),
+    "crc8maxim": (8, 0x31, 0x00, True, True, 0x00, "big"),
+    "crc16ccitt": (16, 0x1021, 0xFFFF, False, False, 0x0000, "big"),         # CCITT-FALSE / IBM-3740
+    "crc16xmodem": (16, 0x1021, 0x0000, False, False, 0x0000, "big"),
+    "crc16kermit": (16, 0x1021, 0x0000, True, True, 0x0000, "little"),
+    "crc16x25": (16, 0x1021, 0xFFFF, True, True, 0xFFFF, "little"),
+    "crc16modbus": (16, 0x8005, 0xFFFF, True, True, 0x0000, "little"),
+    "crc16arc": (16, 0x8005, 0x0000, True, True, 0x0000, "little"),
+    "crc32": (32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF, "little"),
+    "crc32c": (32, 0x1EDC6F41, 0xFFFFFFFF, True, True, 0xFFFFFFFF, "little"),
+}
+SCHEMES = SCHEMES_1 + tuple(CRC_PRESETS) + ("fletcher16",)
 
 
 class StreamError(ValueError):
@@ -151,29 +166,124 @@ def fletcher16(data: bytes) -> Tuple[int, int]:
     return sum(data) & 0xFF, sum(map(operator.mul, data, range(n, 0, -1))) & 0xFF
 
 
-def checksum_ok(frame: bytes, scheme: str, skip: int) -> bool:
-    """Does the frame's tail hold `scheme` over frame[skip:-k]? (CRC-16 CCITT big-endian, Modbus little-endian,
-    Fletcher-16 as UBX: ck_a then ck_b.)"""
-    k = 1 if scheme in SCHEMES_1 else 2
+def _reflect(v: int, w: int) -> int:
+    return int(format(v, "0%db" % w)[::-1], 2)
+
+
+_TABLES: Dict[Tuple[int, int, bool], np.ndarray] = {}
+
+
+def crc_table(width: int, poly: int, refin: bool) -> np.ndarray:
+    """The byte table of a CRC of 8, 16 or 32 bits (reflected: the reversed poly, the register shifted right)."""
+    key = (width, poly, refin)
+    if key not in _TABLES:
+        mask, top = (1 << width) - 1, 1 << (width - 1)
+        rp = _reflect(poly, width)
+        tab = []
+        for i in range(256):
+            if refin:
+                c = i
+                for _ in range(8):
+                    c = (c >> 1) ^ rp if c & 1 else c >> 1
+            else:
+                c = i << (width - 8)
+                for _ in range(8):
+                    c = ((c << 1) ^ poly) & mask if c & top else (c << 1) & mask
+            tab.append(c)
+        _TABLES[key] = np.array(tab, dtype=np.int64)
+    return _TABLES[key]
+
+
+class Check:
+    """One checksum, resolved from a name (`sum8`, `crc16arc`...) or a structure's dict ({"scheme": "crc", "width":
+    16, "poly": "0x8005", "init": 0, "refin": true, "refout": true, "xorout": 0, "order": "little"} - numbers as ints
+    or hex text): its size in bytes and its value over a body. `order` overrides a preset's byte order."""
+
+    def __init__(self, spec):
+        d = spec if isinstance(spec, dict) else {"scheme": spec}
+        name = str(d.get("scheme") or "").lower().replace("-", "").replace("_", "").replace("/", "")
+        self.name = name
+        self.crc: Optional[Tuple[int, int, int, bool, bool, int, str]] = None
+        if name in CRC_PRESETS:
+            self.crc = CRC_PRESETS[name]
+        elif name == "crc":
+            def num(k, dflt=0):
+                v = d.get(k, dflt)
+                try:
+                    return int(v, 0) if isinstance(v, str) else int(v)
+                except (TypeError, ValueError):
+                    raise StreamError("The CRC's %s must be a number (e.g. 0x1021), not \"%s\"." % (k, v))
+            w = num("width", 16)
+            if w not in (8, 16, 32):
+                raise StreamError("A CRC is 8, 16 or 32 bits wide (got %s)." % w)
+            m = (1 << w) - 1
+            self.crc = (w, num("poly", 0x1021) & m, num("init") & m, bool(d.get("refin", False)),
+                        bool(d.get("refout", d.get("refin", False))), num("xorout") & m, "big")
+        elif name not in SCHEMES_1 and name != "fletcher16":
+            raise StreamError("Unknown checksum \"%s\": use one of %s, crc (by its parameters) or none."
+                              % (d.get("scheme"), ", ".join(SCHEMES)))
+        if self.crc and d.get("order") in ("big", "little"):
+            self.crc = self.crc[:6] + (str(d["order"]),)
+        self.size = self.crc[0] // 8 if self.crc else 1 if name in SCHEMES_1 else 2
+
+    def value(self, body: bytes) -> bytes:
+        """The checksum's bytes as they sit at the frame's end."""
+        n = self.name
+        if n == "fletcher16":
+            a, b = fletcher16(body)
+            return bytes((a, b))
+        if n in SCHEMES_1:
+            if n == "xor8":
+                return bytes((reduce(operator.xor, body, 0),))
+            sm = sum(body)
+            return bytes(((sm if n == "sum8" else -sm if n == "negsum8" else ~sm) & 0xFF,))
+        p = self.crc
+        assert p is not None                              # neither a sum nor Fletcher: a CRC
+        w, poly, init, refin, refout, xo, order = p
+        if n == "crc16ccitt" or (w, poly, init, refin, refout, xo) == (16, 0x1021, 0, False, False, 0):
+            c = binascii.crc_hqx(bytes(body), init)                     # the C ones where there is one
+        elif (w, poly, init, refin, refout, xo) == (32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF):
+            c = zlib.crc32(bytes(body))
+        else:
+            c = crc_value(body, p)
+        return c.to_bytes(w // 8, "big" if order == "big" else "little")
+
+
+def crc_value(body: bytes, p: Tuple[int, int, int, bool, bool, int, str]) -> int:
+    w, poly, init, refin, refout, xo, _o = p
+    tab = crc_table(w, poly, refin).tolist()
+    mask = (1 << w) - 1
+    if refin:
+        c = _reflect(init, w)
+        for x in body:
+            c = (c >> 8) ^ tab[(c ^ x) & 0xFF]
+    else:
+        sh = w - 8
+        c = init
+        for x in body:
+            c = ((c << 8) & mask) ^ tab[((c >> sh) ^ x) & 0xFF]
+    if refin != refout:
+        c = _reflect(c, w)
+    return (c ^ xo) & mask
+
+
+def ck_len(scheme) -> int:
+    """How many bytes a checksum (a name or a structure's dict) takes at the frame's end; 0 for none."""
+    return Check(scheme).size if scheme else 0
+
+
+def checksum_ok(frame: bytes, scheme, skip: int, to: Optional[int] = None) -> bool:
+    """Does the frame's tail hold `scheme` over frame[skip:to] (to: the end of the bytes covered, counted from the
+    frame's start; None: up to the checksum)? `scheme` a name or a structure's dict (a CRC by its parameters).
+    (CRC-16 CCITT big-endian, Modbus little-endian, Fletcher-16 as UBX: ck_a then ck_b.)"""
+    ck = scheme if isinstance(scheme, Check) else Check(scheme)
+    k = ck.size
     if len(frame) < skip + k + 1:
         return False
-    body, tail = frame[skip:len(frame) - k], frame[len(frame) - k:]
-    if scheme == "sum8":
-        return sum(body) & 0xFF == tail[0]
-    if scheme == "negsum8":
-        return (-sum(body)) & 0xFF == tail[0]
-    if scheme == "notsum8":
-        return (~sum(body)) & 0xFF == tail[0]
-    if scheme == "xor8":
-        return reduce(operator.xor, body, 0) == tail[0]
-    if scheme == "crc16ccitt":
-        c = crc16_ccitt(body)
-        return tail[0] == c >> 8 and tail[1] == c & 0xFF
-    if scheme == "crc16modbus":
-        c = crc16_modbus(body)
-        return tail[0] == c & 0xFF and tail[1] == c >> 8
-    a, b = fletcher16(body)
-    return tail[0] == a and tail[1] == b
+    end = len(frame) - k if to is None else min(int(to), len(frame) - k)
+    if end <= skip:
+        return False
+    return ck.value(frame[skip:end]) == bytes(frame[len(frame) - k:])
 
 
 # ------------------------------------------------------------------------------------------------ framing
@@ -390,13 +500,14 @@ def _find_checksum(raw: bytes, frames: Sequence[Tuple[int, int]], rule: Dict) ->
     ps = np.array([p for p, _L in sample], dtype=np.int64)
     ls = np.array([L for _p, L in sample], dtype=np.int64)
     for scheme in SCHEMES:
+        ck = Check(scheme)
         for skip in (2, 0):
             if scheme in SCHEMES_1:
                 f = float(np.mean(_one_byte_ok(u, cs, cx, ps, ls, scheme, skip)))
-            elif scheme == "crc16modbus" and len(ls) and int(ls.max()) <= 64:
-                f = float(np.mean(_batch_two_byte(u, ps, ls, scheme, skip)))     # no C one: the frames side by side
-            else:                                            # CCITT and Fletcher are C-fast frame by frame
-                f = float(np.mean([checksum_ok(raw[p:p + L], scheme, skip) for p, L in sample]))
+            elif scheme in ("crc16ccitt", "crc16xmodem", "crc32") or not len(ls) or int(ls.max()) > 64:
+                f = float(np.mean([checksum_ok(raw[p:p + L], ck, skip) for p, L in sample]))   # C-fast frame by frame
+            else:
+                f = float(np.mean(_batch_check(u, ps, ls, ck, skip)))      # no C one: the frames side by side
             if f >= 0.8 and (best is None or f > best[2] + 1e-9):
                 best = (scheme, skip, f)
     return best
@@ -423,39 +534,41 @@ def _sums(u: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return cs, cx
 
 
-_CCITT_NP = np.array(_CCITT, dtype=np.int64)
-_MODBUS_NP = np.array(_MODBUS, dtype=np.int64)
-
-
-def _batch_two_byte(u: np.ndarray, ps: np.ndarray, ls: np.ndarray, scheme: str, skip: int) -> np.ndarray:
-    """checksum_ok for a two-byte scheme on many frames at once (each frame's bytes walked side by side) - 1.40."""
-    a0, e = ps + skip, ps + ls - 2                       # the body [a0, e), the two tail bytes at e, e + 1
-    fits = ls >= skip + 3
+def _batch_check(u: np.ndarray, ps: np.ndarray, ls: np.ndarray, ck: Check, skip: int) -> np.ndarray:
+    """checksum_ok for a CRC or Fletcher-16 on many frames at once (each frame's bytes walked side by side) - 1.40;
+    MS1: any CRC of the catalogue by its table."""
+    k = ck.size
+    a0, e = ps + skip, ps + ls - k                       # the body [a0, e), the k tail bytes from e
+    fits = ls >= skip + k + 1
     n = int((e - a0).max()) if len(ps) else 0
-    c = np.full(len(ps), 0xFFFF, dtype=np.int64)
+    top = len(u) - 1
+    if ck.crc:
+        w, poly, init, refin, refout, xo, order = ck.crc
+        tab, mask = crc_table(w, poly, refin), (1 << w) - 1
+        c = np.full(len(ps), _reflect(init, w) if refin else init, dtype=np.int64)
     fa = np.zeros(len(ps), dtype=np.int64)
     fb = np.zeros(len(ps), dtype=np.int64)
-    top = len(u) - 1
     for j in range(max(0, n)):
         idx = a0 + j
         on = idx < e
         x = u[np.clip(idx, 0, top)].astype(np.int64)
-        if scheme == "crc16ccitt":
-            c = np.where(on, ((c << 8) & 0xFFFF) ^ _CCITT_NP[((c >> 8) ^ x) & 0xFF], c)
-        elif scheme == "crc16modbus":
-            c = np.where(on, (c >> 8) ^ _MODBUS_NP[(c ^ x) & 0xFF], c)
+        if ck.crc:
+            nc = (c >> 8) ^ tab[(c ^ x) & 0xFF] if refin else ((c << 8) & mask) ^ tab[((c >> (w - 8)) ^ x) & 0xFF]
+            c = np.where(on, nc, c)
         else:
             fa = np.where(on, (fa + x) & 0xFF, fa)
             fb = np.where(on, (fb + fa) & 0xFF, fb)
-    t0 = u[np.clip(e, 0, top)].astype(np.int64)
-    t1 = u[np.clip(e + 1, 0, top)].astype(np.int64)
-    if scheme == "crc16ccitt":
-        ok = (t0 == c >> 8) & (t1 == c & 0xFF)
-    elif scheme == "crc16modbus":
-        ok = (t0 == c & 0xFF) & (t1 == c >> 8)
-    else:
-        ok = (t0 == fa) & (t1 == fb)
-    return fits & ok
+    tail = [u[np.clip(e + i, 0, top)].astype(np.int64) for i in range(k)]
+    if not ck.crc:
+        return fits & (tail[0] == fa) & (tail[1] == fb)
+    if refin != refout:
+        c = np.array([_reflect(int(v), w) for v in c], dtype=np.int64)
+    c = (c ^ xo) & mask
+    ok = fits.copy()
+    for i in range(k):
+        sh = 8 * (k - 1 - i) if order == "big" else 8 * i
+        ok &= tail[i] == ((c >> sh) & 0xFF)
+    return ok
 
 
 def _type_off(b: np.ndarray, frames, rule: Dict, force: Dict) -> Optional[int]:
@@ -619,7 +732,7 @@ def _decode(t: np.ndarray, b: np.ndarray, params: Dict) -> Dict:
            "count": int(len(st)), "errors": int((~ok).sum()) if check else 0, "resyncs": len(resyncs), "outside": int(outside),
            "broken": t[np.asarray(resyncs, dtype=np.int64)] if resyncs else np.zeros(0),       # CH2: when each frame broke
            "inFrames": int(ln.sum()), "raw": b,
-           "ckLen": 0 if not check else (1 if check[0] in SCHEMES_1 else 2)}
+           "ckLen": ck_len(check[0]) if check else 0}
     out.update(characterise(tm, ty, ln, ok, bool(check), t[np.minimum(st + ln - 1, len(t) - 1)]))
     return out
 

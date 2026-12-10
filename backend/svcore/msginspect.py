@@ -92,7 +92,7 @@ def _roles(L: int, proto: Dict, m: Optional[Dict]) -> Tuple[List[str], List[Opti
     hl = len(bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", str(proto.get("header") or ""))))
     ft = len(bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "", str(proto.get("footer") or ""))))
     cs = proto.get("checksum")
-    ck = 0 if not cs else (1 if cs.get("scheme") in bs.SCHEMES_1 else 2)
+    ck = bs.ck_len(cs) if cs else 0
     role = ["payload"] * L
     fld: List[Optional[int]] = [None] * L
     for j, f in enumerate((m or {}).get("fields") or []):

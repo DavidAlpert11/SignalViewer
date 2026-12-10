@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **Messages: any CRC.** A link whose messages end in a CRC that is not one of the seven fixed checksums read as having
+  no checksum. Now the common CRCs are found by themselves - CRC-8, CRC-8/MAXIM, CRC-16 CCITT, XMODEM, KERMIT, X-25,
+  Modbus, ARC, CRC-32, CRC-32C - and any other is given by its parameters in the structure (*Checksum ▸ CRC by its
+  parameters…*: bits, poly, init, reflected in / out, xorout, the byte order on the wire). A *to byte* beside *from
+  byte* says where the covered bytes end when the checksum does not cover everything before it.
 - **"Where it would land if it fell now" offers every track on the map.** On a map with many objects it offered only
   some of them (on the Ballistics example two of the four flights): a track whose name says neither truth, navigation
   nor receiver was left out silently. Now every track of every open file is offered and ticked; an object that cannot

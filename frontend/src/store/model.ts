@@ -164,6 +164,10 @@ export interface MessageStream { id: string; sources: string[]; carries: "tx" | 
   structures?: Record<string, Structure>;
   /** MSG2: the recordings made from it (re-made when the session opens): direction, recording id and name */
   made?: { label: string; run: string; name: string }[] }
+/** A binary structure's checksum: a name (sum8, crc16arc...) or "crc" by its parameters (MS1); over bytes from..to
+ *  (to: where the covered bytes end, counted from the frame's start - absent: up to the checksum). */
+export interface StructChecksum { scheme: string; from: number; to?: number | null; width?: 8 | 16 | 32; poly?: string; init?: string;
+  refin?: boolean; refout?: boolean; xorout?: string; order?: "big" | "little" }
 /** MSG2: a message structure (svcore/protocol.py) - binary (header, length, type, checksum, fields by offset) or
  *  text (NMEA-like sentences, fields by index) */
 export interface StructField { name: string; type?: string; offset?: number; index?: number; endian?: "le" | "be";
@@ -172,7 +176,7 @@ export interface StructField { name: string; type?: string; offset?: number; ind
   scale?: number; add?: number; unit?: string; bits?: [number, number]; hemi?: number; labels?: Record<string, string> }
 export interface StructMessage { id: number | string; name: string; size?: number | null; fields: StructField[] }
 export interface Structure { kind: "binary" | "text"; name?: string; header?: string; length?: { offset: number; add: number } | null;
-  type?: { offset: number } | null; size?: number | null; checksum?: { scheme: string; from: number } | string | null;
+  type?: { offset: number } | null; size?: number | null; checksum?: StructChecksum | string | null;
   start?: string; sep?: string; messages: StructMessage[];
   /** binary: fixed end bytes in hex ("0D0A") - without a length / size a message ends at it; text: a sentence's end */
   footer?: string | null; end?: string | null }

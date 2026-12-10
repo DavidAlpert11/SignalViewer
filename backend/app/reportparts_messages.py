@@ -352,10 +352,10 @@ def differences(p: Part, rows: List[Tuple[str, Dict]]):
 
 def structure(r: Dict, S_: Dict[str, Any]) -> List[List[str]]:
     """The packet's parts: the fixed header, the length / type bytes, the payload (per type), the checksum."""
-    from svcore.bytestream import SCHEMES_1
+    from svcore.bytestream import ck_len
     F, W = S_["msg_f"], S_["msg_w"]
     rule, toff, cs = r["rule"], r["typeOffset"], r["checksum"]
-    k = (1 if cs["scheme"] in SCHEMES_1 else 2) if cs else 0
+    k = ck_len(cs["scheme"]) if cs else 0
     rows = [[F["header"], "0–1", W["header"].format(h=r["header"])]]
     fields = []
     if rule["how"] == "length":

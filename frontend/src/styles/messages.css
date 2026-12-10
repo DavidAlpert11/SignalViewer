@@ -50,6 +50,9 @@
 .msg-struct .seg { margin-bottom: var(--sp-2); }
 .msg-struct .msg-frame { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; margin-bottom: var(--sp-2); }
 .msg-struct .msg-frame input[type=number] { width: 4.5em; }
+/* MS1: a CRC by its parameters - its own row in the framing line, wrapping with it */
+.msg-struct .msg-crc { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; flex-basis: 100%; }
+.msg-struct .msg-crc input[type=checkbox] { margin-inline-end: var(--sp-1); }
 /* a message: a card - its id and name, how many fields, fold, remove (asked first). Each field one row: name, byte,
    type, order, unit, its conversion (folded under the row), and its own ✕ always in sight - never a wide table */
 .msg-struct .msg-msg { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); margin: 0 0 var(--sp-2); overflow: hidden; }

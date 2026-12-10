@@ -172,7 +172,7 @@ export const en = {
   msgForm: "Form", msgJson: "Text (JSON)", msgJsonBad: "Not valid JSON: {msg}",
   msgKind: "Kind", msgBinary: "Binary (header, length, type, checksum)", msgText: "Text sentences ($GPGGA,…*HH)",
   msgHexBad: "Not hex: use pairs of 0-9 and A-F, e.g. AA55.", msgHeader: "Header (hex)", msgLenAt: "Length byte at", msgLenAdd: "frame = it +", msgTypeAt: "Type byte at", msgSize: "Size (no length byte)",
-  msgCs: "Checksum", msgCsFrom: "from byte", msgStart: "Starts with", msgSep: "Separator", msgCsNmea: "*HH (XOR)", msgNone2: "none",
+  msgCs: "Checksum", msgCsFrom: "from byte", msgCsTo: "to byte", msgCsToHint: "Where the bytes the checksum covers end (the byte after the last one, counted from the message's start); empty: up to the checksum itself", msgCsCustom: "CRC by its parameters…", msgCsWidth: "bits", msgCsRefin: "reflected in", msgCsRefout: "reflected out", msgCsOrder: "on the wire", msgStart: "Starts with", msgSep: "Separator", msgCsNmea: "*HH (XOR)", msgNone2: "none",
   msgMsgId: "id", msgMsgName: "name", msgAddMsg: "Add a message", msgAddField: "Add a field", msgDel: "Remove",
   msgShowFields: "Show the fields", msgHideFields: "Fold the fields", msgNFields: "{n} fields", msgNFieldsOne: "1 field", msgNoFields: "No fields yet - add one, or click its bytes in step 2.",
   msgMsgRemove: "Remove the message", msgMsgRemoveN: "Remove the message {msg}", msgMsgRemoveAsk: "Remove {msg} and its {n} fields?",
