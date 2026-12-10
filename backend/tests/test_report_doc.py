@@ -1,6 +1,7 @@
 """RE1: the report the user writes - Markdown with plots and values. The values are computed on every sample
 (a needle in five million is found), formulas / conditions / variables work, a bad field says why and never
 stops the rest; the same document makes the page, a PDF and a Word file."""
+import json
 import zipfile
 
 import numpy as np
@@ -169,3 +170,21 @@ def test_a_hebrew_reports_paragraph_that_opens_with_a_name_is_still_right_to_lef
     assert not para_rtl("pump_run_07.parquet - 7 סיגנלים", "en")          # an English report: by the first letter, as before
     out = _hebrew_dirs('<p dir="auto">MotorTemp: 30 חריגות</p><p dir="auto">MotorTemp [°C]</p><td dir="auto" class="num">5</td>')
     assert out == '<p dir="rtl">MotorTemp: 30 חריגות</p><p dir="auto">MotorTemp [°C]</p><td dir="auto" class="num">5</td>'
+
+
+def test_a_state_beside_values_is_a_band_and_statuses_are_dots(st, tmp_path):
+    """RP1: a state next to values goes out with its codes and its end (the page draws it as a band of states, the
+    app's colours), a plot's title is a caption - not a heading of the page's outline -, a status mark a dot."""
+    spec = plot_spec(st.rid)
+    spec["signals"].append({"id": f"{st.rid}/Mode", "label": "Mode", "color": "#F58518", "width": 1.5, "scale": 1, "offset": 0,
+                            "state": True, "tOffset": 0})
+    page = build_doc_html(st, {"text": "# R\n\n## Control\n\n◐ limitation: slow\n\n⟦0⟧", "lang": "en",
+                               "items": [{"kind": "plots", "plots": [spec]}]})
+    data = json.loads(page.split('<script type="application/json" id="sv-data">')[1].split("</script>")[0])
+    mode = data["tabs"][0]["plots"][0]["signals"][1]
+    assert [p[2] for p in mode["states"]] == [0.0, 1.0] and mode["statesEnd"] == pytest.approx(4999.999)
+    assert '<p class="ptitle">Roll</p>' in page and "<h2>Roll</h2>" not in page
+    assert '<span class="st st-limit" aria-hidden="true">◐</span> limitation</span>' in page
+    out = tmp_path / "r.pdf"                                 # the picture's band, in the PDF too
+    build_doc_pdf(st, {"text": "# R\n\n⟦0⟧", "lang": "en", "items": [{"kind": "plots", "plots": [spec]}]}, str(out))
+    assert out.stat().st_size > 1000

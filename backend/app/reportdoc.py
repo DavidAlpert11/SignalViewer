@@ -402,6 +402,9 @@ def math_png(tex: str, size: int = 13, dpi: int = 200) -> Optional[bytes]:
 
 DOC_CSS = """
 .doc{max-width:960px}
+.stw{white-space:nowrap}.st{display:inline-block;width:10px;height:10px;border-radius:50%;font-size:0;vertical-align:0;margin-inline-end:3px}
+.st-ok{background:#2E9E5B}.st-limit{background:linear-gradient(90deg,#D08A00 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px #D08A00}
+.st-error{background:#D64545}
 .doc p,.doc li{overflow-wrap:anywhere}
 .doc iframe.sv-dec:not([style*="fixed"]){width:100%!important}
 .doc p:has(> .pic-live),.doc p:has(> img.pic){max-width:none}.doc .pic-live{display:block}
@@ -617,6 +620,7 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     body = blocks_html(blocks, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
     if lang == "he":
         body = _hebrew_dirs(body)
+    body = _status_dots(body)
     for p in plots:
         for s in p["signals"]:
             s.pop("stats", None)
@@ -626,6 +630,23 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
     return R.fill_page({**req, "title": title}, S, payload, replay, intro="", nav="",
                        panes='<div class="tabpane doc">%s</div>' % _with_hint(body, S, replay), summary="", css=DOC_CSS, hint=False)
+
+
+_STATUS_MARK = {"✔": "ok", "◐": "limit", "✖": "error"}   # ⚠ is in every font: kept as it is
+_TEXT_RUN = re.compile(r">([^<]+)")
+_MARK_WORD = re.compile("([%s])(\\s*\\w*)" % "".join(_STATUS_MARK))
+
+
+def _status_dots(body: str) -> str:
+    """RP1: a status mark in the text (✔ sound, ◐ limitation, ✖ error, ⚠) as a coloured dot drawn by the page - a
+    font without ◐ showed a stray box; the word beside it stays. Only text between tags: never an attribute."""
+    def run(m):
+        t = m.group(1)
+        if not any(c in t for c in _STATUS_MARK):
+            return m.group(0)
+        return ">" + _MARK_WORD.sub(lambda w: '<span class="stw"><span class="st st-%s" aria-hidden="true">%s</span>%s</span>'
+                                    % (_STATUS_MARK[w.group(1)], w.group(1), w.group(2)), t)   # the dot and its word together
+    return _TEXT_RUN.sub(run, body)
 
 
 def _with_hint(body: str, S: Dict, replay: Optional[Dict]) -> str:

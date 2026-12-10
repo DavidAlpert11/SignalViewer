@@ -73,6 +73,9 @@ def _f(v):
 # DATA FOR ONE PLOT (shared by every format)
 # =============================================================================
 
+# the app's state colours (frontend/src/values.ts) - a state's code picks its colour
+STATE_LIGHT = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2", "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#3189AE", "#A0CBE8"]
+STATE_DARK = ["#5B8FD0", "#F59A3D", "#62B85A", "#C08CC0", "#EA6B6A", "#7FCAC4", "#B08A70", "#E6C547", "#FFA8B2", "#9A918E", "#3E9CC4", "#A9D1EE"]
 LINE_STYLES = {"solid": "-", "dash": "--", "dot": ":", "dashdot": "-."}   # N3: the app's line styles in matplotlib
 
 
@@ -148,7 +151,8 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
                     if labels and float(v).is_integer() and int(v) in labels:
                         return labels[int(v)]
                     return int(v) if float(v).is_integer() else v
-                sig["states"] = [] if many else [[p[0], txt(p[1])] for p in pts if p[1] is not None]
+                sig["states"] = [] if many else [[p[0], txt(p[1]), float(p[1])] for p in pts if p[1] is not None]
+                sig["statesEnd"] = float(t[-1]) if len(t) else None
         elif mode == "fft":
             welch = spec.get("fftMethod") == "welch"
             f, m = fft_for(sid, store.version(sid), t, y, spec.get("fftWindow") or "hanning", None, None,
@@ -496,7 +500,7 @@ nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:24px 0 16px}
 .tabbtn{border:0;background:none;padding:8px 14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabbtn[aria-selected=true]{color:var(--ink-strong);border-bottom-color:var(--ink-strong)}
 .plot{background:var(--plot);border:1px solid var(--line);border-radius:10px;padding:14px 14px 10px;margin:0 0 22px;break-inside:avoid}
-.plot h2{margin:0 0 6px;font-size:16px;font-weight:600;color:var(--ink-strong)}
+.plot .ptitle{margin:0 0 6px;font-size:16px;font-weight:600;color:var(--ink-strong)}
 .caption{color:var(--muted);margin:2px 0 8px;white-space:pre-wrap}
 .specimg{width:100%;height:auto;border-radius:6px}.specimg.xyzimg{max-width:720px}
 .notes{padding-inline-start:18px}.notes .nt{color:var(--muted);font-variant-numeric:tabular-nums;margin-inline-end:6px}
@@ -705,13 +709,13 @@ def plot_section_html(p: Dict, pi: int, S: Dict, theme: str, stats: str) -> str:
     if p["mode"] in ("geo", "3d"):                    # L11 / 1.26: the map's (or the 3D view's) own offline page, in a frame
         frame = ('<iframe class="mapframe" title="%s" sandbox="allow-scripts" srcdoc="%s"></iframe>' % (heading, html.escape(p["geo_html"], quote=True))) \
             if p.get("geo_html") else ""
-        return '<section class="plot" data-p="%d"><h2>%s</h2>%s%s</section>' % (pi, heading, caption, frame)
+        return '<section class="plot" data-p="%d"><p class="ptitle">%s</p>%s%s</section>' % (pi, heading, caption, frame)
     if p["mode"] in ("spec", "xyz", "hist", "contour"):      # TB3 / TB4: a histogram, filled contours - pictures too
         img = '<img class="specimg%s" alt="%s" src="data:image/png;base64,%s">' % (
             " xyzimg" if p["mode"] in ("xyz", "contour") else "", heading, _spec_png(p, theme)) \
             if p.get("spec") or p.get("xyz") or p.get("hist") or p.get("contour") else ""
-        return '<section class="plot" data-p="%d"><h2>%s</h2>%s%s</section>' % (pi, heading, caption, img)
-    return ('<section class="plot" data-p="%d"><h2>%s</h2>%s<div class="legend"></div>'
+        return '<section class="plot" data-p="%d"><p class="ptitle">%s</p>%s%s</section>' % (pi, heading, caption, img)
+    return ('<section class="plot" data-p="%d"><p class="ptitle">%s</p>%s<div class="legend"></div>'
             '<div class="canvas"></div>%s</section>' % (pi, heading, caption, stats))
 
 
@@ -1024,9 +1028,21 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         kw = dict(color=s["color"], linewidth=float(s.get("width") or 1.5) * 0.8, label=_bidi(s["label"]))
         if not s.get("state"):
             kw["linestyle"] = ls
+        if mode == "time" and s.get("state") and s.get("states") and any(not o.get("state") for o in pdata["signals"]):
+            # RP1: a state next to values is a band of its states along the top (as the app's lane and the HTML)
+            pal = STATE_DARK if int(th["bg"][1:3], 16) < 128 else STATE_LIGHT
+            st = s["states"]
+            lane = sum(1 for o in pdata["signals"][:pdata["signals"].index(s)] if o.get("state") and o.get("states"))
+            y1 = 1.0 - lane * 0.07
+            for i, p in enumerate(st):
+                end = st[i + 1][0] if i + 1 < len(st) else (s.get("statesEnd") if s.get("statesEnd") is not None else x[-1])
+                ax.axvspan(p[0], end, ymin=y1 - 0.06, ymax=y1, color=pal[int(round(p[2] if len(p) > 2 else i)) % len(pal)], lw=0)
+                ax.annotate(str(p[1]), (p[0], y1 - 0.03), xycoords=("data", "axes fraction"), xytext=(2, 0), textcoords="offset points",
+                            fontsize=6.5, color="white", va="center", clip_on=True, annotation_clip=True)
+            continue
         if mode == "time" and s.get("state"):
             ax.step(x, y, where="post", **kw)
-            for i, (tv, val) in enumerate(s.get("states") or []):
+            for i, (tv, val, *_c) in enumerate(s.get("states") or []):
                 if i:
                     ax.axvline(tv, color=s["color"], alpha=0.45, linewidth=0.8)
                 ax.annotate(str(val), (tv, 1), xycoords=("data", "axes fraction"), xytext=(2, -12), textcoords="offset points",

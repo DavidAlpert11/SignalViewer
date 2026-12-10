@@ -2609,6 +2609,8 @@ add checks and help exactly for that".
 
 - FI 4 (2026-12-10) DONE - opening speed measured: every layout example shows its tabs in 0.4 - 1.2 s and its first tab drawn in 0.5 - 1.3 s (4-CPU sandbox, software WebGL); the Sweeps examples 0.15 - 0.3 s. Only the 3D view takes longer on a cold first open (ardupilot 2.3 s, gncEndToEnd 2.9 s in all): Cesium is its own chunk and starts after the layout, which says *Loading the 3D view…* meanwhile - the screen is never unchanged. No code change; e2e `test_every_example_opens_within_budget` (13 examples, tabs < 3 s, drawn < 6 s for CI) in test_perf_budget.
 
+- RP 1 (2026-12-10) DONE - plots read right in the report: `report.py` sends a state's codes and its end (`states: [t, label, code]`, `statesEnd`); `viewer.js` draws a state beside values as a band above the plot (`drawLanes`, the app's STATE palettes; the plot's top padding grows by a lane each), its legend chip hides the band; the PDF / Word picture the same (`axvspan` along the top); a plot's title `<p class="ptitle">`; `reportdoc._status_dots` turns ✔ ◐ ✖ in text (never attributes) into CSS dots, the word kept beside it.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

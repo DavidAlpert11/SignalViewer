@@ -45,6 +45,9 @@
     return t1 === t0 ? y[i] : y[i - 1] + (y[i] - y[i - 1]) * (t - t0) / (t1 - t0);
   }
   function css(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
+  // the app's state colours (frontend/src/values.ts): a state's code picks its colour, the same as on screen
+  var STATE_LIGHT = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2", "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#3189AE", "#A0CBE8"];
+  var STATE_DARK = ["#5B8FD0", "#F59A3D", "#62B85A", "#C08CC0", "#EA6B6A", "#7FCAC4", "#B08A70", "#E6C547", "#FFA8B2", "#9A918E", "#3E9CC4", "#A9D1EE"];
 
   var orderedLines = function (u, si) {
     var xs = u.data[si][0], ys = u.data[si][1], p = new Path2D(), pen = false;
@@ -108,10 +111,36 @@
       ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke();
       flag(ctx, x, b.top, fmt(self.cursor, 7), amber, amberInk, b); ctx.restore();
     };
+    // RP1: a state next to values is a band of its states above the plot (the app's lane, its colours), not a line of
+    // codes on the values' axis; a plot of states alone keeps its steps and their names
+    var dpr = devicePixelRatio || 1, LANE = 16;
+    var laneOf = function (s) { return spec.mode === "time" && s.state && s.states && s.states.length &&
+      spec.signals.some(function (o) { return !o.state; }); };
+    var lanes = spec.signals.filter(laneOf); self.laneOf = laneOf;
+    var drawLanes = function (u) {
+      var b = u.bbox, ctx = u.ctx, dark = document.documentElement.getAttribute("data-theme") === "dark";
+      var pal = dark ? STATE_DARK : STATE_LIGHT, row = 0, x0 = u.scales.x.min, x1 = u.scales.x.max;
+      ctx.save(); ctx.font = (10 * dpr) + "px " + getComputedStyle(document.body).fontFamily; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      spec.signals.forEach(function (s, k) {
+        if (!laneOf(s)) return;
+        var top = b.top - (lanes.length - row) * (LANE + 2) * dpr, hgt = LANE * dpr; row++;
+        if (self.hidden[k]) return;
+        s.states.forEach(function (p, i) {
+          var a = Math.max(p[0], x0), z = Math.min(i + 1 < s.states.length ? s.states[i + 1][0] : (s.statesEnd != null ? s.statesEnd : x1), x1);
+          if (z <= a) return;
+          var xa = u.valToPos(a, "x", true), xz = u.valToPos(z, "x", true), code = p[2] != null ? p[2] : i;
+          ctx.fillStyle = pal[((Math.round(code) % pal.length) + pal.length) % pal.length];
+          ctx.fillRect(xa, top, Math.max(1, xz - xa - dpr), hgt);
+          var t = String(p[1]);
+          if (ctx.measureText(t).width + 6 * dpr < xz - xa) { ctx.fillStyle = "#fff"; ctx.fillText(t, xa + 3 * dpr, top + hgt / 2); }
+        });
+      });
+      ctx.restore();
+    };
     var drawStates = function (u) {
       var b = u.bbox, ctx = u.ctx; ctx.save();
       spec.signals.forEach(function (s, k) {
-        if (!s.states || self.hidden[k]) return;
+        if (!s.states || self.hidden[k] || laneOf(s)) return;
         s.states.forEach(function (p, i) {
           var x = Math.round(u.valToPos(p[0], "x", true)) + 0.5;
           if (x < b.left || x > b.left + b.width) return;
@@ -123,7 +152,7 @@
       ctx.restore();
     };
     var series = [{}].concat(spec.signals.map(function (s, k) {
-      var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k], label: s.label };
+      var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k] && !laneOf(s), label: s.label };
       if (spec.mode === "xy") o.paths = orderedLines;
       else if (s.state) o.paths = uPlot.paths.stepped({ align: 1 });
       if (spec.mode === "time" && s.axis === "right") o.scale = "y2";   // T47: the second value axis
@@ -155,7 +184,7 @@
     if (spec.mode === "time") {
       var r0 = spec.range;
       data = this.timeData(r0 ? r0[0] : null, r0 ? r0[1] : null);
-      opts = { width: w, height: h, padding: [8, 12, 0, 4], legend: { show: false },
+      opts = { width: w, height: h + lanes.length * (LANE + 2), padding: [8 + lanes.length * (LANE + 2), 12, 0, 4], legend: { show: false },
         cursor: { y: false, drag: box, bind: { dblclick: function () { return null; } } },
         scales: Object.assign({ x: { time: false, auto: !r0, range: r0 ? function () { return [r0[0], r0[1]]; } : undefined },
           y: { auto: true, range: function (u, mn, mx) { return self.yZoom || uPlot.rangeNum(mn, mx, 0.1, true); } } },   // Z1: the values
@@ -165,7 +194,7 @@
           .concat(hasRight ? [Object.assign({}, axis, { scale: "y2", side: 1, size: 56, values: ticks, grid: { show: false },
             label: sideNames(true), labelSize: 16, labelFont: "bold 11px sans-serif", stroke: rightColor })] : []),
         series: series,
-        hooks: { draw: [drawStates, drawCursor], setSelect: [function (u) {
+        hooks: { draw: [drawLanes, drawStates, drawCursor], setSelect: [function (u) {
           // sideways: the time (every linked plot); up / down: this plot's values; diagonal: both
           var sl = { left: u.select.left, top: u.select.top, width: u.select.width, height: u.select.height };
           u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
@@ -290,7 +319,8 @@
     Array.prototype.forEach.call(this.legend.querySelectorAll(".chip"), function (b) {
       b.onclick = function () {
         var k = +b.getAttribute("data-k"); self.hidden[k] = !self.hidden[k];
-        self.u.setSeries(k + 1, { show: !self.hidden[k] }); self.renderLegend();
+        if (self.laneOf && self.laneOf(self.spec.signals[k])) self.u.redraw(); else self.u.setSeries(k + 1, { show: !self.hidden[k] });
+        self.renderLegend();
       };
     });
   };
