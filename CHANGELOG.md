@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **A map opens with its whole track in view.** The 3D view's fit stands as far back as the view's narrower angle needs: a wide, short map pane showed the CAN example's drive with its far end cut, and a small flight looked like a speck from 1.5 km. (FI 2)
 - **A scaled signal shows its new unit.** A plot's scale (a template's knots × 1.852) puts km/h on the axis and after
   the value; a scale that is no known conversion is written beside the unit (`kn ×2`).
 - **End to end is offered only for a real chain.** *Found in this file* no longer claims a guidance-navigation-control

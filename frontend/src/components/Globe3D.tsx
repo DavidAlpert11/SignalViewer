@@ -34,7 +34,7 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
-import { cesiumLoaded, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, softwareWebGL, TERRAIN_SIZE, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, softwareWebGL, TERRAIN_SIZE, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -873,8 +873,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     }
     if (!pts.length) return;
     const bs = cz.BoundingSphere.fromPoints(pts);
-    // the whole flight framed, from the south
-    w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0, offset: new cz.HeadingPitchRange(0, cz.Math.toRadians(-35), Math.max(bs.radius * 2.6, 1500)) });
+    // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
+    // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
+    // floor left a small flight a speck
+    w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0,
+      offset: new cz.HeadingPitchRange(0, cz.Math.toRadians(-35), fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight)) });
     scene3.current.fitted = true;
     fitFlies.current = true;                              // P9: every later Fit flies there
     w.scene.requestRender();

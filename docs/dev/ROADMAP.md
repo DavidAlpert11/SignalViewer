@@ -2595,6 +2595,8 @@ add checks and help exactly for that".
   `to`), else `u ×k ±b`; a label with its own unit wins. TimeChart's axis, PlotView's legend value, plots.ts's
   right-axis offer. Vitest units.test.ts. (The report's plots carry no axis unit.)
 
+- FI 2 (2026-12-10) DONE - the map framed on its tracks: `globe3dParts.fitRange(radius, w, h)` - the distance from the narrower of the view's two angles (Cesium: 60° across the wider side), 15 % room, at least 800 m (a still object: the ground around it, not the camera on it); `Globe3D` fit uses it instead of 2.6 radii / 1.5 km. Vitest `fitRange.test.ts`.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

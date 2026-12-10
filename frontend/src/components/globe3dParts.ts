@@ -100,3 +100,11 @@ export const SIT_M = 15;                               // On the object: nearer 
 export const FLY_MS = 1200;                            // P9: every camera change flies (~1.2 s, eased)
 export const reducedMotion = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 
+
+/** FI 2: how far the camera stands to see a sphere of `radius` m whole in a view of w x h px - the view's angle is 60°
+ *  across its wider side (Cesium's rule), the narrower side's is smaller; 15 % room around it, at least 300 m. */
+export function fitRange(radius: number, w: number, h: number): number {
+  const fov = (60 * Math.PI) / 180, aspect = w > 0 && h > 0 ? w / h : 1;
+  const narrow = aspect >= 1 ? 2 * Math.atan(Math.tan(fov / 2) / aspect) : 2 * Math.atan(Math.tan(fov / 2) * aspect);
+  return Math.max((1.15 * radius) / Math.sin(narrow / 2), 800);   // a still object: the ground around it in view, not the camera on it
+}

@@ -22,7 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
-| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6, 12; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
+| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10, 3, 6, 12, 2; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on main | try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
@@ -357,7 +357,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   (1) DONE 2026-12-10 (Log: FI 1). **The guide line is too long** - it wraps to two lines and reads as a paragraph. One short sentence (a length
   budget checked by a unit test over every demo string, en + he), the step count as dots, the button; the longer
   explanation moves to the step's tooltip / the example's docs page. [S]
-  (2) **A map opens framed on its track** - a layout (and a template) with a map opens centred on the object's start,
+  (2) DONE 2026-12-10 (Log: FI 2). **A map opens framed on its track** - a layout (and a template) with a map opens centred on the object's start,
   zoomed out: the track is small (the flight log) or partly out of view (the CAN drive). Fit the camera to the tracks
   once, when the template is applied and the user has not moved the camera. [S-M]
   (3) DONE 2026-12-10 (Log: FI 3). **A template keeps a plot's settings** - `svcore/templates.py resolve` and the frontend's save / apply drop
@@ -413,6 +413,14 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   (only the panel decodes it); belongs with MS - listed here so it is not lost. Also from the builders, for MS: a
   decoding template (`.svdecode.json`) is picked up only from the library folder, not from beside the recording; a
   template cannot carry a message stream or a derived signal (the bench's efficiency, the dyno's envelope). [with MS]
+  (16) **The README's map pictures on the satellite layer (owner, 2026-12-10: "in the maps example for the readme
+  pictures, better use - at least there - the map with satellite so the map looks nice")** - the scenes with a map in
+  `tools/make_readme_media.py` (05 28 31 44 46 54) choose the photo layer; they need the internet (made on his
+  machine). [S]
+  (17) **Pieces of trail left behind when the slider moves (owner, 2026-12-10: "I loaded examples on the map and moved
+  the slider back and forth; sometimes disconnected pieces of trail stayed, drawn before. Can it be fixed?")** - the
+  trail must be exactly the span for the time shown, whatever the order of the moves; e2e: scrub back and forth, the
+  drawn trail's points all inside the span. [S-M]
   *D. The two examples not yet at the bar:* CLOSED 2026-12-10 (Log: EX-b) - `gncEndToEnd` and `bridgeInspection`
   open on a prepared layout with a guide line and a written report, on the branch claude/ex-gnc-bridge-examples.
   Left for this round from them: the bridge's maps open framed on the whole area, not on the bridge (item: a map
@@ -875,6 +883,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · FI 2 - the 3D fit at the distance the view's narrower angle needs (`globe3dParts.fitRange`; was 2.6 radii, at least 1.5 km): the CAN drive whole in a wide short pane, a small flight not a speck, a still object 800 m away. Checks: tsc, Vitest fitRange; e2e test_globe3d (first run: the map-from-above test failed with a 300 m floor - the camera on a still object - floor raised to 800 m, 4 relevant tests pass), test_map_objects 11, test_needle 2, test_maps_names_pairs 10, test_chain 4, test_offline_map 10, test_map_bar_small 1, test_map_smooth 6.
 - 2026-12-10 · FI 12 - a plot's scale / offset change the unit drawn (kn ×1.852 -> km/h; other scales written beside the unit). Checks: Vitest; e2e test_plot_polish, test_plot_style, test_cursor_labels.
 - 2026-12-10 · FI 6 - *End to end* needs the evidence of a chain (guidance, or a truth with its navigation): the pump's bench run and the investigate runs no longer offer it. Checks: backend pytest, Vitest; e2e test_found, test_chain, test_less_clutter, test_fresh_user.
 - 2026-12-10 · FI 3 - a template keeps a plot's bins, bands, spectrogram top, axis limits, legend and order marks (the speed signal by name); optional fields, old templates unchanged. Checks: backend pytest, Vitest; e2e test_template_tabs, test_object_templates, test_templates_recent_badfiles, test_hist_contour.
