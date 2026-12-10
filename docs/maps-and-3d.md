@@ -42,9 +42,13 @@ OpenStreetMap roads down to regional ones, places down to villages, airports and
 `backend/app/basemap_data/packs/<name>/` (`pack.json`, `dem.npz`, `vectors.json.gz`; ~1.4 MB for
 Cyprus) and the app uses every pack in that folder - copy a pack folder there on an offline machine.
 
-**Country borders.** The offline map and the satellite photos get the borders and the country names
-from the app itself (Natural Earth 1:50m, simplified to about 3 km - good for seeing which country,
-not for a border's exact line): *Borders*, in the *Map* background picker. The street maps draw their own.
+**Country borders.** The offline map and the satellite photos get the borders and the names of countries
+and places from the app itself (Natural Earth 1:50m, simplified to about 3 km - good for seeing which country,
+not for a border's exact line), on the flat map and on the 3D map alike: *Borders*, in the *Map* background
+picker - one switch for both, kept with a session. On the 3D map the borders lie on the ground (a layer drawn
+in the app, nothing downloaded) and the names appear by the camera's distance, in the app's language, keeping
+off the objects' own names. The street maps draw their own - and when one of them does not answer and the
+offline map stands in, the borders and names come back by themselves.
 
 ## My maps and keeping an area offline (1.27)
 

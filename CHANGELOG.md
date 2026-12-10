@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Country borders and names on the 3D map.** The 3D map now draws what the flat map did: the dashed country
+  borders, lying on the ground, and the names of countries and places (in the app's language, more as you come
+  closer) over the offline map and the satellite photos. The *Borders* switch of the *Map* background picker turns
+  both on and off, for the flat map and the 3D map together.
 - **The examples, rebuilt (EX): 17 examples, each a short finished story of one area.** Help ▸ Examples is now six
   groups, in one style ([the examples](docs/examples/index.md), in Hebrew too). An example opens on a **prepared
   layout in your language** - its tabs, its map, its written report - with a **guide line of two or three steps**

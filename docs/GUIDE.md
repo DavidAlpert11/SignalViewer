@@ -234,7 +234,7 @@ are told apart by them.
 - **The map's background:** the *Map* button in the corner of every map (2D and 3D) shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
   marked ☁ (*Satellite*, *Satellite + roads*, the street and topographic maps; greyed out with the reason
-  when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, with
+  when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, flat and 3D, with
   no internet too) and **My maps**. Opening the picker downloads nothing.
   - **Add a map…** takes a raster **MBTiles** file (fully offline) or your organisation's tile server
     (XYZ / TMS, for example on the local network); it is used like any background in 2D, 3D and exports.

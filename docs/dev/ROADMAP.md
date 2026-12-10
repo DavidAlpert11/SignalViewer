@@ -2464,3 +2464,23 @@ add checks and help exactly for that".
   The lecture's files give 8516 kg/m² for the model and 8155 for the radar's track (its Cd is 4 % higher). Tests:
   test_chain (density, a body of bc 300 found from its positions within 5 %, no drag and a level flight not found, the
   endpoint). End to end's own fall keeps its sources (the parameters file, else identify's drag).
+
+## FI 5b - country borders and names on the 3D map (owner, 2026-12-10)
+
+- [x] FI 5b (owner: "I see countries' borders in some of the map layers, but what about the Offline map itself? There
+  are no borders there"): a Map plot is the globe since P4, and only the flat map drew borders - the *Borders* switch
+  did nothing in 3D. Now: `components/geoMap.ts` holds the one stroke (`borderRings` - the rings projected once,
+  `borderRuns` - clipped to the picture with the dash phase kept across a tile's edge, `strokeBorders`, `borderTile` -
+  256 px tiles drawn in the page, an empty tile is one shared 1-pixel picture, the last 64 kept) and the one rule for
+  names (`placeShown`, `countryShown`); GeoChart draws through it. `components/globeBorders.ts`: `borderProvider` (a
+  Cesium imagery provider over the map's layers - it lies on the terrain by itself) and `globeNames` (labels for the
+  names on screen only, at most 90, picked by each place's own scale, behind the horizon and edge-on ground left out,
+  off the objects' / events' / places' labels; a pass at most 5 times a second after the camera moved). Globe3D: an
+  effect of its own (the switch does not reload the map), on over offline / photo layers and whenever an online layer
+  is down (`useLayerDown`), line 0.85 x the flat map's width (0.7 in the light mode, where a tile is shown 2-4 times
+  its size). Colours: `--map-border`, `--map-border-halo`, `--map-name`, `--map-name-halo`, `--map-country` and
+  `--map-photo-*` (index.css, both themes; GeoChart's hard-coded ones moved there). No saved field changed
+  (`geoBorders` as before). Measured (software GL): a tile 0.5-2.5 ms, the first 21-35 ms (the projection), ~170
+  tiles for a zoom-out from 40 km to the whole earth. worldCountries stays its own chunk (464 kB).
+  Tests: `components/geoMap.test.ts` (11), `tests/e2e/test_globe3d.py::test_borders_and_names_on_the_3d_map` (hook
+  `window.__svGlobeBorders`: layer, names, zoom, tiles). Docs: maps-and-3d.md, GUIDE.md; the hint en + he.
