@@ -694,6 +694,9 @@ _TAG = re.compile(r"<[^>]+>")
 _SENTENCE = re.compile(r"^(.{20,}?[.!?])(\s|$)")
 
 
+_CODE = re.compile(r"<(script|style)\b[\s\S]*?</\1>", re.I)    # a live page's script is no gist, no status
+
+
 def _folded(blocks: List[dict], render, S: Dict) -> str:
     """RP2 (owner, 2026-12-10: "an HTML that can expand or collapse ... each with an optional expansion"): the text
     before the first `##` is the answer and stays open; every `##` section - and inside it every `###` - is a <details>
@@ -716,19 +719,23 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         part = blocks[i + 1: starts[k + 1] if k + 1 < len(starts) else len(blocks)]
         head = render([blocks[i]])
         inner = _fold(part, level + 1, render) if level < 3 else render(part)
-        text = _TAG.sub("", inner)
+        text = _TAG.sub("", _CODE.sub("", inner))
         # the worst status only: a count would repeat one finding said in a table, a caption and the text
         st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""
         lead = part[:next((j for j, b in enumerate(part) if b["t"] == "heading"), len(part))]   # its own text, not a subsection's
-        para = next((b for b in lead if b["t"] == "para"), None)
         gist = ""
-        if para is not None:
-            plain = html.unescape(_TAG.sub("", render([para]))).strip()
+        for para in (b for b in lead if b["t"] == "para"):      # the first paragraph with words (not only a picture)
+            plain = html.unescape(_TAG.sub("", _CODE.sub("", render([para])))).strip()
+            if not plain:
+                continue
             m = _SENTENCE.match(plain)
             one = m.group(1) if m else plain
             gist = one[:180] + ("…" if len(one) > 180 else "")
-        out.append('<details class="sec sec%d"><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
-                   % (level, head, '<span class="sec-st">%s</span>' % st if st else "",
+            break
+        # a live page in it (the Sweeps decision page) is the answer itself: open (RP2 closed it - e2e sweeps_decision)
+        live = ' open' if 'class="pic-live"' in inner else ''
+        out.append('<details class="sec sec%d"%s><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
+                   % (level, live, head, '<span class="sec-st">%s</span>' % st if st else "",
                       '<span class="sec-gist" dir="auto">%s</span>' % _esc(gist) if gist else "", inner))
     return "".join(out)
 

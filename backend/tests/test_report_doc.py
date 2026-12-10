@@ -215,6 +215,21 @@ def test_sections_fold_under_their_status_and_first_sentence(st):
     assert "לפתוח הכול" in he
 
 
+def test_a_section_with_a_live_page_stays_open_and_its_script_is_no_gist():
+    """RP2 fix (the round's e2e, sweeps_decision): the Sweeps report's decision page (a live page in an iframe, its
+    sizing script beside it) is the answer itself - its section opens, and its gist is the first words, not the script."""
+    from app.reportdoc import _fold
+    html_of = {"h": '<h2 id="h-the-decision">The decision</h2>',
+               "pic": '<p><span class="pic-live"><iframe class="sv-dec"></iframe><script>(function(s){var f=1;})</script></span></p>',
+               "p": "<p>Tune for 2 / 6 / 20 and keep it. More.</p>", "h2": "<h2>Other</h2>", "q": "<p>Plain.</p>"}
+    blocks = [{"t": "heading", "level": 2, "k": "h"}, {"t": "para", "k": "pic"}, {"t": "para", "k": "p"},
+              {"t": "heading", "level": 2, "k": "h2"}, {"t": "para", "k": "q"}]
+    out = _fold(blocks, 2, lambda bs: "".join(html_of[b["k"]] for b in bs))
+    first, second = out.split("</details>")[:2]
+    assert first.startswith('<details class="sec sec2" open>') and '<details class="sec sec2">' in second
+    assert '<span class="sec-gist" dir="auto">Tune for 2 / 6 / 20 and keep it.</span>' in first and "function" not in first.split("</summary>")[0]
+
+
 def test_a_whole_tab_keeps_its_grid(st, tmp_path):
     """RP5: a tab of 2 by 2 in the report is 2 by 2 on the page, with its column sizes; one plot (or a one-column tab)
     is a plot per row as before."""
