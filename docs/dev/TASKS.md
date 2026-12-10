@@ -993,6 +993,9 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · REV A3 follow-up - examples/ballistics/lecture_report(.he).html regenerated (`report --template
+  lecture.template(.he).json --doc lecture_report(.he).md` + the four CSVs; the same 7 sections, 10 plots, one map):
+  their map pages now say the time and the footer in the report's language.
 - 2026-12-10 · REV A3 + A4 - the report's map and 3D pages. Reproduced on `report --auto examples/copter_flight.bin
   --lang he`: the map page said "246.01 s" and its footer "Embedded: 6 light and 6 dark map tiles, zoom levels [13, 14]
   ..." in English; the 3D page also "light, dark" and "aircraft"; the map was zoom 13-14 only for a 340 m track (the
