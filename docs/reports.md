@@ -303,8 +303,10 @@ per `##` section - its first sentence and its key plot (a section that is only `
 stages, a slide for each). *Lecture*: every `##` and `###` section - its paragraphs as points (each one's first
 sentence), its lists, formulas and a small table; each plot on a slide of its own. The full text goes into the speaker
 notes. Each comes as **slides (HTML)** - one offline page: ← → or Space, F full screen, N the notes, P print (one slide a
-page) - or as **PowerPoint** (.pptx, editable: titles, points, pictures, tables; Hebrew right to left). So write the
-answer first and each section's gist as its first sentence: the deck shows exactly that. Example:
+page) - or as **PowerPoint** (.pptx, editable: titles, points, pictures, tables; Hebrew right to left). Every slide fits
+its frame: the text is made smaller and a long table cut to the rows that fit (its last row says how many more); a
+short deck's section without a plot shows its first points and its table; a section's plots, each on its slide, are named
+after the plot. So write the answer first and each section's gist as its first sentence: the deck shows exactly that. Example:
 `examples/ballistics/lecture_slides.html` (the lecture), and from the command line
 `signalviewer-cli report mission_run.csv --doc mission_run_report.md --out mission.pptx` in `examples/gnc_end_to_end` (short).
 The tab's states strip comes along (RP10): its states (flight mode, control mode...) are bands above the tab's top plot,

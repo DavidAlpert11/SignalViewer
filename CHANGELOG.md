@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.51.0 – 2026-12-10
+
+**Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map
+
 - **The automatic report reads better in Hebrew.** The line under each closed section runs right to left even when it opens with a file or signal name; the trajectory table gives its units in the report's language and the highest and lowest altitude also relative to the start.
 - **Undo and Redo on the decision page.** On a Sweeps decision page (the study across working assumptions, saved as HTML), trying a proposal that loosens the limits, typing a limit, leaving a case out or pressing Reset can now be undone and redone: ↶ / ↷ in the page's bar, or Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Dragging the tolerance slider is one step.
 - **Presentations that fit their slides.** Nothing goes past a slide's edge any more: the PowerPoint measures its text and tables and makes the text smaller or cuts a long table to the rows that fit ("… 12 more" in its last row), and the HTML deck fits each slide to the screen the same way. Plots are drawn larger, so their labels can be read from the back of a room; each plot's slide is named after the plot instead of repeating its section's name; a short deck's slide without a plot shows its points and its table instead of one line; Hebrew tables read right to left; formulas in the text show as characters (ρ, v₀², θ) instead of LaTeX.
