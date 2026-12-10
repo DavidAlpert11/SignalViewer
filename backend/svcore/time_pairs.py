@@ -113,3 +113,61 @@ def clean_pair(t: np.ndarray, y: np.ndarray):
         order = np.argsort(t, kind="stable")
         t, y = t[order], y[order]
     return t, y
+
+
+# A column with empty cells in a table of all the signals (one row whenever anything came) holds its own samples
+# in the rows that have a value: a slower signal (mostly empty, the values spread one by one between empty runs), or a
+# fast one skipped in the rows where only another signal came (each hole no longer in time than its usual step). A real
+# dropout of a dense column (a few long runs) stays a gap on the file's time; in a slower signal it is kept as a gap
+# too (a NaN between its two samples), never a straight line over it.
+SPARSE_EMPTY_SHARE = 0.4     # at least 40 % of its rows (between its first and last value) empty ...
+SPARSE_RUNS_SHARE = 0.5      # ... in at least one empty run per two values (interleaved, not one block)
+SHORT_HOLE = 1.5             # a hole no longer than 1.5 x the column's median step is not a dropout
+GAP_STEPS = 3.0              # in a column taken apart, a step over 3 x its median one is a dropout: drawn as a gap
+
+
+def _with_gaps(t: np.ndarray, y: np.ndarray):
+    if len(t) < 3:
+        return t, y
+    d = np.diff(t)
+    m = float(np.median(d))
+    gaps = np.flatnonzero(d > GAP_STEPS * m) if m > 0 else np.array([], dtype=int)
+    if not len(gaps):
+        return t, y
+    return (np.insert(t, gaps + 1, (t[gaps] + t[gaps + 1]) / 2),
+            np.insert(y.astype(np.float64, copy=False), gaps + 1, np.nan))
+
+
+def sparse_columns(time: np.ndarray, arrays: Dict[str, np.ndarray]) -> Dict[str, tuple]:
+    """{name: (t, y)} for the columns of `arrays` (on `time`, one row per cell) whose empty cells are not dropouts
+    but rows that belong to other signals; each keeps only the rows where it has a value, sorted by time."""
+    time = np.asarray(time, dtype=np.float64)
+    ok_t = np.isfinite(time)
+    out: Dict[str, tuple] = {}
+    for name, a in arrays.items():
+        a = np.asarray(a)
+        if a.dtype.kind not in "fc" or len(a) != len(time):
+            continue
+        has = ~np.isnan(a) & ok_t                            # inf is a value (a limit must see it), not an empty cell
+        n = int(has.sum())
+        if n < 3:
+            continue
+        idx = np.flatnonzero(has)
+        span = has[idx[0]: idx[-1] + 1] | ~ok_t[idx[0]: idx[-1] + 1]    # rows without a time do not count
+        empty = int((~span).sum())
+        if not empty:
+            continue
+        t, y = clean_pair(time[has], a[has])
+        runs = int(np.count_nonzero(np.diff(span.astype(np.int8)) == -1))   # value -> empty edges
+        if empty >= SPARSE_EMPTY_SHARE * len(span) and runs >= SPARSE_RUNS_SHARE * n:
+            out[name] = _with_gaps(t, y)
+            continue
+        # holes only where other signals came: a step over a hole no longer than its step between adjacent rows
+        # (a missing sample on its own grid - 0, 1, _, 3 - is a step of 2: a dropout)
+        tr = time[idx]
+        d, over = np.diff(tr), np.diff(idx) > 1
+        if (~over).any() and (d >= 0).all():
+            m = float(np.median(d[~over]))
+            if m > 0 and float(d[over].max()) <= SHORT_HOLE * m:
+                out[name] = (t, y)
+    return out

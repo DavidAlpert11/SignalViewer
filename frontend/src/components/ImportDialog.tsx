@@ -9,7 +9,7 @@ import { openPaths } from "../files";
 export default function ImportDialog() {
   const t = useT();
   const paths = useApp((s) => s.importPaths);
-  const [s, setS] = useState({ has_header: true, header_row: 0, skip_rows: 0, delimiter: "", time_column: "", time_pairs: true });
+  const [s, setS] = useState({ has_header: true, header_row: 0, skip_rows: 0, delimiter: "", time_column: "", time_pairs: true, sparse_columns: true });
   const [pv, setPv] = useState<any>(null);
   const [err, setErr] = useState("");
   const path = paths?.[0];
@@ -81,6 +81,8 @@ export default function ImportDialog() {
                 <input type="checkbox" checked={s.has_header} onChange={(e) => set({ has_header: e.target.checked })} /> {t("hasHeader")}</label>
               <label style={{ flexDirection: "row", alignItems: "center", gridColumn: "span 4" }} title={t("timePairsHint")}>
                 <input type="checkbox" checked={s.time_pairs} onChange={(e) => set({ time_pairs: e.target.checked })} /> {t("timePairsOpt")}</label>
+              <label style={{ flexDirection: "row", alignItems: "center", gridColumn: "span 4" }} title={t("sparseColsHint")}>
+                <input type="checkbox" checked={s.sparse_columns} onChange={(e) => set({ sparse_columns: e.target.checked })} /> {t("sparseColsOpt")}</label>
             </div>
             {err && <p className="empty-note">{err}</p>}
             {nothing && <p className="empty-note import-nothing">{t("importNothing")}</p>}

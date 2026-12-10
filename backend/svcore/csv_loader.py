@@ -49,7 +49,7 @@ import pandas as pd
 from svcore.models import Run, Signal
 from svcore.naming import get_csv_display_name
 from svcore.time_axis import scale_of as time_scale_of
-from svcore.time_pairs import clean_pair, find_time_pairs
+from svcore.time_pairs import clean_pair, find_time_pairs, sparse_columns
 
 try:  # optional fast parser
     import pyarrow as pa
@@ -97,6 +97,7 @@ class CSVImportSettings:
     time_column: str = "Time"  # Name or index
     encoding: str = DEFAULT_ENCODING
     time_pairs: bool = True    # columns with a time column of their own (Speed + Speed_time ...) use it
+    sparse_columns: bool = True  # a slower signal written in empty cells keeps only the rows that hold its values
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -800,13 +801,24 @@ def load_csv(
                 if own:
                     key = None                  # not cached: the cache keeps one time vector
                     log.info(f"{len(own)} columns use a time column of their own")
+            sparse: dict = {}
+            if settings.sparse_columns and arrays:
+                sparse = sparse_columns(time_array, {n: a for n, a in arrays.items() if n not in own})
+                for v, ty in sparse.items():
+                    own[v] = ty
+                    arrays.pop(v, None)
+                if sparse:
+                    key = None
+                    log.info(f"{len(sparse)} columns hold a slower signal in empty cells")
             valid = np.isfinite(time_array)
             need_filter = not valid.all()
             load_report: dict = {"droppedRows": int((~valid).sum()), "sorted": False, "skippedColumns": [],
                            "textColumns": sorted(text_labels)}
-            if own:
+            if len(own) > len(sparse):
                 load_report["droppedRows"] = 0  # rows past a shorter time column are not lost: they belong to other pairs
-                load_report["timePairs"] = len(own)
+                load_report["timePairs"] = len(own) - len(sparse)
+            if sparse:
+                load_report["sparseColumns"] = len(sparse)
             if text_skipped:
                 load_report["tooManyTexts"] = text_skipped
             if parse_stats.get("damagedText"):

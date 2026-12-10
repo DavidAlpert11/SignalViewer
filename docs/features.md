@@ -69,6 +69,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - Ctrl+P: quick open of recent files and folders
 - **Time axis…** (right-click a file): another column as the time (CSV / text, MAT, Parquet), its unit - ready conversions (ms / µs / ns / min / h → s, s → ms / µs / min) or any scale, a separate scale for columns with a time of their own - and the offset; checks before the change (goes up and down, repeats, missing values, gaps, the unit the name says) and what it changes (plots showing the column, new signals and edits computed against time, other open files); the same change on linked files; one Undo. Kept in the session, in refresh and in live mode
 - Columns with a time column of their own (found by name: *Speed* + *Speed_time*, *msg.roll* + *msg.time_boot_ms*, or alternating *time, Speed, time, RPM*) are drawn against their own time – CSV / text, MAT, and a *.tlog* that is a text table (*Import options* to turn it off)
+- Signals at different rates in one CSV table (one time column, empty cells where a signal did not come): each column keeps only its own samples - a slower signal, or a fast one skipped where only others came; a real dropout of a dense signal stays a gap, and so does one of a slower signal (*Import options* to turn it off; [how to record](csv-time-series-viewer.md#signals-at-different-rates))
 
 ### File list
 

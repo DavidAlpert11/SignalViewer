@@ -4,6 +4,7 @@ import os
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fastapi.testclient import TestClient  # noqa: E402
@@ -93,3 +94,67 @@ def test_mat_pairs_with_their_own_length(tmp_path):
     run, skipped = load_mat(p, "m.mat")
     assert "Volt" in run.signals and len(run.signals["Volt"].time) == 7 and "Volt" not in skipped
     assert "Volt_time" not in run.signals
+
+
+def _sparse_file(tmp_path, name="sparse.csv"):
+    # 10 Hz rows: Fast every row (a dropout of 1 s in the middle), Speed every 2nd row (5 Hz), Alt every 10th (1 Hz)
+    rows = []
+    for i in range(101):
+        t = i / 10
+        fast = None if 40 <= i < 50 else np.sin(t)
+        rows.append([t, fast, float(i) if i % 2 == 0 else None, 100.0 + i if i % 10 == 0 else None])
+    return _write(tmp_path / name, ["Time", "Fast", "Speed", "Alt"], rows)
+
+
+def test_slower_signals_in_empty_cells_keep_their_own_samples(tmp_path):
+    run = load_csv(_sparse_file(tmp_path), [])
+    alt, speed, fast = run.signals["Alt"], run.signals["Speed"], run.signals["Fast"]
+    assert alt.time is not None and len(alt.data) == 11 and np.isfinite(alt.data).all()
+    assert np.allclose(alt.time, np.arange(11.0))
+    assert speed.time is not None and len(speed.data) == 51 and np.allclose(np.diff(speed.time), 0.2)
+    # a dropout of a dense signal stays a gap on the file's time
+    assert fast.time is None and len(fast.data) == 101 and np.isnan(fast.data).sum() == 10
+    assert run.load_report["sparseColumns"] == 2 and not run.load_report.get("timePairs")
+
+
+def test_sparse_columns_can_be_turned_off(tmp_path):
+    run = load_csv(_sparse_file(tmp_path, "off.csv"), [], settings=CSVImportSettings(sparse_columns=False))
+    assert run.signals["Alt"].time is None and len(run.signals["Alt"].data) == 101
+    assert "sparseColumns" not in run.load_report
+
+
+def test_messages_on_their_own_rows(tmp_path):
+    # each row holds one message (the time it was received): every column is sparse, each on its own times
+    rows = [[0.0, 1.0, None], [0.013, None, 5.0], [0.1, 2.0, None], [0.17, None, 6.0], [0.2, 3.0, None], [0.31, None, 7.0], [0.3, 4.0, None]]
+    run = load_csv(_write(tmp_path / "msgs.csv", ["Time", "A", "B"], rows), [])
+    assert np.allclose(run.signals["A"].time, [0, 0.1, 0.2, 0.3]) and np.allclose(run.signals["B"].time, [0.013, 0.17, 0.31])
+    assert np.allclose(run.signals["B"].data, [5, 6, 7])
+
+
+def test_a_fast_signal_skipped_where_another_came_has_no_holes(tmp_path):
+    # IMU every 0.02 s; a radio packet in between now and then (its row holds only the radio)
+    rows = [[i * 0.02, float(i), None] for i in range(200)]
+    rows += [[0.33 + k * 0.4, None, -60.0 - k] for k in range(9)]
+    rows.sort(key=lambda r: r[0])
+    run = load_csv(_write(tmp_path / "imu.csv", ["Time", "IMU", "RSSI"], rows), [])
+    imu = run.signals["IMU"]
+    assert imu.time is not None and len(imu.data) == 200 and not np.isnan(imu.data).any()
+    assert len(run.signals["RSSI"].data) == 9
+
+
+def test_a_dropout_of_a_slower_signal_stays_a_gap(tmp_path):
+    # 1 Hz in a 10 Hz table, lost from 20 s to 30 s: no straight line over the 10 s
+    rows = [[i / 10, float(i), (100.0 + i) if i % 10 == 0 and not 200 < i < 300 else None] for i in range(401)]
+    run = load_csv(_write(tmp_path / "drop.csv", ["Time", "Fast", "Slow"], rows), [])
+    slow = run.signals["Slow"]
+    assert slow.time is not None and np.isnan(slow.data).sum() == 1
+    k = int(np.flatnonzero(np.isnan(slow.data))[0])
+    assert slow.time[k - 1] == pytest.approx(20) and slow.time[k + 1] == pytest.approx(30)
+
+
+def test_a_missing_sample_on_its_own_grid_stays_missing(tmp_path):
+    # 0, 1, _, 3: one missing value of a dense column - a NaN on the file's time, not a column taken apart
+    f = tmp_path / "one.csv"
+    f.write_bytes(b"time,A,B\n0,1,2\n1,1,\n2,1,2\n3,1,2\n")
+    run = load_csv(str(f), [])
+    assert run.signals["B"].time is None and np.isnan(run.signals["B"].data[1])

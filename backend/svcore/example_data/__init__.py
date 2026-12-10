@@ -158,6 +158,11 @@ def _bridge_layout(root: str) -> None:
     make_bridge_layout.main(os.path.join(root, "bridge_inspection"))
 
 
+def _multirate(root: str) -> None:
+    from . import make_multirate
+    make_multirate.main(os.path.join(root, "multirate"))
+
+
 def _ballistics(root: str) -> None:
     from . import make_ballistics
     make_ballistics.main(os.path.join(root, "ballistics"))
@@ -247,6 +252,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     ([f"ballistics/{n}" for n in ("vacuum.csv", "model_nominal.csv", "radar_track.csv", "model_with_met.csv", "firing_table.csv",
                                   "firing_table.svsweep", "lecture.template.json", "lecture.template.he.json", "lecture_report.md",
                                   "lecture_report.he.md")], [], _ballistics),
+    # one recorder, signals at different rates, written three ways: HDF5 and own time columns (recommended), empty cells
+    (["multirate/recorder.h5", "multirate/recorder_own_time.csv", "multirate/recorder_empty_cells.csv"], ["h5py"], _multirate),
 ]
 GENERATED: Dict[str, int] = {f: i for i, (files, _, _) in enumerate(GENERATORS) for f in files}
 

@@ -577,6 +577,27 @@ def test_columns_with_their_own_time(page, server):
         os.remove(path)
 
 
+
+def test_signals_at_different_rates_in_empty_cells(page, server):
+    """One time column, each row only the signals that came then: a 1 Hz column keeps its 1 Hz samples (not NaN
+    between them), a fast one skipped where only the slow one came has no holes, and a note says so."""
+    path = os.path.join(server["data"], "rates.csv")
+    with open(path, "w") as f:
+        f.write("Time,Fast,Slow\n")
+        for i in range(100):
+            f.write(f"{i * 0.1:.1f},{i},\n")
+            if i % 10 == 5:
+                f.write(f"{i * 0.1 + 0.05:.2f},,{i}\n")
+    try:
+        _open(page, server["data"], ["rates.csv"])
+        page.locator(".toast", has_text="at their own rate").wait_for()
+        rid = page.evaluate("window.__sv.state().runs.filter((r) => r.format !== 'derived')[0].id")
+        post = lambda url, body: page.evaluate(f"fetch('{url}', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({json.dumps(body)}) }}).then((r) => r.json())")
+        series = post("/api/data", {"signals": [f"{rid}/Fast", f"{rid}/Slow"]})["series"]
+        assert [s["total"] for s in series] == [100, 10]
+    finally:
+        os.remove(path)
+
 def test_clearer_controls(page, server):
     """T49 (part): the file list's signal menu adds OR removes (it said "Add the result" for a
     signal); "Clear everything" asks with a button that says so; the zoom mode is not a second
