@@ -2611,6 +2611,8 @@ add checks and help exactly for that".
 
 - RP 1 (2026-12-10) DONE - plots read right in the report: `report.py` sends a state's codes and its end (`states: [t, label, code]`, `statesEnd`); `viewer.js` draws a state beside values as a band above the plot (`drawLanes`, the app's STATE palettes; the plot's top padding grows by a lane each), its legend chip hides the band; the PDF / Word picture the same (`axvspan` along the top); a plot's title `<p class="ptitle">`; `reportdoc._status_dots` turns ✔ ◐ ✖ in text (never attributes) into CSS dots, the word kept beside it.
 
+- RP 9 (2026-12-10) DONE - the difference on its own axis: `reportparts_chain._difference` (execution minus the command interpolated on its samples; course / yaw / heading wrapped) as a right-axis series in the loops' plots; `plotActions.addSignal` puts a derived `sub` / `absdiff` of two signals already in the plot on the right axis when it is free.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

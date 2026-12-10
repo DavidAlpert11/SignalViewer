@@ -85,6 +85,14 @@ function dropAxisAdvice(plotId: string) {
   if (stale.length) useApp.setState({ toasts: st.toasts.filter((m) => !stale.includes(m)) });
 }
 
+/** RP9 (owner, 2026-12-10): the difference of two lines already in the plot (a command and its execution) has values of
+ *  another size - it goes on the right axis at once, unless that axis is taken. */
+function isDifferenceOf(sig: string, plot: Plot): boolean {
+  const info = useApp.getState().runs.find((r) => r.id === "derived")?.signals.find((x) => x.id === sig);
+  return !!info && (info.op === "sub" || info.op === "absdiff") && info.sources?.length === 2 && (!plot.mode || plot.mode === "time")
+    && info.sources.every((x) => plot.signals.some((p) => p.sig === x)) && !plot.signals.some((p) => p.axis === "right");
+}
+
 export const plotActions = {
   addSignal(sig: string, plotId?: string) {
     const { commit } = useApp.getState();
@@ -95,6 +103,7 @@ export const plotActions = {
       if (!plot || plot.signals.some((s) => s.sig === sig)) return ws;
       if ((plot.mode === "xy" || plot.mode === "geo") && !plot.xSignal) { plot.xSignal = sig; return ws; }
       plot.signals.push(newPlotSignal(sig, ws));
+      if (isDifferenceOf(sig, plot)) plot.signals[plot.signals.length - 1].axis = "right";
       sameNameByFile(plot, sig);
       target = plot.id;
       if (plotId) tab.active = tab.plots.findIndex((p) => p.id === plotId);

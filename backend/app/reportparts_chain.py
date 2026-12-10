@@ -366,7 +366,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
             "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {list}** - in {where}.",
             "v_err": ["1 error", "{n} errors"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
-            "plot": "{m} vs its command", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
+            "plot": "{m} vs its command", "diff": "difference (right axis)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
             "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"]},
@@ -376,7 +376,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לסיגנלים ▸ מה להקליט בכל שלב).",
             "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {list}** - ב{where}.",
             "v_err": ["שגיאה אחת", "{n} שגיאות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
-            "plot": "{m} מול הפקודה", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
+            "plot": "{m} מול הפקודה", "diff": "ההפרש (ציר ימני)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "סיגנל", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
             "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"]}}
@@ -521,6 +521,9 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     for e in bad:
         sp_, ms = e["ids"]
         lines = [sig_line(ms, rp.bare(ms.split("/", 1)[1]), 0), sig_line(sp_, rp.bare(sp_.split("/", 1)[1]), 1, style="dash")]
+        err = _difference(p, ms, sp_)
+        if err is not None:                           # RP9: the difference on an axis of its own - it has other values
+            lines.append(sig_line(p.series(W["diff"], *err), W["diff"], 3, axis="right", width=1))
         if r.get("mode"):
             lines.append(sig_line(r["mode"], rp.bare(r["mode"].split("/", 1)[1]), 4, state=True))
         p.plot(W["plot"].format(m=e["label"]), lines, caption="%s: %s" % (r["statusWords"][e["status"]], e["text"]))
@@ -877,3 +880,24 @@ def _fidelity(p: Part, files: List[str], L: str):
                 p.hl("warn", 6 + 4 * min(1.0, x[0]), "%s · %s - %s: %s → %s. %s" % (x[1][0], x[1][1], x[1][2], x[1][3], x[1][4], x[1][6]))
         if only:
             p.say(W["only"].format(list=", ".join(only[:20])))
+
+
+_ANGLE = re.compile(r"(course|yaw|heading|hdg|psi)", re.I)
+
+
+def _difference(p, measured: str, command: str):
+    """The execution minus its command on the execution's samples (the command held / interpolated there); a
+    heading-like pair wrapped to ±180°. None when either cannot be read."""
+    try:
+        tm, ym = p.store.signal(measured)
+        tc, yc = p.store.signal(command)
+    except Exception:
+        return None
+    tm, ym, tc, yc = (np.asarray(a, dtype=np.float64) for a in (tm, ym, tc, yc))
+    ok = np.isfinite(tc) & np.isfinite(yc)
+    if len(tm) < 2 or ok.sum() < 2:
+        return None
+    d = ym - np.interp(tm, tc[ok], yc[ok], left=np.nan, right=np.nan)
+    if _ANGLE.search(measured):
+        d = (d + 180.0) % 360.0 - 180.0
+    return tm, d

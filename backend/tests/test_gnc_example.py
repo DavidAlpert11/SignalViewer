@@ -100,3 +100,16 @@ def test_the_template_and_report_fit_the_recording(lang, suffix):
     assert [r["text"] for r in got] == ["15", "24", "8", "8"]
     md, _ = expand_all(st, out, items, lang)
     assert "⚠ [[" not in md and md.count("✖") >= 12                    # no part refused its options; the errors are said
+
+
+def test_a_loop_against_its_command_shows_the_difference_on_the_right():
+    """RP9 (owner, 2026-12-10): a command, its execution and their difference - the difference on an axis of its own."""
+    from app.autoreport import prepare
+    from app.reportparts import expand_all
+    st, rid = _open()
+    out, items, _ = prepare(st, "[[chain control]]", [rid], "en")
+    expand_all(st, out, items, "en")
+    plots = [p for it in items if it.get("kind") == "plots" for p in it["plots"] if "ctrl.q" in p["title"]]
+    assert plots, "the pitch-rate loop's plot"
+    diff = [s for s in plots[0]["signals"] if s.get("axis") == "right"]
+    assert len(diff) == 1 and diff[0]["label"].startswith("difference")
