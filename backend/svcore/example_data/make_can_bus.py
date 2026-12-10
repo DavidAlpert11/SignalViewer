@@ -498,6 +498,28 @@ def _json(path: str, obj) -> None:
         f.write("\n")
 
 
+VECTOR = ("vehicle_start.blf", "vehicle_start.mf4")
+VECTOR_S = 30.0                        # the first half minute: small files kept in git (not in GENERATORS)
+
+
+def vector(folder: str) -> None:
+    """REV B2: the drive's first half minute as a Vector BLF and an ASAM MF4 bus log (python-can, asammdf: the
+    optional [can] extra) - beside vehicle.dbc, so they open as vehicle.log does. `--vector` of tools/make_can_bus.py."""
+    import can
+    for name in VECTOR:
+        path = os.path.join(folder, name)
+        if os.path.exists(path):
+            os.remove(path)
+        log = can.Logger(path)
+        for w, mid, data in frames():
+            if w >= VECTOR_S:
+                break
+            log.on_message_received(can.Message(timestamp=T0_UNIX + w, arbitration_id=mid, data=data,
+                                                is_extended_id=False, channel=0))
+        log.stop()
+        print(path)
+
+
 def main(folder: Optional[str] = None) -> None:
     if folder is None:
         from svcore.example_data import REPO_EXAMPLES

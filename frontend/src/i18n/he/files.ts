@@ -62,6 +62,7 @@ export const he: typeof en = {
   err_matNoData: "לא נמצאו וקטורים מספריים בקובץ ה-MAT.",
   err_unexpected: "הקורא נעצר על משהו שלא ציפה לו ({detail}) - ייתכן שהקובץ פגום. נסו עותק אחר שלו; בעזרה > העתקת פרטי שגיאה יש מה שקרה, לדיווח.",
   err_noSignals: "אין בקובץ עמודות של סיגנלים מספריים.",
+  err_needsCan: "{name} הוא יומן Vector BLF / ASAM MF4: הוא צריך את החלק האופציונלי [can] ‏(python-can, asammdf), שאינו בתוכנת ההתקנה ובחבילות הניידות. עם Python:‏ pip install \"signalviewer[can]\", ואז להפעיל את Signal Viewer מחדש.",
   err_logNoData: "לא נמצאו נתונים מספריים עם זמן בלוג.",
   err_csvFailed: "לא ניתן לקרוא את הקובץ כ-CSV. בדקו את המפריד, שורת הכותרת ועמודת הזמן.",
   err_csvNoRows: "בקובץ יש שורת כותרת אבל אין שורות נתונים.",

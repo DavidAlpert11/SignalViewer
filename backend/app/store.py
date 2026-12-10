@@ -17,7 +17,7 @@ import numpy as np
 
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
-from svcore.can_loader import CAN_EXTS, CanError, load_can
+from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
 from svcore.readers import read as user_read
 from svcore.bin_loader import BinFormatError, load_bin
@@ -183,6 +183,8 @@ class Store:
         elif ext in CAN_EXTS or (ext == ".csv" and _can_csv(path)):     # T40b: CAN bus logs + .dbc
             try:
                 run, rep = load_can(path, name, [userreaders.folder()])
+            except CanExtraMissing as e:
+                raise LoadError(str(e), "needsCan", name=os.path.basename(path)) from None
             except CanError as e:
                 raise LoadError(str(e), "badCan") from None
             if run is None:

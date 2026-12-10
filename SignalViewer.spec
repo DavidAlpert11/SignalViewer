@@ -70,7 +70,8 @@ a = Analysis(
     pathex=[os.path.join(ROOT, "backend")],
     datas=datas,
     hiddenimports=hidden,
-    excludes=["tkinter", "PyQt5", "PySide6", "IPython", "notebook", "pytest", "playwright"],
+    excludes=["tkinter", "PyQt5", "PySide6", "IPython", "notebook", "pytest", "playwright",
+              "can", "asammdf", "canmatrix"],   # REV B2: the optional [can] extra stays out of the packages
     noarchive=False,
 )
 pyz = PYZ(a.pure)

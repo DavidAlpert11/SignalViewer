@@ -8,3 +8,5 @@ pyinstaller>=6
 mypy>=1.10            # type check of the backend (T36): see [tool.mypy] in pyproject.toml
 mkdocs==1.6.1         # the documentation site (mkdocs serve); the same pins as .github/workflows/docs.yml
 mkdocs-material==9.7.7
+python-can>=4.3; python_version < '3.15'   # tests only: .blf / .mf4 CAN logs - the optional [can] extra (not in any package)
+asammdf>=7.4; python_version < '3.15'      # tests only: the same extra (MF4); LGPL, kept out of the packages (SignalViewer.spec excludes)

@@ -449,8 +449,9 @@ report. YAML layouts (`.icd.yaml`) work when PyYAML is installed.
 
 ## CAN bus logs
 
-candump logs (`.log`), Vector ASC (`.asc`) and CAN frame tables (`.csv` with time, id and data
-columns) open with every `.dbc` next to the log or in the readers folder. Signals are named
+candump logs (`.log`), Vector ASC (`.asc`, classic and CAN FD lines), Vector BLF (`.blf`) and ASAM MF4
+(`.mf4`; these two need the optional `[can]` extra: `pip install "signalviewer[can]"`) and CAN frame tables (`.csv`
+with time, id and data columns) open with every `.dbc` next to the log or in the readers folder. Signals are named
 `<Message>.<Signal> [unit]`, each message at its own rate; value names become text values.
 Multiplexed signals, float signals, 29-bit ids and CAN FD payloads are decoded; frames whose id is
 in no `.dbc` are counted in the load report.

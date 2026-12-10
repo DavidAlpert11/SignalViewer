@@ -79,6 +79,10 @@ CAN, binary layouts, every plot and analysis, HTML reports. The rest are extras;
 
 Both install the same `signalviewer` Python package: install one of them, not both.
 
+**Vector `.blf` and ASAM `.mf4` CAN logs** need the `[can]` extra in either package (python-can and asammdf, LGPL,
+about 20 MB more): `pip install "signalviewer[can]"` (or `signalviewer-lite[can]`). The installer and the portable
+packages do not carry it; candump, `.asc` (CAN FD too) and CAN CSV open everywhere.
+
 The packages carry the examples without their recordings (1.30.0): the first time you open an example its files
 are written to `~/.signalviewer/examples/<version>` - a second or two, once per version, the same recordings as before.
 

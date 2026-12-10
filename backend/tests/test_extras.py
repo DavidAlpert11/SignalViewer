@@ -78,13 +78,18 @@ def test_reports_name_their_extra(tmp_path, monkeypatch):
 
 
 def test_extras_cover_requirements():
-    """Every package extras.py names is in requirements.txt (the full install keeps everything)."""
+    """Every package extras.py names is in requirements.txt (the full install keeps everything) - but the [can]
+    extra (REV B2), in no package: requirements-dev.txt has it for the tests, the PyInstaller spec excludes it."""
     from svcore.extras import EXTRAS
     import re
     root = os.path.join(os.path.dirname(__file__), "..", "..")
     req = "".join(open(os.path.join(root, f), encoding="utf-8").read() for f in ("requirements.txt",))
     names = {re.split(r"[<>=!~ ]", line.split("#")[0].strip())[0] for line in req.splitlines() if line.split("#")[0].strip()}
-    assert {p for ps in EXTRAS.values() for p in ps} <= names
+    assert {p for k, ps in EXTRAS.items() if k != "can" for p in ps} <= names
+    assert not set(EXTRAS["can"]) & names
+    dev = open(os.path.join(root, "requirements-dev.txt"), encoding="utf-8").read()
+    spec = open(os.path.join(root, "SignalViewer.spec"), encoding="utf-8").read()
+    assert all(p in dev for p in EXTRAS["can"]) and all(f'"{m}"' in spec for m in ("can", "asammdf"))
 
 
 def test_requirements_markers_follow_no_wheel_from():

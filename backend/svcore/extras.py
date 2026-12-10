@@ -19,10 +19,13 @@ EXTRAS = {
     "reports": ["matplotlib", "python-docx", "python-pptx", "python-bidi"],  # PDF / Word reports, PowerPoint decks, images
     "excel": ["openpyxl"],                                    # Sweeps tables as .xlsx (export, open)
     "desktop": ["pywebview"],                                 # its own window instead of the browser
+    # REV B2: Vector .blf and ASAM .mf4 - python-can and asammdf are LGPL, and asammdf brings pandas / lxml /
+    # canmatrix / numexpr: optional everywhere (not in requirements.txt, the installer or the portable packages)
+    "can": ["python-can", "asammdf"],
 }
 # extras that stay optional in the full package too (need system parts): the desktop window is optional on Linux
 # only (GTK / Qt) - on Windows and macOS the full package brings it (tools/make_pypi.py DESKTOP_DEFAULT)
-ALWAYS_OPTIONAL = ("desktop",)
+ALWAYS_OPTIONAL = ("desktop", "can")
 
 class Gap(NamedTuple):
     """Where a package has no ready-made build (wheel): pip would compile it there and fail on a computer with
@@ -98,6 +101,10 @@ def install_hint(extra: str) -> str:
         return (f"It is not available for {where} yet ({', '.join(p for p, _ in gone)}: no ready-made build for it), "
                 f"so it was not installed. {use}, or install it yourself if this computer can build it: "
                 f"pip install {' '.join(EXTRAS[extra])}")
+    if extra in ALWAYS_OPTIONAL and extra != "desktop":       # in no package: pip, then open the file again
+        flavour = "signalviewer-lite" if _lite() else "signalviewer"
+        return (f'It is optional (not in the installer or the portable packages). With Python: pip install "{flavour}[{extra}]"; '
+                f"from the source folder: pip install {' '.join(EXTRAS[extra])}. Then start Signal Viewer again.")
     if _lite():
         return (f'Install it with: pip install "signalviewer-lite[{extra}]" (or "signalviewer-lite[all]", '
                 "or the full package: pip install signalviewer).")

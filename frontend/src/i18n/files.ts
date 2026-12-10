@@ -61,6 +61,7 @@ export const en = {
   err_matNoData: "No numeric vectors were found in this MAT file.",
   err_unexpected: "The reader stopped on something it did not expect ({detail}) - the file may be damaged. Try another copy of it; Help > Copy error details has what happened, for a report.",
   err_noSignals: "The file has no numeric signal columns.",
+  err_needsCan: "{name} is a Vector BLF / ASAM MF4 log: it needs the optional [can] part (python-can, asammdf), not in the installer or the portable packages. With Python: pip install \"signalviewer[can]\", then start Signal Viewer again.",
   err_logNoData: "No timed numeric data was found in this log.",
   err_csvFailed: "Could not read this file as CSV. Check the delimiter, header row and time column.",
   err_csvNoRows: "The file has a header row but no data rows.",

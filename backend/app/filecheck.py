@@ -25,6 +25,7 @@ class LoadError(Exception):
 
 SUPPORTED_EXTS = (".csv", ".txt", ".tsv", ".dat", ".mat", ".bin", ".tlog", ".ulg", ".mcap", ".h5", ".hdf5", ".parquet", ".pq",
                   ".asc", ".log",       # T40b: CAN logs (with a .dbc)
+                  ".blf", ".mf4",       # REV B2: Vector BLF, ASAM MF4 (the optional [can] extra)
                   ".nmea",              # MSG2: a GPS receiver's raw sentences
                   ".svraw",             # LINK1: a byte link recorded (serial / UDP / TCP)
                   ".pcap", ".pcapng", ".cap", ".raw", ".dump")    # MS7: a network capture, a raw dump of a wire

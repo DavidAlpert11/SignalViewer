@@ -234,7 +234,7 @@ out marked.
 |---|---|---|
 | Tables | `.csv` / text, `.parquet`, `.h5` / `.hdf5` | the time column found by itself; in CSV and Parquet you can choose another |
 | MATLAB / Simulink | `.mat` (v5 and v7.3) | Simulink's *Structure with time* by its signals' names, each on its own rate |
-| CAN | candump, Vector `.asc`, CAN tables in CSV + `.dbc` | named signals, units, value tables; try *a CAN bus with its DBC* |
+| CAN | candump, Vector `.asc` (CAN FD too), CAN tables in CSV + `.dbc`; `.blf` / `.mf4` with the `[can]` extra | named signals, units, value tables; try *a CAN bus with its DBC* |
 | Flight logs | ArduPilot `.bin`, MAVLink `.tlog`, PX4 `.ulg` | ready views and a health check; live MAVLink |
 | Robotics | ROS 2 / Foxglove `.mcap` | no ROS installation needed |
 | Binary packets | a layout (ICD) you describe | |

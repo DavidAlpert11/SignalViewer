@@ -83,6 +83,12 @@ def requirements():
             extra.setdefault(OPTIONAL[name], []).append(spec)
         else:
             req.append(spec)
+    # REV B2: an extra kept out of requirements.txt (the [can] extra: in no package) - its packages as named there
+    seen = {re.split(r"[<>=!~ ;]", x)[0] for xs in extra.values() for x in xs}
+    for k, pkgs in EXTRAS.items():
+        for p in pkgs:
+            if p not in seen:
+                extra.setdefault(k, []).append(p)
     return req, extra
 
 

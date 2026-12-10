@@ -210,7 +210,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 
 ### CAN
 
-- Candump `.log`, Vector `.asc` and CAN `.csv` (time, id, data) decoded with the `.dbc` files next to the log or in the readers folder: Intel / Motorola, signed, scale / offset, value names, float, multiplexed, 29-bit ids, CAN FD payloads; unknown ids counted - our own decoder (MIT). Example: *Help → Examples → a CAN bus with its DBC* (a car's candump log, the DBC beside it, a wheel-speed dropout found by the requirements; [its page](examples/can-bus.md))
+- Candump `.log`, Vector `.asc` (CAN FD lines too), Vector `.blf` and ASAM `.mf4` (the optional `[can]` extra) and CAN `.csv` (time, id, data) decoded with the `.dbc` files next to the log or in the readers folder: Intel / Motorola, signed, scale / offset, value names, float, multiplexed, 29-bit ids, CAN FD payloads; unknown ids counted - our own decoder (MIT). Example: *Help → Examples → a CAN bus with its DBC* (a car's candump log, the DBC beside it, a wheel-speed dropout found by the requirements; [its page](examples/can-bus.md))
 
 ### Your own formats
 

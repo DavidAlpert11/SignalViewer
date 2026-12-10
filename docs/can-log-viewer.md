@@ -7,7 +7,10 @@ title: "CAN log viewer with DBC (candump, Vector .asc)"
 
 Signal Viewer decodes **CAN logs** with the **`.dbc`** files next to them, on your own computer.
 
-- Candump `.log`, Vector `.asc` and CAN `.csv` (time, id, data).
+- Candump `.log`, Vector `.asc` (classic and CAN FD lines) and CAN `.csv` (time, id, data).
+- Vector `.blf` and ASAM `.mf4` bus logs with the optional `[can]` extra (`pip install "signalviewer[can]"`:
+  python-can and asammdf, not in the installer or the portable packages - the app says so when you open one). An
+  `.mf4` measurement file (decoded channels, no frames) opens its channels as signals, with no `.dbc`.
 - Intel and Motorola byte order, signed values, scale / offset, value names, floats, multiplexed signals, 29-bit ids
   and CAN FD payloads; unknown ids counted.
 - The decoded signals beside your other data - a `.mat` simulation, a CSV from the bench - on one time axis.
