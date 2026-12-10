@@ -2569,6 +2569,11 @@ add checks and help exactly for that".
   event is not reported as its piece. Test: test_overview (bursts 1..12 at 50 Hz, 1..25 at 100 Hz, flat / noisy /
   bump, each one spike from its start to its end; 0.3 s not a spike).
 
+- [x] FI 11 - `analysis.is_discrete(y, name=...)` / `named_as_measurement`: a physical unit in the name (not `-`,
+  `enum`, `#`...) or a measured quantity's word (MEASURE_WORDS) makes a few whole levels a value; a state's word
+  (STATE_WORDS) wins. `Store.detected_discrete` passes the name; the user's *Read as* still overrides. Tests:
+  test_state_or_measurement; test_report_parts' bench (Pressure [bar] now has its mean per phase). Docs: features.md.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

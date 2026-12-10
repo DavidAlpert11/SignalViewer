@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **A measurement in whole units is no longer read as a state.** A temperature in whole degrees or an altitude in
+  metres with a few levels stays a value when its unit (`[degC]`, `[m]`) or its name (temp, alt, pressure...) says
+  so; a state's own word (mode, gear, status...) keeps a state a state. Right-click ▸ *Read between samples as* still
+  corrects either way.
 - **Short bursts are found whole.** A burst of up to a quarter of a second - 25 samples at 100 Hz - is one spike from
   its start to its end; before, a 0.2 s burst at 100 Hz was missed, and one noisy sample could split a burst so that
   no piece of it counted.

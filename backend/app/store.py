@@ -915,7 +915,7 @@ class Store:
         hit = self._discrete.get(sig_id)
         if hit is None or hit[0] != ver:
             try:
-                val = is_discrete(self.signal(sig_id)[1])
+                val = is_discrete(self.signal(sig_id)[1], name=_name)
             except (KeyError, ValueError, TypeError):    # closed, or not numbers
                 val = False
             hit = self._discrete[sig_id] = (ver, val)

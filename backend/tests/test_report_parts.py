@@ -306,7 +306,7 @@ def test_a_general_recording_its_states_means_and_its_plots(tmp_path):
     md, items, _ = parts(s, [a], "states")
     assert "Each signal's mean in each state of Phase" in md and "| Signal | IDLE | RUN | STOP |" in md
     assert "| Inlet [degC] | 20.3 | 21.3 | 22.5 |" in md and "| seq |" not in md         # a counter is not a measurement
-    assert "| Pressure [bar] |" not in md                                               # three levels: a state itself
+    assert "| Pressure [bar] | 1 | 5 | 2 |" in md          # FI 11: three whole levels, but its unit says a measurement
     assert "sys.mode: the same stretches as Phase." in md and md.count("stretches, 2 changes") == 1
     md, items, _ = parts(s, [a], "overview")
     titles = [it["plots"][0]["title"] for it in items if it.get("kind") == "plots"]

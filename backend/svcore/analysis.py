@@ -7,6 +7,7 @@ or grows (live mode), and sessions save only the formula, never the arrays.
 """
 
 import itertools
+import re
 import warnings
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -894,7 +895,33 @@ def xy_pair(tx, x, ty, y, method: str, t0=None, t1=None, points: int = 16000, wi
 
 # --------------------------------------------------------------------------- states
 
-def is_discrete(y: np.ndarray, max_levels: int = 12) -> bool:
+# FI 11: a few whole-number levels read as a state (a gear, a mode number) - unless the name says it is a measurement:
+# a physical unit beside it (a temperature in whole degrees [degC], an altitude in metres [m]) or a measured quantity's
+# word (temp, alt, pressure...). A state's own word (mode, gear, status...) keeps it a state whatever else it says.
+STATE_WORDS = {"mode", "modes", "state", "status", "stat", "gear", "flag", "flags", "fix", "phase", "stage", "step", "fault",
+               "faults", "error", "err", "id", "type", "kind", "sel", "select", "switch", "page", "mux", "armed", "arm", "enum",
+               "event", "ev", "bool", "on", "off", "valid", "health", "lock", "locked", "active", "enabled", "enable"}
+MEASURE_WORDS = {"temp", "temperature", "egt", "cht", "alt", "altitude", "height", "hgt", "depth", "press", "pressure", "baro",
+                 "volt", "voltage", "vcc", "current", "curr", "amps", "speed", "spd", "rpm", "vel", "velocity", "dist",
+                 "distance", "range", "flow", "power", "torque", "force", "load", "angle", "heading", "hdg", "lat", "lon",
+                 "humidity", "rh", "freq", "frequency", "weight", "mass", "thrust", "throttle", "level", "length", "width"}
+STATE_UNITS = {"", "-", "1", "#", "n", "enum", "bool", "flag", "flags", "state", "mode", "id", "code", "count"}
+
+
+def named_as_measurement(name: str) -> bool:
+    """A name that says its values are a measurement, not a state's codes (see STATE_WORDS / MEASURE_WORDS)."""
+    unit = re.search(r" \[([^\]]*)\]$", name)
+    bare = name[:unit.start()] if unit else name
+    leaf = bare[bare.rfind(".") + 1:]
+    words = {w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", leaf)}
+    if words & STATE_WORDS:
+        return False
+    return bool(unit and unit.group(1).strip().lower() not in STATE_UNITS) or bool(words & MEASURE_WORDS)
+
+
+def is_discrete(y: np.ndarray, max_levels: int = 12, name: str = "") -> bool:
+    if name and named_as_measurement(name):
+        return False
     n = len(y)
     if n < 4:
         return False
