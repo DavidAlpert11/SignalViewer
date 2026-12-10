@@ -2615,6 +2615,10 @@ add checks and help exactly for that".
 
 - RP 2 (2026-12-10) DONE - folded sections: `reportdoc._folded` / `_fold` (## then ### nested `<details class="sec secN">`, summary = heading + `.sec-st` worst mark + `.sec-gist` first sentence), only when `preview` is not set; strings `openAll` / `closeAll` (report.STRINGS en + he); viewer.js: the buttons, `openTo` on link click / hashchange / load hash, `beforeprint` opens all, `toggle` sends a resize; `window.__svSections` for tests. Word / PDF / LaTeX unchanged (all open).
 
+- RP 3 (2026-12-10) DONE - the problems list: `reportparts._section_of` gives each part's highlights `at` (the heading id above its marker); `summary` keeps the last `at` of a text said twice and writes ` · [details](#id)` (`sum_go`); the rest in `> [!MORE]` (`reportdoc.CALLOUTS` + MORE: its first line its title; HTML `<details class="more">`, printed formats open).
+
+- RP 4 (2026-12-10) DONE - `[[chain strip]]`: `reportparts_chain._strip` (worst row status per stage of `run_chain`'s table, `ch.STAGES` order, a link to `p.anchors[stage]`); `expand_all` sets each chain item's `_anchors` from where its `[[chain STAGE]]` markers sit (`_section_of`); `Part.anchors`. In `make_gnc_layout` (en / he) and `reportReady.chainText` before `[[summary]]`; the library entry `rpChainStrip`.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

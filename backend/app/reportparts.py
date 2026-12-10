@@ -838,14 +838,21 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
     once = list({h["text"]: h for h in reversed(highlights)}.values())[::-1]      # two parts saying the same thing: once
     said = {h["key"] for h in once if h.get("key") and not h.get("weak")}       # ... or one of them saying it better
     once = [h for h in once if not (h.get("weak") and h.get("key") in said)]
+    # a finding said twice (the verdict table, then its stage): its link goes to the later, more specific section
+    at = {h["text"]: h["at"] for h in highlights if h.get("at")}
+    once = [{**h, "at": at.get(h["text"], h.get("at"))} for h in once]
     ranked = sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))
     hs = ranked[:o.get("top", 7)]
     mark = {"fail": "✖ ", "warn": "⚠ "}                # a note has the list's own dot
+
+    def line(h):        # RP3: each with a link to the section that found it (the page opens it there)
+        go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
+        return "- %s%s%s" % (mark.get(h["level"], ""), h["text"], go)
     p.say(S_["sum_intro"])
-    p.say("\n".join("- %s%s" % (mark.get(h["level"], ""), h["text"]) for h in hs))
+    p.say("\n".join(line(h) for h in hs))
     more = [h for h in ranked[len(hs):] if h["level"] in ("fail", "warn")]
-    if more:
-        p.say("*%s*" % S_["sum_more"].format(n=len(more)))
+    if more:            # unfolds in place in the page (a printed one shows them)
+        p.say("> [!MORE] %s\n%s" % (S_["sum_more"].format(n=len(more)), "\n".join("> " + line(h) for h in more)))
 
 
 # ------------------------------------------------------------------------------------------------ requirements
@@ -977,13 +984,22 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     later: List[int] = []
     out = text
     quiet_gap = False
+    # RP4: where each stage's own [[chain STAGE]] sits - [[chain strip]] links there
+    stage_at = {str(it.get("arg") or "").strip().lower(): _section_of(text, "\u27e6%d\u27e7" % k) for k, it in enumerate(items)
+                if it.get("kind") == "part" and it.get("part") == "chain"}
     for k, it in enumerate(list(items)):
         if it.get("kind") != "part":
             continue
+        if it.get("part") == "chain":
+            it["_anchors"] = {a: h for a, h in stage_at.items() if a and h}
         if it.get("part") in ("summary", "toc"):
             later.append(k)
             continue
+        n0 = len(highlights)
         md = _one(store, k, it, items, extra, lang, highlights, final)
+        at = _section_of(out, "\u27e6%d\u27e7" % k)          # RP3: where it was found - What to look at links there
+        for h in highlights[n0:]:
+            h.setdefault("at", at)
         quiet_gap = quiet_gap or (not md.strip() and any(str(x).strip().lower() == "quiet" for x in it.get("opts") or []))
         out = out.replace("\u27e6%d\u27e7" % k, md)
     if quiet_gap:
@@ -1002,6 +1018,14 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
             items[k] = {"kind": "done"}
     return out, extra
+
+
+def _section_of(text: str, marker: str) -> Optional[str]:
+    """The anchor of the ## / ### heading a part's marker sits under (None before the first)."""
+    from app.reportdoc import MARK
+    i = text.find(marker)
+    heads = [m for m in re.finditer(r"(?m)^#{2,3} +(.+?)\s*$", text[:max(i, 0)])] if i >= 0 else []
+    return heading_id(MARK.sub("", heads[-1].group(1))) if heads else None
 
 
 def drop_empty_headings(text: str) -> str:
@@ -1062,6 +1086,7 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     part = str(it.get("part") or "")
     p = Part(store, items, extra, lang, final)
     p.base = str(it.get("mapBase") or "")
+    p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
     try:
         o = options(part, it.get("opts") or [])
         rids = _runs(store, it.get("runs"))

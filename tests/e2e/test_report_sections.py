@@ -43,6 +43,12 @@ def test_the_end_to_end_report_folds_by_stage(browser, page_file):
     pg.evaluate("location.hash = 'h-navigation'")                              # a link to a heading opens its sections
     pg.wait_for_function("document.getElementById('h-navigation').closest('details.sec3').open"
                          " && document.getElementById('h-navigation').closest('details.sec2').open")
+    pg.locator(".sec-ctl button[data-sec='close']").click()
+    pg.locator("details.more > summary").click()                               # and N more - unfolds in place
+    more = pg.locator("details.more li")
+    assert more.count() > 5
+    pg.locator("main li", has_text="ctrl.q: off its command").first.locator("a", has_text="details").click()
+    pg.wait_for_function("document.getElementById('h-control').closest('details.sec3').open")   # the stage it was found in
     pg.emulate_media(media="print")
     pg.evaluate("window.dispatchEvent(new Event('beforeprint'))")
     assert pg.evaluate("[...document.querySelectorAll('details.sec')].every((d) => d.open)")

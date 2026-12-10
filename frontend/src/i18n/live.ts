@@ -134,6 +134,7 @@ export const en = {
   rpCatChain: "The chain end to end (6-DOF → … → mixer)", rpFoundChain: "{n} recordings with the guidance-navigation-control chain",
   rpNoChain: "No recording with two stages of the chain or more (names: Help ▸ Name your signals ▸ What to record at each stage).",
   rpChainAll: "Every stage and the final table", rpChainHint: "Each stage checked on its own - the 6-DOF, the model's data, sensors, navigation, guidance (and the path against its waypoints / target), control, servos, the mixer - and a table: which part has errors or limitations",
+  rpChainStrip: "The stages in one line (each with its status, a click opens it)",
   rpChainTable: "The final table only",
   rpChainMethod: "What is checked, and how", rpChainMethodHint: "The opening of an end-to-end report, the same for any vehicle: the principle (each stage judged on its own against the stage before it), then per stage what is checked, how, against which bounds, whether this recording has it and what to record when it does not.",
   rpChainIdentify: "The physical model from the flight", rpChainIdentifyHint: "The vehicle's physics fitted from the recording itself: thrust per unit of command and the hover command, drag, each axis's authority and damping, each loop's time constant - with a 95 % interval and how well the relation holds. The simulation first and a flight after it: the factor to put on each parameter of the model, and the corrections as data.",

@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 EX = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end"))
 RUN = os.path.join(EX, "mission_run.csv")
-PARTS = ["summary", "chain", "states", "moments", "chain", "chain", "chain", "chain", "navigation", "chain", "chain", "chain", "chain"]
+PARTS = ["chain", "summary", "chain", "states", "moments", "chain", "chain", "chain", "chain", "navigation", "chain", "chain", "chain", "chain"]
 
 
 def _open():
@@ -113,3 +113,30 @@ def test_a_loop_against_its_command_shows_the_difference_on_the_right():
     assert plots, "the pitch-rate loop's plot"
     diff = [s for s in plots[0]["signals"] if s.get("axis") == "right"]
     assert len(diff) == 1 and diff[0]["label"].startswith("difference")
+
+
+def test_what_to_look_at_links_each_finding_to_its_stage():
+    """RP3: each item of What to look at links to the section that found it - the stage, not the verdict table that
+    says it too; the rest unfold in place (a [!MORE] block)."""
+    from app.autoreport import prepare
+    from app.reportparts import expand_all
+    st, rid = _open()
+    text = open(os.path.join(EX, "mission_run_report.md"), encoding="utf-8").read()
+    out, items, _ = prepare(st, text, [rid], "en")
+    md, _ = expand_all(st, out, items, "en")
+    head = md[:md.index("## What was recorded")]
+    assert "ctrl.q: off its command" in head and "· [details](#h-control)" in head.split("ctrl.q: off its command")[1].split("\n")[0]
+    assert "> [!MORE] and " in head and "> - ⚠" in head
+
+
+def test_the_chain_in_one_line_links_each_stage():
+    """RP4: [[chain strip]] - the stages in order, each with its worst status, linked to its own section."""
+    from app.autoreport import prepare
+    from app.reportparts import expand_all
+    st, rid = _open()
+    text = open(os.path.join(EX, "mission_run_report.md"), encoding="utf-8").read()
+    out, items, _ = prepare(st, text, [rid], "en")
+    md, _ = expand_all(st, out, items, "en")
+    line = next(ln for ln in md.splitlines() if ln.startswith("**The chain:**"))
+    assert line.index("6-DOF on its own") < line.index("Navigation") < line.index("Control") < line.index("Mixer")
+    assert "✖ [Navigation](#h-navigation)" in line and "✖ [Control](#h-control)" in line and "◐ [Actuators (servos)]" in line

@@ -125,7 +125,7 @@ test("N16: the chain end to end - its category, its ready report with a section 
   expect(readyReports(scan, "en").map((r) => r.id)).toContain("chain");
   expect(readyReports(SCAN, "en").map((r) => r.id)).not.toContain("chain");
   const cat = partCategories(scan, "en").find((c) => c.id === "chain")!;
-  expect(cat.parts.map((p) => p.insert)).toEqual(["[[chain]]", "[[chain method]]", "[[chain table]]", "[[chain sixdof]]", "[[chain model]]", "[[chain sensors]]",
+  expect(cat.parts.map((p) => p.insert)).toEqual(["[[chain]]", "[[chain method]]", "[[chain table]]", "[[chain strip]]", "[[chain sixdof]]", "[[chain model]]", "[[chain sensors]]",
     "[[chain navigation]]", "[[chain guidance]]", "[[chain control]]", "[[chain actuators]]", "[[chain mixer]]", "[[chain identify]]"]);
   // IN: the mission only with a site file; the model against reality with two recordings
   const two = partCategories({ ...scan, chain: ["sim.csv", "field.csv"], site: true }, "en").find((c) => c.id === "chain")!.parts.map((p) => p.insert);
@@ -137,6 +137,7 @@ test("N16: the chain end to end - its category, its ready report with a section 
   const text = readyText("chain", scan, "he");
   expect(text.indexOf("[[chain method]]")).toBeGreaterThan(0);                    // IN8: the method before any result
   expect(text.indexOf("[[chain method]]")).toBeLessThan(text.indexOf("[[chain sixdof]]"));
+  expect(text.indexOf("[[chain strip]]")).toBeLessThan(text.indexOf("[[chain method]]"));        // RP4: the stages in one line, first
   expect(text.startsWith("# השרשרת מקצה לקצה - mission_run.csv")).toBe(true);
   expect(text.indexOf("[[chain sixdof]]")).toBeLessThan(text.indexOf("[[chain mixer]]"));
   expect(text.indexOf("[[chain mixer]]")).toBeLessThan(text.indexOf("[[chain table]]"));

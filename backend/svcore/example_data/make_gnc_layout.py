@@ -132,6 +132,8 @@ def template(lang: str) -> dict:
 
 REPORT_EN = r"""# An autopilot's recording, checked end to end
 
+[[chain strip]]
+
 [[summary]]
 
 ## What was recorded
@@ -211,6 +213,8 @@ The right aileron's servo moves at most 30°/s where the left one keeps up with 
 """
 
 REPORT_HE = r"""# הקלטה של טייס אוטומטי, נבדקת מקצה לקצה
+
+[[chain strip]]
 
 [[summary]]
 

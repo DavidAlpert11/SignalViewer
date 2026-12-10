@@ -283,7 +283,9 @@ def blocks_tex(blocks: List[dict], items: List[dict], ctx: Ctx, title_first: boo
             out.append(table_tex(b["head"], b["rows"], b.get("align") or [], items, ctx))
         elif t == "quote":
             inner = blocks_tex(b["blocks"], items, ctx, False)
-            if b.get("kind"):
+            if b.get("kind") == "MORE":                  # RP3: a printed page shows it open - its title, then its text
+                out.append("%s\n\n%s" % (ctx.text(b.get("title") or ""), inner))
+            elif b.get("kind"):
                 title = ctx.text(ctx.words.get("callout" + b["kind"], b["kind"].title()))
                 col = CALLOUT_COLOR.get(b["kind"], "gray")
                 out.append("\\begin{svcallout}{%s}{%s}\n%s\n\\end{svcallout}" % (col, title, inner))

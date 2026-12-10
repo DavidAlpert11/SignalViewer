@@ -90,6 +90,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpChainAll"), insert: "[[chain]]", title: t("rpChainHint") },
         { label: t("rpChainMethod"), insert: "[[chain method]]", title: t("rpChainMethodHint") },
         { label: t("rpChainTable"), insert: "[[chain table]]" },
+        { label: t("rpChainStrip"), insert: "[[chain strip]]" },              // RP4: the stages in one line, each linked
         ...CHAIN_STAGES.filter((s) => s !== "mission" || scan.site).map((s) => ({ label: t(`gncStage_${s}` as TKey), insert: `[[chain ${s}]]` })),
         // IN4: the first recording (the model's simulation) against the next (the test) - every measure both have
         ...((scan.chain ?? []).length > 1 ? [{ label: t("rpChainFidelity"), insert: "[[chain fidelity]]", title: t("rpChainFidelityHint") }] : []),
@@ -190,7 +191,7 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
  *  limitations"): a section per stage of the chain, the scenario before them, the final table after. */
 function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const out = [`# ${t("rpTitleChain")}${scan.chain?.length ? ` - ${scan.chain.join(", ")}` : ""}`, t("rpIntroChain"), "[[toc]]", "[[summary]]",
+  const out = [`# ${t("rpTitleChain")}${scan.chain?.length ? ` - ${scan.chain.join(", ")}` : ""}`, t("rpIntroChain"), "[[toc]]", "[[chain strip]]", "[[summary]]",
     `## ${t("rpChainMethod")}`, "[[chain method]]"];       // IN8: what is checked and how, before any result
   if (scan.states.length || scan.tracks) {
     out.push(`## ${t("rpHScenario")}`);

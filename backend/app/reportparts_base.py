@@ -165,7 +165,8 @@ S: Dict[str, Dict[str, Any]] = {
         "toc": "Contents", "toc_none": "No headings yet (## a heading).",
         "sum_none": "Nothing to point out: the report's automatic parts found nothing unusual.",
         "sum_intro": "**What to look at** - the most important things the parts below found:",
-        "sum_more": "and {n} more in the parts below.",
+        "sum_more": "and {n} more - show them",
+        "sum_go": "details",
         # 1.50: [[runs]] - several runs side by side, and what sets the different ones apart (also [[sweep why COLUMN]])
         "rn_need": "This part compares runs: open two recordings or more.",
         "rn_usage": "[[runs]] compares the runs; [[runs max Speed]] or [[runs max Speed > 30]] asks why a result is different in some of them.",
@@ -377,7 +378,8 @@ S: Dict[str, Dict[str, Any]] = {
         "toc": "תוכן העניינים", "toc_none": "אין עדיין כותרות (## כותרת).",
         "sum_none": "אין מה להדגיש: החלקים האוטומטיים של הדוח לא מצאו דבר חריג.",
         "sum_intro": "**על מה להסתכל** - הדברים החשובים ביותר שהחלקים שלהלן מצאו:",
-        "sum_more": "ועוד {n} בחלקים שלהלן.",
+        "sum_more": "ועוד {n} - להצגה",
+        "sum_go": "פרטים",
         "rn_need": "החלק הזה משווה ריצות: פתחו שתי הקלטות או יותר.",
         "rn_usage": "[[runs]] משווה את הריצות; [[runs max Speed]] או [[runs max Speed > 30]] שואל למה תוצאה שונה בחלק מהן.",
         "rn_ops": "התוצאה היא אחת מ: {ops} - ואחריה שם הסיגנל.",
@@ -615,6 +617,7 @@ class Part:
         self.md: List[str] = []
         self.highlights: List[Dict] = []
         self.base = ""                                   # the app's map layer (the part item's "mapBase")
+        self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
 
     def say(self, text: str):
         self.md.append(text)

@@ -359,14 +359,14 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method")
+PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip")
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
             "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {list}** - in {where}.",
             "v_err": ["1 error", "{n} errors"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
-            "plot": "{m} vs its command", "diff": "difference (right axis)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
+            "plot": "{m} vs its command", "strip": "The chain:", "diff": "difference (right axis)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
             "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"]},
@@ -376,7 +376,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לסיגנלים ▸ מה להקליט בכל שלב).",
             "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {list}** - ב{where}.",
             "v_err": ["שגיאה אחת", "{n} שגיאות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
-            "plot": "{m} מול הפקודה", "diff": "ההפרש (ציר ימני)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
+            "plot": "{m} מול הפקודה", "strip": "השרשרת:", "diff": "ההפרש (ציר ימני)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "סיגנל", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
             "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"]}}
@@ -419,6 +419,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
     if want == "identify":
         from app.reportparts_identify import identify
         identify(p, files, L)
+        return
+    if want == "strip":
+        _strip(p, files, L)
         return
     results = []
     for rid in files:
@@ -901,3 +904,29 @@ def _difference(p, measured: str, command: str):
     if _ANGLE.search(measured):
         d = (d + 180.0) % 360.0 - 180.0
     return tm, d
+
+
+_MARK = {"error": "✖", "doubt": "⚠", "limit": "◐", "ok": "✔"}
+
+
+def _strip(p: Part, files: List[str], L: str):
+    """[[chain strip]] (RP4, owner 2026-12-10: "the 6DOF sound or not, then ... navigation ... guidance ... control"):
+    one line per file - the chain's stages in order, each with its worst status, linked to the section where its own
+    [[chain STAGE]] is (the page opens it there)."""
+    W = H[L]
+    at = getattr(p, "anchors", {}) or {}
+    for rid in files:
+        r = run_chain(p.store, rid, None, L)
+        worst: Dict[str, str] = {}
+        for row in r["table"]:
+            if ch.RANK.get(row["status"], 0) > ch.RANK.get(worst.get(row["stage"], "none"), 0):
+                worst[row["stage"]] = row["status"]
+        cells = []
+        for s in ch.STAGES:
+            if s not in r["stages"] or s not in worst:
+                continue
+            name = STAGE[L][s]
+            cells.append("%s %s" % (_MARK.get(worst[s], "–"), "[%s](#%s)" % (name, at[s]) if at.get(s) else name))
+        if cells:
+            lead = "**%s**" % W["strip"] + (" (%s)" % _name(p.store, rid) if len(files) > 1 else "")
+            p.say("%s %s" % (lead, " → ".join(cells)))

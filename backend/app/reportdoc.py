@@ -31,7 +31,7 @@ from app.live_figure import live_html
 log = logging.getLogger("signalviewer").getChild(__name__)
 
 MARK = re.compile("\u27e6(\\d+)\u27e7")
-CALLOUTS = ("NOTE", "TIP", "WARNING", "FINDING", "IMPORTANT")
+CALLOUTS = ("NOTE", "TIP", "WARNING", "FINDING", "IMPORTANT", "MORE")   # MORE (RP3): folded in the page under its title
 HEB = re.compile("[\u0590-\u05FF]")
 
 
@@ -202,6 +202,9 @@ def parse(text: str) -> List[dict]:
             kind = None
             if body:
                 mm = re.match(r"^\[!(\w+)\]\s*(.*)$", body[0].strip())
+                if mm and mm.group(1).upper() == "MORE":          # its first line is its title, not its text
+                    blocks.append({"t": "quote", "kind": "MORE", "title": mm.group(2), "blocks": parse("\n".join(body[1:]))})
+                    continue
                 if mm and mm.group(1).upper() in CALLOUTS:
                     kind = mm.group(1).upper()
                     body = ([mm.group(2)] if mm.group(2) else []) + body[1:]
@@ -435,6 +438,9 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 .doc .callout-title{font-weight:600;margin:0 0 4px}
 .doc .callout-NOTE,.doc .callout-TIP{border-inline-start-color:#3d8bfd}.doc .callout-WARNING,.doc .callout-IMPORTANT{border-inline-start-color:#e3a008}
 .doc .callout-FINDING{border-inline-start-color:#c0392b}
+.doc a{color:#2f6fd0;text-underline-offset:2px}[data-theme=dark] .doc a{color:#7fb0ff}
+.doc details.more{margin:-.2em 0 1em}.doc details.more>summary{cursor:pointer;font-style:italic;color:var(--muted);max-width:75ch}
+.doc details.more[open]>summary{margin-bottom:.4em}
 .doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit}
 .doc table.md td:not(:first-child){direction:inherit;text-align:start}
 .doc table.md td.num{direction:ltr;unicode-bidi:isolate}[dir=rtl] .doc table.md td.num{text-align:right}
@@ -579,7 +585,10 @@ def blocks_html(blocks: List[dict], items: List[dict], S: Dict, theme: str, plot
             out.append('<div class="md-wrap"><table class="md"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (head, rows))
         elif t == "quote":
             inner = blocks_html(b["blocks"], items, S, theme, plots_out, base, words)
-            if b.get("kind"):
+            if b.get("kind") == "MORE":
+                out.append('<details class="more"><summary dir="auto">%s</summary>%s</details>'
+                           % (inline_html(parse_inline(b.get("title") or "…"), items, base), inner))
+            elif b.get("kind"):
                 title = words.get("callout" + b["kind"], b["kind"].title())
                 out.append('<blockquote class="callout callout-%s" dir="auto"><p class="callout-title">%s</p>%s</blockquote>'
                            % (b["kind"], _esc(title), inner))
@@ -1015,6 +1024,10 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
             elif t == "table":
                 table([plain(parse_inline(c), items, False) for c in b["head"]], [[plain(parse_inline(c), items, False) for c in r] for r in b["rows"]])
             elif t == "quote":
+                if b.get("kind") == "MORE":           # a printed page shows it open: its title, then its text
+                    text(plain(parse_inline(b.get("title") or ""), items), 10, indent=indent, gap=0.1)
+                    walk(b["blocks"], indent, muted)
+                    continue
                 if b.get("kind"):
                     text((req.get("words") or {}).get("callout" + b["kind"], b["kind"].title()), 10.5, "bold", indent=indent + 0.03, gap=0.1)
                 walk(b["blocks"], indent + 0.03, muted)
@@ -1189,6 +1202,11 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                         runs(cells[c].paragraphs[0], parse_inline(cell_text))
                 doc.add_paragraph()
             elif t == "quote":
+                if b.get("kind") == "MORE":
+                    p = doc.add_paragraph()
+                    runs(p, parse_inline(b.get("title") or ""))
+                    walk(b["blocks"], False)
+                    continue
                 if b.get("kind"):
                     p = doc.add_paragraph()
                     r = p.add_run(words.get("callout" + b["kind"], b["kind"].title())); r.bold = True

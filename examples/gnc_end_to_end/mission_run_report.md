@@ -1,5 +1,7 @@
 # An autopilot's recording, checked end to end
 
+[[chain strip]]
+
 [[summary]]
 
 ## What was recorded
