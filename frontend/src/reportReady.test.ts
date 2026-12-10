@@ -96,7 +96,7 @@ test("COH-5: the Sweeps category - the open answer's name, or empty", () => {
   const open = partCategories(ONE, "he", { sweep: "wing_sweep" }).find((x) => x.id === "sweep")!;
   expect(open.empty).toBeUndefined();
   expect(open.found).toContain("wing_sweep");
-  expect(open.parts.map((p) => p.insert)).toEqual(["[[sweep]]", "[[sweep | table]]", "[[sweep why COLUMN]]"]);
+  expect(open.parts.map((p) => p.insert)).toEqual(["[[sweep]]", "[[sweep auto]]", "[[sweep | table]]", "[[sweep why COLUMN]]"]);
 });
 
 test("RT1: the three templates - offered by what is open, generic parts only, a section per Sweeps table when several", () => {
@@ -196,4 +196,11 @@ test("1.50: the automatic report's text is the one the command line writes (the 
     return;
   }
   expect(AUTO_TEXT).toEqual(made);
+});
+
+test("AR 4: the automatic report reads the tables open in Sweeps after its answer", () => {
+  expect(readyText("auto", ONE, "en", { sweeps: ["gains"] })).toContain("## The tuning (Sweeps)\n\n[[sweep auto]]");
+  const two = readyText("auto", ONE, "en", { sweeps: ["a.csv", "b.csv"] });
+  expect(two).toContain("### a.csv\n\n[[sweep a.csv auto]]\n\n### b.csv\n\n[[sweep b.csv auto]]");
+  expect(readyText("auto", ONE, "en")).not.toContain("[[sweep");
 });

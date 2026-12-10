@@ -101,6 +101,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
     { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),
       parts: choice.sweep ? [
         { label: t("rpSweepAll"), insert: "[[sweep]]", title: t("rpSweepHint") },
+        { label: t("rpSweepAuto"), insert: "[[sweep auto]]", title: t("rpSweepAutoHint") },
         { label: t("rpSweepTable"), insert: "[[sweep | table]]" },
         { label: t("rpSweepWhy"), insert: "[[sweep why COLUMN]]", title: t("rpSweepWhyHint") },
       ] : [] },
@@ -160,6 +161,8 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   }[id];
   const title = { verification: "rpTitleVerify", auto: "rpTitleAuto", control: "rpTitleControl", navigation: "rpTitleNav", compare: "rpTitleCompare", runs: "rpTitleRuns", messages: "rpTitleMessages" }[id] as TKey;
   const out = [`# ${t(title)}${files ? ` - ${files}` : ""}`, t("rpIntro"), "[[answer]]", "[[summary]]"];      // AR 1: the answer first
+  // AR 4: the tables open in Sweeps read by themselves, after the answer (as the command line's --sweep: autoreport.auto_text)
+  if (id === "auto" && choice.sweeps?.length) out.push(`## ${t("rpHTuning")}`, ...autoSweepLines(choice.sweeps));
   if (id === "compare") out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (id === "verification") out.push(`## ${t("rpHReq")}`, "[[requirements]]", `## ${t("rpHRecording")}`, "[[overview | table]]");
   // 1.50: the automatic report is everything found - the requirements first when a checks file is beside a
@@ -207,6 +210,13 @@ function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
   out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
   return out.join("\n\n") + "\n";
+}
+
+/** AR 4: `[[sweep auto]]` - the open table read with no question; a section per table when several are open. */
+export function autoSweepLines(names: string[]): string[] {
+  const usable = names.filter((n) => n && !/[[\]|\n]/.test(n));
+  if (usable.length <= 1) return ["[[sweep auto]]"];
+  return usable.flatMap((n) => [`### ${n}`, `[[sweep ${n} auto]]`]);
 }
 
 /** RT1: Sweeps' answer - plain [[sweep]] (the active table: a template kept from it works with any table) when one

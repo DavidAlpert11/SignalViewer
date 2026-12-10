@@ -172,7 +172,10 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_ok": "**The answer:** nothing out of the ordinary was found - no problem and no warning in what the parts below checked.",
         "ans_glance": "**At a glance:**",
         "facts": {"files": "Files", "dur": "Duration", "trav": "Travelled", "far": "Farthest from the start", "high": "Highest above the start",
-                  "speed": "Fastest", "mode": "Most of the time", "req": "Requirements met", "pairs": "Commanded / measured pairs"},
+                  "speed": "Fastest", "mode": "Most of the time", "req": "Requirements met", "pairs": "Commanded / measured pairs",
+                  "runs": "Runs", "sets": "Parameter sets", "scen": "Scenarios", "best": "Best set"},
+        "ans_lead": "**The answer:** {lead}{rest}.", "ans_lead_rest1": "; one point to check - {top}",
+        "ans_lead_rest": "; {n} points to check - the largest: {top}",
         "sum_none": "Nothing to point out: the report's automatic parts found nothing unusual.",
         "sum_intro": "**What to look at** - the most important things the parts below found:",
         "sum_more": "and {n} more - show them",
@@ -394,7 +397,10 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_ok": "**התשובה:** לא נמצא דבר חריג - אין בעיה ואין אזהרה במה שהחלקים שלהלן בדקו.",
         "ans_glance": "**במבט אחד:**",
         "facts": {"files": "קבצים", "dur": "משך", "trav": "מרחק שעבר", "far": "הכי רחוק מההתחלה", "high": "הגובה המרבי מעל ההתחלה",
-                  "speed": "המהירות הרבה ביותר", "mode": "רוב הזמן", "req": "דרישות שעמדו", "pairs": "זוגות פקודה / מדידה"},
+                  "speed": "המהירות הרבה ביותר", "mode": "רוב הזמן", "req": "דרישות שעמדו", "pairs": "זוגות פקודה / מדידה",
+                  "runs": "ריצות", "sets": "סטים של פרמטרים", "scen": "תרחישים", "best": "הסט הטוב ביותר"},
+        "ans_lead": "**התשובה:** {lead}{rest}.", "ans_lead_rest1": "; נקודה אחת לבדיקה - {top}",
+        "ans_lead_rest": "; {n} נקודות לבדיקה - הגדולה שבהן: {top}",
         "sum_none": "אין מה להדגיש: החלקים האוטומטיים של הדוח לא מצאו דבר חריג.",
         "sum_intro": "**על מה להסתכל** - הדברים החשובים ביותר שהחלקים שלהלן מצאו:",
         "sum_more": "ועוד {n} - להצגה",
@@ -638,6 +644,7 @@ class Part:
         self.facts: List[Dict] = []                      # AR 1: the key numbers [[answer]] puts at a glance
         self.base = ""                                   # the app's map layer (the part item's "mapBase")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
+        self.level = 1                                   # AR 4: the heading level the part sits under (its own go under it)
         self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)
 
     def say(self, text: str):

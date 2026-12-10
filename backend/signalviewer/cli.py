@@ -85,7 +85,7 @@ def cmd_report(a) -> int:
     """One report per file from a template (the same matching and drawing as the app); 1.50: --auto / --doc - the
     automatic report, or a report written as Markdown, of the files together (or of each, into a folder)."""
     import glob
-    if a.auto or a.runs or a.doc:
+    if a.auto or a.runs or a.doc or getattr(a, "sweep", None):
         return _report_doc(a)
     if not a.template:
         print("error: report needs --template NAME (one report per file), --auto (the automatic report), --runs (several runs) or --doc FILE.md (a report you wrote).", file=sys.stderr)
@@ -153,9 +153,9 @@ def _report_doc(a) -> int:
                         # a README or a notes file beside the recordings (a folder, a wildcard): the report is of the rest
                         res.setdefault("skipped", []).append(p)
                         print(f"skip {p}: {str(ex) or ex.__class__.__name__}", file=sys.stderr)
-            if not rids:
+            if not rids and not sweeps:
                 raise ValueError("none of the files could be read as a recording")
-            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck))
+            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
             for pr in res["problems"]:
                 print(f"  not filled - {pr}", file=sys.stderr)
@@ -164,7 +164,15 @@ def _report_doc(a) -> int:
             print(f"skip {', '.join(paths)}: {res['error']}", file=sys.stderr)
         results.append(res)
 
-    if not files:
+    sweeps = [os.path.abspath(s) for s in (getattr(a, "sweep", None) or [])]
+    for s in sweeps:
+        if not os.path.exists(s):
+            print(f"error: {s} - no such results table.", file=sys.stderr)
+            return 1
+    if sweeps and not one:
+        print("error: --sweep makes one report - give --out a file (.html, .pdf, .docx, .pptx).", file=sys.stderr)
+        return 1
+    if not files and not sweeps:
         print("error: no recording was given.", file=sys.stderr)
         return 1
     if one:
@@ -832,8 +840,11 @@ def main(argv=None) -> int:
     p.add_argument("--alignment", default="linear", choices=["linear", "nearest"], help="how other signals meet the time base (as in the app)")
     p.set_defaults(fn=cmd_export)
     p = sub.add_parser("report", help="a report: one per file from a template, the automatic report (--auto), or one you wrote (--doc)")
-    p.add_argument("files", nargs="+", help="data files (wildcards allowed)")
+    p.add_argument("files", nargs="*", help="data files (wildcards allowed)")
     p.add_argument("--template", help="template name, id, or a .json file (see: templates)")
+    p.add_argument("--sweep", action="append", metavar="TABLE", help="AR 4: a results table (CSV, Parquet, Excel; one row per run) "
+                   "read with no question asked - what moves each result, failures, the sets that hold up; again for more; "
+                   "with --auto alone or beside recordings")
     p.add_argument("--auto", action="store_true", help="1.50: the automatic report - everything found in the files")
     p.add_argument("--runs", action="store_true", help="1.50: the several-runs report - side by side, what sets the different runs "
                    "apart, the differences (three files or more)")

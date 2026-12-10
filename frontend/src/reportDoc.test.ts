@@ -147,5 +147,7 @@ describe("1.50: [[health]] and [[runs]] are the server's parts", () => {
     expect(sweepRef("why Overshoot > 3")).toEqual({ name: "", arg: "why Overshoot > 3" });
     expect(sweepRef("gains.csv why Overshoot")).toEqual({ name: "gains.csv", arg: "why Overshoot" });
     expect(sweepRef("gains.csv across summary")).toEqual({ name: "gains.csv", arg: "across summary" });
+    expect(sweepRef("auto")).toEqual({ name: "", arg: "auto" });                       // AR 4
+    expect(sweepRef("gains.csv auto")).toEqual({ name: "gains.csv", arg: "auto" });
   });
 });

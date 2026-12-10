@@ -18,10 +18,16 @@ def _picture(title: str, png: bytes) -> str:
 
 def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> None:
     S_ = p.S
-    if not data or not (data.get("table") or data.get("study")):
+    if not data or not (data.get("table") or data.get("study") or data.get("file")):
         p.say("*%s*" % S_["sweep_none"])
         return
     words = arg.split()
+    tbl = data.get("table") or {}
+    q = tbl.get("question") or {}
+    asked = bool((q.get("goal") or {}).get("column") or q.get("conditions") or q.get("objectives") or q.get("goals"))
+    if (words and words[0].lower() == "auto") or (not words and tbl and not asked and not data.get("study")):
+        _auto(p, data, o)                                 # AR 4: the table read with no question asked
+        return
     if words and words[0].lower() == "across":           # TR5: [[sweep across]] / [[sweep across KEY]] - one part of it
         _across_part(p, data.get("table") or {}, words[1].lower() if len(words) > 1 else "")
         return
@@ -36,6 +42,25 @@ def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> No
         _study(p, data["study"], o)
     if data.get("table"):
         _table(p, data["table"], o)
+
+
+def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
+    """AR 4: [[sweep auto]] - the open table (the page sends its id and the study's roles), or a file given to the
+    command line (`file`)."""
+    from app.reportparts_sweep_auto import auto
+    from svcore.sweep.auto import roles_of
+    tbl = data.get("table") or {}
+    try:
+        if data.get("file"):
+            from svcore.sweep.io import read_any
+            df = read_any(str(data["file"]))
+        else:
+            df = _table_df(str(tbl.get("id") or ""))
+    except Exception as e:                               # the table closed in Sweeps, or a file that cannot be read
+        p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
+        return
+    q = tbl.get("question") or {}
+    auto(p, df, roles_of(df, q), not q.get("roles"), o)
 
 
 def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:

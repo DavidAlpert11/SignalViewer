@@ -47,8 +47,8 @@ export const sweepForReport = (): SweepSource | null => sweepSource;
  *  active table, as before. 1.50: `why COLUMN > 3` the same way. Exported for the tests. */
 export function sweepRef(arg: string): { name: string; arg: string } {
   const a = arg.trim();
-  if (!a || /^(across|why)\b/i.test(a)) return { name: "", arg: a };
-  const m = /^(.*?)\s+((?:across|why)\b.*)$/i.exec(a);
+  if (!a || /^(across|why|auto)\b/i.test(a)) return { name: "", arg: a };
+  const m = /^(.*?)\s+((?:across|why|auto)\b.*)$/i.exec(a);
   return m ? { name: m[1].trim(), arg: m[2].trim() } : { name: a, arg: "" };
 }
 

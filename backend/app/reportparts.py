@@ -878,7 +878,12 @@ def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
 
     iso = (lambda v: v) if p.lang == "en" else (lambda v: "\u2068%s\u2069" % v)      # a number with its unit stays whole in RTL
 
-    if fails:
+    lead = next((h for h in highlights if h.get("lead")), None)     # AR 4: a part that has the answer itself (Sweeps' best set)
+    if lead is not None and not fails:
+        rest = (S_["ans_lead_rest1"].format(top=top(warns[0])) if len(warns) == 1 else
+                S_["ans_lead_rest"].format(n=len(warns), top=top(warns[0]))) if warns else ""
+        p.say(S_["ans_lead"].format(lead=_gist(lead["text"]).rstrip("."), rest=rest))
+    elif fails:
         tail = (S_["ans_warn_tail1"] if len(warns) == 1 else S_["ans_warn_tail"].format(n=len(warns))) if warns else ""
         p.say((S_["ans_fail1"] if len(fails) == 1 else S_["ans_fail"]).format(n=len(fails), top=top(fails[0]), warn=tail))
     elif warns:
@@ -1051,6 +1056,7 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
         if it.get("kind") != "part":
             continue
         it["_parts"] = doc_parts
+        it["_level"] = _level_of(out, "\u27e6%d\u27e7" % k)    # AR 4: a part's own headings go one level under it
         if it.get("part") == "chain":
             it["_anchors"] = {a: h for a, h in stage_at.items() if a and h}
         if it.get("part") in ("summary", "toc", "answer"):
@@ -1079,6 +1085,13 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
             items[k] = {"kind": "done"}
     return out, extra
+
+
+def _level_of(text: str, marker: str) -> int:
+    """The level of the heading a part's marker sits under (1: under the title or none)."""
+    i = text.find(marker)
+    heads = list(re.finditer(r"(?m)^(#{2,6}) +\S", text[:max(i, 0)])) if i >= 0 else []
+    return len(heads[-1].group(1)) if heads else 1
 
 
 def _section_of(text: str, marker: str) -> Optional[str]:
@@ -1150,6 +1163,7 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     p.base = str(it.get("mapBase") or "")
     p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
     p.doc_parts = set(it.get("_parts") or [])
+    p.level = int(it.get("_level") or 1)
     try:
         o = options(part, it.get("opts") or [])
         rids = _runs(store, it.get("runs"))

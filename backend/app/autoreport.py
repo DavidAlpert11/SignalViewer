@@ -22,14 +22,28 @@ FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx"}   #
 # the parts' own words in what `prepare` says of a reference only the app can fill
 ONLY_APP = {"en": "[[{ref}]] is filled from a session in the app (a tab, notes, a verdict, Sweeps): the command line has the ready-made parts ({parts}), [[plot A, B]] and {{{{ values }}}}.",
             "he": "[[{ref}]] מתמלא מתוך סשן באפליקציה (לשונית, הערות, הכרעה, מעטפות ריצה): בשורת הפקודה יש את החלקים המוכנים ({parts}), ‎[[plot A, B]] ו-{{{{ ערכים }}}}."}
+NO_TABLE = {"en": "No results table given with --sweep is named \"{name}\".", "he": "אף טבלת תוצאות שניתנה ב-‎--sweep אינה בשם \"{name}\"."}
 NO_SIGNAL = {"en": "No open file has a signal named \"{name}\".", "he": "באף קובץ פתוח אין סיגנל בשם \"{name}\"."}
 _MARK = "\u27e6%d\u27e7"
 
 
-def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_file: bool = False) -> str:
+def sweep_lines(names: Sequence[str]) -> List[str]:
+    """AR 4: the Sweeps tables given to the command line - `[[sweep auto]]` for one, a section per table for several."""
+    if len(names) <= 1:
+        return ["[[sweep auto]]"]
+    return [x for n in names for x in ("### " + n, "[[sweep %s auto]]" % n)]
+
+
+def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_file: bool = False,
+              sweeps: Sequence[str] = ()) -> str:
     """The automatic report's text for what `scan` (app.reportparts.scan) found. `kind` "runs": the several-runs
-    report. `for_file`: nobody will write in it - no prompts ("Write here what was tested"), no empty Conclusion."""
+    report. `for_file`: nobody will write in it - no prompts ("Write here what was tested"), no empty Conclusion.
+    AR 4: `sweeps` - the names of results tables read too: their section first, after the answer (a report of
+    tables only when no recording is open)."""
     W = WORDS.get(lang, WORDS["en"])
+    if sweeps and not scan["files"]:
+        out = ["# " + W["rpTitleSweeps"], "[[answer]]"] + sweep_lines(sweeps)
+        return "\n\n".join(out) + "\n"
     names = [f["name"] for f in scan["files"]]
     files = W["rpFilesMany"].format(n=len(names), first=names[0], last=names[-1]) if len(names) > 3 else ", ".join(names)
     n = len(scan["files"])
@@ -40,6 +54,8 @@ def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_fi
     if not for_file:
         out.append(W["rpIntro"])
     out += ["[[answer]]", "[[summary]]"]          # AR 1: the answer and its key numbers first (the folded sections are the contents)
+    if sweeps:
+        out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
     if auto and scan.get("checks"):
         out += ["## " + W["rpHReq"], "[[requirements]]"]
     if auto:
@@ -181,7 +197,7 @@ def _value_item(store, rids: Sequence[str], raw: str, vars_: List[str]) -> Dict[
     return item
 
 
-def prepare(store, text: str, rids: Sequence[str], lang: str = "en") -> Tuple[str, List[Dict[str, Any]], List[str]]:
+def prepare(store, text: str, rids: Sequence[str], lang: str = "en", sweeps: Sequence[str] = ()) -> Tuple[str, List[Dict[str, Any]], List[str]]:
     """The text with every [[...]] / {{...}} replaced by a marker, what each stands for, and what could not be
     filled (said in place in the report too)."""
     text = re.sub(r"^[ \t]*<!--[\s\S]*?-->[ \t]*(\n|$)|<!--[\s\S]*?-->", "", text, flags=re.M)
@@ -203,7 +219,19 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en") -> Tuple[st
             name = target.strip()
             head = name.split()[0].lower() if name.split() else ""
             opts = [x.strip() for x in rest.split(",") if x.strip()]
-            if head in server:
+            if head == "sweep" and sweeps:               # AR 4: a results table given on the command line - read with no question
+                arg = name[len(head):].strip()
+                bits = arg.split()
+                if bits and bits[-1].lower() == "auto":
+                    want = " ".join(bits[:-1]).strip().lower()
+                    pick = [s for s in sweeps if want in (os.path.basename(s).lower(), os.path.splitext(os.path.basename(s))[0].lower())] if want else list(sweeps[:1])
+                    if pick:
+                        items.append({"kind": "part", "part": "sweep", "arg": "auto", "opts": opts, "runs": [], "sweep": {"file": pick[0]}, "src": raw})
+                    else:
+                        items.append({"kind": "error", "error": NO_TABLE.get(lang, NO_TABLE["en"]).format(name=want), "src": raw})
+                else:
+                    items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip(), parts=", ".join(server)), "src": raw})
+            elif head in server:
                 items.append({"kind": "part", "part": head, "arg": name[len(head):].strip(), "opts": opts, "runs": list(rids), "src": raw})
             elif head == "plot" and len(name) > 5:
                 items.append(_plot_item(store, rids, name[5:].strip(), [o.lower() for o in opts], lang, raw))
@@ -220,7 +248,8 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en") -> Tuple[st
 
 
 def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: str = "en", theme: str = "light",
-         title: Optional[str] = None, doc: Optional[str] = None, kind: str = "auto", deck: str = "short") -> Dict[str, Any]:
+         title: Optional[str] = None, doc: Optional[str] = None, kind: str = "auto", deck: str = "short",
+         sweeps: Sequence[str] = ()) -> Dict[str, Any]:
     """One report of the open runs `rids` written to `out`: the automatic report (`kind` "auto" / "runs"), or the
     text `doc` (Markdown); as a presentation (`fmt` deck / pptx, RP 8) its `deck` reading - short or lecture.
     Returns {report, format, parts, plots, problems}."""
@@ -229,8 +258,9 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
     fmt = fmt or {v: k for k, v in FORMATS.items()}.get(os.path.splitext(out)[1].lower(), "html")
     if fmt not in FORMATS and fmt != "deck":
         raise ValueError("The report is .html, .pdf, .docx or .pptx (a presentation; --format deck: one HTML page of slides).")
-    text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True)
-    body, items, problems = prepare(store, text, rids, lang)
+    names = [os.path.splitext(os.path.basename(s))[0] for s in sweeps]
+    text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True, sweeps=names)
+    body, items, problems = prepare(store, text, rids, lang, sweeps)
     m = re.search(r"^#\s+(.+)$", text, re.M)
     req: Dict[str, Any] = {"path": out, "format": fmt, "title": title or (m.group(1).strip() if m else ""), "lang": lang, "theme": theme,
            "text": body if not title or not m else body.replace(m.group(0), "# " + title, 1), "items": items, "notes": [], "assets": {}, "deck": deck}

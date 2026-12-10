@@ -17,6 +17,8 @@ LIVE_REPORTS = {
     "sweeps-working-assumptions.html": "sweeps/mission_assumptions_report.html",
     "sweeps-one-tuning-every-payload.html": "sweeps/payload_transfer_report.html",
     "sweeps-one-tuning-every-payload.he.html": "sweeps/payload_transfer_report_he.html",
+    "sweeps-drone-tuning-auto.html": "sweeps/drone_tuning_auto_report.html",          # AR 4: the table read with no question
+    "sweeps-drone-tuning-auto.he.html": "sweeps/drone_tuning_auto_report.he.html",
 }
 
 RTL_PAGES = {"GUIDE.he.md", "ballistics.he.md"}  # the lecture page too: its tables read right to left

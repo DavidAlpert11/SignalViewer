@@ -317,6 +317,18 @@ combination, and the best of them. On the bundled example (`examples/sweeps/dron
 Exit code 0 = at least `--min-holding` sets hold (default 1), 1 = fewer, 2 = the table or the
 question cannot be read - so a CI job fails when a change leaves no tuning that works everywhere.
 
+**Before any question - the table read by itself** (AR 4): `report --auto --sweep` writes a report of a results table
+with no goal or limit set - the best parameter set by its worst case over the scenarios, what moves each result
+(parameters against scenarios), failures and where, the sets that hold up, what to try next:
+
+```bash
+signalviewer-cli report --auto --sweep results.csv --out tuning.html                     # the table alone
+signalviewer-cli report --auto flight.bin --sweep results.csv --out round.pdf            # beside a recording: one report
+signalviewer-cli report --auto --sweep a.csv --sweep b.csv --out both.html --lang he     # a section per table
+```
+
+The example's: [`examples/sweeps/drone_tuning_auto_report.html`](live/sweeps-drone-tuning-auto.html).
+
 ## Numerical validation: `validate`
 
 ```bash
