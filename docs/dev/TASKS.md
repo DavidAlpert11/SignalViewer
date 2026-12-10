@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` on the branch claude/ex-gnc-bridge-examples, waiting for the owner's word to merge | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
+| **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
 | **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | SPEC - GO after EX and MS (below: *FI*); not started | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | GO (owner: "build the abilities - keep it simple; let the user recognise structures of the time between packets and of a packet, with histograms") - NOT STARTED, for the new session after / beside EX; the spec below (*MS*) | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
@@ -895,7 +895,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   that starts with a digit) - the report writes such names in braces, `{6dof.alpha}`; the page's reader is worth a fix (FI). Seen with tools/view_example.py in en and he:
   this sandbox has no GPU and no map tiles (the offline base layer only, "Reduced quality"), so the 3D pictures show
   the tracks, the bridge's outline and labels but not the scene as a user's machine draws it - to be looked at by the
-  owner. Not merged: waits for the owner's word.
+  owner. Merged into main on the owner's word (2026-12-10).
 - 2026-12-10 · End of the round EX (+ FI 5b): the whole e2e one file per process - 121 files, 695 passed, 5 failed in
   three files: test_report_mixed (1, under load - 2 / 2 alone), test_start_empty (the six cards' new descriptions ran
   to three lines and pushed the second row under the status bar at 1411 x 885 - shortened to two lines, en + he; 4 / 4),
