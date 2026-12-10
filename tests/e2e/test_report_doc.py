@@ -272,3 +272,29 @@ def test_rp8_export_a_presentation(pg):
         assert len(slides) >= 3 and any(n.startswith("ppt/media/") for n in z.namelist())
     html = open(os.path.join(pg.env["out"], "drive_slides.html"), encoding="utf-8").read()
     assert "window.__deck" in html and "Drive test" in html and "data:image/png;base64" in html
+
+
+def test_rp8_no_slide_goes_past_its_edge(pg, tmp_path):
+    """The owner (2026-12-10): parts of the slides went past their edge. The automatic decks of a flight and of a
+    Sweeps table, English and Hebrew: every slide fits its frame on a wide screen and a squarer one (the text a little
+    smaller, then a long table's last rows out - said in its last row)."""
+    import subprocess
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    made = []
+    for name, args in (("flight", [os.path.join(root, "examples", "copter_flight.bin")]),
+                       ("tuning", ["--sweep", os.path.join(root, "examples", "sweeps", "drone_tuning.csv")])):
+        for lang in ("en", "he"):
+            out = str(tmp_path / f"{name}.{lang}.html")
+            r = subprocess.run([sys.executable, "-m", "signalviewer.cli", "report", "--auto", *args, "--format", "deck", "--deck", "lecture",
+                                "--lang", lang, "--out", out], cwd=os.path.join(root, "backend"), capture_output=True, text=True)
+            assert r.returncode == 0, r.stderr
+            made.append(out)
+    for w, h in ((1280, 720), (1000, 800)):
+        pg.set_viewport_size({"width": w, "height": h})
+        for out in made:
+            pg.goto("file://" + out)
+            pg.wait_for_function("window.__deck && window.__deck.count > 5")
+            assert pg.evaluate("window.__deck.overflow()") == [], (out, w, h)
+    pg.goto("file://" + made[0])                       # the flight's table of states / numbers: cut, and said
+    pg.wait_for_function("window.__deck && window.__deck.count > 5")
+    assert pg.evaluate("[...document.querySelectorAll('tr.cut td')].some(td => /\\d+ more/.test(td.textContent))")

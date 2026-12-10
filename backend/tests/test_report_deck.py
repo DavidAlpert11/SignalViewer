@@ -50,14 +50,16 @@ def test_the_outline_short_and_lecture():
     assert [x["title"] for x in s["slides"]] == ["A test", "In short", "The roll", "Next"]
     assert s["slides"][0]["points"] == ["The question: does it hold?"]           # the title slide: its question
     assert s["slides"][1]["points"] == ["The answer: no - the roll rings."]
-    assert s["slides"][2]["points"] == ["The roll rings twice after each step."]  # a section: its first sentence
+    # a section: its first sentence; with no plot, its list's first points and its table too (not one line on an empty slide)
+    assert s["slides"][2]["points"] == ["The roll rings twice after each step.", "a point", "another"]
+    assert s["slides"][2]["table"]["rows"] == [["1", "2"]]
     assert "It settles in 2 s." in s["slides"][2]["notes"]                         # the rest in the notes
     lec = outline(blocks, [], "lecture", "")
     titles = [x["title"] for x in lec["slides"]]
     assert titles == ["A test", "In short", "The roll", "The roll · Its cause", "Next"]
     roll = lec["slides"][2]
     assert roll["points"][:3] == ["The roll rings twice after each step.", "a point", "another"]
-    assert roll["math"] == ["\\zeta = 0.5"] and roll["table"] == {"head": ["a", "b"], "rows": [["1", "2"]]}
+    assert roll["math"] == ["\\zeta = 0.5"] and roll["table"] == {"head": ["a", "b"], "rows": [["1", "2"]], "total": 1}
 
 
 def test_a_short_section_of_subsections_gives_a_slide_each():
@@ -69,8 +71,10 @@ def test_a_short_section_of_subsections_gives_a_slide_each():
 def _make(tmp_path, name, files, doc, fmt, deck, lang="en"):
     st = Store()
     rids = [st.open_file(os.path.abspath(os.path.join(EX, f))).id for f in files]
-    with open(os.path.join(EX, doc), encoding="utf-8") as f:
-        text = f.read()
+    text = None
+    if doc:
+        with open(os.path.join(EX, doc), encoding="utf-8") as f:
+            text = f.read()
     out = str(tmp_path / name)
     res = autoreport.make(st, rids, out, fmt, lang, "light", None, text, "auto", deck)
     return out, res
@@ -108,3 +112,24 @@ def test_a_hebrew_deck_runs_right_to_left(tmp_path):
     assert 'rtl="1"' in xml and "הקלטה של טייס אוטומטי" in xml
     html_out, _ = _make(tmp_path, "gnc.he.html", ["gnc_end_to_end/mission_run.csv"], "gnc_end_to_end/mission_run_report.he.md", "deck", "short", "he")
     assert re.search(r'<html lang="he" dir="rtl">', open(html_out, encoding="utf-8").read())
+
+
+def test_every_shape_stays_on_its_slide(tmp_path):
+    """The owner (2026-12-10): parts of the slides went past their edge. Every shape inside the slide, a long table cut
+    to the rows that fit (said in its last row), a Hebrew table's first column on the right."""
+    pytest.importorskip("pptx")
+    from pptx import Presentation
+    for lang in ("en", "he"):
+        out, _ = _make(tmp_path, f"copter.{lang}.pptx", ["copter_flight.bin"], None, "pptx", "lecture", lang)
+        prs = Presentation(out)
+        W, H = prs.slide_width, prs.slide_height
+        tables = []
+        for k, s in enumerate(prs.slides, 1):
+            for sh in s.shapes:
+                assert sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= W and sh.top + sh.height <= H, (lang, k, sh.name)
+                if sh.has_table:
+                    tables.append(sh.table)
+                    assert sh.top + sum(r.height for r in sh.table.rows) <= H, (lang, k)
+        assert tables and any(re.search(r"…|ועוד", t.cell(len(t.rows) - 1, 0 if lang == "en" else len(t.columns) - 1).text) for t in tables)
+        if lang == "he":                   # the state table: "#" in the rightmost column
+            assert any(t.cell(0, len(t.columns) - 1).text == "#" for t in tables)

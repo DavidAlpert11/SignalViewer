@@ -25,7 +25,8 @@ from app import report as R
 from app.reportdoc import MARK, _SENTENCE, _block_item, math_png, math_svg, para_rtl, parse_inline, plain, resolve
 
 MAX_POINTS = 7            # a slide holds this many points; the rest go to the notes
-MAX_ROWS = 8              # a table on a slide: this many rows, then "… N more"
+MAX_ROWS = 8              # a table on a slide: this many rows, then "… N more" (fewer when they do not fit)
+MAX_CELL = 70             # a cell on a slide: this many characters
 DECK_STRINGS = {
     "en": {"lead": "In short", "short": "short", "lecture": "lecture", "notes": "Notes", "more": "… {n} more", "keys": "← → move · F full screen · N notes · P print",
            "slide": "Slide"},
@@ -43,9 +44,47 @@ def _first(text: str) -> str:
 _GO = re.compile(r"\s*·\s*\[[^\]]*\]\(#[^)]*\)")      # a link to a section of the page (the summary's "details"): no page here
 
 
+_GREEK = {n: chr(c) for n, c in zip(
+    "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega".split(),
+    range(0x3B1, 0x3CA)) if n != "omicron"}
+_GREEK.update({n.capitalize(): chr(c) for n, c in zip("gamma delta theta lambda xi pi sigma phi psi omega".split(),
+                                                       (0x393, 0x394, 0x398, 0x39B, 0x39E, 0x3A0, 0x3A3, 0x3A6, 0x3A8, 0x3A9))})
+_GREEK.update({"varphi": "φ", "varepsilon": "ε", "cdot": "·", "times": "×", "approx": "≈", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥",
+               "ne": "≠", "neq": "≠", "pm": "±", "infty": "∞", "partial": "∂", "nabla": "∇", "to": "→", "rightarrow": "→", "leftarrow": "←",
+               "sum": "Σ", "int": "∫", "degree": "°", "circ": "°", "quad": " ", "qquad": "  ", "dots": "…", "ldots": "…"})
+_SUP = str.maketrans("0123456789+-=()niT", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱᵀ")
+_SUB = str.maketrans("0123456789+-=()aeoxhklmnpst", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜ")
+
+
+def _tex_text(tex: str) -> str:
+    """Inline TeX as plain characters for a slide line (the deck's text is text, not a picture): Greek letters and
+    symbols, x^2 / x_0 raised and lowered where Unicode has the character, \frac{a}{b} as a/b, the rest unwrapped."""
+    t = tex
+    t = re.sub(r"\\(?:left|right|big|Big|bigg|Bigg)\b", "", t)
+    t = re.sub(r"\\(?:mathbf|mathrm|mathit|boldsymbol|operatorname|text|textrm|mathcal|vec|hat|bar|dot|ddot)\s*\{([^{}]*)\}", r"\1", t)
+    for _ in range(3):
+        t = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", lambda m: (f"({m.group(1)})" if len(m.group(1)) > 1 else m.group(1)) + "/" +
+                   (f"({m.group(2)})" if len(m.group(2)) > 1 else m.group(2)), t)
+        t = re.sub(r"\\sqrt\s*\{([^{}]*)\}", r"√(\1)", t)
+    t = re.sub(r"\\([A-Za-z]+)", lambda m: _GREEK.get(m.group(1), m.group(1)), t)
+    t = re.sub(r"\\[,;:!> ]", " ", t)
+
+    def script(m):
+        body, tab = m.group(2) or m.group(3), _SUP if m.group(1) == "^" else _SUB
+        out = body.translate(tab)
+        return out if all(ch != o for ch, o in zip(body, out)) or not body.strip() else m.group(1) + body
+    t = re.sub(r"([\^_])(?:\{([^{}]*)\}|([A-Za-z0-9]))", script, t)
+    return re.sub(r"\s+", " ", t.replace("{", "").replace("}", "")).strip()
+
+
+_INLINE_MATH = re.compile(r"\$([^$]+)\$")
+
+
 def _line(text: str, items: List[dict]) -> str:
-    """A line of the deck: its plain text, without links into the page; ◐ (missing from many fonts) as ⚠."""
-    return plain(parse_inline(_GO.sub("", text)), items, math=False).strip().replace("◐", "⚠")
+    """A line of the deck: its plain text, without links into the page, its inline formulas as characters; ◐ (missing
+    from many fonts) as ⚠."""
+    line = plain(parse_inline(_GO.sub("", text)), items, math=True)
+    return _INLINE_MATH.sub(lambda m: _tex_text(m.group(1)), line).strip().replace("◐", "⚠")
 
 
 def _shown(it: dict) -> List[dict]:
@@ -98,11 +137,17 @@ def _split(blocks: List[dict], level: int):
                                 for k, i in enumerate(starts)]
 
 
+def _clip(text: str, n: int) -> str:
+    text = text or ""
+    return text if len(text) <= n else text[:n - 1].rstrip() + "…"
+
+
 def _table(tb: Dict, S: Dict) -> Dict:
-    rows = tb["rows"][:MAX_ROWS]
+    """A table on a slide: its first rows and columns, long cells cut (the whole table is in the page)."""
+    rows = [[_clip(c, MAX_CELL) for c in r] for r in tb["rows"][:MAX_ROWS]]
     if len(tb["rows"]) > MAX_ROWS:
         rows = rows + [[S["more"].format(n=len(tb["rows"]) - MAX_ROWS)] + [""] * (len(tb["head"]) - 1)]
-    return {"head": tb["head"][:6], "rows": [r[:6] for r in rows]}
+    return {"head": [_clip(c, MAX_CELL) for c in tb["head"][:6]], "rows": [r[:6] for r in rows], "total": len(tb["rows"])}
 
 
 def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: str = "en") -> Dict:
@@ -131,9 +176,13 @@ def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: 
                                   if subs and not (oc["paras"] or oc["points"] or oc["plots"]) else [(name, part)]):
                 c = _content(sub, items)
                 gist = _first(c["paras"][0]) if c["paras"] else (c["points"][0] if c["points"] else "")
-                slides.append({"kind": "text" if not c["plots"] else "plot", "title": sub_name, "points": [gist] if gist else [],
-                               "plot": c["plots"][0] if c["plots"] else None,
-                               "caption": (c["plots"][0].get("title") or "") if c["plots"] else "", "notes": "\n\n".join(c["paras"] + c["points"])})
+                if c["plots"]:
+                    slides.append({"kind": "plot", "title": sub_name, "points": [gist] if gist else [], "plot": c["plots"][0],
+                                   "caption": c["plots"][0].get("title") or "", "notes": "\n\n".join(c["paras"] + c["points"])})
+                else:                       # no plot: its few points and its table, not one line on an empty slide
+                    pts = ([gist] if gist else []) + c["points"][:3]
+                    slides.append({"kind": "text", "title": sub_name, "points": pts, "math": c["math"][:1],
+                                   "table": _table(c["tables"][0], S) if c["tables"] else None, "notes": "\n\n".join(c["paras"] + c["points"])})
             continue
         own, subs = _split(part, 3)
         for sub_name, sub in [(name, own)] + [(f"{name} · {plain(parse_inline(n), items, math=False)}", b) for n, b in subs]:
@@ -143,15 +192,19 @@ def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: 
                 slides.append({"kind": "text", "title": sub_name, "points": pts[:MAX_POINTS], "math": c["math"][:3],
                                "table": _table(c["tables"][0], S) if c["tables"] else None,
                                "notes": "\n\n".join(c["paras"] + pts[MAX_POINTS:])})
-            for p in c["plots"]:
-                slides.append({"kind": "plot", "title": sub_name, "caption": p.get("title") or "", "plot": p, "notes": p.get("caption") or ""})
+            for p in c["plots"]:            # several plots of one section: each slide named by its plot, not ten "The recording"
+                cap = p.get("title") or ""
+                ttl = f"{sub_name} · {_clip(cap, 60)}" if len(c["plots"]) > 1 and cap else sub_name
+                slides.append({"kind": "plot", "title": ttl, "caption": cap, "plot": p, "notes": p.get("caption") or ""})
     return {"title": title, "mode": "lecture" if mode == "lecture" else "short", "slides": slides}
 
 
-def _plot_png(p: Dict, size=(11, 5.2)) -> bytes:
+def _plot_png(p: Dict, size=(7.2, 3.4)) -> bytes:
+    """A plot as a picture for a slide: drawn small and sharp (dpi 220), so the figure's 7-8 pt labels come out about
+    twice as large across a slide's width - legible from the back of a room."""
     if p.get("geo_png"):
         return base64.b64decode(p["geo_png"])
-    return R.figure_bytes(R.render_figure(p, "light", size=(8, 6) if p.get("mode") in ("xyz", "contour") else size, dpi=150), "png")
+    return R.figure_bytes(R.render_figure(p, "light", size=(5.6, 4.2) if p.get("mode") in ("xyz", "contour") else size, dpi=220), "png")
 
 
 def _deck(store, req: Dict, progress=None) -> Dict:
@@ -203,6 +256,35 @@ _JS = """
   var s = Array.prototype.slice.call(document.querySelectorAll('.slide')), i = 0;
   function show(k) { i = Math.max(0, Math.min(s.length - 1, k)); s.forEach(function (x, j) { x.classList.toggle('on', j === i); });
     history.replaceState(null, '', '#' + (i + 1)); }
+  // each slide fits its frame: its text smaller (to 60 %), then the table's last rows out, said in a last row
+  function alone(x, f) {           // measure a slide shown by itself (two shown share the frame, each squeezed)
+    var was = s.filter(function (y) { return y.classList.contains('on'); });
+    was.forEach(function (y) { y.classList.remove('on'); }); x.classList.add('on');
+    var r = f(); x.classList.remove('on'); was.forEach(function (y) { y.classList.add('on'); }); return r;
+  }
+  function fit(x) { alone(x, function () { fit1(x); }); }
+  function fit1(x) {
+    x.style.fontSize = ''; var z = 1;
+    var over = function () { return x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1; };
+    while (over() && z > 0.6) { z -= 0.05; x.style.fontSize = 'calc(min(2.1vw, 3.7vh) * ' + z.toFixed(2) + ')'; }
+    var t = x.querySelector('table');
+    if (t) {
+      var old = t.querySelector('tr.cut'); if (old) old.remove();
+      var data = Array.prototype.slice.call(t.rows, 1), rest = +t.getAttribute('data-rest') || 0, cut = 0, row = null;
+      data.forEach(function (r) { r.style.display = ''; });
+      if (rest) { row = t.insertRow(-1); row.className = 'cut'; row.insertCell(0).colSpan = t.rows[0].cells.length; }
+      var say = function () { if (row) row.cells[0].textContent = (t.getAttribute('data-more') || '… {n}').replace('{n}', cut + rest); };
+      say();
+      while (over() && cut < data.length - 1) {
+        cut++; data[data.length - cut].style.display = 'none';
+        if (!row) { row = t.insertRow(-1); row.className = 'cut'; row.insertCell(0).colSpan = t.rows[0].cells.length; }
+        say();
+      }
+    }
+  }
+  function fitAll() { s.forEach(fit); }
+  fitAll(); var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(fitAll, 150); });
+  addEventListener('load', fitAll);
   var h = parseInt((location.hash || '#1').slice(1), 10); show(isFinite(h) ? h - 1 : 0);
   var rtl = document.documentElement.dir === 'rtl';
   document.addEventListener('keydown', function (e) {
@@ -219,7 +301,10 @@ _JS = """
     e.preventDefault();
   });
   document.addEventListener('click', function (e) { if (e.target.closest('a, .notes')) return; var x = e.clientX / innerWidth; show(i + ((x < 0.5) !== rtl ? -1 : 1)); });
-  window.__deck = { count: s.length, get index() { return i; }, go: show };      // for tests
+  window.__deck = { count: s.length, get index() { return i; }, go: show,      // for tests
+    overflow: function () { return s.map(function (x, j) { return alone(x, function () {
+      return x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1; }) ? j + 1 : 0; }).filter(Boolean); },
+    scale: function () { return s.map(function (x) { return x.style.fontSize ? +(/\\* ([\\d.]+)/.exec(x.style.fontSize) || [0, 1])[1] : 1; }); } };
 })();
 """
 
@@ -246,7 +331,10 @@ def deck_html(d: Dict, lang: str = "en") -> str:
             body.append(f'<div class="math">{svg if svg else _esc("$" + tex + "$")}</div>')
         tb = sl.get("table")
         if tb:
-            body.append("<table><tr>" + "".join(f'<th dir="auto">{_esc(h)}</th>' for h in tb["head"]) + "</tr>"
+            rest = max(0, tb.get("total", len(tb["rows"])) - len(tb["rows"]))
+            rows = [r for r in tb["rows"] if not (rest and str(r[0]).startswith("…"))]
+            tb = {**tb, "rows": rows}
+            body.append(f'<table data-rest="{rest}" data-more="{_esc(S["more"])}"><tr>' + "".join(f'<th dir="auto">{_esc(h)}</th>' for h in tb["head"]) + "</tr>"
                         + "".join("<tr>" + "".join(f'<td dir="auto">{_esc(c)}</td>' for c in r) + "</tr>" for r in tb["rows"]) + "</table>")
         if sl.get("plot"):
             png = base64.b64encode(_plot_png(sl["plot"])).decode()
@@ -288,7 +376,17 @@ def deck_pptx(d: Dict, path: str, lang: str = "en") -> None:
             par.alignment = PP_ALIGN.RIGHT
             par._p.get_or_add_pPr().set("rtl", "1")
 
-    def box(sl, x, y, w, h, lines: List[str], size: int, bold=False, bullets=False, color=INK):
+    GREY = RGBColor(0x5A, 0x69, 0x79)
+    IN = int(Inches(1))
+
+    def tall(lines: List[str], size: float, width: int, gap: float = 0.45) -> int:
+        """The height (EMU) `lines` take at `size` pt in a box `width` wide: each wraps at about 0.52 x size a character
+        (Calibri and the fonts that stand in for it are narrower; a little room to spare)."""
+        per = max(1, int(width / IN * 72 / (0.52 * size)))
+        n = sum(max(1, -(-len(x) // per)) for x in lines)
+        return int((n * size * 1.2 + len(lines) * size * gap) / 72 * IN) + int(Inches(0.15))
+
+    def box(sl, x, y, w, h, lines: List[str], size: float, bold=False, bullets=False, color=INK):
         tf = sl.shapes.add_textbox(x, y, w, h).text_frame
         tf.word_wrap = True
         for k, line in enumerate(lines):
@@ -299,6 +397,16 @@ def deck_pptx(d: Dict, path: str, lang: str = "en") -> None:
             rtl(par, line)
         return tf
 
+    def fitted(lines: List[str], sizes, width: int, room: int):
+        """The largest size at which `lines` fit `room`; at the smallest, the lines that fit (the rest are in the notes)."""
+        for z in sizes:
+            if tall(lines, z, width) <= room:
+                return lines, z
+        z = sizes[-1]
+        while len(lines) > 1 and tall(lines, z, width) > room:
+            lines = lines[:-1]
+        return lines, z
+
     def picture(sl, png: bytes, x, y, w, h):
         from PIL import Image
         im = Image.open(io.BytesIO(png))
@@ -306,47 +414,93 @@ def deck_pptx(d: Dict, path: str, lang: str = "en") -> None:
         pw, ph = int(im.width * k), int(im.height * k)
         sl.shapes.add_picture(io.BytesIO(png), x + (w - pw) // 2, y + (h - ph) // 2, Emu(pw), Emu(ph))
 
+    def grid(sl, tb: Dict, x, y, w, room: int, S: Dict) -> int:
+        """A table that fits `room`: columns as wide as their text asks, rows measured with their wrapping, the rows
+        that do not fit said in a last row. Its height (EMU), 0 when not even its header and a row fit."""
+        head, rows = tb["head"], list(tb["rows"])
+        cols = max(1, len(head))
+        size = 12 if cols <= 4 else 11
+        want = [max([len(head[c]) if c < len(head) else 0] + [len(r[c]) if c < len(r) else 0 for r in rows] + [4]) for c in range(cols)]
+        want = [min(v, 34) for v in want]
+        widths = [int(w * v / sum(want)) for v in want]
+        pad = int(Inches(0.1))
+
+        def rh(cells: List[str]) -> int:
+            return max(tall([cells[c] if c < len(cells) else ""], size, max(widths[c] - pad, IN // 4), gap=0) for c in range(cols))
+        heights = [rh(head)]
+        shown: List[List[str]] = []
+        total = tb.get("total", len(rows))
+        for r in rows:
+            if sum(heights) + rh(r) > room:
+                break
+            shown.append(r)
+            heights.append(rh(r))
+        if not shown:
+            return 0
+        if len(shown) < total and not str(shown[-1][0]).startswith("…"):
+            more = [S["more"].format(n=total - len(shown) + (1 if sum(heights) + rh(["…"]) > room else 0))] + [""] * (cols - 1)
+            if sum(heights) + rh(more) > room:
+                shown.pop()
+                heights.pop()
+                more[0] = S["more"].format(n=total - len(shown))
+            shown.append(more)
+            heights.append(rh(more))
+        shape = sl.shapes.add_table(len(shown) + 1, cols, x, y, w, sum(heights))
+        t = shape.table
+        if lang == "he":          # the columns from the right, as the page shows them (in the cells: viewers ignore a table's rtl)
+            flip = lambda r: (list(r) + [""] * (cols - len(r)))[::-1]   # noqa: E731
+            head, shown, widths = flip(head), [flip(r) for r in shown], widths[::-1]
+        for c in range(cols):
+            t.columns[c].width = Emu(widths[c])
+        for r, row in enumerate([head] + shown):
+            t.rows[r].height = Emu(heights[r])
+            for c in range(cols):
+                cell = t.cell(r, c)
+                cell.text = row[c] if c < len(row) else ""
+                cell.margin_top = cell.margin_bottom = Emu(int(Inches(0.03)))
+                for par in cell.text_frame.paragraphs:
+                    par.font.size = Pt(size)
+                    rtl(par, par.text)
+                    if lang == "he":             # numbers too: a column reads from one edge
+                        par.alignment = PP_ALIGN.RIGHT
+        return sum(heights)
+
+    S = DECK_STRINGS.get(lang, DECK_STRINGS["en"])
     blank = prs.slide_layouts[6]
-    m = Inches(0.6)
+    m = int(Inches(0.6))
+    bottom = H - int(Inches(0.4))
     for sl_d in d["slides"]:
         sl = prs.slides.add_slide(blank)
         if sl_d["kind"] == "title":
-            box(sl, m, Inches(1.4), W - 2 * m, Inches(1.4), [sl_d["title"]], 40, bold=True)
-            box(sl, m, Inches(3.0), W - 2 * m, Inches(4.0), sl_d.get("points") or [], 22, color=RGBColor(0x5A, 0x69, 0x79))
+            ttl, tz = fitted([sl_d["title"]], (40, 34, 28), W - 2 * m, int(Inches(1.9)))
+            box(sl, m, Inches(1.2), W - 2 * m, Inches(1.9), ttl, tz, bold=True)
+            pts, z = fitted(sl_d.get("points") or [], (22, 20, 18, 16, 14), W - 2 * m, bottom - int(Inches(3.2)))
+            box(sl, m, Inches(3.2), W - 2 * m, bottom - int(Inches(3.2)), pts, z, color=GREY)
         else:
-            box(sl, m, Inches(0.35), W - 2 * m, Inches(0.9), [sl_d["title"]], 28, bold=True, color=ACC)
-            y = int(Inches(1.35))
+            ttl, tz = fitted([sl_d["title"]], (28, 24, 20), W - 2 * m, int(Inches(0.95)))
+            box(sl, m, Inches(0.3), W - 2 * m, Inches(0.95), ttl, tz, bold=True, color=ACC)
+            y = int(Inches(1.3))
             pts = sl_d.get("points") or []
-            if pts:
-                lines = sum(1 + len(x) // 105 for x in pts)          # about 105 characters a line at 18-20 pt
-                hh = Inches(min(1.6 if sl_d.get("plot") else 5.2, 0.36 * lines + 0.2 * len(pts)))
-                box(sl, m, y, W - 2 * m, hh, pts, 18 if sl_d.get("plot") else 20, bullets=not sl_d.get("plot") or len(pts) > 1)
-                y += hh + Inches(0.1)
-            for tex in sl_d.get("math") or []:
-                png = math_png(tex, 24)
-                if png:
-                    picture(sl, png, m, y, W - 2 * m, Inches(0.8))
-                    y += Inches(0.9)
             tb = sl_d.get("table")
-            if tb and y < H - Inches(1.2):
-                rows, cols = len(tb["rows"]) + 1, max(1, len(tb["head"]))
-                th = min(H - y - Inches(0.4), Inches(0.36) * rows)
-                t = sl.shapes.add_table(rows, cols, m, y, W - 2 * m, th).table
-                for c, v in enumerate(tb["head"]):
-                    t.cell(0, c).text = v
-                for r, row in enumerate(tb["rows"], 1):
-                    for c in range(cols):
-                        t.cell(r, c).text = row[c] if c < len(row) else ""
-                for r in range(rows):
-                    for c in range(cols):
-                        for par in t.cell(r, c).text_frame.paragraphs:
-                            par.font.size = Pt(12)
-                            rtl(par, par.text)
+            maths = [png for png in (math_png(tex, 24) for tex in sl_d.get("math") or []) if png]
+            cap = int(Inches(0.4)) if sl_d.get("plot") and sl_d.get("caption") else 0
+            # what must stay: a plot at least half the slide, a table its header and three rows, the formulas
+            keep = (int(Inches(3.4)) + cap if sl_d.get("plot") else 0) + (int(Inches(1.4)) if tb else 0) + len(maths) * int(Inches(0.9))
+            if pts:
+                one = sl_d.get("plot") and len(pts) == 1
+                pts, z = fitted(pts, (18, 16, 14) if sl_d.get("plot") else (20, 18, 16, 14), W - 2 * m, max(int(Inches(0.6)), bottom - y - keep))
+                hh = tall(pts, z, W - 2 * m)
+                box(sl, m, y, W - 2 * m, hh, pts, z, bullets=not one)
+                y += hh + int(Inches(0.05))
+            for png in maths:
+                picture(sl, png, m, y, W - 2 * m, int(Inches(0.8)))
+                y += int(Inches(0.9))
+            if tb:
+                y += grid(sl, tb, m, y, W - 2 * m, bottom - y - (int(Inches(3.4)) + cap if sl_d.get("plot") else 0), S) + int(Inches(0.1))
             if sl_d.get("plot"):
-                cap = Inches(0.4) if sl_d.get("caption") else 0
-                picture(sl, _plot_png(sl_d["plot"]), m, y, W - 2 * m, H - y - Inches(0.35) - cap)
+                picture(sl, _plot_png(sl_d["plot"]), m, y, W - 2 * m, bottom - y - cap)
                 if cap:
-                    box(sl, m, H - Inches(0.75), W - 2 * m, Inches(0.4), [sl_d["caption"]], 12, color=RGBColor(0x5A, 0x69, 0x79))
+                    box(sl, m, H - int(Inches(0.8)), W - 2 * m, Inches(0.4), [_clip(sl_d["caption"], 160)], 12, color=GREY)
         if sl_d.get("notes"):
             sl.notes_slide.notes_text_frame.text = sl_d["notes"]
     prs.save(path)
