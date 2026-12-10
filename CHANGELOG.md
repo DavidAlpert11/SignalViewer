@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **A lecture deck no longer shows eight plots in a row.** In *Lecture*, a section's first two plots get a slide each
+  and the rest share one slide of small plots (the ones past six are named in its notes): the end-to-end example went
+  from 34 slides to 20, the ArduPilot flight from 22 to 16. *Short* is unchanged.
+- **Hebrew decks read right.** A plot slide's title is its section's name and the plot's own title (signal names, units)
+  is on the line under the plot, so "[Pa] BARO[0].Press · ההקלטה" no longer appears; a line in Hebrew that holds a
+  signal name runs right to left in the HTML deck as in PowerPoint, and the slide number reads "3 / 16".
 - **Completing a column name in a Sweeps formula no longer scrambles what you type next.** Pressing Tab on a suggested
   name and typing straight on (" * 2") could put the characters in the wrong order ("energy_wh 2 *"); the caret is now
   after the completed name before the next key is read.

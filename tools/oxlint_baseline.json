@@ -117,7 +117,7 @@
   "react(refs)": 2
  },
  "src/components/Welcome.tsx": {
-  "react(only-export-components)": 3
+  "react(only-export-components)": 2
  },
  "src/components/sweeps/DemoView.tsx": {
   "react(only-export-components)": 1

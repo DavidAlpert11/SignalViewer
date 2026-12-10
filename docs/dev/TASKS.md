@@ -21,7 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1: test_checks_view and test_sweeps_data_columns reproduced and fixed (10 / 10 alone each), test_report_mixed 10 / 10 alone (not reproduced alone), test_welcome_cards running; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
+| **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1: test_checks_view and test_sweeps_data_columns reproduced and fixed (10 / 10 alone each), test_report_mixed 10 / 10 alone (not reproduced alone), test_welcome_cards running; A2 DONE; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
 | **REL 1.51.0 - decks that fit their slides, Undo / Redo on the decision page, the reports polished; the release prepared (owner, 2026-12-10: "check again that the automatic presentations look good - parts go past the slide; the HTML files that can be edited have no undo / redo; fix everything, make the reports look good, and prepare a release")** | READY 2026-12-10 (Log: RP 8b, TR14b, AR polish, REL 1.51.0) - the version 1.51.0 in the five files, CHANGELOG, docs, validation page, on main | the owner tags: `git tag v1.51.0 && git push origin v1.51.0`; try: `signalviewer-cli report --auto examples/copter_flight.bin --lang he --deck lecture --out flight.pptx`, and `examples/sweeps/mission_assumptions_report.html` ▸ Apply ▸ ↶ |
 | **AR - automatic reports for recordings and Sweeps that answer by themselves: the answer and the key numbers first, plots that read, Sweeps without a question (owner, 2026-12-10: "let's make automatic reports for recordings and Sweeps - something good, it is important")** | DONE 2026-12-10 - spec (Specs: AR); 1-7 done, the round checked (the whole e2e suite, fixes forward - Log) |
 | **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | DONE 2026-12-10 (Log: RP 1 … RP 8, RP round end) - spec (Specs: RP); DONE: 1, 9, 2, 3, 4, 5, 10, 7, 6, 8 (python-pptx: the owner said yes); the round closed: the whole e2e suite (122 files; 4 failures fixed forward, Log), mkdocs --strict, README / docs review |
@@ -993,6 +993,16 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · REV A2 - decks. Reproduced: `report --auto --format deck --deck lecture` made 22 slides for
+  copter_flight.bin and 34 for gnc_end_to_end/mission_run.csv (8 and 11 plot slides of one section in a row); the Hebrew
+  plot titles read "[Pa] BARO[0].Press · ההקלטה". Fixed: a lecture's section shows its first two plots on slides of
+  their own and the rest on one slide of small multiples (up to 6, the others named in its notes) - 16 and 20 slides;
+  *Short* unchanged. In Hebrew a plot slide is titled by its section, the plot's title on its caption line; every line of
+  the HTML deck takes its direction as the PowerPoint does (`para_rtl` - a Hebrew line that holds or opens with a signal
+  name is RTL; `dir="auto"` made "3D error - שגיאת מיקום מול 6dof" LTR), the slide counter LTR (it read "24 / 14").
+  Checked: every example's own report (13 layouts + 3 Sweeps tables) en / he, short / lecture, as HTML and PowerPoint
+  (128 decks): `__deck.overflow()` empty at 1280x720 and 1000x800, every PowerPoint shape within its slide, the lecture
+  decks looked at in LibreOffice pictures. Tests: test_report_deck (2 new); e2e test_report_doc -k rp8.
 - 2026-12-10 · REV A1 (part) - the unstable e2e, reproduced alone (10 runs each, before the fix): test_checks_view 2 / 6
   failed - `goto_folder` waited for the dialog to show `tests/e2e/../../examples/simulation` literally, the dialog shows the
   folder as the server resolved it, so the wait passed only when it polled before the answer: the helper compares with

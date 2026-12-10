@@ -2679,3 +2679,14 @@ add checks and help exactly for that".
   full path) nor a derived track: both are guide steps.
 - Later (TASKS *FI*): the guide line shorter; a map framed on its track; templates keep plot settings (fftOrders,
   histBins, contourLevels, specFmax, xlim, legend); a decoding template beside the recording; the map pictures.
+
+## REV - the review of 1.51.0: verify, fix, find what was missed (owner, 2026-12-10)
+
+Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recorded so, with the evidence.
+- [ ] A1 unstable e2e - the cause, not a retry: `goto_folder` compares the resolved path; Sweeps' formula completion
+  places the caret in the same commit (an app race). Each file 10 runs alone, the whole suite once.
+- [x] A2 decks - a lecture shows at most three plot slides a section (the first two on their own, the rest one slide of
+  small multiples, past six named in its notes); in Hebrew a plot slide is titled by its section, the plot's title on
+  the caption line; every line of the HTML deck its direction as the PowerPoint's (`para_rtl`), the counter LTR.
+  Checked: every example's report (13 + 3 Sweeps tables) en / he, short / lecture, HTML in Chromium at 1280x720 and
+  1000x800 (`__deck.overflow()` empty) and PowerPoint (shapes within, LibreOffice pictures).

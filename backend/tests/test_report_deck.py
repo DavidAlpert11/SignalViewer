@@ -133,3 +133,42 @@ def test_every_shape_stays_on_its_slide(tmp_path):
         assert tables and any(re.search(r"…|ועוד", t.cell(len(t.rows) - 1, 0 if lang == "en" else len(t.columns) - 1).text) for t in tables)
         if lang == "he":                   # the state table: "#" in the rightmost column
             assert any(t.cell(0, len(t.columns) - 1).text == "#" for t in tables)
+
+
+def _slides(page: str):
+    """(kind, title) of every slide of an HTML deck."""
+    import html as H
+    return [(m.group(1), H.unescape(m.group(2))) for m in re.finditer(r'<section class="slide (\w+)"[^>]*><h[12][^>]*>(.*?)</h[12]>', page)]
+
+
+def test_a_lecture_shows_at_most_three_plot_slides_a_section(tmp_path):
+    """A2 (review, 2026-12-10): copter_flight.bin made 22 slides, eight of them the overview's plots in a row. Now a
+    section's first two plots on slides of their own, the rest on one slide of small multiples, past six named in its
+    notes; the short deck as it was."""
+    out, _ = _make(tmp_path, "copter.lec.html", ["copter_flight.bin"], None, "deck", "lecture")
+    page = open(out, encoding="utf-8").read()
+    sl = _slides(page)
+    per: dict = {}
+    for kind, title in sl:
+        if kind in ("plot", "plots"):
+            sec = title.split(" · ")[0]
+            per[sec] = per.get(sec, 0) + 1
+    assert per and max(per.values()) <= 3, per
+    assert ("plots", "The recording") in sl and len(sl) <= 17, sl
+    grid = page.split('<section class="slide plots"')[1].split("</section>")[0]
+    assert 2 <= grid.count("<img") <= 6 and 'class="notes"' in grid and "BARO[0].Press" in grid
+    short, _ = _make(tmp_path, "copter.short.html", ["copter_flight.bin"], None, "deck", "short")
+    assert '<section class="slide plots"' not in open(short, encoding="utf-8").read()
+
+
+def test_a_hebrew_lecture_keeps_latin_plot_titles_off_its_titles(tmp_path):
+    """A2: "ההקלטה · BARO[0].Press [Pa]" read "[Pa] BARO[0].Press · ההקלטה" - in Hebrew a plot slide is titled by its
+    section and the plot's title is on its caption line; a mixed line is set right to left; the counter reads 3 / 16."""
+    out, _ = _make(tmp_path, "copter.lec.he.html", ["copter_flight.bin"], None, "deck", "lecture", "he")
+    page = open(out, encoding="utf-8").read()
+    for kind, title in _slides(page):
+        if kind in ("plot", "plots"):
+            assert not re.search(r"[A-Za-z]", title), title
+    assert re.search(r'<figcaption dir="rtl"[^>]*>[^<]*מול הפקודה', page)
+    assert re.search(r'<figcaption dir="ltr"[^>]*>BARO\[0\]\.Press', page)
+    assert '<span class="no" dir="ltr">3 / ' in page and 'dir="auto"' not in page

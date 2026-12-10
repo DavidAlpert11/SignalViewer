@@ -7,7 +7,8 @@ Two readings (`req["deck"]`):
 - **short** - the answer (the title and the text before the first `##`), then one slide per `##` section: its first
   sentence and its key plot (the first one it holds); the section's full text as the speaker notes.
 - **lecture** - every `##` and `###` section: its paragraphs as points (each one's first sentence), its lists, its
-  formulas and a small table on a slide; each plot on a slide of its own; the full paragraphs as speaker notes.
+  formulas and a small table on a slide; a section's first plots each on a slide of its own, the rest on one slide of
+  small multiples (A2: an overview of eight plots made eight slides in a row); the full paragraphs as speaker notes.
 
 Two outputs from one outline (`outline`):
 - `build_deck_html` - one self-contained page (offline): arrows / Space / Page keys, F full screen, N the notes,
@@ -27,11 +28,13 @@ from app.reportdoc import MARK, _SENTENCE, _block_item, math_png, math_svg, para
 MAX_POINTS = 7            # a slide holds this many points; the rest go to the notes
 MAX_ROWS = 8              # a table on a slide: this many rows, then "… N more" (fewer when they do not fit)
 MAX_CELL = 70             # a cell on a slide: this many characters
+OWN_PLOTS = 2             # lecture: a section's first plots on slides of their own; with more, the rest on one slide
+MAX_SMALL = 6             # of small multiples (this many; the others named in its notes) - at most 3 plot slides a section
 DECK_STRINGS = {
     "en": {"lead": "In short", "short": "short", "lecture": "lecture", "notes": "Notes", "more": "… {n} more", "keys": "← → move · F full screen · N notes · P print",
-           "slide": "Slide"},
+           "slide": "Slide", "also": "Also in the report: {names}"},
     "he": {"lead": "בקצרה", "short": "קצרה", "lecture": "הרצאה", "notes": "הערות", "more": "… ועוד {n}", "keys": "← → מעבר · F מסך מלא · N הערות · P הדפסה",
-           "slide": "שקופית"},
+           "slide": "שקופית", "also": "עוד בדוח: {names}"},
 }
 
 
@@ -137,6 +140,15 @@ def _split(blocks: List[dict], level: int):
                                 for k, i in enumerate(starts)]
 
 
+def _plot_title(section: str, plot: str, lang: str) -> str:
+    """A plot slide's title. In Hebrew the plot's own title (signal names, units in brackets, often Latin) is not joined
+    to the section's name - the directions mixed ("[Pa] BARO[0].Press · ההקלטה"); it is on the caption line, which
+    takes its own direction (A2)."""
+    if not plot or lang == "he":
+        return section
+    return f"{section} · {_clip(plot, 60)}"
+
+
 def _clip(text: str, n: int) -> str:
     text = text or ""
     return text if len(text) <= n else text[:n - 1].rstrip() + "…"
@@ -148,6 +160,25 @@ def _table(tb: Dict, S: Dict) -> Dict:
     if len(tb["rows"]) > MAX_ROWS:
         rows = rows + [[S["more"].format(n=len(tb["rows"]) - MAX_ROWS)] + [""] * (len(tb["head"]) - 1)]
     return {"head": [_clip(c, MAX_CELL) for c in tb["head"][:6]], "rows": [r[:6] for r in rows], "total": len(tb["rows"])}
+
+
+def _plot_slides(name: str, plots: List[Dict], S: Dict, lang: str) -> List[Dict]:
+    """A lecture's slides for a section's plots: up to OWN_PLOTS + 1 each on its own; with more, the first OWN_PLOTS
+    and then one slide of small multiples - a section never takes more than three slides of plots."""
+    own_n = len(plots) if len(plots) <= OWN_PLOTS + 1 else OWN_PLOTS
+    out: List[Dict] = []
+    for p in plots[:own_n]:                 # several plots of one section: each slide named by its plot, not ten "The recording"
+        cap = p.get("title") or ""
+        out.append({"kind": "plot", "title": _plot_title(name, cap, lang) if len(plots) > 1 else name, "caption": cap,
+                    "plot": p, "notes": p.get("caption") or ""})
+    rest = plots[own_n:]
+    if rest:                                # the others at a glance; past MAX_SMALL named in the notes
+        small, unnamed = rest[:MAX_SMALL], rest[MAX_SMALL:]
+        notes = [f"{p.get('title') or ''}: {p.get('caption') or ''}".strip(" :") for p in small]
+        if unnamed:
+            notes.append(S["also"].format(names="; ".join(p.get("title") or "?" for p in unnamed)))
+        out.append({"kind": "plots", "title": name, "plots": small, "notes": "\n\n".join(x for x in notes if x)})
+    return out
 
 
 def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: str = "en") -> Dict:
@@ -165,7 +196,7 @@ def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: 
     if len(pts) > 1:
         slides.append({"kind": "text", "title": S["lead"], "points": pts[1:1 + MAX_POINTS], "notes": "\n\n".join(pts[1 + MAX_POINTS:])})
     if c["plots"] and mode == "lecture":
-        slides += [{"kind": "plot", "title": title, "caption": p.get("title") or "", "plot": p, "notes": p.get("caption") or ""} for p in c["plots"]]
+        slides += _plot_slides(title, c["plots"], S, lang)
     for name, part in sections:
         name = plain(parse_inline(name), items, math=False)
         if mode != "lecture":
@@ -192,11 +223,15 @@ def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: 
                 slides.append({"kind": "text", "title": sub_name, "points": pts[:MAX_POINTS], "math": c["math"][:3],
                                "table": _table(c["tables"][0], S) if c["tables"] else None,
                                "notes": "\n\n".join(c["paras"] + pts[MAX_POINTS:])})
-            for p in c["plots"]:            # several plots of one section: each slide named by its plot, not ten "The recording"
-                cap = p.get("title") or ""
-                ttl = f"{sub_name} · {_clip(cap, 60)}" if len(c["plots"]) > 1 and cap else sub_name
-                slides.append({"kind": "plot", "title": ttl, "caption": cap, "plot": p, "notes": p.get("caption") or ""})
+            slides += _plot_slides(sub_name, c["plots"], S, lang)
     return {"title": title, "mode": "lecture" if mode == "lecture" else "short", "slides": slides}
+
+
+SMALL = (4.8, 2.7)         # a plot among small multiples: drawn smaller, so its labels stay legible when shrunk
+
+
+def _multi_cols(n: int) -> int:
+    return 1 if n == 1 else 2 if n <= 4 else 3
 
 
 def _plot_png(p: Dict, size=(7.2, 3.4)) -> bytes:
@@ -233,6 +268,9 @@ html, body { margin: 0; height: 100%; background: #0e141b; font: 16px/1.4 system
 .slide figure { flex-direction: column; }
 .slide figure img { max-width: 100%; max-height: calc(100% - 1.6em); object-fit: contain; }
 .slide figcaption { font-size: .6em; color: var(--muted); margin-top: .3em; }
+.slide .multi { flex: 1; min-height: 0; display: grid; gap: .4em .8em; grid-auto-rows: minmax(0, 1fr); }
+.slide .multi figure { min-height: 0; min-width: 0; }
+.slide .multi figcaption { font-size: .5em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slide .gist { margin: 0 0 .5em; font-size: 1.05em; }
 .slide table { border-collapse: collapse; font-size: .62em; margin-top: .6em; }
 .slide th, .slide td { border: 1px solid var(--line); padding: .25em .6em; text-align: start; }
@@ -317,15 +355,20 @@ def deck_html(d: Dict, lang: str = "en") -> str:
     S = DECK_STRINGS.get(lang, DECK_STRINGS["en"])
     n = len(d["slides"])
     out = []
+
+    def D(text: str) -> str:            # each line its direction as the PowerPoint has it: a Hebrew sentence that holds a
+        # signal name or opens with one ("3D error - שגיאת מיקום מול 6dof") is right to left; dir="auto" made it left to right
+        return 'dir="rtl"' if para_rtl(text or "", lang) else 'dir="auto"' if lang != "he" else 'dir="ltr"'
+
     for k, sl in enumerate(d["slides"]):
         body = []
         tag = "h1" if sl["kind"] == "title" else "h2"
-        body.append(f'<{tag} dir="auto">{_esc(sl["title"])}</{tag}>')
+        body.append(f'<{tag} {D(sl["title"])}>{_esc(sl["title"])}</{tag}>')
         pts = sl.get("points") or []
         if sl["kind"] == "plot" and len(pts) == 1:
-            body.append(f'<p class="gist" dir="auto">{_esc(pts[0])}</p>')
+            body.append(f'<p class="gist" {D(pts[0])}>{_esc(pts[0])}</p>')
         elif pts:
-            body.append("<ul>" + "".join(f'<li dir="auto">{_esc(p)}</li>' for p in pts) + "</ul>")
+            body.append("<ul>" + "".join(f'<li {D(p)}>{_esc(p)}</li>' for p in pts) + "</ul>")
         for tex in sl.get("math") or []:
             svg = math_svg(tex, 22)
             body.append(f'<div class="math">{svg if svg else _esc("$" + tex + "$")}</div>')
@@ -334,15 +377,20 @@ def deck_html(d: Dict, lang: str = "en") -> str:
             rest = max(0, tb.get("total", len(tb["rows"])) - len(tb["rows"]))
             rows = [r for r in tb["rows"] if not (rest and str(r[0]).startswith("…"))]
             tb = {**tb, "rows": rows}
-            body.append(f'<table data-rest="{rest}" data-more="{_esc(S["more"])}"><tr>' + "".join(f'<th dir="auto">{_esc(h)}</th>' for h in tb["head"]) + "</tr>"
-                        + "".join("<tr>" + "".join(f'<td dir="auto">{_esc(c)}</td>' for c in r) + "</tr>" for r in tb["rows"]) + "</table>")
+            body.append(f'<table data-rest="{rest}" data-more="{_esc(S["more"])}"><tr>' + "".join(f'<th {D(h)}>{_esc(h)}</th>' for h in tb["head"]) + "</tr>"
+                        + "".join("<tr>" + "".join(f'<td {D(c)}>{_esc(c)}</td>' for c in r) + "</tr>" for r in tb["rows"]) + "</table>")
         if sl.get("plot"):
             png = base64.b64encode(_plot_png(sl["plot"])).decode()
-            cap = f'<figcaption dir="auto">{_esc(sl["caption"])}</figcaption>' if sl.get("caption") else ""
+            cap = f'<figcaption {D(sl["caption"])}>{_esc(sl["caption"])}</figcaption>' if sl.get("caption") else ""
             body.append(f'<figure><img alt="{_esc(sl["plot"].get("title") or "")}" src="data:image/png;base64,{png}">{cap}</figure>')
+        if sl.get("plots"):                 # small multiples: the section's other plots at a glance
+            ps = sl["plots"]
+            figs = "".join(f'<figure><img alt="{_esc(p.get("title") or "")}" src="data:image/png;base64,{base64.b64encode(_plot_png(p, SMALL)).decode()}">'
+                           f'<figcaption {D(p.get("title") or "")} title="{_esc(p.get("title") or "")}">{_esc(p.get("title") or "")}</figcaption></figure>' for p in ps)
+            body.append(f'<div class="multi" style="grid-template-columns: repeat({_multi_cols(len(ps))}, minmax(0, 1fr))">{figs}</div>')
         if sl.get("notes"):
-            body.append(f'<div class="notes" dir="auto"><b>{_esc(S["notes"])}:</b> {_esc(sl["notes"])}</div>')
-        body.append(f'<span class="no">{k + 1} / {n}</span>')
+            body.append(f'<div class="notes" {D(sl["notes"])}><b>{_esc(S["notes"])}:</b> {_esc(sl["notes"])}</div>')
+        body.append(f'<span class="no" dir="ltr">{k + 1} / {n}</span>')
         out.append(f'<section class="slide {sl["kind"]}" aria-label="{_esc(S["slide"])} {k + 1}">' + "".join(body) + "</section>")
     he = lang == "he"
     return (f'<!doctype html><html lang="{"he" if he else "en"}" dir="{"rtl" if he else "ltr"}"><head><meta charset="utf-8">'
@@ -501,6 +549,19 @@ def deck_pptx(d: Dict, path: str, lang: str = "en") -> None:
                 picture(sl, _plot_png(sl_d["plot"]), m, y, W - 2 * m, bottom - y - cap)
                 if cap:
                     box(sl, m, H - int(Inches(0.8)), W - 2 * m, Inches(0.4), [_clip(sl_d["caption"], 160)], 12, color=GREY)
+            if sl_d.get("plots"):          # small multiples in a grid, each with its title under it
+                ps = sl_d["plots"]
+                cols = _multi_cols(len(ps))
+                rows = -(-len(ps) // cols)
+                gap, capH = int(Inches(0.15)), int(Inches(0.3))
+                cw, ch = (W - 2 * m - (cols - 1) * gap) // cols, (bottom - y - (rows - 1) * gap) // rows
+                for k, p in enumerate(ps):
+                    c, r = k % cols, k // cols
+                    if lang == "he":           # the first plot on the right, as the page reads
+                        c = cols - 1 - c
+                    x0, y0 = m + c * (cw + gap), y + r * (ch + gap)
+                    picture(sl, _plot_png(p, SMALL), x0, y0, cw, ch - capH)
+                    box(sl, x0, y0 + ch - capH, cw, capH, [_clip(p.get("title") or "", 70)], 10, color=GREY)
         if sl_d.get("notes"):
             sl.notes_slide.notes_text_frame.text = sl_d["notes"]
     prs.save(path)
