@@ -585,7 +585,8 @@ def img_31_flight_map_3d(b, app):
     pg.goto(app.url); pg.wait_for_selector(".app"); pg.wait_for_timeout(400)
     pg.evaluate("window.__sv.setState({ theme: 'dark' })")
     pg.locator(".ex-card[data-example='ardupilot']").click()                  # as a user starts: the example
-    pg.wait_for_selector(".findings-dock", timeout=60000)
+    # (EX: it opens on its own layout - a template's start card has no findings dock to wait for)
+    pg.wait_for_function("window.__sv.state().busy === 0 && window.__sv.state().runs.some((r) => r.format === 'bin')", timeout=60000)
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.name === 'Flight')")
     rid = S(pg, "s.runs.find((r) => r.format === 'bin').id")
     pg.evaluate("""(rid) => window.__sv.state().commit((ws) => {
@@ -596,7 +597,7 @@ def img_31_flight_map_3d(b, app):
         for (const o of p.objects || []) { o.trackColor = 'state'; o.colorSig = sig('MODE.Mode'); o.trail = true; }
         if (p.mode === '3d') { p.showReadout = false; p.showEvents = false; p.followObject = null; }   // General camera: the whole track
       }
-      tab.rows = 2; tab.cols = 2; tab.rowSizes = [1.15, 1]; tab.linkX = true;
+      tab.rows = 2; tab.cols = 2; tab.rowSizes = [1.3, 1]; tab.linkX = true;   // the map over 320 px: its key, not a chip
       tab.sharedStates = [sig('MODE.Mode')];
       tab.plots.push(                                   // 1.28: the tab has one map (its cameras cover 3D)
         { id: 'hero-alt', title: 'Altitude', signals: [line('CTUN.DAlt [m]', '#8FA3B8', 1.25), line('CTUN.Alt [m]', '#58A6FF', 1.75)] },
@@ -613,16 +614,22 @@ def img_31_flight_map_3d(b, app):
                 os.environ.get("SV_HERO_MAP", README_MAP))
     cursors(pg, 140.4, 140.4)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, dual: false, t2: null } })")
-    pg.wait_for_selector(".track-key", timeout=30000); pg.wait_for_timeout(4000)
+    try:
+        pg.wait_for_selector(".track-key", timeout=30000)
+    except Exception:
+        pg.screenshot(path=os.environ.get("SV_DEBUG_SHOT", "/tmp/sv31.png")); raise
+    pg.wait_for_timeout(4000)
     # the 3D as the owner's example (2026-11-07): General camera, the whole track at an angle (the
     # default view looks down ~35 deg), brought closer with the wheel so the track fills the plot. The
     # wheel zooms toward the mouse, so it points at the middle of the track (projected from the scene's
     # track lines), not at the plot's middle - else the track drifts out of the view (and 3 steps
     # at the plot's middle went down into the ground). The tiles are loaded first.
-    _zoom_globe_to_track(pg)
+    _zoom_globe_to_track(pg, steps=0)        # FI 2: the map opens framed on the whole track - a wheel step cut it
     pg.mouse.move(5, H - 5)
     pg.add_style_tag(content=".globe3d-bar { display: none !important }")      # a clean picture (the 3D's bar is in 28)
-    pg.wait_for_timeout(8000)                                                   # the terrain, the map tiles, the 3D model
+    for _ in range(2):                        # the photos at full detail (owner: let them load)
+        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=180000)
+        pg.wait_for_timeout(int(os.environ.get("SV_SAT_WAIT", "8000")))
     shot(pg, "31_flight_map_3d"); ctx.close()
 
 
@@ -643,7 +650,7 @@ def _satellite(b, app, scale, zoom=None):
     pg.goto(app.url); pg.wait_for_selector(".app"); pg.wait_for_timeout(400)
     pg.evaluate("window.__sv.setState({ theme: 'dark' })")
     pg.locator(".ex-card[data-example='ardupilot']").click()
-    pg.wait_for_selector(".findings-dock", timeout=60000)
+    pg.wait_for_function("window.__sv.state().busy === 0 && window.__sv.state().runs.some((r) => r.format === 'bin')", timeout=60000)
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.name === 'Flight')")
     rid = S(pg, "s.runs.find((r) => r.format === 'bin').id")
     pg.evaluate("""(rid) => window.__sv.state().commit((ws) => {
@@ -1290,8 +1297,12 @@ def img_54_gps_nmea(b, app):
     pg.wait_for_timeout(1500)
     pg.evaluate("() => { for (const t of [...document.querySelectorAll('.toast button[aria-label]')]) t.click(); }")
     pg.wait_for_timeout(3500)
-    if pg.evaluate("!!window.__svGlobe"):
-        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
+    if pg.evaluate("!!window.__svGlobe"):           # the photos at full detail (owner: let them load) - as _satellite
+        _zoom_globe_to_track(pg, steps=1)            # a step towards the drive: the city's finer photos
+        pg.mouse.move(5, 5)
+        for _ in range(2):
+            pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=180000)
+            pg.wait_for_timeout(int(os.environ.get("SV_SAT_WAIT", "15000")))
     shot(pg, "54_gps_nmea"); ctx.close()
 
 
