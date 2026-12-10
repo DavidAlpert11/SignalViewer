@@ -6,6 +6,7 @@ svcore/sweeps_common.py); the page sends what only it knows, already in the repo
 `sweep` (frontend/src/sweeps/reportPart.ts). Figures go in as pictures, so the page, PDF and Word all draw them.
 """
 import base64
+import os
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part, fmt_column, table
@@ -60,7 +61,8 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
         p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
         return
     q = tbl.get("question") or {}
-    auto(p, df, roles_of(df, q), not q.get("roles"), o)
+    src = os.path.basename(str(data["file"])) if data.get("file") else str(tbl.get("subtitle") or tbl.get("title") or "")
+    auto(p, df, roles_of(df, q), not q.get("roles"), o, src)
 
 
 def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:

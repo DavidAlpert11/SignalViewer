@@ -95,13 +95,14 @@ def test_the_part_answers_first(tmp_path):
     assert "one point to check - crashed: 2 of 36 runs" in md and "At a glance:** Runs **36** · Parameter sets **9** · Scenarios **2**" in md
     assert "| track_error_deg | kp 100 %" in md and "| settle_time_s | wind 100 %" in md
     assert "## What moves each result" in md and "## The sets that hold up" in md and "**kp**: the best set has the largest value tried (0.3)" in md
+    assert "*From gains.csv.*" in md                     # which table: a report may hold several
     assert "data:image/png;base64," in md and not [it for it in items if it.get("kind") == "error"]
     # under a section of its own: its headings one level down; [[sweep]] with no goal set reads the table the same way
     items = [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "sweep": {"file": str(path), "table": {"question": {}}}}]
     md = _expand("# R\n\n## The tuning\n\n⟦0⟧", items)
     assert "### What moves each result" in md and "## What moves" not in md.replace("### What moves", "")
     md = _expand("# R\n\n⟦0⟧", [{"kind": "part", "part": "sweep", "arg": "auto", "opts": [], "sweep": {"file": str(path)}}], "he")
-    assert "## מה מזיז כל תוצאה" in md and "הסט הטוב ביותר לפי המקרה הגרוע שלו בכל התרחישים: **kp 0.3" in md
+    assert "*מתוך gains.csv.*" in md and "## מה מזיז כל תוצאה" in md and "הסט הטוב ביותר לפי המקרה הגרוע שלו בכל התרחישים: **kp 0.3" in md
 
 
 def test_the_command_line(tmp_path):

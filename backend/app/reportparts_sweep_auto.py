@@ -10,7 +10,7 @@ from app.reportparts_base import PALETTE, Part, fmt, table
 
 W: Dict[str, Dict[str, Any]] = {
     "en": {
-        "lead": "**{rows} runs: {sets} × {scen}.**", "lead_flat": "**{rows} runs, {sets}.**",
+        "src": "*From {src}.*", "lead": "**{rows} runs: {sets} × {scen}.**", "lead_flat": "**{rows} runs, {sets}.**",
         "n_sets": ["1 parameter set", "{n} parameter sets"], "n_scen": ["1 scenario", "{n} scenarios"],
         "best": "The best set by its worst case over the scenarios: **{set}** - {worst}{fail}.",
         "best_flat": "The best set: **{set}** - {worst}{fail}.",
@@ -50,7 +50,7 @@ W: Dict[str, Dict[str, Any]] = {
         "answer": "the best set by its worst case: {set} ({worst})",
     },
     "he": {
-        "lead": "**{rows} ריצות: {sets} × {scen}.**", "lead_flat": "**{rows} ריצות, {sets}.**",
+        "src": "*מתוך {src}.*", "lead": "**{rows} ריצות: {sets} × {scen}.**", "lead_flat": "**{rows} ריצות, {sets}.**",
         "n_sets": ["סט פרמטרים אחד", "{n} סטים של פרמטרים"], "n_scen": ["תרחיש אחד", "{n} תרחישים"],
         "best": "הסט הטוב ביותר לפי המקרה הגרוע שלו בכל התרחישים: **{set}** - {worst}{fail}.",
         "best_flat": "הסט הטוב ביותר: **{set}** - {worst}{fail}.",
@@ -104,7 +104,7 @@ def _v(v: Any) -> str:
     return fmt(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
 
 
-def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict) -> None:
+def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = "") -> None:
     from svcore.sweep.auto import analyse
     lang = p.lang if p.lang in W else "en"
     w = W[lang]
@@ -116,6 +116,8 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict) -> None:
     fails = a["failures"]
     h = "#" * min(6, max(2, p.level + 1)) + " "        # its sections one level under where it sits (a report of tables: ##)
     # ---- the answer first
+    if src:                                             # which table: a report may hold several
+        p.say(w["src"].format(src=src))
     if sets:
         scen = sets["scenarios"]
         p.say((w["lead"] if scen else w["lead_flat"]).format(rows=a["rows"], sets=_n(w, "n_sets", sets["count"]), scen=_n(w, "n_scen", scen)))
