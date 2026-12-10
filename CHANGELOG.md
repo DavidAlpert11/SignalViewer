@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **A CAN multiplexer's switch is no longer judged as a signal.** The DBC's `M` signal (which page a frame carries)
+  is marked as the switch; Checks no longer warns that it oscillates.
 - **An example's guide line is one short sentence.** What it shows and the next step fit on one line, the step count
   is dots, and the longer explanation is the line's tooltip.
 - **Messages: text streams in the report, decoding templates that travel with the files.** `[[messages]]` on a port's

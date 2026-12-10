@@ -146,8 +146,10 @@ def load_can(path: str, display_name: str, dbc_folders: Optional[List[str]] = No
         order = np.argsort(t, kind="stable")
         t, data, lens = t[order], data[order], lens[order]
         counts[msg["name"]] = int(len(idx))
+        switch = next((f"{msg['name']}.{x['name']}" for x in msg["signals"] if x["mux_switch"]), None)
         for name, tt, y, labels in decode_message(msg, t, data, lens):
-            sigs[name] = Signal(name=name, data=y, time=tt, labels=dict(labels) if labels else None)
+            sigs[name] = Signal(name=name, data=y, time=tt, labels=dict(labels) if labels else None,
+                                role="mux" if switch and name.split(" [")[0] == switch else None)
     report: Dict[str, Any] = {"format": fmt, "dbc": used, "frames": len(frames), "messages": counts}
     if channels:
         report["channels"] = channels

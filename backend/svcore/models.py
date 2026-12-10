@@ -32,6 +32,9 @@ class Signal:
     # Text values (states such as "IDLE" / "ARMED", flight-mode names): the data holds integer
     # codes and this maps code -> text. None = an ordinary numeric signal.
     labels: Optional[Dict[int, str]] = None
+    # FI 7: what the reader knows a signal is for - "mux": a CAN multiplexer's switch (which page a frame carries), a
+    # number but not a measurement: the automatic checks do not judge it
+    role: Optional[str] = None
 
     @property
     def label(self) -> str:

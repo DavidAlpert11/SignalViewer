@@ -22,7 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
-| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
+| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on main | try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
@@ -387,7 +387,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   current...) the line says "End to end: 2 stages of the chain (6-DOF -> sensors -> navigation -> guidance -> control
   -> actuators -> mixer)"; the same on the investigate runs. The end-to-end offer needs real evidence (at least a
   truth / navigation pair or a guidance stage), not two generic command / response pairs. [S-M]
-  (7) **A DBC's multiplexer switch is judged as a signal** - Checks warns "Thermal.page oscillates at 2 Hz" on the CAN
+  (7) DONE 2026-12-10 (Log: FI 7). **A DBC's multiplexer switch is judged as a signal** - Checks warns "Thermal.page oscillates at 2 Hz" on the CAN
   example: a false finding on every multiplexed message. The reader marks the switch; the automatic checks skip it. [S]
   (8) **Files with no common time are called "the same"** - `[[differences]]` (and Compare) on two files whose clocks
   do not overlap says "the same in every compared signal"; it must say there is no common time and offer Align. [S]
@@ -875,6 +875,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · FI 7 - a DBC's multiplexer switch is marked (`Signal.role` "mux") and the automatic checks skip it - the CAN example's "Thermal.page oscillates" is gone. Checks: backend pytest, mypy; e2e test_welcome_cards -k can_bus.
 - 2026-12-10 · FI 1 - the guide line is one short sentence: `<key>Line` en + he for every step and last line (at most 100 characters, a Vitest over every example), the long words its tooltip, the step count as dots. Checks: quick_check; e2e test_checks_view, test_cursor_labels, test_file_colours, test_folder_of_recordings, test_fresh_user, test_hist_contour, test_less_clutter, test_messages, test_plot_room, test_report_parts, test_report_templates, test_study_demo, test_welcome_cards, test_workflows.
 - 2026-12-10 · FI 15 (with MS) - `[[messages]]` reads a stream of NMEA-like text (a table by sentence id, bad
   checksums; the GPS example's report shows it); a `.svdecode.json` beside the recording is offered; a layout template

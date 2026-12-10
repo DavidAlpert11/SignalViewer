@@ -46,6 +46,8 @@ def _numeric(run) -> List[Tuple[str, np.ndarray, np.ndarray]]:
     for name, s in run.signals.items():
         if getattr(s, "labels", None):                         # a state with texts: not a number to judge
             continue
+        if getattr(s, "role", None) == "mux":                  # FI 7: a multiplexer's switch says which page, not a value
+            continue
         t = s.time if s.time is not None else run.time
         if t is None:
             continue

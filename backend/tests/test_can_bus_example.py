@@ -105,3 +105,11 @@ def test_the_layout_and_report_fit_the_log(lang, suffix):
     assert not [r for r in out if r.get("error")]
     text = {v["src"].strip(): r["text"] for v, r in zip(values, out)}
     assert text["max({Drive.vehicle_speed [km/h]}) :.0f"] == "85" and text["samples({Battery.voltage [V]}) :,.0f"] == "1,585"
+
+
+def test_the_multiplexer_switch_is_a_state_not_a_signal_to_judge():
+    """FI 7: Thermal.page (the DBC's `M`) is marked as the switch; the automatic checks find no oscillation in it."""
+    from svcore import autocheck
+    run, _rep = _run()
+    assert run.signals["Thermal.page"].role == "mux" and run.signals["Thermal.motor_temp [degC]"].role is None
+    assert not [r for r in autocheck.scan(run) if "page" in str(r.get("vals", {}).get("sig", ""))]
