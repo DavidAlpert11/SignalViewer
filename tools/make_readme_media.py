@@ -11,9 +11,9 @@ and takes the shots. Run it before a release so the pictures show the current in
 Needs: playwright (+ a Chromium). The README's short films (45, 46: GIF, made frame by frame) need ffmpeg too;
 the long films are made by make_demo_video.py / make_training_video.py.
 Not made here (kept from a real screen): 06_3d_terrain.png - a headless browser draws the 3D view
-on software WebGL. The map scenes (05, 28, 31) use OpenStreetMap's tiles and 44 Esri's satellite photos with the
-terrain: run them on a computer with the internet (`--only 05 28 31 44`, then tools/make_social_preview.py),
-else the map is empty.
+on software WebGL. The map scenes (05 28 31 44 46 54) use Esri's satellite photos (FI 16, owner 2026-12-10: the
+pictures look better on them; SV_README_MAP=osm / offline for another layer) and the terrain: run them on a computer
+with the internet (`--only 05 28 31 44 46 54`, then tools/make_social_preview.py), else the map is empty.
 Every picture is in the dark theme (owner, 1.22.0).
 """
 import argparse
@@ -29,6 +29,7 @@ import time
 import urllib.request
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+README_MAP = os.environ.get("SV_README_MAP", "satellite")     # FI 16: the map layer of the README's map pictures
 IMAGES = os.path.join(ROOT, "docs", "images")
 MEDIA = os.path.join(ROOT, "docs", "media")          # the films (make_demo_video.py)
 W, H = 1600, 900
@@ -279,7 +280,7 @@ def img_04_comparison_table(b, app):
 def img_05_map_and_3d(b, app):
     ctx, pg = page(b, app); open_api(pg, app, "uav_flight.csv")
     apply_template(pg, "bi-position")
-    pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")      # OpenStreetMap's colours (needs the internet)
+    pg.evaluate("b => window.__sv.setState({ geoBase: b })", README_MAP)   # the satellite photos (needs the internet)
     cursors(pg, 160, 160); pg.wait_for_timeout(8000)               # the terrain and the map tiles load
     for _ in range(2):              # until the 3D's tiles are refined (a fixed wait left them blurred on software WebGL)
         pg.wait_for_function("!!window.__svGlobe && window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
@@ -491,7 +492,7 @@ def img_28_map_by_mode(b, app):
            "lon": f"{rid}/GPS[0].Lng [deg]", "alt": f"{rid}/GPS[0].Alt [m]", "trail": True, "trackColor": "state", "colorSig": f"{rid}/MODE.Mode"}
     pg.evaluate("""(o) => window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0];
         p.mode = 'geo'; p.xSignal = o.lon; p.signals = [{sig: o.lat, color: '#3D8BFD', width: 1.5, scale: 1, offset: 0}]; p.objects = [o]; return ws; })""", obj)
-    pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")      # OpenStreetMap's colours (needs the internet)
+    pg.evaluate("b => window.__sv.setState({ geoBase: b })", README_MAP)   # the satellite photos (needs the internet)
     pg.wait_for_selector(".track-key", timeout=30000); pg.wait_for_timeout(2500)
     pg.locator(".plot").first.hover()                         # the map's bar shows on the map in use
     pg.locator(".geo-fit").first.click()                      # framed on the whole track (a short copter flight)
@@ -605,11 +606,11 @@ def img_31_flight_map_3d(b, app):
       ws.activeTab = tab.id; tab.active = 2;
       tab.plots = [tab.plots[0], tab.plots[tab.plots.length - 3], tab.plots[tab.plots.length - 2], tab.plots[tab.plots.length - 1]];
       return ws; })""", rid)
-    # the map in OpenStreetMap's colours (owner: more inviting than the dark automatic one)
-    # (1.23: SV_HERO_MAP=auto - the offline map, on a computer without the internet)
+    # the map on the satellite photos (FI 16; before it OpenStreetMap's colours - the owner: more inviting than the dark
+    # automatic one) (1.23: SV_HERO_MAP=auto - the offline map, on a computer without the internet)
     # demoGuide: null - the example's step line (RV5) takes the height that keeps the map out of the small-pane cards
     pg.evaluate("b => window.__sv.setState({ panel: null, startCard: { ...window.__sv.state().startCard }, findingsOpen: false, demoGuide: null, geoBase: b })",
-                os.environ.get("SV_HERO_MAP", "osm"))
+                os.environ.get("SV_HERO_MAP", README_MAP))
     cursors(pg, 140.4, 140.4)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, dual: false, t2: null } })")
     pg.wait_for_selector(".track-key", timeout=30000); pg.wait_for_timeout(4000)
@@ -1285,9 +1286,12 @@ def img_54_gps_nmea(b, app):
     _help_example(pg, MENU_LABEL["gpsNmea"])                 # EX: it opens on its layout, the drive on the map first
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.mode === 'geo' || p.mode === '3d') && (p.objects || []).length))", timeout=60000)
     pg.evaluate("() => { const st = window.__sv.state(); const tb = st.ws.tabs.find(t => t.plots.some(p => p.mode === 'geo' || p.mode === '3d')); window.__sv.setState({ ws: { ...st.ws, activeTab: tb.id } }); }")
+    pg.evaluate("b => window.__sv.setState({ geoBase: b })", README_MAP)   # FI 16: the drive on the satellite photos
     pg.wait_for_timeout(1500)
     pg.evaluate("() => { for (const t of [...document.querySelectorAll('.toast button[aria-label]')]) t.click(); }")
     pg.wait_for_timeout(3500)
+    if pg.evaluate("!!window.__svGlobe"):
+        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
     shot(pg, "54_gps_nmea"); ctx.close()
 
 

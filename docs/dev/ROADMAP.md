@@ -2599,6 +2599,8 @@ add checks and help exactly for that".
 
 - FI 17 (2026-12-10) DONE - pieces of trail left behind (owner, 2026-12-10): in `Globe3D`'s update, an object with no place at the time (`objectAt` null: before / after its track, a gap in it; or no height) hid its model and name but not the glow of its last 10 s (`d.recent`), the drop line and its disc - they stayed where the last place drew them. Now all go (`hideNow`). Only with the full effects (a graphics card): the light mode has no glow. e2e `test_no_trail_left_behind_when_the_time_leaves_the_track` (a faked graphics card's name; fails without the fix).
 
+- FI 16 (2026-12-10) DONE in the tool - the README's map pictures on the satellite photos (owner, 2026-12-10): `tools/make_readme_media.py` `README_MAP` (`SV_README_MAP`, default `satellite`) for the scenes 05 28 31 54 (44 and 46 were already on the photos); 54 waits for the globe's tiles. The pictures need the internet: made on the owner's machine (`python tools/make_readme_media.py --only 05 28 31 44 46 54`, then `tools/make_social_preview.py`).
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

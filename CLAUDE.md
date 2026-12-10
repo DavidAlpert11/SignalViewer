@@ -114,7 +114,7 @@ when you stop in the middle of a task.
   ends (`setsid nohup ... &`); never `pkill -f <pattern>` in a command line that contains the pattern; a clean probe:
   `HOME=<tmp> python run.py ...` (no autosave); clean `/tmp/pytest-of-*` between big e2e runs (small disk).
 - Pictures and films for the README and the docs come from the app itself: `python tools/make_readme_media.py
-  [--only 44 45 ...]` (Playwright; the films need ffmpeg; the map scenes 05 28 31 44 46 need the internet; it does
+  [--only 44 45 ...]` (Playwright; the films need ffmpeg; the map scenes 05 28 31 44 46 54 need the internet; it does
   not make `06_3d_terrain.png`). The welcome cards' pictures: `--only examples`. Long films:
   `tools/make_demo_video.py`, `tools/make_training_video.py`; `tools/make_social_preview.py` after scene 00 (it crops `00_hero.png`).
 
