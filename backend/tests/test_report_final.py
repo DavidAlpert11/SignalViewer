@@ -34,6 +34,7 @@ def test_the_chain_verdict_has_plurals():
 
 
 # ---------------------------------------------------------------- editing hints: the preview keeps them, a delivered file has none
+import io
 import re
 import numpy as np
 import pandas as pd
@@ -262,3 +263,31 @@ def test_a_hebrew_caption_keeps_its_number_apart_from_the_word():
     msg = _req_msg(S["he"], r)
     assert "1 חריגה," in msg and "1time" not in msg and not re.search(r"\d[א-ת]", msg), msg
     assert "30 חריגות," in _req_msg(S["he"], {**r, "violations": 30, "message": r["message"].replace("1 time", "30 times")})
+
+
+@pytest.mark.parametrize("with_values", [False, True])
+def test_state_names_on_a_picture_never_overlap(tmp_path, with_values):
+    """A5 (review of 1.51.0): "ALT_HOLD" was drawn under "LOITER" (12 s apart on a 220 s plot). Each name stays over its
+    own stretch - cut with "…" or left out; the band above a plot of values (`with_values`) the same."""
+    from app import report as R
+    st = Store()
+    t = np.arange(0, 220, 0.1)
+    mode = np.select([t < 34, t < 46, t < 60, t < 177], [0, 2, 5, 3], 6)
+    pd.DataFrame({"time": t, "Mode": mode, "Alt": np.sin(t / 9)}).to_csv(tmp_path / "m.csv", index=False)
+    rid = st.open_file(str(tmp_path / "m.csv")).id
+    names = {0: "STABILIZE", 2: "ALT_HOLD", 5: "LOITER", 3: "AUTO", 6: "RTL"}
+    sig = lambda n, state: {"id": f"{rid}/{n}", "label": n, "color": "#3d8bfd", "width": 1.5, "scale": 1, "offset": 0,   # noqa: E731
+                            "state": state, "tOffset": 0}
+    pdata = R.plot_data(st, {"title": "M", "mode": "time", "lang": "en",
+                             "signals": [sig("Mode", True)] + ([sig("Alt", False)] if with_values else [])}, for_html=False)
+    for p in pdata["signals"][0]["states"]:
+        p[1] = names[int(p[2])]
+    fig = R.render_figure(pdata, "light", size=(7.2, 3.4), dpi=110)
+    fig.savefig(io.BytesIO(), format="png")                 # drawn: each name fitted in the final layout
+    r = fig.canvas.get_renderer()
+    drawn = [a for a in fig.axes[0].texts if a.get_text() and a.get_window_extent(r).width > 0]
+    texts = [a.get_text() for a in drawn]
+    assert "STABILIZE" in texts and ("LOITER" in texts or "LOI…" in texts), texts
+    assert any(x.endswith("…") for x in texts) or "ALT_HOLD" not in texts, texts
+    boxes = sorted((a.get_window_extent(r).x0, a.get_window_extent(r).x1) for a in drawn)
+    assert all(b[0] >= a[1] - 0.5 for a, b in zip(boxes, boxes[1:])), (texts, boxes)

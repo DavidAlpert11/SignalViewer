@@ -968,6 +968,7 @@ def _fit_y_to_window(ax, ax2, pdata: Dict):
 def draw_axes(ax, pdata: Dict, theme: str = "light"):
     th = FIG_THEME.get(theme, FIG_THEME["light"])
     ax.set_facecolor(th["bg"])
+    names: List[tuple] = []                  # the states' names, placed once the time axis is set (A5)
     for sp in ax.spines.values():
         sp.set_color(th["grid"])
     ax.tick_params(colors=th["axis"], labelsize=8)
@@ -1037,20 +1038,19 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
             for i, p in enumerate(st):
                 end = st[i + 1][0] if i + 1 < len(st) else (s.get("statesEnd") if s.get("statesEnd") is not None else x[-1])
                 ax.axvspan(p[0], end, ymin=y1 - 0.06, ymax=y1, color=pal[int(round(p[2] if len(p) > 2 else i)) % len(pal)], lw=0)
-                ax.annotate(str(p[1]), (p[0], y1 - 0.03), xycoords=("data", "axes fraction"), xytext=(2, 0), textcoords="offset points",
-                            fontsize=6.5, color="white", va="center", clip_on=True, annotation_clip=True)
+                names.append((p[0], end, str(p[1]), y1 - 0.03, None))
             continue
         if mode == "time" and s.get("state"):
             ax.step(x, y, where="post", **kw)
-            for i, (tv, val, *_c) in enumerate(s.get("states") or []):
+            sts = s.get("states") or []
+            for i, (tv, val, *_c) in enumerate(sts):
                 if i:
                     ax.axvline(tv, color=s["color"], alpha=0.45, linewidth=0.8)
-                ax.annotate(str(val), (tv, 1), xycoords=("data", "axes fraction"), xytext=(2, -12), textcoords="offset points",
-                            fontsize=7, color="white", bbox=dict(boxstyle="square,pad=0.2", fc=s["color"], ec="none"))
+                names.append((tv, sts[i + 1][0] if i + 1 < len(sts) else x[-1], str(val), None, s["color"]))
         else:
             ax.plot(x, y, **kw)
     if mode == "step":
-        ax.set_xlabel("s", color=th["axis"], fontsize=8)
+        ax.set_xlabel("ש'" if pdata.get("lang") == "he" else "s", color=th["axis"], fontsize=8)
         ax.axhline(1.0, color=th["axis"], linewidth=0.6, linestyle=":")
     if mode == "fft":
         ax.set_xlabel("Hz", color=th["axis"], fontsize=8)
@@ -1079,6 +1079,8 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
     if mode == "time" and pdata.get("range"):
         ax.set_xlim(*pdata["range"])
         _fit_y_to_window(ax, ax2, pdata)
+    if names:
+        _state_names(ax, names)
     if mode == "time" and any(x.get("state") for x in pdata["signals"]):
         from matplotlib.ticker import MaxNLocator
         ax.yaxis.set_major_locator(MaxNLocator(integer=True))         # a state's codes are whole numbers: no 0.5, 1.5
@@ -1091,6 +1093,48 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
             leg = ax.legend(fontsize=7.5, loc="best", frameon=True, facecolor=th["bg"], edgecolor=th["grid"])
         for t in leg.get_texts():
             t.set_color(th["fg"])
+
+
+def _state_names(ax, names: List[tuple]) -> None:
+    """A5: each state's name over its own stretch only - cut with "…", or left out when not even two letters fit
+    ("ALT_HOLD" drawn under "LOITER" before); a stretch begun before the plot's start named at its left edge. Fitted
+    when drawn, in the figure's final layout (the callers lay it out after draw_axes). `names`: (start, end, text, y as
+    a fraction of the axes - a band - or None for a flag at the top, the flag's colour)."""
+    from matplotlib.text import Annotation
+
+    class Name(Annotation):
+        def __init__(self, a, b, full, **kw):
+            super().__init__(full, (a, 1), **kw)
+            self.sv = (a, b, full)
+
+        def draw(self, renderer):
+            a, b, full = self.sv
+            x0, x1 = self.axes.get_xlim()
+            a, b = max(a, x0), min(b, x1)
+            if b <= a:
+                self.set_text("")
+                return
+            self.xy = (a, self.xy[1])
+            T = self.axes.transData
+            room = T.transform((b, 0))[0] - T.transform((a, 0))[0] - renderer.points_to_pixels(9 if self.get_bbox_patch() else 4)
+            prop = self.get_fontproperties()
+            wide = lambda t: renderer.get_text_width_height_descent(t, prop, ismath=False)[0]   # noqa: E731
+            t = full
+            if wide(t) > room:
+                t = next((full[:n] + "…" for n in range(len(full) - 1, 1, -1) if wide(full[:n] + "…") <= room), "")
+            self.set_text(t)                        # "": left out (its full name is in the legend's and hover's)
+            if t:
+                super().draw(renderer)
+    for a, b, text, y, colour in names:
+        if y is not None:
+            nm = Name(a, b, text, xycoords=("data", "axes fraction"), xytext=(2, 0), textcoords="offset points",
+                      fontsize=6.5, color="white", va="center", annotation_clip=False)
+            nm.xy = (a, y)
+            ax.add_artist(nm)
+        else:
+            ax.add_artist(Name(a, b, text, xycoords=("data", "axes fraction"), xytext=(2, -12), textcoords="offset points",
+                               fontsize=7, color="white", bbox=dict(boxstyle="square,pad=0.2", fc=colour, ec="none"),
+                               annotation_clip=False))
 
 
 class ReportNeedsExtra(RuntimeError):

@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **State names on report plots no longer overlap.** On a plot of a flight mode (or any state) in the HTML report, the
+  PDF, Word and the decks, each name stays over its own stretch: a short stretch shows "ALT_…" or nothing instead of
+  writing "LOITER" over "ALT_HOLD". Click the plot in the HTML report and the legend names the state at that moment in
+  full; zoomed in, the state in force is named at the left edge.
 - **A sharp map for a short flight in the report.** The map page of a saved report chooses its zoom levels from the
   track's size: a flight of a few hundred metres gets map tiles at zoom 16-18 (it got 13-14, stretched and blurred), drawn
   from the same offline map; a long flight keeps the levels it had. The map picture in PDF and Word and the 3D ground

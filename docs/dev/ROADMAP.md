@@ -2695,3 +2695,5 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
 - [x] A4 the report's map sharp for a small track - levels from the track's box (fit - 1 .. fit + 1, never shallower than
   before), the offline map drawn past zoom 14 for exported maps (`basemap.DEEP_ZOOM`, `tiles.tile(deep=True)`), a level
   not drawn when its estimated size cannot fit the budget.
+- [x] A5 state names on report plots - over their own stretch only, cut with "…" or left out (viewer.js `cut`,
+  report.py `_state_names` fitted when drawn), the legend names the state at the cursor; test_report_state_names.

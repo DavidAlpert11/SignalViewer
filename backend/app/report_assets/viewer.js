@@ -62,6 +62,11 @@
     return { stroke: p, fill: null, clip: clip, band: null, gaps: null, flags: 0 };
   };
 
+  function cut(ctx, text, room) {    // the text within `room` px, cut with "…"; "" when not even two letters fit
+    if (ctx.measureText(text).width <= room) return text;
+    for (var n = text.length - 1; n >= 2; n--) { var t = text.slice(0, n) + "…"; if (ctx.measureText(t).width <= room) return t; }
+    return "";
+  }
   function flag(ctx, x, top, text, bg, fg, b) {
     var r = devicePixelRatio || 1;
     ctx.font = 11 * r + "px " + getComputedStyle(document.body).fontFamily;
@@ -139,15 +144,21 @@
       ctx.restore();
     };
     var drawStates = function (u) {
-      var b = u.bbox, ctx = u.ctx; ctx.save();
+      // A5: each name only over its own stretch (to the next change, or the plot's edge) - cut with "…" or left out
+      // when not even two letters fit ("ALT_HOLD" under "LOITER" before); the full name is the legend's at the cursor.
+      // A stretch begun before the view is named at its left edge.
+      var b = u.bbox, ctx = u.ctx, r = devicePixelRatio || 1, right = b.left + b.width; ctx.save();
+      ctx.font = 11 * r + "px " + getComputedStyle(document.body).fontFamily;
       spec.signals.forEach(function (s, k) {
         if (!s.states || self.hidden[k] || laneOf(s)) return;
         s.states.forEach(function (p, i) {
           var x = Math.round(u.valToPos(p[0], "x", true)) + 0.5;
-          if (x < b.left || x > b.left + b.width) return;
-          if (i > 0) { ctx.globalAlpha = 0.55; ctx.strokeStyle = s.color; ctx.lineWidth = devicePixelRatio || 1;
+          var xn = i + 1 < s.states.length ? Math.round(u.valToPos(s.states[i + 1][0], "x", true)) : right;
+          if (x > right || xn <= b.left) return;
+          if (i > 0 && x >= b.left) { ctx.globalAlpha = 0.55; ctx.strokeStyle = s.color; ctx.lineWidth = r;
             ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke(); ctx.globalAlpha = 1; }
-          flag(ctx, x, b.top + (20 + k * 19) * (devicePixelRatio || 1), String(p[1]), s.color, "#fff", b);
+          var xa = Math.max(x, b.left), t = cut(ctx, String(p[1]), Math.min(xn, right) - xa - 13 * r);
+          if (t) flag(ctx, xa, b.top + (20 + k * 19) * r, t, s.color, "#fff", b);
         });
       });
       ctx.restore();
@@ -311,6 +322,11 @@
         var u = self.u, xs = u.data[0], ys = u.data[k + 1], X = [], Y = [];
         for (var i = 0; i < xs.length; i++) if (ys[i] !== null && ys[i] !== undefined) { X.push(xs[i]); Y.push(ys[i]); }
         val = fmt(interp(X, Y, self.cursor));
+        if (s.states && s.states.length) {        // a state: its name at the cursor (A5: a name cut on the plot is whole here)
+          var st = null;
+          s.states.forEach(function (p) { if (p[0] <= self.cursor) st = p; });
+          if (st) val = String(st[1]).replace(/</g, "&lt;");
+        }
       } else if (spec.mode === "fft" && isFinite(s.peak)) val = fmt(s.peak, 4) + " Hz";
       html += '<button class="chip' + (self.hidden[k] ? " off" : "") + '" data-k="' + k + '" title="' + T.toggle + '">' +
         '<span class="sw" style="background:' + s.color + '"></span><span class="nm">' + s.label.replace(/</g, "&lt;") + "</span>" +
