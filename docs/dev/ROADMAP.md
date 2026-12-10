@@ -2574,6 +2574,12 @@ add checks and help exactly for that".
   (STATE_WORDS) wins. `Store.detected_discrete` passes the name; the user's *Read as* still overrides. Tests:
   test_state_or_measurement; test_report_parts' bench (Pressure [bar] now has its mean per phase). Docs: features.md.
 
+- [x] FI 10 - `setpoint_pairs` / `setpointPairs` (twins, the shared `setpoint_cases.json`): a setpoint in a command
+  group (`CMD_GROUP`: cmd, ref, setpoint, desired...) with no partner in its group pairs with the ONE signal of the file
+  whose leaf is its stem in a group that is not a command group (two candidates: none); `D_PREFIX` (`D` + a stem of 3+
+  letters, same group only). Docs: naming.md / .he.md (the table; the guide's words in i18n files gdCmdText, written into
+  the docs by namingGuide.test). Tests: the shared cases, desired.test (8 copter pairs), e2e test_setpoint_pairs.
+
 ## FI 5c - every map object offered to *Where it would land if it fell now* (owner, 2026-12-10)
 
 - [x] FI 5c (owner: "it offers only two objects to continue, not all the objects"): `fallToGround`'s rule `flying` also

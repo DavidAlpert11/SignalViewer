@@ -2,7 +2,7 @@
  "_about": "RE2: commanded / measured pairs found from names - the same cases run by frontend/src/desired.test.ts and backend/tests/test_report_parts.py (svcore/reportparts.py is the Python twin of desired.ts).",
  "cases": [
   {
-   "why": "ArduPilot copter: attitude and rate setpoints, nothing else",
+   "why": "ArduPilot copter: attitude, altitude, climb and rate setpoints (CTUN's bare D: FI 10), nothing else",
    "names": [
     "ATT.DesRoll [deg]",
     "ATT.Roll [deg]",
@@ -90,6 +90,14 @@
     [
      "ATT.DesYaw [deg]",
      "ATT.Yaw [deg]"
+    ],
+    [
+     "CTUN.DAlt [m]",
+     "CTUN.Alt [m]"
+    ],
+    [
+     "CTUN.DCRt [m/s]",
+     "CTUN.CRt [m/s]"
     ],
     [
      "RATE.RDes [deg/s]",
@@ -359,6 +367,40 @@
      "pos"
     ]
    ]
+  },
+  {
+   "why": "FI 10: a command group pairs across groups with the one signal named as its stem (Simulink's cmd.pos_cmd / plant.pos)",
+   "names": [
+    "cmd.pos_cmd",
+    "plant.pos",
+    "cmd.vel",
+    "plant.vel",
+    "sensor.pos_meas",
+    "cmd.gain"
+   ],
+   "pairs": [
+    [
+     "cmd.pos_cmd",
+     "plant.pos"
+    ],
+    [
+     "cmd.vel",
+     "plant.vel"
+    ]
+   ]
+  },
+  {
+   "why": "FI 10: never two candidates, never a plain group's look-alike, never a D before a short stem",
+   "names": [
+    "cmd.roll",
+    "ins.roll",
+    "truth.roll",
+    "ATT.DesPitch",
+    "RATE.Pitch",
+    "ctrl.DT",
+    "ctrl.T"
+   ],
+   "pairs": []
   }
  ]
 }

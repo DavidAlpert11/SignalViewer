@@ -22,7 +22,7 @@ def test_pairs_in_one_click_and_one_undo(pg):
     pg.locator(".menu.ctx button", has_text="Found in this file").first.hover()
     pg.locator(".menu.ctx.sub button", has_text="command / response pairs").click()
     pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {grown} && window.__sv.state().ws.tabs.at(-1).name === 'Commanded / measured'")
-    assert S(pg, "s.ws.tabs.at(-1).plots.length") == 6                  # ATT Roll / Pitch / Yaw, RATE R / P / Y
+    assert S(pg, "s.ws.tabs.at(-1).plots.length") == 8                  # ATT Roll / Pitch / Yaw, CTUN Alt / CRt (FI 10), RATE R / P / Y
     assert S(pg, "s.ws.tabs.at(-1).plots[0].signals.map((x) => x.sig.split('/')[1]).join()") == "ATT.Roll [deg],ATT.DesRoll [deg]"
     pg.wait_for_function("document.querySelectorAll('.plot').length >= 6")
     pg.keyboard.press("Control+z")

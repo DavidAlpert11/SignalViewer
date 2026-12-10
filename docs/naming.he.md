@@ -13,7 +13,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 
 | מה האפליקציה עושה | שמות שהיא מזהה | לדוגמה |
 |---|---|---|
-| **פקודה ותגובה** - גרף לכל זוג, הפקודה מקווקוות לצד מה שהתקבל; מדדי המעקב בבדיקות; `[[tracking]]` בדוח | אותו שם עם מילת פקודה לפניו או אחריו (אחרי `_` `-` `.` או ב-CamelCase), באותו קובץ: commanded, reference, setpoint, command, desired, demand, target, des, dem, cmd, tgt, ref, set, sp | `ctrl.roll_cmd` / `ctrl.roll`, `DesRoll` / `Roll` |
+| **פקודה ותגובה** - גרף לכל זוג, הפקודה מקווקוות לצד מה שהתקבל; מדדי המעקב בבדיקות; `[[tracking]]` בדוח | אותו שם עם מילת פקודה לפניו או אחריו (אחרי `_` `-` `.` או ב-CamelCase), באותו קובץ: commanded, reference, setpoint, command, desired, demand, target, des, dem, cmd, tgt, ref, set, sp; קבוצת פקודות (`cmd.`, `ref.`...) מתאימה לסיגנל היחיד בשם הזה בקבוצה אחרת; ה-`D` של ArduPilot בתוך ההודעה שלו | `ctrl.roll_cmd` / `ctrl.roll`, `DesRoll` / `Roll`, `cmd.pos_cmd` / `plant.pos`, `CTUN.DAlt` / `CTUN.Alt` |
 | **אובייקטים במפה** | קבוצה עם קו רוחב וקו אורך (`lat`, `latitude` / `lon`, `lng`, `long`, `longitude`), עם `alt` ו-`roll` / `pitch` / `yaw` (או קווטרניון) אם יש; או צפון / מזרח / מטה במטרים עם ראשית | `uav.lat`, `uav.lon`, `uav.alt` |
 | **שגיאות אמת מול ניווט** - שניהם במפה וחלון *השוואת אובייקטים* נפתח עליהם: שגיאות מיקום, מהירות וזווית עם הסטטיסטיקה; `[[navigation]]` בדוח | שתי קבוצות כאלה של אותה פלטפורמה: אחת בשם של אמת (`truth`, `true`, `6dof`, `physics`, `phys`, `groundtruth`, `sim`, `model`, `plant`, `dyn`), אחת בשם של מערכת ניווט (`nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`). אותה פלטפורמה: אותו שם אחרי שמוציאים את המילים האלה (`uav1.truth` / `uav1.nav`), או אמת אחת בקובץ. הוסיפו `vel.n` / `vel.e` / `vel.d` ו-`att.roll` / `pitch` / `yaw` לשתיהן לשגיאות מהירות וזווית | `6dof.lat` / `ins.lat`, `physics.lat` / `nav.lat` |
 | **זוויות מקווטרניון** - roll / pitch / yaw מחושבים כנוסחאות שאפשר לערוך | קבוצה עם ארבעת החלקים של קווטרניון (`qw` / `q0` / `q[0]` / `q_w` …) בלי roll / pitch / yaw משלה | `ahrs.qw`, `ahrs.qx`, `ahrs.qy`, `ahrs.qz` |
@@ -182,7 +182,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 ### פקודה מול ביצוע
 
-אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.
+אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. קבוצה של פקודות (`cmd.`, `ref.`, `setpoint.`, `desired.`...) מתאימה בין קבוצות לסיגנל היחיד שנקרא בשם הגזע שלה - `cmd.pos_cmd` / `plant.pos` (אפיקים של Simulink) - אף פעם לא כשיש שני סיגנלים בשם הזה; ה-`D` של ArduPilot מתאים בתוך ההודעה שלו: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.
 
 ### האם הניווט תקין? (IMU)
 

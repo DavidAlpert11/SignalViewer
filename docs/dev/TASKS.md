@@ -22,7 +22,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 | Task | Status | What is left (only the owner) |
 |---|---|---|
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
-| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
+| **FI - the first impression: a short polish round so the app makes a good impression in every aspect (owner, 2026-12-09: "important that the app makes a good impression in every aspect")** | IN PROGRESS 2026-12-10 - DONE so far: 5b, 5c, 15, 1, 7, 8, 9, 11, 10; the rest one at a time, each pushed to main (Log: FI <n>) | nothing to answer; he may add items |
 | **MS - Messages: the example's gaps, the area's missing abilities, the timing of messages as histograms (owner, 2026-12-09)** | DONE 2026-12-10 - MS1, MS2, MS4, MS-T, MS6, MS3, MS5, MS7 DONE (Log: MS1 … MS7); the example items (1)-(5) were met by EX (power_uart, link_mixed, day2 + link.svdecode.json, the bit-field conditions, gpsNmea step 3); FI (15) done with MS - MS DONE; next the remaining FI items | nothing to answer |
 | **BL - a ballistics lecture example: the model, a firing as measured, the layout and the report made by the app, a lecture guide en + he (owner, 2026-12-09, for the Technion course 86201)** | DONE 2026-12-09 (Log: BL) | Help ▸ Examples ▸ *exterior ballistics - a model against a firing (lecture)* ▸ Play ▸ Report; read docs/ballistics.he.md (the 45-minute plan) and `examples/ballistics/lecture_report.he.html`; to judge: the numbers of the generic 155 mm class shell, the best elevation above 45° for fast shells in standard air |
 | **MV - the maps' trail always under the time slider and in the report, the attitude view (the object's own kind, the map's objects in one click), Continue to the ground asks which objects (owner, 2026-12-09)** | DONE 2026-12-09 (Log: MV) - on main | try: a map ▸ the *Trail* row under the timeline ▸ *Whole track*; Report ▸ the map's page; an *Attitude* plot ▸ *Use the map's objects*, change an object's icon; a map's ⋯ ▸ *Continue to the ground* with two tracks |
@@ -394,7 +394,7 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   (9) DONE 2026-12-10 (Log: FI 9). **A short burst is missed by the spike finder** - `svcore/overview.py scan()` finds a spike of 1-8 samples and
   misses one of 10-12 (0.2 s at 50 Hz): the per-sample 3-noise test drops a burst that does not reach the window's
   edges. Against the needle rule's spirit; a test with bursts of 1..25 samples. [M]
-  (10) **Command / response pairs across groups** - `[[tracking]]` pairs `cmd` / response only inside one group:
+  (10) DONE 2026-12-10 (Log: FI 10). **Command / response pairs across groups** - `[[tracking]]` pairs `cmd` / response only inside one group:
   Simulink's `cmd.pos_cmd` / `plant.pos` and ArduPilot's `CTUN.DAlt` / `CTUN.Alt` are not paired, so the servo and the
   flight examples show tracking by plots, not by the part. Pair by the stem when the names say so (naming.md). [M]
   (11) DONE 2026-12-10 (Log: FI 11). **A state read where a measurement is meant** - a whole-number measurement with 12 levels or fewer (a
@@ -875,6 +875,7 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-10 · FI 10 - command / response pairs across groups (`cmd.pos_cmd` / `plant.pos`, one candidate only) and ArduPilot's bare D (`CTUN.DAlt` / `CTUN.Alt`), in both twins. Checks: backend pytest, Vitest; e2e test_found, test_maps_names_pairs, test_report_parts, test_setpoint_pairs, test_setpoint_style, test_signal_pairs, test_thresholds, test_tuning_tools, test_welcome_cards, test_chain, test_less_clutter, test_fresh_user.
 - 2026-12-10 · FI 11 - a few whole-number levels are read as a state only when the name does not say measurement (a physical unit, temp / alt / pressure...); a state's word wins. Checks: backend pytest, mypy.
 - 2026-12-10 · FI 9 - the spike finder finds a burst up to a quarter second whole (widths to 32 samples, holes closed, the level outside checked) - a test with bursts of 1..25 samples, flat, noisy and bumps. Checks: backend pytest.
 - 2026-12-10 · FI 8 - `[[differences]]` on files whose clocks do not overlap says there is no common time and offers the align (was "the same in every compared signal"). Checks: backend pytest.

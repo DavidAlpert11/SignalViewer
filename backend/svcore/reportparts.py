@@ -37,6 +37,11 @@ CAMEL_PREFIX = re.compile(r"^(?:%s|%s)([A-Z].*)$" % (_CAMEL, _ALT))
 CAMEL_SUFFIX = re.compile(r"^(.+)(?:%s)$" % _CAMEL)
 LOWER_SUFFIX = re.compile(r"^([a-z][a-z0-9]*?)dem$")
 TOPIC = re.compile(r"^(.+)_(?:%s)(\[\d+\])?\.$" % _ALT, re.I)
+# FI 10: ArduPilot's desired values with a bare D in front, beside the value in the same message (CTUN.DAlt / CTUN.Alt,
+# CTUN.DCRt / CTUN.CRt) - only in its own group, and a stem of three letters or more (DT is a time step, not "T")
+D_PREFIX = re.compile(r"^D([A-Z][A-Za-z0-9]{2,})$")
+# a group that is itself a command (cmd.pos, cmd.pos_cmd): its response may live in another group (plant.pos)
+CMD_GROUP = re.compile(r"(^|\.)(?:commanded|reference|setpoint|command|desired|demand|cmd|ref|des|dem)$", re.I)
 
 
 def bare(name: str) -> str:
@@ -59,7 +64,14 @@ def actual_names(name: str) -> List[str]:
     m = TOPIC.match(msg)
     if m:
         out.append("%s%s.%s" % (m.group(1), m.group(2) or "", leaf))
+    m = D_PREFIX.match(leaf)
+    if m:
+        out.append(msg + m.group(1))
     return [n for n in out if n != name]
+
+
+def _leaf(name: str) -> str:
+    return name[name.rfind(".") + 1:]
 
 
 def setpoint_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
@@ -68,15 +80,28 @@ def setpoint_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
     def file(i: str) -> str:
         return i[:i.find("/")]
     by_key: Dict[str, str] = {}
+    by_leaf: Dict[str, List[str]] = {}
     for i in ids:
-        by_key.setdefault(file(i) + "/" + bare(i[i.find("/") + 1:]), i)
+        b = bare(i[i.find("/") + 1:])
+        by_key.setdefault(file(i) + "/" + b, i)
+        by_leaf.setdefault(file(i) + "/" + _leaf(b), []).append(i)
     out = []
     for i in ids:
-        for n in actual_names(bare(i[i.find("/") + 1:])):
-            m = by_key.get(file(i) + "/" + n)
-            if m and m != i:
-                out.append({"setpoint": i, "measured": m})
-                break
+        name = bare(i[i.find("/") + 1:])
+        cands = actual_names(name)
+        m = next((x for x in (by_key.get(file(i) + "/" + n) for n in cands) if x and x != i), None)
+        dot = name.rfind(".")
+        if m is None and dot > 0 and CMD_GROUP.search(name[:dot]):
+            # FI 10: a command group's signal pairs with the one signal of the file, in another group, named as its
+            # stem (Simulink's cmd.pos_cmd / plant.pos) - never two candidates, never a look-alike in a plain group
+            for stem in [_leaf(n) for n in cands if not D_PREFIX.match(_leaf(name))] + [_leaf(name)]:
+                hits = [x for x in by_leaf.get(file(i) + "/" + stem, []) if x != i
+                        and not CMD_GROUP.search(bare(x[x.find("/") + 1:]).rpartition(".")[0])]
+                if len(hits) == 1:
+                    m = hits[0]
+                    break
+        if m:
+            out.append({"setpoint": i, "measured": m})
     return out
 
 

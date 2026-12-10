@@ -8,9 +8,10 @@ const COPTER: string[] = ["ATT.DesRoll [deg]", "ATT.Roll [deg]", "ATT.DesPitch [
 const ids = (names: string[], run = "a") => names.map((n) => `${run}/${n}`);
 const pairs = (names: string[]) => setpointPairs(ids(names)).map((p) => [p.setpoint.slice(2), p.measured.slice(2)]);
 
-test("ArduPilot copter: attitude and rate setpoints, nothing else", () => {
+test("ArduPilot copter: attitude, altitude, climb and rate setpoints, nothing else", () => {
   expect(pairs(COPTER)).toEqual([
     ["ATT.DesRoll [deg]", "ATT.Roll [deg]"], ["ATT.DesPitch [deg]", "ATT.Pitch [deg]"], ["ATT.DesYaw [deg]", "ATT.Yaw [deg]"],
+    ["CTUN.DAlt [m]", "CTUN.Alt [m]"], ["CTUN.DCRt [m/s]", "CTUN.CRt [m/s]"],
     ["RATE.RDes [deg/s]", "RATE.R [deg/s]"], ["RATE.PDes [deg/s]", "RATE.P [deg/s]"], ["RATE.YDes [deg/s]", "RATE.Y [deg/s]"],
   ]);
 });
@@ -41,13 +42,13 @@ test("a plot draws its setpoints dashed only beside their measured value", () =>
 test("Plot the commanded / measured pairs: a new tab, a plot per pair, one Undo; none: no step", () => {
   reset([run("a", COPTER)]);
   const tabs = useApp.getState().ws.tabs.length;
-  expect(actions.plotSetpointPairs()).toBe(6);
+  expect(actions.plotSetpointPairs()).toBe(8);
   const tab = useApp.getState().ws.tabs.at(-1)!;
   // UR10: the workspace was only the empty starting tab - the new tab takes its place
   expect(useApp.getState().ws.tabs.length).toBe(tabs);
   expect(useApp.getState().ws.activeTab).toBe(tab.id);
   expect(tab.plots.map((p) => p.signals.map((s) => s.sig))[0]).toEqual(["a/ATT.Roll [deg]", "a/ATT.DesRoll [deg]"]);
-  expect(tab.plots.length).toBe(6);
+  expect(tab.plots.length).toBe(8);
   useApp.getState().undo();
   expect(useApp.getState().ws.tabs.length).toBe(tabs);
   reset([run("b", ["IMU.GyrX", "IMU.GyrY"])]);

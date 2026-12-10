@@ -531,7 +531,7 @@ export const he: typeof en = {
   gdUnitsTitle: "יחידות",
   gdUnitsText: "בסוגריים בסוף (`alt [m]`, `roll (deg)`) או כמילה האחרונה: {words}. מיקום במטרים שנכתב ב־cm, mm, km או ft לא נוסף בלי המרה.",
   gdCmdTitle: "פקודה מול ביצוע",
-  gdCmdText: "אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: {words}. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.",
+  gdCmdText: "אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: {words}. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. קבוצה של פקודות (`cmd.`, `ref.`, `setpoint.`, `desired.`...) מתאימה בין קבוצות לסיגנל היחיד שנקרא בשם הגזע שלה - `cmd.pos_cmd` / `plant.pos` (אפיקים של Simulink) - אף פעם לא כשיש שני סיגנלים בשם הזה; ה-`D` של ArduPilot מתאים בתוך ההודעה שלו: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.",
   gdOtherTitle: "ועוד",
   gdHeaderTitle: "כותרת CSV שיש בה את כולם",
   nmSaveGuide: "שמור את המדריך…",

@@ -19,6 +19,11 @@ const CAMEL_PREFIX = new RegExp(`^(?:${CAMEL}|${ALT})([A-Z].*)$`);        // Des
 const CAMEL_SUFFIX = new RegExp(`^(.+)(?:${CAMEL})$`);                    // RDes, RollCmd, AltTarget
 const LOWER_SUFFIX = /^([a-z][a-z0-9]*?)dem$/;                            // ArduPlane TECS: hdem -> h, spdem -> sp
 const TOPIC = new RegExp(`^(.+)_(?:${ALT})(\\[\\d+\\])?\\.$`, "i");     // PX4: vehicle_local_position_setpoint.x -> vehicle_local_position.x
+// FI 10: ArduPilot's bare D in front, in its own group (CTUN.DAlt / CTUN.Alt); a stem of 3+ letters (DT is no "T")
+const D_PREFIX = /^D([A-Z][A-Za-z0-9]{2,})$/;
+// a group that is itself a command (cmd.pos, cmd.pos_cmd): its response may live in another group (plant.pos)
+const CMD_GROUP = /(^|\.)(?:commanded|reference|setpoint|command|desired|demand|cmd|ref|des|dem)$/i;
+const leafOf = (n: string) => n.slice(n.lastIndexOf(".") + 1);
 
 /** The measured value's names a setpoint name pairs with (several candidates), or [] if it is none. */
 export function actualNames(name: string): string[] {
@@ -33,6 +38,8 @@ export function actualNames(name: string): string[] {
   }
   const m = TOPIC.exec(msg);
   if (m) out.push(`${m[1]}${m[2] ?? ""}.${leaf}`);
+  const d = D_PREFIX.exec(leaf);
+  if (d) out.push(msg + d[1]);
   return out.filter((n) => n !== name);
 }
 
@@ -41,10 +48,26 @@ export function actualNames(name: string): string[] {
 export function setpointPairs(ids: string[]): { setpoint: string; measured: string }[] {
   const file = (id: string) => id.slice(0, id.indexOf("/"));
   const byKey = new Map<string, string>();
-  for (const id of ids) if (!byKey.has(file(id) + "/" + bare(id))) byKey.set(file(id) + "/" + bare(id), id);
+  const byLeaf = new Map<string, string[]>();
+  for (const id of ids) {
+    const k = file(id) + "/" + bare(id), l = file(id) + "/" + leafOf(bare(id));
+    if (!byKey.has(k)) byKey.set(k, id);
+    byLeaf.set(l, [...(byLeaf.get(l) ?? []), id]);
+  }
+  const groupOf = (n: string) => n.slice(0, Math.max(0, n.lastIndexOf(".")));
   const out: { setpoint: string; measured: string }[] = [];
   for (const id of ids) {
-    const measured = actualNames(bare(id)).map((n) => byKey.get(file(id) + "/" + n)).find((x) => x && x !== id);
+    const name = bare(id), cands = actualNames(name);
+    let measured = cands.map((n) => byKey.get(file(id) + "/" + n)).find((x) => x && x !== id);
+    if (!measured && name.lastIndexOf(".") > 0 && CMD_GROUP.test(groupOf(name))) {
+      // FI 10: a command group's signal pairs with the one signal of the file, in another group, named as its stem
+      // (Simulink's cmd.pos_cmd / plant.pos) - never two candidates, never a look-alike in a plain group
+      const stems = [...(D_PREFIX.test(leafOf(name)) ? [] : cands.map(leafOf)), leafOf(name)];
+      for (const stem of stems) {
+        const hits = (byLeaf.get(file(id) + "/" + stem) ?? []).filter((x) => x !== id && !CMD_GROUP.test(groupOf(bare(x))));
+        if (hits.length === 1) { measured = hits[0]; break; }
+      }
+    }
     if (measured) out.push({ setpoint: id, measured });
   }
   return out;

@@ -536,7 +536,7 @@ export const en = {
   gdUnitsTitle: "Units",
   gdUnitsText: "In brackets at the end (`alt [m]`, `roll (deg)`) or as the last word: {words}. A position in metres written in cm, mm, km or ft is not added without a conversion.",
   gdCmdTitle: "Command and response",
-  gdCmdText: "The same name with a command word before or after it - after `_` `-` `.` or in camel case - in the same file: {words}. For example `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. Each pair is a plot (the command dashed); where the response does not follow, an event.",
+  gdCmdText: "The same name with a command word before or after it - after `_` `-` `.` or in camel case - in the same file: {words}. For example `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. A group of commands (`cmd.`, `ref.`, `setpoint.`, `desired.`...) pairs across groups with the one signal named as its stem - `cmd.pos_cmd` / `plant.pos` (Simulink's buses) - never when two signals have that name; ArduPilot's bare `D` pairs in its own message: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. Each pair is a plot (the command dashed); where the response does not follow, an event.",
   gdOtherTitle: "And more",
   gdHeaderTitle: "A CSV header that has them all",
   nmSaveGuide: "Save the guide…",

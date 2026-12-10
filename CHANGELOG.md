@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Command / response pairs across groups.** A group of commands pairs with the one signal of that name in another
+  group - Simulink's `cmd.pos_cmd` / `plant.pos` - and ArduPilot's `CTUN.DAlt` / `CTUN.Alt` and `DCRt` / `CRt` are
+  pairs: the servo example and the flight log now show their tracking in `[[tracking]]` and Checks.
 - **A measurement in whole units is no longer read as a state.** A temperature in whole degrees or an altitude in
   metres with a few levels stays a value when its unit (`[degC]`, `[m]`) or its name (temp, alt, pressure...) says
   so; a state's own word (mode, gear, status...) keeps a state a state. Right-click ▸ *Read between samples as* still
