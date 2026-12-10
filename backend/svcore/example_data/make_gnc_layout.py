@@ -27,7 +27,7 @@ SURFACE_STOP = 20.0               # deg: the ailerons' stops (make_automations_e
 
 WORDS: Dict[str, Dict[str, Any]] = {
     "en": {
-        "name": "Guidance, navigation and control - end to end",
+        "name": "Guidance, control and navigation - end to end",
         "desc": "One recording of an autopilot's whole chain: the path with its waypoints, the attitude, each loop against its command, the navigation against the truth - and its written report.",
         "slot": "The recording (CSV)",
         "tabs": ["The flight", "Guidance and control", "Navigation and sensors", "6-DOF and mixer"],
@@ -43,7 +43,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "wp": "waypoint", "target": "target",
     },
     "he": {
-        "name": "הנחיה, ניווט ובקרה - מקצה לקצה",
+        "name": "הנחיה, בקרה וניווט - מקצה לקצה",
         "desc": "הקלטה אחת של כל השרשרת של טייס אוטומטי: המסלול עם נקודות הציון, המצב הזוויתי, כל חוג מול הפקודה שלו, הניווט מול האמת - והדוח הכתוב שלה.",
         "slot": "ההקלטה (CSV)",
         "tabs": ["הטיסה", "הנחיה ובקרה", "ניווט וחיישנים", "6DOF ומיקסר"],

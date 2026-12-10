@@ -5,14 +5,14 @@ import { CAPABILITIES } from "./capabilities";
 import { en } from "./i18n/welcome";
 import { he } from "./i18n/he/welcome";
 
-/* EX: every example but the two that open as they always did has a line of two to four steps, each with a button
+/* EX: every example has a line of two to four steps, each with a button
    and words in both languages; an example that opens in Sweeps has its line there. */
 const ALL = EXAMPLE_TASKS.flatMap((g) => g.ids);
 const words: Record<string, string> = en, hebrew: Record<string, string> = he;
 
 describe("the examples' lines", () => {
-  it("every example has one, except the two that open without", () => {
-    expect(ALL.filter((id) => !DEMOS[id])).toEqual(["gncEndToEnd", "bridgeInspection"]);
+  it("every example has one", () => {
+    expect(ALL.filter((id) => !DEMOS[id])).toEqual([]);
     expect(Object.keys(DEMOS).filter((id) => !(ALL as string[]).includes(id))).toEqual([]);
   });
   it("two to four steps, each with its words and its button, and a last line", () => {

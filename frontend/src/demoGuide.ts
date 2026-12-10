@@ -16,6 +16,7 @@ import { openWhatChanged } from "./investigation";
 import { summarizeFolder } from "./folderSummary";
 import { addSweepSection, keepCurrentReport, studyOpened } from "./templateExample";
 import type { SweepsState } from "./sweeps/studyState";
+import { chainOpts } from "./autoSettings";
 
 export interface DemoGuide { id: ExampleId; runs: string[]; step?: number; done?: boolean;
   /** the example's first tab (the one on screen when its line came): its steps show the tabs after it */
@@ -67,7 +68,7 @@ function onTab(k: number) { return (s: AppState) => !!s.demoGuide?.tab && s.ws.a
 
 /* UX5.4 (owner, 2026-11-23: "load, then lead the user") and EX (2026-12-09: each example a finished story of one area):
    an example opens on its layout, then two to four steps lead through the work - look (play, align, the cursors),
-   check or decode, then the report written with it. gncEndToEnd and bridgeInspection open without a line. */
+   check or decode, then the report written with it. */
 export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   // a flight log: play it on the map, the health check, the report
   ardupilot: { steps: [
@@ -96,6 +97,20 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     open("demoSimVsFlight2", "demoCompareAct", "compare"),
     toReport("demoSimVsFlight3"),
   ], done: "demoSimVsFlightDone" },
+  // the chain end to end: the events found by themselves, the track continued to the ground (a template cannot carry
+  // a signal the app works out), the written report
+  gncEndToEnd: { steps: [
+    open("demoGnc1", "demoChecksAct", "log"),
+    { text: "demoGnc2", act: "demoGncFallAct", go: continueToTheGround, done: (s) => mapObjects(s).some((o) => o.id.includes("-fall-")) },
+    toReport("demoGnc3"),
+  ], done: "demoGncDone" },
+  // an inspection: the site file's bodies, points and 3D model on the maps (a template cannot carry a file beside the
+  // recordings), the mission played around the bridge, the written report
+  bridgeInspection: { steps: [
+    { text: "demoBridge1", act: "demoBridgeSiteAct", go: showTheSite, done: (s) => (s.ws.places ?? []).some((p) => !!p.model) },
+    { text: "demoBridge2", ...play },
+    { text: "demoBridge3", act: "demoReportAct", go: () => { if (useApp.getState().playing) actions.togglePlay(); useApp.setState({ panel: "report" }); }, done: isOpen("report") },
+  ], done: "demoBridgeDone" },
   // the lecture: play the flight on the map, then the report
   ballistics: { steps: [
     { text: "demoBallistics1", ...play },
@@ -244,6 +259,33 @@ export async function demoFinish(g: DemoGuide) {
 }
 
 /* ---- the demos' own steps ------------------------------------------------------------------------------- */
+
+const mapObjects = (s: AppState) => s.ws.tabs.flatMap((t) => t.plots).flatMap((p) => p.objects ?? []);
+
+/** The end-to-end recording ends in the air: its truth's track continued to the ground on the example's map - what a
+ *  map's menu ▸ *Continue to the ground* does, with the drag of the model file beside the recording. */
+const GNC_BALLISTIC = 444;          // kg/m²: m / (CD0 · S) of mission_run.model.json (13.5 kg, 0.032, 0.95 m²)
+async function continueToTheGround([run]: string[]) {
+  const st = useApp.getState();
+  useApp.setState({ panel: "data" });
+  showTab(0);
+  const plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => (p.mode === "3d" || p.mode === "geo") && p.objects?.some((o) => o.cls === "truth" && o.lat.startsWith(`${run}/`)));
+  const truth = plot?.objects?.find((o) => o.cls === "truth" && o.lat.startsWith(`${run}/`));
+  if (!plot || !truth) throw new Error(translate(st.lang, "fallNoTrack"));
+  await (await import("./fallToGround")).fallOf(plot.id, truth, null, GNC_BALLISTIC);
+}
+
+/** The site file beside the recordings (svcore/site.py): its bodies, its points to inspect and its 3D model as places
+ *  of every map - what *End to end* adds, without its tabs. */
+async function showTheSite([run]: string[]) {
+  const st = useApp.getState();
+  const ch = await api.chain(run, st.lang, chainOpts(st.autoEvents));
+  if (ch.site?.error) throw new Error(translate(st.lang, "gncSiteError", { e: ch.site.error }));
+  if (!ch.site?.places.length) throw new Error(translate(st.lang, "bridgeNoSite"));
+  actions.addPlaces(ch.site.places, "session", true);
+  useApp.setState({ panel: "data" });
+  showTab(0);
+}
 
 const sigId = (run: string, name: string) => useApp.getState().runs.find((r) => r.id === run)?.signals.find((s) => s.name === name)?.id;
 

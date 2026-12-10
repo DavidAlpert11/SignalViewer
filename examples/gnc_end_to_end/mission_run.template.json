@@ -1,7 +1,7 @@
 {
  "version": 2,
  "id": "gnc-end-to-end-en",
- "name": "Guidance, navigation and control - end to end",
+ "name": "Guidance, control and navigation - end to end",
  "description": "One recording of an autopilot's whole chain: the path with its waypoints, the attitude, each loop against its command, the navigation against the truth - and its written report.",
  "slots": [
   {
