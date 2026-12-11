@@ -1025,6 +1025,13 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REV C2 - Undo / Redo on exported pages. Went through every interactive page (report_assets/, report.py,
+  sweep_transfer.py, live_figure.py, sweep_decision.py): the decision page had it; the Sweeps report's parallel plot
+  did not - a drag along an axis, *Show*, *Colour by* and the sets' boxes could only be cleared all at once (*Clear the
+  filters*), reproduced on payload_transfer_report.html. Built: Undo / Redo buttons and Ctrl+Z / Ctrl+Y (not while
+  typing), a drag one step, *Clear the filters* a step; en / he. The rest change only the view (zoom with its
+  double-click back, a legend entry clicked again, sections, theme, pan) - left as they are. Examples regenerated.
+  Tests: e2e test_exported_undo (new, en / he), backend test_sweep_transfer 31.
 - 2026-12-11 · REV B6 - report weight. Measured: lecture_report.html 2.21 MB = a map page 1.43 MB (366 tiles, 87
   different: the sea / an empty field again under many keys, 258 KB more) + plot data 534 KB (19 time columns, 5
   different, 263 KB more); payload_transfer / mission_assumptions 1.49 / 1.38 MB = Sweeps' whole table (each of 1080 /

@@ -2708,6 +2708,11 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   package: `extras.ALWAYS_OPTIONAL`, SignalViewer.spec excludes, requirements-dev for the tests), an MF4 measurement
   file's channels, a damaged / cut file keeps what was read (`cutOff`), `needsCan` said in en / he; CAN FD lines in ASC
   (`_asc_fd`, no extra). Example `can_bus/vehicle_start.blf|.mf4` (`tools/make_can_bus.py --vector`); test_can_vector.
+- [x] C2 Undo / Redo on exported pages: the Sweeps report's parallel plot (filters, mode, colour, sets shown; buttons
+  and Ctrl+Z / Ctrl+Y, `window.__svxPar`), as the decision page (`decision_view.js`). Checked every page that lets the
+  reader do something: the report viewer (zoom, cursor, link, theme, sections), the live figures (zoom / move with
+  double-click back, a legend entry clicked again), the map and 3D pages (pan, zoom, the relation's pair) change only
+  the view - no edit to undo. test_exported_undo (en, he).
 - [x] B6 report weight - what was written twice, written once (every value kept): the time column several signals
   share (`report.shared_times`, `xs` / `xr`, viewer.js `xOf`), a map tile that is the same picture under many keys
   (`mapimage._shared_pictures`, `pics`, map.html `pic`), a Sweeps table's column names (`every` by `cols` / `rows`,

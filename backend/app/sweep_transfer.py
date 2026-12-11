@@ -126,6 +126,7 @@ S: Dict[str, Dict[str, str]] = {
                         "{goal}. Colour: {colour}. Every plot has the same axes and the same colours, so they compare.",
         "rank": "the set's rank at that value (1: the best there)", "notRanked": "fails there (no rank)",
         "colourBy": "Colour by", "rankShort": "rank at that value", "reset": "Clear the filters",
+        "undo": "Undo", "redo": "Redo", "undoTip": "Undo the last filter or choice (Ctrl+Z)", "redoTip": "Redo (Ctrl+Y)",
         "modeChosen": "the chosen sets, a plot each", "modeEvery": "every set in one plot (the chosen ones bold)",
         "setsKept": "{n} of {all} parameter sets have a run kept", "show": "Show",
         "shown": "{n} of {all} runs shown", "sets_shown": "Sets",
@@ -212,6 +213,7 @@ S: Dict[str, Dict[str, str]] = {
                         "אותם צירים ואותם צבעים, כך שאפשר להשוות ביניהם.",
         "rank": "הדירוג של הסט באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
         "colourBy": "צבע לפי", "rankShort": "דירוג באותו ערך", "reset": "ניקוי הסינונים",
+        "undo": "ביטול", "redo": "חזרה", "undoTip": "ביטול הסינון או הבחירה האחרונים (Ctrl+Z)", "redoTip": "חזרה (Ctrl+Y)",
         "modeChosen": "הסטים שנבחרו, גרף לכל אחד", "modeEvery": "כל הסטים בגרף אחד (שנבחרו - מודגשים)",
         "setsKept": "ל-{n} מתוך {all} סטי פרמטרים נשארה ריצה", "show": "הצגה",
         "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "סטים",
@@ -1064,7 +1066,7 @@ _WIDGET = r"""<div class="svx-par" id="svx-par"><style>
 .svx-par .lim{stroke:#c62828;stroke-width:2.5}.svx-par .past{fill:#c62828;opacity:.1}.svx-par .ramp{width:110px;height:9px;display:inline-block;border-radius:2px}
 @media print{.svx-par{display:none}.svx-par+p img,.svx-par~.svx-png{display:block!important}}
 </style><div class="bar"><label class="md">__SHOW__ <select class="mode"></select></label><label>__COLOURBY__ <select class="cb"></select></label><span class="lg"></span>
-<span class="sets"></span><button type="button" class="rs">__RESET__</button><b class="cnt"></b></div><div class="hint">__HINT__</div><div class="plots"></div>
+<span class="sets"></span><button type="button" class="rs">__RESET__</button><button type="button" class="un" disabled title="__UNDOTIP__">&#8630; __UNDO__</button><button type="button" class="re" disabled title="__REDOTIP__">__REDO__ &#8631;</button><b class="cnt"></b></div><div class="hint">__HINT__</div><div class="plots"></div>
 <script type="application/json" class="data">__DATA__</script><script>(function(){
 var root=document.getElementById('svx-par'),D=JSON.parse(root.querySelector('.data').textContent),W=D.words;
 if(D.every&&D.every.cols){var EC=D.every.cols;D.every={runs:D.every.rows.map(function(r){var o={};EC.forEach(function(c,i){o[c]=r[i]});return o})};}
@@ -1072,7 +1074,7 @@ var png=root.nextElementSibling;if(png&&png.querySelector&&png.querySelector('im
 var VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
 function ramp(t){if(!isFinite(t))return'#999';t=Math.max(0,Math.min(1,t))*(VIR.length-1);var i=Math.min(VIR.length-2,Math.floor(t)),f=t-i,c=VIR[i].map(function(a,k){return Math.round(a+(VIR[i+1][k]-a)*f)});return'rgb('+c+')';}
 var every=[];D.sets.forEach(function(s){s.runs.forEach(function(r){every.push(r)})});if(D.every)D.every.runs.forEach(function(r){every.push(r)});
-var mode='chosen',md=root.querySelector('.mode');if(D.every){[['chosen',W.modeChosen],['every',W.modeEvery]].forEach(function(m){var o=document.createElement('option');o.value=m[0];o.textContent=m[1];md.appendChild(o)});md.onchange=function(){mode=md.value;setsEl.style.display=mode==='every'?'none':'';draw()};}else root.querySelector('.md').style.display='none';
+var mode='chosen',md=root.querySelector('.mode');if(D.every){[['chosen',W.modeChosen],['every',W.modeEvery]].forEach(function(m){var o=document.createElement('option');o.value=m[0];o.textContent=m[1];md.appendChild(o)});md.onchange=function(){step();mode=md.value;setsEl.style.display=mode==='every'?'none':'';draw()};}else root.querySelector('.md').style.display='none';
 function pk(r){return JSON.stringify(D.params.map(function(p){return r[p]}))}
 var sc={};D.axes.forEach(function(ax){var vs=every.map(function(r){return r[ax]}).filter(function(v){return v!==null&&v!==undefined});
  if(vs.length&&vs.every(function(v){return typeof v==='number'})){var L=D.limits[ax];if(L)vs.push(L.limit);var lo=Math.min.apply(0,vs),hi=Math.max.apply(0,vs);sc[ax]={num:1,lo:lo,hi:hi>lo?hi:lo+1};}
@@ -1089,10 +1091,24 @@ var NL=Math.max.apply(null,NAMES.map(function(l){return l.length}));PT=14+12*NL*
 // R48-C6: round numbers along a numeric axis (steps of 1, 2, 2.5, 5 times a power of ten)
 function nice(lo,hi){if(!(hi>lo))return[lo];var raw=(hi-lo)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(function(k){return k*m}).filter(function(v){return v>=raw})[0],o=[];for(var t=Math.ceil(lo/st-1e-9)*st;t<=hi+1e-9*st;t+=st)o.push(+t.toPrecision(12));return o}
 var cb=root.querySelector('.cb');D.colours.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c==='#rank'?W.rankShort:c;cb.appendChild(o)});cb.value=colour;
-cb.onchange=function(){colour=cb.value;draw()};
+cb.onchange=function(){step();colour=cb.value;draw()};
 var setsEl=root.querySelector('.sets');setsEl.textContent=W.sets_shown+': ';D.sets.forEach(function(s,k){var l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=true;
- i.onchange=function(){on[k]=i.checked;draw()};l.appendChild(i);l.appendChild(document.createTextNode(' '+s.name+'  '));setsEl.appendChild(l)});
-root.querySelector('.rs').onclick=function(){flt={};draw()};
+ i.onchange=function(){step();on[k]=i.checked;draw()};l.appendChild(i);l.appendChild(document.createTextNode(' '+s.name+'  '));setsEl.appendChild(l)});
+root.querySelector('.rs').onclick=function(){if(!Object.keys(flt).length)return;step();flt={};draw()};
+// C2 (owner: every page that lets the reader change something has Undo / Redo, as the decision page): a step is the
+// filters, the mode, the colour and the sets shown before a change; Ctrl+Z / Ctrl+Y while no field is typed in
+var H={u:[],r:[]},unB=root.querySelector('.un'),reB=root.querySelector('.re');
+function snap(){return JSON.stringify({flt:flt,mode:mode,colour:colour,on:on})}
+function btns(){unB.disabled=!H.u.length;reB.disabled=!H.r.length}
+function step(s){H.u.push(s||snap());if(H.u.length>200)H.u.shift();H.r=[];btns()}
+function put(s){var o=JSON.parse(s);flt=o.flt;mode=o.mode;colour=o.colour;on=o.on;if(D.every)md.value=mode;cb.value=colour;
+ setsEl.style.display=mode==='every'?'none':'';setsEl.querySelectorAll('input').forEach(function(i,k){i.checked=on[k]});draw()}
+function travel(a,b){if(!a.length)return;b.push(snap());put(a.pop());btns()}
+unB.onclick=function(){travel(H.u,H.r)};reB.onclick=function(){travel(H.r,H.u)};
+document.addEventListener('keydown',function(e){if(!(e.ctrlKey||e.metaKey)||e.altKey)return;var tg=e.target;
+ if(tg&&(tg.tagName==='TEXTAREA'||(tg.tagName==='INPUT'&&/^(text|number|search)$/.test(tg.type))||tg.isContentEditable))return;
+ var k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();travel(H.u,H.r)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();travel(H.r,H.u)}});
+window.__svxPar={undo:function(){travel(H.u,H.r)},redo:function(){travel(H.r,H.u)},state:function(){return JSON.parse(snap())},history:function(){return{undo:H.u.length,redo:H.r.length}}};
 function keep(r){for(var ax in flt){var u=pos(ax,r[ax]);if(u===null||u<flt[ax][0]||u>flt[ax][1])return false}return true}
 var NS='http://www.w3.org/2000/svg';function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
 function figs(){return mode==='every'?[{name:W.modeEvery,params:'',colour:'#888',runs:D.every.runs,all:1}]:D.sets.filter(function(s,k){return on[k]})}
@@ -1119,8 +1135,8 @@ function draw(){var plots=root.querySelector('.plots');plots.innerHTML='';
   D.axes.forEach(function(ax,i){var x=X(i);if(flt[ax])el('rect',{class:'br',x:x-7,width:14,y:Y(flt[ax][1]),height:Y(flt[ax][0])-Y(flt[ax][1])},svg);
    var h=el('rect',{class:'hit',x:x-12,width:24,y:Y(1)-4,height:Y(0)-Y(1)+8},svg);
    h.addEventListener('mousedown',function(e){e.preventDefault();var b=svg.getBoundingClientRect(),k_=W0/b.width;var hc=svg.viewBox.baseVal.height;function u(ev){return Math.max(0,Math.min(1,1-((ev.clientY-b.top)*k_-PT)/(hc-PT-PB)))}
-    var a0=u(e),moved=false;function mv(ev){var a1=u(ev);if(Math.abs(a1-a0)>.01){moved=true;flt[ax]=[Math.min(a0,a1),Math.max(a0,a1)];draw()}}
-    function upf(){window.removeEventListener('mousemove',mv);window.removeEventListener('mouseup',upf);if(!moved){delete flt[ax];draw()}}
+    var a0=u(e),moved=false,before=snap();function mv(ev){var a1=u(ev);if(Math.abs(a1-a0)>.01){if(!moved)step(before);moved=true;flt[ax]=[Math.min(a0,a1),Math.max(a0,a1)];draw()}}
+    function upf(){window.removeEventListener('mousemove',mv);window.removeEventListener('mouseup',upf);if(!moved&&flt[ax]){step(before);delete flt[ax];draw()}}
     window.addEventListener('mousemove',mv);window.addEventListener('mouseup',upf)});
   });
   root.querySelector('.plots').appendChild(f)});
@@ -1145,7 +1161,9 @@ def _interactive(page: str, r: Dict, T: Dict[str, str], colour: Optional[str]) -
         return page
     blob = json.dumps(data, ensure_ascii=False, default=str).replace("</", "<\\/")
     w = (_WIDGET.replace("__COLOURBY__", _html.escape(T["colourBy"])).replace("__RESET__", _html.escape(T["reset"]))
-         .replace("__HINT__", _html.escape(T["filterHint"])).replace("__SHOW__", _html.escape(T["show"])).replace("__DATA__", blob))
+         .replace("__HINT__", _html.escape(T["filterHint"])).replace("__SHOW__", _html.escape(T["show"]))
+         .replace("__UNDOTIP__", _html.escape(T["undoTip"], quote=True)).replace("__REDOTIP__", _html.escape(T["redoTip"], quote=True))
+         .replace("__UNDO__", _html.escape(T["undo"])).replace("__REDO__", _html.escape(T["redo"])).replace("__DATA__", blob))
     return page[:j] + w + page[j:]
 
 

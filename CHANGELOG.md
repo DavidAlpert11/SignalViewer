@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Undo on the Sweeps report page.** The parallel plot's filters and choices (*Show*, *Colour by*, the sets) can be
+  undone and redone, step by step - with the page's buttons or Ctrl+Z / Ctrl+Y - as on the decision page.
 - **Lighter report pages.** What a page wrote again and again is written once - the time several signals share, a map
   tile that is the same picture in many places, a Sweeps table's column names - with every value still in it: the
   ballistics lecture's page is 1.7 MB instead of 2.2, the Sweeps examples 1.2-1.3 instead of 1.4-1.5. Pages saved
