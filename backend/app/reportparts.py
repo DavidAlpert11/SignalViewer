@@ -288,7 +288,8 @@ def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Di
     cols = [c for c in order if c in tot][:8]
     rows = []
     for n in nums[:12]:
-        m = rp.state_means(tl, *_sig(st, f"{rid}/{n}"))
+        t_, y_ = _sig(st, f"{rid}/{n}")
+        m = rp.state_means(tl, t_, y_, rp.wraps(n, y_))       # OR-S6: an angle that wraps - its mean direction
         if m:
             rows.append([n] + [fmt(m.get(c)) for c in cols])
     if not rows:
@@ -427,6 +428,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
         p.fact("dur", secs(t1 - t0) + (" s" if p.lang == "en" else " ש'"), 10)
         p.say(S_["ov_intro"].format(f=lr.name, n=_count(S_, "n_sigs", len(names)), d=secs(t1 - t0), t0=secs(t0), t1=secs(t1),
                                     r=(", " + S_["ov_rate"].format(r=fmt(rate))) if rate else ""))
+        if (lr.load_report or {}).get("clockStart") and not (run.time_offset or 0):
+            p.say(S_["ov_clock"].format(t=lr.load_report["clockStart"]))
         q = run_quality((n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}"))
                         for n, sg in ((n, run.signals[n]) for n in names))
         bad = [r for r in q["signals"] if r["issues"]]
@@ -446,6 +449,7 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             p.say(S_["ov_empty"][len(empty_) != 1].format(n=len(empty_), list=", ".join(empty_[:8]) + (" …" if len(empty_) > 8 else "")))
             p.hl("warn", 2.0, S_["ov_hl_empty"].format(f=lr.name, n=len(empty_), list=", ".join(empty_[:3])))
         rows = []
+        circular: List[str] = []
         for n in nums[:o.get("top", 60)]:
             t, y = _sig(st, f"{rid}/{n}")
             ss = compute_signal_stats(t, y) or {}
@@ -456,11 +460,19 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             mean = ss.get("mean")
             if isinstance(mean, (int, float)) and ss.get("std") and abs(mean) < 1e-6 * abs(ss["std"]):
                 mean = 0                                  # rounding noise (1.5e-11 beside a std of 0.13) is a zero
+            per = rp.wraps(n, y)
+            if per:                                       # OR-S6: 359 and 1 average to 0, not 180 - the mean direction
+                cs = rp.circular_stats(t, y, per)         # and the spread around it (the table says so under it)
+                if cs:
+                    mean, ss = cs["mean"], {**ss, "std": cs["std"]}
+                    circular.append(n)
             rows.append([n + (" " + S_["ov_const"] if _constant(ss) else "")]
                         + [fmt(v).replace(",", "") for v in (ss.get("min"), ss.get("max"), mean, ss.get("std"))] + [secs(tmax)])
         if rows:
             slots.append((len(p.md), lr.name, rows, len(nums)))
             p.say("")                                      # filled after the loop: one table for files with the same signals
+        if circular:
+            p.say("*%s*" % S_["ov_circular"].format(list=", ".join(rp.bare(n) for n in circular[:6]) + (" …" if len(circular) > 6 else "")))
         if streams:
             p.say(S_["ov_streams"].format(list=", ".join(n for n in names if n in streams)))
         if states_:
@@ -859,8 +871,37 @@ def ranked_highlights(highlights: List[Dict]) -> List[Dict]:
     once = [h for h in once if not (h.get("weak") and h.get("key") in said)]
     # a finding said twice (the verdict table, then its stage): its link goes to the later, more specific section
     at = {h["text"]: h["at"] for h in highlights if h.get("at")}
-    once = [{**h, "at": at.get(h["text"], h.get("at"))} for h in once]
+    once = _siblings([{**h, "at": at.get(h["text"], h.get("at"))} for h in once])
     return sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))
+
+
+# a name that ends in a number - RCOU.C1, MOT[2], servo3 (not 137.4, not 1×)
+_NUMBERED = re.compile(r"(?<![\w.\[])([A-Za-z_][\w.]*?[A-Za-z_\[])(\d+)(\]?)(?![\w.\[])")
+
+
+def _siblings(once: List[Dict]) -> List[Dict]:
+    """OR-S4: the same finding of numbered siblings said once - "RCOU.C1: at its minimum (1000) 9.9 % of the time"
+    four times (C1 … C4) is one line, "RCOU.C1–4: …". Only where the sentences are the same to the letter but for
+    that number (the same level, the same values): nothing is rounded together, and the details keep every row."""
+    groups: Dict[Tuple[str, str], List[Tuple[int, Dict, "re.Match[str]"]]] = {}
+    for h in once:
+        m = _NUMBERED.search(h["text"])
+        if m:
+            groups.setdefault((h["level"], h["text"][:m.start(2)] + "\0" + h["text"][m.end(2):]), []).append((int(m.group(2)), h, m))
+    merged: Dict[int, Optional[Dict]] = {}
+    for g in groups.values():
+        if len(g) < 2 or len({n for n, _, _ in g}) != len(g):
+            continue
+        g.sort(key=lambda x: x[0])
+        nums = [n for n, _, _ in g]
+        said = "%d–%d" % (nums[0], nums[-1]) if nums == list(range(nums[0], nums[-1] + 1)) and len(nums) > 2 else ", ".join(map(str, nums))
+        first, m = max(g, key=lambda x: x[1]["score"])[1], g[0][2]
+        text = g[0][1]["text"]
+        keep = min(g, key=lambda x: next(i for i, h in enumerate(once) if h is x[1]))[1]     # in the first one's place
+        for _, h, _ in g:
+            merged[id(h)] = None
+        merged[id(keep)] = {**first, "text": text[:m.start(2)] + said + text[m.end(2):], "score": max(h["score"] for _, h, _ in g)}
+    return [merged[id(h)] if id(h) in merged else h for h in once if merged.get(id(h), h) is not None]
 
 
 def _gist(text: str, most: int = 170) -> str:

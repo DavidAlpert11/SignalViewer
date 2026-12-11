@@ -2,6 +2,7 @@
 2026-12-11: "1 moments worth a look", "1 commanded / measured pairs", "1 steps", Hebrew "1 פעמים")."""
 import numpy as np
 import pandas as pd
+import pytest
 
 from app import autoreport
 from app.store import Store
@@ -39,3 +40,43 @@ def test_hebrew_counts_once_in_words():
     assert "פעם אחת" in why_text("brief", v, "he") and "1 פעמים" not in why_text("brief", v, "he")
     assert "11 פעמים" in why_text("brief", {"n": 11, "longest": 0.56}, "he")
     assert "(1×" in why_text("brief", v, "en")
+
+
+def test_the_mean_of_an_angle_that_wraps_is_its_mean_direction(tmp_path):
+    """OR-S6: a heading around north (350..10 through 0 / 360) averaged to ~180; its mean direction is ~0."""
+    from svcore import reportparts as rp
+    yaw = (np.sin(T) * 10) % 360                                   # 350 .. 10 through the wrap
+    assert rp.wraps("ATT.Yaw [deg]", yaw) == 360.0
+    assert rp.wraps("ATT.Yaw [deg]", np.linspace(10, 350, 500)) is None      # sweeps, never through the wrap: a plain mean
+    assert rp.wraps("ATT.Roll [deg]", np.sin(T) * 10) is None
+    cs = rp.circular_stats(T, yaw, 360.0)
+    assert min(cs["mean"], 360 - cs["mean"]) < 1.0 and cs["std"] == pytest.approx(np.std(np.sin(T) * 10), rel=0.05)
+    assert rp.circular_stats(T, np.sin(T) * 10, 360.0)["mean"] == pytest.approx(np.mean(np.sin(T) * 10), abs=0.5)   # ±180 stays ±
+    tl = [{"a": 0.0, "b": 10.0, "label": "north"}, {"a": 10.0, "b": 20.0, "label": "south"}]
+    head = np.where(T < 10, yaw, 180 + np.sin(T) * 5)
+    m = rp.state_means(tl, T, head, 360.0)
+    assert min(m["north"], 360 - m["north"]) < 2.0 and m["south"] == pytest.approx(180, abs=2)
+    assert rp.state_means(tl, T, head)["north"] == pytest.approx(float(np.mean(head[T < 10])), abs=3)     # as before
+    store = Store()
+    rid = store.open_file(_csv(tmp_path, "north.csv", **{"ATT.Yaw [deg]": yaw, "load": np.sin(T)})).id
+    out = tmp_path / "north.html"
+    autoreport.make(store, [rid], str(out))
+    assert "the mean direction and the spread around it" in out.read_text(encoding="utf-8")
+
+
+def test_the_same_finding_of_numbered_siblings_is_said_once():
+    """OR-S4: copter_flight.bin said "RCOU.C1 … C4: at its minimum (1000) 9.9 % of the time" four times."""
+    from app.reportparts import ranked_highlights
+    hl = [{"level": "warn", "score": 1.0 + k / 10, "text": f"Actuators · RCOU.C{k}: at its minimum (1000) 9.9 % of the time", "key": ""} for k in (1, 2, 3, 4)]
+    hl += [{"level": "warn", "score": 3.0, "text": "RATE.R followed RATE.RDes with RMS error 7.05 (max 107.2 at 152.2 s)", "key": ""},
+           {"level": "warn", "score": 2.0, "text": "MOT[0]: hot", "key": ""}, {"level": "warn", "score": 2.0, "text": "MOT[2]: hot", "key": ""},
+           {"level": "fail", "score": 2.0, "text": "servo3: stuck at 5.0 s", "key": ""}, {"level": "warn", "score": 2.0, "text": "servo4: stuck at 5.0 s", "key": ""},
+           {"level": "warn", "score": 1.0, "text": "RCOU.C5: at its minimum (1000) 12 % of the time", "key": ""}]
+    texts = [h["text"] for h in ranked_highlights(hl)]
+    assert "Actuators · RCOU.C1–4: at its minimum (1000) 9.9 % of the time" in texts
+    assert "MOT[0, 2]: hot" in texts
+    assert "servo3: stuck at 5.0 s" in texts and "servo4: stuck at 5.0 s" in texts          # another level: not one finding
+    assert "RCOU.C5: at its minimum (1000) 12 % of the time" in texts                         # another number: its own line
+    assert len(texts) == 6 and not any("RCOU.C2:" in x for x in texts)
+    merged = next(h for h in ranked_highlights(hl) if "C1–4" in h["text"])
+    assert merged["score"] == 1.4

@@ -195,6 +195,11 @@ def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: f
         if ok.sum() < 3:
             continue
         tw, yw = tw[ok], yw[ok]
+        # OR-S5: a step smaller than three times the measured value's own noise cannot be read - its "overshoot" is the
+        # noise over the step ("up to 712 %" on a rate loop). The noise: sample to sample, in the step's last quarter.
+        q = yw[tw >= tw[0] + 0.75 * (tw[-1] - tw[0])]
+        if len(q) > 3 and abs(d) < 3.0 * float(np.std(np.diff(q))) / math.sqrt(2):
+            continue
         rel = (yw - before) / d                         # 0 at the old value, 1 at the new one
         over = max(0.0, float(np.max(rel) - 1.0)) * 100.0
         r10, r90 = np.flatnonzero(rel >= 0.1), np.flatnonzero(rel >= 0.9)
@@ -499,11 +504,54 @@ def timeline(t, y, labels: Optional[Dict[int, str]], end: Optional[float] = None
     return phases(_f(t), _f(y), lab, end)
 
 
-def state_means(tl: Sequence[Dict], t, y) -> Dict[str, float]:
+def wraps(name: str, y) -> Optional[float]:
+    """The period of an angle that really goes through its wrap in these samples (359 -> 1), else None: only then
+    is its plain mean meaningless (OR-S6: "ATT.Yaw mean 167.7" of a heading that spent the flight around north)."""
+    y = _f(y)
+    y = y[np.isfinite(y)]
+    period = angle_period(name, [y]) if len(y) > 1 else None
+    return period if period and bool(np.any(np.abs(np.diff(y)) > period / 2)) else None
+
+
+def _time_weights(t: np.ndarray) -> np.ndarray:
+    w = np.abs(np.gradient(t)) if len(t) > 1 else np.ones(len(t))
+    w = np.where(np.isfinite(w) & (w > 0), w, 0.0)
+    return w if w.any() else np.ones(len(t))
+
+
+def circular_stats(t, y, period: float) -> Dict[str, float]:
+    """The mean direction and the spread of an angle that wraps, over all its samples and weighted by time: the mean
+    in the range the samples are written in (0..period, or ±period / 2), the circular standard deviation in the
+    angle's unit. {} when nothing is a number."""
+    t, y = _f(t), _f(y)
+    ok = np.isfinite(y) & np.isfinite(t)
+    if not ok.any():
+        return {}
+    w, a = _time_weights(t)[ok], y[ok] * (2 * np.pi / period)
+    if not w.any():
+        w = np.ones(len(a))
+    c, s = float(np.sum(w * np.cos(a)) / w.sum()), float(np.sum(w * np.sin(a)) / w.sum())
+    mean = float(np.arctan2(s, c)) * period / (2 * np.pi)
+    if float(np.min(y[ok])) >= 0 and mean < 0:
+        mean += period
+    r = min(1.0, float(np.hypot(c, s)))
+    return {"mean": mean, "std": float(np.sqrt(-2 * np.log(r)) * period / (2 * np.pi)) if r > 0 else float("inf")}
+
+
+def state_means(tl: Sequence[Dict], t, y, period: Optional[float] = None) -> Dict[str, float]:
     """A signal's mean in each state of a time line (`timeline`'s stretches), over all its samples and weighted by
     time (an uneven recording does not count its dense part more) - label -> mean; a state the signal has no
-    number in is left out."""
+    number in is left out. `period`: an angle that wraps - the mean direction in each state."""
     t, y = _f(t), _f(y)
+    if period and len(tl) and len(t) == len(y) and len(t):
+        k = np.searchsorted(np.array([s["a"] for s in tl], dtype=np.float64), t, "right") - 1
+        out: Dict[str, float] = {}
+        for lab in sorted({s["label"] for s in tl}):
+            inside = np.array([s["label"] == lab for s in tl])[np.clip(k, 0, len(tl) - 1)] & (k >= 0)
+            m = circular_stats(t[inside], y[inside], period) if inside.any() else {}
+            if m:
+                out[lab] = m["mean"]
+        return out
     if not len(tl) or len(t) != len(y) or not len(t):
         return {}
     w = np.abs(np.gradient(t)) if len(t) > 1 else np.ones(len(t))
