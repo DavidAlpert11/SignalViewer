@@ -142,7 +142,7 @@ export interface RunInfo {
   /** What the Time axis dialog may change, and how it is set now (not for derived signals). */
   timeAxis?: TimeAxisInfo;
   signals: SignalInfo[];
-  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; fromCache?: boolean; rememberedSettings?: boolean;
+  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; restarts?: number; segment?: [number, number]; fromCache?: boolean; rememberedSettings?: boolean;
     textColumns?: string[]; tooManyTexts?: string[]; timePairs?: number; sparseColumns?: number; vehicle?: string | null; corruptBytes?: number; damaged?: boolean; droppedMessages?: number; phantomInstances?: string[]; faultyMessages?: FaultyMessage[]; readableShare?: number; badTimestamps?: number; damagedParams?: number; damagedTexts?: number; cutOff?: boolean; matObjects?: string[]; damagedText?: boolean; damagedObjects?: number; noTime?: boolean; params?: number;
     paramValues?: Record<string, number>; logMessages?: { t: number; text: string }[] };
   description?: string;

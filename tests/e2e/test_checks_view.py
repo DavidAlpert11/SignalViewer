@@ -203,3 +203,21 @@ def test_no_limits_line_opens_the_inspector_on_a_plotted_signal(pg, lang):
     pg.wait_for_function("window.__sv.state().inspectorOpen && window.__sv.state().selected?.sig")
     pg.wait_for_selector(".inspector .limits", timeout=10000)
     assert pg.locator("aside.log-panel input").count() == 0 or not pg.locator("aside.log-panel .limits").count()
+
+
+def test_the_automatic_check_that_did_not_run_is_said_with_try_again(pg):
+    """OR-S3 / OR-S7c: when the automatic check fails (the server answers 500) Checks says so in amber with *Try again*
+    - not "nothing to check"; Try again runs it again and, answered this time, the notice goes."""
+    _write(pg.env["data"], "bench_run_3.csv", 0.5, gap=True)
+    fail = {"on": True}
+    pg.route("**/api/runs/*/health", lambda route: route.fulfill(status=500, body='{"detail":"boom"}', content_type="application/json")
+             if fail["on"] else route.continue_())
+    open_files(pg, "bench_run_3.csv")
+    pg.locator(".rail button[aria-label='Checks']").click()
+    panel = pg.locator("aside.log-panel")
+    box = panel.locator("[data-testid=health-failed]")
+    box.wait_for(timeout=20000)
+    assert "did not run" in box.inner_text()
+    fail["on"] = False
+    box.locator("button", has_text="Try again").click()
+    pg.wait_for_selector("aside.log-panel [data-testid=health-failed]", state="detached", timeout=20000)

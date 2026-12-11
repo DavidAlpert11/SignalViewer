@@ -77,6 +77,8 @@ def env(tmp_path_factory):
     k = np.arange(200)                          # the Time axis dialog: a time in ms, another column
     _csv(d / "ms.csv", ["t_ms", "Count", "Val"], [k * 10, k * 2 + 1, np.sin(k / 10)])
     _csv(d / "clock.csv", ["Time", "Pressure"], [1772359200 + k * 0.5, 1 + np.sin(k / 10)])   # a Unix time, 2026-03-01 10:00 UTC
+    kk = np.arange(150)                         # three recordings appended into one file (the time starts again)
+    _csv(d / "appended.csv", ["Time", "Lap"], [(kk % 50) / 10, kk // 50])
     txt = open(d / "meta.csv").read()
     open(d / "meta.csv", "w").write("Rig: 3\nOperator: QA\n" + txt)
     tf = np.arange(4000) / 1000.0
@@ -471,6 +473,18 @@ def test_D11e_clock_time_beside_a_file_from_zero(pg):
     pg.wait_for_function(f"Math.abs(window.__sv.state().runs.find(r => r.id === '{rid}').start) < 1e-6", timeout=15000)
     pg.locator(".toast", has_text="now starts at 0").locator("button", has_text="Undo").click()
     pg.wait_for_function(f"window.__sv.state().runs.find(r => r.id === '{rid}').start > 1.7e9", timeout=15000)
+
+
+def test_D11f_a_file_whose_time_starts_again_opens_in_parts(pg):
+    """OR-S7c: three recordings appended into one file - the notice says so and *Open as 3 files* opens each part as its
+    own recording (named 1/3 … 3/3) in place of the whole."""
+    open_files(pg, "appended.csv")
+    toast = pg.locator(".toast", has_text="starts again")
+    toast.wait_for(timeout=15000)
+    toast.locator("button", has_text="Open as 3 files").click()
+    pg.wait_for_function("(() => { const n = window.__sv.state().runs.filter(r => r.format !== 'derived').map(r => r.name);"
+                         " return n.length === 3 && ['(1/3)', '(2/3)', '(3/3)'].every(x => n.some(m => m.endsWith(x))); })()", timeout=30000)
+    assert S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => Math.round((r.end - r.start) * 10))") == [49, 49, 49]
 
 
 def test_D11c_another_column_as_the_time_and_undo(pg):

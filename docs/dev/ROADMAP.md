@@ -2727,6 +2727,11 @@ Second round (the same day; the reviewer was asked to fix what he had listed):
 Third round (the same day): the release prepared again, and
 - [x] OR-S3b `OverviewStrip`: a failed health request is one point to look at.
 - [x] OR-S7b `csv_loader._through_midnight`: a clock time as text goes on through midnight.
+- [x] OR-S7c `csv_loader._join_date` (a `Date` / `Day` column beside a clock `Time`: iso, dmy / mdy by a day above 12,
+  `dmy?` said; `load_report.dateJoined`), `_restarts` (the time falls back by more than half of the part before it:
+  `load_report.restarts`) and `CSVImportSettings.segment` (one part, named "(k/n)", kept in its import settings);
+  files.ts: the notes and *Open as N files*. Tests: test_bad_files (date, restarts, segment), e2e test_features D11f,
+  test_checks_view (the check that did not run: `page.route` 500, Try again).
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

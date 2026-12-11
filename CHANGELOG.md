@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **A `Date` column is joined to the clock time.** A logger's `Date, Time` columns now make one moment: a recording
+  over several days keeps its order and reads as a date. The day order is taken from the column (a day above 12 tells
+  it); when nothing tells, day first is read and the note says so.
+- **Several recordings in one file are said.** When a file's time starts again (a logger that appends each run to the
+  same file), the notice says so and **Open as N files** opens each part as its own recording (*run (2/3)*), in place
+  of the whole sorted together.
+- **The automatic check that did not run** has its own test (Checks in amber, *Try again*).
+
 - **A clock's time reads as a clock.** A file whose time is a date and a time (a Unix time stamp, a column of
   date-times) shows its time axis as the time of day - *2026-03-01 10:42:07* on the first tick, then *10:42:17* … -
   not 1,772,359,327. Opened beside a file that starts at 0, the notice offers **Start each file at 0** in one click

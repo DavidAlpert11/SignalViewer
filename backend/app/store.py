@@ -296,6 +296,8 @@ class Store:
         clock = time_axis.clock_start(run.time)
         if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
             report["clockStart"] = clock
+        if report.get("segment"):                    # OR-S7c: one part of a file whose time starts again
+            name = f"{name} ({report['segment'][0] + 1}/{report['segment'][1]})"
         lr = LoadedRun(id=uuid.uuid4().hex[:8], run=run, name=name, load_report=report)
         lr.stat = before
         lr.read_at = time.time()

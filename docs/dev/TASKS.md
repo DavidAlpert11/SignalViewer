@@ -127,6 +127,9 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-S7c - the date joined to the clock time, a file whose time starts again said and opened in parts, the
+  e2e of *The automatic check did not run*; pytest (test_bad_files + every csv / time / loader test), mypy, tsc, oxlint,
+  e2e test_features -k D11 (6 / 6), test_checks_view (10 / 10); docs features / limitations, mkdocs --strict.
 - 2026-12-11 · OR-S2b - the clock's time axis and *Start each file at 0*; Vitest (all), tsc, oxlint, e2e test_features
   -k D11 (5 / 5).
 - 2026-12-11 · OR-S4b - an actuator at rest before take-off / after landing is not saturated (`chain.saturation`);

@@ -98,6 +98,7 @@ class CSVImportSettings:
     encoding: str = DEFAULT_ENCODING
     time_pairs: bool = True    # columns with a time column of their own (Speed + Speed_time ...) use it
     sparse_columns: bool = True  # a slower signal written in empty cells keeps only the rows that hold its values
+    segment: Optional[int] = None  # OR-S7c: only this part of a file whose time starts again (0 = the first)
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -308,6 +309,87 @@ def _through_midnight(t: np.ndarray, filepath: str, encoding: str, skip_lines: i
     out = t.copy()
     out[fin] = t[fin] + 86400.0 * np.r_[0, np.cumsum(back)]
     return out, int(back.sum())
+
+
+_DATE_NAME = re.compile(r"(?i)\s*(date|day|datum|תאריך)\s*(\[[^\]]*\])?\s*")
+_DMY = r"(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})"
+
+
+def _date_seconds(cells: pd.Series) -> Tuple[Optional[np.ndarray], str]:
+    """A date column's days as seconds since 1970 (UTC midnight) and how its order was read: "iso" (2026-03-01),
+    "dmy" / "mdy" (decided by a day above 12 somewhere in the column), "dmy?" (every day and month <= 12: day first
+    assumed, and said). (None, "") when the cells are not dates."""
+    c = cells.astype(str).str.strip().str.strip('"')
+    if not len(c):
+        return None, ""
+    if c.str.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}").all():
+        d, how = pd.to_datetime(c, format="%Y-%m-%d", errors="coerce"), "iso"
+    else:
+        parts = c.str.extract("^" + _DMY + "$")
+        if parts.isna().any().any():
+            return None, ""
+        a, b = parts[0].astype(int), parts[1].astype(int)
+        if (a > 12).any() and (b > 12).any():
+            return None, ""
+        how = "mdy" if (b > 12).any() else ("dmy" if (a > 12).any() else "dmy?")
+        y = parts[2].astype(int)
+        y = y.where(y >= 100, y + 2000)
+        day, mon = (b, a) if how == "mdy" else (a, b)
+        d = pd.to_datetime(pd.DataFrame({"year": y, "month": mon, "day": day}), errors="coerce")
+    if d.isna().any():
+        return None, ""
+    return d.to_numpy(dtype="datetime64[ns]").astype("int64").astype(np.float64) / 1e9, how
+
+
+def _join_date(t: np.ndarray, columns: List[str], time_idx: int, filepath: str, encoding: str, skip_lines: int,
+               delimiter: str) -> Tuple[np.ndarray, Optional[Dict]]:
+    """OR-S7c: a clock time of the day (10:00:00.250) beside a `Date` column is a moment: the day's seconds added, so
+    a recording over several days keeps its order (and reads as a date, OR-S2). Only where the time's cells are a
+    clock's and the column is named as a date whose every cell reads as one; (the time, what was joined or None)."""
+    fin = np.isfinite(t)
+    if not fin.any() or float(np.nanmin(t)) < 0 or float(np.nanmax(t)) >= 86400:
+        return t, None
+    idx = next((i for i, n in enumerate(columns) if i != time_idx and _DATE_NAME.fullmatch(str(n))), None)
+    if idx is None:
+        return t, None
+    try:
+        first = _read_head_lines(filepath, 1, encoding, skip=skip_lines)[0].rstrip("\r\n")
+        cell = (re.split(delimiter, first) if delimiter == r"\s+" else first.split(delimiter))[time_idx]
+        if not re.fullmatch(_CLOCK, cell.strip().strip('"')):
+            return t, None
+        cells = pd.read_csv(filepath, sep=delimiter, header=None, skiprows=skip_lines, usecols=[idx], dtype=str,
+                            encoding=encoding, engine="python" if delimiter == r"\s+" else "c",
+                            keep_default_na=False).iloc[:, 0]
+    except (IndexError, OSError, re.error, ValueError, pd.errors.ParserError):
+        return t, None
+    if len(cells) != len(t):
+        return t, None
+    days, how = _date_seconds(cells)
+    if days is None:
+        return t, None
+    return t + days, {"column": str(columns[idx]), "order": how}
+
+
+def _restarts(t: np.ndarray) -> List[int]:
+    """OR-S7c: where a file's time starts again - several recordings written one after another into one file (a
+    logger that appends). A row is a new start where the time falls back by more than half of what the part before
+    it covered and by more than ten steps: rows a little out of order (sorted, said) are not. The rows each part
+    begins at, after the first."""
+    fin = np.flatnonzero(np.isfinite(t))
+    if len(fin) < 6:
+        return []
+    v = t[fin]
+    d = np.diff(v)
+    pos = d[d > 0]
+    step = float(np.median(pos)) if len(pos) else 0.0
+    out: List[int] = []
+    start = v[0]
+    for i in np.flatnonzero(d < 0):
+        fall = float(v[i] - v[i + 1])
+        if fall > 0.5 * float(v[i] - start) and fall > 10 * step and i + 1 - (out[-1] if out else 0) >= 3:
+            out.append(int(fin[i + 1]))
+            start = v[i + 1]
+    return out
 
 
 class _Bounded(io.RawIOBase):
@@ -783,7 +865,18 @@ def load_csv(
                                                limit=file_size, decimal=decimal)
 
             time_array = np.asarray(arrays.pop("Time"), dtype=np.float64)
-            time_array, parse_stats["midnights"] = _through_midnight(time_array, filepath, settings.encoding, skip_lines, delimiter, time_idx)
+            time_array, parse_stats["dateJoined"] = _join_date(time_array, columns, time_idx, filepath, settings.encoding, skip_lines, delimiter)
+            if not parse_stats["dateJoined"]:           # no date beside it: a fall back at midnight is the next day
+                time_array, parse_stats["midnights"] = _through_midnight(time_array, filepath, settings.encoding, skip_lines, delimiter, time_idx)
+            starts = _restarts(time_array)
+            parse_stats["restarts"] = len(starts)
+            if settings.segment is not None and starts:  # one part of the file, as its own recording
+                k = max(0, min(int(settings.segment), len(starts)))
+                bounds = [0, *starts, len(time_array)]
+                part = slice(bounds[k], bounds[k + 1])
+                time_array = time_array[part]
+                arrays = {n: a[part] for n, a in arrays.items()}
+                parse_stats["segment"] = [k, len(starts) + 1]
             # No column is named as a time and the first one does not go up (a name, a value that
             # falls back): it is a signal, and the time is the row number - it used to become the time
             # anyway and every row was SORTED by it, scrambling the file. The Time axis dialog can
@@ -857,6 +950,12 @@ def load_csv(
                 load_report["tooManyTexts"] = text_skipped
             if parse_stats.get("midnights"):
                 load_report["midnights"] = parse_stats["midnights"]
+            if parse_stats.get("dateJoined"):
+                load_report["dateJoined"] = parse_stats["dateJoined"]
+            if parse_stats.get("restarts"):
+                load_report["restarts"] = parse_stats["restarts"]
+            if parse_stats.get("segment"):
+                load_report["segment"] = parse_stats["segment"]
             if parse_stats.get("damagedText"):
                 load_report["damagedText"] = True
             if need_filter:
@@ -885,7 +984,8 @@ def load_csv(
             if key is not None and len(time_array):
                 _progress(1.0, "cache")
                 if _cache_store(key, {"delimiter": delimiter, "source": os.path.abspath(filepath), "timeIsIndex": time_is_index,
-                                      "skipped": list(load_report["skippedColumns"]), "labels": {n: {str(k): v for k, v in l.items()}
+                                      "skipped": list(load_report["skippedColumns"]),
+                                      "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"), "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
                     reopened = _cache_load(key)  # switch to mmap -> frees the RAM copy
@@ -920,7 +1020,8 @@ def load_csv(
         run.time_is_index = time_is_index
         run.original_names = {n: o for n, o in zip(source_columns, columns) if n != o and n != "Time"}
         # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
-        run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or [])}
+        run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or []),
+                                                              **{k: cached[k] for k in ("restarts", "segment") if cached.get(k)}}
         run.load_report["timeByName"] = bool(time_by_name)
         run.delimiter = delimiter
         run.decimal = decimal                       # live mode reads the appended rows the same way

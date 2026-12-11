@@ -99,12 +99,13 @@ def test_a_time_column_without_numbers_is_named(tmp_path):
 
 
 def test_a_clock_time_beside_a_date_is_the_time(tmp_path):
-    """OR-S7: `Date, Time` columns (a logger's export) did not open: the clock time is the seconds of the day."""
+    """OR-S7: `Date, Time` columns (a logger's export) did not open: the clock time is the time - with the date
+    joined to it since OR-S7c (1 March 2026, read day first)."""
     from app.store import Store
     p = tmp_path / "logger.csv"
     p.write_bytes(b"Date,Time,temp\n01/03/2026,10:00:00.000,1\n01/03/2026,10:00:00.500,2\n01/03/2026,10:00:01.000,3\n")
     lr = Store().open_file(str(p))
-    assert list(lr.run.time) == pytest.approx([36000.0, 36000.5, 36001.0])
+    assert list(lr.run.time) == pytest.approx([1772359200.0, 1772359200.5, 1772359201.0], abs=1e-6)
     assert list(lr.run.signals["temp"].data) == [1.0, 2.0, 3.0]
 
 
@@ -112,7 +113,7 @@ def test_a_clock_time_goes_on_through_midnight(tmp_path):
     """OR-S7b: 23:59:59.5 then 00:00:00.0 was a fall back to 0 - the rows were sorted, the night's end first."""
     from app.store import Store
     p = tmp_path / "night.csv"
-    p.write_bytes(b"Date,Time,temp\n01/03/2026,23:59:59.000,1\n01/03/2026,23:59:59.500,2\n02/03/2026,00:00:00.000,3\n02/03/2026,00:00:00.500,4\n")
+    p.write_bytes(b"Time,temp\n23:59:59.000,1\n23:59:59.500,2\n00:00:00.000,3\n00:00:00.500,4\n")
     lr = Store().open_file(str(p))
     assert list(lr.run.time) == pytest.approx([86399.0, 86399.5, 86400.0, 86400.5])
     assert list(lr.run.signals["temp"].data) == [1.0, 2.0, 3.0, 4.0]                # in the file's order
@@ -120,3 +121,42 @@ def test_a_clock_time_goes_on_through_midnight(tmp_path):
     q = tmp_path / "seconds.csv"                                                    # numbers, not a clock: untouched
     q.write_bytes(b"Time,temp\n80000,1\n86000,2\n100,3\n200,4\n")
     assert "midnights" not in Store().open_file(str(q)).load_report
+
+
+def test_a_date_column_is_joined_to_the_clock_time(tmp_path):
+    """OR-S7c: a `Date` beside a clock time makes one moment - the day order decided by a day above 12, said as a
+    guess when every day and month are <= 12; a recording over midnight keeps its order and reads as a date."""
+    import datetime
+    from app.store import Store
+    utc = lambda x: datetime.datetime.fromtimestamp(x, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    p = tmp_path / "night.csv"
+    p.write_bytes(b"Date,Time,temp\n01/03/2026,23:59:59.000,1\n01/03/2026,23:59:59.500,2\n02/03/2026,00:00:00.000,3\n02/03/2026,00:00:00.500,4\n")
+    lr = Store().open_file(str(p))
+    assert utc(lr.run.time[0]) == "2026-03-01 23:59:59" and lr.run.time[-1] - lr.run.time[0] == pytest.approx(1.5)
+    assert lr.load_report["dateJoined"] == {"column": "Date", "order": "dmy?"} and lr.load_report["clockStart"]
+    assert list(lr.run.signals["temp"].data) == [1.0, 2.0, 3.0, 4.0] and "midnights" not in lr.load_report
+    q = tmp_path / "us.csv"                                                          # a day above 12 decides: month first
+    q.write_bytes(b"date;time;v\n12/31/2026;23:59:58;1\n01/01/2027;00:00:02;2\n")
+    lr = Store().open_file(str(q))
+    assert lr.load_report["dateJoined"]["order"] == "mdy" and lr.run.time[1] - lr.run.time[0] == pytest.approx(4)
+    r = tmp_path / "iso.csv"
+    r.write_bytes(b"Date,Time,v\n2026-03-01,10:00:00,1\n2026-03-01,10:00:01,2\n")
+    assert utc(Store().open_file(str(r)).run.time[0]) == "2026-03-01 10:00:00"
+
+
+def test_a_file_whose_time_starts_again_is_said_and_opens_in_parts(tmp_path):
+    """OR-S7c: three recordings appended into one file (the time starts again at 0 twice) - said (`restarts`), and
+    each part opens as its own recording (`segment`, kept in its import settings, named "(2/3)")."""
+    from app.store import Store
+    rows = ["Time,v"] + [f"{t / 10},{k}" for k in range(3) for t in range(50)]
+    p = tmp_path / "appended.csv"
+    p.write_bytes(("\n".join(rows) + "\n").encode())
+    st = Store()
+    whole = st.open_file(str(p))
+    assert whole.load_report["restarts"] == 2 and whole.load_report["sorted"]
+    part = st.open_file(str(p), {"segment": 1})
+    assert part.name.endswith("(2/3)") and part.run.import_settings["segment"] == 1
+    assert len(part.run.time) == 50 and set(part.run.signals["v"].data) == {1.0}
+    jitter = tmp_path / "jitter.csv"                                                 # rows a little out of order: no restart
+    jitter.write_bytes(b"Time,v\n0,1\n0.2,2\n0.1,3\n0.3,4\n0.4,5\n0.5,6\n0.6,7\n0.7,8\n")
+    assert "restarts" not in st.open_file(str(jitter)).load_report

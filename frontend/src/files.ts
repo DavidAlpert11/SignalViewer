@@ -206,6 +206,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
+      if (rep.dateJoined) parts.push(translate(lang, rep.dateJoined.order === "dmy?" ? "dateJoinedGuess" : "dateJoined", { col: rep.dateJoined.column }));
       if (rep.skipped?.length) parts.push(translate(lang, "skippedCols", { n: rep.skipped.length }));
       if (parts.length) notes.set(parts.join(" · "), [...(notes.get(parts.join(" · ")) ?? []), o.name]);
       // MSG3: a link recording without its structure is bytes - the Messages panel describes them (the library there)
@@ -213,6 +214,17 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
         kind: "info", text: translate(lang, "msgpRaw", { name: o.name }), ms: 12000,
         action: { label: translate(lang, "msgPanel"), run: () => useApp.setState({ panel: "messages", msgFocus: { ids: [`${o.id}/byte`] } }) },
       });
+      // OR-S7c: the time starts again - several recordings in one file; each part opens as its own file
+      if (o.id && o.path && rep.restarts && !rep.segment) {
+        const n = rep.restarts + 1, id = o.id, path = o.path, base = o.importSettings ?? {};
+        useApp.getState().toast({
+          kind: "info", text: translate(lang, "timeRestarts", { name: o.name, n }), ms: 30000,
+          action: { label: translate(lang, "splitParts", { n }), run: async () => {
+            for (let k = 0; k < n; k++) await openPaths([path], { ...base, segment: k }, { copy: true, noStart: true });
+            await removeRun(id);
+          } },
+        });
+      }
       if (rep.rememberedSettings) useApp.getState().toast({
         kind: "info", text: translate(lang, "usedRemembered", { name: o.name }),
         action: { label: translate(lang, "forget"), run: () => { api.forgetImport(o.path).catch(() => {}); } },
