@@ -251,7 +251,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           <p className="hint">{t("healthFailed")} <button className="pchange" onClick={() => setHealthTry((n) => n + 1)}>{t("healthRetry")}</button></p>
         </section>
       )}
-      {!healthFailed && (isLog || (hRep && hRep.findings.length > 0)) && (
+      {!healthFailed && (isLog || (hRep && (hRep.findings.length > 0 || (hRep.setAside?.length ?? 0) > 0))) && (
         <section className="checks-sec" aria-label={t(isLog ? "chkHealth" : "chkHealthAny")} data-profiles={(hRep?.profiles ?? []).map((p) => p.name ?? p.id).join(",")}>
           <h3 className="eyebrow">{t(isLog ? "chkHealth" : "chkHealthAny")}</h3>
           {health === null ? <p className="hint">…</p> : health === "none" ? <p className="hint">{t("healthNone")}</p> : (
@@ -260,7 +260,13 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
                 <p className="empty-state"><span>{t("emptyFindingsText")}</span>
                   <button className="linklike" onClick={() => useApp.setState({ logMarkers: "all" })}>{t("emptyFindingsAction")}</button></p>
               )}
-              <ol className="health-list">{health.findings.map((f, i) => <HealthRow key={i} f={f} runId={runId} />)}</ol>
+              <ol className="health-list">{health.findings.map((f, i) => <HealthRow key={i} f={f} runId={runId} onAside={() => setThrKey((k) => k + 1)} />)}</ol>
+              {(health.setAside?.length ?? 0) > 0 && (
+                <details className="aside-list" data-testid="aside-list">
+                  <summary className="hint">{t("asideTitle", { n: health.setAside!.length })}</summary>
+                  <ol className="health-list">{health.setAside!.map((f, i) => <HealthRow key={i} f={f} runId={runId} aside={f.aside} onAside={() => setThrKey((k) => k + 1)} />)}</ol>
+                </details>
+              )}
               <p className="hint log-note" title={t(isLog ? "healthNote" : "healthNoteAny")}>
                 {t("chkProfiles", { list: (health.profiles ?? []).map((p) => p.id === "user" ? p.name ?? "" : t(`prof_${p.id}` as "prof_any")).join(", ") })}</p>
             </>

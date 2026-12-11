@@ -500,12 +500,15 @@ export const api = {
     call<{ candidates: SyncCandidate[] }>("/api/sync/suggest", { ref, other, refSignal: refSignal ?? null, otherSignal: otherSignal ?? null,
       feature: opts.feature ?? null, maxLag: opts.maxLag ?? null }),
   /** null = nothing to judge in this file (the route answers an empty report, not an error) */
-  runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length ? r : null)),
+  runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length || r.setAside?.length ? r : null)),
   runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
   keepThresholds: (id: string, thresholds: Record<string, number>, vehicle?: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, { thresholds, vehicle: vehicle ?? null }, "PUT"),
   removeThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, undefined, "DELETE"),
   runNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`),
   keepNames: (id: string, c: { pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[] }) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, c, "PUT"),
+  /** OR-N2: set a finding aside (here: this recording only) or take it back */
+  asideFinding: (id: string, f: { code: string; signals: string[]; name?: string | null; here: boolean; remove?: boolean }) =>
+    call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/aside`, f, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
@@ -920,7 +923,9 @@ export interface HealthFinding {
 }
 /** CC12: the profiles that looked at the file - the flight log's, "any data", the user's (an unreadable one: its error) */
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }
-export interface HealthReport { findings: HealthFinding[]; errors: number; warnings: number; profiles?: HealthProfile[] }
+/** OR-N2: `setAside` - findings the names file says are not a problem (here: this recording; always: these signals) */
+export interface HealthReport { findings: HealthFinding[]; errors: number; warnings: number; profiles?: HealthProfile[];
+  setAside?: (HealthFinding & { aside: "here" | "always" })[] }
 /** 1.50: the thresholds the automatic checks judge a file by (svcore/thresholds.py): the defaults, the user's Settings
  *  over them, the recording's thresholds file over both */
 export interface ThresholdsInfo {

@@ -478,6 +478,37 @@ def run_names_keep(run_id: str, body: NamesBody):
     return _names_answer(run_id)
 
 
+class AsideBody(BaseModel):
+    code: str
+    signals: list = []
+    name: Optional[str] = None                    # a user rule's name (code "rule")
+    here: bool = False                            # this recording only; else never for these signals
+    remove: bool = False                          # take it back
+
+
+@router.post("/api/runs/{run_id}/names/aside")
+def run_names_aside(run_id: str, body: AsideBody):
+    """OR-N2: a finding set aside - *Not a problem here* (this recording) or *Never for this signal* - written to the
+    recording's names file (or taken back: `remove`). The automatic check then counts it apart."""
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    path = recording_of(store, run_id)
+    if not path:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a names file beside it.")
+    target = nm.file_for(path) or nm.own_file(path)
+    entry = {"code": body.code, "signals": [str(x) for x in body.signals], "name": body.name,
+             "file": os.path.basename(path) if body.here else None}
+    try:
+        nm.set_aside(target, entry, body.remove)
+    except nm.NamesError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
+    return _names_answer(run_id)
+
+
 @router.delete("/api/runs/{run_id}/names")
 def run_names_remove(run_id: str):
     """Remove the recording's names file: the names are guessed again."""

@@ -142,7 +142,9 @@ Every feature, area by area. Each one is covered by an automated test that drive
   vehicle* (aeroplane, multirotor, missile, ground vehicle) sets the groups for that kind at once; *What the names
   told* lists every commanded / measured pair with where it came from - *Not a pair*, *Add a pair…*, *Mark a signal…* (left out of
   what is found, or read as a state) and its own Undo write the recording's names file (`<name>.names.json`, or `names.json` in its folder), read by the checks, the
-  chain, the dashed setpoints, the report and the command line (`--names`); a recording can
+  chain, the dashed setpoints, the report and the command line (`--names`); a finding that is expected can be set
+  aside - *Not a problem here* (this recording) or *Never for this signal* - into the same file, counted apart under
+  *Set aside (n)* (*Bring back*) and in the report; a recording can
   carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the
   reports and the command line.
 - **Units understood (OR-N6):** the unit at the end of a name (`Speed [km/h]`, or the names file's `"units"`) is used

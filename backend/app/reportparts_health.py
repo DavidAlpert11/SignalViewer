@@ -51,7 +51,18 @@ def findings(store, run_id: str) -> Dict[str, Any]:
                           "signals": [r["signal"]] if r.get("signal") else []})
     rank = {"error": 0, "warning": 1, "ok": 2}
     found.sort(key=lambda r: rank[r["level"]])
-    return {"findings": found, "errors": sum(r["level"] == "error" for r in found),
+    # OR-N2: what the user said is not a problem (here, or never for that signal) is kept apart - counted, not judged
+    from app.thresholds import recording_of
+    from svcore.names import aside_matches
+    rec, keep = recording_of(store, run_id), names_of(store, run_id).get("setAside") or []
+    aside: List[dict] = []
+    if keep:
+        for f in list(found):
+            e = next((e for e in keep if f["level"] != "ok" and aside_matches(e, f, rec)), None)
+            if e:
+                found.remove(f)
+                aside.append({**f, "aside": "here" if e.get("file") else "always"})
+    return {"findings": found, "setAside": aside, "errors": sum(r["level"] == "error" for r in found),
             "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles,
             "thresholds": thresholds.public(lim), "thresholdsWords": {L: thresholds.words(lim, L) for L in ("en", "he")}}
     # (times already include the file's time offset, as on the plots)
@@ -114,6 +125,10 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
             p.say("*%s*" % line)
         if found:
             p.say(table(["", S_["hp_finding"], S_["hp_when"]], [[_MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
+        if got.get("setAside"):                          # OR-N2: what was set aside is counted, never hidden
+            p.say("*%s*" % S_["hp_aside1" if len(got["setAside"]) == 1 else "hp_aside"].format(
+                n=len(got["setAside"]), list="; ".join(sentence(f, p.lang) for f in got["setAside"][:6])
+                + (" …" if len(got["setAside"]) > 6 else "")))
         for f in found:
             if f["level"] == "ok" or f.get("code") in _BY_TRACKING:
                 continue

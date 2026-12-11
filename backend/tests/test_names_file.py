@@ -109,3 +109,40 @@ def test_a_signal_left_out_or_named_a_state(tmp_path):
             store.read_as.pop("Alt", None)
     finally:
         c.delete(f"/api/runs/{rid}")
+
+
+def test_a_finding_set_aside_is_counted_apart_here_or_always(tmp_path):
+    # OR-N2: *Not a problem here* / *Never for this signal* - kept in the names file, counted apart by the check and
+    # the report, taken back by *Bring back*
+    rec = str(tmp_path / "flight.csv")
+    t = np.arange(0, 60, 0.01)
+    a = np.sin(t)
+    a[3000:3500] = np.nan                                        # missing values: a warning on A
+    with open(rec, "w", newline="\n") as f:
+        f.write("Time,A,B\n" + "".join(f"{t[k]:.2f},{'' if np.isnan(a[k]) else a[k]:.4},{np.cos(t[k]):.4f}\n".replace("nan", "")
+                                        for k in range(len(t))))
+    c = TestClient(app)
+    rid = c.post("/api/files/open", json={"paths": [rec]}).json()["opened"][0]["id"]
+    try:
+        h = c.get(f"/api/runs/{rid}/health").json()
+        f = next(x for x in h["findings"] if x["level"] != "ok" and x["signals"])
+        n = h["errors"] + h["warnings"]
+        assert c.post(f"/api/runs/{rid}/names/aside", json={"code": f["code"], "signals": f["signals"], "here": True}).status_code == 200
+        h2 = c.get(f"/api/runs/{rid}/health").json()
+        assert h2["errors"] + h2["warnings"] == n - 1 and [x["aside"] for x in h2["setAside"]] == ["here"]
+        d = json.loads((tmp_path / "flight.names.json").read_text(encoding="utf-8"))
+        assert d["setAside"] == [{"code": f["code"], "signals": f["signals"], "file": "flight.csv"}]
+        from app.reportparts import expand_all
+        md = expand_all(store, "⟦0⟧", [{"kind": "part", "part": "health", "arg": "", "opts": [], "runs": [rid]}], "en")[0]
+        assert "1 finding set aside as not a problem (the names file)" in md
+        # "here" holds for this recording only; "always" for any recording reading the file
+        other = tmp_path / "other.csv"
+        other.write_bytes(open(rec, "rb").read())
+        assert nm.aside_matches(d["setAside"][0], f, str(other)) is False
+        assert nm.aside_matches({"code": f["code"], "signals": f["signals"]}, f, str(other)) is True
+        c.post(f"/api/runs/{rid}/names/aside", json={"code": f["code"], "signals": f["signals"], "here": True, "remove": True})
+        h3 = c.get(f"/api/runs/{rid}/health").json()
+        assert h3["errors"] + h3["warnings"] == n and h3["setAside"] == []
+        assert "setAside" not in json.loads((tmp_path / "flight.names.json").read_text(encoding="utf-8"))
+    finally:
+        c.delete(f"/api/runs/{rid}")

@@ -48,7 +48,23 @@ async function copyFindingAsIssue(f: HealthFinding, runId: string, sentence: str
 
 /** One finding of a flight log's health check: what was found, where (jump / zoom to it) and a
  *  plot of the signals behind it. Shared by the Log panel and the start card (T29). */
-export default function HealthRow({ f, runId, maxSpans = 4 }: { f: HealthFinding; runId: string; maxSpans?: number }) {
+/** OR-N2: set a finding aside in the recording's names file (or take it back), then the check is read again */
+async function aside(f: HealthFinding, runId: string, here: boolean, remove: boolean, onChanged?: () => void) {
+  const st = useApp.getState();
+  const tr = (k: TKey, v?: Record<string, string | number>) => translate(st.lang, k, v);
+  const name = f.code === "rule" ? String(f.vals.name ?? "") || null : null;
+  try {
+    await api.asideFinding(runId, { code: f.code, signals: f.signals, name, here, remove });
+    if (!remove) st.toast({ kind: "info", text: tr("asideDone"),
+      action: { label: tr("undo"), run: () => { void aside(f, runId, here, true, onChanged); } } });
+    onChanged?.();
+  } catch (e) {
+    st.toast({ kind: "error", text: tr("asideFailed", { e: e instanceof Error ? e.message : String(e) }) });
+  }
+}
+
+export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setAs }: { f: HealthFinding; runId: string; maxSpans?: number;
+  onAside?: () => void; aside?: "here" | "always" }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
@@ -72,8 +88,18 @@ export default function HealthRow({ f, runId, maxSpans = 4 }: { f: HealthFinding
             <button className="pchange plot" onClick={() => plotFinding(f, runId, t(`hTitle_${f.code}` as "hTitle_vibration"))}
               title={t("healthPlotHint")}>{t("healthPlot")}</button>
           )}
-          <button className="pchange issue" onClick={() => { void copyFindingAsIssue(f, runId, t(healthKey(f, vals), vals)); }}
-            title={t("issueCopyHint")}>{t("issueCopy")}</button>
+          {!setAs && <button className="pchange issue" onClick={() => { void copyFindingAsIssue(f, runId, t(healthKey(f, vals), vals)); }}
+            title={t("issueCopyHint")}>{t("issueCopy")}</button>}
+          {onAside && !setAs && f.level !== "ok" && <>
+            <button className="pchange aside" data-testid="aside-here" onClick={() => { void aside(f, runId, true, false, onAside); }}
+              title={t("asideHereHint")}>{t("asideHere")}</button>
+            {f.signals.length > 0 && <button className="pchange aside" data-testid="aside-always" onClick={() => { void aside(f, runId, false, false, onAside); }}
+              title={t("asideAlwaysHint")}>{t("asideAlways")}</button>}
+          </>}
+          {onAside && setAs && <>
+            <span className="at">{t(setAs === "here" ? "asideHereTag" : "asideAlwaysTag")}</span>
+            <button className="pchange" data-testid="aside-back" onClick={() => { void aside(f, runId, setAs === "here", true, onAside); }}>{t("asideBack")}</button>
+          </>}
         </div>
       </div>
     </li>

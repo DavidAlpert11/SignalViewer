@@ -137,6 +137,16 @@ def test_no_green_verdict_when_nothing_was_judged(pg):
     pg.locator(".toast", has_text="on the clipboard as Markdown").wait_for(timeout=10000)
     md = pg.evaluate("navigator.clipboard.readText()")
     assert md.startswith("### Roll stays away from DesRoll") and "`heavy.csv`" in md and "**Thresholds:**" in md, md
+    # OR-N2: *Not a problem here* - kept in the names file, counted apart, taken back by *Bring back*
+    row = panel.locator(".health-list .hrow.warning", has_text="Roll stays away from DesRoll")
+    row.locator("[data-testid=aside-here]").click()
+    panel.locator("[data-testid=aside-list]").wait_for(timeout=15000)
+    assert panel.locator(".health-list .hrow.warning", has_text="Roll stays away from DesRoll").count() == 1   # in the list
+    assert "Set aside (1)" in panel.locator("[data-testid=aside-list] summary").inner_text()
+    assert '"setAside"' in open(os.path.join(d, "heavy.names.json"), encoding="utf-8").read()
+    panel.locator("[data-testid=aside-list] summary").click()
+    panel.locator("[data-testid=aside-back]").click()
+    panel.locator("[data-testid=aside-list]").wait_for(state="detached", timeout=15000)
     flag = panel.locator(".card.warn[data-flag=saturated][data-flag-signal^='Motor3']")
     assert flag.count() >= 1 and "flat at its limit" in flag.first.inner_text()
     flag.first.locator(".pchange.span").click()                                   # to its moment

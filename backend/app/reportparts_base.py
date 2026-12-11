@@ -245,6 +245,8 @@ S: Dict[str, Dict[str, Any]] = {
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
         "hp_finding": "Finding", "hp_when": "When [s]", "hp_none": "No file is open.",
+        "hp_aside": "{n} findings set aside as not a problem (the names file): {list}.",
+        "hp_aside1": "1 finding set aside as not a problem (the names file): {list}.",
         "bad_num": "{part}: \"{o}\" needs a number, e.g. {key} 2.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
@@ -475,6 +477,8 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
         "hp_finding": "ממצא", "hp_when": "מתי [s]", "hp_none": "אין קובץ פתוח.",
+        "hp_aside": "{n} ממצאים הוצאו כלא-בעיה (קובץ השמות): {list}.",
+        "hp_aside1": "ממצא אחד הוצא כלא-בעיה (קובץ השמות): {list}.",
         "bad_num": "{part}: \"{o}\" דורש מספר, למשל {key} 2.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",

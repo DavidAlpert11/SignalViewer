@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-N2 - set a finding aside (here / always) in the names file; pytest test_names_file (5), tsc, oxlint, e2e test_checks_view (10).
 - 2026-12-11 · OR-N6 (+ REV-S3's units) - units used where signals are compared; pytest test_units + report / chain / compare / checks / names (493), tsc, oxlint, mypy.
 - 2026-12-11 · OR-N8 - the overview's samples line; pytest report parts / autoreport / examples (72).
 - 2026-12-11 · OR-N7 - *Copy as an issue*; Vitest (issue.test.ts), tsc, e2e test_checks_view (10); docs features.

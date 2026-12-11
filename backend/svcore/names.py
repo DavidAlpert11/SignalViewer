@@ -10,6 +10,8 @@ guesses only the rest:
      "ignore":   ["TEST.Spare", ...],                    # left out of everything found (pairs, the chain's roles)
      "states":   ["FLT.Phase", ...],                     # a state (a mode, a phase): drawn as a band, not a loop
      "units":    {"MotorSpeed": "rpm", ...},             # a signal's unit when its name has none (or a wrong one)
+     "setAside": [{"code": "flatline", "signals": ["Spare"]},              # OR-N2: a finding that is never a problem
+                  {"code": "gap", "signals": ["GPS.Lat"], "file": "run_013.bin"}],   # ... or not in that recording
      "note": "..."}
 
 Signals are named as in the file (not by id): the same names file holds for every recording with those names.
@@ -69,6 +71,47 @@ def _units(v: Any, path: str) -> Dict[str, str]:
     return {k: x.strip() for k, x in v.items()}
 
 
+def _aside(v: Any, path: str) -> List[Dict[str, Any]]:
+    if v is None:
+        return []
+    ok = isinstance(v, list) and all(isinstance(e, dict) and isinstance(e.get("code"), str) and e["code"]
+                                     and isinstance(e.get("signals", []), list) for e in v)
+    if not ok:
+        raise NamesError(f"The names file {path}: \"setAside\" must be a list of findings, e.g. "
+                         f"[{{\"code\": \"flatline\", \"signals\": [\"Spare\"]}}].")
+    return [{"code": e["code"], "signals": [str(x) for x in e.get("signals") or []],
+             **{k: str(e[k]) for k in ("name", "file") if isinstance(e.get(k), str) and e[k]}} for e in v]
+
+
+def aside_matches(e: Dict[str, Any], f: Dict[str, Any], recording: Optional[str]) -> bool:
+    """OR-N2: a set-aside entry is this finding (its kind, its signals, a rule's name) - in this recording, when it
+    names one"""
+    if e.get("file") and (not recording or os.path.basename(recording) != e["file"]):
+        return False
+    return (e["code"] == f.get("code") and sorted(e.get("signals") or []) == sorted(f.get("signals") or [])
+            and (not e.get("name") or e["name"] == (f.get("vals") or {}).get("name")))
+
+
+def set_aside(path: str, entry: Dict[str, Any], remove: bool = False) -> None:
+    """add (or take back) one set-aside finding in a names file - everything else in it kept as it is"""
+    d: Dict[str, Any] = {"kind": KIND, "version": 1, "pairs": [], "notPairs": []}
+    if os.path.isfile(path):
+        load(path)                                        # a broken file is said, never overwritten
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    cur = [e for e in _aside(d.get("setAside"), path)
+           if not (e["code"] == entry["code"] and sorted(e["signals"]) == sorted(entry.get("signals") or [])
+                   and e.get("name") == entry.get("name") and e.get("file") == entry.get("file"))]
+    if not remove:
+        cur.append({k: v for k, v in entry.items() if k in ("code", "signals", "name", "file") and v not in (None, "")})
+    if cur:
+        d["setAside"] = cur
+    else:
+        d.pop("setAside", None)
+    from svcore.atomic import write_text
+    write_text(path, json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
 def load(path: str) -> Dict[str, Any]:
     """{"pairs": [(cmd, resp)], "notPairs": [(cmd, resp)], "ignore": [name], "states": [name], "note": str};
     NamesError when it cannot be used"""
@@ -83,7 +126,7 @@ def load(path: str) -> Dict[str, Any]:
         raise NamesError(f"The names file {path} must hold one JSON object (with \"pairs\" and / or \"notPairs\").")
     return {"pairs": _pairs(d.get("pairs"), "pairs", path), "notPairs": _pairs(d.get("notPairs"), "notPairs", path),
             "ignore": _names(d.get("ignore"), "ignore", path), "states": _names(d.get("states"), "states", path),
-            "units": _units(d.get("units"), path),
+            "units": _units(d.get("units"), path), "setAside": _aside(d.get("setAside"), path),
             "note": d.get("note") if isinstance(d.get("note"), str) else ""}
 
 
@@ -117,7 +160,7 @@ def resolve(recording: Optional[str], explicit: Optional[str] = None) -> Dict[st
     """the corrections that hold for a recording: {"file", "pairs", "notPairs", "error"} (no file: empty lists).
     Read again only when the file changed."""
     path = explicit or file_for(recording)
-    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "note": "", "error": None}
+    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "setAside": [], "note": "", "error": None}
     if not path:
         return empty
     try:
