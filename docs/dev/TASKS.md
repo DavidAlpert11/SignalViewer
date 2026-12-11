@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-D4 - the trail row on one line; e2e test_maps_names_pairs (10 / 10).
 - 2026-12-11 · OR-D2 - an event's name in the active plot only; tsc, oxlint, e2e test_features (131 / 131).
 - 2026-12-11 · OR-D3 - the strip's flags clustered by pixels; tsc, e2e test_flat_line_solo (11), test_less_clutter (2),
   test_overview_strip (4), test_plot_room (7), test_what_changed.

@@ -56,6 +56,12 @@ def test_every_files_objects_at_once_and_the_maps_own_trail(pg):
     pg.wait_for_function(f"({MAP}).tail === 5")
     pg.locator(".timeline .tl-trail-ghost input").check()
     pg.wait_for_function(f"({MAP}).tailGhost === true")
+    # OR-D4: at 1366 with the side panel open the row stays one line (*The rest faint* broke onto a line of its own)
+    pg.set_viewport_size({"width": 1366, "height": 768})
+    pg.wait_for_timeout(300)
+    tops = pg.evaluate("[...document.querySelector('.timeline .tl-trail').children].map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))")
+    assert max(tops) - min(tops) <= 4, tops
+    pg.set_viewport_size({"width": 1440, "height": 900})
     whole.click()                                                             # the whole track again; the slider stays
     pg.wait_for_function(f"({MAP}).tail === undefined && ({MAP}).tailGhost === undefined")
     assert rng.is_visible() and whole.get_attribute("aria-pressed") == "true"

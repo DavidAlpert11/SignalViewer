@@ -2740,6 +2740,8 @@ Third round (the same day): the release prepared again, and
   test_what_changed.
 - [x] OR-D2 `drawLogMarksOn(…, names)`: the event's text only in the tab's active plot (`tab.active`, or a tab of one
   plot); the line, the marker and the hover title everywhere. e2e test_features (131).
+- [x] OR-D4 `.tl-trail` nowrap, the range shrinks to 48 px, the ghost check's words ellipsized. e2e
+  test_maps_names_pairs (one line at 1366).
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

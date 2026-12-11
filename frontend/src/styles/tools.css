@@ -285,8 +285,13 @@ input.fx-input { width: 100%; }
 .tl-mark2 { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; background: var(--amber); opacity: .7; pointer-events: none; }
 .tl-lanes { position: relative; min-height: 10px; }
 /* the objects' trail under the timeline (Tacview's row under the time slider) */
-.tl-trail { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); min-width: 0; flex-wrap: wrap; }
-.tl-trail .tl-trail-range { flex: 0 1 220px; min-width: 80px; accent-color: var(--amber); }
+/* OR-D4: one line - the slider gives way first, then the last check's words (it broke onto a line of its own, left
+   under nothing, at 1366 px with a side panel open) */
+.tl-trail { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); min-width: 0; flex-wrap: nowrap; }
+.tl-trail .tl-trail-range { flex: 0 1 220px; min-width: 48px; accent-color: var(--amber); }
+.tl-trail > * { flex-shrink: 0; }
+.tl-trail > .tl-trail-range { flex-shrink: 1; }
+.tl-trail .tl-trail-ghost { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-trail .tl-trail-sec { width: 72px; font-variant-numeric: tabular-nums; }
 .tl-trail .tl-trail-all { padding: 1px var(--sp-2); font-size: var(--fs-xs); min-height: 0; }
 .tl-trail .tl-trail-range.whole { opacity: 0.45; }

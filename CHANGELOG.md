@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **The trail row stays on one line** under the time slider with a side panel open at 1366 px: the slider gives
+  way first, then the last check's words (*The rest faint* broke onto a line of its own).
+
 - **An event's name is written once.** In a tab of several plots a log event's name (*Vibration compensation OFF*)
   is written in the active plot only; the others keep its line and marker (hover still names it). It was written
   side by side in every plot.
