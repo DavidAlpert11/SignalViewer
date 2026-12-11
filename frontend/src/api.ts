@@ -485,6 +485,7 @@ export const api = {
   pushSaveClient: (path: string) => call<{ path: string }>("/api/push/save-client", { path }),
   diagnostics: () => call<{ text: string; logFile: string; version: string }>("/api/diagnostics"),
   reportProblem: () => call<{ url: string; opened: boolean }>("/api/report-problem", {}),
+  openReleases: () => call<{ url: string; opened: boolean }>("/api/open-releases", {}),
   runLog: (id: string) => call<LogInfo>(`/api/runs/${encodeURIComponent(id)}/log`),
   syncSuggest: (ref: string, other: string, refSignal?: string | null, otherSignal?: string | null,
     opts: { feature?: { kind: string; levelPct?: number; occurrence?: number }; maxLag?: number | null } = {}) =>

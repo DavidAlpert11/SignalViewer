@@ -98,3 +98,16 @@ def test_report_problem_opens_the_fixed_issue_form(monkeypatch):
         raise webbrowser.Error("could not locate runnable browser")
     monkeypatch.setattr(webbrowser, "open", no_browser)
     assert TestClient(app).post("/api/report-problem").json()["opened"] is False
+
+
+def test_help_opens_the_releases_page_and_checks_nothing_itself(monkeypatch):
+    """REV (owner, 2026-12-11): no update check - Help > Newer versions opens the fixed Releases address in the
+    user's browser (the page sends none); without a browser the UI gets the address to show."""
+    import webbrowser
+    from app.routes import system
+    seen = []
+    monkeypatch.setattr(webbrowser, "open", lambda url, new=0: seen.append(url) or True)
+    d = TestClient(app).post("/api/open-releases", json={"url": "https://evil.example"}).json()
+    assert d == {"url": system.RELEASES_URL, "opened": True} and seen == ["https://github.com/DavidAlpert11/SignalViewer/releases"]
+    monkeypatch.setattr(webbrowser, "open", lambda url, new=0: False)
+    assert TestClient(app).post("/api/open-releases").json()["opened"] is False

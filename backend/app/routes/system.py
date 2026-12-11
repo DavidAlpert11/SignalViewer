@@ -139,6 +139,21 @@ def report_problem():
     return {"url": ISSUE_URL, "opened": opened}
 
 
+# REV (owner, 2026-12-11): no update check - the app stays offline and asks nothing of the internet; Help has a link to
+# the Releases page, opened in the user's own browser only when asked
+RELEASES_URL = "https://github.com/DavidAlpert11/SignalViewer/releases"
+
+
+@router.post("/api/open-releases")
+def open_releases():
+    import webbrowser
+    try:
+        opened = bool(webbrowser.open(RELEASES_URL, new=2))
+    except Exception:
+        opened = False
+    return {"url": RELEASES_URL, "opened": opened}
+
+
 # =============================================================================
 # UI SETTINGS (T18, F30): kept in ~/.signalviewer/ui_settings.json, not in the browser
 # =============================================================================

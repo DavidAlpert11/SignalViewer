@@ -69,6 +69,15 @@ export default function TopBar() {
       { label: "", run: () => {}, sep: true },
       { label: t("copyErrorDetails"), run: () => copyErrorDetails(t, useApp.getState().toast) },
       { label: t("menuReportProblem"), run: () => reportProblem(t, useApp.getState().toast) },
+      // REV (owner, 2026-12-11): no update check (offline, 127.0.0.1) - the Releases page in the user's browser, when asked
+      { label: t("menuReleases"), run: async () => {
+        let v = "";
+        try { v = (await api.diagnostics()).version; } catch { /* no version known */ }
+        try {
+          const r = await api.openReleases();
+          useApp.getState().toast({ kind: "info", text: t(r.opened ? "releasesOpened" : "releasesOpenHere", { url: r.url, v }), ms: r.opened ? 10000 : 20000 });
+        } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+      } },
       { label: t("menuAbout"), run: async () => {
         let v = "", mode = "";
         try { v = (await api.diagnostics()).version; } catch { /* offline server: no version */ }

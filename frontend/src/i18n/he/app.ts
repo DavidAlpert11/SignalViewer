@@ -124,6 +124,8 @@ export const he: typeof en = {
   menuHelp: "עזרה",
   menuExamples: "דוגמאות",
   menuReportProblem: "דיווח על בעיה…",
+  menuReleases: "גרסאות חדשות (דף ה־Releases)…", releasesOpened: "דף ה־Releases נפתח בדפדפן - הגרסה שלכם {v}. (האפליקציה עצמה אף פעם לא פונה לאינטרנט.)",
+  releasesOpenHere: "פתחו את {url} בדפדפן (במחשב עם אינטרנט, אם לזה אין) - הגרסה שלכם {v}.",
   menuAbout: "אודות Signal Viewer",
   aboutText: "Signal Viewer {v} - צפייה בסיגנלים מוקלטים, בלי אינטרנט. קוד ועדכונים: github.com/DavidAlpert11/SignalViewer",
   aboutEngine: "מנוע תצוגה: {engine}, {where}",

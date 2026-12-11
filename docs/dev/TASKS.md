@@ -1025,6 +1025,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · Owner's decisions (Hebrew, translated): macOS signing - not now; an update check - add (as proposed: a
+  link, the app stays offline); REV-S3 - build; C1 - run now and fix what is found. Built: Help ▸ *Newer versions
+  (Releases page)…* - `/api/open-releases` opens the fixed address in the user's browser (the page sends none), else
+  says it with the version; en / he. Tests: test_crashlog (+1), e2e test_file_help_menus 2.
 - 2026-12-11 · REV end of round (part): the whole e2e suite, one file at a time - 126 / 126 files passed (run in two
   parts: a container restart stopped it after 58, the other 68 run again from there); `tools/quick_check.py` all green
   (tsc, oxlint, Vitest, backend pytest, mypy); `mkdocs build --strict` passes. C1 (the first-user pass over every

@@ -123,6 +123,8 @@ export const en = {
   menuHelp: "Help",
   menuExamples: "Examples",
   menuReportProblem: "Report a problem…",
+  menuReleases: "Newer versions (Releases page)…", releasesOpened: "The Releases page is open in your browser - you have version {v}. (The app itself never checks the internet.)",
+  releasesOpenHere: "Open {url} in a browser (on a computer with internet if this one has none) - you have version {v}.",
   menuAbout: "About Signal Viewer",
   aboutText: "Signal Viewer {v} - offline viewer for logged signals. Source and updates: github.com/DavidAlpert11/SignalViewer",
   aboutEngine: "Engine: {engine}, {where}",

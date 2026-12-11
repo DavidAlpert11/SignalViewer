@@ -89,6 +89,8 @@ def test_file_and_help_menus(pg):
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
     # T66: next to Copy error details (not clicked here: it would open the PC's own browser)
     pg.wait_for_selector(".menu.ctx button:has-text('Report a problem')")     # the menu opens after a request
+    # REV (owner, 2026-12-11): no update check - a link to the Releases page (not clicked: it opens the PC's browser)
+    pg.wait_for_selector(".menu.ctx button:has-text('Newer versions (Releases page)')")
     pg.locator(".menu.ctx button", has_text="About Signal Viewer").click()
     pg.wait_for_selector(".toast:has-text('github.com/DavidAlpert11/SignalViewer')")
 

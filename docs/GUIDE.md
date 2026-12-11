@@ -760,6 +760,8 @@ both back. A single table opened with *I have results* is saved as its own `.svs
   into your report. Nothing is sent automatically.
 - **Help → Report a problem…** copies the same details and opens the bug report form on GitHub in
   your browser - paste them there.
+- **Help → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
+  you have (the app itself never checks the internet).
 - **Help → Keyboard shortcuts** (?) lists every key and mouse gesture.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it
   needs version 87 or newer). The app then opens in a newer Edge or Chrome as a window of its own, or

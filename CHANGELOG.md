@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Help ▸ Newer versions (Releases page)…** opens the project's Releases page in your browser and says which version
+  you have. The app itself still never goes to the internet.
 - **Undo on the Sweeps report page.** The parallel plot's filters and choices (*Show*, *Colour by*, the sets) can be
   undone and redone, step by step - with the page's buttons or Ctrl+Z / Ctrl+Y - as on the decision page.
 - **Lighter report pages.** What a page wrote again and again is written once - the time several signals share, a map

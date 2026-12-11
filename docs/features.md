@@ -857,6 +857,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 - Help → Copy error details: the version, the system and the end of the app's own log, to paste into a bug report
 - Help → Report a problem…: the same details copied, and the bug report form opened in your browser
+- Help → Newer versions (Releases page)…: the Releases page in your browser and the version you have - no update check of its own (offline)
 - Errors in the server, background jobs, threads and the interface are written to `~/.signalviewer/logs/signalviewer.log` (1 MB × 4; `SV_LOG_DIR` moves it)
 - An unexpected server error shows a readable message
 - Nothing is sent anywhere
