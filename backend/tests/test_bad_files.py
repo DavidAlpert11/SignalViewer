@@ -106,3 +106,17 @@ def test_a_clock_time_beside_a_date_is_the_time(tmp_path):
     lr = Store().open_file(str(p))
     assert list(lr.run.time) == pytest.approx([36000.0, 36000.5, 36001.0])
     assert list(lr.run.signals["temp"].data) == [1.0, 2.0, 3.0]
+
+
+def test_a_clock_time_goes_on_through_midnight(tmp_path):
+    """OR-S7b: 23:59:59.5 then 00:00:00.0 was a fall back to 0 - the rows were sorted, the night's end first."""
+    from app.store import Store
+    p = tmp_path / "night.csv"
+    p.write_bytes(b"Date,Time,temp\n01/03/2026,23:59:59.000,1\n01/03/2026,23:59:59.500,2\n02/03/2026,00:00:00.000,3\n02/03/2026,00:00:00.500,4\n")
+    lr = Store().open_file(str(p))
+    assert list(lr.run.time) == pytest.approx([86399.0, 86399.5, 86400.0, 86400.5])
+    assert list(lr.run.signals["temp"].data) == [1.0, 2.0, 3.0, 4.0]                # in the file's order
+    assert lr.load_report.get("midnights") == 1 and not lr.load_report.get("sorted")
+    q = tmp_path / "seconds.csv"                                                    # numbers, not a clock: untouched
+    q.write_bytes(b"Time,temp\n80000,1\n86000,2\n100,3\n200,4\n")
+    assert "midnights" not in Store().open_file(str(q)).load_report

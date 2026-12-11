@@ -32,6 +32,7 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   const [lim, setLim] = useState<Record<string, LimitResult> | null>(null);
   const cfile = useChecksFile(off ? undefined : runId, dataVersion);
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
+  const [healthFailed, setHealthFailed] = useState(false);
   useEffect(() => {
     if (!runId || off || q || !useApp.getState().runs.some((r) => r.id === runId)) return;
     api.runQuality(runId).then((r) => useApp.setState((s) => ({ quality: { ...s.quality, [runId]: r } }))).catch(() => {});
@@ -46,7 +47,9 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
     let gone = false;
     if (!runId || off || !isLog) { setHealth("none"); return; }
     setHealth(null);
-    api.runHealth(runId).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
+    // OR-S3b: a health check that did not run counts as a point to look at (Checks says which) - never as "no findings"
+    api.runHealth(runId).then((r) => { if (!gone) { setHealth(r ?? "none"); setHealthFailed(false); } })
+      .catch(() => { if (!gone) { setHealth("none"); setHealthFailed(true); } });
     return () => { gone = true; };
   }, [runId, off, isLog, dataVersion]);
   if (!runId || off || lim === null || !q || health === null || cfile === null) return null;
@@ -54,7 +57,7 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   const cf = checksFileCounts(cfile);
   // RV2: "0 failed" only when something was checked - with no limits it says so (it read as a pass)
   return { bad: Object.values(lim).filter((x) => !x.pass).length + (h?.errors ?? 0) + cf.bad,
-    warn: q.signals.filter((x) => x.issues.length).length + (h?.warnings ?? 0),
+    warn: q.signals.filter((x) => x.issues.length).length + (h?.warnings ?? 0) + (healthFailed && isLog ? 1 : 0),
     checked: items.length > 0 || !!h || cf.bad + cf.ok > 0 };
 }
 

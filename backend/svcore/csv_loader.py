@@ -288,6 +288,28 @@ def _to_numeric_array(values, dtype) -> np.ndarray:
 _CLOCK = r"\d{1,2}:[0-5]\d:[0-5]\d(?:\.\d+)?"
 
 
+def _through_midnight(t: np.ndarray, filepath: str, encoding: str, skip_lines: int, delimiter: str, time_idx: int) -> Tuple[np.ndarray, int]:
+    """OR-S7b: a time written as a clock's (23:59:59.5, then 00:00:00.0) falls back to 0 at midnight - the rows were
+    then sorted, the night's end before its start. Each fall of more than half a day is a new day: the time goes on
+    (+ 86400 s). Only for a column whose cells are clock times; (the time, how many midnights)."""
+    fin = np.isfinite(t)
+    if fin.sum() < 2 or float(np.nanmin(t)) < 0 or float(np.nanmax(t)) >= 86400:
+        return t, 0
+    back = np.diff(t[fin]) < -43200.0
+    if not back.any():
+        return t, 0
+    try:
+        first = _read_head_lines(filepath, 1, encoding, skip=skip_lines)[0].rstrip("\r\n")
+        cell = (re.split(delimiter, first) if delimiter == r"\s+" else first.split(delimiter))[time_idx]
+        if not re.fullmatch(_CLOCK, cell.strip().strip('"')):
+            return t, 0
+    except (IndexError, OSError, re.error):
+        return t, 0
+    out = t.copy()
+    out[fin] = t[fin] + 86400.0 * np.r_[0, np.cumsum(back)]
+    return out, int(back.sum())
+
+
 class _Bounded(io.RawIOBase):
     """A file read only up to `limit` bytes: a file that keeps growing while it is read (a logger
     writing to it) is read as it was when the read began. Unbounded, the parser followed the writer
@@ -761,6 +783,7 @@ def load_csv(
                                                limit=file_size, decimal=decimal)
 
             time_array = np.asarray(arrays.pop("Time"), dtype=np.float64)
+            time_array, parse_stats["midnights"] = _through_midnight(time_array, filepath, settings.encoding, skip_lines, delimiter, time_idx)
             # No column is named as a time and the first one does not go up (a name, a value that
             # falls back): it is a signal, and the time is the row number - it used to become the time
             # anyway and every row was SORTED by it, scrambling the file. The Time axis dialog can
@@ -832,6 +855,8 @@ def load_csv(
                 load_report["sparseColumns"] = len(sparse)
             if text_skipped:
                 load_report["tooManyTexts"] = text_skipped
+            if parse_stats.get("midnights"):
+                load_report["midnights"] = parse_stats["midnights"]
             if parse_stats.get("damagedText"):
                 load_report["damagedText"] = True
             if need_filter:
