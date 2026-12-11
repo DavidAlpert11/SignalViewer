@@ -2712,6 +2712,10 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   state read in steps unless the session's *Read as* says otherwise; Checks ▸ *Mark a signal…*): `svcore/names.py`, every pair finder (server `setpoint_pairs` /
   `NAMES_OF`, page `desired.setpointPairs`), `/api/runs/{id}/names`, Checks ▸ What the names told, `--names`;
   open: sensor / truth roles, units, objects' *Advanced…* into the file.
+- [x] C1 the first-user pass: every screen in en-light 1280 / he-dark 900 and the CLI's help - 15 findings; fixed the
+  small ones (the work's name, plurals and the Hebrew count of 1, paths and values LTR in Hebrew, the .dbc alone, CLI
+  check / help / wording, template names); the large ones are REV-S4 (TASKS Open specs). Log: C1.
+- [ ] REV-S4 small windows: the map's controls, charts drawn at their width, panel + Inspector at 900 px (spec, waits).
 - [x] C2 Undo / Redo on exported pages: the Sweeps report's parallel plot (filters, mode, colour, sets shown; buttons
   and Ctrl+Z / Ctrl+Y, `window.__svxPar`), as the decision page (`decision_view.js`). Checked every page that lets the
   reader do something: the report viewer (zoom, cursor, link, theme, sections), the live figures (zoom / move with

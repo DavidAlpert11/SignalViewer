@@ -381,6 +381,15 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   file and the readers (pairs, roles, units) with tests; (2) the Checks screen; (3) objects moved from the session's
   *Advanced…* into the file (the session's still read - old sessions open); (4) docs. Questions for the owner: one
   file per recording beside it (as thresholds), or rules in Settings only? Should *Advanced…* of Objects move into it?
+- **REV-S4 (C1) small windows: charts and overlays that keep their size.** Found by the first-user pass at 900 px
+  (he-dark): (a) a map plot in a 2x2 layout (~450 px) is mostly its own controls - the toolbar covers the vehicle chip,
+  the layers button and the mode label, the attribution wraps over them (GeoChart overlays); (b) the Sweeps charts
+  (Desk: histogram, box, matrix) and the Decide page's figures (AcrossView: violins, trade-off, parallel, margins) are
+  SVGs of a fixed viewBox scaled to the card, so in a narrow card their text is 5-7 px; (c) a side panel + the Inspector
+  at 900 px leave the plots ~200 px wide, nothing folds. Proposed: (a) below ~480 px the map's toolbar folds into one
+  "⋯" button and the chips go under it; (b) the charts measure their width (one ResizeObserver hook) and draw at it,
+  text at its own size; (c) under ~1000 px opening the Inspector folds the side panel (and the other way), with a
+  hint. Each its own task; waits for the owner's go.
 
 ## Specs (open: EX - go, MS - go, FI - go after them; every other one below is built or closed - kept as the record of what the owner asked)
 
