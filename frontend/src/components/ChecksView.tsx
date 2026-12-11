@@ -275,9 +275,9 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         </section>
       )}
       {flagsLast && flagsSec}
-      <ChecksNames key={runId} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
+      <ChecksNames key={`nm${runId}`} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
-      <ChecksHistory key={runId} runId={runId} runKey={`${runKey}|${thrKey}`} onChanged={() => setThrKey((k) => k + 1)} />
+      <ChecksHistory key={`hi${runId}`} runId={runId} runKey={`${runKey}|${thrKey}`} onChanged={() => setThrKey((k) => k + 1)} />
     </div>
   );
 }
