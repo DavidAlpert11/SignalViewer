@@ -40,7 +40,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         r = rp.tracking(_sig(st, q["setpoint"]), _sig(st, q["measured"]), q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
         rows.append((q, r))
     rows.sort(key=lambda x: -(x[1].get("score") or 0))
-    p.say(S_["trk_intro"].format(n=len(pairs)))
+    p.say(S_["trk_intro1" if len(pairs) == 1 else "trk_intro"].format(n=len(pairs)))
     head = ([S_["file"]] if len(rids) > 1 else []) + S_["trk_head"] + ([h.format(tol=fmt(tol)) for h in S_["trk_tol"]] if tol else [])
     body = []
     for q, r in rows:
@@ -62,6 +62,8 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         if fails:
             p.hl("fail", 10 + (r.get("outside") or 0), S_["trk_hl_fail"].format(m=m, tol=fmt(tol), out="%.2g" % r["outside"]))
         else:
+            if not (r.get("max") or 0) > 0:                          # followed exactly: nothing to look at (the table says it)
+                continue
             p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])))
     p.say(table(head, body))
     if o.get("table"):
@@ -70,7 +72,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         m = q["measured"].split("/", 1)[1]
         cap = S_["trk_cap"].format(max=fmt(r["max"]), t=secs(r["tmax"]), rms=fmt(r["rms"]))
         if r.get("steps"):
-            cap += S_["trk_cap_steps"].format(n=r["steps"], o="%.0f" % r["overshoot"], to=secs(r["tOvershoot"]))
+            cap += S_["trk_cap_steps1" if r["steps"] == 1 else "trk_cap_steps"].format(n=r["steps"], o="%.0f" % r["overshoot"], to=secs(r["tOvershoot"]))
         e = p.series(S_["error"], *r["e"])
         p.plot(S_["trk_plot"].format(m=_label(st, q["measured"], rids)),
                [sig_line(q["measured"], _label(st, q["measured"], rids), 0),
@@ -576,7 +578,7 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         errs = []
         for q in rp.setpoint_pairs(ids):
             tk = rp.tracking(_sig(st, q["setpoint"]), _sig(st, q["measured"]), q["measured"].split("/", 1)[1], None, st.is_state(q["setpoint"]))
-            if tk.get("tmax") is not None:
+            if tk.get("tmax") is not None and (tk.get("max") or 0) > 0:      # followed exactly: no largest error to show
                 ts_, ys_ = _sig(st, q["setpoint"])
                 errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
         for sc, tm, m, mx, c in sorted(errs, reverse=True)[:3]:
@@ -594,7 +596,7 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         any_found = True
         rows.sort(key=lambda r: r[0])
         f_name = _name(st, rid)
-        p.say(S_["mo_intro"].format(f=f_name, n=len(rows)))
+        p.say(S_["mo_intro1" if len(rows) == 1 else "mo_intro"].format(f=f_name, n=len(rows)))
         p.say(table(S_["mo_head"], [[secs(r[0]), r[1], r[2]] for r in rows[:o.get("top", 60)]]))
         for r in rows:
             if r[3] == "warn" and len(r) > 5:        # a largest error: [[tracking]] says it with its numbers (weak)

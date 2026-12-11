@@ -252,9 +252,13 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         else:
             vals[k] = _v(x)
     try:
-        return t.format(**vals)
+        # Hebrew counts once in its own words ("פעם אחת", not "1 פעמים"); English writes 1×
+        return _ONCE_HE.sub("פעם אחת", t.format(**vals)) if lang == "he" else t.format(**vals)
     except (KeyError, IndexError):
         return t
+
+
+_ONCE_HE = re.compile(r"(?<![\d.,])1 פעמים")
 
 
 def whys(ws: Sequence, lang: str) -> str:
