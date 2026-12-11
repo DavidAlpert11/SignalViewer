@@ -94,6 +94,7 @@ export const he: typeof en = {
   bandNoStates: "אין סיגנלי מצב בקבצים הפתוחים",
   bandInPlot: "פסי המצב גם בגרף הזה",
   ovSelection: "בחירה",
+  ovSelTotal: "{s} ש׳ בסך הכול",
   ovSave: "שמירה כתנאי",
   ovPartial: "(דגלים: {n} הסיגנלים הראשונים)",
   ovShow: "הריצה במבט אחד",

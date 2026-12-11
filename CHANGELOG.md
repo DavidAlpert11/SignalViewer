@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **The strip's selection says how long it lasts.** Picking stretches on the lanes above the plots (a click; Ctrl or
+  Shift + click: *or* on the same row, *and* on another) now says the time they cover in all beside their count.
+
 - **Names on the 3D map keep clear of each other and of the vehicle.** A mode's or an event's name takes the first
   free place around its point - right or left, below or above - away from the objects' models and names, on a faint
   dark backing so it reads over the track; with no place free it is hidden (its dot stays).

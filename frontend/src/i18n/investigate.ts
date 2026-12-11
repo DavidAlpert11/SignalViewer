@@ -93,6 +93,7 @@ export const en = {
   bandNoStates: "No state signals in the open files",
   bandInPlot: "State lanes in this plot too",
   ovSelection: "Selection",
+  ovSelTotal: "{s} s in all",
   ovSave: "Save as a condition",
   ovPartial: "(flags: first {n} signals)",
   ovShow: "The run at a glance",

@@ -455,7 +455,8 @@ export default function OverviewStrip() {
       </div>
       {sel && sel.rid === rid && (
         <div className="ov-selbar">
-          <span className="ov-seltext">{selText} · {t(sel.iv.length === 1 ? "condCountOne" : "condCount", { n: sel.iv.length })}</span>
+          <span className="ov-seltext">{selText} · {t(sel.iv.length === 1 ? "condCountOne" : "condCount", { n: sel.iv.length })}
+            {sel.iv.length > 0 && <> · {t("ovSelTotal", { s: fmtNum(sel.iv.reduce((n, [a, b]) => n + (b - a), 0), lang, 4) })}</>}</span>
           <button className="btn outline sm ov-save" disabled={!sel.iv.length} onClick={saveSel}>{t("ovSave")}</button>
           <button className="iconbtn sm" aria-label={t("close")} onClick={() => useApp.setState({ stripSel: null })}>×</button>
         </div>

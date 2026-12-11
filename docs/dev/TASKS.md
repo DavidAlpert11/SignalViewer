@@ -127,6 +127,8 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · The strip's selection with its total time (the owner asked how to pick states with *and*: it exists -
+  Ctrl / Shift + click on another row; this says how long the result lasts). e2e test_overview_strip.
 - 2026-12-11 · OR-D1 - the 3D map's labels placed around their point clear of the models; Vitest, tsc, oxlint, e2e
   test_globe3d, test_map_objects, test_map_smooth. (The 2D map draws no event names: nothing to change there.)
 - 2026-12-11 · OR-D4 - the trail row on one line; e2e test_maps_names_pairs (10 / 10).
