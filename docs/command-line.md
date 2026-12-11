@@ -99,6 +99,10 @@ Checks ▸ *Keep my Settings with this recording*):
 {"thresholds": {"rollMax": 85, "biasHeading": 8, "magDecl": 4.5, "vibWarn": 25, "modelSigns": false}, "note": "the UAV"}
 ```
 
+`--names FILE` (REV-S3) is the same for the names file - the commanded / measured pairs the signal names do not tell
+(`{"pairs": [["cmd_roll_rate", "RATE.R"]], "notPairs": [["ATT.DesYaw", "ATT.Yaw"]]}`); without it each recording's
+`<name>.names.json` beside it, else `names.json` in its folder, is read (what *Checks ▸ What the names told* writes).
+
 `--thresholds FILE` names one file for every recording of the call - the way to get the same verdict on a build
 machine, whatever its Settings. A report judged by anything but the defaults says where its thresholds came from
 and each one that is not the default. The names are the ones the app writes (a file kept from the app lists all).

@@ -133,6 +133,8 @@ class Store:
     def __init__(self):
         self._lock = threading.RLock()
         self.runs: Dict[str, LoadedRun] = {}
+        from app import names as _names                 # REV-S3: the pair finders read this store's names files
+        _names.install(self)
         self.order: List[str] = []
         self.derived: Dict[str, DerivedDef] = {}
         self._naming: Set[str] = set()  # names of new signals being computed (add_derived)
@@ -948,6 +950,7 @@ class Store:
                          **({"transform": self.transforms[f"{lr.id}/{n}"]} if f"{lr.id}/{n}" in self.transforms else {})}
                         for n, sg in list(r.signals.items())],
             "report": lr.load_report,
+            **self._names_info(lr.id),
             "description": r.description or "",
             # dragged into a browser window: the app works on a COPY, edits to the original are not seen
             "copy": os.path.abspath(lr.run.file_path).startswith(UPLOAD_DIR + os.sep),
@@ -956,6 +959,15 @@ class Store:
             **({"fileTime": lr.stat[1] / 1e9} if lr.stat else {}),
             **({"readAt": lr.read_at} if lr.read_at else {}),
         }
+
+    def _names_info(self, rid: str) -> dict:
+        """REV-S3: the recording's names file, when it has one - the page's pair finder (desired.ts) reads it too"""
+        from app.names import names_of
+        n = names_of(self, rid)
+        if not n["file"]:
+            return {}
+        return {"names": {"file": n["file"], "pairs": [list(p) for p in n["pairs"]], "notPairs": [list(p) for p in n["notPairs"]],
+                          **({"error": n["error"]} if n["error"] else {})}}
 
     def describe_derived(self) -> Optional[dict]:
         if not self.derived:

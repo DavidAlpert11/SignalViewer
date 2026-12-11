@@ -120,6 +120,10 @@ export interface MavStatus {
   running: boolean; conn?: string; path?: string; frames?: number; bytes?: number; written?: number; rate?: number;
   request?: boolean; sinceData?: number | null; sinceHeartbeat?: number | null; vehicle?: number[] | null; error?: string | null;
 }
+export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; error?: string }
+/** REV-S3: GET / PUT / DELETE /api/runs/{id}/names */
+export interface NamesInfo { file: string | null; error: string | null; note: string; pairs: string[][]; notPairs: string[][];
+  found: { setpoint: string; measured: string; by: "guess" | "names" }[]; canKeep: boolean; own: boolean; wouldWrite: string | null }
 export interface RunInfo {
   id: string;
   version?: string;                      // F34: changes whenever the file's data does (reload, live)
@@ -142,6 +146,8 @@ export interface RunInfo {
     textColumns?: string[]; tooManyTexts?: string[]; timePairs?: number; sparseColumns?: number; vehicle?: string | null; corruptBytes?: number; damaged?: boolean; droppedMessages?: number; phantomInstances?: string[]; faultyMessages?: FaultyMessage[]; readableShare?: number; badTimestamps?: number; damagedParams?: number; damagedTexts?: number; cutOff?: boolean; matObjects?: string[]; damagedText?: boolean; damagedObjects?: number; noTime?: boolean; params?: number;
     paramValues?: Record<string, number>; logMessages?: { t: number; text: string }[] };
   description?: string;
+  /** REV-S3: the recording's names file - pairs the names do not tell, guessed pairs that are not ones */
+  names?: RunNames;
   copy?: boolean;                        // opened from a dragged-in copy, not the original file
   fileTime?: number;                     // Q123: when the version shown was saved to the disk (epoch s)
   readAt?: number;                       // Q123: when the app read it (epoch s)
@@ -496,6 +502,9 @@ export const api = {
   runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
   keepThresholds: (id: string, thresholds: Record<string, number>, vehicle?: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, { thresholds, vehicle: vehicle ?? null }, "PUT"),
   removeThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, undefined, "DELETE"),
+  runNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`),
+  keepNames: (id: string, pairs: string[][], notPairs: string[][]) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, { pairs, notPairs }, "PUT"),
+  removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),

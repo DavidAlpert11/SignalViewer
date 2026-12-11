@@ -16,6 +16,7 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     """{findings, errors, warnings, profiles, thresholds} of one open run, problems first; judged by the thresholds in force
     (the user's Settings, the recording's thresholds file over them - app/thresholds.py). KeyError when it is not open."""
     from app import thresholds
+    from app.names import names_of
     from app.checks import run_checks
     from svcore import autocheck
     from svcore.health import health as log_health
@@ -29,7 +30,7 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     if res is not None:
         found += res["findings"]
         profiles.append({"id": "flightlog"})
-    found += autocheck.scan(lr.run, pairs=res is None, limits=lim["values"])
+    found += autocheck.scan(lr.run, pairs=res is None, limits=lim["values"], names=names_of(store, run_id))
     profiles.append({"id": "any"})
     names = list(lr.run.signals.keys())
     for p in autocheck.user_profiles():

@@ -5,7 +5,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 # Known limitations
 
 * *The chain end to end* (N16) judges what it finds by the names (Help ▸ Name your signals ▸ *What to record at each
-  stage*): a loop whose command and response are not named as a pair is not checked, and a sensor is compared only with
+  stage*): a loop whose command and response are not named as a pair is checked only once it is named in *Checks ▸
+  What the names told ▸ Add a pair…* (kept in the recording's names file), and a sensor is compared only with
   the truth (a 6-DOF / simulation object) - in a flight log with no truth the sensors' bias and noise are not measured.
   The default thresholds are a small aircraft's - every one is set in Settings ▸ Events found by themselves, or kept
   with the recording in a thresholds file (Checks shows it); *Kind of vehicle* (aeroplane, multirotor, missile, ground
@@ -70,7 +71,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   command line's `report --template` makes it too (of all the files together when the template has several slots);
   one written report per session. The editor's own undo history (1.35) is not saved with the session.
 * Ready-made report parts (1.32): pairs, objects and states are found by the signals' names - a pair named
-  otherwise is not found (write its plot with `[[plot A, B]]` and its values with `{{ }}`); `[[differences]]`
+  otherwise is found once it is in the recording's names file (*Checks ▸ What the names told*); a sensor, truth or
+  state role, a unit and an object's signals are not in the names file yet (objects: *Advanced…* in Objects); `[[differences]]`
   compares the files on their recorded time (no automatic time alignment - align them first in Compare when their
   clocks differ); `[[navigation]]` compares objects with a latitude / longitude or a local position with its origin
   (as *Compare objects…*); `[[trajectory]]` reads a latitude / longitude track. The parts are not offered in Sweeps.
@@ -148,7 +150,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * The height profile's ground is as fine as the heights the app has there (the bundled grids, `.hgt` files, kept areas); where it is coarse the profile says so.
 * Story mode picks at most 12 moments; the reference object's track gives the computed ones (the other objects only through the pair).
 * MATLAB objects - a Simulink `Dataset` (`logsout`), a `SimulationOutput`, `timeseries`, `timetable` - are stored in MATLAB's own class format, which only MATLAB reads: the app names them when the file opens; `tools/matlab/sv_export.m` (run in MATLAB) saves them as plain structs it reads, each signal on its own time.
-* The automatic research (*any data*) finds commanded / measured pairs by their names (`_cmd`, `Des…`, `…_ref`, `setpoint`…); a pair named otherwise is judged by a `track` / `settle` requirement in a checks file or a profile instead. Its step metrics need a command that steps and holds for half a second.
+* The automatic research (*any data*) finds commanded / measured pairs by their names (`_cmd`, `Des…`, `…_ref`, `setpoint`…); a pair named otherwise is named in *Checks ▸ What the names told ▸ Add a pair…*, or judged by a `track` / `settle` requirement in a checks file or a profile. Its step metrics need a command that steps and holds for half a second.
 * Compare's *≈ noise* (1.38) reads a signal's noise from one sample to the next: a signal smoothed or interpolated
   before it was recorded reads less noise than it has, so its differences read as more than noise.
 * The report's `[[requirements]]` plots the first four failures (`| top N` for more, `| table` for none); a checks file

@@ -15,7 +15,7 @@ Every number is computed on all the samples; nothing here thins a signal.
 """
 import math
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -74,9 +74,26 @@ def _leaf(name: str) -> str:
     return name[name.rfind(".") + 1:]
 
 
-def setpoint_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
+# REV-S3: the names file of a run, by its id (the app sets it: svcore/names.resolve of the run's recording) - its
+# pairs added, its "not a pair" left out, wherever pairs are found
+NAMES_OF: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None
+
+
+def setpoint_pairs(ids: Sequence[str], names: Optional[Dict[str, Dict[str, Any]]] = None) -> List[Dict[str, str]]:
     """The setpoint / measured pairs among signal ids ("<runId>/<name>"), each within one file, in the order of the
-    setpoints - as desired.ts setpointPairs."""
+    setpoints - as desired.ts setpointPairs. `names`: each file's names file (by run id); none given: NAMES_OF."""
+    out = _guessed_pairs(ids)
+    if names is None and NAMES_OF is not None:
+        names = {}
+        for rid in dict.fromkeys(i[:i.find("/")] for i in ids):
+            n = NAMES_OF(rid)
+            if n and (n.get("pairs") or n.get("notPairs")):
+                names[rid] = n
+    from svcore.names import apply
+    return apply(out, ids, names or {})
+
+
+def _guessed_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
     def file(i: str) -> str:
         return i[:i.find("/")]
     by_key: Dict[str, str] = {}

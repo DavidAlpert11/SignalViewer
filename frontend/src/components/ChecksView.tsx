@@ -9,6 +9,7 @@ import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { signalLines } from "../quality";
 import HealthRow from "./HealthRow";
+import { ChecksNames } from "./ChecksNames";
 import { ChecksThresholds } from "./ChecksThresholds";
 import { flushPrefs } from "../prefs";
 
@@ -257,6 +258,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         </section>
       )}
       {flagsLast && flagsSec}
+      <ChecksNames key={runId} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
     </div>
   );

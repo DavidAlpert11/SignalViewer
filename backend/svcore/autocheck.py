@@ -227,7 +227,8 @@ def matches(profile: Dict[str, Any], names: List[str]) -> bool:
     return all(any(re.search(p, n, re.I) for n in names) for p in pats)
 
 
-def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None) -> List[Dict[str, Any]]:
+def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
+         names: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """The "Any data" profile on one run. pairs=False: no commanded / measured analysis - a flight log's own profile
     judges its loops by the vehicle's rules (a pilot's stick is not a step to settle after)."""
     o = {**DEFAULTS, **{k: float(v) for k, v in (limits or {}).items() if k in DEFAULTS}}
@@ -244,7 +245,8 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None) -> 
         rest = [r["vals"]["sig"] for r in osc[MAX_OSC:]]
         found.append(_result("oscillationMore", "warning", {"n": len(rest), "list": ", ".join(rest[:5]) + (" …" if len(rest) > 5 else "")}))
     by = {n: (n, t, y) for n, t, y in sigs}
-    for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by])[:MAX_PAIRS]:
+    # REV-S3 `names`: the recording's names file (its pairs, its "not a pair")
+    for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by], {"r": names} if names else {})[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]
         found += pair(by[c], by[m], o)
     return found

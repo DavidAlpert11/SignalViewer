@@ -360,7 +360,8 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   A library as *My places* has: Settings' folder `conditions/`, *Save to my conditions* / *Add from my conditions…* in the
   Conditions panel, export / import as a file; by signal name, so they hold on any file with the names. Needs: prefs
   storage + two routes (as `/api/report/library/*`), the panel's two buttons, en / he.
-- **REV-S3 (B4) one place to correct what was guessed from names - waits for the owner's go.** Today the app guesses
+- **REV-S3 (B4) one place to correct what was guessed from names - GO (owner, 2026-12-11); parts 1-2 DONE (pairs, the
+  Checks section; Log), roles / units / objects open.** Today the app guesses
   from signal names in at least seven places, each with its own fix or none: (1) a loop's command / response pairs
   (`reportparts.setpoint_pairs`, the chain, Checks, `[[tracking]]`) - no fix, a pair named otherwise is not checked;
   (2) the chain's roles: sensor / truth / navigation / model (`chain_names.json`) - no fix; (3) objects (position,
@@ -1025,6 +1026,17 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REV-S3 parts 1-2 (owner: build). The names file (`svcore/names.py`: `<name>.names.json` / folder
+  `names.json`, `pairs` / `notPairs`, unknown fields kept, read again only when changed; `--names FILE`), read by every
+  pair finder on the server (`reportparts.setpoint_pairs` via `NAMES_OF`, set per Store - the chain, Checks' any-data
+  check, the report's parts, batch / CLI stores) and on the page (`desired.setpointPairs`, the runs' `names` field);
+  `GET / PUT / DELETE /api/runs/{id}/names` with what was found (`by: guess | names`); Checks ▸ *What the names told*
+  (Not a pair / Put back / Add a pair… / its own Undo / Remove the names file), en / he (the pair one LTR unit in RTL).
+  Reproduced before: cmd_roll_rate / RATE.R was never paired and nowhere to pair it. Tests: test_names_file (backend
+  3, e2e 1), Vitest desired (+1), backend -k "chain or autocheck or health or pair or tracking or report_parts or names
+  or thresholds" 196, e2e test_checks_view 9, test_thresholds 2, test_features -k "setpoint or pair or dash or checks" 2.
+  Left for the next parts (spec's 3-4): roles (sensor / truth / nav / state / ignore), units, objects' *Advanced…* into
+  the same file.
 - 2026-12-11 · Owner's decisions (Hebrew, translated): macOS signing - not now; an update check - add (as proposed: a
   link, the app stays offline); REV-S3 - build; C1 - run now and fix what is found. Built: Help ▸ *Newer versions
   (Releases page)…* - `/api/open-releases` opens the fixed address in the user's browser (the page sends none), else

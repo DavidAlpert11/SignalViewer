@@ -1,0 +1,81 @@
+"""REV-S3 (owner, 2026-12-11): one place to correct what was guessed from the signals' names - the names file kept with
+a recording; every pair finder (the chain, Checks, the report's parts, the any-data check) reads it."""
+import json
+import os
+
+import numpy as np
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.store import store
+from svcore import names as nm
+from svcore import reportparts as rp
+
+
+def _csv(path, n=400):
+    t = np.arange(n) * 0.02
+    cmd = np.where(t > 2, 10.0, 0.0)
+    resp = np.convolve(cmd, np.ones(10) / 10, mode="full")[:n]
+    with open(path, "w", newline="\n") as f:
+        f.write("time,cmd_roll_rate,RATE.R,ATT.DesYaw,ATT.Yaw\n")
+        for i in range(n):
+            f.write(f"{t[i]:.3f},{cmd[i]:.4f},{resp[i]:.4f},{cmd[i]:.4f},{resp[i]:.4f}\n")
+
+
+def test_apply_adds_named_pairs_and_leaves_out_what_is_not_one():
+    ids = ["a/cmd", "a/resp", "a/X.Des", "a/X", "b/cmd", "b/resp"]
+    guessed = [{"setpoint": "a/X.Des", "measured": "a/X"}, {"setpoint": "a/cmd", "measured": "a/X"}]
+    out = nm.apply(guessed, ids, {"a": {"pairs": [("cmd", "resp")], "notPairs": [("X.Des", "X")]}})
+    assert out == [{"setpoint": "a/cmd", "measured": "a/resp", "by": "names"}]     # the named pair wins over a guess
+    assert nm.apply(guessed, ids, {}) == guessed
+    assert nm.apply([], ["a/cmd"], {"a": {"pairs": [("cmd", "gone")]}}) == []      # a name the file has not: nothing
+
+
+def test_the_file_beside_a_recording_corrects_every_pair_finder(tmp_path):
+    rec = str(tmp_path / "flight.csv")
+    _csv(rec)
+    c = TestClient(app)
+    rid = c.post("/api/files/open", json={"paths": [rec]}).json()["opened"][0]["id"]
+    try:
+        d = c.get(f"/api/runs/{rid}/names").json()
+        assert d["file"] is None and d["canKeep"] and d["wouldWrite"].endswith("flight.names.json")
+        assert [(p["setpoint"], p["measured"], p["by"]) for p in d["found"]] == [("ATT.DesYaw", "ATT.Yaw", "guess")]
+        # the user's two corrections: a pair the names do not tell, a guessed one that is not a pair
+        d = c.put(f"/api/runs/{rid}/names", json={"pairs": [["cmd_roll_rate", "RATE.R"]], "notPairs": [["ATT.DesYaw", "ATT.Yaw"]]}).json()
+        assert d["own"] and d["file"].endswith("flight.names.json")
+        assert [(p["setpoint"], p["measured"], p["by"]) for p in d["found"]] == [("cmd_roll_rate", "RATE.R", "names")]
+        with open(d["file"], encoding="utf-8") as f:
+            assert json.load(f)["kind"] == "signalviewer.names"
+        # the server's other finders: the chain's loops, the report's pairs, the run's info for the page
+        ids = [f"{rid}/{n}" for n in ("cmd_roll_rate", "RATE.R", "ATT.DesYaw", "ATT.Yaw")]
+        assert rp.setpoint_pairs(ids) == [{"setpoint": f"{rid}/cmd_roll_rate", "measured": f"{rid}/RATE.R", "by": "names"}]
+        from svcore import chain
+        loops = chain.plan(ids)["loops"]
+        assert [(x["setpoint"], x["measured"]) for x in loops] == [(f"{rid}/cmd_roll_rate", f"{rid}/RATE.R")]
+        info = next(r for r in c.get("/api/runs").json() if r["id"] == rid)
+        assert info["names"]["pairs"] == [["cmd_roll_rate", "RATE.R"]]
+        # the any-data check judges the named pair's step (it found none by the names alone)
+        h = c.get(f"/api/runs/{rid}/health").json()
+        assert any("cmd_roll_rate" in json.dumps(f) for f in h["findings"]), h["findings"]
+        # a broken file is said, and not used
+        with open(d["file"], "w", encoding="utf-8") as f:
+            f.write('{"pairs": "cmd_roll_rate"}')
+        d = c.get(f"/api/runs/{rid}/names").json()
+        assert "must be a list" in d["error"] and [p["by"] for p in d["found"]] == ["guess"]
+        # removed: guessed again
+        d = c.delete(f"/api/runs/{rid}/names").json()
+        assert d["file"] is None and not os.path.exists(str(tmp_path / "flight.names.json"))
+    finally:
+        c.delete(f"/api/runs/{rid}")
+
+
+def test_a_folders_file_and_unknown_fields_are_kept(tmp_path):
+    rec = str(tmp_path / "a.csv")
+    _csv(rec)
+    folder = tmp_path / "names.json"
+    folder.write_text(json.dumps({"pairs": [["cmd_roll_rate", "RATE.R"]], "roles": {"x": "truth"}}), encoding="utf-8")
+    assert nm.file_for(rec) == str(folder)
+    nm.save(str(folder), [["cmd_roll_rate", "RATE.R"]], [["ATT.DesYaw", "ATT.Yaw"]])
+    d = json.loads(folder.read_text(encoding="utf-8"))
+    assert d["roles"] == {"x": "truth"} and d["notPairs"] == [["ATT.DesYaw", "ATT.Yaw"]]   # a newer app's field kept
+    assert nm.resolve(rec)["notPairs"] == [("ATT.DesYaw", "ATT.Yaw")]

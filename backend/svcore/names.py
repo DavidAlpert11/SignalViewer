@@ -1,0 +1,134 @@
+"""REV-S3 (owner, 2026-12-11): one place to correct what the app guessed from the signals' names.
+
+A names file is kept with a recording, as its thresholds file: `<name>.names.json` beside it, else `names.json` in its
+folder (the command line: `--names FILE` for every recording of the call). Every guesser reads its part first and
+guesses only the rest:
+
+    {"kind": "signalviewer.names", "version": 1,
+     "pairs":    [["cmd_roll_rate", "RATE.R"], ...],     # a command and what it commands - checked as a loop
+     "notPairs": [["ATT.DesYaw", "ATT.Yaw"], ...],       # a guessed pair that is not one - left out
+     "note": "..."}
+
+Signals are named as in the file (not by id): the same names file holds for every recording with those names.
+Fields not known are kept as they are (a newer app's) and not used.
+"""
+import json
+import os
+import threading
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+KIND = "signalviewer.names"
+NEXT_TO = "names.json"
+
+
+class NamesError(ValueError):
+    """The names file itself is wrong - said to the user, its corrections are not used."""
+
+
+def own_file(path: str) -> str:
+    return os.path.splitext(path)[0] + ".names.json"
+
+
+def file_for(path: Optional[str]) -> Optional[str]:
+    """the names file of a recording: `<name>.names.json` beside it, else `names.json` in its folder"""
+    if not path:
+        return None
+    own = own_file(path)
+    if os.path.isfile(own):
+        return own
+    near = os.path.join(os.path.dirname(os.path.abspath(path)), NEXT_TO)
+    return near if os.path.isfile(near) else None
+
+
+def _pairs(v: Any, what: str, path: str) -> List[Tuple[str, str]]:
+    if v is None:
+        return []
+    if not isinstance(v, list) or not all(isinstance(p, (list, tuple)) and len(p) >= 2 and all(isinstance(x, str) and x for x in p[:2])
+                                          for p in v):
+        raise NamesError(f"The names file {path}: \"{what}\" must be a list of [command, response] name pairs, "
+                         f"e.g. [[\"cmd_roll_rate\", \"RATE.R\"]].")
+    return [(p[0], p[1]) for p in v]
+
+
+def load(path: str) -> Dict[str, Any]:
+    """{"pairs": [(cmd, resp)], "notPairs": [(cmd, resp)], "note": str}; NamesError when it cannot be used"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except OSError as e:
+        raise NamesError(f"Cannot read the names file {path}: {e.strerror or e}.") from None
+    except ValueError as e:
+        raise NamesError(f"The names file {path} is not valid JSON: {e}.") from None
+    if not isinstance(d, dict):
+        raise NamesError(f"The names file {path} must hold one JSON object (with \"pairs\" and / or \"notPairs\").")
+    return {"pairs": _pairs(d.get("pairs"), "pairs", path), "notPairs": _pairs(d.get("notPairs"), "notPairs", path),
+            "note": d.get("note") if isinstance(d.get("note"), str) else ""}
+
+
+def save(path: str, pairs: Sequence[Sequence[str]], not_pairs: Sequence[Sequence[str]], note: str = "") -> None:
+    """write the names file - the fields of an older file this app does not know are kept"""
+    keep: Dict[str, Any] = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+        if isinstance(old, dict):
+            keep = {k: v for k, v in old.items() if k not in ("kind", "version", "pairs", "notPairs", "note")}
+    except (OSError, ValueError):
+        pass
+    clean = lambda ps: [[str(p[0]), str(p[1])] for p in ps if len(p) >= 2 and p[0] and p[1] and p[0] != p[1]]
+    body = {"kind": KIND, "version": 1, "pairs": clean(pairs), "notPairs": clean(not_pairs), **keep}
+    if note:
+        body["note"] = note
+    from svcore.atomic import write_text
+    write_text(path, json.dumps(body, indent=2, ensure_ascii=False) + "\n")
+
+
+_CACHE: Dict[str, Tuple[Tuple[int, int], Dict[str, Any]]] = {}
+_LOCK = threading.Lock()
+
+
+def resolve(recording: Optional[str], explicit: Optional[str] = None) -> Dict[str, Any]:
+    """the corrections that hold for a recording: {"file", "pairs", "notPairs", "error"} (no file: empty lists).
+    Read again only when the file changed."""
+    path = explicit or file_for(recording)
+    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "note": "", "error": None}
+    if not path:
+        return empty
+    try:
+        st = os.stat(path)
+        key = (st.st_size, st.st_mtime_ns)
+    except OSError as e:
+        return {**empty, "file": path, "error": f"Cannot read the names file {path}: {e.strerror or e}."}
+    with _LOCK:
+        hit = _CACHE.get(path)
+        if hit and hit[0] == key:
+            return hit[1]
+    try:
+        out = {**empty, "file": path, **load(path)}
+    except NamesError as e:
+        out = {**empty, "file": path, "error": str(e)}
+    with _LOCK:
+        _CACHE[path] = (key, out)
+    return out
+
+
+def apply(guessed: List[Dict[str, str]], ids: Sequence[str], of_file: Dict[str, Dict[str, Any]]) -> List[Dict[str, str]]:
+    """The guessed setpoint / measured pairs (ids "<runId>/<name>") corrected by each file's names: a "not a pair"
+    left out, a named pair added (when both signals are among `ids`); a named pair wins over a guess that used
+    either of its signals. Each pair says where it came from ("by": "names" for the file's)."""
+    if not of_file:
+        return guessed
+    have = set(ids)
+    named: List[Dict[str, str]] = []
+    nots = set()
+    for rid, n in of_file.items():
+        for c, m in n.get("pairs") or []:
+            a, b = f"{rid}/{c}", f"{rid}/{m}"
+            if a in have and b in have:
+                named.append({"setpoint": a, "measured": b, "by": "names"})
+        for c, m in n.get("notPairs") or []:
+            nots.add((f"{rid}/{c}", f"{rid}/{m}"))
+    used = {x for p in named for x in (p["setpoint"], p["measured"])}
+    kept = [p for p in guessed if (p["setpoint"], p["measured"]) not in nots
+            and p["setpoint"] not in used and p["measured"] not in used]
+    return kept + [p for p in named if (p["setpoint"], p["measured"]) not in nots]

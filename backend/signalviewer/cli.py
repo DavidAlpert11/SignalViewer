@@ -136,6 +136,15 @@ def _report_doc(a) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
         thresholds.EXPLICIT = a.thresholds
+    if getattr(a, "names", None):                       # REV-S3: one names file for every recording of the call
+        from app import names as app_names
+        from svcore import names as nm
+        try:
+            nm.load(a.names)
+        except nm.NamesError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        app_names.EXPLICIT = a.names
     doc = getattr(a, "doc_text", None)
     if a.doc:
         try:
@@ -865,6 +874,9 @@ def main(argv=None) -> int:
                    "apart, the differences (three files or more)")
     p.add_argument("--thresholds", help="1.50: a thresholds file for the automatic checks of every recording here ({\"thresholds\": {\"rollMax\": 85, ...}}); "
                    "without it: `<name>.thresholds.json` beside a recording, else `thresholds.json` in its folder, else the app's Settings")
+    p.add_argument("--names", help="REV-S3: a names file for every recording here - the commanded / measured pairs the "
+                   "names do not tell ({\"pairs\": [[\"cmd_roll_rate\", \"RATE.R\"]], \"notPairs\": [...]}); without it: "
+                   "`<name>.names.json` beside a recording, else `names.json` in its folder")
     p.add_argument("--doc", help="1.50: a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
     p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
                    "ONE report of all the files together")

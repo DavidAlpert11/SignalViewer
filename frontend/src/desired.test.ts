@@ -1,6 +1,6 @@
 // P: the one detector of commanded / measured pairs - on real ArduPilot (examples/copter_flight.bin) and PX4 names
-import { expect, test } from "vitest";
-import { actualNames, setpointPairs, setpointsIn } from "./desired";
+import { describe, expect, it, test } from "vitest";
+import { actualNames, setRunNames, setpointPairs, setpointsIn } from "./desired";
 import { actions, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
 
@@ -61,4 +61,17 @@ test("Plot the commanded / measured pairs: a new tab, a plot per pair, one Undo;
 import CASES from "../../backend/tests/data/setpoint_cases.json";
 test("the shared cases: desired.ts and svcore/reportparts.py find the same pairs", () => {
   for (const c of CASES.cases) expect(pairs(c.names), c.why).toEqual(c.pairs);
+});
+
+describe("REV-S3: a run's names file corrects the guessed pairs", () => {
+  it("adds a pair the names do not tell, leaves out one that is not, the named pair wins", () => {
+    const all = ["a/cmd_roll_rate", "a/RATE.R", "a/ATT.DesYaw", "a/ATT.Yaw", "b/ATT.DesYaw", "b/ATT.Yaw"];
+    expect(setpointPairs(all).map((p) => p.setpoint)).toEqual(["a/ATT.DesYaw", "b/ATT.DesYaw"]);
+    setRunNames([{ id: "a", names: { pairs: [["cmd_roll_rate", "RATE.R"]], notPairs: [["ATT.DesYaw", "ATT.Yaw"]] } }, { id: "b" }]);
+    expect(setpointPairs(all)).toEqual([{ setpoint: "b/ATT.DesYaw", measured: "b/ATT.Yaw" },
+      { setpoint: "a/cmd_roll_rate", measured: "a/RATE.R", by: "names" }]);
+    setRunNames([{ id: "a", names: { pairs: [["cmd_roll_rate", "RATE.R"]], notPairs: [], error: "broken" } }]);   // a broken file: not used
+    expect(setpointPairs(all).map((p) => p.setpoint)).toEqual(["a/ATT.DesYaw", "b/ATT.DesYaw"]);
+    setRunNames([]);
+  });
 });

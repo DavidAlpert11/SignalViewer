@@ -416,6 +416,79 @@ def run_thresholds_remove(run_id: str):
     return _thresholds_answer(run_id)
 
 
+class NamesBody(BaseModel):
+    pairs: list = []
+    notPairs: list = []
+    note: str = ""
+
+
+def _names_answer(run_id: str) -> dict:
+    """REV-S3: the recording's names file and what was found with it - each pair the guesser found or the file named"""
+    from app.names import names_of
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    from svcore import reportparts as rp
+    path = recording_of(store, run_id)
+    n = names_of(store, run_id)
+    run = store.runs[run_id].run
+    ids = [f"{run_id}/{k}" for k, sg in run.signals.items() if not sg.labels]
+    cut = len(run_id) + 1
+    found = [{"setpoint": p["setpoint"][cut:], "measured": p["measured"][cut:], "by": p.get("by", "guess")}
+             for p in rp.setpoint_pairs(ids)]
+    own = nm.own_file(path) if path else None
+    return {"file": n["file"], "error": n["error"], "note": n["note"], "pairs": [list(p) for p in n["pairs"]],
+            "notPairs": [list(p) for p in n["notPairs"]], "found": found, "canKeep": bool(path),
+            "own": bool(own and n["file"] and os.path.abspath(own) == os.path.abspath(n["file"])),
+            "wouldWrite": n["file"] or own}
+
+
+@router.get("/api/runs/{run_id}/names")
+def run_names(run_id: str):
+    """REV-S3: what was guessed from this file's signal names (the commanded / measured pairs) and its names file's
+    corrections (`<name>.names.json` beside it, or `names.json` in its folder). {found: [{setpoint, measured, by:
+    guess|names}], pairs, notPairs, file, own, error, canKeep, wouldWrite}."""
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    return _names_answer(run_id)
+
+
+@router.put("/api/runs/{run_id}/names")
+def run_names_keep(run_id: str, body: NamesBody):
+    """Keep the corrections with the recording: written to its names file (the one it has, else `<name>.names.json`)."""
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    path = recording_of(store, run_id)
+    if not path:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a names file beside it.")
+    target = nm.file_for(path) or nm.own_file(path)
+    ok = lambda ps: all(isinstance(p, list) and len(p) >= 2 and all(isinstance(x, str) for x in p[:2]) for p in ps)
+    if not ok(body.pairs) or not ok(body.notPairs):
+        fail(400, "pairs and notPairs are lists of [command, response] signal names.")
+    try:
+        nm.save(target, body.pairs, body.notPairs, body.note)
+    except OSError as e:
+        fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
+    return _names_answer(run_id)
+
+
+@router.delete("/api/runs/{run_id}/names")
+def run_names_remove(run_id: str):
+    """Remove the recording's names file: the names are guessed again."""
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    cur = nm.file_for(recording_of(store, run_id))
+    if cur:
+        try:
+            os.remove(cur)
+        except OSError as e:
+            fail(400, f"Cannot remove {cur}: {e.strerror or e}.")
+    return _names_answer(run_id)
+
+
 @router.get("/api/runs/{run_id}/checks-file")
 async def run_checks_file(run_id: str, lang: Optional[str] = None):
     """The checks file kept with a recording (`<name>.checks.json`, or `checks.json` in its folder - what

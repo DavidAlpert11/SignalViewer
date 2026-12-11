@@ -20,6 +20,7 @@ import "./styles/map.css";       // B6: the map / 3D chrome, after the rest
 import App from "./App";
 import { useApp } from "./store";
 import { installErrorReporting } from "./errorReport";
+import { setRunNames } from "./desired";
 import { loadPrefs } from "./prefs";
 import { loadMyPlaces } from "./places";
 import { loadMapPrefs } from "./mapDefaults";
@@ -31,6 +32,8 @@ import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 
 installErrorReporting();             // T38: UI errors into the local log
+// REV-S3: the page's pair finder reads each open run's names file, as the server's does
+useApp.subscribe((st, prev) => { if (st.runs !== prev.runs) setRunNames(st.runs); });
 installClosePrompt();                // W10: ask before closing with unsaved work
 
 // read-only hook for the automated conformance tests (tests/e2e)

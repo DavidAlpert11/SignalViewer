@@ -45,7 +45,31 @@ export function actualNames(name: string): string[] {
 
 /** The setpoint / measured pairs among signal ids ("<runId>/<name>"), each in the same file, in the order of the
  *  setpoints - the one detector for drawing a setpoint dashed and for *Plot the commanded / measured pairs*. */
-export function setpointPairs(ids: string[]): { setpoint: string; measured: string }[] {
+// REV-S3: each open run's names file (svcore/names.py apply is the server's twin) - set from the runs' info (main.tsx)
+const NAMES = new Map<string, { pairs: string[][]; notPairs: string[][] }>();
+export function setRunNames(runs: { id: string; names?: { pairs: string[][]; notPairs: string[][]; error?: string } }[]): void {
+  NAMES.clear();
+  for (const r of runs) if (r.names && !r.names.error && (r.names.pairs.length || r.names.notPairs.length)) NAMES.set(r.id, r.names);
+}
+
+/** The pairs the names guess, corrected by each file's names file: a "not a pair" left out, a named pair added (both
+ *  signals among `ids`) and winning over a guess that used either of its signals. */
+export function setpointPairs(ids: string[]): { setpoint: string; measured: string; by?: "names" }[] {
+  const guessed = guessedPairs(ids);
+  if (!NAMES.size) return guessed;
+  const have = new Set(ids), named: { setpoint: string; measured: string; by: "names" }[] = [], nots = new Set<string>();
+  for (const rid of new Set(ids.map((i) => i.slice(0, i.indexOf("/"))))) {
+    const n = NAMES.get(rid);
+    if (!n) continue;
+    for (const [c, m] of n.pairs) if (have.has(`${rid}/${c}`) && have.has(`${rid}/${m}`)) named.push({ setpoint: `${rid}/${c}`, measured: `${rid}/${m}`, by: "names" });
+    for (const [c, m] of n.notPairs) nots.add(`${rid}/${c}\n${rid}/${m}`);
+  }
+  const used = new Set(named.flatMap((p) => [p.setpoint, p.measured]));
+  return [...guessed.filter((p) => !nots.has(`${p.setpoint}\n${p.measured}`) && !used.has(p.setpoint) && !used.has(p.measured)),
+    ...named.filter((p) => !nots.has(`${p.setpoint}\n${p.measured}`))];
+}
+
+function guessedPairs(ids: string[]): { setpoint: string; measured: string }[] {
   const file = (id: string) => id.slice(0, id.indexOf("/"));
   const byKey = new Map<string, string>();
   const byLeaf = new Map<string, string[]>();
