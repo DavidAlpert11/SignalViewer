@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Copy as an issue.** Each finding in Checks has *Copy as an issue*: its sentence, the file, when, the signals
+  behind it and the thresholds in force (with where each came from), as Markdown to paste into GitHub, GitLab or Jira.
+
 - **The strip's selection says how long it lasts.** Picking stretches on the lanes above the plots (a click; Ctrl or
   Shift + click: *or* on the same row, *and* on another) now says the time they cover in all beside their count.
 

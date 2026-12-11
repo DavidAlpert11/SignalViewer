@@ -563,6 +563,8 @@ For any recording, not only flight logs (1.27: the Log panel became *Checks*).
 - One verdict, then tinted cards (green / yellow / red edge): your limits, the data quality (gaps, repeated or backwards time, missing values) and, for a log, its health check; a card's signals plot with one click
 - Green means checked and fine (1.37): with no limits, no checks file and no health check the verdict is grey and says nothing was judged yet. The automatic flags (a signal frozen or flat at its limit, a gap, a spike) are counted in the verdict and listed as cards, each a click from its moment - after a log's own health check or a checks file when there is one (three shown, "+N more"). Sweeps the same way: with no limit in the goal every set is shown and none judged (the hold / fail counts read "–")
 - *The run at a glance* shows a *Checks: n failed · m to look at · k automatic flags* chip that opens Checks on that run; a check that did not run is said (*The automatic check did not run* · *Try again*), never read as nothing found
+- **A count on the Checks button** - red when something failed, amber when there is something to look at - and *Automatic report* beside a new file's suggested views
+- **Copy as an issue**: each finding as Markdown for a team's tracker (GitHub, GitLab, Jira) - the sentence, the file, when, the signals and the thresholds in force
 - **The automatic check from the command line**: `signalviewer-cli check FILES --auto [--strict]` - the same findings, thresholds and words as Checks, as pass / fail (exit code, JUnit XML, `--json`), with no checks file
 
 ### Requirements (1.38)

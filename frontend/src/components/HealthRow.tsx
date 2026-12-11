@@ -1,6 +1,8 @@
-import type { HealthFinding } from "../api";
+import { api, type HealthFinding } from "../api";
+import { copyText } from "../errorReport";
+import { issueMarkdown } from "../issue";
 import { actions, useApp } from "../store";
-import { dictionaries, fmtNum, useT, type TKey } from "../i18n";
+import { dictionaries, fmtNum, translate, useT, type TKey } from "../i18n";
 
 const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 
@@ -23,6 +25,25 @@ export function plotFinding(f: HealthFinding, runId: string, title: string) {
   const ids = f.signals.map((n) => `${runId}/${n}`).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)));
   if (ids.length) actions.plotSignalsInNewTab(ids, title);
   else if (f.t !== null) actions.goToTime(f.t);
+}
+
+/** OR-N7: the finding as Markdown for a team's tracker (issue.ts), on the clipboard - the thresholds in force read
+ *  from the server at that moment. */
+export async function copyFindingAsIssue(f: HealthFinding, runId: string, sentence: string) {
+  const st = useApp.getState();
+  const tr = (k: TKey, v?: Record<string, string | number>) => translate(st.lang, k, v);
+  const run = st.runs.find((r) => r.id === runId);
+  const thr = await api.runThresholds(runId).catch(() => null);
+  const diag = await api.diagnostics().catch(() => null);
+  const md = issueMarkdown({
+    sentence, level: tr(`level_${f.level}` as TKey), file: run?.name ?? runId, path: run?.path, t: f.t, spans: f.spans, signals: f.signals,
+    changed: Object.fromEntries(Object.entries(thr?.changed ?? {}).map(([k, c]) => [k, [c.value, c.default, tr(c.from === "file" ? "issueFromFile" : "issueFromSettings")]])),
+    thresholdsFile: thr?.file ?? null, version: diag?.version,
+    words: { file: tr("issueFile"), level: tr("issueLevel"), when: tr("issueWhen"), signals: tr("issueSignals"), thresholds: tr("issueThresholds"),
+      defaults: tr("issueDefaults"), found: tr("issueFound"), at: tr("issueAt") },
+  });
+  const ok = await copyText(md);
+  st.toast({ kind: ok ? "info" : "error", text: tr(ok ? "issueCopied" : "issueCopyFailed") });
 }
 
 /** One finding of a flight log's health check: what was found, where (jump / zoom to it) and a
@@ -51,6 +72,8 @@ export default function HealthRow({ f, runId, maxSpans = 4 }: { f: HealthFinding
             <button className="pchange plot" onClick={() => plotFinding(f, runId, t(`hTitle_${f.code}` as "hTitle_vibration"))}
               title={t("healthPlotHint")}>{t("healthPlot")}</button>
           )}
+          <button className="pchange issue" onClick={() => { void copyFindingAsIssue(f, runId, t(healthKey(f, vals), vals)); }}
+            title={t("issueCopyHint")}>{t("issueCopy")}</button>
         </div>
       </div>
     </li>

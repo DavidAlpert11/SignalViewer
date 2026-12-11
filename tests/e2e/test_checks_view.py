@@ -131,6 +131,12 @@ def test_no_green_verdict_when_nothing_was_judged(pg):
     assert "automatic flag" in verdict and "to look at" in verdict
     assert "any" in panel.locator("[data-profiles]").get_attribute("data-profiles")
     assert panel.locator(".health-list .hrow.warning", has_text="Roll stays away from DesRoll").count() == 1
+    # OR-N7: the finding handed over - Markdown on the clipboard for a team's tracker
+    pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    panel.locator(".health-list .hrow.warning", has_text="Roll stays away from DesRoll").locator(".pchange.issue").click()
+    pg.locator(".toast", has_text="on the clipboard as Markdown").wait_for(timeout=10000)
+    md = pg.evaluate("navigator.clipboard.readText()")
+    assert md.startswith("### Roll stays away from DesRoll") and "`heavy.csv`" in md and "**Thresholds:**" in md, md
     flag = panel.locator(".card.warn[data-flag=saturated][data-flag-signal^='Motor3']")
     assert flag.count() >= 1 and "flat at its limit" in flag.first.inner_text()
     flag.first.locator(".pchange.span").click()                                   # to its moment

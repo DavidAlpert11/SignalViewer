@@ -2745,6 +2745,8 @@ Third round (the same day): the release prepared again, and
 - [x] OR-D1 `declutter.placeLabels` (four places per label, obstacles: the objects' models and names) in Globe3D's
   postRender pass; event labels CENTER with a background; the old one-place `declutter` removed (its tests moved).
   Vitest declutter; e2e test_globe3d (21), test_map_objects (11), test_map_smooth (6).
+- [x] OR-N7 `issue.ts issueMarkdown` (pure, Vitest) + HealthRow *Copy as an issue* (`copyFindingAsIssue`: the
+  run's thresholds, the version). e2e test_checks_view (the clipboard's Markdown).
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

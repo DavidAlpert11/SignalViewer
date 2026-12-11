@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-N7 - *Copy as an issue*; Vitest (issue.test.ts), tsc, e2e test_checks_view (10); docs features.
 - 2026-12-11 · The strip's selection with its total time (the owner asked how to pick states with *and*: it exists -
   Ctrl / Shift + click on another row; this says how long the result lasts). e2e test_overview_strip.
 - 2026-12-11 · OR-D1 - the 3D map's labels placed around their point clear of the models; Vitest, tsc, oxlint, e2e
