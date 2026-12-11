@@ -119,7 +119,7 @@ def test_palette_one_confluence_entry_and_shortcuts_on_the_right(pg):
     pg.keyboard.press("Escape")
 
 
-@pytest.mark.parametrize("width", [900, 800])
+@pytest.mark.parametrize("width", [1280, 900, 800])
 @pytest.mark.parametrize("lang", ["en", "he"])
 def test_the_window_does_not_scroll_sideways_at_900(pg, lang, width):
     """R48-F3: the top bar and the rest fit a 900 px window (with a file open, the side panel and the Inspector);
@@ -140,6 +140,9 @@ def test_the_window_does_not_scroll_sideways_at_900(pg, lang, width):
         assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), area
         if area == "recordings":
             assert pg.evaluate(apart), area
+            # C1: the work's name whole ("Untitled" was "U…" at 1280 px)
+            assert pg.evaluate("(() => { const e = document.querySelector('.work-name-text'); "
+                               "return e.scrollWidth <= e.clientWidth + 1; })()"), area
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])

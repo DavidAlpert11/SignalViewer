@@ -16,6 +16,8 @@
   tile that is the same picture in many places, a Sweeps table's column names - with every value still in it: the
   ballistics lecture's page is 1.7 MB instead of 2.2, the Sweeps examples 1.2-1.3 instead of 1.4-1.5. Pages saved
   before open as they did.
+- **The work's name is whole in the top row** ("Untitled" was cut to "U…" at 1280 px); the Search box drops its key
+  hint first.
 - **A window 800 px wide fits.** The top row's buttons narrow (Live by its icon) instead of the work's name and the
   search being drawn over File, and the playback row takes a second line - nothing scrolls sideways, in English and
   Hebrew.
