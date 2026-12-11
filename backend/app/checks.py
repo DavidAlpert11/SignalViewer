@@ -211,9 +211,10 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                 res.update(status="fail", violations=sum(p["violations"] for p in failed),
                            timeOutside=sum(p["timeOutside"] for p in failed),
                            first=min(p["first"] for p in failed), worst=worst["worst"], worstT=worst["worstT"])
-                side = "above hi" if worst["worst"] > 0 else "below lo"
-                res["message"] = (f"{full}: {res['violations']} {'time' if res['violations'] == 1 else 'times'} outside, first at {res['first']:.3f} s; "
-                                  f"worst {abs(worst['worst']):.4g} {side} at {worst['worstT']:.3f} s")
+                # C1: in words, not the file's field names ("above hi"); a time to the ms without trailing zeros
+                side = "above the upper limit" if worst["worst"] > 0 else "below the lower limit"
+                res["message"] = (f"{full}: {res['violations']} {'time' if res['violations'] == 1 else 'times'} outside, first at {_sec(res['first'])} s; "
+                                  f"worst {abs(worst['worst']):.4g} {side} at {_sec(worst['worstT'])} s")
             else:
                 res["status"] = "pass"
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file
@@ -273,6 +274,12 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
     except (KeyError, ValueError) as e:                # a signal / state / value not in this file
         res.update(status="error", message=str(e))
     return res
+
+
+
+def _sec(t: float) -> str:
+    """120.800 -> "120.8", 121.0 -> "121": to the millisecond, as short as it reads"""
+    return f"{t:.3f}".rstrip("0").rstrip(".")
 
 
 REQ_ALL = "requirements met"

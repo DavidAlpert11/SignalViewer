@@ -83,6 +83,10 @@ def check_file(path: str, settings: Optional[dict] = None) -> None:
     ext = os.path.splitext(path)[1].lower()
     name = os.path.basename(path)
     own = ext not in SUPPORTED_EXTS and bool(userreaders.for_ext(ext))   # T60: a format of the user's
+    if ext == ".dbc" and not own:
+        # C1: "Unsupported file type (.dbc)" said the opposite of what the app does with it
+        raise LoadError("A .dbc describes the frames of a CAN log - open the log itself (.log, .asc, .blf, .mf4 or a CAN .csv); "
+                        "the .dbc in its folder is used by itself.", "dbc")
     if ext not in SUPPORTED_EXTS and not own:
         raise LoadError(f"Unsupported file type ({ext or 'no extension'}). Supported: "
                         + ", ".join(e[1:].upper() for e in SUPPORTED_EXTS) + ".",

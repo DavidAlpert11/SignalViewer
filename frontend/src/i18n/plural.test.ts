@@ -16,3 +16,15 @@ test("UX-3: also after a describing word or two, never across a little word", ()
   expect(translate("en", "ovSummary2", { d: 12, f: 1 })).toBe("12 s · 1 flag");
   expect(translate("en", "swAcrossSetsSome", { what: "x", n: 2, r: 1 })).toContain("1 of their runs");   // "of" ends the phrase
 });
+
+test("C1: 1 check; Hebrew a count of 1 before a known plural - the singular and 'one'", () => {
+  expect(translate("en", "fndNavCheck", { n: 1 })).toBe("Check the navigation (1 check)");
+  expect(translate("he", "fndNavCheck", { n: 1 })).toBe("בדוק את הניווט (בדיקה אחת)");
+  expect(translate("he", "fndNavCheck", { n: 4 })).toBe("בדוק את הניווט (4 בדיקות)");
+  expect(translate("he", "mxOpen", { n: 1 })).toContain("(קובץ אחד)");
+});
+
+test("C1: a path in a Hebrew line is isolated left to right; English as it is", () => {
+  expect(translate("he", "savedTo", { path: "/tmp/a.html" })).toBe("נשמר: ⁦/tmp/a.html⁩");
+  expect(translate("en", "savedTo", { path: "/tmp/a.html" })).toBe("Saved: /tmp/a.html");
+});

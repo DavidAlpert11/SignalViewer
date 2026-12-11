@@ -44,7 +44,16 @@ export type TKey = keyof typeof en;
 const PLURALS: Record<string, string> = { files: "file", plots: "plot", runs: "run", signals: "signal", tabs: "tab", sets: "set",
   recordings: "recording", requirements: "requirement", streams: "stream", messages: "message", samples: "sample",
   stretches: "stretch", changes: "change", times: "time", steps: "step", rows: "row", columns: "column", conditions: "condition", pairs: "pair", objects: "object",
-  values: "value", parts: "part", bytes: "byte", flags: "flag", events: "event", stamps: "stamp", gaps: "gap", points: "point", frames: "frame", lines: "line" };
+  values: "value", parts: "part", bytes: "byte", flags: "flag", events: "event", stamps: "stamp", gaps: "gap", points: "point", frames: "frame", lines: "line", checks: "check" };
+
+/* Hebrew: "1 קבצים" reads wrong - a count of 1 before a known plural becomes the singular and "one" after it */
+const HE_ONE: Record<string, string> = { "סיגנלים": "סיגנל אחד", "סטים": "סט אחד", "קבצים": "קובץ אחד", "ריצות": "ריצה אחת",
+  "ערכים": "ערך אחד", "עמודות": "עמודה אחת", "הודעות": "הודעה אחת", "דגימות": "דגימה אחת", "שורות": "שורה אחת", "הרצות": "הרצה אחת",
+  "גרפים": "גרף אחד", "פעמים": "פעם אחת", "הקלטות": "הקלטה אחת", "בתים": "בית אחד", "צירופים": "צירוף אחד", "פרמטרים": "פרמטר אחד",
+  "פערים": "פער אחד", "זוגות": "זוג אחד", "אובייקטים": "אובייקט אחד", "שינויים": "שינוי אחד", "שגיאות": "שגיאה אחת", "מקטעים": "מקטע אחד",
+  "טאבים": "טאב אחד", "תבניות": "תבנית אחת", "קטעים": "קטע אחד", "קווים": "קו אחד", "צעדים": "צעד אחד", "משתנים": "משתנה אחד",
+  "מקומות": "מקום אחד", "מסלולים": "מסלול אחד", "מדרגות": "מדרגה אחת", "אזהרות": "אזהרה אחת", "תרחישים": "תרחיש אחד", "תנאים": "תנאי אחד",
+  "קבוצות": "קבוצה אחת", "בדיקות": "בדיקה אחת", "אירועים": "אירוע אחד", "נקודות": "נקודה אחת", "דרישות": "דרישה אחת" };
 
 /* the words that end a count's noun phrase: a plural after one of them is not the counted thing */
 const LITTLE = new Set(["of", "the", "their", "its", "a", "an", "in", "on", "at", "to", "from", "with", "by", "for", "and", "or", "but",
@@ -65,7 +74,9 @@ export function translate(lang: Lang, key: TKey, vars?: Record<string, string | 
   let s = (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) {
     if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m);
-    s = s.replace(`{${k}}`, String(v));
+    if (lang === "he" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} ([\\u05d0-\\u05ea]+)(?![\\u05d0-\\u05ea\\u05f3\\u05f4'"])`, "g"), (m, w: string) => HE_ONE[w] ?? m);
+    // C1: a path or folder in a Hebrew line kept left to right ("/tmp/a.html" showed as "tmp/a.html/")
+    s = s.replace(`{${k}}`, lang === "he" && (k === "path" || k === "folder") && v !== "" ? `\u2066${v}\u2069` : String(v));
   }
   return s;
 }

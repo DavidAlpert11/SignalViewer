@@ -63,6 +63,10 @@ const BUILTIN_HE: Record<string, string> = {
   "Battery & GPS": "סוללה ו־GPS", "Radio link": "קשר רדיו", "Autopilot log vs telemetry": "לוג הטייס מול טלמטריה",
   "Attitude & altitude": "זוויות וגובה", "Battery, GPS & link": "סוללה, GPS וקשר",
   "Map": "מפה", "3D": "תלת־ממד",
+  // C1: the generic built-ins and the tabs they had in English in the Hebrew UI
+  "Command and response": "פקודה ותגובה", "Actuator effort and saturation": "מאמץ המפעילים ורוויה",
+  "Frequency content": "תוכן התדרים", "Step response": "תגובת מדרגה", "Many runs as an envelope": "ריצות רבות כמעטפת",
+  "Filters": "מסננים", "Filter review": "סקירת המסננים", "Vehicle": "כלי",
 };
 
 /* --------------------------------------------------------------- capture from the workspace */

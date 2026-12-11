@@ -15,7 +15,7 @@
     python cli.py compare golden.csv new.csv --tol-abs 0.5     # against a golden run (CI)
     python cli.py summarize logs/ --measures m.json --pattern "kp_{kp}_wind_{wind}" --out table.csv   # a Sweeps table
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --out across.html   # TR1
-    python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --column wind_mps   # TR9
+    python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --column wind_mps
     python cli.py sweep-across table.csv --question study.svsweep --out report.html   # TR16: the decision first, the report in it
     python cli.py validate [--json] [--junit v.xml]        # the numerical validation, on this machine
     python cli.py objects flight.bin [--all] [--json]      # the map objects found, and why (L12)
@@ -278,7 +278,15 @@ def cmd_check(a) -> int:
                     msg = f"no checks file for {os.path.basename(f)} (<name>.checks.json beside it or checks.json in its folder; or give --checks)"
                     results.append({"file": f, "error": msg, "results": [{"name": "(checks file)", "status": "error", "message": msg}]})
                     continue
-                checks = load_checks(own)
+                r = run_checks(f, load_checks(own))
+                if not any(x["status"] in ("pass", "fail") for x in r["results"]):
+                    # C1: as the app's Checks reads it - a file that judges nothing here was made for other recordings
+                    msg = (f"{os.path.basename(own)} judges nothing in {os.path.basename(f)} (made for other recordings: "
+                           f"none of its checks could be made here) - give --checks, or keep <name>.checks.json beside it")
+                    results.append({"file": f, "error": msg, "results": [{"name": "(checks file)", "status": "error", "message": msg}]})
+                else:
+                    results.append(r)
+                continue
             elif fixed is None:
                 try:
                     checks = template_checks(a.template, f)
@@ -849,13 +857,14 @@ def main(argv=None) -> int:
     _utf8_streams()
     ap = argparse.ArgumentParser(prog="signalviewer", description="Read and export recordings (Signal Viewer).")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("info", help="list the signals of a file")
-    p.add_argument("file"); p.add_argument("--json", action="store_true", help="machine-readable output")
+    p = sub.add_parser("info", help="list the signals of a file", description="List the signals of a file: names, units, samples, rate.")
+    p.add_argument("file", help="the recording (.csv, .bin, .mat, .h5, .parquet, ...)"); p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_info)
-    p = sub.add_parser("export", help="a part of a recording as .csv / .parquet / .mat / .h5 on one time base")
-    p.add_argument("file"); p.add_argument("--out", required=True, help="target .csv, .parquet, .mat or .h5")
+    p = sub.add_parser("export", help="a part of a recording as .csv / .parquet / .mat / .h5 on one time base",
+                       description="A part of a recording (signals, a time range, a condition) as .csv / .parquet / .mat / .h5 on one time base.")
+    p.add_argument("file", help="the recording"); p.add_argument("--out", required=True, help="target .csv, .parquet, .mat or .h5")
     p.add_argument("--signals", help="comma-separated names (default: all); without --rate the first sets the time base")
-    p.add_argument("--t0", type=float); p.add_argument("--t1", type=float)
+    p.add_argument("--t0", type=float, help="from this time (s, the file's own time)"); p.add_argument("--t1", type=float, help="up to this time (s)")
     p.add_argument("--rate", type=float, help="one time base at this rate (Hz): values linear, states held, anti-aliased going down")
     p.add_argument("--no-antialias", action="store_true", help="with --rate: no low-pass before a lower rate")
     p.add_argument("--where", help='only where this condition holds, e.g. "Mode == 1" (a Segment column numbers the stretches)')
@@ -866,24 +875,24 @@ def main(argv=None) -> int:
     p = sub.add_parser("report", help="a report: one per file from a template, the automatic report (--auto), or one you wrote (--doc)")
     p.add_argument("files", nargs="*", help="data files (wildcards allowed)")
     p.add_argument("--template", help="template name, id, or a .json file (see: templates)")
-    p.add_argument("--sweep", action="append", metavar="TABLE", help="AR 4: a results table (CSV, Parquet, Excel; one row per run) "
+    p.add_argument("--sweep", action="append", metavar="TABLE", help="a results table (CSV, Parquet, Excel; one row per run) "
                    "read with no question asked - what moves each result, failures, the sets that hold up; again for more; "
                    "with --auto alone or beside recordings")
-    p.add_argument("--auto", action="store_true", help="1.50: the automatic report - everything found in the files")
-    p.add_argument("--runs", action="store_true", help="1.50: the several-runs report - side by side, what sets the different runs "
+    p.add_argument("--auto", action="store_true", help="the automatic report - everything found in the files")
+    p.add_argument("--runs", action="store_true", help="the several-runs report - side by side, what sets the different runs "
                    "apart, the differences (three files or more)")
-    p.add_argument("--thresholds", help="1.50: a thresholds file for the automatic checks of every recording here ({\"thresholds\": {\"rollMax\": 85, ...}}); "
+    p.add_argument("--thresholds", help="a thresholds file for the automatic checks of every recording here ({\"thresholds\": {\"rollMax\": 85, ...}}); "
                    "without it: `<name>.thresholds.json` beside a recording, else `thresholds.json` in its folder, else the app's Settings")
-    p.add_argument("--names", help="REV-S3: a names file for every recording here - the commanded / measured pairs the "
+    p.add_argument("--names", help="a names file for every recording here - the commanded / measured pairs the "
                    "names do not tell ({\"pairs\": [[\"cmd_roll_rate\", \"RATE.R\"]], \"notPairs\": [...]}); without it: "
                    "`<name>.names.json` beside a recording, else `names.json` in its folder")
-    p.add_argument("--doc", help="1.50: a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
+    p.add_argument("--doc", help="a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
     p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
                    "ONE report of all the files together")
     p.add_argument("--format", choices=["html", "pdf", "docx", "pptx", "deck"],
                    help="default: html (or what --out's extension says); pptx / deck: the report as a presentation (PowerPoint / one HTML page of slides)")
     p.add_argument("--deck", choices=["short", "lecture"], default="short",
-                   help="RP 8: a presentation's reading - short (the answer, a slide per section) or lecture (every section, speaker notes)")
+                   help="a presentation's reading - short (the answer, a slide per section) or lecture (every section, speaker notes)")
     p.add_argument("--lang", default="en", choices=["en", "he"]); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--title", help="report title (default: file name · template name)")
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")
@@ -891,7 +900,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("check", help="pass / fail against limits (exit code and JUnit XML for CI)",
                        description="Exit code: 0 all passed, 1 a check failed, 2 a check could not be made.")
     p.add_argument("files", nargs="+", help="data files (wildcards allowed)")
-    p.add_argument("--checks", help="a .json checks file (see app/checks.py for the format); left out with no --template: "
+    p.add_argument("--checks", help="a .json checks file ({\"checks\": [{\"signal\": \"Speed\", \"hi\": 80}, ...]} - the user guide's Checks section has every field); left out with no --template: "
                    "each recording's own (<name>.checks.json beside it, else checks.json in its folder)")
     p.add_argument("--template", help="use the limits saved in this template instead (name, id or .json)")
     p.add_argument("--junit", help="also write the results as JUnit XML (CI test results)")
@@ -913,15 +922,15 @@ def main(argv=None) -> int:
                                    "added to each run's time (a simulation from 0 s against a log from boot)")
     p.add_argument("--align-on", help="with --align auto: the golden signal to align on (default: the best-correlated)")
     p.add_argument("--top", type=int, default=10, help="lines per file when everything passes (0 = all); failures are always shown")
-    p.add_argument("--junit", help="also write the results as JUnit XML"); p.add_argument("--json", action="store_true")
+    p.add_argument("--junit", help="also write the results as JUnit XML"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("readers", help="your own file readers (a format as a Python file in the readers folder)")
     p.add_argument("--example", action="store_true", help="write an example reader (.kv files) into the folder")
     p.add_argument("--example-icd", nargs="?", const="", metavar="RECORDING.tlm",
                    help="write an example binary layout (.icd.json, .tlm files) into the folder; with a path, also a recording for it")
-    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_readers)
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_readers)
     p = sub.add_parser("validate", help="the numerical validation: spectra, filters, statistics, compare, frames")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.add_argument("--junit", help="also write the results as JUnit XML")
     p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("cache", help="disk space the app uses for speed (CSV cache, log indexes, dropped-file copies, map tiles) and clearing it")
@@ -933,29 +942,29 @@ def main(argv=None) -> int:
     p.add_argument("--pattern", help="parameters from the file names, e.g. kp_{kp}_wind_{wind}")
     p.add_argument("--out", required=True, help="the table (.csv)")
     p.set_defaults(fn=cmd_summarize)
-    p = sub.add_parser("why", help="a results table: what sets the rows where a result is different apart (1.50)")
+    p = sub.add_parser("why", help="a results table: what sets the rows where a result is different apart")
     p.add_argument("table", help="the results table (CSV, Parquet, Excel) - `summarize` makes one from recordings")
     p.add_argument("--result", required=True, help="the column that is different in some rows")
     p.add_argument("--rule", help='which rows are the different ones, e.g. "> 5" (default: found - the largest gap in the values)')
     p.add_argument("--top", type=int, default=8, help="how many columns to list")
     p.add_argument("--out", help="the answer as .md, .html, .pdf or .docx (default: Markdown on the screen)")
     p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
-    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_why)
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_why)
     p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets hold in every scenario (exit code for CI)")
     p.add_argument("table", help="the results table (CSV, Parquet, Excel) or a folder of them")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
     p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets hold")
-    p.add_argument("--json", action="store_true")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_sweep)
     p = sub.add_parser("sweep-across", help="a Sweeps study across one column's values: the set chosen for each value, run on the others (a report)")
     p.add_argument("table", help="the results table (CSV, Parquet, Excel) or a folder of them")
     p.add_argument("--question", help="a study saved by the app (.svsweep: its question and Across a column settings) or a JSON question")
     p.add_argument("--column", action="append", help="the column studied value by value (overrides the study's); "
-                   "TR9: give it again for working assumptions - each value is then a combination of theirs")
-    p.add_argument("--pairing", choices=("all", "index"), help="TR9: every combination the table has (all, the default) "
+                   "give it again for working assumptions - each value is then a combination of theirs")
+    p.add_argument("--pairing", choices=("all", "index"), help="every combination the table has (all, the default) "
                    "or the i-th value of each assumption together (index)")
-    p.add_argument("--drop", action="append", help="TR9: a combination to leave out, its values comma-separated in the "
+    p.add_argument("--drop", action="append", help="a combination to leave out, its values comma-separated in the "
                    "columns' order (again for more)")
     p.add_argument("--order", action="append", metavar="COLUMN=V1,V2,...", help="a working assumption's values from the "
                    "most likely to the least (again for each assumption): the values and the charts in that order")
@@ -972,9 +981,9 @@ def main(argv=None) -> int:
     p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="the whole answer as JSON on stdout")
     p.set_defaults(fn=cmd_sweep_across)
-    p = sub.add_parser("objects", help="the map objects found in a file, and why (L12)")
-    p.add_argument("file"); p.add_argument("--all", action="store_true", help="also those Add all would not add")
-    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_objects)
+    p = sub.add_parser("objects", help="the map objects found in a file, and why")
+    p.add_argument("file", help="the recording"); p.add_argument("--all", action="store_true", help="also those Add all would not add")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_objects)
     p = sub.add_parser("compare-objects", help="objects against a reference: values, errors, statistics (exit code with --tolerance)")
     p.add_argument("files", nargs="+", help="one file, or several (an object named file:name where two share a name)")
     p.add_argument("--ref", required=True, help="the reference object, e.g. POS")
@@ -986,20 +995,20 @@ def main(argv=None) -> int:
     p.add_argument("--map", help="the objects' map as PNG"); p.add_argument("--map-html", help="the offline map page")
     p.add_argument("--report", help="a report (.html / .pdf / .docx) with the map and the errors")
     p.add_argument("--tolerance", help="pass / fail, e.g. position=2m,attitude=1deg,velocity=0.5m/s (largest |error|)")
-    p.add_argument("--junit", help="the pass / fail as JUnit XML"); p.add_argument("--json", action="store_true")
+    p.add_argument("--junit", help="the pass / fail as JUnit XML"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_compare_objects)
     p = sub.add_parser("compare-similar", help="families of similar signals (nav1 / nav2, XKF1[0] / XKF1[1]) and their differences")
     p.add_argument("file"); p.add_argument("--leaf", help="only families whose leaf ends so, e.g. att.roll")
     p.add_argument("--ref", help="the reference segment, e.g. truth (default: a truth-class one, else the first)")
     p.add_argument("--loose", action="store_true", help="also the looser matches"); p.add_argument("--csv", help="values and differences")
-    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_compare_similar)
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_compare_similar)
     p = sub.add_parser("map", help="the map of a file's objects: a picture (.png / .svg) or the offline page (.html)")
-    p.add_argument("file"); p.add_argument("--objects", default="all", help='"all" or names, e.g. "POS,GPS[0]"')
-    p.add_argument("--out", required=True); p.add_argument("--theme", default="light", choices=["light", "dark"])
+    p.add_argument("file", help="the recording"); p.add_argument("--objects", default="all", help='"all" or names, e.g. "POS,GPS[0]"')
+    p.add_argument("--out", required=True, help="the picture (.png, .svg) or the page (.html)"); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--3d", dest="three_d", action="store_true", help="the map seen in 3D (terrain, models with attitude)")
     p.set_defaults(fn=cmd_map)
     p = sub.add_parser("messages", help="the messages in a recording's bytes, by a structure or found by itself (exit code for CI)")
-    p.add_argument("file")
+    p.add_argument("file", help="the recording, or a raw capture (.svraw, .pcap, ...)")
     p.add_argument("--signal", help="the byte signal(s), comma-separated (default: every signal of bytes)")
     p.add_argument("--structure", help="a structure: .svmsg.json, .icd.json, or a C header / ICD table (.csv) / MAVLink .xml")
     p.add_argument("--decode", help="a decoding template (.svdecode.json): its signals, directions and structures")
@@ -1007,9 +1016,9 @@ def main(argv=None) -> int:
     p.add_argument("--max-bad", type=int, default=0, help="bad messages (checksum, footer) allowed before exit code 1 (default 0)")
     p.add_argument("--max-unknown", type=int, default=10 ** 9, help="messages of types the structure does not describe allowed")
     p.add_argument("--junit", help="JUnit XML for CI: a test per stream")
-    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_messages)
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_messages)
     p = sub.add_parser("templates", help="list the templates (built-in and yours)")
-    p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_templates)
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_templates)
     a = ap.parse_args(argv)
     try:
         return a.fn(a)

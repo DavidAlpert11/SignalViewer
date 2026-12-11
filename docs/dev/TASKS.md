@@ -1026,6 +1026,22 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · C1 the first-user pass (a survey agent over every screen, en-light 1280 / he-dark 900, the CLI's help;
+  15 findings, the write-up kept in the session). Fixed: (1) the work's name cut to "U…" at 1280 (min width; Search
+  drops its key hint first; test_calm_screen at 1280 too); (2) "1 checks" (`checks` in PLURALS) and the Hebrew count
+  of 1 (`HE_ONE`: "1 קבצים" -> "קובץ אחד"; Vitest plural); (4) msgpLogs' "…" jumped in RTL; (5) one Hebrew word
+  for multirotor (רב־רוטור, as the example); (7) the Decide question's values / scenarios / parameters LTR (decision_view.js
+  `ltr`; the setup line "2 / 6 / 20" kept in one piece) - the Results sidebar's conditions were already right
+  (measured: first letter left), not reproduced; (9) {path} / {folder} isolated LTR in every Hebrew line (translate);
+  (10) a .dbc alone: what to open instead (`err_dbc`, drop and open; test_dbc_alone); (11) the generic built-in
+  templates' Hebrew names; (12) CLI help: no task codes, no source path, every positional / --json / --t0 / --t1 /
+  --out described, info / export descriptions; (13) CLI `check` with a folder checks.json that judges nothing: one
+  line, as the app (test_checks); (15) "above hi" -> "above the upper limit", times to the ms without trailing zeros.
+  Also fixed forward: the REV-S3 part 3 Hebrew strings used "אות" (the glossary's "סיגנל"; test_hebrew_glossary).
+  Open (LARGE, Open specs): (3) the map's controls in a small plot, (6)/(8) chart text in narrow Sweeps / Decide cards,
+  (14) a side panel + the Inspector at 900 px. Tests: backend 2125 passed, mypy clean, lint none new, Vitest 489; e2e
+  sweeps_across 8, sweeps_assumptions 4, exported_undo 2, thresholds 2, names_file 2, checks_view 9, calm_screen 16,
+  welcome_cards 38, report_parts 9, features -k can/dbc/drop/hebrew 5.
 - 2026-12-11 · REV-S3 part 3 (owner: build). The names file's `ignore` (a signal left out of every pair finder - server
   and page - and of the chain) and `states` (read in steps: `Store.is_discrete` after the session's *Read as*, before
   what is detected; the chain's states); `PUT /api/runs/{id}/names` takes both; Checks ▸ *Mark a signal…* / *Put back*,

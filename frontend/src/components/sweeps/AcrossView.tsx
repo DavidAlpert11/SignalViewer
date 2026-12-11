@@ -190,7 +190,8 @@ export default function AcrossView({ study }: { study: Study }) {
   // R48-B2: the setup (assumptions, likelihood order, combinations) as one line that unfolds
   const setupOn = !isOptions && (assumed.length > 0 || orderCols.length > 0) && !whole;
   const [setupOpen, setSetupOpen] = useState(false);
-  const ltr = (x: string) => (lang === "he" ? `\u2066${x}\u2069` : x);         // "2 / 6 / 20" keeps its order in Hebrew
+  // "2 / 6 / 20" keeps its order in Hebrew, and in one piece (C1: broken over two lines it read "6 / 2 … 20 /")
+  const ltr = (x: string) => (lang === "he" ? `\u2066${x.replace(/ /g, "\u00a0")}\u2069` : x);
   const setupLine = [assumed.length ? (assumed.length > 1 ? t("swAcSetupN", { n: assumed.length }) : assumed[0]) + `: ${ltr(assumed.join(" / "))}` : column,
     multi && listed ? t("swAcSetupCombos", { n: values.length, m: listed.length }) : t("swAcSetupValues", { n: values.length }),
     values.length ? t(hasOrder ? "swAcSetupLikely" : "swAcSetupFirst", { v: ltr(String(values[0])) }) : ""].filter(Boolean).join(" · ");

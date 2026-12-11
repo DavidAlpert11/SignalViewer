@@ -53,6 +53,7 @@ export const he: typeof en = {
   recentNone: "אין קבצים אחרונים נוספים",
   recentMore: "פתיחת קובץ אחרון",
   err_unsupported: "סוג קובץ לא נתמך ({ext}). נתמכים: {supported}.",
+  err_dbc: "קובץ ‎.dbc מתאר את המסגרות של לוג CAN - פתחו את הלוג עצמו (‎.log, ‎.asc, ‎.blf, ‎.mf4 או CSV של CAN); קובץ ה־‎.dbc שבתיקייה שלו נקרא מעצמו.",
   err_empty: "הקובץ ריק.",
   err_unreadable: "לא ניתן לקרוא את הקובץ ({reason}).",
   err_notFound: "הקובץ כבר לא נמצא במקומו.",

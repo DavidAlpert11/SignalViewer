@@ -218,7 +218,7 @@ def test_a_vehicle_kind_sets_its_groups_of_thresholds(tmp_path, mission):
     prefs.update_ui_settings({"autoEvents": {**lm.preset("multirotor"), "vehicle": "multirotor"}})
     assert thresholds.user_vehicle() == "multirotor"
     w = thresholds.words(thresholds.for_run(s, rid), "he")
-    assert w[0] == "נשפט כרב־להב." and thresholds.words(thresholds.for_run(s, rid), "en")[0] == "Judged as a multirotor."
+    assert w[0] == "נשפט כרב־רוטור." and thresholds.words(thresholds.for_run(s, rid), "en")[0] == "Judged as a multirotor."
     # the page's presets are the server's
     with open(os.path.join(ROOT, "frontend", "src", "autoSettings.ts"), encoding="utf-8") as f:
         ts = f.read()

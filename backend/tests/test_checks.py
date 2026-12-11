@@ -81,6 +81,12 @@ def test_errors_exit_2_and_say_what_to_do(tmp_path, capsys):
     assert rc == 2 and "no checks file" in so and "--checks" in so
     rc, _, se = run(capsys, "check", RUNS[0], "--checks", str(c), "--template", "x")
     assert rc == 2 and "not both" in se
+    other = tmp_path / "other"                           # C1: a folder's checks.json made for other recordings,
+    other.mkdir()                                        # as the app's Checks reads it: one clear line, not one per check
+    (other / "checks.json").write_text(json.dumps({"checks": [{"signal": "EngineTemp", "hi": 1}, {"signal": "RPM", "hi": 1}]}))
+    (other / "uav.csv").write_bytes(b"Time,alt\n0,1\n1,2\n")
+    rc, so, _ = run(capsys, "check", str(other / "uav.csv"))
+    assert rc == 2 and "judges nothing in uav.csv" in so and "1 errors" in so
 
 
 def test_limits_saved_in_a_template(home, capsys):

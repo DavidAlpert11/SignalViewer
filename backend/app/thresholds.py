@@ -23,7 +23,7 @@ S = {
 }
 # REV B3: the kinds of vehicle as the words say them
 KINDS = {"en": {"aeroplane": "an aeroplane", "multirotor": "a multirotor", "missile": "a missile", "ground": "a ground vehicle"},
-         "he": {"aeroplane": "מטוס", "multirotor": "רב־להב", "missile": "טיל", "ground": "כלי רכב קרקעי"}}
+         "he": {"aeroplane": "מטוס", "multirotor": "רב־רוטור", "missile": "טיל", "ground": "כלי רכב קרקעי"}}
 
 
 def user() -> Dict[str, float]:

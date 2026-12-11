@@ -32,7 +32,7 @@
 
   // ---------- names
   const caseVal = w => G.cases[w].value;
-  const caseShort = w => (WHOLE ? t("allRuns") : iso(String(AS.length === 1 ? fmtV(caseVal(w)) : caseVal(w))));
+  const caseShort = w => (WHOLE ? t("allRuns") : ltr(String(AS.length === 1 ? fmtV(caseVal(w)) : caseVal(w))));
   const caseRaw = w => (AS.length === 1 ? `${AS[0]} = ${fmtV(caseVal(w))}` : `${AS.join(" / ")} = ${caseVal(w)}`);
   const caseName = w => (WHOLE ? t("allRuns") : AS.length === 1 ? iso(caseRaw(w)) : caseShort(w));    // several: the question names the columns
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
@@ -303,12 +303,13 @@
     const nScen = A.W.length ? G.cases[A.W[0]].scenarios : 0;
     const changed = !pristine();
     $("qSum").innerHTML = t(WHOLE ? "questionWhole" : "question", {
-      params: `<b>${esc(P.join(", "))}</b>`, n: A.cand.length,
+      params: `<b>${ltr(esc(P.join(", ")))}</b>`, n: A.cand.length,
       goal: `<b>${esc(t(A.dirMin ? "minimise" : "maximise"))} ${esc(S.goal.column)}</b>`, stat: esc(statLab),
       conds: on.length ? `<b>${esc(on.map(condName).join(", "))}</b>` : esc(t("noLimits")),
-      scen: SC.length ? esc(SC.join(" × ")) + ` (${nScen})` : esc(t("noScenarios")),
-      assume: `<b>${esc(AS.join(" / "))}</b>`,
-      order: A.W.length > 8 ? `${esc(caseShort(A.W[0]))} → … → ${esc(caseShort(A.W[A.W.length - 1]))} (${A.W.length})` : A.W.map(w => esc(caseShort(w))).join(" → ")
+      scen: SC.length ? ltr(esc(SC.join(" × ")) + ` (${nScen})`) : esc(t("noScenarios")),
+      assume: `<b>${ltr(esc(AS.join(" / ")))}</b>`,
+      // C1: the chain, its values and the scenarios left to right in Hebrew too ("0 / 12 / 3", "(× wind_mps … (6)" before)
+      order: ltr(A.W.length > 8 ? `${esc(caseShort(A.W[0]))} → … → ${esc(caseShort(A.W[A.W.length - 1]))} (${A.W.length})` : A.W.map(w => esc(caseShort(w))).join(" → "))
     }) + (changed ? ` <span class="pill warn">${esc(t("changed"))}</span>` : "");
     $("edit").hidden = !S.edit;
     $("editBtn").textContent = t(S.edit ? "done" : "editQuestion");

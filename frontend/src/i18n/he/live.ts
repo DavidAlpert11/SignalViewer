@@ -245,7 +245,7 @@ export const he: typeof en = {
   msgpRemoved: "{name} הוסר", msgpMadeStays: "ההקלטה שנוצרה ממנו נשארת פתוחה עכשיו, אבל לא תיווצר שוב כשהסשן נפתח.",
   msgpLooking: "מחפש הודעות…", msgpDefined: "מוגדר", msgpTypes: "{n} סוגים", msgpMsgs: "{n} הודעות", msgpBad: "{n} שגויות",
   msgpOpen: "פתח", msgpCloseEd: "סגור",
-  msgpLogs: "לוגים עם הודעות (MAVLink, ArduPilot, PX4…)", msgpLogsHint: "כל סוג הודעה בלוגים ובהקלטות הפתוחים: השדות שלו, כמה, באיזה קצב. לחיצה מציגה את השדות שלו בגרף.",
+  msgpLogs: "לוגים עם הודעות (MAVLink, ArduPilot, PX4 ועוד)", msgpLogsHint: "כל סוג הודעה בלוגים ובהקלטות הפתוחים: השדות שלו, כמה, באיזה קצב. לחיצה מציגה את השדות שלו בגרף.",
   msgpType: "הודעה", msgpFields: "שדות", msgpCount: "כמות", msgpRate: "Hz",
   msgpLib: "ספריית מבנים", msgpLibHint: "NMEA מובנה, המבנים שלכם (‎.svmsg.json בתיקייה שלמטה - אפשר להעתיק לעמית) ופריסות ה-ICD של תיקיית הקוראים. מוצעים כאן ובקובץ ▾ ← הגדרות מצב חי… ← האזנה לקו.",
   msgpOpenFolder: "פתח את התיקייה", msgpBuiltin: "מובנה", msgpYours: "שלכם", msgpIcd: "פריסת ICD", msgpLibMsgs: "{n} הודעות",

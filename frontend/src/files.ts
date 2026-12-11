@@ -291,12 +291,13 @@ type DropWin = { __svOpenDroppedPaths?: (p: string[]) => void; __svDropHandledAt
 export async function openDropped(dropped: File[]) {
   // unsupported types are named to the user, never silently ignored
   const ok = (f: File) => DATA_EXTS.some((e) => f.name.toLowerCase().endsWith(e));
+  const isDbc = (n: string) => n.toLowerCase().endsWith(".dbc");
   const skipped = dropped.filter((f) => !ok(f)).map((f) => f.name);
   const files = dropped.filter(ok);
-  if (skipped.length) {
-    const st = useApp.getState();
-    st.toast({ kind: "error", text: translate(st.lang, "droppedUnsupported", { names: skipped.join(", "), supported: SUPPORTED_LABEL }) });
-  }
+  const st = useApp.getState();
+  if (skipped.some(isDbc)) st.toast({ kind: "info", text: translate(st.lang, "err_dbc") });   // C1: a .dbc is used with its log
+  const other = skipped.filter((n) => !isDbc(n));
+  if (other.length) st.toast({ kind: "error", text: translate(st.lang, "droppedUnsupported", { names: other.join(", "), supported: SUPPORTED_LABEL }) });
   if (!files.length) return;
   const w = window as unknown as DropWin;
   if (w.pywebview) {

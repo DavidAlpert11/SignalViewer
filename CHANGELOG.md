@@ -16,6 +16,16 @@
   tile that is the same picture in many places, a Sweeps table's column names - with every value still in it: the
   ballistics lecture's page is 1.7 MB instead of 2.2, the Sweeps examples 1.2-1.3 instead of 1.4-1.5. Pages saved
   before open as they did.
+- **Clearer words in a first look (the first-user pass):** "1 check" (was "1 checks"), and in Hebrew a count of one
+  reads in the singular ("קובץ אחד", not "1 קבצים"); a path in a Hebrew message keeps its order; the built-in
+  templates' names in Hebrew; one Hebrew word for a multirotor; the Decide question's values and scenarios read left to
+  right in Hebrew.
+- **Opening a .dbc by itself** says what it is for: open the CAN log, the .dbc in its folder is used by itself (it said
+  "Unsupported file type").
+- **Command line:** `check` on a recording whose folder's `checks.json` was made for other recordings says so in one
+  line (as Checks in the app shows nothing to judge), instead of an error per check; a failed limit reads "above the
+  upper limit" (was "above hi") with times like "120.8 s"; the help has no internal task codes and every argument
+  says what it is.
 - **The work's name is whole in the top row** ("Untitled" was cut to "U…" at 1280 px); the Search box drops its key
   hint first.
 - **A window 800 px wide fits.** The top row's buttons narrow (Live by its icon) instead of the work's name and the
