@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from svcore.compare import angle_period, _wrap
+from svcore.compare import angle_period, loop_angle_period, _wrap
 from svcore.firstchange import lag
 from svcore.ops import compute_signal_stats
 
@@ -226,7 +226,7 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
     k = (tm >= lo) & (tm <= hi)
     t, y = tm[k], ym[k]
     c = on_grid(ts, ys, t, sp_state)
-    period = angle_period(name, [ys, ym])
+    period = loop_angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
     st = compute_signal_stats(t, e) or {}
     size = span(c)
@@ -300,7 +300,7 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
     delay = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") \
         and 0 < lg <= max_delay else 0.0
     c = on_grid(ts, ys, t - delay, sp_state)
-    period = angle_period(name, [ys, ym])
+    period = loop_angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
     size = span(c)
     if size == 1.0 and span(y) != 1.0 and float(np.nanmax(c) - np.nanmin(c)) <= 0:

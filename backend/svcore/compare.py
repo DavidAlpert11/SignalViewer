@@ -13,6 +13,7 @@ everything ran on the baseline's samples strided down to `max_points` (200k in t
 the UI list), so a short excursion - or one between two samples of a slow golden run - passed.
 """
 
+import re
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -37,6 +38,37 @@ def angle_period(name: str, values: List[np.ndarray]) -> Optional[float]:
         return period
     spans = [float(np.nanmax(v) - np.nanmin(v)) for v in values if len(v) and np.isfinite(v).any()]
     return period if spans and max(spans) >= 0.75 * period else None
+
+
+_NO_UNIT_WORDS = ("yaw", "heading", "hdg", "course", "bearing", "azimuth", "psi")
+_NO_UNIT_HINT = re.compile(r"(?:^|[^a-z])(deg|rad)(?:[^a-z/]|$)")
+
+
+def loop_angle_period(name: str, values: List[np.ndarray]) -> Optional[float]:
+    """`angle_period` for a commanded / measured pair, where a name often has no unit in brackets ("yaw", "hdg_deg"):
+    the unit is then read from the values - named like a direction (or carrying deg / rad) AND all of them inside one
+    turn (0..360 or ±180; 0..2 pi or ±pi) AND sweeping most of it. One rule for the automatic check and the report's
+    pairs (they used to disagree: the check wrapped a bare `yaw`, the report said an error of 358). A comparison of
+    two files keeps `angle_period`: there nothing is assumed without a unit."""
+    period = angle_period(name, values)
+    if period is not None or (name.rstrip().endswith("]") and "[" in name):
+        return period
+    low = name.lower()
+    hint = _NO_UNIT_HINT.search(low)
+    if not hint and not any(w in low for w in _NO_UNIT_WORDS):
+        return None
+    fin = [v[np.isfinite(v)] for v in values]
+    fin = [v for v in fin if len(v)]
+    if not fin:
+        return None
+    lo, hi = min(float(v.min()) for v in fin), max(float(v.max()) for v in fin)
+    sweep = max(float(v.max() - v.min()) for v in fin)
+    for unit, p in (("deg", 360.0), ("rad", 2 * np.pi)):
+        if hint and hint.group(1) != unit:
+            continue
+        if sweep > 0.83 * p and (0 <= lo and hi <= p * 1.002 or -p / 2 * 1.002 <= lo and hi <= p / 2 * 1.002):
+            return p
+    return None
 
 
 def _wrap(d: np.ndarray, period: float) -> np.ndarray:

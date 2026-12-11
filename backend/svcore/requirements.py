@@ -37,7 +37,7 @@ def _f(x: float) -> str:
     x = float(x)
     s = format_value(x)
     if "e" in s and x != 0 and np.isfinite(x) and abs(x) >= 1e-9:
-        s = f"{x:.{3 - int(np.floor(np.log10(abs(x))))}f}"
+        s = f"{x:.{max(0, 3 - int(np.floor(np.log10(abs(x)))))}f}"   # a big one (a Unix time, 1.7e9): no decimals
     return s
 
 

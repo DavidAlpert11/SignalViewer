@@ -382,7 +382,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     # the error over time (as poor_tracking: the steady delay taken out, angles wrapped) - to see how a stretch behaves
     ts, ys, tm, ym = _f(sp[0]), _f(sp[1]), _f(ms[0]), _f(ms[1])
     c = rp.on_grid(ts, ys, tm - float(pt.get("delay") or 0.0), st)
-    per = rp.angle_period(name, [ys, ym])
+    per = rp.loop_angle_period(name, [ys, ym])
     e = _wrap(ym - c, per) if per else ym - c
     # an actuator moving at its top rate through a stretch is held back by its rate limit, not failing
     top_rate = None

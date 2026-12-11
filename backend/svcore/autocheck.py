@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from svcore import requirements as req
+from svcore.compare import loop_angle_period
 from svcore.reportparts import setpoint_pairs, span
 
 MAX_OSC = 5
@@ -89,10 +90,16 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = D
     dur = float(t[-1] - t[0])
     if dur <= 0 or np.mean(np.diff(y) != 0) < 0.5:             # held values (a setpoint, a counter): not a sensor
         return None
+    if len(np.unique(y[:4096])) <= 2 and len(np.unique(y)) <= 2:   # two values (a flag, a heartbeat bit, a relay):
+        return None                                            # a state that toggles, not a signal that oscillates
     n = int(min(1 << 16, max(256, len(t))))
     g = np.linspace(t[0], t[-1], n)
     v = np.interp(g, t, y)
     v = v - np.polyval(np.polyfit(g - g[0], v, 1), g - g[0])  # a trend is not an oscillation
+    size = float(np.max(np.abs(v)))
+    if not np.isfinite(size) or size <= 0:
+        return None
+    v = v / size                                               # the share needs no scale; 1e300 squared is not a number
     p = np.abs(np.fft.rfft(v * np.hanning(n))) ** 2
     f = np.fft.rfftfreq(n, d=dur / (n - 1))
     p[0] = 0
@@ -105,7 +112,7 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = D
     if k == 0 or f[k] <= 0:
         return None
     share = float(p[max(0, k - 2):k + 3].sum() / total)       # the peak's band (the window spreads it over ~5 bins)
-    amp = float(np.std(v)) * 2 * np.sqrt(2) * np.sqrt(share)  # peak-to-peak of the sine that carries that share
+    amp = float(np.std(v)) * size * 2 * np.sqrt(2) * np.sqrt(share)  # peak-to-peak of the sine that carries that share
     if share < o["anyOsc"] / 100 or amp < 0.05 * span(y):
         return None
     return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share)},
@@ -128,11 +135,11 @@ def _steps(tc: np.ndarray, yc: np.ndarray, hold: float = 0.5) -> List[int]:
     return out
 
 
-def _wrap(name: str, e: np.ndarray, sp: float) -> np.ndarray:
-    """An angle in degrees that wraps (yaw, heading 0..360): 359 and 1 are 2 apart, not 358."""
-    if sp > 300 and re.search(r"deg|yaw|head|hdg|course|azim", name, re.I):
-        return (e + 180.0) % 360.0 - 180.0
-    return e
+def _wrap(name: str, e: np.ndarray, values: List[np.ndarray]) -> np.ndarray:
+    """An angle that wraps (yaw, heading 0..360 or 0..2 pi): 359 and 1 are 2 apart, not 358 - by the report's own
+    rule (svcore/compare.loop_angle_period), so the check and the report's pairs say the same error."""
+    period = loop_angle_period(name, values)
+    return (e + period / 2) % period - period / 2 if period else e
 
 
 def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, np.ndarray],
@@ -148,8 +155,10 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     i = np.clip(np.searchsorted(tc, tm, "right") - 1, 0, len(yc) - 1)
     ref = yc[i]
     sp = span(np.r_[yc, ym])
-    e = _wrap(nm, ym - ref, sp)
-    rms, worst = float(np.sqrt(np.mean(e ** 2))), int(np.argmax(np.abs(e)))
+    e = _wrap(nm, ym - ref, [yc, ym])
+    worst = int(np.argmax(np.abs(e)))
+    top = float(abs(e[worst])) or 1.0                      # scaled before squaring: 1e200 squared is not a number
+    rms = top * float(np.sqrt(np.mean((e / top) ** 2)))
     tail = tm >= tm[-1] - 0.1 * (tm[-1] - tm[0])
     bias = float(np.mean(e[tail]))
     level = "warning" if rms > o["anyTrkRms"] / 100 * sp or abs(bias) > o["anyTrkBias"] / 100 * sp else "ok"
@@ -196,6 +205,22 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     return out
 
 
+def not_judged(signals: List[str], e: BaseException) -> Dict[str, Any]:
+    """A check that broke on this data (numbers it was not written for), said as a finding: the other checks still
+    run, and the answer is never a green "nothing found" over a check that did not happen."""
+    return _result("notJudged", "warning", {"sig": " / ".join(signals) or "-", "msg": "%s: %s" % (type(e).__name__, e)},
+                   signals=signals)
+
+
+def _judge(failed: List[Dict[str, Any]], signals: List[str], check, *args):
+    try:
+        with np.errstate(all="ignore"):
+            return check(*args)
+    except Exception as e:                                    # any failure of one check is that check's alone
+        failed.append(not_judged(signals, e))
+        return None
+
+
 def profiles_dir() -> str:
     return os.path.join(os.path.expanduser("~"), ".signalviewer", "profiles")
 
@@ -234,11 +259,12 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     o = {**DEFAULTS, **{k: float(v) for k, v in (limits or {}).items() if k in DEFAULTS}}
     sigs = _numeric(run)
     found: List[Dict[str, Any]] = []
+    failed: List[Dict[str, Any]] = []
     for name, t, y in sigs:
-        r = nonfinite(name, t, y)
+        r = _judge(failed, [name], nonfinite, name, t, y)
         if r:
             found.append(r)
-    osc = [r for r in (oscillation(n, t, y, o) for n, t, y in sigs) if r]
+    osc = [r for r in (_judge(failed, [n], oscillation, n, t, y, o) for n, t, y in sigs) if r]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]
     if len(osc) > MAX_OSC:                                  # the rest in one finding: how many, and which first
@@ -248,5 +274,5 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     # REV-S3 `names`: the recording's names file (its pairs, its "not a pair")
     for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by], {"r": names} if names else {})[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]
-        found += pair(by[c], by[m], o)
-    return found
+        found += _judge(failed, [m, c], pair, by[c], by[m], o) or []
+    return found + failed

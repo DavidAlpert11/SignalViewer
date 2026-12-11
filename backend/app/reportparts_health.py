@@ -26,7 +26,10 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     found: List[dict] = []
     profiles: List[dict] = []
     lim = thresholds.for_run(store, run_id)
-    res = log_health(lr.run, lim["values"])
+    try:
+        res = log_health(lr.run, lim["values"])
+    except Exception as e:                                    # a log the health check was not written for: said, and
+        res = {"findings": [autocheck.not_judged([], e)]}     # the rest of the automatic check still runs
     if res is not None:
         found += res["findings"]
         profiles.append({"id": "flightlog"})
