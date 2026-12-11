@@ -66,7 +66,14 @@ export function EmptyPlotSuggestions() {
   return (
     <div className="plot-empty plot-empty-start" data-tour="templates">
       <p>{t("emptyPlotStart")}</p>
-      {picks.length > 0 && <TemplateChips picks={picks} />}
+      <div className="tpl-chips-row">
+        {picks.length > 0 && <TemplateChips picks={picks} />}
+        {/* OR-N1: the judged answer beside the views - the automatic report of the open files, in one click */}
+        <button className="chipbtn chip-report" data-testid="chip-auto-report" title={t("rpReadyAutoHint")}
+          onClick={() => { void import("../reportReady").then((m) => m.openAutoReport("auto")); }}>
+          <Icon.Report width={13} height={13} /> {t("chipAutoReport")}
+        </button>
+      </div>
       <button className="linkbtn" onClick={() => openTemplates()}>{t("tplAll")}</button>
     </div>
   );

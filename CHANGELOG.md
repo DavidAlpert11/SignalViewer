@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **The Checks button says how much there is to look at.** A number on it - red when something failed, amber when
+  there are only points to look at - counted as the strip above the plots counts them, also with the strip hidden (it
+  used to mark a flight log's errors only).
+- **Automatic report beside the suggested views.** A new file's empty plot offers *Automatic report* next to the
+  views that fit it: one click writes the judged report of the open files.
+
 - **A `Date` column is joined to the clock time.** A logger's `Date, Time` columns now make one moment: a recording
   over several days keeps its order and reads as a date. The day order is taken from the column (a day above 12 tells
   it); when nothing tells, day first is read and the note says so.

@@ -127,6 +127,8 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-N1 + OR-D6 - the Checks button's count and the *Automatic report* chip; tsc, oxlint, Vitest, e2e
+  test_checks_view (10), test_first_minute (7), test_flat_line_solo (11), test_object_templates (5).
 - 2026-12-11 · OR-S7c - the date joined to the clock time, a file whose time starts again said and opened in parts, the
   e2e of *The automatic check did not run*; pytest (test_bad_files + every csv / time / loader test), mypy, tsc, oxlint,
   e2e test_features -k D11 (6 / 6), test_checks_view (10 / 10); docs features / limitations, mkdocs --strict.

@@ -22,6 +22,15 @@ def test_a_plain_csv_opens_with_the_chips_in_the_middle(pg):
     pg.wait_for_selector(".plot-empty-start .chipbtn")                              # back to the empty plot
 
 
+def test_the_automatic_report_is_a_chip_beside_the_views(pg):
+    """OR-N1: *Automatic report* beside the suggested views - one click writes the report of the open file and shows it."""
+    open_files(pg, "run_a.csv")
+    chip = pg.locator(".plot-empty-start [data-testid=chip-auto-report]")
+    chip.wait_for()
+    chip.click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[overview]]')", timeout=20000)
+
+
 def test_two_files_name_the_next_step_compare(pg):
     open_files(pg, "run_a.csv", "run_b.csv")
     nxt = pg.locator(".start-card .start-next[data-reason='compare']")

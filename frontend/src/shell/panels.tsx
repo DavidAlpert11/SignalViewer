@@ -67,6 +67,12 @@ export function FillButton({ id }: { id: PanelId }) {
 export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: number | null }) {
   const t = useT();
   const panel = useApp((s) => shownPanel(s, hasFiles));
+  // OR-N1: what Checks would say about the active file (failed + to look at, as the overview strip counts them; a
+  // log's errors are in it) - a count on the Checks button, red with a failure, amber with points to look at only;
+  // it used to mark a log's errors only
+  const found = useApp((s) => s.checksMark);
+  const nMark = found ? found.bad + found.warn : logErrors ?? 0;
+  const markLevel = logErrors || found?.bad ? "error" : "warning";
   return (
     <nav className="rail" aria-label={t("railPanels")}>
       {RAIL.filter((r) => !r.hidden).map((r) => {
@@ -79,7 +85,8 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
             aria-label={t(r.key)} aria-pressed={panel === r.id}
             aria-disabled={off || undefined}   // R48-F4: not `disabled`: it stays in the Tab order and says why when pressed
             onClick={() => off ? useApp.getState().toast({ kind: "info", text: t("chkNone") }) : useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
-            {r.id === "log" && !!logErrors && <span className="rail-badge" aria-label={t("logErrorsN", { n: logErrors })} />}
+            {r.id === "log" && nMark > 0 && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
+              aria-label={logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{nMark > 99 ? "99+" : nMark}</span>}
           </button>
         );
       })}

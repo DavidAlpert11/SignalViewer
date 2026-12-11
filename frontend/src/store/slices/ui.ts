@@ -44,6 +44,8 @@ export interface UiSlice {
   newerOnDisk: Record<string, number>;
   menu: { x: number; y: number; items: MenuItem[] } | null;
   startCard: import("../../smartStart").StartCard | null;   // T29: suggestions after the first file (UI only)
+  /** OR-N1: the active file's checks as the overview strip counts them - the Checks button's mark (UI only) */
+  checksMark: { bad: number; warn: number } | null;
   /** RV5: a demo's one line of what to do next, above the plots (UI only) */
   demoGuide: import("../../demoGuide").DemoGuide | null;
   /** U2: the start card's findings (no template left to offer) are docked as "N findings" beside the
@@ -223,6 +225,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   newerOnDisk: {},
   menu: null,
   startCard: null,
+  checksMark: null,
   demoGuide: null,
   findingsOpen: false,
   soloPlot: false,

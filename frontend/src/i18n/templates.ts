@@ -148,6 +148,7 @@ export const en = {
   tplMenuImport: "Import a template…",
   tplStripTitle: "Templates",
   tplStripHint: "Ready-made sets of plots that fit the open files",
+  chipAutoReport: "Automatic report",
   tplAll: "All templates…",
   tplSaveView: "Save as template…",
   tplIncludes: "Includes",

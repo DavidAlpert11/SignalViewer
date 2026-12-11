@@ -78,6 +78,8 @@
 .plot-empty.plot-empty-start { pointer-events: auto; align-content: center; gap: var(--sp-2); }
 .plot-empty-start p { margin: 0; max-width: 34em; color: var(--muted); font-size: var(--fs-m); }
 .plot-empty-start .tpl-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1_5); }
+.plot-empty-start .tpl-chips-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-1_5); }
+.plot-empty-start .chip-report { display: inline-flex; align-items: center; gap: var(--sp-1); border-color: var(--line-strong); color: var(--ink-strong); }
 
 /* W4: the start card's next step */
 .start-next { margin: 0 0 var(--sp-2); color: var(--ink); font-size: var(--fs-sm); }

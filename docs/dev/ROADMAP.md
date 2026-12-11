@@ -2732,6 +2732,9 @@ Third round (the same day): the release prepared again, and
   `load_report.restarts`) and `CSVImportSettings.segment` (one part, named "(k/n)", kept in its import settings);
   files.ts: the notes and *Open as N files*. Tests: test_bad_files (date, restarts, segment), e2e test_features D11f,
   test_checks_view (the check that did not run: `page.route` 500, Try again).
+- [x] OR-N1 (+ OR-D6) the Checks rail button's count (`checksMark`, UI state, published by OverviewStrip's
+  `useCheckCounts` - now counted with the strip folded too; red / amber), *Automatic report* chip in the empty plot
+  (`openAutoReport`). e2e test_checks_view, test_first_minute.
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

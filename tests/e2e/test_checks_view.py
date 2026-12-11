@@ -27,6 +27,8 @@ def test_checks_file_and_parameters_for_csv_runs(pg):
     pg.evaluate(f"""window.__sv.state().commit((ws) => {{ const t = ws.tabs.find(x => x.id === ws.activeTab);
         t.plots[0].signals = [{{ sig: '{rid}/Engine_rpm [1/min]', color: '#888', width: 1.5, scale: 1, offset: 0, limits: {{ lo: -5, hi: 5 }} }}];
         return ws; }})""")
+    # OR-N1: the Checks button counts what the strip says (a failed limit: red)
+    pg.wait_for_selector(".rail [data-testid=checks-mark].error", timeout=20000)
     pg.locator(".rail button[aria-label='Checks']").click()
     panel = pg.locator("aside.log-panel")
     panel.locator("select").first.select_option(rid)

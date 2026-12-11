@@ -149,6 +149,7 @@ export const he: typeof en = {
   tplMenuImport: "ייבוא תבנית…",
   tplStripTitle: "תבניות",
   tplStripHint: "סטים מוכנים של גרפים שמתאימים לקבצים הפתוחים",
+  chipAutoReport: "דוח אוטומטי",
   tplAll: "כל התבניות…",
   tplSaveView: "שמירה כתבנית…",
   tplIncludes: "כוללת",

@@ -156,8 +156,15 @@ export default function OverviewStrip() {
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rid, dataVersion, hidden, glanceKey]);
-  const checks = useCheckCounts(rid, !!run?.log, hidden);
+  // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
+  const checks = useCheckCounts(rid, !!run?.log, false);
   const nFlags = ov?.flags.length ?? 0;
+  useEffect(() => {
+    const mark = checks && (checks.bad || checks.warn) ? { bad: checks.bad, warn: checks.warn } : null;
+    const was = useApp.getState().checksMark;
+    if ((was?.bad ?? 0) !== (mark?.bad ?? 0) || (was?.warn ?? 0) !== (mark?.warn ?? 0)) useApp.setState({ checksMark: mark });
+  }, [checks]);
+  useEffect(() => () => useApp.setState({ checksMark: null }), []);
   const stateNames = rows.filter((r): r is { kind: "state"; name: string } => r.kind === "state").map((r) => r.name);
 
   useEffect(() => {
