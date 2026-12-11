@@ -10,6 +10,7 @@ import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
+import { useSize } from "./chartUtil";
 
 const PHASE_COLORS = ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#BA7517", "#888780", "#D4537E", "#639922"];
 const hue = (label: string) => PHASE_COLORS[[...label].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % PHASE_COLORS.length];
@@ -193,17 +194,22 @@ export default function OverviewStrip() {
     return h;
   };
   // flags close together are one marker (the list on hover)
+  // OR-D3: flags closer than a marker's width on screen are one marker with their count ("(C(C(O)" was three markers
+  // piled into each other): measured on the track's width, not as a share of the time
+  const { w: rowsW } = useSize(rowsRef);
   const clusters = useMemo(() => {
     if (!ov) return [];
     const span = Math.max(ov.end - ov.start, 1e-9);
+    const trackPx = Math.max(200, rowsW - 110);              // the rows less their labels' column
+    const near = span * 22 / trackPx;                         // a marker (12 - 18 px) and air between
     const out: { a: number; b: number; items: RunOverview["flags"] }[] = [];
-    for (const f of ov.flags) {
+    for (const f of [...ov.flags].sort((x, y) => x.a - y.a)) {
       const last = out[out.length - 1];
-      if (last && f.a - last.a < span * 0.006) { last.items.push(f); last.b = Math.max(last.b, f.b); }
+      if (last && f.a - last.a < near) { last.items.push(f); last.b = Math.max(last.b, f.b); }
       else out.push({ a: f.a, b: f.b, items: [f] });
     }
     return out;
-  }, [ov]);
+  }, [ov, rowsW]);
   // RV7 (review §4.2): the how-to line is taught once - shown on the first file with something to click, then only
   // in the tooltip (it stays for this view; the next file or start no longer shows it)
   const hintShown = !hintSeen && !demoUp && (clusters.length > 0 || rows.length > 0);
@@ -358,7 +364,7 @@ export default function OverviewStrip() {
       {view && ov && <div className="ov-view" style={{ left: pct(view[0]), width: width(view[0], view[1]) }} title={t("ovView")} />}
       {!flagsOver && curMarks}
       {clusters.map((c, i) => (
-        <button key={i} className={`ov-flag${c.items.some((f) => bad(f.kind)) ? " bad" : ""}`} style={{ left: pct(c.a) }}
+        <button key={i} className={`ov-flag${c.items.some((f) => bad(f.kind)) ? " bad" : ""}${c.items.length > 9 ? " wide" : ""}`} style={{ left: pct(c.a) }}
           title={`${t("ovFlagPrefix")}\n${c.items.map(flagText).join("\n")}`} aria-label={c.items.map(flagText).join("; ")} onClick={() => { used(); go(c.a, c.b); }}>
           {c.items.length > 1 ? c.items.length : ""}
         </button>

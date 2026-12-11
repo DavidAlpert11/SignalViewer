@@ -2735,6 +2735,9 @@ Third round (the same day): the release prepared again, and
 - [x] OR-N1 (+ OR-D6) the Checks rail button's count (`checksMark`, UI state, published by OverviewStrip's
   `useCheckCounts` - now counted with the strip folded too; red / amber), *Automatic report* chip in the empty plot
   (`openAutoReport`). e2e test_checks_view, test_first_minute.
+- [x] OR-D3 OverviewStrip `clusters`: flags within ~22 px of the track's measured width (`useSize(rowsRef)`) are one
+  marker; `.ov-flag.wide` for 10+. e2e test_overview_strip, test_less_clutter, test_plot_room, test_flat_line_solo,
+  test_what_changed.
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

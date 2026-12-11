@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Flags on the strip no longer pile up.** Automatic flags closer together than one marker on screen are one marker
+  with their count (a pill for ten or more), worked out on the strip's real width - three markers drawn into each other
+  read as "(C(C(O)".
+
 - **The Checks button says how much there is to look at.** A number on it - red when something failed, amber when
   there are only points to look at - counted as the strip above the plots counts them, also with the strip hidden (it
   used to mark a flight log's errors only).
