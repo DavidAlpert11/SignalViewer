@@ -74,7 +74,7 @@ export function drawCondsOn(u: uPlot, list: CondMark[], changes: ChangeMark[]): 
   }
 }
 
-export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName): void {
+export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, names = true): void {
   const pt = PLOT_THEME[theme];
   if (!marks.length) return;
   const ctx = u.ctx, { left, top, width, height } = u.bbox, d = dpr() * uiScale();
@@ -123,7 +123,8 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName): vo
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(x - 5 * d, top); ctx.lineTo(x + 5 * d, top); ctx.lineTo(x, top + 7 * d); ctx.closePath(); ctx.fill();
-    // the text, when there is room before the next marker
+    // the text, when there is room before the next marker (and in one plot of the tab only - OR-D2)
+    if (!names) return;
     const room = (i + 1 < xs.length ? xs[i + 1] : left + width) - x - 10 * d;
     if (room < 34 * d) return;
     let txt = m.text;

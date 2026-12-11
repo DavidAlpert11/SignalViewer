@@ -2738,6 +2738,8 @@ Third round (the same day): the release prepared again, and
 - [x] OR-D3 OverviewStrip `clusters`: flags within ~22 px of the track's measured width (`useSize(rowsRef)`) are one
   marker; `.ov-flag.wide` for 10+. e2e test_overview_strip, test_less_clutter, test_plot_room, test_flat_line_solo,
   test_what_changed.
+- [x] OR-D2 `drawLogMarksOn(…, names)`: the event's text only in the tab's active plot (`tab.active`, or a tab of one
+  plot); the line, the marker and the hover title everywhere. e2e test_features (131).
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

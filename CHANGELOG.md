@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **An event's name is written once.** In a tab of several plots a log event's name (*Vibration compensation OFF*)
+  is written in the active plot only; the others keep its line and marker (hover still names it). It was written
+  side by side in every plot.
+
 - **Flags on the strip no longer pile up.** Automatic flags closer together than one marker on screen are one marker
   with their count (a pill for ten or more), worked out on the strip's real width - three markers drawn into each other
   read as "(C(C(O)".

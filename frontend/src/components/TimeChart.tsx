@@ -39,6 +39,11 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const logMarkers = useApp((s) => s.logMarkers);
   const notes = useApp((s) => s.ws.notes);
   const markRef = useRef<{ t: number; t2?: number; text: string; level: string }[]>([]);
+  // OR-D2: an event's name is written once - in the tab's active plot; the others keep its line and marker
+  const namesHere = tab.plots.length < 2 || tab.active === index;
+  const namesRef = useRef(namesHere);
+  namesRef.current = namesHere;
+  useEffect(() => { uRef.current?.redraw(false); }, [namesHere]);
   yZoomRef.current = yZoom;
   const storeRange = useApp((s) => s.ranges[key]);
   const range = storeRange === undefined ? (plot.xlim ?? null) : storeRange;
@@ -255,7 +260,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const laneLayout = (u: uPlot) => laneRows(u, stateSigs.length, onlyStates);
     const drawConds = (u: uPlot) => drawCondsOn(u, condRef.current, changeRef.current);
     const hatch: { p: CanvasPattern | null } = { p: null };       // made once per plot, on the first draw
-    const drawLogMarks = (u: uPlot) => drawLogMarksOn(u, markRef.current, theme);
+    const drawLogMarks = (u: uPlot) => drawLogMarksOn(u, markRef.current, theme, namesRef.current);
     const drawStates = (u: uPlot) => drawStatesOn(u, { stateSigs, onlyStates, marks: statesRef.current, runs: runsRef.current, theme, hatch });
 
     const drawCursor = (u: uPlot, ctx: CanvasRenderingContext2D) => {
