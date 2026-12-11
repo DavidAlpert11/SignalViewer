@@ -96,8 +96,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   useEffect(() => {
     let gone = false;
     // OR-S3: a check that did not run is not "nothing to check" - it is said, in amber, with Try again
-    setHealthFailed(false);
-    void flushPrefs().then(() => api.runHealth(runId)).then((r) => { if (!gone) setHealth(r ?? "none"); })
+    void flushPrefs().then(() => api.runHealth(runId)).then((r) => { if (!gone) { setHealth(r ?? "none"); setHealthFailed(false); } })
       .catch(() => { if (!gone) { setHealth("none"); setHealthFailed(true); } });
     return () => { gone = true; };
   }, [runId, runKey, auto, thrKey, healthTry]);

@@ -901,7 +901,12 @@ def _siblings(once: List[Dict]) -> List[Dict]:
         for _, h, _ in g:
             merged[id(h)] = None
         merged[id(keep)] = {**first, "text": text[:m.start(2)] + said + text[m.end(2):], "score": max(h["score"] for _, h, _ in g)}
-    return [merged[id(h)] if id(h) in merged else h for h in once if merged.get(id(h), h) is not None]
+    out: List[Dict] = []
+    for h in once:
+        m2 = merged.get(id(h), h)
+        if m2 is not None:
+            out.append(m2)
+    return out
 
 
 def _gist(text: str, most: int = 170) -> str:
