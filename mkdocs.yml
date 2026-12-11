@@ -128,7 +128,6 @@ nav:
 exclude_docs: |
   dev/
   benchmark_*.md
-  performance_baseline.md
 markdown_extensions:
   - tables
   - attr_list

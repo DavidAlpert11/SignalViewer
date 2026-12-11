@@ -2,7 +2,7 @@
 """Runs backend/svcore/example_data/make_mission_assumptions.py - writes examples/sweeps/mission_assumptions.csv and
 .svsweep (TR9: three working assumptions); with --report also the example's report beside them (TR16: one report -
 the decision page with the whole Across report in it), mission_assumptions_report.html: the study across payload_kg
-alone, 2 -> 1 -> 3 (the numbers checked in TASKS.md)."""
+alone, 2 -> 1 -> 3 (the numbers checked in TR14: `git show 1b2888ef:docs/dev/TASKS.md`)."""
 import json
 import os
 import sys

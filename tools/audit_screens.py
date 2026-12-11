@@ -1,7 +1,7 @@
 """1.38 (CC, owner 2026-11-26: calm and clear): screenshots of 19 screens (dark / light, English / Hebrew) and a load
 count per screen - the controls on screen, the top row's, the words of always-on explanation, the boxed elements -
-written to <out>/counts.json. Run it before and after a round on the same screens and compare (docs/dev/SPEC_1_38.md
-has the numbers of 1.37.0). tools/count_controls.py counts four screens only.
+written to <out>/counts.json. Run it before and after a round on the same screens and compare (the numbers of 1.37.0:
+`git show 1b2888ef:docs/dev/SPEC_1_38.md`). tools/count_controls.py counts four screens only.
 
     python tools/audit_screens.py /tmp/audit/after            # every screen, both themes, both languages
     DARKONLY=1 ONLY=0 python tools/audit_screens.py /tmp/x     # dark English only; screens whose name starts with 0
