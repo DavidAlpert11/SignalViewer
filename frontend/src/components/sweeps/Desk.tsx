@@ -4,6 +4,7 @@
    holds, a column) and filters with the ONE brush (`view.filters`): a range dragged on a histogram,
    a rectangle on the points, a bar of the broken conditions - the lines, the table and every other
    pane follow. */
+import { fitText } from "../../sweeps/fitText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRunCharts } from "../../sweeps/runCharts";
 import { api, decode, type ContourGrid } from "../../api";
@@ -375,7 +376,7 @@ function Histogram({ study, column, group }: { study: Study; column: string; gro
   };
   return (
     <div className="sw-hist">
-      <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneHistogramOf", { c: colLabel(t, study, column) })} data-lo={lo} data-hi={hi}
+      <svg ref={fitText} viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneHistogramOf", { c: colLabel(t, study, column) })} data-lo={lo} data-hi={hi}
         onPointerDown={(e) => { (e.currentTarget as Element).setPointerCapture(e.pointerId); const x = at(e); setDrag([x, x]); }}
         onPointerMove={(e) => drag && setDrag([drag[0], at(e)])} onPointerUp={finish}>
         <AxisTicks lo={0} hi={max} y n={Math.min(5, max)} whole />
@@ -436,7 +437,7 @@ function BoxPlot({ study, column, group }: { study: Study; column: string; group
   const Y = (v: number) => HH - HB - ((v - lo) / (hi - lo)) * (HH - HB - HT);
   const bw = (HW - HL - HR) / Math.max(1, boxes.length);
   return (
-    <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneBoxOf", { c: colLabel(t, study, column) })}>
+    <svg ref={fitText} viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneBoxOf", { c: colLabel(t, study, column) })}>
       <AxisTicks lo={lo} hi={hi} y />
       <line x1={HL} y1={HT} x2={HL} y2={HH - HB} className="sw-ax-line" />
       <line x1={HL} y1={HH - HB} x2={HW - HR} y2={HH - HB} className="sw-ax-line" />
@@ -517,7 +518,7 @@ function Matrix({ study, columns, corr, group }: { study: Study; columns: string
   };
   return (
     <div className="sw-matrix-wrap">
-      <svg viewBox={`0 0 ${k * S + 60} ${k * S + 60}`} className="sw-chart sw-matrix" direction="ltr" role="img" aria-label={t("swPaneMatrix")}>
+      <svg ref={fitText} viewBox={`0 0 ${k * S + 60} ${k * S + 60}`} className="sw-chart sw-matrix" direction="ltr" role="img" aria-label={t("swPaneMatrix")}>
         {cs.map((a, i) => cs.map((b, j) => {
           const x0 = 60 + j * S, y0 = i * S;
           if (i === j) {
@@ -643,7 +644,7 @@ function History({ study, column, group }: { study: Study; column: string; group
   const Y = (v: number) => HH - HB - ((v - lo) / (hi - lo)) * (HH - HB - HT);
   const bestPts = bestXY.map(([k, v]) => `${X(k)},${Y(v)}`);
   return (
-    <svg viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneHistoryOf", { c: colLabel(t, study, column) })}>
+    <svg ref={fitText} viewBox={`0 0 ${HW} ${HH}`} className="sw-chart" direction="ltr" role="img" aria-label={t("swPaneHistoryOf", { c: colLabel(t, study, column) })}>
       <AxisTicks lo={lo} hi={hi} y />
       <AxisTicks lo={1} hi={Math.max(2, count)} n={6} whole />
       <line x1={HL} y1={HH - HB} x2={HW - HR} y2={HH - HB} className="sw-ax-line" />

@@ -240,3 +240,22 @@ def test_limits_on_the_charts_one_head_and_the_legend(pg):
     assert hist.locator(".sw-legend [data-series='holds']").count() == 0
     assert hist.locator(".sw-legend [data-series='the others']").count() == 1
 
+
+
+def test_chart_words_keep_their_size_in_a_narrow_card(pg):
+    """REV-S4 (b): four charts in a row at 1000 px - each card ~220 px for a 520-wide drawing; the axis words stay
+    readable (they were 5 px before)."""
+    pg.set_viewport_size({"width": 1000, "height": 760})
+    _charts(pg)
+    for _ in range(2):
+        pg.locator(".sw-desk-bar .btn", has_text="Add chart").click()
+    pg.locator(".sw-desk-bar button[role='radio']", has_text="4").click()
+    pg.wait_for_selector(".sw-pane[data-kind='histogram'] .sw-chart .sw-ax")
+    px = pg.evaluate("""() => {
+        const svg = document.querySelector(".sw-pane[data-kind='histogram'] svg.sw-chart");
+        const t = svg.querySelector(".sw-ax");
+        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        return { scale, px: parseFloat(getComputedStyle(t).fontSize) * scale };
+    }""")
+    assert px["scale"] < 0.8, px                                 # the card really is narrow
+    assert px["px"] >= 8, px

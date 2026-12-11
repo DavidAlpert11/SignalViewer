@@ -13,6 +13,7 @@ export const he: typeof en = {
   dropHint: "קובצי CSV ו־MATLAB, לוגים (ArduPilot,‏ PX4,‏ MAVLink), ‏ROS 2‏, HDF5 ו־Parquet. הקבצים לא יוצאים מהמחשב.",
   dropOverlay: "שחררו כדי לפתוח",
   noFilesHint: "אין קבצים עדיין - הסיגנלים שלהם יופיעו כאן.",
+  narrowFold: "החלון צר: הלוח הצדדי וחלונית הפרטים מתחלפים (השני מתקפל) כדי שלגרפים יישאר מקום",
   remove: "הסרה",
   removeSigNamed: "הסרת {name}",
   cancel: "ביטול",

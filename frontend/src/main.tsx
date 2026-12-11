@@ -28,6 +28,7 @@ import { applySettings } from "./settings";
 import { watchNewerOnDisk } from "./fileTimes";
 import { watchReadAs } from "./readAs";
 import { installClosePrompt } from "./unsaved";
+import { installNarrowFold } from "./narrowFold";
 import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 
@@ -35,6 +36,7 @@ installErrorReporting();             // T38: UI errors into the local log
 // REV-S3: the page's pair finder reads each open run's names file, as the server's does
 useApp.subscribe((st, prev) => { if (st.runs !== prev.runs) setRunNames(st.runs); });
 installClosePrompt();                // W10: ask before closing with unsaved work
+installNarrowFold();                 // REV-S4: a narrow window holds a side panel or the Inspector, not both
 
 // read-only hook for the automated conformance tests (tests/e2e)
 (window as unknown as { __sv: unknown }).__sv = { state: () => useApp.getState(), setState: useApp.setState,   // for the end-to-end tests

@@ -12,6 +12,7 @@ export const en = {
   dropHint: "CSV, MATLAB, logs (ArduPilot, PX4, MAVLink), ROS 2, HDF5, Parquet. Files stay on this machine.",
   dropOverlay: "Drop to open",
   noFilesHint: "No files yet - their signals appear here.",
+  narrowFold: "The window is narrow: the side panel and the Inspector take turns (the other folds) so the plots keep their room",
   remove: "Remove",
   removeSigNamed: "Remove {name}",
   cancel: "Cancel",

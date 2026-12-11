@@ -113,7 +113,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
   at 900 px leave the plots ~200 px wide, nothing folds. Proposed: (a) below ~480 px the map's toolbar folds into one
   "⋯" button and the chips go under it; (b) the charts measure their width (one ResizeObserver hook) and draw at it,
   text at its own size; (c) under ~1000 px opening the Inspector folds the side panel (and the other way), with a
-  hint. Each its own task; waits for the owner's go.
+  hint. **Done** (2026-12-11, all three).
 
 - **LF2 - big files, what is left** (ROADMAP LF2; each measured before and after):
   (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 REV-S4 / OR-D5 done: the map bar folds under 480 px, Sweeps chart words at their own size, the panel and Inspector take turns under 1000 px. e2e: test_small_windows, test_map_bar_small, test_globe3d, test_height_profile, test_live_report, test_map_objects, test_maps_names_pairs, test_sweeps_charts, test_sweeps_across.
 - 2026-12-11 · REV-S3 rest - objects, classes and units in the names file; pytest names / objects / map (33), Vitest objectDetect, tsc, oxlint, mypy (+ a fix of REV-S2's typing).
 - 2026-12-11 · REV-S2 - My conditions; pytest test_my_conditions, tsc, oxlint, e2e test_conditions (6), test_first_minute (7), test_overview_strip (4), test_compare_* (re-run on a fresh build).
 - 2026-12-11 · REV-S1 - [[stretches]] in reports; pytest test_report_parts, Vitest reportReady / reportDoc, tsc.

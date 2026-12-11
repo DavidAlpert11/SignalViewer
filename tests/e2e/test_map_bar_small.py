@@ -15,7 +15,8 @@ SHOT = os.environ.get("SV_SHOTS")
 
 
 def test_the_flight_example_map_bar_is_one_compact_row(pg):
-    pg.set_viewport_size({"width": 1280, "height": 720})
+    # 1600 px: the map pane of the 2x2 is ~600 px - one compact row (at 1280 it is 454 px and folds, test_small_windows)
+    pg.set_viewport_size({"width": 1600, "height": 800})
     open_example(pg, "ardupilot")
     pg.wait_for_function("window.__sv.state().runs.length > 0", timeout=60000)
     pg.wait_for_selector(".map-bar.map-bar-small", timeout=30000)

@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Small windows.** A map pane narrower than 480 px keeps only its ⋯ button, with the whole toolbar inside it, so the track stays in view. The Sweeps charts and the Decide page's figures keep their words readable in a narrow card. Under 1000 px the side panel and the Inspector take turns: opening one folds the other, and the panel comes back when the Inspector closes.
+
 - **One place for what the names do not tell, finished.** The recording's names file now also keeps an object by its signals' names (Objects ▸ *Advanced…* ▸ *Keep with the recording*: found by itself on every recording with those names, in the app, the report and the command line), a found object's class (`"roles"`) and a signal's unit (`"units"`); Checks ▸ *What the names told* lists them.
 
 - **My conditions.** Conditions can be kept in the app's folder, by signal name, and added to any session: *My conditions ▾* in the Conditions panel - save one or all, add one or all back, export them to a file for a colleague and add from a file.

@@ -22,6 +22,8 @@ function CamIcon({ m }: { m: "free" | "object" }) {
    RV9 (review §4.6): the camera, + − fit and Story stay on the bar; the rest (profile, relation, each view's
    `extras`) is under one ⋯ - the bar no longer wraps to a second row over the map with the Inspector open.
    `children` stay on the bar: what applies only now (2D: north / track up, back to the object). */
+const TINY_W = 480;
+
 export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, children, extras, small }: {
   plot: Plot; objects: MapObject[]; onZoom: (dir: 1 | -1) => void; onFit: () => void; className: string; objectHint: TKey;
   children?: ReactNode; extras?: ReactNode;
@@ -51,6 +53,18 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
     ro.observe(el);
     return () => ro.disconnect();
   }, [objects.length]);
+  // REV-S4 (a): a map under 480 px wide (a 2x2 layout on a laptop) is mostly its own controls - the bar folds into its
+  // one "⋯" button, everything in it one click away
+  const [tiny, setTiny] = useState(false);
+  useEffect(() => {
+    const host = barRef.current?.offsetParent as HTMLElement | null;
+    if (!host) return;
+    const put = () => setTiny(host.clientWidth < TINY_W);
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [objects.length]);
   if (!objects.length) return null;
   const on = plot.followObject && objects.some((o) => o.id === plot.followObject) ? plot.followObject : null;
   const target = on ?? pairOf(plot).primary ?? objects[0].id;
@@ -58,8 +72,7 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
   const mode = on ? "object" : "free";
   const set = (m: "free" | "object", id = target) => actions.setMapCamera(plot.id, m === "free" ? null : id);
   const cam: ["free" | "object", TKey, TKey][] = [["free", "g3CamFree", "g3CamFreeHint"], ["object", "g3CamObject", objectHint]];
-  return (
-    <div ref={barRef} className={`map-bar ${className}${small ? " map-bar-small" : ""}`} role="toolbar" aria-label={t("g3Bar")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+  const main = <>
       <span className="g3-seg" role="radiogroup" aria-label={t("g3Camera")}>
         <span className="g3-seg-label">{t("g3Camera")}</span>
         {cam.map(([m, label, hint]) => (
@@ -79,12 +92,17 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
       </span>
       <MapStory plot={plot} objects={objects} />
       {children}
+  </>;
+  return (
+    <div ref={barRef} className={`map-bar ${className}${small ? " map-bar-small" : ""}${tiny ? " map-bar-tiny" : ""}`} role="toolbar" aria-label={t("g3Bar")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      {!tiny && main}
       <span ref={moreRef} className="map-more">
         <button className="g3-toggle map-more-btn" aria-expanded={more} aria-haspopup="true" title={t("mapMore")} aria-label={t("mapMore")}
           onClick={() => setMore(!more)}>
           <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg></button>
         {more && (
-          <div className="map-more-pop" role="group" aria-label={t("mapMore")}>
+          <div className={`map-more-pop${tiny ? " map-more-all" : ""}`} role="group" aria-label={t("mapMore")}>
+            {tiny && main}
             {/* F5: the height profile under the map, of the primary object */}
             <button className={`g3-toggle map-profile${plot.showProfile ? " on" : ""}`} aria-pressed={!!plot.showProfile} title={t("hpToggleHint")}
               onClick={() => actions.updatePlot(plot.id, { showProfile: !plot.showProfile })}>{t("hpToggle")}</button>

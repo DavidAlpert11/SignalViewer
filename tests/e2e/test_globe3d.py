@@ -652,7 +652,7 @@ def test_the_map_from_above_and_the_mouse_readout(g3):
 
 
 def test_small_pane_camera_bar_is_one_compact_row(g3):
-    """R48-H2: on a small pane the camera bar is one compact row - the track stays visible - and every camera action
+    """R48-H2 / REV-S4: on a small pane the camera bar is one compact row - the track stays visible - and every camera action
     stays reachable (Free, On the object, + / - / fit, Story and the rest under ⋯)."""
     pg, _ = g3
     pg.set_viewport_size({"width": 700, "height": 560})
@@ -661,8 +661,12 @@ def test_small_pane_camera_bar_is_one_compact_row(g3):
     bar = pg.locator(".map-bar").first.bounding_box()
     print("PANE", pane, "BAR", bar)
     assert bar["height"] < pane["height"] / 4
-    for sel in (".g3-cam-free", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit", ".map-more-btn"):
-        assert pg.locator(f".map-bar {sel}").first.is_visible(), sel
+    # REV-S4 (a): the pane is under 480 px - the bar is its ⋯ button alone, every camera action inside it
+    assert pg.locator(".map-bar.map-bar-tiny").count()
+    pg.locator(".map-bar .map-more-btn").first.click()
+    for sel in (".g3-cam-free", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit"):
+        assert pg.locator(f".map-bar .map-more-pop {sel}").first.is_visible(), sel
+    pg.locator(".map-bar .map-more-btn").first.click()
 
 
 def test_borders_and_names_on_the_3d_map(g3):

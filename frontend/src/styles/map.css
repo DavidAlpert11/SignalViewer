@@ -31,6 +31,10 @@
   backdrop-filter: blur(8px) saturate(1.2); -webkit-backdrop-filter: blur(8px) saturate(1.2); }
 .map-bar .map-more-pop > button, .map-bar .map-more-pop > label { text-align: start; justify-content: flex-start; }
 .map-bar .map-more-pop .g3-seg { flex-wrap: wrap; }
+/* REV-S4 (a): a pane under 480 px - the whole bar lives in the ⋯ column; its groups stay rows, the column scrolls */
+.map-bar .map-more-all { max-height: min(70vh, 420px); overflow-y: auto; }
+.map-bar .map-more-all > .g3-seg, .map-bar .map-more-all > .map-zoom { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.map-bar .map-more-all > .geo-follow { max-width: 100%; }
 
 /* the docks */
 .map-dock { position: absolute; bottom: var(--sp-5); z-index: 2; display: flex; flex-direction: column; gap: var(--sp-1_5);

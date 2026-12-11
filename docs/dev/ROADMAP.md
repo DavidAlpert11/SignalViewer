@@ -2795,7 +2795,7 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
 - [x] C1 the first-user pass: every screen in en-light 1280 / he-dark 900 and the CLI's help - 15 findings; fixed the
   small ones (the work's name, plurals and the Hebrew count of 1, paths and values LTR in Hebrew, the .dbc alone, CLI
   check / help / wording, template names); the large ones are REV-S4 (TASKS Open specs). Log: C1.
-- [ ] REV-S4 small windows: the map's controls, charts drawn at their width, panel + Inspector at 900 px (spec, waits).
+- [x] REV-S4 small windows: (a) a map pane under 480 px keeps only its ⋯ button, the whole bar inside it (`MapBar` measures its pane); (b) the Sweeps charts (Desk, Decide page) keep their words at their own size - `sweeps/fitText.ts` sets `--sw-k` from the drawn width, the CSS multiplies the font sizes (capped 1.8); (c) under 1000 px the side panel and the Inspector take turns (`narrowFold.ts`, a toast once, the folded panel comes back). e2e test_small_windows (3), test_sweeps_charts, test_map_bar_small, test_globe3d.
 - [x] C2 Undo / Redo on exported pages: the Sweeps report's parallel plot (filters, mode, colour, sets shown; buttons
   and Ctrl+Z / Ctrl+Y, `window.__svxPar`), as the decision page (`decision_view.js`). Checked every page that lets the
   reader do something: the report viewer (zoom, cursor, link, theme, sections), the live figures (zoom / move with

@@ -8,6 +8,7 @@
    into its own report (Save the report…: page, PDF, Word, Markdown, CSV). TR3 (owner, 2026-12-04): each chosen set's
    runs as a parallel plot coloured as asked (rank or a column), and the report's own words - kept with the study and
    its template, so the report is made the same for the next table. */
+import { fitText } from "../../sweeps/fitText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
@@ -564,7 +565,7 @@ function OptionsChart({ t, r }: { t: T; r: AcrossAnswer }) {
   const ticks = niceTicks(lo, hi, 5);
   return (
     <figure className="sw-across-fig sw-across-options-fig">
-      <svg viewBox={`0 0 ${VW} ${HH}`} role="img" aria-label={t("swAcOptions")}>
+      <svg ref={fitText} viewBox={`0 0 ${VW} ${HH}`} role="img" aria-label={t("swAcOptions")}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={VP.l} x2={VW - VP.r} y1={sy(v)} y2={sy(v)} />
           <text className="cp-tick" x={VP.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
         {opts.map((o, i) => {
@@ -621,7 +622,7 @@ function LevelChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<
           {more ? t("swAcLevelSame", { name: l.name, n: more }) : l.name}</span>)}
         {lines.length > 0 && <span className="sw-across-fail">✗ {t("swAcFails")}</span>}
       </div>
-      <svg viewBox={`0 0 ${W} ${HH}`} role="img" aria-label={t("swAcLevel", { goal: r.goal.column })}>
+      <svg ref={fitText} viewBox={`0 0 ${W} ${HH}`} role="img" aria-label={t("swAcLevel", { goal: r.goal.column })}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} />
           <text className="cp-tick" x={PAD.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
         {r.values.map((v, i) => slant
@@ -661,7 +662,7 @@ function LossChart({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<t
         {lines.map((l) => <span key={l.name}><i className="sw-across-key" style={{ background: l.colour }} />{l.name}</span>)}
         <span className="sw-across-fail">✗ {t("swAcFails")}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${HL}`} role="img" aria-label={t("swAcGoalFig", { goal: r.goal.column })}>
+      <svg ref={fitText} viewBox={`0 0 ${W} ${HL}`} role="img" aria-label={t("swAcGoalFig", { goal: r.goal.column })}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} />
           <text className="cp-tick" x={PAD.l - 6} y={sy(v) + 3} textAnchor="end">{v.toFixed(Math.abs(hi - lo) < 5 ? 1 : 0)} %</text></g>)}
         <XLabels r={r} x={sx} y={H - PAD.b + 16} />
@@ -744,7 +745,7 @@ function Violins({ t, r, lines, name, caption, runs, weights, fails, refs, refNa
         {past && <span className="sw-across-fail">● {t("swAcBeyond")}</span>}
         {!past && <span className="sw-across-fail">✗ {t("swAcFails")}</span>}
       </div>}
-      <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={caption ?? name}>
+      <svg ref={fitText} viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={caption ?? name}>
         {ticks.map((v) => <g key={v}><line className="cp-grid" x1={VP.l} x2={VW - VP.r} y1={sy(v)} y2={sy(v)} />
           <text className="cp-tick" x={VP.l - 6} y={sy(v) + 3} textAnchor="end">{fmt(v)}</text></g>)}
         <XLabels r={r} x={(j) => VP.l + band * (j + 0.5)} y={VH - VB + 16} />
@@ -867,7 +868,7 @@ function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Retur
       {lines.map((l, k) => (
         <figure key={l.name} className="sw-across-fig sm" data-parallel={String(l.c.anchor)}>
           <figcaption><i className="sw-across-key box" style={{ background: l.colour }} />{l.name} <span className="mono">({params(l.c.params)})</span></figcaption>
-          <svg viewBox={`0 0 ${PW} ${PH}`} role="img" aria-label={`${t("swAcParallel")} - ${l.name}`}>
+          <svg ref={fitText} viewBox={`0 0 ${PW} ${PH}`} role="img" aria-label={`${t("swAcParallel")} - ${l.name}`}>
             {axes.map((ax, i) => {
               const cd = r.conditions.find((x) => x.column === ax);
               const y = cd && cd.limit !== null ? pos(ax, cd.limit) : null;
@@ -982,7 +983,7 @@ function Margins({ t, r, lines }: { t: T; r: AcrossAnswer; lines: ReturnType<typ
       {lines.map((l) => (
         <figure key={l.name} className="sw-across-fig sm">
           <figcaption><i className="sw-across-key" style={{ background: l.colour }} />{l.name} <span className="mono">({params(l.c.params)})</span></figcaption>
-          <svg viewBox={`0 0 ${MW} ${MHs}`} role="img" aria-label={`${t("swAcMargins")} - ${l.name}`}>
+          <svg ref={fitText} viewBox={`0 0 ${MW} ${MHs}`} role="img" aria-label={`${t("swAcMargins")} - ${l.name}`}>
             <XLabels r={r} x={(j) => MP.l + band * (j + 0.5)} y={MH - 6 + (slantOf(r) ? 10 : 0)} label={(v) => `${r.column} = ${fmt(v)}`} />
             {ticks.map((v) => <g key={v}><line className="cp-grid" x1={MP.l} x2={MW - MP.r} y1={sy(v)} y2={sy(v)} />
               <text className="cp-tick" x={MP.l - 6} y={sy(v) + 3} textAnchor="end">{v.toFixed(0)} %</text></g>)}
