@@ -73,6 +73,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const [lim, setLim] = useState<Record<string, LimitResult> | null>(null);
   // CC12: every file has an automatic research (the "any data" profile); a log adds its health check
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
+  const [healthFailed, setHealthFailed] = useState(false);
+  const [healthTry, setHealthTry] = useState(0);
   // review 2026-11-25 (C1): the automatic flags the strip shows (Motor3 flat at its limit) are findings too - a
   // verdict that left them out read "no problems" above a saturated motor
   const [flags, setFlags] = useState<RunOverview["flags"] | null>(null);
@@ -93,9 +95,12 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   }, [items, runKey]);
   useEffect(() => {
     let gone = false;
-    void flushPrefs().then(() => api.runHealth(runId)).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
+    // OR-S3: a check that did not run is not "nothing to check" - it is said, in amber, with Try again
+    setHealthFailed(false);
+    void flushPrefs().then(() => api.runHealth(runId)).then((r) => { if (!gone) setHealth(r ?? "none"); })
+      .catch(() => { if (!gone) { setHealth("none"); setHealthFailed(true); } });
     return () => { gone = true; };
-  }, [runId, runKey, auto, thrKey]);
+  }, [runId, runKey, auto, thrKey, healthTry]);
 
   useEffect(() => {
     let gone = false;
@@ -128,11 +133,11 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   // green only means "checked and fine": with no limits, no checks file and no health check nothing was judged -
   // the verdict says so in grey (data quality alone is not a pass)
   const judged = items.length > 0 || !!hRep || cf.bad + cf.ok > 0;
-  const tone = bad ? "error" : warn || nFlags ? "warning" : judged ? "ok" : "none";
+  const tone = bad ? "error" : warn || nFlags || healthFailed ? "warning" : judged ? "ok" : "none";
   const parts = ([[bad, "chkBad"], [warn, "chkWarn"], [nFlags, nFlags === 1 ? "chkFlagsOne" : "chkFlags"], [ok, "chkFine"]] as const)
     .filter(([n]) => n > 0).map(([n, k]) => t(k, { n }));
   const verdict = tone === "ok" ? t("chkVerdictOk") : tone === "none" ? t("chkVerdictNone")
-    : [...parts, ...(judged ? [] : [t("chkNotJudged")])].join(" · ");
+    : [...parts, ...(healthFailed ? [t("healthFailed")] : []), ...(judged ? [] : [t("chkNotJudged")])].join(" · ");
 
   // review R1 (round 2): where the file has a judge of its own (a log's health check, a checks file) its findings come
   // first - the automatic flags (often a log's spikes, symptoms of what the health check found) after them, three
@@ -241,7 +246,13 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
 
       {/* CC12: the automatic research by profile - a log's health check, "any data" for every file, the user's own;
           a file where nothing was found says nothing here (calm: no empty section) */}
-      {(isLog || (hRep && hRep.findings.length > 0)) && (
+      {healthFailed && (
+        <section className="checks-sec" aria-label={t("chkHealthAny")} data-testid="health-failed">
+          <h3 className="eyebrow">{t("chkHealthAny")}</h3>
+          <p className="hint">{t("healthFailed")} <button className="pchange" onClick={() => setHealthTry((n) => n + 1)}>{t("healthRetry")}</button></p>
+        </section>
+      )}
+      {!healthFailed && (isLog || (hRep && hRep.findings.length > 0)) && (
         <section className="checks-sec" aria-label={t(isLog ? "chkHealth" : "chkHealthAny")} data-profiles={(hRep?.profiles ?? []).map((p) => p.name ?? p.id).join(",")}>
           <h3 className="eyebrow">{t(isLog ? "chkHealth" : "chkHealthAny")}</h3>
           {health === null ? <p className="hint">…</p> : health === "none" ? <p className="hint">{t("healthNone")}</p> : (

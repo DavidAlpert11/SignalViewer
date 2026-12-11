@@ -70,6 +70,8 @@ export const he: typeof en = {
   healthWarnings: "{w} אזהרות",
   healthWarnings_one: "אזהרה אחת",
   healthNone: "אין מה לבדוק בקובץ הזה.",
+  healthFailed: "הבדיקה האוטומטית לא רצה",
+  healthRetry: "לנסות שוב",
   healthNote: "הספים נלקחים מהפרמטרים של הלוג עצמו כשהם קיימים (BATT_LOW_VOLT, ‏FS_EKF_THRESH, ‏MOT_PWM_MAX…). בדיקה רצה רק כשהנתונים שלה נמצאים בלוג.",
   healthPlot: "גרף",
   healthPlotHint: "פתיחת הסיגנלים האלה בלשונית חדשה",

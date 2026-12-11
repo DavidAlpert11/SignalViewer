@@ -70,6 +70,8 @@ export const en = {
   healthWarnings: "{w} warnings",
   healthWarnings_one: "1 warning",
   healthNone: "Nothing to check in this file.",
+  healthFailed: "The automatic check did not run",
+  healthRetry: "Try again",
   healthNote: "Limits from the log's own parameters where it has them (BATT_LOW_VOLT, FS_EKF_THRESH, MOT_PWM_MAX…). A check runs only when its data is in the log.",
   healthPlot: "Plot",
   healthPlotHint: "Open these signals in a new tab",
