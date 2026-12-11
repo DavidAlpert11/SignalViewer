@@ -472,3 +472,27 @@ def test_ar1_the_answer_counts_problems_and_warnings_once():
     p = Part(Store(), [], {}, "en")
     answer(p, hl[:1], [], {})
     assert p.md == ["**The answer:** no problem found; one point to check - A: slow ([details](#a))."]
+
+
+def test_stretches_lines_up_every_stretch_at_its_start(tmp_path):
+    # REV-S1: [[stretches CONDITION; SIGNAL]] - each stretch where the condition held from its start, on all its samples
+    t = np.arange(0, 60, 0.01)
+    on = ((t % 20) >= 5) & ((t % 20) < 5 + 2 + (t // 20))           # three stretches: 2, 3 and 4 s long
+    temp = np.where(on, 50 + (t % 20 - 5) * 10, 20.0)
+    temp[np.argmax(on & (t > 45))] = 999.0                            # a needle in the third stretch
+    pd.DataFrame({"Time": t, "Pump": on.astype(int), "Temp": temp}).to_csv(tmp_path / "bench.csv", index=False)
+    s = Store()
+    rid = s.open_file(str(tmp_path / "bench.csv")).id
+    items = [{"kind": "part", "part": "stretches", "arg": "{Pump} > 0; Temp", "opts": [], "runs": [rid]}]
+    md, extra = expand_all(s, "⟦0⟧", items, "en")
+    assert "{Pump} > 0 held in 3 stretches, 9 s in all; the longest 4 s (from 45" in md
+    assert "| 3 | 45" in md and "| 4 | 72.19 |" in md                  # the needle counts in its stretch's mean
+    plots = [it for it in items if it.get("kind") == "plots"]
+    lines = plots[0]["plots"][0]["signals"]
+    assert [l["label"] for l in lines][:3] == ["#1", "#2", "#3"] and lines[3]["label"] == "mean"
+    t3, y3 = extra[lines[2]["id"]]
+    assert t3[0] == 0 and float(np.nanmax(y3)) == 999.0                 # from its start, the needle kept
+    md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "stretches", "arg": "{Pump} > 5", "opts": [], "runs": [rid]}], "en")
+    assert "never held" in md
+    md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "stretches", "arg": "", "opts": [], "runs": [rid]}], "en")
+    assert "Write the condition" in md

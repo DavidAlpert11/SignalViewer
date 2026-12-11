@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · REV-S1 - [[stretches]] in reports; pytest test_report_parts, Vitest reportReady / reportDoc, tsc.
 - 2026-12-11 · OR-N4 / OR-N5 / OR-N3 - the rig's history: what changed since last time, the trend, the baseline from good runs; pytest test_history (4) + health / names / cli / check (181), tsc, oxlint, mypy, e2e test_checks_view (11).
 - 2026-12-11 · OR-N2 - set a finding aside (here / always) in the names file; pytest test_names_file (5), tsc, oxlint, e2e test_checks_view (10).
 - 2026-12-11 · OR-N6 (+ REV-S3's units) - units used where signals are compared; pytest test_units + report / chain / compare / checks / names (493), tsc, oxlint, mypy.

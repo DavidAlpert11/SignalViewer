@@ -1096,8 +1096,84 @@ def runs(p: Part, rids: List[str], arg: str, o: Dict):
     _runs_part(p, rids, arg, o)
 
 
+_GREY = "#9AA5B1"                                       # each stretch: one quiet line; their mean stands out
+
+
+def stretches(p: Part, rids: List[str], arg: str, o: Dict):
+    """REV-S1: `[[stretches CONDITION; SIGNAL, SIGNAL]]` - every stretch where a condition held, lined up at its start as
+    the app's occurrences view draws them: one line per stretch on all its samples (0 = its start), their mean and the
+    band of one standard deviation around it; the count, the total time and the longest. Without signals named: the
+    condition's own."""
+    from svcore.conditions import names_in
+    from svcore.naming import SignalNameError, resolve_signal_name
+    st, S_ = p.store, p.S
+    cond, _, rest = arg.partition(";")
+    cond = cond.strip()
+    if not cond:
+        p.say("*%s*" % S_["str_usage"])
+        return
+    wanted = [x.strip() for x in rest.split(",") if x.strip()] or names_in(cond)
+    top = o.get("top", 20)
+    for rid in rids:
+        fname = _name(st, rid)
+        try:
+            res = st.evaluate_condition(cond, run_ids=[rid]).get(rid) or {}
+        except Exception as e:                           # a condition the formula rules refuse: said in place
+            p.say("*%s*" % S_["str_bad"].format(c=cond, e=str(e)))
+            return
+        if res.get("missing"):
+            p.say("*%s*" % S_["str_missing"].format(f=fname, list=", ".join(res["missing"])))
+            continue
+        iv = [(float(a), float(b)) for a, b in res.get("intervals") or []]
+        if not iv:
+            p.say("*%s*" % S_["str_none"].format(f=fname, c=cond))
+            continue
+        lon = max(iv, key=lambda x: x[1] - x[0])
+        p.say(S_["str_intro"].format(f=fname, c=cond, n=_count(S_, "n_str", int(res.get("count") or len(iv))),
+                                     total=secs(res.get("total")), l=secs(lon[1] - lon[0]), t=secs(lon[0])))
+        if len(rids) == 1 or len(iv) > 1:
+            p.hl("info", 0.5, S_["str_hl"].format(f=fname, c=cond, n=len(iv), l=secs(lon[1] - lon[0]), t=secs(lon[0])))
+        names: List[str] = []
+        for w in wanted:
+            try:
+                names.append(resolve_signal_name(st.get(rid).run.signals, w, fname))
+            except SignalNameError as e:
+                p.say("*%s*" % str(e))
+        means: List[List[str]] = []
+        for k, (a, b) in enumerate(iv[:top]):
+            row = [str(k + 1), secs(a), secs(b - a)]
+            for n in names[:3]:
+                t, y = _sig(st, f"{rid}/{n}")
+                i0, i1 = np.searchsorted(t, a, "left"), np.searchsorted(t, b, "right")
+                seg = y[i0:i1][np.isfinite(y[i0:i1])]
+                row.append(fmt(float(seg.mean())) if len(seg) else "—")
+            means.append(row)
+        p.say(table(["#", S_["str_start"], S_["str_len"]] + [S_["str_mean"].format(s=rp.bare(n)) for n in names[:3]], means))
+        if len(iv) > top:
+            p.say("*%s*" % S_["str_more"].format(n=len(iv) - top))
+        if o.get("table"):
+            continue
+        for n in names:
+            t, y = _sig(st, f"{rid}/{n}")
+            lines = []
+            for k, (a, b) in enumerate(iv[:top]):
+                i0, i1 = np.searchsorted(t, a, "left"), np.searchsorted(t, b, "right")
+                if i1 - i0 < 1:
+                    continue                             # every sample of the stretch, its start at 0
+                lines.append(sig_line(p.series("#%d" % (k + 1), t[i0:i1] - a, y[i0:i1]), "#%d" % (k + 1), k, width=1, color=_GREY))
+            grid = np.linspace(0.0, lon[1] - lon[0], 400)
+            stack = np.vstack([np.where((grid <= b - a), np.interp(grid + a, t, y, left=np.nan, right=np.nan), np.nan) for a, b in iv])
+            with np.errstate(all="ignore"):
+                mu, sd = np.nanmean(stack, axis=0), np.nanstd(stack, axis=0)
+            lines += [sig_line(p.series(S_["str_mean_line"], grid, mu), S_["str_mean_line"], 0, width=2.5),
+                      sig_line(p.series(S_["str_band"], grid, mu + sd), S_["str_band"], 0, width=1, style="dash"),
+                      sig_line(p.series(S_["str_band"] + " ", grid, mu - sd), S_["str_band"], 0, width=1, style="dash")]
+            p.plot(S_["str_plot"].format(s=_label(st, f"{rid}/{n}", rids), c=cond), lines,
+                   caption=S_["str_cap"].format(n=len(iv), l=secs(lon[1] - lon[0])))
+
+
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
-       "chain": chain, "health": health, "runs": runs}
+       "chain": chain, "health": health, "runs": runs, "stretches": stretches}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded

@@ -14,6 +14,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   selected: () => string }) {
   const t = useT();
   const lang = useApp((s) => s.ws.report?.lang ?? s.lang);
+  const allConditions = useApp((s) => s.ws.conditions);
   const version = useApp((s) => s.runs.map((r) => r.id + ":" + (r.version ?? "")).join(","));
   const notes = useApp((s) => (s.ws.notes ?? []).length > 0);
   const [scan, setScan] = useState<ReportScan | null>(null);
@@ -70,8 +71,9 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   };
   // TR18: the differences' top N and tolerance - Settings' defaults, changed here for this report
+  const conditions = (allConditions ?? []).filter((c) => !c.combine);
   const top = choice.top ?? diffTop, small = choice.small ?? diffSmall;
-  const cats = partCategories(scan, lang, { ...choice, top, small, sweep: sweepForReport()?.name() || null });
+  const cats = partCategories(scan, lang, { ...choice, top, small, sweep: sweepForReport()?.name() || null, conditions });
   // RT1: the tables open in Sweeps - the Sweeps and the combined ready reports write a section for each
   const sweeps = sweepForReport()?.names() ?? [];
   const ch: Choice = { ...choice, top, small, sweeps };

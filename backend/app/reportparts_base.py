@@ -11,7 +11,7 @@ import numpy as np
 from svcore.docfields import format_value
 
 PALETTE = ["#3D8BFD", "#E8590C", "#2F9E44", "#AE3EC9", "#F08C00", "#0CA678", "#E64980", "#1C7ED6"]
-PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer")
+PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
@@ -245,6 +245,17 @@ S: Dict[str, Dict[str, Any]] = {
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
         "hp_finding": "Finding", "hp_when": "When [s]", "hp_none": "No file is open.",
+        "str_usage": "Write the condition, and after a semicolon the signals to draw: [[stretches {Speed} > 12; MotorTemp]].",
+        "str_bad": "The condition {c} cannot be read: {e}",
+        "str_missing": "{f} has no {list}: the condition cannot be judged there.",
+        "str_none": "In {f}, {c} never held.",
+        "n_str": ["1 stretch", "{n} stretches"],
+        "str_intro": "In **{f}**, {c} held in {n}, {total} s in all; the longest {l} s (from {t} s).",
+        "str_hl": "{f}: {c} - {n} stretches, the longest {l} s at {t} s",
+        "str_start": "Start [s]", "str_len": "Length [s]", "str_mean": "Mean {s}",
+        "str_more": "and {n} more stretches (top N shows more).",
+        "str_plot": "{s} in each stretch of {c}", "str_mean_line": "mean", "str_band": "mean ± std",
+        "str_cap": "Each of the {n} stretches from its start (0 s), on all its samples; the longest is {l} s.",
         "hp_aside": "{n} findings set aside as not a problem (the names file): {list}.",
         "hp_aside1": "1 finding set aside as not a problem (the names file): {list}.",
         "bad_num": "{part}: \"{o}\" needs a number, e.g. {key} 2.",
@@ -477,6 +488,17 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
         "hp_finding": "ממצא", "hp_when": "מתי [s]", "hp_none": "אין קובץ פתוח.",
+        "str_usage": "כתבו את התנאי, ואחרי נקודה-פסיק את האותות לציור: [[stretches {Speed} > 12; MotorTemp]].",
+        "str_bad": "לא ניתן לקרוא את התנאי {c}: {e}",
+        "str_missing": "ב-{f} אין {list}: לא ניתן לבדוק בו את התנאי.",
+        "str_none": "ב-{f}, {c} לא התקיים אף פעם.",
+        "n_str": ["קטע אחד", "{n} קטעים"],
+        "str_intro": "ב-**{f}**, {c} התקיים ב{n}, {total} ש' בסך הכול; הארוך ביותר {l} ש' (מ-{t} ש').",
+        "str_hl": "{f}: {c} - {n} קטעים, הארוך ביותר {l} ש' ב-{t} ש'",
+        "str_start": "התחלה [s]", "str_len": "אורך [s]", "str_mean": "ממוצע {s}",
+        "str_more": "ועוד {n} קטעים (top N מציג יותר).",
+        "str_plot": "{s} בכל קטע של {c}", "str_mean_line": "ממוצע", "str_band": "ממוצע ± סטיית תקן",
+        "str_cap": "כל אחד מ-{n} הקטעים מתחילתו (0 ש'), על כל הדגימות שלו; הארוך ביותר {l} ש'.",
         "hp_aside": "{n} ממצאים הוצאו כלא-בעיה (קובץ השמות): {list}.",
         "hp_aside1": "ממצא אחד הוצא כלא-בעיה (קובץ השמות): {list}.",
         "bad_num": "{part}: \"{o}\" דורש מספר, למשל {key} 2.",
@@ -484,7 +506,7 @@ S: Dict[str, Dict[str, Any]] = {
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
     },
 }
-KNOWN = {"requirements": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
+KNOWN = {"requirements": "top N, table", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}

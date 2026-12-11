@@ -27,7 +27,7 @@ const DOC_FUNCS = [...DOC_STATS, "stretches", "holds", "abs", "sqrt", "round", "
 export const SPECIALS = ["notes", "findings", "investigation", "process", "verdict"] as const;
 /** RE2: the ready-made parts - each finds what it needs in the open files by the signals' names and writes its
  *  sentence, tables and plots on the server (backend/app/reportparts.py). `[[tracking]]`, `[[tracking roll | tol 2]]`. */
-export const PARTS = ["toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer"] as const;
+export const PARTS = ["toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer"] as const;
 export type PartName = typeof PARTS[number];
 
 /** COH-5: what the Sweeps area puts in `[[sweep]]` - registered by the area when it loads (sweeps/reportPart.ts), so

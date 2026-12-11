@@ -16,6 +16,8 @@ export interface PartCategory { id: "requirements" | "chain" | "tracking" | "nav
 /** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing; `sweeps`: every table open there
  *  (RT1: the Sweeps and the combined ready reports write a section for each) */
 export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[];
+  /** REV-S1: the session's named conditions - each a [[stretches]] in the library */
+  conditions?: { name: string; text: string }[];
   /** TR18: [[differences]] - how many signals on top, and from what % of a signal's range a change counts */
   top?: number; small?: number }
 
@@ -65,6 +67,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpOverview"), insert: "[[overview]]", title: t("rpOverviewHint") },
         ...(scan.states.length ? [{ label: t("rpStatesAll"), insert: "[[states]]" }] : []),
         ...[...new Set(scan.states.map((s) => s.name))].map((n) => ({ label: t("rpStatesOne", { name: n }), insert: `[[states ${n}]]` })),
+        ...(choice.conditions ?? []).filter((c) => c.text.trim()).map((c) => ({ label: t("rpStretchesOne", { name: c.name }), insert: `[[stretches ${c.text}]]`, title: t("rpStretchesHint") })),
+        { label: t("rpStretches"), insert: "[[stretches {Signal} > 0; Signal]]", title: t("rpStretchesHint") },
         ...(scan.tracks ? [{ label: t("rpTrajectory"), insert: "[[trajectory]]" }] : []),
         { label: t("rpMoments"), insert: "[[moments]]", title: t("rpMomentsHint") },
       ] },

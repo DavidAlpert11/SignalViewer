@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Stretches together in reports.** `[[stretches {Speed} > 12; MotorTemp]]` draws every stretch where a condition held, lined up at its start as the app's occurrences view does: one line per stretch on all its samples, their mean and the band around it, with a table of each stretch and the count, the total time and the longest. The report library lists the session's conditions.
+
 - **What changed since last time, by itself.** A file with the same signals as one checked before says so when it opens - "run_014.csv against run_013.csv: MotorTemp 6 higher, 2 new findings" - with *Compare* one click away.
 - **The history of a rig.** Every recording the app or `check --auto` checks is kept as one row of a small local table (in the app's folder). Checks ▸ *History of this kind of recording* lists them with their problems and warnings, and says which finding began when; `signalviewer-cli history FILE` prints the same.
 - **A baseline from your good runs.** *Mark as a good run* in that section: from three good runs on, a signal outside what they did is a finding of the automatic check ("outside what your 3 good runs did").
