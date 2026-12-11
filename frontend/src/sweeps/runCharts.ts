@@ -3,7 +3,7 @@
    scatter of every run (counted per cell, the sparse cells' runs one by one) come from the server
    (/api/sweep/run-charts); with every run on the page the charts work them out themselves, as before. */
 import { useEffect, useRef, useState } from "react";
-import { call } from "../api";
+import { heavy } from "./api";
 import { wireQuestion, type Study } from "./state";
 import { colourSpec, describeStudy, type RunSelection } from "./selection";
 import { maskOfKey } from "./groups";
@@ -51,7 +51,7 @@ export function useRunCharts(s: Study, group: string | undefined, ask: Record<st
     if (!body || got?.key === key) return;
     const my = ++seq.current;
     const h = window.setTimeout(() => {
-      call<RunCharts>("/api/sweep/run-charts", body).then((d) => { if (my === seq.current) setGot({ key, data: d }); }).catch(() => { /* asked again on the next change */ });
+      heavy<RunCharts>("run-charts", body).then((d) => { if (my === seq.current) setGot({ key, data: d }); }).catch(() => { /* asked again on the next change */ });
     }, 150);
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps

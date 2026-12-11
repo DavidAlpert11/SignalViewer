@@ -2026,12 +2026,19 @@ choice, and adds it to the map as an object" + "it needs initial conditions")
   script (hover, Ctrl+wheel zoom, drag, double click). `_pic(alt, png, make)` registers the PNG; `reportdoc` asks
   `live_html(src)` for each picture of the page (the CLI's page, the Report's preview and HTML). Not yet: a hover per
   pixel on a density image.
-- [ ] LF2 - the plan for what is left (in order; each measured before and after on an 800 MB file on the owner's PC):
+- [x] LF2 - the plan for what is left (in order; each measured before and after on an 800 MB file on the owner's PC):
   (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
   the job's answer; (b) a recording CSV read in blocks with progress per block (pyarrow's streaming reader) instead of
   one read; (c) Sweeps' evaluate / runs / summary on millions of runs as jobs (the page keeps the last answer and a
   bar); (d) the page's copy of a big table: only the columns on screen (lazy columns) and float32; (e) a memory
   check before reading (the file's size against free memory - say so instead of swapping).
+  Done 2026-12-11: (a) `SV_PROFILE=1` - `Job.phases` (seconds per phase) in `GET /api/jobs/{id}`; (b) was already there
+  (T33: Arrow in 64 MB parts, progress and Stop per part); (c) job kind `sweepCall` (evaluate / summary / run-charts),
+  the page's `sweeps/api.ts heavy()` over 500,000 runs (`noteRows` from every opened table; e2e `__svBigRows`); (d) the
+  page's copy is float32 already (`encode`, `decode.f32`) and holds only the question's columns (params, holds,
+  outputs - not the ignored ones); fewer (only the axes on screen) is left out on purpose: the page's filters and brush
+  work on every column with a role (M35); (e) `svcore/memory.py` (Linux / Windows / macOS free memory; `noMemory`).
+  Tests: test_memory_check (3), test_sweep_jobs_call, e2e test_sweeps_big_table (background jobs).
 
 ## TB - the top bar, Confluence, new plots (owner, 2026-12-02)
 

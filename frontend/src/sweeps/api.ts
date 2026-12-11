@@ -138,6 +138,26 @@ export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (n
 export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "robust";
 export interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }
 
+/** LF2 (c): a table's run count, known from its opening and its summaries - over BIG_ROWS its heavy questions
+ *  (evaluate / summary / run-charts) go as a background job: the jobs bar with Stop after a moment, instead of a page
+ *  that waits with no word; the page keeps its last answer meanwhile. */
+const tableRows = new Map<string, number>();
+export const BIG_ROWS = 500_000;
+export function noteRows(id: string, rows: number | undefined) { if (id && rows != null) tableRows.set(id, rows); }
+
+function opened<T extends { id: string; rows: number }>(o: T): T { noteRows(o.id, o.rows); return o; }
+
+export async function heavy<T>(what: "evaluate" | "summary" | "run-charts", body: { id: string } & Record<string, unknown>): Promise<T> {
+  const big = (globalThis as { __svBigRows?: number }).__svBigRows ?? BIG_ROWS;     // e2e lowers it
+  if ((tableRows.get(body.id) ?? 0) < big) return call<T>(`/api/sweep/${what}`, body);
+  const [{ api }, { followJob }, { useApp }, { translate }] = await Promise.all([import("../api"), import("../files"), import("../store"), import("../i18n")]);
+  const lang = useApp.getState().lang;
+  const label = translate(lang, "swJobWorking", { n: (tableRows.get(body.id) ?? 0).toLocaleString() });
+  const r = await followJob<T>(await api.startJob("sweepCall", { call: what, body }, label), label, 600);
+  if (r == null) throw new Error(translate(lang, "swJobStopped"));
+  return r;
+}
+
 export const sweepApi = {
   /** a table opened as a background job (owner, 2026-12-06: a big file must not stall the app): the jobs bar with
    *  Cancel when it takes a while; cancelled - an error that says so */
@@ -146,15 +166,17 @@ export const sweepApi = {
     const label = path.split(/[\\/]/).pop() || path;
     const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400);
     if (!r) throw new Error(translate(useApp.getState().lang, "swOpenStopped", { name: label }));
+    noteRows(r.id, r.rows);
     return r;
   },
   summary: (id: string, roles: Record<string, Role>, holdValues?: Record<string, (string | number)[]>,
     edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[] }) =>
-    call<SweepSummary>("/api/sweep/summary", { id, roles, ...(holdValues ? { holdValues } : {}), ...(edits ?? {}) }),
-  combine: (ids: string[], spec: MergeSpec, name: string) => call<SweepOpened>("/api/sweep/combine", { ids, ...spec, name }),
+    heavy<SweepSummary>("summary", { id, roles, ...(holdValues ? { holdValues } : {}), ...(edits ?? {}) })
+      .then((r) => { noteRows(id, r.rowsAll ?? r.rows); return r; }),
+  combine: (ids: string[], spec: MergeSpec, name: string) => call<SweepOpened>("/api/sweep/combine", { ids, ...spec, name }).then(opened),
   combinePreview: (ids: string[], spec: MergeSpec) =>
     call<{ rows: number; partial: string[]; common: string[]; error: string }>("/api/sweep/combine", { ids, ...spec, preview: true }),
-  build: (recipe: TableRecipe, name: string) => call<SweepOpened>("/api/sweep/build", { recipe, name }),
+  build: (recipe: TableRecipe, name: string) => call<SweepOpened>("/api/sweep/build", { recipe, name }).then(opened),
   drop: (id: string) => call<{ ok: boolean }>("/api/sweep/drop", { path: id }),
   values: (id: string, column: string) => call<{ values: [string | number, number][]; total: number; numeric: boolean }>("/api/sweep/values", { id, column }),
   formulaPreview: (id: string, expr: string, derived: unknown[]) =>
@@ -177,12 +199,12 @@ export const sweepApi = {
   /** `draw` with runs: the cap, the brush (above the cap the sample is of the runs it keeps) and the open set */
   evaluate: (id: string, question: WireQuestion, runs: boolean, draw?: { cap: number; select?: RunSelection; pinned?: number | null;
     over?: string; axes?: { column: string; scale: string }[]; colour?: unknown }) =>
-    call<WireAnswer>("/api/sweep/evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),
+    heavy<WireAnswer>("evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),
       ...(draw.pinned != null ? { pinned: draw.pinned } : {}), over: draw.over ?? "density", axes: draw.axes ?? [],
       ...(draw.colour ? { colour: draw.colour } : {}) } : {}) }),
   set: (id: string, question: WireQuestion, set: number, recordings?: { folder: string; pattern: string }) =>
     call<SetDetail>("/api/sweep/set", { id, question, set, ...(recordings ? { recordings } : {}) }),
-  openRows: (name: string, columns: string[], rows: (string | number | null)[][]) => call<SweepOpened>("/api/sweep/open-rows", { name, columns, rows }),
+  openRows: (name: string, columns: string[], rows: (string | number | null)[][]) => call<SweepOpened>("/api/sweep/open-rows", { name, columns, rows }).then(opened),
   clusters: (id: string, question: WireQuestion, columns: string[], sets: number[] | null, method: string, k: number) =>
     call<ClustersResult>("/api/sweep/clusters", { id, question, columns, sets, method, k }),
   map: (id: string, question: WireQuestion, x: string, y: string, rest: "all" | "best" = "all") =>
@@ -194,8 +216,8 @@ export const sweepApi = {
   suggestExport: (id: string, question: WireQuestion, params: Suggestion["params"][], path: string, combos = true) =>
     call<{ path: string; rows: number }>("/api/sweep/suggest/export", { id, question, params, path, combos }),
   merge: (id: string, path: string, keys: string[], prefer: "new" | "old" | "both") =>
-    call<SweepOpened & { added: number; replaced: number; sources: string[] }>("/api/sweep/merge", { id, path, keys, prefer }),
-  unmerge: (id: string, path: string) => call<SweepOpened & { sources: string[] }>("/api/sweep/unmerge", { id, path }),
+    call<SweepOpened & { added: number; replaced: number; sources: string[] }>("/api/sweep/merge", { id, path, keys, prefer }).then(opened),
+  unmerge: (id: string, path: string) => call<SweepOpened & { sources: string[] }>("/api/sweep/unmerge", { id, path }).then(opened),
   exportSets: (id: string, question: WireQuestion, sets: number[], columns: string[], labels: Record<string, string>, path: string) =>
     call<{ path: string; rows: number }>("/api/sweep/export-sets", { id, question, sets, columns, labels, path }),
   /** what the brush of All runs selects, on the whole table (sweeps/selection.ts) */
@@ -203,7 +225,7 @@ export const sweepApi = {
     call<{ sets: number[]; runs: number; total: number }>("/api/sweep/select", { id, question, ...sel }),
   exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection }, path: string) =>
     call<{ path: string; rows: number }>("/api/sweep/export-rows", { id, question, ...sel, path }),
-  reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }),
+  reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }).then(opened),
   changed: (id: string) => call<{ changed: boolean; missing?: boolean }>(`/api/sweep/changed?id=${encodeURIComponent(id)}`),
   templates: () => call<{ templates: SweepTemplate[]; folder: string }>("/api/sweep/templates"),
   saveTemplate: (name: string, template: Omit<SweepTemplate, "name">) => call<{ templates: SweepTemplate[] }>("/api/sweep/templates/save", { name, template }),

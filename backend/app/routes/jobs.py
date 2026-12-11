@@ -156,6 +156,25 @@ def start_job(req: JobRequest):
                 return for_page(transfer_spec(t["df"], q, spec, progress=lambda n, m: job.report(n / max(1, m), f"{n} / {m}")))
             except (_sweep.QuestionError, _sweep.DerivedError) as e:
                 raise LoadError(str(e)) from None
+    elif req.kind == "sweepCall":
+        # LF2 (c): a Sweeps question on millions of runs (evaluate / summary / run-charts) as a job - the jobs bar and
+        # Stop instead of a page that waits with no word; the page keeps its last answer meanwhile
+        from fastapi import HTTPException
+        from app.routes import sweep as sw
+        calls = {"evaluate": (sw.QuestionReq, sw.sweep_evaluate), "summary": (sw.SummaryReq, sw.sweep_summary),
+                 "run-charts": (sw.RunChartsReq, sw.sweep_run_charts)}
+        what = calls.get(str(b.get("call") or ""))
+        if not what:
+            fail(400, f"Unknown Sweeps call: {b.get('call')}")
+        model, fn = what
+        args = model(**(b.get("body") or {}))
+
+        def work(job):
+            job.report(0.05, "work")
+            try:
+                return fn(args)
+            except HTTPException as e:
+                raise LoadError(str(e.detail)) from None
     elif req.kind == "sweepOpen":
         # a Sweeps table opened in the background (owner, 2026-12-06: "an 800 MB file took long - the app must not get
         # stuck"): its phases on the bar, Stop between them

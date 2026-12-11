@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Sweeps on millions of runs.** On a table of more than 500,000 runs, the question's answer, the summary and the charts' numbers are worked out as a background job: the jobs bar shows it with Stop, and the page keeps its last answer meanwhile.
+
 - **Big files: a memory check before reading.** A file that clearly does not fit in the free memory is refused with the two numbers (needed / free) and what to do, instead of the computer swapping for minutes (`SV_NO_MEMCHECK=1` skips it). `SV_PROFILE=1` adds each phase's seconds to a background job's answer.
 
 - **Small windows.** A map pane narrower than 480 px keeps only its ⋯ button, with the whole toolbar inside it, so the track stays in view. The Sweeps charts and the Decide page's figures keep their words readable in a narrow card. Under 1000 px the side panel and the Inspector take turns: opening one folds the other, and the panel comes back when the Inspector closes.

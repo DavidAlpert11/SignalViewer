@@ -247,3 +247,19 @@ def test_keep_works_on_show_and_the_chip_counts_what_is_on_screen(pg, tmp_path):
     _idle(pg)
     pg.wait_for_selector(f".sw-plotbar .sw-count[data-exact='1']:has-text('{k * n_sc:,} of')")
     assert f"{k} sets, all their {k * n_sc:,} runs" in pg.locator(".sw-across").inner_text()
+
+
+def test_a_big_table_is_answered_through_background_jobs(pg, tmp_path):
+    """LF2 (c): over the page's line (lowered here to 100,000 runs) the question goes as a background job - the same
+    answer (the whole table's count), the jobs bar while it works."""
+    _big_table(tmp_path)
+    sent = []
+    pg.on("request", lambda r: sent.append(r.post_data or "") if r.url.endswith("/api/jobs") and r.method == "POST" else None)
+    pg.evaluate("window.__svBigRows = 100000")
+    _open_table(pg, tmp_path, "big_sweep.csv")
+    _step(pg, "results")
+    pg.locator(".sw-show select").select_option("all")
+    _tab(pg, "runs")
+    _idle(pg)
+    pg.wait_for_selector(".sw-plotbar .sw-count:has-text('200,000')")
+    assert any('"sweepCall"' in s and '"evaluate"' in s for s in sent), sent[:5]

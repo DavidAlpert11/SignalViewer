@@ -906,6 +906,8 @@ export const swEn = {
   swAcBest: "Best {goal}",
   swAcBestSet: "The best set",
   swOpenStopped: "{name} was not opened: stopped.",
+  swJobWorking: "Working on {n} runs",
+  swJobStopped: "Stopped - the last answer is still shown.",
   // TR10: the goal at every value
   swAcLevel: "{goal} at every value",
   swAcLevelHint: "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that holds there; the dash - that value's best; each chosen set's own {goal} on it (✗: it breaks a condition there - hover for which).",

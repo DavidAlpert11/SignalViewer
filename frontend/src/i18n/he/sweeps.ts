@@ -902,6 +902,8 @@ export const swHe: typeof swEn = {
   swAcBest: "{goal} הטוב ביותר",
   swAcBestSet: "הסט הטוב ביותר",
   swOpenStopped: "{name} לא נפתח: נעצר.",
+  swJobWorking: "מחשב על {n} ריצות",
+  swJobStopped: "נעצר - התשובה האחרונה עדיין מוצגת.",
   // TR10: the goal at every value
   swAcLevel: "{goal} בכל ערך",
   swAcLevelHint: "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שעומדים שם; הקו הקצר - הטוב ביותר של אותו ערך; ועליו {goal} של כל סט שנבחר (✗: הוא שובר שם תנאי - ריחוף מראה איזה).",
