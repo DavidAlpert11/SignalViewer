@@ -270,6 +270,10 @@ def cmd_check(a) -> int:
         fixed = load_checks(a.checks) if a.checks else None
         results = []
         for f in files:
+            if a.auto and fixed is None and not a.template:
+                # the automatic check alone: what the app's Checks finds by itself, with no checks file written
+                results.append({"file": f, "results": _auto_results(f, a.strict)})
+                continue
             if fixed is None and not a.template:
                 # CC15: neither given - each recording's own checks file, as the app's Checks reads it
                 # (<name>.checks.json beside it, else checks.json in its folder)
@@ -298,12 +302,36 @@ def cmd_check(a) -> int:
                     continue
             else:
                 checks = fixed
-            results.append(run_checks(f, checks))
+            r = run_checks(f, checks)
+            if a.auto:                              # the checks file's verdicts, then what the app found by itself
+                r = {**r, "results": list(r["results"]) + _auto_results(f, a.strict)}
+            results.append(r)
     except ChecksError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     count = _print_results(results, a)
     return 2 if count["error"] else 1 if count["fail"] else 0
+
+
+def _auto_results(path: str, strict: bool) -> list:
+    """`check --auto`: the automatic check of one recording (the app's Checks ▸ Found by the app - a flight log's
+    health, any file's holes / oscillations / commanded-measured pairs, your profiles) as check results: a problem
+    fails; a warning passes with its sentence, or fails with --strict. The same findings, thresholds and words as
+    the app (app/reportparts_health.findings)."""
+    from app.reportparts_health import findings, sentence
+    from app.store import LoadError, Store
+    try:
+        store = Store()
+        found = findings(store, store.open_file(path).id)["findings"]
+    except (LoadError, OSError) as e:
+        return [{"name": "(open the file)", "status": "error", "message": str(e) or e.__class__.__name__}]
+    out = []
+    for f in found:
+        said = sentence(f, "en")
+        status = "fail" if f["level"] == "error" or (strict and f["level"] == "warning") else "pass"
+        out.append({"name": "auto: %s" % f["code"], "status": status, "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
+                    "level": f["level"], "message": ("warning - " if f["level"] == "warning" and not strict else "") + said})
+    return out or [{"name": "auto", "status": "pass", "message": "nothing found by the automatic check"}]
 
 
 def _print_results(results, a) -> dict:
@@ -905,6 +933,10 @@ def main(argv=None) -> int:
     p.add_argument("--template", help="use the limits saved in this template instead (name, id or .json)")
     p.add_argument("--junit", help="also write the results as JUnit XML (CI test results)")
     p.add_argument("--json", action="store_true", help="machine-readable results on stdout")
+    p.add_argument("--auto", action="store_true", help="the automatic check too - what the app's Checks finds by itself (a log's health, "
+                   "holes in the numbers, oscillations, commanded / measured pairs, your profiles); alone, no checks file is needed. "
+                   "A problem fails; a warning is printed and passes")
+    p.add_argument("--strict", action="store_true", help="with --auto: a warning fails too")
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("compare", help="each file against a golden run (tolerances, exit code, JUnit XML)",
                        description="Without a tolerance the differences are listed and the exit code is 0. "

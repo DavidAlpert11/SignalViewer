@@ -121,3 +121,27 @@ def test_the_check_and_the_report_say_the_same_error_of_a_wrapping_angle(tmp_pat
     assert trk["max"] == pytest.approx(2 * scale, rel=0.02) and trk["rms"] == pytest.approx(2 * scale, rel=0.02)
     r = rp.tracking((T, cmd), (T, yaw), "yaw")
     assert r["max"] == pytest.approx(2 * scale, rel=0.02) and r["rms"] == pytest.approx(2 * scale, rel=0.02)
+
+
+def test_the_command_line_checks_a_recording_by_itself(tmp_path, capsys):
+    """`check --auto`: the app's own findings as pass / fail for CI - no checks file to write first. A problem
+    fails; a warning passes with its sentence, and fails with --strict; beside a checks file both are judged."""
+    import json
+    from signalviewer.cli import main
+    good = _csv(tmp_path, "good.csv", pos_cmd=STEP, pos=np.where(T > 5, 10 * (1 - np.exp(-(T - 5) / 0.3)), 0))
+    hole = _csv(tmp_path, "hole.csv", temp=np.where(np.arange(len(T)) == 700, np.nan, 20 + T))
+    assert main(["check", "--auto", good]) == 0
+    assert "auto: tracking" in capsys.readouterr().out
+    assert main(["check", "--auto", hole]) == 0
+    assert "warning - temp: 1 sample is not a number" in capsys.readouterr().out
+    assert main(["check", "--auto", "--strict", "--json", hole]) == 1
+    res = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert res["count"]["fail"] == 1 and res["files"][0]["results"][0]["level"] == "warning"
+    checks = tmp_path / "c.json"
+    checks.write_text(json.dumps({"checks": [{"signal": "temp", "hi": 30}]}))
+    assert main(["check", "--auto", "--checks", str(checks), hole]) == 1          # the limit fails; the warning is printed
+    out = capsys.readouterr().out
+    assert "FAIL" in out and "auto: nonFinite" in out
+    plain = _csv(tmp_path, "plain.csv", load=np.cumsum(np.ones(len(T))))
+    assert main(["check", "--auto", plain]) == 0 and "nothing found by the automatic check" in capsys.readouterr().out
+    assert main(["check", "--auto", str(tmp_path / "missing.csv")]) == 2
