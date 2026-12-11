@@ -67,6 +67,7 @@ export const en = {
   err_csvFailed: "Could not read this file as CSV. Check the delimiter, header row and time column.",
   err_csvNoRows: "The file has a header row but no data rows.",
   err_csvNoNumbers: "No numeric values were found in this file.",
+  err_csvNoTime: "The column taken as the time holds no numbers or times. Open the file with another column as the time (Import settings ▸ Time column).",
   filesOpen: "{n} files",
   filesOpenOne: "1 file",
   importOptions: "Import options",

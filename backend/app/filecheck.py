@@ -8,7 +8,7 @@ import logging
 import os
 from typing import Dict, List, Optional
 
-from svcore.csv_loader import CSVImportSettings, _read_head_lines, detect_delimiter
+from svcore.csv_loader import CSVImportSettings, _read_head_lines, _resolve_time_column_how, detect_delimiter
 from app import userreaders
 
 log = logging.getLogger("signalviewer").getChild(__name__)
@@ -168,6 +168,21 @@ def _csv_failure(path: str, s: CSVImportSettings) -> LoadError:
                 break
         if not numeric:
             return LoadError("No numeric values were found in this file.", "csvNoNumbers")
+        # OR-S7: the column taken as the time holds no number (a date as text, a name): say which, and its value
+        head = [c.strip().strip('"') for c in lines[0].rstrip("\r\n").split(delim)]
+        k, _ = _resolve_time_column_how(head, s.time_column)
+        first = [ln.rstrip("\r\n").split(delim) for ln in lines[1:6]]
+        cells = [r[k].strip().strip('"') for r in first if k < len(r)]
+
+        def number(c: str) -> bool:
+            try:
+                float(c.replace(",", ".") if delim != "," else c)
+                return True
+            except ValueError:
+                return False
+        if cells and not any(number(c) for c in cells):
+            return LoadError(f'The time column "{head[k]}" holds no numbers or times (its first value: "{cells[0]}"). '
+                             "Open the file with another column as the time (the import settings' Time column).", "csvNoTime")
     except Exception:                   # only a better reason was looked for; the generic one stands
         log.debug("could not find a specific reason for %s", path, exc_info=True)
     return generic

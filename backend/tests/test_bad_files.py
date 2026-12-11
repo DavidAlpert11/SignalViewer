@@ -86,3 +86,23 @@ def test_upload_reports_skipped_types():
                                                  ("files", ("b.csv", b"t,v\n0,1\n1,2\n", "text/csv"))]).json()
     assert r["skipped"] == ["a.xlsx"]
     assert len(r["paths"]) == 1
+
+
+def test_a_time_column_without_numbers_is_named(tmp_path):
+    """OR-S7: "Check the delimiter, header row and time column" did not say which of the three."""
+    from app.store import LoadError, Store
+    p = tmp_path / "odd.csv"
+    p.write_bytes(b"time,temp\n01/03/2026 10:00,1\n01/03/2026 10:01,2\n01/03/2026 10:02,3\n")
+    with pytest.raises(LoadError) as e:
+        Store().open_file(str(p))
+    assert e.value.code == "csvNoTime" and '"time"' in str(e.value) and "01/03/2026 10:00" in str(e.value)
+
+
+def test_a_clock_time_beside_a_date_is_the_time(tmp_path):
+    """OR-S7: `Date, Time` columns (a logger's export) did not open: the clock time is the seconds of the day."""
+    from app.store import Store
+    p = tmp_path / "logger.csv"
+    p.write_bytes(b"Date,Time,temp\n01/03/2026,10:00:00.000,1\n01/03/2026,10:00:00.500,2\n01/03/2026,10:00:01.000,3\n")
+    lr = Store().open_file(str(p))
+    assert list(lr.run.time) == pytest.approx([36000.0, 36000.5, 36001.0])
+    assert list(lr.run.signals["temp"].data) == [1.0, 2.0, 3.0]

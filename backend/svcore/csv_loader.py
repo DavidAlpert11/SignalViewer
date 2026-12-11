@@ -274,7 +274,18 @@ def _to_numeric_array(values, dtype) -> np.ndarray:
         return values.to_numpy(dtype=dtype, na_value=np.nan)
     if kind == "b":
         return values.to_numpy().astype(dtype)
-    return pd.to_numeric(values, errors="coerce").to_numpy(dtype=dtype, na_value=np.nan)
+    out = pd.to_numeric(values, errors="coerce").to_numpy(dtype=dtype, na_value=np.nan)
+    # OR-S7: a clock time written as text (10:00:00.250 - a logger's `Time` column beside a `Date`): seconds of the
+    # day. Looked at only where no value is a number (a text column), and only when its first values read as one.
+    if len(out) and np.isnan(out).all():
+        head = values.dropna().astype(str).str.strip().head(20)
+        if len(head) and head.str.fullmatch(_CLOCK).all():
+            td = pd.to_timedelta(values.astype(str).str.strip(), errors="coerce")
+            out = (td.dt.total_seconds() if hasattr(td, "dt") else pd.Series(td).dt.total_seconds()).to_numpy(dtype=dtype, na_value=np.nan)
+    return out
+
+
+_CLOCK = r"\d{1,2}:[0-5]\d:[0-5]\d(?:\.\d+)?"
 
 
 class _Bounded(io.RawIOBase):
