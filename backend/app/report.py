@@ -687,7 +687,8 @@ def shared_times(payload: Dict) -> Dict:
         return payload
 
     def one(o: Dict) -> Dict:
-        i = index.get(o.get("x")) if isinstance(o.get("x"), str) else None
+        x = o.get("x")
+        i = index.get(x) if isinstance(x, str) else None
         return o if i is None else {**{k: v for k, v in o.items() if k != "x"}, "xr": i}
 
     def sig(s: Dict) -> Dict:
