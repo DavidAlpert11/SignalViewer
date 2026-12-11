@@ -2,6 +2,20 @@
 
 ## Next – unreleased
 
+- **The automatic check on recordings nobody prepared for it (an outside review).** A recording whose time is a clock
+  time (a Unix time stamp, 1.7e9 s) with a command's step in it no longer stops the automatic check and the automatic
+  report (*Unexpected error: Format specifier missing precision*). A check that cannot judge a signal now says so as
+  a warning of its own - *this check could not be made on these values* - and every other check still runs: the
+  answer is never an error, and never a green "nothing found" over a check that did not happen. A flag that only
+  toggles between two values (a heartbeat bit, a relay) is no longer reported as an oscillation; very large numbers
+  are judged.
+- **An angle named without a unit wraps the same way everywhere.** `yaw` against `yaw_cmd` through 0 / 360 (or
+  0 / 2π): the Checks panel said an RMS error of 2 while the same report's *Commanded vs actual* said "max 358". Both
+  now read the unit from the values when the name has none (named like a direction, every value within one turn,
+  sweeping most of it), radians included. Comparing two files still assumes nothing without a unit.
+- **Reports count one in the singular:** "1 commanded / measured pair", "1 step", "one moment worth a look"; in
+  Hebrew "פעם אחת" (was "1 פעמים"). A pair followed exactly (error 0) is no longer listed under *What to look at* or as
+  a special moment.
 - **Correct the pairs the names guessed.** *Checks ▸ What the names told* lists every commanded / measured pair and
   where it came from. *Not a pair* leaves a wrong guess out, *Add a pair…* names a command and its response whose
   names do not tell it; both are kept in a names file beside the recording (`<name>.names.json`, or `names.json` for

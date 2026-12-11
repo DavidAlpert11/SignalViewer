@@ -21,6 +21,7 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
+| **OR - an outside review of the automatic check, the UI and the first use (a reviewer, 2026-12-11)** | DONE 2026-12-11 for OR1-OR5 (Log: OR) - sent as one patch; the rest are specs | read Open specs OR-S1 … OR-S8 and the ideas under them; try: a CSV whose time is a Unix time with `x_cmd` / `x` ▸ Checks; `yaw` / `yaw_cmd` through 360 ▸ Report ▸ *Automatic report* |
 | **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1 DONE alone (test_checks_view, test_sweeps_data_columns fixed; test_report_mixed and test_welcome_cards 10 / 10 alone - not reproduced alone; the whole suite at the end); A2, A3, A4, A5, B1, B2 DONE; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
 | **REL 1.51.0 - decks that fit their slides, Undo / Redo on the decision page, the reports polished; the release prepared (owner, 2026-12-10: "check again that the automatic presentations look good - parts go past the slide; the HTML files that can be edited have no undo / redo; fix everything, make the reports look good, and prepare a release")** | READY 2026-12-10 (Log: RP 8b, TR14b, AR polish, REL 1.51.0) - the version 1.51.0 in the five files, CHANGELOG, docs, validation page, on main | the owner tags: `git tag v1.51.0 && git push origin v1.51.0`; try: `signalviewer-cli report --auto examples/copter_flight.bin --lang he --deck lecture --out flight.pptx`, and `examples/sweeps/mission_assumptions_report.html` ▸ Apply ▸ ↶ |
 | **AR - automatic reports for recordings and Sweeps that answer by themselves: the answer and the key numbers first, plots that read, Sweeps without a question (owner, 2026-12-10: "let's make automatic reports for recordings and Sweeps - something good, it is important")** | DONE 2026-12-10 - spec (Specs: AR); 1-7 done, the round checked (the whole e2e suite, fixes forward - Log) |
@@ -351,6 +352,48 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 
 ## Open specs (REV, 2026-12-10) - what the review found too large for this round; each waits for the owner's go
 
+- **OR-S1 a time column that says its unit is still read as seconds by everything but the plot's axis.** `time [ms]`,
+  `t_ms`: the page labels the axis ms (`runTimeUnit`), but the report, the checks and the CLI write the raw numbers
+  with "s" / "Hz" - "Duration 59900.0 s", "oscillates at 0.000167 Hz" (it is 0.167 Hz), "about 0.01 samples a second",
+  settling times 1000 x too long. Proposed: a NEW file whose time column names a unit opens converted to seconds
+  (the Time axis dialog shows it and can undo it); a session saved before keeps scale 1 (an optional field, default =
+  today's behaviour). A column named plainly `time` holding integers with a constant step of 10 / 100 / 1000: a
+  one-line hint with the conversion as its button, never applied by itself.
+- **OR-S2 a clock time is shown as a bare number of seconds** (1772359200.000 s) and, opened beside a file that
+  starts at 0, stretches the shared timeline to 1.7e9 s (the slider is two dots). Proposed: a time above ~1e9 read as a
+  date and shown as the time of day with the date once; *Start each file at 0* offered in the same hint as OR-S1.
+- **OR-S3 the page reads a failed automatic check as "nothing to check"** (`ChecksView` / `OverviewStrip`:
+  `.catch(() => setHealth("none"))`) and the verdict can then be green. The server no longer fails on one check (OR2),
+  but a request that fails for any other reason should say *The automatic check did not run* with Retry, in amber.
+- **OR-S4 the same finding once per channel.** copter_flight.bin: 2 problems and 17 warnings, among them
+  "RCOU.C1 … C4: at its minimum (1000) 9.9 % of the time" four times (motors stopped on the ground, before arming) and
+  three "followed … with RMS error" lines already said by the control rows above. Proposed: sibling channels with the
+  same finding and the same numbers in one line ("RCOU.C1-C4"), an actuator at its stop while disarmed / before the
+  first movement not counted, and a pair said once (the chain's row or the tracking row, not both).
+- **OR-S5 two words for one number.** *Commanded vs actual* writes "Bias" (the mean error over the run) and the check
+  "lasting offset" (the mean over the last tenth) - -7.5 and -10 for the same pair in one report. One name each, or
+  one definition. Also "overshoot up to 712 %" on a rate loop (a small step under noise): an overshoot of a step
+  smaller than a few times the measured noise should not be quoted.
+- **OR-S6 the mean of an angle that wraps** (the overview table's "ATT.Yaw mean 167.7", the per-state means) is the
+  arithmetic mean of 0..360: use the circular mean (or "—") where `angle_period` says the signal wraps.
+- **OR-S7 files that do not open, and why.** A CSV with the date and the time in two columns (`Date`, `Time`) answers
+  "Could not read this file as CSV. Check the delimiter, header row and time column" - the two are not joined, and
+  the message does not say which of the three it was. A file whose rows go back in time (two recordings one after
+  the other) is sorted into one without a word beyond "repeated time stamps 1": say it, and offer to split.
+- **OR-S8 `test_example_data` is not reproducible across numpy versions**: on Python 3.13 + numpy 2.5 the CAN example
+  is written with 33 of 32 635 frames one count away (`can_bus/vehicle.log`, a raw value on a rounding tie) and
+  `test_every_generated_file_is_in_git_and_written_again_the_same` fails on a clean checkout. Round the physical value
+  to a fixed number of decimals before the raw count is taken (and write the file again), or compare decoded values.
+- **OR ideas (not specs yet):** (a) the automatic report as the first thing a new file offers - today a new file
+  opens on an empty plot and the findings sit behind the Checks rail button, which carries no mark when something
+  was found (the Log button has one): a count on the rail button and *Automatic report* beside the two view chips;
+  (b) "what changed since the last run" by itself when a file with the same signals was opened before (the pieces
+  exist: compare, why); (c) a baseline learned from the user's own good runs - "outside what your last 20 runs did" -
+  as a profile, next to fixed thresholds; (d) each finding with *Not a problem* / *Always ignore for this signal*,
+  kept in the names file, so the list gets shorter with use; (e) `signalviewer-cli check --auto` (the automatic
+  check's findings as exit code + JUnit) so CI gets the same judgement as the app with no checks file; (f) a folder
+  watched: each new recording checked and a one-line verdict notified; (g) findings in a machine-readable file beside
+  the report (`report --auto --json`).
 - **REV-S1 "Stretches together" in reports.** The app's occurrences view (each stretch where a condition held, lined up
   at its start) has no report part: `[[stretches CONDITION signal...]]` would draw them as the app does (one line per
   stretch, its start at 0, the mean and its band), with the count and the longest; PDF / Word through matplotlib, the
@@ -1035,6 +1078,16 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · OR an outside review (automatic analysis, UI, first use), on recordings made to break it (29 CSVs:
+  constant pairs, NaN / Inf, repeated and backward time, 1e300, integers, flags, yaw in deg / rad, 1 and 5 rows, text
+  columns, time in ms, a Unix time, decimal commas, dates) through `autocheck.scan`, `/api/runs/{id}/health`,
+  `report --auto` (en, he) and the page at 1366 and 900. Found and fixed (ROADMAP OR1-OR5): the 500 / no report on a
+  clock time with a step; one failing check took every check with it and the page showed green; a toggling flag
+  "oscillates at 50 Hz"; `yaw` with no unit judged two ways in one report (RMS 2 against max 358); "1 moments",
+  "1 pairs", "1 steps", "1 פעמים"; a perfect pair listed as a moment. Not fixed, written as specs (Open specs OR-S1 …
+  OR-S8). Checks: test_autocheck_robust (11), the backend suite, mypy, tsc, lint, Vitest; e2e: test_checks_view,
+  test_auto_report. Baseline note: `test_example_data::test_every_generated_file_is_in_git_and_written_again_the_same`
+  fails on a clean checkout here (Python 3.13.18, numpy 2.5.3) before any change - OR-S8.
 - 2026-12-11 · End of the REV round: the whole e2e suite again after REV-S3 part 3 and C1 - 127 / 127 files passed
   (one file per process; test_report_doc 1 skipped as before); quick_check all green; `mkdocs build --strict` passes.
   Version unchanged (1.51.0 to be prepared again with this round's fixes). README pictures not refreshed (the change

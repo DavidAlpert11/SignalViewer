@@ -2680,6 +2680,21 @@ add checks and help exactly for that".
 - Later (TASKS *FI*): the guide line shorter; a map framed on its track; templates keep plot settings (fftOrders,
   histBins, contourLevels, specFmax, xlim, legend); a decoding template beside the recording; the map pictures.
 
+## OR - an outside review of the automatic check, the UI and the first use (a reviewer, 2026-12-11)
+
+Each item reproduced first on a recording made for it (TASKS Log: OR). Fixed in the round:
+- [x] OR1 a clock time (1.7e9 s) + a step: `/api/runs/{id}/health` answered 500 and `report --auto` made no report -
+  `requirements._f` asked for a negative number of decimals. test_autocheck_robust.
+- [x] OR2 one check that breaks is its own finding (`notJudged`, a warning; `autocheck._judge`, `findings`): the rest
+  runs. The page showed a failed check as the green verdict (`ChecksView` reads an error as "none").
+- [x] OR3 a two-valued signal is a state, not an oscillation; numbers too big to square (scaled before the FFT / RMS).
+- [x] OR4 one wrap rule for a pair: `compare.loop_angle_period` (the unit from the values when the name has none,
+  rad too) in `autocheck`, `reportparts.tracking` / `poor_tracking`, `chain`; `angle_period` unchanged for compare.
+- [x] OR5 singular wording (`trk_intro1`, `trk_cap_steps1`, `mo_intro1`, Hebrew "פעם אחת" in `why_text`); a pair with
+  error 0 is no highlight and no moment.
+
+Open - each waits for the owner (TASKS Open specs: OR-S1 … OR-S8).
+
 ## REV - the review of 1.51.0: verify, fix, find what was missed (owner, 2026-12-10)
 
 Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recorded so, with the evidence.
