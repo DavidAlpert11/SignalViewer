@@ -187,6 +187,7 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   const how = (roles: DetRole[]) => {
     const p = c.picks[roles.find((r) => c.picks[r])!]!;
     if (p.rule === "known") return tr("objWhyHowKnown", { via: p.via ?? "" });
+    if (p.rule === "names") return tr("objWhyHowNames");
     if (p.rule === "subgroup") return tr("objWhyHowSub", { sub: p.via ?? "", prefix: c.prefix });
     return c.prefix ? tr("objWhyHowPrefix", { prefix: c.prefix }) : tr("objWhyHowRoot");
   };
@@ -215,7 +216,7 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   const u = Object.values(c.picks).find((p) => p?.unit);
   if (u?.unit) out.push(tr("objWhyUnit", { unit: u.unit.unit, from: tr(u.unit.from === "suffix" ? "objWhyUnitSuffix" : "objWhyUnitBrackets") }));
   const cls = tr(`objCls_${c.cls}`);
-  out.push(c.clsWhy.known ? tr("objWhyClsKnown", { cls, known: c.clsWhy.known }) : c.clsWhy.word ? tr("objWhyCls", { cls, word: c.clsWhy.word }) : tr("objWhyClsOther"));
+  out.push(c.clsWhy.names ? tr("objWhyClsNames", { cls }) : c.clsWhy.known ? tr("objWhyClsKnown", { cls, known: c.clsWhy.known }) : c.clsWhy.word ? tr("objWhyCls", { cls, word: c.clsWhy.word }) : tr("objWhyClsOther"));
   if (c.lane) out.push(tr("objWhyLane", { ekf: c.lane.ekf, n: c.lane.n }));
   if (c.missing.length) out.push(tr("objWhyMissing", { list: c.missing.map((r) => tr(`objRoleName_${r}`)).join(", ") }));
   for (const m of c.nearMisses) out.push(tr("objWhyNear", { name: m.name, why: tr(`objNear_${m.why}`, { detail: m.detail }) }));

@@ -441,6 +441,7 @@ def _names_answer(run_id: str) -> dict:
     own = nm.own_file(path) if path else None
     return {"file": n["file"], "error": n["error"], "note": n["note"], "pairs": [list(p) for p in n["pairs"]],
             "notPairs": [list(p) for p in n["notPairs"]], "ignore": list(n["ignore"]), "states": list(n["states"]),
+            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}),
             "found": found, "canKeep": bool(path),
             "own": bool(own and n["file"] and os.path.abspath(own) == os.path.abspath(n["file"])),
             "wouldWrite": n["file"] or own}
@@ -503,6 +504,32 @@ def run_names_aside(run_id: str, body: AsideBody):
              "file": os.path.basename(path) if body.here else None}
     try:
         nm.set_aside(target, entry, body.remove)
+    except nm.NamesError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
+    return _names_answer(run_id)
+
+
+class NamedObject(BaseModel):
+    object: dict
+    remove: bool = False
+
+
+@router.post("/api/runs/{run_id}/names/object")
+def run_names_object(run_id: str, body: NamedObject):
+    """REV-S3: an object defined by its signals' names (Objects ▸ Advanced… ▸ Keep with the recording) written to the
+    recording's names file - found on every recording with those names, by the app, the report and the command line."""
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    path = recording_of(store, run_id)
+    if not path:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a names file beside it.")
+    target = nm.file_for(path) or nm.own_file(path)
+    try:
+        nm.set_object(target, body.object, body.remove)
     except nm.NamesError as e:
         fail(400, str(e))
     except OSError as e:

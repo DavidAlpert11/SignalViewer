@@ -10,6 +10,9 @@ guesses only the rest:
      "ignore":   ["TEST.Spare", ...],                    # left out of everything found (pairs, the chain's roles)
      "states":   ["FLT.Phase", ...],                     # a state (a mode, a phase): drawn as a band, not a loop
      "units":    {"MotorSpeed": "rpm", ...},             # a signal's unit when its name has none (or a wrong one)
+     "roles":    {"SIM": "truth", "EKF2": "navigation"},  # an object found by its names: its class
+     "objects":  [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon", "alt": "gps_alt", "yaw": "hdg",
+                   "cls": "truth"}],                     # an object the names do not tell (Objects ▸ Advanced…)
      "setAside": [{"code": "flatline", "signals": ["Spare"]},              # OR-N2: a finding that is never a problem
                   {"code": "gap", "signals": ["GPS.Lat"], "file": "run_013.bin"}],   # ... or not in that recording
      "note": "..."}
@@ -71,6 +74,49 @@ def _units(v: Any, path: str) -> Dict[str, str]:
     return {k: x.strip() for k, x in v.items()}
 
 
+CLASSES = ("truth", "navigation", "receiver", "other")
+OBJ_ROLES = ("lat", "lon", "alt", "roll", "pitch", "yaw")
+
+
+def _roles(v: Any, path: str) -> Dict[str, str]:
+    if v is None:
+        return {}
+    if not isinstance(v, dict) or not all(isinstance(k, str) and k and x in CLASSES for k, x in v.items()):
+        raise NamesError(f"The names file {path}: \"roles\" must map an object's name to one of {', '.join(CLASSES)}, "
+                         f"e.g. {{\"SIM\": \"truth\"}}.")
+    return dict(v)
+
+
+def _objects(v: Any, path: str) -> List[Dict[str, str]]:
+    if v is None:
+        return []
+    ok = isinstance(v, list) and all(isinstance(o, dict) and all(isinstance(o.get(k), str) and o[k] for k in ("name", "lat", "lon"))
+                                     and all(o.get(k) is None or isinstance(o.get(k), str) for k in OBJ_ROLES)
+                                     and (o.get("cls") is None or o.get("cls") in CLASSES) for o in v)
+    if not ok:
+        raise NamesError(f"The names file {path}: \"objects\" must be a list of objects by their signals' names, e.g. "
+                         f"[{{\"name\": \"Truck\", \"lat\": \"gps_lat\", \"lon\": \"gps_lon\"}}].")
+    return [{k: str(o[k]) for k in ("name", "cls") + OBJ_ROLES if o.get(k)} for o in v]
+
+
+def set_object(path: str, obj: Dict[str, Any], remove: bool = False) -> None:
+    """add (or replace, or take back) one object of a names file, by its name - everything else in it kept"""
+    d: Dict[str, Any] = {"kind": KIND, "version": 1, "pairs": [], "notPairs": []}
+    if os.path.isfile(path):
+        load(path)                                        # a broken file is said, never overwritten
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    cur = [o for o in _objects(d.get("objects"), path) if o["name"] != obj.get("name")]
+    if not remove:
+        cur += _objects([obj], path)
+    if cur:
+        d["objects"] = cur
+    else:
+        d.pop("objects", None)
+    from svcore.atomic import write_text
+    write_text(path, json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
 def _aside(v: Any, path: str) -> List[Dict[str, Any]]:
     if v is None:
         return []
@@ -127,6 +173,7 @@ def load(path: str) -> Dict[str, Any]:
     return {"pairs": _pairs(d.get("pairs"), "pairs", path), "notPairs": _pairs(d.get("notPairs"), "notPairs", path),
             "ignore": _names(d.get("ignore"), "ignore", path), "states": _names(d.get("states"), "states", path),
             "units": _units(d.get("units"), path), "setAside": _aside(d.get("setAside"), path),
+            "roles": _roles(d.get("roles"), path), "objects": _objects(d.get("objects"), path),
             "note": d.get("note") if isinstance(d.get("note"), str) else ""}
 
 
@@ -160,7 +207,7 @@ def resolve(recording: Optional[str], explicit: Optional[str] = None) -> Dict[st
     """the corrections that hold for a recording: {"file", "pairs", "notPairs", "error"} (no file: empty lists).
     Read again only when the file changed."""
     path = explicit or file_for(recording)
-    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "setAside": [], "note": "", "error": None}
+    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "setAside": [], "roles": {}, "objects": [], "note": "", "error": None}
     if not path:
         return empty
     try:

@@ -92,12 +92,13 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
 
 def detect_objects(store, rids: Sequence[str]) -> List[dict]:
     """The addable map objects of these files, best first ("file:name" where two files share a name)."""
-    from svcore.objects import addable, detect, held_point, resolve_frames
+    from svcore.objects import addable, apply_names, detect, held_point, resolve_frames
     cands = []
     read = lambda sid: _sig(store, sid)                                    # noqa: E731
     for rid in rids:
         lr = store.get(rid)
         d = detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
+        d = apply_names(d, rp.NAMES_OF(rid) if rp.NAMES_OF else None, rid, list(lr.run.signals))   # REV-S3
         # N1: the frame by the values; N10: a waypoint / target that holds its position is not a track
         cands += [dict(c) for c in resolve_frames(d["candidates"], read) if addable(c) and not held_point(c, read)]
     names = [c["name"] for c in cands]

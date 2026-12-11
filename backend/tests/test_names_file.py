@@ -146,3 +146,34 @@ def test_a_finding_set_aside_is_counted_apart_here_or_always(tmp_path):
         assert "setAside" not in json.loads((tmp_path / "flight.names.json").read_text(encoding="utf-8"))
     finally:
         c.delete(f"/api/runs/{rid}")
+
+
+def test_objects_and_roles_from_the_names_file(tmp_path):
+    # REV-S3: an object the names do not tell, kept by its signals' names; a found object's class set by the file
+    rec = str(tmp_path / "drive.csv")
+    t = np.arange(0, 20, 0.1)
+    with open(rec, "w", newline="\n") as f:
+        f.write("Time,gps_lat,gps_lon,gps_alt,SIM.Lat,SIM.Lng,SIM.Alt\n" + "".join(
+            f"{x:.1f},{32 + x * 1e-4:.6f},{35 + x * 1e-4:.6f},{100 + x:.2f},{32 + x * 1e-4:.6f},{35 + x * 1e-4:.6f},{100 + x:.2f}\n" for x in t))
+    c = TestClient(app)
+    rid = c.post("/api/files/open", json={"paths": [rec]}).json()["opened"][0]["id"]
+    try:
+        names = lambda: [o["name"] for o in c.post("/api/objects/detect", json={"runs": [rid]}).json()["files"][0]["objects"]]
+        assert "Truck" not in names()
+        d = c.post(f"/api/runs/{rid}/names/object", json={"object": {"name": "Truck", "lat": "gps_lat", "lon": "gps_lon", "alt": "gps_alt",
+                                                                        "cls": "receiver"}}).json()
+        assert d["objects"] == [{"name": "Truck", "cls": "receiver", "lat": "gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]
+        objs = c.post("/api/objects/detect", json={"runs": [rid]}).json()["files"][0]["objects"]
+        truck = next(o for o in objs if o["name"] == "Truck")
+        assert truck["by"] == "names" and truck["cls"] == "receiver" and truck["picks"]["alt"]["name"] == "gps_alt"
+        sim = next(o for o in objs if o["name"] == "SIM")
+        assert sim["cls"] == "truth"
+        body = json.loads((tmp_path / "drive.names.json").read_text(encoding="utf-8"))
+        body["roles"] = {"SIM": "navigation"}
+        (tmp_path / "drive.names.json").write_text(json.dumps(body), encoding="utf-8")
+        objs = c.post("/api/objects/detect", json={"runs": [rid]}).json()["files"][0]["objects"]
+        assert next(o for o in objs if o["name"] == "SIM")["cls"] == "navigation"
+        c.post(f"/api/runs/{rid}/names/object", json={"object": {"name": "Truck"}, "remove": True})
+        assert "Truck" not in names()
+    finally:
+        c.delete(f"/api/runs/{rid}")

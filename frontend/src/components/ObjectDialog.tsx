@@ -266,6 +266,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       refSigs: [g.lat ?? "", g.lon ?? "", g.alt ?? ""], refLla: ["", "", ""], lat: o.lat, lon: o.lon, alt: o.alt ?? null, smooth: 0 };
   });
   const [smoothText, setSmoothText] = useState(String(orig?.smooth ?? 0));
+  const [keepInFile, setKeepInFile] = useState(false);       // REV-S3: kept in the recording's names file too
   const [busy, setBusy] = useState(false);
   if (!req || !plot) return null;
 
@@ -292,6 +293,9 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
     : pos.refLla.every((x) => x.trim() !== "" && Number.isFinite(Number(x))) && Math.abs(Number(pos.refLla[0])) <= 90);
   const posOk = pos.frame === "lla" ? !!pos.lat && !!pos.lon : pos.vec.every((x) => !!x) && refOk;
   const ok = posOk && smoothOk && !!o.name.trim();
+  // REV-S3: an object of one recording's own signals (a position in lat / lon, no smoothing) can be kept with it
+  const keepRun = pos.frame === "lla" && smooth === 0 && pos.lat && runOf(pos.lat) === runOf(pos.lon)
+    && runs.find((r) => r.id === runOf(pos.lat))?.format !== "derived" ? runOf(pos.lat) : "";
   const save = async () => {
     if (!ok || busy) return;
     const want: PosSetup = { ...pos, smooth };
@@ -320,6 +324,12 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       if (hasOwnAttitude(clean)) { delete clean.attitudeSource; delete clean.minSpeed; }
       else if (!editing && !clean.attitudeSource) clean.attitudeSource = "motion";
       if (editing) actions.updateObject(plot.id, o.id, clean); else actions.addObject(plot.id, clean);
+      if (keepInFile && keepRun) {
+        const nm = (sid?: string | null) => (sid && sid.startsWith(`${keepRun}/`) ? sid.slice(keepRun.length + 1) : undefined);
+        const r = await api.keepNamedObject(keepRun, { name: clean.name, cls: clean.cls, lat: nm(clean.lat)!, lon: nm(clean.lon)!, alt: nm(clean.alt),
+          ...(hasOwnAttitude(clean) && !clean.qw ? { roll: nm(clean.roll), pitch: nm(clean.pitch), yaw: nm(clean.yaw) } : {}) });
+        useApp.getState().toast({ kind: "info", text: t("objKeptInFile", { name: clean.name, file: (r.file ?? "").split(/[\\/]/).pop() ?? "" }) });
+      }
       close();
     } catch (e) {
       useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
@@ -461,6 +471,8 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
                 <option value="msl">{t("objAltMsl")}</option><option value="home">{t("objAltHome")}</option><option value="agl">{t("objAltAgl")}</option>
               </select></label>}
             <label className="check"><input type="checkbox" checked={o.trail !== false} onChange={(e) => setO({ ...o, trail: e.target.checked })} />{t("objTrail")}</label>
+            {keepRun && <label className="check" title={t("objKeepInFileHint")}><input type="checkbox" data-testid="obj-keep-file" checked={keepInFile}
+              onChange={(e) => setKeepInFile(e.target.checked)} />{t("objKeepInFile")}</label>}
             {/* N10: a track, or the points aimed at it holds (target, impact, waypoint, command) */}
             <label><span>{t("objDrawAs")}</span>
               <select className="obj-aim" value={o.aim ?? ""} title={t("objDrawAsHint")}

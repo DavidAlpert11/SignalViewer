@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **One place for what the names do not tell, finished.** The recording's names file now also keeps an object by its signals' names (Objects ▸ *Advanced…* ▸ *Keep with the recording*: found by itself on every recording with those names, in the app, the report and the command line), a found object's class (`"roles"`) and a signal's unit (`"units"`); Checks ▸ *What the names told* lists them.
+
 - **My conditions.** Conditions can be kept in the app's folder, by signal name, and added to any session: *My conditions ▾* in the Conditions panel - save one or all, add one or all back, export them to a file for a colleague and add from a file.
 
 - **Stretches together in reports.** `[[stretches {Speed} > 12; MotorTemp]]` draws every stretch where a condition held, lined up at its start as the app's occurrences view does: one line per stretch on all its samples, their mean and the band around it, with a table of each stretch and the count, the total time and the longest. The report library lists the session's conditions.

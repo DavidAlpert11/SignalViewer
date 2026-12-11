@@ -777,7 +777,7 @@ def _clean_conditions(items) -> List[dict]:
     for c in items or []:
         if not isinstance(c, dict) or not str(c.get("name") or "").strip() or not str(c.get("text") or "").strip():
             continue
-        x = {"name": str(c["name"]).strip(), "text": str(c["text"]).strip()}
+        x: Dict[str, object] = {"name": str(c["name"]).strip(), "text": str(c["text"]).strip()}
         if str(c.get("exit") or "").strip():
             x["exit"] = str(c["exit"]).strip()
         for k in ("minDur", "mergeGap"):

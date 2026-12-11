@@ -269,6 +269,7 @@ export const he: typeof en = {
   chkNmAdd: "הוספת זוג…", chkNmAddHint: "פקודה והסיגנל שהיא מפקדת, שהשמות שלהם לא מגלים זאת - נשמר בקובץ השמות של ההקלטה",
   chkNmMark: "סימון סיגנל…", chkNmMarkHint: "השמטת סיגנל ממה שנמצא לפי השמות, או קביעה שהוא מצב (מוד, שלב) - נשמר בקובץ השמות של ההקלטה",
   chkNmSignal: "סיגנל", chkNmRole: "בתור", chkNmRoleIgnore: "מושמט ממה שנמצא", chkNmRoleState: "מצב (מוד, שלב)",
+  chkNmObject: "אובייקט לפי קובץ השמות:", chkNmClass: "סוג אובייקט שנמצא לפי קובץ השמות:", chkNmUnit: "יחידה לפי קובץ השמות:",
   chkNmIgnored: "מושמט ממה שנמצא:", chkNmState: "מצב לפי קובץ השמות:",
   chkNmCmd: "פקודה", chkNmResp: "תגובה", chkNmAddOk: "הוספה",
   chkNmUndo: "ביטול", chkNmUndone: "חזר כפי שהיה ({file})", chkNmSaved: "נשמר ב־{file} - הבדיקות, השרשרת והדוח משתמשים בו",

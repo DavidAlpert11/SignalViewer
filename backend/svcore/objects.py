@@ -561,6 +561,37 @@ def held_point(c: Dict, sig) -> bool:
     return float(np.mean((np.diff(la) != 0) | (np.diff(lo) != 0))) < 0.05
 
 
+def apply_names(det: Dict, names: Optional[Dict], run_id: str, signals: Sequence[str]) -> Dict:
+    """REV-S3: a recording's names file over what the names told - `roles` sets a found object's class, `objects` adds
+    the objects defined by their signals' names (an object of the same name found by its names gives way). Each says
+    it came from the names file (`by`: "names")."""
+    if not names or not (names.get("roles") or names.get("objects")):
+        return det
+    have = set(signals)
+    cands = []
+    for c in det["candidates"]:
+        cls = (names.get("roles") or {}).get(c["name"])
+        cands.append({**c, "cls": cls, "clsWhy": {"names": True}} if cls else c)
+    added = []
+    for o in names.get("objects") or []:
+        if o["lat"] not in have or o["lon"] not in have:
+            continue                                         # a names file for other recordings: its objects are not here
+        picks = {r: {"role": r, "id": f"{run_id}/{o[r]}", "name": o[r], "rule": "names", "word": "", "exact": True}
+                 for r in POS_ROLES + ATT_ROLES if o.get(r) and o[r] in have}
+        angles = all(r in picks for r in ATT_ROLES)
+        if not angles:
+            for r in ATT_ROLES:
+                picks.pop(r, None)
+        cls = o.get("cls") or (names.get("roles") or {}).get(o["name"]) or classify(o["name"])["cls"]
+        added.append({"key": f"{run_id}|names:{o['name']}", "runId": run_id, "prefix": o["name"], "name": o["name"], "cls": cls,
+                      "clsWhy": {"names": True}, "pos": "lla", "picks": picks, "attitude": "angles" if angles else "none",
+                      "full": angles and "alt" in picks, "missing": [r for r in ["alt"] + ATT_ROLES if r not in picks],
+                      "nearMisses": [], "by": "names"})
+    gone = {a["name"] for a in added}
+    cands = added + [c for c in cands if c["name"] not in gone]
+    return {**det, "candidates": cands}
+
+
 def addable(c: Dict) -> bool:
     """As the app's *Add all*: LLA or ECEF, or NED / ENU with its origin; never a position in another unit."""
     return not c.get("badUnit") and (c["pos"] in ("lla", "ecef") or bool(c.get("origin")))

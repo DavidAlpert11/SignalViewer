@@ -255,3 +255,18 @@ describe("flight-log groups with local positions (L2) and their origins (L3)", (
     expect(g.map((x) => [x.prefix, x.picks.roll?.name])).toEqual([["GPS", "ATT.Roll [deg]"]]);
   });
 });
+
+describe("the names file (REV-S3)", () => {
+  it("adds an object the names do not tell and sets a found object's class", () => {
+    const r = { ...run(["time", "gps_lat", "gps_lon", "gps_alt", "SIM.Lat", "SIM.Lng", "SIM.Alt"]),
+      names: { file: "x.names.json", pairs: [], notPairs: [], roles: { SIM: "navigation" },
+        objects: [{ name: "Truck", lat: "gps_lat", lon: "gps_lon", alt: "gps_alt", cls: "receiver" }, { name: "Gone", lat: "a", lon: "b" }] } };
+    const d = detectObjects(r);
+    const truck = d.candidates.find((c) => c.name === "Truck")!;
+    expect(short(truck)).toEqual({ prefix: "Truck", cls: "receiver", lat: "gps_lat", lon: "gps_lon", alt: "gps_alt" });
+    expect(truck.picks.lat!.rule).toBe("names");
+    expect(d.candidates.find((c) => c.name === "SIM")!.cls).toBe("navigation");
+    expect(d.candidates.some((c) => c.name === "Gone")).toBe(false);         // its signals are not in this file
+    expect(detectObjects({ ...r, names: undefined }).candidates.some((c) => c.name === "Truck")).toBe(false);
+  });
+});

@@ -142,7 +142,10 @@ Every feature, area by area. Each one is covered by an automated test that drive
   vehicle* (aeroplane, multirotor, missile, ground vehicle) sets the groups for that kind at once; *What the names
   told* lists every commanded / measured pair with where it came from - *Not a pair*, *Add a pair…*, *Mark a signal…* (left out of
   what is found, or read as a state) and its own Undo write the recording's names file (`<name>.names.json`, or `names.json` in its folder), read by the checks, the
-  chain, the dashed setpoints, the report and the command line (`--names`); a finding that is expected can be set
+  chain, the dashed setpoints, the report and the command line (`--names`); the same file can name an object the
+  names do not tell (Objects ▸ *Advanced…* ▸ *Keep with the recording*: by its signals' names, found by itself on every
+  recording with them - the app, the report, the command line), a found object's class (`"roles": {"SIM": "truth"}`)
+  and a signal's unit (`"units"`), each listed there; a finding that is expected can be set
   aside - *Not a problem here* (this recording) or *Never for this signal* - into the same file, counted apart under
   *Set aside (n)* (*Bring back*) and in the report; a recording can
   carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the

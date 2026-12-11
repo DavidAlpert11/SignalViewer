@@ -989,6 +989,8 @@ class Store:
             return {}
         return {"names": {"file": n["file"], "pairs": [list(p) for p in n["pairs"]], "notPairs": [list(p) for p in n["notPairs"]],
                           "ignore": list(n["ignore"]), "states": list(n["states"]),
+                          **({"objects": list(n["objects"])} if n.get("objects") else {}),
+                          **({"roles": dict(n["roles"])} if n.get("roles") else {}),
                           **({"error": n["error"]} if n["error"] else {})}}
 
     def describe_derived(self) -> Optional[dict]:

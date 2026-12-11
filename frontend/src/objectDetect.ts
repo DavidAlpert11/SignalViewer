@@ -27,7 +27,7 @@ export interface RolePick {
   role: DetRole; id: string; name: string;
   /** prefix: a name right under the object's prefix; subgroup: under one of its sub-groups (att, pos...);
    *  known: a well-known flight-log group paired with this one (ATT for POS) */
-  rule: "prefix" | "subgroup" | "known";
+  rule: "prefix" | "subgroup" | "known" | "names";        // names: the recording's names file (REV-S3)
   word: string;            // the role word as written ("Lng", "phi", "alt_msl")
   exact: boolean;          // the role's own word (lat, lon, alt, roll, pitch, yaw), not an alias
   via?: string;            // the sub-group or the paired group
@@ -44,7 +44,7 @@ export interface Candidate {
   runId: string; prefix: string;
   name: string;            // the proposed object name: the prefix (the file's name when there is none)
   cls: ObjClass;
-  clsWhy: { word?: string; known?: string };   // the prefix word or the known group that decided the class
+  clsWhy: { word?: string; known?: string; names?: boolean };   // the prefix word, the known group or the names file
   pos: PosKind;
   picks: Partial<Record<DetRole, RolePick>>;
   attitude: "angles" | "quaternion" | "none";
@@ -331,10 +331,37 @@ const RANK: Record<ObjClass, number> = { truth: 0, navigation: 1, receiver: 2, o
 const cache = new WeakMap<RunInfo["signals"], Detection>();
 
 /** The candidates of one file, worked out once per signal list (a 5000-signal file in a few ms). */
-export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
+export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"] }): Detection {
   let d = cache.get(run.signals);
   if (!d) { d = detectNow(run); cache.set(run.signals, d); }
-  return d;
+  return applyNames(d, run);
+}
+
+/** REV-S3: the recording's names file over what the names told (as svcore/objects.apply_names): `roles` sets a found
+ *  object's class, `objects` adds the objects defined by their signals' names (a found one of the same name gives way) */
+export function applyNames(d: Detection, run: Pick<RunInfo, "id" | "signals"> & { names?: RunInfo["names"] }): Detection {
+  const n = run.names;
+  if (!n || (!n.objects?.length && !Object.keys(n.roles ?? {}).length)) return d;
+  const have = new Map(run.signals.map((s) => [s.name, s.id]));
+  const role = (name: string) => (n.roles ?? {})[name] as ObjClass | undefined;
+  const added: Candidate[] = [];
+  for (const o of n.objects ?? []) {
+    if (!have.has(o.lat) || !have.has(o.lon)) continue;           // a names file for other recordings
+    const picks: Candidate["picks"] = {};
+    for (const r of ["lat", "lon", "alt", "roll", "pitch", "yaw"] as const) {
+      const nm = o[r];
+      if (nm && have.has(nm)) picks[r] = { role: r, id: have.get(nm)!, name: nm, rule: "names", word: "", exact: true };
+    }
+    const angles = !!(picks.roll && picks.pitch && picks.yaw);
+    if (!angles) { delete picks.roll; delete picks.pitch; delete picks.yaw; }
+    added.push({ key: `${run.id}|names:${o.name}`, runId: run.id, prefix: o.name, name: o.name,
+      cls: (o.cls as ObjClass | undefined) ?? role(o.name) ?? classify(o.name).cls, clsWhy: { names: true },
+      pos: "lla", picks, attitude: angles ? "angles" : "none", full: angles && !!picks.alt,
+      missing: (["alt", "roll", "pitch", "yaw"] as const).filter((r) => !picks[r]), nearMisses: [], by: "names" } as Candidate);
+  }
+  const gone = new Set(added.map((a) => a.name));
+  const found = d.candidates.filter((c) => !gone.has(c.name)).map((c) => (role(c.name) ? { ...c, cls: role(c.name)!, clsWhy: { names: true } } : c));
+  return { ...d, candidates: [...added, ...found] };
 }
 
 function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
@@ -465,4 +492,4 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
 }
 
 /** The candidates of several files (the dialog's list), in the files' order. */
-export const detectAll = (runs: Pick<RunInfo, "id" | "name" | "signals">[]) => runs.flatMap((r) => detectObjects(r).candidates);
+export const detectAll = (runs: (Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"] })[]) => runs.flatMap((r) => detectObjects(r).candidates);

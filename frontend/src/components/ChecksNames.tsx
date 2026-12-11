@@ -95,6 +95,28 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
               <button className="linklike" data-testid="nm-unmark" disabled={busy} onClick={() => unmark(role, s)}>{t("chkNmPutBack")}</button>
             </li>))}
         </ul>))}
+      {/* REV-S3: what else the file says - objects by their signals' names (Objects ▸ Advanced… ▸ Keep with the
+          recording), a found object's class, a signal's unit; written by those screens or by hand */}
+      {!info.error && (info.objects ?? []).length > 0 && (
+        <ul className="chk-thr-list chk-nm-objects">
+          {info.objects!.map((o) => (
+            <li key={o.name} data-nm-object={o.name}>
+              <span className="muted">{t("chkNmObject")}</span> <bdi dir="ltr">{o.name}: {[o.lat, o.lon, o.alt].filter(Boolean).join(", ")}</bdi>{" "}
+              <button className="linklike" data-testid="nm-object-remove" disabled={busy} onClick={() => {
+                setBusy(true);
+                api.keepNamedObject(runId, { name: o.name }, true).then((r) => done(r, "chkNmSaved"))
+                  .catch((e: unknown) => useApp.getState().toast({ kind: "error", text: e instanceof Error ? e.message : String(e) }))
+                  .finally(() => setBusy(false));
+              }}>{t("remove")}</button>
+            </li>))}
+        </ul>
+      )}
+      {!info.error && Object.keys(info.roles ?? {}).length + Object.keys(info.units ?? {}).length > 0 && (
+        <ul className="chk-thr-list chk-nm-said">
+          {Object.entries(info.roles ?? {}).map(([k, v]) => <li key={"r" + k}><span className="muted">{t("chkNmClass")}</span> <bdi dir="ltr">{k}: {v}</bdi></li>)}
+          {Object.entries(info.units ?? {}).map(([k, v]) => <li key={"u" + k}><span className="muted">{t("chkNmUnit")}</span> <bdi dir="ltr">{k} [{v}]</bdi></li>)}
+        </ul>
+      )}
       {marking && (
         <div className="chk-nm-add">
           <select className="mini-select" data-testid="nm-sig" aria-label={t("chkNmSignal")} value={mSig} onChange={(e) => setMSig(e.target.value)}>

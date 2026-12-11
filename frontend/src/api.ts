@@ -120,10 +120,15 @@ export interface MavStatus {
   running: boolean; conn?: string; path?: string; frames?: number; bytes?: number; written?: number; rate?: number;
   request?: boolean; sinceData?: number | null; sinceHeartbeat?: number | null; vehicle?: number[] | null; error?: string | null;
 }
-export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; ignore?: string[]; states?: string[]; error?: string }
+export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; ignore?: string[]; states?: string[]; error?: string;
+  /** REV-S3: objects by their signals' names; a found object's class */
+  objects?: NamedObject[]; roles?: Record<string, string> }
 /** REV-S3: GET / PUT / DELETE /api/runs/{id}/names */
 export interface NamesInfo { file: string | null; error: string | null; note: string; pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[];
-  found: { setpoint: string; measured: string; by: "guess" | "names" }[]; canKeep: boolean; own: boolean; wouldWrite: string | null }
+  found: { setpoint: string; measured: string; by: "guess" | "names" }[]; canKeep: boolean; own: boolean; wouldWrite: string | null;
+  /** REV-S3: objects by their signals' names, a found object's class, a signal's unit (absent from an older server) */
+  objects?: NamedObject[]; roles?: Record<string, string>; units?: Record<string, string> }
+export interface NamedObject { name: string; cls?: string; lat: string; lon: string; alt?: string; roll?: string; pitch?: string; yaw?: string }
 export interface RunInfo {
   id: string;
   version?: string;                      // F34: changes whenever the file's data does (reload, live)
@@ -511,6 +516,9 @@ export const api = {
   /** OR-N2: set a finding aside (here: this recording only) or take it back */
   asideFinding: (id: string, f: { code: string; signals: string[]; name?: string | null; here: boolean; remove?: boolean }) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/aside`, f, "POST"),
+  /** REV-S3: an object kept in the recording's names file (or taken back) */
+  keepNamedObject: (id: string, object: Partial<NamedObject> & { name: string }, remove = false) =>
+    call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/object`, { object, remove }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>

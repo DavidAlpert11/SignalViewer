@@ -102,7 +102,10 @@ Checks ▸ *Keep my Settings with this recording*):
 `--names FILE` (REV-S3) is the same for the names file - the commanded / measured pairs the signal names do not tell
 (`{"pairs": [["cmd_roll_rate", "RATE.R"]], "notPairs": [["ATT.DesYaw", "ATT.Yaw"]]}`); without it each recording's
 `<name>.names.json` beside it, else `names.json` in its folder, is read (what *Checks ▸ What the names told* writes).
-Its `"units"` (`{"MotorSpeed": "rpm"}`) gives a signal's unit when its name has none (or a wrong one).
+Its `"units"` (`{"MotorSpeed": "rpm"}`) gives a signal's unit when its name has none (or a wrong one), `"roles"`
+(`{"SIM": "truth"}`) a found object's class (truth, navigation, receiver, other), `"objects"` (`[{"name": "Truck", "lat":
+"gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]`) an object the names do not tell, and `"setAside"` the findings that
+are not a problem (*Not a problem here* / *Never for this signal*).
 
 `--thresholds FILE` names one file for every recording of the call - the way to get the same verdict on a build
 machine, whatever its Settings. A report judged by anything but the defaults says where its thresholds came from

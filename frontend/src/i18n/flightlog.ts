@@ -270,6 +270,7 @@ export const en = {
   chkNmAdd: "Add a pair…", chkNmAddHint: "A command and the signal it commands, whose names do not tell it - kept in the recording's names file",
   chkNmMark: "Mark a signal…", chkNmMarkHint: "Leave a signal out of what is found by the names, or say it is a state (a mode, a phase) - kept in the recording's names file",
   chkNmSignal: "Signal", chkNmRole: "As", chkNmRoleIgnore: "left out of what is found", chkNmRoleState: "a state (a mode, a phase)",
+  chkNmObject: "An object by the names file:", chkNmClass: "A found object's class by the names file:", chkNmUnit: "A unit by the names file:",
   chkNmIgnored: "Left out of what is found:", chkNmState: "A state by the names file:",
   chkNmCmd: "Command", chkNmResp: "Response", chkNmAddOk: "Add",
   chkNmUndo: "Undo", chkNmUndone: "Back as it was ({file})", chkNmSaved: "Kept in {file} - the checks, the chain and the report use it",
