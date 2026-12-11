@@ -1,4 +1,4 @@
-import { declutter, type LabelBox } from "../declutter";
+import { placeLabels, type PlacedLabel } from "../declutter";
 import { useVectors } from "../mapVectors";
 import { pathThin } from "../thin";
 import { boundsOf, isMyMap, layerMaxZoom, myMapAttribution, useLayerDown } from "../mapLayers";
@@ -466,19 +466,37 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       }
       if (moved) w.scene.requestRender();
       if (!G.eventLabels || !G.eventLabels.length) return;
+      // OR-D1: a mode's or an event's name takes the first free place around its point - right or left of it, below or
+      // above - clear of the objects' markers and names (the name "Copter" sat on its own model, "STABILIZE" on the
+      // vehicle); with no place free it is hidden (its dot stays, hover names it)
+      const obstacles = placed.map((r) => ({ ...r }));
+      for (const d of G.drawn.values()) {
+        const l = d.label;
+        if (!l?.show) continue;
+        const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
+        if (p) obstacles.push({ x: p.x - 20, y: p.y - 20, w: 40, h: 40 });          // the model, at its least size
+      }
       const labels: import("cesium").Label[] = [];
-      const boxes: LabelBox[] = [];
-      const box = (l: import("cesium").Label, prio: number) => {
+      const want: PlacedLabel[] = [];
+      for (let i = 0; i < G.eventLabels.length; i++) {
+        const l = G.eventLabels.get(i);
         const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
         const wpx = l.text.length * 6.4 + 8, hpx = 15;
-        boxes.push({ x: p ? p.x + l.pixelOffset.x : NaN, y: p ? p.y + l.pixelOffset.y - hpx / 2 : NaN, w: wpx, h: hpx, prio });
-      };
-      for (const d of G.drawn.values()) { const l = (d as { label?: import("cesium").Label }).label; if (l?.show) box(l, 0); }
-      const n0 = boxes.length;
-      for (let i = 0; i < G.eventLabels.length; i++) { const l = G.eventLabels.get(i); labels.push(l); box(l, (l as unknown as { svPrio?: number }).svPrio ?? 2); }
-      const keep = declutter(boxes);
+        labels.push(l);
+        want.push({ x: p ? p.x : NaN, y: p ? p.y : NaN, w: wpx, h: hpx, prio: (l as unknown as { svPrio?: number }).svPrio ?? 2,
+          places: [[8, 3], [8, -hpx - 3], [-wpx - 8, 3], [-wpx - 8, -hpx - 3]] });
+      }
+      const at = placeLabels(want, obstacles);
       let changed = false;
-      labels.forEach((l, i) => { const v = keep[n0 + i]; if (l.show !== v) { l.show = v; changed = true; } });
+      labels.forEach((l, i) => {
+        const k = at[i], v = k >= 0;
+        if (l.show !== v) { l.show = v; changed = true; }
+        if (v) {
+          const [dx, dy] = want[i].places[k];
+          const off = new cz.Cartesian2(dx, dy + want[i].h / 2);       // the label is centred on its box (CENTER)
+          if (!cz.Cartesian2.equals(l.pixelOffset, off)) { l.pixelOffset = off; changed = true; }
+        }
+      });
       if (changed) w.scene.requestRender();
     });
     if (S.ghosts) w.scene.primitives.remove(S.ghosts);
@@ -611,6 +629,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
           disableDepthTestDistance: Number.POSITIVE_INFINITY });
         const lab = labs.add({ position: pos, text: visualOrder(ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text), font, fillColor: cz.Color.WHITE,
           outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new cz.Cartesian2(8, 10),
+          verticalOrigin: cz.VerticalOrigin.CENTER, showBackground: true, backgroundColor: cz.Color.fromCssColorString("#0b1118").withAlpha(0.45),
           disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(2e3, 1, 6e4, 0) });
         (lab as unknown as { svPrio: number }).svPrio = kind === "mode" ? 1 : 2;      // W9: declutter by priority
       }

@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Names on the 3D map keep clear of each other and of the vehicle.** A mode's or an event's name takes the first
+  free place around its point - right or left, below or above - away from the objects' models and names, on a faint
+  dark backing so it reads over the track; with no place free it is hidden (its dot stays).
+
 - **The trail row stays on one line** under the time slider with a side panel open at 1366 px: the slider gives
   way first, then the last check's words (*The rest faint* broke onto a line of its own).
 

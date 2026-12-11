@@ -1,20 +1,29 @@
-// W9: the 3D view's labels declutter by priority - object name > mode > events
+// W9 / OR-D1: the 3D view's labels placed by priority - a mode before the events, clear of the objects' markers
 import { describe, expect, test } from "vitest";
-import { declutter } from "./declutter";
+import { placeLabels } from "./declutter";
 
-describe("declutter", () => {
+const one: [number, number][] = [[0, 0]];
+describe("placeLabels: one place each (W9)", () => {
   test("the higher priority wins an overlap, whatever the order", () => {
-    const ev = { x: 10, y: 10, w: 60, h: 14, prio: 2 };
-    const name = { x: 30, y: 12, w: 50, h: 14, prio: 0 };
-    expect(declutter([ev, name])).toEqual([false, true]);
-  });
-  test("mode before events; apart boxes all kept", () => {
-    const mode = { x: 0, y: 0, w: 40, h: 14, prio: 1 };
-    const event = { x: 20, y: 5, w: 40, h: 14, prio: 2 };
-    const far = { x: 300, y: 300, w: 40, h: 14, prio: 2 };
-    expect(declutter([event, mode, far])).toEqual([false, true, true]);
+    const ev = { x: 10, y: 10, w: 60, h: 14, prio: 2, places: one };
+    const mode = { x: 30, y: 12, w: 50, h: 14, prio: 1, places: one };
+    const far = { x: 300, y: 300, w: 40, h: 14, prio: 2, places: one };
+    expect(placeLabels([ev, mode, far])).toEqual([-1, 0, 0]);
   });
   test("off-screen (not finite) is never shown", () => {
-    expect(declutter([{ x: NaN, y: 0, w: 1, h: 1, prio: 0 }])).toEqual([false]);
+    expect(placeLabels([{ x: NaN, y: 0, w: 1, h: 1, prio: 0, places: one }])).toEqual([-1]);
+  });
+});
+
+describe("placeLabels (OR-D1)", () => {
+  const P: [number, number][] = [[8, 2], [8, -18], [-75, 2], [-75, -18]];
+  test("a label on an object's marker moves to its next place; one with no place left is hidden", () => {
+    const marker = { x: 0, y: 0, w: 40, h: 40 };                    // the vehicle drawn at 0..40
+    const a = { x: 20, y: 20, w: 50, h: 14, prio: 1, places: P };   // right-below of its point: on the marker
+    expect(placeLabels([a], [marker])).toEqual([2]);                // left-below is free
+    const b = { ...a, prio: 2 };
+    expect(placeLabels([a, b], [marker])).toEqual([2, 3]);          // the second takes left-above
+    const c = { ...a, prio: 3 };
+    expect(placeLabels([a, b, c], [marker])).toEqual([2, 3, -1]);  // nothing left: hidden
   });
 });
