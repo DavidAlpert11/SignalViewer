@@ -226,11 +226,56 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
     out = {"loops": loops, "outputs": outputs, "mixer": mixer if mixer["outputs"] else None, "speedWeight": weight,
            "sensors": sensors, "model": model,
            "truth": next((o for o in objs if o.get("cls") == "truth" and not o.get("aim")), None),
-           "navigation": [o for o in objs if o.get("cls") == "navigation" and not o.get("aim")],
+           "navigation": [_with_std(o, ids, names) for o in objs if o.get("cls") == "navigation" and not o.get("aim")],
            "receivers": receivers,
            "waypoints": [o for o in objs if o.get("aim") == "waypoint"],
            "targets": [o for o in objs if o.get("aim") in ("target", "impact")]}
     out["stages"] = found_stages(out)
+    return out
+
+
+# IN6: a navigation solution's own position uncertainty (one sigma, metres) - `ins.pos_std`, `hAcc`, `eph`...
+_STD_LEAF = re.compile(r"^(pos_?(std|sigma|acc|err_?est)|std_?pos|sigma_?pos|h_?acc|eph)$")
+
+
+def _with_std(nav: Dict, ids: Sequence[str], names: Dict[str, str]) -> Dict:
+    """the navigation object with `std`: the id of its own uncertainty signal, in its group, when it has one"""
+    lat = (nav.get("picks") or {}).get("lat")
+    if not lat:
+        return nav
+    rid = lat["id"][:lat["id"].find("/")]
+    group = split(names.get(lat["id"], lat["id"].split("/", 1)[-1]))[0]
+    for i in ids:
+        if i.startswith(rid + "/"):
+            g, leaf = split(names.get(i, i.split("/", 1)[-1]))
+            if g == group and _STD_LEAF.match(leaf.replace("-", "_")):
+                return {**nav, "std": i}
+    return nav
+
+
+def nav_consistency(truth: Sequence[Series], nav: Sequence[Series], std: Series) -> Optional[Dict]:
+    """IN6: is the filter's own uncertainty right? The 3-D error against the truth, in its sigmas, on the truth's samples:
+    the share within 1 and within 3 sigma, the median ratio. A consistent filter keeps the error mostly within 3 sigma
+    (a 3-D error of 3 independent sigmas is within 3 about 97 % of the time); `over` - overconfident: the error is
+    beyond 3 sigma more than a tenth of the time (it trusts itself too much: a fusion would weigh it too high);
+    `under` - pessimistic: the error never reaches a third of its sigma (it gives up accuracy it has)."""
+    g = _f(truth[0][0])
+    on = lambda s: np.interp(g, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)       # noqa: E731
+    lat_t, lon_t = _f(truth[0][1]), _f(truth[1][1])
+    lat0 = float(np.nanmedian(lat_t))
+    dn = np.radians(on(nav[0]) - lat_t) * nc.R_EARTH
+    de = np.radians(on(nav[1]) - lon_t) * nc.R_EARTH * np.cos(np.radians(lat0))
+    dd = (on(nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else np.zeros(len(g))
+    d = np.sqrt(dn ** 2 + de ** 2 + np.nan_to_num(dd) ** 2)
+    sg = on(std)
+    ok = np.isfinite(d) & np.isfinite(sg) & (sg > 0)
+    if ok.sum() < 10:
+        return None
+    r = d[ok] / sg[ok]
+    out: Dict[str, Any] = {"in1": round(float(np.mean(r <= 1)) * 100, 1), "in3": round(float(np.mean(r <= 3)) * 100, 1),
+           "ratio": round(float(np.median(r)), 2), "n": int(ok.sum())}
+    out["out"] = round(100 - out["in3"], 1)
+    out["verdict"] = "over" if out["in3"] < 90 else ("under" if float(np.max(r)) < 1 / 3 else "ok")
     return out
 
 
@@ -1170,6 +1215,15 @@ def check_navigation(p: Dict, read: Reader, o: Dict) -> List[Dict]:
         if truth and truth.get("pos") == "lla":
             d = nav_error(lla(truth), lla(nav), o["navErr"])
             el["numbers"].update(posRms=d["rms"], posMax=d["max"])
+            if nav.get("std"):                         # IN6: its own uncertainty against its real error
+                c = nav_consistency(lla(truth), lla(nav), read(nav["std"]))
+                if c:
+                    el["numbers"]["std"] = c
+                    if c["verdict"] == "over":
+                        el["status"] = worst([el["status"], "doubt"])
+                        el["why"].append(("navStdOver", c))
+                    elif c["verdict"] == "under":
+                        el["why"].append(("navStdUnder", c))
             if d["spans"]:
                 el["status"] = "error"
                 el["spans"] += [{**s, "what": "truth"} for s in d["spans"]]

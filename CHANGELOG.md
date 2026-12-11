@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Is the navigation's own uncertainty right?** In every recording with a truth, the end-to-end check compares the navigation's error with the uncertainty it reports about itself (`ins.pos_std`, `hAcc`, `eph`). A filter whose error is beyond 3 sigma more than a tenth of the time is marked *trusts itself too much*; one that never comes near its sigma gives up accuracy it has. The bridge example's field test trusts itself too much.
+
 - **Sweeps on millions of runs.** On a table of more than 500,000 runs, the question's answer, the summary and the charts' numbers are worked out as a background job: the jobs bar shows it with Stop, and the page keeps its last answer meanwhile.
 
 - **Big files: a memory check before reading.** A file that clearly does not fit in the free memory is refused with the two numbers (needed / free) and what to do, instead of the computer swapping for minutes (`SV_NO_MEMCHECK=1` skips it). `SV_PROFILE=1` adds each phase's seconds to a background job's answer.

@@ -146,6 +146,12 @@ the measures that differ by more than 30 % are listed, the largest first, each w
 | the thrust works at a higher level | the mass, the thrust curve, the battery's sag |
 | the mission did worse, or came nearer | the uncertainty the plan allowed for was too small - start from the navigation and sensor rows |
 
+The navigation's own uncertainty is judged as well, in every recording with a truth: its error against the truth in
+its own sigmas (`ins.pos_std`, or `hAcc`, `eph`, `pos_sigma` beside it). A filter that keeps its error within 3 sigma
+is consistent; one whose error is beyond 3 sigma more than a tenth of the time **trusts itself too much** - the
+plan's margins, and any fusion that weighs it, are built on a number that is too small; one whose error never
+reaches a third of its sigma gives up accuracy it has.
+
 The measures are taken on each recording separately, so the two need not be aligned in time or flown at the same
 speed. To look at one loop's response itself, both recordings on one plot: *Compare* with *Align*
 ([a simulation against its flight](sim-vs-flight.md)).
