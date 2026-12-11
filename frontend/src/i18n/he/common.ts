@@ -114,7 +114,7 @@ export const he: typeof en = {
   droppedRows: "{n} שורות בלי זמן תקין הושמטו",
   sortedRows: "השורות מוינו לפי זמן",
   clockTimeRead: "הזמן שלו הוא זמן שעון: הוא מתחיל ב-{t} (ליד קובץ שמתחיל ב-0, ציר הזמן… ▸ היסט מקרב ביניהם)",
-  sinceLast: "{name} מול {prev}, הקובץ האחרון עם אותם אותות: {what}",
+  sinceLast: "{name} מול {prev}, הקובץ האחרון עם אותם סיגנלים: {what}",
   sinceUp: "{sig} גבוה ב-{d}",
   sinceDown: "{sig} נמוך ב-{d}",
   sinceNew: "{n} ממצאים חדשים",

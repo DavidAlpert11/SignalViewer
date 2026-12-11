@@ -307,7 +307,7 @@
   border: 2px solid var(--muted); background: var(--panel); color: var(--ink); font-size: var(--fs-glyph); line-height: 8px; font-weight: 700; }
 .ov-flag.bad { border-color: var(--danger); }
 /* OR-D3: a marker that stands for 10 or more flags is a pill wide enough for its count */
-.ov-flag.wide { width: auto; min-width: 18px; padding: 0 2px; margin-left: -9px; border-radius: 6px; }
+.ov-flag.wide { width: auto; min-width: 18px; padding: 0 2px; margin-left: -9px; border-radius: var(--r-m); }
 /* review C10: the ring stays 12 px, its click target is 24 px (the finding it carries was the smallest target on screen) */
 .ov-flag::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 /* FR2: the flags on the strip's first lane - one track above the plots. The lane's own buttons stay

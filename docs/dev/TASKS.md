@@ -33,6 +33,7 @@ starts a new entry here.
 
 ## Log
 
+- 2026-12-11 fix forward: the round's Hebrew strings use סיגנל (the glossary), three CSS literals made tokens (the Checks badge, the unit mark, a wide flag). quick_check: tsc, oxlint, Vitest (492), pytest (2175 passed, 17 skipped), mypy clean.
 - 2026-12-11 REL 1.51.0 prepared again: this round's CHANGELOG items folded into 1.51.0 (its highlights extended), README (en + he: the tenth recording), limitations (the names file, Sweeps jobs, the memory check), install (test counts 2,192 / 764), TASKS: no open specs; mkdocs build --strict passed.
 - 2026-12-11 IN6 (5/5) - IN6 closed: identify.sensor_noise (rows noise.<sensor>, units by quantity, interval from the error's correlation), the report part's names and hints en+he, docs/inspection (+ he). pytest test_identify (+1), bridge layout, mypy.
 - 2026-12-11 IN6 (4/5) the fidelity tolerance: threshold fidelityTol (chain.DEFAULTS, thresholds.UNITS, autoSettings row in act, en+he, report_words regenerated), [[chain fidelity]] reads it. pytest thresholds / chain / bridge layout (+1), e2e test_thresholds (2).

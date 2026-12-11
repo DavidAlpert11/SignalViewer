@@ -895,7 +895,7 @@ table.cmp-table td.nm { unicode-bidi: plaintext; font-weight: 500; color: var(--
 [dir="rtl"] .cmp-row .chev { transform: rotate(90deg); }
 .cmp-row.open .chev { transform: none; }
 .cmp-detail > td { background: var(--panel-2); padding: 6px 10px 10px 28px !important; }
-.cmp-unit { margin-inline-start: 6px; padding: 0 5px; border-radius: 8px; font-size: var(--fs-sm); color: var(--muted); border: 1px solid var(--line); }
+.cmp-unit { margin-inline-start: 6px; padding: 0 5px; border-radius: var(--r-l); font-size: var(--fs-sm); color: var(--muted); border: 1px solid var(--line); }
 .cmp-unit.one, .cmp-unit.different { color: var(--warn); border-color: var(--warn); }
 table.cmp-sub { width: 100%; border-collapse: collapse; font-size: var(--fs-m); }
 table.cmp-sub th { color: var(--muted); font-weight: 400; text-align: end; padding: 4px 8px; }

@@ -488,7 +488,7 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
         "hp_finding": "ממצא", "hp_when": "מתי [s]", "hp_none": "אין קובץ פתוח.",
-        "str_usage": "כתבו את התנאי, ואחרי נקודה-פסיק את האותות לציור: [[stretches {Speed} > 12; MotorTemp]].",
+        "str_usage": "כתבו את התנאי, ואחרי נקודה-פסיק את הסיגנלים לציור: [[stretches {Speed} > 12; MotorTemp]].",
         "str_bad": "לא ניתן לקרוא את התנאי {c}: {e}",
         "str_missing": "ב-{f} אין {list}: לא ניתן לבדוק בו את התנאי.",
         "str_none": "ב-{f}, {c} לא התקיים אף פעם.",

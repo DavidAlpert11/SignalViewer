@@ -27,7 +27,7 @@
 /* ---------------------------------------------------------------- flight log panel (ArduPilot) */
 .rail-log { position: relative; }
 .rail-badge { position: absolute; top: 4px; inset-inline-end: 4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
-  border-radius: 8px; background: var(--danger); color: var(--bg); font-size: 10px; font-weight: 600; line-height: 16px; text-align: center;
+  border-radius: var(--r-round); background: var(--danger); color: var(--bg); font-size: var(--fs-xs); font-weight: 600; line-height: 16px; text-align: center;
   font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--panel); }
 .rail-badge.warning { background: var(--warn); }
 .log-panel { display: flex; flex-direction: column; }
