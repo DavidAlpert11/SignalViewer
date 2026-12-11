@@ -1,7 +1,9 @@
-"""3D mesh models (an OBJ or STL file) placed on a map by an origin - a bridge, a mast, a hangar from a CAD tool.
+"""3D mesh models (an OBJ, STL or glTF file) placed on a map by an origin - a bridge, a mast, a hangar from a CAD tool.
 
     load        a file -> vertices (N, 3) and triangles (M, 3); Wavefront OBJ (`v`, `f` in every form, polygons
-                fan-triangulated) and STL (binary and ASCII, vertices merged)
+                fan-triangulated), STL (binary and ASCII, vertices merged) and glTF 2.0 (.gltf / .glb: svcore/gltf.py)
+    colours     a colour per triangle where the file has them: OBJ materials (.mtl `Kd`), glTF base colours (IN6);
+                a texture adds its mean colour
     place       the file's axes -> local east / north / up metres about the origin. The file is z up (up="z": x east,
                 y north) or y up (up="y": x east, y up, -z north - the usual export of a game / glTF-style tool, the
                 right-handed turn of y to z); then `scale` (the file's unit -> metres) and `heading` (degrees,
@@ -16,7 +18,7 @@ from __future__ import annotations
 import math
 import os
 import re
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -38,8 +40,17 @@ def _merge(tri_vertices: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def _read_obj(text: str) -> Tuple[np.ndarray, np.ndarray]:
+    v, f, _, _ = _read_obj_full(text)
+    return v, f
+
+
+def _read_obj_full(text: str) -> Tuple[np.ndarray, np.ndarray, List[str], List[str]]:
+    """vertices, faces, the material of each face ("" none) and the material libraries named (`mtllib`)"""
     verts: List[List[float]] = []
     faces: List[Tuple[int, int, int]] = []
+    mats: List[str] = []
+    libs: List[str] = []
+    cur = ""
     for line in text.splitlines():
         if line.startswith("v "):
             f = line.split()
@@ -58,11 +69,62 @@ def _read_obj(text: str) -> Tuple[np.ndarray, np.ndarray]:
                 idx.append(i - 1 if i > 0 else len(verts) + i)         # negative: counted back from the last vertex so far
             for k in range(1, len(idx) - 1):
                 faces.append((idx[0], idx[k], idx[k + 1]))
+                mats.append(cur)
+        elif line.startswith("usemtl"):
+            cur = line[6:].strip()
+        elif line.startswith("mtllib"):
+            libs += line[6:].split()
     va = np.asarray(verts, dtype=np.float64).reshape(-1, 3)
     fa = np.asarray(faces, dtype=np.int64).reshape(-1, 3)
     if len(fa) and (fa.min() < 0 or fa.max() >= len(va)):
         raise MeshError("the OBJ file has a face that points at a vertex that does not exist - re-export the model from the CAD tool")
-    return va, fa
+    return va, fa, mats, libs
+
+
+def _hex(c) -> str:
+    r, g, b = (int(round(min(1.0, max(0.0, float(x))) * 255)) for x in c[:3])
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _mtl_colours(folder: str, libs: List[str]) -> Dict[str, str]:
+    """material -> colour from the .mtl files beside an OBJ: `Kd` (sRGB, as the tools write it), times a `map_Kd`
+    picture's mean colour when there is one"""
+    out: Dict[str, str] = {}
+    for lib in libs:
+        try:
+            with open(os.path.join(folder, lib), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        name, kd, tex = "", [0.8, 0.8, 0.8], ""
+
+        def put():
+            if name:
+                c = np.asarray(kd, dtype=np.float64)
+                if tex:
+                    try:
+                        from PIL import Image
+                        with Image.open(os.path.join(folder, tex)) as im:
+                            c = c * (np.asarray(im.convert("RGB").resize((32, 32)), dtype=np.float64) / 255.0).reshape(-1, 3).mean(axis=0)
+                    except Exception:
+                        pass
+                out[name] = _hex(c)
+        for line in text.splitlines():
+            t = line.strip().split()
+            if not t:
+                continue
+            if t[0] == "newmtl":
+                put()
+                name, kd, tex = " ".join(t[1:]), [0.8, 0.8, 0.8], ""
+            elif t[0] == "Kd" and len(t) >= 4:
+                try:
+                    kd = [float(x) for x in t[1:4]]
+                except ValueError:
+                    pass
+            elif t[0] == "map_Kd" and len(t) >= 2:
+                tex = t[-1]
+        put()
+    return out
 
 
 def _read_stl(raw: bytes) -> Tuple[np.ndarray, np.ndarray]:
@@ -80,42 +142,78 @@ def _read_stl(raw: bytes) -> Tuple[np.ndarray, np.ndarray]:
     return _merge(a[: len(a) // 3 * 3].reshape(-1, 3, 3))
 
 
+MODEL_EXTS = (".obj", ".stl", ".gltf", ".glb")
+
+
+def default_up(path: str) -> str:
+    """the up axis a model file is placed with when none is given: glTF is y up by its standard, OBJ / STL z up"""
+    return "y" if path.lower().endswith((".gltf", ".glb")) else "z"
+
+
 def load(path: str) -> Tuple[np.ndarray, np.ndarray]:
-    """(vertices float64 (N, 3), faces int (M, 3)) of an .obj or .stl file, in the file's own units and axes"""
+    """(vertices float64 (N, 3), faces int (M, 3)) of an .obj, .stl, .gltf or .glb file, in the file's own units and axes"""
+    v, f, _ = load_full(path)
+    return v, f
+
+
+def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
+    """load() and a colour "#rrggbb" per face (None: the file has no colours - the place's colour is used)"""
     if not path or not os.path.isfile(path):
         raise MeshError(f"the model file {path or '(none)'} was not found - check the path (a site file's models are looked up beside it)")
     ext = os.path.splitext(path)[1].lower()
-    if ext not in (".obj", ".stl"):
-        raise MeshError(f"\"{os.path.basename(path)}\": only OBJ and STL models are read (STEP / IGES / glTF are not) - "
-                        "export the CAD model as OBJ or STL")
-    try:
-        with open(path, "rb") as fh:
-            raw = fh.read()
-    except OSError as e:
-        raise MeshError(f"the model file {path} could not be read ({e.strerror or e}) - check that it is not open elsewhere") from e
-    v, f = _read_obj(raw.decode("utf-8", errors="replace")) if ext == ".obj" else _read_stl(raw)
+    if ext not in MODEL_EXTS:
+        raise MeshError(f"\"{os.path.basename(path)}\": only OBJ, STL and glTF models are read (STEP / IGES are not) - "
+                        "export the CAD model as OBJ, STL or glTF (.glb)")
+    cols: Optional[List[str]] = None
+    if ext in (".gltf", ".glb"):
+        from svcore import gltf
+        try:
+            v, f, c = gltf.read(path)
+        except OSError as e:
+            raise MeshError(f"the model file {path} could not be read ({e.strerror or e}) - check that it is not open elsewhere") from e
+        except gltf.GltfError as e:
+            raise MeshError(f"\"{os.path.basename(path)}\": {e}") from None
+        cols = c if len(set(c)) > 1 or (c and c[0] != gltf.GREY) else None
+    else:
+        try:
+            with open(path, "rb") as fh:
+                raw = fh.read()
+        except OSError as e:
+            raise MeshError(f"the model file {path} could not be read ({e.strerror or e}) - check that it is not open elsewhere") from e
+        if ext == ".obj":
+            v, f, mats, libs = _read_obj_full(raw.decode("utf-8", errors="replace"))
+            pal = _mtl_colours(os.path.dirname(os.path.abspath(path)), libs) if libs else {}
+            if pal and any(m in pal for m in mats):
+                cols = [pal.get(m, "#a0a4a8") for m in mats]
+        else:
+            v, f = _read_stl(raw)
     if len(f) == 0:
         raise MeshError(f"\"{os.path.basename(path)}\" has no faces (triangles) - export the model as a surface mesh, not as wires or points")
     if len(f) > MAX_TRIANGLES:
         raise MeshError(f"\"{os.path.basename(path)}\" has {len(f):,} triangles - more than the {MAX_TRIANGLES:,} that are read; "
                         "simplify (decimate) the model in the CAD tool or in MeshLab and export it again")
-    return v, f
+    return v, f, cols
 
 
-_CACHE: Dict[Tuple[str, float], Tuple[np.ndarray, np.ndarray]] = {}
+_CACHE: Dict[Tuple[str, float], Tuple[np.ndarray, np.ndarray, Optional[List[str]]]] = {}
 
 
 def load_cached(path: str) -> Tuple[np.ndarray, np.ndarray]:
     """load(), kept by (path, modification time) - a map asks for the same file again and again"""
+    v, f, _ = load_full_cached(path)
+    return v, f
+
+
+def load_full_cached(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
     try:
         key = (os.path.abspath(path), os.path.getmtime(path))
     except OSError:
-        return load(path)                                  # raises the "not found"
+        return load_full(path)                             # raises the "not found"
     hit = _CACHE.get(key)
     if hit is None:
         if len(_CACHE) >= 8:
             _CACHE.pop(next(iter(_CACHE)))
-        hit = _CACHE[key] = load(path)
+        hit = _CACHE[key] = load_full(path)
     return hit
 
 

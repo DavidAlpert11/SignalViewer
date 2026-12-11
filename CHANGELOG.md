@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **glTF models and colours.** A 3D model at a place can be a glTF 2.0 file (`.gltf` or `.glb`, its node tree applied, y up by default), besides OBJ and STL. A model's colours come with it: an OBJ's materials and a glTF's base colours, each part drawn in its colour on the 3D map (a texture as its mean colour).
+
 - **The mission as signals.** End to end opens a *Mission* tab with the coverage (% of the points to inspect seen so far) and the clearance (metres to the nearest body) as signals over time, the required coverage as the limit, so the moment a point was missed or the vehicle came near is under the cursor.
 
 - **Is the navigation's own uncertainty right?** In every recording with a truth, the end-to-end check compares the navigation's error with the uncertainty it reports about itself (`ins.pos_std`, `hAcc`, `eph`). A filter whose error is beyond 3 sigma more than a tenth of the time is marked *trusts itself too much*; one that never comes near its sigma gives up accuracy it has. The bridge example's field test trusts itself too much.

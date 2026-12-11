@@ -103,14 +103,17 @@ plan is chosen by: **in how many runs the coverage required was reached, in how 
 with its 95 % interval (Wilson's). Twelve runs that all succeed still leave the probability of a failure anywhere
 below 24 %: the interval says how many runs the claim needs.
 
-## A 3D model of the structure (OBJ, STL)
+## A 3D model of the structure (OBJ, STL, glTF)
 
-A structure can also be a **3D model from a file**: a Wavefront OBJ or an STL (binary or text), the formats every CAD
-tool exports - STEP, IGES and glTF are not read; export the model as one of the two. The model is one more place with
+A structure can also be a **3D model from a file**: a Wavefront OBJ, an STL (binary or text) or a glTF 2.0 (`.gltf` with
+its buffers, or one `.glb`) - STEP and IGES are not read; export the model as one of these. A glTF's node tree is
+applied, and it is placed y up unless the place says otherwise (glTF's standard). Colours come with the model: an
+OBJ's materials (`Kd` in its `.mtl`) and a glTF's base colours, each part of the mesh in its colour on the 3D map (a
+texture gives its mean colour; the picture itself is not drawn); a model with none is drawn in the place's colour. The model is one more place with
 a latitude, a longitude and a height: **its point (0, 0, 0) is put there**, turned by a heading (degrees clockwise seen
 from above) and scaled into metres (1 for a file in metres, 0.001 for millimetres); a file whose up axis is Y says so.
 
-- **In the app**: a map's menu ▸ *Places…* ▸ **3D model from a file… (OBJ, STL)** - choose the file, then set the
+- **In the app**: a map's menu ▸ *Places…* ▸ **3D model from a file… (OBJ, STL, glTF)** - choose the file, then set the
   origin, the heading, the scale and the up axis in the place's dialog. It is drawn as the mesh on the 3D map and as
   its outline seen from above on the 2D map, saved with the session and undone like any place.
 - **In a site file**, beside or instead of `structures`:
@@ -210,8 +213,9 @@ with `mission.md` holding `[[chain]]`, `runs.md` holding `[[chain mission | tabl
 
 ## What it does not do
 
-- A structure is a set of straight-sided bodies between two heights, or a mesh from an OBJ / STL file. glTF, STEP,
-  IGES and point clouds are not read; a mesh has no texture and one colour;
+- A structure is a set of straight-sided bodies between two heights, or a mesh from an OBJ / STL / glTF file. STEP,
+  IGES and point clouds are not read; a mesh's textures are drawn as their mean colour (on the 3D map; the report's
+  3D scene draws the model in one colour);
   a sloped or curved surface is approximated by several bodies.
 - The site is taken as flat over its extent (hundreds of metres), and the sensor as a cone.
 - The line of sight is tested at 14 places along it: a body thinner than about a fourteenth of the range can be

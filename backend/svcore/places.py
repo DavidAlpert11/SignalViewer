@@ -120,7 +120,8 @@ def _model(m: Any) -> Optional[Dict[str, Any]]:
     heading, scale = _f(0.0 if m.get("heading") is None else m["heading"]), _f(1.0 if m.get("scale") is None else m["scale"])
     if heading is None or scale is None or scale <= 0 or m.get("up") not in (None, "z", "y"):
         return None
-    return {"file": m["file"].strip(), "heading": heading, "scale": scale, "up": m.get("up") or "z"}
+    from svcore.mesh import default_up
+    return {"file": m["file"].strip(), "heading": heading, "scale": scale, "up": m.get("up") or default_up(m["file"])}
 
 
 def clean(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:

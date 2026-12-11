@@ -721,3 +721,16 @@ def test_borders_and_names_on_the_3d_map(g3):
     # ... but when it does not answer, the offline map shows under it - with the borders and the names
     down["v"] = True
     pg.wait_for_function(f"window.__svGlobeBorders.layer === true && window.__svGlobeBorders.names.includes('Egypt') && {layers} === 2", timeout=60000)
+
+
+def test_a_gltf_model_with_its_colours_at_a_place(g3, env):
+    """IN6: a .glb (y up, two materials) at a place - drawn on the 3D map, one geometry instance per colour."""
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    from test_mesh import _glb                                   # the cube with two materials, its node tree
+    pg, _ = g3
+    path = _glb(__import__("pathlib").Path(env["data"]) / "block.glb")
+    pg.evaluate(f"""window.__sv.setState(s => ({{ ws: {{ ...s.ws, places: [{{ id: 'm1', name: 'Block', kind: 'point', lat: 32.5, lon: 34.5, alt: 300,
+        color: '#888888', model: {{ file: {json.dumps(path)} }} }}] }} }}))""")
+    pg.wait_for_function("(window.__svModelsDrawn || []).includes('Block')", timeout=90000)
+    assert pg.evaluate("window.__svModelParts.Block") == 2

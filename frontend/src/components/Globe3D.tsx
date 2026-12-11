@@ -670,15 +670,21 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
           try {
             const { mesh } = ms;
             const pos = new Float64Array(mesh.vertices);
-            const geometry = cz.GeometryPipeline.computeNormal(new cz.Geometry({
-              attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as unknown as import("cesium").GeometryAttributes,
-              indices: new Uint32Array(mesh.indices), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: cz.BoundingSphere.fromVertices(mesh.vertices) }));
+            const sphere = cz.BoundingSphere.fromVertices(mesh.vertices);
+            // IN6: a model with colours (its materials) - a geometry instance per colour; else one in the place's colour
+            const parts = mesh.parts?.length ? mesh.parts : [{ color: "", start: 0, count: mesh.indices.length }];
+            const instances = parts.map((pt) => new cz.GeometryInstance({
+              geometry: cz.GeometryPipeline.computeNormal(new cz.Geometry({
+                attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as unknown as import("cesium").GeometryAttributes,
+                indices: new Uint32Array(mesh.indices.slice(pt.start, pt.start + pt.count)), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere })),
+              attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(pt.color ? cz.Color.fromCssColorString(pt.color) : col) } }));
             G.ground.push(w.scene.primitives.add(new cz.Primitive({
-              geometryInstances: new cz.GeometryInstance({ geometry, attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col) } }),
+              geometryInstances: instances,
               appearance: new cz.PerInstanceColorAppearance({ translucent: false, closed: false, faceForward: true }),
               modelMatrix: cz.Transforms.eastNorthUpToFixedFrame(cz.Cartesian3.fromDegrees(p.lon, p.lat, h)),
               asynchronous: false, compressVertices: false })));
             models.push(p.name);
+            ((window as unknown as { __svModelParts?: Record<string, number> }).__svModelParts ??= {})[p.name] = instances.length;   // for tests
             G.labels!.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h + mesh.bounds.max[2] + 2), text: visualOrder(p.name), font, fillColor: cz.Color.WHITE,
               outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: cz.VerticalOrigin.BOTTOM,
               disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });

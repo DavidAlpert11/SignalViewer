@@ -444,11 +444,13 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
  *  the heading), indices flat 3 per triangle, the outline seen from above as rings of [lat, lon]. */
 export interface MeshData {
   name: string; triangles: number; vertices: number[]; indices: number[];
+  /** IN6: the triangles grouped by colour (OBJ materials, glTF base colours): `start` / `count` in `indices` */
+  parts?: { color: string; start: number; count: number }[];
   bounds: { min: [number, number, number]; max: [number, number, number] };
   footprint: [number, number][][]; base: number; top: number;
 }
 export function meshQuery(m: import("./store").PlaceModel, lat: number, lon: number, alt?: number): string {
-  const q = new URLSearchParams({ path: m.file, lat: String(lat), lon: String(lon), heading: String(m.heading ?? 0), scale: String(m.scale ?? 1), up: m.up ?? "z" });
+  const q = new URLSearchParams({ path: m.file, lat: String(lat), lon: String(lon), heading: String(m.heading ?? 0), scale: String(m.scale ?? 1), up: m.up ?? (/\.(gltf|glb)$/i.test(m.file) ? "y" : "z") });
   if (alt !== undefined) q.set("alt", String(alt));
   return q.toString();
 }

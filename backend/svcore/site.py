@@ -167,11 +167,14 @@ def clean(doc: Any) -> Dict[str, Any]:
         scale = _num(m.get("scale"))
         if m.get("scale") is not None and (scale is None or scale <= 0):
             raise SiteError(f"model \"{name}\": \"scale\" must be a number above 0 (the file's unit in metres: 0.001 for millimetres)")
-        if m.get("up", "z") not in ("z", "y"):
+        up_ = m.get("up")
+        if up_ in (None, "") or _num(up_) is not None:     # no axis given (a number is the height above the origin)
+            up_ = mesh.default_up(str(m.get("file") or ""))      # glTF is y up by its standard
+        if up_ not in ("z", "y"):
             raise SiteError(f"model \"{name}\": \"up\" is \"z\" or \"y\" - the axis that points up in the file")
         md: Dict[str, Any] = {"name": name, "file": m["file"].strip(), "lat": round(lat, 8), "lon": round(lon, 8), "alt": round(alt, 3),
                               "heading": _num(m.get("heading")) or 0.0, "scale": scale if scale is not None else 1.0,
-                              "up": m.get("up", "z"), "look": bool(m.get("look"))}
+                              "up": up_, "look": bool(m.get("look"))}
         if isinstance(m.get("color"), str):
             md["color"] = m["color"]
         models.append(md)

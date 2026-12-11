@@ -56,7 +56,7 @@ def test_errors_say_what_to_do(tmp_path):
     with pytest.raises(mesh.MeshError, match="not found"):
         mesh.load(str(tmp_path / "none.obj"))
     (tmp_path / "m.step").write_bytes(b"x")
-    with pytest.raises(mesh.MeshError, match="export the CAD model as OBJ or STL"):
+    with pytest.raises(mesh.MeshError, match="export the CAD model as OBJ, STL or glTF"):
         mesh.load(str(tmp_path / "m.step"))
     (tmp_path / "e.obj").write_bytes(b"v 0 0 0\nv 1 0 0\n")
     with pytest.raises(mesh.MeshError, match="no faces"):
@@ -258,3 +258,66 @@ def test_the_bridge_example_model_stays_inside_the_prisms():
     a = np.asarray(v)
     d = np.min([site.body_distance(b, a[:, 0] + e0, a[:, 1] + n0, a[:, 2] + mb.GROUND) for b in bodies], axis=0)
     assert d.max() < 0.02
+
+
+# ---------------------------------------------------------------------------------------------- glTF (IN6)
+
+def _gltf_doc(binary_uri=None):
+    """the cube as glTF: its first six triangles one material (red), the rest another (a texture-less green); the node
+    moved 10 up (y) and turned 90 degrees about y"""
+    v = np.asarray(CUBE_V, dtype=np.float32).tobytes()
+    i = np.asarray(CUBE_F, dtype=np.uint16).ravel().tobytes()
+    buf = v + i
+    half = 6 * 3
+    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+           "nodes": [{"children": [1], "translation": [0, 10, 0]}, {"mesh": 0, "rotation": [0, math.sin(math.pi / 4), 0, math.cos(math.pi / 4)]}],
+           "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1, "material": 0},
+                                      {"attributes": {"POSITION": 0}, "indices": 2, "material": 1}]}],
+           "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 1]}}, {"pbrMetallicRoughness": {"baseColorFactor": [0, 1, 0, 1]}}],
+           "buffers": [{"byteLength": len(buf), **({"uri": binary_uri(buf)} if binary_uri else {})}],
+           "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(v)}, {"buffer": 0, "byteOffset": len(v), "byteLength": len(i)}],
+           "accessors": [{"bufferView": 0, "componentType": 5126, "count": 8, "type": "VEC3"},
+                         {"bufferView": 1, "componentType": 5123, "count": half, "type": "SCALAR"},
+                         {"bufferView": 1, "byteOffset": half * 2, "componentType": 5123, "count": 36 - half, "type": "SCALAR"}]}
+    return doc, buf
+
+
+def _glb(path):
+    doc, buf = _gltf_doc()
+    js = json.dumps(doc).encode()
+    js += b" " * (-len(js) % 4)
+    buf += b"\0" * (-len(buf) % 4)
+    body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(buf), 0x004E4942) + buf
+    path.write_bytes(b"glTF" + struct.pack("<II", 2, 12 + len(body)) + body)
+    return str(path)
+
+
+def test_gltf_binary_and_text_with_their_node_tree_and_colours(tmp_path):
+    import base64
+    for path in (_glb(tmp_path / "cube.glb"), str(tmp_path / "cube.gltf")):
+        if path.endswith(".gltf"):
+            doc, _ = _gltf_doc(lambda b: "data:application/octet-stream;base64," + base64.b64encode(b).decode())
+            (tmp_path / "cube.gltf").write_text(json.dumps(doc))
+        v, f, cols = mesh.load_full(path)
+        assert len(f) == 12 and len(v) == 16                 # each primitive its own copy of the vertices
+        assert v[:, 1].min() == pytest.approx(10.0) and v[:, 1].max() == pytest.approx(12.0)   # the parent's translation
+        assert v[:, 0].min() == pytest.approx(0.0, abs=1e-6) and v[:, 2].max() == pytest.approx(0.0, abs=1e-6)  # turned about y
+        assert cols[:6] == ["#ff0000"] * 6 and cols[6:] == ["#00ff00"] * 6
+
+
+def test_obj_materials_and_the_endpoint_parts(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    (tmp_path / "m.mtl").write_text("newmtl steel\nKd 0.5 0.5 0.5\nnewmtl paint\nKd 1 0.5 0\n")
+    lines = [f"v {x} {y} {z}" for x, y, z in CUBE_V] + ["mtllib m.mtl", "usemtl steel"]
+    lines += [f"f {a + 1} {b + 1} {c + 1}" for a, b, c in CUBE_F[:4]] + ["usemtl paint"] + [f"f {a + 1} {b + 1} {c + 1}" for a, b, c in CUBE_F[4:]]
+    (tmp_path / "c.obj").write_text("\n".join(lines) + "\n")
+    _, f, cols = mesh.load_full(str(tmp_path / "c.obj"))
+    assert cols.count("#808080") == 4 and cols.count("#ff8000") == 8
+    c = TestClient(app, base_url="http://127.0.0.1")
+    d = c.get("/api/mesh", params={"path": str(tmp_path / "c.obj")}).json()
+    assert [(p["color"], p["count"]) for p in d["parts"]] == [("#808080", 12), ("#ff8000", 24)]
+    assert sum(p["count"] for p in d["parts"]) == len(d["indices"])
+    g = c.get("/api/mesh", params={"path": _glb(tmp_path / "g.glb"), "up": "y"}).json()
+    assert len(g["parts"]) == 2 and g["triangles"] == 12
+    assert "parts" not in c.get("/api/mesh", params={"path": cube_obj(tmp_path / "plain.obj")}).json()   # no colours: the place's
