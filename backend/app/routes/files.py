@@ -419,6 +419,8 @@ def run_thresholds_remove(run_id: str):
 class NamesBody(BaseModel):
     pairs: list = []
     notPairs: list = []
+    ignore: list = []
+    states: list = []
     note: str = ""
 
 
@@ -437,7 +439,8 @@ def _names_answer(run_id: str) -> dict:
              for p in rp.setpoint_pairs(ids)]
     own = nm.own_file(path) if path else None
     return {"file": n["file"], "error": n["error"], "note": n["note"], "pairs": [list(p) for p in n["pairs"]],
-            "notPairs": [list(p) for p in n["notPairs"]], "found": found, "canKeep": bool(path),
+            "notPairs": [list(p) for p in n["notPairs"]], "ignore": list(n["ignore"]), "states": list(n["states"]),
+            "found": found, "canKeep": bool(path),
             "own": bool(own and n["file"] and os.path.abspath(own) == os.path.abspath(n["file"])),
             "wouldWrite": n["file"] or own}
 
@@ -466,8 +469,10 @@ def run_names_keep(run_id: str, body: NamesBody):
     ok = lambda ps: all(isinstance(p, list) and len(p) >= 2 and all(isinstance(x, str) for x in p[:2]) for p in ps)
     if not ok(body.pairs) or not ok(body.notPairs):
         fail(400, "pairs and notPairs are lists of [command, response] signal names.")
+    if not all(isinstance(x, str) for x in [*body.ignore, *body.states]):
+        fail(400, "ignore and states are lists of signal names.")
     try:
-        nm.save(target, body.pairs, body.notPairs, body.note)
+        nm.save(target, body.pairs, body.notPairs, body.note, body.ignore, body.states)
     except OSError as e:
         fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
     return _names_answer(run_id)

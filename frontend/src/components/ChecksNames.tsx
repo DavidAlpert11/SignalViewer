@@ -10,7 +10,7 @@ import { useT, type TKey } from "../i18n";
 import { useApp } from "../store";
 
 const base = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
-type Corr = { pairs: string[][]; notPairs: string[][] };
+type Corr = { pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[] };
 const same = (a: string[], b: string[]) => a[0] === b[0] && a[1] === b[1];
 
 export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKey: string; onChanged: () => void }) {
@@ -20,6 +20,7 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [cmd, setCmd] = useState(""), [resp, setResp] = useState("");
+  const [marking, setMarking] = useState(false), [mSig, setMSig] = useState(""), [mRole, setMRole] = useState<"ignore" | "states">("ignore");
   const [back, setBack] = useState<(Corr | null)[]>([]);      // this section's Undo: the corrections before each change
   useEffect(() => {
     let gone = false;
@@ -28,7 +29,7 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
   }, [runId, runKey]);
   if (!info || !run) return null;
   const names = run.signals.filter((s) => !s.labels).map((s) => s.name);
-  const now: Corr | null = info.file && !info.error ? { pairs: info.pairs, notPairs: info.notPairs } : null;
+  const now: Corr | null = info.file && !info.error ? { pairs: info.pairs, notPairs: info.notPairs, ignore: info.ignore, states: info.states } : null;
   const done = (r: NamesInfo, msg: TKey) => {
     setInfo(r); onChanged();
     void api.listRuns().then((runs) => useApp.setState({ runs }));       // the page's pair finder reads the file too
@@ -36,12 +37,12 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
   };
   const write = (next: Corr | null, msg: TKey, remember = true) => {
     setBusy(true);
-    const p = next && (next.pairs.length || next.notPairs.length) ? api.keepNames(runId, next.pairs, next.notPairs) : api.removeNames(runId);
+    const p = next && (next.pairs.length || next.notPairs.length || next.ignore.length || next.states.length) ? api.keepNames(runId, next) : api.removeNames(runId);
     p.then((r) => { if (remember) setBack((b) => [...b.slice(-49), now]); done(r, msg); })
       .catch((e: unknown) => useApp.getState().toast({ kind: "error", text: e instanceof Error ? e.message : String(e) }))
       .finally(() => setBusy(false));
   };
-  const cur: Corr = now ?? { pairs: [], notPairs: [] };
+  const cur: Corr = now ?? { pairs: [], notPairs: [], ignore: [], states: [] };
   const notPair = (p: { setpoint: string; measured: string; by: string }) => {
     const pr = [p.setpoint, p.measured];
     write(p.by === "names" ? { ...cur, pairs: cur.pairs.filter((x) => !same(x, pr)) } : { ...cur, notPairs: [...cur.notPairs, pr] }, "chkNmSaved");
@@ -50,9 +51,16 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
   const add = () => {
     if (!cmd || !resp || cmd === resp) return;
     const pr = [cmd, resp];
-    write({ pairs: [...cur.pairs.filter((x) => !same(x, pr)), pr], notPairs: cur.notPairs.filter((x) => !same(x, pr)) }, "chkNmSaved");
+    write({ ...cur, pairs: [...cur.pairs.filter((x) => !same(x, pr)), pr], notPairs: cur.notPairs.filter((x) => !same(x, pr)) }, "chkNmSaved");
     setAdding(false); setCmd(""); setResp("");
   };
+  const mark = () => {
+    if (!mSig) return;
+    const other = mRole === "ignore" ? "states" : "ignore";
+    write({ ...cur, [mRole]: [...cur[mRole].filter((x) => x !== mSig), mSig], [other]: cur[other].filter((x) => x !== mSig) }, "chkNmSaved");
+    setMarking(false); setMSig("");
+  };
+  const unmark = (role: "ignore" | "states", s: string) => write({ ...cur, [role]: cur[role].filter((x) => x !== s) }, "chkNmSaved");
   const undo = () => { const prev = back[back.length - 1]; setBack((b) => b.slice(0, -1)); write(prev ?? null, "chkNmUndone", false); };
   const fileName = info.file ? base(info.file) : "";
   return (
@@ -79,6 +87,24 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
             </li>))}
         </ul>
       )}
+      {!info.error && (["ignore", "states"] as const).map((role) => info[role].length > 0 && (
+        <ul className="chk-thr-list chk-nm-roles" key={role}>
+          {info[role].map((s) => (
+            <li key={s} data-nm-role={role} data-nm-sig={s}>
+              <span className="muted">{t(role === "ignore" ? "chkNmIgnored" : "chkNmState")}</span> <bdi dir="ltr">{s}</bdi>{" "}
+              <button className="linklike" data-testid="nm-unmark" disabled={busy} onClick={() => unmark(role, s)}>{t("chkNmPutBack")}</button>
+            </li>))}
+        </ul>))}
+      {marking && (
+        <div className="chk-nm-add">
+          <select className="mini-select" data-testid="nm-sig" aria-label={t("chkNmSignal")} value={mSig} onChange={(e) => setMSig(e.target.value)}>
+            <option value="" />{run.signals.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}</select>{" "}
+          <select className="mini-select" data-testid="nm-role" aria-label={t("chkNmRole")} value={mRole} onChange={(e) => setMRole(e.target.value as "ignore" | "states")}>
+            <option value="ignore">{t("chkNmRoleIgnore")}</option><option value="states">{t("chkNmRoleState")}</option></select>{" "}
+          <button className="btn sm" data-testid="nm-mark-ok" disabled={busy || !mSig} onClick={mark}>{t("chkNmAddOk")}</button>{" "}
+          <button className="linklike" onClick={() => setMarking(false)}>{t("cancel")}</button>
+        </div>
+      )}
       {adding && (
         <div className="chk-nm-add">
           <label>{t("chkNmCmd")} <select className="mini-select" data-testid="nm-cmd" value={cmd} onChange={(e) => setCmd(e.target.value)}>
@@ -92,6 +118,7 @@ export function ChecksNames({ runId, runKey, onChanged }: { runId: string; runKe
       {info.file && <p className="card-meta" title={info.file}>{t(info.own ? "chkNmFile" : "chkNmFolder", { file: fileName })}</p>}
       <div className="card-next chk-thr-actions">
         {info.canKeep && !adding && <button className="linklike" data-testid="nm-add" disabled={busy} title={t("chkNmAddHint")} onClick={() => setAdding(true)}>{t("chkNmAdd")}</button>}
+        {info.canKeep && !marking && <button className="linklike" data-testid="nm-mark" disabled={busy} title={t("chkNmMarkHint")} onClick={() => setMarking(true)}>{t("chkNmMark")}</button>}
         {back.length > 0 && <button className="linklike" data-testid="nm-undo" disabled={busy} onClick={undo}>{t("chkNmUndo")}</button>}
         {info.file && <button className="linklike" data-testid="nm-remove" disabled={busy} title={t("chkNmRemoveHint", { file: fileName })}
           onClick={() => write(null, "chkNmRemoved")}>{t("chkNmRemove")}</button>}

@@ -2708,9 +2708,10 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   package: `extras.ALWAYS_OPTIONAL`, SignalViewer.spec excludes, requirements-dev for the tests), an MF4 measurement
   file's channels, a damaged / cut file keeps what was read (`cutOff`), `needsCan` said in en / he; CAN FD lines in ASC
   (`_asc_fd`, no extra). Example `can_bus/vehicle_start.blf|.mf4` (`tools/make_can_bus.py --vector`); test_can_vector.
-- [~] REV-S3 the names file - parts 1-2 done: `svcore/names.py`, every pair finder (server `setpoint_pairs` /
+- [~] REV-S3 the names file - parts 1-3 done (3: `ignore` / `states` - left out of every pair finder and the chain, a
+  state read in steps unless the session's *Read as* says otherwise; Checks ▸ *Mark a signal…*): `svcore/names.py`, every pair finder (server `setpoint_pairs` /
   `NAMES_OF`, page `desired.setpointPairs`), `/api/runs/{id}/names`, Checks ▸ What the names told, `--names`;
-  open: roles, units, objects' *Advanced…* into the file.
+  open: sensor / truth roles, units, objects' *Advanced…* into the file.
 - [x] C2 Undo / Redo on exported pages: the Sweeps report's parallel plot (filters, mode, colour, sets shown; buttons
   and Ctrl+Z / Ctrl+Y, `window.__svxPar`), as the decision page (`decision_view.js`). Checked every page that lets the
   reader do something: the report viewer (zoom, cursor, link, theme, sections), the live figures (zoom / move with

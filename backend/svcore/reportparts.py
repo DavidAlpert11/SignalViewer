@@ -87,7 +87,7 @@ def setpoint_pairs(ids: Sequence[str], names: Optional[Dict[str, Dict[str, Any]]
         names = {}
         for rid in dict.fromkeys(i[:i.find("/")] for i in ids):
             n = NAMES_OF(rid)
-            if n and (n.get("pairs") or n.get("notPairs")):
+            if n and (n.get("pairs") or n.get("notPairs") or n.get("ignore") or n.get("states")):
                 names[rid] = n
     from svcore.names import apply
     return apply(out, ids, names or {})

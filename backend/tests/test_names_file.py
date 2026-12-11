@@ -17,9 +17,9 @@ def _csv(path, n=400):
     cmd = np.where(t > 2, 10.0, 0.0)
     resp = np.convolve(cmd, np.ones(10) / 10, mode="full")[:n]
     with open(path, "w", newline="\n") as f:
-        f.write("time,cmd_roll_rate,RATE.R,ATT.DesYaw,ATT.Yaw\n")
+        f.write("time,cmd_roll_rate,RATE.R,ATT.DesYaw,ATT.Yaw,Alt\n")
         for i in range(n):
-            f.write(f"{t[i]:.3f},{cmd[i]:.4f},{resp[i]:.4f},{cmd[i]:.4f},{resp[i]:.4f}\n")
+            f.write(f"{t[i]:.3f},{cmd[i]:.4f},{resp[i]:.4f},{cmd[i]:.4f},{resp[i]:.4f},{np.sin(t[i]) * 30 + 100:.4f}\n")
 
 
 def test_apply_adds_named_pairs_and_leaves_out_what_is_not_one():
@@ -79,3 +79,33 @@ def test_a_folders_file_and_unknown_fields_are_kept(tmp_path):
     d = json.loads(folder.read_text(encoding="utf-8"))
     assert d["roles"] == {"x": "truth"} and d["notPairs"] == [["ATT.DesYaw", "ATT.Yaw"]]   # a newer app's field kept
     assert nm.resolve(rec)["notPairs"] == [("ATT.DesYaw", "ATT.Yaw")]
+
+
+def test_a_signal_left_out_or_named_a_state(tmp_path):
+    """REV-S3 roles: `ignore` leaves a signal out of everything found (pairs, the chain); `states` makes it a state
+    (under the session's own *Read as*), so it is in no loop either."""
+    rec = str(tmp_path / "roles.csv")
+    _csv(rec)
+    c = TestClient(app)
+    rid = c.post("/api/files/open", json={"paths": [rec]}).json()["opened"][0]["id"]
+    try:
+        ids = [f"{rid}/{n}" for n in ("cmd_roll_rate", "RATE.R", "ATT.DesYaw", "ATT.Yaw")]
+        assert store.is_discrete(f"{rid}/Alt") is False
+        d = c.put(f"/api/runs/{rid}/names", json={"pairs": [["cmd_roll_rate", "RATE.R"]], "ignore": ["RATE.R"],
+                                                   "states": ["Alt"]}).json()
+        assert d["ignore"] == ["RATE.R"] and d["states"] == ["Alt"]
+        assert [(f["setpoint"], f["measured"]) for f in d["found"]] == [("ATT.DesYaw", "ATT.Yaw")]
+        assert [p["measured"] for p in rp.setpoint_pairs(ids + [f"{rid}/Alt"])] == [f"{rid}/ATT.Yaw"]
+        from svcore import chain
+        used = json.dumps(chain.plan(ids + [f"{rid}/Alt"]))
+        assert "RATE.R" not in used and f"{rid}/Alt\"" not in used.split('"states"')[0]
+        assert store.is_discrete(f"{rid}/Alt") is True
+        info = next(r for r in c.get("/api/runs").json() if r["id"] == rid)
+        assert next(s for s in info["signals"] if s["name"] == "Alt")["discrete"] is True
+        store.read_as["Alt"] = "number"                 # the session's own choice wins
+        try:
+            assert store.is_discrete(f"{rid}/Alt") is False
+        finally:
+            store.read_as.pop("Alt", None)
+    finally:
+        c.delete(f"/api/runs/{rid}")

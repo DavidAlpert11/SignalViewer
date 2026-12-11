@@ -71,8 +71,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   command line's `report --template` makes it too (of all the files together when the template has several slots);
   one written report per session. The editor's own undo history (1.35) is not saved with the session.
 * Ready-made report parts (1.32): pairs, objects and states are found by the signals' names - a pair named
-  otherwise is found once it is in the recording's names file (*Checks ▸ What the names told*); a sensor, truth or
-  state role, a unit and an object's signals are not in the names file yet (objects: *Advanced…* in Objects); `[[differences]]`
+  otherwise is found once it is in the recording's names file (*Checks ▸ What the names told*); a signal left out or
+  read as a state is in it too; a sensor or truth role, a unit and an object's signals are not in the names file yet (objects: *Advanced…* in Objects); `[[differences]]`
   compares the files on their recorded time (no automatic time alignment - align them first in Compare when their
   clocks differ); `[[navigation]]` compares objects with a latitude / longitude or a local position with its origin
   (as *Compare objects…*); `[[trajectory]]` reads a latitude / longitude track. The parts are not offered in Sweeps.

@@ -69,3 +69,26 @@ def test_pairs_corrected_in_checks_go_to_the_names_file(pg):
     sec.locator("[data-testid=nm-remove]").click()
     _sec(pg, nmFile="", nmFound="1")
     assert not os.path.exists(nf)
+
+
+def test_a_signal_left_out_or_named_a_state_in_checks(pg):
+    """*Mark a signal…*: left out (no pair, no loop) or a state (read in steps) - written to the names file; Put back."""
+    rec = os.path.join(pg.env["data"], "names_roles.csv")
+    nf = os.path.join(pg.env["data"], "names_roles.names.json")
+    _csv(rec)
+    if os.path.exists(nf):
+        os.remove(nf)
+    open_files(pg, "names_roles.csv")
+    pg.locator(".rail button[aria-label='Checks']").click()
+    sec = _sec(pg, nmFile="", nmFound="1")
+    sec.locator("[data-testid=nm-mark]").click()
+    sec.locator("[data-testid=nm-sig]").select_option("ATT.Yaw")
+    sec.locator("[data-testid=nm-role]").select_option("ignore")
+    sec.locator("[data-testid=nm-mark-ok]").click()
+    sec = _sec(pg, nmFile="names_roles.names.json", nmFound="0")
+    assert sec.locator("[data-nm-role=ignore][data-nm-sig='ATT.Yaw']").count() == 1
+    with open(nf, encoding="utf-8") as f:
+        assert json.load(f)["ignore"] == ["ATT.Yaw"]
+    sec.locator("[data-nm-role=ignore][data-nm-sig='ATT.Yaw'] [data-testid=nm-unmark]").click()
+    sec = _sec(pg, nmFile="", nmFound="1")
+    assert not os.path.exists(nf)

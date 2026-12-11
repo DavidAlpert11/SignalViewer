@@ -7,6 +7,8 @@ guesses only the rest:
     {"kind": "signalviewer.names", "version": 1,
      "pairs":    [["cmd_roll_rate", "RATE.R"], ...],     # a command and what it commands - checked as a loop
      "notPairs": [["ATT.DesYaw", "ATT.Yaw"], ...],       # a guessed pair that is not one - left out
+     "ignore":   ["TEST.Spare", ...],                    # left out of everything found (pairs, the chain's roles)
+     "states":   ["FLT.Phase", ...],                     # a state (a mode, a phase): drawn as a band, not a loop
      "note": "..."}
 
 Signals are named as in the file (not by id): the same names file holds for every recording with those names.
@@ -50,8 +52,17 @@ def _pairs(v: Any, what: str, path: str) -> List[Tuple[str, str]]:
     return [(p[0], p[1]) for p in v]
 
 
+def _names(v: Any, what: str, path: str) -> List[str]:
+    if v is None:
+        return []
+    if not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
+        raise NamesError(f"The names file {path}: \"{what}\" must be a list of signal names, e.g. [\"FLT.Phase\"].")
+    return list(dict.fromkeys(v))
+
+
 def load(path: str) -> Dict[str, Any]:
-    """{"pairs": [(cmd, resp)], "notPairs": [(cmd, resp)], "note": str}; NamesError when it cannot be used"""
+    """{"pairs": [(cmd, resp)], "notPairs": [(cmd, resp)], "ignore": [name], "states": [name], "note": str};
+    NamesError when it cannot be used"""
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
@@ -62,21 +73,26 @@ def load(path: str) -> Dict[str, Any]:
     if not isinstance(d, dict):
         raise NamesError(f"The names file {path} must hold one JSON object (with \"pairs\" and / or \"notPairs\").")
     return {"pairs": _pairs(d.get("pairs"), "pairs", path), "notPairs": _pairs(d.get("notPairs"), "notPairs", path),
+            "ignore": _names(d.get("ignore"), "ignore", path), "states": _names(d.get("states"), "states", path),
             "note": d.get("note") if isinstance(d.get("note"), str) else ""}
 
 
-def save(path: str, pairs: Sequence[Sequence[str]], not_pairs: Sequence[Sequence[str]], note: str = "") -> None:
+def save(path: str, pairs: Sequence[Sequence[str]], not_pairs: Sequence[Sequence[str]], note: str = "",
+         ignore: Sequence[str] = (), states: Sequence[str] = ()) -> None:
     """write the names file - the fields of an older file this app does not know are kept"""
     keep: Dict[str, Any] = {}
     try:
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
         if isinstance(old, dict):
-            keep = {k: v for k, v in old.items() if k not in ("kind", "version", "pairs", "notPairs", "note")}
+            keep = {k: v for k, v in old.items() if k not in ("kind", "version", "pairs", "notPairs", "ignore", "states", "note")}
     except (OSError, ValueError):
         pass
     clean = lambda ps: [[str(p[0]), str(p[1])] for p in ps if len(p) >= 2 and p[0] and p[1] and p[0] != p[1]]
-    body = {"kind": KIND, "version": 1, "pairs": clean(pairs), "notPairs": clean(not_pairs), **keep}
+    body: Dict[str, Any] = {"kind": KIND, "version": 1, "pairs": clean(pairs), "notPairs": clean(not_pairs), **keep}
+    for k, v in (("ignore", ignore), ("states", states)):
+        if v:
+            body[k] = list(dict.fromkeys(str(x) for x in v if x))
     if note:
         body["note"] = note
     from svcore.atomic import write_text
@@ -91,7 +107,7 @@ def resolve(recording: Optional[str], explicit: Optional[str] = None) -> Dict[st
     """the corrections that hold for a recording: {"file", "pairs", "notPairs", "error"} (no file: empty lists).
     Read again only when the file changed."""
     path = explicit or file_for(recording)
-    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "note": "", "error": None}
+    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "note": "", "error": None}
     if not path:
         return empty
     try:
@@ -118,7 +134,9 @@ def apply(guessed: List[Dict[str, str]], ids: Sequence[str], of_file: Dict[str, 
     either of its signals. Each pair says where it came from ("by": "names" for the file's)."""
     if not of_file:
         return guessed
-    have = set(ids)
+    out_ = {f"{rid}/{x}" for rid, n in of_file.items() for x in (n.get("ignore") or []) + (n.get("states") or [])}
+    have = set(ids) - out_
+    guessed = [p for p in guessed if p["setpoint"] not in out_ and p["measured"] not in out_]
     named: List[Dict[str, str]] = []
     nots = set()
     for rid, n in of_file.items():

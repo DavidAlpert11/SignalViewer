@@ -360,8 +360,8 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
   A library as *My places* has: Settings' folder `conditions/`, *Save to my conditions* / *Add from my conditions…* in the
   Conditions panel, export / import as a file; by signal name, so they hold on any file with the names. Needs: prefs
   storage + two routes (as `/api/report/library/*`), the panel's two buttons, en / he.
-- **REV-S3 (B4) one place to correct what was guessed from names - GO (owner, 2026-12-11); parts 1-2 DONE (pairs, the
-  Checks section; Log), roles / units / objects open.** Today the app guesses
+- **REV-S3 (B4) one place to correct what was guessed from names - GO (owner, 2026-12-11); parts 1-3 DONE (pairs, the
+  Checks section, ignore / states; Log), sensor / truth roles, units, objects open.** Today the app guesses
   from signal names in at least seven places, each with its own fix or none: (1) a loop's command / response pairs
   (`reportparts.setpoint_pairs`, the chain, Checks, `[[tracking]]`) - no fix, a pair named otherwise is not checked;
   (2) the chain's roles: sensor / truth / navigation / model (`chain_names.json`) - no fix; (3) objects (position,
@@ -1026,6 +1026,12 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REV-S3 part 3 (owner: build). The names file's `ignore` (a signal left out of every pair finder - server
+  and page - and of the chain) and `states` (read in steps: `Store.is_discrete` after the session's *Read as*, before
+  what is detected; the chain's states); `PUT /api/runs/{id}/names` takes both; Checks ▸ *Mark a signal…* / *Put back*,
+  en / he. Tests: backend test_names_file 4, e2e test_names_file 2, test_checks_view 9, backend -k "chain or autocheck
+  or health or pair or tracking or report_parts or names or thresholds or discrete or read_as" 204, Vitest desired 7,
+  mypy clean, lint none new. Open: sensor / truth roles, units, objects' *Advanced…*.
 - 2026-12-11 · REV-S3 parts 1-2 (owner: build). The names file (`svcore/names.py`: `<name>.names.json` / folder
   `names.json`, `pairs` / `notPairs`, unknown fields kept, read again only when changed; `--names FILE`), read by every
   pair finder on the server (`reportparts.setpoint_pairs` via `NAMES_OF`, set per Store - the chain, Checks' any-data

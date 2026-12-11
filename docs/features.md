@@ -139,8 +139,8 @@ Every feature, area by area. Each one is covered by an automated test that drive
   with its IMU. Every threshold in Settings ▸ Events found by themselves - also the chain's (a sensor's bias against the
   truth, the magnetic declination, the 6-DOF's bounds), a flight log's health and any file's own check; *Kind of
   vehicle* (aeroplane, multirotor, missile, ground vehicle) sets the groups for that kind at once; *What the names
-  told* lists every commanded / measured pair with where it came from - *Not a pair*, *Add a pair…* and its own Undo
-  write the recording's names file (`<name>.names.json`, or `names.json` in its folder), read by the checks, the
+  told* lists every commanded / measured pair with where it came from - *Not a pair*, *Add a pair…*, *Mark a signal…* (left out of
+  what is found, or read as a state) and its own Undo write the recording's names file (`<name>.names.json`, or `names.json` in its folder), read by the checks, the
   chain, the dashed setpoints, the report and the command line (`--names`); a recording can
   carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the
   reports and the command line.

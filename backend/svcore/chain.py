@@ -166,6 +166,13 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
     objects (svcore/objects.detect candidates: truth, navigation, receivers, waypoints / targets). `states`: the ids
     of state signals (a mode is not a loop)."""
     st = set(states)
+    # REV-S3: the recording's names file - a signal left out of everything found, a signal that is a state
+    if rp.NAMES_OF is not None:
+        for rid in dict.fromkeys(i[:i.find("/")] for i in ids):
+            n = rp.NAMES_OF(rid) or {}
+            gone = {f"{rid}/{x}" for x in n.get("ignore") or []}
+            ids = [i for i in ids if i not in gone]
+            st |= {f"{rid}/{x}" for x in n.get("states") or []}
     names = {i: i.split("/", 1)[1] for i in ids}
     pairs = [q for q in rp.setpoint_pairs([i for i in ids if i not in st]) if q["measured"] not in st]
     in_pairs = {x for q in pairs for x in (q["setpoint"], q["measured"])}

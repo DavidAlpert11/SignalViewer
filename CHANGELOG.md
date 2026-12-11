@@ -6,7 +6,8 @@
   where it came from. *Not a pair* leaves a wrong guess out, *Add a pair…* names a command and its response whose
   names do not tell it; both are kept in a names file beside the recording (`<name>.names.json`, or `names.json` for
   a whole folder) and used everywhere - the checks, the chain, the dashed setpoint, the report and the command line
-  (`--names FILE`). The section has its own Undo.
+  (`--names FILE`). *Mark a signal…* leaves a signal out of what is found (no pair, no loop) or reads it as a state.
+  The section has its own Undo.
 - **Help ▸ Newer versions (Releases page)…** opens the project's Releases page in your browser and says which version
   you have. The app itself still never goes to the internet.
 - **Undo on the Sweeps report page.** The parallel plot's filters and choices (*Show*, *Colour by*, the sets) can be

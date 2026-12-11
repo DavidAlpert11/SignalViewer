@@ -900,10 +900,16 @@ class Store:
             self.read_as = clean
 
     def is_discrete(self, sig_id: str) -> bool:
-        """A numeric signal read as a state: the user's correction for its name, else detected."""
-        fix = self.read_as.get(sig_id.partition("/")[2])
-        if fix is not None and not sig_id.startswith(DERIVED_ID + "/"):
+        """A numeric signal read as a state: the user's correction for its name (the session's *Read as*), else the
+        recording's names file (`states`), else detected."""
+        rid, _, name = sig_id.partition("/")
+        fix = self.read_as.get(name)
+        if fix is not None and rid != DERIVED_ID:
             return fix == "state"
+        if rid != DERIVED_ID and rid in self.runs:      # REV-S3: the recording's names file, under the session's choice
+            from app.names import names_of
+            if name in (names_of(self, rid).get("states") or []):
+                return True
         return self.detected_discrete(sig_id)
 
     def detected_discrete(self, sig_id: str) -> bool:
@@ -967,6 +973,7 @@ class Store:
         if not n["file"]:
             return {}
         return {"names": {"file": n["file"], "pairs": [list(p) for p in n["pairs"]], "notPairs": [list(p) for p in n["notPairs"]],
+                          "ignore": list(n["ignore"]), "states": list(n["states"]),
                           **({"error": n["error"]} if n["error"] else {})}}
 
     def describe_derived(self) -> Optional[dict]:

@@ -72,6 +72,9 @@ describe("REV-S3: a run's names file corrects the guessed pairs", () => {
       { setpoint: "a/cmd_roll_rate", measured: "a/RATE.R", by: "names" }]);
     setRunNames([{ id: "a", names: { pairs: [["cmd_roll_rate", "RATE.R"]], notPairs: [], error: "broken" } }]);   // a broken file: not used
     expect(setpointPairs(all).map((p) => p.setpoint)).toEqual(["a/ATT.DesYaw", "b/ATT.DesYaw"]);
+    // a signal left out, or read as a state: in no pair
+    setRunNames([{ id: "a", names: { pairs: [["cmd_roll_rate", "RATE.R"]], notPairs: [], ignore: ["RATE.R"], states: ["ATT.Yaw"] } }]);
+    expect(setpointPairs(all).map((p) => p.setpoint)).toEqual(["b/ATT.DesYaw"]);
     setRunNames([]);
   });
 });

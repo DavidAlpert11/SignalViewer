@@ -120,9 +120,9 @@ export interface MavStatus {
   running: boolean; conn?: string; path?: string; frames?: number; bytes?: number; written?: number; rate?: number;
   request?: boolean; sinceData?: number | null; sinceHeartbeat?: number | null; vehicle?: number[] | null; error?: string | null;
 }
-export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; error?: string }
+export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; ignore?: string[]; states?: string[]; error?: string }
 /** REV-S3: GET / PUT / DELETE /api/runs/{id}/names */
-export interface NamesInfo { file: string | null; error: string | null; note: string; pairs: string[][]; notPairs: string[][];
+export interface NamesInfo { file: string | null; error: string | null; note: string; pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[];
   found: { setpoint: string; measured: string; by: "guess" | "names" }[]; canKeep: boolean; own: boolean; wouldWrite: string | null }
 export interface RunInfo {
   id: string;
@@ -503,7 +503,7 @@ export const api = {
   keepThresholds: (id: string, thresholds: Record<string, number>, vehicle?: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, { thresholds, vehicle: vehicle ?? null }, "PUT"),
   removeThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, undefined, "DELETE"),
   runNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`),
-  keepNames: (id: string, pairs: string[][], notPairs: string[][]) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, { pairs, notPairs }, "PUT"),
+  keepNames: (id: string, c: { pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[] }) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, c, "PUT"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
