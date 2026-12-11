@@ -7,6 +7,8 @@
 .welcome-card h1 { margin: 0 0 8px; font-size: var(--fs-4xl); font-weight: 600; color: var(--ink-strong); letter-spacing: -.01em; }
 .welcome-card p { margin-block: 0 20px; color: var(--muted); font-size: var(--fs-l); }
 .welcome-card .tagline { color: var(--ink); font-size: var(--fs-xl); margin-bottom: 6px; }
+/* OR-D2: the two opening sentences break into lines of like length (no "and" or "Files" left alone at a line's end) */
+.welcome-card > p { text-wrap: balance; }
 /* section titles are eyebrows (.eyebrow in index.css): small, quiet, the same over every group */
 .welcome-card .examples-title { margin: 28px 0 var(--sp-3); }
 /* UR1: the line under the cards sits centred under them, like the lines above */

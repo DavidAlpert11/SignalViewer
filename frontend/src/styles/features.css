@@ -363,6 +363,11 @@
 
 /* 1.21: Log panel, Hardware */
 .log-tabs { flex-wrap: wrap; }
+/* OR-D1: four tabs in a narrow panel wrapped three and one ("The file" alone on a row of its own, as wide as the
+   panel): two rows of two there; a wide panel keeps one row */
+@container (max-width: 420px) {
+  .log-tabs:not(.vertical):has(> button:nth-child(4):last-child) { display: grid; grid-template-columns: 1fr 1fr; }
+}
 .log-hw { padding: 0 14px 14px; overflow: auto; }
 /* CC7: The file's own sections (instruments, a log's hardware) under its structure - folded, one line each */
 .file-sec { border-top: 1px solid var(--line); }

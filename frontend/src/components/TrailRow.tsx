@@ -40,8 +40,9 @@ export default function TrailRow() {
         aria-label={t("mapTail")} aria-valuetext={whole ? t("tlTrailWhole") : label} title={t("tlTrailSlideHint")}
         onChange={(e) => useApp.setState({ tailPreview: { plotIds: ids, tail: posToTail(+e.target.value, len) } })}
         onPointerUp={done} onKeyUp={done} onBlur={done} />
+      {/* OR-D3: the words beside the field say "all" / "no trail" - the field does not say them again as its placeholder */}
       <input type="number" className="tl-trail-sec" min={0.1} step="any" value={draft ?? (!whole && cur > 0 ? String(cur) : "")}
-        placeholder={whole ? "" : label} aria-label={t("tlTrailSecHint")} title={t("tlTrailSecHint")}
+        placeholder="" aria-label={t("tlTrailSecHint")} title={t("tlTrailSecHint")}
         onChange={(e) => setDraft(e.target.value)} onBlur={typed} onKeyDown={(e) => { if (e.key === "Enter") typed(); }} />
       <span className="hint tl-trail-now">{whole ? "" : cur > 0 ? t("mapTailSec") : label}</span>
       <button type="button" className="btn tl-trail-all" aria-pressed={whole} title={t("tlTrailWholeHint")}
