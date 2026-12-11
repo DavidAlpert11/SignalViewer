@@ -44,7 +44,7 @@ def test_settings_thresholds_and_a_recording_file_from_the_checks_panel(pg):
     dlg.wait_for()
     for g in ("pairs", "nav", "sixdof", "sensors", "path", "act", "health", "any"):
         assert dlg.locator(f"[data-auto-group={g}]").count() == 1, g
-    assert dlg.locator("[class*='set-auto-'] input[type=number]").count() == 51
+    assert dlg.locator("[class*='set-auto-'] input[type=number]").count() == 52          # IN6: + the model against reality
     dlg.locator(".set-auto-sensorGap input").fill("10")
     dlg.locator(".set-auto-magDecl input").fill("-4.5")
     dlg.locator(".set-auto-modelSigns input").uncheck()

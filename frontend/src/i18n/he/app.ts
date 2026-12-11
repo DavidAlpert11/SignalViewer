@@ -263,6 +263,7 @@ export const he: typeof en = {
   setAuto_anyOsc: "תנודה: תדר אחד מחזיק יותר מ־", setAuto_anyOscHint: "מהתנועה של הסיגנל, במשך 8 מחזורים או יותר",
   setAuto_anyTrkRms: "תגובה רחוקה מהפקודה: שגיאת RMS יותר מ־", setAuto_anyTrkRmsHint: "מהטווח של הזוג",
   setAuto_anyTrkBias: "… או היסט מתמשך יותר מ־", setAuto_anyTrkBiasHint: "מהטווח של הזוג, בעשירית האחרונה של ההקלטה",
+  setAuto_fidelityTol: "המודל מול המציאות: מדד שונה מעבר ל־", setAuto_fidelityTolHint: "בין הסימולציה לניסוי (החלק המודל מול המציאות בדוח); לרמת הדחף 10 % ולתוצאת המשימה ספים משלהם",
   setAuto_anyOvershoot: "חריגה של מדרגה יותר מ־", setAuto_anyOvershootHint: "מהמדרגה",
   setAutoReset: "חזרה לברירות המחדל",
   setAutoVehicle: "סוג כלי", setAutoVehicleHint: "קובע בבת אחת את גבולות הזוויות, זווית ההתקפה, מקדם העומס, הקצבים והמהירות ואת בדיקת המודל לסוג הזה (כל אחד מהם עדיין משתנה למטה). קובץ הספים של הקלטה יכול לקבוע סוג משלו.",

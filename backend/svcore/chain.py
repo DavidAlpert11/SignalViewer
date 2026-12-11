@@ -54,6 +54,8 @@ DEFAULTS: Dict[str, float] = {
     "trkFrac": 10.0, "trkMin": 0.5, "trkDelay": 1.0, "trkErr": 2.0, "overshoot": 30.0, "satShare": 2.0,
     "navErr": 10.0, "wpRadius": 50.0, "xtrack": 100.0, "miss": 30.0,
     "r2": 0.95, "endHeight": 10.0,
+    # IN6: [[chain fidelity]] - a measure of the simulation and the test differs beyond this share (%)
+    "fidelityTol": 30.0,
     # a sensor against the truth: the bias that is an error, per quantity (m, deg, m/s, m, m), the delay and the gap
     # that are a limitation (s)
     "biasAlt": 5.0, "biasHeading": 5.0, "biasSpeed": 2.0, "biasRange": 2.0, "biasPos": 10.0, "sensorLag": 0.5, "sensorGap": 1.0,

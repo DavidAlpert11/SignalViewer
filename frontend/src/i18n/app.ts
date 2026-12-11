@@ -265,6 +265,7 @@ export const en = {
   setAuto_anyOsc: "An oscillation: one frequency holds more than", setAuto_anyOscHint: "Of the signal's movement, for 8 cycles or more",
   setAuto_anyTrkRms: "A response away from its command: RMS error more than", setAuto_anyTrkRmsHint: "Of the pair's range",
   setAuto_anyTrkBias: "… or a lasting offset more than", setAuto_anyTrkBiasHint: "Of the pair's range, over the last tenth of the recording",
+  setAuto_fidelityTol: "The model against reality: a measure differs beyond", setAuto_fidelityTolHint: "Between the simulation and the test (the report's part The model against reality); the thrust's level 10 % and the mission's outcome keep their own",
   setAuto_anyOvershoot: "A step's overshoot more than", setAuto_anyOvershootHint: "Of the step",
   setAutoReset: "Back to the defaults",
   setAutoVehicle: "Kind of vehicle", setAutoVehicleHint: "Sets the attitude, angle of attack, load factor, rate and speed limits and the model check for this kind at once (change any of them below). A recording's thresholds file can name its own.",

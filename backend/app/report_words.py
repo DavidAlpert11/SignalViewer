@@ -144,6 +144,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "setAuto_anyOsc": "An oscillation: one frequency holds more than",
         "setAuto_anyTrkRms": "A response away from its command: RMS error more than",
         "setAuto_anyTrkBias": "… or a lasting offset more than",
+        "setAuto_fidelityTol": "The model against reality: a measure differs beyond",
         "setAuto_anyOvershoot": "A step's overshoot more than"
     },
     "he": {
@@ -285,6 +286,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "setAuto_anyOsc": "תנודה: תדר אחד מחזיק יותר מ־",
         "setAuto_anyTrkRms": "תגובה רחוקה מהפקודה: שגיאת RMS יותר מ־",
         "setAuto_anyTrkBias": "… או היסט מתמשך יותר מ־",
+        "setAuto_fidelityTol": "המודל מול המציאות: מדד שונה מעבר ל־",
         "setAuto_anyOvershoot": "חריגה של מדרגה יותר מ־"
     }
 }

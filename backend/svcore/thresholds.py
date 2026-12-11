@@ -21,7 +21,7 @@ NEXT_TO = "thresholds.json"
 UNITS: Dict[str, str] = {
     "rollMax": "°", "pitchMax": "°", "alphaMin": "°", "alphaMax": "°", "betaMax": "°", "nzMin": "g", "nzMax": "g", "rateMax": "°/s",
     "speedMax": "m/s", "belowStart": "m", "boundMin": "s", "trkFrac": "%", "trkMin": "s", "trkDelay": "s", "trkErr": "s",
-    "overshoot": "%", "satShare": "%", "navErr": "m", "wpRadius": "m", "xtrack": "m", "miss": "m", "r2": "", "endHeight": "m",
+    "overshoot": "%", "satShare": "%", "navErr": "m", "wpRadius": "m", "xtrack": "m", "miss": "m", "r2": "", "endHeight": "m", "fidelityTol": "%",
     "biasAlt": "m", "biasHeading": "°", "biasSpeed": "m/s", "biasRange": "m", "biasPos": "m", "sensorLag": "s", "sensorGap": "s",
     "magDecl": "°", "modelSigns": "",
     "vibWarn": "m/s²", "vibErr": "m/s²", "clipErr": "", "satsWarn": "", "satsErr": "", "hdopMax": "", "ekfWarn": "",

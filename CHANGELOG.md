@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **The model against reality: its tolerance in Settings.** *Settings ▸ Events found by themselves ▸ The model against reality* (or `fidelityTol` in a recording's thresholds file) sets the share beyond which a measure of the simulation and the test counts as different (30 % by default); the report says which tolerance judged.
+
 - **glTF models and colours.** A 3D model at a place can be a glTF 2.0 file (`.gltf` or `.glb`, its node tree applied, y up by default), besides OBJ and STL. A model's colours come with it: an OBJ's materials and a glTF's base colours, each part drawn in its colour on the 3D map (a texture as its mean colour).
 
 - **The mission as signals.** End to end opens a *Mission* tab with the coverage (% of the points to inspect seen so far) and the clearance (metres to the nearest body) as signals over time, the required coverage as the limit, so the moment a point was missed or the vehicle came near is under the cursor.

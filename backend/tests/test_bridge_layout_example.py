@@ -72,3 +72,15 @@ def test_the_template_and_report_fit_the_recordings(opened, lang, suffix):
     assert parts == [
         ("summary", ""), ("chain", "mission"), ("navigation", ""), ("chain", "fidelity"), ("chain", "identify")]
     assert "⚠ [[" not in md and "28" in md and "32" in md and "×2.4" in md
+
+
+def test_the_fidelity_tolerance_is_a_threshold(opened, monkeypatch):
+    """IN6: Settings ▸ Events found by themselves ▸ The model against reality - a wider tolerance lets more measures agree"""
+    from app import thresholds
+    st, rids = opened
+    md30, _ = _parts(st, rids, "[[chain fidelity]]")
+    monkeypatch.setattr(thresholds, "user", lambda: {"fidelityTol": 400.0})
+    md400, _ = _parts(st, rids, "[[chain fidelity]]")
+    assert "beyond 30 %" in md30 and "beyond 400 %" in md400
+    rows = lambda md: sum(1 for ln in md.splitlines() if ln.startswith("| ") and not ln.startswith("| ---"))  # noqa: E731
+    assert rows(md400) < rows(md30)

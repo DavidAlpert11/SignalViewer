@@ -141,7 +141,8 @@ Open the simulation first and the test second; **Report → library → End to e
 (`[[chain fidelity]]`). Every element the two recordings share is measured in each on its own - each loop's delay,
 error and overshoot, each actuator's fastest rate and time at its stop, each sensor's noise, bias and longest gap,
 the navigation's error against the truth, the level the thrust works at, the mission's coverage and clearance - and
-the measures that differ by more than 30 % are listed, the largest first, each with what in the model to check:
+the measures that differ by more than 30 % (*Settings ▸ Events found by themselves ▸ The model against reality*, or
+`fidelityTol` in the test's thresholds file) are listed, the largest first, each with what in the model to check:
 
 | The test shows | Look in the model at |
 |---|---|
@@ -221,4 +222,4 @@ with `mission.md` holding `[[chain]]`, `runs.md` holding `[[chain mission | tabl
 - The line of sight is tested at 14 places along it: a body thinner than about a fourteenth of the range can be
   stepped over.
 - The model against reality says *where* the model differs and what to look at; it does not fit the model's
-  parameters. Its 30 % tolerance is fixed.
+  parameters (the next part, below, does).

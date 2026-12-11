@@ -7,7 +7,7 @@ export interface AutoSettings {
   /** 1.50: every other threshold of the automatic checks (svcore/thresholds.py: the chain's, a sensor against the truth,
    *  a flight log's health, any file's own check) - the same names as the server's */
   pitchMax: number; alphaMin: number; betaMax: number; nzMin: number; speedMax: number; belowStart: number; boundMin: number;
-  trkErr: number; satShare: number; r2: number; endHeight: number;
+  trkErr: number; satShare: number; r2: number; endHeight: number; fidelityTol: number;
   biasAlt: number; biasHeading: number; biasSpeed: number; biasRange: number; biasPos: number; sensorLag: number; sensorGap: number;
   magDecl: number; modelSigns: boolean;
   vibWarn: number; vibErr: number; clipErr: number; satsWarn: number; satsErr: number; hdopMax: number; ekfWarn: number;
@@ -22,7 +22,7 @@ export const AUTO_DEFAULTS: AutoSettings = { trkFrac: 10, trkMin: 0.5, trkDelay:
   states: true, cmdStep: 25, navErr: 10, posvel: 2, velimu: 2, gyroatt: 5,
   rollMax: 75, alphaMax: 20, nzMax: 6, rateMax: 300, overshoot: 30, wpRadius: 50, xtrack: 100, miss: 30,
   pitchMax: 60, alphaMin: -10, betaMax: 15, nzMin: -2, speedMax: 350, belowStart: 5, boundMin: 0.2,
-  trkErr: 2, satShare: 2, r2: 0.95, endHeight: 10,
+  trkErr: 2, satShare: 2, r2: 0.95, endHeight: 10, fidelityTol: 30,
   biasAlt: 5, biasHeading: 5, biasSpeed: 2, biasRange: 2, biasPos: 10, sensorLag: 0.5, sensorGap: 1,
   magDecl: 0, modelSigns: true,
   vibWarn: 30, vibErr: 60, clipErr: 100, satsWarn: 6, satsErr: 4, hdopMax: 2, ekfWarn: 0.5,
@@ -77,6 +77,7 @@ export const AUTO_ROWS: { k: NumKey; unit: string; step: number; min: number; ma
   { k: "wpRadius", unit: "m", step: 1, min: 0, max: 100000, grp: "path" }, { k: "xtrack", unit: "m", step: 1, min: 0, max: 100000, grp: "path" },
   { k: "miss", unit: "m", step: 0.5, min: 0, max: 100000, grp: "path" },
   { k: "satShare", unit: "%", step: 0.5, min: 0, max: 100, grp: "act" }, { k: "r2", unit: "", step: 0.01, min: 0, max: 1, grp: "act" },
+  { k: "fidelityTol", unit: "%", step: 5, min: 1, max: 500, grp: "act" },
   { k: "vibWarn", unit: "m/s²", step: 1, min: 0, max: 1000, grp: "health" }, { k: "vibErr", unit: "m/s²", step: 1, min: 0, max: 1000, grp: "health" },
   { k: "clipErr", unit: "", step: 1, min: 0, max: 1000000, grp: "health" }, { k: "satsWarn", unit: "", step: 1, min: 0, max: 100, grp: "health" },
   { k: "satsErr", unit: "", step: 1, min: 0, max: 100, grp: "health" }, { k: "hdopMax", unit: "", step: 0.1, min: 0, max: 99, grp: "health" },

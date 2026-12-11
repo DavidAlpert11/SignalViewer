@@ -856,6 +856,9 @@ def _fidelity(p: Part, files: List[str], L: str):
         return
     a = run_chain(p.store, files[0], None, L)
     ma = _measures(p.store, a)
+    # IN6: the tolerance is a threshold (Settings ▸ Events found by themselves, or the test's thresholds file)
+    from app import thresholds
+    tol = float(thresholds.for_run(p.store, files[1])["values"].get("fidelityTol", FIDELITY_TOL))
     for rid in files[1:3]:
         b = run_chain(p.store, rid, None, L)
         mb = _measures(p.store, b)
@@ -874,14 +877,14 @@ def _fidelity(p: Part, files: List[str], L: str):
                 floor = _FLOOR.get(m, 0.0)
                 if m == "bias":                          # a bias inside the sensor's own noise is not a bias
                     floor = max([floor] + [x[key]["noise"] for x in (ma, mb) if "noise" in x[key]])
-                if abs(diff) <= floor or big <= 0 or abs(diff) / big * 100.0 <= _TOL.get(m, FIDELITY_TOL):
+                if abs(diff) <= floor or big <= 0 or abs(diff) / big * 100.0 <= _TOL.get(m, tol):
                     continue
                 size = abs(diff) / big
                 sign = "+" if (abs(vb) > abs(va) if m in ("bias", "rms", "noise") else diff > 0) else "-"
                 rows.append((size, [STAGE[L][key[0]], element_name(key[1], L), W["measure"][m], _v(va), _v(vb),
                                     _change(va, vb), W["hint"].get(m + sign, "")], key, m))
         only = sorted({element_name(k[1], L) for k in set(ma) ^ set(mb)})
-        p.say(W["intro"].format(a=a["file"], b=b["file"], tol="%g" % FIDELITY_TOL, n=total - len(rows), of=total))
+        p.say(W["intro"].format(a=a["file"], b=b["file"], tol="%g" % tol, n=total - len(rows), of=total))
         if not rows:
             p.say(W["agree"])
         else:
