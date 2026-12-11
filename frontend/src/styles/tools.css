@@ -266,7 +266,8 @@ input.fx-input { width: 100%; }
 .scrim.scrim-top { z-index: 60; }
 
 /* ---------------------------------------------------------------- the timeline */
-.timeline { display: flex; align-items: center; gap: var(--sp-2); padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); flex: none; min-width: 0; }
+/* REV B5: a narrow stage (800 px window with the data panel) wraps the speed / mode to a second line, never past the edge */
+.timeline { display: flex; flex-wrap: wrap; row-gap: var(--sp-1); align-items: center; gap: var(--sp-2); padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); flex: none; min-width: 0; }
 .timeline.slim { padding: 2px 10px; gap: var(--sp-1_5); }
 .tl-controls { display: flex; gap: var(--sp-0_5); flex: none; }
 .tl-controls svg { width: 16px; height: 16px; }

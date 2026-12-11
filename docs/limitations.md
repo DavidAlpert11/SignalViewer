@@ -39,8 +39,9 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * The macOS package is not signed or notarized: after extracting, run `xattr -dr com.apple.quarantine SignalViewer` (or right-click → Open) the first time.
 * A CSV that is not UTF-8 is read as Windows-1252, or as Windows-1255 when the first lines have Hebrew letters (two in a row, nothing else non-ASCII): a Hebrew file whose head has only one Hebrew letter in a row is read as 1252. A stray bad byte deeper in a UTF-8 file stays damaged text, not a change of encoding. A file with no header is told by its first row being all numbers: a header made of numbers only is taken as data (names Col0, Col1…).
 * Without `pyarrow` the pandas parser keeps a malformed row that has too few fields (missing values become empty), while `pyarrow` skips it.
-* Below about 850 px wide the top bar no longer fits and the window scrolls sideways (the app is laid out for 1000 px
-  and more; measured 2026-12-07: 900 px fits in English and Hebrew, in Recordings, Sweeps and Report). At 1100 px and narrower the Report screen stacks its parts (the text above the preview) instead of side by side.
+* Below 800 px wide the window scrolls sideways (the app is laid out for 1000 px and more; measured 2026-12-11: 800 px
+  fits in English and Hebrew, in Recordings, Sweeps and Report - the top bar's buttons by their icons, the playback
+  row on two lines). At 1100 px and narrower the Report screen stacks its parts (the text above the preview) instead of side by side.
 * The timeline's modes apply to time, X-Y, map and spectrogram plots, not to FFT.
 * In a web browser (not the desktop window) Ctrl+PageUp / Ctrl+PageDown and Ctrl+Tab switch the browser's own tabs; use the *All tabs* list or *Go to tab* (Ctrl+K) there.
 * The right value axis follows its data: zooming the values (Shift+drag), panning, the axis limits dialog and linked value axes act on the left axis.

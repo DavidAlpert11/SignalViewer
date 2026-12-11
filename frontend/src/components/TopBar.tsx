@@ -223,8 +223,8 @@ function RecordingsTools() {
       {/* Live re-reads the open files as they grow: with none open there is nothing to follow (the links: File ▾) */}
       {(hasRuns || streaming || mavOn || !!link?.running) && <span className="live-group">
         <button className={`btn live-btn${streaming ? " on" : ""}`} aria-pressed={streaming} disabled={liveStarting} onClick={toggleLive}
-          title={streaming ? t("liveStopHint") : t("liveStartHint")}>
-          <Icon.Live /> {liveStarting ? t("liveStarting") : t("stream")}
+          title={streaming ? t("liveStopHint") : t("liveStartHint")} aria-label={liveStarting ? t("liveStarting") : t("stream")}>
+          <Icon.Live /> <span className="live-label">{liveStarting ? t("liveStarting") : t("stream")}</span>
         </button>
         {mavOn && (
           <button className={`btn mav-pill${mavQuiet ? " quiet" : ""}`} onClick={() => setLiveMenu(true)}

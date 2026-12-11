@@ -219,6 +219,15 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
   .topbar .search-trigger span, .topbar .search-trigger .kbd { display: none; }   /* R48-J1: just the icon (its title says Ctrl K) */
   .work-name { max-width: 120px; }
 }
+/* REV B5: down to 800 px the top row fits whole (it scrolled sideways below ~850): the areas' switch, Live and the menu
+   buttons narrower, Live by its icon (its title and label say it) */
+@media (max-width: 920px) {
+  .areas { padding: 0 4px; }
+  .areas .area-btn { padding: 0 9px; }
+  .live-btn .live-label { display: none; }
+  .area-tools > .btn { padding-inline: 6px; }
+  .topbar { gap: 2px; padding-inline: 4px; }
+}
 .tabs { display: flex; align-items: stretch; gap: var(--sp-0_5); height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs-all { display: inline-flex; align-items: center; gap: var(--sp-0_5); width: auto; padding: 0 6px; flex: none; }

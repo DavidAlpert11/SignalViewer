@@ -1025,6 +1025,13 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REV B5 - an 800 px window. Reproduced (Playwright, uav_flight.csv open): at 800 px the page was 836 px
+  wide in English, 809 in Hebrew; the top row's middle (the work's name, the search) had 3 px and was drawn over File;
+  the playback row's *All + cursor* ran past the edge. Empty app and Sweeps already fitted. Fixed: below 920 px the
+  areas' switch, the menu buttons and the gaps are narrower and Live shows its icon (its name in its label / title);
+  the playback row wraps. Now 800 = 800 in en / he, Recordings / Sweeps / Report. Tests: e2e test_calm_screen 14 / 14
+  (the sideways test at 900 and 800, with the parts apart), test_file_help_menus 2, test_features -k "live or timeline
+  or play" 10, test_timeline + test_replay 7.
 - 2026-12-10 · REV B4 - spec only (as asked). Reproduced the gap: `setpoint_pairs` (what Checks, the chain and
   `[[tracking]]` pair by) finds RATE.RDes / RATE.R, but with RATE.RDes renamed `cmd_roll_rate` the pair is gone, and
   nowhere in the app can it be paired by hand; the chain's roles

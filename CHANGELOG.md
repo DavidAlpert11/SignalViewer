@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **A window 800 px wide fits.** The top row's buttons narrow (Live by its icon) instead of the work's name and the
+  search being drawn over File, and the playback row takes a second line - nothing scrolls sideways, in English and
+  Hebrew.
 - **Kind of vehicle for the automatic checks.** Settings ▸ Events found by themselves ▸ *Kind of vehicle* - aeroplane,
   multirotor, missile or ground vehicle - sets the attitude, angle of attack, load factor, rate and speed limits and the
   model's check for that kind at once (each still yours to change). Kept with a recording's thresholds file, said in

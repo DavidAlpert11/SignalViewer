@@ -119,17 +119,27 @@ def test_palette_one_confluence_entry_and_shortcuts_on_the_right(pg):
     pg.keyboard.press("Escape")
 
 
+@pytest.mark.parametrize("width", [900, 800])
 @pytest.mark.parametrize("lang", ["en", "he"])
-def test_the_window_does_not_scroll_sideways_at_900(pg, lang):
-    """R48-F3: the top bar and the rest fit a 900 px window (with a file open, the side panel and the Inspector)."""
+def test_the_window_does_not_scroll_sideways_at_900(pg, lang, width):
+    """R48-F3: the top bar and the rest fit a 900 px window (with a file open, the side panel and the Inspector);
+    REV B5: and an 800 px one - the top row's parts side by side, none over another (the work's name and the search
+    covered File before), the playback row inside the stage."""
     open_files(pg, "run_a.csv")
     pg.evaluate(f"window.__sv.setState({{ lang: '{lang}', inspectorOpen: true }})")
-    pg.set_viewport_size({"width": 900, "height": 700})
+    pg.set_viewport_size({"width": width, "height": 700})
     pg.wait_for_function("document.documentElement.scrollWidth <= innerWidth")
+    apart = """() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const a = r('.top-start'), c = r('.top-center'), e = r('.top-end'), tl = document.querySelector('.timeline');
+        const [lo, mid, hi] = [a, c, e].sort((x, y) => x.left - y.left);
+        return lo.right <= mid.left + 1 && mid.right <= hi.left + 1 && c.width >= 70
+          && (!tl || tl.scrollWidth <= tl.clientWidth + 1); }"""
     for area in ("recordings", "sweeps", "report"):
         pg.evaluate(f"window.__sv.setState({{ area: '{area}' }})")
         pg.wait_for_timeout(400)
         assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), area
+        if area == "recordings":
+            assert pg.evaluate(apart), area
 
 
 @pytest.mark.parametrize("lang", ["en", "he"])
