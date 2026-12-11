@@ -11,6 +11,7 @@ import { signalLines } from "../quality";
 import HealthRow from "./HealthRow";
 import { ChecksNames } from "./ChecksNames";
 import { ChecksThresholds } from "./ChecksThresholds";
+import { ChecksHistory } from "./ChecksHistory";
 import { flushPrefs } from "../prefs";
 
 const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
@@ -276,6 +277,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
       {flagsLast && flagsSec}
       <ChecksNames key={runId} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
+      <ChecksHistory key={runId} runId={runId} runKey={`${runKey}|${thrKey}`} onChanged={() => setThrKey((k) => k + 1)} />
     </div>
   );
 }

@@ -13,6 +13,7 @@
     python cli.py templates                                # the templates --template can name
     python cli.py check runs/*.csv --checks checks.json [--junit results.xml]   # pass / fail (CI)
     python cli.py compare golden.csv new.csv --tol-abs 0.5     # against a golden run (CI)
+    python cli.py history run_014.csv [--good] [--json]   # the recordings of its kind checked before: when each finding began
     python cli.py summarize logs/ --measures m.json --pattern "kp_{kp}_wind_{wind}" --out table.csv   # a Sweeps table
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --out across.html   # TR1
     python cli.py sweep-across table.csv --question study.svsweep --column payload_kg --column wind_mps
@@ -311,6 +312,37 @@ def cmd_check(a) -> int:
         return 2
     count = _print_results(results, a)
     return 2 if count["error"] else 1 if count["fail"] else 0
+
+
+def cmd_history(a) -> int:
+    """OR-N5: the history of a kind of recording (the same signals) - every recording the app or `check --auto` checked,
+    its problems and warnings, and when each finding of the file named began; --good marks it a good run (OR-N3)."""
+    from app import history as ah
+    from app.store import LoadError, Store
+    from svcore import history as hi
+    store = Store()
+    try:
+        rid = store.open_file(os.path.abspath(a.file)).id
+    except (LoadError, OSError) as e:
+        print(f"error: cannot open {a.file}: {e}", file=sys.stderr)
+        return 2
+    h = ah.since_last(store, rid)
+    if a.good is not None:
+        hi.mark_good(os.path.abspath(a.file), a.good, ah.table_path())
+        h = ah.since_last(store, rid)
+    if a.json:
+        print(json.dumps(h, indent=2, default=str))
+        return 0
+    print(f"{len(h['rows'])} recordings of this kind (the same signals) in {ah.table_path()}:")
+    for r in h["rows"]:
+        print(f"  {'*' if os.path.abspath(a.file) == r['path'] else ' '} {r['name']:30} problems {r['errors'] or 0:3}  warnings {r['warnings'] or 0:3}"
+              + ("  good" if r["good"] else ""))
+    for b in h["began"]:
+        print(f"  {b['finding']}: since {b['since']} ({b['runs']} recordings)")
+    if h["previous"]:
+        ch = ", ".join(f"{c['signal']} {'+' if c['delta'] > 0 else ''}{c['delta']:.3g}" for c in h["changes"]) or "no signal moved beyond its spread"
+        print(f"against {h['previous']['name']}: {ch}; {len(h['newFindings'])} new findings")
+    return 0
 
 
 def _auto_results(path: str, strict: bool) -> list:
@@ -938,6 +970,12 @@ def main(argv=None) -> int:
                    "A problem fails; a warning is printed and passes")
     p.add_argument("--strict", action="store_true", help="with --auto: a warning fails too")
     p.set_defaults(fn=cmd_check)
+    p = sub.add_parser("history", help="the recordings of a file's kind checked before (the rig's trend) and when each finding began")
+    p.add_argument("file", help="a recording")
+    p.add_argument("--good", dest="good", action="store_true", default=None, help="mark it a good run: the good runs of a kind are its baseline")
+    p.add_argument("--not-good", dest="good", action="store_false", help="take the good-run mark back")
+    p.add_argument("--json", action="store_true", help="machine-readable on stdout")
+    p.set_defaults(fn=cmd_history)
     p = sub.add_parser("compare", help="each file against a golden run (tolerances, exit code, JUnit XML)",
                        description="Without a tolerance the differences are listed and the exit code is 0. "
                                    "Exit code: 0 all within, 1 a signal outside its tolerance, 2 a comparison could not be made.")

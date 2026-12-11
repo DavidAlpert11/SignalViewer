@@ -147,6 +147,12 @@ Every feature, area by area. Each one is covered by an automated test that drive
   *Set aside (n)* (*Bring back*) and in the report; a recording can
   carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the
   reports and the command line.
+- **The history of a rig (OR-N4 / OR-N5 / OR-N3):** every recording the app or `check --auto` checks is kept as one
+  row of a small local table (the app's folder: its verdict and each signal's mean, spread and extremes). A file with
+  the same signals as one opened before says, when it opens, what changed against it ("Gain 1.5 higher, 2 new
+  findings"), *Compare* one click away. Checks ▸ *History of this kind of recording* lists them, says which finding
+  began when, and *Mark as a good run*: from three good runs on, a signal outside what they did is a finding ("outside
+  what your 3 good runs did"). `signalviewer-cli history FILE [--good]` prints the same.
 - **Units understood (OR-N6):** the unit at the end of a name (`Speed [km/h]`, or the names file's `"units"`) is used
   where two signals are compared - a command against its response, one signal in two files (Compare), a signal against
   a checks file's limits (`"unit"`): converted when both name a unit of one kind (deg / rad, m/s / km/h / kt, bar /

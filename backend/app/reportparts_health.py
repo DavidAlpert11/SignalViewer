@@ -49,6 +49,9 @@ def findings(store, run_id: str) -> Dict[str, Any]:
             found.append({"code": "rule", "level": lvl, "vals": {"profile": p["name"], "name": r["name"],
                           "msg": r.get("message") or ""}, "t": r.get("first"), "spans": [],
                           "signals": [r["signal"]] if r.get("signal") else []})
+    from app import history as ah
+    row = ah.row_of(store, run_id)
+    found += ah.baseline_findings(row)                       # OR-N3: outside what the good runs of this kind did
     rank = {"error": 0, "warning": 1, "ok": 2}
     found.sort(key=lambda r: rank[r["level"]])
     # OR-N2: what the user said is not a problem (here, or never for that signal) is kept apart - counted, not judged
@@ -58,10 +61,11 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     aside: List[dict] = []
     if keep:
         for f in list(found):
-            e = next((e for e in keep if f["level"] != "ok" and aside_matches(e, f, rec)), None)
-            if e:
+            hit = next((x for x in keep if f["level"] != "ok" and aside_matches(x, f, rec)), None)
+            if hit:
                 found.remove(f)
-                aside.append({**f, "aside": "here" if e.get("file") else "always"})
+                aside.append({**f, "aside": "here" if hit.get("file") else "always"})
+    ah.keep(row, found)                                      # OR-N5: the rig's history - one row per recording checked
     return {"findings": found, "setAside": aside, "errors": sum(r["level"] == "error" for r in found),
             "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles,
             "thresholds": thresholds.public(lim), "thresholdsWords": {L: thresholds.words(lim, L) for L in ("en", "he")}}

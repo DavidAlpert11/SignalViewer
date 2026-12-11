@@ -506,6 +506,8 @@ export const api = {
   removeThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`, undefined, "DELETE"),
   runNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`),
   keepNames: (id: string, c: { pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[] }) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, c, "PUT"),
+  runHistory: (id: string) => call<RunHistory>(`/api/runs/${encodeURIComponent(id)}/history`),
+  markGood: (id: string, good: boolean) => call<RunHistory>(`/api/runs/${encodeURIComponent(id)}/history/good`, { good }, "POST"),
   /** OR-N2: set a finding aside (here: this recording only) or take it back */
   asideFinding: (id: string, f: { code: string; signals: string[]; name?: string | null; here: boolean; remove?: boolean }) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/aside`, f, "POST"),
@@ -923,6 +925,15 @@ export interface HealthFinding {
 }
 /** CC12: the profiles that looked at the file - the flight log's, "any data", the user's (an unreadable one: its error) */
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }
+/** OR-N4 / OR-N5 / OR-N3: a recording against the last one of its kind, the rows of its kind, when each finding began */
+export interface RunHistory {
+  kept: boolean; good?: boolean; goodRuns?: number; goodNeeded?: number;
+  previous: { name: string; path: string; mtime: number | null; seen: number | null; exists: boolean } | null;
+  changes: { signal: string; delta: number; prev: number; cur: number }[];
+  newFindings: string[];
+  rows: { name: string; path: string; mtime: number | null; errors: number | null; warnings: number | null; good: boolean }[];
+  began: { finding: string; since: string; sincePath: string; runs: number }[];
+}
 /** OR-N2: `setAside` - findings the names file says are not a problem (here: this recording; always: these signals) */
 export interface HealthReport { findings: HealthFinding[]; errors: number; warnings: number; profiles?: HealthProfile[];
   setAside?: (HealthFinding & { aside: "here" | "always" })[] }

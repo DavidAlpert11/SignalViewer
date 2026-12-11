@@ -113,3 +113,11 @@
 /* 1.50: the Checks panel - the thresholds in force (a list of what the recording's file sets differently) */
 .chk-thr-list { margin: var(--sp-1) 0; padding-inline-start: var(--sp-4); color: var(--muted); font-size: var(--fs-sm, 12px); }
 .chk-thr-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+/* OR-N5: the history of a kind of recording */
+.chk-hist-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm, 12px); margin: var(--sp-1) 0; }
+.chk-hist-table th { text-align: start; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 2px 6px; }
+.chk-hist-table td { padding: 2px 6px; border-bottom: 1px solid var(--line); }
+.chk-hist-table tr.me td { background: var(--panel-2); font-weight: 600; }
+.chk-hist-table td.bad { color: var(--danger); }
+.chk-hist-table td.warn { color: var(--warn); }
+.chk-history .pchange.on { border-color: var(--ok, var(--line-strong)); }

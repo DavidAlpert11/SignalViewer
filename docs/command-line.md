@@ -150,6 +150,7 @@ signalviewer-cli check flight.bin --template "My limits"   # the limits saved on
 signalviewer-cli check runs/*.csv                         # 1.38: each file's own checks file (<name>.checks.json, else checks.json beside it)
 signalviewer-cli check runs/*.csv --auto                  # no checks file needed: what the app's Checks finds by itself (a problem fails)
 signalviewer-cli check runs/*.csv --auto --strict --junit auto.xml   # a warning fails too
+signalviewer-cli history run_014.csv [--good]            # the recordings of its kind checked before; --good: a good run (the baseline)
 ```
 
 A checks file ([example](https://github.com/DavidAlpert11/SignalViewer/blob/main/examples/checks.json)):

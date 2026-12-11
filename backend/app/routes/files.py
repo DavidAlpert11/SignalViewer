@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import json
 import os
 import shutil
 import tempfile
@@ -509,6 +510,36 @@ def run_names_aside(run_id: str, body: AsideBody):
     return _names_answer(run_id)
 
 
+@router.get("/api/runs/{run_id}/history")
+def run_history(run_id: str):
+    """OR-N4 / OR-N5: this recording against the last one with the same signals (what changed, which findings are
+    new), the rows of its kind (the trend) and when each finding began. {kept, previous, changes, newFindings, rows,
+    began, good, goodRuns, goodNeeded}; kept false for what is not a file on the disk."""
+    from app import history as ah
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    return ah.since_last(store, run_id)
+
+
+class GoodBody(BaseModel):
+    good: bool = True
+
+
+@router.post("/api/runs/{run_id}/history/good")
+def run_history_good(run_id: str, body: GoodBody):
+    """OR-N3: mark this recording a good run (or not) - the good runs of a kind are its baseline"""
+    from app import history as ah
+    from svcore import history as hi
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    row = ah.row_of(store, run_id)
+    if not row:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - it has no place in the history.")
+    ah.since_last(store, run_id)                         # its row first, when it has none yet
+    hi.mark_good(row["path"], body.good, ah.table_path())
+    return ah.since_last(store, run_id)
+
+
 @router.delete("/api/runs/{run_id}/names")
 def run_names_remove(run_id: str):
     """Remove the recording's names file: the names are guessed again."""
@@ -519,7 +550,17 @@ def run_names_remove(run_id: str):
     cur = nm.file_for(recording_of(store, run_id))
     if cur:
         try:
-            os.remove(cur)
+            with open(cur, encoding="utf-8") as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            old = None
+        rest = {k: v for k, v in old.items() if k not in ("kind", "version", "pairs", "notPairs", "ignore", "states", "note") and v} \
+            if isinstance(old, dict) else {}
+        try:
+            if rest:                                      # what else it keeps (set-aside findings, units) stays
+                nm.save(cur, [], [])
+            else:
+                os.remove(cur)
         except OSError as e:
             fail(400, f"Cannot remove {cur}: {e.strerror or e}.")
     return _names_answer(run_id)

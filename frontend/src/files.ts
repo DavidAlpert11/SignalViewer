@@ -8,7 +8,7 @@ import { actions, useApp } from "./store";
 import { clock, forgetNewer } from "./fileTimes";
 import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
-import { dictionaries, translate, type Lang, type TKey } from "./i18n";
+import { dictionaries, fmtNum, translate, type Lang, type TKey } from "./i18n";
 
 /** P3: what the load report says about message types left out because the firmware wrote them with
  *  another length than their format (or unreadably), and how much of the log could be read. */
@@ -242,6 +242,9 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
         action: { label: translate(lang, "startEachAtZero"), run: () => { void startEachAtZero(clockIds); } },
       });
     }
+    // OR-N4: a file with the same signals as one checked before - what changed, in one line, the comparison a click away
+    const fresh = res.opened.filter((o) => o?.id && o.path && !o.report?.segment);
+    if (fresh.length && fresh.length <= 2) for (const o of fresh) void sinceLast(o.id as string, o.name);
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   } finally {
@@ -249,6 +252,25 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
   }
   if (opts.autoView && started) await started.catch(() => {});
   return opened;
+}
+
+async function sinceLast(id: string, name: string) {
+  const h = await api.runHistory(id).catch(() => null);
+  const prev = h?.previous;
+  if (!h || !prev || (!h.changes.length && !h.newFindings.length)) return;
+  const st = useApp.getState(), lang = st.lang;
+  const num = (v: number) => fmtNum(Number(Math.abs(v).toPrecision(3)), lang);
+  const what = [
+    ...h.changes.map((c) => translate(lang, c.delta > 0 ? "sinceUp" : "sinceDown", { sig: c.signal, d: num(c.delta) })),
+    ...(h.newFindings.length ? [translate(lang, h.newFindings.length === 1 ? "sinceNewOne" : "sinceNew", { n: h.newFindings.length })] : []),
+  ].join(", ");
+  st.toast({
+    kind: "info", key: `since|${id}`, ms: 20000, text: translate(lang, "sinceLast", { name, prev: prev.name, what }),
+    action: prev.exists ? { label: translate(lang, "sinceCompare"), run: async () => {
+      await openPaths([prev.path], undefined, { noStart: true });
+      useApp.setState({ panel: "compare" });
+    } } : undefined,
+  });
 }
 
 export async function removeRun(id: string) {

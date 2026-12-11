@@ -239,3 +239,27 @@ def test_the_automatic_check_that_did_not_run_is_said_with_try_again(pg):
     fail["on"] = False
     box.locator("button", has_text="Try again").click()
     pg.wait_for_selector("aside.log-panel [data-testid=health-failed]", state="detached", timeout=20000)
+
+
+def test_a_file_like_one_checked_before_says_what_changed_and_keeps_a_history(pg):
+    """OR-N4 / OR-N5 / OR-N3: a recording with the same signals as one opened before is told what changed in one line
+    (Compare a click away); Checks lists the recordings of its kind and marks a good run."""
+    d = pg.env["data"]
+    _write(d, "bench_a.csv", 0.5)
+    open_files(pg, "bench_a.csv")
+    pg.wait_for_function("fetch('/api/runs/' + window.__sv.state().runs[0].id + '/history').then(r => r.ok)")
+    _write(d, "bench_b.csv", 2.0, gap=True)
+    open_files(pg, "bench_b.csv", clear=False)
+    toast = pg.locator(".toast", has_text="against bench_a.csv")
+    toast.wait_for(timeout=20000)
+    assert "Gain 1.5 higher" in toast.inner_text()
+    pg.locator(".rail button[aria-label='Checks']").click()
+    panel = pg.locator("aside.log-panel")
+    rid = S(pg, "s.runs.find(r => r.name === 'bench_b.csv').id")
+    panel.locator("select").first.select_option(rid)
+    hist = panel.locator("[data-testid=checks-history]")
+    hist.wait_for(timeout=20000)
+    assert int(hist.get_attribute("data-rows")) >= 2 and "bench_a.csv" in hist.inner_text()   # (the module's other runs too)
+    hist.locator("[data-testid=mark-good]").click()
+    pg.wait_for_function("document.querySelector('[data-testid=mark-good]')?.getAttribute('aria-pressed') === 'true'", timeout=15000)
+    assert "of 3 good runs" in hist.inner_text() or "Baseline from" in hist.inner_text()

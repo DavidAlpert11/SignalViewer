@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **What changed since last time, by itself.** A file with the same signals as one checked before says so when it opens - "run_014.csv against run_013.csv: MotorTemp 6 higher, 2 new findings" - with *Compare* one click away.
+- **The history of a rig.** Every recording the app or `check --auto` checks is kept as one row of a small local table (in the app's folder). Checks ▸ *History of this kind of recording* lists them with their problems and warnings, and says which finding began when; `signalviewer-cli history FILE` prints the same.
+- **A baseline from your good runs.** *Mark as a good run* in that section: from three good runs on, a signal outside what they did is a finding of the automatic check ("outside what your 3 good runs did").
+
 - **Set a finding aside.** A finding of the automatic check can be marked *Not a problem here* (this recording) or *Never for this signal* (any recording that reads the same names file). It is kept in the names file, counted apart under *Set aside (n)* with *Bring back*, and the report says how many were set aside and which - nothing is hidden.
 
 - **Units understood.** The unit at the end of a signal's name (`Speed [km/h]`) - or given in the names file's `"units"` - is now used where two signals are compared: a command against its response (the report's tracking, the chain), one signal in two files (Compare, with a mark on the row), a signal against a checks file's limits (`"unit": "mbar"`). Units of one kind are converted (deg / rad, m/s / km/h / kt, bar / mbar / psi, °C / °F / K and more); when only one side names its unit, or the two cannot be converted, it is said.
