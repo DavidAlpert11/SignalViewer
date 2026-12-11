@@ -258,6 +258,7 @@ In the app, a plot's *Save / export ▸ Copy as pandas code* writes these lines 
 ```bash
 signalviewer-cli check   runs/*.parquet --checks checks.json --junit results.xml   # limits and requirements
 signalviewer-cli check   runs/*.mat                                                 # each file's own <name>.checks.json
+signalviewer-cli check   runs/*.csv --auto                                          # no checks file: what the app finds by itself
 signalviewer-cli compare golden.csv runs/*.csv --tol-pct 2                          # against a golden run
 signalviewer-cli report  --auto runs/*.csv --out report.pdf                         # the automatic report, without the app
 signalviewer-cli validate                                                           # 32 passed, 0 failed

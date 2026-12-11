@@ -21,9 +21,9 @@ tasks"). What only the owner can do is said in its row; nothing else waits.
 
 | Task | Status | What is left (only the owner) |
 |---|---|---|
-| **OR - an outside review of the automatic check, the UI and the first use (a reviewer, 2026-12-11)** | DONE 2026-12-11: OR1-OR5, then OR-S1 … S8, `check --auto`, the report a little faster (Log: OR, OR round 2) - sent as ONE patch, not pushed | **to decide: OR-S1 changes how a NEW file with `time [ms]` opens (in seconds; saved work keeps its time)** - say no and that commit is reverted alone; read Open specs OR-N1 … N8 (what is missing); try: a CSV with `time [ms]` ▸ the note, Report; `signalviewer-cli check --auto examples/copter_flight.bin` |
+| **OR - an outside review of the automatic check, the UI and the first use (a reviewer, 2026-12-11)** | DONE 2026-12-11: OR1-OR5, OR-S1 … S8, S3b, the midnight half of S7b, `check --auto`, the report a little faster, three design fixes (Log: OR, OR round 2, OR round 3) - in the release's ONE patch, not pushed | **to decide: OR-S1** (the REL row); read Open specs: OR (what is left), OR-D (the design pass), OR-N1 … N8 (what is missing) |
 | **REV - the review of 1.51.0: verify and fix every item (A1-A5 known problems, B1-B6 what is missing, C1-C3 what the review missed), each reproduced first (owner, 2026-12-10)** | IN PROGRESS 2026-12-10 - A1 DONE alone (test_checks_view, test_sweeps_data_columns fixed; test_report_mixed and test_welcome_cards 10 / 10 alone - not reproduced alone; the whole suite at the end); A2, A3, A4, A5, B1, B2 DONE; the rest one at a time (Log: REV <item>) | B4's spec waits for him (Open specs); the owner decisions in the summary |
-| **REL 1.51.0 - decks that fit their slides, Undo / Redo on the decision page, the reports polished; the release prepared (owner, 2026-12-10: "check again that the automatic presentations look good - parts go past the slide; the HTML files that can be edited have no undo / redo; fix everything, make the reports look good, and prepare a release")** | READY 2026-12-10 (Log: RP 8b, TR14b, AR polish, REL 1.51.0) - the version 1.51.0 in the five files, CHANGELOG, docs, validation page, on main | the owner tags: `git tag v1.51.0 && git push origin v1.51.0`; try: `signalviewer-cli report --auto examples/copter_flight.bin --lang he --deck lecture --out flight.pptx`, and `examples/sweeps/mission_assumptions_report.html` ▸ Apply ▸ ↶ |
+| **REL 1.51.0 - decks that fit their slides, Undo / Redo on the decision page, the reports polished; the release prepared (owner, 2026-12-10: "check again that the automatic presentations look good - parts go past the slide; the HTML files that can be edited have no undo / redo; fix everything, make the reports look good, and prepare a release")** | READY 2026-12-11 - **prepared again with the REV round and the outside review (OR) in it** (Log: REL 1.51.0 again): the version 1.51.0 unchanged in the five files, CITATION and CHANGELOG dated 2026-12-11 (the unreleased notes folded into `## 1.51.0`), features / limitations / GUIDE (en + he) / command-line / README, the validation page; in ONE patch from a session without push access | apply the patch and push (PROMPT in the patch's message to the owner), then the owner tags: `git tag v1.51.0 && git push origin v1.51.0`; **his to decide first: OR-S1** (a NEW file with `time [ms]` opens in seconds; saved work keeps its time) - no = revert that one commit; try: `signalviewer-cli check --auto examples/copter_flight.bin`, a CSV with `time [ms]`, `signalviewer-cli report --auto examples/copter_flight.bin --lang he --deck lecture --out flight.pptx` |
 | **AR - automatic reports for recordings and Sweeps that answer by themselves: the answer and the key numbers first, plots that read, Sweeps without a question (owner, 2026-12-10: "let's make automatic reports for recordings and Sweeps - something good, it is important")** | DONE 2026-12-10 - spec (Specs: AR); 1-7 done, the round checked (the whole e2e suite, fixes forward - Log) |
 | **RP - reports that say it in a minute: the answer first, the details folded, a tab as its grid, the map as in the app, a deck from the same report (owner, 2026-12-10)** | DONE 2026-12-10 (Log: RP 1 … RP 8, RP round end) - spec (Specs: RP); DONE: 1, 9, 2, 3, 4, 5, 10, 7, 6, 8 (python-pptx: the owner said yes); the round closed: the whole e2e suite (122 files; 4 failures fixed forward, Log), mkdocs --strict, README / docs review |
 | **EX - the examples put in order: fewer, each a finished story that gathers one area's abilities (owner, 2026-12-09)** | DONE 2026-12-10 (Log: EX, EX-b) - all 17; `gncEndToEnd` and `bridgeInspection` merged into main 2026-12-10 (the owner: "yes") | Help ▸ Examples: six groups, 17 entries - open each, follow its guide line to the report; the welcome screen's six cards; docs/examples/index.md; the map pictures need a machine with the internet (`python tools/make_readme_media.py --only 05 28 31 44 46 54`) |
@@ -352,14 +352,26 @@ Everything goes into 1.40.0 (not tagged yet). Each item: **build** (worth it for
 
 ## Open specs (REV, 2026-12-10) - what the review found too large for this round; each waits for the owner's go
 
-- **OR - what is left of the outside review (2026-12-11), and what it proposes next.** OR-S1 … S8 are built (ROADMAP
-  OR). Left of them, each small: **OR-S2b** the axis of a clock-time file in time of day, and *Start each file at 0*
-  when a clock-time file is opened beside one that starts at 0 (the shared timeline is then 1.7e9 s long); **OR-S3b**
-  the strip above the plots (`OverviewStrip`) reads a failed health request as no findings - the same amber as Checks,
-  and an e2e for both; **OR-S4b** an actuator at its stop while the vehicle is disarmed / before its first movement
-  is counted in "at its minimum 9.9 % of the time"; **OR-S6b** the page's own statistics (the legend's, the Runs
-  matrix) average a wrapping angle plainly; **OR-S7b** a `Date` column joined to the clock time (a recording through
-  midnight goes back to 0), a file whose rows go back in time said and offered to split.
+- **OR - what is left of the outside review (2026-12-11), and what it proposes next.** OR-S1 … S8, S3b and the
+  midnight half of S7b are built (ROADMAP OR). Left, each small: **OR-S2b** the axis of a clock-time file in time of
+  day, and *Start each file at 0* offered when a clock-time file is opened beside one that starts at 0 (the shared
+  timeline is then 1.7e9 s long; today the note points at *Time axis…* ▸ Offset); **OR-S4b** an actuator at its stop
+  while the vehicle is disarmed / before its first movement is counted in "at its minimum 9.9 % of the time";
+  **OR-S6b** the page's own statistics (the legend's, the Runs matrix) average a wrapping angle plainly - the report
+  does not (`reportparts.wraps` / `circular_stats` are the one rule to use); **OR-S7c** a `Date` column joined to the
+  clock time (the date is not read: two formats read 01/03 two ways), a file whose rows go back in time said and
+  offered to split; an e2e for *The automatic check did not run* (`page.route('**/api/runs/*/health', …)`: checked by
+  hand in the round, no test file).
+- **OR-D - the design pass (1366 x 768 light en, dark he, 900 x 640), what was seen and not changed.** (1) On the map
+  the labels sit on each other and on the track ("STABILIZE" over the path, "Copter" over its marker, an event's
+  name across both) - labels need the collision pass the plots' notes have. (2) An event's name is written in every
+  plot of the tab ("Vibration compensation OFF" three times side by side): once, on the active plot or in the strip.
+  (3) The strip's flag markers pile into "(C(C(O)" where several are a few pixels apart: one marker with a count.
+  (4) The trail row breaks its last control (*The rest faint*) onto a line of its own, left-aligned under nothing,
+  when a side panel is open at 1366. (5) At 900 px with a panel open each plot is 130 px high and its legend takes
+  half of it (REV-S4 covers it). (6) The Checks rail button has a mark for a log's errors only; the strip's chip
+  says "3 to look at" but only when the strip is shown and the guide's line is closed - a mark on the button for
+  warnings too (OR-N1).
 - **OR-N - what the app does not do yet (the reviewer's view of what is missing; each needs the owner's yes).**
   The story the app tells today: *open any recording, see it, and get a judged report with no setup*. What a team
   needs after that first report is the second recording, and the tenth - the list below is about that.
@@ -1070,6 +1082,20 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REL 1.51.0 again + OR round 3 (the reviewer asked to go on, to look at the design and to prepare the
+  release; the push is left to a session with push access). Built: OR-S3b the strip counts a health check that did
+  not run; OR-S7b a clock time written as text goes on through midnight (`csv_loader._through_midnight`,
+  `load_report["midnights"]`); OR-D three design fixes after a pass over the screens (Checks' four tabs two by two in
+  a narrow panel - a container query; the start page's sentences balanced; the trail's field without the placeholder
+  that repeated the words beside it - the first try removed the words and test_maps_names_pairs caught it); what was
+  seen and not changed: Open specs OR-D. The release: the version stays 1.51.0 (never tagged; PyPI's latest is
+  1.48.0) as the Log's line of this morning said - "to be prepared again with this round's fixes": CHANGELOG's
+  unreleased notes folded into `## 1.51.0 – 2026-12-11` with two more highlights, an empty `## Next` above; CITATION's
+  date; features.md (the time column's unit, the clock time, `check --auto`, the check that did not run),
+  limitations.md (what the time's unit and a clock time still do not do), GUIDE en + he, command-line.md, README's
+  command lines; the validation page made again (no change: the same version). Pictures not refreshed (the changes
+  on screen are a row of tabs and a note). Checks: quick_check's five steps, `mkdocs build --strict`, the whole e2e
+  suite (see the next line of this entry, written when it ended).
 - 2026-12-11 · OR round 2 (the reviewer asked to fix what he listed, to look for speed with nothing lost, and to
   say what is missing). Built: OR-S1 a time column that names its unit opens in seconds (a work saved before keeps
   its time: `/api/session/restore` opens with scale 1); OR-S2 a clock time said as a date; OR-S3 Checks says a check

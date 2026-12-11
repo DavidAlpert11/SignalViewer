@@ -32,6 +32,8 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   again, the time turns amber - click it (or press **F5**, which refreshes every open file) to read it.
 - A CSV with an unusual layout: tick *Show import options before opening* in the open dialog to choose the delimiter,
   the time column and the header row, with a live preview.
+- **A time column that names its unit** (`time [ms]`, `t_us`, `Time (min)`) opens in seconds - a note says so;
+  *Time axis…* takes it back. A time that is a clock's says the date it starts at.
 - **The time axis of an open file** (right-click the file → *Time axis…*): another column as its time
   (CSV, MAT, Parquet), its unit (*ms → s*, *s → min*… or any scale), and its offset. The dialog says
   first what changes: a column that goes up and down, repeated or missing values, new signals computed

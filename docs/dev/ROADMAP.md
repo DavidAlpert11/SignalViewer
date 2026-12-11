@@ -2715,7 +2715,14 @@ Second round (the same day; the reviewer was asked to fix what he had listed):
   `span` in one partition, `compute_signal_stats` shares a time vector's weights, `overview.scan` makes no spike
   pass where the whole signal spans less than a spike. 1M rows x 27 signals: the report 7.5 -> 6.9 s here.
 
-Open - each waits for the owner (TASKS Open specs: OR-S2b, OR-S4b, OR-S6b, OR-S7b, OR-N1 … OR-N8).
+Third round (the same day): the release prepared again, and
+- [x] OR-S3b `OverviewStrip`: a failed health request is one point to look at.
+- [x] OR-S7b `csv_loader._through_midnight`: a clock time as text goes on through midnight.
+- [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
+  start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
+- [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).
+
+Open - each waits for the owner (TASKS Open specs: OR - S2b, S4b, S6b, S7c; OR-D 1-6; OR-N1 … OR-N8).
 
 ## REV - the review of 1.51.0: verify, fix, find what was missed (owner, 2026-12-10)
 

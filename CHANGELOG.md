@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.51.0 – 2026-12-11
+
+**Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map; the names file - correct the commanded / measured pairs the names guessed, kept beside the recording; the automatic check holds on recordings nobody prepared for it (a clock time, a time column in ms, an angle with no unit) and runs from the command line (`check --auto`)
+
 - **The automatic check on recordings nobody prepared for it (an outside review).** A recording whose time is a clock
   time (a Unix time stamp, 1.7e9 s) with a command's step in it no longer stops the automatic check and the automatic
   report (*Unexpected error: Format specifier missing precision*). A check that cannot judge a signal now says so as
@@ -39,6 +43,11 @@
 - **The automatic check from the command line:** `signalviewer-cli check runs/*.csv --auto` - what the app's Checks
   finds by itself, as pass / fail with an exit code, JUnit XML and `--json`, with no checks file to write first; a
   warning is printed and passes, `--strict` makes it fail; with `--checks` both are judged.
+- **Small things on the screen.** Checks' four tabs sit in two rows of two in a narrow panel (*The file* used to drop
+  to a row of its own); the start page's opening sentences break into lines of like length; the trail's length field
+  no longer repeats the word written beside it; the run-at-a-glance strip counts a health check that did not run as a
+  point to look at. A clock time written as text goes on through midnight (23:59:59 → 00:00:00 is the next day, not a
+  fall back to 0).
 - **A little faster, the same output.** The automatic report of a million-row recording in about 8 % less time: a
   commanded / measured pair is followed once for the whole document, and three smaller savings. Every page compared
   before and after, to the letter (30 reports and findings of ten recordings, English and Hebrew).
@@ -115,11 +124,6 @@
 - **Completing a column name in a Sweeps formula no longer scrambles what you type next.** Pressing Tab on a suggested
   name and typing straight on (" * 2") could put the characters in the wrong order ("energy_wh 2 *"); the caret is now
   after the completed name before the next key is read.
-
-## 1.51.0 – 2026-12-10
-
-**Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map
-
 - **The automatic report reads better in Hebrew.** The line under each closed section runs right to left even when it opens with a file or signal name; the trajectory table gives its units in the report's language and the highest and lowest altitude also relative to the start.
 - **Undo and Redo on the decision page.** On a Sweeps decision page (the study across working assumptions, saved as HTML), trying a proposal that loosens the limits, typing a limit, leaving a case out or pressing Reset can now be undone and redone: ↶ / ↷ in the page's bar, or Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z). Dragging the tolerance slider is one step.
 - **Presentations that fit their slides.** Nothing goes past a slide's edge any more: the PowerPoint measures its text and tables and makes the text smaller or cuts a long table to the rows that fit ("… 12 more" in its last row), and the HTML deck fits each slide to the screen the same way. Plots are drawn larger, so their labels can be read from the back of a room; each plot's slide is named after the plot instead of repeating its section's name; a short deck's slide without a plot shows its points and its table instead of one line; Hebrew tables read right to left; formulas in the text show as characters (ρ, v₀², θ) instead of LaTeX.
