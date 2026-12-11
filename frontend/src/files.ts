@@ -221,6 +221,15 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     for (const [details, names] of notes)
       useApp.getState().toast({ kind: "info", text: translate(lang, "loadedNote", {
         name: names.length <= 2 ? names.join(", ") : translate(lang, "filesOpen", { n: names.length }), details }) });
+    // OR-S2b: a clock's time beside a file that starts at 0 - one shared timeline 55 years long; offered in one click
+    const clockIds = res.opened.filter((o) => o?.id && o.report?.clockStart).map((o) => o.id as string);
+    if (clockIds.length) {
+      const { CLOCK_T0, startEachAtZero } = await import("./sync");
+      if (useApp.getState().runs.some((r) => r.format !== "derived" && r.start < CLOCK_T0)) useApp.getState().toast({
+        kind: "info", text: translate(lang, clockIds.length === 1 ? "clockBesideZeroOne" : "clockBesideZero", { n: clockIds.length }), ms: 20000,
+        action: { label: translate(lang, "startEachAtZero"), run: () => { void startEachAtZero(clockIds); } },
+      });
+    }
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   } finally {

@@ -148,8 +148,30 @@ export function tickValues(_u: uPlot, splits: number[]): string[] {
 /** FR1: the height of a time axis - its tick marks, a gap and one line of numbers (they scale with the text size). */
 export const xAxisSize = () => Math.round(10 * uiScale()) + 12;
 const axisNum = new Intl.NumberFormat(undefined, { maximumFractionDigits: 9 });
+/** OR-S2b: a time that is a clock's (seconds since 1970 that fall in 2000 .. 2100, as the server's `clock_start`) is
+ *  read as the time of day in UTC - "10:42:07", the date on the first tick ("2026-03-01 10:42:07"), tenths where the
+ *  ticks are closer than a second - not 1,772,359,327. null for any other time. */
+export function clockTicks(splits: number[], unit: string): string[] | null {
+  const ok = splits.filter((v) => v !== null && v !== undefined && Number.isFinite(v));
+  if (!ok.length || (unit && unit !== "s") || ok.some((v) => v < 946684800 || v >= 4102444800)) return null;
+  const step = ok.length > 1 ? Math.abs(ok[1] - ok[0]) : 1;
+  const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
+  let shown = "";
+  return splits.map((v) => {
+    if (v === null || v === undefined || !Number.isFinite(v)) return "";
+    const iso = new Date(Math.round(v * 1000)).toISOString();      // 2026-03-01T10:42:07.123Z
+    const day = iso.slice(0, 10);
+    const time = iso.slice(11, digits ? 20 + digits : 19).replace(/\.$/, "");
+    const label = day !== shown ? `${day} ${time}` : time;            // the date where it starts and where it changes
+    shown = day;
+    return label;
+  });
+}
+
 /** FR1: the time axis' numbers, the last one with the unit ("220  240 s") - no line of its own for it. */
 export function timeTicks(splits: number[], unit: string): string[] {
+  const clock = clockTicks(splits, unit);
+  if (clock) return clock;
   const out = splits.map((v) => (v === null || v === undefined || !Number.isFinite(v) ? "" : axisNum.format(+v.toPrecision(12))));
   if (unit && out.length) out[out.length - 1] += ` ${unit}`;
   return out;

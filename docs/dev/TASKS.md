@@ -127,6 +127,8 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-S2b - the clock's time axis and *Start each file at 0*; Vitest (all), tsc, oxlint, e2e test_features
+  -k D11 (5 / 5).
 - 2026-12-11 · OR-S4b - an actuator at rest before take-off / after landing is not saturated (`chain.saturation`);
   pytest test_chain + every chain / gnc test; mypy.
 - 2026-12-11 · OR-S6b - the page's statistics of a wrapping angle: `/api/stats` and `/api/compare/all` through

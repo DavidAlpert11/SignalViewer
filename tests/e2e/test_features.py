@@ -76,6 +76,7 @@ def env(tmp_path_factory):
     _csv(d / "meta.csv", ["Time", "P"], [t[:100], t[:100] * 2])
     k = np.arange(200)                          # the Time axis dialog: a time in ms, another column
     _csv(d / "ms.csv", ["t_ms", "Count", "Val"], [k * 10, k * 2 + 1, np.sin(k / 10)])
+    _csv(d / "clock.csv", ["Time", "Pressure"], [1772359200 + k * 0.5, 1 + np.sin(k / 10)])   # a Unix time, 2026-03-01 10:00 UTC
     txt = open(d / "meta.csv").read()
     open(d / "meta.csv", "w").write("Rig: 3\nOperator: QA\n" + txt)
     tf = np.arange(4000) / 1000.0
@@ -455,6 +456,21 @@ def test_D11b_time_unit_ms_to_seconds_and_undo(pg):
     assert S(pg, "s.runs[0].timeAxis.scale") == 1
     pg.locator(".toast", has_text="Time axis").locator("button", has_text="Undo").click()
     pg.wait_for_function("Math.abs(window.__sv.state().runs[0].end - 1.99) < 1e-9")
+
+
+def test_D11e_clock_time_beside_a_file_from_zero(pg):
+    """OR-S2b: a file whose time is a clock's opened beside one that starts at 0 - the notice offers *Start each file
+    at 0* (its time offset; Undo returns it). (Its plot's axis in the time of day: Vitest, chartUtil.test.ts - uPlot draws
+    the axis on a canvas.)"""
+    open_files(pg, "run_a.csv")
+    open_files(pg, "clock.csv", clear=False)
+    toast = pg.locator(".toast", has_text="count").filter(has=pg.locator("button", has_text="Start each file at 0"))
+    toast.wait_for(timeout=15000)
+    rid = S(pg, "s.runs.find(r => r.name.startsWith('clock')).id")
+    toast.locator("button", has_text="Start each file at 0").click()
+    pg.wait_for_function(f"Math.abs(window.__sv.state().runs.find(r => r.id === '{rid}').start) < 1e-6", timeout=15000)
+    pg.locator(".toast", has_text="now starts at 0").locator("button", has_text="Undo").click()
+    pg.wait_for_function(f"window.__sv.state().runs.find(r => r.id === '{rid}').start > 1.7e9", timeout=15000)
 
 
 def test_D11c_another_column_as_the_time_and_undo(pg):

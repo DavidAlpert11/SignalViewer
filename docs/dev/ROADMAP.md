@@ -2700,6 +2700,10 @@ Second round (the same day; the reviewer was asked to fix what he had listed):
   Time axis dialog's 1 on such a column is kept as a choice. test_time_axis.
 - [x] OR-S2 (the part that is words) `time_axis.clock_start`: `load_report["clockStart"]`, the page's note, the
   report's `ov_clock`. Open: the axis itself in clock time, *Start each file at 0* (OR-S2b).
+- [x] OR-S2b `chartUtil.clockTicks`: a time axis whose ticks are all a clock's (2000 .. 2100, as `clock_start`)
+  reads HH:MM:SS UTC, the date where it starts and changes, tenths below a second; files.ts offers *Start each file at 0*
+  (`sync.startEachAtZero`: the time offset, Undo) when a clock file opens beside one from 0. Vitest chartUtil, e2e
+  test_features D11e.
 - [x] OR-S3 `ChecksView`: `healthFailed` - amber verdict, *Try again*. Open: the strip above the plots reads a failed
   request as no findings still (`OverviewStrip`), e2e for both.
 - [x] OR-S4 `reportparts._siblings`: numbered names with the same sentence, level and values in one highlight.

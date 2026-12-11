@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **A clock's time reads as a clock.** A file whose time is a date and a time (a Unix time stamp, a column of
+  date-times) shows its time axis as the time of day - *2026-03-01 10:42:07* on the first tick, then *10:42:17* … -
+  not 1,772,359,327. Opened beside a file that starts at 0, the notice offers **Start each file at 0** in one click
+  (its time offset, with Undo) instead of a shared timeline decades long.
+
 - **Motors at rest are not at their stop.** The end-to-end check no longer counts an actuator's time at its
   minimum before take-off or after landing (disarmed, before its first movement) as saturation: *at its minimum 9.9 % of
   the time* was the motors waiting on the ground. A stop held in flight still counts, of the time flown.
