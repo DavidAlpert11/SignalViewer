@@ -34,7 +34,11 @@ $("title").textContent = D.title || "Map";
 $("att").textContent = D.attribution;
 let dark = D.dark || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
 const imgs = { light: {}, dark: {} };
-for (const th of ["light", "dark"]) for (const [k, src] of Object.entries(D.tiles[th])) { const im = new Image(); im.onload = draw; im.src = src; imgs[th][k] = im; }
+// REV B6: a tile is an index into D.pics (a picture written once, decoded once) - or its own data URI (older pages)
+const pics = [];
+const pic = (src) => { if (typeof src !== "number") { const im = new Image(); im.onload = draw; im.src = src; return im; }
+  if (!pics[src]) { const im = new Image(); im.onload = draw; im.src = D.pics[src]; pics[src] = im; } return pics[src]; };
+for (const th of ["light", "dark"]) for (const [k, src] of Object.entries(D.tiles[th])) imgs[th][k] = pic(src);
 // the tracks in Mercator units, and in local metres (for the relation box), once
 const [s_, w_, n_, e_] = D.bounds, lat0 = (s_ + n_) / 2, lon0 = (w_ + e_) / 2, kE = Math.PI / 180 * R_E * Math.cos(lat0 * Math.PI / 180), kN = Math.PI / 180 * R_E;
 const objs = D.objects.map((o) => ({ ...o, X: o.lon.map(mx), Y: o.lat.map(my), E: o.lon.map((v) => (v - lon0) * kE), N: o.lat.map((v) => (v - lat0) * kN), U: o.alt, yaw: null }));

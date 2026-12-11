@@ -1025,6 +1025,17 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REV B6 - report weight. Measured: lecture_report.html 2.21 MB = a map page 1.43 MB (366 tiles, 87
+  different: the sea / an empty field again under many keys, 258 KB more) + plot data 534 KB (19 time columns, 5
+  different, 263 KB more); payload_transfer / mission_assumptions 1.49 / 1.38 MB = Sweeps' whole table (each of 1080 /
+  1296 runs repeating every column name, about a third) + matplotlib figures; lecture_slides 1.14 MB = 10 different
+  plot pictures (no repeat: left). Fixed: each written once (time columns `xs` / `xr`; tiles `pics`; the table by
+  columns), the pages read both forms. Now 1.69 / 1.31 / 1.15 MB; checked identical: every decoded time column and
+  value, every tile, every run (old vs new page); the pages in Chromium: 9 plots, the map, the parallel plot 72 /
+  1080 and 108 / 1296 runs, no console error (en / he). Tests: test_report_weight (3), backend -k "report or map or
+  sweep or confluence or replay or clip or deck or example" 577 passed; e2e test_report_linked_zoom, _xy_zoom,
+  _state_names, _mixed, _sections, test_replay, test_confluence_copy, test_sweeps_across, test_live_report,
+  test_map_export, test_map_places_story_export, test_offline_map - all passed.
 - 2026-12-11 · REV B5 - an 800 px window. Reproduced (Playwright, uav_flight.csv open): at 800 px the page was 836 px
   wide in English, 809 in Hebrew; the top row's middle (the work's name, the search) had 3 px and was drawn over File;
   the playback row's *All + cursor* ran past the edge. Empty app and Sweeps already fitted. Fixed: below 920 px the

@@ -145,7 +145,8 @@ def test_the_report_in_every_format(r, tmp_path):
     blob = json.loads(re.search(r'<script type="application/json" class="data">(.*?)</script>', page, re.S).group(1))
     assert blob["colour"] == "energy_wh" and blob["colours"][0] == "#rank" and "wind_mps" in blob["colours"]
     assert [len(x["runs"]) for x in blob["sets"]] == [18, 18, 18, 18] and blob["limits"]["overshoot_pct"]["limit"] == 12
-    assert len(blob["every"]["runs"]) == 1080 and sum(x["#chosen"] for x in blob["every"]["runs"]) == 72   # TR6: every set, the chosen ones marked
+    ev = [dict(zip(blob["every"]["cols"], row)) for row in blob["every"]["rows"]]    # REV B6: by columns, each name once
+    assert len(ev) == 1080 and sum(x["#chosen"] for x in ev) == 72   # TR6: every set, the chosen ones marked
     pytest.importorskip("docx")
     for fmt in ("pdf", "docx"):
         assert os.path.getsize(sweep_transfer.write(r, fmt, str(tmp_path / "a"))) > 20000

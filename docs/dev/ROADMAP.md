@@ -2708,6 +2708,11 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   package: `extras.ALWAYS_OPTIONAL`, SignalViewer.spec excludes, requirements-dev for the tests), an MF4 measurement
   file's channels, a damaged / cut file keeps what was read (`cutOff`), `needsCan` said in en / he; CAN FD lines in ASC
   (`_asc_fd`, no extra). Example `can_bus/vehicle_start.blf|.mf4` (`tools/make_can_bus.py --vector`); test_can_vector.
+- [x] B6 report weight - what was written twice, written once (every value kept): the time column several signals
+  share (`report.shared_times`, `xs` / `xr`, viewer.js `xOf`), a map tile that is the same picture under many keys
+  (`mapimage._shared_pictures`, `pics`, map.html `pic`), a Sweeps table's column names (`every` by `cols` / `rows`,
+  the page makes the runs back). Lecture 2.21 -> 1.69 MB, payload_transfer 1.49 -> 1.31, mission_assumptions
+  1.38 -> 1.15; the deck has no repeats (10 different pictures). test_report_weight.
 - [x] B5 an 800 px window fits: the top row's parts no longer overlap (the work's name and the search were drawn over
   File) and nothing scrolls sideways (836 px en / 809 he with a file open before) - `@media (max-width: 920px)` narrows
   the areas' switch, the menu buttons and shows Live by its icon; the playback row wraps. test_calm_screen (900, 800).

@@ -482,6 +482,22 @@ def _tiles_for(mdata: Dict, dark: bool, budget: int) -> Tuple[Dict[str, str], Li
     return out, levels, used
 
 
+def _shared_pictures(tiles: Dict[str, Dict[str, str]]) -> Dict:
+    """REV B6: one picture written once - the sea or an empty field is the same tile under many keys (a lecture's map:
+    366 tiles, 87 different, 258 KB more). `tiles[theme][key]` is then an index into `pics`; map.html reads both."""
+    pics: List[str] = []
+    at: Dict[str, int] = {}
+    out: Dict[str, Dict[str, int]] = {}
+    for th, kv in tiles.items():
+        out[th] = {}
+        for k, uri in kv.items():
+            if uri not in at:
+                at[uri] = len(pics)
+                pics.append(uri)
+            out[th][k] = at[uri]
+    return {"tiles": out, "pics": pics}
+
+
 def build_html(mdata: Dict, theme: str = "light", budget: int = 15 * 1024 * 1024, lang: str = "en") -> str:
     """A map that opens anywhere with no network: the tiles embedded (a few zoom levels, within `budget`),
     the decimated tracks, pan / zoom, a time slider moving the markers, hover for name / time / lat / lon /
@@ -491,7 +507,7 @@ def build_html(mdata: Dict, theme: str = "light", budget: int = 15 * 1024 * 1024
     objs = [{"name": o["name"], "color": o["color"], "track": o.get("track"), "hidden": bool(o.get("hidden")), "t": np.round(o["t"], 3).tolist(), "lat": np.round(o["lat"], 7).tolist(),
              "lon": np.round(o["lon"], 7).tolist(), "alt": None if o["alt"] is None else np.round(o["alt"], 2).tolist()} for o in mdata["objects"]]
     data = {"title": mdata["title"], "objects": objs, "bounds": list(_padded(mdata["bounds"], min_m=mdata.get("minSpan", 200.0))), "cursor": mdata["cursor"],
-            "tiles": {"light": light_t, "dark": dark_t}, "levels": {"light": light_lv, "dark": dark_lv},
+            **_shared_pictures({"light": light_t, "dark": dark_t}), "levels": {"light": light_lv, "dark": dark_lv},
             "attribution": attribution_in(" · ".join(a for a in (attribution(s) for s in sorted((used_l | used_d) or {"offline"})) if a), lang),
             "dark": theme == "dark",
             "pair": mdata.get("pair") or {}, "S": {**PAGE_STRINGS["he" if lang == "he" else "en"], "units": mdata.get("units", "metric")},

@@ -669,6 +669,36 @@ def build_html(store, req: Dict, progress=None, clip: bool = False) -> str:
     return fill_page(req, S, payload, replay, intro=intro, nav=nav, panes="".join(panes), summary=summary, clip=clip)
 
 
+def shared_times(payload: Dict) -> Dict:
+    """REV B6: the signals of a plot (and the plots of one recording) share their time column - each level's `x` was
+    written again for every signal (a lecture report: 19 columns, 5 different, 263 KB more). A column found twice is
+    written once in `xs` and each place says which (`xr`); viewer.js reads both. Every sample is kept; the payload
+    given is not changed (the page's other parts still read it)."""
+    seen: Dict[str, int] = {}
+    for t in payload.get("tabs") or []:
+        for p in t.get("plots") or []:
+            for s in p.get("signals") or []:
+                for o in (s.get("levels") or []) + [s]:
+                    x = o.get("x")
+                    if isinstance(x, str) and len(x) >= 64:
+                        seen[x] = seen.get(x, 0) + 1
+    index = {x: i for i, x in enumerate(x for x, n in seen.items() if n > 1)}
+    if not index:
+        return payload
+
+    def one(o: Dict) -> Dict:
+        i = index.get(o.get("x")) if isinstance(o.get("x"), str) else None
+        return o if i is None else {**{k: v for k, v in o.items() if k != "x"}, "xr": i}
+
+    def sig(s: Dict) -> Dict:
+        out = one(s)
+        return {**out, "levels": [one(lv) for lv in s["levels"]]} if isinstance(s.get("levels"), list) else out
+
+    tabs = [{**t, "plots": [{**p, "signals": [sig(s) for s in p.get("signals") or []]} for p in t.get("plots") or []]}
+            for t in payload.get("tabs") or []]
+    return {**payload, "tabs": tabs, "xs": list(index)}
+
+
 def _asset(n: str) -> str:
     with open(os.path.join(ASSETS, n), encoding="utf-8") as fh:
         return fh.read()
@@ -681,7 +711,7 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
     title = html.escape(req.get("title") or "Signal Viewer report")
-    data_json = json.dumps(payload, separators=(",", ":")).replace("</", "<\\/")
+    data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
     foot = '<p class="sv-brand-foot">%s</p>' % html.escape(b["footer"]) if b and b.get("footer") else ""

@@ -20,8 +20,14 @@
     for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return new Ctor(u.buffer);
   }
+  // REV B6: a time column several signals share is written once (R.xs, `xr`: which) and decoded once
+  var XS = [];
+  function xOf(o) {
+    if (o.xr === undefined) return dec(o.x, Float64Array);
+    return XS[o.xr] || (XS[o.xr] = dec(R.xs[o.xr], Float64Array));
+  }
   function arr(o) {
-    if (!o.__x) { o.__x = dec(o.x, Float64Array); o.__y = dec(o.y, Float32Array); }
+    if (!o.__x) { o.__x = xOf(o); o.__y = dec(o.y, Float32Array); }
     return [o.__x, o.__y];
   }
   function fmt(v, d) {

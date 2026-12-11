@@ -1037,7 +1037,10 @@ def parallel_data(r: Dict, T: Dict[str, str], colour: Optional[str] = None) -> O
             row["#chosen"] = _key_of({p_: v.get(p_) for p_ in r["params"]}) in chosen
             row["#label"] = f"{_params({p_: v.get(p_) for p_ in r['params']})} · {r['column']} = {_fmt(v.get(r['column']))}"
             rows_e.append(row)
-        every_d = {"runs": rows_e}
+        # REV B6: by columns - the names once, not again in each of the table's runs (a third of the page's data);
+        # the page makes the runs back (every value kept)
+        cols = list(dict.fromkeys(k for row in rows_e for k in row))
+        every_d = {"cols": cols, "rows": [[row.get(k) for k in cols] for row in rows_e]}
         numeric = list(dict.fromkeys([*numeric, *[c_ for c_ in ev.get("columns", []) if any(
             isinstance(x.get(c_), (int, float)) and not isinstance(x.get(c_), bool) for x in ev["runs"][:200])]]))
     return {"axes": axes, "params": r["params"], "every": every_d, "column": r["column"], "values": [str(v) for v in r["values"]],
@@ -1064,6 +1067,7 @@ _WIDGET = r"""<div class="svx-par" id="svx-par"><style>
 <span class="sets"></span><button type="button" class="rs">__RESET__</button><b class="cnt"></b></div><div class="hint">__HINT__</div><div class="plots"></div>
 <script type="application/json" class="data">__DATA__</script><script>(function(){
 var root=document.getElementById('svx-par'),D=JSON.parse(root.querySelector('.data').textContent),W=D.words;
+if(D.every&&D.every.cols){var EC=D.every.cols;D.every={runs:D.every.rows.map(function(r){var o={};EC.forEach(function(c,i){o[c]=r[i]});return o})};}
 var png=root.nextElementSibling;if(png&&png.querySelector&&png.querySelector('img')){png.classList.add('svx-png');png.style.display='none';}
 var VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
 function ramp(t){if(!isFinite(t))return'#999';t=Math.max(0,Math.min(1,t))*(VIR.length-1);var i=Math.min(VIR.length-2,Math.floor(t)),f=t-i,c=VIR[i].map(function(a,k){return Math.round(a+(VIR[i+1][k]-a)*f)});return'rgb('+c+')';}
