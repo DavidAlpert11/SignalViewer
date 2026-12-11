@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **A sensor's noise from the test.** *The physical model from the flight* now fits each sensor's noise too (1 sigma of its error against the truth, with its bias and delay taken out, and a 95 % interval). With the simulation open first, the factor to put on the sensor model's noise is listed with the other corrections (the bridge example's barometer: ×5).
+
 - **The model against reality: its tolerance in Settings.** *Settings ▸ Events found by themselves ▸ The model against reality* (or `fidelityTol` in a recording's thresholds file) sets the share beyond which a measure of the simulation and the test counts as different (30 % by default); the report says which tolerance judged.
 
 - **glTF models and colours.** A 3D model at a place can be a glTF 2.0 file (`.gltf` or `.glb`, its node tree applied, y up by default), besides OBJ and STL. A model's colours come with it: an OBJ's materials and a glTF's base colours, each part drawn in its colour on the 3D map (a texture as its mean colour).

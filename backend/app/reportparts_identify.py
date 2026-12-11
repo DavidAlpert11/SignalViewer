@@ -35,7 +35,7 @@ W: Dict[str, Dict[str, Any]] = {
         "name": {"thrust.gain": "Thrust per unit of command", "thrust.hover": "Command that holds the weight (hover)", "drag.x": "Drag, forward (deceleration per m/s)",
                  "drag.y": "Drag, sideways (deceleration per m/s)", "gain": "{ax} authority (acceleration per unit of the mixer's input)",
                  "damping": "{ax} damping", "lag": "Time constant - {n}", "lags": "Time constant - {k} actuators ({n})",
-                 "roll": "Roll", "pitch": "Pitch", "yaw": "Yaw"},
+                 "roll": "Roll", "pitch": "Pitch", "yaw": "Yaw", "noise": "Noise (1 sigma) - {n}"},
         "hint": {"thrust.gain-": "less thrust per unit of command than modelled: a heavier vehicle (payload, battery), weaker propellers or motors, a sagging battery - the mass or the thrust constant",
                  "thrust.gain+": "more thrust per unit of command than modelled: the mass is too large or the thrust constant too small in the model",
                  "thrust.hover+": "hovers at a higher command than the model: the mass is too small or the thrust constant too large in the model (less margin to the stop than planned)",
@@ -46,7 +46,9 @@ W: Dict[str, Dict[str, Any]] = {
                  "gain+": "turns more per unit of command than modelled: a smaller moment of inertia, or stronger motors than in the model",
                  "damping+": "the rates die faster than modelled: raise the model's rotational damping", "damping-": "the rates die slower than modelled: lower the model's rotational damping",
                  "lag+": "answers slower than the model: raise this time constant in the model (a motor, a filter, a delay in the loop)",
-                 "lag-": "answers faster than the model: lower this time constant in the model"}},
+                 "lag-": "answers faster than the model: lower this time constant in the model",
+                 "noise+": "noisier than its model: set the sensor model's noise to the flight's value (its mounting, vibration or electrical noise are not in the model)",
+                 "noise-": "quieter than its model: the sensor model's noise can be set lower - the simulation is pessimistic about it"}},
     "he": {
         "none": "*אין מה להתאים ב-{f}: הקליטו את הזווית והמהירות של הגוף (אמת או פתרון ניווט) עם כניסות המיקסר "
                 "(`mix.thrust`, `mix.roll` ...), או חוגים עם הפקודות שלהם (`ctrl.roll_cmd`, `ctrl.roll`).*",
@@ -72,7 +74,7 @@ W: Dict[str, Dict[str, Any]] = {
         "name": {"thrust.gain": "דחף ליחידת פקודה", "thrust.hover": "הפקודה שמחזיקה את המשקל (ריחוף)", "drag.x": "גרר, קדימה (האטה לכל מ'/ש')",
                  "drag.y": "גרר, הצידה (האטה לכל מ'/ש')", "gain": "סמכות {ax} (תאוצה ליחידת כניסת מיקסר)",
                  "damping": "ריסון {ax}", "lag": "קבוע זמן - {n}", "lags": "קבוע זמן - {k} מפעילים ({n})",
-                 "roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב"},
+                 "roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב", "noise": "רעש (סיגמא אחת) - {n}"},
         "hint": {"thrust.gain-": "פחות דחף ליחידת פקודה מהמודל: כלי כבד יותר (מטען, סוללה), מדחפים או מנועים חלשים יותר, סוללה שצונחת - המסה או קבוע הדחף",
                  "thrust.gain+": "יותר דחף ליחידת פקודה מהמודל: המסה במודל גדולה מדי או קבוע הדחף קטן מדי",
                  "thrust.hover+": "מרחף בפקודה גבוהה מהמודל: המסה במודל קטנה מדי או קבוע הדחף גדול מדי (פחות מרווח עד הרוויה מהמתוכנן)",
@@ -83,7 +85,9 @@ W: Dict[str, Dict[str, Any]] = {
                  "gain+": "מסתובב יותר ליחידת פקודה מהמודל: מומנט התמד קטן יותר או מנועים חזקים יותר מבמודל",
                  "damping+": "הקצבים דועכים מהר מהמודל: להגדיל את הריסון הסיבובי במודל", "damping-": "הקצבים דועכים לאט מהמודל: להקטין את הריסון הסיבובי במודל",
                  "lag+": "מגיב לאט מהמודל: להגדיל את קבוע הזמן הזה במודל (מנוע, מסנן, השהיה בחוג)",
-                 "lag-": "מגיב מהר מהמודל: להקטין את קבוע הזמן הזה במודל"}},
+                 "lag-": "מגיב מהר מהמודל: להקטין את קבוע הזמן הזה במודל",
+                 "noise+": "רועש יותר מהמודל שלו: לקבוע את הרעש במודל החיישן לערך של הטיסה (ההרכבה, הרעידות או הרעש החשמלי אינם במודל)",
+                 "noise-": "שקט יותר מהמודל שלו: אפשר להקטין את הרעש במודל החיישן - הסימולציה פסימית לגביו"}},
 }
 
 
@@ -100,6 +104,8 @@ def _name(r: Dict, L: str) -> str:
     k = r["key"]
     if k in N:
         return N[k]
+    if k.startswith("noise."):
+        return N["noise"].format(n=r.get("name") or k[6:])
     if k.startswith("moment."):
         _m, ax, what = k.split(".")
         return N[what].format(ax=N[ax])
@@ -108,7 +114,8 @@ def _name(r: Dict, L: str) -> str:
 
 
 def _hint(key: str, up: bool, L: str) -> str:
-    kind = key if key.startswith("thrust.") else "drag" if key.startswith("drag.") else "lag" if key.startswith("lag.") else key.rsplit(".", 1)[-1]
+    kind = key if key.startswith("thrust.") else "drag" if key.startswith("drag.") else "lag" if key.startswith("lag.") \
+        else "noise" if key.startswith("noise.") else key.rsplit(".", 1)[-1]
     return W[L]["hint"].get(kind + ("+" if up else "-"), "")
 
 

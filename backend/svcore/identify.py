@@ -216,7 +216,41 @@ def fit(p: Dict, read: Reader) -> Dict[str, Any]:
             f = dict(f, r2test=0.0)                                           # faster than the recording's sampling can tell
         rows.append(_row("lag." + (names[0] if len(names) == 1 else gkey), 1.0 / s, float(f["cov"][0, 0]) / s ** 4, f, "s",
                          name=names[0] if len(names) == 1 else None, names=names, layer=lps[0]["layer"]))
+    rows += sensor_noise(p, read)
     return out
+
+
+_Q_UNIT = {"altitude": "m", "alt": "m", "range": "m", "heading": "°", "speed": "m/s", "airspeed": "m/s", "position": "m"}
+
+
+def sensor_noise(p: Dict, read: Reader) -> List[Dict[str, Any]]:
+    """IN6: each sensor's noise as its model would set it - the standard deviation of its error against the truth once its
+    bias and delay are taken out (chain.sensor_numbers), with a 95 % interval from the error's own correlation (a noise
+    that wanders is fewer independent samples than it has samples)"""
+    truth = p.get("truth")
+    rows: List[Dict[str, Any]] = []
+    if not truth:
+        return rows
+    for s in p["sensors"]:
+        q = s["quantity"]
+        if q in ("acc", "gyro") or s["sensor"] == "gps":
+            continue
+        ref = ch._truth_series(truth, q, read)
+        if ref is None:
+            continue
+        period = 360.0 if q == "heading" else None
+        n = ch.sensor_numbers(read(s["id"]), ref, period)
+        if not n.get("noise"):
+            continue
+        _t, e = ch._err_on(ref, read(s["id"]), period)
+        e = e - float(np.mean(e))
+        rho = float(np.clip(np.corrcoef(e[:-1], e[1:])[0, 1], 0.0, 0.98)) if len(e) > 3 and np.ptp(e) > 0 else 0.0
+        n_eff = max(2.0, len(e) * (1 - rho) / (1 + rho))
+        sd = float(n["noise"])
+        var = (sd / np.sqrt(2.0 * (n_eff - 1))) ** 2
+        rows.append(_row("noise." + s["name"], sd, var, {"r2": 1.0, "r2test": 1.0, "n": int(len(e))}, ch._unit(s["name"]) or _Q_UNIT.get(q, ""),
+                         name=s["name"], quantity=q))
+    return rows
 
 
 def compare(model: Sequence[Dict], real: Sequence[Dict], least: float = 10.0) -> List[Dict[str, Any]]:

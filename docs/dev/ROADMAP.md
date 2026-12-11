@@ -2428,10 +2428,20 @@ add checks and help exactly for that".
   app when a look-only model shows the structure. The example: `bridge.obj` (2,500 triangles, inside the prisms).
   Sub-agents (a smaller model) wrote the backend mesh part and the frontend; the report's 3D was done here. Not
   done: glTF / STEP, textures, the offline 2D map page's footprint, moving a model by dragging it on the map.
-- [ ] IN6 (not started - ideas the round left, for the owner to choose): the navigation's own uncertainty judged
-  (`ins.pos_std` against the real error: is the filter consistent); the Mission's coverage and clearance as signals in
-  the app (a Mission tab); glTF meshes and textures (OBJ / STL: IN9); the fidelity tolerance in Settings; a sensor model's
-  noise level fitted from the test (the physics: IN7).
+- [x] IN6 (2026-12-11, the five ideas the round left): (1) the navigation's own uncertainty judged - `chain._with_std`
+  (`ins.pos_std`, `hAcc`, `eph`... beside the solution), `nav_consistency` (the error in its sigmas: within 1 / 3,
+  the median; *over* when beyond 3 sigma more than a tenth of the time, *under* when never a third), why `navStdOver`
+  / `navStdUnder` (the field test trusts itself too much); (2) the Mission's coverage and clearance as signals - op
+  `mission` (`analysis._mission`, `chain.mission_from` / `mission_sources`; the mission elements carry `sources`),
+  `found.ts missionSignals` (a Mission tab after the chain's, the coverage's limit); (3) glTF meshes and colours -
+  `svcore/gltf.py` (.glb / .gltf, data URIs, the node tree, strips and fans; a base colour times a texture's mean
+  colour with Pillow), OBJ `.mtl` `Kd` / `map_Kd`, `/api/mesh` `parts`, Globe3D an instance per colour, y up by default
+  for glTF; the report's 3D scene still one colour, textures as their mean colour; (4) the fidelity tolerance - the
+  threshold `fidelityTol` (Settings ▸ Events found by themselves, a thresholds file); (5) a sensor's noise fitted from
+  the test - `identify.sensor_noise` (1 sigma against the truth, bias and delay out, the interval from the error's
+  correlation), rows `noise.<sensor>` in `[[chain identify]]` with a factor and a hint. Tests: test_nav_consistency
+  (3), test_mesh (+2), test_bridge_layout_example (+1), test_identify (+1); e2e test_chain, test_globe3d (gltf),
+  test_thresholds.
 
 ## MV - the maps' trail, the attitude view, Continue to the ground; BL - a ballistics lecture example (owner, 2026-12-09)
 

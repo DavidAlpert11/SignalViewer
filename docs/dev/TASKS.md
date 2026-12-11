@@ -121,12 +121,13 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
   one read; (c) Sweeps' evaluate / runs / summary on millions of runs as jobs (the page keeps the last answer and a
   bar); (d) the page's copy of a big table: only the columns on screen (lazy columns) and float32; (e) a memory
   check before reading (the file's size against free memory - say so instead of swapping).
-- **IN6 - the inspection round's ideas** (ROADMAP IN6): the navigation's own uncertainty judged (`ins.pos_std`
+- **IN6 - the inspection round's ideas** - **Done** (2026-12-11, all five; ROADMAP IN6): the navigation's own uncertainty judged (`ins.pos_std`
   against the real error: is the filter consistent); the Mission's coverage and clearance as signals in the app;
   glTF meshes and textures; the fidelity tolerance in Settings; a sensor model's noise level fitted from the test.
 
 ## Log
 
+- 2026-12-11 IN6 (5/5) - IN6 closed: identify.sensor_noise (rows noise.<sensor>, units by quantity, interval from the error's correlation), the report part's names and hints en+he, docs/inspection (+ he). pytest test_identify (+1), bridge layout, mypy.
 - 2026-12-11 IN6 (4/5) the fidelity tolerance: threshold fidelityTol (chain.DEFAULTS, thresholds.UNITS, autoSettings row in act, en+he, report_words regenerated), [[chain fidelity]] reads it. pytest thresholds / chain / bridge layout (+1), e2e test_thresholds (2).
 - 2026-12-11 IN6 (3/5) glTF meshes and colours: svcore/gltf.py (glb / gltf, data URIs, node TRS / matrix, strips / fans, base colour x texture mean via Pillow), mesh.load_full (+ OBJ .mtl Kd / map_Kd), /api/mesh `parts`, Globe3D an instance per colour, default up y for glTF (site, places, placeModel), en+he, docs. pytest test_mesh (18) + mesh/site/places/scene/bridge (96), e2e test_globe3d gltf, test_chain (4), test_map_places_story_export (11).
 - 2026-12-11 IN6 (2/5) the Mission as signals: op "mission" (svcore/analysis._mission, chain.mission_from / mission_sources; the mission elements carry `sources`), found.ts missionSignals (a Mission tab, the coverage limit), i18n files en+he, docs/inspection (+ he). pytest test_nav_consistency (3) + chain/derived/mission/site (78), e2e test_chain (4), test_workflows, test_less_clutter.

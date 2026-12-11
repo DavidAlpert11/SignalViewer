@@ -125,3 +125,22 @@ def test_the_report_opens_with_what_is_checked_and_how():
     gnc = s.open_file(os.path.join(BRIDGE, "..", "gnc_end_to_end", "mission_run.csv")).id
     he = expand_all(s, "⟦0⟧", [dict(part, runs=[gnc])], "he")[0]
     assert "**השיטה.**" in he and "משימה" not in he.split("**ההכרעות.**")[0].split("|---|")[1]     # no site file: no mission row
+
+
+def test_a_sensors_noise_fitted_from_the_flight():
+    """IN6: each sensor's noise (1 sigma against the truth, bias and delay out) is a parameter of the fit - the field's
+    barometer is about five times noisier than the simulation's, its rangefinder as modelled"""
+    s = Store()
+    sim, field = (s.open_file(os.path.join(BRIDGE, f)).id for f in ("sim_run.csv", "field_test.csv"))
+    rows = {}
+    for rid in (sim, field):
+        r = run_chain(s, rid, None, "en", series=True)
+        rows[rid] = {x["key"]: x for x in idn.fit(r["_plan"], r["_read"])["rows"] if x["key"].startswith("noise.")}
+    assert rows[sim]["noise.baro.alt"]["value"] == pytest.approx(0.1, rel=0.1) and rows[sim]["noise.baro.alt"]["unit"] == "m"
+    assert rows[field]["noise.baro.alt"]["value"] == pytest.approx(0.5, rel=0.1) and rows[field]["noise.baro.alt"]["found"]
+    cmp = {c["key"]: c for c in idn.compare(list(rows[sim].values()), list(rows[field].values()))}
+    assert cmp["noise.baro.alt"]["differs"] and cmp["noise.baro.alt"]["factor"] == pytest.approx(5.0, rel=0.15)
+    assert not cmp["noise.lidar.range"]["differs"]
+    md = expand_all(s, "⟦0⟧", [_part([sim, field])], "en")[0]
+    assert "Noise (1 sigma) - baro.alt" in md and "set the sensor model's noise to the flight's value" in md
+    assert '"noise.baro.alt"' in md

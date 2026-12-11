@@ -177,6 +177,7 @@ the body then did - and each relation is a straight line between the two, fitted
 | drag | the force along the body, forward and sideways, against the speed on that axis | attitude and velocity, better with `imu.acc_*` |
 | moments | the change of each body rate against the mixer's input and the rate: the axis's authority and its damping | `mix.roll` / `pitch` / `yaw`, better with `imu.gyro_*` |
 | response | each loop's and actuator's time constant | the command and the response (`ctrl.roll_cmd`, `ctrl.roll`) |
+| sensor noise | each sensor's noise (1 sigma of its error against the truth, its bias and delay out) - the level to set in its model | the sensor (`baro.alt`, `mag.heading`, `lidar.range` ...) and the truth |
 
 Every value comes with its 95 % interval and with how much of the motion the relation explains, on the whole recording
 and on the stretches the fit did not see. A relation the recording does not move along enough is said to be **not
