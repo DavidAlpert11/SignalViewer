@@ -440,16 +440,21 @@ def _time_axis_dialog(pg):
 
 
 def test_D11b_time_unit_ms_to_seconds_and_undo(pg):
+    """OR-S1: a time column that names its unit (t_ms) opens in seconds - the report and the checks read its numbers
+    as seconds and Hz. The dialog shows the conversion, takes it back (as written) and Undo returns to it."""
     open_files(pg, "ms.csv")
     assert S(pg, "s.runs[0].timeAxis.columnUnit") == "ms"
-    _time_axis_dialog(pg)
-    pg.select_option(".ta-conv", "ms-s")
-    assert pg.input_value(".ta-scale-in") == "0.001"
-    pg.click(".ta-apply")
     pg.wait_for_function("Math.abs(window.__sv.state().runs[0].end - 1.99) < 1e-9")
     assert S(pg, "s.runs[0].importSettings.time_scale") == 0.001
-    pg.locator(".toast", has_text="Time axis").locator("button", has_text="Undo").click()
+    _time_axis_dialog(pg)
+    assert pg.input_value(".ta-conv") == "ms-s" and pg.input_value(".ta-scale-in") == "0.001"
+    pg.select_option(".ta-conv", "none")
+    assert pg.input_value(".ta-scale-in") == "1"
+    pg.click(".ta-apply")
     pg.wait_for_function("Math.abs(window.__sv.state().runs[0].end - 1990) < 1e-9")
+    assert S(pg, "s.runs[0].timeAxis.scale") == 1
+    pg.locator(".toast", has_text="Time axis").locator("button", has_text="Undo").click()
+    pg.wait_for_function("Math.abs(window.__sv.state().runs[0].end - 1.99) < 1e-9")
 
 
 def test_D11c_another_column_as_the_time_and_undo(pg):
