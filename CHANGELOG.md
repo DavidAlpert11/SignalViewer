@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Big files: a memory check before reading.** A file that clearly does not fit in the free memory is refused with the two numbers (needed / free) and what to do, instead of the computer swapping for minutes (`SV_NO_MEMCHECK=1` skips it). `SV_PROFILE=1` adds each phase's seconds to a background job's answer.
+
 - **Small windows.** A map pane narrower than 480 px keeps only its ⋯ button, with the whole toolbar inside it, so the track stays in view. The Sweeps charts and the Decide page's figures keep their words readable in a narrow card. Under 1000 px the side panel and the Inspector take turns: opening one folds the other, and the panel comes back when the Inspector closes.
 
 - **One place for what the names do not tell, finished.** The recording's names file now also keeps an object by its signals' names (Objects ▸ *Advanced…* ▸ *Keep with the recording*: found by itself on every recording with those names, in the app, the report and the command line), a found object's class (`"roles"`) and a signal's unit (`"units"`); Checks ▸ *What the names told* lists them.

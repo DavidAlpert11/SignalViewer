@@ -144,6 +144,11 @@ read again from the file. `SV_OPEN_BUDGET_MB` (default half the computer's memor
 together may use while they are read side by side. `SV_MEMCACHE_MB` (default 1024) is the memory for results that can be
 computed again (changed and derived signals, spectra, plot summaries, statistics): beyond it the least
 recently used go, and are computed again when needed.
+Before a big file (over 256 MB) is read, its need is compared with the free memory (about its size for a CSV,
+more for a flight log or a compressed Parquet / HDF5 file); a file that clearly does not fit is refused with the two
+numbers instead of the computer swapping for minutes (`SV_NO_MEMCHECK=1` skips the check). `SV_PROFILE=1` adds the
+seconds of each phase (read, cache...) to a background job's answer (`GET /api/jobs/{id}`: `phases`) - to find which
+part of opening a big file is slow.
 
 ## Pass / fail in CI: `check`
 

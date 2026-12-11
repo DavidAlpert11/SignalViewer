@@ -6,6 +6,7 @@ a worker thread. The UI polls GET /api/jobs/{id} for progress and can cancel.
 """
 
 import logging
+import os
 import threading
 import time
 import uuid
@@ -32,23 +33,38 @@ class Job:
         self.error: Optional[str] = None
         self.started = time.time()
         self._cancel = threading.Event()
+        # LF2 (a): SV_PROFILE=1 - seconds spent in each phase, in the job's answer (which part of a big file is slow)
+        self._profile = os.environ.get("SV_PROFILE") == "1"
+        self.phases: Dict[str, float] = {}
+        self._since = self.started
 
     # used by the work function
     def report(self, frac: float, phase: str = ""):
         self.progress = max(self.progress, min(1.0, frac))
-        if phase:
+        if phase and phase != self.phase:
+            self._lap()
             self.phase = phase
         if self._cancel.is_set():
             raise JobCancelled()
+
+    def _lap(self):
+        if self._profile:
+            now = time.time()
+            key = self.phase or "start"
+            self.phases[key] = round(self.phases.get(key, 0.0) + now - self._since, 3)
+            self._since = now
 
     def cancelled(self) -> bool:
         return self._cancel.is_set()
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "kind": self.kind, "label": self.label, "state": self.state,
-                "progress": round(self.progress, 4), "phase": self.phase, "error": self.error,
-                "result": self.result if self.state == "done" else None,
-                "elapsed": round(time.time() - self.started, 2)}
+        d = {"id": self.id, "kind": self.kind, "label": self.label, "state": self.state,
+        "progress": round(self.progress, 4), "phase": self.phase, "error": self.error,
+        "result": self.result if self.state == "done" else None,
+        "elapsed": round(time.time() - self.started, 2)}
+        if self._profile:
+            d["phases"] = dict(self.phases)
+        return d
 
 
 class JobManager:
@@ -69,6 +85,7 @@ class JobManager:
             set_progress_context(job.report, job.cancelled)   # loaders report through this thread
             try:
                 job.result = work(job)
+                job._lap()
                 job.progress, job.state = 1.0, "done"
             except (JobCancelled, LoadCancelled):
                 job.state = "cancelled"

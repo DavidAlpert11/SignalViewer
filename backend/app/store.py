@@ -15,6 +15,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
+from svcore import memory
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
@@ -164,6 +165,10 @@ class Store:
         # unchanged and a refresh read nothing new until the writing stopped)
         before = _stat(path)
         ext = os.path.splitext(path)[1].lower()
+        short = memory.short_of(path)               # LF2 (e): say so instead of swapping for minutes
+        if short:
+            raise LoadError(f"This file needs about {memory.gb(short[0])} GB of memory to open and {memory.gb(short[1])} GB "
+                            "is free. Close other programs to free memory, or split the file into parts.", "noMemory", need=memory.gb(short[0]), free=memory.gb(short[1]))
         with self._lock:                          # P4: the other files of the batch count for the names too
             all_paths = [r.run.file_path for r in self.runs.values()] + sorted(self._pending - {path}) + [path]
         name = _display_names(all_paths)[path]
