@@ -82,6 +82,20 @@ def analyze(values: np.ndarray, name: str = "") -> dict:
     return out
 
 
+def clock_start(time) -> Optional[str]:
+    """The date and time a file's time starts at when its seconds are a clock's (seconds since 1970 that fall in
+    2000 .. 2100: a Unix time stamp, a column of date-times) - "2026-03-01 10:00:00 UTC"; None for a time that
+    counts from the start of the recording."""
+    import datetime
+    try:
+        t0 = float(time[0]) if time is not None and len(time) else float("nan")
+    except (TypeError, ValueError, IndexError):
+        return None
+    if not (946684800.0 <= t0 < 4102444800.0):
+        return None
+    return datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
 def scale_of(settings: Optional[dict], key: str) -> float:
     """A positive, finite scale from import settings (1 when absent or not usable)."""
     try:

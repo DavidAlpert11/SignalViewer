@@ -150,7 +150,8 @@ async def restore(req: RestoreRequest):
             continue
         settings = dict(r.get("importSettings") or {})
         settings.pop("format", None)
-        try:
+        settings.setdefault("time_scale", 1.0)      # OR-S1: a saved work keeps the time it was saved on (its cursor,
+        try:                                        # zoom and notes are on it) - no unit read from the column's name
             lr = await asyncio.to_thread(store.open_file, path, settings)
         except Exception:               # listed to the user as missing; the reason goes to the log
             log.warning("restore: %s did not open", path, exc_info=True)

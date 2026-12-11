@@ -113,6 +113,8 @@ export const he: typeof en = {
   noTimeSamples: "לא נמצא זמן – מספרי דגימה במקומו",
   droppedRows: "{n} שורות בלי זמן תקין הושמטו",
   sortedRows: "השורות מוינו לפי זמן",
+  clockTimeRead: "הזמן שלו הוא זמן שעון: הוא מתחיל ב-{t} (ליד קובץ שמתחיל ב-0, ציר הזמן… ▸ היסט מקרב ביניהם)",
+  timeUnitRead: "הזמן נקרא כ-{unit} (לפי שם העמודה) והומר לשניות - ציר הזמן… משנה זאת",
   loadedNote: "{name}: {details}",
   seconds: "ש׳",
   v2DerivedSkipped: "{n} סיגנלים נגזרים מגרסה 2 לא יובאו (לא נשמרה להם נוסחה)",

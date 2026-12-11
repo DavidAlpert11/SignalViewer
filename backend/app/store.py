@@ -276,13 +276,26 @@ class Store:
         # refresh, live mode and a saved session read it the same way
         scale = time_axis.scale_of(settings, "time_scale")
         own_scale = time_axis.scale_of(settings, "own_time_scale")
-        if (scale != 1.0 or own_scale != 1.0) and run_format(run) in time_axis.TIME_SCALE_FORMATS:
+        scalable = run_format(run) in time_axis.TIME_SCALE_FORMATS
+        # OR-S1: a time column that names its unit (`time [ms]`, `t_us`) is put in seconds when the file is opened
+        # with no word about its scale - the report, the checks and the command line wrote its numbers as seconds
+        # and Hz, a thousand times off. A word about the scale (the Time axis dialog's choice, 1 included; a session
+        # saved before, which the restore opens with 1) is kept as it is.
+        named = time_axis.UNIT_SECONDS.get(time_axis.unit_from_name(run.time_source or "") or "s", 1.0) if scalable else 1.0
+        said = "time_scale" in (settings or {})
+        if named != 1.0 and not said:
+            scale = named
+            report["timeUnit"] = time_axis.unit_from_name(run.time_source or "")
+        if (scale != 1.0 or own_scale != 1.0 or (named != 1.0 and said)) and scalable:
             time_axis.apply_scales(run, scale, own_scale)
             run.import_settings = dict(run.import_settings or {})
             for k, v in (("time_scale", scale), ("own_time_scale", own_scale)):
-                if v != 1.0:
+                if v != 1.0 or (k == "time_scale" and named != 1.0):   # "left as written" is a choice too
                     run.import_settings[k] = v
         report.update(getattr(run, "load_report", None) or {})
+        clock = time_axis.clock_start(run.time)
+        if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
+            report["clockStart"] = clock
         lr = LoadedRun(id=uuid.uuid4().hex[:8], run=run, name=name, load_report=report)
         lr.stat = before
         lr.read_at = time.time()
@@ -546,9 +559,9 @@ class Store:
                 raise LoadError("The scale must be a positive number (a negative one would turn time backwards).")
             if v != 1.0 and not info["canScale"]:
                 raise LoadError("The time of this file comes from the file itself in seconds; only its offset can be changed.")
-            if v == 1.0:
+            if v == 1.0 and not (key == "time_scale" and time_axis.unit_from_name(info["column"] or "") not in (None, "s")):
                 settings.pop(key, None)
-            else:
+            else:                                   # (1 kept where the column names a unit: the user's "as written")
                 settings[key] = v
         old_time, old_offset = np.asarray(lr.run.time), float(lr.run.time_offset or 0.0)
         old_sorted = bool((lr.load_report or {}).get("sorted"))

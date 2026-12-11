@@ -204,6 +204,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.sparseColumns) parts.push(translate(lang, "sparseColsRead", { n: rep.sparseColumns }));
       if (rep.droppedRows) parts.push(translate(lang, "droppedRows", { n: rep.droppedRows }));
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
+      if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
+      if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
       if (rep.skipped?.length) parts.push(translate(lang, "skippedCols", { n: rep.skipped.length }));
       if (parts.length) notes.set(parts.join(" · "), [...(notes.get(parts.join(" · ")) ?? []), o.name]);
       // MSG3: a link recording without its structure is bytes - the Messages panel describes them (the library there)

@@ -45,7 +45,7 @@ def test_analyze_tells_the_order_repeats_missing_and_gaps():
 
 def test_scale_puts_the_time_in_seconds_and_survives_a_refresh(store, tmp_path):
     p = _csv(tmp_path, "t_ms,Speed\n0,1\n500,2\n1000,3\n")
-    lr = store.open_file(p)
+    lr = store.open_file(p, {"time_scale": 1.0})              # as written (a work saved before OR-S1 opens so)
     assert store.describe(lr)["timeAxis"]["columnUnit"] == "ms"
     res = store.set_time_axis(lr.id, None, 0.001, 1.0, 0.0)
     assert res["before"]["scale"] == 1.0
@@ -159,3 +159,61 @@ def test_map_times_between_rows():
     new = np.array([0.0, 10.0, 30.0])
     assert time_axis.map_times(old, 0.0, new, 0.0, True, [0.5, 1.5, 5.0]) == pytest.approx([5.0, 20.0, 30.0 + 3 * 20.0])
     assert time_axis.map_times(old, 0.0, new[:2], 0.0, True, [0.5]) == [None]
+
+
+def test_a_time_column_that_names_its_unit_opens_in_seconds(store, tmp_path):
+    """OR-S1: `time [ms]` was read as seconds by the report, the checks and the command line ("oscillates at
+    0.000167 Hz", "Duration 59900 s"). A new file opens converted, says so, and stays so through a refresh."""
+    for head, scale in (("time [ms]", 1e-3), ("t_ms", 1e-3), ("stamp_us", 1e-6), ("Time (min)", 60.0)):
+        p = _csv(tmp_path, f"{head},Speed\n0,1\n500,2\n1000,3\n", name=f"{abs(hash(head))}.csv")
+        lr = store.open_file(p)
+        assert np.allclose(lr.run.time, np.array([0, 500, 1000]) * scale), head
+        assert lr.run.import_settings["time_scale"] == scale and lr.load_report["timeUnit"] == time_axis.unit_from_name(head)
+        assert store.describe(lr)["timeAxis"]["scale"] == scale
+        assert np.allclose(store.reload(lr.id).run.time, np.array([0, 500, 1000]) * scale)
+    for head in ("Time", "time [s]", "t_sec", "timestamp"):            # says nothing, or seconds: as before
+        lr = store.open_file(_csv(tmp_path, f"{head},Speed\n0,1\n500,2\n1000,3\n", name=f"s{abs(hash(head))}.csv"))
+        assert list(lr.run.time) == [0.0, 500.0, 1000.0] and "time_scale" not in lr.run.import_settings
+        assert "timeUnit" not in lr.load_report
+
+
+def test_as_written_is_a_choice_that_stays(store, tmp_path):
+    """The Time axis dialog's scale 1 on a column named in ms is kept (a refresh does not convert it again), and
+    Undo of it returns to the conversion."""
+    p = _csv(tmp_path, "t_ms,Speed\n0,1\n500,2\n1000,3\n")
+    lr = store.open_file(p)
+    res = store.set_time_axis(lr.id, None, 1.0, 1.0, 0.0)
+    assert res["before"]["scale"] == 0.001 and list(store.get(lr.id).run.time) == [0.0, 500.0, 1000.0]
+    assert list(store.reload(lr.id).run.time) == [0.0, 500.0, 1000.0]
+    assert store.describe(store.get(lr.id))["timeAxis"]["scale"] == 1.0
+    store.set_time_axis(lr.id, None, res["before"]["scale"], 1.0, 0.0)
+    assert list(store.reload(lr.id).run.time) == [0.0, 0.5, 1.0]
+
+
+def test_a_work_saved_before_keeps_its_time(tmp_path, monkeypatch):
+    """A session saved before OR-S1 has no word about the scale: its cursor, zoom and notes are on the time as
+    written, so the restore opens it as written. One saved after carries the conversion."""
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    from app.main import app
+    p = _csv(tmp_path, "t_ms,Speed\n0,1\n500,2\n1000,3\n")
+    old = {"id": "old00001", "path": p, "name": "run.csv", "importSettings": {"has_header": True, "time_column": "Time"}}
+    with TestClient(app) as client:
+        out = client.post("/api/session/restore", json={"runs": [old]}).json()["restored"][0]
+        assert out["end"] == 1000.0 and out["timeAxis"]["scale"] == 1.0
+        new = {**old, "id": "new00001", "importSettings": {**old["importSettings"], "time_scale": 0.001}}
+        out = client.post("/api/session/restore", json={"runs": [new]}).json()["restored"][0]
+        assert out["end"] == 1.0 and out["timeAxis"]["scale"] == 0.001
+        opened = client.post("/api/files/open", json={"paths": [p]}).json()["opened"][0]   # a new file: converted
+        assert opened["end"] == 1.0 and opened["report"]["timeUnit"] == "ms"
+
+
+def test_a_clock_time_is_said_as_a_date(store, tmp_path):
+    """OR-S2: seconds since 1970 read as a bare 1772359200 s; the file's notes and the report say the date."""
+    assert time_axis.clock_start(np.array([1772359200.0, 1772359201.0])) == "2026-03-01 10:00:00 UTC"
+    assert time_axis.clock_start(np.array([0.0, 1.0])) is None and time_axis.clock_start(np.array([])) is None
+    assert time_axis.clock_start(np.array([np.nan])) is None and time_axis.clock_start(None) is None
+    lr = store.open_file(_csv(tmp_path, "timestamp,temp\n2026-03-01 10:00:00.0,1\n2026-03-01 10:00:00.5,2\n2026-03-01 10:00:01.0,3\n"))
+    assert lr.load_report["clockStart"] == "2026-03-01 10:00:00 UTC"
+    assert "clockStart" not in store.open_file(_csv(tmp_path, "Time,temp\n0,1\n1,2\n2,3\n", name="plain.csv")).load_report

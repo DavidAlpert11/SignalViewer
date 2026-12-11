@@ -112,6 +112,8 @@ export const en = {
   noTimeSamples: "no time found - sample numbers used",
   droppedRows: "{n} rows without a valid time dropped",
   sortedRows: "rows sorted by time",
+  clockTimeRead: "its time is a clock's: it starts at {t} (beside a file that starts at 0, Time axis… ▸ Offset brings them together)",
+  timeUnitRead: "time read as {unit} (the column's name says so) and put in seconds - Time axis… changes it",
   loadedNote: "{name}: {details}",
   seconds: "s",
   v2DerivedSkipped: "{n} derived signals from version 2 were not imported (they had no formula)",
