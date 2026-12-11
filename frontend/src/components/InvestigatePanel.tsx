@@ -8,6 +8,7 @@ import WhatChanged from "./WhatChanged";
 import { openWhatChanged, record, restoreView } from "../investigation";
 import { combineConditions, condSignals, deleteCondition, evaluateOne, intervalsByRun, overlayInNewTab, saveCondition, stepOccurrence, updateCondition, usedBy } from "../conditions";
 import { api } from "../api";
+import { myConditionsMenu, saveToMine } from "../myConditions";
 import { copyText } from "../errorReport";
 import PanelFrame from "../shell/PanelFrame";
 
@@ -42,6 +43,7 @@ export default function InvestigatePanel() {
     const items: MenuItem[] = [
       ...(c.combine ? [] : [{ label: t("condEdit"), run: () => useApp.setState({ condEdit: { id: c.id } }) }]),
       { label: t("condDuplicate"), run: () => saveCondition({ ...c, id: undefined, name: `${c.name} (2)`, color: undefined } as unknown as Condition) },
+      ...(c.combine ? [] : [{ label: t("myCondSaveOne"), run: () => { void saveToMine([c]); } }]),
       ...(others.length ? [{ label: "", run: () => {}, sep: true },
         ...others.map((o) => ({ label: t("condAndWith", { name: o.name }), run: () => combineConditions(c, o, "and") })),
         ...others.map((o) => ({ label: t("condOrWith", { name: o.name }), run: () => combineConditions(c, o, "or") }))] : []),
@@ -91,6 +93,9 @@ export default function InvestigatePanel() {
       <button className="btn outline sm cond-new" onClick={() => useApp.setState({ condEdit: { id: "new" } })} disabled={!files.length}>
         <Icon.Plus /> {t("condNew")}
       </button>
+      <button className="btn outline sm cond-mine" data-testid="cond-mine" title={t("myCondHint")}
+        onClick={(e) => { const x = e.clientX, y = e.clientY; e.stopPropagation();
+          void myConditionsMenu().then((items) => useApp.setState({ menu: { x, y, items } })); }}>{t("myCond")} ▾</button>
     </div>
     {!files.length && <p className="empty-state">{t("condNoFiles")}</p>}
     {edit?.id === "new" && <CondEditor key="new" />}

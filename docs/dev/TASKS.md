@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · REV-S2 - My conditions; pytest test_my_conditions, tsc, oxlint, e2e test_conditions (6), test_first_minute (7), test_overview_strip (4), test_compare_* (re-run on a fresh build).
 - 2026-12-11 · REV-S1 - [[stretches]] in reports; pytest test_report_parts, Vitest reportReady / reportDoc, tsc.
 - 2026-12-11 · OR-N4 / OR-N5 / OR-N3 - the rig's history: what changed since last time, the trend, the baseline from good runs; pytest test_history (4) + health / names / cli / check (181), tsc, oxlint, mypy, e2e test_checks_view (11).
 - 2026-12-11 · OR-N2 - set a finding aside (here / always) in the names file; pytest test_names_file (5), tsc, oxlint, e2e test_checks_view (10).

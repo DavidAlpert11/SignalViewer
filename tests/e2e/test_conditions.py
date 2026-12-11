@@ -86,3 +86,19 @@ def test_a_number_with_an_exponent_in_a_condition(pg):
     _panel(pg)
     _new(pg, "Fast", "Speed > 3e1")
     assert "1 stretch." in pg.inner_text(".cond-preview")
+
+
+def test_my_conditions_saved_and_added_back(pg):
+    """REV-S2: a condition saved to My conditions (the app's folder) is offered on another session and added back."""
+    open_files(pg, "run_a.csv")
+    _panel(pg)
+    _new(pg, "Fast", "Speed > 30")
+    pg.click(".cond-save")
+    pg.wait_for_function("(window.__sv.state().ws.conditions || []).length === 1")
+    pg.click(".cond-more"); menu_item(pg, "Save to my conditions")
+    pg.locator(".toast", has_text="saved to my conditions").wait_for(timeout=10000)
+    pg.evaluate("window.__sv.setState({ ws: { ...window.__sv.state().ws, conditions: [] } })")   # a new session
+    pg.wait_for_function("(window.__sv.state().ws.conditions || []).length === 0")
+    pg.click("[data-testid=cond-mine]")
+    menu_item(pg, "Fast")
+    pg.wait_for_function("(window.__sv.state().ws.conditions || []).map(c => c.text).join() === 'Speed > 30'")

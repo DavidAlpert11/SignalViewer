@@ -766,6 +766,89 @@ class ConditionRequest(BaseModel):
     runs: Optional[List[str]] = None
 
 
+# REV-S2: My conditions - a library kept in the app's folder (as My places), by signal name: a condition holds on any
+# file with the names it reads. A condition made of others (and / or) is not kept: it names them by the session's ids.
+MY_CONDITIONS = "my_conditions.json"
+CONDITIONS_KIND = "signalviewer.conditions"
+
+
+def _clean_conditions(items) -> List[dict]:
+    out: List[dict] = []
+    for c in items or []:
+        if not isinstance(c, dict) or not str(c.get("name") or "").strip() or not str(c.get("text") or "").strip():
+            continue
+        x = {"name": str(c["name"]).strip(), "text": str(c["text"]).strip()}
+        if str(c.get("exit") or "").strip():
+            x["exit"] = str(c["exit"]).strip()
+        for k in ("minDur", "mergeGap"):
+            try:
+                if c.get(k) and float(c[k]) > 0:
+                    x[k] = float(c[k])
+            except (TypeError, ValueError):
+                pass
+        out = [o for o in out if o["name"] != x["name"]] + [x]       # one per name: the later wins
+    return out
+
+
+class ConditionsBody(BaseModel):
+    conditions: List[dict] = []
+
+
+class ConditionsFile(BaseModel):
+    path: str
+    conditions: List[dict] = []
+
+
+@router.get("/api/conditions/mine")
+def my_conditions():
+    from app import prefs
+    doc = prefs._read(MY_CONDITIONS, {})
+    return {"conditions": _clean_conditions(doc.get("conditions")), "path": prefs._path(MY_CONDITIONS)}
+
+
+@router.put("/api/conditions/mine")
+def put_my_conditions(req: ConditionsBody):
+    from app import prefs
+    out = _clean_conditions(req.conditions)
+    with prefs._lock:
+        prefs._write(MY_CONDITIONS, {"kind": CONDITIONS_KIND, "version": 1, "conditions": out})
+    return {"conditions": out}
+
+
+@router.post("/api/conditions/export")
+def export_conditions(req: ConditionsFile):
+    """conditions as one file a colleague can be given (Add from a file… reads it)"""
+    import json
+    from svcore.atomic import atomic_open
+    path = os.path.abspath(os.path.expanduser(req.path or ""))
+    if not path.lower().endswith(".json"):
+        path += ".json"
+    if not os.path.isdir(os.path.dirname(path)):
+        fail(400, f"Folder not found: {os.path.dirname(path)}")
+    out = _clean_conditions(req.conditions)
+    if not out:
+        fail(400, "Nothing to export: no condition with a name and a text (a condition made of others is not kept - it names them).")
+    with atomic_open(path, "w", "utf-8", "\n") as f:
+        json.dump({"kind": CONDITIONS_KIND, "version": 1, "conditions": out}, f, ensure_ascii=False, indent=1)
+    return {"path": path, "conditions": len(out)}
+
+
+@router.post("/api/conditions/import")
+def import_conditions(req: ConditionsFile):
+    import json
+    path = os.path.expanduser(req.path or "")
+    if not os.path.isfile(path):
+        fail(404, f"File not found: {req.path}")
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        fail(400, f"Could not read {os.path.basename(path)}: {e}.")
+    if not isinstance(d, dict) or d.get("kind") != CONDITIONS_KIND:
+        fail(400, f"{os.path.basename(path)} is not a conditions file (made by Conditions ▸ Export my conditions…).")
+    return {"conditions": _clean_conditions(d.get("conditions"))}
+
+
 @router.post("/api/conditions/eval")
 def condition_eval(req: ConditionRequest):
     """Investigation step 2: where a named condition holds, in each open file (or the ones given)."""

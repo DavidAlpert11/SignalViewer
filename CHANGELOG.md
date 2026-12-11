@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **My conditions.** Conditions can be kept in the app's folder, by signal name, and added to any session: *My conditions ▾* in the Conditions panel - save one or all, add one or all back, export them to a file for a colleague and add from a file.
+
 - **Stretches together in reports.** `[[stretches {Speed} > 12; MotorTemp]]` draws every stretch where a condition held, lined up at its start as the app's occurrences view does: one line per stretch on all its samples, their mean and the band around it, with a table of each stretch and the count, the total time and the longest. The report library lists the session's conditions.
 
 - **What changed since last time, by itself.** A file with the same signals as one checked before says so when it opens - "run_014.csv against run_013.csv: MotorTemp 6 higher, 2 new findings" - with *Compare* one click away.

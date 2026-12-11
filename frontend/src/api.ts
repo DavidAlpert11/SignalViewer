@@ -751,6 +751,11 @@ export const api = {
   /** P7: My places (the app's places.json), import / export, a typed position, the ground at a point */
   myPlaces: () => call<{ places: import("./store").Place[]; path: string }>("/api/places"),
   putMyPlaces: (places: import("./store").Place[]) => call<{ places: import("./store").Place[] }>("/api/places", { places }, "PUT"),
+  /** REV-S2: My conditions - a library in the app's folder, by signal name; a file to give a colleague */
+  myConditions: () => call<{ conditions: SavedCondition[]; path: string }>("/api/conditions/mine"),
+  putMyConditions: (conditions: SavedCondition[]) => call<{ conditions: SavedCondition[] }>("/api/conditions/mine", { conditions }, "PUT"),
+  exportConditions: (path: string, conditions: SavedCondition[]) => call<{ path: string; conditions: number }>("/api/conditions/export", { path, conditions }),
+  importConditions: (path: string) => call<{ conditions: SavedCondition[] }>("/api/conditions/import", { path }),
   importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number }>("/api/places/import", { path }),
   exportPlaces: (path: string, places: import("./store").Place[], title = "") => call<{ path: string; places: number }>("/api/places/export", { path, places, title }),
   parsePlace: (q: string) => call<{ ok: boolean; lat?: number; lon?: number }>(`/api/places/parse?q=${encodeURIComponent(q)}`),
@@ -925,6 +930,8 @@ export interface HealthFinding {
 }
 /** CC12: the profiles that looked at the file - the flight log's, "any data", the user's (an unreadable one: its error) */
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }
+/** REV-S2: a condition as kept in My conditions or a conditions file (no id, no colour: by name) */
+export interface SavedCondition { name: string; text: string; exit?: string; minDur?: number; mergeGap?: number }
 /** OR-N4 / OR-N5 / OR-N3: a recording against the last one of its kind, the rows of its kind, when each finding began */
 export interface RunHistory {
   kept: boolean; good?: boolean; goodRuns?: number; goodNeeded?: number;
