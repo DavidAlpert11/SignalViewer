@@ -1095,7 +1095,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
   limitations.md (what the time's unit and a clock time still do not do), GUIDE en + he, command-line.md, README's
   command lines; the validation page made again (no change: the same version). Pictures not refreshed (the changes
   on screen are a row of tabs and a note). Checks: quick_check's five steps, `mkdocs build --strict`, the whole e2e
-  suite (see the next line of this entry, written when it ended).
+  suite once, two workers (752 tests: 746 passed; the six others in four files - test_report_state_names,
+  test_report_xy_zoom, test_report_linked_zoom: "Playwright Sync API inside the asyncio loop", files sharing a worker
+  process; test_confluence_copy: a value read before it was set - each file passes alone, one file per process, as
+  CLAUDE.md runs them).
 - 2026-12-11 · OR round 2 (the reviewer asked to fix what he listed, to look for speed with nothing lost, and to
   say what is missing). Built: OR-S1 a time column that names its unit opens in seconds (a work saved before keeps
   its time: `/api/session/restore` opens with scale 1); OR-S2 a clock time said as a date; OR-S3 Checks says a check
