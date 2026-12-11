@@ -194,6 +194,7 @@ def test_the_overview_fits_any_recording(tmp_path):
     assert "**bench.csv** - 3 signals" in md and "about 100 samples a second" in md
     assert "| Pressure | -1 | 99 |" in md and "| 77.8 |" in md                 # the needle, on every sample
     assert "Temp (missing values)" in md and "Valve (2)" in md
+    assert "Samples: 30,000 read; every number in this report uses all of them" in md   # OR-N8: nothing sampled
     assert "data-quality problems" in md                                     # in What to look at
     assert sum(1 for it in items if it.get("kind") == "plots") == 2         # Pressure and Temp, one plot each
 

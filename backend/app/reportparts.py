@@ -430,6 +430,9 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                                     r=(", " + S_["ov_rate"].format(r=fmt(rate))) if rate else ""))
         if (lr.load_report or {}).get("clockStart") and not (run.time_offset or 0):
             p.say(S_["ov_clock"].format(t=lr.load_report["clockStart"]))
+        read = sum(len(run.signals[n].data) for n in names if n not in streams)
+        if read:                                          # OR-N8: nothing was sampled - the reader can see how much was read
+            p.say(S_["ov_samples"].format(n="{:,}".format(read)))
         q = run_quality((n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}"))
                         for n, sg in ((n, run.signals[n]) for n in names))
         bad = [r for r in q["signals"] if r["issues"]]

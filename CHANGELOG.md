@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **The report says it sampled nothing.** The overview of each file says how many samples were read, that every number in the report uses all of them, and that plots are reduced for drawing only (each pixel's lowest and highest value kept).
+
 - **Copy as an issue.** Each finding in Checks has *Copy as an issue*: its sentence, the file, when, the signals
   behind it and the thresholds in force (with where each came from), as Markdown to paste into GitHub, GitLab or Jira.
 

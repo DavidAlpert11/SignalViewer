@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-N8 - the overview's samples line; pytest report parts / autoreport / examples (72).
 - 2026-12-11 · OR-N7 - *Copy as an issue*; Vitest (issue.test.ts), tsc, e2e test_checks_view (10); docs features.
 - 2026-12-11 · The strip's selection with its total time (the owner asked how to pick states with *and*: it exists -
   Ctrl / Shift + click on another row; this says how long the result lasts). e2e test_overview_strip.
