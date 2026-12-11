@@ -417,7 +417,17 @@ def compute_signal_stats(
     if not keep.any():
         return {}
     # weights over every finite sample (NaN samples' time goes to their neighbours), then the selection
-    w_all, gaps = time_weights(tseg[finite])
+    if mask is None and bool(finite.all()):
+        # every sample a number: the weights are the time vector's alone - found once for all the signals on it
+        # (a file's 27 signals share one time: the same median and the same pass 27 times)
+        wkey = ("timeWeights", id(time), i0, i1)
+        got = MEMCACHE.get(wkey)
+        if got is None:
+            got = time_weights(tseg)
+            MEMCACHE.put(wkey, got, "stats", owners=(time,))
+        w_all, gaps = got
+    else:
+        w_all, gaps = time_weights(tseg[finite])
     w = None
     if w_all is not None:
         w_full = np.zeros(len(seg))

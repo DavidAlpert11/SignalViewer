@@ -134,7 +134,8 @@ def span(y: np.ndarray) -> float:
     y = y[np.isfinite(y)]
     if not len(y):
         return 1.0
-    s = float(np.percentile(y, 99) - np.percentile(y, 1))
+    lo, hi = np.percentile(y, [1, 99])                   # one partition for both (the same two numbers)
+    s = float(hi - lo)
     if s <= 0:
         s = float(np.max(y) - np.min(y))
     if s <= 0:

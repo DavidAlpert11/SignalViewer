@@ -37,7 +37,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
     tol, outside = o.get("tol"), o.get("outside", 0.0)
     rows = []
     for q in pairs:
-        r = rp.tracking(_sig(st, q["setpoint"]), _sig(st, q["measured"]), q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
+        r = _tracking(p, q, tol)
         rows.append((q, r))
     rows.sort(key=lambda x: -(x[1].get("score") or 0))
     p.say(S_["trk_intro1" if len(pairs) == 1 else "trk_intro"].format(n=len(pairs)))
@@ -589,7 +589,7 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         ids = [f"{rid}/{n}" for n in st.get(rid).run.signals]
         errs = []
         for q in rp.setpoint_pairs(ids):
-            tk = rp.tracking(_sig(st, q["setpoint"]), _sig(st, q["measured"]), q["measured"].split("/", 1)[1], None, st.is_state(q["setpoint"]))
+            tk = _tracking(p, q, None)
             if tk.get("tmax") is not None and (tk.get("max") or 0) > 0:      # followed exactly: no largest error to show
                 ts_, ys_ = _sig(st, q["setpoint"])
                 errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
@@ -1085,10 +1085,40 @@ RUN = {"requirements": requirements, "overview": overview, "moments": moments, "
        "chain": chain, "health": health, "runs": runs}
 
 
+# What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded
+# vs actual (on a million samples: a second each time). Kept for the length of one expand_all only - nothing outlives
+# the document, so a file read again or a time axis changed can never meet an old answer.
+_SHARED: Dict[int, Dict[Any, Dict]] = {}
+_SHARED_BYTES = 256 << 20                                # the error series kept for the second reader, at most
+
+
+def _tracking(p: Part, q: Dict, tol: Optional[float]) -> Dict:
+    st = p.store
+    memo = _SHARED.get(id(p.extra))
+    key = (q["setpoint"], q["measured"], tol)
+    if memo is not None and key in memo:
+        return dict(memo[key])
+    r = rp.tracking(_sig(st, q["setpoint"]), _sig(st, q["measured"]), q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
+    if memo is not None and "e" in r:
+        size = sum(int(getattr(a, "nbytes", 0)) for a in r["e"])
+        used = sum(int(getattr(a, "nbytes", 0)) for v in memo.values() for a in v.get("e", ()))
+        if used + size <= _SHARED_BYTES:                 # past the budget the second reader computes it again
+            memo[key] = dict(r)
+    return r
+
+
 def expand_all(store, text: str, items: List[dict], lang: str, final: bool = False) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     """Every part item of the document -> its Markdown in place of its marker (the summary last, from the others'
     highlights). Returns the new text and the inline series the parts' plots draw."""
     extra: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+    _SHARED[id(extra)] = {}
+    try:
+        return _expand_all(store, text, items, lang, final, extra)
+    finally:
+        _SHARED.pop(id(extra), None)
+
+
+def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, extra: Dict[str, Tuple[np.ndarray, np.ndarray]]) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     highlights: List[Dict] = []
     facts: List[Dict] = []                               # AR 1: the key numbers for [[answer]]
     later: List[int] = []

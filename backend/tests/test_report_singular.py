@@ -80,3 +80,20 @@ def test_the_same_finding_of_numbered_siblings_is_said_once():
     assert len(texts) == 6 and not any("RCOU.C2:" in x for x in texts)
     merged = next(h for h in ranked_highlights(hl) if "C1–4" in h["text"])
     assert merged["score"] == 1.4
+
+
+def test_a_pairs_tracking_is_found_once_in_a_document_and_never_kept_after_it(tmp_path, monkeypatch):
+    """Special moments and Commanded vs actual read the same pair: one pass over the samples (a second each on a
+    million), the same numbers, and nothing left when the document is done."""
+    from app import reportparts as parts
+    from svcore import reportparts as rp
+    calls = []
+    real = rp.tracking
+    monkeypatch.setattr(rp, "tracking", lambda *a, **k: calls.append(1) or real(*a, **k))
+    store = Store()
+    rid = store.open_file(_csv(tmp_path, "good.csv", pos_cmd=STEP, pos=np.where(T > 5, 10 * (1 - np.exp(-(T - 5) / 0.3)), 0))).id
+    out = tmp_path / "good.html"
+    autoreport.make(store, [rid], str(out))
+    html = out.read_text(encoding="utf-8")
+    assert len(calls) == 1 and "Largest pos error" in html and "1 commanded / measured pair</" in html
+    assert parts._SHARED == {}

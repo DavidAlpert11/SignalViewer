@@ -113,7 +113,9 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     # FI 9: up to 32 samples (a quarter of a second at 128 Hz) - capped at 16, a 0.2 s burst at 100 Hz was missed.
     d = np.diff(yy)
     noise = float(np.median(np.abs(d - np.median(d)))) * 1.4826
-    if noise > 0 and len(yy) > 4:
+    # (a spike is `far` from both sides: where the whole signal spans no more than that - plain noise - there is
+    # none to find, and the passes over every width are not made; the answer is the same)
+    if noise > 0 and len(yy) > 4 and (hi - lo) > 8 * noise + 0.02 * (hi - lo):
         idx = np.flatnonzero(ok)
         ys = yy
         tt = t[idx]
