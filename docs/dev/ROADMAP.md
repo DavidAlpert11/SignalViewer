@@ -2775,7 +2775,7 @@ Third round (the same day): the release prepared again, and
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).
 
-Open - each waits for the owner (TASKS Open specs: OR - S2b, S4b, S6b, S7c; OR-D 1-6; OR-N1 … OR-N8).
+Every item above is built (2026-12-11).
 
 ## REV - the review of 1.51.0: verify, fix, find what was missed (owner, 2026-12-10)
 

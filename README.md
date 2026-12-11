@@ -67,6 +67,9 @@ account, no cloud, no telemetry, no internet.
   checks headless in CI.
 - **It looks by itself** – values that are not numbers, oscillations, every commanded / measured pair, a flight log's
   health check and your own rules; what the app can do with a file is said in one line as it opens.
+- **The tenth recording** – a file opens saying what changed since the last one of its kind; a rig's history and a
+  baseline from your good runs; a finding marked *not a problem* stays so; units in the names converted; whatever
+  was guessed from the names corrected in one file beside the recording.
 - **Guidance, control and navigation** – one click checks the chain end to end, each stage on its own: the 6-DOF, the
   model's data (aerodynamics, inertia, CG, thrust) for physical sense, sensors, navigation, guidance loops and the path
   against its waypoints, control, servos and the mixer – a tab per stage and a report with the final table.
@@ -301,6 +304,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **ריצות זו לצד זו:** שעונים וקצבים שונים מיושרים, וכל סיגנל משותף מדורג לפי כמה הוא שונה; תיקייה של ריצות נמדדת קובץ אחר קובץ לטבלה אחת – במדדים המובנים או בפייתון משלכם.
 - **עובר / נכשל שאפשר להגן עליו:** דרישות (התייצבות, חריגה, זמן עלייה, מעקב, קצב, סדר אירועים), מגבלות לפי שלב או מצב, ריצת ייחוס עם טולרנסים ואיכות נתונים – פסק דין לכל קובץ ולכל ריצה, ואותן בדיקות גם ב־CI.
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
+- **ההקלטה העשירית:** קובץ נפתח ואומר מה השתנה מאז הקודם מסוגו; היסטוריה של המתקן ובסיס מהריצות הטובות שלכם; ממצא שסומן "לא בעיה" נשאר כך; יחידות בשמות מומרות; כל מה שנוחש מהשמות מתוקן בקובץ אחד ליד ההקלטה.
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](examples/sweeps/mission_assumptions_report.html)).
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
 - **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט, חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.

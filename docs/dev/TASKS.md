@@ -20,113 +20,20 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **REL 1.51.0** | ON MAIN 2026-12-11 (the release's patch pushed with the owner's yes to OR-S1; ci fixed forward - two tests that only failed on a slow machine / Python 3.9) | the owner tags `v1.51.0` once this round is done (owner, 2026-12-11: "complete everything, then I tag") |
-| **CLEAN - the repository put in order (owner, 2026-12-11: "the whole repo orderly and professional, relevant docs only, no unnecessary files, complete everything needed")** | IN PROGRESS 2026-12-11 | then every open spec below, one at a time, each pushed to main (sv-flow) |
-| **OR - the outside review (2026-12-11)** | DONE: OR1-OR5, OR-S1 … S8, S3b, the midnight half of S7b, `check --auto`, OR-P, three OR-D fixes | Open specs: OR leftovers, OR-D, OR-N1 … N8 - GO (owner, 2026-12-11: "complete everything") |
-| **REV - the review of 1.51.0** | DONE: A1-A5, B1-B6, C1-C3 (Log: REV <item>); REV-S3 parts 1-3 | Open specs: REV-S1, S2, S3 (the rest), S4 - GO |
-| **FI - the first impression** | DONE: all 18 items and 5b, 5c (ROADMAP FI) | - |
+| **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
+| **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
+| OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
 | Every earlier round (1.28 … 1.50: N, MT, TR, AR, RP, EX, MS, BL, MV, IN, R50 …) | DONE / tagged | history: `git show 1b2888ef:docs/dev/TASKS.md` |
 
-## Open specs - GO (owner, 2026-12-11: "complete everything"), built in this order, smallest first
+## Open specs
 
-- **OR - what is left of the outside review (2026-12-11), and what it proposes next.** OR-S1 … S8, S3b and the
-  midnight half of S7b are built (ROADMAP OR). Left, each small: **OR-S2b** the axis of a clock-time file in time of
-  day, and *Start each file at 0* offered when a clock-time file is opened beside one that starts at 0 (the shared
-  timeline is then 1.7e9 s long; today the note points at *Time axis…* ▸ Offset); **OR-S4b** an actuator at its stop
-  while the vehicle is disarmed / before its first movement is counted in "at its minimum 9.9 % of the time";
-  **OR-S6b** the page's own statistics (the legend's, the Runs matrix) average a wrapping angle plainly - the report
-  does not (`reportparts.wraps` / `circular_stats` are the one rule to use); **OR-S7c** a `Date` column joined to the
-  clock time (the date is not read: two formats read 01/03 two ways), a file whose rows go back in time said and
-  offered to split; an e2e for *The automatic check did not run* (`page.route('**/api/runs/*/health', …)`: checked by
-  hand in the round, no test file).
-- **OR-D - the design pass (1366 x 768 light en, dark he, 900 x 640), what was seen and not changed.** (1) On the map
-  the labels sit on each other and on the track ("STABILIZE" over the path, "Copter" over its marker, an event's
-  name across both) - labels need the collision pass the plots' notes have. (2) An event's name is written in every
-  plot of the tab ("Vibration compensation OFF" three times side by side): once, on the active plot or in the strip.
-  (3) The strip's flag markers pile into "(C(C(O)" where several are a few pixels apart: one marker with a count.
-  (4) The trail row breaks its last control (*The rest faint*) onto a line of its own, left-aligned under nothing,
-  when a side panel is open at 1366. (5) At 900 px with a panel open each plot is 130 px high and its legend takes
-  half of it (REV-S4 covers it). (6) The Checks rail button has a mark for a log's errors only; the strip's chip
-  says "3 to look at" but only when the strip is shown and the guide's line is closed - a mark on the button for
-  warnings too (OR-N1).
-- **OR-N - what the app does not do yet (the reviewer's view of what is missing; each needs the owner's yes).**
-  The story the app tells today: *open any recording, see it, and get a judged report with no setup*. What a team
-  needs after that first report is the second recording, and the tenth - the list below is about that.
-  - **OR-N1 a verdict the moment a file opens.** A new file opens on an empty plot; what was found sits behind the
-    Checks rail button, which has no mark when something was found (it has one for a log's errors). A count on the
-    button, and *Automatic report* as the third chip beside the two suggested views.
-  - **OR-N2 "not a problem" on a finding.** Each finding with *Not a problem here* / *Never for this signal*, kept in
-    the names file beside the recording: the list gets shorter with use, and the report says how many were set aside.
-    Without it a list of 14 warnings is read once and then ignored.
-  - **OR-N3 against your own good runs.** Fixed thresholds know nothing about this rig. A baseline learned from
-    recordings marked good (each signal's band in each state, each pair's usual error): "outside what your last 20
-    runs did", as a profile next to the thresholds. The pieces exist (state means, compare, Sweeps' why).
-  - **OR-N4 what changed since last time, by itself.** A file with the same signals as one opened before: one line
-    when it opens - "against run_013: MotorTemp 6 °C higher in CRUISE, 2 new warnings" - and the comparison one click
-    away. Today the user has to think of comparing.
-  - **OR-N5 the history of a rig.** Every checked recording's verdict and key numbers kept in a small local table
-    (a folder watched, or `check --auto` in CI appending a row): a trend page - which finding began when. The
-    automatic check is a point; a team wants the line.
-  - **OR-N6 units the app understands.** The unit in a name is shown but not used: rad against deg in a pair, m/s
-    against km/h in a compare, mbar against bar in a limit are the user's to notice. Convert where both sides name
-    a unit, say so where one does not.
-  - **OR-N7 a finding you can hand over.** *Copy as an issue*: the finding's sentence, the plot of its moment, the
-    file's name and time, the thresholds in force - as Markdown, for the tracker a team already uses.
-  - **OR-N8 trust in the numbers of a big file.** docs/validation.md checks the mathematics; nothing shows, per
-    report, that nothing was sampled. A line in the report's method section: samples read, samples used by each
-    part, what was reduced for drawing only.
-- **REV-S1 "Stretches together" in reports.** The app's occurrences view (each stretch where a condition held, lined up
-  at its start) has no report part: `[[stretches CONDITION signal...]]` would draw them as the app does (one line per
-  stretch, its start at 0, the mean and its band), with the count and the longest; PDF / Word through matplotlib, the
-  HTML through viewer.js (a plot of several series on a relative time axis). Needs: the condition's stretches computed in
-  the report (`svcore/conditions` already gives them), a new plot kind in `plot_data` / `draw_axes` / viewer.js, en / he.
-- **REV-S2 a shared library of conditions.** Conditions live in the session (and travel in a layout template, by name).
-  A library as *My places* has: Settings' folder `conditions/`, *Save to my conditions* / *Add from my conditions…* in the
-  Conditions panel, export / import as a file; by signal name, so they hold on any file with the names. Needs: prefs
-  storage + two routes (as `/api/report/library/*`), the panel's two buttons, en / he.
-- **REV-S3 (B4) one place to correct what was guessed from names - GO (owner, 2026-12-11); parts 1-3 DONE (pairs, the
-  Checks section, ignore / states; Log), sensor / truth roles, units, objects open.** Today the app guesses
-  from signal names in at least seven places, each with its own fix or none: (1) a loop's command / response pairs
-  (`reportparts.setpoint_pairs`, the chain, Checks, `[[tracking]]`) - no fix, a pair named otherwise is not checked;
-  (2) the chain's roles: sensor / truth / navigation / model (`chain_names.json`) - no fix; (3) objects (position,
-  attitude, origin; `object_names.json`) - *Advanced…* in Objects, kept in the session only; (4) units from `[deg]` /
-  `[rad]` or the values - no fix but a formula; (5) state signals - no fix; (6) Sweeps roles and directions - fixed in
-  Sweeps (the study file); (7) Compare's pairing by name - the tolerances file's `"as"`. Proposed: **a names file** -
-  `<recording>.names.json` (or `names.json` in the folder, as the thresholds file), with Settings ▸ *My names* for the
-  rules that hold for every file: `pairs` ([command, response, kind?]), `roles` (signal → sensor / truth / nav /
-  state / ignore), `objects` (an object's position / attitude / origin signals, what *Advanced…* writes today),
-  `units` (signal → unit) and `words` (prefixes / suffixes added to the tables: "my commands start `cmd_`, their
-  responses `meas_`"). Every guesser reads its part first and guesses only the rest; what was taken from the file is
-  marked *from the names file* where it is shown. One screen to see and fix it: **Checks ▸ What was found** - each
-  guess in a row (pair, role, object, unit, state) with *Change…* / *Not this* / *Add a pair…*, written to the names
-  file (Undo: the file is not workspace - the row's change is undone by *Undo* in that screen, as the thresholds'
-  keep / remove); the report and the command line read the same file (`--names FILE`, as `--thresholds`). Sweeps keeps
-  its study file (it is already the place); Compare's `"as"` stays and the names file's pairs feed it. Order: (1) the
-  file and the readers (pairs, roles, units) with tests; (2) the Checks screen; (3) objects moved from the session's
-  *Advanced…* into the file (the session's still read - old sessions open); (4) docs. Questions for the owner: one
-  file per recording beside it (as thresholds), or rules in Settings only? Should *Advanced…* of Objects move into it?
-- **REV-S4 (C1) small windows: charts and overlays that keep their size.** Found by the first-user pass at 900 px
-  (he-dark): (a) a map plot in a 2x2 layout (~450 px) is mostly its own controls - the toolbar covers the vehicle chip,
-  the layers button and the mode label, the attribution wraps over them (GeoChart overlays); (b) the Sweeps charts
-  (Desk: histogram, box, matrix) and the Decide page's figures (AcrossView: violins, trade-off, parallel, margins) are
-  SVGs of a fixed viewBox scaled to the card, so in a narrow card their text is 5-7 px; (c) a side panel + the Inspector
-  at 900 px leave the plots ~200 px wide, nothing folds. Proposed: (a) below ~480 px the map's toolbar folds into one
-  "⋯" button and the chips go under it; (b) the charts measure their width (one ResizeObserver hook) and draw at it,
-  text at its own size; (c) under ~1000 px opening the Inspector folds the side panel (and the other way), with a
-  hint. **Done** (2026-12-11, all three).
-
-- **LF2 - big files, what is left** - **Done** (2026-12-11; ROADMAP LF2 says what each part became):
-  (a) the owner's file: which kind (CSV / .bin / Parquet) and which phase is slow - `SV_PROFILE=1` timing per phase in
-  the job's answer; (b) a recording CSV read in blocks with progress per block (pyarrow's streaming reader) instead of
-  one read; (c) Sweeps' evaluate / runs / summary on millions of runs as jobs (the page keeps the last answer and a
-  bar); (d) the page's copy of a big table: only the columns on screen (lazy columns) and float32; (e) a memory
-  check before reading (the file's size against free memory - say so instead of swapping).
-- **IN6 - the inspection round's ideas** - **Done** (2026-12-11, all five; ROADMAP IN6): the navigation's own uncertainty judged (`ins.pos_std`
-  against the real error: is the filter consistent); the Mission's coverage and clearance as signals in the app;
-  glTF meshes and textures; the fidelity tolerance in Settings; a sensor model's noise level fitted from the test.
+None. Every spec the owner gave is built and ticked in ROADMAP.md. The specs as they were asked, before they were
+built: `git show 399c0d31:docs/dev/TASKS.md` (OR-S2b … S7c, OR-D, OR-N1 … N8, REV-S1 … S4, LF2, IN6). A new request
+starts a new entry here.
 
 ## Log
 
+- 2026-12-11 REL 1.51.0 prepared again: this round's CHANGELOG items folded into 1.51.0 (its highlights extended), README (en + he: the tenth recording), limitations (the names file, Sweeps jobs, the memory check), install (test counts 2,192 / 764), TASKS: no open specs; mkdocs build --strict passed.
 - 2026-12-11 IN6 (5/5) - IN6 closed: identify.sensor_noise (rows noise.<sensor>, units by quantity, interval from the error's correlation), the report part's names and hints en+he, docs/inspection (+ he). pytest test_identify (+1), bridge layout, mypy.
 - 2026-12-11 IN6 (4/5) the fidelity tolerance: threshold fidelityTol (chain.DEFAULTS, thresholds.UNITS, autoSettings row in act, en+he, report_words regenerated), [[chain fidelity]] reads it. pytest thresholds / chain / bridge layout (+1), e2e test_thresholds (2).
 - 2026-12-11 IN6 (3/5) glTF meshes and colours: svcore/gltf.py (glb / gltf, data URIs, node TRS / matrix, strips / fans, base colour x texture mean via Pillow), mesh.load_full (+ OBJ .mtl Kd / map_Kd), /api/mesh `parts`, Globe3D an instance per colour, default up y for glTF (site, places, placeModel), en+he, docs. pytest test_mesh (18) + mesh/site/places/scene/bridge (96), e2e test_globe3d gltf, test_chain (4), test_map_places_story_export (11).

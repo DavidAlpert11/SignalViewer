@@ -1,6 +1,8 @@
 # Changelog
 
-## Next – unreleased
+## 1.51.0 – 2026-12-11
+
+**Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map; the names file - correct the commanded / measured pairs the names guessed, kept beside the recording; the automatic check holds on recordings nobody prepared for it (a clock time, a time column in ms, an angle with no unit) and runs from the command line (`check --auto`); and for the second recording and the tenth - what changed since last time, a rig's history and a baseline from your good runs, findings set aside, units understood, one names file for everything guessed from names; an inspection mission's coverage and clearance as signals, the navigation's own uncertainty judged, glTF models with their colours; big files checked against free memory and Sweeps on millions of runs in the background; small windows that fold.
 
 - **A sensor's noise from the test.** *The physical model from the flight* now fits each sensor's noise too (1 sigma of its error against the truth, with its bias and delay taken out, and a 95 % interval). With the simulation open first, the factor to put on the sensor model's noise is listed with the other corrections (the bridge example's barometer: ×5).
 
@@ -81,10 +83,6 @@
 - **A heading's mean on screen is its mean direction.** The legend's statistics, the Inspector and Compare's
   table of runs now average an angle that goes through its wrap (359° → 1°) as the report does: a heading that spent
   the flight around north reads about 0°, not 180°, and two files 4° apart differ by 4°, not 356°.
-
-## 1.51.0 – 2026-12-11
-
-**Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map; the names file - correct the commanded / measured pairs the names guessed, kept beside the recording; the automatic check holds on recordings nobody prepared for it (a clock time, a time column in ms, an angle with no unit) and runs from the command line (`check --auto`)
 
 - **The automatic check on recordings nobody prepared for it (an outside review).** A recording whose time is a clock
   time (a Unix time stamp, 1.7e9 s) with a command's step in it no longer stops the automatic check and the automatic

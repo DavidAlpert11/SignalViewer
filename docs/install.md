@@ -172,9 +172,9 @@ npm run build    # builds frontend/dist (not in git)
 Tests:
 
 ```bash
-python -m pytest backend/tests          # ~2,100 server tests (incl. damaged copies of every format)
+python -m pytest backend/tests          # ~2,200 server tests (incl. damaged copies of every format)
 pip install -r requirements-dev.txt && python -m playwright install chromium
-python -m pytest tests/e2e              # ~700 browser tests, the whole suite in one run (~30 min)
+python -m pytest tests/e2e              # ~760 browser tests, the whole suite in one run (~30 min)
 python -m pytest tests/e2e/test_features.py    # or one file: one test per catalog feature
 cd backend && mypy --config-file ../pyproject.toml app svcore signalviewer   # type check
 python tools/benchmark.py big.csv       # performance against the targets (results in docs/)
