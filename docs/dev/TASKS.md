@@ -1035,6 +1035,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · End of the REV round: the whole e2e suite again after REV-S3 part 3 and C1 - 127 / 127 files passed
+  (one file per process; test_report_doc 1 skipped as before); quick_check all green; `mkdocs build --strict` passes.
+  Version unchanged (1.51.0 to be prepared again with this round's fixes). README pictures not refreshed (the change
+  on screen is small; the map scenes need the internet).
 - 2026-12-11 · C1 the first-user pass (a survey agent over every screen, en-light 1280 / he-dark 900, the CLI's help;
   15 findings, the write-up kept in the session). Fixed: (1) the work's name cut to "U…" at 1280 (min width; Search
   drops its key hint first; test_calm_screen at 1280 too); (2) "1 checks" (`checks` in PLURALS) and the Hebrew count
