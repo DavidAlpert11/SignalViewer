@@ -16,6 +16,32 @@
 - **Reports count one in the singular:** "1 commanded / measured pair", "1 step", "one moment worth a look"; in
   Hebrew "פעם אחת" (was "1 פעמים"). A pair followed exactly (error 0) is no longer listed under *What to look at* or as
   a special moment.
+- **A time column that names its unit is read in that unit.** `time [ms]`, `t_ms`, `stamp_us`, `Time (min)`: the
+  plot's axis said ms, but the report, the checks and the command line wrote the same numbers as seconds and Hz -
+  "Duration 59900 s", "oscillates at 0.000167 Hz" for 0.167 Hz, settling times a thousand times too long. A file you
+  open now is put in seconds, with a note when it opens (*time read as ms … Time axis… changes it*); the Time axis
+  dialog shows the conversion and takes it back. **A session, an autosave or a template's files saved before keep the
+  time they were saved on** - their cursor, zoom and notes do not move.
+- **A clock time is said as a date.** A recording whose time is seconds since 1970 (a Unix time stamp, a column of
+  date-times) says when it starts - in the note when it opens and in the report's first line - instead of a bare
+  1772359200 s.
+- **Files that did not open.** A logger's `Date` and `Time` columns: the clock time (10:00:00.250) is the time, as
+  seconds of the day. A time column that holds no numbers is named in the message, with its first value, instead of
+  "check the delimiter, header row and time column".
+- **Checks says when the automatic check did not run** - in amber, with *Try again* - where it used to read as
+  "nothing to check" under a green verdict.
+- **Shorter, truer lists of findings.** The same finding of numbered channels is one line ("RCOU.C1–4: at its minimum
+  (1000) 9.9 % of the time", was four). A command's step smaller than three times the measured value's own noise is
+  not read as a step ("overshoots its steps by up to 712 %" on a rate loop is now 39 %). The mean and spread of an
+  angle that goes through its wrap (a heading around north) are its mean direction and the spread around it, in the
+  overview table and in each state. *Commanded vs actual* names its column *Mean error* (was *Bias*, beside the
+  check's different *lasting offset*).
+- **The automatic check from the command line:** `signalviewer-cli check runs/*.csv --auto` - what the app's Checks
+  finds by itself, as pass / fail with an exit code, JUnit XML and `--json`, with no checks file to write first; a
+  warning is printed and passes, `--strict` makes it fail; with `--checks` both are judged.
+- **A little faster, the same output.** The automatic report of a million-row recording in about 8 % less time: a
+  commanded / measured pair is followed once for the whole document, and three smaller savings. Every page compared
+  before and after, to the letter (30 reports and findings of ten recordings, English and Hebrew).
 - **Correct the pairs the names guessed.** *Checks ▸ What the names told* lists every commanded / measured pair and
   where it came from. *Not a pair* leaves a wrong guess out, *Add a pair…* names a command and its response whose
   names do not tell it; both are kept in a names file beside the recording (`<name>.names.json`, or `names.json` for

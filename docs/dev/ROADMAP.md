@@ -2693,7 +2693,29 @@ Each item reproduced first on a recording made for it (TASKS Log: OR). Fixed in 
 - [x] OR5 singular wording (`trk_intro1`, `trk_cap_steps1`, `mo_intro1`, Hebrew "פעם אחת" in `why_text`); a pair with
   error 0 is no highlight and no moment.
 
-Open - each waits for the owner (TASKS Open specs: OR-S1 … OR-S8).
+Second round (the same day; the reviewer was asked to fix what he had listed):
+- [x] OR-S1 a time column that names its unit opens in seconds: `store.open_file` reads the unit from the column's
+  name when the settings say nothing about `time_scale` (`load_report["timeUnit"]`, the page's note `timeUnitRead`);
+  `/api/session/restore` opens with `time_scale` 1 where none was saved, so a work saved before keeps its time; the
+  Time axis dialog's 1 on such a column is kept as a choice. test_time_axis.
+- [x] OR-S2 (the part that is words) `time_axis.clock_start`: `load_report["clockStart"]`, the page's note, the
+  report's `ov_clock`. Open: the axis itself in clock time, *Start each file at 0* (OR-S2b).
+- [x] OR-S3 `ChecksView`: `healthFailed` - amber verdict, *Try again*. Open: the strip above the plots reads a failed
+  request as no findings still (`OverviewStrip`), e2e for both.
+- [x] OR-S4 `reportparts._siblings`: numbered names with the same sentence, level and values in one highlight.
+  Open: an actuator at its stop while disarmed counted (OR-S4b).
+- [x] OR-S5 `reportparts.steps` leaves out a step under 3 x the measured noise; the table's *Mean error*.
+- [x] OR-S6 `reportparts.wraps` / `circular_stats`, `state_means(period=)`. Open: the page's own statistics (the
+  legend's, the Runs matrix) still average a wrapping angle plainly (OR-S6b).
+- [x] OR-S7 `csv_loader._to_numeric_array` reads a clock time written as text; `filecheck` `csvNoTime`. Open: the date
+  joined to the time (a recording through midnight), a file whose rows go back said and split (OR-S7b).
+- [x] OR-S8 `test_example_data._same_frames`: a CAN log one count of one signal away is the same recording.
+- [x] OR-C `check --auto [--strict]` (cli.py `_auto_results`): the automatic check as pass / fail, JUnit, JSON.
+- [x] OR-P the same output, less time: `reportparts._tracking` (once per document, `_SHARED`, 256 MB at most),
+  `span` in one partition, `compute_signal_stats` shares a time vector's weights, `overview.scan` makes no spike
+  pass where the whole signal spans less than a spike. 1M rows x 27 signals: the report 7.5 -> 6.9 s here.
+
+Open - each waits for the owner (TASKS Open specs: OR-S2b, OR-S4b, OR-S6b, OR-S7b, OR-N1 … OR-N8).
 
 ## REV - the review of 1.51.0: verify, fix, find what was missed (owner, 2026-12-10)
 
