@@ -102,7 +102,7 @@ export default function CompareTable() {
                 const isOpen = open === x.name;
                 return [
                   <tr key={x.name} className={`cmp-row${isOpen ? " open" : ""}`} onClick={() => setOpen(isOpen ? null : x.name)}>
-                    <td className="nm"><Icon.Chevron className="chev" />{x.name}</td>
+                    <td className="nm"><Icon.Chevron className="chev" />{x.name}{x.units && <UnitMark u={x.units} />}</td>
                     <td className="num">{x.runs?.length ?? "—"}</td>
                     {x.error ? <td colSpan={5} className="muted">{x.error}</td> : <>
                       <td className="num">{n(x.meanSpread)}</td><td className="num">{n(x.stdSpread)}</td>
@@ -146,4 +146,12 @@ export default function CompareTable() {
       </div>
     </div>
   );
+}
+
+/** OR-N6: a row whose files name different units - converted (a quiet mark) or not (a warning) */
+function UnitMark({ u }: { u: NonNullable<CompareAllRow["units"]> }) {
+  const t = useT();
+  const say = u.how === "converted" ? t("cmpUnitConv", { a: u.a ?? "", b: u.b ?? "" })
+    : u.how === "one" ? t("cmpUnitOne", { u: u.a ?? u.b ?? "" }) : t("cmpUnitDiff", { a: u.a ?? "", b: u.b ?? "" });
+  return <span className={`cmp-unit ${u.how}`} title={say} data-testid="cmp-unit">{u.how === "converted" ? `${u.b}→${u.a}` : "?"}</span>;
 }

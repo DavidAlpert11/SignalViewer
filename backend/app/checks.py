@@ -24,7 +24,9 @@ CC11 - requirements of other kinds (`"kind"`; without one a check is a range, as
       {"kind": "order", "first": {"signal": "Cmd", "above": 0.5}, "then": {"signal": "Pos", "above": 0.1}}
 (svcore/requirements.py says what each measures.)
 Signal names as in the API (the unit may be left out). The values checked are scale * y + offset,
-as plotted in the app.
+as plotted in the app. `"unit"` (OR-N6, optional): the unit the limits are written in - a signal that names another
+unit of the same kind ("Pressure [bar]" against limits in "mbar") is converted; one that names none is compared as it
+is, and the result says so.
 
 Against a golden run (T58):
     signalviewer-cli compare golden.csv new/*.csv --tol-pct 2 [--tolerances tol.json] [--junit r.xml]
@@ -198,6 +200,20 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
             t, y = store.signal(f"{lr.id}/{full}")
             t = np.asarray(t, dtype=np.float64)
             y = np.asarray(y, dtype=np.float64) * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0)
+            note = ""
+            if c.get("unit"):                            # OR-N6: limits written in a unit - the signal brought to it
+                from svcore import reportparts as rp
+                from svcore import units as un
+                cu, su = str(c["unit"]).strip(), un.unit_of(full, rp.units_of(lr.id))
+                if not su:
+                    note = f"{full} names no unit: compared with limits in {cu} as it is"
+                elif not un.same_unit(su, cu):
+                    if not un.conversion(su, cu):
+                        raise ValueError(f"{full} is in {su} and the limits in {cu}: these do not convert into each "
+                                         f"other - give the limits in {su}, or the signal's unit in the names file")
+                    y = un.convert(y, su, cu)
+                    note = f"{full} converted from {su} to {cu}"
+                res["unit"] = cu
             parts = [check_limits(t, y, c.get("lo"), c.get("hi"),
                                   *((None, None) if a is None and b is None else
                                     (-np.inf if a is None else a, np.inf if b is None else b)))
@@ -215,8 +231,12 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                 side = "above the upper limit" if worst["worst"] > 0 else "below the lower limit"
                 res["message"] = (f"{full}: {res['violations']} {'time' if res['violations'] == 1 else 'times'} outside, first at {_sec(res['first'])} s; "
                                   f"worst {abs(worst['worst']):.4g} {side} at {_sec(worst['worstT'])} s")
+                if note:
+                    res["message"] += f" ({note})"
             else:
                 res["status"] = "pass"
+                if note:
+                    res["message"] = note
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file
             res.update(status="error", message=str(e))
         out["results"].append(res)

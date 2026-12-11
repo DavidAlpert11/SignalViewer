@@ -79,6 +79,23 @@ def _leaf(name: str) -> str:
 NAMES_OF: Optional[Callable[[str], Optional[Dict[str, Any]]]] = None
 
 
+def units_of(rid: str) -> Dict[str, str]:
+    """OR-N6: the units a run's names file gives its signals (by name as in the file)"""
+    n = NAMES_OF(rid) if NAMES_OF is not None else None
+    return dict((n or {}).get("units") or {})
+
+
+def in_command_unit(sp_id: str, ms_id: str, ms: Series) -> Tuple[Series, Dict[str, Optional[str]]]:
+    """OR-N6: a response brought to its command's unit when both name one of the same kind ("rad/s" against "deg/s");
+    the match says what was done ("converted"), or why nothing was ("one": only one names a unit, "different")"""
+    from svcore import units as un
+    rid = ms_id[:ms_id.find("/")]
+    m = un.match(sp_id[sp_id.find("/") + 1:], ms_id[ms_id.find("/") + 1:], units_of(rid))
+    if m["how"] == "converted":
+        ms = (ms[0], un.convert(np.asarray(ms[1], dtype=np.float64), m["b"], m["a"]))
+    return ms, m
+
+
 def setpoint_pairs(ids: Sequence[str], names: Optional[Dict[str, Dict[str, Any]]] = None) -> List[Dict[str, str]]:
     """The setpoint / measured pairs among signal ids ("<runId>/<name>"), each within one file, in the order of the
     setpoints - as desired.ts setpointPairs. `names`: each file's names file (by run id); none given: NAMES_OF."""

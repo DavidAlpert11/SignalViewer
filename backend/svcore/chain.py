@@ -381,6 +381,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         or is brief (a loop slower than its command's steps);
     steps taken in a mode where the loop is not in control do not count for the overshoot."""
     sp, ms = read(lp["setpoint"]), read(lp["measured"])
+    ms, _ = rp.in_command_unit(lp["setpoint"], lp["measured"], ms)       # OR-N6: rad/s against deg/s compared in one unit
     st = is_state(lp["setpoint"])
     name = _loop_name(lp, sp, ms)
     tr = rp.tracking(sp, ms, name, None, st)

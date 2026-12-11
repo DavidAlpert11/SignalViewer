@@ -2748,6 +2748,7 @@ Third round (the same day): the release prepared again, and
 - [x] OR-N7 `issue.ts issueMarkdown` (pure, Vitest) + HealthRow *Copy as an issue* (`copyFindingAsIssue`: the
   run's thresholds, the version). e2e test_checks_view (the clipboard's Markdown).
 - [x] OR-N8 `[[overview]]` `ov_samples` (en / he): the samples read per file; every statistic on all of them, plots min / max per pixel. pytest test_report_parts.
+- [x] OR-N6 `svcore/units.py` (table by kind, `conversion` / `convert` / `match`); names file `units`; `rp.in_command_unit` in the report's tracking and `chain.check_loop` (+ the sentence under the table); `compare_table` row `units` + CompareTable's mark; checks file `unit`. pytest test_units.
 - [x] OR-D1..D3 Checks' four tabs two by two in a narrow panel (`features.css`, a container query on `.side`), the
   start page's sentences balanced (`welcome.css`), the trail's field without its repeating placeholder (`TrailRow`).
 - [x] REL 1.51.0 prepared again (TASKS: the REL row, Log).

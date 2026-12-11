@@ -29,7 +29,7 @@ export function plotFinding(f: HealthFinding, runId: string, title: string) {
 
 /** OR-N7: the finding as Markdown for a team's tracker (issue.ts), on the clipboard - the thresholds in force read
  *  from the server at that moment. */
-export async function copyFindingAsIssue(f: HealthFinding, runId: string, sentence: string) {
+async function copyFindingAsIssue(f: HealthFinding, runId: string, sentence: string) {
   const st = useApp.getState();
   const tr = (k: TKey, v?: Record<string, string | number>) => translate(st.lang, k, v);
   const run = st.runs.find((r) => r.id === runId);

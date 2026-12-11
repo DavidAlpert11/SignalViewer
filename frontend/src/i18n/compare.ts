@@ -3,6 +3,9 @@
 export const en = {
   cmpNoOverlap: "The runs do not overlap in time. Try aligning them in time first.",
   compare: "Compare runs",
+  cmpUnitConv: "Converted from {b} to {a} before comparing",
+  cmpUnitOne: "Only some files name this signal's unit ({u}): compared as they are - check that all are in {u}",
+  cmpUnitDiff: "The files give units that do not convert into each other ({a}, {b}): compared as they are",
   syncMenu: "Align time with another file",
   syncShort: "Align time",
   syncCmdNone: "Align time needs two open files – open the other run first.",

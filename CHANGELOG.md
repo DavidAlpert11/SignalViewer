@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Units understood.** The unit at the end of a signal's name (`Speed [km/h]`) - or given in the names file's `"units"` - is now used where two signals are compared: a command against its response (the report's tracking, the chain), one signal in two files (Compare, with a mark on the row), a signal against a checks file's limits (`"unit": "mbar"`). Units of one kind are converted (deg / rad, m/s / km/h / kt, bar / mbar / psi, °C / °F / K and more); when only one side names its unit, or the two cannot be converted, it is said.
+
 - **The report says it sampled nothing.** The overview of each file says how many samples were read, that every number in the report uses all of them, and that plots are reduced for drawing only (each pixel's lowest and highest value kept).
 
 - **Copy as an issue.** Each finding in Checks has *Copy as an issue*: its sentence, the file, when, the signals

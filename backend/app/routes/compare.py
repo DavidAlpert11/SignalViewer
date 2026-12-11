@@ -17,6 +17,7 @@ from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
 from svcore.sync import suggest as sync_suggest_fn
 from svcore import tolerances as tolmod
+from svcore import units as un
 
 router = APIRouter()
 
@@ -119,11 +120,20 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         name = sigs.get(ca.baselineRun) or sigs[rids[0]]
         ids = [f"{rid}/{sigs[rid]}" for rid in rids]
         base = f"{ca.baselineRun}/{sigs[ca.baselineRun]}" if ca.baselineRun in rids else "mean"
+        # OR-N6: every file's signal in the shown name's unit when both name one of a kind ("[deg]" against "[rad]")
+        how = {rid: un.match(name, sigs[rid], rp.units_of(rid)) for rid in rids}
+
+        def win(sid: str):
+            t, y = _windowed(sid, ca.windows)
+            h = how[sid.split("/")[0]]
+            return (t, un.convert(np.asarray(y, dtype=np.float64), h["b"], h["a"])) if h["how"] == "converted" else (t, y)
+        unit_note = next(({"how": k, **{x: h[x] for x in ("a", "b")}} for k in ("different", "one", "converted")
+                          for h in how.values() if h["how"] == k), None)
         tkey = tolmod.entry_key(tol, name)
         stol = tolmod.for_signal(tol, name, tkey)
         lim = (stol.get("abs"), stol.get("pct"), stol.get("time")) if not stol.get("skip") else (None, None, None)
         try:
-            r = _judged(compare_runs([(sid, *_windowed(sid, ca.windows)) for sid in ids], base, ca.alignment, lim[0], lim[1],
+            r = _judged(compare_runs([(sid, *win(sid)) for sid in ids], base, ca.alignment, lim[0], lim[1],
                                      int(max(2_000, min(ca.points, 200_000))), tol_time=lim[2]), stol)
         except (ValueError, IndexError) as e:       # IndexError: no sample inside a run's segment
             out.append({"name": name, "runs": rids, "sigs": sigs, "error": str(e) or "No samples in the segment."})
@@ -132,7 +142,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         files: List[Dict[str, Any]] = []
         period: Optional[float] = None
         for rid, sid in zip(rids, ids):
-            t, y = _windowed(sid, ca.windows)
+            t, y = win(sid)
             tt = np.asarray(t, dtype=np.float64)
             inw = (tt >= lo) & (tt <= hi)
             st = rp.with_circular(name, tt[inw], np.asarray(y)[inw], compute_signal_stats(t, y, lo, hi))
@@ -158,7 +168,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             "pass": all(d["pass"] for d in diffs if d.get("pass") is not None) if any(d.get("pass") is not None for d in diffs) else None,
             # 26.U5: the tolerance this signal is judged by, and the entry of its own (None: the default)
             "tol": stol, "tolKey": tkey, "skipped": bool(stol.get("skip")),
-            "files": files, "diffs": diffs,
+            "files": files, "diffs": diffs, "units": unit_note,
         })
         if progress:
             progress((k + 1) / max(1, len(groups)), name)

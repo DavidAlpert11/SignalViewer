@@ -66,6 +66,12 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
                 continue
             p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])))
     p.say(table(head, body))
+    for q, r in rows:                                    # OR-N6: what was done with the units, said under the table
+        u = r.get("units") or {}
+        key = {"converted": "trk_units_conv", "one": "trk_units_one", "different": "trk_units_diff"}.get(u.get("how") or "")
+        if key and not r.get("error"):
+            p.say("*%s*" % S_[key].format(m=rp.bare(q["measured"].split("/", 1)[1]), s=rp.bare(q["setpoint"].split("/", 1)[1]),
+                                          a=u.get("a") or "", b=u.get("b") or "", u=u.get("a") or u.get("b") or ""))
     if o.get("table"):
         return
     for k, (q, r) in enumerate([x for x in rows if not x[1].get("error")][:o.get("top", 4)]):
@@ -74,8 +80,9 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         if r.get("steps"):
             cap += S_["trk_cap_steps1" if r["steps"] == 1 else "trk_cap_steps"].format(n=r["steps"], o="%.0f" % r["overshoot"], to=secs(r["tOvershoot"]))
         e = p.series(S_["error"], *r["e"])
+        msl = p.series(_label(st, q["measured"], rids), *r["ms"]) if "ms" in r else q["measured"]
         p.plot(S_["trk_plot"].format(m=_label(st, q["measured"], rids)),
-               [sig_line(q["measured"], _label(st, q["measured"], rids), 0),
+               [sig_line(msl, _label(st, q["measured"], rids), 0),
                 sig_line(q["setpoint"], _label(st, q["setpoint"], rids), 1, style="dash"),
                 sig_line(e, S_["error"], 3, axis="right", width=1)], caption=cap)
         del r["e"]
@@ -1106,7 +1113,11 @@ def _tracking(p: Part, q: Dict, tol: Optional[float]) -> Dict:
     key = (q["setpoint"], q["measured"], tol)
     if memo is not None and key in memo:
         return dict(memo[key])
-    r = rp.tracking(_sig(st, q["setpoint"]), _sig(st, q["measured"]), q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
+    ms, um = rp.in_command_unit(q["setpoint"], q["measured"], _sig(st, q["measured"]))
+    r = rp.tracking(_sig(st, q["setpoint"]), ms, q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
+    r["units"] = um
+    if um["how"] == "converted":
+        r["ms"] = ms                                     # what is drawn beside the command: the response in its unit
     if memo is not None and "e" in r:
         size = sum(int(getattr(a, "nbytes", 0)) for a in r["e"])
         used = sum(int(getattr(a, "nbytes", 0)) for v in memo.values() for a in v.get("e", ()))

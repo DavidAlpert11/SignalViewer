@@ -102,6 +102,7 @@ Checks ▸ *Keep my Settings with this recording*):
 `--names FILE` (REV-S3) is the same for the names file - the commanded / measured pairs the signal names do not tell
 (`{"pairs": [["cmd_roll_rate", "RATE.R"]], "notPairs": [["ATT.DesYaw", "ATT.Yaw"]]}`); without it each recording's
 `<name>.names.json` beside it, else `names.json` in its folder, is read (what *Checks ▸ What the names told* writes).
+Its `"units"` (`{"MotorSpeed": "rpm"}`) gives a signal's unit when its name has none (or a wrong one).
 
 `--thresholds FILE` names one file for every recording of the call - the way to get the same verdict on a build
 machine, whatever its Settings. A report judged by anything but the defaults says where its thresholds came from
@@ -163,6 +164,9 @@ A checks file ([example](https://github.com/DavidAlpert11/SignalViewer/blob/main
 ```
 
 `during.occurrence`: 1 = the first stretch of the state, 2 = the second…, -1 = the last, left out = all.
+`unit` (optional): the unit the limits are written in - `{"signal": "Pressure", "hi": 2500, "unit": "mbar"}` checks a
+`Pressure [bar]` in mbar; a signal that names no unit is compared as it is (the result says so), and units of
+different kinds (m against mbar) are an error.
 `names` (optional): the requirement's name in another language - `"names": {"he": "…"}` - shown by the app and a
 report in that language; the results, JUnit and CI keep `name`.
 

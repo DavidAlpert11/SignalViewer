@@ -277,6 +277,8 @@ export interface CompareAllRow {
   /** 26.U5: the tolerance it is judged by, its own entry's key (null: every signal's), left out */
   tol?: TolEntry; tolKey?: string | null; skipped?: boolean;
   files?: CompareFileStats[]; diffs?: CompareDiff[];
+  /** OR-N6: what was done with the units - converted to the shown name's unit, only one names one, or they differ */
+  units?: { how: "converted" | "one" | "different"; a: string | null; b: string | null } | null;
 }
 export interface JobInfo { id: string; kind: string; label: string; state: "running" | "done" | "error" | "cancelled"; progress: number; phase: string; error: string | null; result: any; elapsed: number }
 /** Why a file could not be opened: `code` (+ params) is translated by the UI; `message` is the English fallback. */

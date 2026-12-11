@@ -145,6 +145,10 @@ Every feature, area by area. Each one is covered by an automated test that drive
   chain, the dashed setpoints, the report and the command line (`--names`); a recording can
   carry its own in a thresholds file (`<name>.thresholds.json`), shown, written and removed in Checks, read by the
   reports and the command line.
+- **Units understood (OR-N6):** the unit at the end of a name (`Speed [km/h]`, or the names file's `"units"`) is used
+  where two signals are compared - a command against its response, one signal in two files (Compare), a signal against
+  a checks file's limits (`"unit"`): converted when both name a unit of one kind (deg / rad, m/s / km/h / kt, bar /
+  mbar / psi, °C / °F / K…), said when only one names its unit or when they cannot be converted.
 - **Several signals at once (MT6):** a selection pairs by itself - two files or two groups by name, one name difference
   (`vx` with `vx1`), or two Shift runs in order - *Differences* / *Sums in pairs* or any other operation, one group.
 

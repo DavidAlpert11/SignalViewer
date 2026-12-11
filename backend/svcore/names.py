@@ -9,6 +9,7 @@ guesses only the rest:
      "notPairs": [["ATT.DesYaw", "ATT.Yaw"], ...],       # a guessed pair that is not one - left out
      "ignore":   ["TEST.Spare", ...],                    # left out of everything found (pairs, the chain's roles)
      "states":   ["FLT.Phase", ...],                     # a state (a mode, a phase): drawn as a band, not a loop
+     "units":    {"MotorSpeed": "rpm", ...},             # a signal's unit when its name has none (or a wrong one)
      "note": "..."}
 
 Signals are named as in the file (not by id): the same names file holds for every recording with those names.
@@ -60,6 +61,14 @@ def _names(v: Any, what: str, path: str) -> List[str]:
     return list(dict.fromkeys(v))
 
 
+def _units(v: Any, path: str) -> Dict[str, str]:
+    if v is None:
+        return {}
+    if not isinstance(v, dict) or not all(isinstance(k, str) and k and isinstance(x, str) and x.strip() for k, x in v.items()):
+        raise NamesError(f"The names file {path}: \"units\" must map signal names to units, e.g. {{\"MotorSpeed\": \"rpm\"}}.")
+    return {k: x.strip() for k, x in v.items()}
+
+
 def load(path: str) -> Dict[str, Any]:
     """{"pairs": [(cmd, resp)], "notPairs": [(cmd, resp)], "ignore": [name], "states": [name], "note": str};
     NamesError when it cannot be used"""
@@ -74,6 +83,7 @@ def load(path: str) -> Dict[str, Any]:
         raise NamesError(f"The names file {path} must hold one JSON object (with \"pairs\" and / or \"notPairs\").")
     return {"pairs": _pairs(d.get("pairs"), "pairs", path), "notPairs": _pairs(d.get("notPairs"), "notPairs", path),
             "ignore": _names(d.get("ignore"), "ignore", path), "states": _names(d.get("states"), "states", path),
+            "units": _units(d.get("units"), path),
             "note": d.get("note") if isinstance(d.get("note"), str) else ""}
 
 
@@ -107,7 +117,7 @@ def resolve(recording: Optional[str], explicit: Optional[str] = None) -> Dict[st
     """the corrections that hold for a recording: {"file", "pairs", "notPairs", "error"} (no file: empty lists).
     Read again only when the file changed."""
     path = explicit or file_for(recording)
-    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "note": "", "error": None}
+    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "note": "", "error": None}
     if not path:
         return empty
     try:
