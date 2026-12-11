@@ -88,7 +88,12 @@ def test_mavlink_records_and_live_mode_follows(rec):
     v = FakeVehicle(port)
     try:
         v.send(20)
-        assert _wait(lambda: client.get("/api/mavlink/status").json()["frames"] >= 20 and os.path.getsize(path) > 0)
+        # every frame received is on disk: the receiver writes in batches (~5 a second), so a slow machine
+        # can see the first HEARTBEAT in the file before any ATTITUDE (ci, Python 3.12)
+        def on_disk():
+            s = client.get("/api/mavlink/status").json()
+            return s["frames"] >= 20 and s["written"] == s["bytes"] and os.path.getsize(path) > 0
+        assert _wait(on_disk)
         st = client.get("/api/mavlink/status").json()
         assert st["running"] and st["vehicle"] == [1, 1] and st["sinceHeartbeat"] is not None
         run = client.post("/api/files/open", json={"paths": [path]}).json()["opened"][0]

@@ -253,7 +253,8 @@ def test_a_time_plot_in_a_picture_has_the_time_unit(tmp_path, lang, label):
     spec = {"title": "A", "mode": "time", "lang": lang, "signals": [{"id": rid + "/A", "label": "A", "color": "#000", "width": 1.5, "scale": 1, "offset": 0, "state": False, "tOffset": 0}]}
     fig = R.render_figure(R.plot_data(st, spec, for_html=False))
     texts = [ax.get_xlabel() for ax in fig.axes]
-    assert len(texts) == 1 and label.replace("[", "").replace("]", "") in texts[0].replace("[", "").replace("]", ""), texts
+    want = R._bidi(label)               # an older matplotlib (no libraqm, Python 3.9) gets the Hebrew already reordered
+    assert len(texts) == 1 and want.replace("[", "").replace("]", "") in texts[0].replace("[", "").replace("]", ""), texts
 
 
 def test_a_hebrew_caption_keeps_its_number_apart_from_the_word():
