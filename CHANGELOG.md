@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **The mission as signals.** End to end opens a *Mission* tab with the coverage (% of the points to inspect seen so far) and the clearance (metres to the nearest body) as signals over time, the required coverage as the limit, so the moment a point was missed or the vehicle came near is under the cursor.
+
 - **Is the navigation's own uncertainty right?** In every recording with a truth, the end-to-end check compares the navigation's error with the uncertainty it reports about itself (`ins.pos_std`, `hAcc`, `eph`). A filter whose error is beyond 3 sigma more than a tenth of the time is marked *trusts itself too much*; one that never comes near its sigma gives up accuracy it has. The bridge example's field test trusts itself too much.
 
 - **Sweeps on millions of runs.** On a table of more than 500,000 runs, the question's answer, the summary and the charts' numbers are worked out as a background job: the jobs bar shows it with Stop, and the page keeps its last answer meanwhile.

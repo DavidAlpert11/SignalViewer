@@ -94,6 +94,10 @@ body on the 3D map (a building, a deck); Places lets you draw one by hand.
   on the navigation's own position and heading. A point believed inspected and never seen is an error: the mission
   report the vehicle would hand in is wrong.
 
+End to end also opens a **Mission** tab with the coverage (% of the points seen so far) and the clearance (metres to
+the nearest body) as signals over time, the required coverage as the first one's limit: the moment a point was
+missed or the vehicle came near is under the cursor, beside the other tabs' signals.
+
 With several recordings open - the Monte-Carlo runs - the part ends with one row per recording and the two numbers a
 plan is chosen by: **in how many runs the coverage required was reached, in how many there was a collision**, each
 with its 95 % interval (Wilson's). Twelve runs that all succeed still leave the probability of a failure anywhere

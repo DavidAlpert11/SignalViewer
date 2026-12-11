@@ -127,6 +127,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 IN6 (2/5) the Mission as signals: op "mission" (svcore/analysis._mission, chain.mission_from / mission_sources; the mission elements carry `sources`), found.ts missionSignals (a Mission tab, the coverage limit), i18n files en+he, docs/inspection (+ he). pytest test_nav_consistency (3) + chain/derived/mission/site (78), e2e test_chain (4), test_workflows, test_less_clutter.
 - 2026-12-11 IN6 (1/5) navigation consistency: chain._with_std / nav_consistency, why navStdOver / navStdUnder (en + he), docs/inspection (+ he). pytest test_nav_consistency (2) + chain / mission / identify / bridge (48), mypy.
 - 2026-12-11 LF2 (c)(d) - LF2 closed: sweepCall jobs (app/routes/jobs.py), sweeps/api.ts heavy() over 500k runs; (d) float32 + only the question's columns already (written in ROADMAP). pytest test_sweep_jobs_call; e2e test_sweeps_big_table (7), test_sweeps_flow (40), test_sweeps_charts (9), test_sweeps_groups (2).
 - 2026-12-11 LF2 (a)(b)(e): SV_PROFILE phase times in jobs (app/jobs.py), svcore/memory.py check before reading (Linux / Windows / macOS free memory; code noMemory, en+he); (b) was already there (T33: Arrow in 64 MB parts, progress per part). pytest test_memory_check (3).

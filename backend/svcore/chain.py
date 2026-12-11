@@ -1498,19 +1498,31 @@ def _fired(t: np.ndarray, s: Series) -> np.ndarray:
 
 def mission_of(obj: Dict, read: Reader, site: Dict, cam: Dict[str, str]) -> Dict:
     """one object's path against the site (svcore/site.inspect): its position, its heading, the camera's own signals"""
+    return mission_from({r: read(i) for r, i in mission_sources(obj, cam)}, site)
+
+
+def mission_sources(obj: Dict, cam: Dict[str, str]) -> List[Tuple[str, str]]:
+    """(role, id) of what a path against the site is worked out from - the track, its heading, the camera's signals"""
     pk = obj["picks"]
-    t, lat = read(pk["lat"]["id"])
-    lon = _on(t, read(pk["lon"]["id"]))
-    alt = _on(t, read(pk["alt"]["id"])) if pk.get("alt") else np.zeros(len(t))
-    yaw = _on(t, read(pk["yaw"]["id"]), angle=True) if pk.get("yaw") else None
+    out = [(r, pk[r]["id"]) for r in ("lat", "lon", "alt", "yaw") if pk.get(r)]
+    return out + [("cam." + k, v) for k, v in cam.items() if k in ("yaw", "pitch", "shutter")]
+
+
+def mission_from(sig: Dict[str, Series], site: Dict) -> Dict:
+    """the same, from the signals by role (op "mission" reads them as a derived signal's sources)"""
+    t, lat = sig["lat"]
+    t = _f(t)
+    lon = _on(t, sig["lon"])
+    alt = _on(t, sig["alt"]) if "alt" in sig else np.zeros(len(t))
+    yaw = _on(t, sig["yaw"], angle=True) if "yaw" in sig else None
     if yaw is not None and not np.isfinite(yaw).any():
         yaw = None
-    elif yaw is not None and float(np.nanmax(np.abs(read(pk["yaw"]["id"])[1]))) <= 6.4:      # radians
+    elif yaw is not None and float(np.nanmax(np.abs(_f(sig["yaw"][1])))) <= 6.4:      # radians
         yaw = np.degrees(yaw)
-    return st_.inspect(site, t, lat, lon, alt, yaw=yaw,
-                       cam_yaw=_on(t, read(cam["yaw"])) if cam.get("yaw") else None,
-                       cam_pitch=_on(t, read(cam["pitch"])) if cam.get("pitch") else None,
-                       shutter=_fired(t, read(cam["shutter"])) if cam.get("shutter") else None)
+    return st_.inspect(site, t, _f(lat), lon, alt, yaw=yaw,
+                       cam_yaw=_on(t, sig["cam.yaw"]) if "cam.yaw" in sig else None,
+                       cam_pitch=_on(t, sig["cam.pitch"]) if "cam.pitch" in sig else None,
+                       shutter=_fired(t, sig["cam.shutter"]) if "cam.shutter" in sig else None)
 
 
 def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tuple[List[Dict], Dict[str, Any]]:
@@ -1566,6 +1578,11 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
         els.append({"element": nav["name"] if nav else "navigation", "kind": "belief", "status": "error" if wrong else "ok", "why": why,
                     "ids": [nav["picks"][k]["id"] for k in ("lat", "lon", "alt") if nav and nav["picks"].get(k)],
                     "numbers": {"believed": b["coverage"], "real": r["coverage"], "wrong": wrong, "extra": extra}})
+    # IN6: what the mission's signals are made from (op "mission": coverage and clearance over time in the app)
+    src = mission_sources(ref, cam)
+    for e in els:
+        if e["kind"] in ("coverage", "clearance"):
+            e["sources"] = {"ids": [i for _, i in src], "roles": [r for r, _ in src]}
     series = {k: r[k] for k in ("tCoverage", "yCoverage", "tClear", "yClear") if k in r}
     if b:
         series.update({k + "Nav": b[k] for k in ("tCoverage", "yCoverage", "tClear", "yClear") if k in b})

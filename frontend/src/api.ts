@@ -242,6 +242,8 @@ export interface ChainElement {
   text: string; why: [string, Record<string, unknown>][]; numbers?: Record<string, unknown>;
   spans?: { t0: number; t1: number; status?: string; why?: string; mode?: string }[];
   events?: { what: string; sig: string; t0: number; t1: number; v?: number }[]; value?: number | null;
+  /** IN6: a mission element - what op "mission" makes its signal from */
+  sources?: { ids: string[]; roles: string[] };
 }
 /** N16: one file's chain end to end (POST /api/chain) - each stage's elements, the final table, the words */
 export interface ChainResult {

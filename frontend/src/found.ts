@@ -12,8 +12,8 @@ import { openTemplates } from "./templateMenu";
 import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
-import { api, type ChainResult } from "./api";
-import { chainCounts, chainTabs } from "./chainTabs";
+import { api, type ChainElement, type ChainResult } from "./api";
+import { CHAIN_MARK, chainCounts, chainTabs } from "./chainTabs";
 import { chainOpts } from "./autoSettings";
 import { freeGroup } from "./frames";
 import { navInputs } from "./autoEvents";
@@ -205,6 +205,8 @@ export async function endToEnd(run: RunInfo) {
       try { await (await import("./fallToGround")).fallOf(plot.id, o, n?.from ?? null, n?.bc ?? 0); } catch { /* the check says it in the report */ }
     }
   }
+  // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
+  if (ch?.site?.file && ch.stages.mission) await missionSignals(run, ch.site.file, ch.stages.mission.elements);
   void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
     const warn = evs.filter((e) => e.level === "warning").length;
     const now = useApp.getState();
@@ -259,6 +261,34 @@ export async function navigationCheck(run: RunInfo): Promise<string[]> {
     for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {
       const m = made.find((x) => x.id === s.sig);
       if (m) s.limits = { lo: null, hi: o[m.check] };
+    }
+    return ws;
+  });
+  return made.map((m) => m.id);
+}
+
+/** IN6: the mission's coverage (% of the site's points seen so far) and clearance (m to the nearest body) as signals
+ *  (op "mission": the numbers the check judges, over time) in a Mission tab, each with its limit from the site file. */
+export async function missionSignals(run: RunInfo, site: string, els: ChainElement[]): Promise<string[]> {
+  const st = useApp.getState();
+  const grp = freeGroup("mission", st.runs, ["coverage", "clearance"]);
+  const made: { id: string; lo: number | null; hi: number | null; title: string }[] = [];
+  for (const e of els) {
+    if ((e.kind !== "coverage" && e.kind !== "clearance") || !e.sources?.ids.length) continue;
+    const out = e.kind;
+    try {
+      const r = await api.createDerived("mission", e.sources.ids, { roles: e.sources.roles, site, out, group: grp }, `${grp}.${out}`);
+      useApp.setState({ runs: r.runs });
+      const n = (e.numbers ?? {}) as { limit?: number };
+      made.push({ id: r.id, lo: n.limit ?? null, hi: null, title: `${CHAIN_MARK[e.status] ?? ""} ${translate(st.lang, out === "coverage" ? "fndMissionCov" : "fndMissionClear")}`.trim() });
+    } catch { /* the check says it in the report */ }
+  }
+  if (!made.length) return [];
+  actions.plotTabs([{ name: translate(st.lang, "fndMissionTab", { file: fileLabel(st.runs, run.id) }), cols: 1, plots: made.map((m) => ({ title: m.title, ids: [m.id] })) }]);
+  useApp.getState().commit((ws) => {
+    for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {
+      const m = made.find((x) => x.id === s.sig);
+      if (m && m.lo != null) s.limits = { lo: m.lo, hi: m.hi };
     }
     return ws;
   });

@@ -134,6 +134,13 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     assert sum(1 for p in places if p["kind"] == "point" and p.get("icon") == "camera") == 32
     toast = pg.locator(".toast", has_text="End to end is open").first
     toast.wait_for(timeout=40000)
+    # IN6: the mission's coverage and clearance as signals, in a tab of their own, the coverage with its limit
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Mission'))", timeout=20000)
+    mt = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Mission'))")
+    sigs = [x["sig"] for p in mt["plots"] for x in p["signals"]]
+    assert any(x.endswith("mission.coverage") for x in sigs) and any(x.endswith("mission.clearance") for x in sigs)
+    cov = next(x for p in mt["plots"] for x in p["signals"] if x["sig"].endswith("mission.coverage"))
+    assert cov["limits"]["lo"] == 90
     toast.locator("button", has_text="The report with the final table").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain mission]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")

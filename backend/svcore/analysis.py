@@ -33,12 +33,13 @@ VECSMOOTH = {"vecsmooth"}
 RELATE = {"relate"}         # N7: two map objects compared (svcore/relate.py)
 INS = {"ins"}               # IMU navigation: position / velocity from accelerometers + attitude (+ GPS) (svcore/ins.py)
 NAVCHECK = {"navcheck"}     # N7: a navigation solution against itself and its IMU (svcore/navcheck.py)
+MISSION = {"mission"}       # IN6: a path against the site file - its coverage (%) or clearance (m) over time (svcore/chain.py)
 BALLISTIC = {"ballistic"}   # N16b: a recording that ends in the air continued to the ground (svcore/ballistic.py)
 MESSAGES = {"messages"}     # MSG1: the messages of a byte stream, one quantity at their times (svcore/bytestream.py)
 # C2 / C2b: the operations that align several sources (a state source held unless `params.hold: false`).
 # A recipe saved before 1.23 has no `hold` and is restored with false (its numbers unchanged); new: true.    # Q102: a vector (2-3 components) smoothed over a window in seconds
 PY = {"py"}                 # T31: the user's own Python operations (params: {"op": "file.py:fn", "args": {...}})
-OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC
+OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | MISSION
 HOLD_OPS = BINARY | MULTI | FORMULA
 # 26.A3: the operations whose result depends on how samples are spaced in time - `params.sampling`
 # "time" (filters across gaps / rate changes as in time; smooth / RMS windows in `seconds`) or "samples"
@@ -113,8 +114,29 @@ class DerivedDef:
             "ins": lambda: _ins_name(n, p),
             "navcheck": lambda: f"{p.get('check', 'navcheck')}.{p.get('part', 'mag')}",
             "ballistic": lambda: _ballistic_name(n, p),
+            "mission": lambda: f"mission.{p.get('out', 'coverage')}",
             "py": lambda: _py_name(n, p),
         }[self.op]()
+
+
+def _mission(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tuple[np.ndarray, np.ndarray]:
+    """IN6: the mission's coverage (% of the site's points seen so far) or clearance (m to the nearest body) on the
+    track's samples - the same numbers the end-to-end check judges, as a signal to plot, cursor and compare"""
+    from svcore import chain, site as st_
+    roles = [str(r) for r in params.get("roles") or []]
+    if len(roles) != len(signals) or "lat" not in roles or "lon" not in roles:
+        raise OpError("A mission signal needs the track's latitude and longitude (and its roles) - make it again from End to end.")
+    path = str(params.get("site") or "")
+    try:
+        site = st_.load(path)
+    except (OSError, st_.SiteError) as e:
+        raise OpError(f"The site file {path!r} could not be read ({e}) - is it still beside the recording?") from None
+    r = chain.mission_from(dict(zip(roles, signals)), site)
+    out = str(params.get("out") or "coverage")
+    t, y = (r.get("tCoverage"), r.get("yCoverage")) if out == "coverage" else (r.get("tClear"), r.get("yClear"))
+    if t is None or y is None or not len(t):
+        raise OpError("The site file has no " + ("points to inspect." if out == "coverage" else "bodies to keep away from."))
+    return _f64(t), _f64(y)
 
 
 def _relate_name(n: List[str], p: Dict) -> str:
@@ -432,6 +454,9 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
             return ballistic(signals, params, rep)
         except BallisticError as e:
             raise OpError(str(e)) from None
+
+    if op == "mission":
+        return _mission(signals, params)
 
     if op == "navcheck":
         from svcore.navcheck import NavCheckError, residual
