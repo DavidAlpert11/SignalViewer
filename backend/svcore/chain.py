@@ -277,7 +277,10 @@ def gaps(t: np.ndarray, y: Optional[np.ndarray] = None) -> Dict:
 
 def saturation(t, y, min_s: float = 0.5) -> Dict:
     """how long a signal is pinned at its largest or smallest value (within 0.2 % of its span), in runs of `min_s` s or
-    longer: the share of the time, the edge and its value - an actuator at its stop"""
+    longer: the share of the time, the edge and its value - an actuator at its stop. A stop held from the recording's
+    first sample or to its last is the actuator at rest (disarmed, before its first movement, after landing - OR-S4b:
+    "RCOU.C1 at its minimum 9.9 % of the time" was the motors before take-off): neither counted nor in the time the
+    share is of; `idle` says how long it was."""
     t, y = _f(t), _f(y)
     ok = np.isfinite(y)
     t, y = t[ok], y[ok]
@@ -288,9 +291,19 @@ def saturation(t, y, min_s: float = 0.5) -> Dict:
         return {"share": 0.0}
     tol = 0.002 * full
     best: Dict = {"share": 0.0, "edges": {}}
-    total = float(t[-1] - t[0]) or 1.0
+    ext = {e: np.abs(y - v) <= tol for e, v in (("max", float(np.max(y))), ("min", float(np.min(y))))}
+    # at rest: the stop the recording starts at, from the first sample, and the same stop back from the last one
+    rest = next((m for m in ext.values() if m[0] and not m.all()), None)
+    first = int(np.argmin(rest)) if rest is not None else 0
+    last = len(y) - 1 - int(np.argmin(rest[::-1])) if rest is not None and rest[-1] else len(y) - 1
+    total = float(t[last] - t[first]) or 1.0
+    idle = float(t[first] - t[0]) + float(t[-1] - t[last])
+    if idle > 0:
+        best["idle"] = idle
     for edge, v in (("max", float(np.max(y))), ("min", float(np.min(y)))):
-        m = np.abs(y - v) <= tol
+        m = ext[edge].copy()
+        m[:first] = False
+        m[last + 1:] = False
         d = np.diff(np.r_[False, m, False].astype(np.int8))
         runs = [(a, b) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if t[b - 1] - t[a] >= min_s]
         held = sum(float(t[b - 1] - t[a]) for a, b in runs)

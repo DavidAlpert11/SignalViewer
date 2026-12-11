@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Motors at rest are not at their stop.** The end-to-end check no longer counts an actuator's time at its
+  minimum before take-off or after landing (disarmed, before its first movement) as saturation: *at its minimum 9.9 % of
+  the time* was the motors waiting on the ground. A stop held in flight still counts, of the time flown.
+
 - **A heading's mean on screen is its mean direction.** The legend's statistics, the Inspector and Compare's
   table of runs now average an angle that goes through its wrap (359° → 1°) as the report does: a heading that spent
   the flight around north reads about 0°, not 180°, and two files 4° apart differ by 4°, not 356°.

@@ -370,3 +370,21 @@ def test_a_chain_is_offered_only_with_its_evidence():
         got[f] = bool(chain_files(st, [rid]))
     assert got == {"bench/pump_run_07.parquet": False, "investigate/heavy_payload.csv": False,
                    "gnc_end_to_end/mission_run.csv": True, "copter_flight.bin": True}
+
+
+def test_an_actuator_at_rest_before_take_off_is_not_saturated():
+    """OR-S4b: motors at their minimum while disarmed (before take-off, after landing) are at rest - not "at its
+    minimum 9.9 % of the time"; a stop held in flight still counts, and so does one the recording ends at."""
+    from svcore.chain import saturation
+    t = np.linspace(0, 100, 10001)
+    fly = np.where(t < 10, 1000, 1500 + 300 * np.sin(t))
+    fly = np.where(t > 95, 1000, fly)
+    s = saturation(t, fly)
+    assert s["share"] == 0 and abs(s["idle"] - 15) < 0.05
+    held = fly.copy()
+    held[(t > 40) & (t < 45)] = 1000                           # 5 s at the stop in flight, of 85 s flown
+    s = saturation(t, held)
+    assert s["edge"] == "min" and abs(s["share"] - 5 / 85) < 0.01
+    clipped = np.clip(1500 + 600 * np.sin(t / 3), 1000, 2000)   # starts mid-way: nothing at rest
+    s = saturation(t, clipped)
+    assert "idle" not in s and s["share"] > 0.15

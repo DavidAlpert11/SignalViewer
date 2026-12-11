@@ -2704,6 +2704,8 @@ Second round (the same day; the reviewer was asked to fix what he had listed):
   request as no findings still (`OverviewStrip`), e2e for both.
 - [x] OR-S4 `reportparts._siblings`: numbered names with the same sentence, level and values in one highlight.
   Open: an actuator at its stop while disarmed counted (OR-S4b).
+- [x] OR-S4b `chain.saturation`: the stop the recording starts at, held from the first sample (and back to it at
+  the end), is rest - left out of the count and of the time the share is of; `idle` = its length. Test: test_chain.
 - [x] OR-S5 `reportparts.steps` leaves out a step under 3 x the measured noise; the table's *Mean error*.
 - [x] OR-S6 `reportparts.wraps` / `circular_stats`, `state_means(period=)`. Open: the page's own statistics (the
   legend's, the Runs matrix) still average a wrapping angle plainly (OR-S6b).
