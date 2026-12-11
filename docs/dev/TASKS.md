@@ -1025,6 +1025,10 @@ closed with a recipe (docs/launcher.md); BR1 built (decided yes); Reports - see 
 
 ## Log
 
+- 2026-12-11 · REV end of round (part): the whole e2e suite, one file at a time - 126 / 126 files passed (run in two
+  parts: a container restart stopped it after 58, the other 68 run again from there); `tools/quick_check.py` all green
+  (tsc, oxlint, Vitest, backend pytest, mypy); `mkdocs build --strict` passes. C1 (the first-user pass over every
+  area) NOT done yet: two tries were cut off (a container restart, then the usage limit) before a findings list.
 - 2026-12-11 · REV C2 - Undo / Redo on exported pages. Went through every interactive page (report_assets/, report.py,
   sweep_transfer.py, live_figure.py, sweep_decision.py): the decision page had it; the Sweeps report's parallel plot
   did not - a drag along an axis, *Show*, *Colour by* and the sets' boxes could only be cleared all at once (*Clear the
