@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **A heading's mean on screen is its mean direction.** The legend's statistics, the Inspector and Compare's
+  table of runs now average an angle that goes through its wrap (359° → 1°) as the report does: a heading that spent
+  the flight around north reads about 0°, not 180°, and two files 4° apart differ by 4°, not 356°.
+
 ## 1.51.0 – 2026-12-11
 
 **Highlights:** the automatic report opens on its answer - one sentence and the key numbers first, each section closed under its heading with its first line, its plots and its map read right; a Sweeps table gets an automatic report before any question is asked (the best parameter set by its worst case, what moves each result, the failures, what to try next); the report as a presentation - a short deck or a lecture, PowerPoint or one HTML page of slides, every slide fitted to its frame; Undo and Redo on the decision page; Messages - import a definition, any CRC, byte stuffing, sequence counters and the device's time, find bytes, the messages as a table; the examples rebuilt as 17 short finished stories and a ballistics lecture ready to teach; a states strip per tab; country borders on the 3D map; the names file - correct the commanded / measured pairs the names guessed, kept beside the recording; the automatic check holds on recordings nobody prepared for it (a clock time, a time column in ms, an angle with no unit) and runs from the command line (`check --auto`)

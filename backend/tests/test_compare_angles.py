@@ -51,3 +51,29 @@ def test_other_signals_unchanged():
     t = np.linspace(0, 10, 101)
     r = compare([("r1/Speed [m/s]", t, t * 10), ("r2/Speed [m/s]", t, t * 10 + 400)], "r1/Speed [m/s]")
     assert "angle" not in r and abs(r["rows"][0]["rmsDiff"] - 400) < 1e-9
+
+
+def test_the_pages_statistics_of_a_heading_across_north(tmp_path):
+    """OR-S6b: the legend's statistics and the Runs matrix average a wrapping angle as the report does - the mean
+    direction (near north), not the plain mean (~180) - and the spread between two files the short way round."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    c = TestClient(app)
+    t = np.linspace(0, 100, 2001)
+    head = (350 + 20 * np.sin(t / 5)) % 360                     # around north, 330 .. 10
+    pd.DataFrame({"time": t, "Heading [deg]": head, "Speed [m/s]": t}).to_csv(tmp_path / "a.csv", index=False)
+    pd.DataFrame({"time": t, "Heading [deg]": (head + 4) % 360, "Speed [m/s]": t}).to_csv(tmp_path / "b.csv", index=False)
+    ra, rb = (c.post("/api/files/open", json={"paths": [str(tmp_path / n)]}).json()["opened"][0]["id"] for n in ("a.csv", "b.csv"))
+    try:
+        st = c.post("/api/stats", json={"signals": [f"{ra}/Heading [deg]", f"{ra}/Speed [m/s]"]}).json()["stats"]
+        h = st[f"{ra}/Heading [deg]"]
+        assert h["circular"] == 360.0 and min(h["mean"], 360 - h["mean"]) < 15 and h["std"] < 30, h
+        assert "circular" not in st[f"{ra}/Speed [m/s]"] and abs(st[f"{ra}/Speed [m/s]"]["mean"] - 50) < 0.5
+        rows = c.post("/api/compare/all", json={"runs": [ra, rb], "baselineRun": ra}).json()["signals"]
+        row = next(r for r in rows if r["name"].startswith("Heading"))
+        assert abs(row["meanSpread"] - 4) < 0.5, row["meanSpread"]                      # not ~356
+        assert all(min(f["mean"], 360 - f["mean"]) < 20 for f in row["files"])
+    finally:
+        store.remove(ra)
+        store.remove(rb)

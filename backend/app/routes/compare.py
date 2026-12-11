@@ -4,6 +4,7 @@ import asyncio
 import os
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -13,6 +14,7 @@ from app.store import store
 from svcore.compare import auto_shift
 from svcore.compare import compare as compare_runs
 from svcore.ops import compute_signal_stats
+from svcore import reportparts as rp
 from svcore.sync import suggest as sync_suggest_fn
 from svcore import tolerances as tolmod
 
@@ -128,9 +130,13 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             continue
         lo, hi = r["overlap"]
         files: List[Dict[str, Any]] = []
+        period: Optional[float] = None
         for rid, sid in zip(rids, ids):
             t, y = _windowed(sid, ca.windows)
-            st = compute_signal_stats(t, y, lo, hi)
+            tt = np.asarray(t, dtype=np.float64)
+            inw = (tt >= lo) & (tt <= hi)
+            st = rp.with_circular(name, tt[inw], np.asarray(y)[inw], compute_signal_stats(t, y, lo, hi))
+            period = st.get("circular") or period
             files.append({"run": rid, "mean": st.get("mean"), "std": st.get("std"), "min": st.get("min"),
                           "max": st.get("max"), "rms": st.get("rms")})
         diffs = [{"run": x["id"].split("/")[0], **{kk: x.get(kk) for kk in
@@ -141,7 +147,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         stds = [f["std"] for f in files if f["std"] is not None]
         out.append({
             "name": name, "runs": rids, "sigs": sigs, "baseline": "mean" if base == "mean" else ca.baselineRun,
-            "meanSpread": (max(means) - min(means)) if means else None,
+            "meanSpread": rp.circular_spread(means, period) if means else None,   # an angle: the short way round
             "stdSpread": (max(stds) - min(stds)) if stds else None,
             "worstRmsDiff": max((d["rmsDiff"] for d in diffs), default=None),
             "worstRmsPct": max((d["rmsPct"] for d in diffs), default=None),

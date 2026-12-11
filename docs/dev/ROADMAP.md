@@ -2707,6 +2707,9 @@ Second round (the same day; the reviewer was asked to fix what he had listed):
 - [x] OR-S5 `reportparts.steps` leaves out a step under 3 x the measured noise; the table's *Mean error*.
 - [x] OR-S6 `reportparts.wraps` / `circular_stats`, `state_means(period=)`. Open: the page's own statistics (the
   legend's, the Runs matrix) still average a wrapping angle plainly (OR-S6b).
+- [x] OR-S6b `reportparts.with_circular` / `circular_spread`: `/api/stats` (legend, Inspector; in a window and
+  in a state) and `/api/compare/all` (each file's mean / std, `meanSpread` the short way round) give a wrapping
+  angle's mean direction and circular spread, `circular` = the period. Test: test_compare_angles (OR-S6b).
 - [x] OR-S7 `csv_loader._to_numeric_array` reads a clock time written as text; `filecheck` `csvNoTime`. Open: the date
   joined to the time (a recording through midnight), a file whose rows go back said and split (OR-S7b).
 - [x] OR-S8 `test_example_data._same_frames`: a CAN log one count of one signal away is the same recording.

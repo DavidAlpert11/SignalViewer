@@ -127,6 +127,8 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Log
 
+- 2026-12-11 · OR-S6b - the page's statistics of a wrapping angle: `/api/stats` and `/api/compare/all` through
+  `reportparts.with_circular` (the report's one rule); pytest test_compare_angles + the stats / compare tests; mypy.
 - 2026-12-11 · CLEAN 1 - TASKS.md cut from 2,449 to the open work and the last two days' log (the rest: `git show
   1b2888ef:docs/dev/TASKS.md`); FI and REV marked DONE (their rows said IN PROGRESS after the last item was done);
   removed `docs/dev/SPEC_1_38.md` (the 1.38 spec, built) and `docs/performance_baseline.md` (phase 0 before the maps,

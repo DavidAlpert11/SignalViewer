@@ -539,6 +539,29 @@ def circular_stats(t, y, period: float) -> Dict[str, float]:
     return {"mean": mean, "std": float(np.sqrt(-2 * np.log(r)) * period / (2 * np.pi)) if r > 0 else float("inf")}
 
 
+def with_circular(name: str, t, y, stats: Dict[str, Any]) -> Dict[str, Any]:
+    """`stats` (ops.compute_signal_stats over these samples) with the mean direction and the circular spread in
+    place of the plain mean and std when the angle wraps in them (OR-S6b: the page's statistics - the legend, the
+    Runs matrix - follow the report's one rule); `circular` carries the period so a screen can say so."""
+    if not stats:
+        return stats
+    per = wraps(name, y)
+    if not per:
+        return stats
+    cs = circular_stats(t, y, per)
+    return {**stats, "mean": cs["mean"], "std": cs["std"], "circular": per} if cs else stats
+
+
+def circular_spread(values: Sequence[float], period: Optional[float]) -> float:
+    """The largest difference between directions (each pair the short way round), or the plain max - min."""
+    v = [float(x) for x in values]
+    if not v:
+        return 0.0
+    if not period:
+        return max(v) - min(v)
+    return max((abs((a - b + period / 2) % period - period / 2) for a in v for b in v), default=0.0)
+
+
 def state_means(tl: Sequence[Dict], t, y, period: Optional[float] = None) -> Dict[str, float]:
     """A signal's mean in each state of a time line (`timeline`'s stretches), over all its samples and weighted by
     time (an uneven recording does not count its dense part more) - label -> mean; a state the signal has no

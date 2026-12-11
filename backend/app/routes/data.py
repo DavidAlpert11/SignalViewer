@@ -15,6 +15,7 @@ from svcore.decimate import hold_at, interp_at, view_shifted
 from svcore.envelope import envelope
 from svcore.limits import check_limits
 from svcore.ops import compute_signal_stats
+from svcore import reportparts as rp
 
 router = APIRouter()
 
@@ -367,6 +368,12 @@ def _stats(req: StatsRequest):
         t1 = None if req.t1 is None else req.t1 - off
         if where is None:
             s = compute_signal_stats(t, y, t0, t1)
+            if s:                                       # OR-S6b: an angle that wraps - its mean direction
+                tt = np.asarray(t, dtype=np.float64)
+                inw = np.ones(len(tt), dtype=bool) if t0 is None else tt >= t0
+                if t1 is not None:
+                    inw &= tt <= t1
+                s = rp.with_circular(sid.split("/", 1)[-1], tt[inw], np.asarray(y)[inw], s)
         else:
             t = np.asarray(t, dtype=np.float64)
             m = state_mask(t, where[0] - off, where[1], req.stateValues)
@@ -376,6 +383,8 @@ def _stats(req: StatsRequest):
                 m &= t <= t1
             # the mask, not t[m]: the time between two stretches is not a gap to weigh (A3)
             s = compute_signal_stats(t, y, mask=m) if m.any() else {}
+            if s:
+                s = rp.with_circular(sid.split("/", 1)[-1], t[m], np.asarray(y)[m], s)
             if s:
                 s = {**s, "duration": seg_total, "segments": seg_count}     # time in the state, not first-to-last
         if s and off and "t_abs_max" in s:
