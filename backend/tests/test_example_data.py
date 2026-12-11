@@ -27,6 +27,8 @@ def _same(a: str, b: str) -> bool:
         return True
     if a.endswith(".csv"):
         return False
+    if a.endswith(".log"):
+        return _same_frames(x, y)
     import numpy as np
     import signalviewer as sv
     ra, rb = sv.load(a), sv.load(b)
@@ -39,6 +41,40 @@ def _same(a: str, b: str) -> bool:
         if not np.allclose(ya, yb, rtol=1e-5, atol=1e-6, equal_nan=True):        # float32 fields: ~7 digits
             return False
     return True
+
+
+def _same_frames(x: bytes, y: bytes) -> bool:
+    """A CAN log (candump text): the same frames at the same times, and a payload that differs only by one count of
+    one of its signals. A raw count is a rounded value: where the value sits on half a count (a ramp with a
+    0.5 factor) the math library's last bit decides the side - Python 3.13 + numpy 2.5 wrote 33 of 32 635 frames one
+    count away and this test failed on a clean checkout (the outside review, OR-S8). One count of a signal is a
+    power of two in the frame's 64 bits, whatever its place and length (the test knows no DBC: a signal that moved by
+    2, 4, 8 … counts passes too - three, five or two signals at once do not)."""
+    la, lb = x.split(b"\n"), y.split(b"\n")
+    if len(la) != len(lb):
+        return False
+    for p, q in zip(la, lb):
+        if p == q:
+            continue
+        (hp, dp), (hq, dq) = p.rsplit(b"#", 1), q.rsplit(b"#", 1)
+        if hp != hq or len(dp) != len(dq):
+            return False
+        for order in ("little", "big"):                       # an Intel signal, or a Motorola one
+            d = abs(int.from_bytes(bytes.fromhex(dp.decode()), order) - int.from_bytes(bytes.fromhex(dq.decode()), order))
+            if bin(d).count("1") == 1:
+                break
+        else:
+            return False
+    return True
+
+
+def test_a_can_log_one_count_away_is_the_same_recording_and_anything_more_is_not():
+    a = b"(1.000000) can0 110#306CFF0000000000\n(1.100000) can0 110#306C330100000000\n"
+    assert _same_frames(a, a.replace(b"306CFF00", b"306C0001").replace(b"306C3301", b"306C3201"))   # 255 -> 256, 307 -> 306
+    assert not _same_frames(a, a.replace(b"306CFF00", b"306C0201"))                                # three counts
+    assert not _same_frames(a, a.replace(b"(1.100000)", b"(1.100001)"))                            # another time
+    assert not _same_frames(a, a.replace(b"110#306C33", b"111#306C33"))                            # another message
+    assert not _same_frames(a, a + b"(1.200000) can0 110#00\n")
 
 
 def test_every_generated_file_is_in_git_and_written_again_the_same(tmp_path):
