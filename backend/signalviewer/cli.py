@@ -49,19 +49,164 @@ from . import load     # sends the readers' progress to stderr: stdout stays for
 
 
 def cmd_info(a) -> int:
+    """The signals of a file; AG2: with unit, rate, kind (number / state / text / bytes), min / max and a state's
+    text values (--json), --match to pick, --limit for a file of thousands."""
+    from . import explore
     rec = load(a.file)
-    rows = []
-    for n in rec.signals:
-        t, y = rec.signal(n)
-        rows.append({"name": n, "samples": int(len(t)),
-                     "start": float(t[0]) if len(t) else None, "end": float(t[-1]) if len(t) else None})
+    d = explore.info(rec, a.match or "", a.limit or 0)
+    rows = d["signals"]
     if a.json:
-        print(json.dumps({"file": rec.path, "name": rec.name, "signals": rows}, ensure_ascii=False))
+        print(json.dumps(explore.jsonable(d), ensure_ascii=False))
     else:
-        print(f"{rec.name}: {len(rows)} signals")
+        more = f" ({d['total']} match)" if a.match else ""
+        print(f"{rec.name}: {len(rec.signals)} signals{more}")
         for r in rows:
             span = f"{r['start']:.3f} .. {r['end']:.3f} s" if r["samples"] else "empty"
-            print(f"  {r['name']}  ({r['samples']} samples, {span})")
+            rate = f", {r['rate']:g} Hz" if r.get("rate") else ""
+            kind = "" if r["kind"] == "number" else f", {r['kind']}"
+            vals = f": {', '.join(r['values'][:8])}" if r.get("values") else ""
+            print(f"  {r['name']}  ({r['samples']} samples, {span}{rate}{kind}{vals})")
+        if len(rows) < d["total"]:
+            print(f"  ... {d['total'] - len(rows)} more (--limit 0 for all, --match to pick)")
+    return 0
+
+
+def cmd_stats(a) -> int:
+    """AG2: statistics on every sample - in [t0, t1], only where a condition holds."""
+    from . import explore
+    rec = load(a.file)
+    names = explore.resolve(rec, explore.split_names(a.signals)) if a.signals else rec.signals
+    d = explore.stats(rec, names, a.t0, a.t1, a.where or "")
+    if a.json:
+        print(json.dumps(explore.jsonable(d), ensure_ascii=False))
+        return 0
+    where = f" where {a.where} ({d['stretches']} stretches)" if a.where else ""
+    span = "" if a.t0 is None and a.t1 is None else f" in [{'' if a.t0 is None else _g(a.t0)} .. {'' if a.t1 is None else _g(a.t1)}] s"
+    print(f"{rec.name}{span}{where}:")
+    for r in d["signals"]:
+        if r.get("empty"):
+            print(f"  {r['name']}: no samples")
+            continue
+        print(f"  {r['name']}: min {_g(r['min'])} at {_g(r['t_min'])} s, max {_g(r['max'])} at {_g(r['t_max'])} s, "
+              f"mean {_g(r['mean'])}, rms {_g(r['rms'])}, std {_g(r['std'])} ({r['samples']} samples)")
+    return 0
+
+
+def cmd_when(a) -> int:
+    """AG2: when a condition holds - each stretch, their count and total time. Exit 0 when it holds somewhere, 3 when
+    it never does (a script can branch on it)."""
+    from . import explore
+    rec = load(a.file)
+    d = explore.when(rec, a.condition, a.min_duration, a.merge_gap, a.limit)
+    if a.json:
+        print(json.dumps(explore.jsonable(d), ensure_ascii=False))
+    else:
+        if not d["count"]:
+            print(f"{rec.name}: {a.condition} - never")
+        else:
+            share = f", {100 * d['share']:.1f} % of the recording" if d.get("share") is not None else ""
+            print(f"{rec.name}: {a.condition} - {d['count']} time{'s' if d['count'] != 1 else ''}, {_g(d['total'])} s in all{share}")
+            for st in d["stretches"]:
+                print(f"  {_g(st['start'])} .. {_g(st['end'])} s  ({_g(st['duration'])} s)")
+            if d["shown"] < d["count"]:
+                print(f"  ... {d['count'] - d['shown']} more (--limit)")
+    return 0 if d["count"] else 3
+
+
+def cmd_overview(a) -> int:
+    """AG2: a first look - the phases and what stands out (gaps, stuck / saturated signals, spikes)."""
+    from . import explore
+    rec = load(a.file)
+    d = explore.overview(rec)
+    if a.json:
+        print(json.dumps(explore.jsonable(d), ensure_ascii=False))
+        return 0
+    print(f"{rec.name}: {d['signals']} signals, {_g(d['start'] or 0)} .. {_g(d['end'] or 0)} s")
+    if d["phaseSignal"]:
+        print(f"phases ({d['phaseSignal']}):")
+        for p in d["phases"][:40]:
+            print(f"  {_g(p['start'])} .. {_g(p['end'])} s  {p['value']}")
+    print("what stands out:" if d["flags"] else "nothing stands out (gaps, stuck or saturated signals, spikes)")
+    for f in d["flags"]:
+        print(f"  {f.get('kind')}: {f.get('signal') or 'the recording'} at {_g(f.get('a', 0))} .. {_g(f.get('b', 0))} s")
+    if d["partial"]:
+        print(f"  (the first {d['scanned']} signals scanned)")
+    return 0
+
+
+EXIT_CODES = {
+    "0": "done / every check passed / the condition holds somewhere",
+    "1": "an error (a file, a signal or an option could not be used - the message says what to do), or a check failed",
+    "2": "check / compare / sweep: a check could not be made (a missing file, signal or state value - never a silent pass)",
+    "3": "when: the condition never holds",
+}
+# commands an AI agent is not offered over MCP: they change the user's machine beyond the output asked for (AG4)
+NOT_FOR_AGENTS = {"cache", "history", "readers", "describe", "mcp", "skills", "open"}
+
+
+def describe_parser(ap: "argparse.ArgumentParser", only: str = "") -> dict:
+    """The parser as data: each command's help and arguments (name, flag, help, required, choices, type, default,
+    nargs, repeat) - `describe --json` prints it, the MCP server makes its tools from it."""
+    from app.version import __version__
+    cmds = []
+    sub = next(x for x in ap._actions if isinstance(x, argparse._SubParsersAction))
+    helps = {c.dest: c.help for c in sub._choices_actions}
+    for name, p in sub.choices.items():
+        if only and name != only:
+            continue
+        args = []
+        for x in p._actions:
+            if isinstance(x, argparse._HelpAction):
+                continue
+            flag = x.option_strings[-1] if x.option_strings else None
+            kind = "flag" if isinstance(x, (argparse._StoreTrueAction, argparse._StoreFalseAction)) else \
+                ("number" if x.type in (int, float) else "text")
+            arg = {"name": x.dest, "flag": flag, "help": x.help or "", "required": bool(x.required) if flag else x.nargs not in ("?", "*"),
+                   "kind": kind, "integer": x.type is int, "list": x.nargs in ("+", "*") or isinstance(x, argparse._AppendAction)}
+            if x.choices:
+                arg["choices"] = list(x.choices)
+            if x.default not in (None, False, argparse.SUPPRESS) and not isinstance(x.default, list):
+                arg["default"] = x.default
+            args.append(arg)
+        cmds.append({"name": name, "help": helps.get(name) or "", "description": p.description or "", "arguments": args,
+                     "for_agents": name not in NOT_FOR_AGENTS})
+    if only and not cmds:
+        raise KeyError(f"No command {only!r} (describe lists them).")
+    return {"program": "signalviewer-cli", "version": __version__, "schema": 1, "commands": cmds, "exit_codes": EXIT_CODES,
+            "json": "every command takes --json: the answer as one JSON document on stdout; an error as "
+                    "{\"error\": ..., \"exit\": N} (the words also on stderr)",
+            "conditions": "--where / when: comparisons (< <= == != >= >), and / or / not, + - * / abs(), "
+                          "{Name with spaces or units}, a state's text in quotes: {Mode} == \"CRUISE\"",
+            "names": "a signal's name may be written without its unit and in any case when that is one signal",
+            "also": {"study": "python -m signalviewer.study (SignalViewer.exe study): a Sweeps study's rounds headless"},
+            "full_data": "every number (stats, when, check, compare) is computed on all the samples; plot draws min / max per pixel"}
+
+
+def cmd_describe(a) -> int:
+    d = describe_parser(build_parser(), a.command or "")
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False))
+        return 0
+    print(f"signalviewer-cli {d['version']} - {len(d['commands'])} commands (`<command> --help` for each; --json for all of this as data)")
+    for c in d["commands"]:
+        print(f"  {c['name']:<16} {c['help']}")
+        if a.command:
+            for x in c["arguments"]:
+                print(f"      {x['flag'] or x['name']:<18} {x['help']}{' (required)' if x['required'] and x['flag'] else ''}")
+    print("exit codes: " + "; ".join(f"{k} {v}" for k, v in d["exit_codes"].items()))
+    return 0
+
+
+def cmd_plot(a) -> int:
+    """AG2: a picture of signals - the app's drawing (min / max per pixel: a short spike stays in it)."""
+    from . import explore
+    rec = load(a.file)
+    names = explore.resolve(rec, explore.split_names(a.signals))
+    out = explore.plot(rec, names, a.out, a.mode, a.t0, a.t1, a.x, a.panels, a.title or "", a.theme)
+    if a.json:
+        print(json.dumps({"out": os.path.abspath(out), "signals": names, "mode": a.mode}, ensure_ascii=False))
+    else:
+        print(f"{out}: {len(names)} signal{'s' if len(names) != 1 else ''}")
     return 0
 
 
@@ -439,6 +584,11 @@ def cmd_readers(a) -> int:
 
 def _fmt(v: float) -> str:
     return "-" if not np.isfinite(v) else f"{v:.10g}"
+
+
+def _g(v) -> str:
+    """A number for people (7 digits): the JSON keeps every digit."""
+    return "-" if v is None or not np.isfinite(v) else f"{v:.7g}"
 
 
 def cmd_validate(a) -> int:
@@ -913,13 +1063,53 @@ def _utf8_streams() -> None:
                 pass
 
 
-def main(argv=None) -> int:
-    _utf8_streams()
-    ap = argparse.ArgumentParser(prog="signalviewer", description="Read and export recordings (Signal Viewer).")
+def build_parser() -> argparse.ArgumentParser:
+    """Every command and flag - read by main, by `describe` and by the MCP server (AG4: one source)."""
+    from app.version import __version__
+    ap = argparse.ArgumentParser(prog="signalviewer-cli", description="Signal Viewer without the window: read, explore, "
+                                 "check, compare, report (`describe --json` lists every command for a program or an AI agent).")
+    ap.add_argument("--version", action="version", version=f"signalviewer {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("info", help="list the signals of a file", description="List the signals of a file: names, units, samples, rate.")
-    p.add_argument("file", help="the recording (.csv, .bin, .mat, .h5, .parquet, ...)"); p.add_argument("--json", action="store_true", help="machine-readable output")
+    p = sub.add_parser("info", help="list the signals of a file: unit, rate, kind, min / max",
+                       description="List the signals of a file: names, units, samples, time span, rate, kind (number, "
+                                   "state, text, bytes), min / max and a state's text values.")
+    p.add_argument("file", help="the recording (.csv, .bin, .mat, .h5, .parquet, ...)")
+    p.add_argument("--match", help='only the names a glob ("ATT.*", "*temp*") or words ("roll des") pick, case ignored')
+    p.add_argument("--limit", type=int, default=0, help="at most so many signals (0 = all; the count of all is said)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
     p.set_defaults(fn=cmd_info)
+    p = sub.add_parser("stats", help="statistics on every sample: min / max and when, mean, rms, std - in a time range, where a condition holds",
+                       description="Statistics of signals on all their samples (time-weighted on uneven sampling).")
+    p.add_argument("file", help="the recording")
+    p.add_argument("--signals", help="comma-separated names or globs (default: all); the unit may be left out")
+    p.add_argument("--t0", type=float, help="from this time (s)"); p.add_argument("--t1", type=float, help="up to this time (s)")
+    p.add_argument("--where", help='only where this condition holds, e.g. "Speed > 20" or \'{Mode} == "CRUISE"\'')
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    p.set_defaults(fn=cmd_stats)
+    p = sub.add_parser("when", help="when a condition holds: each stretch, how many, how long (exit 3: never)",
+                       description="When a condition holds - Investigate's language: comparisons, and / or / not, "
+                                   "{Name with spaces}, a state's text in quotes. Exit 0 it holds somewhere, 3 never.")
+    p.add_argument("file", help="the recording"); p.add_argument("condition", help='e.g. "RPM > 2800 and Gear == 4"')
+    p.add_argument("--min-duration", type=float, default=0.0, help="leave out stretches shorter than this (s)")
+    p.add_argument("--merge-gap", type=float, default=0.0, help="join stretches closer than this (s)")
+    p.add_argument("--limit", type=int, default=200, help="stretches listed (the count is of all)")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    p.set_defaults(fn=cmd_when)
+    p = sub.add_parser("overview", help="a first look: the phases and what stands out (gaps, stuck or saturated signals, spikes)")
+    p.add_argument("file", help="the recording"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    p.set_defaults(fn=cmd_overview)
+    p = sub.add_parser("plot", help="a picture of signals (.png / .svg): over time, spectrum or x-y - every spike drawn",
+                       description="A picture of signals, drawn as the app draws (min / max per pixel).")
+    p.add_argument("file", help="the recording")
+    p.add_argument("--signals", required=True, help="comma-separated names or globs")
+    p.add_argument("--out", required=True, help="the picture: .png or .svg")
+    p.add_argument("--mode", default="time", choices=["time", "fft", "xy"], help="over time, the spectrum, or against --x")
+    p.add_argument("--x", help="with --mode xy: the signal across")
+    p.add_argument("--t0", type=float, help="from this time (s)"); p.add_argument("--t1", type=float, help="up to this time (s)")
+    p.add_argument("--panels", action="store_true", help="one panel per signal on one time axis (signals of different units)")
+    p.add_argument("--title", help="a title"); p.add_argument("--theme", default="light", choices=["light", "dark"])
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    p.set_defaults(fn=cmd_plot)
     p = sub.add_parser("export", help="a part of a recording as .csv / .parquet / .mat / .h5 on one time base",
                        description="A part of a recording (signals, a time range, a condition) as .csv / .parquet / .mat / .h5 on one time base.")
     p.add_argument("file", help="the recording"); p.add_argument("--out", required=True, help="target .csv, .parquet, .mat or .h5")
@@ -1089,19 +1279,54 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_messages)
     p = sub.add_parser("templates", help="list the templates (built-in and yours)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_templates)
-    a = ap.parse_args(argv)
+    p = sub.add_parser("describe", help="every command, its flags and exit codes, the formats - for a program or an AI agent")
+    p.add_argument("command", nargs="?", help="one command only")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_describe)
+    return ap
+
+
+class _ErrTee:
+    """stderr as it is, remembering the last `error: ...` line - for the JSON error of a command that said it there."""
+    def __init__(self, st):
+        self.st, self.last = st, ""
+
+    def write(self, s):
+        for ln in str(s).splitlines():
+            if ln.startswith("error:"):
+                self.last = ln[6:].strip()
+        return self.st.write(s)
+
+    def __getattr__(self, k):
+        return getattr(self.st, k)
+
+
+def main(argv=None) -> int:
+    _utf8_streams()
+    a = build_parser().parse_args(argv)
+    want_json = bool(getattr(a, "json", False))
+    tee = _ErrTee(sys.stderr) if want_json else None
+    if tee is not None:
+        sys.stderr = tee                         # type: ignore[assignment]
+    rc, err = 0, ""
     try:
-        return a.fn(a)
+        rc = a.fn(a)
     except BrokenPipeError:                      # output piped into `head` & co. and closed early
         return 0
     except (KeyError, ValueError, OSError) as e:
-        print(f"error: {e.args[0] if e.args else e}", file=sys.stderr)
-        return 1
+        err, rc = str(e.args[0] if e.args else e), 1
+        print(f"error: {err}", file=sys.stderr)
     except Exception as e:                       # the readers' LoadError: say what happened
-        if e.__class__.__name__ == "LoadError":
-            print(f"error: {e}", file=sys.stderr)
-            return 1
-        raise
+        if e.__class__.__name__ != "LoadError":
+            raise
+        err, rc = str(e), 1
+        print(f"error: {err}", file=sys.stderr)
+    finally:
+        if tee is not None:
+            sys.stderr = tee.st
+    # AG2: with --json an error is JSON on stdout too (stderr keeps the words) - an agent parses one stream
+    if want_json and rc and (err or (tee is not None and tee.last)):
+        print(json.dumps({"error": err or (tee.last if tee is not None else ""), "exit": rc}, ensure_ascii=False))
+    return rc
 
 
 if __name__ == "__main__":          # python -m signalviewer.cli ... (did nothing, silently, before A6)

@@ -239,6 +239,24 @@ def resolve(rec, names: Sequence[str]) -> List[str]:
     return out
 
 
+def jsonable(v: Any) -> Any:
+    """Plain JSON: numpy numbers as numbers, NaN / inf as null, tuples as lists - everywhere in a nested answer."""
+    if isinstance(v, dict):
+        return {str(k): jsonable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [jsonable(x) for x in v]
+    if isinstance(v, np.ndarray):
+        return [jsonable(x) for x in v.tolist()]
+    if isinstance(v, (np.integer,)):
+        return int(v)
+    if isinstance(v, (float, np.floating)):
+        f = float(v)
+        return f if np.isfinite(f) else None
+    if isinstance(v, np.bool_):
+        return bool(v)
+    return v
+
+
 def split_names(text: Optional[str]) -> List[str]:
     """`"A, B [m/s], C"` -> names; a comma inside brackets stays (`Pos [m, NED]`)."""
     if not text:

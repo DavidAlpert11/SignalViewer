@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **The command line for scripts and AI agents.** `info` now gives each signal's unit, rate, kind (number, state, text, bytes), min / max and a state's text values (`--match "*temp*"`, `--limit` for a file of thousands of signals). New: `stats` (min / max and when, mean, RMS, std on every sample - in a time range, only where a condition holds), `when` (each stretch where a condition holds, how many, how long; exit code 3 when never), `overview` (the phases and what stands out: gaps, stuck or saturated signals, spikes), `plot` (a picture of signals over time, their spectrum or x-y, one panel each with `--panels`, drawn as the app draws so a short spike is never left out) and `describe` (every command and flag as data). `--version`; with `--json` an error is JSON on stdout too. The same from Python: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()`, `rec.plot()`.
+
 - **Sweeps: one welcome for every way in.** The Sweeps screen opens on three columns - *Continue* (the last studies, or a saved one), *I have results* (one *Open a file or a folder…*: a table, a folder with a file per run, or a folder of recordings, told apart by itself; asked only when the folder holds both) and *Run from the app* (*Start from nothing*) - each with its *Examples ▾*. *File ▸ New study…* shows the same screen.
 
 - **Sweeps: the five steps from the start.** A study started from nothing opens every step before it has data: *Columns* holds what varies and how to run it, *Goal* the study's limits and what to optimise, and *Data* and *Results* say what comes next instead of being greyed out. The step bar says where the study stands (*envelope 14,436*, *no runs yet*, *after round 1*). A table of recordings names its steps *Measures* and *Limits*.
