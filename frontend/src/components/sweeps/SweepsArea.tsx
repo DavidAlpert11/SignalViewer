@@ -4,7 +4,7 @@
    This file is layout only. The pieces, each its own file:
      FlowNav                        the five steps of every study (PLAN 2026-11-16 §7a): data, columns,
                                     goal, results, next runs - for a table and a study file alike
-     Navigator + SetupView          Data: the tables (layers of runs) and the problem's definition
+     Navigator                      Data: the tables (layers of runs); PlanColumns: a study's definition (Columns)
      RawStep, RolesStep, GoalsStep  a table's steps, each with its side panel and its middle
      ResultsSide + CenterTabs       the results' views:
        PlotToolbar + ParallelPlot + SetsTable   the parameter sets / all runs as lines (+ AxisMenu)
@@ -62,7 +62,7 @@ import SetDetail from "./SetDetail";
 import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
-import SetupView from "./SetupView";
+import PlanColumns from "./PlanColumns";
 import { LoopGoal } from "./RunPanel";
 import { readiness } from "../../sweeps/setup";
 import { chooseNewStudy, closePanel, startFromNothing, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -180,7 +180,7 @@ function StudyFlow() {
       </div>
     );
   } else if (step === "next") body = <NextStep />;
-  else if (step === "columns" && common && (part === "setup" || !study)) body = <SetupView />;
+  else if (step === "columns" && common && (part === "setup" || !study)) body = <PlanColumns />;
   else if (step === "goal" && plan) body = <div className="sw-plan-goal"><LoopGoal /><p className="hint">{t("flGoalBefore")}</p></div>;
   else if (step === "results" && (part === "together" || part === "results" || !study)) {
     body = common && (part === "together" || (useStudyPanel.getState().study?.tables.length ?? 0) > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>

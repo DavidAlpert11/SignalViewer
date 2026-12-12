@@ -19,6 +19,9 @@ import TableTools from "./TableTools";
 import { fmtValue } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
+import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
+import { Field } from "./RunSettings";
 
 /** one value in every run, or empty */
 const tellsNothing = (c: { constant: boolean; empty: boolean }) => c.constant || c.empty;
@@ -219,6 +222,17 @@ export function RolesCenter({ study }: { study: Study }) {
     st.setRole(c.name, role);
   };
   const changed = cols.some((c) => c.role !== c.guessRole);
+  // EV0c: with the study file open, the inputs' envelope beside the values in the data - widening it asks for more runs
+  const cs = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
+  const spec = cs ? cs.tables.find((x) => x.id === study.studyTable) ?? cs.tables[0] : null;
+  const plan = cs ? Object.fromEntries(planColumns(cs).map((c) => [c.name, c])) : null;
+  const studyName = (n: string) => spec?.rename?.[n] ?? n;
+  const envelope = (c: StudyColumn, ch: Choice) => {
+    if (!plan || (ch !== "param" && ch !== "hold")) return null;
+    const n = studyName(c.name), p = plan[n];
+    return <Field num value={p?.text ?? ""} label={t("plEnvelope")} className="pl-text" ph={t("plWiden")}
+      onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, ch), n, v))} />;
+  };
   const runs = useMemo(() => (sm.rowsAll !== undefined && sm.rowsAll !== sm.rows
     ? t("swNOfM", { n: sm.rows.toLocaleString(), of: sm.rowsAll.toLocaleString() }) : sm.rows), [sm, t]);
   return (
@@ -249,7 +263,7 @@ export function RolesCenter({ study }: { study: Study }) {
       <div className="sw-table-wrap">
         <table className="sw-table sw-roles sw-sticky-first">
           <thead><tr><th>{t("swColumn")}</th>{ROLE_ORDER.map(({ r, key, tip }) => <th key={r} className={`sw-th-${r === "ident" ? "id" : r === "assume" ? "hold" : r}`} title={t(tip)}>{t(key)}</th>)}
-            <th>{t("swKind")}</th><th>{t("swValuesShort")}</th></tr></thead>
+            <th>{t("swKind")}</th><th>{t("swValuesShort")}</th>{plan && <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th>}</tr></thead>
           <tbody>{cols.map((c) => {
             const role = roleOf(c), ch = assumed.has(c.name) ? "assume" : choiceOf(role);
             return (
@@ -269,6 +283,7 @@ export function RolesCenter({ study }: { study: Study }) {
                 <td className="hint">{c.values && c.values.length <= 6 ? c.values.join(", ")
                   : `${t("swDistinct", { n: c.distinct })}${c.min !== undefined && c.max !== undefined ? ` · ${fmtValue(c.min)} – ${fmtValue(c.max)}` : ""}`}
                   {tellsNothing(c) ? <span className="sw-warn-txt"> · {t("swTellsNothing")}</span> : null}</td>
+                {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
               </tr>
             );
           })}</tbody>

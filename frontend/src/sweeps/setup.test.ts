@@ -130,3 +130,32 @@ describe("the inputs as text (owner, 2026-11-16: 'name: 1,2,5,8:0.1:9', MATLAB-s
     expect(s.launcher?.run_as).toBeUndefined();
   });
 });
+
+describe("EV0c: Columns holds the definition", () => {
+  it("a pasted header line: roles guessed, the envelope typed per column, counts", async () => {
+    const { addColumns, headerNames, planColumns, setEnvelope, setPlanRole, setLink, badLinks, linkGroups } = await import("./setup");
+    let s = newSetupStudy("PID");
+    const names = headerNames("Kp,Ki,Kd,wind,overshoot,energy,run_id");
+    expect(names).toEqual(["Kp", "Ki", "Kd", "wind", "overshoot", "energy", "run_id"]);
+    s = addColumns(s, { Kp: "param", Ki: "param", Kd: "param", wind: "hold", overshoot: "output", energy: "output", run_id: "ignore" });
+    s = setEnvelope(s, "Kd", "1:1:15, 18");
+    s = setEnvelope(s, "Kp", "1, 2");
+    s = setEnvelope(s, "Ki", "1:0.01:5");
+    s = setEnvelope(s, "wind", "0, 5, 10");
+    const cols = Object.fromEntries(planColumns(s).map((c) => [c.name, c]));
+    expect(cols.Kd).toMatchObject({ role: "param", text: "1:1:15, 18", count: 16 });
+    expect(cols.Ki).toMatchObject({ text: "1:0.01:5", count: 401 });
+    expect(cols.wind).toMatchObject({ role: "hold", count: 3 });
+    expect(cols.run_id.role).toBe("ignore");
+    expect(s.search?.params.Ki).toMatchObject({ min: 1, max: 5, step: 0.01, text: "1:0.01:5" });
+    expect(readiness(s).fullRuns).toBe(16 * 2 * 401 * 3);                      // the owner's envelope: 38,496
+    expect(s.tables[0].roles).toMatchObject({ wind: "scenario", overshoot: "output", run_id: "ignore" });
+    s = setPlanRole(s, "Kp", "hold");                                           // its values go with it
+    expect(planColumns(s).find((c) => c.name === "Kp")).toMatchObject({ role: "hold", count: 2 });
+    s = setPlanRole(s, "Kp", "param");
+    expect(s.search?.params.Kp.values).toEqual([1, 2]);
+    s = setLink(s, ["Kp", "Kd"], "A");
+    expect(linkGroups(s)).toEqual({ A: ["Kd", "Kp"].sort((a, b) => planColumns(s).findIndex((c) => c.name === a) - planColumns(s).findIndex((c) => c.name === b)) });
+    expect(badLinks(s)).toEqual(["A"]);                                         // 2 values against 16: cannot move together
+  });
+});

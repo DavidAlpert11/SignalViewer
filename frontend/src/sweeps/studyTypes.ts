@@ -15,7 +15,9 @@ export interface StudyTable extends Extra {
   constraints?: string[]; objective?: { expr: string; sense: "min" | "max" }; aggregate?: "worst" | "mean";
   sim_exe?: string; params_template?: string; params_template_file?: string;
 }
-export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean }
+export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean;
+  /** EV0c: the envelope as typed (`1:1:15, 18`); `link`: a group's name - linked parameters move together */
+  text?: string; link?: string }
 export interface LauncherBlock extends Extra {
   params_template?: string; params_template_file?: string; params_name?: string;
   submit?: string[]; submit_mode?: "round" | "run"; sim_exe?: string;

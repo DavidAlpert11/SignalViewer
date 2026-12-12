@@ -179,6 +179,14 @@
        },
        "log": {
         "type": "boolean"
+       },
+       "text": {
+        "type": "string",
+        "description": "EV0c: the values to run as typed (MATLAB-style: 1:1:15, 18); min / max / step / values are read from it"
+       },
+       "link": {
+        "type": "string",
+        "description": "EV0c: a group's name - linked parameters move together (value k of each)"
        }
       },
       "required": [],

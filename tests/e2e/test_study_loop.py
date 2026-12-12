@@ -27,8 +27,8 @@ def test_the_demo_explains_itself(pg):
     assert "sweep_wrapper.py --list {{params_files}}" in io[2]
     assert "python sweep_wrapper.py --spec grid.txt" in io[3]
     how.locator(".dm-inputs").click()                                            # the inputs: the set-up
-    pg.locator(".su [data-param='Kp']").wait_for()
-    assert pg.locator(".su-scen [data-scenario='wind']").count() == 1             # the demo's scenarios shown
+    pg.locator(".pl-cols tr[data-col='Kp'][data-role=param]").wait_for()          # EV0c: Columns holds the definition
+    assert pg.locator(".pl-cols tr[data-col='wind'][data-role=hold]").count() == 1   # the demo's scenarios shown
 
 
 def test_the_inputs_as_text_and_a_wrapper(pg):
@@ -42,22 +42,22 @@ def test_the_inputs_as_text_and_a_wrapper(pg):
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
     pg.locator(".sw-step-btn[data-flow=data]").click()
     pg.locator(".sw-nav [data-nav=setup]").click()
-    sec1 = pg.locator(".su-sec[data-section='1']")
-    sec1.locator(".su-as-text").click()
-    text = sec1.locator(".su-params-text")
-    assert "Kp: 0.5:0.225:5" in text.input_value()
-    text.fill("Kp: 1, 2, 5, 8:0.5:10\nKi: 0:0.1:2\nKd: 0.05:0.1:2.05")
-    sec1.locator(".su-as-text").click()                                          # blur writes; back to the table
-    pg.locator(".su [data-param='Kp'] input[aria-label='Values']").wait_for()
-    assert pg.locator(".su [data-param='Kp'] input[aria-label='Values']").input_value() == "1, 2, 5, 8, 8.5, 9, 9.5, 10"
-    sec2 = pg.locator(".su-sec[data-section='2']")
-    sec2.locator(".su-as-text").click()
-    sec2.locator(".su-scen-text").fill("wind: 0:5:10\nmode: calm, gusty")
-    sec2.locator(".su-as-text").click()
-    pg.locator(".su-scen [data-scenario='mode']").wait_for()
-    assert "calm, gusty" in pg.locator(".su-scen [data-scenario='mode'] input").nth(1).input_value()
+    from test_sweeps_workspace import _field, _plan_col
+    kp = pg.locator(".pl-cols tr[data-col='Kp'] .pl-text")                     # EV0c: the envelope as text, per column
+    assert kp.input_value() == "0.5:0.225:5"
+    _field(pg, ".pl-cols tr[data-col='Kp'] .pl-text", "1, 2, 5, 8:0.5:10")
+    pg.wait_for_function("(window.__svStudy.state().study.search.params.Kp.values || []).length === 8")
+    kp_saved = pg.evaluate("window.__svStudy.state().study.search.params.Kp")
+    assert kp_saved["values"] == [1, 2, 5, 8, 8.5, 9, 9.5, 10] and kp_saved["text"] == "1, 2, 5, 8:0.5:10"
+    assert pg.locator(".pl-cols tr[data-col='Kp'] .pl-count").inner_text() == "8"
+    _field(pg, ".pl-cols tr[data-col='wind'] .pl-text", "0:5:10")
+    pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='wind'] .pl-count\").innerText === '3'")
+    _plan_col(pg, "mode", "calm, gusty", role="hold")
+    pg.wait_for_function("JSON.stringify(Object.values(window.__svStudy.state().study.start.scenarios)[0].mode) === '[\"calm\",\"gusty\"]'")
     # how to run (SF1: Send runs' part 3): a wrapper on this PC, the example copied beside the study
-    pg.locator(".su-where [data-where='wrapper']").click()
+    pg.locator(".sw-step-btn[data-flow=next]").click()                          # EV0c: Run settings are Next runs'
+    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")       # closed once a command is set
+    pg.locator(".sw-run .su-where [data-where='wrapper']").click()
     assert "sweep_wrapper.py --list {{params_files}}" in pg.locator(".su-command").input_value()
     pg.locator(".su-wrapper-copy").click()
     pg.wait_for_function("document.body.innerText.includes('sweep_wrapper.py is beside the study')")

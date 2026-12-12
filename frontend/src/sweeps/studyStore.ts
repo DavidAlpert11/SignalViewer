@@ -122,6 +122,7 @@ async function firstResultsIn(): Promise<void> {
     const f = rd.files.find((x) => x.rows);
     if (!f) continue;
     const part = useSweeps.getState().part;
+    const first = useSweeps.getState().studies.length === 0;          // a study's first results: shown at once
     const was = flowAsked().n;
     markSeen(rd.files.map((x) => x.mtime));                          // shown: not "new" in the navigator
     await showStudyFile(f.path, ft.id);
@@ -130,7 +131,7 @@ async function firstResultsIn(): Promise<void> {
     const back = now.n !== was ? now.part ?? part : part;
     // on a step with nothing in it yet (the definition, EV0b's empty steps) the round's table stays shown; elsewhere it
     // is listed in Data, not shown over it
-    if (!PLAN_PARTS.includes(back)) useSweeps.setState({ part: back });
+    if (!PLAN_PARTS.includes(back) && !(first && back === "run")) useSweeps.setState({ part: back });
     notify(translate(useApp.getState().lang, "suResultsIn", { n: ft.name || ft.id }));
     return;
   }

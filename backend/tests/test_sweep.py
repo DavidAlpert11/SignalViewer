@@ -839,3 +839,17 @@ def test_folder_kind_tells_runs_from_recordings(tmp_path):
     assert r.status_code == 200 and r.json()["kind"] == "recordings"
     assert TestClient(app).get("/api/sweep/folder-kind", params={"path": str(tmp_path / "nope")}).status_code == 404
     assert TestClient(app).get("/api/sweep/folder-kind", params={"path": str(runs / "statistics_1.csv")}).json()["kind"] == "file"
+
+
+def test_roles_from_a_header_line_alone():
+    """EV0c: *Paste a header line* - the owner's statistics file: gains, the wind, the results, the run's id."""
+    from svcore.sweep.columns import guess_from_names
+    names = "Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id".split(",")
+    assert guess_from_names(names) == {"Kp": "param", "Ki": "param", "Kd": "param", "wind": "hold", "overshoot": "output",
+                                       "settling_time": "output", "motor_sat": "output", "energy": "output",
+                                       "phase_margin": "output", "run_id": "ignore"}
+    assert set(guess_from_names(["a", "b"]).values()) == {"output"}      # nothing tells inputs apart: the user marks them
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).post("/api/sweeps/setup/from-header", json={"names": [" Kp", "wind", "y", "Kp", ""]}).json()
+    assert r == {"roles": {"Kp": "param", "wind": "hold", "y": "output"}}

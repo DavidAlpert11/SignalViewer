@@ -54,6 +54,7 @@ export function setParam(s: Study, old: string, r: ParamRow): Study {
   const name = r.name.trim();
   if (!name) return s;
   const sp: SearchParam = { ...(s.search?.params?.[old] ?? {}) };
+  delete sp.text;                       // EV0c: the values as typed belong to the edit that typed them (setEnvelope)
   if (r.scale === "values") { sp.values = r.values; delete sp.min; delete sp.max; delete sp.step; sp.log = false; }
   else { sp.min = r.min; sp.max = r.max; sp.step = r.step; sp.log = r.scale === "log"; delete sp.values; }
   const search = { ...(s.search ?? { params: {} }), params: { ...(s.search?.params ?? {}) } };
@@ -125,6 +126,16 @@ function lines(text: string): [string, string][] {
   }).filter(([n]) => !!n);
 }
 
+/** One parameter's values as text: a range alone is the search range (`start:step:end`, or `start:end` - no step, a
+ *  continuous range; `log a:b`), anything else a list of values (MATLAB ranges inside it expanded). */
+export function paramFromText(name: string, vals: string, count = DEFAULT_COUNT): ParamRow {
+  const log = /^log\s+/i.test(vals);
+  const r = vals.replace(/^log\s+/i, "").split(":");
+  if (!vals.includes(",") && (r.length === 2 || r.length === 3) && r.every(isNum))
+    return { name, min: +r[0], max: +r[r.length - 1], step: r.length === 3 && !log ? +r[1] : null, scale: log ? "log" : "linear", values: [], count };
+  return { name, min: null, max: null, step: null, scale: "values", values: parseValues(vals).filter((x): x is number => typeof x === "number"), count };
+}
+
 /** The parameters from "name: values" lines: a line not changed keeps its row (its start count, its scale); a range
  *  alone is the search range (with its step when it has one), anything else the list of values. Names gone are removed. */
 export function applyParamsText(s: Study, text: string): Study {
@@ -134,14 +145,7 @@ export function applyParamsText(s: Study, text: string): Study {
     keep.add(name);
     const old = was.get(name);
     if (old && paramLine(old) === `${name}: ${vals}`) continue;
-    const count = old?.count ?? DEFAULT_COUNT;
-    const log = /^log\s+/i.test(vals);
-    const r = vals.replace(/^log\s+/i, "").split(":");
-    let row: ParamRow;
-    if (!vals.includes(",") && (r.length === 2 || r.length === 3) && r.every(isNum))
-      row = { name, min: +r[0], max: +r[r.length - 1], step: r.length === 3 && !log ? +r[1] : null, scale: log ? "log" : "linear", values: [], count };
-    else row = { name, min: null, max: null, step: null, scale: "values", values: parseValues(vals).filter((x): x is number => typeof x === "number"), count };
-    s = setParam(s, old ? name : "", row);
+    s = setParam(s, old ? name : "", paramFromText(name, vals, old?.count ?? DEFAULT_COUNT));
   }
   for (const n of was.keys()) if (!keep.has(n)) s = removeParam(s, n);
   return s;
@@ -271,7 +275,8 @@ export interface Readiness {
   missing: Missing[];
 }
 
-const fineCount = (p: ParamRow): number | null =>
+/** The values a parameter can take in the envelope (its list, or its range by its step); null: a continuous range. */
+export const fineCount = (p: ParamRow): number | null =>
   p.scale === "values" ? p.values.length : p.min !== null && p.max !== null && p.step ? Math.floor((p.max - p.min) / p.step + 1e-9) + 1 : null;
 
 export function readiness(s: Study): Readiness {
@@ -297,6 +302,99 @@ export function setupDone(s: Study, fromTable: boolean): boolean[] {
   const r = readiness(s);
   return [params(s).length > 0 && !r.missing.includes("range"), scenarios(s).length > 0 || fromTable, !r.missing.includes("command")];
 }
+
+// ------------------------------------------------------------------ EV0c: Columns holds the definition
+
+/** A column of the table round 1 will write, as Columns shows it before any run: its role and its envelope (the
+ *  values to run, as typed) - parameters and scenarios from `shared` / `search` / `start.scenarios`, the rest from the
+ *  first table's roles. Identifiers are "not used" (a study's roles have no id). */
+export type PlanRole = "param" | "hold" | "output" | "ignore";
+export interface PlanColumn { name: string; role: PlanRole; text: string; count: number | null }
+
+/** A parameter's envelope as typed (`text`), else as its range / list reads back. */
+export const envelopeText = (s: Study, p: ParamRow): string => s.search?.params?.[p.name]?.text ?? paramLine(p).slice(p.name.length + 2);
+
+export function planColumns(s: Study): PlanColumn[] {
+  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: "param", text: envelopeText(s, p), count: fineCount(p) }));
+  const sc: PlanColumn[] = scenarios(s).map((x) => ({ name: x.name, role: "hold", text: x.values.join(", "), count: x.values.length }));
+  const seen = new Set([...ps, ...sc].map((c) => c.name));
+  // a scenario named by the roles with no values to run yet (I have results: its values are the table's)
+  const rest: PlanColumn[] = Object.entries(firstTable(s)?.roles ?? {}).filter(([n, r]) => !seen.has(n) && (r === "output" || r === "ignore" || r === "scenario"))
+    .map(([n, r]) => ({ name: n, role: (r === "scenario" ? "hold" : r) as PlanRole, text: "", count: null }));
+  return [...ps, ...sc, ...rest];
+}
+
+export const planRole = (s: Study, name: string): PlanRole | null => planColumns(s).find((c) => c.name === name)?.role ?? null;
+
+/** A column's envelope typed: a parameter's values (kept as typed, `search.params[p].text`), a scenario's values. */
+export function setEnvelope(s: Study, name: string, text: string): Study {
+  const role = planRole(s, name);
+  if (role === "hold") return setScenario(s, name, { name, values: parseValues(text) });
+  if (role !== "param") return s;
+  const old = params(s).find((p) => p.name === name);
+  s = setParam(s, name, paramFromText(name, text.trim(), old?.count ?? DEFAULT_COUNT));
+  const sp = s.search!.params[name];
+  s.search = { ...s.search!, params: { ...s.search!.params, [name]: { ...sp, ...(text.trim() ? { text: text.trim() } : {}) } } };
+  return s;
+}
+
+function dropRole(s: Study, name: string): Study {
+  const t = firstTable(s);
+  if (t) s.tables = [{ ...t, roles: Object.fromEntries(Object.entries(t.roles ?? {}).filter(([k]) => k !== name)) }, ...s.tables.slice(1)];
+  return s;
+}
+
+/** A column's role changed (or a new column, `planRole` null): its envelope goes with it between parameter and scenario. */
+export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
+  const was = planRole(s, name);
+  if (was === role || !name.trim()) return s;
+  const text = planColumns(s).find((c) => c.name === name)?.text ?? "";
+  s = removeColumn(s, name);
+  if (role === "param") {
+    s = setParam(s, "", { name, min: null, max: null, step: null, scale: "linear", values: [], count: DEFAULT_COUNT });
+    return text ? setEnvelope(s, name, text) : s;
+  }
+  if (role === "hold") return setScenario(s, "", { name, values: parseValues(text) });
+  const t = firstTable(s);
+  if (t) s.tables = [{ ...t, roles: { ...(t.roles ?? {}), [name]: role } }, ...s.tables.slice(1)];
+  return withTemplate(s);
+}
+
+export function removeColumn(s: Study, name: string): Study {
+  const was = planRole(s, name);
+  if (was === "param") return removeParam(s, name);
+  if (was === "hold") return removeScenario(s, name);
+  return withTemplate(dropRole(s, name));
+}
+
+/** *Paste a header line*: "a,b;c<TAB>d" -> the names, in order, once each. */
+export const headerNames = (line: string): string[] => [...new Set(line.split(/[,;\t]/).map((x) => x.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean))];
+
+/** The pasted columns added with their guessed roles; columns there already keep theirs. */
+export function addColumns(s: Study, roles: Record<string, PlanRole>): Study {
+  for (const [n, r] of Object.entries(roles)) if (planRole(s, n) === null) s = setPlanRole(s, n, r);
+  return s;
+}
+
+/** Linked parameters (`search.params[p].link`, a group's name) move together: value k of one with value k of the others. */
+export function linkGroups(s: Study): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const n of paramNames(s)) { const g = s.search?.params?.[n]?.link; if (g) (out[g] ??= []).push(n); }
+  return out;
+}
+export function setLink(s: Study, names: string[], group: string | null): Study {
+  const ps = { ...(s.search?.params ?? {}) };
+  for (const n of names) {
+    const sp = { ...(ps[n] ?? {}) };
+    if (group) sp.link = group; else delete sp.link;
+    ps[n] = sp;
+  }
+  s.search = { ...(s.search ?? { params: {} }), params: ps };
+  return s;
+}
+/** A group whose parameters have different counts cannot move together: its name, for the warning. */
+export const badLinks = (s: Study): string[] => Object.entries(linkGroups(s))
+  .filter(([, ns]) => new Set(ns.map((n) => fineCount(params(s).find((p) => p.name === n)!))).size > 1).map(([g]) => g);
 
 // ------------------------------------------------------------------ I have results: the set-up from a table
 

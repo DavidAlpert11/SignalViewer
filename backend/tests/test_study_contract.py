@@ -75,6 +75,24 @@ def test_study_matches_its_schema():
     jsonschema.validate(S.to_dict(S.load(STUDY)), schema)          # what save writes, too
 
 
+def test_the_envelope_as_typed_and_linked_parameters_round_trip(tmp_path):
+    """EV0c: `search.params[p].text` (the values as typed) and `link` are kept through load / save and fit the schema;
+    a study without them is written as before."""
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.load(open(os.path.join(ROOT, "docs", "dev", "study.schema.json"), encoding="utf-8"))
+    d = json.load(open(STUDY, encoding="utf-8"))
+    name = next(iter(d["search"]["params"]))
+    d["search"]["params"][name].update(text="1:1:15, 18", link="A")
+    p = tmp_path / "s.svstudy.json"
+    p.write_bytes(json.dumps(d).encode())
+    s = S.load(str(p))
+    S.save(s)
+    back = json.load(open(p, encoding="utf-8"))
+    assert back["search"]["params"][name]["text"] == "1:1:15, 18" and back["search"]["params"][name]["link"] == "A"
+    jsonschema.validate(back, schema)
+    assert "text" not in json.dumps(S.to_dict(S.load(STUDY))["search"])
+
+
 @pytest.mark.parametrize("method,url,fixture,body", [
     ("post", "/api/sweeps/common", "common.json", {"study_path": STUDY}),
     ("post", "/api/sweeps/next-runs", "next_runs.json", {"study_path": STUDY}),

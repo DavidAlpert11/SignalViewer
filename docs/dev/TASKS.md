@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b done (session 1) | next: EV0c; then EV0d-g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
+| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists") | next: EV0d (Goal with no rows: GoalsStep for the study; LoopGoal leaves Next runs and the Goal step's `.sw-plan-goal`); then EV0e (what is left: Rounds / This round's runs / Map tabs, the next-round card), EV0f, EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -77,6 +77,15 @@ in **Goal**; everything about running in **Next runs**. (7) Rounds are not table
 system with a `round` column; the rounds are listed in Next runs and filter / colour Data and Results. (8) Every
 tool of today stays where it is (the parallel plot in Data and Results, the roles grid, the Goal table, Charts,
 Decide, groups, Keep / Exclude, exports, the map in Next runs).
+
+**Correction (owner, 2026-12-12, during EV0c: "Data and Columns sound almost the same? Why send a run from Columns -
+we have not chosen the goal yet? And how do they differ once there is data?").** Agreed and built in EV0c:
+- *Data* = what happened (the tables, the rounds, their rows); with no runs it says so. *Columns* = what each column
+  means (its role) and, for the inputs, the envelope - ONE grid in both modes: before any data it is the study's
+  definition (PlanColumns); with a table it is the table's roles grid plus a *To run (the envelope)* column beside the
+  values in the data (widening it asks for more runs).
+- The order is the steps' order: Columns (what) -> Goal (what is good) -> Next runs (how to run + send). How to run
+  (*Run settings*, folded) and *Send round 1* are Next runs' already (EV0e's first half done early); SetupView is gone.
 
 **What exists (do not build twice).** Backend: `svcore/study.py` (the study file, dataclasses, unknown keys kept),
 `svcore/launcher.py` (params files from a template, `submit` per run / per round, local pool `local_workers`,
@@ -266,6 +275,8 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 
 ## Log
 
+- 2026-12-12 EV0c Columns holds the definition: PlanColumns (roles, the envelope as typed, counts, + Column, Paste a header line, tiles, linked parameters, conditions on the inputs), `/api/sweeps/setup/from-header`, setup.ts helpers, schema `text` / `link`. pytest test_sweep (+1), test_study_contract (+1); Vitest setup (10); running moved to Next runs (RunSettings in RunPanel, "Send round 1"), SetupView removed, the table's Columns gains "To run (the envelope)". quick_check green; e2e test_sweeps_workspace 12, test_study_loop 3 (after opening the closed Run settings), test_study_demo 3, test_study_common 3, test_sweeps_flow 40, test_calm_screen 16 - all pass.
+- 2026-12-12 handover to a new session after EV0c (three parts done and the conversation summarised once). Next: EV0d. Half-known: the Goal step with no table shows LoopGoal inside `.sw-plan-goal` - EV0d replaces it with GoalsStep for the study and takes LoopGoal out of Next runs; Run settings in Next runs is a `<details class="rc-how">` closed once a command exists (tests open it).
 - 2026-12-12 EV0b the five steps for a study with no data: parts data / goal / results (flow.ts PLAN_PARTS), Send runs in Columns, the study goal in Goal (also still in Next runs until EV0d), NoRuns empty states, step lines, Measures / Limits for recordings. Vitest sweeps (60); e2e test_sweeps_workspace (12), test_study_loop (3), test_study_demo (3), test_study_common (3), test_calm_screen (16), test_folder_of_recordings (6).
 - 2026-12-12 EV0a the welcome: three columns (Continue · I have results · Run from the app), one Open for a file or a folder (`sweep.folder_kind`, `/api/sweep/folder-kind`, picker `folderToo`), Examples ▾ per column, NewStudy.tsx removed (File ▾ New study… shows the welcome with a Back). pytest test_sweep (+1); quick_check green; e2e test_calm_screen (16), test_sweeps_workspace (12), test_sweeps_data_columns (12), test_start_empty (4), test_welcome_cards (38), test_sweeps_flow (40).
 - 2026-12-12 EV spec rewritten after the owner's review of the sketch (the five steps for every path, rounds as one table, one engine for the next sets, ideas from Simulink / Experiment Manager / W&B / modeFRONTIER / Dakota / Optuna); approved; to be built in a new session.

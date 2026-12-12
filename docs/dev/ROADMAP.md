@@ -2848,8 +2848,18 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   `PLAN_PARTS`, with `setup` = Columns); Columns shows Send runs (EV0c turns it into the columns grid), Goal the
   study's goal card (EV0d: the Goal step with no rows; until then the card is also in Next runs), Data / Results an
   empty state (`NoRuns`); step lines `flEnvelope` / `flNoRunsShort` / `flAfterRound` / `flGoalSet`.
-- [ ] EV0c Columns holds the definition: columns of a table not run yet, Paste a header line, the envelope and its
-  count, linked parameters, conditions on the inputs (Send runs' parts 1-2 moved here).
+- [x] EV0c Columns holds the definition: columns of a table not run yet, Paste a header line, the envelope and its
+  count, linked parameters, conditions on the inputs (Send runs' parts 1-2 moved here). Done 2026-12-12:
+  `components/sweeps/PlanColumns.tsx` (the grid: role radios, *To run* text, Count, + Column, *Paste a header line* ->
+  POST `/api/sweeps/setup/from-header` = `sweep.columns.guess_from_names`; tiles; side Linked / Conditions);
+  setup.ts `planColumns`, `setEnvelope` (keeps `search.params[p].text`), `setPlanRole`, `addColumns`, `linkGroups`,
+  `setLink` (`search.params[p].link`), `badLinks`; schema + studyTypes (`text`, `link`; in Python still in the
+  dataclass's `extra` - EV1 types them when the pool reads them).
+  The start grid's count per parameter is no longer typed (round 1 = 4 values per parameter, a list's own count if
+  shorter) until EV1's pick. Owner's correction (TASKS, EV): how to run (RunSettings.tsx, *Run settings* folded in
+  RunPanel) and *Send round 1* (the Next round card's `.su-send-btn`) moved to Next runs now - SetupView.tsx removed;
+  the study's name is in the Columns toolbar; the table's own Columns (RolesCenter) shows *To run (the envelope)*
+  while the study file is open; a study's first results are shown at once even when sent from Next runs.
 - [ ] EV0d Goal before data: limits and Optimize with no rows; one goal for the study and its table.
 - [ ] EV0e Next runs holds the running: the next round card, Run settings (Send runs' part 3), tabs Rounds / This
   round's runs / Map; SetupView.tsx removed.

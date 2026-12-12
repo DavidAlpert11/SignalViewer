@@ -11,7 +11,8 @@ import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
 import { firstTable, hasGoal, outputs, readiness, setGoal, type Missing } from "../../sweeps/setup";
-import { demoAction, editStudy, isUnsaved, launcherCommand, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
+import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
+import { RunHow } from "./RunSettings";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -31,7 +32,7 @@ export default function RunPanel({ goalAbove = false }: { goalAbove?: boolean })
   return (
     <section className="sw-run" aria-label={t("rcTitle")}>
       <h3 className="sw-run-title">{t("rcTitle")}</h3>
-      {common.open && common.study ? (common.demo ? <DemoControls /> : <><NextRound />{!goalAbove && <LoopGoal />}<LoopSection /></>)
+      {common.open && common.study ? (common.demo ? <DemoControls /> : <><NextRound />{!goalAbove && <LoopGoal />}<RunSettings /><LoopSection /></>)
         : table ? <RunOffer /> : null}
     </section>
   );
@@ -52,7 +53,20 @@ function RunOffer() {
   );
 }
 
-/** What the next round will run - round 1's start grid, or what is missing for it (a click opens Set up). */
+/** EV0c: how a run is started, folded under the next round (open while there is no command yet). */
+function RunSettings() {
+  const t = useT();
+  const hasCmd = useSweeps((s) => !!s.common.study?.launcher?.submit?.length);
+  return (
+    <details className="card rc-how" open={!hasCmd}>
+      <summary className="card-title">{t("rcRunSettings")}</summary>
+      <RunHow />
+    </details>
+  );
+}
+
+/** What the next round will run - round 1's start grid, or what is missing for it (a click opens Columns). Round 1 of a
+ *  study started from nothing is sent from here (EV0c: after Columns and Goal - it was Send runs' button). */
 function NextRound() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -61,7 +75,9 @@ function NextRound() {
   const path = useSweeps((s) => s.common.path);
   const status = useSweeps((s) => s.common.status);
   const [busy, setBusy] = useState(false);
+  const guess = useSweeps((s) => !!s.common.guess);
   const r = readiness(study);
+  const running = !!p?.running;
   const k = (p?.round ?? study.history?.length ?? 0) + 1;
   const write = async () => {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) { notify(t("cpSaveFirst"), "error"); return; } }
@@ -86,13 +102,27 @@ function NextRound() {
       await sendToLauncher();
     } catch (e) { notifyError(e); }
   };
+  // round 1 of a study from nothing: the loop's first round (the start grid); later rounds are the loop's (below)
+  const first = k === 1 && !guess;
+  const send = async () => {
+    if (isUnsaved() || !path) { if (!(await saveStudyDialog(t))) return; }
+    try { await loopAction("next"); } catch (e) { notifyError(e); }
+  };
   return (
     <section className={`card rc-next${r.missing.length ? " warn" : " ok"}`} data-missing={r.missing.join(" ")} data-round={k}>
       <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t("rcReady", { k })}</span>
       {k === 1 && r.runs > 0 && <span className="card-meta">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
       {r.missing.length > 0 && <span className="card-meta">{t("rcMissing", { list: missingText(t, r.missing) })}</span>}
+      {first && running && p && (
+        <div className="dm-strip busy" role="status">
+          <b>{t("dmRound", { k: p.round })}</b>
+          <span>{t("dmRuns", { d: fmtInt(p.runs.done, lang), r: fmtInt(p.runs.running, lang), f: fmtInt(p.runs.failed, lang) })}</span>
+        </div>
+      )}
+      {first && p?.error && !running && <p className="sw-error" role="alert">{p.error}</p>}
       <div className="card-next">
-        {(r.missing.length > 0 || (k === 1 && !hasGoal(study))) && <button className="btn outline sm rc-setup" onClick={() => useSweeps.setState({ part: "setup" })}>{t("rcDefine")}</button>}
+        {first && <button className="btn primary sm su-send-btn" disabled={running || r.missing.length > 0} onClick={() => { void send(); }}>{t("suSend")}</button>}
+        {r.missing.length > 0 && <button className="btn outline sm rc-setup" onClick={() => goFlow("columns")}>{t("rcDefine")}</button>}
         {/* W15: the next runs written to the round's folder, for a launcher of your own - nothing runs */}
         <button className="btn outline sm rc-write" disabled={busy || !study.tables.length} onClick={() => { void write(); }}
           title={t("rcWriteHint")}>{t("rcWrite")}</button>

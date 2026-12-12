@@ -97,6 +97,23 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
     return roles
 
 
+def guess_from_names(names: List[str]) -> Dict[str, str]:
+    """EV0c: the roles of a table that does not exist yet, from its header line alone (*Paste a header line*): an id
+    or a file -> ignore; a scenario-like name (wind, seed, case ...) -> hold; the inputs come first, so the columns
+    up to the last scenario-like name are parameters and the ones after it outputs. With no scenario-like name
+    nothing tells inputs from outputs: all are outputs, and the user marks the parameters."""
+    last_in = max((i for i, n in enumerate(names) if _HOLD_NAME.search(n)), default=-1)
+    out: Dict[str, str] = {}
+    for i, n in enumerate(names):
+        if _ID_NAME.search(n) or _PATH_NAME.search(n):
+            out[n] = "ignore"
+        elif _HOLD_NAME.search(n):
+            out[n] = "hold"
+        else:
+            out[n] = "param" if i < last_in else "output"
+    return out
+
+
 def describe(df: pd.DataFrame) -> List[Dict]:
     rows = len(df)
     if rows * df.shape[1] >= PARALLEL_CELLS and (os.cpu_count() or 1) > 1:

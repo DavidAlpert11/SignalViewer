@@ -167,6 +167,19 @@ def setup_from_table(req: FromTableReq):
     return sweeps_common.setup_from_table(df, req.roles)
 
 
+class FromHeaderReq(BaseModel):
+    names: List[str]
+
+
+@router.post("/api/sweeps/setup/from-header")
+def setup_from_header(req: FromHeaderReq):
+    """EV0c: Columns' *Paste a header line* - each name's role guessed from the name alone (param / hold / output /
+    ignore), for a table that does not exist yet."""
+    from svcore.sweep.columns import guess_from_names
+    names = [n.strip() for n in req.names if n.strip()]
+    return {"roles": guess_from_names(list(dict.fromkeys(names)))}
+
+
 class RunsReq(StudyReq):
     table: str
     rows: List[int]

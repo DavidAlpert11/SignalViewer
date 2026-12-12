@@ -1,0 +1,150 @@
+/* EV0c (owner, 2026-12-12): the Columns step of a study run from the app - the definition. The columns its runs will
+   write, before any table exists (or beside the table it was started from): each one's role, and for the inputs the
+   envelope - the values to run as typed (MATLAB-style: `1:1:15, 18`) and their count; the tiles *In the envelope* and
+   *Not run yet*; the side holds the linked parameters and the conditions on the inputs. Every edit is the study
+   file's own blocks (sweeps/setup.ts) through editStudy - one Undo with the tables. Only what the runs are: how to
+   run them and round 1 are Next runs' (after the Goal - owner, 2026-12-12). */
+import { useState } from "react";
+import { fmtInt, useT, type TKey } from "../../i18n";
+import { useApp } from "../../store";
+import { Icon } from "../../icons";
+import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { studyApi } from "../../sweeps/studyApi";
+import { notifyError } from "../../sweeps/notify";
+import { goFlow } from "../../sweeps/goFlow";
+import { addColumns, badLinks, headerNames, linkGroups, paramNames, planColumns, readiness, removeColumn, setEnvelope, setLink, setPlanRole,
+  type PlanRole } from "../../sweeps/setup";
+import { chooseMany, prompt } from "../Overlays";
+import { Stat } from "./Shape";
+import { Field } from "./RunSettings";
+
+const ROLES: { r: PlanRole; key: TKey; tip: TKey }[] = [
+  { r: "param", key: "swRoleParam", tip: "swRoleParamTip" }, { r: "output", key: "swRoleOutput", tip: "swRoleOutputTip" },
+  { r: "hold", key: "swRoleHold", tip: "swRoleHoldTip" }, { r: "ignore", key: "swRoleIgnore", tip: "swRoleIgnoreTip" },
+];
+
+/** A text field written when it is left; the stored value shown again after an undo (key = the value). */
+function Cell({ value, onDone, label, ph, className }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string }) {
+  return <input key={value} className={`su-in${className ? " " + className : ""}`} defaultValue={value} aria-label={label} placeholder={ph} dir="ltr"
+    onBlur={(e) => { if (e.target.value !== value) onDone(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
+}
+
+export default function PlanColumns() {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useStudyPanel((x) => x.study);
+  const guess = useStudyPanel((x) => x.guess);
+  const [adding, setAdding] = useState(false);
+  if (!study) return null;
+  const cols = planColumns(study), r = readiness(study);
+  const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
+  const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
+  const paste = async () => {
+    const line = await prompt(t("plPasteTitle"), t("plPasteLabel"), "");
+    const names = line ? headerNames(line) : [];
+    if (!names.length) return;
+    try {
+      const { roles } = await studyApi.fromHeader(names);
+      editStudy((x) => addColumns(x, Object.fromEntries(names.map((n) => [n, ({ param: "param", hold: "hold", output: "output" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
+    } catch (e) { notifyError(e); }
+  };
+  return (
+    <div className="sw-study sw-plan" data-part="setup" data-missing={r.missing.join(" ")} style={{ gridTemplateColumns: "280px minmax(0, 1fr)" }}>
+      <aside className="side sw-left" aria-label={t("swStepColumns")}><div className="sw-left-body"><PlanSide /></div></aside>
+      <main className="sw-center sw-plan-center">
+        <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
+          <button className="btn outline pl-add" onClick={() => setAdding(true)}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
+          <button className="btn outline pl-paste" onClick={() => { void paste(); }}>{t("plPaste")}…</button>
+          <span className="spacer" />
+          <Field value={study.name ?? ""} label={t("suName")} ph={t("suNamePh")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} />
+        </div>
+        <div className="sw-shape sw-shape-bar">
+          <Stat label={t("plInEnvelope")} value={r.fullRuns !== null ? fmtInt(r.fullRuns, lang) : paramNames(study).length ? t("plContinuous") : "–"} />
+          <Stat label={t("plNotRun")} value={r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–"} />
+          <Stat label={t("swRoleParam")} value={cols.filter((c) => c.role === "param").length} />
+          <Stat label={t("swCombos")} value={r.combos} />
+        </div>
+        <div className="sw-table-wrap">
+          <table className="sw-table sw-roles pl-cols">
+            <thead><tr><th>{t("swColumn")}</th>
+              {ROLES.map(({ r: role, key, tip }) => <th key={role} className={`sw-th-${role}`} title={t(tip)}>{t(key)}</th>)}
+              <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th><th>{t("plCount")}</th><th /></tr></thead>
+            <tbody>
+              {cols.map((c) => (
+                <tr key={c.name} data-col={c.name} data-role={c.role} className={c.role === "ignore" ? "sw-unused" : ""}>
+                  <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => {
+                    const n = v.trim();
+                    if (!n || n === c.name) return;
+                    editStudy((x) => { const text = c.text; x = removeColumn(x, c.name); x = setPlanRole(x, n, c.role); return text ? setEnvelope(x, n, text) : x; });
+                  }} /></td>
+                  {ROLES.map(({ r: role }) => (
+                    <td key={role} className="sw-radio"><input type="radio" name={`plan-${c.name}`} checked={c.role === role} aria-label={`${c.name}: ${role}`}
+                      onChange={() => editStudy((x) => setPlanRole(x, c.name, role))} /></td>
+                  ))}
+                  <td className="pl-envelope">{c.role === "param" || c.role === "hold"
+                    ? <Cell value={c.text} label={t("plEnvelope")} className="pl-text"
+                        ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "1:1:15, 18" : "0, 5, 10"}
+                        onDone={(v) => editStudy((x) => setEnvelope(x, c.name, v))} />
+                    : <span className="hint">{t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
+                  <td className="num pl-count">{c.role === "param" || c.role === "hold" ? (c.count === null ? (c.text ? t("plContinuous") : "–") : fmtInt(c.count, lang)) : ""}</td>
+                  <td><button className="iconbtn" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
+                    onClick={() => editStudy((x) => removeColumn(x, c.name))}>×</button></td>
+                </tr>
+              ))}
+              {adding && <tr><td colSpan={8}><Cell value="" label={t("swColumn")} ph={t("plNewColumn")} className="pl-new"
+                onDone={(v) => { setAdding(false); const n = v.trim(); if (n) editStudy((x) => setPlanRole(x, n, "param")); }} /></td></tr>}
+              {!cols.length && !adding && <tr><td colSpan={8} className="hint pl-empty">{t("plEmpty")}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p className="hint pl-hint">{t("plHint")}</p>
+        <div className="card-next pl-next"><button className="btn outline pl-to-goal" onClick={() => goFlow("goal")}>{t("plToGoal")} →</button></div>
+      </main>
+    </div>
+  );
+}
+
+/** The side: parameters that move together, and the conditions the inputs must meet. */
+function PlanSide() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study)!;
+  const groups = linkGroups(study), bad = new Set(badLinks(study));
+  const free = paramNames(study).filter((n) => !study.search?.params?.[n]?.link);
+  const link = async () => {
+    const names = await chooseMany(t("plLinkTitle"), t("plLinkLabel"), paramNames(study).map((n) => ({ value: n, label: n })), []);
+    if (!names || names.length < 2) return;
+    const used = new Set(Object.keys(groups));
+    const g = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find((x) => !used.has(x)) ?? String(used.size + 1);
+    editStudy((x) => setLink(x, names, g));
+  };
+  return (
+    <div className="sw-side-step">
+      <p className="sw-step-intro">{t("plLead")}</p>
+      <details className="sw-fold pl-links" open>
+        <summary><b>{t("plLinked")}</b> <span className="hint">{Object.keys(groups).length}</span></summary>
+        {Object.entries(groups).map(([g, ns]) => (
+          <div key={g} className={`pl-link${bad.has(g) ? " warn" : ""}`} data-link={g}>
+            <span>{ns.join(" ↔ ")}</span>
+            <button className="linklike" onClick={() => editStudy((x) => setLink(x, ns, null))}>{t("plUnlink")}</button>
+            {bad.has(g) && <p className="sw-warn">{t("plLinkCounts")}</p>}
+          </div>
+        ))}
+        {!Object.keys(groups).length && <p className="hint">{t("plLinkedHint")}</p>}
+        <button className="btn outline sm pl-link-add" disabled={paramNames(study).length < 2 || free.length + Object.keys(groups).length < 2}
+          onClick={() => { void link(); }}>{t("plLink")}…</button>
+      </details>
+      <details className="sw-fold pl-conds" open>
+        <summary><b>{t("plConditions")}</b> <span className="hint">{(study.search?.constraints ?? []).length}</span></summary>
+        <p className="hint">{t("plConditionsHint")}</p>
+        <textarea key={(study.search?.constraints ?? []).join("\n")} className="su-in pl-cond-text" dir="ltr" rows={3} spellCheck={false}
+          aria-label={t("plConditions")} placeholder={t("suConstraintsPh")} defaultValue={(study.search?.constraints ?? []).join("\n")}
+          onBlur={(e) => {
+            const v = e.target.value.split(/[\n;]/).map((c) => c.trim()).filter(Boolean);
+            if (v.join("\n") !== (study.search?.constraints ?? []).join("\n"))
+              editStudy((x) => ({ ...x, search: { params: x.search?.params ?? {}, ...x.search, constraints: v } }));
+          }} />
+      </details>
+    </div>
+  );
+}
+

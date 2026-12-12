@@ -25,7 +25,7 @@ def _study(pg, expr):
 
 def _to_sweeps(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.wait_for_selector(".sw-welcome, .sw-study-wrap, .su, .ns")
+    pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
     while pg.locator(".sw-pills .sw-tbl-pill").count():                     # every table closed: the welcome page
         n = pg.locator(".sw-pills .sw-tbl-pill").count()
         pg.locator(".sw-pills .sw-tbl-pill .x").first.click()
@@ -45,6 +45,19 @@ def _new_study(pg):
     pg.locator(".topbar .file-menu-btn").click()                               # FR6: New study… is in File ▾ (and Ctrl+K)
     pg.locator(".menu.ctx button", has_text="New study").click()
     pg.wait_for_selector(".sw-welcome[data-part=new]")                        # EV0a: the welcome, with a Back
+
+
+def _plan_col(pg, name, text, role="param"):
+    """EV0c: a column added in Columns (a study run from the app) - its role, its values to run as typed."""
+    pg.locator(".pl-add").click()
+    _field(pg, ".pl-new", name)
+    row = f".pl-cols tr[data-col='{name}']"
+    pg.wait_for_selector(row)
+    if role != "param":
+        pg.locator(f"{row} input[aria-label='{name}: {role}']").check()
+        pg.wait_for_selector(f"{row}[data-role={role}]")
+    _field(pg, f"{row} .pl-text", text)
+    pg.wait_for_function(f"document.querySelector({json.dumps(row + ' .pl-text')}).value === {json.dumps(text)}")
 
 
 def _field(pg, sel, value):
@@ -70,14 +83,13 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     assert pg.locator(".sw-nav-done").inner_text().endswith("/3")
     pg.locator(".sw-nav [data-nav=setup]").click()                              # EV0b: the definition is the Columns step
     pg.wait_for_selector(".sw-flow[data-flow=columns] [data-part=setup]")
-    assert pg.locator(".su-params tbody tr[data-param]").count() == 3
-    assert [pg.locator(".su-scen tr[data-scenario]").nth(i).get_attribute("data-scenario") for i in range(3)] == \
+    assert pg.locator(".pl-cols tr[data-role=param]").count() == 3               # EV0c: the columns grid
+    assert [pg.locator(".pl-cols tr[data-role=hold]").nth(i).get_attribute("data-col") for i in range(3)] == \
         ["scenario_wind_mps", "scenario_payload_kg", "scenario_gusts"]
-    lo, hi = (float(pg.locator(".su-params tr[data-param=kp_roll] input").nth(i).input_value()) for i in (1, 2))
+    lo, hi = (float(x) for x in pg.locator(".pl-cols tr[data-col=kp_roll] .pl-text").input_value().split(":"))
     assert 0 < lo < hi                                                          # the range seen in the table
     assert _study(pg, "s.launcher.submit.length") == 0                          # no command: still the table's own file
-    pg.locator(".su-to-results").click()
-    pg.wait_for_selector(".sw-flow[data-flow=results]")
+    _flow(pg, "results")
     _flow(pg, "columns")                                                        # the table's own Columns now
     pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-roles")
     _flow(pg, "data")
@@ -93,39 +105,30 @@ def test_start_from_nothing_types_the_set_up(pg):
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     assert set(pg.get_attribute("[data-part=setup]", "data-missing").split()) == {"params", "command"}
-    assert "missing: the parameters, the command" in pg.locator(".su-send").inner_text()
-    assert pg.locator(".su-send-btn").is_disabled()
-    assert pg.locator(".su-outputs, .su-goal").count() == 0                       # no outputs, no goal in Send runs
-    _flow(pg, "next")                                                           # §7a: the loop is the Next runs step's
+    assert pg.locator(".su-send-btn, .su-command, .su-goal").count() == 0         # Columns: what the runs are, nothing else
+    _flow(pg, "next")                                                           # §7a: running is the Next runs step's
+    assert pg.locator(".sw-run .su-send-btn").is_disabled()                       # EV0c: round 1 is sent from here
     assert set(pg.get_attribute(".sw-run .rc-next", "data-missing").split()) == {"params", "command"}
     assert "cannot run yet" in pg.locator(".sw-run .rc-next").inner_text()
     assert pg.locator(".sw-run .rc-goal[data-goal='0']").count() == 1           # the loop asks for its goal here
     pg.locator(".rc-setup").click()                                              # Send runs: back in Columns (EV0b)
     pg.wait_for_selector("[data-part=setup]")
-    for name, lo, hi, step in (("a", "0", "2", "0.1"), ("b", "1", "3", "0.5")):
-        pg.locator(".su-add-param").click()
-        _field(pg, ".su-new-param", name)
-        pg.wait_for_selector(f"tr[data-param={name}]")
-        row = f"tr[data-param={name}] input"
-        for i, v in ((1, lo), (2, hi), (3, step)):
-            _field(pg, f"{row} >> nth={i}", v)
-            pg.wait_for_function(f"window.__svStudy.state().study.search.params[{json.dumps(name)}] && "
-                                 f"String(window.__svStudy.state().study.search.params[{json.dumps(name)}][{json.dumps(['', 'min', 'max', 'step'][i])}]) === {json.dumps(v)}")
-    pg.locator(".su-add-scenario").click()
-    _field(pg, ".su-new-scenario", "wind")
-    pg.wait_for_selector("tr[data-scenario=wind]")
-    _field(pg, "tr[data-scenario=wind] input >> nth=1", "0, 5")
+    for name, text in (("a", "0:0.1:2"), ("b", "1:0.5:3")):                  # EV0c: the envelope typed per column
+        _plan_col(pg, name, text)
+        pg.wait_for_function(f"(window.__svStudy.state().study.search.params[{json.dumps(name)}] || {{}}).text === {json.dumps(text)}")
+    assert _study(pg, "s.search.params.a") == {"min": 0, "max": 2, "step": 0.1, "log": False, "text": "0:0.1:2"}
+    assert pg.locator(".pl-cols tr[data-col=a] .pl-count").inner_text() == "21"
+    _plan_col(pg, "wind", "0, 5", role="hold")
     pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === 'command'")
-    _field(pg, ".sw-flow[data-flow=columns] .su-command", "python sim.py {{params_file}}")   # how to run: Send runs' part 3
-    pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === ''")       # round 1 is ready
-    assert "16 sets × 2 scenarios = 32 runs" in pg.locator(".su-send").inner_text()
-    assert pg.locator(".su-send-btn").is_enabled()
     assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().endswith("envelope 210")  # EV0b: the whole envelope (21 x 5 x 2)
     assert _study(pg, "s.start") == {"grid": {"a": 4, "b": 4}, "scenarios": {"T1": {"wind": [0, 5]}}}
     assert _study(pg, "s.tables[0].objective") == {"expr": "", "sense": "min"}
-    assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
     _flow(pg, "next")
-    assert pg.get_attribute(".sw-run .rc-next", "data-missing") == ""
+    _field(pg, ".sw-run .rc-how .su-command", "python sim.py {{params_file}}")   # how to run: Next runs' Run settings
+    pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")       # round 1 is ready
+    assert "16 sets × 2 scenarios = 32 runs" in pg.locator(".sw-run .rc-next").inner_text()
+    assert pg.locator(".sw-run .su-send-btn").is_enabled()
+    assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
     assert pg.locator(".lp-next").is_disabled()                                  # no goal: no loop (round 1 is Send runs')
     pg.keyboard.press("Control+z")                                              # the one Undo: the command goes
     pg.wait_for_function("window.__svStudy.state().study.launcher.submit.length === 0")
@@ -162,7 +165,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector(".sw-flow[data-flow=columns] [data-part=setup]")        # the definition is the Columns step
     assert pg.locator(".sw-run").count() == 0
-    assert pg.locator(".sw-flow[data-flow=columns] .su-command").count() == 1    # SF1: how to run is Send runs'
+    assert pg.locator(".sw-flow[data-flow=columns] .su-command").count() == 0    # EV0c: how to run is Next runs'
     for s in ("data", "columns", "goal", "results", "next"):                     # every step open before any data
         assert pg.locator(f".sw-step-btn[data-flow={s}]").is_enabled()
     assert pg.locator(".sw-step-btn[data-flow=data]").inner_text().endswith("no runs yet")
@@ -182,7 +185,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     _flow(pg, "next")
     pg.wait_for_selector(".sw-run .rc-next")
     assert pg.locator(".sw-nav").count() == 0
-    assert pg.locator(".sw-run .su-command").count() == 0                         # SF1: how to run is in Send runs
+    assert pg.locator(".sw-run .rc-how .su-command").count() == 1                 # EV0c: Run settings, in Next runs
     assert pg.locator(".sw-run .rc-goal").count() == 1                            # the loop's goal asked for here
     pg.wait_for_selector(".nx-round1")
 
@@ -344,19 +347,13 @@ def test_runs_first_round_one_then_round_two(pg):
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    for name, lo, hi, step in (("a", "0", "2", "0.5"), ("b", "1", "3", "0.5")):
-        pg.locator(".su-add-param").click()
-        _field(pg, ".su-new-param", name)
-        pg.wait_for_selector(f"tr[data-param={name}]")
-        for i, v in ((1, lo), (2, hi), (3, step)):
-            _field(pg, f"tr[data-param={name}] input >> nth={i}", v)
-    pg.locator(".su-add-scenario").click()
-    _field(pg, ".su-new-scenario", "wind")
-    pg.wait_for_selector("tr[data-scenario=wind]")
-    _field(pg, "tr[data-scenario=wind] input >> nth=1", "0, 5")
-    _field(pg, ".su-command", f"{sys.executable} {{{{study_dir}}}}/sim.py {{{{params_file}}}}")
-    pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === ''")
-    pg.locator(".su-send-btn").click()                                           # unsaved: Save as first
+    for name, text in (("a", "0:0.5:2"), ("b", "1:0.5:3")):
+        _plan_col(pg, name, text)
+    _plan_col(pg, "wind", "0, 5", role="hold")
+    _flow(pg, "next")                                                           # EV0c: how to run and round 1: Next runs
+    _field(pg, ".sw-run .su-command", f"{sys.executable} {{{{study_dir}}}}/sim.py {{{{params_file}}}}")
+    pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")
+    pg.locator(".sw-run .su-send-btn").click()                                           # unsaved: Save as first
     save_as(pg, "runs_first.svstudy.json", work)
     # the first results: a regular table in Data, shown at once (the user was on Send runs)
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=120000)
@@ -455,7 +452,7 @@ def test_three_equal_starts_each_one_click(pg, tmp_path):
     pg.locator(".menu.ctx button", has_text="New study").click()
     pg.wait_for_selector(".sw-welcome[data-part=new] .ns-back")
     pg.locator(".sw-start-nothing").click()                                      # one click: the definition, empty
-    pg.wait_for_selector(".su")
+    pg.wait_for_selector(".pl-cols")
 
 
 def test_a_study_with_tables_does_not_need_a_table(pg):

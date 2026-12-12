@@ -230,3 +230,19 @@
 .sw-no-runs .card-next { display: flex; gap: var(--sp-2); justify-content: center; flex-wrap: wrap; margin-top: var(--sp-3); }
 .sw-plan-goal { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); max-width: 720px; overflow: auto; }
 .sw-plan-goal > .hint { margin: 0; }
+
+/* EV0c: Columns of a study run from the app - the columns, their roles and the envelope to run */
+.sw-plan-center { overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+.sw-plan-center > .su { padding: 0; overflow: visible; background: none; }
+.pl-cols .pl-envelope { min-width: 220px; }
+.pl-cols .pl-text, .pl-cols .sw-col-name .su-in, .pl-cols .pl-new { width: 100%; min-width: 0; }
+.pl-cols .pl-count { white-space: nowrap; }
+.pl-hint { margin: 0; max-width: 820px; }
+.pl-link { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; padding: var(--sp-1) 0; }
+.pl-link > p { flex-basis: 100%; margin: 0; }
+.pl-cond-text { width: 100%; }
+.pl-links .pl-link-add { margin-top: var(--sp-1); }
+.pl-name { max-width: 280px; }
+.pl-next { display: flex; justify-content: flex-end; }
+.rc-how > summary { cursor: pointer; }
+.rc-how[open] > summary { margin-bottom: var(--sp-2); }
