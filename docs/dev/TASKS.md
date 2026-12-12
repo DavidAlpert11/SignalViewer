@@ -33,6 +33,7 @@ starts a new entry here.
 
 ## Log
 
+v1.51.0 build: pypi-build failed - tools/make_pypi.py --check still looked for uav_flight.csv in Help ▸ Examples (no longer a separate example since the examples were regrouped); it now looks for copter_flight.bin. make_pypi.py --check passed here for both wheels (full and lite). The tag must point at this commit to rebuild.
 Full e2e suite (128 files) before 1.51.0: 760 passed, 3 failed - test_names_file (2): ChecksNames and ChecksHistory were siblings with the same React key, so an update left stale copies of *What the names told* (fixed: distinct keys); test_welcome_cards (1): passes when run alone (timing). Rerun after the fix: test_names_file, test_welcome_cards, test_checks_view, test_thresholds - all green; quick_check green.
 - 2026-12-11 fix forward: the round's Hebrew strings use סיגנל (the glossary), three CSS literals made tokens (the Checks badge, the unit mark, a wide flag). quick_check: tsc, oxlint, Vitest (492), pytest (2175 passed, 17 skipped), mypy clean.
 - 2026-12-11 REL 1.51.0 prepared again: this round's CHANGELOG items folded into 1.51.0 (its highlights extended), README (en + he: the tenth recording), limitations (the names file, Sweeps jobs, the memory check), install (test counts 2,192 / 764), TASKS: no open specs; mkdocs build --strict passed.

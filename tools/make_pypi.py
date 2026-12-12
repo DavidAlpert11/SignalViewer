@@ -274,7 +274,7 @@ def check(wheel, lite=False):
                 raise SystemExit("The installed app did not start:\n" + proc.stdout.read1().decode(errors="replace"))
             assert "<div id=\"root\"" in page, "no UI page"
             ex = urllib.request.urlopen(base + "/api/examples", timeout=5).read().decode()
-            assert "uav_flight.csv" in ex, ex
+            assert "copter_flight.bin" in ex, ex                # the first example of Help ▸ Examples
             # the package carries no recordings: the app writes an example's on first use (svcore/example_data)
             req = urllib.request.Request(base + "/api/examples/ardupilot/prepare", method="POST", data=b"{}",
                                          headers={"Content-Type": "application/json"})
