@@ -2888,3 +2888,14 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [ ] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once.
 - [ ] EV9 version 1.52.0 prepared (sv-release: five files, CHANGELOG, README / docs review, validation page,
   pictures, ci); the owner tags.
+
+## AG - Signal Viewer for AI agents (owner, 2026-12-12; spec `docs/dev/SPEC_AGENTS.md`)
+
+- [x] AG0 the spec: what exists, the decisions (one engine, four doors: Python, CLI, MCP, skills), the parts.
+- [ ] AG1 Python: `Recording.info()`, `find`, `stats`, `when`, `overview`, `plot`.
+- [ ] AG2 CLI: `info` (+unit, rate, kind, min, max, --match), `stats`, `when`, `overview`, `plot`, `--version`, JSON errors, `describe`.
+- [ ] AG3 `open` (the running app, or started with the files); `SignalViewer.exe cli ...`.
+- [ ] AG4 `mcp`: the stdio MCP server generated from the CLI's parser; plot as an image.
+- [ ] AG5 the users' skills (`backend/signalviewer/skills`), `skills` list / install, the plugin and marketplace files; drift tests.
+- [ ] AG6 docs: agents.md, command-line.md, README, CHANGELOG, CLAUDE.md.
+- [ ] AG7 checks, tick, push.
