@@ -2842,8 +2842,12 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   the picker's `folderToo` (*Choose this folder* beside Open), `fileMenu.openResults`; the sample table folded under
   the results column; *From a template ▾* comes with EV7. From File ▾ New study a table fills the study's definition
   (as the old New study did); from the bare welcome it opens as before.
-- [ ] EV0b the five steps for every path: a study with no data opens Columns, Goal, Next runs; empty states in Data
-  and Results; recordings: Measures / Limits, no Next runs.
+- [x] EV0b the five steps for every path: a study with no data opens Columns, Goal, Next runs; empty states in Data
+  and Results; recordings: Measures / Limits, no Next runs. Done 2026-12-12: the "planned table" is the study file
+  itself, not a table of no rows (the backend's tables need rows) - new parts `data`, `goal`, `results` (flow.ts
+  `PLAN_PARTS`, with `setup` = Columns); Columns shows Send runs (EV0c turns it into the columns grid), Goal the
+  study's goal card (EV0d: the Goal step with no rows; until then the card is also in Next runs), Data / Results an
+  empty state (`NoRuns`); step lines `flEnvelope` / `flNoRunsShort` / `flAfterRound` / `flGoalSet`.
 - [ ] EV0c Columns holds the definition: columns of a table not run yet, Paste a header line, the envelope and its
   count, linked parameters, conditions on the inputs (Send runs' parts 1-2 moved here).
 - [ ] EV0d Goal before data: limits and Optimize with no rows; one goal for the study and its table.

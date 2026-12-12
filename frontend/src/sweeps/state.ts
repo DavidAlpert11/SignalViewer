@@ -5,6 +5,7 @@
    (must hold across, goal, conditions, new columns), how it is shown (the view) and the answer.
    Every change to the roles or the question asks the server again (debounced); a change to the
    view only redraws. */
+import { PLAN_PARTS } from "./flow";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
 import { getPrefValue, setPref } from "../prefs";
@@ -166,7 +167,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     open: async (path, saved) => {
       set({ busy: true, error: "" });
       // a table opened from the New study choice or Set up is shown (C6)
-      try { await openOne(path, saved); if (get().part === "new" || get().part === "setup") set({ part: get().common.open ? "table" : "" }); }
+      try { await openOne(path, saved); if (get().part === "new" || PLAN_PARTS.includes(get().part)) set({ part: get().common.open ? "table" : "" }); }
       catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,

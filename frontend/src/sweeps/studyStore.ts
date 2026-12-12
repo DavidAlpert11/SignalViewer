@@ -11,6 +11,7 @@ import { upgradeQuestion } from "./model";
 import { newSetupStudy, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
 import { flowAsked } from "./goFlow";
+import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
 import { registerWork, workChanged } from "../unsaved";
@@ -127,7 +128,9 @@ async function firstResultsIn(): Promise<void> {
     const now = flowAsked();
     // a step clicked while it was read: where that click went stays (not put back to where the round started)
     const back = now.n !== was ? now.part ?? part : part;
-    if (back !== "setup") useSweeps.setState({ part: back });      // elsewhere: listed in Data, not shown over it
+    // on a step with nothing in it yet (the definition, EV0b's empty steps) the round's table stays shown; elsewhere it
+    // is listed in Data, not shown over it
+    if (!PLAN_PARTS.includes(back)) useSweeps.setState({ part: back });
     notify(translate(useApp.getState().lang, "suResultsIn", { n: ft.name || ft.id }));
     return;
   }

@@ -67,9 +67,9 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     assert _study(pg, "s.tables[0].paths[0]").endswith("drone_tuning.csv")
     assert _study(pg, "Object.keys(s.search.params)") == ["kp_roll", "ki_roll", "filter_hz"]
     _flow(pg, "data")                                                           # the navigator: in Data only (§7a)
-    pg.locator(".sw-nav [data-nav=setup]").click()
-    pg.wait_for_selector("[data-part=setup]")
     assert pg.locator(".sw-nav-done").inner_text().endswith("/3")
+    pg.locator(".sw-nav [data-nav=setup]").click()                              # EV0b: the definition is the Columns step
+    pg.wait_for_selector(".sw-flow[data-flow=columns] [data-part=setup]")
     assert pg.locator(".su-params tbody tr[data-param]").count() == 3
     assert [pg.locator(".su-scen tr[data-scenario]").nth(i).get_attribute("data-scenario") for i in range(3)] == \
         ["scenario_wind_mps", "scenario_payload_kg", "scenario_gusts"]
@@ -78,9 +78,9 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     assert _study(pg, "s.launcher.submit.length") == 0                          # no command: still the table's own file
     pg.locator(".su-to-results").click()
     pg.wait_for_selector(".sw-flow[data-flow=results]")
+    _flow(pg, "columns")                                                        # the table's own Columns now
+    pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-roles")
     _flow(pg, "data")
-    pg.locator(".sw-nav [data-nav=setup]").click()                              # and back with the table's own item
-    pg.wait_for_selector("[data-part=setup]")
     pg.locator(".sw-nav [data-nav=table]", has_text="drone_tuning.csv").click()
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw")                     # its data
 
@@ -100,7 +100,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert set(pg.get_attribute(".sw-run .rc-next", "data-missing").split()) == {"params", "command"}
     assert "cannot run yet" in pg.locator(".sw-run .rc-next").inner_text()
     assert pg.locator(".sw-run .rc-goal[data-goal='0']").count() == 1           # the loop asks for its goal here
-    pg.locator(".rc-setup").click()                                              # Send runs: back in Data
+    pg.locator(".rc-setup").click()                                              # Send runs: back in Columns (EV0b)
     pg.wait_for_selector("[data-part=setup]")
     for name, lo, hi, step in (("a", "0", "2", "0.1"), ("b", "1", "3", "0.5")):
         pg.locator(".su-add-param").click()
@@ -116,11 +116,11 @@ def test_start_from_nothing_types_the_set_up(pg):
     pg.wait_for_selector("tr[data-scenario=wind]")
     _field(pg, "tr[data-scenario=wind] input >> nth=1", "0, 5")
     pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === 'command'")
-    _field(pg, ".sw-flow[data-flow=data] .su-command", "python sim.py {{params_file}}")      # how to run: Send runs' part 3
+    _field(pg, ".sw-flow[data-flow=columns] .su-command", "python sim.py {{params_file}}")   # how to run: Send runs' part 3
     pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === ''")       # round 1 is ready
     assert "16 sets × 2 scenarios = 32 runs" in pg.locator(".su-send").inner_text()
     assert pg.locator(".su-send-btn").is_enabled()
-    assert pg.locator(".sw-nav .sw-nav-done.ok").inner_text() == "✓ 3/3"
+    assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().endswith("envelope 210")  # EV0b: the whole envelope (21 x 5 x 2)
     assert _study(pg, "s.start") == {"grid": {"a": 4, "b": 4}, "scenarios": {"T1": {"wind": [0, 5]}}}
     assert _study(pg, "s.tables[0].objective") == {"expr": "", "sense": "min"}
     assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
@@ -155,20 +155,30 @@ def test_navigator_lists_the_rounds_and_opens_one(pg):
 
 
 def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
-    """PLAN 2026-11-16 §7a: one stepper for every study - the tables (and the problem) only in Data, its column
-    resizable; Columns / Goal / Results wait for a table; running only in Next runs (no Run column beside the rest)."""
+    """PLAN 2026-11-16 §7a / EV0b: one stepper for every path - a study with no data yet opens every step: Columns holds
+    its definition, Goal its goal, Data and Results say what comes next; the tables in Data, their column resizable;
+    running only in Next runs (no Run column beside the rest)."""
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()
-    pg.wait_for_selector("[data-part=setup]")
-    assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 1
+    pg.wait_for_selector(".sw-flow[data-flow=columns] [data-part=setup]")        # the definition is the Columns step
     assert pg.locator(".sw-run").count() == 0
-    assert pg.locator(".sw-flow[data-flow=data] .su-command").count() == 1       # SF1: how to run is Send runs'
-    for s in ("columns", "goal", "results"):                                    # nothing to show without a table
-        assert pg.locator(f".sw-step-btn[data-flow={s}]").is_disabled()
+    assert pg.locator(".sw-flow[data-flow=columns] .su-command").count() == 1    # SF1: how to run is Send runs'
+    for s in ("data", "columns", "goal", "results", "next"):                     # every step open before any data
+        assert pg.locator(f".sw-step-btn[data-flow={s}]").is_enabled()
+    assert pg.locator(".sw-step-btn[data-flow=data]").inner_text().endswith("no runs yet")
+    _flow(pg, "data")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-no-runs[data-empty=data]")
+    assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 1
     w = pg.evaluate("document.querySelector('.sw-nav').getBoundingClientRect().width")
     pg.locator(".sw-ws > .resizer").focus()
     pg.keyboard.press("Shift+ArrowRight")                                        # the tables' column: wider
     pg.wait_for_function(f"document.querySelector('.sw-nav').getBoundingClientRect().width > {w + 30}")
+    _flow(pg, "goal")
+    pg.wait_for_selector(".sw-plan-goal .rc-goal[data-goal='0']")                # the study's goal, before any run
+    _flow(pg, "results")
+    pg.wait_for_selector(".sw-no-runs[data-empty=results]")
+    pg.locator(".sw-no-runs .sw-to-columns").click()
+    pg.wait_for_selector(".sw-flow[data-flow=columns] [data-part=setup]")
     _flow(pg, "next")
     pg.wait_for_selector(".sw-run .rc-next")
     assert pg.locator(".sw-nav").count() == 0

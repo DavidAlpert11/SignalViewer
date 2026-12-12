@@ -145,6 +145,7 @@ export const swHe: typeof swEn = {
   rcGrpHolds: "בתוך כל הגבולות",
   rcStResults: "{n} מתוך {of} הקלטות בתוך הגבולות",
   swStepLimits: "גבולות",
+  swStepMeasures: "מדדים",
   swStLimits: "{c} גבולות",
   swStLimit1: "גבול אחד",
   swStGoal: "{c} גבולות · {o} לאופטימיזציה",

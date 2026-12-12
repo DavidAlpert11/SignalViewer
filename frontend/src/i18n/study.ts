@@ -222,6 +222,18 @@ export const en = {
   nvRemoveMergedAsk: "A merged table cannot be read again from its files - merge the tables again to get it back.",
   // --- PLAN 2026-11-16 §7a: one way through every study (FlowNav)
   flDefined: "Send runs: {n} of 3",
+  // EV0b: the steps of a study with no runs yet
+  flEnvelope: "envelope {n}",
+  flNoRunsShort: "no runs yet",
+  flAfterRound: "after round {k}",
+  flGoalSet: "the study's goal",
+  flNoGoalYet: "no goal yet",
+  flNoRuns: "No runs yet",
+  flNoRunsHint: "Say what varies and its values in Columns (the envelope) - then send round 1 from Next runs. Its results come back here as a table.",
+  flNoRunsReady: "The envelope is defined: send round 1 from Next runs. Its results come back here as a table.",
+  flNoneOpen: "No table open",
+  flNoneOpenHint: "The study's rounds are on the left: click one to see its runs here.",
+  flGoalBefore: "No runs yet: the limits and what to optimise are kept with the study and rank round 1's results as they come back.",
   flNeedsTable: "needs a table",
   flOpenOne: "open one of its {n} tables (Data)",
   flOpenOneHint: "In Data, click one of the study's tables on the left - its columns and goal are here then.",

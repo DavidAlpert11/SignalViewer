@@ -145,6 +145,7 @@ export const swEn = {
   rcGrpHolds: "Within every limit",
   rcStResults: "{n} of {of} recordings within the limits",
   swStepLimits: "Limits",
+  swStepMeasures: "Measures",
   swStLimits: "{c} limits",
   swStLimit1: "1 limit",
   swStGoal: "{c} limits · {o} to optimize",
@@ -956,5 +957,5 @@ export const RECORDING_WORDS = {
   swOfSetsHold: "rcOfSetsHold", swNoGoalYet: "rcNoGoalYet", swPerSetHint: "rcPerSetHint", swRepNothing: "rcRepNothing", swCombosEach: "rcCombosEach",
   swOptimizeNone: "rcOptimizeNone", swGoalIntro2: "rcGoalIntro2", swCompareSetsHint: "rcCompareSetsHint",
   swSetsInTable: "rcSetsInTable", swSets: "rcSets", swTabSets: "rcTabSets", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
-  swGrpHolds: "rcGrpHolds", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepGoal: "swStepLimits",
+  swGrpHolds: "rcGrpHolds", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepGoal: "swStepLimits", swStepColumns: "swStepMeasures",
 } as const;

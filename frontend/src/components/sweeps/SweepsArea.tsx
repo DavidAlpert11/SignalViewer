@@ -63,6 +63,8 @@ import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import SetupView from "./SetupView";
+import { LoopGoal } from "./RunPanel";
+import { readiness } from "../../sweeps/setup";
 import { chooseNewStudy, closePanel, startFromNothing, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { onStudyRequest, requestStudy, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
@@ -162,11 +164,13 @@ function StudyFlow() {
   const [navW, setNavW] = usePanelWidth("swNav", 260);
   const box = useRef<HTMLDivElement>(null);
   const empty = <p className="empty-note sw-flow-empty">{t("flNeedsTableHint")}</p>;
+  // EV0b: a study file's step with no table open - the definition (Columns), its goal (Goal), or what comes next
+  const plan = common && !study;
   let body: React.ReactNode;
   if (step === "data") {
-    // the problem: its tables (layers of runs) on the start side, the table's data or the definition in the middle
+    // the problem: its tables (layers of runs) on the start side, the table's data (or what to do first) in the middle
     const middle = common && demo && part === "about" ? <div className="cp-panel dm-panel dm-about"><HowItWorks /></div>
-      : (common && part === "setup") || !study ? <SetupView /> : <StudyView study={study} />;
+      : study && part !== "data" ? <StudyView study={study} /> : <NoRuns step="data" />;
     body = (
       <div className="sw-ws" ref={box} style={{ gridTemplateColumns: `${navW}px minmax(0, 1fr)` }}>
         <Navigator />
@@ -176,8 +180,12 @@ function StudyFlow() {
       </div>
     );
   } else if (step === "next") body = <NextStep />;
-  else if (step === "results" && (part === "together" || !study)) body = common ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div> : empty;
-  else body = study ? <StudyView study={study} /> : empty;
+  else if (step === "columns" && common && (part === "setup" || !study)) body = <SetupView />;
+  else if (step === "goal" && plan) body = <div className="sw-plan-goal"><LoopGoal /><p className="hint">{t("flGoalBefore")}</p></div>;
+  else if (step === "results" && (part === "together" || part === "results" || !study)) {
+    body = common && (part === "together" || (useStudyPanel.getState().study?.tables.length ?? 0) > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>
+      : common ? <NoRuns step="results" /> : empty;
+  } else body = study ? <StudyView study={study} /> : empty;
   return (
     <Words.Provider value={study?.recordings && !common ? RECORDING_WORDS : null}>
     <div className="sw-study-wrap sw-flow" data-flow={step}>
@@ -187,6 +195,26 @@ function StudyFlow() {
       {body}
     </div>
     </Words.Provider>
+  );
+}
+
+/** EV0b: Data or Results of a study with nothing to show yet - what there is (rounds run, tables to open) and the
+ *  step that comes next. */
+function NoRuns({ step }: { step: "data" | "results" }) {
+  const t = useT();
+  const cs = useStudyPanel((s) => s.study);
+  const rounds = cs?.history?.length ?? 0;
+  const ready = cs ? readiness(cs).missing.length === 0 : false;
+  return (
+    <div className="empty-state sw-no-runs" data-empty={step}>
+      <h2>{t(rounds ? "flNoneOpen" : "flNoRuns")}</h2>
+      <p className="hint">{t(rounds ? "flNoneOpenHint" : ready ? "flNoRunsReady" : "flNoRunsHint")}</p>
+      <div className="card-next">
+        {!rounds && !ready && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
+        <button className={`btn ${!rounds && ready ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
+        {step === "results" && rounds > 0 && <button className="btn outline sw-to-data" onClick={() => goFlow("data")}>{t("swStepData")}</button>}
+      </div>
+    </div>
   );
 }
 

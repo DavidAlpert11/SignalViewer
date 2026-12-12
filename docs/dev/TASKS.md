@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a done (session 1) | next: EV0b; then EV0c-g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
+| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b done (session 1) | next: EV0c; then EV0d-g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -266,6 +266,7 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 
 ## Log
 
+- 2026-12-12 EV0b the five steps for a study with no data: parts data / goal / results (flow.ts PLAN_PARTS), Send runs in Columns, the study goal in Goal (also still in Next runs until EV0d), NoRuns empty states, step lines, Measures / Limits for recordings. Vitest sweeps (60); e2e test_sweeps_workspace (12), test_study_loop (3), test_study_demo (3), test_study_common (3), test_calm_screen (16), test_folder_of_recordings (6).
 - 2026-12-12 EV0a the welcome: three columns (Continue · I have results · Run from the app), one Open for a file or a folder (`sweep.folder_kind`, `/api/sweep/folder-kind`, picker `folderToo`), Examples ▾ per column, NewStudy.tsx removed (File ▾ New study… shows the welcome with a Back). pytest test_sweep (+1); quick_check green; e2e test_calm_screen (16), test_sweeps_workspace (12), test_sweeps_data_columns (12), test_start_empty (4), test_welcome_cards (38), test_sweeps_flow (40).
 - 2026-12-12 EV spec rewritten after the owner's review of the sketch (the five steps for every path, rounds as one table, one engine for the next sets, ideas from Simulink / Experiment Manager / W&B / modeFRONTIER / Dakota / Optuna); approved; to be built in a new session.
 - 2026-12-12 EV spec written after a review of the Sweeps run flow (study, launcher, loop, next runs, Send runs, Next runs, CLI, tests); waiting for the owner's OK before EV1.

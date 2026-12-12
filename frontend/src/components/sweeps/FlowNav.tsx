@@ -7,7 +7,7 @@ import { useApp } from "../../store";
 import { flowGo, flowStep, flowSteps, type FlowAt, type FlowStep } from "../../sweeps/flow";
 import { goFlow } from "../../sweeps/goFlow";
 import { isRecordings, useSweeps, type Study } from "../../sweeps/state";
-import { hasGoal, readiness, setupDone } from "../../sweeps/setup";
+import { hasGoal, params, readiness, setupDone } from "../../sweeps/setup";
 import { rerunCount } from "../../sweeps/split";
 import { useLeftHidden, useNarrow } from "../../sweeps/narrow";
 import type { StudyPanelState } from "../../sweeps/studyStore";
@@ -34,21 +34,27 @@ const noTable = (t: TFn, cs: StudyPanelState["study"] | null): string =>
 /** One line under each step's name: what it holds now. */
 function status(t: TFn, lang: "en" | "he", s: Study | undefined, c: StudyPanelState, step: FlowStep, rec: boolean): string {
   const cs = c.open ? c.study : null;
+  const rounds = c.loopProgress?.round ?? cs?.history?.length ?? 0;
   switch (step) {
     case "data":
       if (s) return t(rec ? "swStRawRec" : "swStRaw", { rows: s.rows.toLocaleString(), cols: s.columns.length });
-      return cs ? t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length }) : "";
-    // FR6: a study with tables, none open yet, is not "needs a table": it says to open one of them
-    case "columns": return s ? t("swStRoles", { p: s.summary.params.length, h: s.summary.holds.length, o: s.summary.outputs.length }) : noTable(t, cs);
+      return cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : t("flNoRunsShort")) : "";
+    // EV0b: a study with no table open is defined here - its envelope's size once it has one
+    case "columns": {
+      if (s) return t("swStRoles", { p: s.summary.params.length, h: s.summary.holds.length, o: s.summary.outputs.length });
+      if (!cs) return noTable(t, cs);
+      const r = readiness(cs);
+      return params(cs).length && !r.missing.includes("range") ? t("flEnvelope", { n: fmtInt(r.fullRuns ?? r.runs, lang) }) : t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length });
+    }
     case "goal": if (rec && s) return t(s.question.conditions.length === 1 ? "swStLimit1" : "swStLimits", { c: s.question.conditions.length });
-      if (!s) return noTable(t, cs);
+      if (!s) return cs ? t(hasGoal(cs) ? "flGoalSet" : "flNoGoalYet") : noTable(t, cs);
       // CC19: "1 limit", not "1 limits"
       return s ? t(s.question.conditions.length === 1 ? "swStGoal1" : "swStGoal", { c: s.question.conditions.length, o: (s.question.goals[s.question.active]?.optimize ?? []).length }) : t("flNeedsTable");
     case "results":
       if (s && rec) return t(s.question.conditions.length && s.answer ? "rcStResults" : "swStRecordings", { n: s.answer?.counts.holding ?? 0, of: s.answer?.counts.sets ?? s.rows });
       if (s) return !s.answer ? (s.evalError ? t("swStNeedParam") : "…") : s.question.conditions.length ? t("swStResults", { n: s.answer.counts.holding, of: s.answer.counts.sets })
         : t("swStNoGoal", { of: s.answer.counts.sets });
-      return cs && cs.tables.length > 1 ? t("flSystems", { n: cs.tables.length }) : t("flNeedsTable");
+      return cs && cs.tables.length > 1 ? t("flSystems", { n: cs.tables.length }) : cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : t("flNoRunsShort")) : t("flNeedsTable");
     case "next": {
       const k = c.loopProgress?.round ?? c.demoProgress?.round ?? cs?.history?.length ?? 0;
       if (cs && !c.demo && readiness(cs).missing.length && !k) return t("flNotReady");
