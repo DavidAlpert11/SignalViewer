@@ -21,7 +21,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 | Task | Status | What is left |
 |---|---|---|
 | **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists"); EV0d, EV0e done (session 2) | next: EV0f, EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
-| **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | IN PROGRESS - AG0-AG6 done (spec `docs/dev/SPEC_AGENTS.md`) | AG7: quick_check, e2e none (no UI change), close |
+| **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | DONE 2026-12-12 (AG0-AG7; spec `docs/dev/SPEC_AGENTS.md`) | later items in the spec's *Later* |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -276,6 +276,7 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 
 ## Log
 
+- 2026-12-12 AG7 closed: tools/quick_check.py all green (tsc, oxlint, Vitest, backend pytest, mypy); the whole backend suite earlier (2193 passed); mkdocs --strict; no e2e (no screen changed); make_pypi --check now installs the skills from the wheel. Later (spec): a Markdown form of the automatic report, MCP tools on the open app, examples as MCP resources.
 - 2026-12-12 AG6 docs: docs/agents.md (skills, plugin marketplace, MCP for Claude Code / Codex, the explore commands, the JSON contract; nav under Features), command-line.md (Explore section, Python lines), features.md (CLI line, AI agents), README (en + he lines, Documentation link), CLAUDE.md (where the users' skills live, the drift test). mkdocs build --strict passes.
 - 2026-12-12 AG5 the users' skills: backend/signalviewer/skills (signalviewer, -explore, -check, -compare, -report, -sweeps, -messages, -show; frontmatter only the portable fields), `skills` list / install (--for claude / agents / codex / cursor, --project, --dir), .claude-plugin/plugin.json + marketplace.json (skills only; MCP added by the user), SignalViewer.spec carries the folder. pytest test_agent_skills (26: frontmatter, every command and flag in the skills exists, the Try it lines run, docs links, install, plugin).
 - 2026-12-12 AG4 `mcp`: signalviewer/mcp.py - JSON-RPC over stdio (initialize with version negotiation, ping, tools/list, tools/call), tools from describe_parser (21; NOT_FOR_AGENTS: cache, history, readers, describe, mcp, skills), schemas from the flags, readOnlyHint, the command run in-process with --json, plot / map answer an image block, a failed check is an answer (exit code said) not a tool error; fd 1 pointed at stderr while serving. pytest test_agent_mcp (5, one as a process).

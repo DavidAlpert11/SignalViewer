@@ -2898,4 +2898,4 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG4 `mcp`: the stdio MCP server generated from the CLI's parser; plot as an image.
 - [x] AG5 the users' skills (`backend/signalviewer/skills`), `skills` list / install, the plugin and marketplace files; drift tests.
 - [x] AG6 docs: agents.md, command-line.md, README, CHANGELOG, CLAUDE.md.
-- [ ] AG7 checks, tick, push.
+- [x] AG7 checks, tick, push.
