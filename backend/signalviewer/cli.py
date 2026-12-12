@@ -237,7 +237,7 @@ def cmd_open(a) -> int:
     return 0
 
 
-SKILL_TARGETS = {          # AG5: where each agent reads skills - the user's folder, and the project's (--project)
+SKILL_TARGETS: dict = {    # AG5: where each agent reads skills - the user's folder, and the project's (--project)
     "claude": (os.path.join("~", ".claude", "skills"), os.path.join(".claude", "skills")),
     "agents": (os.path.join("~", ".agents", "skills"), os.path.join(".agents", "skills")),    # Codex, Cursor and others
     "codex": (os.path.join("~", ".codex", "skills"), os.path.join(".codex", "skills")),
@@ -288,9 +288,12 @@ def cmd_skills(a) -> int:
         dest = os.path.abspath(os.path.expanduser(a.dir))
     else:
         user, project = SKILL_TARGETS[a.target]
-        if not a.project and user is None:
+        if a.project:
+            dest = os.path.abspath(project)
+        elif user is None:
             raise ValueError(f"{a.target} reads skills from the project: add --project (or give --dir).")
-        dest = os.path.abspath(project if a.project else os.path.expanduser(user))
+        else:
+            dest = os.path.abspath(os.path.expanduser(user))
     os.makedirs(dest, exist_ok=True)
     done = []
     for it in items:
