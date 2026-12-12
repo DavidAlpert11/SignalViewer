@@ -6,6 +6,11 @@
     t, y = rec.signal("ATT.Roll")          # numpy arrays (each signal keeps its own time);
                                            # the unit may be left out: "ATT.Roll [deg]"
     df = rec.to_dataframe(["ATT.Roll", "ATT.Pitch"], t0=10, t1=60)   # one time base (pandas)
+    rec.info(match="ATT.*")                # unit, rate, kind, min / max of each signal (AG1)
+    rec.stats(["ATT.Roll"], where="{MODE.Mode} == \"AUTO\"")    # on all the samples, where a condition holds
+    rec.when("ATT.Roll > 30")              # each stretch, their count and total time
+    rec.overview()                         # phases; gaps, stuck / saturated signals, spikes
+    rec.plot(["ATT.Roll", "ATT.Pitch"], "roll.png", panels=True)   # a picture (min / max per pixel)
     sv.show(t, {"roll": y}, name="from a script")   # into the open app (see push_client)
 
 Map objects and their comparison (L12) - the app's rules and numbers (docs/api.md):
@@ -91,6 +96,44 @@ class Recording:
         import pandas as pd
         t, cols = self.table(names, t0, t1, alignment)
         return pd.DataFrame({"Time": t, **cols})
+
+    # ---- AG1: explore - the same numbers the command line and an AI agent get (signalviewer/explore.py) ----------
+
+    def info(self, match: str = "", limit: int = 0) -> Dict:
+        """The signals: name, unit, samples, start, end, rate (Hz), kind (number / state / text / bytes), min, max, and
+        a state's text values. `match`: a glob (`ATT.*`) or words that must all be in the name."""
+        from . import explore
+        return explore.info(self, match, limit)
+
+    def find(self, pattern: str) -> List[str]:
+        """The names a glob or words pick (case ignored): rec.find("roll des"), rec.find("*temp*")."""
+        from . import explore
+        return explore.matches(self.signals, pattern)
+
+    def stats(self, names: Optional[Sequence[str]] = None, t0: Optional[float] = None, t1: Optional[float] = None,
+              where: str = "") -> Dict:
+        """Statistics on all the samples in [t0, t1], and only where a condition holds: min / max and when, mean, rms,
+        std (time-weighted on uneven sampling), first / last, samples, duration."""
+        from . import explore
+        return explore.stats(self, explore.resolve(self, names) if names else self.signals, t0, t1, where)
+
+    def when(self, condition: str, min_duration: float = 0.0, merge_gap: float = 0.0) -> Dict:
+        """When a condition holds (`Speed > 20 and {Mode} == "CRUISE"`): each stretch, their count and total time."""
+        from . import explore
+        return explore.when(self, condition, min_duration, merge_gap)
+
+    def overview(self) -> Dict:
+        """A first look: the phases (the mode / phase signal) and what stands out - gaps, stuck, saturated, spikes."""
+        from . import explore
+        return explore.overview(self)
+
+    def plot(self, names: Sequence[str], path: str = "plot.png", mode: str = "time", t0: Optional[float] = None,
+             t1: Optional[float] = None, x: Optional[str] = None, panels: bool = False, title: str = "",
+             theme: str = "light") -> str:
+        """A picture (.png / .svg) of signals over time, their spectrum (mode="fft") or against `x` (mode="xy");
+        panels=True: one panel each on one time axis. Min / max per pixel: a short spike is in the picture."""
+        from . import explore
+        return explore.plot(self, explore.resolve(self, names), path, mode, t0, t1, x, panels, title, theme)
 
     def __repr__(self) -> str:
         return f"<Recording {self.name!r}: {len(self.signals)} signals>"
