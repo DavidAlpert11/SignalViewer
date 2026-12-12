@@ -1,15 +1,15 @@
 /* C7: the study's navigator (plan §4.3 / §4.6 A, mock-up sweeps.html) - the Data step's left column (PLAN 2026-11-16
    §7a: only there - the problem and its layers of runs): *Send runs* (SF1: what varies, the
    scenarios, how to run - ✓ each); Tables - every table open in the area (a click shows its data), a table's merged parts,
-   and the study file's tables with their rounds (from /api/sweeps/study/tables, polled with the loop: a round's
-   file opens like any table, *new* marked); Add table, Merge, and *Remove from the study* (with Undo). */
-import { useEffect, useMemo, useState } from "react";
+   and the study file's tables (from /api/sweeps/study/tables, polled with the loop: EV0f - one table per system, its
+   rounds in a `round` column, *new* marked); Add table, Merge, and *Remove from the study* (with Undo). */
+import { useEffect, useState } from "react";
 import { pickPath, useApp } from "../../store";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import { recipeFiles, savedOf, useSweeps, type Study } from "../../sweeps/state";
 import { setupDone } from "../../sweeps/setup";
-import { markSeen, setupFromOpenTable, showStudyFile } from "../../sweeps/studyStore";
+import { markSeen, setupFromOpenTable, showStudyTable } from "../../sweeps/studyStore";
 import { studyApi, type StudyTables } from "../../sweeps/studyApi";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { notifyError } from "../../sweeps/notify";
@@ -44,7 +44,7 @@ export default function Navigator() {
   const byTab = new Map<number, FileTable>();
   const alone: FileTable[] = [];
   for (const ft of tables?.tables ?? []) {
-    const files = ft.rounds.flatMap((r) => r.files.map((f) => f.path));
+    const files = [...(ft.whole ? [ft.whole] : []), ...ft.rounds.flatMap((r) => r.files.map((f) => f.path))];
     const i = files.map((f) => openIndex(studies, f)).find((k) => k >= 0) ?? -1;
     if (i >= 0 && !byTab.has(i)) byTab.set(i, ft); else alone.push(ft);
   }
@@ -95,7 +95,8 @@ function useStudyFileTables(path: string, round: number, runs: number, since?: n
 /** An open table: a click shows it in the four steps; with merged parts, they are listed under it. */
 function TabItem({ s, i, on, fileTable }: { s: Study; i: number; on: boolean; fileTable?: FileTable }) {
   const t = useT();
-  const rounds = (fileTable?.rounds ?? []).filter((r) => r.round !== null);
+  // EV0f: a study table's rounds are not rows of their own - its one table has them (Round filter, Next runs' Rounds)
+  const nRounds = (fileTable?.rounds ?? []).filter((r) => r.round !== null).length;
   const one = on && s.tables.length === 1 ? s.tables[0] : null;          // its tables listed below when there are several
   return (
     <>
@@ -103,6 +104,7 @@ function TabItem({ s, i, on, fileTable }: { s: Study; i: number; on: boolean; fi
         <button className={`sw-nav-item sw-nav-table${on ? " on" : ""}`} data-nav="table" aria-current={on ? "true" : undefined} title={s.name}
           onClick={() => showData(i)}>
           <span className="sw-nav-dot" aria-hidden="true" /><span className="sw-ellipsis">{s.name}</span>
+          {nRounds > 0 && <span className="hint sw-nav-rounds" data-rounds={nRounds}>{t("nvRounds", { n: nRounds })}</span>}
           <span className="sw-nav-n">{s.rows.toLocaleString()}</span>
         </button>
         {one && <button className="iconbtn sm" title={t("swExportDataHint")} aria-label={`${t("swExportDataHint")}: ${one.name}`}
@@ -113,7 +115,6 @@ function TabItem({ s, i, on, fileTable }: { s: Study; i: number; on: boolean; fi
       {on && s.tables.length > 1 && (
         <ul className="sw-table-list sw-nav-sub">{s.tables.map((tb, j) => <PartItem key={tb.id} s={s} j={j} />)}</ul>
       )}
-      {rounds.map((r) => <RoundItem key={r.round} r={r} table={fileTable?.id} />)}
     </>
   );
 }
@@ -141,42 +142,25 @@ function PartItem({ s, j }: { s: Study; j: number }) {
   );
 }
 
-/** A table of the study file not open in the area: a click opens its first file. */
+/** A table of the study file not open in the area: a click opens it - EV0f: the system's one table, every round in it
+ *  with a `round` column (written from its files first); *new* while a round came back that was not shown yet. */
 function FileTableItem({ ft }: { ft: FileTable }) {
-  const first = ft.rounds[0]?.files[0]?.path ?? ft.paths[0];
-  const rounds = ft.rounds.filter((r) => r.round !== null);
-  return (
-    <>
-      <button className="sw-nav-item sw-nav-table" data-nav="file-table" title={ft.name} disabled={!first} onClick={() => first && openFile(first, ft.id)}>
-        <span className="sw-nav-dot off" aria-hidden="true" /><span className="sw-ellipsis">{ft.name}</span>
-        <span className="sw-nav-n">{ft.rows.toLocaleString()}</span>
-      </button>
-      {rounds.map((r) => <RoundItem key={r.round} r={r} table={ft.id} />)}
-    </>
-  );
-}
-
-/** A round of a table (`round_<k>` in its files' paths): a click opens its results in the four steps. */
-function RoundItem({ r, table }: { r: FileTable["rounds"][number]; table?: string }) {
   const t = useT();
-  const studies = useSweeps((s) => s.studies);
-  const active = useSweeps((s) => s.active);
-  const part = useSweeps((s) => s.part);
-  const file = r.files.find((f) => f.rows !== null)?.path ?? "";
-  const i = useMemo(() => (file ? openIndex(studies, file) : -1), [studies, file]);
-  const on = i >= 0 && i === active && part !== "setup" && part !== "together" && part !== "about";
+  const rounds = ft.rounds.filter((r) => r.round !== null);
+  const fresh = ft.rounds.some((r) => r.new);
+  const open = () => {
+    markSeen(ft.rounds.flatMap((r) => r.files.map((f) => f.mtime)));
+    void showStudyTable(ft.id).catch(notifyError);
+  };
   return (
-    <button className={`sw-nav-item sw-nav-round${on ? " on" : ""}`} data-nav="round" data-round={r.round ?? ""} disabled={!file}
-      aria-current={on ? "true" : undefined} title={file} onClick={() => { markSeen(r.files.map((f) => f.mtime)); openFile(file, table); }}>
-      <span className="sw-nav-tick" aria-hidden="true">└</span><span className="sw-ellipsis">{t("nvRound", { n: r.round ?? 0 })}</span>
-      {r.new && <span className="pill on sw-nav-new">{t("nvNew")}</span>}
-      <span className="sw-nav-n">{r.rows.toLocaleString()}</span>
+    <button className="sw-nav-item sw-nav-table" data-nav="file-table" data-table={ft.id} title={ft.whole ?? ft.name} disabled={!ft.rows} onClick={open}>
+      <span className="sw-nav-dot off" aria-hidden="true" /><span className="sw-ellipsis">{ft.name}</span>
+      {rounds.length > 0 && <span className="hint sw-nav-rounds" data-rounds={rounds.length}>{t("nvRounds", { n: rounds.length })}</span>}
+      {fresh && <span className="pill on sw-nav-new">{t("nvNew")}</span>}
+      <span className="sw-nav-n">{ft.rows.toLocaleString()}</span>
     </button>
   );
 }
-
-/** A file shown in the four steps (studyStore.showStudyFile: a study table's file with that table's roles and goal, C11). */
-const openFile = (file: string, table?: string) => { void showStudyFile(file, table).catch(notifyError); };
 
 /** A table shown in the Data step (the navigator lives there, §7a). */
 function showData(i: number) {

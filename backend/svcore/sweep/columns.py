@@ -84,6 +84,8 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
     for i, c in enumerate(cols):
         if c["constant"] or c["empty"]:
             roles.append("ignore")
+        elif c["name"] == "round" and c["kind"] == "number":     # EV0f: the launcher's round - never a parameter or output
+            roles.append("id")
         elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(c["name"])):
             roles.append("recording")
         elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(c["name"]) or c.get("integer") or c["kind"] == "text"):

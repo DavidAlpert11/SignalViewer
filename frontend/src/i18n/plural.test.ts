@@ -28,3 +28,8 @@ test("C1: a path in a Hebrew line is isolated left to right; English as it is", 
   expect(translate("he", "savedTo", { path: "/tmp/a.html" })).toBe("נשמר: ⁦/tmp/a.html⁩");
   expect(translate("en", "savedTo", { path: "/tmp/a.html" })).toBe("Saved: /tmp/a.html");
 });
+
+test("EV0f: a study table's rounds in the navigator", () => {
+  expect(translate("en", "nvRounds", { n: 1 })).toBe("1 round");
+  expect(translate("en", "nvRounds", { n: 3 })).toBe("3 rounds");
+});

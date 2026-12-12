@@ -148,7 +148,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if df.empty:
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
         df = df.rename(columns=t.rename)
-        roles = {**guessed_roles(df), **({"run_id": "ignore"} if "run_id" in df.columns else {}),   # the loop's own id
+        roles = {**guessed_roles(df), **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
                  **{c: r for c, r in t.roles.items() if c in df.columns}}
         out.append(TableData(t, files, df, roles))
     shared = [p.name for p in s.shared] or (list(s.search.params) if len(out) == 1 else [])
@@ -506,8 +506,9 @@ def tables_by_round(s: studies.Study, since: Optional[float] = None) -> Dict[str
         out_rounds: List[Dict[str, Any]] = [
             {"round": k, "files": fs, "rows": sum(x["rows"] or 0 for x in fs), "new": any(bool(x["new"]) for x in fs)}
                       for k, fs in sorted(rounds.items(), key=lambda kv: (kv[0] is not None, kv[0] or 0))]
+        from svcore.launcher import whole_path       # EV0f: the system's one table (every round, a `round` column)
         tables.append({"id": t.id, "name": t.name or t.id, "paths": list(t.paths), "rounds": out_rounds,
-                       "rows": sum(r["rows"] for r in out_rounds)})
+                       "rows": sum(r["rows"] for r in out_rounds), "whole": whole_path(s, t.id)})
     history = []
     for r in s.history:
         states = [p.state for p in r.proposals]

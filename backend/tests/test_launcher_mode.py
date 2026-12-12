@@ -211,3 +211,42 @@ def test_submit_asks_unless_yes(tmp_path, capsys, monkeypatch):
     assert "Not run" in capsys.readouterr().err
     assert study_cli(["submit", path, "--yes"]) == 0
     assert study_cli(["wait", path, "--timeout", "1"]) == 5          # submitted, no result yet: a farm still running
+
+
+def test_one_table_per_system_with_a_round_column(tmp_path):
+    """EV0f: each round's collected file carries `round`; the system's one table (next/collected_<table>.csv) has every
+    file of the table, the round of a file without the column from its folder (older studies); `round` is never a role."""
+    path = _launcher_study(tmp_path, MOCK_SUBMIT, per_table=SCEN_TPL)
+    s = S.load(path)
+    L.submit(s, wait=True)
+    L.wait(S.load(path), timeout=30)
+    s = S.load(path)
+    rdir = L.round_dir(s, s.history[-1])
+    col = pd.read_csv(os.path.join(rdir, "collected_A.csv"))
+    assert set(col["round"]) == {s.history[-1].round}
+    whole = L.whole_path(s, "A")
+    assert whole == os.path.join(os.path.dirname(path), "next", "collected_A.csv") and os.path.isfile(whole)   # written by the collect
+    assert C.load_tables(s)[0].roles["round"] == "ignore"                     # never a parameter, scenario or output
+    # an older study: its round file without the column - the round from the folder
+    col.drop(columns=["round"]).to_csv(os.path.join(rdir, "collected_A.csv"), index=False)
+    assert L.round_of_path(os.path.join(rdir, "collected_A.csv")) == s.history[-1].round
+    out = pd.read_csv(L.whole_table(s, "A"))
+    files = s.table_files(next(t for t in s.tables if t.id == "A"))
+    assert whole not in files and len(out) == sum(len(pd.read_csv(f)) for f in files)
+    assert set(out["round"].dropna()) == {s.history[-1].round} and out["round"].isna().sum() == len(out) - len(col)  # the seed: no round
+
+
+def test_a_table_without_rounds_is_never_written_beside_the_study(tmp_path, monkeypatch):
+    """EV0f: opening a study table that has no rounds writes nothing into the study's folder (an example may be
+    read-only): one file is itself; several are merged in the app's folder."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    path = _study(str(tmp_path / "s"), batch=3)
+    s = S.load(path)
+    t = s.tables[0]
+    before = sorted(os.listdir(os.path.dirname(path)))
+    got = L.whole_table(s, t.id)
+    assert sorted(os.listdir(os.path.dirname(path))) == before
+    if len(s.table_files(t)) == 1:
+        assert got == s.table_files(t)[0]
+    else:
+        assert got.startswith(str(tmp_path / "home")) and "round" in pd.read_csv(got).columns

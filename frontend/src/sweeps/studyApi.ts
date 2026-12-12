@@ -7,7 +7,8 @@ import type { CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, La
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
   study: string; folder: string; demo_work: string | null;
-  tables: { id: string; name: string; paths: string[]; rows: number;
+  /** `whole`: EV0f - the system's one table (every round, a `round` column), written on asking (`wholeTable`) */
+  tables: { id: string; name: string; paths: string[]; rows: number; whole?: string;
     rounds: { round: number | null; rows: number; new: boolean; files: { path: string; rows: number | null; mtime: number | null; new: boolean; error?: string }[] }[] }[];
   history: { round: number; date: string; folder: string; runs: number; done: number; failed: number; pending: number }[];
 }
@@ -18,6 +19,7 @@ export const studyApi = {
   fromHeader: (names: string[]) => call<{ roles: Record<string, string> }>("/api/sweeps/setup/from-header", { names }),
   tables: (study_path: string, since?: number | null) =>
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
+  wholeTable: (study_path: string, table: string) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table }),
   open: (study_path: string) => call<{ path: string; study: Study }>("/api/sweeps/study/open", { study_path }),
   save: (path: string, study: Study) => call<{ path: string }>("/api/sweeps/study/save", { path, study }),
   /** the example sweep wrapper beside the study (kept when one is there) */

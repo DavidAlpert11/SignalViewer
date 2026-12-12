@@ -2870,7 +2870,13 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   folded - open while the study has no round of its own - then Run settings); middle = RoundsView (`NextTabs`: Rounds
   with the convergence chart, This round's runs from the launcher status, Map = `ProposeMain` or round 1). NextRunsView
   split into `useNext` / `ProposeSide` / `ProposeMain` (a table opened alone keeps the old layout). e2e test_study_loop (+tabs).
-- [ ] EV0f one table per system with a `round` column; Round filter in Data / Results; colour by round.
+- [x] EV0f one table per system with a `round` column; Round filter in Data / Results; colour by round. Built:
+  `launcher._collect` writes `round` and the system's one table (`launcher.whole_table` / `whole_path`:
+  `next/collected_<table>.csv`, a file without `round` gets it from its `round_<k>` folder); `round` is never a role
+  (study: ignore; area guess: id); `POST /api/sweeps/whole-table`, `tables_by_round` gives `whole`; the navigator lists
+  tables (rounds counted, `showStudyTable`), RoundFilter (`round == k`, the table's row filter) in Data and Results,
+  Colour by round in Data's plot; Next runs ▸ Rounds ▸ Open its runs = the table filtered. pytest test_launcher_mode
+  (+1), Vitest plural (+1), e2e test_sweeps_workspace (navigator, Rounds -> filter).
 - [ ] EV0g one engine for the next sets (Suggested runs and the loop); the demo still converges.
 - [ ] EV1 the envelope as a pool: count, remaining, linked, continuous, pick all / first / spread / where;
   /api/sweeps/pool; `study pool`.

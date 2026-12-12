@@ -269,6 +269,8 @@ export const en = {
   nvRuns: "runs",
   nvRecordings: "recordings",
   nvRound: "Round {n}",
+  nvRounds: "{n} rounds",
+  rfRound: "Round", rfAll: "All ({n})", rfK: "Round {k}", rfOwn: "a filter of your own", rfColour: "Colour by round",
   nvNew: "new",
   // --- C8: the Run column
   rcTitle: "Run from the app",

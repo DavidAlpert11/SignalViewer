@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists"); EV0d, EV0e done (session 2) | next: EV0f, EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
+| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists"); EV0d, EV0e, EV0f done (session 2). **Owner, 2026-12-12: another agent (another account) edits main at the same time, for other features - before every commit and push `git fetch origin` and `git pull --rebase origin main`, look at what came in (conflicts, files of Sweeps touched), run the checks again when it touched your area, then push; never force.** | next: EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
 | **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | DONE 2026-12-12 (AG0-AG7; spec `docs/dev/SPEC_AGENTS.md`) | later items in the spec's *Later* |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
@@ -54,6 +54,8 @@ details it needs. Never mid-part. To hand over:
 4. Tell the owner in one short Hebrew message: what was finished, the new session's link / id, and that this one
    stops. Then STOP: do no more work here, so two sessions never edit main at once.
 If `create_session` is not available or fails: do steps 1-2, then give the owner the prompt to paste, and stop.
+**Another agent edits main too (owner, 2026-12-12):** fetch and `pull --rebase` before every commit and push, read what
+came in, re-run the checks it touches; tell the next session so (it is in Current state).
 The last session (after EV9) hands over to nobody: it ends with the summary for the owner.
 
 **The sketch the owner looked at** (private to him): https://claude.ai/artifact/S23HhT8jco4LZPFdaqc2ob - drawn over
@@ -276,6 +278,9 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 
 ## Log
 
+- 2026-12-12 handover to a new session after EV0f (three parts done in session 2: EV0d, EV0e, EV0f). Next: EV0g (one engine for the next sets). Half-known: Next runs' middle is `components/sweeps/RoundsView.tsx` (NextTabs; Rounds reads `history[k].strategy` for *Chosen by* - EV5 writes it); the system's one table is `launcher.whole_table` (`next/collected_<table>.csv`, written by `_collect` and on opening; never one of the table's `paths`); `showStudyTable(table, round?)` in studyStore opens it (and filters); test_sweeps_flow has a timing-flaky test (`test_a_goals_weight_is_its_own...`, passes alone). Another agent edits main in parallel (owner): fetch + pull --rebase before each push.
+
+- 2026-12-12 EV0f one table per system: `round` written by the collect, `next/collected_<table>.csv` (all rounds; old files: round from the folder), `/api/sweeps/whole-table` (a demo from its work folder: `study_or_demo_work`), navigator without round rows, RoundFilter (Data rows + plot, Results side), Colour by round, Rounds ▸ Open its runs filtered. pytest test_launcher_mode (+1) + launcher / loop / study / sweep (247); Vitest plural (+1); e2e test_sweeps_workspace 13, test_study_loop, test_study_demo, test_study_common, test_sweeps_data_columns, test_sweeps_flow, test_calm_screen; quick_check.
 - 2026-12-12 AG7 closed: tools/quick_check.py all green (tsc, oxlint, Vitest, backend pytest, mypy); the whole backend suite earlier (2193 passed); mkdocs --strict; no e2e (no screen changed); make_pypi --check now installs the skills from the wheel. Later (spec): a Markdown form of the automatic report, MCP tools on the open app, examples as MCP resources.
 - 2026-12-12 AG6 docs: docs/agents.md (skills, plugin marketplace, MCP for Claude Code / Codex, the explore commands, the JSON contract; nav under Features), command-line.md (Explore section, Python lines), features.md (CLI line, AI agents), README (en + he lines, Documentation link), CLAUDE.md (where the users' skills live, the drift test). mkdocs build --strict passes.
 - 2026-12-12 AG5 the users' skills: backend/signalviewer/skills (signalviewer, -explore, -check, -compare, -report, -sweeps, -messages, -show; frontmatter only the portable fields), `skills` list / install (--for claude / agents / codex / cursor, --project, --dir), .claude-plugin/plugin.json + marketplace.json (skills only; MCP added by the user), SignalViewer.spec carries the folder. pytest test_agent_skills (26: frontmatter, every command and flag in the skills exists, the Try it lines run, docs links, install, plugin).

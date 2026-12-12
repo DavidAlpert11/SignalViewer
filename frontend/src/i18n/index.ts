@@ -44,10 +44,10 @@ export type TKey = keyof typeof en;
 const PLURALS: Record<string, string> = { files: "file", plots: "plot", runs: "run", signals: "signal", tabs: "tab", sets: "set",
   recordings: "recording", requirements: "requirement", streams: "stream", messages: "message", samples: "sample",
   stretches: "stretch", changes: "change", times: "time", steps: "step", rows: "row", columns: "column", conditions: "condition", pairs: "pair", objects: "object",
-  values: "value", parts: "part", bytes: "byte", flags: "flag", events: "event", stamps: "stamp", gaps: "gap", points: "point", frames: "frame", lines: "line", checks: "check" };
+  values: "value", parts: "part", bytes: "byte", flags: "flag", events: "event", stamps: "stamp", gaps: "gap", points: "point", frames: "frame", lines: "line", checks: "check", rounds: "round" };
 
 /* Hebrew: "1 קבצים" reads wrong - a count of 1 before a known plural becomes the singular and "one" after it */
-const HE_ONE: Record<string, string> = { "סיגנלים": "סיגנל אחד", "סטים": "סט אחד", "קבצים": "קובץ אחד", "ריצות": "ריצה אחת",
+const HE_ONE: Record<string, string> = { "סבבים": "סבב אחד", "סיגנלים": "סיגנל אחד", "סטים": "סט אחד", "קבצים": "קובץ אחד", "ריצות": "ריצה אחת",
   "ערכים": "ערך אחד", "עמודות": "עמודה אחת", "הודעות": "הודעה אחת", "דגימות": "דגימה אחת", "שורות": "שורה אחת", "הרצות": "הרצה אחת",
   "גרפים": "גרף אחד", "פעמים": "פעם אחת", "הקלטות": "הקלטה אחת", "בתים": "בית אחד", "צירופים": "צירוף אחד", "פרמטרים": "פרמטר אחד",
   "פערים": "פער אחד", "זוגות": "זוג אחד", "אובייקטים": "אובייקט אחד", "שינויים": "שינוי אחד", "שגיאות": "שגיאה אחת", "מקטעים": "מקטע אחד",

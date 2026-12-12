@@ -135,13 +135,19 @@ def copy_wrapper(req: WrapperReq):
 def study_tables(study_path: str, since: Optional[float] = None):
     """C2: each table's files grouped by round (rows counted once per file version), and the history's rounds -
     the navigator's Tables, polled with the loop's progress. A demo study is listed from its work folder."""
+    s = study_or_demo_work(study_path)
+    return {**sweeps_common.tables_by_round(s, since), "demo_work": s.path if s.demo is not None else None}
+
+
+def study_or_demo_work(study_path: str) -> studies.Study:
+    """A study as its files are now - a demo study from its work folder (where its rounds are written)."""
     s = study_of(StudyReq(study_path=study_path))
     if s.demo is not None:
         from svcore import demo
         work = os.path.join(demo.workdir(s.path), os.path.basename(s.path))
         if os.path.isfile(work) and os.path.abspath(work) != os.path.abspath(s.path):
             s = study_of(StudyReq(study_path=work))
-    return {**sweeps_common.tables_by_round(s, since), "demo_work": s.path if s.demo is not None else None}
+    return s
 
 
 class FromTableReq(BaseModel):

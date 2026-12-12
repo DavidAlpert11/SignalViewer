@@ -1,5 +1,6 @@
 /* EV0e (owner, 2026-12-12: "everything about running in Next runs"): the middle of a study's Next runs - three tabs.
-   *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in Data, and the
+   *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in Data (the
+   system's one table, filtered to that round - EV0f), and the
    convergence chart. *This round's runs*: the last round's runs and their state as the launcher's status reads them
    (EV4 adds the time, the log and Re-run failed). *Map*: the maps with the suggested sets marked (a table open), or
    what round 1 will run. */
@@ -7,7 +8,7 @@ import { useEffect, useState } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
-import { showStudyFile, useStudyPanel } from "../../sweeps/studyStore";
+import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { readiness } from "../../sweeps/setup";
 import { notifyError } from "../../sweeps/notify";
@@ -89,7 +90,7 @@ function Rounds() {
                 <td className={`num${failed ? " sw-error" : ""}`}>{h ? fmtInt(failed, lang) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(best, lang, 5)}</td>
                 <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{d === null ? "" : d === 0 ? t("lpSame") : fmtNum(d, lang, 3)}</td>
-                <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyFile(f.file, f.table).catch(notifyError); }}>{t("nrOpen")}</button></td>
+                <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyTable(f.table, k).catch(notifyError); }}>{t("nrOpen")}</button></td>
               </tr>
             );
           })}</tbody>

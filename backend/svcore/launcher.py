@@ -41,6 +41,7 @@ import io
 import json
 import multiprocessing
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -467,11 +468,67 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, List
             # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for
             # P_gain) must not add a second copy of the column
             echo = set(p.values) | set(tables[tid].rename.values()) | set(tables[tid].rename)
-            out.append({**{k: v for k, v in outputs.items() if k not in echo}, **p.values, "run_id": p.run_id})
+            out.append({**{k: v for k, v in outputs.items() if k not in echo and k != "round"}, **p.values, "run_id": p.run_id,
+                        "round": r.round})
         df = pd.DataFrame(out)
         path = os.path.join(rdir, f"collected_{tid}.csv")
         with atomic_path(path) as tmp:
             df.to_csv(tmp, index=False, lineterminator="\n")
+        try:
+            whole_table(s, tid)
+        except Exception:   # noqa: BLE001 - the round's own file is what counts; the whole table is made again on open
+            pass
+
+
+_ROUND_DIR = re.compile(r"(?:^|[\\/])round_(\d+)(?:[\\/]|$)")
+
+
+def round_of_path(path: str) -> Optional[int]:
+    """The round a file belongs to, from its folder (`.../round_3/collected_A.csv` -> 3): older rounds' files have no
+    `round` column."""
+    m = _ROUND_DIR.search(os.path.dirname(os.path.abspath(path)) + os.sep)
+    return int(m.group(1)) if m else None
+
+
+def whole_path(s: studies.Study, tid: str) -> str:
+    """EV0f: the one table of a system, every round in it - beside the round folders (`next/collected_<table>.csv`)."""
+    base = os.path.dirname(s.next.folder.replace("\\", "/"))       # "next/round_{{round}}" -> "next"
+    return os.path.abspath(os.path.join(s.folder, base or ".", f"collected_{tid}.csv"))
+
+
+def whole_table(s: studies.Study, tid: str) -> str:
+    """EV0f (owner, 2026-12-12: "rounds are not tables of their own"): a system's files (its `paths`: every round's
+    collected file, the seed table ...) as ONE table with a `round` column - a file without the column gets its round
+    from its folder (`round_<k>`), else none. The study reads the same files; this is the table the Sweeps area opens
+    and a user opens alone later. Returns its path: a table of one file and no rounds is that file (nothing written);
+    with rounds, `next/collected_<table>.csv` beside the round folders; several files and no rounds, a copy in the
+    app's folder (an example's folder is never written to)."""
+    from svcore.sweep.io import read_any
+    t = next((x for x in s.tables if x.id == tid), None)
+    if t is None:
+        raise LauncherError(f"The study has no table '{tid}'. Its tables: {', '.join(x.id for x in s.tables)}.")
+    out = whole_path(s, tid)
+    files = [f for f in s.table_files(t) if os.path.abspath(f) != out]
+    if not files:
+        raise LauncherError(f"Table '{t.name or tid}' has no files yet (paths: {', '.join(t.paths) or 'none'}). Run a round first.")
+    rounds = [round_of_path(f) for f in files]
+    if len(files) == 1 and rounds[0] is None:
+        return os.path.abspath(files[0])
+    if all(k is None for k in rounds):
+        import hashlib
+        key = hashlib.sha1(os.path.abspath(s.path or s.folder).encode("utf-8")).hexdigest()[:10]
+        out = os.path.join(os.path.expanduser("~"), ".signalviewer", "study_tables", key, f"collected_{tid}.csv")
+    parts = []
+    for f, k in zip(files, rounds):
+        df = read_any(f)
+        if "round" not in df.columns:
+            df["round"] = k if k is not None else pd.NA
+        parts.append(df)
+    df = pd.concat(parts, ignore_index=True, sort=False)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with atomic_path(out) as tmp:
+        df.to_csv(tmp, index=False, lineterminator="\n")
+    return out
 
 
 def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = None, poll: float = 0.5,

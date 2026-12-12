@@ -113,6 +113,17 @@ export async function showStudyFile(file: string, table?: string): Promise<void>
   useSweeps.getState().setView({ step: "raw" });
 }
 
+/** EV0f: a system's one table (every round's runs, a `round` column) shown in the Data step - written again from its
+ *  files first, so the rounds that came back since are in it. `round`: only that round's runs (the Round filter). */
+export async function showStudyTable(table: string, round?: number): Promise<void> {
+  const { path } = await studyApi.wholeTable(get().path, table);
+  const st = useSweeps.getState();
+  const i = st.studies.findIndex((s) => s.path === path);
+  if (i >= 0) { useSweeps.setState({ active: i }); await st.reload(); }        // open already: its rows as they are now
+  await showStudyFile(path, table);
+  if (round !== undefined) useSweeps.getState().editTable({ rowFilter: `round == ${round}` });
+}
+
 /** SF1: round 1 sent from Send runs - when it finishes with no table open, its results come in as a regular table in
  *  Data (shown at once when the user is still on Send runs); the usual flow follows from there. */
 async function firstResultsIn(): Promise<void> {
@@ -125,7 +136,7 @@ async function firstResultsIn(): Promise<void> {
     const first = useSweeps.getState().studies.length === 0;          // a study's first results: shown at once
     const was = flowAsked().n;
     markSeen(rd.files.map((x) => x.mtime));                          // shown: not "new" in the navigator
-    await showStudyFile(f.path, ft.id);
+    await showStudyTable(ft.id);                                     // EV0f: the system's one table, with `round`
     const now = flowAsked();
     // a step clicked while it was read: where that click went stays (not put back to where the round started)
     const back = now.n !== was ? now.part ?? part : part;

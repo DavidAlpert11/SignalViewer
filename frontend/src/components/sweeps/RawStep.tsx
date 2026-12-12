@@ -24,6 +24,8 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { openRecordings } from "../../folderSummary";
 
 import { defaultAxes, rolesOf } from "../../sweeps/tableExport";
+import RoundFilter from "./RoundFilter";
+import { roundsOf } from "../../sweeps/rounds";
 
 /** Merge (in the navigator, C7): it answers the tables ticked there. Its result is a new table. */
 export function MergeBox({ study }: { study: Study }) {
@@ -157,6 +159,7 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
         <span className="hint">{t("swRawRows", { a: (page * PAGE + 1).toLocaleString(), b: Math.min(data.total, (page + 1) * PAGE).toLocaleString(), n: data.total.toLocaleString() })}</span>
         <button className="btn outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>→</button>
         <span className="hint">{t("swRawSortHint")}</span>
+        <RoundFilter study={study} />
         {pickedRun !== null && !data.index.includes(pickedRun) && !sort && (
           <button className="linklike" onClick={() => setPage(Math.floor(pickedRun / PAGE))}>{t("swGoToPicked")}</button>)}
         <ColumnPicker options={rawOptions(t, study, tb, data.columns)} value={shownNames} onChange={setPicked}
@@ -261,6 +264,9 @@ export function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
         <ColumnPicker options={rawOptions(t, study, tb, [...cols.keys()].filter((c) => c !== "#row"))} value={axes} onChange={(a) => put({ axes: a })}
           presets={presetChoices(t, study, [...cols.keys()], PRESET_KEY, ["params-goal"])} />
         <span className="hint">{v.colorBy ? `${t("swColourBy")}: ${v.colorBy}` : t("swRawColourHint")}</span>
+        <RoundFilter study={study} />
+        {cols.has("round") && roundsOf(study).length > 1 && v.colorBy !== "round" && (
+          <button className="btn outline sm sw-colour-round" onClick={() => put({ colorBy: "round", axes: axes.includes("round") ? axes : [...axes, "round"] })}>{t("rfColour")}</button>)}
         <span className="hint sw-count" data-exact={exact ? "1" : "0"}>{exact ? t("swShown", { n: shown.toLocaleString(), of: total.toLocaleString() }) : "…"}</span>
         {drawn?.sampled && exact && drawn.kept > drawnKept && <span className="hint sw-sampled">{t("swSampled", { n: n.toLocaleString(), of: total.toLocaleString() })}</span>}
         {drawn?.density && <span className="hint sw-density">{t("swDensityHint", { of: total.toLocaleString(), n: drawn.density.sparse.toLocaleString() })}</span>}
