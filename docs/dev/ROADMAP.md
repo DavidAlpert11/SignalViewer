@@ -2831,3 +2831,32 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
   themselves: sets the attitude, alpha / beta, load factor, rate, speed groups and *stable aeroplane* at once
   (`svcore/thresholds.VEHICLES` = `autoSettings.VEHICLES`, a test keeps them equal); kept in the thresholds file
   (`"vehicle"`, optional: old files and settings = generic = today's behaviour), said in Checks and the chain's words.
+
+## EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)
+
+The spec, its decisions and what exists: TASKS.md, Open specs, EV. Built in this order, each pushed to main.
+- [ ] EV0a the welcome screen: Continue / I have results (a file or a folder, recognised by itself) / Run from the
+  app; File ▾ New study… opens it; NewStudy.tsx removed.
+- [ ] EV0b the five steps for every path: a study with no data opens Columns, Goal, Next runs; empty states in Data
+  and Results; recordings: Measures / Limits, no Next runs.
+- [ ] EV0c Columns holds the definition: columns of a table not run yet, Paste a header line, the envelope and its
+  count, linked parameters, conditions on the inputs (Send runs' parts 1-2 moved here).
+- [ ] EV0d Goal before data: limits and Optimize with no rows; one goal for the study and its table.
+- [ ] EV0e Next runs holds the running: the next round card, Run settings (Send runs' part 3), tabs Rounds / This
+  round's runs / Map; SetupView.tsx removed.
+- [ ] EV0f one table per system with a `round` column; Round filter in Data / Results; colour by round.
+- [ ] EV0g one engine for the next sets (Suggested runs and the loop); the demo still converges.
+- [ ] EV1 the envelope as a pool: count, remaining, linked, continuous, pick all / first / spread / where;
+  /api/sweeps/pool; `study pool`.
+- [ ] EV2 how a run starts: one at a time / N in parallel, time limit, retries, work folder, Stop now,
+  {{results_file}} {{results_dir}} {{envelope}}, envelope.json, sweep_wrapper --envelope.
+- [ ] EV3 the results folder (any names, many rows, emptied on request - asked) and matching (results_file, name,
+  run_id column, inputs with a tolerance, unmatched rows kept).
+- [ ] EV4 merge (the app / the wrapper's file / my program), round_report.json, the live runs table, Re-run failed,
+  Merge again, `study merge`.
+- [ ] EV5 the next round chosen by: the envelope's next part / near the best / genetic / my optimizer (ask / tell)
+  / a new envelope by hand; stop conditions and which one stopped the loop.
+- [ ] EV6 the genetic algorithm on the envelope's grid (numpy only, seeded).
+- [ ] EV7 examples/run_envelope (the PID-vs-wind stand-in for the owner's exe, merge and optimizer examples) and
+  study templates (From a template ▾, Save the study as a template).
+- [ ] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once.

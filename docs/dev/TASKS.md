@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **EV - run an envelope from the app, round after round (owner, 2026-12-12)** | SPEC written (Open specs), waiting for the owner's OK | EV1-EV9 |
+| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | SPEC approved (Open specs) - not started | EV0a-g, EV1-EV8, in that order |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -28,152 +28,214 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ## Open specs
 
-### EV - run an envelope from the app, round after round (owner, 2026-12-12) - SPEC, waiting for the owner's OK
+### EV - Sweeps put in order, and an envelope run from the app round after round (owner, 2026-12-12) - SPEC, approved
 
-The owner's flow, in his words: define the problem (from nothing, from a template, or from a table); the envelope
-as MATLAB-style values (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, `wind: 0, 5, 10`); run an exe per run (one
+**How to work this spec.** One part at a time, in the order below (EV0 first: it moves the screens the rest builds
+on). Each part: read every caller first (CLAUDE.md "Before changing anything"), build, its tests, the e2e files it
+touches, CHANGELOG (Next), ROADMAP (tick), this file (Current state, the part's Status, a Log line), small commits,
+**pushed to main at once** (owner, 2026-12-12: "straight to main"; skill `sv-flow`). The whole e2e suite once at the
+end. Do not change the version. Stop and ask the owner (in Hebrew) only where this spec says *ask*.
+
+**The sketch the owner looked at** (private to him): https://claude.ai/artifact/S23HhT8jco4LZPFdaqc2ob - drawn over
+the real screens of 2026-12-12; dashed = new, the rest = today. It is a guide for placement, not pixels: the app's
+own components, CSS variables and both themes, en + he / RTL, as always (skill `sv-ui`).
+
+**The owner's goal, in his words (2026-12-12).** Define the problem (from nothing, a template, or a table you have);
+the envelope MATLAB-style (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, `wind: 0, 5, 10`); run an exe per run (one
 at a time or N in parallel) or a wrapper that gets the whole round (also as ONE `envelope.json`); the runs write
-result files (any names, e.g. `statistics_1.csv`, `statistics_2.csv`, one row or many, columns like
-`Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id`) into a results folder (cleaned first,
-on request); the files are merged into one table (by the app, by the wrapper, or by a merge program of the user's);
-then the next round: the next part of the envelope, the built-in local search, a genetic algorithm, an outside
-optimizer of the user's, or a new envelope typed by hand - until a stop condition. Later: open the study (every
-round is there) or the merged table alone. Answers (2026-12-12): constraints and goal may be given before round 1
-(yes); push each task to main; the genetic algorithm built in AND an outside optimizer.
+result files of any name (`statistics_1.csv`, `statistics_2.csv`, one row or many; columns like
+`Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id`) into a results folder (emptied first,
+on request); the files merged into one table (by the app, the wrapper, or a merge program of his); then the next
+round - the next part of the envelope, near the best, genetic, an outside optimizer, or a new envelope by hand -
+until a stop condition; later the study reopens with every round, or the table opens alone.
 
-**What is there (do not build twice):** `svcore/study.py` (the study file), `svcore/launcher.py` (params files from a
-template, `submit` per run / per round, local pool `local_workers`, wrapper `run_as`, results by `results.glob`,
-`status`, `collected_<table>.csv`), `svcore/loop.py` (propose -> submit -> wait -> measure, `run_until`, converged =
-the best unchanged 2 rounds, progress file), `svcore/sweeps_next.py` (`Space`: bounds / step / values / log / search
-constraints, `grid`, W15 refine / boundary / gap, `run_id`, `write_round`), `loop.start_round` (round 1 = start grid
-`start.grid` counts x `start.scenarios`), `app/routes/sweeps_farm.py` (submit, status, loop, demo), CLI
-`signalviewer/study.py` (rank, next, status, submit, wait, loop, demo, wrap), UI: `SetupView.tsx` (Send runs: what
-varies, scenarios, how to run, Send round 1), `RunPanel.tsx` / `LoopSection.tsx` (Next runs: next round, the loop's
-goal, loop buttons, convergence), `sweeps/setup.ts` (pure functions, `parseValues` MATLAB ranges, `readiness`),
-`examples/smart_sweep_demo` (sim.py, sweep_wrapper.py, the demo study). Tests: backend `test_launcher*.py`,
-`test_loop.py`, `test_study_start.py`, `test_sweeps_next.py`, `test_sweep_wrapper.py`, `test_study_contract.py`
-(fixtures `tests/fixtures/sweeps/`); e2e `test_study_loop.py`, `test_study_demo.py`, `test_study_common.py`,
-`test_sweeps_flow.py`; Vitest `setup.test.ts`, `studyFile.test.ts`.
+**Decisions (owner, 2026-12-12).** (1) The welcome screen = Continue / I have results / Run from the app. (2) A
+folder of recordings is a source inside *I have results*, recognised by itself. (3) ONE engine proposes the next
+sets (today there are two). (4) Constraints and goal can be given before round 1. (5) The genetic algorithm built
+in AND an outside optimizer. (6) The five steps Data · Columns · Goal · Results · Next runs serve all three paths;
+with no data yet a step is empty, not hidden; the envelope is defined in **Columns**; constraints and optimisation
+in **Goal**; everything about running in **Next runs**. (7) Rounds are not tables of their own: one table per
+system with a `round` column; the rounds are listed in Next runs and filter / colour Data and Results. (8) Every
+tool of today stays where it is (the parallel plot in Data and Results, the roles grid, the Goal table, Charts,
+Decide, groups, Keep / Exclude, exports, the map in Next runs).
 
-**Backward compatibility (every part):** every new field is optional; a study without it behaves exactly as today
-(old `start.grid` -> the old start grid; no `next.strategy` -> `local` = W15; no `results.dir` -> `results.glob`; no
-`merge` -> the app; no `clean` -> never). `study.schema.json`, `studyTypes.ts`, the dataclasses and the contract
-fixtures change together. New studies (Start from nothing) get the new defaults. The demo keeps running unchanged
-(`test_study_demo`, `test_demo`).
+**What exists (do not build twice).** Backend: `svcore/study.py` (the study file, dataclasses, unknown keys kept),
+`svcore/launcher.py` (params files from a template, `submit` per run / per round, local pool `local_workers`,
+wrapper `run_as`, `results.glob`, `status`, `_collect` -> `round_<k>/collected_<table>.csv`), `svcore/loop.py`
+(propose -> submit -> wait -> measure, `run_until`, `converged` = best unchanged 2 rounds, `loop_progress.json`,
+`start_round` = `start.grid` x `start.scenarios`), `svcore/sweeps_next.py` (W15: `Space`, `grid`, refine / boundary
+/ gap, `run_id`, `write_round`, `mark_done`), `svcore/sweep/analysis.py` `suggest` (the table's Suggested runs:
+edge / best / disagree / gaps / missing / robust), `svcore/sweeps_common.py` (`load_tables`, `rank`),
+`app/routes/sweeps_farm.py` (submit, status, loop, demo), `app/routes/sweep*.py`, CLI `signalviewer/study.py`
+(rank, next, status, submit, wait, loop, demo, wrap). Frontend: `components/sweeps/SweepsArea.tsx` (`SweepsWelcome`),
+`NewStudy.tsx`, `SetupView.tsx` (Send runs), `RolesStep.tsx`, `GoalsStep.tsx`, `CenterTabs.tsx`, `NextStep.tsx`,
+`NextRunsView.tsx`, `RunPanel.tsx`, `LoopSection.tsx`, `Navigator.tsx`, `sweeps/flow.ts` (the five steps),
+`sweeps/setup.ts` (`parseValues` MATLAB ranges, `readiness`, `setParam`, `setRun`, `autoTemplate`),
+`sweeps/fileMenu.ts`, `sweeps/studyStore.ts`, `sweeps/studyTypes.ts`. Examples: `examples/smart_sweep_demo`
+(sim.py, sweep_wrapper.py, demo + drones studies). Tests: backend `test_launcher*.py`, `test_loop.py`,
+`test_study_start.py`, `test_study_contract.py` (fixtures `tests/fixtures/sweeps/`), `test_sweeps_next.py`,
+`test_sweep_wrapper.py`, `test_demo.py`; e2e `test_sweeps_flow.py`, `test_study_loop.py`, `test_study_demo.py`,
+`test_study_common.py`, `test_sweeps_workspace.py`; Vitest `setup.test.ts`, `flow.test.ts`, `studyFile.test.ts`.
 
-**The study file - new optional fields**
-- `search.params[p].text` - the values as the user wrote them (`1:1:15, 18`), shown back and passed in
-  `envelope.json`; the engine still reads `min/max/step` or `values`.
-- `start.pick` / each round's pick: `{how: "all"|"first"|"spread"|"where", n, where}`.
-- `next.strategy`: `"pool"|"local"|"genetic"|"external"|"manual"` (default `local`); `next.ga`: `{population, mutation,
-  crossover, elite, seed}`; `next.external`: `{command: [...], snap: true}`; `next.stop`: `{max_rounds, max_runs,
-  converge_rounds, converge_pct, target, hours}`.
-- `launcher.status.run_timeout_s` (per run), `launcher.results.dir` (`{{round_dir}}/results` by default for new
-  studies), `results.pattern` (`*.csv`), `results.clean`: `"ask"|"always"|"never"`, `results.match_tol` (relative,
-  default 1e-6); `launcher.merge`: `{by: "app"|"file"|"command", file, command: [...]}`.
-- A round may carry its own `envelope` (a manual round) in `history[k]` (extra keys are kept already).
+**Backward compatibility (every part).** Every new study-file field is optional; a study without it behaves exactly
+as today (`start.grid` -> today's start grid; no `next.strategy` -> today's proposals; no `results.dir` ->
+`results.glob`; no `merge` -> the app; no `clean` -> never). Old `.svsweep` / `.svstudy.json` / sessions open.
+`docs/dev/study.schema.json`, `studyTypes.ts`, the dataclasses and the contract fixtures change together. The demo
+and the drones study keep working (`test_study_demo`, `test_demo`, `test_report_demo_example`).
 
-**EV1 - the envelope is a pool; each round takes part of it.**
-- svcore: a new `svcore/run_pool.py` (NOT `svcore/envelope.py`, which is the Monte-Carlo envelope of one signal):
-  the pool = product of each parameter's fine values (values list, or min:step:max; a range without a step is
-  "continuous" - no count, only spread / a strategy can sample it) x each table's scenarios, filtered by
-  `search.constraints`; never materialised: mixed-radix index <-> combination, so 10^9 is fine. `count`, `remaining`
-  (minus every value set already proposed in any round), `pick(how, n, where)`: all, first n (envelope order),
-  spread n (a Halton sequence over the index space snapped to the grid, duplicates skipped - deterministic, covers
-  the corners), where (a condition over the inputs, chunked, capped at 5 M evaluated - said when capped).
-- `loop.start_round` -> takes `start.pick` when present (else the old `start.grid`); `run_id`s as today.
-- API: `POST /api/sweeps/pool` (count, remaining, per-parameter counts, a preview of the first rows of a pick) - the
-  page never enumerates. CLI: `study pool [--pick first --n 100]`.
-- UI (Send runs, section 1): per parameter its number of values (the *In the start grid* column goes; old studies
-  show their counts as *spread*); the line under the table: "4 parameters x 3 scenarios = 14,436 runs". The
-  Round 1 card: how (All / First / Spread / Where) + n -> "Round 1: 200 of 14,436 runs" + Send; a warning above
-  10,000 runs in one round. Vitest (setup.ts counts), pytest (pool index, pick, constraints, remaining).
+**New optional fields of the study file** (names may be refined while building; then update this list):
+`search.params[p].text` (the values as typed), `search.params[p].link` (a group name: linked parameters move
+together), `start.pick` and each round's pick `{how: all|first|spread|where, n, where}`, `next.strategy`
+(`pool|near|genetic|external|manual`), `next.ga {population, mutation, crossover, elite, seed}`,
+`next.external {command, snap}`, `next.stop {max_rounds, max_runs, converge_rounds, converge_pct, target, hours}`,
+`launcher.status.run_timeout_s`, `launcher.on_fail {retries, then: continue|stop}`, `launcher.workdir
+{per_run, keep}`, `launcher.results {dir, pattern, clean: ask|always|never, match_tol}`, `launcher.merge {by:
+app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`, `envelope` (a manual round).
 
-**EV2 - outputs, constraints and goal in Send runs (before round 1).**
-- Section 3 *What comes back and what is good*: outputs (names, comma-separated), constraints (one per line,
-  `overshoot < 5`), goal (min / max of an expression). Stored where they are today (`tables[0].roles` output,
-  `constraints`, `objective` - `setOutputs` / `setGoal`), so the table's Goal step and the loop read the same.
-  Names checked against outputs + inputs as typed (a wrong name said at once). Once a table is linked (round 1
-  back), the section shows the goal and opens the table's Goal step to change it (one place to edit). `LoopGoal`
-  in Next runs stays only for studies with no goal. e2e: `test_study_loop.py` (goal before round 1).
+---
 
-**EV3 - how to run.**
-- *One at a time* / *In parallel: N* (default: cores - 1); stored as `local_workers` (1 = one at a time). Per-run
-  time limit (`run_timeout_s`: the process is stopped, the run is failed, the log says so).
-- *Stop now*: stops the round at once (running processes terminated, the rest not started) beside today's *Stop
-  after this round*. For this the local pool runs external commands as `subprocess.Popen` from threads (the
-  processes are the parallel part) with a registry to terminate; the in-process `study_cli` jobs keep a process pool.
-- `envelope.json` written into every round folder: `{study, round, table, round_dir, results_dir, envelope (texts
-  as written), scenarios, pick, runs: [{run_id, ...values, params_file}]}`; placeholders `{{envelope}}`,
-  `{{results_dir}}`; the auto template gets `"out_dir"`. `sweep_wrapper.py --envelope envelope.json` (runs the
-  `runs` list; or `--expand` to expand the texts itself). pytest: timeout, stop now, envelope.json shape.
+#### EV0 - Sweeps put in order (the screens; little new behaviour)
+- **EV0a Welcome.** `SweepsWelcome` becomes three columns: *Continue* (last studies + *Open a saved study…*, any
+  kind) · *I have results* (*Open a file or a folder…*: a table, a folder with a file per run, or a folder of
+  recordings - recognised by itself: CSV-like files with one row each = runs; recordings by the loaders = the
+  folder summary of today's `fromFolder`; ask the user only when it cannot tell; the sample table folded under
+  *What a table looks like*; one *Examples ▾*) · *Run from the app* (*Start from nothing*, *From a template ▾*
+  (EV8), *Examples ▾* with the demo). Title: "Many runs: analyse them, or run them". File ▾ *New study…* opens this
+  screen; `NewStudy.tsx` and the `"new"` part go (its tests move to the welcome). e2e: test_sweeps_flow (the
+  welcome buttons), test_study_* that click *Start from nothing* / *I have results*.
+- **EV0b The five steps for every path.** `sweeps/flow.ts`: a study with no data yet can open Columns, Goal and
+  Next runs (a "planned" table: the study's first table with its columns from the study - roles, envelope - and no
+  rows); Data and Results show an empty state that says what to do next. Recordings: steps named Measures / Limits,
+  Next runs off (FR5, as today). The step bar's lines say the state (e.g. "envelope 14,436", "after round 1").
+- **EV0c Columns holds the definition.** `RolesStep` gains, for a study run from the app: the columns of a table
+  that does not exist yet (+ column, *Paste a header line…* - roles guessed by today's guesser), and two columns
+  *To run (the envelope)* (the text as typed, `parseValues`) and *Count*; tiles *In the envelope* and *Not run yet*;
+  side: *Linked parameters*, *Conditions on the inputs* (today's `search.constraints`). For a table you have, the
+  envelope starts as the values in the data; widening it is how more runs are asked for. Everything Send runs
+  (`SetupView` sections 1-2) does today moves here; the stored fields stay (`search`, `shared`, `start.scenarios`,
+  `roles`).
+- **EV0d Goal before data.** `GoalsStep` works with no rows: ranges show "no runs yet" (parameters: the envelope's
+  range); the limits and Optimize are stored in the study's table (`constraints`, `objective`) as today. The
+  study's goal and the open table's Goal are one (C11 link) - one place to edit. `LoopGoal` in Next runs goes.
+- **EV0e Next runs holds the running.** Side: *The next round* (EV1 / EV5 fill it; for now today's Suggested runs
+  and NextRound / LoopSection merged into one card), *Run settings* folded (today's *How to run* from `SetupView`
+  section 3: this PC / wrapper / farm, command, workers). Middle tabs: *Rounds* (one row per round: chosen by,
+  sent, back, failed, best; its runs / report / open alone; the convergence chart), *This round's runs* (EV4),
+  *Map* (today's map; marks the next round's sets). `SetupView.tsx` goes when nothing is left in it; *Send round
+  1* is the Next round button of round 1.
+- **EV0f One table per system, a `round` column.** `_collect` writes `round` (and the study table's paths already
+  read every round's file): the navigator lists the study's tables, not a row per round (`Navigator.tsx`); Data
+  and Results get *Round: All ▾* (a filter); the parallel plot *Colour by: round*. Older studies whose files lack
+  the column: the round from the file's folder (`round_<k>`).
+- **EV0g One engine for the next sets.** Today: `svcore/sweep/analysis.py suggest` (a table: edge / best /
+  disagree / gaps / missing / robust, budget, focus, shares) and `svcore/sweeps_next.py` (a study: refine /
+  boundary / gap, used by the loop). Read both; keep one (expected: the table's kinds, the richer and the one users
+  see, run over the study's rank; W15's multi-system expansion and `run_id`s kept) - its module named for what it
+  does; both entry points (Suggested runs, the loop) call it. The demo must still converge within its tolerance
+  (`test_demo`, `test_study_demo`). Remove the other code; keep the old CLI / API shapes working (`study next`,
+  `/api/sweeps/next-runs`, `/api/sweep/suggest`).
+- Checks: Vitest (flow, setup), the e2e files above + `test_sweeps_workspace.py` (old workspaces open);
+  pictures: scenes that show Sweeps (`tools/make_readme_media.py`) refreshed at the release, not now.
 
-**EV4 - the results folder.**
-- *Where the runs write*: a folder (default `round_<k>/results`), any file names; every `*.csv` (pattern optional)
-  read, one row or many per file. *Empty the folder before the round*: ask (default) / always / never; asked with
-  the path and the number of files; only a folder inside the study's folder and never the study's own folder or
-  anything holding the study file (refused with a message otherwise). API `POST /api/sweeps/launcher/clean-preview`;
-  `submit` gets `clean: true`.
-- Matching a row to a run: run_id in the file's name -> a `run_id` column -> the inputs within `match_tol`
-  (relative) - the exe's own run_id (`8c068b1aed`) is used when it is one the app gave; rows that match no run are
-  kept (marked `matched = 0`) and counted. Old `results.glob` studies keep working. pytest on the owner's CSV
-  shape (statistics_1.csv, statistics_2.csv, one merged file, rounded inputs, foreign run_id).
+#### EV1 - the envelope is a pool; each round takes part of it
+- `svcore/run_pool.py` (not `svcore/envelope.py` - that is one signal's Monte-Carlo envelope): the pool = each
+  parameter's fine values (a list, `start:step:end`, or both) x the scenarios, **linked** parameters moving together
+  (equal counts required, said otherwise), filtered by the conditions on the inputs; never materialised
+  (mixed-radix index <-> combination; 10^9 is fine); a range with no step is *continuous* - no count, only spread
+  or a strategy samples it (said on screen). `count`, `remaining` (minus every set proposed in any round),
+  `pick(how, n, where)`: all · first n · spread n (Halton over the index space snapped to the grid, duplicates
+  skipped, deterministic) · where (an expression over the inputs, chunked, capped at 5 M checked - said when
+  capped).
+- `loop.start_round` takes `start.pick` when given (else today's `start.grid`). `POST /api/sweeps/pool` (counts,
+  remaining, per parameter, a preview); the page never enumerates. CLI `study pool [--pick first --n 100]`.
+- UI: Columns' *Count* / tiles live; Next runs: *Take [n] · first / spread / where* -> "Round 1: 200 of 14,436
+  runs"; a warning above 10,000 runs in one round. Tests: pytest (index <-> combination, linked, conditions,
+  remaining, pick kinds, continuous), Vitest (counts), e2e (count shown, round 1 sent with *first 20*).
 
-**EV5 - the merge step, then a check of the round.**
-- *Merge the results*: by the app (default: every file of the folder) / *the wrapper already merged* (one file to
-  read) / *a merge program* (`command` with `{{results_dir}}`, `{{out}}`, `{{round_dir}}`; no shell; its output is
-  the one table). The result is always `round_<k>/collected_<table>.csv` (the name the study's table paths read
-  today).
-- Then `round_<k>/round_report.json`: runs sent, back, missing, failed (exit code / timeout), rows not matched,
-  duplicate rows, outputs expected but missing (from EV2's outputs). Shown in Next runs: "Round 3: 4,812 sent ·
-  4,800 back · 12 missing · 3 rows not matched" + *Details* (the lists, the log's tail) + *Merge again* (after
-  fixing files by hand). CLI `study merge [--round k]`. The loop stops with the report when nothing came back.
+#### EV2 - how a run is started
+- *One at a time* / *In parallel: N* (default cores - 1; stored as `local_workers`, 1 = one at a time); a time limit
+  per run (`run_timeout_s`: the process is stopped, the run failed, the log says so); *If a run fails*: retry N
+  times, then go on / stop the round; *a work folder per run* (keep / delete) for programs that write beside
+  themselves.
+- *Stop now* (running processes terminated, the rest not started) beside *Stop after this round*: the local pool
+  runs external commands as `subprocess.Popen` from threads with a registry to terminate; the in-process
+  `study_cli` jobs keep their process pool.
+- Placeholders: `{{results_file}}` (the exact file a run must write - optional; when used, matching is by path),
+  `{{results_dir}}`, `{{envelope}}`; the auto template (`autoTemplate`) adds `"out"` = the results file and
+  `"out_dir"`. `envelope.json` in every round folder: `{study, round, table, round_dir, results_dir, envelope (the
+  texts), scenarios, links, pick, runs: [{run_id, ...values, params_file, results_file}]}`. `sweep_wrapper.py
+  --envelope envelope.json` (runs `runs`; `--expand` expands the texts itself). pytest: timeout, retries, stop now,
+  envelope.json shape, the wrapper.
 
-**EV6 - the next round: strategy and stop conditions.**
-- Next runs, the next round card: *How the next round is chosen*: next part of the envelope (pool + pick) / near
-  the best (today's W15, batch) / genetic (EV7) / my optimizer (a command: gets `{{state}}` = JSON of the envelope,
-  every row so far with inputs, outputs, feasible, score, the constraints, the goal, how many wanted, what was tried;
-  writes `{{out}}` = CSV / JSON of value sets; the app snaps them to the envelope unless `snap: false`, drops what
-  was tried, expands each to the scenarios) / *a new envelope by hand* (a dialog: the envelope text + pick + its
-  count; kept in the round's record).
-- *Stop when* (the first that holds): rounds, total runs, the best improved less than x % over N rounds, a target
-  (the goal's value reached with every constraint held), the pool used up, hours. `loop.run_until` reads them; the
-  progress says which one stopped it (`state`: converged / target / max_rounds / max_runs / exhausted / time /
-  stopped / error). *Until converged* becomes *Run until a stop condition*. Old studies: today's rule (2 rounds,
-  12 rounds max). pytest per strategy and per stop rule; the outside-optimizer example `examples/run_envelope/
-  my_optimizer.py` (plain Python, no packages).
+#### EV3 - the results folder and matching
+- *Where the runs write*: a folder (default `round_<k>/results`) and a pattern (`*.csv`); any file names; one row or
+  many per file. *Empty it before the round*: ask (default for new studies) / always / never - asked with the path
+  and the number of files; only a folder inside the study's folder, never the study's folder or one holding the
+  study file (refused with what to change). `POST /api/sweeps/launcher/clean-preview`; `submit` takes `clean`.
+- A row -> its run: `{{results_file}}` path -> run_id in the file name -> a `run_id` column -> the inputs within
+  `match_tol` (relative, default 1e-6; today exact 1e-9). Rows that match no run are kept (`matched = 0`) and
+  counted. Old `results.glob` studies unchanged. pytest on the owner's shape: `statistics_1.csv`,
+  `statistics_2.csv`, one merged file, rounded inputs, a run_id of the program's own.
 
-**EV7 - the genetic algorithm (built in, numpy only).**
-- On the envelope's grid (genes = value indices, so every child is a value of the envelope), population = the
-  round's size, tournament selection: feasible by score first, infeasible by how far their constraints fail
-  (`failed.by` of the ranking), uniform crossover, mutation of 1-2 steps per gene, elite kept, children already
-  tried replaced, seeded (the same study gives the same rounds). Multi-table studies: the genes are the shared
-  parameters, each child expands to every table's scenarios (as W15). pytest: reaches the optimum of a known
-  function on a grid in few rounds; deterministic; respects constraints.
+#### EV4 - merge, then a check of the round, live
+- *Merge*: the app (every file of the folder) / *the wrapper's file* (one path) / *my program* (a command with
+  `{{results_dir}}` `{{out}}` `{{round_dir}}`, no shell; its output is the table). The result is always
+  `round_<k>/collected_<table>.csv` with `round` (EV0f).
+- `round_<k>/round_report.json`: sent, back, missing, failed (exit code / time limit), rows not matched, duplicate
+  rows, outputs expected (Columns) but missing. Next runs ▸ *This round's runs*: a row per run with its state
+  (queued / running / done / failed / timed out), its time, its log; *Re-run failed*; *Merge again* (after files
+  fixed by hand); the counts line. CLI `study merge [--round k]`. The loop stops with the report when nothing came
+  back. Tests: pytest per merge kind + the report; e2e the live table.
 
-**EV8 - templates and the example.**
-- `examples/run_envelope/`: `pid_run.py` (stands in for the owner's exe: reads one JSON, writes
-  `statistics_<n>.csv` with exactly `Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id`),
-  `pid_wrapper` mode via `sweep_wrapper.py --envelope`, `merge_example.py`, `my_optimizer.py`, `pid.svstudy.json`
-  (envelope, constraints `overshoot < 5`, `phase_margin > 45`, goal min `energy`); generator in
-  `svcore/example_data` (skill `sv-example`); Help -> Examples.
-- New study: a third way *From a template* (the examples' studies + the user's own); *Save as template* in the
-  study's menu (the study without history / workspace, in `~/.signalviewer/study_templates`). 
+#### EV5 - the next round: how it is chosen, when to stop
+- *Chosen by*: the next part of the envelope (pool + pick) · near the best (EV0g's engine and its kinds) · genetic
+  (EV6) · my optimizer · a new envelope by hand (a dialog: the text, pick, count; kept in the round's record). A
+  one-line hint per choice, by budget ("under ~200 runs: near the best; many: genetic").
+- *My optimizer*, ask / tell (the shape Optuna and others use): the app writes `{{state}}` (JSON: the envelope,
+  every run so far with inputs, outputs, holds, score; the conditions, the goal, how many wanted, what was tried)
+  and runs the command; it writes `{{out}}` (CSV or JSON of sets); the app snaps them to the envelope unless
+  `snap: false` (owner, 2026-12-12: snap by default), drops what was tried, expands to the scenarios. Examples:
+  `examples/run_envelope/my_optimizer.py` (plain Python) and `optuna_optimizer.py` (needs Optuna installed by the
+  user - never a dependency of the app).
+- *Stop when* (the first that holds): rounds, total runs, better than x % in N rounds, a target (the goal's value
+  with every condition held), the envelope used up, hours. `loop.run_until` reads `next.stop`; the progress says
+  which stopped it (`state`: converged / target / max_rounds / max_runs / exhausted / time / stopped / error).
+  *Until converged* -> *Run until a stop condition*. Old studies: today's rule (2 rounds, 12 rounds max).
+- Tests: pytest per strategy and stop rule; e2e: a round by hand, a stop by rounds.
 
-**EV9 - the whole flow checked, docs.**
-- e2e `tests/e2e/test_study_envelope.py`: Start from nothing -> the envelope as text -> 14,436 shown -> round 1 =
-  first 20, in parallel 3 -> results folder cleaned (asked) -> statistics files merged -> the round report -> goal
-  and constraints -> round 2 genetic -> stop at 3 rounds -> reopen the study: the three rounds' tables -> open the
-  merged table alone. Also wrapper + envelope.json, a merge program, an outside optimizer (backend tests where the
-  UI adds nothing). Relevant e2e after each part: test_study_loop, test_study_demo, test_study_common,
-  test_sweeps_flow; the whole suite once at the end.
+#### EV6 - the genetic algorithm (built in, numpy only)
+- Genes = value indices on the envelope's grid (every child is a value of the envelope); population = the round's
+  size; tournament selection - sets that hold, by score, before sets that fail, by how far they fail (the ranking's
+  `failed.by`); uniform crossover; mutation of 1-2 steps; elite kept; children already tried replaced; seeded (the
+  same study gives the same rounds). Several systems: genes = the shared parameters, each child expanded to every
+  table's scenarios. Settings in Next runs (population, mutation, elite, seed). pytest: finds the optimum of a known
+  function on a grid in few rounds; deterministic; respects the conditions.
+
+#### EV7 - templates and the example
+- `examples/run_envelope/` (skill `sv-example`; generator in `svcore/example_data`): `pid_run.py` (stands in for
+  the owner's exe: reads one JSON, writes `statistics_<n>.csv` with exactly
+  `Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id`), the wrapper way
+  (`sweep_wrapper.py --envelope`), `merge_example.py`, the two optimizers (EV5), `pid.svstudy.json` (the envelope
+  above, `overshoot < 5`, `phase_margin > 45`, min `energy`). In Help ▸ Examples and the welcome's *Examples ▾*.
+- *From a template ▾* (the examples' studies + the user's own) and File ▾ *Save the study as a template* (the study
+  without history / workspace, in `~/.signalviewer/study_templates`; distinct from today's table templates -
+  keep both names clear).
+
+#### EV8 - the whole flow checked; docs
+- e2e `tests/e2e/test_study_envelope.py`: welcome ▸ Start from nothing ▸ Columns: paste the header line, the
+  envelope as text, link Kp / Ki ▸ 14,436 shown ▸ Goal: the two limits and min energy ▸ Next runs: first 20, in
+  parallel 3, folder emptied (asked) ▸ statistics files merged ▸ the round's report and live table ▸ round 2
+  genetic ▸ stop at 3 rounds ▸ reopen the study: one table with `round`, the Rounds list, the parallel plot by round
+  ▸ open `collected_T1.csv` alone. A "needle" check: a run with an extreme output is drawn (CLAUDE.md).
 - Docs: `docs/launcher.md` (+ `.he.md`), `docs/examples/sweeps.md` (+ he), `study.schema.json`, CLI help,
-  CHANGELOG (Next), ROADMAP (EV1-EV9), README at the next release.
+  CHANGELOG (Next), README at the next release. The whole e2e suite once; ci with `[ci]` on the last commit.
 
-Each EV part = one or a few small commits pushed to main, its checks (sv-checks), TASKS / ROADMAP / CHANGELOG.
+**Ask the owner** before: removing a control he may still use that this spec does not name; any change to how
+an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
 
+- 2026-12-12 EV spec rewritten after the owner's review of the sketch (the five steps for every path, rounds as one table, one engine for the next sets, ideas from Simulink / Experiment Manager / W&B / modeFRONTIER / Dakota / Optuna); approved; to be built in a new session.
 - 2026-12-12 EV spec written after a review of the Sweeps run flow (study, launcher, loop, next runs, Send runs, Next runs, CLI, tests); waiting for the owner's OK before EV1.
 v1.51.0 build: the backend tests failed on macOS (2 example CSVs one last digit away - arm64's math library) and Windows (4: JSON examples written with CRLF, svcore's ballistic_model.py checked out CRLF, pyserial's Windows message has no Errno). Fixed: the generators write LF everywhere; the test compares a CSV to its last printed digit; the two tests read what each OS gives. build.yml run by hand on main to check all three OSes before the tag is moved.
 v1.51.0 build: pypi-build failed - tools/make_pypi.py --check still looked for uav_flight.csv in Help ▸ Examples (no longer a separate example since the examples were regrouped); it now looks for copter_flight.bin. make_pypi.py --check passed here for both wheels (full and lite). The tag must point at this commit to rebuild.
