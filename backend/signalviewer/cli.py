@@ -141,7 +141,7 @@ EXIT_CODES = {
     "3": "when: the condition never holds",
 }
 # commands an AI agent is not offered over MCP: they change the user's machine beyond the output asked for (AG4)
-NOT_FOR_AGENTS = {"cache", "history", "readers", "describe", "mcp", "skills", "open"}
+NOT_FOR_AGENTS = {"cache", "history", "readers", "describe", "mcp", "skills"}
 
 
 def describe_parser(ap: "argparse.ArgumentParser", only: str = "") -> dict:
@@ -1323,6 +1323,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("files", nargs="+", help="recordings (or a .svsession) to open")
     p.add_argument("--no-start", action="store_true", help="only a running app; exit 1 when none runs")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_open)
+    p = sub.add_parser("mcp", help="run as an MCP server on stdin / stdout: every command a tool for an AI agent",
+                       description="An MCP server (stdio): Claude Code `claude mcp add signalviewer -- signalviewer-cli mcp`; "
+                                   "Codex: [mcp_servers.signalviewer] command = \"signalviewer-cli\", args = [\"mcp\"].")
+    p.set_defaults(fn=lambda a: __import__("signalviewer.mcp", fromlist=["serve"]).serve())
     p = sub.add_parser("describe", help="every command, its flags and exit codes, the formats - for a program or an AI agent")
     p.add_argument("command", nargs="?", help="one command only")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_describe)
