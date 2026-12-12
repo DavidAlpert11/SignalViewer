@@ -1,0 +1,105 @@
+---
+description: "Signal Viewer for AI agents: skills for Claude Code, Codex and Cursor, an MCP server made from the command line, and one JSON contract - every number computed on all the samples, offline."
+---
+
+# AI agents: skills, MCP and JSON
+
+An AI coding agent - Claude Code, Codex, Cursor and others - can use Signal Viewer the way an engineer does: open a
+recording, ask what is in it, compute the numbers, find when something happened, look at a picture, check it
+against requirements, compare runs, write the report, and open the result in the app for you. Three things make
+that work, all shipped with Signal Viewer, all offline:
+
+| | What | Set it up |
+|---|---|---|
+| **Skills** | Eight instructions that teach the agent which command answers which question, and the rules (numbers from the tool, never from a picture) | `signalviewer-cli skills install` |
+| **MCP server** | Every command as a tool the agent calls directly; `plot` and `map` answer the picture | `claude mcp add signalviewer -- signalviewer-cli mcp` |
+| **JSON** | Every command answers one JSON document with `--json`; `describe --json` lists them all | nothing |
+
+Signal Viewer must be installed: `pip install signalviewer` (the commands are `signalviewer-cli ...`), the source
+folder (`python cli.py ...`) or the Windows Portable (`SignalViewer.exe cli ...`).
+
+## The skills
+
+```bash
+signalviewer-cli skills                                # the eight skills and what each is for
+signalviewer-cli skills install                        # into ~/.claude/skills (Claude Code)
+signalviewer-cli skills install --for agents           # into ~/.agents/skills (Codex, Cursor and others)
+signalviewer-cli skills install --for claude --project # into this project's .claude/skills, to commit for your team
+signalviewer-cli skills install --dir PATH             # anywhere
+```
+
+In Claude Code the repository is also a plugin marketplace - the skills install and update as a plugin:
+
+```text
+/plugin marketplace add DavidAlpert11/SignalViewer
+/plugin install signalviewer@signalviewer
+```
+
+| Skill | The agent uses it when you ask… |
+|---|---|
+| `signalviewer` | anything about a recording - it finds the command and picks the next skill |
+| `signalviewer-explore` | what is in a file, a max / mean, when something happened, a plot, a part exported |
+| `signalviewer-check` | whether a run passed, to turn requirements into checks, a gate in CI |
+| `signalviewer-compare` | whether two runs agree, a model against a test, two navigation solutions |
+| `signalviewer-report` | a report or slides for people |
+| `signalviewer-sweeps` | many runs: which settings hold in every scenario, why some runs differ |
+| `signalviewer-messages` | bytes, packets, a serial link, CAN, a format of your own |
+| `signalviewer-show` | to see it in the app |
+
+The skills are plain Markdown (`backend/signalviewer/skills/<name>/SKILL.md`) with only the portable fields (`name`,
+`description`, `license`), so any agent that reads Agent Skills reads them. Tests read every skill: each command and
+flag in it must exist, and its *Try it* lines must run on the bundled examples.
+
+## The MCP server
+
+```bash
+claude mcp add signalviewer -- signalviewer-cli mcp                      # Claude Code
+claude mcp add signalviewer -- python /path/to/SignalViewer/cli.py mcp   # from the source folder
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.signalviewer]
+command = "signalviewer-cli"
+args = ["mcp"]
+```
+
+Any client that starts a stdio MCP server works the same way. The server answers on stdin / stdout only - no port,
+nothing leaves the computer. Its tools are the command line's own commands (`compare-objects` is `compare_objects`)
+and their arguments are the flags, made from the same parser, so the two never disagree. A call runs the command with
+`--json` and answers its JSON; a failed check is an answer (*exit code 1: a check failed*), not a tool error. `plot`
+and `map` (to a `.png`) also answer the picture, so the agent sees the data it talks about. `cache`, `history` and
+`readers`, which change your machine beyond the file asked for, are not offered.
+
+## Commands made for exploring
+
+Besides `check`, `compare`, `report` and the rest ([Command line](command-line.md)), five commands answer the
+questions an agent - or a script - asks first:
+
+```bash
+signalviewer-cli info run.csv --match "*temp*" --json      # unit, rate, kind (number / state / text / bytes), min / max
+signalviewer-cli overview flight.bin                       # the phases; gaps, stuck or saturated signals, spikes
+signalviewer-cli stats run.csv --signals "RPM, Speed" --where "Gear >= 3"   # min / max and when, mean, rms, std
+signalviewer-cli when flight.bin '{MODE.Mode} == "AUTO"'   # each stretch, how many, how long (exit 3: never)
+signalviewer-cli plot run.csv --signals "RPM, Gear" --panels --out rpm.png  # a picture: min / max per pixel
+signalviewer-cli open run.csv                              # show it to the user in the app
+```
+
+From Python the same: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()`, `rec.plot()`.
+
+## The JSON contract
+
+- `--json` on every command: one JSON document on stdout; the readers' progress goes to stderr.
+- With `--json` an error is `{"error": "what happened and what to do", "exit": 1}` on stdout too.
+- Exit codes: 0 done / passed; 1 an error, or a check failed; 2 a check could not be made (missing data - never a
+  silent pass); 3 `when`: the condition never holds.
+- `signalviewer-cli describe --json` - every command, its arguments (flag, kind, required, choices, default), the
+  exit codes, the condition language and the version. `--version` alone.
+
+## Why the numbers can be trusted
+
+What the app promises holds for an agent too: every number is computed on all the samples (time-weighted on uneven
+sampling), a picture is drawn with the minimum and maximum of each pixel so a one-sample spike is in it, and
+[32 validation cases](validation.md) check the computations against independent references. The skills tell the
+agent to take values from the tools, not from a picture, and to tell you the command it ran so you can run it again.

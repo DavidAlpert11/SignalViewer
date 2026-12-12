@@ -860,6 +860,11 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 ### Command line
 
 - `info`, `export` (.csv / .mat), `report` (one per file from a template), `check` (limits as pass / fail: whole run, time window or a state's stretches; the limits saved in a template; exit code 0 / 1 / 2; JUnit XML), `compare` (each run against a golden run, tolerances per signal, a share of samples allowed outside, alignment by cross-correlation, JUnit XML), `sweep` (a sweep's results table: how many parameter sets hold in every scenario, the best of them; a study saved by the app; exit code 0 / 1 / 2), `validate` (the numerical validation), `readers`, `templates`
+- Explore (1.52): `info` with unit, rate, kind (number / state / text / bytes), min / max and `--match`; `overview` (phases, gaps, stuck / saturated signals, spikes); `stats` on every sample (min / max and when, time-weighted mean / RMS / std; a time range, `--where`); `when` (each stretch where a condition holds; exit 3 when never); `plot` (a picture: over time, spectrum, x-y, panels - min / max per pixel); `open` (into the running app); `describe` (every command as data), `--version`, JSON errors with `--json`
+
+### AI agents
+
+- Eight skills for Claude Code, Codex, Cursor and other agents (`signalviewer-cli skills install`; a Claude Code plugin marketplace), and an MCP server (`signalviewer-cli mcp`) whose tools are the command line's commands - `plot` and `map` answer the picture - [AI agents](agents.md)
 
 ## Everything else { #general }
 

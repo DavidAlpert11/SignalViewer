@@ -115,6 +115,7 @@ nav:
       - "כתיבת דוח": reports.he.md
       - "Messages: from bytes to signals": messages.md
       - Command line, Python and formats: command-line.md
+      - "AI agents: skills and MCP": agents.md
       - "API: objects, comparisons, maps": api.md
       - Offline map and 3D: maps-and-3d.md
       - Gallery: gallery.md

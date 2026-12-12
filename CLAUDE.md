@@ -125,6 +125,11 @@ control or a string: where it goes, Undo, en + he, RTL, themes, test hooks), `sv
 the guided Messages panel, links), `sv-release` (preparing a version, the owner's commands), `sv-report-part` (the
 report's ready-made parts; LaTeX in `docs/dev/REPORTS.md`), `sv-media` (pictures and films), `sv-example` (a new example).
 They are the practical steps; this file stays the rules. Keep them current when a procedure changes.
+**The users' skills are elsewhere** (AG, 2026-12-12): `backend/signalviewer/skills/` - for the agents of the people who
+use Signal Viewer (`signalviewer-cli skills install`, the plugin in `.claude-plugin/`), with the MCP server
+(`signalviewer/mcp.py`, made from the CLI's parser) and `docs/agents.md`. A new CLI command or flag is a tool at once;
+when it changes what a user's agent should do, update the skill that covers it (`tests/test_agent_skills.py` checks
+every command and flag a skill names, and runs its *Try it* lines).
 
 ## Releasing (the owner tags; an agent prepares)
 0. Run **ci** by hand first (Actions -> ci -> Run workflow, or `[ci]` in the last commit message).

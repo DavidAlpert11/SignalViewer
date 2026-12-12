@@ -26,6 +26,27 @@ holds (Investigate's language; a `Segment` column numbers them), `--from-zero` s
 Signal names may be written without their unit and in any case (`ATT.Roll` for *ATT.Roll [deg]*)
 when that is one signal; a name that is not there gets the closest names.
 
+## Explore: `info`, `overview`, `stats`, `when`, `plot`
+
+```bash
+signalviewer-cli info flight.bin --match "ATT.*"           # each signal: unit, rate, kind, min / max (--limit N)
+signalviewer-cli overview flight.bin                       # the phases; gaps, stuck or saturated signals, spikes
+signalviewer-cli stats run.csv --signals "RPM, Speed" --t0 10 --t1 60 --where "Gear >= 3"
+signalviewer-cli when flight.bin '{MODE.Mode} == "AUTO"' --min-duration 2    # exit code 3 when it never holds
+signalviewer-cli plot run.csv --signals "RPM, Gear" --panels --out rpm.png   # --mode fft, --mode xy --x Speed
+signalviewer-cli open run.csv                              # in the running app, or the app started with it
+```
+
+`info` gives each signal's kind: `number`, `state` (a few whole-number levels: a gear, a mode number), `text`
+(values with names - listed in the JSON's `values`) or `bytes` (a byte stream for `messages`). `--match` takes a glob
+(`*temp*`) or words that must all be in the name (`roll des`). `stats` is on every sample (min and max with their
+times, mean / RMS / std time-weighted on uneven sampling, first and last); `--where` keeps only the samples where a
+condition holds. `when` lists each stretch where a condition holds, their count, total time and share of the
+recording (`--merge-gap`, `--min-duration`). `plot` draws as the app does - the minimum and maximum of each pixel, so
+a one-sample spike is in the picture. `describe` lists every command and flag (`--json`: as data); `--version`.
+With `--json`, an error is also `{"error": ..., "exit": N}` on stdout. For AI agents - skills and an MCP server: [AI
+agents](agents.md).
+
 ## A Sweeps table from recordings: `summarize`
 
 ```bash
@@ -400,6 +421,8 @@ import signalviewer as sv
 rec = sv.load("flight.bin")
 t, roll = rec.signal("ATT.Roll")
 df = rec.to_dataframe(["ATT.Roll", "ATT.Pitch"], t0=10, t1=60)     # one time base
+rec.info(match="ATT.*"); rec.stats(["ATT.Roll"], t0=10, t1=60); rec.when("ATT.Roll > 30"); rec.overview()
+rec.plot(["ATT.Roll", "ATT.Pitch"], "att.png", panels=True)        # the same as info / stats / when / overview / plot
 sv.show(t, {"roll x2": 2 * roll}, name="from my notebook")         # into the open app
 
 rec.objects()                                    # the map objects: name, class, frame, origin, why

@@ -270,6 +270,11 @@ signalviewer-cli validate                                                       
 Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of recordings and a sweep's answer.
 [Command line and Python](https://davidalpert11.github.io/SignalViewer/command-line/)
 
+**With an AI agent** (Claude Code, Codex, Cursor): `signalviewer-cli skills install` gives it eight skills - explore,
+check, compare, report, many runs, bytes, show in the app - and `signalviewer-cli mcp` every command as a tool, the
+plots as pictures it can look at; every number still computed on all the samples, offline.
+[AI agents](https://davidalpert11.github.io/SignalViewer/agents/)
+
 ## Numbers you can trust
 
 - Every computation is checked against an independent reference – [32 validation cases](docs/validation.md)
@@ -286,6 +291,7 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 [Everything it does](docs/features.md) ·
 [Install and build](docs/install.md) ·
 [Command line and Python](docs/command-line.md) ·
+[AI agents](docs/agents.md) ·
 [Validation](docs/validation.md) ·
 [Known limitations](docs/limitations.md) ·
 [What's new](CHANGELOG.md) ·
@@ -311,6 +317,8 @@ Exit codes and JUnit XML for CI; also export, a Sweeps table from a folder of re
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מנוע על דינמומטר (גם ספקטרום, ספקטרוגרמה ומעטפת של רעידות).
 - **מה-IMU למסלול:** מדי תאוצה וג'ירו (טיסה, רכב או סימולציה) הופכים למיקום, מהירות ויציבה (6DOF) במערכת הצירים שתבחרו – לבד, או בתיקון GPS עם מסנן קלמן של 15 מצבים, עם תנאי התחלה ורעש לבחירתכם; משווים כמה פתרונות לפתרון שכבר בקובץ, על המפה ובמספרים.
 - **קובץ אחד לשלוח:** דוח שנכתב בשבילכם מחלקים מוכנים, או שאתם כותבים ב־Markdown או ב־LaTeX: דף HTML לא מקוון שנפתח בתשובה, PDF, ‏Word, פרויקט ל־Overleaf, מצגת (שקופיות או PowerPoint) מאותו טקסט, או חי בדף Confluence – גרף, טאב או הדוח כולו, במקום שתבחרו בדף. הדוח האוטומטי נפתח בתשובה ובמספרים העיקריים, וקורא גם טבלת Sweeps לפני ששואלים אותה דבר (הסט הטוב ביותר לפי המקרה הגרוע, מה מזיז כל תוצאה, כשלים, מה לנסות עכשיו). דוח אחד מחזיק את ההקלטות ואת טבלאות ה־Sweeps יחד; תבניות לטיסה / ניסוי מלא, ל־Sweeps ולשניהם נשמרות כשלכם.
+
+- **עם סוכן AI** (Claude Code, ‏Codex, ‏Cursor): <code dir="ltr">signalviewer-cli skills install</code> נותן לו שמונה מיומנויות (skills) – לחקור הקלטה, לבדוק מול דרישות, להשוות ריצות, לכתוב דוח, הרבה ריצות, בייטים, ולהציג באפליקציה – ו־<code dir="ltr">signalviewer-cli mcp</code> נותן לו כל פקודה ככלי, והגרפים כתמונות שהוא רואה; כל מספר עדיין מחושב על כל הדגימות, בלי אינטרנט ([AI agents](https://davidalpert11.github.io/SignalViewer/agents/)).
 
 - **17 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
