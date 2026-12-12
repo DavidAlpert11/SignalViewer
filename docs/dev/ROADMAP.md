@@ -2834,7 +2834,8 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
 
 ## EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)
 
-The spec, its decisions and what exists: TASKS.md, Open specs, EV. Built in this order, each pushed to main.
+The spec, its decisions and what exists: TASKS.md, Open specs, EV. Built in this order, each pushed to main; the
+sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [ ] EV0a the welcome screen: Continue / I have results (a file or a folder, recognised by itself) / Run from the
   app; File ▾ New study… opens it; NewStudy.tsx removed.
 - [ ] EV0b the five steps for every path: a study with no data opens Columns, Goal, Next runs; empty states in Data
@@ -2860,3 +2861,5 @@ The spec, its decisions and what exists: TASKS.md, Open specs, EV. Built in this
 - [ ] EV7 examples/run_envelope (the PID-vs-wind stand-in for the owner's exe, merge and optimizer examples) and
   study templates (From a template ▾, Save the study as a template).
 - [ ] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once.
+- [ ] EV9 version 1.52.0 prepared (sv-release: five files, CHANGELOG, README / docs review, validation page,
+  pictures, ci); the owner tags.

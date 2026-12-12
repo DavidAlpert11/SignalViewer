@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | SPEC approved (Open specs) - not started | EV0a-g, EV1-EV8, in that order |
+| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | SPEC approved (Open specs) - not started | EV0a-g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -30,11 +30,30 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 ### EV - Sweeps put in order, and an envelope run from the app round after round (owner, 2026-12-12) - SPEC, approved
 
-**How to work this spec.** One part at a time, in the order below (EV0 first: it moves the screens the rest builds
-on). Each part: read every caller first (CLAUDE.md "Before changing anything"), build, its tests, the e2e files it
+**How to work this spec.** Everything, through the release: EV0a ... EV0g, EV1 ... EV8, then EV9 (version 1.52.0
+prepared - the owner tags). One part at a time, in that order (EV0 first: it moves the screens the rest builds on).
+Each part: read every caller first (CLAUDE.md "Before changing anything"), build, its tests, the e2e files it
 touches, CHANGELOG (Next), ROADMAP (tick), this file (Current state, the part's Status, a Log line), small commits,
-**pushed to main at once** (owner, 2026-12-12: "straight to main"; skill `sv-flow`). The whole e2e suite once at the
-end. Do not change the version. Stop and ask the owner (in Hebrew) only where this spec says *ask*.
+**pushed to main at once** (owner, 2026-12-12: "straight to main"; skill `sv-flow`); fix forward. The whole e2e
+suite once, before EV9. Stop and ask the owner (in Hebrew) only where this spec says *ask*, and wait for him.
+
+**Handing over to a new session (owner, 2026-12-12: the session moves itself on when its context fills).** The
+round is longer than one session's context. A session hands over at a clean point - a part finished, committed,
+pushed and its checks run - when ANY of these holds: its conversation has been summarised once (a summary of
+earlier work appears in it); it has finished three parts since it started; it notices it no longer remembers
+details it needs. Never mid-part. To hand over:
+1. Everything committed and pushed to main; nothing left only in the container (screenshots, scratch files are
+   not needed - what matters is in git).
+2. `TASKS.md` "Current state": the EV row says exactly which parts are done, which is next and anything half-known
+   the next session must know (a decision taken, a test that is flaky, a place in the code); a Log line "handover
+   to a new session after EVx". Commit, push.
+3. Start the next session with the tool `create_session` (claude-code-remote): `source_url` this repository,
+   `title` "EV round - from EV<next>", `prompt` = the whole text of `docs/dev/EV_SESSION_PROMPT.md` unchanged (it
+   tells the new session to continue from where TASKS.md says). No `model` or `effort` unless the owner asked.
+4. Tell the owner in one short Hebrew message: what was finished, the new session's link / id, and that this one
+   stops. Then STOP: do no more work here, so two sessions never edit main at once.
+If `create_session` is not available or fails: do steps 1-2, then give the owner the prompt to paste, and stop.
+The last session (after EV9) hands over to nobody: it ends with the summary for the owner.
 
 **The sketch the owner looked at** (private to him): https://claude.ai/artifact/S23HhT8jco4LZPFdaqc2ob - drawn over
 the real screens of 2026-12-12; dashed = new, the rest = today. It is a guide for placement, not pixels: the app's
@@ -229,6 +248,18 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
   ▸ open `collected_T1.csv` alone. A "needle" check: a run with an extreme output is drawn (CLAUDE.md).
 - Docs: `docs/launcher.md` (+ `.he.md`), `docs/examples/sweeps.md` (+ he), `study.schema.json`, CLI help,
   CHANGELOG (Next), README at the next release. The whole e2e suite once; ci with `[ci]` on the last commit.
+
+#### EV9 - version 1.52.0 prepared (the owner tags)
+- Owner, 2026-12-12: this round ends with the version updated. Skill `sv-release`, all of it: the whole e2e suite
+  (one file a process) and `tools/quick_check.py` green; the version 1.52.0 in the five files + `docs/install.md`
+  (`grep` for 1.51.0 finds none); CHANGELOG `## 1.52.0 – <date>` with a Highlights line (an empty `## Next –
+  unreleased` above it); the README review against every CHANGELOG item (README en + he, `docs/features.md`,
+  `docs/limitations.md`, `docs/install.md` test counts, `docs/command-line.md`, the Sweeps / launcher pages);
+  `tools/make_validation_doc.py`; the pictures that show Sweeps (skill `sv-media`: the welcome and the five steps
+  changed); TASKS (a REL 1.52.0 row, the Log: which e2e ran) and ROADMAP. Last commit with `[ci]`, pushed to main.
+- Then the owner's commands, in the final message (Hebrew text, the commands in `bash` blocks): `git tag v1.52.0 &&
+  git push origin v1.52.0`, and deleting old branches (`claude/relaxed-bardeen-ux99cu` among them) after checking
+  `git rev-list --count origin/main..origin/<branch>` is 0.
 
 **Ask the owner** before: removing a control he may still use that this spec does not name; any change to how
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
