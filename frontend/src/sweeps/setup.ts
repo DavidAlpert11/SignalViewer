@@ -419,3 +419,53 @@ export function setupFromResults(g: FromTable, path: string, name: string, goal:
   s.launcher = { ...s.launcher, submit: [], template_auto: true, params_template: "" };
   return s;
 }
+
+// ------------------------------------------------------------------ EV0d: the goal before any run
+
+/** The study's goal as the Goal step shows it with no table: at least / at most per column (`col >= v`, `col <= v`
+ *  in the first table's `constraints`), what to optimise (`objective`, a column or an expression) and the rest of the
+ *  constraints as typed. The same fields the table's Goal writes (C11) - one goal. */
+export interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; other: string[]; expr: string; sense: "min" | "max" }
+
+const LIMIT = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$/;
+
+export function planGoal(s: Study): PlanGoal {
+  const t = firstTable(s);
+  const limits: PlanGoal["limits"] = {};
+  const other: string[] = [];
+  for (const c of t?.constraints ?? []) {
+    const m = LIMIT.exec(c);
+    const op = m?.[2] as ">=" | "<=" | undefined;
+    if (m && op && limits[m[1]]?.[op] === undefined) (limits[m[1]] ??= {})[op] = Number(m[3]);
+    else other.push(c);
+  }
+  return { limits, other, expr: t?.objective?.expr ?? "", sense: t?.objective?.sense ?? "min" };
+}
+
+/** A limit set (a number) or cleared (null); the other constraints keep their place and wording. */
+export function setPlanLimit(s: Study, col: string, op: ">=" | "<=", value: number | null): Study {
+  const t = firstTable(s);
+  if (!t) return s;
+  const kept = (t.constraints ?? []).filter((c) => { const m = LIMIT.exec(c); return !(m && m[1] === col && m[2] === op); });
+  const constraints = value === null ? kept : [...kept, `${col} ${op} ${value}`];
+  s.tables = [{ ...t, constraints }, ...s.tables.slice(1)];
+  return s;
+}
+
+/** The constraints that are not a plain limit, typed one per line (the limits stay). */
+export function setPlanOther(s: Study, lines: string[]): Study {
+  const t = firstTable(s);
+  if (!t) return s;
+  const g = planGoal(s);
+  const limits = Object.entries(g.limits).flatMap(([c, l]) => (Object.entries(l) as [string, number][]).map(([op, v]) => `${c} ${op} ${v}`));
+  s.tables = [{ ...t, constraints: [...limits, ...lines.map((c) => c.trim()).filter(Boolean)] }, ...s.tables.slice(1)];
+  return s;
+}
+
+/** What to optimise: a column (or an expression) and its sense; "" clears it. */
+export function setPlanObjective(s: Study, expr: string, sense: "min" | "max"): Study {
+  const t = firstTable(s);
+  if (!t) return s;
+  s.tables = [{ ...t, objective: { expr: expr.trim(), sense } }, ...s.tables.slice(1)];
+  return s;
+}

@@ -10,7 +10,7 @@ import { usePanelWidth } from "../panelWidth";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { hasGoal, readiness } from "../../sweeps/setup";
 import NextRunsView from "./NextRunsView";
-import RunPanel, { LoopGoal } from "./RunPanel";
+import RunPanel, { GoalNeeded } from "./RunPanel";
 import DemoView from "./DemoView";
 
 const DEF = 330, GUTTER = 12;
@@ -28,7 +28,7 @@ export default function NextStep() {
   return (
     <div className="sw-nextstep" data-part="next" ref={box} style={side}>
       <main className="sw-center">
-        {study && study.answer && !demo ? <NextRunsView study={study} lead={noGoal ? <LoopGoal /> : undefined} extra={<RunPanel goalAbove={noGoal} />} /> : (
+        {study && study.answer && !demo ? <NextRunsView study={study} lead={noGoal ? <GoalNeeded /> : undefined} extra={<RunPanel goalAbove={noGoal} />} /> : (
           <div className="sw-next">
             <div className="sw-next-side"><RunPanel /></div>
             <div className="sw-next-main">{demo ? <DemoView /> : study ? <p className="empty-note">{study.evalError || t("swReading")}</p> : <RoundOne />}</div>

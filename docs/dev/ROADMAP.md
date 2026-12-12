@@ -2860,7 +2860,10 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   RunPanel) and *Send round 1* (the Next round card's `.su-send-btn`) moved to Next runs now - SetupView.tsx removed;
   the study's name is in the Columns toolbar; the table's own Columns (RolesCenter) shows *To run (the envelope)*
   while the study file is open; a study's first results are shown at once even when sent from Next runs.
-- [ ] EV0d Goal before data: limits and Optimize with no rows; one goal for the study and its table.
+- [x] EV0d Goal before data: limits and Optimize with no rows; one goal for the study and its table. Built: PlanGoal
+  (`components/sweeps/PlanGoal.tsx`, the goal table on the first study table's `constraints` / `objective`; helpers
+  `planGoal`, `setPlanLimit`, `setPlanOther`, `setPlanObjective` in `sweeps/setup.ts`); LoopGoal removed - Next runs
+  shows `GoalNeeded` (a pointer to Goal) while there is no goal. Vitest setup (+2), e2e test_sweeps_workspace (+1).
 - [ ] EV0e Next runs holds the running: the next round card, Run settings (Send runs' part 3), tabs Rounds / This
   round's runs / Map; SetupView.tsx removed.
 - [ ] EV0f one table per system with a `round` column; Round filter in Data / Results; colour by round.

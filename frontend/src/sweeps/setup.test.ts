@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, runWhere,
-  hasGoal, scenarios, scenariosText, setGoal, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, type FromTable } from "./setup";
+  hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
 function sendRuns() {
@@ -157,5 +157,29 @@ describe("EV0c: Columns holds the definition", () => {
     s = setLink(s, ["Kp", "Kd"], "A");
     expect(linkGroups(s)).toEqual({ A: ["Kd", "Kp"].sort((a, b) => planColumns(s).findIndex((c) => c.name === a) - planColumns(s).findIndex((c) => c.name === b)) });
     expect(badLinks(s)).toEqual(["A"]);                                         // 2 values against 16: cannot move together
+  });
+});
+
+describe("EV0d: the goal before any run", () => {
+  it("keeps limits, the other conditions and what to optimise on the study's first table", () => {
+    let s = sendRuns();
+    s = setPlanLimit(s, "overshoot", "<=", 5);
+    s = setPlanLimit(s, "phase_margin", ">=", 45);
+    s = setPlanOther(s, ["energy * 2 < 100", ""]);
+    s = setPlanObjective(s, "energy", "min");
+    expect(s.tables[0].constraints).toEqual(["overshoot <= 5", "phase_margin >= 45", "energy * 2 < 100"]);
+    expect(planGoal(s)).toEqual({ limits: { overshoot: { "<=": 5 }, phase_margin: { ">=": 45 } }, other: ["energy * 2 < 100"], expr: "energy", sense: "min" });
+    expect(hasGoal(s)).toBe(true);
+    s = setPlanLimit(s, "overshoot", "<=", 4);                                  // moved: one limit, not two
+    s = setPlanLimit(s, "phase_margin", ">=", null);                            // cleared
+    s = setPlanOther(s, []);
+    expect(s.tables[0].constraints).toEqual(["overshoot <= 4"]);
+    s = setPlanObjective(s, "", "min");
+    expect(hasGoal(s)).toBe(false);
+  });
+  it("reads what the table's Goal wrote (C11): a limit written twice is kept as typed", () => {
+    const s = sendRuns();
+    s.tables[0].constraints = ["err <= 0.5", "err <= 0.4", "(a > 1) or (b < 2)"];
+    expect(planGoal(s)).toMatchObject({ limits: { err: { "<=": 0.5 } }, other: ["err <= 0.4", "(a > 1) or (b < 2)"] });
   });
 });

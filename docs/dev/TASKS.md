@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists") | next: EV0d (Goal with no rows: GoalsStep for the study; LoopGoal leaves Next runs and the Goal step's `.sw-plan-goal`); then EV0e (what is left: Rounds / This round's runs / Map tabs, the next-round card), EV0f, EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
+| **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists"); EV0d done (session 2) | next: EV0e (what is left: Rounds / This round's runs / Map tabs, the next-round card), EV0f, EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -274,6 +274,8 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+
+- 2026-12-12 EV0d the goal before any run: PlanGoal (the goal table on the study's first table: limits per column, Optimize, other conditions and an expression under More options; inputs show their envelope, outputs "no runs yet"), setup.ts planGoal / setPlanLimit / setPlanOther / setPlanObjective, LoopGoal removed (Next runs: GoalNeeded points to Goal). Vitest setup (12); e2e test_sweeps_workspace (13, +1 test_goal_before_any_run), test_study_loop, test_study_demo, test_study_common; quick_check.
 
 - 2026-12-12 EV0c Columns holds the definition: PlanColumns (roles, the envelope as typed, counts, + Column, Paste a header line, tiles, linked parameters, conditions on the inputs), `/api/sweeps/setup/from-header`, setup.ts helpers, schema `text` / `link`. pytest test_sweep (+1), test_study_contract (+1); Vitest setup (10); running moved to Next runs (RunSettings in RunPanel, "Send round 1"), SetupView removed, the table's Columns gains "To run (the envelope)". quick_check green; e2e test_sweeps_workspace 12, test_study_loop 3 (after opening the closed Run settings), test_study_demo 3, test_study_common 3, test_sweeps_flow 40, test_calm_screen 16 - all pass.
 - 2026-12-12 handover to a new session after EV0c (three parts done and the conversation summarised once). Next: EV0d. Half-known: the Goal step with no table shows LoopGoal inside `.sw-plan-goal` - EV0d replaces it with GoalsStep for the study and takes LoopGoal out of Next runs; Run settings in Next runs is a `<details class="rc-how">` closed once a command exists (tests open it).

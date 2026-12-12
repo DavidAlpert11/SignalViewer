@@ -63,7 +63,7 @@ import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
-import { LoopGoal } from "./RunPanel";
+import PlanGoal from "./PlanGoal";
 import { readiness } from "../../sweeps/setup";
 import { chooseNewStudy, closePanel, startFromNothing, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { onStudyRequest, requestStudy, takeStudy } from "../../sweeps/studyOpen";
@@ -181,7 +181,7 @@ function StudyFlow() {
     );
   } else if (step === "next") body = <NextStep />;
   else if (step === "columns" && common && (part === "setup" || !study)) body = <PlanColumns />;
-  else if (step === "goal" && plan) body = <div className="sw-plan-goal"><LoopGoal /><p className="hint">{t("flGoalBefore")}</p></div>;
+  else if (step === "goal" && plan) body = <PlanGoal />;
   else if (step === "results" && (part === "together" || part === "results" || !study)) {
     body = common && (part === "together" || (useStudyPanel.getState().study?.tables.length ?? 0) > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>
       : common ? <NoRuns step="results" /> : empty;

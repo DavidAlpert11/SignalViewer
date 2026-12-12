@@ -8,6 +8,7 @@
 
 - **Sweeps: the envelope is typed in Columns.** A study run from the app defines its runs in *Columns*: the columns its program will write (*+ Column*, or *Paste a header line…* of a results file - each column's role guessed), each one a parameter, a scenario, an output or not used, and for the inputs the values to run as in MATLAB (`Kd: 1:1:15, 18`, `Ki: 1:0.01:5`, `wind: 0, 5, 10`) with their count. Tiles say how many runs are *in the envelope* and *not run yet*; the side holds *Linked parameters* (that move together) and the *Conditions on the inputs*. The values are kept as typed in the study file. With a table of results open, its own *Columns* shows the same *To run* column beside the values in the data: type more values to ask for more runs.
 - **Sweeps: running is the last step.** How to run (this PC, a wrapper, a farm; the command) is *Run settings* in *Next runs*, and *Send round 1* is the next round's button there - after the columns and the goal, as the steps go.
+- **Sweeps: the goal before any run.** A study run from the app says what is good in *Goal* before round 1 - the same table as for a table of results: at least / at most on an output or an input, and what to optimise (or an expression; other conditions under *More options*). The inputs show their envelope, the outputs *no runs yet*. It is the study's one goal: with a table of the study open, its *Goal* edits the same limits. *Next runs* no longer asks for the goal itself - it points to *Goal* while there is none.
 
 ## 1.51.0 – 2026-12-11
 

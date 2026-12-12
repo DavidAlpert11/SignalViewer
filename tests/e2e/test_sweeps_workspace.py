@@ -177,7 +177,8 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     pg.keyboard.press("Shift+ArrowRight")                                        # the tables' column: wider
     pg.wait_for_function(f"document.querySelector('.sw-nav').getBoundingClientRect().width > {w + 30}")
     _flow(pg, "goal")
-    pg.wait_for_selector(".sw-plan-goal .rc-goal[data-goal='0']")                # the study's goal, before any run
+    pg.wait_for_selector(".sw-plan-goal[data-goal='0'] .pg-table")              # EV0d: the study's goal table, before any run
+    assert pg.locator(".sw-plan-goal .pg-no-outputs").count() == 1                # no outputs named yet: said
     _flow(pg, "results")
     pg.wait_for_selector(".sw-no-runs[data-empty=results]")
     pg.locator(".sw-no-runs .sw-to-columns").click()
@@ -188,6 +189,36 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     assert pg.locator(".sw-run .rc-how .su-command").count() == 1                 # EV0c: Run settings, in Next runs
     assert pg.locator(".sw-run .rc-goal").count() == 1                            # the loop's goal asked for here
     pg.wait_for_selector(".nx-round1")
+
+
+def test_goal_before_any_run(pg):
+    """EV0d: the Goal step of a study with no runs is the goal table - a limit per column and what to optimise, kept
+    in the study's first table (constraints, objective); Next runs only points to it while there is none; Undo."""
+    _new_study(pg)
+    pg.locator(".sw-start-nothing").click()
+    pg.wait_for_selector("[data-part=setup]")
+    _plan_col(pg, "k", "1:1:3")
+    pg.locator(".pl-add").click()
+    _field(pg, ".pl-new", "err")
+    pg.locator(".pl-cols tr[data-col='err'] input[aria-label='err: output']").check()
+    pg.wait_for_selector(".pl-cols tr[data-col='err'][data-role=output]")
+    _flow(pg, "next")
+    pg.wait_for_selector(".sw-run .rc-goal[data-goal='0'] .rc-to-goal")
+    pg.locator(".rc-to-goal").click()                                            # the pointer: to the Goal step
+    pg.wait_for_selector(".sw-flow[data-flow=goal] .sw-plan-goal[data-goal='0']")
+    assert pg.locator(".pg-table tr[data-col='k'] .sw-range-cell").inner_text() == "1:1:3"   # an input: its envelope
+    assert pg.locator(".pg-table tr[data-col='err'] .sw-range-cell").inner_text() == "no runs yet"
+    _field(pg, ".pg-table tr[data-col='err'] input[aria-label='err at most']", "0.5")
+    pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'err <= 0.5'")
+    pg.locator(".pg-table tr[data-col='err'] select.pg-opt").select_option("min")
+    pg.wait_for_selector(".sw-plan-goal[data-goal='1']")
+    assert _study(pg, "s.tables[0].objective") == {"expr": "err", "sense": "min"}
+    _flow(pg, "next")
+    pg.wait_for_selector(".sw-run .rc-next")
+    assert pg.locator(".rc-goal").count() == 0                                     # a goal: nothing to point to
+    pg.keyboard.press("Control+z")                                               # one Undo: the objective back out
+    pg.wait_for_selector(".sw-run .rc-goal[data-goal='0']")
+    assert _study(pg, "s.tables[0].constraints") == ["err <= 0.5"]
 
 
 def test_one_open_menu_and_each_command_once(pg):
