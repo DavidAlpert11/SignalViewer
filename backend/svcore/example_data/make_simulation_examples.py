@@ -69,7 +69,7 @@ def servo_step(out: str) -> None:
         {"name": "Command before motion", "names": {"he": "הפקודה לפני התנועה"}, "kind": "order", "first": {"signal": "cmd.pos_cmd", "above": 1},
          "then": {"signal": "plant.pos", "above": 0.5}},
     ]}
-    with open(os.path.join(out, "servo_step.checks.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out, "servo_step.checks.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(checks, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
@@ -115,7 +115,7 @@ def process_plant(out: str) -> None:
          "target": 65, "band": 1.0, "by": 360, "t0": 600, "t1": 1500},
         {"name": "Heater within 4 kW", "names": {"he": "המחמם בתוך 4 קילוואט"}, "signal": "plant/heater_kW", "lo": 0, "hi": 4},
     ]}
-    with open(os.path.join(out, "process_plant.checks.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out, "process_plant.checks.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(checks, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
@@ -140,14 +140,14 @@ def montecarlo(out: str) -> None:
         {"name": "settle_s", "signal": "pos", "op": "settle", "where": "pos_cmd > 5"},
         {"name": "peak_current", "signal": "current", "op": "max"},
     ], "pattern": "mc_m{mass}_f{friction}_s{seed}"}
-    with open(os.path.join(out, "measures.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out, "measures.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(measures, f, indent=1)
         f.write("\n")
     checks = {"checks": [
         {"name": "Overshoot at most 20 %", "names": {"he": "חריגה לכל היותר 20 %"}, "kind": "overshoot", "signal": "pos", "ref": "pos_cmd", "max_pct": 20, "t0": 0.5},
         {"name": "Settles within 2 % in 1.5 s", "names": {"he": "מתייצב בתוך 2 % תוך 1.5 ש'"}, "kind": "settle", "signal": "pos", "ref": "pos_cmd", "band_pct": 2, "by": 1.5, "t0": 0.5},
     ]}
-    with open(os.path.join(out, "checks.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out, "checks.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(checks, f, indent=1, ensure_ascii=False)
         f.write("\n")
 

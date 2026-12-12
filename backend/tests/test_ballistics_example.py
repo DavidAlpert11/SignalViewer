@@ -1,7 +1,6 @@
 """The exterior-ballistics lecture example (Help > Examples): the model's physics, the recordings it writes, the
 lecture's template and its written report."""
 import csv
-import filecmp
 import json
 import math
 import os
@@ -60,7 +59,8 @@ def test_physics_points_the_right_way():
 def test_the_example_files():
     """The source beside the data is svcore's; the recordings name their objects so the map finds them; the radar
     misses the model by a visible amount and the met message closes most of it; the firing table's best elevations."""
-    assert filecmp.cmp(os.path.join(EX, "ballistic_model.py"), bm.__file__, shallow=False), \
+    text = lambda p: open(p, "rb").read().replace(b"\r\n", b"\n")      # git gives svcore's file CRLF on Windows
+    assert text(os.path.join(EX, "ballistic_model.py")) == text(bm.__file__), \
         "examples/ballistics/ballistic_model.py differs from svcore's: run tools/make_ballistics.py"
     from app.store import Store
     from svcore.objects import addable, detect

@@ -18,7 +18,8 @@ client = TestClient(app)
 
 
 def _same(a: str, b: str) -> bool:
-    """The same recording. A CSV byte for byte (its values are rounded as they are written); a binary file
+    """The same recording. A CSV the same text but for the last printed digit of a number (its values are rounded as
+    they are written, and macOS arm64's math library tips some of them the other way - the v1.51.0 build); a binary file
     (.bin, .parquet, .mat) read back by the app: the same signals, the same times and values to the precision
     the file keeps - on Windows the math library's last bit differs from Linux, and so do the bytes (CI,
     2026-11-18); a .mat's header also carries its creation date."""
@@ -26,7 +27,7 @@ def _same(a: str, b: str) -> bool:
     if x == y:
         return True
     if a.endswith(".csv"):
-        return False
+        return _same_csv(x, y)
     if a.endswith(".log"):
         return _same_frames(x, y)
     import numpy as np
@@ -41,6 +42,38 @@ def _same(a: str, b: str) -> bool:
         if not np.allclose(ya, yb, rtol=1e-5, atol=1e-6, equal_nan=True):        # float32 fields: ~7 digits
             return False
     return True
+
+
+def _same_csv(x: bytes, y: bytes) -> bool:
+    """The same rows and columns, every text field the same, every number within two counts of its last printed digit."""
+    la, lb = x.split(b"\n"), y.split(b"\n")
+    if len(la) != len(lb) or la[0] != lb[0]:
+        return False
+    for p, q in zip(la, lb):
+        if p == q:
+            continue
+        fp, fq = p.split(b","), q.split(b",")
+        if len(fp) != len(fq):
+            return False
+        for u, v in zip(fp, fq):
+            if u == v:
+                continue
+            try:
+                a, b = float(u), float(v)
+            except ValueError:
+                return False
+            dec = max(len(w.split(b".")[1]) if b"." in w else 0 for w in (u.split(b"e")[0], v.split(b"e")[0]))
+            if abs(a - b) > 2.01 * 10.0 ** -dec + 1e-6 * abs(a):
+                return False
+    return True
+
+
+def test_a_csv_one_last_digit_away_is_the_same_recording_and_anything_more_is_not():
+    a = b"time,mode,x\n0,IDLE,1.2345\n0.1,RUN,-0.0391\n"
+    assert _same_csv(a, a.replace(b"1.2345", b"1.2346").replace(b"-0.0391", b"-0.039"))
+    assert not _same_csv(a, a.replace(b"1.2345", b"1.2349"))
+    assert not _same_csv(a, a.replace(b"RUN", b"IDLE"))
+    assert not _same_csv(a, a + b"0.2,RUN,1\n")
 
 
 def _same_frames(x: bytes, y: bytes) -> bool:

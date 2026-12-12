@@ -146,4 +146,5 @@ def test_a_name_that_is_no_connection_is_refused_and_a_missing_port_says_so_once
         rawlink._parse(ok)
     with pytest.raises(rawlink.RawLinkError) as e:
         rawlink.Receiver("COM99", str(tmp_path / "y.svraw"))
-    assert str(e.value).count("Errno") == 1 and not str(e.value).startswith("Cannot open COM99")
+    # once at most: Linux's pyserial says [Errno 2] twice; Windows' says FileNotFoundError(2, ...) and no Errno
+    assert str(e.value).count("Errno") <= 1 and not str(e.value).startswith("Cannot open COM99")

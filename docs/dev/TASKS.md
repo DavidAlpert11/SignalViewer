@@ -33,6 +33,7 @@ starts a new entry here.
 
 ## Log
 
+v1.51.0 build: the backend tests failed on macOS (2 example CSVs one last digit away - arm64's math library) and Windows (4: JSON examples written with CRLF, svcore's ballistic_model.py checked out CRLF, pyserial's Windows message has no Errno). Fixed: the generators write LF everywhere; the test compares a CSV to its last printed digit; the two tests read what each OS gives. build.yml run by hand on main to check all three OSes before the tag is moved.
 v1.51.0 build: pypi-build failed - tools/make_pypi.py --check still looked for uav_flight.csv in Help ▸ Examples (no longer a separate example since the examples were regrouped); it now looks for copter_flight.bin. make_pypi.py --check passed here for both wheels (full and lite). The tag must point at this commit to rebuild.
 Full e2e suite (128 files) before 1.51.0: 760 passed, 3 failed - test_names_file (2): ChecksNames and ChecksHistory were siblings with the same React key, so an update left stale copies of *What the names told* (fixed: distinct keys); test_welcome_cards (1): passes when run alone (timing). Rerun after the fix: test_names_file, test_welcome_cards, test_checks_view, test_thresholds - all green; quick_check green.
 - 2026-12-11 fix forward: the round's Hebrew strings use סיגנל (the glossary), three CSS literals made tokens (the Checks badge, the unit mark, a wide flag). quick_check: tsc, oxlint, Vitest (492), pytest (2175 passed, 17 skipped), mypy clean.

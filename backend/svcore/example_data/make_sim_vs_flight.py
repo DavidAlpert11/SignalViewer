@@ -192,7 +192,7 @@ def write_tolerances(path: str):
             "RATE.P": {"abs": 30.0},
         },
     }
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(tol, f, indent=2)
         f.write("\n")
 
