@@ -60,7 +60,7 @@ def scenes(app):
     def sweep_step(step):
         def f(pg):
             pg.locator(".areas .area-btn", has_text="Sweeps").click()
-            pg.locator(".sw-welcome .btn", has_text="Try an example").click(); pg.wait_for_selector(".sw-steps")
+            pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click(); pg.wait_for_selector(".sw-steps")
             pg.locator(f".sw-step-btn[data-step='{step}']").click(); pg.wait_for_timeout(1500)
         return f
     def settings(pg): pg.evaluate("window.__sv.setState({ settingsOpen: true })"); pg.wait_for_timeout(600)

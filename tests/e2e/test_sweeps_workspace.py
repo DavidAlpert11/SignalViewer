@@ -44,7 +44,7 @@ def _new_study(pg):
     pg.wait_for_selector(".sw-welcome")
     pg.locator(".topbar .file-menu-btn").click()                               # FR6: New study… is in File ▾ (and Ctrl+K)
     pg.locator(".menu.ctx button", has_text="New study").click()
-    pg.wait_for_selector("[data-part=new]")
+    pg.wait_for_selector(".sw-welcome[data-part=new]")                        # EV0a: the welcome, with a Back
 
 
 def _field(pg, sel, value):
@@ -57,7 +57,7 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     """1-2: New study -> I have results -> the table -> its results at once; Set up holds the parameters with their
     ranges and the three scenario columns, filled from the table."""
     _new_study(pg)
-    pg.locator(".ns-have").click()
+    pg.locator(".sw-open-any").click()
     goto_folder(pg, EXAMPLES)
     pg.locator(".dialog .dialog-body .fs-row", has_text="drone_tuning.csv").first.click()
     pg.click(".dialog-foot .btn.primary")
@@ -90,7 +90,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     command - each written into the study file; round 1 is ready without an output or a goal (those come from the
     results); Undo takes the last one back."""
     _new_study(pg)
-    pg.locator(".ns-nothing").click()
+    pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     assert set(pg.get_attribute("[data-part=setup]", "data-missing").split()) == {"params", "command"}
     assert "missing: the parameters, the command" in pg.locator(".su-send").inner_text()
@@ -158,7 +158,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     """PLAN 2026-11-16 §7a: one stepper for every study - the tables (and the problem) only in Data, its column
     resizable; Columns / Goal / Results wait for a table; running only in Next runs (no Run column beside the rest)."""
     _new_study(pg)
-    pg.locator(".ns-nothing").click()
+    pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 1
     assert pg.locator(".sw-run").count() == 0
@@ -260,7 +260,7 @@ def test_results_first_next_runs_saved_and_reopened(pg):
     from test_features import save_as
     from test_sweeps_flow import _bar_menu, _holding, _step, _tab, _the_goal
     _new_study(pg)
-    pg.locator(".ns-have").click()
+    pg.locator(".sw-open-any").click()
     goto_folder(pg, EXAMPLES)
     pg.locator(".dialog .dialog-body .fs-row", has_text="drone_tuning.csv").first.click()
     pg.click(".dialog-foot .btn.primary")
@@ -332,7 +332,7 @@ def test_runs_first_round_one_then_round_two(pg):
     from test_features import save_as, menu_item
     from test_sweeps_flow import _optimize
     _new_study(pg)
-    pg.locator(".ns-nothing").click()
+    pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     for name, lo, hi, step in (("a", "0", "2", "0.5"), ("b", "1", "3", "0.5")):
         pg.locator(".su-add-param").click()
@@ -414,24 +414,37 @@ def test_a_table_goal_edited_in_the_area_reaches_the_study(pg):
     pg.wait_for_selector("[data-shot='study']")
 
 
-def test_three_equal_starts_each_one_click(pg):
-    """M34 FR6: the empty Sweeps screen - I have results, Start from nothing, A folder of recordings - each one click,
-    the examples under them; a study with tables does not read "needs a table"; no "1 tables"."""
+def test_three_equal_starts_each_one_click(pg, tmp_path):
+    """EV0a: the welcome's three columns - Continue, I have results, Run from the app - each one click, one Examples ▾ in
+    the last two; *Open a file or a folder…* tells a folder of statistics files (a table) from a folder of recordings."""
     _to_sweeps(pg)
     pg.evaluate("window.__svSweeps.show('')")
     pg.wait_for_selector(".sw-welcome .sw-start")
-    boxes = pg.eval_on_selector_all(".sw-welcome .sw-start", "els => els.map((e) => [Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)])")
-    assert len(boxes) == 3 and len({tuple(b) for b in boxes}) == 1, boxes                      # three equal buttons
-    for sel in (".sw-try-gains", ".sw-try-demo", ".sw-try-folder"):              # the examples arrive with the list of examples
-        pg.wait_for_selector(f".sw-welcome {sel}")
-    for start, examples in (("have", 3), ("nothing", 1), ("folder", 1)):
-        assert pg.locator(f".sw-way[data-start={start}] .sw-welcome-actions .btn").count() == examples
-    pg.locator(".sw-way[data-start=have] .sw-start").click()                     # one click: the table's file dialog
-    pg.wait_for_selector(".dialog .crumbs"); pg.keyboard.press("Escape")
-    pg.locator(".sw-way[data-start=folder] .sw-start").click()                   # one click: the folder's dialog
+    boxes = pg.eval_on_selector_all(".sw-welcome .sw-start", "els => els.map((e) => Math.round(e.getBoundingClientRect().height))")
+    assert len(boxes) == 3 and len(set(boxes)) == 1, boxes                                    # three equal buttons
+    pg.locator(".sw-way[data-start=have] .sw-examples").click()                 # the examples arrive with the list of examples
+    for label in ("Try an example", "two sweeps, merged", "three drones", "ten flights"):
+        pg.wait_for_selector(f".menu.ctx button:has-text('{label}')")
+    pg.keyboard.press("Escape")
+    pg.locator(".sw-way[data-start=nothing] .sw-examples").click()
+    pg.wait_for_selector(".menu.ctx button:has-text('Watch it converge')")
+    pg.keyboard.press("Escape")
+    pg.locator(".sw-way[data-start=continue] .sw-start").click()                 # one click: the saved study's dialog
     pg.wait_for_selector(".dialog .crumbs"); pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog", state="detached")
-    pg.locator(".sw-way[data-start=nothing] .sw-start").click()                  # one click: Send runs, empty
+    runs = tmp_path / "round_1"
+    runs.mkdir()
+    for i in range(4):
+        (runs / f"statistics_{i + 1}.csv").write_bytes(f"Kp,wind,overshoot\n{i + 1},5,{2.5 * i}\n".encode())
+    pg.locator(".sw-open-any").click()                                          # a folder with a file per run: one table
+    goto_folder(pg, str(runs))
+    pg.locator(".dialog-foot .fs-this-folder").click()
+    pg.wait_for_function("window.__svSweeps.doc() && window.__svSweeps.doc().path.endsWith('round_1')")
+    pg.evaluate("window.__svSweeps.show('')")
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="New study").click()
+    pg.wait_for_selector(".sw-welcome[data-part=new] .ns-back")
+    pg.locator(".sw-start-nothing").click()                                      # one click: the definition, empty
     pg.wait_for_selector(".su")
 
 

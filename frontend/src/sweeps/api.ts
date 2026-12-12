@@ -185,6 +185,9 @@ export const sweepApi = {
     body: { title?: string; axes?: string[]; labels?: Record<string, string>; view?: unknown; question?: unknown; recipe?: unknown; cap?: number } = {}) =>
     call<{ path: string; rows: number }>("/api/sweep/export-table", { id, path, format, ...body }),
   example: () => call<{ path: string; refine: string }>("/api/sweep/example"),
+  /** EV0a: a file, a folder with a file per run, a folder of recordings, both (ask) or nothing usable */
+  folderKind: (path: string) => call<{ folder: string; kind: "file" | "runs" | "recordings" | "ask" | "none"; tables: number; recordings: number }>(
+    `/api/sweep/folder-kind?path=${encodeURIComponent(path)}`),
   variants: (id: string, question: WireQuestion, variants: { goal: unknown; conditions: unknown; combine: string; objectives: unknown }[]) =>
     call<{ variants: VariantResult[] }>("/api/sweep/variants", { id, question, variants }),
   rows: (id: string, offset: number, limit: number, sort?: string, desc?: boolean) =>

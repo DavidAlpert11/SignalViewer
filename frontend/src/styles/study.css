@@ -116,30 +116,21 @@
 .dm-copy { margin-top: var(--sp-1); }
 .lp-cmd, .lp-tpl { font-family: var(--mono); font-size: var(--fs-s); }
 
-/* the Sweeps welcome: the two ways in - two matching cards side by side (one column when narrow), then the sample */
-.sw-welcome-card { display: flex; flex-direction: column; }
-.sw-welcome-card > h1 { order: 0; } .sw-welcome-card > .tagline { order: 1; }
-.sw-welcome-card > .sw-ways { order: 2; margin-top: var(--sp-3); }
-.sw-welcome-card > .sw-sample { order: 4; margin-top: var(--sp-5); }
-.sw-welcome-card > .hint, .sw-welcome-card > .sw-error { order: 5; }
-.sw-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--sp-3); text-align: start; }
-.sw-way { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4); background: var(--panel); border: 1px solid var(--line);
+/* EV0a: the Sweeps welcome - Continue · I have results · Run from the app, three matching columns (one when narrow) */
+.sw-welcome-card { display: flex; flex-direction: column; width: min(980px, 100%); max-width: 980px; }
+.sw-welcome-card > h1 { text-align: center; }
+.sw-welcome-card > .sw-ways { margin-top: var(--sp-3); }
+.sw-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--sp-3); text-align: start; align-items: stretch; }
+.sw-way { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: var(--sp-4); background: var(--panel); border: 1px solid var(--line);
   border-inline-start: 4px solid var(--focus); border-radius: var(--r-l); box-shadow: var(--shadow-sm); }
-/* FR6: the three starts are equal - the same card, the same button, its examples under it */
-.sw-starts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .sw-starts .sw-start { width: 100%; justify-content: center; }
-.sw-way h2 { margin: 0; font-size: var(--fs-l); color: var(--ink-strong); }
-.sw-way > .hint { margin: 0; flex: 1; line-height: 1.45; }
-.sw-way .sw-welcome-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: var(--sp-2); }
-.sw-welcome-card > .tagline { align-self: center; text-align: center; }
-
-/* C6: New study (two ways in) and the study's Set up (mock-up sweeps-start.html) */
-.ns-wrap { align-content: start; }
-.ns { width: min(100%, 860px); display: flex; flex-direction: column; gap: var(--sp-4); }
-.ns-title { margin: 0; font-size: var(--fs-xl); color: var(--ink-strong); }
-.ns-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-4); }
-.ns-way { padding: var(--sp-4); }
-.ns-back { align-self: flex-start; }
+.sw-way h2 { margin: 0 0 var(--sp-1); }
+.sw-way > .hint { margin: 0; line-height: 1.45; font-size: var(--fs-m); }
+.sw-way .sw-welcome-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: var(--sp-1); }
+.sw-way .sw-sample { margin: var(--sp-2) 0 0; padding: var(--sp-2); }
+.sw-way .sw-sample summary { cursor: pointer; color: var(--muted); }
+.sw-last-names { overflow-wrap: anywhere; }
+.ns-back { align-self: center; margin-top: var(--sp-3); }
 .su { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4); overflow: auto; background: var(--bg); min-height: 0; }
 .su-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; max-width: 1100px; }
 .su-head .su-name { font-size: var(--fs-l); font-weight: 600; flex: 1; min-width: 240px; max-width: 480px; }

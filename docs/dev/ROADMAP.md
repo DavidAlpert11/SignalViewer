@@ -2836,8 +2836,12 @@ Every item reproduced first (TASKS Log: REV <item>); one not reproduced is recor
 
 The spec, its decisions and what exists: TASKS.md, Open specs, EV. Built in this order, each pushed to main; the
 sessions hand over to each other by themselves (TASKS, EV, "Handing over").
-- [ ] EV0a the welcome screen: Continue / I have results (a file or a folder, recognised by itself) / Run from the
-  app; File ▾ New study… opens it; NewStudy.tsx removed.
+- [x] EV0a the welcome screen: Continue / I have results (a file or a folder, recognised by itself) / Run from the
+  app; File ▾ New study… opens it; NewStudy.tsx removed. Done 2026-12-12: `sweep.folder_kind` + GET
+  `/api/sweep/folder-kind` (a file / runs / recordings / ask / none; a table file of at most 50 rows = a run's file),
+  the picker's `folderToo` (*Choose this folder* beside Open), `fileMenu.openResults`; the sample table folded under
+  the results column; *From a template ▾* comes with EV7. From File ▾ New study a table fills the study's definition
+  (as the old New study did); from the bare welcome it opens as before.
 - [ ] EV0b the five steps for every path: a study with no data opens Columns, Goal, Next runs; empty states in Data
   and Results; recordings: Measures / Limits, no Next runs.
 - [ ] EV0c Columns holds the definition: columns of a table not run yet, Paste a header line, the envelope and its

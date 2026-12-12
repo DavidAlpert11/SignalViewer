@@ -36,6 +36,8 @@ export interface PickerRequest {
    *  `type` is the one chosen first */
   types?: { label: string; ext: string }[];
   type?: number;
+  /** open: the folder listed can be chosen too (*Choose this folder* beside Open) */
+  folderToo?: boolean;
   resolve: (path: string | null) => void;
 }
 /** A dashed line computed but not kept (Create signals > Preview). */

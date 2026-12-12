@@ -145,6 +145,53 @@ def read_folder(folder: str) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True, sort=False)
 
 
+# EV0a: a folder of rows per run or a folder of recordings, told apart by itself. A recording format that is not a
+# table (.bin, .ulg, .mat ...) is a recording; a table file with a few rows is a run's results, one with many rows a
+# recording (a CSV time series). "ask" when the folder holds both kinds or the files disagree.
+FEW_ROWS = 50          # at most this many rows in each table file: a file per run (one row, or a few)
+_PEEK_FILES = 8        # the table files looked at (the first ones by name)
+
+
+def _rows_upto(path: str, cap: int) -> int:
+    """The data rows of a table file, counted up to `cap` (+1 for "more"); text files by their lines."""
+    if path.lower().endswith((".csv", ".tsv", ".txt")):
+        n = 0
+        with open(path, "rb") as f:
+            for line in f:
+                if line.strip():
+                    n += 1
+                if n > cap + 1:
+                    break
+        return max(0, n - 1)        # the header line
+    try:
+        return len(read_table(path, use_cache=False))
+    except Exception:
+        return 0
+
+
+def folder_kind(folder: str) -> dict:
+    """{kind: runs | recordings | ask | none, tables, recordings}: what *Open a file or a folder* does with it."""
+    from svcore.summary import DATA_EXTS
+    names = sorted(n for n in os.listdir(folder) if not n.startswith(".") and os.path.isfile(os.path.join(folder, n)))
+    tables = [n for n in names if n.lower().endswith(TABLE_EXTS)]
+    other = [n for n in names if n.lower().endswith(DATA_EXTS) and not n.lower().endswith(TABLE_EXTS)]
+    few = many = 0
+    for n in tables[:_PEEK_FILES]:
+        if _rows_upto(os.path.join(folder, n), FEW_ROWS) <= FEW_ROWS:
+            few += 1
+        else:
+            many += 1
+    if not tables and not other:
+        kind = "none"
+    elif few and not many and not other:
+        kind = "runs"
+    elif not few and (many or other):
+        kind = "recordings"
+    else:
+        kind = "ask"
+    return {"kind": kind, "tables": len(tables), "recordings": len(other) + (len(tables) if kind == "recordings" else 0)}
+
+
 def read_any(path: str) -> pd.DataFrame:
     return read_folder(path) if os.path.isdir(path) else read_table(path)
 

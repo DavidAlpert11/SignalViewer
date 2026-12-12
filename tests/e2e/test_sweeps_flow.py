@@ -54,7 +54,7 @@ def _merged_example(pg):
     """The example's two sweeps, each a table, merged into a third one the next steps work on."""
     _to_sweeps(pg)
     _close_studies(pg)
-    pg.locator(".sw-welcome .btn", has_text="two sweeps, merged").click()
+    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     pg.wait_for_selector(".sw-steps")
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[2].classList.contains('used')")   # C7: the merged one in use
@@ -64,7 +64,7 @@ def _fresh(pg):
     """The example, from the start: its first step, no goals, the guessed roles."""
     _to_sweeps(pg)
     if pg.locator(".sw-welcome").count():
-        pg.locator(".sw-welcome .btn", has_text="Try an example").click()
+        pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     else:
         _bar_menu(pg, "Study", "Start the study over")
     pg.wait_for_selector(".sw-steps")
@@ -345,7 +345,7 @@ def test_two_sweeps_merged(pg):
 def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
     (tmp_path / "flat.csv").write_text("a,b\n1.5,2.25\n3.75,4.125\n5.5,6.875\n7.25,8.5\n")
     _to_sweeps(pg)
-    _bar_menu(pg, "Open", "Open a table") if pg.locator(".sw-welcome").count() == 0 else pg.locator(".sw-welcome .btn", has_text="I have results").click()
+    _bar_menu(pg, "Open", "Open a table") if pg.locator(".sw-welcome").count() == 0 else pg.locator(".sw-welcome .sw-open-any").click()
     goto_folder(pg, str(tmp_path))
     pg.locator(".dialog .fs-row", has_text="flat.csv").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-raw .sw-table")                                        # the raw results first, always
@@ -378,7 +378,7 @@ def test_one_place_for_each_control(pg):
 def _open_table(pg, folder, name):
     _to_sweeps(pg)
     if pg.locator(".sw-welcome").count():
-        pg.locator(".sw-welcome .btn", has_text="I have results").click()
+        pg.locator(".sw-welcome .sw-open-any").click()
     else:
         _bar_menu(pg, "Open", "Open a table")
     goto_folder(pg, str(folder))
@@ -1167,7 +1167,7 @@ def test_all_runs_shows_the_scenarios(pg):
 # FR12: from the owner's notes of 2026-11-03 (1.20; the file was test_owner_notes_1_20.py)
 def test_sweeps_runs_tab_pareto_and_clear(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.locator(".sw-welcome .btn", has_text="Try an example").click()
+    pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='goals']").click()
     pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")

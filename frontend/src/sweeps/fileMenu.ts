@@ -7,9 +7,9 @@ import { recipeFiles, savedOf, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
 import { notify, say } from "./notify";
 import { TABLE_EXTS, fileKind } from "./studyFile";
-import { chooseNewStudy, closePanel, openStudyFile, refreshLoop, useStudyPanel } from "./studyStore";
+import { chooseNewStudy, closePanel, haveResults, openStudyFile, refreshLoop, useStudyPanel } from "./studyStore";
 import { fromFolder } from "../folderSummary";
-import { confirmAsk, prompt } from "../components/Overlays";
+import { choose, confirmAsk, prompt } from "../components/Overlays";
 import { saveStudyDialog } from "../components/sweeps/StudyPanel";
 import { exportAnswer, putInReport } from "./reportPart";
 
@@ -24,6 +24,25 @@ export async function openFolder(title: string) {
   const p = await pickPath({ mode: "folder", title });
   if (p) await useSweeps.getState().open(p);
 }
+/** EV0a: *I have results* - one *Open a file or a folder…*: a table, a folder with a file per run (one table) or a
+ *  folder of recordings (summed up, a row each), told apart by the backend; asked only when it cannot tell.
+ *  `study`: the table also fills a study's definition (File ▾ New study…, as the old New study page did). */
+export async function openResults(t: TFn, study = false): Promise<void> {
+  const p = await pickPath({ mode: "open", title: t("wlOpenAny"), exts: TABLE_EXTS, folderToo: true });
+  if (!p) return;
+  const k = await sweepApi.folderKind(p);
+  const name = k.folder.split(/[\\/]/).filter(Boolean).pop() ?? k.folder;
+  let kind: string | null = k.kind;
+  if (kind === "none") { notify(t("wlFolderNone", { folder: name }), "error"); return; }
+  if (kind === "ask") {
+    kind = await choose(t("wlFolderWhich"), t("wlFolderAsk", { folder: name, tables: k.tables, recordings: k.recordings }),
+      [{ value: "runs", label: t("wlFolderRuns") }, { value: "recordings", label: t("wlFolderRecs") }], "runs");
+    if (!kind) return;
+  }
+  if (kind === "recordings") { await fromFolder(k.folder); return; }
+  await (study ? haveResults(k.folder) : useSweeps.getState().open(k.folder));
+}
+
 /** C10: one *Open a saved study* for either kind - a table's `.svsweep` or a study file (`.svstudy.json`). */
 export async function openStudy(title: string): Promise<string> {
   const p = await pickPath({ mode: "open", title, exts: [STUDY_EXT, STUDY_FILE_EXT, ".json"] });

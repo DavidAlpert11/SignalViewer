@@ -20,7 +20,7 @@ import DemoGuide from "../DemoGuide";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
-import { pickPath, useApp } from "../../store";
+import { pickPath, useApp, type MenuItem } from "../../store";
 import { translate, useT, type TFn } from "../../i18n";
 import { registerArea } from "../../areaCommands";
 import Toasts from "../Toasts";
@@ -62,14 +62,13 @@ import SetDetail from "./SetDetail";
 import SetsTable from "./SetsTable";
 import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
-import NewStudy from "./NewStudy";
 import SetupView from "./SetupView";
 import { chooseNewStudy, closePanel, startFromNothing, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { onStudyRequest, requestStudy, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { api } from "../../api";
-import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
+import { STUDY_EXT, openFolder, openResults, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
 import "./sweeps.css";
 
 /** the middle (plot, tables) never narrower than this when a panel is dragged wider */
@@ -148,8 +147,7 @@ export default function SweepsScreen() {
   }, []);
   const common = useStudyPanel((s) => s.open);
   const part = useSweeps((s) => s.part);
-  if (part === "new") return <><SweepsDialogs /><NewStudy /></>;
-  if (!common && !study) return <><SweepsDialogs /><SweepsWelcome /></>;
+  if (part === "new" || (!common && !study)) return <><SweepsDialogs /><SweepsWelcome /></>;
   return <><SweepsDialogs /><StudyFlow /></>;
 }
 
@@ -233,7 +231,9 @@ const SAMPLE_ROWS = [
 
 function SweepsWelcome() {
   const t = useT();
-  // the two example studies (the welcome screen's cards): the three drones, the smart-sweep demo
+  // EV0a (owner, 2026-12-12): three ways in, side by side - Continue · I have results · Run from the app. File ▾ New
+  // study… shows this screen over an open study (part "new": a Back, and a table opened fills the study's definition).
+  const fromMenu = useSweeps((s) => s.part === "new");
   const [demoPath, setDemoPath] = useState("");
   const [gainsPath, setGainsPath] = useState("");
   const [folderEx, setFolderEx] = useState<Parameters<typeof openExample>[0] | null>(null);
@@ -250,10 +250,14 @@ function SweepsWelcome() {
   const restoring = useSweeps((s) => s.restoring);
   const [last, setLast] = useState<string[]>([]);
   useEffect(() => { void lastStudies().then(setLast); }, []);
-  const example = async () => { const { path } = await sweepApi.example(); await useSweeps.getState().open(path); };
+  const leave = () => { if (fromMenu) useSweeps.setState({ part: "" }); };
+  const hasLast = last.length > 0 && !restoring, openSaved = "sw-open-saved";
+  const saved = () => { leave(); void openStudy(t("swOpenStudy")).then((m) => m && notify(m, "error")); };
+  const example = async () => { leave(); const { path } = await sweepApi.example(); await useSweeps.getState().open(path); };
   // the example's second sweep - finer where the first looked good - as a second table, both
   // merged into a third one, and the steps after Data on it
   const merged = async () => {
+    leave();
     const { path, refine } = await sweepApi.example();
     await useSweeps.getState().open(path);
     const st = useSweeps.getState();
@@ -263,64 +267,73 @@ function SweepsWelcome() {
     st.useTable(useSweeps.getState().studies[useSweeps.getState().active].tables.length - 1);
     notify(t("swMergedNew", { n: 2 }));
   };
+  // one Examples ▾ per column: the app's menu
+  const menu = (e: React.MouseEvent, items: MenuItem[]) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items } });
+  };
+  const resultEx: MenuItem[] = [
+    { label: t("swTryExample"), run: () => { void example().catch(notifyError); } },
+    { label: t("swTryMerged"), run: () => { void merged().catch(notifyError); } },
+    ...(gainsPath ? [{ label: t("swTryGains"), run: () => { leave(); requestStudy(gainsPath); } }] : []),
+    ...(folderEx ? [{ label: t("swTryFolder"), run: () => { leave(); openExample(folderEx); } }] : []),
+  ];
+  const runEx: MenuItem[] = demoPath ? [{ label: t("swTryDemo"), run: () => { leave(); requestStudy(demoPath, true); } }] : [];
   return (
-    <div className="sw-welcome">
+    <div className="sw-welcome" data-part={fromMenu ? "new" : undefined}>
       <div className="notices sw-notices"><Toasts /></div>
       <div className="welcome-card sw-welcome-card">
-        <h1>{t("swWelcomeTitle")}</h1>
-        <p className="tagline">{t("swWelcomeTagline")}</p>
-        {last.length > 0 && !restoring && (
-          <div className="last-work sw-last-work">
-            <h3 className="eyebrow">{t("swLastTitle")}</h3>
-            <button className="btn outline last-work-open" disabled={busy} title={last.join("\n")}
-              onClick={() => { setLast([]); void reopenLastStudies(); }}>
-              <Icon.Open /> {t("swLastOpen")}<span className="muted"> · {last.slice(0, 3).join(", ")}{last.length > 3 ? ", …" : ""}</span>
-            </button>
-          </div>
-        )}
-        <div className="sw-sample" aria-label={t("swSampleTitle")}>
-          <div className="sw-sample-head"><b>{t("swSampleTitle")}</b><span className="hint">{t("swSampleHint")}</span></div>
-          <div className="sw-sample-wrap">
-            <table className="sw-table">
-              <thead><tr>{SAMPLE.map((c) => <th key={c.name} className={`sw-th-${c.role}`}>{c.name}</th>)}</tr></thead>
-              <tbody>{SAMPLE_ROWS.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={SAMPLE[j].role === "ignore" ? "sw-dim" : ""}>{v}</td>)}</tr>)}
-                <tr><td colSpan={SAMPLE.length} className="hint">…</td></tr></tbody>
-            </table>
-          </div>
-          <div className="sw-sample-legend">
-            <span className="sw-th-param">■ {t("swRoleParam")}</span><span className="hint">{t("swWhatWeChoose")}</span>
-            <span className="sw-th-hold">■ {t("swRoleHold")}</span><span className="hint">{t("swWhatWeDont")}</span>
-            <span className="sw-th-output">■ {t("swRoleOutput")}</span><span className="hint">{t("swSampleOutputs")}</span>
-          </div>
-          <p className="hint">{t("swSampleNote")}</p>
-        </div>
-        {/* FR6 (owner, 2026-11-16): three equal starts - results in hand, nothing yet, a folder of recordings - each one
-            click, its examples under it. Saved studies and folders of tables stay in Open ▾ (W16). */}
+        <h1>{t("wlTitle")}</h1>
         <div className="sw-ways sw-starts">
-          <div className="sw-way" data-start="have">
-            <button className="btn primary sw-start" disabled={busy} onClick={() => openTable(t("nsHaveTitle"))}><Icon.Open /> {t("nsHave")}</button>
-            <p className="hint">{t("swStartHaveHint")}</p>
+          <section className="sw-way" data-start="continue">
+            <h2 className="eyebrow">{t("wlContinue")}</h2>
+            {/* the last studies when there are, else a saved one: one main button in each column, as the other two */}
+            {hasLast ? (
+              <button className="btn primary sw-start last-work-open" disabled={busy} title={last.join("\n")}
+                onClick={() => { setLast([]); leave(); void reopenLastStudies(); }}>
+                <Icon.Open /> {t("swLastOpen")}
+              </button>
+            ) : <button className={`btn primary sw-start ${openSaved}`} disabled={busy} onClick={saved}><Icon.Open /> {t("swOpenStudy")}…</button>}
+            <p className="hint sw-last-names">{hasLast ? `${last.slice(0, 3).join(", ")}${last.length > 3 ? ", …" : ""}` : t("wlNoLast")}</p>
+            {hasLast && <div className="sw-welcome-actions">
+              <button className={`btn outline sm ${openSaved}`} disabled={busy} onClick={saved}>{t("swOpenStudy")}…</button>
+            </div>}
+          </section>
+          <section className="sw-way" data-start="have">
+            <h2 className="eyebrow">{t("nsHave")}</h2>
+            <button className="btn primary sw-start sw-open-any" disabled={busy}
+              onClick={() => { const study = fromMenu; leave(); void openResults(t, study).catch(notifyError); }}><Icon.Open /> {t("wlOpenAny")}</button>
+            <p className="hint">{t("wlHaveHint")}</p>
             <div className="sw-welcome-actions">
-              <button className="btn outline sm" disabled={busy} onClick={example}>{t("swTryExample")}</button>
-              <button className="btn outline sm" disabled={busy} onClick={() => merged().catch(notifyError)}>{t("swTryMerged")}</button>
-              {gainsPath && <button className="btn outline sm sw-try-gains" onClick={() => requestStudy(gainsPath)}>{t("swTryGains")}</button>}
+              <button className="btn outline sm sw-examples" disabled={busy || !resultEx.length} onClick={(e) => menu(e, resultEx)}>{t("wlExamples")} ▾</button>
             </div>
-          </div>
-          <div className="sw-way" data-start="nothing">
-            <button className="btn primary sw-start sw-start-nothing" disabled={busy} onClick={startFromNothing}>{t("nsNothing")}</button>
+            <details className="sw-sample" aria-label={t("swSampleTitle")}>
+              <summary>{t("swSampleTitle")}</summary>
+              <div className="sw-sample-wrap">
+                <table className="sw-table">
+                  <thead><tr>{SAMPLE.map((c) => <th key={c.name} className={`sw-th-${c.role}`}>{c.name}</th>)}</tr></thead>
+                  <tbody>{SAMPLE_ROWS.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={SAMPLE[j].role === "ignore" ? "sw-dim" : ""}>{v}</td>)}</tr>)}
+                    <tr><td colSpan={SAMPLE.length} className="hint">…</td></tr></tbody>
+                </table>
+              </div>
+              <div className="sw-sample-legend">
+                <span className="sw-th-param">■ {t("swRoleParam")}</span><span className="hint">{t("swWhatWeChoose")}</span>
+                <span className="sw-th-hold">■ {t("swRoleHold")}</span><span className="hint">{t("swWhatWeDont")}</span>
+                <span className="sw-th-output">■ {t("swRoleOutput")}</span><span className="hint">{t("swSampleOutputs")}</span>
+              </div>
+              <p className="hint">{t("swSampleNote")}</p>
+            </details>
+          </section>
+          <section className="sw-way" data-start="nothing">
+            <h2 className="eyebrow">{t("wlRun")}</h2>
+            <button className="btn primary sw-start sw-start-nothing" disabled={busy} onClick={() => { leave(); startFromNothing(); }}>{t("nsNothing")}</button>
             <p className="hint">{t("swStartNothingHint")}</p>
             <div className="sw-welcome-actions">
-              {demoPath && <button className="btn outline sm sw-try-demo" onClick={() => requestStudy(demoPath, true)}>{t("swTryDemo")}</button>}
+              <button className="btn outline sm sw-examples" disabled={busy || !runEx.length} onClick={(e) => menu(e, runEx)}>{t("wlExamples")} ▾</button>
             </div>
-          </div>
-          <div className="sw-way" data-start="folder">
-            <button className="btn primary sw-start" disabled={busy} onClick={() => { void fromFolder(); }} title={t("swFromFolderHint")}>{t("swStartFolder")}</button>
-            <p className="hint">{t("swStartFolderHint")}</p>
-            <div className="sw-welcome-actions">
-              {folderEx && <button className="btn outline sm sw-try-folder" onClick={() => openExample(folderEx)}>{t("swTryFolder")}</button>}
-            </div>
-          </div>
+          </section>
         </div>
+        {fromMenu && <button className="btn ghost ns-back" onClick={leave}>{t("nsCancel")}</button>}
         {busy && <p className="hint">{restoring ? t("swReopening") : t("swReading")}</p>}
         {error && <p className="sw-error" role="alert">{error}</p>}
       </div>

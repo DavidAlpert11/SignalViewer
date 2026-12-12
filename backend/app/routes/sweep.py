@@ -155,6 +155,17 @@ def sweep_summary(req: SummaryReq):
     return {**sweep.summary(df, req.roles), "rowsAll": total}
 
 
+@router.get("/api/sweep/folder-kind")
+def sweep_folder_kind(path: str):
+    """EV0a: *I have results* > a folder - a file per run (opened as one table) or recordings (summed up, a row each)."""
+    folder = os.path.abspath(os.path.expanduser(path))
+    if os.path.isfile(folder):
+        return {"folder": folder, "kind": "file", "tables": 1, "recordings": 0}
+    if not os.path.isdir(folder):
+        fail(404, f"Not found: {folder}. Pick a table file or a folder that exists.")
+    return {"folder": folder, **sweep.folder_kind(folder)}
+
+
 @router.get("/api/sweep/example")
 def sweep_example():
     """The example (a drone's roll controller tuned over wind, payload and gusts) and its second,

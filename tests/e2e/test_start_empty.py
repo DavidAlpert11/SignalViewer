@@ -61,7 +61,7 @@ def test_sweeps_start_empty_and_offer_the_last_studies(pg):
     page.goto(pg.env["url"])
     page.wait_for_selector(".app")
     _to_sweeps(page)
-    offer = page.locator(".sw-last-work .last-work-open")
+    offer = page.locator(".sw-way[data-start=continue] .last-work-open")
     offer.wait_for()
     assert page.locator(".sw-steps").count() == 0
     offer.click()

@@ -484,6 +484,8 @@ export default function FileBrowser() {
           ) : null}
           <span className="spacer" />
           <button className="btn outline" onClick={() => close()}>{t("cancel")}</button>
+          {/* EV0a: a file or the folder listed (Sweeps' *Open a file or a folder…*) */}
+          {picker?.folderToo && !saving && !folderMode && <button className="btn outline fs-this-folder" disabled={!path} onClick={() => close(path)}>{t("chooseThisFolder")}</button>}
           <button className="btn primary" disabled={folderMode ? !path : saving ? !name.trim() : !picked.length} onClick={() => confirm()}>
             {folderMode ? t("chooseThisFolder") : saving ? t("save") : t("open")}{!saving && !folderMode && picked.length > 1 ? ` (${picked.length})` : ""}</button>
         </div>

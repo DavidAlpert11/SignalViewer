@@ -37,9 +37,9 @@ export function openRecordings(paths: string[]): void {
 
 /** Sweeps > Data > From a folder of recordings: pick a folder; with its measures.json it is summed up at once,
  *  else its first recording opens with the Runs matrix to define the measures on it (Summarize then uses this folder). */
-export async function fromFolder(): Promise<void> {
+export async function fromFolder(chosen?: string): Promise<void> {
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
-  const dir = await pickPath({ mode: "folder", title: t("mxSumFolderTitle") });
+  const dir = chosen ?? await pickPath({ mode: "folder", title: t("mxSumFolderTitle") });
   if (!dir) return;
   let info: Awaited<ReturnType<typeof api.summaryFolder>>;
   try { info = await api.summaryFolder(dir); } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); return; }

@@ -103,7 +103,7 @@ def measure(root, rows, dpr, chromium):
             pg.add_init_script(FRAMES)
             pg.goto(srv.url)
             pg.locator(".areas .area-btn", has_text="Sweeps").click()
-            pg.locator(".sw-welcome .btn", has_text="I have results").click()
+            pg.locator(".sw-welcome .sw-open-any").click()
             pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''")
             pg.fill(".crumbs input", folder); pg.press(".crumbs input", "Enter")
             pg.locator(".dialog .fs-row", has_text="big_sets.csv").click(); pg.click(".dialog-foot .btn.primary")

@@ -812,3 +812,30 @@ def test_a_text_column_after_the_outputs_is_not_an_output():
                        "energy": [1.8, 1.2, 2.4, 1.9, 3.3, 2.7], "note": ["bad", "ok"] * 3})
     roles = {c["name"]: c["role"] for c in sweep.describe(df)}
     assert roles["err"] == "output" and roles["energy"] == "output" and roles["note"] == "hold"
+
+
+def test_folder_kind_tells_runs_from_recordings(tmp_path):
+    """EV0a: *I have results* > a folder - a statistics file per run, recordings, or both (asked)."""
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    for i in range(3):
+        (runs / f"statistics_{i + 1}.csv").write_bytes(f"Kp,overshoot\n{i},{i * 2.5}\n".encode())
+    assert sweep.folder_kind(str(runs))["kind"] == "runs"
+    recs = tmp_path / "recs"
+    recs.mkdir()
+    for i in range(2):
+        (recs / f"flight_{i}.csv").write_bytes(("t,alt\n" + "".join(f"{k * 0.1},{k}\n" for k in range(200))).encode())
+    assert sweep.folder_kind(str(recs)) == {"kind": "recordings", "tables": 2, "recordings": 2}
+    (recs / "a.bin").write_bytes(b"\0")
+    assert sweep.folder_kind(str(recs))["kind"] == "recordings"
+    (runs / "flight.ulg").write_bytes(b"\0")
+    assert sweep.folder_kind(str(runs))["kind"] == "ask"
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert sweep.folder_kind(str(empty))["kind"] == "none"
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).get("/api/sweep/folder-kind", params={"path": str(tmp_path / "recs")})
+    assert r.status_code == 200 and r.json()["kind"] == "recordings"
+    assert TestClient(app).get("/api/sweep/folder-kind", params={"path": str(tmp_path / "nope")}).status_code == 404
+    assert TestClient(app).get("/api/sweep/folder-kind", params={"path": str(runs / "statistics_1.csv")}).json()["kind"] == "file"

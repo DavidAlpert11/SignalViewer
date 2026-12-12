@@ -137,7 +137,6 @@
 .sw-stat-label { color: var(--muted); font-size: 0.769rem; line-height: 1.2; }
 
 /* the welcome's sample table */
-.sw-welcome-card { width: min(820px, 100%); }
 .sw-sample { margin: 18px auto 0; text-align: start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
 .sw-sample-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .sw-sample-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
