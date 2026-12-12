@@ -1,0 +1,14 @@
+{
+  "name": "signalviewer",
+  "description": "Signal Viewer's skills for AI agents.",
+  "owner": {"name": "David Alpert"},
+  "plugins": [
+    {
+      "name": "signalviewer",
+      "source": "./",
+      "description": "Explore, check, compare and report on recordings and test data with Signal Viewer (needs Signal Viewer installed: pip install signalviewer, the source folder, or the Windows Portable).",
+      "category": "data",
+      "tags": ["time-series", "engineering", "test", "simulation"]
+    }
+  ]
+}

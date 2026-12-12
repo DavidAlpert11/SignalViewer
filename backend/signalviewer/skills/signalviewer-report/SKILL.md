@@ -1,0 +1,49 @@
+---
+name: signalviewer-report
+description: Make reports for people with Signal Viewer - the automatic report of one or several recordings (what to look at, the verdict against requirements, the recording, the automatic check, phases, commanded vs actual, navigation, messages), the several-runs report, one per file from a template, or a report written in Markdown with ready-made parts, plots and computed values; as HTML, PDF, Word or PowerPoint. Use when the user wants a report, a document or slides about recordings or test runs.
+license: MIT
+---
+
+# Reports
+
+Find the command as the `signalviewer` skill says. A report is for people; for your own answers use the numbers
+(`stats`, `check --json`).
+
+## Which report
+
+| The user wants | Command |
+|---|---|
+| everything found, no setup | `signalviewer-cli report --auto FILES... --out report.html` (one report of all the files) |
+| one report per file | `signalviewer-cli report --auto FOLDER --out reports/` (a folder as `--out`) |
+| several runs side by side, what sets some apart | `signalviewer-cli report --runs FILES... --out runs.pdf` |
+| their template (made in the app) | `signalviewer-cli report --template NAME --out reports/ FILES...` (`signalviewer-cli templates` lists them) |
+| a report you write for them | `signalviewer-cli report --doc report.md FILES... --out report.docx` |
+| slides | `--out deck.pptx` (`--deck short` or `lecture`), or `--format deck` for one HTML page of slides |
+
+`--out` picks the format: `.html`, `.pdf`, `.docx`, `.pptx`. `--lang he` for Hebrew, `--theme dark`, `--title`.
+A results table of many runs: `--sweep table.csv` (see `signalviewer-sweeps`). Exit 1 when a file cannot be read.
+
+## Writing a report (`--doc`)
+
+Markdown with:
+
+- ready-made parts in double brackets: `[[overview]]`, `[[health]]`, `[[requirements]]`, `[[tracking | tol 2]]`,
+  `[[navigation]]`, `[[states]]`, `[[stretches]]`, `[[trajectory]]`, `[[moments]]`, `[[runs]]`, `[[differences]]`,
+  `[[messages]]`, `[[summary]]`, `[[toc]]`;
+- plots: `[[plot RPM, Speed | 10..60]]`;
+- values computed on every sample: `{{ max(RPM) :.0f }} rpm`, `{{ mean(Speed) :.1f }}`.
+
+Write the words around them for the reader (the question, the answer, what to do next). What a part could not fill
+is said in its place and listed on stderr - read it and fix the text. The parts and their options:
+[Writing a report](https://davidalpert11.github.io/SignalViewer/reports/).
+
+## Try it
+
+```bash
+signalviewer-cli report --auto examples/bench/pump_run_08.parquet --out pump_report.html
+```
+
+## Tell the user
+
+Where the file is, what is in it (the parts made, `--json` gives the count) and anything not filled. Offer to open
+it, or to open the recording in the app (`signalviewer-show`).

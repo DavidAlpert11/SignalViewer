@@ -48,6 +48,8 @@ datas = [
     (os.path.join(ROOT, "assets", "icon.ico"), "assets"),          # the window icon on Windows
     (os.path.join(ROOT, "LICENSE"), "."),                          # the app's licence (T32)
     (os.path.join(ROOT, "backend", "signalviewer", "push_client.py"), "clients"),  # T39: saved for the user as a file
+    # AG5: the skills for AI agents (`SignalViewer.exe cli skills install`)
+    (os.path.join(ROOT, "backend", "signalviewer", "skills"), os.path.join("signalviewer", "skills")),
     # the built-in templates (T11b: data, read by svcore/templates.py for the app and the CLI)
     (os.path.join(ROOT, "backend", "svcore", "builtin_templates.json"), "svcore"),
     # 1.21: ArduPilot's device / parameter names for the hardware summary (svcore/hardware.py)

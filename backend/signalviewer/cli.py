@@ -237,6 +237,76 @@ def cmd_open(a) -> int:
     return 0
 
 
+SKILL_TARGETS = {          # AG5: where each agent reads skills - the user's folder, and the project's (--project)
+    "claude": (os.path.join("~", ".claude", "skills"), os.path.join(".claude", "skills")),
+    "agents": (os.path.join("~", ".agents", "skills"), os.path.join(".agents", "skills")),    # Codex, Cursor and others
+    "codex": (os.path.join("~", ".codex", "skills"), os.path.join(".codex", "skills")),
+    "cursor": (None, os.path.join(".cursor", "skills")),
+}
+
+
+def skills_dir() -> str:
+    """The skills shipped with this installation (the package's own folder; the Portable's beside its modules)."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "skills")
+    if not os.path.isdir(here) and getattr(sys, "frozen", False):
+        here = os.path.join(getattr(sys, "_MEIPASS", ""), "signalviewer", "skills")
+    return here
+
+
+def skill_list() -> list:
+    """[{name, description, path}] from each SKILL.md's frontmatter."""
+    root = skills_dir()
+    out = []
+    for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        f = os.path.join(root, name, "SKILL.md")
+        if not os.path.isfile(f):
+            continue
+        with open(f, encoding="utf-8") as fh:
+            parts = fh.read().split("---", 2)
+        head = parts[1] if len(parts) == 3 else ""
+        meta = dict(ln.split(":", 1) for ln in head.strip().splitlines() if ":" in ln)
+        out.append({"name": meta.get("name", name).strip(), "description": meta.get("description", "").strip(),
+                    "path": os.path.dirname(f)})
+    return out
+
+
+def cmd_skills(a) -> int:
+    """AG5: the skills for AI agents - list them, or copy them where an agent reads skills."""
+    items = skill_list()
+    if not items:
+        raise OSError(f"No skills found in {skills_dir()} (a broken installation?).")
+    if a.action == "list":
+        if a.json:
+            print(json.dumps({"folder": skills_dir(), "skills": items}, ensure_ascii=False))
+        else:
+            print(f"{len(items)} skills in {skills_dir()}:")
+            for it in items:
+                print(f"  {it['name']:<24} {it['description'][:110]}{'...' if len(it['description']) > 110 else ''}")
+            print("install: signalviewer-cli skills install [--for claude|agents|codex|cursor] [--project] [--dir DIR]")
+        return 0
+    if a.dir:
+        dest = os.path.abspath(os.path.expanduser(a.dir))
+    else:
+        user, project = SKILL_TARGETS[a.target]
+        if not a.project and user is None:
+            raise ValueError(f"{a.target} reads skills from the project: add --project (or give --dir).")
+        dest = os.path.abspath(project if a.project else os.path.expanduser(user))
+    os.makedirs(dest, exist_ok=True)
+    done = []
+    for it in items:
+        to = os.path.join(dest, os.path.basename(it["path"]))
+        new = not os.path.exists(to)
+        shutil.rmtree(to, ignore_errors=True)            # ours, by name: an older copy is replaced
+        shutil.copytree(it["path"], to, ignore=shutil.ignore_patterns("__init__.py", "__pycache__"))
+        done.append({"name": it["name"], "path": to, "new": new})
+    if a.json:
+        print(json.dumps({"folder": dest, "installed": done}, ensure_ascii=False))
+    else:
+        print(f"{len(done)} skills in {dest} ({sum(d['new'] for d in done)} new, {sum(not d['new'] for d in done)} updated)")
+        print("Start a new agent session to load them. Its MCP tools too: claude mcp add signalviewer -- signalviewer-cli mcp")
+    return 0
+
+
 def cmd_plot(a) -> int:
     """AG2: a picture of signals - the app's drawing (min / max per pixel: a short spike stays in it)."""
     from . import explore
@@ -1327,6 +1397,13 @@ def build_parser() -> argparse.ArgumentParser:
                        description="An MCP server (stdio): Claude Code `claude mcp add signalviewer -- signalviewer-cli mcp`; "
                                    "Codex: [mcp_servers.signalviewer] command = \"signalviewer-cli\", args = [\"mcp\"].")
     p.set_defaults(fn=lambda a: __import__("signalviewer.mcp", fromlist=["serve"]).serve())
+    p = sub.add_parser("skills", help="the skills for AI agents (Claude Code, Codex, Cursor...): list them or install them")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "install"])
+    p.add_argument("--for", dest="target", default="claude", choices=sorted(SKILL_TARGETS),
+                   help="the agent: claude (~/.claude/skills), agents (~/.agents/skills: Codex, Cursor...), codex, cursor (project only)")
+    p.add_argument("--project", action="store_true", help="into this project's folder (.claude/skills, .agents/skills...) instead of yours")
+    p.add_argument("--dir", help="into this folder instead")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_skills)
     p = sub.add_parser("describe", help="every command, its flags and exit codes, the formats - for a program or an AI agent")
     p.add_argument("command", nargs="?", help="one command only")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_describe)

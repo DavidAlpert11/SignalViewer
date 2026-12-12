@@ -1,0 +1,10 @@
+{
+  "name": "signalviewer",
+  "description": "Skills for Signal Viewer: explore recordings and test data (CSV, Parquet, MATLAB, HDF5, flight logs, ROS 2, CAN), check them against requirements, compare runs, make reports, analyse many runs, decode bytes - every number on all the samples, offline.",
+  "author": {"name": "David Alpert"},
+  "homepage": "https://davidalpert11.github.io/SignalViewer/agents/",
+  "repository": "https://github.com/DavidAlpert11/SignalViewer",
+  "license": "MIT",
+  "keywords": ["time-series", "signals", "test-data", "flight-logs", "simulation", "requirements", "engineering"],
+  "skills": ["./backend/signalviewer/skills"]
+}
