@@ -10,7 +10,7 @@ import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
-import { hasGoal, readiness, type Missing } from "../../sweeps/setup";
+import { readiness, type Missing } from "../../sweeps/setup";
 import { demoAction, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { RunHow } from "./RunSettings";
 import { goFlow } from "../../sweeps/goFlow";
@@ -19,20 +19,25 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
 import LoopSection from "./LoopSection";
+import { ProposeSide } from "./NextRunsView";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 const MISSING: Record<Missing, string> = { params: "rcMissParams", range: "rcMissRange", command: "rcMissCommand" };
 export const missingText = (t: TFn, m: Missing[]) => m.map((x) => t(MISSING[x] as never)).join(", ");
 
-/** `goalAbove`: the loop's goal card is shown above the proposal already (Next runs with a table, no goal yet). */
-export default function RunPanel({ goalAbove = false }: { goalAbove?: boolean }) {
+/** EV0e: the side of a study's Next runs - *The next round* (round 1 or the loop's next, the suggested runs of the open
+ *  table folded in it) and *Run settings*; the demo's controls; a table opened alone gets the offer of a study file. */
+export default function RunPanel() {
   const t = useT();
   const common = useSweeps((s) => s.common);
   const table = useSweeps((s) => s.studies[s.active]);
+  const answered = !!table?.answer;
+  // the suggested runs open while the study has no round of its own (I have results); folded under the loop after
+  const ownRounds = !!common.study?.history?.length;
   return (
     <section className="sw-run" aria-label={t("rcTitle")}>
       <h3 className="sw-run-title">{t("rcTitle")}</h3>
-      {common.open && common.study ? (common.demo ? <DemoControls /> : <><NextRound />{!goalAbove && !hasGoal(common.study) && <GoalNeeded />}<RunSettings /><LoopSection /></>)
+      {common.open && common.study ? (common.demo ? <DemoControls /> : <><NextRound suggest={answered && table ? <details className="nx-suggest" open={!ownRounds}><summary>{t("swSuggestedRuns")}</summary><ProposeSide study={table} /></details> : null} /><RunSettings /></>)
         : table ? <RunOffer /> : null}
     </section>
   );
@@ -67,7 +72,7 @@ function RunSettings() {
 
 /** What the next round will run - round 1's start grid, or what is missing for it (a click opens Columns). Round 1 of a
  *  study started from nothing is sent from here (EV0c: after Columns and Goal - it was Send runs' button). */
-function NextRound() {
+function NextRound({ suggest }: { suggest: React.ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -133,6 +138,8 @@ function NextRound() {
         <span className="card-meta cp-run-states" role="status" data-finished={status.finished ? "1" : "0"}>
           {t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</span>
       )}
+      <LoopSection />
+      {suggest}
     </section>
   );
 }

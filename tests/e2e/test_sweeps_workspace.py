@@ -110,7 +110,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert pg.locator(".sw-run .su-send-btn").is_disabled()                       # EV0c: round 1 is sent from here
     assert set(pg.get_attribute(".sw-run .rc-next", "data-missing").split()) == {"params", "command"}
     assert "cannot run yet" in pg.locator(".sw-run .rc-next").inner_text()
-    assert pg.locator(".sw-run .rc-goal[data-goal='0']").count() == 1           # the loop asks for its goal here
+    assert pg.locator(".sw-next-side > .rc-goal[data-goal='0']").count() == 1           # the loop asks for its goal here
     pg.locator(".rc-setup").click()                                              # Send runs: back in Columns (EV0b)
     pg.wait_for_selector("[data-part=setup]")
     for name, text in (("a", "0:0.1:2"), ("b", "1:0.5:3")):                  # EV0c: the envelope typed per column
@@ -187,7 +187,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     pg.wait_for_selector(".sw-run .rc-next")
     assert pg.locator(".sw-nav").count() == 0
     assert pg.locator(".sw-run .rc-how .su-command").count() == 1                 # EV0c: Run settings, in Next runs
-    assert pg.locator(".sw-run .rc-goal").count() == 1                            # the loop's goal asked for here
+    assert pg.locator(".sw-next-side > .rc-goal").count() == 1                            # the loop's goal asked for here
     pg.wait_for_selector(".nx-round1")
 
 
@@ -203,7 +203,7 @@ def test_goal_before_any_run(pg):
     pg.locator(".pl-cols tr[data-col='err'] input[aria-label='err: output']").check()
     pg.wait_for_selector(".pl-cols tr[data-col='err'][data-role=output]")
     _flow(pg, "next")
-    pg.wait_for_selector(".sw-run .rc-goal[data-goal='0'] .rc-to-goal")
+    pg.wait_for_selector(".sw-next-side > .rc-goal[data-goal='0'] .rc-to-goal")
     pg.locator(".rc-to-goal").click()                                            # the pointer: to the Goal step
     pg.wait_for_selector(".sw-flow[data-flow=goal] .sw-plan-goal[data-goal='0']")
     assert pg.locator(".pg-table tr[data-col='k'] .sw-range-cell").inner_text() == "1:1:3"   # an input: its envelope
@@ -217,7 +217,7 @@ def test_goal_before_any_run(pg):
     pg.wait_for_selector(".sw-run .rc-next")
     assert pg.locator(".rc-goal").count() == 0                                     # a goal: nothing to point to
     pg.keyboard.press("Control+z")                                               # one Undo: the objective back out
-    pg.wait_for_selector(".sw-run .rc-goal[data-goal='0']")
+    pg.wait_for_selector(".sw-next-side > .rc-goal[data-goal='0']")
     assert _study(pg, "s.tables[0].constraints") == ["err <= 0.5"]
 
 

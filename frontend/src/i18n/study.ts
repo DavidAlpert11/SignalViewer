@@ -289,6 +289,16 @@ export const en = {
   glNow: "Ranked by: {goal}",
   lpNeedsGoal: "Set the goal first (the Goal step).",
   // --- EV0d: the Goal step before any run
+  // --- EV0e: Next runs' tabs
+  nrTabRounds: "Rounds", nrTabRuns: "This round's runs", nrTabMap: "Map",
+  nrRound: "Round", nrChosen: "Chosen by", nrSent: "Sent", nrBack: "Back", nrFailed: "Failed",
+  nrOpen: "Open its runs",
+  nrBy_start: "the start grid", nrBy_near: "near the best", nrBy_pool: "the next part of the envelope", nrBy_genetic: "genetic",
+  nrBy_external: "my optimizer", nrBy_manual: "a new envelope by hand",
+  nrNone: "No round has run yet: round 1 is sent from the card beside this one.",
+  nrNoStatus: "No round sent from here yet - its runs and their state are listed here while it runs.",
+  nrRun: "Run", nrTable: "Table", nrState: "State", nrResult: "Its results",
+  nrState_submitted: "running", nrState_done: "done", nrState_failed: "failed", nrState_missing: "no results",
   pgLead: "What is good, before any run: a limit on an output (or an input) and what to optimise. Kept with the study; round 1's results are ranked by it as they come back.",
   pgNoRuns: "no runs yet",
   pgOther: "Other conditions",

@@ -26,9 +26,9 @@ const FORMATS: [string, TKey][] = [[".csv", "swFmtCsv"], [".tsv", "swFmtTsv"], [
 /** What the suggestions answered: the question and the parameters explored. */
 const keyOf = (s: Study, focus: string[] | null) => JSON.stringify([wireQuestion(s), focus]);
 
-/** `extra`: what follows the proposal in the side column (the Next runs step's *Run from the app*, §7a); `lead`: what
- *  comes before it (SF1: the loop's goal while it is missing). */
-export default function NextRunsView({ study, extra, lead }: { study: Study; extra?: React.ReactNode; lead?: React.ReactNode }) {
+/** The proposal's state and actions, shared by its settings (side) and its answer (the map and the list) - EV0e:
+ *  in a study's Next runs the two are apart (the settings in *The next round*, the answer in the Map tab). */
+function useNext(study: Study) {
   const t = useT();
   const next = study.view.next ?? {};
   const setNext = (p: Partial<NextRuns>) => useSweeps.getState().setView({ next: { ...(useSweeps.getState().studies[useSweeps.getState().active]?.view.next ?? {}), ...p } });
@@ -94,78 +94,101 @@ export default function NextRunsView({ study, extra, lead }: { study: Study; ext
   const shownCols = everyCol ? allCols : allCols.filter((c) => !same.includes(c));
   const stale = !!res && res.key !== undefined && res.key !== keyOf(study, res.focus);
   const marks = (res?.suggestions ?? []).map((s) => ({ params: s.params, kind: s.kind, param: s.param }));
+  return { t, next, setNext, params, focus, exploring, robustSet, kinds, split, shares, sharesSum, budget, res, busy, run, combos, onMaps,
+    exportMenu, same, shownCols, everyCol, setEveryCol, stale, marks };
+}
+
+/** `extra`: what follows the proposal in the side column (the Next runs step's *Run from the app*, §7a); `lead`: what
+ *  comes before it (SF1: the loop's goal while it is missing). A table opened alone. */
+export default function NextRunsView({ study, extra, lead }: { study: Study; extra?: React.ReactNode; lead?: React.ReactNode }) {
   return (
     <div className="sw-next">
       <div className="sw-next-side">
         {lead}
-        <section className="sw-propose" aria-label={t("nxPropose")}>
-        {/* CC3: the explanations as tooltips - the words left on screen are the ones acted on (counts, budget) */}
-        <h3 className="sw-run-title" title={t("nxProposeHint")}>{t("nxPropose")}</h3>
-        <RerunList study={study} />
-        <h3>{t("swSuggestedRuns")}</h3>
-        <div className="sw-field" title={t("swExploreHint")}>{t("swExplore")}
-          <ColumnPicker options={params.map((p) => ({ id: p, label: p, group: t("swRoleParam") }))} value={exploring}
-            onChange={(ids) => setNext({ focus: ids.length && ids.length < params.length ? ids : undefined })}
-            presets={[{ label: t("swExploreAll"), ids: params }, ...(onMaps.length ? [{ label: t("swExploreMaps"), ids: onMaps }] : [])]}
-            label={exploring.length === params.length ? t("swExploreAllN", { n: params.length }) : t("swExploreN", { n: exploring.length, of: params.length })} />
-        </div>
-        <label className="sw-row">{t("swBudget")}
-          <input type="number" min={1} max={2000} value={budget} disabled={split === "manual"} title={split === "manual" ? t("swSplitManualHint", { n: sharesSum, b: budget }) : undefined}
-            onChange={(e) => setNext({ budget: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 70 }} />
-        </label>
-        <span className="hint">{t("swBudgetUpTo", { n: budget, c: combos.toLocaleString(), r: (budget * combos).toLocaleString() })}</span>
-        {KINDS.map(({ k, title, hint }) => {
-          const off = k === "robust" && !robustSet;
-          return (
-            <label key={k} className={`sw-kind${off ? " off" : ""}`} title={off ? t("swNextRobustOff") : t(hint)}>
-              <input type="checkbox" disabled={off} checked={kinds.includes(k)}
-                onChange={(e) => setNext({ kinds: e.target.checked ? [...kinds, k] : kinds.filter((x) => x !== k) })} />
-              {split === "manual" && kinds.includes(k) && (
-                <input type="number" min={0} max={2000} className="sw-share" aria-label={t("swShareOf", { k: t(title) })} value={shares[k] ?? 0}
-                  onClick={(e) => e.preventDefault()}
-                  onChange={(e) => setNext({ shares: { ...shares, [k]: Math.max(0, Number(e.target.value) || 0) } })} />)}
-              <span><b className={`sw-mark-${k}`}>{MARK[k]} {t(title)}</b>
-                {res && res.available[k] !== undefined && <span className="hint"> · {t("swFoundTaken", { f: res.available[k], n: res.taken?.[k] ?? 0 })}</span>}
-                {off && <><br /><span className="hint">{t("swNextRobustOff")}</span></>}</span>
-            </label>
-          );
-        })}
-        <label className="sw-row" title={t(split === "equal" ? "swBudgetShare" : split === "proportional" ? "swSplitPropHint" : "swSplitManualHint", { n: sharesSum, b: budget })}>{t("swSplit")}
-          <select value={split} aria-label={t("swSplit")} onChange={(e) => setNext({ split: e.target.value as typeof split })}>
-            <option value="equal">{t("swSplitEqual")}</option><option value="proportional">{t("swSplitProp")}</option><option value="manual">{t("swSplitManual")}</option>
-          </select></label>
-        {split === "manual" && <span className="hint">{t("swSplitManualHint", { n: sharesSum, b: budget })}</span>}
-
-        <button className="btn primary" disabled={busy || !kinds.length} onClick={run}>{t("swSuggest")}</button>
-        </section>
+        <ProposeSide study={study} />
         {extra}
       </div>
-      <div className="sw-next-main">
-        {stale && <div className="sw-banner" role="status">{t("swNextStale")}<button className="btn primary" onClick={run}>{t("swSuggest")}</button></div>}
-        <MapsView study={study} marks={marks} />
-        {res && (
-          <>
-            <div className="sw-row"><b>{t("swSuggested", { n: res.suggestions.length })}</b>
-              <span className="hint">= {t("swRunsOf", { n: res.suggestions.length, c: combos.toLocaleString(), r: (res.suggestions.length * combos).toLocaleString() })}</span>
-              {res.budget !== undefined && res.suggestions.length < res.budget &&
-                <span className="hint sw-fewer">{t("swFewerFound", { n: res.suggestions.length, b: res.budget })}</span>}
-              {res.focus && <span className="hint">{t("swExploredOnly", { list: res.focus.join(", ") })}</span>}
-              <button className="btn outline" disabled={!res.suggestions.length} onClick={exportMenu}>{t("swNextExport")} ▾</button></div>
-            {same.length > 0 && <p className="hint sw-next-same">
-              {t("swSameInAll", { n: res.suggestions.length })} <b>{same.map((c) => `${c} = ${res.suggestions[0].params[c] ?? "–"}`).join(", ")}</b>
-              {" · "}<button className="linklike" onClick={() => setEveryCol(!everyCol)}>{t(everyCol ? "swNextCompact" : "swNextEveryCol")}</button></p>}
-            <div className="sw-table-wrap">
-              <table className="sw-table">
-                <thead><tr><th>{t("swWhyCol")}</th>{shownCols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-                <tbody>{res.suggestions.map((s, i) => (
-                  <tr key={i}><td className={`sw-mark-${s.kind}`}>{MARK[s.kind]} {t(KINDS.find((k) => k.k === s.kind)?.title ?? "swNextGaps")}{s.param ? ` · ${s.param}` : ""}</td>
-                    {shownCols.map((c) => { const v = s.params[c]; return <td key={c} className={`${typeof v === "number" ? "num" : ""}${s.param === c ? " sw-moved" : ""}`}>{v === null || v === undefined ? "–" : String(v)}</td>; })}</tr>
-                ))}</tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+      <div className="sw-next-main"><ProposeMain study={study} /></div>
     </div>
+  );
+}
+
+/** The suggested runs' settings: the re-run list, what to explore, the budget, the kinds and Suggest. */
+export function ProposeSide({ study }: { study: Study }) {
+  const { t, setNext, params, exploring, robustSet, kinds, split, shares, sharesSum, budget, res, busy, run, combos, onMaps } = useNext(study);
+  return (
+    <section className="sw-propose" aria-label={t("nxPropose")}>
+      {/* CC3: the explanations as tooltips - the words left on screen are the ones acted on (counts, budget) */}
+      <h3 className="sw-run-title" title={t("nxProposeHint")}>{t("nxPropose")}</h3>
+      <RerunList study={study} />
+      <h3>{t("swSuggestedRuns")}</h3>
+      <div className="sw-field" title={t("swExploreHint")}>{t("swExplore")}
+        <ColumnPicker options={params.map((p) => ({ id: p, label: p, group: t("swRoleParam") }))} value={exploring}
+          onChange={(ids) => setNext({ focus: ids.length && ids.length < params.length ? ids : undefined })}
+          presets={[{ label: t("swExploreAll"), ids: params }, ...(onMaps.length ? [{ label: t("swExploreMaps"), ids: onMaps }] : [])]}
+          label={exploring.length === params.length ? t("swExploreAllN", { n: params.length }) : t("swExploreN", { n: exploring.length, of: params.length })} />
+      </div>
+      <label className="sw-row">{t("swBudget")}
+        <input type="number" min={1} max={2000} value={budget} disabled={split === "manual"} title={split === "manual" ? t("swSplitManualHint", { n: sharesSum, b: budget }) : undefined}
+          onChange={(e) => setNext({ budget: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 70 }} />
+      </label>
+      <span className="hint">{t("swBudgetUpTo", { n: budget, c: combos.toLocaleString(), r: (budget * combos).toLocaleString() })}</span>
+      {KINDS.map(({ k, title, hint }) => {
+        const off = k === "robust" && !robustSet;
+        return (
+          <label key={k} className={`sw-kind${off ? " off" : ""}`} title={off ? t("swNextRobustOff") : t(hint)}>
+            <input type="checkbox" disabled={off} checked={kinds.includes(k)}
+              onChange={(e) => setNext({ kinds: e.target.checked ? [...kinds, k] : kinds.filter((x) => x !== k) })} />
+            {split === "manual" && kinds.includes(k) && (
+              <input type="number" min={0} max={2000} className="sw-share" aria-label={t("swShareOf", { k: t(title) })} value={shares[k] ?? 0}
+                onClick={(e) => e.preventDefault()}
+                onChange={(e) => setNext({ shares: { ...shares, [k]: Math.max(0, Number(e.target.value) || 0) } })} />)}
+            <span><b className={`sw-mark-${k}`}>{MARK[k]} {t(title)}</b>
+              {res && res.available[k] !== undefined && <span className="hint"> · {t("swFoundTaken", { f: res.available[k], n: res.taken?.[k] ?? 0 })}</span>}
+              {off && <><br /><span className="hint">{t("swNextRobustOff")}</span></>}</span>
+          </label>
+        );
+      })}
+      <label className="sw-row" title={t(split === "equal" ? "swBudgetShare" : split === "proportional" ? "swSplitPropHint" : "swSplitManualHint", { n: sharesSum, b: budget })}>{t("swSplit")}
+        <select value={split} aria-label={t("swSplit")} onChange={(e) => setNext({ split: e.target.value as typeof split })}>
+          <option value="equal">{t("swSplitEqual")}</option><option value="proportional">{t("swSplitProp")}</option><option value="manual">{t("swSplitManual")}</option>
+        </select></label>
+      {split === "manual" && <span className="hint">{t("swSplitManualHint", { n: sharesSum, b: budget })}</span>}
+  
+      <button className="btn primary" disabled={busy || !kinds.length} onClick={run}>{t("swSuggest")}</button>
+    </section>
+  );
+}
+
+/** The suggested runs on the maps and as a list (exported to run outside). */
+export function ProposeMain({ study }: { study: Study }) {
+  const { t, res, run, combos, exportMenu, same, shownCols, everyCol, setEveryCol, stale, marks } = useNext(study);
+  return (
+    <>
+    {stale && <div className="sw-banner" role="status">{t("swNextStale")}<button className="btn primary" onClick={run}>{t("swSuggest")}</button></div>}
+    <MapsView study={study} marks={marks} />
+    {res && (
+      <>
+        <div className="sw-row"><b>{t("swSuggested", { n: res.suggestions.length })}</b>
+          <span className="hint">= {t("swRunsOf", { n: res.suggestions.length, c: combos.toLocaleString(), r: (res.suggestions.length * combos).toLocaleString() })}</span>
+          {res.budget !== undefined && res.suggestions.length < res.budget &&
+            <span className="hint sw-fewer">{t("swFewerFound", { n: res.suggestions.length, b: res.budget })}</span>}
+          {res.focus && <span className="hint">{t("swExploredOnly", { list: res.focus.join(", ") })}</span>}
+          <button className="btn outline" disabled={!res.suggestions.length} onClick={exportMenu}>{t("swNextExport")} ▾</button></div>
+        {same.length > 0 && <p className="hint sw-next-same">
+          {t("swSameInAll", { n: res.suggestions.length })} <b>{same.map((c) => `${c} = ${res.suggestions[0].params[c] ?? "–"}`).join(", ")}</b>
+          {" · "}<button className="linklike" onClick={() => setEveryCol(!everyCol)}>{t(everyCol ? "swNextCompact" : "swNextEveryCol")}</button></p>}
+        <div className="sw-table-wrap">
+          <table className="sw-table">
+            <thead><tr><th>{t("swWhyCol")}</th>{shownCols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+            <tbody>{res.suggestions.map((s, i) => (
+              <tr key={i}><td className={`sw-mark-${s.kind}`}>{MARK[s.kind]} {t(KINDS.find((k) => k.k === s.kind)?.title ?? "swNextGaps")}{s.param ? ` · ${s.param}` : ""}</td>
+                {shownCols.map((c) => { const v = s.params[c]; return <td key={c} className={`${typeof v === "number" ? "num" : ""}${s.param === c ? " sw-moved" : ""}`}>{v === null || v === undefined ? "–" : String(v)}</td>; })}</tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </>
+    )}
+    </>
   );
 }

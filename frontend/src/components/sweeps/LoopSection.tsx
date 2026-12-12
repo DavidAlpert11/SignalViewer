@@ -2,13 +2,12 @@
    propose the next runs, start them (your program on this PC, or your launcher), wait for their results to
    appear in the results folder, read them, rank, propose again - until it converges. This section shows what
    runs (the exact command, where the results are read from), the buttons, the live strip, the convergence
-   chart and the rounds; the backend runs the loop (svcore/loop.py), this polls it. */
-import { fmtInt, fmtNum, useT } from "../../i18n";
+   chart and the rounds are Next runs' Rounds tab (EV0e, RoundsView); the backend runs the loop (svcore/loop.py), this polls it. */
+import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
 import { hasGoal } from "../../sweeps/setup";
-import ConvergenceChart from "./ConvergenceChart";
 import LoopAnswer from "./LoopAnswer";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -56,20 +55,6 @@ export default function LoopSection() {
         </div>
       )}
       {p?.converged && <LoopAnswer p={p} />}
-      {p && p.points.length > 0 && (
-        <div className="lp-views">
-          <ConvergenceChart p={p} />
-          <table className="sw-table lp-rounds">
-            <thead><tr><th>{t("dmRoundOf")}</th><th>{t("lpRunsDone")}</th><th>{t("lpBest")}</th><th>{t("lpChange")}</th></tr></thead>
-            <tbody>{p.points.map((x, i) => {
-              const prev = i ? p.points[i - 1].best : null;
-              const d = prev !== null && x.best !== null ? x.best - prev : null;
-              return <tr key={x.round}><td>{x.round}</td><td>{fmtInt(x.runs, lang)}</td><td>{x.best === null ? "–" : fmtNum(x.best, lang, 5)}</td>
-                <td className={d !== null && d < 0 ? "lp-better" : ""}>{d === null ? "" : d === 0 ? t("lpSame") : fmtNum(d, lang, 3)}</td></tr>;
-            })}</tbody>
-          </table>
-        </div>
-      )}
     </section>
   );
 }

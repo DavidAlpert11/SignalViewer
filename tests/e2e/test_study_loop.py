@@ -78,6 +78,12 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=180000)
     assert pg.locator(".lp-rounds tbody tr").count() == 1
+    # EV0e: the round in Next runs' Rounds tab - how it was chosen; the other tabs answer too
+    assert pg.locator(".nr-tabs[data-tab=rounds] .lp-rounds tr[data-round='1']").inner_text().split("\t")[1].strip() == "the start grid"
+    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    pg.wait_for_selector(".nr-tabs[data-tab=runs] .nr-runs, .nr-tabs[data-tab=runs] .nr-none")
+    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    pg.wait_for_selector(".nr-tabs[data-tab=rounds] .lp-rounds")
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
     assert pg.locator(".cp-rank tbody tr[data-rank='1']").count() == 1           # the round's results ranked

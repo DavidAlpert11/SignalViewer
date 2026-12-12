@@ -2864,8 +2864,12 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   (`components/sweeps/PlanGoal.tsx`, the goal table on the first study table's `constraints` / `objective`; helpers
   `planGoal`, `setPlanLimit`, `setPlanOther`, `setPlanObjective` in `sweeps/setup.ts`); LoopGoal removed - Next runs
   shows `GoalNeeded` (a pointer to Goal) while there is no goal. Vitest setup (+2), e2e test_sweeps_workspace (+1).
-- [ ] EV0e Next runs holds the running: the next round card, Run settings (Send runs' part 3), tabs Rounds / This
+- [x] EV0e Next runs holds the running: the next round card, Run settings (Send runs' part 3), tabs Rounds / This
   round's runs / Map; SetupView.tsx removed.
+  Built: NextStep - a study's side = GoalNeeded + RunPanel (NextRound with LoopSection and the table's Suggested runs
+  folded - open while the study has no round of its own - then Run settings); middle = RoundsView (`NextTabs`: Rounds
+  with the convergence chart, This round's runs from the launcher status, Map = `ProposeMain` or round 1). NextRunsView
+  split into `useNext` / `ProposeSide` / `ProposeMain` (a table opened alone keeps the old layout). e2e test_study_loop (+tabs).
 - [ ] EV0f one table per system with a `round` column; Round filter in Data / Results; colour by round.
 - [ ] EV0g one engine for the next sets (Suggested runs and the loop); the demo still converges.
 - [ ] EV1 the envelope as a pool: count, remaining, linked, continuous, pick all / first / spread / where;
