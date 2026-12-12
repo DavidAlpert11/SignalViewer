@@ -197,6 +197,46 @@ def cmd_describe(a) -> int:
     return 0
 
 
+def _app_command(paths) -> list:
+    """How this installation starts the app with files: the Portable's own exe, `python run.py` from the source
+    folder, or the pip package's launcher."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *paths]
+    run_py = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "run.py")
+    if os.path.isfile(run_py):
+        return [sys.executable, run_py, *paths]
+    return [sys.executable, "-m", "signalviewer.launcher", *paths]
+
+
+def cmd_open(a) -> int:
+    """AG3: show the user a file - in the running app (as a second start hands its files over), or the app started
+    with them. Exit 1 when a file does not exist, or (--no-start) when no app is running."""
+    import subprocess
+    from app import instance
+    paths = [os.path.abspath(os.path.expanduser(p)) for p in a.files]
+    missing = [p for p in paths if not os.path.exists(p)]
+    if missing:
+        raise OSError(f"No such file: {', '.join(missing)}.")
+    how = "running app" if instance.hand_over(paths) else ""
+    if not how and not a.no_start:
+        kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        if os.name == "nt":
+            kw["creationflags"] = 0x00000008 | 0x00000200          # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        else:
+            kw["start_new_session"] = True                          # the app outlives the agent's shell
+        subprocess.Popen(_app_command(paths), **kw)
+        how = "started"
+    if not how:
+        print("error: Signal Viewer is not running (start it, or leave out --no-start).", file=sys.stderr)
+        return 1
+    if a.json:
+        print(json.dumps({"opened": paths, "how": how}, ensure_ascii=False))
+    else:
+        print(f"{len(paths)} file{'s' if len(paths) != 1 else ''} " + ("opened in the running app" if how == "running app"
+              else "- Signal Viewer is starting with them"))
+    return 0
+
+
 def cmd_plot(a) -> int:
     """AG2: a picture of signals - the app's drawing (min / max per pixel: a short spike stays in it)."""
     from . import explore
@@ -1279,6 +1319,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_messages)
     p = sub.add_parser("templates", help="list the templates (built-in and yours)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_templates)
+    p = sub.add_parser("open", help="show the user files in Signal Viewer: the running app, or the app started with them")
+    p.add_argument("files", nargs="+", help="recordings (or a .svsession) to open")
+    p.add_argument("--no-start", action="store_true", help="only a running app; exit 1 when none runs")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_open)
     p = sub.add_parser("describe", help="every command, its flags and exit codes, the formats - for a program or an AI agent")
     p.add_argument("command", nargs="?", help="one command only")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_describe)

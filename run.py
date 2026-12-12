@@ -191,6 +191,11 @@ def main():
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend"))
         from signalviewer.study import main as study_main
         sys.exit(study_main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "cli":      # AG3: `SignalViewer.exe cli info run.csv` - the command line
+        _attach_console()
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend"))
+        from signalviewer.cli import main as cli_main
+        sys.exit(cli_main(sys.argv[2:]))
     _log_to_file_when_windowless()
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=0)

@@ -21,7 +21,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 | Task | Status | What is left |
 |---|---|---|
 | **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | IN PROGRESS - EV0a, EV0b, EV0c done (session 1; EV0e's "running moves to Next runs" done with EV0c - the owner's correction above the spec's "What exists"); EV0d, EV0e done (session 2) | next: EV0f, EV0g, EV1-EV8, EV9 (1.52.0 prepared), in that order; sessions hand over by themselves |
-| **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | IN PROGRESS - AG0-AG2 done (spec `docs/dev/SPEC_AGENTS.md`) | AG3-AG7 in order; touches no Sweeps code |
+| **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | IN PROGRESS - AG0-AG3 done (spec `docs/dev/SPEC_AGENTS.md`) | AG4-AG7 in order; touches no Sweeps code |
 | **REL 1.51.0** | ON MAIN, prepared again 2026-12-11 with this round folded in (CHANGELOG 1.51.0, its highlights; README / docs reviewed; the whole e2e suite and ci at the end of the round - Log) | the owner tags `v1.51.0` (owner, 2026-12-11: "complete everything, then I tag") |
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
@@ -276,6 +276,7 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 
 ## Log
 
+- 2026-12-12 AG3 `open` (instance.hand_over, else the app started detached: the Portable's exe / run.py / signalviewer.launcher; --no-start) and `SignalViewer.exe cli ...` in run.py (collect_submodules already carries signalviewer). pytest test_agent_cli (10).
 - 2026-12-12 AG2 CLI: info (+unit, rate, kind, min / max, values; --match, --limit), stats, when (exit 3 never), overview, plot, describe (the parser as data: describe_parser, shared with AG4), --version, JSON errors on stdout with --json (an error a command printed itself too: _ErrTee); build_parser split out of main. pytest test_agent_cli (8); the whole backend suite (2193 passed); mypy.
 - 2026-12-12 AG1 Python explore: `signalviewer/explore.py` - Recording.info (unit, rate, kind, min / max, text values; match, limit), find, stats (every sample, t0 / t1, where; t_min / t_max), when (stretches, count, total, share), overview (phases, flags), plot (time / fft / xy, panels; the app's drawing). pytest test_agent_explore (7, a needle of 1 in 400,000 in the numbers and the picture), test_cli_api; mypy.
 - 2026-12-12 EV0e Next runs holds the running: the side = GoalNeeded + the next round's card (round 1 / the loop's buttons and strip, the table's Suggested runs folded - open while the study has no round of its own) + Run settings; the middle = tabs Rounds (chosen by, sent, back, failed, best, change, Open its runs; the convergence chart) / This round's runs (launcher status) / Map (ProposeMain or round 1). NextRunsView split (useNext, ProposeSide, ProposeMain). e2e test_sweeps_workspace 13, test_study_loop 3 (+tabs), test_study_demo 3, test_study_common 3, test_sweeps_data_columns 12, test_sweeps_flow 40 (one timing failure, passes alone), test_calm_screen 16; quick_check.

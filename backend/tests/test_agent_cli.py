@@ -79,3 +79,31 @@ def test_describe_lists_every_command_and_flag(capsys):
     assert "3" in d["exit_codes"] and d["schema"] == 1
     assert describe_parser(build_parser(), "when")["commands"][0]["arguments"][1]["name"] == "condition"
     assert main(["describe", "nope", "--json"]) == 1
+
+
+def test_open_hands_the_files_to_the_running_app(capsys, monkeypatch):
+    """AG3: `open` - the running app takes the files (as a second start hands them over)."""
+    from app import instance
+    got = {}
+    monkeypatch.setattr(instance, "hand_over", lambda paths, timeout=3.0: got.setdefault("p", paths) is not None)
+    assert main(["open", RUN, "--json"]) == 0
+    d = _json(capsys)
+    assert d["how"] == "running app" and got["p"] == [os.path.abspath(RUN)]
+
+
+def test_open_starts_the_app_or_says_none_runs(capsys, monkeypatch):
+    import subprocess
+
+    from app import instance
+    monkeypatch.setattr(instance, "hand_over", lambda paths, timeout=3.0: False)
+    started = {}
+
+    class Fake:
+        def __init__(self, cmd, **kw):
+            started["cmd"] = cmd
+    monkeypatch.setattr(subprocess, "Popen", Fake)
+    assert main(["open", RUN, "--no-start"]) == 1
+    assert main(["open", RUN, "--json"]) == 0
+    assert _json(capsys)["how"] == "started" and started["cmd"][-1] == os.path.abspath(RUN)
+    assert started["cmd"][1].endswith("run.py")                # from the source folder: python run.py <files>
+    assert main(["open", "no_such_file.csv"]) == 1
