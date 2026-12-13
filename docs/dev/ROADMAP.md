@@ -2980,8 +2980,11 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   `study loop` ignored `next.strategy` (now `loop.propose`, `--strategy`). Docs: launcher.md / .he.md (genetic, the
   example, study templates, the CLI), examples/sweeps (+he), schema (`next.genetic`, `template`), the study CLI's help.
   The whole e2e suite: see the Log (before EV9).
-- [ ] EV9 version 1.52.0 prepared (sv-release: five files, CHANGELOG, README / docs review, validation page,
-  pictures, ci); the owner tags.
+- [x] EV9 version 1.52.0 prepared (sv-release: five files, CHANGELOG, README / docs review, validation page,
+  pictures, ci); the owner tags. Done 2026-12-13: CHANGELOG 1.52.0 with highlights; README (en + he: the envelope
+  run round after round), features (the five steps, the welcome, Columns' envelope, one table per system, Next runs),
+  limitations (an envelope run from the app), command-line (`study`), launcher (Next runs), install (counts);
+  the Sweeps pictures made again (14 23 25 26 30 39 41 45) and two new: 67 the welcome, 68 the envelope in Columns.
 
 ## AG - Signal Viewer for AI agents (owner, 2026-12-12; spec `docs/dev/SPEC_AGENTS.md`)
 
