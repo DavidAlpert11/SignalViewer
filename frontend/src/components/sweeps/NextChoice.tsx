@@ -57,7 +57,7 @@ export default function NextChoice() {
       {on === "external" && <>
         <label className="su-wide">{t("lpOptimizer")}
           <Field num value={joinCommand(next.external?.command ?? [])} label={t("lpOptimizer")} className="lp-optimizer"
-            ph="python my_optimizer.py {{state}} {{out}}" onDone={(v) => editStudy((x) => setNext(x, { command: v }))} /></label>
+            ph={t("lpOptimizerPh")} onDone={(v) => editStudy((x) => setNext(x, { command: v }))} /></label>
         <label className="su-check"><input type="checkbox" className="lp-snap" checked={next.external?.snap !== false}
           onChange={(e) => editStudy((x) => setNext(x, { snap: e.target.checked }))} /> {t("lpSnap")}</label>
       </>}

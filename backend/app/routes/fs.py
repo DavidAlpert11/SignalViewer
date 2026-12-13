@@ -206,6 +206,21 @@ def work_copy(ex: Dict[str, Any], root: str) -> str:
     return work
 
 
+@router.post("/api/examples/sweep-case/{case}")
+def sweep_case(case: str):
+    """SX8: a guided example of *Run from the app* - the PID example with one choice changed (svcore/study_cases.py),
+    written fresh into ~/.signalviewer/examples_work/cases/<case> (round 1 again each time it is opened)."""
+    from svcore import study_cases
+    if case not in study_cases.CASES:
+        fail(404, f"No example '{case}'. The examples: {', '.join(study_cases.CASES)}.")
+    src = os.path.dirname(prepare_example("runEnvelope")["paths"][-1])
+    folder = os.path.join(prefs.APP_DIR, "examples_work", "cases", case)
+    try:
+        return study_cases.make(case, src, folder)
+    except OSError as e:
+        fail(500, f"Could not write the example to {folder}: {e}. Check that this folder can be written (disk space, permissions).")
+
+
 @router.post("/api/examples/{ex_id}/prepare")
 def prepare_example(ex_id: str):
     """The example's files ready to open: written now if they are not yet (a second or two, once per version)."""

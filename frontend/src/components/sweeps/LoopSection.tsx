@@ -66,6 +66,8 @@ export default function LoopSection() {
         </div>
       )}
       {p?.converged && <LoopAnswer p={p} />}
+      {/* SX8: why the loop stopped by an error, said where its buttons are (round 1 included) */}
+      {p?.error && !running && <p className="sw-error lp-error" role="alert">{p.error}</p>}
     </section>
   );
 }

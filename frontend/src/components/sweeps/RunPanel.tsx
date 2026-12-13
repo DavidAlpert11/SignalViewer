@@ -171,7 +171,6 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
           <span>{t("dmRuns", { d: fmtInt(p.runs.done, lang), r: fmtInt(p.runs.running, lang), f: fmtInt(p.runs.failed, lang) })}</span>
         </div>
       )}
-      {first && p?.error && !running && <p className="sw-error" role="alert">{p.error}</p>}
       <div className="card-next">
         {first && <button className="btn primary sm su-send-btn" disabled={running || r.missing.length > 0} onClick={() => { void send(); }}>{t("suSend")}</button>}
         {r.missing.length > 0 && <button className="btn outline sm rc-setup" onClick={() => goFlow("columns")}>{t("rcDefine")}</button>}

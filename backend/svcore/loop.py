@@ -295,9 +295,11 @@ def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
     ex = next_settings(s)["external"]
     cmd = ex.get("command")
     cmd = [str(a) for a in cmd] if isinstance(cmd, list) else L.ph_split(cmd) if isinstance(cmd, str) else []
-    if not cmd:
-        raise L.LauncherError("My optimizer: its command is empty. Give it, e.g. "
-                              "[\"python\", \"my_optimizer.py\", \"{{state}}\", \"{{out}}\"].")
+    # SX8: no command yet - the example optimizer, run by the app itself (also for the app's old default, which ran a
+    # `python` the machine may not have, in the round's folder where no my_optimizer.py is)
+    if not cmd or cmd == ["python", "my_optimizer.py", "{{state}}", "{{out}}"]:
+        from svcore.study_cases import default_optimizer
+        cmd = default_optimizer(s.folder)
     want = max(1, int(s.next.batch))
     rdir = os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k)))
     os.makedirs(rdir, exist_ok=True)

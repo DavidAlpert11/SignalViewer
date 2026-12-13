@@ -48,6 +48,8 @@ export interface UiSlice {
   checksMark: { bad: number; warn: number } | null;
   /** RV5: a demo's one line of what to do next, above the plots (UI only) */
   demoGuide: import("../../demoGuide").DemoGuide | null;
+  /** SX8: the guided example of Run from the app open now, its checklist beside the study (UI only) */
+  sweepCase: import("../../sweeps/cases").SweepCase | null;
   /** U2: the start card's findings (no template left to offer) are docked as "N findings" beside the
    *  timeline; this opens them over the plots (UI only) */
   findingsOpen: boolean;
@@ -227,6 +229,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   startCard: null,
   checksMark: null,
   demoGuide: null,
+  sweepCase: null,
   findingsOpen: false,
   soloPlot: false,
   findingMarks: {},

@@ -225,8 +225,10 @@ def cmd_loop(a: argparse.Namespace) -> int:
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
     from svcore import loop
+    import time
     code = EXIT_OK
     rounds = 0
+    t0 = time.time()
     while a.max_rounds is None or rounds < a.max_rounds:
         s = _load(a.study)
         try:
@@ -246,7 +248,22 @@ def cmd_loop(a: argparse.Namespace) -> int:
         if c == EXIT_TIMEOUT:
             return EXIT_TIMEOUT
         code = c if c == EXIT_FAILED else code
+        # SX8: the round's point (the app's Rounds read it) and the study's own stop condition (next.stop; without
+        # one: the best unchanged for two rounds) - --max-rounds only caps it
+        s = _load(a.study)
+        loop.append_point(s, loop.measure(s))
+        why = loop.stop_reason(s, loop.points(s), rounds, t0)
+        if why:
+            if loop.next_settings(s)["stop"] is not None:
+                loop.mark(s, stop=why)
+            print(f"Stopped: {STOP_WORDS.get(why, why)}.")
+            return code
     return code
+
+
+STOP_WORDS = {"converged": "the best no longer improves", "target": "the goal's value was reached",
+              "max_rounds": "the rounds the study allows were run", "max_runs": "the runs the study allows were run",
+              "time": "the time the study allows is over"}
 
 
 def cmd_demo(a: argparse.Namespace) -> int:
@@ -285,14 +302,41 @@ def cmd_demo_sim(a: argparse.Namespace) -> int:
     except (OSError, ValueError) as e:
         return _err(f"{a.params}: {e}")
     if not sim_path or not os.path.isfile(sim_path):
-        base = os.environ.get("SV_EXAMPLES") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples")
-        sim_path = os.path.join(base, "smart_sweep_demo", "sim.py")
+        sim_path = os.path.join(_examples_dir(), "smart_sweep_demo", "sim.py")
     spec = importlib.util.spec_from_file_location("sv_demo_sim", sim_path)
     if spec is None or spec.loader is None:
         return _err(f"The demo simulator {sim_path} could not be loaded.")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.run(a.params)
+    return EXIT_OK
+
+
+def _examples_dir() -> str:
+    from svcore.study_cases import examples_dir
+    return examples_dir()
+
+
+def cmd_example(a: argparse.Namespace) -> int:
+    """SX8: a guided example of running from the app, written into a folder - then `study loop <its study> --local`."""
+    import os
+    from svcore import study_cases
+    if a.name is None:
+        print("\n".join(study_cases.names()))
+        return EXIT_OK
+    if a.name not in study_cases.CASES:
+        return _err(f"No example '{a.name}'. The examples: {', '.join(study_cases.CASES)}.")
+    if not a.out:
+        return _err("Give the folder to write the example to: --out <folder> (it is emptied first).")
+    try:
+        r = study_cases.make(a.name, os.path.join(_examples_dir(), "run_envelope"), a.out)
+    except OSError as e:
+        return _err(f"Could not write the example to {a.out}: {e}")
+    r.pop("source")
+    if a.json:
+        print(json.dumps(r))
+    else:
+        print(f"The study: {r['path']}\nRun it: signalviewer-cli study loop \"{r['path']}\" --local")
     return EXIT_OK
 
 
@@ -354,7 +398,8 @@ def cmd_merge(a: argparse.Namespace) -> int:
     return EXIT_OK if not failed and not rep["missing"] else EXIT_FAILED
 
 
-COMMANDS.update({"merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap})
+COMMANDS.update({"merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
+                 "example": cmd_example})
 
 
 def parser() -> argparse.ArgumentParser:
@@ -389,6 +434,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--n", type=int, help="how many sets to take (first, spread; where: at most)")
     p.add_argument("--where", help="take where this expression over the inputs holds, e.g. \"Kd > 10 and wind == 5\"")
     p.add_argument("--preview", type=int, default=10, help="sets to print of what would be taken (default 10)")
+    p = sub.add_parser("example", help="a guided example of running from the app (no name: the list)")
+    p.add_argument("name", nargs="?", help="the example's name (without one: list them)")
+    p.add_argument("--out", help="the folder to write it to (emptied first)")
+    p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = sub.add_parser("demo-sim")
     p.add_argument("params", help="one run's parameters file (JSON)")
     p = sub.add_parser("wrap")

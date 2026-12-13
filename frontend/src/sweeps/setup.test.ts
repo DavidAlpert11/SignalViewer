@@ -249,7 +249,7 @@ describe("EV5: how the next round is chosen, when the loop stops", () => {
     expect(s.next?.strategy).toBe("pool");
     expect(s.next?.pick).toEqual({ how: "spread", n: 30 });
     s = setNext(s, { strategy: "external" });
-    expect(s.next?.external?.command).toEqual(["python", "my_optimizer.py", "{{state}}", "{{out}}"]);
+    expect(s.next?.external?.command).toBeUndefined();      // SX8: empty = the example optimizer, run by the app
     s = setNext(s, { snap: false, stop: { max_rounds: 3, target: 0, hours: null } });
     expect(s.next?.external?.snap).toBe(false);
     expect(s.next?.stop).toEqual({ max_rounds: 3, target: 0 });

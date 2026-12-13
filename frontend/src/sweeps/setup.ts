@@ -333,8 +333,7 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
     if (o.snap !== undefined) { if (o.snap) delete e.snap; else e.snap = false; }
     n.external = e;
   }
-  if (n.strategy === "external" && !n.external?.command?.length)
-    n.external = { ...(n.external ?? {}), command: ["python", "my_optimizer.py", "{{state}}", "{{out}}"] };
+  // SX8: no command written - the server runs the example optimizer (my_optimizer.py) with the app's own Python
   if (o.genetic) {                       // EV6: a field left empty takes the default (written only when set)
     const g: GeneticSettings = { ...(n.genetic ?? {}) };
     for (const [k, v] of Object.entries(o.genetic) as [keyof GeneticSettings, number | null][]) {

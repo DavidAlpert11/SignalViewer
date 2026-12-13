@@ -1,0 +1,104 @@
+/* SX8: the checklist of a guided example of Run from the app (sweeps/cases.ts) - four short lines above the step:
+   what to press, what you should see, what to press next, and where your own program goes. Each line's button does
+   what it says; a line is ticked when its result is on screen (the rounds run, the stop reached). Shown while the
+   case's own study is the one open; closed with its ×. */
+import { useState } from "react";
+import { useT, type TKey } from "../../i18n";
+import { useApp } from "../../store";
+import { Icon } from "../../icons";
+import { loopAction, useStudyPanel } from "../../sweeps/studyStore";
+import { notifyError } from "../../sweeps/notify";
+import { useFlowStep, goFlow } from "./FlowNav";
+import { useSweeps } from "../../sweeps/state";
+import { CASES, CASE_GROUPS, openCase, type CaseId } from "../../sweeps/cases";
+
+const STOPPED = ["converged", "target", "max_rounds", "max_runs", "exhausted", "time"];
+
+export default function CaseChecklist() {
+  const t = useT();
+  const c = useApp((s) => s.sweepCase);
+  const path = useStudyPanel((s) => s.path);
+  const p = useStudyPanel((s) => s.loopProgress);
+  const step = useFlowStep();
+  const tables = useSweeps((s) => s.studies.length);
+  // both kept for the case open now (another case, or the same written again, starts unseen and unfolded)
+  const [seenAt, setSeenAt] = useState("");
+  const [foldedAt, setFoldedAt] = useState("");
+  if (!c || !path || norm(path) !== norm(c.path)) return null;
+  const seen = seenAt === c.path, folded = foldedAt === c.path;
+  const setSeen = () => setSeenAt(c.path);
+  const setFolded = (on: boolean) => setFoldedAt(on ? c.path : "");
+  const running = !!p?.running;
+  // a round counts once its table is open (the first results are read in the background: Open Results before that
+  // would have nothing to show)
+  const rounds = tables ? p?.points.length ?? 0 : 0;
+  if (step === "results" && rounds > 0 && !seen) setSeen();     // Results opened by hand: seen as well
+  const ended = rounds > 1 && !running && STOPPED.includes(p?.state ?? "");
+  const run = (a: "next" | "run") => () => { void loopAction(a, true).catch(notifyError); };
+  const steps: { done: boolean; text: TKey; act?: { label: TKey; go: () => void; off?: boolean; cls: string } }[] = [
+    { done: rounds > 0, text: "csPress", act: { label: "suSend", go: run("next"), off: running || (p?.points.length ?? 0) > 0, cls: "cs-send" } },
+    { done: seen, text: `csSee_${c.id}` as TKey, act: { label: "csOpenResults", go: () => { setSeen(); goFlow("results"); }, off: rounds === 0, cls: "cs-results" } },
+    { done: ended, text: "csUntil", act: { label: "lpRunUntil", go: () => { goFlow("next"); run("run")(); }, off: running || rounds === 0 || ended, cls: "cs-until" } },
+    { done: false, text: `csYours_${c.id}` as TKey },
+  ];
+  const name = c.program.replace(/\\/g, "/").split("/").pop() ?? "";
+  return (
+    <section className={`sw-case${folded ? " folded" : ""}`} data-case={c.id} aria-label={t("csTitle", { name: t(`csT_${c.id}` as TKey) })}
+      data-done={steps.filter((s) => s.done).length}>
+      <header className="sw-case-head">
+        <b>{t("csTitle", { name: t(`csT_${c.id}` as TKey) })}</b>
+        <span className="hint sw-case-what">{t(`csD_${c.id}` as TKey)}</span>
+        <span className="spacer" />
+        <button className="iconbtn sm sw-case-fold" onClick={() => setFolded(!folded)} aria-expanded={!folded}
+          aria-label={t(folded ? "csUnfold" : "csFold")} title={t(folded ? "csUnfold" : "csFold")}><Icon.Chevron width={12} height={12} /></button>
+        <button className="iconbtn sm sw-case-close" onClick={() => useApp.setState({ sweepCase: null })} aria-label={t("close")} title={t("close")}><Icon.X width={12} height={12} /></button>
+      </header>
+      {!folded && <ol className="sw-case-steps">
+        {steps.map((s, i) => (
+          <li key={i} className={s.done ? "done" : ""} data-step={i + 1}>
+            <span className="sw-case-num" aria-hidden="true">{s.done ? "✓" : i + 1}</span>
+            <div>
+              <p dir="auto">{t(s.text)}</p>
+              {s.act && <button className={`btn ${i === steps.findIndex((x) => !x.done) ? "primary" : "outline"} sm ${s.act.cls}`} disabled={s.act.off}
+                onClick={s.act.go}>{t(s.act.label)}</button>}
+              {i === 3 && <details className="sw-case-src">
+                <summary>{t("csProgram", { name })}</summary>
+                <pre dir="ltr" tabIndex={0}>{c.source}</pre>
+                <p className="hint" dir="ltr">{c.program}</p>
+              </details>}
+            </div>
+          </li>
+        ))}
+      </ol>}
+    </section>
+  );
+}
+
+const norm = (x: string) => x.replace(/\\/g, "/").toLowerCase();
+
+/** SX8: *Try it with an example* in Run from the app - the cases by group, each a click that opens it fresh. */
+export function CaseChooser({ before }: { before?: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const open = (id: CaseId) => async () => {
+    setBusy(true);
+    before?.();
+    try { await openCase(id); } catch (e) { notifyError(e); } finally { setBusy(false); }
+  };
+  return (
+    <details className="sw-cases">
+      <summary className="btn outline sm sw-cases-open">{t("csTry")}</summary>
+      <p className="hint">{t("csTryHint")}</p>
+      {CASE_GROUPS.map((g) => (
+        <div key={g} className="sw-cases-group" role="group" aria-label={t(`csGroup_${g}` as TKey)}>
+          <h3 className="eyebrow">{t(`csGroup_${g}` as TKey)}</h3>
+          {CASES.filter((c) => c.group === g).map((c) => (
+            <button key={c.id} className="sw-case-pick" data-case={c.id} disabled={busy} onClick={open(c.id)}>
+              <b>{t(`csT_${c.id}` as TKey)}</b><span className="hint">{t(`csD_${c.id}` as TKey)}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </details>
+  );
+}

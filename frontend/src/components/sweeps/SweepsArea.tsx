@@ -18,6 +18,7 @@ import { formulaFrom } from "../../sweeps/formulaPreset";
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
+import CaseChecklist, { CaseChooser } from "./CaseChecklist";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
@@ -196,6 +197,7 @@ function StudyFlow() {
       <div className="notices sw-notices"><Toasts /></div>
       <FlowNav />
       <DemoGuide area="sweeps" />
+      <CaseChecklist />
       {body}
     </div>
     </Words.Provider>
@@ -380,6 +382,7 @@ function SweepsWelcome() {
               <button className="btn outline sm sw-from-template" disabled={busy} onClick={templates}>{t("stplFrom")} ▾</button>
               <button className="btn outline sm sw-examples" disabled={busy || !runEx.length} onClick={(e) => menu(e, runEx)}>{t("wlExamples")} ▾</button>
             </div>
+            <CaseChooser before={leave} />
           </section>
         </div>
         {fromMenu && <button className="btn ghost ns-back" onClick={leave}>{t("nsCancel")}</button>}
