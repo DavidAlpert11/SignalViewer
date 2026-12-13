@@ -171,7 +171,7 @@ def overview(rec) -> Dict[str, Any]:
 def plot(rec, names: Sequence[str], path: str, mode: str = "time", t0: Optional[float] = None,
          t1: Optional[float] = None, x: Optional[str] = None, panels: bool = False, title: str = "",
          theme: str = "light", width: float = 10.0, height: float = 0.0, dpi: int = 110) -> str:
-    """A picture of signals (.png / .svg): over time (`time`), their spectrum (`fft`) or against another signal
+    """A picture of signals (.png / .svg; .html: an interactive page - zoom, values under the pointer): over time (`time`), their spectrum (`fft`) or against another signal
     (`xy`, `x` the signal across). `panels`: one panel per signal, one time axis (signals of different units).
     Drawn by the app's own drawing - min / max per pixel, so a short spike stays in the picture."""
     from app.report import FIG_THEME, _pyplot, draw_axes, figure_bytes, plot_data
@@ -200,6 +200,12 @@ def plot(rec, names: Sequence[str], path: str, mode: str = "time", t0: Optional[
             s["xSignal"] = f"{rec._id}/{resolve_signal_name(rec.signals, x, rec.name)}"
         return s
 
+    if path.lower().endswith(".html"):          # AG8: the report's interactive page with this one plot (every sample kept)
+        from app.report import build_plot_html
+        page = build_plot_html(rec._store, {**spec(full, 0), "title": title}, theme)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(page)
+        return path
     groups = [[n] for n in full] if panels and mode == "time" else [full]
     plt = _pyplot()
     th = FIG_THEME.get(theme, FIG_THEME["light"])

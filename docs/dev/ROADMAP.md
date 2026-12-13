@@ -2948,3 +2948,6 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG5 the users' skills (`backend/signalviewer/skills`), `skills` list / install, the plugin and marketplace files; drift tests.
 - [x] AG6 docs: agents.md, command-line.md, README, CHANGELOG, CLAUDE.md.
 - [x] AG7 checks, tick, push.
+- [x] AG8 a map from the command line as in the app: the names file's objects in Python / CLI (Recording._detect applies
+  it, as routes/objects.py), `rec.add_object`, `map --object / --names / --places / --title / --cursor`, `.kml`,
+  `objects --names`, `plot --out .html`; the skill `signalviewer-map` (nine skills).

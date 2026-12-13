@@ -301,7 +301,7 @@ def check(wheel, lite=False):
             # AG5: the skills for AI agents travel in the package and install from it
             out = subprocess.run([os.path.join(bin_, "signalviewer-cli"), "skills", "install", "--dir", os.path.join(tmp, "skills"), "--json"],
                                  env=env, capture_output=True, text=True, timeout=120)
-            assert out.returncode == 0 and len(json.loads(out.stdout)["installed"]) == 8, out.stdout + out.stderr
+            assert out.returncode == 0 and len(json.loads(out.stdout)["installed"]) == 9, out.stdout + out.stderr
             if lite:
                 # T59 / T62: the light install has the core; an optional part names its extra
                 with open(pq, "wb") as f:            # the reader asks for pyarrow before it reads a byte

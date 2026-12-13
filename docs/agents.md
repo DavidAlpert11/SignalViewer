@@ -11,7 +11,7 @@ that work, all shipped with Signal Viewer, all offline:
 
 | | What | Set it up |
 |---|---|---|
-| **Skills** | Eight instructions that teach the agent which command answers which question, and the rules (numbers from the tool, never from a picture) | `signalviewer-cli skills install` |
+| **Skills** | Nine instructions that teach the agent which command answers which question, and the rules (numbers from the tool, never from a picture) | `signalviewer-cli skills install` |
 | **MCP server** | Every command as a tool the agent calls directly; `plot` and `map` answer the picture | `claude mcp add signalviewer -- signalviewer-cli mcp` |
 | **JSON** | Every command answers one JSON document with `--json`; `describe --json` lists them all | nothing |
 
@@ -21,7 +21,7 @@ folder (`python cli.py ...`) or the Windows Portable (`SignalViewer.exe cli ...`
 ## The skills
 
 ```bash
-signalviewer-cli skills                                # the eight skills and what each is for
+signalviewer-cli skills                                # the nine skills and what each is for
 signalviewer-cli skills install                        # into ~/.claude/skills (Claude Code)
 signalviewer-cli skills install --for agents           # into ~/.agents/skills (Codex, Cursor and others)
 signalviewer-cli skills install --for claude --project # into this project's .claude/skills, to commit for your team
@@ -41,6 +41,7 @@ In Claude Code the repository is also a plugin marketplace - the skills install 
 | `signalviewer-explore` | what is in a file, a max / mean, when something happened, a plot, a part exported |
 | `signalviewer-check` | whether a run passed, to turn requirements into checks, a gate in CI |
 | `signalviewer-compare` | whether two runs agree, a model against a test, two navigation solutions |
+| `signalviewer-map` | a map of the tracks and places - an offline HTML page, a picture, 3D, KML |
 | `signalviewer-report` | a report or slides for people |
 | `signalviewer-sweeps` | many runs: which settings hold in every scenario, why some runs differ |
 | `signalviewer-messages` | bytes, packets, a serial link, CAN, a format of your own |
@@ -85,6 +86,10 @@ signalviewer-cli when flight.bin '{MODE.Mode} == "AUTO"'   # each stretch, how m
 signalviewer-cli plot run.csv --signals "RPM, Gear" --panels --out rpm.png  # a picture: min / max per pixel
 signalviewer-cli open run.csv                              # show it to the user in the app
 ```
+
+What the user can see in the app can be sent as a file: `plot --out plot.html` (an interactive page), `map --out
+map.html` (the offline map; `--object` names a track by its signals, `--places` adds sites; `--3d`; `.kml`), and
+`report --auto` or `report --doc` (a whole report with plots, as HTML, PDF, Word or PowerPoint).
 
 From Python the same: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()`, `rec.plot()`.
 

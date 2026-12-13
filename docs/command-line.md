@@ -43,7 +43,7 @@ signalviewer-cli open run.csv                              # in the running app,
 times, mean / RMS / std time-weighted on uneven sampling, first and last); `--where` keeps only the samples where a
 condition holds. `when` lists each stretch where a condition holds, their count, total time and share of the
 recording (`--merge-gap`, `--min-duration`). `plot` draws as the app does - the minimum and maximum of each pixel, so
-a one-sample spike is in the picture. `describe` lists every command and flag (`--json`: as data); `--version`.
+a one-sample spike is in the picture; `--out plot.html` is an interactive page (zoom, values under the pointer). `describe` lists every command and flag (`--json`: as data); `--version`.
 With `--json`, an error is also `{"error": ..., "exit": N}` on stdout. For AI agents - skills and an MCP server: [AI
 agents](agents.md).
 
@@ -399,7 +399,17 @@ signalviewer-cli compare-objects flight.bin --ref POS --tolerance position=2m,at
 signalviewer-cli compare-objects truth.csv flight.bin --ref truth:phys --objects POS   # two files
 signalviewer-cli compare-similar flight.bin --leaf Yaw --ref "XKF1[0]" --csv yaw.csv   # nav1 / nav2, XKF1[0] / XKF1[1]
 signalviewer-cli map flight.bin --out map.html      # the offline map page (or .png / .svg)
+signalviewer-cli map drive.csv --object "Truck=gps_lat,gps_lon,gps_alt" --places sites.kml --title "Test drive" --out map.html
+signalviewer-cli map flight.bin --3d --out view3d.html   # the 3D view on the terrain; .kml for Google Earth
 ```
+
+`map` (1.52): an object the names do not tell is given by its signals, `--object "NAME=LAT,LON[,ALT[,ROLL,PITCH,YAW]]"`
+(again for more), or kept in the recording's names file (`<name>.names.json` beside it, else `names.json` in its
+folder, or `--names FILE`: `{"objects": [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon"}]}`) - which `objects`,
+`compare-objects`, the app and reports read too. `--places` draws points, lines and areas from a `.kml` / `.kmz`,
+`.geojson` or `.csv` (`name, lat, lon`); `--title`; `--cursor S` puts the objects of a picture where they were at that
+time; `--out` `.kml` writes Google Earth's file. In Python: `rec.add_object("Truck", lat="gps_lat", lon="gps_lon")`,
+then `sv.map_html(rec, path, places=..., title=...)`.
 
 `compare-objects`: `--frame` is `ned`, `enu`, `ecef`, `lla` (north / east / up) or `track` (along / cross / up).
 Each object's errors against the reference: the differences per component, the horizontal / vertical / 3D

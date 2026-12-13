@@ -23,7 +23,8 @@ or the MCP tools of the same names).
 4. **When.** `signalviewer-cli when FILE "COND" [--min-duration S] [--merge-gap S] --json` - every stretch (start,
    end, duration), the count, the total time and its share of the recording. Exit code 3: it never holds.
 5. **Look at it.** `signalviewer-cli plot FILE --signals "A, B" --out a.png [--panels] [--t0 S --t1 S]` - over time
-   (`--panels`: one panel each, for different units), `--mode fft` (spectrum), `--mode xy --x SIGNAL`. Open the
+   (`--panels`: one panel each, for different units), `--mode fft` (spectrum), `--mode xy --x SIGNAL`; `--out plot.html` an interactive page to send (zoom, values
+   under the pointer). Open the
    picture to see the shape. It is drawn min / max per pixel, so a one-sample spike is in it - but take values from
    `stats`.
 6. **Give the user the data.** `signalviewer-cli export FILE --signals "A, B" --out part.csv [--t0 S --t1 S]

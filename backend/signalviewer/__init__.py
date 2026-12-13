@@ -60,6 +60,8 @@ class Recording:
         self.name: str = lr.name
         self.path: str = lr.run.file_path
         self.report: Dict = dict(lr.load_report)
+        self.names_file: Optional[str] = None       # AG8: the names file (else <name>.names.json / names.json beside it)
+        self._added: List[Dict] = []                # AG8: objects named by their signals (add_object)
 
     @property
     def signals(self) -> List[str]:
@@ -145,11 +147,29 @@ class Recording:
         return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
 
     def _detect(self) -> Dict:
-        from svcore.objects import detect, resolve_frames
+        from svcore import names as nm
+        from svcore.objects import apply_names, detect, resolve_frames
         run = self._store.get(self._id).run
         d = detect([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name)
         d["candidates"] = resolve_frames(d["candidates"], self._sig)      # N1: posx / posy / posz by their values
+        # AG8: as the app - the names file's roles and objects (beside the recording, or names_file), then add_object's
+        names = nm.resolve(self.path, self.names_file)
+        if names.get("error"):
+            raise ValueError(names["error"])
+        d = apply_names(d, names, self._id, list(run.signals))
+        if self._added:
+            d = apply_names(d, {"objects": self._added}, self._id, list(run.signals))
         return d
+
+    def add_object(self, name: str, lat: str, lon: str, alt: Optional[str] = None, roll: Optional[str] = None,
+                   pitch: Optional[str] = None, yaw: Optional[str] = None) -> Dict:
+        """AG8: an object the names do not tell, by its signals (latitude / longitude in degrees, altitude in metres,
+        angles optional) - as an object of the names file; it is then on the map, in compare_objects and the 3D view.
+        Returns it as objects() gives it."""
+        sig = {r: resolve_signal_name(self.signals, v, self.name) for r, v in
+               (("lat", lat), ("lon", lon), ("alt", alt), ("roll", roll), ("pitch", pitch), ("yaw", yaw)) if v}
+        self._added = [o for o in self._added if o["name"] != name] + [{"name": name, **sig}]
+        return next(o for o in self.objects(all=True) if o["name"] == name)
 
     def objects(self, all: bool = False) -> List[Dict]:
         """The objects found in this file - the app's suggestion bar / *Choose…* list, best first. Each: name,
@@ -193,7 +213,7 @@ class Recording:
         return out
 
 
-def load(path: str, settings: Optional[dict] = None) -> Recording:
+def load(path: str, settings: Optional[dict] = None, names: Optional[str] = None) -> Recording:
     """Read a file. `settings` are the CSV import options of the app's Import dialog
     (e.g. {"delimiter": ";", "time_column": "t"}); usually not needed. As in the app's Time axis
     dialog, {"time_scale": 0.001} puts a time logged in milliseconds into seconds (CSV, MAT,
@@ -203,7 +223,9 @@ def load(path: str, settings: Optional[dict] = None) -> Recording:
     # notebook stdout is the user's own output, so it goes to stderr (as on the command line)
     with _contextlib.redirect_stdout(_sys.stderr):
         lr = store.open_file(path, settings)
-    return Recording(store, lr.id)
+    rec = Recording(store, lr.id)
+    rec.names_file = names                          # AG8: a names file for this recording (its objects, roles)
+    return rec
 
 
 # ---- L12: comparisons, similar signals, maps and reports ------------------------------------------
@@ -341,7 +363,8 @@ def compare_signals(rec: "Recording", names: Sequence[str], reference: str):
     return df
 
 
-def _geo_spec(rec, objects=None, title: str = "", cursor: Optional[float] = None, base: str = "offline") -> Dict:
+def _geo_spec(rec, objects=None, title: str = "", cursor: Optional[float] = None, base: str = "offline",
+              places: Optional[Sequence[Dict]] = None) -> Dict:
     """The map plot of the app for some objects (default: all that *Add all* would add)."""
     want = [o["name"] for o in rec.objects()] if objects in (None, "all") else list(objects)
     objs = []
@@ -352,7 +375,10 @@ def _geo_spec(rec, objects=None, title: str = "", cursor: Optional[float] = None
         else:                                                       # a position in metres: placed on Earth first
             lat, lon, alt = (_derived_lla(rec, c))
         objs.append({"name": n, "color": _COLORS[i % len(_COLORS)], "lat": lat, "lon": lon, "alt": alt})
-    return {"mode": "geo", "title": title or rec.name, "signals": [], "geo": {"objects": objs, "base": base, "cursor": cursor, "bounds": None}}
+    geo: Dict = {"objects": objs, "base": base, "cursor": cursor, "bounds": None}
+    if places:
+        geo["places"] = list(places)                # AG8: points, lines and areas (My places, a .kml / .geojson / .csv)
+    return {"mode": "geo", "title": title or rec.name, "signals": [], "geo": geo}
 
 
 def _derived_lla(rec, c) -> Tuple[str, str, str]:
@@ -372,29 +398,31 @@ def _derived_lla(rec, c) -> Tuple[str, str, str]:
     return ids[0], ids[1], ids[2]
 
 
-def map_image(rec: "Recording", objects=None, path: str = "map.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None) -> str:
+def map_image(rec: "Recording", objects=None, path: str = "map.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None,
+              places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
     """The app's map picture (L11): offline basemap, tracks, objects at `cursor` (else at their end), legend,
     scale bar, north arrow, attribution. path: .png or .svg."""
     from app import mapimage
     fmt = "svg" if path.lower().endswith(".svg") else "png"
-    data = mapimage.render(mapimage.map_data(rec._store, _geo_spec(rec, objects, cursor=cursor)), fmt, theme, scale)
+    data = mapimage.render(mapimage.map_data(rec._store, _geo_spec(rec, objects, title, cursor=cursor, places=places)), fmt, theme, scale)
     with open(path, "wb") as f:
         f.write(data)
     return path
 
 
-def map_html(rec: "Recording", objects=None, path: str = "map.html", theme: str = "light") -> str:
+def map_html(rec: "Recording", objects=None, path: str = "map.html", theme: str = "light",
+             places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
     """The standalone offline map page (L11): pan, zoom, a time slider, light / dark - no network needed."""
     from app import mapimage
-    text = mapimage.build_html(mapimage.map_data(rec._store, _geo_spec(rec, objects)), theme)
+    text = mapimage.build_html(mapimage.map_data(rec._store, _geo_spec(rec, objects, title, places=places)), theme)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     return path
 
 
-def _scene_spec(rec, objects=None, cursor: Optional[float] = None) -> Dict:
+def _scene_spec(rec, objects=None, cursor: Optional[float] = None, places: Optional[Sequence[Dict]] = None, title: str = "") -> Dict:
     """The map plot seen in 3D (1.26): the objects as on the map, with their own angles when they have them."""
-    spec = _geo_spec(rec, objects, cursor=cursor)
+    spec = _geo_spec(rec, objects, title, cursor=cursor, places=places)
     objs = []
     for o in spec["geo"]["objects"]:
         picks = rec._candidate(o["name"]).get("picks") or {}
@@ -403,22 +431,24 @@ def _scene_spec(rec, objects=None, cursor: Optional[float] = None) -> Dict:
     return {**spec, "mode": "3d", "scene": {"objects": objs, "follow": None}}
 
 
-def scene_image(rec: "Recording", objects=None, path: str = "view3d.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None) -> str:
+def scene_image(rec: "Recording", objects=None, path: str = "view3d.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None,
+                places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
     """The map seen in 3D as a picture (1.26): the offline map on the terrain, the tracks, the objects at `cursor`
     (else at their end) - as in PDF / Word reports. path: .png or .svg."""
     from app import scene3d
     fmt = "svg" if path.lower().endswith(".svg") else "png"
-    data = scene3d.render(scene3d.scene_data(rec._store, _scene_spec(rec, objects, cursor)), fmt, theme, scale)
+    data = scene3d.render(scene3d.scene_data(rec._store, _scene_spec(rec, objects, cursor, places, title)), fmt, theme, scale)
     with open(path, "wb") as f:
         f.write(data)
     return path
 
 
-def scene_html(rec: "Recording", objects=None, path: str = "view3d.html", theme: str = "light", lang: str = "en") -> str:
+def scene_html(rec: "Recording", objects=None, path: str = "view3d.html", theme: str = "light", lang: str = "en",
+               places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
     """The map seen in 3D as a live offline page (1.26, three.js embedded): orbit, zoom, follow an object,
     a time slider moving the models with their attitude - no network needed."""
     from app import scene3d
-    text = scene3d.build_html(scene3d.scene_data(rec._store, _scene_spec(rec, objects)), theme, lang)
+    text = scene3d.build_html(scene3d.scene_data(rec._store, _scene_spec(rec, objects, None, places, title)), theme, lang)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     return path

@@ -27,7 +27,8 @@ def _text(name):
 
 def test_there_are_the_skills_of_the_spec():
     assert _skills() == ["signalviewer", "signalviewer-check", "signalviewer-compare", "signalviewer-explore",
-                         "signalviewer-messages", "signalviewer-report", "signalviewer-show", "signalviewer-sweeps"]
+                         "signalviewer-map", "signalviewer-messages", "signalviewer-report", "signalviewer-show",
+                         "signalviewer-sweeps"]
 
 
 @pytest.mark.parametrize("name", _skills())

@@ -908,7 +908,7 @@ def _clean(v):
 
 
 def cmd_objects(a) -> int:
-    rec = load(a.file)
+    rec = load(a.file, names=a.names)
     objs = rec.objects(all=a.all)
     if a.json:
         print(json.dumps({"file": rec.path, "objects": objs}, ensure_ascii=False, default=str))
@@ -916,7 +916,7 @@ def cmd_objects(a) -> int:
     print(f"{rec.name}: {len(objs)} object(s)")
     for o in objs:
         org = f", origin {o['origin']['via']} ({o['origin']['rule']})" if o["origin"] else ""
-        why = o["why"]["class"].get("known") or o["why"]["class"].get("word") or "-"
+        why = "names file" if o["why"]["class"].get("names") else o["why"]["class"].get("known") or o["why"]["class"].get("word") or "-"
         print(f"  {o['name']}: {o['cls']} ({why}), {o['frame'].upper()}{org}, attitude {o['attitude']}"
               + ("" if o["addable"] else "  [not added by Add all]"))
     return 0
@@ -1150,16 +1150,51 @@ def _junit_messages(path: str, results, name: str) -> None:
         f.write("\n".join(lines) + "\n")
 
 
+def _added_objects(rec, specs) -> None:
+    """AG8: `--object "Truck=gps_lat,gps_lon[,gps_alt[,roll,pitch,yaw]]"` - an object by its signals (names may leave out
+    their unit)."""
+    for spec in specs or []:
+        name, eq, sigs = spec.partition("=")
+        parts = [x.strip() for x in re.split(r",(?![^\[]*\])", sigs) if x.strip()]
+        if not eq or not name.strip() or len(parts) not in (2, 3, 6):
+            raise ValueError(f'--object {spec!r}: write NAME=LAT,LON[,ALT[,ROLL,PITCH,YAW]] - signal names, e.g. "Truck=gps_lat,gps_lon,gps_alt".')
+        roles = ("lat", "lon", "alt", "roll", "pitch", "yaw")
+        rec.add_object(name.strip(), **dict(zip(roles, parts)))
+
+
 def cmd_map(a) -> int:
+    """The map of a file's objects - a picture, the offline page, the 3D view or KML. AG8: objects from a names file
+    (--names) or by their signals (--object), places (--places: .kml / .kmz / .geojson / .csv), a title, a moment."""
     import signalviewer as sv
-    rec = load(a.file)
+    rec = sv.load(a.file, names=a.names)
+    _added_objects(rec, a.object)
+    places = None
+    if a.places:
+        from svcore.places import read_places
+        places, left = read_places(a.places)
+        if left:
+            print(f"{a.places}: {left} place(s) left out (no valid position)", file=sys.stderr)
     objs = None if a.objects in (None, "all") else [o.strip() for o in re.split(r",(?![^\[]*\])", a.objects) if o.strip()]
-    html = a.out.lower().endswith(".html")
-    if a.three_d:                               # 1.26: the map seen in 3D
-        path = sv.scene_html(rec, objs, a.out, a.theme) if html else sv.scene_image(rec, objs, a.out, a.theme)
+    if objs is not None:                        # what --object added is drawn too
+        objs += [o["name"] for o in rec._added if o["name"] not in objs]
+    if not rec.objects(all=True) or (objs is None and not rec.objects()):
+        raise ValueError(f"{rec.name}: no object with a position found. Name one by its signals: "
+                         f'--object "NAME=LAT,LON[,ALT]" (`info --match lat` lists them), or in a names file (--names).')
+    out = a.out.lower()
+    title = a.title or ""
+    if out.endswith(".kml"):
+        path = sv.kml(rec, objs, a.out, places=places)
+    elif a.three_d:                             # 1.26: the map seen in 3D
+        path = sv.scene_html(rec, objs, a.out, a.theme, places=places, title=title) if out.endswith(".html") else \
+            sv.scene_image(rec, objs, a.out, a.theme, cursor=a.cursor, places=places, title=title)
     else:
-        path = sv.map_html(rec, objs, a.out, a.theme) if html else sv.map_image(rec, objs, a.out, a.theme)
-    print(path)
+        path = sv.map_html(rec, objs, a.out, a.theme, places=places, title=title) if out.endswith(".html") else \
+            sv.map_image(rec, objs, a.out, a.theme, cursor=a.cursor, places=places, title=title)
+    drawn = [o["name"] for o in rec.objects(all=True) if objs is None and o["addable"] or objs is not None and o["name"] in objs]
+    if a.json:
+        print(json.dumps({"out": os.path.abspath(path), "objects": drawn, "places": len(places or [])}, ensure_ascii=False))
+    else:
+        print(path)
     return 0
 
 
@@ -1215,7 +1250,7 @@ def build_parser() -> argparse.ArgumentParser:
                        description="A picture of signals, drawn as the app draws (min / max per pixel).")
     p.add_argument("file", help="the recording")
     p.add_argument("--signals", required=True, help="comma-separated names or globs")
-    p.add_argument("--out", required=True, help="the picture: .png or .svg")
+    p.add_argument("--out", required=True, help="the picture: .png or .svg; .html - an interactive page (zoom, values under the pointer)")
     p.add_argument("--mode", default="time", choices=["time", "fft", "xy"], help="over time, the spectrum, or against --x")
     p.add_argument("--x", help="with --mode xy: the signal across")
     p.add_argument("--t0", type=float, help="from this time (s)"); p.add_argument("--t1", type=float, help="up to this time (s)")
@@ -1356,6 +1391,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_sweep_across)
     p = sub.add_parser("objects", help="the map objects found in a file, and why")
     p.add_argument("file", help="the recording"); p.add_argument("--all", action="store_true", help="also those Add all would not add")
+    p.add_argument("--names", help="a names file (its objects and roles); default: <name>.names.json beside the recording, else names.json in its folder")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_objects)
     p = sub.add_parser("compare-objects", help="objects against a reference: values, errors, statistics (exit code with --tolerance)")
     p.add_argument("files", nargs="+", help="one file, or several (an object named file:name where two share a name)")
@@ -1377,8 +1413,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_compare_similar)
     p = sub.add_parser("map", help="the map of a file's objects: a picture (.png / .svg) or the offline page (.html)")
     p.add_argument("file", help="the recording"); p.add_argument("--objects", default="all", help='"all" or names, e.g. "POS,GPS[0]"')
-    p.add_argument("--out", required=True, help="the picture (.png, .svg) or the page (.html)"); p.add_argument("--theme", default="light", choices=["light", "dark"])
+    p.add_argument("--out", required=True, help="the picture (.png, .svg), the offline page (.html) or Google Earth (.kml)"); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--3d", dest="three_d", action="store_true", help="the map seen in 3D (terrain, models with attitude)")
+    p.add_argument("--object", action="append", metavar="NAME=LAT,LON[,ALT]", help="an object the names do not tell, by its "
+                   "signals (degrees, metres; then roll,pitch,yaw for the 3D view); again for more")
+    p.add_argument("--names", help="a names file (its objects and roles); default: <name>.names.json beside the recording, else names.json in its folder")
+    p.add_argument("--places", help="places to draw: a .kml / .kmz, .geojson / .json or .csv (name, lat, lon) file")
+    p.add_argument("--title", help="the map's title (default: the file's name)")
+    p.add_argument("--cursor", type=float, help="a picture: the objects where they were at this time (s; default: their end)")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_map)
     p = sub.add_parser("messages", help="the messages in a recording's bytes, by a structure or found by itself (exit code for CI)")
     p.add_argument("file", help="the recording, or a raw capture (.svraw, .pcap, ...)")

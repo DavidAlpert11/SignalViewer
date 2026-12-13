@@ -34,6 +34,7 @@ that, not the text. With `--json` an error is `{"error": "...", "exit": N}`.
 | to know what is in a file, a number, when something happened, a picture, a part exported | `signalviewer-explore` |
 | pass / fail against limits or requirements, CI | `signalviewer-check` |
 | a run against a golden run, a simulation against a test, two navigation solutions | `signalviewer-compare` |
+| a map: tracks, objects, places - an offline HTML page, a picture, 3D, KML | `signalviewer-map` |
 | a report for people (HTML, PDF, Word, PowerPoint) | `signalviewer-report` |
 | many runs: a table of results, which settings hold, why some runs differ | `signalviewer-sweeps` |
 | bytes, a serial link, packets, CAN, a format of their own | `signalviewer-messages` |

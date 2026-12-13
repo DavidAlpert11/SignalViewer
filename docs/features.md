@@ -864,7 +864,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 
 ### AI agents
 
-- Eight skills for Claude Code, Codex, Cursor and other agents (`signalviewer-cli skills install`; a Claude Code plugin marketplace), and an MCP server (`signalviewer-cli mcp`) whose tools are the command line's commands - `plot` and `map` answer the picture - [AI agents](agents.md)
+- Nine skills for Claude Code, Codex, Cursor and other agents (`signalviewer-cli skills install`; a Claude Code plugin marketplace), and an MCP server (`signalviewer-cli mcp`) whose tools are the command line's commands - `plot` and `map` answer the picture - [AI agents](agents.md)
 
 ## Everything else { #general }
 
