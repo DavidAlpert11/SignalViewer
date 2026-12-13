@@ -3013,3 +3013,20 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   its unit in brackets was read as a glob (explore.resolve).
 - [x] AG13 the report as Markdown (`report ... --out x.md`, `--format md`): app/reportmd.py on reportdoc.resolve and
   reportparts.expand_all, the plots as pictures in `<name>_files/`; report skill. tests/test_report_md.py.
+
+## SX - Sweeps explained and working (owner, 2026-12-13)
+
+The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PROMPT.md`.
+- [ ] SX0 Audit first (no code change)
+- [ ] SX1 Goal never cut
+- [ ] SX2 The space and the round, each in its own place
+- [ ] SX3 Design choices, nested to any depth (the "hyper-parameter")
+- [ ] SX4 Changing values: formulas first, a cell correction last
+- [ ] SX5 How a set is judged, honestly
+- [ ] SX6 The best set lives in Results
+- [ ] SX7 Groups that do something, or out of the way
+- [ ] SX8 Run from the app: a guided example for every case, working with its defaults
+- [ ] SX9 Each button explains itself
+- [ ] SX10 AI agents: everything of this round, also for agents
+- [ ] SX11 The welcome page
+- [ ] SX12 Release
