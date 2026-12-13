@@ -159,9 +159,14 @@ has a per-student table. A `signalviewer-check` skill line about a folder of sub
 11. **Smart sweep labels contradict the screen:** after 1,728 runs step 1 still says "Data · **no runs yet**".
     "Columns · envelope 27,783" is jargon to a newcomer (`73_smart_sweep_converged.png`). *Next round* is still
     active after it says it has converged.
-12. **"Try it with an example"** (the name in my brief and, I believe, older docs) no longer exists. The demo is under
-    *Sweeps ▸ Run from the app ▸ Examples ▾*, the second of two identical "Examples ▾" buttons on that screen
-    (`20_sweeps_empty.png`).
+12. **"Try it with an example"** (re-tested on main `716d3e1` after a pull; the first pass at `eb89b17` did not
+    have it). *Sweeps ▸ Run from the app ▸ Try it with an example* ▸ *One run at a time* ▸ *Send round 1*: 24 runs of
+    the built-in PID model, the checklist ticks step 1 by itself, the table fills (`103_case_round1.png`). Good for a
+    class. Notes: (a) only **2** cases were listed for me (*One run at a time*, *Runs in parallel*), not 14. They may be
+    behind a group, or newer than my build. (b) The start screen now has **two** buttons labelled "Examples ▾", plus
+    "From a template ▾" and "Try it with an example". A newcomer can't tell which is the demo (`100_sweeps_start_new.png`).
+    (c) "Columns · **1 scenarios** · 3 parameters" is a plural slip. (d) One console error, a 400 from the server, on the
+    first run of a case. I didn't trace it.
 13. The **Runs matrix** dialog (folder flow) opens over the Investigate panel, which stays visible behind it. The
     only control is "+ Measure", with no example row, until a measure is added (`23_define_measures.png`).
 14. *Found in s06_friedman.csv:* with 6 files open, the "Found" box names only the last one (`11_six_open.png`).
