@@ -6,10 +6,10 @@
 import { useT, type TKey } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { joinCommand, setNext } from "../../sweeps/setup";
-import type { StopRules, Strategy } from "../../sweeps/studyTypes";
+import type { GeneticSettings, StopRules, Strategy } from "../../sweeps/studyTypes";
 import { Field } from "./RunSettings";
 
-const CHOICES: Strategy[] = ["pool", "near", "external", "manual"];
+const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
 export default function NextChoice() {
@@ -18,6 +18,12 @@ export default function NextChoice() {
   const on: Strategy = next.strategy ?? "near";
   const pick = next.pick ?? null;
   const stop = next.stop ?? {};
+  const gen = next.genetic ?? {};
+  // EV6: empty = the default (shown as the placeholder); whole numbers, a share of 0..1 for the mutation
+  const genField = (k: keyof GeneticSettings, label: TKey, ph: string, fix: (v: number) => number) => (
+    <label className="su-row">{t(label)}
+      <Field num value={gen[k] != null ? String(gen[k]) : ""} label={t(label)} className={`lp-gen-${k}`} ph={ph}
+        onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
   const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
     <label className="su-row">{t(label)}
       <Field num value={stop[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
@@ -37,6 +43,12 @@ export default function NextChoice() {
           {(["first", "spread"] as const).map((h) => <button key={h} data-how={h} className={(pick?.how ?? "first") === h ? "on" : ""}
             aria-pressed={(pick?.how ?? "first") === h} onClick={() => editStudy((x) => setNext(x, { pick: { how: h, n: pick?.n ?? next.batch ?? 20 } }))}>{t(h === "first" ? "tkFirst" : "tkSpread")}</button>)}
         </div></div>}
+      {on === "genetic" && <div className="lp-genetic">
+        {genField("population", "lpGenPopulation", String(next.batch ?? 20), (x) => Math.max(2, Math.round(x)))}
+        {genField("mutation", "lpGenMutation", "0.3", (x) => Math.min(1, Math.max(0, x)))}
+        {genField("elite", "lpGenElite", "2", (x) => Math.max(0, Math.round(x)))}
+        {genField("seed", "lpGenSeed", "0", (x) => Math.round(x))}
+      </div>}
       {on === "external" && <>
         <label className="su-wide">{t("lpOptimizer")}
           <Field num value={joinCommand(next.external?.command ?? [])} label={t("lpOptimizer")} className="lp-optimizer"

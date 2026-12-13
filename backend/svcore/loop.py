@@ -121,7 +121,7 @@ def next_settings(s: studies.Study) -> Dict[str, Any]:
 
 def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The next round: the start (round 1: the start grid or its pick), else as the study says it is chosen (EV5) -
-    the next part of the envelope (pool), near the best (the next-sets engine), my optimizer (external), a new
+    the next part of the envelope (pool), near the best (the next-sets engine), genetic (EV6), my optimizer (external), a new
     envelope by hand (manual: {envelope: {param: text}, pick}). strategy / manual: this round only."""
     if not s.history and _tables_empty(s) and not manual:
         if s.start_plan() is None:
@@ -139,14 +139,14 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
             s2.history[-1].extra["strategy"] = "near"
             studies.save(s2)
         return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"]}
-    if how == "genetic":
-        raise L.LauncherError("The genetic algorithm is not built yet: choose the next part of the envelope, near the best, "
-                              "your optimizer or a new envelope by hand.")
     from svcore import run_pool
     names = start_names(s)
     try:
         if how == "external":
             sets, extra = external_sets(s, k, names)
+        elif how == "genetic":
+            from svcore import genetic
+            sets, extra = genetic.next_sets(s, k, names)
         else:
             texts = (manual or {}).get("envelope") if how == "manual" else None
             pool = run_pool.of_study(s, texts=texts if isinstance(texts, dict) else None)
@@ -161,7 +161,7 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         raise L.LauncherError(str(e)) from None
     if not len(sets):
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
-    reason = {"pool": "pool", "manual": "manual", "external": "external"}[how]
+    reason = {"pool": "pool", "manual": "manual", "external": "external", "genetic": "genetic"}[how]
     return round_from_sets(s, k, names, sets, reason, extra)
 
 

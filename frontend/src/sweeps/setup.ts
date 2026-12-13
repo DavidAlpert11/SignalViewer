@@ -4,7 +4,7 @@
    they come from the results' table (Columns, Goal); the loop asks for a goal in Next runs. It is the study file's own blocks - `shared`,
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
-import type { CleanWhen, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
+import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 export type Scale = "linear" | "log" | "values";
 export interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
@@ -293,7 +293,7 @@ export function setMerge(s: Study, o: { by?: MergeBy; file?: string; command?: s
  *  envelope's next part takes, my optimizer's command / snap, and the stop conditions (a rule set to null or 0 goes;
  *  none left: today's rule). */
 export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | null; command?: string; snap?: boolean;
-  stop?: Partial<Record<keyof StopRules, number | null>> }): Study {
+  stop?: Partial<Record<keyof StopRules, number | null>>; genetic?: Partial<Record<keyof GeneticSettings, number | null>> }): Study {
   const n = { ...(s.next ?? {}) };
   if (o.strategy) { if (o.strategy === "near") delete n.strategy; else n.strategy = o.strategy; }
   if (o.pick !== undefined) { if (o.pick) n.pick = o.pick; else delete n.pick; }
@@ -305,6 +305,13 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
   }
   if (n.strategy === "external" && !n.external?.command?.length)
     n.external = { ...(n.external ?? {}), command: ["python", "my_optimizer.py", "{{state}}", "{{out}}"] };
+  if (o.genetic) {                       // EV6: a field left empty takes the default (written only when set)
+    const g: GeneticSettings = { ...(n.genetic ?? {}) };
+    for (const [k, v] of Object.entries(o.genetic) as [keyof GeneticSettings, number | null][]) {
+      if (v === null || !Number.isFinite(v)) delete g[k]; else g[k] = v;
+    }
+    if (Object.keys(g).length) n.genetic = g; else delete n.genetic;
+  }
   if (o.stop) {
     const st: StopRules = { ...(n.stop ?? {}) };
     for (const [k, v] of Object.entries(o.stop) as [keyof StopRules, number | null][]) {

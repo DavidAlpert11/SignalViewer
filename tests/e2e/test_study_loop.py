@@ -297,3 +297,17 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=120000)
     assert pg.locator(".lp").get_attribute("data-points") == "3"
     assert "its rounds are done" in pg.locator(".lp-state").inner_text()
+    # EV6: a round bred by the genetic algorithm, its settings in the study's own `next.genetic`
+    pg.locator(".lp-strategy [data-strategy=genetic]").click()
+    pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
+    _field(pg, ".lp-gen-seed", "7")
+    pg.wait_for_function("window.__svStudy.state().study.next.genetic?.seed === 7")
+    pg.locator(".lp-next").click()
+    if pg.locator(".dialog.small", has_text="Save").count():
+        pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '4' && document.querySelector('.lp').dataset.state !== 'running'",
+                         timeout=120000)
+    with open(path, encoding="utf-8") as f:
+        rnd = json.load(f)["history"][3]
+    assert rnd["strategy"] == "genetic" and rnd["genetic"]["seed"] == 7
+    assert {p["values"]["a"] for p in rnd["proposals"]} <= {7, 8} and {p["reason"] for p in rnd["proposals"]} == {"genetic"}

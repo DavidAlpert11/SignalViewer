@@ -108,6 +108,8 @@ export const en = {
   lpByHint_manual: "You type the round's envelope when you send it (kept in the round's record).",
   lpByHint_genetic: "Generations of sets bred from the best ones - for many runs a round.",
   lpTake: "Take", lpTakeAll: "All of it", lpTakeHowMany: "How many sets?",
+  lpGenPopulation: "Population (the best sets bred from)", lpGenMutation: "Mutation (share of values moved, 0-1)",
+  lpGenElite: "Elite (the best kept, each moved a step)", lpGenSeed: "Seed (the same seed, the same rounds)",
   lpOptimizer: "Its command", lpSnap: "Snap its sets to the envelope's values",
   lpStopWhen: "Stop when", lpStopRounds: "Rounds", lpStopRuns: "Runs in all", lpStopPct: "Better by less than (%)", lpStopPctRounds: "… in this many rounds",
   lpStopTarget: "The goal reaches", lpStopHours: "Hours",

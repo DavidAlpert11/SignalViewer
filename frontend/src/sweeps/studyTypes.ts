@@ -49,7 +49,9 @@ export interface Study extends Extra {
   search?: { params: Record<string, SearchParam>; constraints?: string[] };
   next?: { batch?: number; mix?: { refine: number; boundary: number; gap: number }; folder?: string; columns?: string[] | null; format?: "csv" | "xlsx";
     /** EV5: how the next round is chosen, what a pool round takes, my optimizer, when the loop stops */
-    strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null };
+    strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
+    /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
+    genetic?: GeneticSettings };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
@@ -112,6 +114,7 @@ export type CleanWhen = "ask" | "always" | "never";
 /** EV5: this round only - chosen another way, or a new envelope by hand */
 export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } }
 /** EV5: how the next round is chosen */
+export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
 export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
 /** EV5: the loop stops when the first holds */
 export interface StopRules { max_rounds?: number; max_runs?: number; converge_rounds?: number; converge_pct?: number; target?: number; hours?: number }

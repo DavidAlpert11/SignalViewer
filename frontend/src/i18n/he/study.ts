@@ -109,6 +109,8 @@ export const he: typeof en = {
   lpByHint_manual: "מקלידים את מעטפת הסבב כששולחים אותו (נשמרת ברשומת הסבב).",
   lpByHint_genetic: "דורות של סטים שנוצרים מהטובים - להרבה ריצות בסבב.",
   lpTake: "לקחת", lpTakeAll: "את כולה", lpTakeHowMany: "כמה סטים?",
+  lpGenPopulation: "אוכלוסייה (הסטים הטובים שמהם יוצרים)", lpGenMutation: "מוטציה (חלק הערכים שזזים, 0-1)",
+  lpGenElite: "עילית (הטובים שנשמרים, כל אחד זז צעד)", lpGenSeed: "זרע (אותו זרע, אותם סבבים)",
   lpOptimizer: "הפקודה שלו", lpSnap: "להצמיד את הסטים שלו לערכי המעטפת",
   lpStopWhen: "לעצור כאשר", lpStopRounds: "סבבים", lpStopRuns: "ריצות בסך הכול", lpStopPct: "שיפור של פחות מ-(%)", lpStopPctRounds: "… במספר סבבים זה",
   lpStopTarget: "המטרה מגיעה ל", lpStopHours: "שעות",

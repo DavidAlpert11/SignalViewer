@@ -2944,7 +2944,16 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   folded), the envelope-by-hand dialogs on Next round, *Run until a stop condition*, new states. Schema: next.*,
   history `envelope`, reasons pool / manual / external / genetic. pytest test_loop_strategies (10), Vitest setup (+2),
   e2e test_study_loop (+1). Genetic: EV6 adds it to `propose` and to NextChoice's CHOICES.
-- [ ] EV6 the genetic algorithm on the envelope's grid (numpy only, seeded).
+- [x] EV6 the genetic algorithm on the envelope's grid (numpy only, seeded). Done 2026-12-13: `svcore/genetic.py`
+  beside `next_sets.py` - genes = the pool's digits (a parameter or a linked group: value indices), parents = the
+  ranking's rows (holding by rank, failing by the sum of `failed.by`, not run = far), elite each mutated, tournament
+  of two + uniform crossover + mutation 1-2 steps; a child tried / bred / refused by `search.constraints` is bred
+  again with more genes moved and, once the near values are used, farther; seeded by (`seed`, round). `loop.propose`
+  dispatches `genetic` (reason `genetic`, the round's record `genetic` + `parents`); no ranked set yet = a spread
+  pick; a continuous range is refused (give it a step). `next.genetic` {population, mutation, elite, seed} in the
+  schema, `setNext({genetic})`, NextChoice's fields (`.lp-gen-*`). Tests: test_genetic.py (+7: the optimum of a
+  known function on a 41x41 grid in 8 rounds, deterministic, conditions, ranking, linked + several systems,
+  farther when the near are tried, continuous refused); e2e test_study_loop (a genetic round after the stop).
 - [ ] EV7 examples/run_envelope (the PID-vs-wind stand-in for the owner's exe, merge and optimizer examples) and
   study templates (From a template ▾, Save the study as a template).
 - [ ] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once.

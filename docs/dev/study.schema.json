@@ -298,6 +298,29 @@
      },
      "additionalProperties": true
     },
+    "genetic": {
+     "type": "object",
+     "description": "EV6: the genetic algorithm's settings (all optional) - population (default next.batch), mutation (0..1, default 0.3), elite (default 2), seed (default 0)",
+     "properties": {
+      "population": {
+       "type": "integer",
+       "minimum": 2
+      },
+      "mutation": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "elite": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "seed": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": true
+    },
     "stop": {
      "type": "object",
      "description": "EV5: stop when the first holds (absent: the best unchanged for two rounds, 12 rounds at most)",
