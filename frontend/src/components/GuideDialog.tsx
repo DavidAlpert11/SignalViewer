@@ -6,16 +6,18 @@ import { useEscape } from "./Overlays";
 
 /* T55: the user guide (docs/GUIDE.md, docs/GUIDE.he.md) inside the app - Help > User guide, F1.
    Loaded only when opened. A small Markdown reader for what the guide uses: headings, paragraphs,
-   lists, tables, `code`, **bold**, *italic*. Built as React elements (no HTML from text). */
+   lists, tables, `code`, **bold**, *italic*, [links] (their words only: the pages they point to are on the docs
+   site, not in the app). Built as React elements (no HTML from text). */
 
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const re = /(`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*]+\*)/g;
   let last = 0, m: RegExpExecArray | null, k = 0;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const s = m[0];
     if (s.startsWith("`")) out.push(<code key={k++}>{s.slice(1, -1)}</code>);
+    else if (s.startsWith("[")) out.push(<span key={k++}>{inline(s.slice(1, s.indexOf("](")))}</span>);
     else if (s.startsWith("**")) out.push(<b key={k++}>{s.slice(2, -2)}</b>);
     else out.push(<i key={k++}>{s.slice(1, -1)}</i>);
     last = m.index + s.length;
