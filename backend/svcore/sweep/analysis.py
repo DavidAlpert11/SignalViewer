@@ -4,7 +4,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from svcore.sweep.evaluate import Prepared, _agg
+from svcore.sweep.evaluate import Prepared, _agg, judge_op
 from svcore.sweep.grid import Grid
 
 
@@ -68,7 +68,7 @@ def objectives(p: Prepared, objs: List[Dict], holds: np.ndarray, only_holding: b
     cols = []
     for o in objs:
         maximize = o.get("direction", "max") != "min"
-        v = _agg(p, o["column"], "min" if maximize else "max")
+        v = _agg(p, o["column"], judge_op(maximize, o.get("judge")))     # SX5: as the goal is judged
         cols.append(v if maximize else -v)                      # bigger is better for all
     m = np.vstack(cols).T
     pool = np.where((holds.astype(bool) if only_holding else np.ones(n, bool)) & np.all(np.isfinite(m), axis=1))[0]

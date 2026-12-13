@@ -34,13 +34,37 @@ describe("one vocabulary (C3)", () => {
   }
 });
 
+describe("SX5: the goal's judge is the study's aggregate", () => {
+  it("a study's mean reads as the goal's judge, and is written back; the outputs keep one op", () => {
+    const t: Pick<StudyTable, "constraints" | "objective" | "aggregate" | "drop"> = { constraints: ["err <= 3"], objective: { expr: "energy", sense: "min" }, aggregate: "mean" };
+    const { question } = studyToGoal(t);
+    expect(question.goal).toEqual({ column: "energy", direction: "min", judge: "mean" });
+    expect(question.outputAgg).toBe("mean");
+    expect(goalToStudy(question).patch.aggregate).toBe("mean");
+    for (const j of ["median", "p90", "best"] as const) expect(goalToStudy(studyToGoal({ ...t, aggregate: j }).question).patch.aggregate).toBe(j);
+    const worst = studyToGoal({ ...t, aggregate: "worst" }).question;
+    expect(worst.goal).toEqual({ column: "energy", direction: "min" });
+    expect(worst.goals[0].judge).toBeUndefined();
+  });
+
+  it("a question saved before SX5 with the goal's op as an object: the judge, and one op for the outputs", () => {
+    const old = { ...emptyQuestion(), outputAgg: { energy: "mean" } as unknown as Question["outputAgg"],
+      goals: [{ name: "1", combine: "and" as const, conditions: [], optimize: [{ column: "energy", direction: "min" as const, weight: 1 }] }] };
+    const q = upgradeQuestion(old);
+    expect(q.outputAgg).toBe("mean");
+    expect(q.goal?.judge).toBe("mean");
+    const worst = upgradeQuestion({ ...old, outputAgg: { energy: "max" } as unknown as Question["outputAgg"] });
+    expect(worst.goal?.judge).toBeUndefined();
+  });
+});
+
 describe("the Goal step writes the study (C3)", () => {
   it("the single-table example: its question as a study table and back", () => {
     const q = upgradeQuestion(tuning.question);
     const w = goalToStudy(q);
     expect(w.patch.constraints).toEqual(["roll_error_deg <= 5", "overshoot_pct <= 15", "kp_roll <= 0.25"]);
     expect(w.patch.objective).toEqual({ expr: "energy_wh", sense: "min" });
-    expect(w.patch.aggregate).toBe("mean");                         // the goal shown per set as its mean
+    expect(w.patch.aggregate).toBe("worst");                        // SX5: the goal judged as Results judges it
     expect(w.tableOnly).toEqual([]);
     const back = studyToGoal(w.patch, q).question;
     expect(back.conditions).toEqual(q.conditions);
@@ -79,7 +103,7 @@ describe("the Goal step writes the study (C3)", () => {
     const w = goalToStudy(q);
     expect(w.patch.constraints).toEqual(["err < 3", "(motor / 100) < 0.9"]);
     expect(w.written).toEqual([0, 2]);
-    expect(w.tableOnly).toEqual(["atLeast", "name", "aggregate", "objectives", "exclude"]);
+    expect(w.tableOnly).toEqual(["atLeast", "name", "objectives", "exclude"]);
     const back = studyToGoal({ ...w.patch, constraints: ["err < 2", ...w.patch.constraints!.slice(1)] }, q).question;
     expect(back.conditions.find((c) => c.mode === "atLeast")?.k).toBe(2);     // the table's own kept
     expect(back.conditions[0]).toEqual({ column: "err", op: "<", value: 2, mode: "all" });

@@ -226,3 +226,13 @@ def test_a_study_with_one_table_or_no_shared_column_says_what_to_do():
     s.table("C").rename = {}
     with pytest.raises(C.StudyError, match="Map its name"):
         C.rank(s)
+
+
+@pytest.mark.parametrize("agg,want", [("median", 6.25), ("best", 6.0), ("p90", 6.45), ("worst", 6.5)])
+def test_each_judge_of_the_goal_in_the_loops_ranking(agg, want):
+    """SX5: the study's `aggregate` takes every judge Results knows, so the loop and the screen agree."""
+    s = S.load(os.path.join(FIX, "fixture.svstudy.json"))
+    s.table("A").aggregate = agg
+    r = C.rank(s)
+    a = {p["table"]: p for x in r["rows"] if x["values"] == {"Kp": 1.0, "Ki": 0.5} for p in x["tables"]}["A"]
+    assert a["score"] == pytest.approx(want)

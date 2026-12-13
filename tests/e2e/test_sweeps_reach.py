@@ -19,6 +19,8 @@ UNREACHABLE = """() => {
   const flow = document.querySelector('.sw-flow');
   const els = [...flow.querySelectorAll('button, input, select, textarea, summary')]
     .filter((e) => !e.closest('.sw-flow-nav, .flow-nav, .notices, .demo-guide') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
+      // a folded part inside a folded part (Table tools ▸ Correct one cell): not rendered at all
+      && (!e.checkVisibility || e.checkVisibility())
       // inside a folded part: not shown (its summary is checked)
       && !(e.parentElement && e.parentElement.closest('details:not([open])') && !(e.tagName === 'SUMMARY' && e.parentElement === e.parentElement.closest('details:not([open])'))));
   for (const e of els) {

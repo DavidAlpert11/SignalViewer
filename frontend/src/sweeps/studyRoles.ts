@@ -57,11 +57,6 @@ export interface GoalWrite {
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const num = (v: number) => (Number.isInteger(v) ? String(v) : String(+v.toPrecision(12)));
 
-function aggOf(q: Question, column: string): string {
-  const a = q.outputAgg as unknown;
-  if (a && typeof a === "object") return (a as Record<string, string>)[column] ?? "mean";
-  return typeof a === "string" ? a : "mean";
-}
 
 /** The Goal step's question as the study table holds it. `values` are each scenario column's values (to
  *  write the kept ones as the ones left out). */
@@ -83,7 +78,7 @@ export function goalToStudy(question: Question, values: Record<string, (string |
   const parts: string[] = [];
   const written: number[] = [];
   q.conditions.forEach((c, i) => {
-    if (c.mode === "atLeast") return say("atLeast");
+    if (c.mode === "atLeast" || c.mode === "share") return say("atLeast");
     if (c.mode === "only") return say("only");
     if (c.in) return say("in");
     if (c.where && Object.keys(c.where).length) return say("where");
@@ -104,10 +99,7 @@ export function goalToStudy(question: Question, values: Record<string, (string |
     const t = term(q.goal.column);
     if (t !== null) {
       objective = { expr: t.startsWith("(") ? t.slice(1, -1) : t, sense: q.goal.direction };
-      const a = aggOf(q, q.goal.column);
-      const worst = q.goal.direction === "min" ? "max" : "min";
-      if (a === "mean") aggregate = "mean";
-      else if (a !== worst) say("aggregate");
+      aggregate = q.goal.judge ?? "worst";          // SX5: the goal's judge is the study's aggregate
     }
   }
   if (q.objectives.length >= 2) say("objectives");
@@ -195,18 +187,16 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const own = g.conditions.filter((c) => c.mode !== "all" || c.in || (c.where && Object.keys(c.where).length));
   const optimize = goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.slice(1);
   const goals = q.goals.slice();
-  goals[q.active] = { ...g, conditions: [...conditions, ...own], combine: "and", optimize };
-  let outputAgg = q.outputAgg as unknown;
-  if (goalCol) {
-    const agg = t.aggregate === "mean" ? "mean" : sense === "min" ? "max" : "min";
-    outputAgg = outputAgg && typeof outputAgg === "object" ? { ...(outputAgg as object), [goalCol]: agg } : agg;
-  }
+  // SX5: the study's aggregate is the goal's judge (worst: none written - as before)
+  const judge = t.aggregate && t.aggregate !== "worst" ? t.aggregate : undefined;
+  goals[q.active] = { ...g, conditions: [...conditions, ...own], combine: "and", optimize, judge };
+  if (!judge) delete goals[q.active].judge;
   const holdValues = { ...q.holdValues };
   for (const [c, out] of Object.entries(t.drop ?? {})) {
     if (!values[c]) continue;
     holdValues[c] = values[c].filter((v) => !out.some((o) => String(o) === String(v)));
   }
   for (const c of Object.keys(holdValues)) if (!(c in (t.drop ?? {})) && values[c]) delete holdValues[c];
-  const question = materialize({ ...q, goals, derived, holdValues, outputAgg: outputAgg as Question["outputAgg"] });
+  const question = materialize({ ...q, goals, derived, holdValues });
   return { question, unread };
 }

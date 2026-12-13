@@ -59,7 +59,7 @@ class TableSpec:
     drop: Dict[str, List[Any]] = field(default_factory=dict)  # scenario column -> values left out (inactive)
     constraints: List[str] = field(default_factory=list)  # boolean expressions, all must hold
     objective: Objective = field(default_factory=Objective)
-    aggregate: str = "worst"           # over scenarios: "worst" | "mean"
+    aggregate: str = "worst"           # over scenarios: "worst" | "mean" | "median" | "p90" | "best" (SX5)
     sim_exe: str = ""                  # W17: this table's simulation program (launcher's {{sim_exe}})
     params_template: str = ""          # W17: inline template for one run's parameters file (overrides the launcher's)
     params_template_file: str = ""     # W17: or a template file, relative to the study file

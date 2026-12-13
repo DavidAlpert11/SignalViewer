@@ -80,8 +80,12 @@
      "aggregate": {
       "enum": [
        "worst",
-       "mean"
-      ]
+       "mean",
+       "median",
+       "p90",
+       "best"
+      ],
+      "description": "How each set's objective is judged over the scenarios (SX5: the goal's 'Judge each set by'); default worst"
      },
      "sim_exe": {
       "type": "string"

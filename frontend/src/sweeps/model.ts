@@ -8,13 +8,19 @@ export const OPS: Op[] = [">=", "<=", ">", "<", "==", "!="];
 export type SetOp = "min" | "max" | "mean" | "median" | "p10" | "p90" | "std" | "spread" | "count" | "count_true" | "share";
 export const SET_OPS: SetOp[] = ["min", "max", "mean", "median", "p10", "p90", "std", "spread", "count", "count_true", "share"];
 export const OUTPUT_AGGS: SetOp[] = ["mean", "min", "max", "median", "p10", "p90", "spread"];
+/** SX5: how a goal judges each set over its runs (the scenarios) - the worst case unless chosen; "p90": the value
+ *  90 % of the runs reach (svcore/sweep/evaluate.py judge_op). */
+export type Judge = "worst" | "mean" | "median" | "p90" | "best";
+export const JUDGES: Judge[] = ["worst", "mean", "median", "p90", "best"];
 
 /** A condition on an output (or a per-set column): met in every combination, in at least k, or in
  *  every combination of some must-hold-across values. */
 export interface Condition {
   column: string; op: Op; value: number;
-  mode: "all" | "atLeast" | "only";
+  mode: "all" | "atLeast" | "share" | "only";
   k?: number;
+  /** SX5 mode "share": met in at least this % of the combinations */
+  pct?: number;
   where?: Record<string, (string | number)[]>;
   /** MF01: a parameter among these values (a categorical one's levels); op / value are then unused */
   in?: (string | number)[];
@@ -44,6 +50,8 @@ export interface GoalVariant {
   /** two or more to optimize: rank by the weighted score (missing) or by the Pareto front, then the
    *  closest to the ideal point (owner, 2026-11-03) */
   rankBy?: "score" | "pareto";
+  /** SX5: each set judged over its runs by (missing: the worst case, as before) */
+  judge?: Judge;
 }
 
 export const newGoal = (name: string): GoalVariant => ({ name, conditions: [], combine: "and", optimize: [] });
@@ -51,10 +59,10 @@ export const newGoal = (name: string): GoalVariant => ({ name, conditions: [], c
 export interface Question {
   /** kept values of each must-hold-across column (missing or empty: all) */
   holdValues: Record<string, (string | number)[]>;
-  goal: { column: string; direction: "max" | "min" } | null;
+  goal: { column: string; direction: "max" | "min"; judge?: Judge } | null;
   conditions: Condition[];
   derived: Derived[];
-  /** how an output shows per parameter set */
+  /** how the other outputs (not the goal) show per parameter set */
   outputAgg: SetOp;
   /** several goals at once: the Pareto front and a weighted score (worst case of each) */
   objectives: Objective[];
@@ -151,13 +159,24 @@ export function materialize(q: Question): Question {
   if (!g) return q;
   const opt = g.optimize;
   return { ...q, conditions: g.conditions, combine: g.combine,
-    goal: opt[0] ? { column: opt[0].column, direction: opt[0].direction } : null,
+    goal: opt[0] ? { column: opt[0].column, direction: opt[0].direction, ...(g.judge && g.judge !== "worst" ? { judge: g.judge } : {}) } : null,
     objectives: opt.length >= 2 ? opt : [], rankBy: g.rankBy };
 }
 
 /** A question saved before goals had variants: its goal and conditions become goal 1. */
 export function upgradeQuestion(q: Partial<Question>): Question {
   const base = { ...emptyQuestion(), ...q };
+  // SX5: before SX5 a study's "mean over scenarios" was written as the goal column's output op ({goal: "mean"}) and
+  // ignored by Results; now it is the goal's judge, and the other outputs' op is one op again
+  const agg = q.outputAgg as unknown;
+  if (agg && typeof agg === "object") {
+    const opt = q.goals?.[q.active ?? 0]?.optimize[0] ?? q.goal;
+    const was = opt ? (agg as Record<string, string>)[opt.column] : undefined;
+    base.outputAgg = "mean";
+    if (was === "mean" && q.goals?.length) {
+      base.goals = q.goals.map((g, i) => (i === (q.active ?? 0) && !g.judge ? { ...g, judge: "mean" as Judge } : g));
+    }
+  }
   if (!q.goals?.length) {
     const optimize: Objective[] = q.objectives?.length ? q.objectives : q.goal ? [{ ...q.goal, weight: 1 }] : [];
     base.goals = [{ name: "1", conditions: q.conditions ?? [], combine: q.combine ?? "and", optimize }];
@@ -331,6 +350,8 @@ export interface Col {
   labels?: string[];
   group: "param" | "hold" | "output" | "derived" | "condition" | "goal" | "result" | "run";
   agg?: string;
+  /** SX5: the goal's column - how each set was judged over its runs */
+  judge?: Judge;
   label?: string;
   part?: "worst" | "margin" | "passed";
   condition?: number;

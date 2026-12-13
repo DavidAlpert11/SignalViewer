@@ -14,7 +14,7 @@ type Values = Record<string, number | string>;
 export interface StudyTable extends Extra {
   id: string; name?: string; paths: string[];
   rename?: Record<string, string>; roles?: Record<string, Role>; drop?: Record<string, (number | string)[]>;
-  constraints?: string[]; objective?: { expr: string; sense: "min" | "max" }; aggregate?: "worst" | "mean";
+  constraints?: string[]; objective?: { expr: string; sense: "min" | "max" }; aggregate?: "worst" | "mean" | "median" | "p90" | "best";
   sim_exe?: string; params_template?: string; params_template_file?: string;
 }
 export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean;

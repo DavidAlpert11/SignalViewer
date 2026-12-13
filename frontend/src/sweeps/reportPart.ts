@@ -36,9 +36,11 @@ export function questionLines(t: TFn, s: Study): string[] {
   if (q.removed.length) out.push(t("swRepRemoved", { list: q.removed.join(", ") }));
   q.goals.forEach((g, i) => {
     const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? t("swInAll") : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
+      : c.mode === "share" ? `${t("swShare").replace("…", String(c.pct ?? 100))}`
       : `${t("swOnlyIn")} ${Object.entries(c.where ?? {}).map(([k, v]) => `${k} ${v.join(", ")}`).join("; ")}`);
     const conds = g.conditions.map((c) => `${c.column} ${c.op} ${c.value} (${where(c)})`).join(g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `);
-    const opt = g.optimize.map((o) => `${o.direction === "max" ? t("swMaximize") : t("swMinimize")} ${o.column}`).join(", ");
+    const opt = g.optimize.map((o) => `${o.direction === "max" ? t("swMaximize") : t("swMinimize")} ${o.column}`).join(", ")
+      + (g.optimize.length && g.judge && g.judge !== "worst" ? ` · ${t("swJudgeBy")}: ${t(`swJudgeIn_${g.judge}` as const)}` : "");
     out.push(`${goalName(t, g, i)}${i === q.active ? ` (${t("swRepShownGoal")})` : ""}: ${[conds, opt].filter(Boolean).join(" - ") || t("swGoalEmpty")}`);
   });
   const robust = Object.entries(q.robust ?? {});

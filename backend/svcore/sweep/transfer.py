@@ -728,7 +728,8 @@ def _grid(per: List[_Value], q: Dict, column: Any, params: List[str], maximize: 
     if any(c in V0.p.params for c in (q.get("robust") or {})):
         unsupported.append("robust")
     return {"params": params, "sets": sets, "columns": cols, "conditions": cmeta, "cases": cases,
-            "goal": {"column": V0.goal_col, "direction": "max" if maximize else "min"},
+            "goal": {"column": V0.goal_col, "direction": "max" if maximize else "min",
+                     "judge": (q.get("goal") or {}).get("judge") or "worst"},
             "scenarioColumns": list(V0.p.holds), "outputs": list(V0.p.outputs), "runs": total,
             "carriesRuns": carry_runs, "cells": cells, "unsupported": unsupported}
 

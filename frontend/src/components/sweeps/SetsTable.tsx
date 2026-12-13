@@ -9,6 +9,7 @@ import { pickPath, useApp } from "../../store";
 import { addedToNext } from "../../sweeps/notify";
 import { inRerun as inRerunNow } from "../../sweeps/split";
 import { useT } from "../../i18n";
+import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
 import { sweepApi } from "../../sweeps/api";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
@@ -99,6 +100,11 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
             <option value="fail" disabled={unjudged}>{t("swShowFail", { n: unjudged ? "–" : (a.counts.sets - holding).toLocaleString() })}</option>
             {(v.groups ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select></label>}
+        {/* SX5: how the other outputs show per set - next to the table it changes (the goal: Judge each set by) */}
+        <label className="sw-agg" title={t("swOutputsPerSetHint")}>{t("swOutputsPerSet")}
+          <select value={OUTPUT_AGGS.includes(study.question.outputAgg) ? study.question.outputAgg : "mean"} data-testid="sw-output-agg"
+            onChange={(e) => useSweeps.getState().setQuestion({ outputAgg: e.target.value as SetOp })}>
+            {OUTPUT_AGGS.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
         <ColumnPicker options={tableOptions(t, study)} value={show} onChange={(ids) => setView({ tableColumns: ids })}
           label={t("swColumnsOf", { n: show.length, of: tableOptions(t, study).length })} />
         {sort && <button className="linklike" onClick={() => setView({ tableSort: null })}>{t("swBestFirst")}</button>}

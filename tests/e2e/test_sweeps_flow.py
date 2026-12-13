@@ -667,7 +667,7 @@ def test_optimize_says_how_it_ranks_and_weights_count(pg):
     assert "Nothing to optimize" in now.inner_text()
     _condition(pg, "roll_error_deg", "<=", 5)
     _optimize(pg, "energy_wh", "min")
-    pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('energy_wh at its worst case, the smallest first')")
+    pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('energy_wh (worst case), the smallest first')")
     _optimize(pg, "roll_error_deg", "min")
     pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('weighted score')")
 
@@ -1237,3 +1237,30 @@ def test_the_report_has_one_place_and_returns_to_sweeps(pg):
     pg.wait_for_function("window.__sv.state().area === 'sweeps' && window.__sv.state().panel === null")
     pg.locator(".areas .area-btn", has_text="Recordings").click()
     pg.wait_for_function("window.__sv.state().area === 'recordings' && window.__sv.state().panel !== 'report'")
+
+
+def test_how_each_set_is_judged_is_chosen_and_said(pg):
+    """SX5: *Judge each set by* on the goal - the worst case by default, the mean ranks the sets otherwise; the goal's
+    label says the choice; *Other outputs shown per set as* sits by the sets table and changes only the outputs."""
+    _fresh(pg)
+    _step(pg, "goals")
+    _condition(pg, "roll_error_deg", "<=", 5)
+    _optimize(pg, "energy_wh", "min")
+    pg.wait_for_selector(".sw-side-step .sw-best:has-text('kp_roll = ')")
+    assert pg.locator("[data-testid=sw-judge]").input_value() == "worst"
+    assert pg.locator(".sw-goal-part .sw-agg").count() == 0          # not in the Goal step any more
+    _idle(pg)
+    worst = pg.evaluate("window.__svSweeps.col('#goal').values")
+    pg.locator("[data-testid=sw-judge]").select_option("mean")
+    pg.wait_for_function("window.__svSweeps.col('#goal') && window.__svSweeps.col('#goal').judge === 'mean'")
+    _idle(pg)
+    mean = pg.evaluate("window.__svSweeps.col('#goal').values")
+    assert mean != worst
+    assert all(m <= w + 1e-3 for m, w in zip(mean, worst) if m == m and w == w)   # minimised: the mean is below the worst
+    _step(pg, "results")
+    pg.wait_for_selector(".sw-sets-bar [data-testid=sw-output-agg]")
+    assert "mean over scenarios (minimize)" in pg.locator(".sw-sets-table thead").inner_text()
+    pg.locator(".sw-sets-bar [data-testid=sw-output-agg]").select_option("max")
+    _idle(pg)
+    pg.wait_for_function("window.__svSweeps.col('overshoot_pct').agg === 'max'")
+    assert pg.evaluate("window.__svSweeps.col('#goal').judge") == "mean"

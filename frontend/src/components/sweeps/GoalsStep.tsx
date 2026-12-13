@@ -11,7 +11,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Condition } from "../../sweeps/model";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
-import { OUTPUT_AGGS, condText, type GoalVariant, type SetOp } from "../../sweeps/model";
+import { JUDGES, condText, type GoalVariant, type Judge } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
 import DistSpark from "./DistSpark";
 import { blockers } from "../../sweeps/limits";
@@ -46,13 +46,32 @@ function optimizeLine(t: TFn, g: GoalVariant, a: Study["answer"], n: string): st
   if (!g.optimize.length) return t("swOptimizeNone");
   if (g.optimize.length === 1) {
     const o = g.optimize[0];
-    return t("swOptimizeNow1", { n, c: o.column, dir: t(o.direction === "max" ? "swLargest" : "swSmallest") });
+    return t("swOptimizeNow1", { n, c: o.column, j: t(`swJudgeIn_${g.judge ?? "worst"}` as const), dir: t(o.direction === "max" ? "swLargest" : "swSmallest") });
   }
   const pareto = a?.sets.find((c) => c.name === "#pareto")?.values;
   let p = 0;
   if (pareto) for (let i = 0; i < pareto.length; i++) p += pareto[i] === 1 ? 1 : 0;
   const list = g.optimize.map((o) => `${o.direction === "max" ? "↑" : "↓"}${o.column} ×${o.weight}`).join(", ");
   return t(g.rankBy === "pareto" ? "swOptimizeNowPareto" : "swOptimizeNowN", { n, list, p });
+}
+
+const JUDGE_WORDS = { worst: "swJudge_worst", mean: "swJudge_mean", median: "swJudge_median", p90: "swJudge_p90", best: "swJudge_best" } as const;
+
+/** SX5: how the goal judges each set over its runs (the scenarios) - said on screen, never only implied. */
+export function JudgeSelect({ study }: { study: Study }) {
+  const t = useT();
+  const g = study.question.goals[study.question.active];
+  const cur: Judge = g?.judge ?? "worst";
+  return (
+    <label className="sw-field sw-judge" title={t("swJudgeHint")}>{t("swJudgeBy")}
+      <select value={cur} data-testid="sw-judge" onChange={(e) => {
+        const j = e.target.value as Judge;
+        useSweeps.getState().updateGoal(j === "worst" ? { judge: undefined } : { judge: j });
+      }}>
+        {JUDGES.map((j) => <option key={j} value={j}>{t(JUDGE_WORDS[j])}</option>)}
+      </select>
+    </label>
+  );
 }
 
 export function GoalsSide({ study }: { study: Study }) {
@@ -82,6 +101,7 @@ export function GoalsSide({ study }: { study: Study }) {
       {a && <div className="sw-answer sw-goal-count" aria-live="polite">{q.conditions.length
         ? <div className="sw-answer-n">{a.counts.holding.toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></div>
         : <p className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</p>}</div>}
+      {g.optimize.length > 0 && <JudgeSelect study={study} />}
       {a && <BestSet study={study} />}
       <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
       <summary>{t("swGoalMore")}</summary>
@@ -103,10 +123,6 @@ export function GoalsSide({ study }: { study: Study }) {
         ))}
         <button className="btn outline sw-add-btn" disabled={!outputs.length}
           onClick={() => st.addCondition({ column: outputs[0], op: "<=", value: 0, mode: "all" })}>{t("swAddCondition")}</button>
-      </section>
-      <section className="sw-goal-part">
-        <label className="sw-agg">{t("swOutputsPerSet")}
-          <select value={q.outputAgg} onChange={(e) => st.setQuestion({ outputAgg: e.target.value as SetOp })}>{OUTPUT_AGGS.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
       </section>
       <RobustEditor study={study} />
       <button className="linklike sw-danger" onClick={() => st.removeGoal(q.active)}>{q.goals.length > 1 ? t("swGoalDelete") : t("swGoalClear")}</button>

@@ -3,6 +3,7 @@
    uses. sweeps/state.ts re-exports all of it - import from there. */
 import type { Group } from "./groups";
 import { getPrefValue, setPref } from "../prefs";
+import { OUTPUT_AGGS } from "./model";
 import type { MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
 import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selection";
 import { useApp } from "../store";
@@ -371,7 +372,8 @@ export function wireQuestion(s: Study): WireQuestion {
   const split = q.split && roles[q.split] === "hold" && sv !== undefined && sv !== null ? q.split : null;
   const holdValues = split ? { ...q.holdValues, [split]: [sv as string | number] } : q.holdValues;
   return { roles, combine: q.combine, holdValues, goal: q.goal, conditions: q.conditions, derived: q.derived,
-    outputAgg: Object.fromEntries(outputs.map((o) => [o, q.outputAgg])), objectives: q.objectives, exclude: q.exclude,
+    // SX5: one op for the other outputs; a study's old per-column object (studyRoles before SX5) reads as the mean
+    outputAgg: Object.fromEntries(outputs.map((o) => [o, OUTPUT_AGGS.includes(q.outputAgg) ? q.outputAgg : "mean"])), objectives: q.objectives, exclude: q.exclude,
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),

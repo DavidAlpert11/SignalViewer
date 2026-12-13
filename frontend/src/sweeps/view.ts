@@ -75,16 +75,20 @@ export function nextMapPair(s: Study): MapSpec | null {
 /** The sets' columns (the table, the detail). */
 export const setColumns = (s: Study) => new Map((s.answer?.sets ?? []).map((c) => [c.name, c]));
 
+/** SX5: the goal's label says how each set is judged ("energy_wh · mean over scenarios (minimize)") */
+const JUDGE_IN = { worst: "swJudgeIn_worst", mean: "swJudgeIn_mean", median: "swJudgeIn_median", p90: "swJudgeIn_p90", best: "swJudgeIn_best" } as const;
+
 export function colLabel(t: TFn, s: Study, name: string): string {
   const c = s.answer?.sets.find((x) => x.name === name);
   if (name === "#goal") {
     const g = s.question.goal;
-    return g ? t(g.direction === "max" ? "swGoalLabelMax" : "swGoalLabelMin", { c: g.column }) : t("swGoal");
+    return g ? t(g.direction === "max" ? "swGoalLabelMax" : "swGoalLabelMin", { c: g.column, j: t(JUDGE_IN[g.judge ?? "worst"]) }) : t("swGoal");
   }
   const obj = /^#obj(\d+)$/.exec(name);
   if (obj) {                                     // a further objective's worst case (S19)
     const o = s.question.goals[s.question.active]?.optimize[Number(obj[1])];
-    return o ? t(o.direction === "max" ? "swGoalLabelMax" : "swGoalLabelMin", { c: o.column }) : name;
+    const j = s.question.goals[s.question.active]?.judge ?? "worst";
+    return o ? t(o.direction === "max" ? "swGoalLabelMax" : "swGoalLabelMin", { c: o.column, j: t(JUDGE_IN[j]) }) : name;
   }
   if (name === "#holds") return t("swHoldsCol");
   if (name === "#rank") return t("swRankCol");

@@ -79,7 +79,7 @@ export interface SweepOpened {
 
 import type { WireCol } from "./decode";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Objective, SetOp, Tolerance } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, Objective, SetOp, Tolerance } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** What the server is asked: the roles of the columns and the question. */
@@ -87,7 +87,7 @@ export interface WireQuestion {
   roles: Record<string, Role>;
   combine: "and" | "or";
   holdValues: Record<string, (string | number)[]>;
-  goal: { column: string; direction: "max" | "min" } | null;
+  goal: { column: string; direction: "max" | "min"; judge?: Judge } | null;
   conditions: Condition[];
   derived: Derived[];
   outputAgg: Record<string, SetOp>;

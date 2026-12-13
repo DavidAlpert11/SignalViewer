@@ -5,12 +5,14 @@ A question (JSON from the page):
     holdValues   {hold column: [values kept]}         - missing or empty: every value
     derived      [{name, kind: "row", expr, role?: "output" | "hold"} | {name, kind: "set", op, column, where}]
                  - a text result (or role "hold") is a must-hold-across column (a scenario)
-    goal         {column, direction: "max" | "min"} or null - ranks the sets that hold by its worst case
-    conditions   [{column, op: ">=" "<=" ">" "<" "==" "!=", value, mode: "all" | "atLeast" | "only",
-                   k (atLeast), where (only: {hold column: [values]})}]
+    goal         {column, direction: "max" | "min", judge?} or null - ranks the sets that hold by the goal judged
+                 over each set's runs: judge "worst" (default) | "mean" | "median" | "p90" (90 % of the runs at
+                 least this good) | "best" (SX5)
+    conditions   [{column, op: ">=" "<=" ">" "<" "==" "!=", value, mode: "all" | "atLeast" | "share" | "only",
+                   k (atLeast), pct (share: at least this % of the combinations), where (only: {hold column: [values]})}]
     combine      "and" (default: every condition) | "or" (at least one of them)
     outputAgg    {output column: mean | min | max | median | p10 | p90 | std | spread}   - default mean
-    objectives   [{column, direction, weight}] - two or more: the Pareto front (#pareto, its levels
+    objectives   [{column, direction, weight, judge?}] - two or more: the Pareto front (#pareto, its levels
                  #front, the balanced choice #knee) and a weighted score; the sets that hold are
                  ranked by the score
     rankBy       "pareto" - ranked by the Pareto level, then the (weighted) distance to the ideal
@@ -27,6 +29,7 @@ combination of the given values. A condition on a per-set column is one value: m
 Worst case: for a ">=" condition or a goal to maximize, the smallest value over the combinations;
 for "<=" or a goal to minimize, the largest. Margin: how far the worst case is inside the limit.
 """
+import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -222,6 +225,22 @@ def _values(s: pd.Series, limit: int = 200) -> List[Any]:
     return [_py(v) for v in u[:limit]]
 
 
+JUDGES = ("worst", "mean", "median", "p90", "best")
+
+
+def judge_op(maximize: bool, judge: Any = None) -> str:
+    """SX5: the operation over a set's runs that judges a goal - the worst case unless the goal says otherwise.
+    "p90": the value 90 % of the runs reach (bigger is better: the 10th percentile; smaller is better: the 90th)."""
+    j = judge if judge in JUDGES else "worst"
+    if j == "worst":
+        return "min" if maximize else "max"
+    if j == "best":
+        return "max" if maximize else "min"
+    if j == "p90":
+        return "p10" if maximize else "p90"
+    return str(j)
+
+
 def _agg(p: Prepared, col: str, op: str) -> np.ndarray:
     if col in p.set_cols:
         return p.set_cols[col]
@@ -305,8 +324,10 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         expected = int(len(np.unique(cid)))
         covered = _distinct_per_set(p.set_id, p.combo_id, p.n_sets, p.n_combos, scope)
     reach: Optional[np.ndarray] = None
-    if mode == "atLeast":
-        k = int(c.get("k") or 0)
+    if mode in ("atLeast", "share"):
+        # SX5 "share": at least pct % of the combinations a set must run (rounded up: 90 % of 3 is 3)
+        k = (int(math.ceil(float(c.get("pct") or 100) / 100.0 * p.n_combos - 1e-9)) if mode == "share"
+             else int(c.get("k") or 0))
         ok = passed >= k
         needed = np.full(p.n_sets, float(k))
     else:
@@ -400,8 +421,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
         gcol, maximize = goal["column"], goal.get("direction", "max") != "min"
         if gcol not in p.df.columns and gcol not in p.set_cols:
             raise QuestionError(f"No column named {gcol!r}")
-        g = _agg(p, gcol, "min" if maximize else "max")
-        add("#goal", g, "goal", column=gcol, direction="max" if maximize else "min")
+        judge = goal.get("judge") if goal.get("judge") in JUDGES else "worst"
+        g = _agg(p, gcol, judge_op(maximize, judge))
+        add("#goal", g, "goal", column=gcol, direction="max" if maximize else "min", judge=judge)
         idx = np.where(holds & np.isfinite(g))[0]
         order = idx[np.argsort(-g[idx] if maximize else g[idx], kind="stable")]
         rank[order] = np.arange(1, len(order) + 1)
@@ -426,7 +448,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
             partial = np.maximum(partial, ((ps > 0) & (ps < need)).astype(float))
     from svcore.sweep.analysis import objectives as _objectives
     from svcore.sweep.grid import Grid, robustness, stability
-    objs = q.get("objectives") or []
+    # SX5: a goal's judge (worst, mean...) is every objective's of it unless one says its own
+    objs = [{**o, "judge": o.get("judge") or (goal or {}).get("judge")} for o in q.get("objectives") or []]
     front, score, level, dist, knee = _objectives(p, objs, holds)
     if front is not None:
         add("#pareto", front, "result")
@@ -437,7 +460,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
         for i, o in enumerate(objs[1:], 1):
             if o.get("column") in p.df.columns or o.get("column") in p.set_cols:
                 mx = o.get("direction", "max") != "min"
-                add(f"#obj{i}", _agg(p, o["column"], "min" if mx else "max"), "goal", column=o["column"], direction="max" if mx else "min")
+                add(f"#obj{i}", _agg(p, o["column"], judge_op(mx, o.get("judge"))), "goal", column=o["column"],
+                    direction="max" if mx else "min", judge=o.get("judge") if o.get("judge") in JUDGES else "worst")
     if score is not None and len(objs) >= 2:
         # several things to optimize: the sets that hold are ranked by the weighted score (1 = best
         # on every one), so the weights decide the order - the first alone used to rank them.

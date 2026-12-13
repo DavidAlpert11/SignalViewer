@@ -42,14 +42,19 @@ export default function ConditionRow({ study, i, c, outputs, met }: { study: Stu
         <button className="iconbtn" aria-label={t("swRemove")} onClick={() => st.removeCondition(i)}>×</button>
       </div>
       <div className="sw-cond-line">
-        <select aria-label={t("swCondWhere")} value={c.mode} onChange={(e) => up({ mode: e.target.value as Condition["mode"] })}>
+        <select aria-label={t("swCondWhere")} value={c.mode} onChange={(e) => { const mode = e.target.value as Condition["mode"]; up(mode === "share" && c.pct == null ? { mode, pct: 90 } : { mode }); }}>
           <option value="all">{t("swInAll")}</option>
           <option value="atLeast">{t("swAtLeast")}</option>
+          <option value="share">{t("swShare")}</option>
           <option value="only">{t("swOnlyIn")}</option>
         </select>
         {c.mode === "atLeast" && (
           <input type="number" min={1} aria-label={t("swAtLeastK")} defaultValue={c.k ?? 1} key={`k${i}:${c.k}`}
             onBlur={(e) => up({ k: Math.max(1, Math.round(Number(e.target.value) || 1)) })} />
+        )}
+        {c.mode === "share" && (
+          <input type="number" min={1} max={100} aria-label={t("swSharePct")} defaultValue={c.pct ?? 90} key={`p${i}:${c.pct}`}
+            onBlur={(e) => up({ pct: Math.min(100, Math.max(1, Number(e.target.value) || 90)) })} />
         )}
         {met !== undefined && <span className="hint">{t("swMetBy", { n: met })}</span>}
       </div>

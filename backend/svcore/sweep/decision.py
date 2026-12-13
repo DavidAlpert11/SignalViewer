@@ -93,7 +93,9 @@ def defaults(grid: Dict[str, Any], order: Optional[Dict[str, Sequence[Any]]] = N
     """The settings as sent: every condition on at its limit, nothing left out, the order of the study."""
     return {"limits": [c["limit"] for c in grid["conditions"]], "on": [True] * len(grid["conditions"]),
             "offCases": [], "offLevels": {}, "order": order or None, "tol": 5.0, "plan": "likely",
-            "scope": "solvable", "goal": {**grid["goal"], "stat": "worst"}}
+            "scope": "solvable",
+            # SX5: the goal judged as the question judges it, where Decide has that statistic (else the worst case)
+            "goal": {**grid["goal"], "stat": (grid["goal"].get("judge") if grid["goal"].get("judge") in ("p90", "mean") else "worst")}}
 
 
 def check(grid: Dict[str, Any]) -> None:

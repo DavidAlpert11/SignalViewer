@@ -304,6 +304,12 @@ def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
     feasible = (n == n_combo) & (n_ok == n_combo)
     if spec.aggregate == "mean":
         score = np.bincount(frame["__g"], weights=np.nan_to_num(frame["__j"].to_numpy()), minlength=n_g) / np.maximum(n, 1)
+    elif spec.aggregate in ("median", "p90", "best"):                            # SX5: as Results judges the goal
+        okr = frame[frame["__ok"]]
+        gj = okr.groupby("__g")["__j"]
+        st = gj.median() if spec.aggregate == "median" else gj.quantile(0.9) if spec.aggregate == "p90" else gj.min()
+        score = np.full(n_g, -np.inf)
+        score[st.index.to_numpy(dtype=int)] = st.to_numpy(dtype=float)
     else:                                                                         # the worst case (J minimised)
         score = np.full(n_g, -np.inf)
         np.maximum.at(score, frame["__g"].to_numpy(), np.where(frame["__ok"], frame["__j"], -np.inf))
@@ -351,7 +357,7 @@ def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
 
 
 def agg_is_worst(spec: studies.TableSpec) -> bool:
-    return spec.aggregate != "mean"
+    return spec.aggregate not in ("mean", "median", "p90", "best")
 
 
 def _py(v: Any) -> Any:

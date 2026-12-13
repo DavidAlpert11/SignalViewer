@@ -30,7 +30,7 @@
     return {
       limits: grid.conditions.map(c => c.limit), on: grid.conditions.map(() => true), offCases: [], offLevels: {},
       offScen: {}, order: order || null, tol: 5, plan: "likely", scope: "solvable",
-      goal: { column: grid.goal.column, direction: grid.goal.direction, stat: "worst" }
+      goal: { column: grid.goal.column, direction: grid.goal.direction, stat: (grid.goal.judge === "p90" || grid.goal.judge === "mean") ? grid.goal.judge : "worst" }
     };
   }
 
