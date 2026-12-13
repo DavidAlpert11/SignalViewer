@@ -26,7 +26,7 @@ committed (only this file is). Every step is written so it can be repeated.
 | # | Finding | Kind |
 |---|---------|------|
 | 1 | A Simulink `.mat` with two or more root outports (*Structure with time*) loads **without its signals**, silently | Blocker |
-| 2 | Sweeps, *Start from nothing*: when every run of round 1 fails, the study is a dead end - no error shown, *Next round* / *Reset* do nothing; and the app does not create the results folder the runs must write to | Blocker |
+| 2 | Sweeps, *Start from nothing*: the app does not create the results folder the runs write to, so a plain student script fails every run; after a fully failed round 1, *Next round* / *Reset* do nothing (on current main the reason is now given and *Re-run failed* recovers the runs, but the loop stays "stopped by an error" - see the re-test below) | Blocker |
 | 3 | No step-response numbers on demand in the app (overshoot / rise / settling / peak time of a chosen signal): only through a hand-written `checks.json`, or an automatic card that needs a "command / response" pair of the same scale, with an unstated 5 % band | Missing |
 | 4 | Comparing a simulation with a measurement whose signal names differ (`y` vs `pitch_deg`): Compare only pairs equal names (it compared `tout` with itself, "100 %"); the mapping exists only in a CLI tolerances JSON | Missing |
 | 5 | Sweeps round 1 does not run the values the student typed (`1:1:5` × `0.2:0.2:1` = 25 shown as the envelope; 16 run, `c = 0.6` never), and several labels contradict each other after a run | Confusing |
@@ -78,6 +78,9 @@ in the load report when anything was skipped.
    the same error (no new round folder, the script is not started), *Reset* is disabled in the UI and, called through
    the API, does not help either; even deleting `next/` does not. Only a new study (history emptied) runs - then all
    16 runs succeed.
+**Re-test on current main (`cc7053c`):** see *Re-test* below - the error now carries the end of the run's log,
+and *This round's runs ▸ Re-run failed* brings the 16 results back; the folder is still not created and the loop
+state stays in error.
 **Where:**
 - the results folder: `backend/svcore/launcher.py` creates the params folders (≈ lines 133, 197) but not the
   directory of `out` / `results.glob`; the demo's `sim.py` does `os.makedirs` itself (line 70), which hides this.
@@ -212,6 +215,35 @@ while starting (port 8731)` - "port 8731 is in use (another Signal Viewer?) - op
 
 ---
 
+## Re-test on current main (`cc7053c`, after the coordinator's note) - Sweeps ▸ *Try it with an example*
+
+*Run from the app* now has **Try it with an example ▾** (16 cases in four groups: how the runs are started, how the
+results come back, the next round's engine, design choices) and *From a template ▾*.
+
+- **One run at a time** (`shots/62_b.png`): one click opens a study with a checklist banner (1 Send round 1 · 2 what
+  you should see + *Open Results* · 3 *Run until a stop condition* · 4 put your own program in place of `pid_run.py`,
+  *See the program*). *Send round 1* ran 8 sets × 3 winds = 24 runs one after the other and opened them as a table;
+  Goal "2 limits · 1 to optimize", Results "2 of 8 sets hold". Clear and it works - the best place for a student to
+  start, and *See the program* is exactly the contract a student needs (read the params file, write one row).
+  Suggest: link it from *Start from nothing* too ("first time? try an example"), and say in step 4 that the program
+  must create the folder of `out` (or have the app create it - B2).
+- **A run that fails** (`shots/63_b.png`): Kd = 18 fails on purpose; the round goes on, 21 of 24 rows come back,
+  Data says "21 runs", the checklist points to Failed in Rounds and *If a run fails: retry N times* in Run settings.
+  Good.
+- **Round 1 takes** now offers *The start grid / The first / Spread / All* with *How many sets* - the way to run the
+  whole typed grid exists (C1 then becomes: make *All* the default for a small envelope, and say which values the
+  start grid skips).
+- **B2 again, through the API on the same build** (a study like `hw3`, a script without `makedirs`): all 16 runs fail;
+  the loop's error now reads "No run of round 1 gave a result in the results folder (…) - sent 16, failed 16. The
+  output (…/logs/<run>.log) ends with: … FileNotFoundError …" - the reason a student needs. After fixing the script,
+  *Next round* still ends with "Table 'T1' has no rows" and starts nothing; `launcher/rerun-failed` (*This round's
+  runs ▸ Re-run failed*) re-runs the 16 and `merge` reads 16 back (`done 16`), but the loop stays `state: error` with
+  the stale "has no rows" text and `best: null`. So: recoverable now, but only through a tab the error does not
+  point to; the error should say "fix your program, then *Re-run failed*", and a successful merge should clear it.
+  Still open: the app does not create `results/<table>/`.
+
+---
+
 ## Task log (what the student did)
 
 | Task | Result |
@@ -227,7 +259,8 @@ while starting (port 8731)` - "port 8731 is in use (another Signal Viewer?) - op
 | Compare sim to measurement | names differ → nothing to compare (M2) |
 | Report → PDF, Word | OK; plot without a y label (M5) |
 | Sweeps: demo | OK, converges; "no runs yet" label stale (C2) |
-| Sweeps: own Python script | **dead end after a failed round 1 (B2)**; works after a fresh study; round 1 ≠ the typed grid (C1) |
+| Sweeps: own Python script | **dead end after a failed round 1 (B2)**; works after a fresh study; round 1 ≠ the typed grid (C1); on current main recoverable via *Re-run failed* |
+| Sweeps: *Try it with an example* | OK - *One run at a time* and *A run that fails* run and explain themselves well |
 | Command line | `info`, `check --auto`, `check --checks` OK and exact |
 | Hebrew | RTL layout good; mirrored parentheses in formula buttons (C7) |
 
@@ -238,8 +271,9 @@ while starting (port 8731)` - "port 8731 is in use (another Signal Viewer?) - op
 סטודנט שנה ג' (אווירונאוטיקה / מכונות) שלא מכיר את האפליקציה עבר על משימות קורס: פתיחת CSV, ‏.mat מ-Simulink ו-.bin,
 גרפים, השוואת סימולציה למדידה, נוסחאות (deg→rad, מסנן), זמן התייצבות וחריגה, סוויפ של מודל שיעורי בית ודוח PDF / Word.
 **חוסמים:** (1) קובץ Simulink עם שני Outports או יותר (Structure with time, מערך structs) נפתח בלי הסיגנלים - בשקט;
-(2) ב-Sweeps עם סקריפט משלי: האפליקציה לא יוצרת את תיקיית התוצאות, כל ריצות סבב 1 נכשלות, השגיאה לא מוצגת, ואין דרך להריץ
-את הסבב שוב (Next round / Reset לא עוזרים) - רק מחקר חדש. **חסר:** חישוב stepinfo (חריגה, זמן עלייה, התייצבות ברצועה
+(2) ב-Sweeps עם סקריפט משלי: האפליקציה לא יוצרת את תיקיית התוצאות וכל ריצות סבב 1 נכשלות; Next round / Reset לא עוזרים
+(ב-main העדכני השגיאה כבר מציגה את סוף הלוג, ו-Re-run failed מחזיר את הריצות - אבל הלולאה נשארת במצב שגיאה).
+"Try it with an example" החדש עובד יפה ומסביר את עצמו - נקודת ההתחלה הנכונה לסטודנט. **חסר:** חישוב stepinfo (חריגה, זמן עלייה, התייצבות ברצועה
 שנבחרת - כרגע 5 % בלי לומר) על כל סיגנל, ישירות לדוח; השוואה בין סיגנלים בשמות שונים; יחידות לסיגנלים נגזרים; תוויות
 ציר Y בדוח. **מבלבל:** סבב 1 מריץ 16 מתוך 25 הערכים שהוקלדו; טקסטים סותרים ב-Sweeps; טבלת המטרה חתוכה; בעברית
 הסוגריים בכפתורי הנוסחה הפוכים. **עובד טוב:** פתיחת קבצים, CSV אירופי, שפת הנוסחאות, ייצוא PDF / Word, וה-CLI
