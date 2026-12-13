@@ -3030,3 +3030,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] SX10 AI agents: everything of this round, also for agents - the study's commands in signalviewer-cli as `study-<name>` (study.add_commands; so MCP tools; `study` passes through; study-wrap / study-demo-sim not offered), `study-set` / `study-show` (signalviewer/study_agents.py: the app's setRun / setNext / setEnvelope fields on the file), `sweep` --goal --judge --condition (@ pct) --derive --where --role --options --group --export; skill signalviewer-sweeps (steps, Try it runs the built-in example to its stop), docs/agents.md, docs/command-line.md; tests/test_agent_sweeps.py (2026-12-13)
 - [ ] SX11 The welcome page
 - [ ] SX12 Release
+
+## RV - persona reviews (2026-12-13; findings in `docs/dev/review_lecturer.md`, `review_student.md`)
+
+- [x] RV-L-B3 a placeholder used twice is filled each time - `translate` (i18n/index.ts) replaces every `{k}`;
+  i18n/placeholders.test.ts fills every key of both languages and checks no `{k}` is left.

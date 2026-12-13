@@ -76,7 +76,10 @@ export function translate(lang: Lang, key: TKey, vars?: Record<string, string | 
     if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m);
     if (lang === "he" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} ([\\u05d0-\\u05ea]+)(?![\\u05d0-\\u05ea\\u05f3\\u05f4'"])`, "g"), (m, w: string) => HE_ONE[w] ?? m);
     // C1: a path or folder in a Hebrew line kept left to right ("/tmp/a.html" showed as "tmp/a.html/")
-    s = s.replace(`{${k}}`, lang === "he" && (k === "path" || k === "folder") && v !== "" ? `\u2066${v}\u2069` : String(v));
+    // B3 (lecturer's review): every occurrence - a placeholder used twice showed the raw "{folder}" the second time;
+    // a function, so a "$&" in a file name is not read as a pattern
+    const text = lang === "he" && (k === "path" || k === "folder") && v !== "" ? `\u2066${v}\u2069` : String(v);
+    s = s.replaceAll(`{${k}}`, () => text);
   }
   return s;
 }
