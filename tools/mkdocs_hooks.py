@@ -21,11 +21,11 @@ LIVE_REPORTS = {
     "sweeps-drone-tuning-auto.he.html": "sweeps/drone_tuning_auto_report.he.html",
 }
 
-RTL_PAGES = {"GUIDE.he.md", "ballistics.he.md"}  # the lecture page too: its tables read right to left
+# every Hebrew page reads right to left (its tables and lists too) - before, only the guide and the lecture did
 
 
 def on_page_content(html, page, config, files):
-    if page.file.src_uri in RTL_PAGES:
+    if page.file.src_uri.endswith(".he.md"):
         return f'<div class="sv-rtl" dir="rtl" lang="he">{html}</div>'
     return html
 

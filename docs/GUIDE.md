@@ -165,7 +165,7 @@ are told apart by them.
 - **Hiding an object:** the eye before an object's name in the chips above the map hides it (Alt+click: only
   this one; again: all). It is not drawn and *Fit* ignores it; its chip stays, struck through, for one click
   back. In the offline pages a click on the legend does the same.
-- **Export the flight** (a map's or a 3D view's ⋯ menu ▸ *Save / export*) has three ways out, all from the same samples:
+- **Export the run** (a map's or a 3D view's ⋯ menu ▸ *Save / export*) has three ways out, all from the same samples:
   - *Tacview (.acmi)…* - a Tacview ACMI 2.2 file: each object's position (altitude above sea level, by
     its altitude reference) and attitude as the 3D view draws it, 10 samples a second (fewer for a very
     long recording - the message says so). Each object gets a model Tacview has a 3D shape for (C172,
@@ -291,8 +291,8 @@ are told apart by them.
   HTML) now include the tab's maps.
 - **From a script:** everything above - finding the objects, comparing them, the statistics, the map and
   the report - is also a Python call, a command (`signalviewer-cli objects | compare-objects |
-  compare-similar | map`) and a local REST request, with the same numbers. See *Scripting API* and
-  *Command line* in the documentation.
+  compare-similar | map`) and a local REST request, with the same numbers. See [API](api.md) and
+  [Command line](command-line.md).
 - **An attitude for a position-only object** (*Attitude* in its row or its form): *from motion* points it
   along its course over ground and pitches it by its climb (roll unknown; below *Hold the heading below*,
   1 m/s by default, the heading stays as it was, so a hovering drone does not spin); *from <object>*
@@ -548,7 +548,7 @@ without one, the folder's first recording opens with the Runs matrix to define t
 them adds the verdict: a column per requirement (1 met, 0 not) and *requirements met* - filter on it in Sweeps.
 
 In Sweeps each row keeps a link to its recording (the *recording* column): tick the rows that need a look and
-*Open in Recordings* opens them together, their signals side by side. The example *a folder of recordings, a row each* (Help → Examples → Many runs) shows it on ten flights of two copters: X8-A's vibration grows flight after flight (18 → 67),
+*Open n in Recordings* opens them together, their signals side by side. The example *a folder of recordings, a row each* (Help → Examples → Many runs) shows it on ten flights of two copters: X8-A's vibration grows flight after flight (18 → 67),
 X8-B's battery drops on its last flight.
 
 ## 12. Live data
@@ -798,7 +798,7 @@ a page and comes back with the plots.
 Open a file and the empty plot offers the views that fit it – *Quick look* (every signal in a plot of its own),
 *Command and response*, *Actuator effort and saturation*, *Frequency content*, *Many runs as an envelope* (three or
 more files) – and the templates that match its signals (the flight logs' under *Flight logs*); click one, or click signals in the list. Once something is plotted the
-suggestions move to the file panel's *Views for these files*. The start card says what to do next: compare
+suggestions move to the file panel's *Templates*. The start card says what to do next: compare
 the files you opened together, look at a log's findings, or judge the run against a golden one.
 *Settings → Click places the cursor* makes the first click on a plot put the cursor there (Space turns it on
 and off either way). The status bar says when a plot is drawn reduced (lowest and highest per pixel) – hover

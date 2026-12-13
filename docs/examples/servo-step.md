@@ -7,7 +7,7 @@ description: "A simulation against its requirements: a Simulink servo and an HDF
 **Help → Examples → A model against its requirements and reality → a simulation against its requirements** opens two simulation outputs of two kinds - a Simulink
 servo (`servo_step.mat`, MATLAB) and a heated tank (`process_plant.h5`, HDF5) - each with the requirements file that
 sits beside it (`servo_step.checks.json`, `process_plant.checks.json`), four prepared tabs and a written report.
-Everything is made by code (`tools/make_simulation_examples.py`, `tools/make_servo_layout.py`) and works offline.
+Everything is made by code (`backend/svcore/example_data/make_simulation_examples.py`, `tools/make_servo_layout.py`) and works offline.
 
 ## What it shows: the answer planted in the data
 
