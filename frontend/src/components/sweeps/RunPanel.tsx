@@ -124,7 +124,8 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
   const guess = useSweeps((s) => !!s.common.guess);
   const r = readiness(study);
   const running = !!p?.running;
-  const k = (p?.round ?? study.history?.length ?? 0) + 1;
+  const again = !!p?.again && !p.running;
+  const k = (p?.round ?? study.history?.length ?? 0) + (again ? 0 : 1);
   const write = async () => {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) { notify(t("cpSaveFirst"), "error"); return; } }
     setBusy(true);
@@ -161,7 +162,7 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
   };
   return (
     <section className={`card rc-next${r.missing.length ? " warn" : " ok"}`} data-missing={r.missing.join(" ")} data-round={k}>
-      <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t("rcReady", { k })}</span>
+      <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t(again ? "rcAgain" : "rcReady", { k })}</span>
       {k === 1 && r.runs > 0 && !pickOf(study) && <span className="card-meta rc-round1">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
       {first && !r.missing.includes("params") && !r.missing.includes("range") && <TakeFromEnvelope />}
       {r.missing.length > 0 && <span className="card-meta">{t("rcMissing", { list: missingText(t, r.missing) })}</span>}
@@ -197,6 +198,8 @@ const HOWS: { how: RoundPick["how"] | null; key: "tkGrid" | "tkFirst" | "tkSprea
 
 /** EV1: what round 1 takes from the envelope - the start grid (as before), or the first n / a spread n / where a
  *  condition holds / all of it; the count of what that is comes from the server (the envelope is never listed here). */
+const SMALL_ENVELOPE = 200;          // runs: a small envelope is usually meant to be run whole
+
 function TakeFromEnvelope() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -227,6 +230,9 @@ function TakeFromEnvelope() {
       {pick && took?.capped && <p className="hint tk-capped">{t("tkCapped", { n: fmtInt(took.checked, lang) })}</p>}
       {!!pool?.continuous.length && pick?.how !== "spread" && <p className="hint tk-cont">{t("tkContinuous", { names: pool.continuous.join(", ") })}</p>}
       {pick && error && <p className="sw-warn tk-error" role="alert">{error}</p>}
+      {/* the student's review: the start grid skipped values of a small envelope typed in full - say it, offer all */}
+      {!pick && pool?.runs != null && pool.runs <= SMALL_ENVELOPE && <p className="hint tk-small">{t("tkSmall", { total: fmtInt(pool.runs, lang) })}{" "}
+        <button className="linklike tk-take-all" onClick={() => choose("all")}>{t("tkTakeAll")}</button></p>}
     </div>
   );
 }

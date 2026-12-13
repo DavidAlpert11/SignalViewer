@@ -141,7 +141,7 @@ def test_found_by_values_when_the_launcher_names_results_its_own_way(tmp_path):
     L.submit(s, wait=True)
     s = S.load(path)
     p = next(x for x in s.history[-1].proposals if x.table == "A")
-    os.makedirs(tmp_path / "results" / "A")
+    os.makedirs(tmp_path / "results" / "A", exist_ok=True)          # the app made it before the runs
     row = {**p.values, "overshoot": 1.0, "settling_time": 2.0}
     pd.DataFrame([row, row]).to_csv(tmp_path / "results" / "A" / "whatever_name.csv", index=False)   # twice: a duplicate
     st = L.status(s)

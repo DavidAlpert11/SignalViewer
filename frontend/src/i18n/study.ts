@@ -241,7 +241,7 @@ export const en = {
   cpRoundsDone: "round {k} done",
   lpState_error: "stopped by an error",
   lpResetHint: "Forget the loop's progress (the rounds' files and results stay)",
-  lpNoCommand: "Say how one run is started in Send runs (Data) - your program, or your launcher - and the loop can run.",
+  lpNoCommand: "Say how one run is started in Run settings (below) - your program, or your launcher - and the loop can run.",
   lpRuns: "Each run",
   lpLocal: "on this PC, {n} at a time",
   lpFarm: "handed to your launcher",
@@ -282,7 +282,7 @@ export const en = {
   dmHow4: "Your own program",
   dmHow4Text: "Copy the demo to a folder, open it with Open ▾ → Open a saved study, and set the wrapper's --sim to your program (it reads one JSON file, writes one row) - or replace sim.py by it, or, in Send runs, the command by your farm's launcher.",
   dmCopy: "Copy the demo to a folder…",
-  dmCopied: "Copied - opened as a study. Change the command in Send runs (Data), then Next round or Run until converged in Next runs.",
+  dmCopied: "Copied - opened as a study. Change the command in Next runs > Run settings, then Next round or Run until converged.",
   dmCopyTitle: "A new or empty folder for your copy",
   // --- C6: New study, Send runs (SF1)
   nsTitle: "New study",
@@ -425,6 +425,9 @@ export const en = {
   nvNew: "new",
   // --- C8: the Run column
   rcTitle: "Run from the app",
+  rcAgain: "Round {k} brought nothing back - fix what its runs' log says, then send it again",
+  tkSmall: "The start grid takes a few values of each parameter; the whole envelope is only {total} runs.",
+  tkTakeAll: "Run all of it",
   rcReady: "Round {k} is ready to run",
   rcMissingTitle: "Round {k} cannot run yet",
   rcRound1: "{sets} sets × {combos} scenarios = {runs} runs",

@@ -371,7 +371,18 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says)."""
-    p = propose(s, strategy, manual)
+    again = nothing_back(s) and not manual
+    if again:
+        # a round that brought nothing back (every run failed - the program fixed since) is sent again, not followed
+        # by a new round chosen from nothing (the student's review: a failed round 1 was a dead end)
+        last = s.history[-1]
+        for q in last.proposals:
+            q.state = "pending"
+        studies.save(s)
+        p = {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals}),
+             "runs": len(last.proposals), "exhausted": False, "again": True}
+    else:
+        p = propose(s, strategy, manual)
     if p["exhausted"]:
         return {**p, "code": 3}
     s = studies.load(s.path)
@@ -392,6 +403,14 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     point = (measure_fn or measure)(s)
     append_point(s, point)
     return {**p, "code": code, "status": st, "point": point}
+
+
+def nothing_back(s: studies.Study) -> bool:
+    """The last round was sent and no run of it gave a result (its runs failed, or never came back)."""
+    if not s.history or not s.history[-1].proposals:
+        return False
+    states = {q.state for q in s.history[-1].proposals}
+    return "done" not in states and bool(states & {"failed", "submitted", "missing"})
 
 
 def reads(s: studies.Study) -> str:
@@ -540,7 +559,8 @@ def stop(s: studies.Study) -> None:
 
 
 def reset(s: studies.Study) -> None:
-    """Forget the loop's progress file (the rounds and their results stay where they are)."""
+    """Forget the loop's progress file (the rounds and their results stay where they are) and its last error."""
+    ERRORS.pop(_key(s), None)
     try:
         os.remove(progress_path(s))
     except OSError:
@@ -598,6 +618,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now,
             "converged": reason == "converged" or (said is None and converged(pts)), "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),
+            "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "runs": live_counts(s),
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct")} for p in pts],
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},

@@ -99,12 +99,20 @@ def guess_roles(cols: List[Dict], rows: int) -> List[str]:
     return roles
 
 
+# a name that reads as a result of a run (SX: the student's review - "k,c,overshoot,settling_time,run_id")
+_OUT_NAME = re.compile(r"(overshoot|settl|rise|error|err_|rmse|mse|cost|energy|margin|peak|loss|score|fuel|power|"
+                       r"temp|sat|time_to|duration|max_|min_|mean_|_max|_min|_mean|_rms|result|output|out_)", re.I)
+
+
 def guess_from_names(names: List[str]) -> Dict[str, str]:
     """EV0c: the roles of a table that does not exist yet, from its header line alone (*Paste a header line*): an id
     or a file -> ignore; a scenario-like name (wind, seed, case ...) -> hold; the inputs come first, so the columns
     up to the last scenario-like name are parameters and the ones after it outputs. With no scenario-like name
+    the columns before the first result-like name (overshoot, settling_time, energy, ...) are the inputs; with neither,
     nothing tells inputs from outputs: all are outputs, and the user marks the parameters."""
     last_in = max((i for i, n in enumerate(names) if _HOLD_NAME.search(n)), default=-1)
+    if last_in < 0:          # no scenario: the columns before the first result-like name are the inputs (the review's
+        last_in = next((i for i, n in enumerate(names) if _OUT_NAME.search(n)), -1)   # k,c,overshoot,... - k, c in)
     out: Dict[str, str] = {}
     for i, n in enumerate(names):
         if _ID_NAME.search(n) or _PATH_NAME.search(n):

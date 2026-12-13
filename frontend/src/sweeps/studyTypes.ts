@@ -159,6 +159,8 @@ export interface LauncherStatusResult {
 export interface LoopProgress {
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
+  /** the last round brought nothing back: the next press sends it again (optional: older servers) */
+  again?: boolean;
   strategy?: Strategy;
   runs: { done: number; running: number; failed: number };
   points: { round: number; runs: number; best: number | null; gap_pct: number | null }[];

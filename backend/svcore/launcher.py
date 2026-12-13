@@ -208,8 +208,14 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
         name_pat = s.launcher.params_name or ("{{table}}/{{run_id}}" + {"json": ".json", "xml": ".xml"}.get(fmt, ".txt"))
         paths = []
         for p in mine:
+            rf = results_file(s, t.id, p.run_id, r.round)
+            if rf:                                   # a program's plain open() of its result must not fail (review)
+                try:
+                    os.makedirs(os.path.dirname(rf), exist_ok=True)
+                except OSError:                      # a file of that name there (a launcher's own naming): left to it
+                    pass
             vals = ph.run_values({**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t),
-                                  "results_file": results_file(s, t.id, p.run_id, r.round), **p.values}, p.run_id, t.id, r.round)
+                                  "results_file": rf, **p.values}, p.run_id, t.id, r.round)
             rel = ph.render(name_pat, vals, "raw", "params_name")
             path = os.path.join(rdir, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -119,3 +119,30 @@ def test_a_text_parameter_with_empty_cells_is_a_level_of_its_own():
     from svcore.sweep.grid import Grid
     g = Grid(None, values=pd.DataFrame({"c": ["A", None, "B", np.nan], "k": [1.0, 2.0, np.nan, 1.0]}))
     assert list(g.levels[0]) == ["", "A", "B"] and [r[0] for r in g.idx.tolist()] == [1, 0, 2, 0]
+
+
+def test_a_pasted_header_with_no_scenario_takes_the_first_columns_as_inputs():
+    """The student's review: `k,c,overshoot,settling_time,run_id` guessed every column an output."""
+    from svcore.sweep.columns import guess_from_names
+    assert guess_from_names(["k", "c", "overshoot", "settling_time", "run_id"]) == {
+        "k": "param", "c": "param", "overshoot": "output", "settling_time": "output", "run_id": "ignore"}
+
+
+def test_a_round_that_brought_nothing_back_is_sent_again(tmp_path):
+    """The student's review: every run of round 1 failed (the program fixed since) - the next press sends round 1
+    again, it does not choose round 2 from nothing; the results' folder exists before the program runs."""
+    r = study_cases.make("one_at_a_time", SRC, str(tmp_path / "c"))
+    s = studies.load(r["path"])
+    good = list(s.launcher.submit)
+    s.launcher.submit = ["{{study_cli}}", "wrap", "{{study_dir}}/nope.py", "{{params_file}}"]
+    studies.save(s)
+    with pytest.raises(Exception):
+        loop.run_round(studies.load(r["path"]))
+    s = studies.load(r["path"])
+    assert loop.nothing_back(s) and loop.progress(s)["again"]
+    s.launcher.submit = good
+    studies.save(s)
+    out = loop.run_round(studies.load(r["path"]))
+    s = studies.load(r["path"])
+    assert out.get("again") and [h.round for h in s.history] == [1] and not loop.nothing_back(s)
+    assert all(p.state == "done" for p in s.history[0].proposals)

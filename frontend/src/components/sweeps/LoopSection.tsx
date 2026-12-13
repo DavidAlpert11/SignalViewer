@@ -47,7 +47,7 @@ export default function LoopSection() {
         <button className="btn outline lp-run" disabled={off} title={why} onClick={() => act("run")}><Icon.Reload /> {t("lpRunUntil")}</button>
         {running && <button className="btn outline lp-stop-now" title={t("lpStopNowHint")} onClick={() => act("stop_now")}>{t("lpStopNow")}</button>}
         {running ? <button className="btn outline lp-stop" title={t("lpStopAfterHint")} onClick={() => act("stop")}>{t("lpStopAfter")}</button>
-          : <button className="btn outline lp-reset" disabled={!p?.points.length} onClick={() => act("reset")} title={t("lpResetHint")}>{t("dmReset")}</button>}
+          : <button className="btn outline lp-reset" disabled={!p?.points.length && !p?.error} onClick={() => act("reset")} title={t("lpResetHint")}>{t("dmReset")}</button>}
       </div>
       <NextChoice />
       {!cmd.length ? <p className="hint">{t("lpNoCommand")}</p> : (
