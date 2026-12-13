@@ -28,6 +28,7 @@ class SessionSave(BaseModel):
 def session_save(req: SessionSave):
     path = _check_target(req.path, ".svsession")
     doc = {"format": "signalviewer-session", "version": 3, "saved": __import__("datetime").datetime.now().isoformat(), **req.state}
+    with_relative_paths(doc, path)
     with atomic_open(path) as f:          # O3: a failed save keeps the session that was there
         json.dump(doc, f, indent=1, ensure_ascii=False)
     prefs.add_recent(path, "session")
@@ -51,10 +52,46 @@ def session_load(req: SessionLoad):
         fail(400, "This file is not a Signal Viewer session.")
     prefs.add_recent(req.path, "session")
     if doc.get("format") == "signalviewer-session":
-        return {"state": doc, "converted": False}
+        return {"state": find_beside(doc, req.path), "converted": False}
     if "run_paths" in doc and ("view_state" in doc or "signal_settings" in doc):
-        return {"state": convert_v2_session(doc), "converted": True}
+        return {"state": find_beside(convert_v2_session(doc), req.path), "converted": True}
     fail(400, "This file is not a Signal Viewer session.")
+
+
+def with_relative_paths(doc: dict, session_path: str) -> dict:
+    """B2 (lecturer's review): each file is also stored relative to the session's folder (`relPath`, optional), so a
+    folder copied whole - to a USB stick, a share, 30 lab PCs - opens with its files. Another drive: none."""
+    base = os.path.dirname(os.path.abspath(session_path))
+    for r in doc.get("runs") or []:
+        p = r.get("path") if isinstance(r, dict) else None
+        if not isinstance(p, str) or not p:
+            continue
+        try:
+            r["relPath"] = os.path.relpath(os.path.abspath(p), base).replace(os.sep, "/")
+        except ValueError:                  # Windows: another drive has no relative path
+            r.pop("relPath", None)
+    return doc
+
+
+def find_beside(doc: dict, session_path: str) -> dict:
+    """B2: a file not at its stored path is looked for beside the session file - by its relative path (sessions saved
+    since B2), then by its name in the session's folder - before the app says it is missing and offers Locate…
+    Older sessions (no relPath) are found by name. The run's path is changed only when the file is found."""
+    base = os.path.dirname(os.path.abspath(session_path))
+    for r in doc.get("runs") or []:
+        p = r.get("path") if isinstance(r, dict) else None
+        if not isinstance(p, str) or not p or os.path.isfile(p):
+            continue
+        tries = []
+        rel = r.get("relPath")
+        if isinstance(rel, str) and rel:
+            tries.append(os.path.normpath(os.path.join(base, rel)))
+        tries.append(os.path.join(base, p.replace("\\", "/").split("/")[-1]))
+        for c in tries:
+            if os.path.isfile(c):
+                r["path"] = os.path.abspath(c)
+                break
+    return doc
 
 
 
