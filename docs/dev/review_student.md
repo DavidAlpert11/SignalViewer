@@ -217,7 +217,7 @@ while starting (port 8731)` - "port 8731 is in use (another Signal Viewer?) - op
 
 ## Re-test on current main (`cc7053c`, after the coordinator's note) - Sweeps ▸ *Try it with an example*
 
-*Run from the app* now has **Try it with an example ▾** (16 cases in four groups: how the runs are started, how the
+*Run from the app* now has **Try it with an example ▾** (14 cases in four groups: how the runs are started, how the
 results come back, the next round's engine, design choices) and *From a template ▾*.
 
 - **One run at a time** (`shots/62_b.png`): one click opens a study with a checklist banner (1 Send round 1 · 2 what
