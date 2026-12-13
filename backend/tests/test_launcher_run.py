@@ -138,7 +138,8 @@ def test_stop_now_ends_the_running_and_starts_nothing_more(tmp_path):
     assert len(rec["stopped"]) == 5                                   # the one ended, the four never started
 
 
-def test_the_wrapper_runs_an_envelope_json(tmp_path):
+def test_the_wrapper_runs_an_envelope_json(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                     # its program writes beside.txt where it runs: not into backend/
     import importlib.util
     spec = importlib.util.spec_from_file_location("sweep_wrapper", WRAPPER)
     w = importlib.util.module_from_spec(spec)

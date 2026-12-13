@@ -14,7 +14,6 @@ from svcore import study as studies
 from svcore import next_sets, run_pool, study_templates, sweeps_common
 
 router = APIRouter()
-FIXTURES = os.path.join(os.path.dirname(__file__), "..", "..", "..", "tests", "fixtures", "sweeps")
 
 
 class StudyReq(BaseModel):
@@ -36,11 +35,6 @@ def study_of(req: StudyReq) -> studies.Study:
     except (OSError, ValueError) as e:
         fail(400, f"The study could not be read: {e}")
     fail(400, "No study: send study_path or study.")
-
-
-def _fixture(name: str) -> dict:
-    with open(os.path.join(FIXTURES, name), encoding="utf-8") as f:
-        return json.load(f)
 
 
 @router.post("/api/sweeps/common")
