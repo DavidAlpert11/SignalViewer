@@ -131,6 +131,26 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+class PortBusy(RuntimeError):
+    """C8 (student review): --port names a port another program (often a Signal Viewer already running) holds."""
+
+
+def port_busy_message(port: int) -> str:
+    return (f"port {port} is in use (another Signal Viewer?) - open http://127.0.0.1:{port} in the browser, "
+            f"or start with another --port (or without --port: a free one is chosen)")
+
+
+def port_taken(port: int) -> bool:
+    with socket.socket() as s:
+        if sys.platform != "win32":       # a port only in TIME_WAIT is free to a server (uvicorn reuses it)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return True
+    return False
+
+
 def _log_to_file_when_windowless():
     """pythonw / a windowed .exe have no console: sys.stdout is None and libraries that log
     would fail. Send the output to a log file instead (also handy for troubleshooting)."""
@@ -221,7 +241,11 @@ def main():
     ensure_ui(force=args.build, skip=args.no_build)
 
     if args.no_open:
-        _server, th, _url = _serve(args, paths, leading)
+        try:
+            _server, th, _url = _serve(args, paths, leading)
+        except PortBusy as e:
+            print(f"Signal Viewer did not start: {e}", file=sys.stderr, flush=True)
+            sys.exit(2)
         th.join()
         return
     import logging
@@ -267,7 +291,11 @@ def main():
     if "server" in served:
         server, th, url = served["server"], served["th"], served["url"]
     else:
-        server, th, url = _serve(args, paths, leading)
+        try:
+            server, th, url = _serve(args, paths, leading)
+        except PortBusy as e:
+            print(f"Signal Viewer did not start: {e}", file=sys.stderr, flush=True)
+            sys.exit(2)
     from app.routes import system as app_system
     opened = False
     if why_not:
@@ -323,6 +351,8 @@ def _serve(args, paths, leading):
     offload.enable(HEAVY_JOBS)
     atexit.register(offload.shutdown)
 
+    if args.port and port_taken(args.port):
+        raise PortBusy(port_busy_message(args.port))
     port = args.port or free_port()
     url = f"http://127.0.0.1:{port}"
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
