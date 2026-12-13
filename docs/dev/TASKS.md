@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **SX - Sweeps explained and working (owner, 2026-12-13)** | IN PROGRESS - SX0 next | SX0-SX12; the session prompt `docs/dev/SX_SESSION_PROMPT.md` |
+| **SX - Sweeps explained and working (owner, 2026-12-13)** | IN PROGRESS - SX0 done (findings in the spec), SX1 next | SX1-SX12; the session prompt `docs/dev/SX_SESSION_PROMPT.md` |
 | **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | DONE 2026-12-13 - EV0a-EV0g, EV1-EV8 (sessions 1-5), EV9 (session 6: 1.52.0 prepared) | the owner tags `v1.52.0` |
 | **REL 1.52.0** | ON MAIN, prepared 2026-12-13 (EV9): the version in the five files + install.md, CHANGELOG `## 1.52.0` with highlights, README / docs reviewed, validation page, Sweeps pictures; the whole e2e suite on 8fc8f8c (the code of 1.52.0 - only docs, pictures and the version changed since) and ci with `[ci]` | the owner tags `v1.52.0` and deletes the old branches |
 | **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | DONE 2026-12-13 - AG0-AG13 ( spec `docs/dev/SPEC_AGENTS.md`) | later items in the spec's *Later* |
@@ -64,6 +64,60 @@ AcrossView's "options" analysis (`swAcOptionsHint`) already does, why Goal is cu
 `GoalsStep`, `sweeps.css`), which next-round engines (`lpBy_pool/near/external/manual/genetic`) work end to end.
 Where the audit shows a part below is already done or needs a different fix, adjust that part in the spec and say so
 in the Log. Commit the findings.
+
+**SX0 findings (2026-12-13, audit; screenshots 1280x800 / 1600x900, en + he, on `run_envelope/pid.svstudy.json` and
+`smart_sweep_demo/demo.svstudy.json`; every next-round engine pressed in the app after round 1 of the PID example):**
+- (1) *Goal cut* - the cause is one old rule: `frontend/src/styles/study.css:248` `.sw-plan-goal { display: flex;
+  max-width: 720px; ... }` (from before EV0d) caps the whole Goal step of a study with no table open (`PlanGoal.tsx`,
+  shown by `SweepsArea.tsx:185` for *Run from the app* and for any study file before its first round) at 720 px: the
+  280 px side + ~370 px for the table, whose last two columns (*At most* partly, *Optimise* wholly) are cut, at every
+  window size, en and he. The Goal of an open table (`GoalsStep`) is not affected. -> SX1 (remove the cap, let the
+  table scroll inside its own wrap; the e2e test of SX1).
+- (2) *Fix a value* - `TableTools.tsx:69` (`swFixValue`, `sweeps/i18n.ts:351`) edits `question.cells`; it sits
+  beside *Keep only the runs where* with no hint. No formula / transform entry in Table tools; `DerivedEditor` is
+  reachable only from the Goal step. -> SX4 as written.
+- (3) *A hyper-parameter* - `question.split` (`sweeps/split.ts:21`, `studyState.ts:369-371`) is allowed only on a
+  scenario column (role `hold`): it re-asks the question for the runs of one value (`holdValues`), every set still
+  judged over the other scenarios. The "options" analysis exists (TR21: `svcore/sweep/transfer.py:311` kind
+  "options", `_options` :450; AcrossView OptionsBody, hint `swAcOptionsHint`): one parameter, each value's best sets
+  and the price against the best; no parameters that belong to one value, no nesting, only in the Across tab.
+  -> SX3 builds the tree on `_options` (one mechanism).
+- (4) *Outputs per set* - **confirmed**: the goal is always judged at its worst case over the scenarios,
+  `backend/svcore/sweep/evaluate.py:382` `g = _agg(p, gcol, "min" if maximize else "max")` (and each further
+  objective, :419; conditions likewise through `_condition`). `outputAgg` changes only the other outputs' columns
+  (:345-350). Two more faults found: (a) the study file's `aggregate: "mean"` (`svcore/study.py:62`) is honoured by
+  the loop's own ranking (`svcore/sweeps_common.py:293`, :342) but **ignored by Results** (the frontend turns it into
+  `outputAgg` for the goal column, `studyRoles.ts:199-202`, which the server does not read for the goal) - the loop
+  and the screen can disagree on the best set; (b) `studyRoles.ts:199-202` sets `outputAgg` to one op ("max" for a
+  minimised goal), and `wireQuestion` (`studyState.ts:373`) sends that one op for **every** output - so in a study
+  with a goal every output is shown as its max, whatever the select says. The label `swGoalLabelMin/Max`
+  (`sweeps/i18n.ts:533`) is right about the goal. -> SX5 (judge-by on the goal; the study's `aggregate` mapped to it;
+  the per-output op fixed).
+- (5) *The best set in Goal* - `BestSet` is rendered in both `GoalsStep.tsx:85` and `ResultsSide.tsx:41`.
+  -> SX6 as written.
+- (6) *Groups* - **confirmed**: a click sets `view.activeGroup` (`GroupsPanel.tsx:67`, :79) and nothing but
+  GroupsPanel's own menu (∪ ∩ ∖ with the active group, :44) reads it. What groups do today: colour chips in
+  `SetsTable`, a per-pane group in `Desk`, the eye (hidden in every plot and the table, `view.ts`), the report part.
+  So they do something, but the click - the obvious action - does nothing visible. -> SX7 as written (no question
+  to the owner needed: groups are used; the click must show its runs).
+- (7) *Run from the app, each engine* (pressed in the app, the PID example, after its round 1): *the envelope's next
+  part* (pool), *near the best*, *genetic* - **work** end to end. *My optimizer* - **fails**: the command field is
+  empty (the `python my_optimizer.py {{state}} {{out}}` seen is only a placeholder, `NextChoice.tsx:51`), the loop
+  shows "stopped by an error" with **no reason on screen**. *A new envelope by hand* - works only when an envelope
+  is typed into the prompt (`LoopSection.tsx:37`); empty -> an error toast; the envelope is edited in a prompt, not
+  in the step. Also: **every** example study opens with *Round N cannot run yet - Missing: a range for each
+  parameter* in Next runs (`setup.ts:390` `readiness` reads `search.params.<p>.min/max/values`, while the examples
+  keep only the typed `text`, `pid.svstudy.json` `search.params.Kp.text`), although the guide's *Send round 1* and
+  *Next round* run; and three counts of round 1 disagree on the same screen (the guide: 60 runs = `start.pick` spread
+  20 x 3; the Map tab: "27 sets x 3 scenarios = 81 runs" = `start.grid` 3; Columns: 38,496 in the envelope).
+  -> SX2 (readiness from the typed envelope; one count of round 1) and SX8 / SX9 (my optimizer defaults to the
+  bundled `my_optimizer.py`; the loop's error said on screen).
+- (8) *The welcome page* - `Welcome.tsx:151` puts recent files and sessions first (D11, "a returning user's first
+  need"), the examples line (`FEATURED`, :175-185) below. -> SX11 as written.
+- *Where the envelope is edited today*: the space in Columns (`PlanColumns.tsx`, *To run (the envelope)*); round 1's
+  pick in Next runs (`RunPanel` / `start.pick`), the later rounds' engine in `NextChoice.tsx`, a hand envelope only
+  in a prompt when the round is sent (`LoopSection.tsx:37-46`). -> SX2 as written.
+- No part found already done; SX7 needs no question (above).
 
 **SX1 - Goal never cut.** Every step must be fully reachable (scroll inside the step, never clipped) in all three
 paths (Continue / I have results / Run from the app), at 1280x800 and wider, en and he, with the side panels open
@@ -454,6 +508,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-13 SX0 audit done (no code change): findings written into the SX spec (*SX0 findings*). Confirmed the three already known (goal at worst case; a group click changes nothing; TR21's one-level options); found: Goal cut by `study.css:248` max-width 720px; the study's `aggregate: mean` ignored by Results but used by the loop, and one output op sent for every output; *my optimizer* fails from the app with no reason on screen (empty command); every example shows *Round N cannot run yet - a range* (readiness reads min/max, the examples keep `text`); three different counts of round 1. Parts adjusted: SX2 (readiness, one count), SX5 (aggregate, per-output op), SX7 (no question - groups are used), SX8/SX9 (optimizer default, error on screen).
 - 2026-12-13 SX round approved by the owner (the plan in `docs/dev/SX_SESSION_PROMPT.md`, the spec in Open specs); SX0 starts.
 - 2026-12-13 v1.52.0 build failed (backend tests): Windows - 3 launcher tests, a round folder spelled `next/round_1` (the study's `/`) beside normalised paths: `round_dir`, `_round_path` and the glob branch of `results_file` now normpath; macOS - `render` (2 tests) waited 600 s for the headless page: `--use-mock-keychain` on macOS (a fresh profile asks the Keychain), and a timeout now says the browser's and the server's last words. Checked here: test_launcher*, test_loop*, test_study*, test_agent_render / browser, mypy; build.yml run by hand on main for the three OSes - the tag must be moved to the fixed commit.
 - 2026-12-13 ci on 70aa6b1 (main with AG13 on top of 1.52.0; the `[ci]` run of eb3a78f was cancelled by that push, so ci was started by hand): frontend, backend 3.9 / 3.12, e2e - all green. The EV round is over; the owner tags v1.52.0.

@@ -3017,7 +3017,7 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 ## SX - Sweeps explained and working (owner, 2026-12-13)
 
 The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PROMPT.md`.
-- [ ] SX0 Audit first (no code change)
+- [x] SX0 Audit first (no code change) - findings in TASKS.md's SX spec (2026-12-13)
 - [ ] SX1 Goal never cut
 - [ ] SX2 The space and the round, each in its own place
 - [ ] SX3 Design choices, nested to any depth (the "hyper-parameter")
