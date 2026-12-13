@@ -19,7 +19,7 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { readyInsert, readyText } from "../reportReady";
+import { fileBase, readyInsert, readyText } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
@@ -284,7 +284,7 @@ export default function ReportScreen() {
     const first = st.runs.find((r) => r.format !== "derived");
     // the file is named after the report's title; an untouched default report keeps the replay page's name (RV8)
     const title = st.ws.report?.doc ? (latex ? /\\title\{([^}]*)\}/.exec(text)?.[1]?.trim() : /^#\s+(.+)$/m.exec(text)?.[1]?.trim()) || meta.title : meta.title;
-    const base = title.replace(/[\\/:*?"<>|]+/g, "_").slice(0, 60);
+    const base = fileBase(title);
     const name = base ? base + ext : format === "html" ? replayFileName(activeTab(st.ws).name, first?.name) : (format === "tex" ? "report-latex" : "report") + ext;
     const { body, prepared } = await docBody(format, "");
     if (prepared.problems.length && !await confirmAsk(t("rdProblems", { n: prepared.problems.length }),

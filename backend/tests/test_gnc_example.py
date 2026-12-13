@@ -127,6 +127,11 @@ def test_what_to_look_at_links_each_finding_to_its_stage():
     head = md[:md.index("## What was recorded")]
     assert "ctrl.q: off its command" in head and "· [details](#h-control)" in head.split("ctrl.q: off its command")[1].split("\n")[0]
     assert "> [!MORE] and " in head and "> - ⚠" in head
+    # lecturer's review 3.3: a delivered file (PDF, Word) cannot unfold - every one listed, no "show them"
+    out, items, _ = prepare(st, text, [rid], "en")
+    md, _ = expand_all(st, out, items, "en", final=True)
+    head = md[:md.index("## What was recorded")]
+    assert "[!MORE]" not in head and "show them" not in head and head.count("- ⚠") + head.count("- ✖") > 7
 
 
 def test_the_chain_in_one_line_links_each_stage():

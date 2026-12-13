@@ -975,7 +975,9 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
     p.say(S_["sum_intro"])
     p.say("\n".join(line(h) for h in hs))
     more = [h for h in ranked[len(hs):] if h["level"] in ("fail", "warn")]
-    if more:            # unfolds in place in the page (a printed one shows them)
+    if more and p.final:    # a delivered file (PDF, Word, slides) cannot unfold: every one listed (lecturer's review 3.3)
+        p.say("\n".join(line(h) for h in more))
+    elif more:          # unfolds in place in the page
         p.say("> [!MORE] %s\n%s" % (S_["sum_more"].format(n=len(more)), "\n".join("> " + line(h) for h in more)))
 
 

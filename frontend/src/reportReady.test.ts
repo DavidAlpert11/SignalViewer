@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
-import { partCategories, readyInsert, readyReports, readyText } from "./reportReady";
+import { checkArgs, fileBase, partCategories, readyInsert, readyReports, readyText } from "./reportReady";
 import AUTO_TEXT from "../../backend/tests/data/auto_text.json";
 import { rowsToMarkdown, tsvToMarkdown, usedAssets } from "./reportPaste";
 
@@ -203,4 +203,15 @@ test("AR 4: the automatic report reads the tables open in Sweeps after its answe
   const two = readyText("auto", ONE, "en", { sweeps: ["a.csv", "b.csv"] });
   expect(two).toContain("### a.csv\n\n[[sweep a.csv auto]]\n\n### b.csv\n\n[[sweep b.csv auto]]");
   expect(readyText("auto", ONE, "en")).not.toContain("[[sweep");
+});
+
+test("How to reproduce: the files by name, whatever order they were opened in; a name with a space quoted", () => {
+  expect(checkArgs([{ name: "s03.csv" }, { name: "s01.csv" }, { name: "s10.csv" }, { name: "s02 b.csv" }])).toBe('s01.csv "s02 b.csv" s03.csv s10.csv');
+  expect(checkArgs([])).toBe("<files>");
+});
+
+test("a report's file name: no '…', never cut inside a name or an open bracket", () => {
+  expect(fileBase("Verification report - 6 runs (s01_cohen.csv … s06_friedman.csv)")).toBe("Verification report - 6 runs");
+  expect(fileBase("Flight 12: the climb")).toBe("Flight 12_ the climb");
+  expect(fileBase("a".repeat(30) + " " + "b".repeat(40)).length).toBe(30);
 });

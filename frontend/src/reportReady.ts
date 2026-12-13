@@ -190,7 +190,7 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   if (want.compare && id !== "compare" && has.many) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
   // CC15: how to judge the same files again, outside the app (CI) - the same verdict
-  if (id === "verification") out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + (scan.files.map((f) => f.name).join(" ") || "<files>") + "\n```");
+  if (id === "verification") out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + checkArgs(scan.files) + "\n```");
   out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
   return out.join("\n\n") + "\n";
 }
@@ -257,7 +257,7 @@ function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, 
     if (scan.files.length >= 2) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
   }
   if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
-  if (id !== "sweeps" && scan.checks) out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + (scan.files.map((f) => f.name).join(" ") || "<files>") + "\n```");
+  if (id !== "sweeps" && scan.checks) out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + checkArgs(scan.files) + "\n```");
   out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
   return out.join("\n\n") + "\n";
 }
@@ -330,4 +330,23 @@ export async function openAutoReport(id: ReadyId = "auto"): Promise<void> {
     st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: { v: 1, text } }; return w; });
   }
   actions.openReport();
+}
+
+/** "How to reproduce": the files by name (the load order changed from one run to the next - lecturer's review 3.4),
+ *  a name with a space quoted. */
+export function checkArgs(files: { name: string }[]): string {
+  const names = files.map((f) => f.name).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  return names.map((n) => (/[\s"'&|<>()]/.test(n) ? `"${n}"` : n)).join(" ") || "<files>";
+}
+
+/** A report's file name from its title: no character a file system refuses, no "…", and never cut inside a word or an
+ *  open bracket ("Verification report - 6 runs (s01_cohen.csv … s06_friedman.c.pdf" - lecturer's review 3.5). */
+export function fileBase(title: string, max = 60): string {
+  let b = title.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s*…\s*/g, " - ").replace(/\s+/g, " ").trim();
+  if (b.length > max) {
+    const cut = b.slice(0, max);
+    const open = cut.lastIndexOf("(");
+    b = (open > 0 && cut.indexOf(")", open) < 0 ? cut.slice(0, open) : cut.slice(0, Math.max(cut.lastIndexOf(" "), 1))).replace(/[\s\-–·,]+$/, "");
+  }
+  return b;
 }
