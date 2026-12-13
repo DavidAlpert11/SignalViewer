@@ -62,6 +62,8 @@ loadPrefs().finally(async () => {
   void loadMyPlaces();         // P7: My places (the app's places.json)
   loadMapPrefs();              // P8: Settings > Map and objects
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+  // AG10: started by `signalviewer-cli render` - make the session's file, headless
+  if (new URLSearchParams(window.location.search).has("render")) void import("./render").then((m) => m.runRender());
   // 1.40: the splash (index.html) gives way once the app has drawn its first frame
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const sp = document.getElementById("sv-splash");

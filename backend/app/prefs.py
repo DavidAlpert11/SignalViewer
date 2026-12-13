@@ -54,6 +54,8 @@ RECENT_MAX = 12
 
 def add_recent(path: str, kind: str) -> None:
     """kind: 'file' or 'session'. Uploaded temp copies are not remembered."""
+    if os.environ.get("SV_RENDER_JOB"):        # AG10: a private server (signalviewer-cli render) remembers nothing
+        return
     path = os.path.abspath(path)
     if os.sep + "uploads" + os.sep in path and APP_DIR in path:
         return

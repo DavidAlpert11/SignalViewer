@@ -36,6 +36,7 @@ from app.routes import (
     push,
     pyops,
     readers,
+    render,
     session,
     sweep,
     sweep_tables,
@@ -142,6 +143,7 @@ class LocalOnlyMiddleware:
 
 
 
+app.add_middleware(render.PrivateWritesMiddleware)    # AG10: a server started to make a file writes nothing of the user's
 app.add_middleware(LocalOnlyMiddleware)
 
 # T38: what went wrong goes to ~/.signalviewer/logs (Help > Copy error details); a request that
@@ -187,6 +189,7 @@ app.include_router(fs.router)
 app.include_router(session.router)
 app.include_router(video.router)
 app.include_router(objects.router)
+app.include_router(render.router)     # AG10
 
 # =============================================================================
 # STATIC UI

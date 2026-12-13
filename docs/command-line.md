@@ -414,6 +414,13 @@ it looks blank or its script failed; `signalviewer-cli snapshot page.html [--out
 page (`SV_CHROMIUM=/path/to/chrome` when the browser is not found). In Python: `rec.add_object("Truck", lat="gps_lat", lon="gps_lon")`,
 then `sv.map_html(rec, path, places=..., title=...)`.
 
+`render work.svsession --out report.pdf` makes the report written in the app (its Report screen) from a saved
+session, without a window: the app's own page runs headless on a private server of its own that writes nothing of
+yours (the last work, settings, recent files), so the file is the one the Report button makes. `--out` `.html`,
+`.pdf`, `.docx`, `.pptx` (`--deck short|lecture`) or `.zip` (the LaTeX source); `--tab NAME|N` makes one tab's plots
+as a page instead; `--lang`, `--check`. Exit 1 also when the report is not whole - a file of the session not found,
+a reference that names nothing (the file is made, `--json` lists them). It needs Chrome, Edge or Chromium.
+
 `compare-objects`: `--frame` is `ned`, `enu`, `ecef`, `lla` (north / east / up) or `track` (along / cross / up).
 Each object's errors against the reference: the differences per component, the horizontal / vertical / 3D
 error, the velocity differences and the speed error, the roll / pitch / yaw errors (yaw wrapped to ±180°),

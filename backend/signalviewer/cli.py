@@ -355,6 +355,105 @@ def cmd_snapshot(a) -> int:
     return 0 if d["ok"] else 1
 
 
+RENDER_FORMATS = {".html": "html", ".pdf": "pdf", ".docx": "docx", ".pptx": "pptx", ".zip": "tex"}
+
+
+def cmd_render(a) -> int:
+    """AG10: a saved session's report (or one of its tabs as a page) made without a window - the app's own page run
+    headless on a private server of its own (nothing of the user's written), the same code as the Report screen's
+    button. Exit 1 when it could not be made, when it is not whole (a file of the session not found, a reference
+    that names nothing - the file is made all the same) or, with --check, when the page looks blank."""
+    import shutil
+    import socket
+    import subprocess
+    import tempfile
+    import time
+    import urllib.request
+    from . import browser
+    session = os.path.abspath(os.path.expanduser(a.session))
+    if not os.path.isfile(session):
+        raise OSError(f"No such session: {session}.")
+    out = os.path.abspath(os.path.expanduser(a.out))
+    ext = os.path.splitext(out)[1].lower()
+    if a.tab is not None and ext != ".html":
+        raise ValueError("A tab is made as a page: --out must end in .html.")
+    fmt = "deck" if a.deck and ext == ".html" else RENDER_FORMATS.get(ext)
+    if fmt is None:
+        raise ValueError(f"--out must end in {', '.join(RENDER_FORMATS)} (a .zip is the report's LaTeX source).")
+    exe = browser.need()
+    work = tempfile.mkdtemp(prefix="sv-render-")
+    job = os.path.join(work, "job.json")
+    with open(job, "w", encoding="utf-8") as f:
+        json.dump({"session": session, "out": out, "format": fmt, **({"deck": a.deck} if a.deck else {}),
+                   **({"tab": a.tab} if a.tab is not None else {}), **({"lang": a.lang} if a.lang else {})}, f)
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log = open(os.path.join(work, "server.log"), "w", encoding="utf-8")
+    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": subprocess.STDOUT,
+                "env": {**os.environ, "SV_RENDER_JOB": job}}
+    server = subprocess.Popen(_app_command([]) + ["--no-open", "--port", str(port)], **kw)
+    page = None
+    result: dict = {}
+    try:
+        until = time.time() + a.timeout
+        while True:                 # the server (the first start of a source folder builds the UI: minutes)
+            try:
+                urllib.request.urlopen(url + "/api/render/job", timeout=2).read()
+                break
+            except OSError:
+                if server.poll() is not None or time.time() > until:
+                    log.flush()
+                    with open(log.name, encoding="utf-8", errors="replace") as f:
+                        tail = f.read()[-1500:]
+                    raise OSError(f"The app's server did not start. Its last words:\n{tail}")
+                time.sleep(0.3)
+        page = subprocess.Popen(browser.args(exe, os.path.join(work, "profile"), 1440, 900) + [url + "/?render=1"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        done = os.path.splitext(job)[0] + ".result.json"
+        while not os.path.isfile(done):
+            if time.time() > until:
+                raise OSError(f"The report was not made in {a.timeout:g} s (--timeout gives it longer).")
+            if page.poll() is not None:
+                raise OSError(f"The browser stopped before the report was made ({exe}).")
+            time.sleep(0.3)
+        with open(done, encoding="utf-8") as f:
+            result = json.load(f)
+    finally:
+        for p in (page, server):
+            if p is not None and p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+        log.close()
+        shutil.rmtree(work, ignore_errors=True)
+    if not result.get("ok"):
+        raise OSError("The report was not made: " + "; ".join([result.get("error") or "the app made no file"] + result.get("errors", [])))
+    files = result.get("files") or {}
+    missing = max(0, int(files.get("wanted", 0)) - int(files.get("open", 0)))
+    d = {"out": result.get("path") or out, "format": fmt, **({"tab": a.tab} if a.tab is not None else {}),
+         "problems": result.get("problems", []), "errors": result.get("errors", []), "missingFiles": missing}
+    # made, but not whole (a file not found, a reference that names nothing): the file is there, the exit says it
+    rc = 1 if missing or d["problems"] else 0
+    if a.check:
+        d["check"] = check_page(d["out"])
+        rc = rc or (0 if d["check"]["ok"] else 1)
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False))
+    else:
+        print(d["out"])
+        if missing:
+            print(f"  {missing} of the session's files were not found: their signals are left out")
+        for x in d["problems"] + d["errors"]:
+            print(f"  {x}")
+        if a.check:
+            print(_say_check(d["check"]))
+    return rc
+
+
 def cmd_plot(a) -> int:
     """AG2: a picture of signals - the app's drawing (min / max per pixel: a short spike stays in it)."""
     from . import explore
@@ -1519,6 +1618,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--height", type=int, default=800, help="the window's height (px)")
     p.add_argument("--wait", type=float, default=15.0, help="seconds of the page's time its scripts may run before the picture")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_snapshot)
+    p = sub.add_parser("render", help="a saved session's report (or a tab as a page) made without a window - as the "
+                       "app's Report button makes it", description="Runs the app's own page headless (the computer's "
+                       "Chrome / Edge / Chromium) on a private server that writes nothing of the user's. The report is "
+                       "the session's own (Report screen); with --tab, that tab's plots as a page.")
+    p.add_argument("session", help="the .svsession file")
+    p.add_argument("--out", required=True, help="the file: .html, .pdf, .docx, .pptx, or .zip (the LaTeX source)")
+    p.add_argument("--tab", help="one tab (its name or number, 1 = the first) as a page with its plots, not the report")
+    p.add_argument("--deck", choices=["short", "lecture"], help="slides: an .html deck or a .pptx of this reading")
+    p.add_argument("--lang", choices=["en", "he"], help="the report's language (default: the user's)")
+    p.add_argument("--check", action="store_true", help="draw the .html made as its reader will (snapshot); exit 1 when blank")
+    p.add_argument("--timeout", type=float, default=600, help="seconds to wait for the app and the report (default 600)")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_render)
     p = sub.add_parser("open", help="show the user files in Signal Viewer: the running app, or the app started with them")
     p.add_argument("files", nargs="+", help="recordings (or a .svsession) to open")
     p.add_argument("--no-start", action="store_true", help="only a running app; exit 1 when none runs")

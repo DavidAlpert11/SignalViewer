@@ -2976,5 +2976,6 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG9 an exported page seen as its reader will: `signalviewer/browser.py` (the computer's Chrome / Edge / Chromium,
   headless, offline - no new dependency), `snapshot`, `--check` on map / plot / report (<name>.check.png, blank and
   script errors, exit 1), the MCP answers the picture; skills say: look before handing over.
-- [ ] AG10 `render` - a saved session's tabs and written report made without a window, by the app's own page run
-  headless (the same code as the user's click), checked as AG9.
+- [x] AG10 `render` - a saved session's written report (or a tab as a page) made without a window, by the app's own
+  page run headless on a private server (`SV_RENDER_JOB`, app/routes/render.py, frontend/src/render.ts: docBody /
+  replayBody, the buttons' code); exit 1 when not whole; `--check`. tests/test_agent_render.py.

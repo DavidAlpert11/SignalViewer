@@ -1,6 +1,6 @@
 ---
 name: signalviewer-report
-description: Make reports for people with Signal Viewer - the automatic report of one or several recordings (what to look at, the verdict against requirements, the recording, the automatic check, phases, commanded vs actual, navigation, messages), the several-runs report, one per file from a template, or a report written in Markdown with ready-made parts, plots and computed values; as HTML, PDF, Word or PowerPoint. Use when the user wants a report, a document or slides about recordings or test runs.
+description: Make reports for people with Signal Viewer - the automatic report of one or several recordings (what to look at, the verdict against requirements, the recording, the automatic check, phases, commanded vs actual, navigation, messages), the several-runs report, one per file from a template, a report written in Markdown with ready-made parts, plots and computed values, or the report (or a tab) of work saved in the app (.svsession); as HTML, PDF, Word or PowerPoint. Use when the user wants a report, a document or slides about recordings or test runs.
 license: MIT
 ---
 
@@ -18,11 +18,15 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 | several runs side by side, what sets some apart | `signalviewer-cli report --runs FILES... --out runs.pdf` |
 | their template (made in the app) | `signalviewer-cli report --template NAME --out reports/ FILES...` (`signalviewer-cli templates` lists them) |
 | a report you write for them | `signalviewer-cli report --doc report.md FILES... --out report.docx` |
+| the report they wrote in the app (a saved session) | `signalviewer-cli render work.svsession --out report.pdf` |
+| one tab of their saved work as a page | `signalviewer-cli render work.svsession --tab Altitude --out altitude.html` (a name or 1, 2...) |
 | slides | `--out deck.pptx` (`--deck short` or `lecture`), or `--format deck` for one HTML page of slides |
 
 `--out` picks the format: `.html`, `.pdf`, `.docx`, `.pptx`. `--check`: each HTML report is opened by a headless Chrome /
 Edge and pictured beside it (`.check.png`) - look at it before you say it is ready (exit 1: blank or broken). `--lang he` for Hebrew, `--theme dark`, `--title`.
-A results table of many runs: `--sweep table.csv` (see `signalviewer-sweeps`). Exit 1 when a file cannot be read.
+`render` runs the app's own page headless (Chrome / Edge on the computer): the same report as the app's
+Report button, made without a window and writing nothing of the user's; exit 1 also when it is not whole (a file of
+the session not found, a reference naming nothing - listed in `problems`). A results table of many runs: `--sweep table.csv` (see `signalviewer-sweeps`). Exit 1 when a file cannot be read.
 
 ## Writing a report (`--doc`)
 

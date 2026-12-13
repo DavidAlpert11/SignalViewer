@@ -333,6 +333,8 @@ def _serve(args, paths, leading):
             raise RuntimeError(f"the app's server stopped while starting (port {port})")
         time.sleep(0.05)
     print(f"Signal Viewer running at {url}", flush=True)
+    if os.environ.get("SV_RENDER_JOB"):     # AG10: a private server (signalviewer-cli render) - not found by others
+        return server, th, url
     from app import storage                 # old dropped-file copies, the CSV cache within its limits
     threading.Thread(target=storage.startup_cleanup, daemon=True, name="cleanup").start()
     # T39: where the Python client (signalviewer_push.show) finds this app, with a fresh token

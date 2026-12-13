@@ -97,6 +97,10 @@ it (`<name>.check.png`): the agent looks at the map's tiles and tracks before it
 code 1 tells a page that looks blank or whose script failed. Over MCP the picture comes with the answer.
 `SV_CHROMIUM` names the browser when it is not found by itself.
 
+**The report written in the app.** `render work.svsession --out report.pdf` makes a saved session's report (or,
+with `--tab`, one tab as a page) without a window: the app's own page runs headless, so the agent gets the file the
+Report button makes, and the user's last work and settings are left as they were.
+
 From Python the same: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()`, `rec.plot()`.
 
 ## The JSON contract

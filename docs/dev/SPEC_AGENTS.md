@@ -79,6 +79,16 @@ Each SKILL.md: frontmatter (`name`, `description` that says when to use it), "Fi
 steps, "Try it" lines on `examples/`, what to tell the user, pitfalls. Detailed formats stay in the docs (linked) and
 in `--help` / `describe`; a skill copies no flag list.
 
+## Added during the round (owner, 2026-12-13: "an exported map must be seen to load")
+
+- **AG8** the map from the command line: objects from the names file and `--object`, places, `--title`, `.kml`.
+- **AG9** `snapshot` and `--check` on map / plot / report: the page drawn by the computer's headless Chrome / Edge
+  (`signalviewer/browser.py`, no new dependency), blank and script errors -> exit 1; the MCP answers the picture.
+- **AG10** `render SESSION --out FILE [--tab]`: the app's own page, headless, on a private server (`SV_RENDER_JOB`;
+  `app/routes/render.py` answers the job, takes the result and keeps the user's autosave / settings / places / recent
+  files untouched; `frontend/src/render.ts` opens the session and calls `docBody` / `replayBody` - the code of the
+  Report and tab buttons - so no second copy of how a report or a plot is put together).
+
 ## Later (not in this round)
 
 - A Markdown form of the automatic report (`report --auto --out x.md`) - the parts render to HTML / PDF / Word today;
