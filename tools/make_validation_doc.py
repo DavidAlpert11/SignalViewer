@@ -90,6 +90,9 @@ def render() -> str:
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):     # say what it writes - never write it when asked for help
+        print(__doc__)
+        sys.exit(0)
     out = os.path.join(ROOT, "docs", "validation.md")
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(render())

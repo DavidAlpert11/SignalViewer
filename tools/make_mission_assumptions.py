@@ -12,6 +12,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from svcore.example_data import make_mission_assumptions  # noqa: E402
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):     # say what it writes - never write it when asked for help
+        print(__doc__)
+        sys.exit(0)
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "sweeps")
     make_mission_assumptions.main(out)
     if "--report" in sys.argv or "--decision" in sys.argv:

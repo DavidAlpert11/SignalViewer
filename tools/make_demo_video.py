@@ -256,4 +256,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):     # say what it writes - never write it when asked for help
+        print(__doc__)
+        sys.exit(0)
     main()
