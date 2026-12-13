@@ -96,6 +96,9 @@ def main(argv=None):
     with open(argv[0], encoding="utf-8") as f:
         p = json.load(f)
     kp, ki, kd, wind = (float(p[k]) for k in ("Kp", "Ki", "Kd", "wind"))
+    if p.get("fail_kd") is not None and kd == float(p["fail_kd"]):       # a run that fails on purpose (an example)
+        print(f"pid_run.py: Kd = {kd:g} - this run fails on purpose, to show how a failed run is shown", file=sys.stderr)
+        return 1
     row = {"Kp": kp, "Ki": ki, "Kd": kd, "wind": wind, **simulate(kp, ki, kd, wind), "run_id": p.get("run_id", "")}
     if p.get("out") and not p.get("out_dir"):              # the exact file asked for (the wrapper's way)
         os.makedirs(os.path.dirname(os.path.abspath(p["out"])), exist_ok=True)

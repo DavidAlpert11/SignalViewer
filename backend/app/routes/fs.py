@@ -117,7 +117,7 @@ EXAMPLE_SETS: List[Dict[str, Any]] = [
     # EV7: an envelope run from the app round after round - the PID stand-in for the user's program, the wrapper way,
     # a merge program, two optimizers; the study opened is the last file (an exe per run, statistics_<n>.csv).
     # "work": it writes its rounds beside it, so it opens from a copy of its own (work_copy)
-    {"id": "runEnvelope", "open": "study", "work": True, "files": ["run_envelope/pid_run.py", "run_envelope/sweep_wrapper.py",
+    {"id": "runEnvelope", "open": "study", "work": True, "files": ["run_envelope/pid_run.py", "run_envelope/controller_run.py", "run_envelope/sweep_wrapper.py",
                                                      "run_envelope/merge_example.py", "run_envelope/my_optimizer.py",
                                                      "run_envelope/optuna_optimizer.py", "run_envelope/pid_wrapper.svstudy.json",
                                                      "run_envelope/pid.svstudy.json"]},
@@ -213,7 +213,12 @@ def sweep_case(case: str):
     from svcore import study_cases
     if case not in study_cases.CASES:
         fail(404, f"No example '{case}'. The examples: {', '.join(study_cases.CASES)}.")
-    src = os.path.dirname(prepare_example("runEnvelope")["paths"][-1])
+    # from the shipped files, never the runEnvelope example's work copy (that keeps a user's own edits and older files)
+    ex = next(e for e in EXAMPLE_SETS if e["id"] == "runEnvelope")
+    root = _example_root(ex)
+    if root is None:
+        fail(404, "The run_envelope example is not part of this installation: reinstall, or run from the source.")
+    src = os.path.join(root, "run_envelope")
     folder = os.path.join(prefs.APP_DIR, "examples_work", "cases", case)
     try:
         return study_cases.make(case, src, folder)

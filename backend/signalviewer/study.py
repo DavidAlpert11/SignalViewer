@@ -341,7 +341,11 @@ def cmd_example(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps(r))
     else:
-        print(f"The study: {r['path']}\nRun it: signalviewer-cli study loop \"{r['path']}\" --local")
+        if r["kind"] == "table":
+            print(f"The table: {r['path']}\nOpen it in Signal Viewer: Sweeps > I have results > Open a file or a folder…")
+        else:
+            print(f"The study: {r['path']}\nRun it: signalviewer-cli study loop \"{r['path']}\" --local --max-rounds 1, "
+                  "then again without --max-rounds (until its stop)")
     return EXIT_OK
 
 

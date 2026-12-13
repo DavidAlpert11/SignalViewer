@@ -17,7 +17,7 @@ import shutil
 from typing import Any, Dict, List
 
 # the files of examples/run_envelope a case copies beside its study (the model, the wrapper, the merge, optimizers)
-SCRIPTS = ["pid_run.py", "sweep_wrapper.py", "merge_example.py", "my_optimizer.py", "optuna_optimizer.py"]
+SCRIPTS = ["pid_run.py", "controller_run.py", "sweep_wrapper.py", "merge_example.py", "my_optimizer.py", "optuna_optimizer.py"]
 
 # a small round (8 sets x the 3 winds = 24 runs, under a second each) and a stop the example reaches by itself
 _SMALL = {
@@ -29,7 +29,36 @@ _SMALL = {
     "launcher.results.clean": "always",          # the example's own folder: emptied without asking
 }
 
-# case id -> (the base study in examples/run_envelope, its overrides by dotted path, the program its checklist shows)
+_PID_PARAMS = ("{\"run_id\": \"{{run_id}}\", \"Kp\": {{Kp}}, \"Ki\": {{Ki}}, \"Kd\": {{Kd}}, \"wind\": {{wind}}, "
+               "\"out\": \"{{results_file}}\"}\n")
+_WRAP = ["{{study_cli}}", "wrap", "{{study_dir}}/sweep_wrapper.py"]
+
+# the design choices' example (controller_run.py): a tree two levels deep, each branch its own parameters
+_TREE = {"column": "controller", "values": {
+    "PID": {"params": ["kp", "kd"], "options": {"column": "filter_type", "values": {"A": {"params": ["fa"]}, "B": {"params": ["fb"]}}}},
+    "LQR": {"params": ["q", "r"]}}}
+_OPTIONS = {
+    "name": "Try it: design choices", "options": _TREE,
+    "tables": [{"id": "T1", "name": "Controllers in wind", "paths": ["next/round_*/collected_T1.csv"],
+                "roles": {"wind": "scenario", "overshoot": "output", "settling_time": "output", "energy": "output",
+                          "phase_margin": "output"},
+                "constraints": ["overshoot < 5", "phase_margin > 45"], "objective": {"expr": "energy", "sense": "min"},
+                "aggregate": "worst"}],
+    "shared": [{"name": n} for n in ("controller", "filter_type", "kp", "kd", "fa", "fb", "q", "r")],
+    "search": {"params": {"controller": {"text": "PID, LQR"}, "filter_type": {"text": "A, B"}, "kp": {"text": "1, 2"},
+                          "kd": {"text": "6:2:16"}, "fa": {"text": "1, 2, 4"}, "fb": {"text": "1, 3"},
+                          "q": {"text": "20:10:40"}, "r": {"text": "1, 2, 3"}}, "constraints": []},
+    "start.pick": {"how": "spread", "n": 4},
+    "launcher.submit": ["{{study_cli}}", "wrap", "{{study_dir}}/controller_run.py", "{{params_file}}"],
+    "launcher.local_workers": 4,
+    "launcher.params_template": ("{\"run_id\": \"{{run_id}}\", \"controller\": \"{{controller}}\", \"filter_type\": \"{{filter_type}}\", "
+                                 "\"kp\": {{kp}}, \"kd\": {{kd}}, \"fa\": {{fa}}, \"fb\": {{fb}}, \"q\": {{q}}, \"r\": {{r}}, "
+                                 "\"wind\": {{wind}}, \"out\": \"{{results_file}}\"}\n"),
+    "launcher.results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "always"},
+}
+
+# case id -> (the base study in examples/run_envelope, its overrides by dotted path, the program its checklist shows,
+# kind: "study" (run from the app) or "table" (a finished table, for I have results))
 CASES: Dict[str, Dict[str, Any]] = {
     # how the runs are started
     "one_at_a_time": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
@@ -37,7 +66,53 @@ CASES: Dict[str, Dict[str, Any]] = {
     "parallel": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
         **_SMALL, "name": "Try it: runs in parallel", "launcher.local_workers": 4,
         "start.pick": {"how": "spread", "n": 20}, "next.batch": 20, "next.pick": {"how": "spread", "n": 20}}},
+    "wrapper": {"base": "pid.svstudy.json", "program": "sweep_wrapper.py", "set": {
+        **_SMALL, "name": "Try it: a wrapper gets the whole round",
+        "launcher.submit": [*_WRAP, "--list", "{{params_files}}", "--sim", "{{study_dir}}/pid_run.py", "--workers", "3"],
+        "launcher.submit_mode": "round", "launcher.run_as": "wrapper", "launcher.local_workers": None,
+        "launcher.params_template": _PID_PARAMS,
+        "launcher.results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "always"}}},
+    "envelope_json": {"base": "pid_wrapper.svstudy.json", "program": "sweep_wrapper.py", "set": {
+        **_SMALL, "name": "Try it: the round as one envelope.json", "launcher.results.clean": "always"}},
+    # how the results come back
+    "merge_program": {"base": "pid.svstudy.json", "program": "merge_example.py", "set": {
+        **_SMALL, "name": "Try it: merged by a program of yours", "launcher.local_workers": 3,
+        "launcher.merge": {"by": "command", "command": ["{{study_cli}}", "wrap", "{{study_dir}}/merge_example.py",
+                                                        "{{results_dir}}", "{{out}}"]}}},
+    "clean_ask": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
+        **_SMALL, "name": "Try it: the results folder emptied first", "launcher.local_workers": 3,
+        "launcher.results": {"dir": "{{study_dir}}/results", "pattern": "statistics_*.csv", "clean": "ask"}}},   # one folder for every round
+    "failing": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
+        **_SMALL, "name": "Try it: a run that fails", "launcher.local_workers": 3,
+        "search.params.Kd.text": "14:2:18",
+        "launcher.params_template": ("{\"run_id\": \"{{run_id}}\", \"Kp\": {{Kp}}, \"Ki\": {{Ki}}, \"Kd\": {{Kd}}, "
+                                     "\"wind\": {{wind}}, \"out_dir\": \"{{results_dir}}\", \"fail_kd\": 18}\n"),
+        "launcher.on_fail": {"retries": 0, "then": "continue"}}},
+    # how the next round is chosen, and when the loop stops
+    "next_pool": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
+        **_SMALL, "name": "Try it: the envelope's next part", "launcher.local_workers": 3}},
+    "next_near": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
+        **_SMALL, "name": "Try it: near the best", "launcher.local_workers": 3, "next.strategy": "near",
+        "next.stop": {"max_rounds": 4, "converge_rounds": 2}}},
+    "next_genetic": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
+        **_SMALL, "name": "Try it: genetic", "launcher.local_workers": 3, "next.strategy": "genetic",
+        "next.stop": {"max_rounds": 4, "target": 1.2}}},
+    "next_optimizer": {"base": "pid.svstudy.json", "program": "my_optimizer.py", "set": {
+        **_SMALL, "name": "Try it: my optimizer", "launcher.local_workers": 3, "next.strategy": "external",
+        "next.external": {"command": ["{{study_cli}}", "wrap", "{{study_dir}}/my_optimizer.py", "{{state}}", "{{out}}"]}}},
+    "next_manual": {"base": "pid.svstudy.json", "program": "pid_run.py", "set": {
+        **_SMALL, "name": "Try it: a new envelope by hand", "launcher.local_workers": 3, "next.strategy": "manual",
+        "next.manual": {"envelope": {"Kp": "2", "Kd": "12:1:15"}, "pick": {"how": "spread", "n": 8}},
+        "next.stop": {"max_rounds": 1}}},
+    # design choices
+    "options": {"base": "pid.svstudy.json", "program": "controller_run.py", "set": {**_SMALL, **_OPTIONS}},
+    "options_table": {"base": "pid.svstudy.json", "program": "controller_run.py", "kind": "table", "set": {}},
 }
+
+GROUPS = {"start": ["one_at_a_time", "parallel", "wrapper", "envelope_json"],
+          "results": ["merge_program", "clean_ask", "failing"],
+          "next": ["next_pool", "next_near", "next_genetic", "next_optimizer", "next_manual"],
+          "options": ["options", "options_table"]}
 
 
 def examples_dir() -> str:
@@ -81,17 +156,66 @@ def make(case: str, src: str, folder: str) -> Dict[str, Any]:
     Returns {case, path (the study), program (the script that stands for the user's), source (its text)}."""
     if case not in CASES:
         raise KeyError(f"No example '{case}'. The examples: {', '.join(CASES)}.")
-    d = study_of(case, src)
+    kind = CASES[case].get("kind", "study")
+    d = study_of(case, src) if kind == "study" else {}
     if os.path.isdir(folder):
         shutil.rmtree(folder)
     os.makedirs(folder, exist_ok=True)
     for name in SCRIPTS:
         shutil.copy2(os.path.join(src, name), os.path.join(folder, name))
-    path = os.path.join(folder, f"{case}.svstudy.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(d, f, indent=2)
-        f.write("\n")
+    if kind == "table":
+        _write_table(folder, os.path.join(folder, "controllers.csv"))
+        path = os.path.join(folder, "controllers.svsweep")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(_SWEEP, f, indent=1)
+            f.write("\n")
+    else:
+        path = os.path.join(folder, f"{case}.svstudy.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(d, f, indent=2)
+            f.write("\n")
     program = os.path.join(folder, CASES[case]["program"])
     with open(program, encoding="utf-8") as f:
         source = f.read()
-    return {"case": case, "path": os.path.abspath(path), "program": os.path.abspath(program), "source": source}
+    return {"case": case, "kind": kind, "path": os.path.abspath(path), "program": os.path.abspath(program), "source": source}
+
+
+# the table's question (roles, goal, limits) - and no design choices: the app finds the tree in the empty cells
+_LIMITS = [{"column": "overshoot", "op": "<", "value": 5, "mode": "all"}, {"column": "phase_margin", "op": ">", "value": 45, "mode": "all"}]
+_SWEEP = {
+    "kind": "signalviewer-sweep", "version": 1, "path": "controllers.csv",
+    "columns": [{"name": n, "role": r} for n, r in [
+        ("controller", "param"), ("filter_type", "param"), ("kp", "param"), ("kd", "param"), ("fa", "param"), ("fb", "param"),
+        ("q", "param"), ("r", "param"), ("wind", "hold"), ("overshoot", "output"), ("settling_time", "output"),
+        ("energy", "output"), ("phase_margin", "output"), ("run_id", "id")]],
+    "question": {"holdValues": {}, "goal": {"column": "energy", "direction": "min"}, "conditions": _LIMITS, "combine": "and",
+                 "goals": [{"name": "1", "conditions": _LIMITS, "combine": "and",
+                            "optimize": [{"column": "energy", "direction": "min", "weight": 1}]}]},
+    "view": {"step": "columns"},
+}
+
+
+def _write_table(folder: str, path: str) -> None:
+    """The design choices as a finished table (I have results): every branch's grid x the winds, run by
+    controller_run.py - a parameter outside its branch an empty cell, for the app to recognise the tree by itself."""
+    import importlib.util
+    import itertools
+    import sys
+    sys.path.insert(0, folder)
+    try:
+        spec = importlib.util.spec_from_file_location("sv_controller_run", os.path.join(folder, "controller_run.py"))
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.remove(folder)
+    branches = [({"controller": "PID", "filter_type": "A"}, {"kp": [1, 2], "kd": [6, 10, 14], "fa": [1, 4]}),
+                ({"controller": "PID", "filter_type": "B"}, {"kp": [1, 2], "kd": [6, 10, 14], "fb": [1, 3]}),
+                ({"controller": "LQR"}, {"q": [20, 30, 40], "r": [1, 2, 3]})]
+    rows = []
+    for fixed, grid in branches:
+        for combo in itertools.product(*grid.values()):
+            for wind in (0, 5, 10):
+                p = {**fixed, **dict(zip(grid, combo)), "wind": wind, "run_id": f"r{len(rows) + 1:03d}"}
+                rows.append(mod.row_of(p))
+    mod.write(path, rows)

@@ -10,7 +10,8 @@ import { loopAction, useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { useFlowStep, goFlow } from "./FlowNav";
 import { useSweeps } from "../../sweeps/state";
-import { CASES, CASE_GROUPS, openCase, type CaseId } from "../../sweeps/cases";
+import { CASES, CASE_GROUPS, isTableCase, openCase, type CaseId } from "../../sweeps/cases";
+import { askClean } from "../../sweeps/askClean";
 
 const STOPPED = ["converged", "target", "max_rounds", "max_runs", "exhausted", "time"];
 
@@ -21,10 +22,13 @@ export default function CaseChecklist() {
   const p = useStudyPanel((s) => s.loopProgress);
   const step = useFlowStep();
   const tables = useSweeps((s) => s.studies.length);
+  const tablePath = useSweeps((s) => s.studies[s.active]?.path ?? "");
+  const found = useSweeps((s) => !!s.studies[s.active]?.question.options);
   // both kept for the case open now (another case, or the same written again, starts unseen and unfolded)
   const [seenAt, setSeenAt] = useState("");
   const [foldedAt, setFoldedAt] = useState("");
-  if (!c || !path || norm(path) !== norm(c.path)) return null;
+  const table = !!c && isTableCase(c.id);
+  if (!c || !(table ? tablePath && norm(tablePath).startsWith(dir(c.path)) : path && norm(path) === norm(c.path))) return null;
   const seen = seenAt === c.path, folded = foldedAt === c.path;
   const setSeen = () => setSeenAt(c.path);
   const setFolded = (on: boolean) => setFoldedAt(on ? c.path : "");
@@ -32,13 +36,25 @@ export default function CaseChecklist() {
   // a round counts once its table is open (the first results are read in the background: Open Results before that
   // would have nothing to show)
   const rounds = tables ? p?.points.length ?? 0 : 0;
-  if (step === "results" && rounds > 0 && !seen) setSeen();     // Results opened by hand: seen as well
+  if (step === "results" && (table ? found : rounds > 0) && !seen) setSeen();     // Results opened by hand: seen as well
   const ended = rounds > 1 && !running && STOPPED.includes(p?.state ?? "");
-  const run = (a: "next" | "run") => () => { void loopAction(a, true).catch(notifyError); };
-  const steps: { done: boolean; text: TKey; act?: { label: TKey; go: () => void; off?: boolean; cls: string } }[] = [
+  // the case that shows the emptying asks as a study of yours would (the others: their own folder, emptied)
+  const run = (a: "next" | "run") => () => {
+    void (async () => {
+      const clean = c.id === "clean_ask" ? await askClean(t, true) : true;
+      if (clean !== null) await loopAction(a, clean ?? undefined);
+    })().catch(notifyError);
+  };
+  type Line = { done: boolean; text: TKey; act?: { label: TKey; go: () => void; off?: boolean; cls: string } };
+  const results: Line = { done: seen, text: `csSee_${c.id}` as TKey, act: { label: "csOpenResults", go: () => { setSeen(); goFlow("results"); }, off: !table && rounds === 0, cls: "cs-results" } };
+  const steps: Line[] = table ? [
+    { done: found, text: "csTableFound", act: { label: "csOpenColumns", go: () => goFlow("columns"), cls: "cs-columns" } },
+    { ...results, done: seen && found },
+    { done: false, text: `csYours_${c.id}` as TKey },
+  ] : [
     { done: rounds > 0, text: "csPress", act: { label: "suSend", go: run("next"), off: running || (p?.points.length ?? 0) > 0, cls: "cs-send" } },
-    { done: seen, text: `csSee_${c.id}` as TKey, act: { label: "csOpenResults", go: () => { setSeen(); goFlow("results"); }, off: rounds === 0, cls: "cs-results" } },
-    { done: ended, text: "csUntil", act: { label: "lpRunUntil", go: () => { goFlow("next"); run("run")(); }, off: running || rounds === 0 || ended, cls: "cs-until" } },
+    results,
+    { done: ended, text: `csUntil_${c.id}` as TKey, act: { label: "lpRunUntil", go: () => { goFlow("next"); run("run")(); }, off: running || rounds === 0 || ended, cls: "cs-until" } },
     { done: false, text: `csYours_${c.id}` as TKey },
   ];
   const name = c.program.replace(/\\/g, "/").split("/").pop() ?? "";
@@ -61,7 +77,7 @@ export default function CaseChecklist() {
               <p dir="auto">{t(s.text)}</p>
               {s.act && <button className={`btn ${i === steps.findIndex((x) => !x.done) ? "primary" : "outline"} sm ${s.act.cls}`} disabled={s.act.off}
                 onClick={s.act.go}>{t(s.act.label)}</button>}
-              {i === 3 && <details className="sw-case-src">
+              {i === steps.length - 1 && <details className="sw-case-src">
                 <summary>{t("csProgram", { name })}</summary>
                 <pre dir="ltr" tabIndex={0}>{c.source}</pre>
                 <p className="hint" dir="ltr">{c.program}</p>
@@ -75,9 +91,16 @@ export default function CaseChecklist() {
 }
 
 const norm = (x: string) => x.replace(/\\/g, "/").toLowerCase();
+const dir = (x: string) => norm(x).replace(/\/[^/]*$/, "/");
 
-/** SX8: *Try it with an example* in Run from the app - the cases by group, each a click that opens it fresh. */
-export function CaseChooser({ before }: { before?: () => void }) {
+/** SX8: *Try it with an example* in Run from the app - the button in the column, and the cases by group in a panel
+ *  under the three columns (each a click that opens it fresh). */
+export function CaseChooser({ open, toggle }: { open: boolean; toggle: () => void }) {
+  const t = useT();
+  return <button className={`btn outline sm sw-cases-open${open ? " on" : ""}`} aria-expanded={open} aria-controls="sw-cases" onClick={toggle}>{t("csTry")} {open ? "▴" : "▾"}</button>;
+}
+
+export function CasePanel({ before, close }: { before?: () => void; close: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const open = (id: CaseId) => async () => {
@@ -86,19 +109,21 @@ export function CaseChooser({ before }: { before?: () => void }) {
     try { await openCase(id); } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   return (
-    <details className="sw-cases">
-      <summary className="btn outline sm sw-cases-open">{t("csTry")}</summary>
-      <p className="hint">{t("csTryHint")}</p>
-      {CASE_GROUPS.map((g) => (
-        <div key={g} className="sw-cases-group" role="group" aria-label={t(`csGroup_${g}` as TKey)}>
-          <h3 className="eyebrow">{t(`csGroup_${g}` as TKey)}</h3>
-          {CASES.filter((c) => c.group === g).map((c) => (
-            <button key={c.id} className="sw-case-pick" data-case={c.id} disabled={busy} onClick={open(c.id)}>
-              <b>{t(`csT_${c.id}` as TKey)}</b><span className="hint">{t(`csD_${c.id}` as TKey)}</span>
-            </button>
-          ))}
-        </div>
-      ))}
-    </details>
+    <section className="sw-cases" id="sw-cases" aria-label={t("csTry")}>
+      <header className="sw-cases-head"><b>{t("csTry")}</b><span className="hint">{t("csTryHint")}</span><span className="spacer" />
+        <button className="iconbtn sm" onClick={close} aria-label={t("close")} title={t("close")}><Icon.X width={12} height={12} /></button></header>
+      <div className="sw-cases-groups">
+        {CASE_GROUPS.map((g) => (
+          <div key={g} className="sw-cases-group" role="group" aria-label={t(`csGroup_${g}` as TKey)}>
+            <h3 className="eyebrow">{t(`csGroup_${g}` as TKey)}</h3>
+            {CASES.filter((c) => c.group === g).map((c) => (
+              <button key={c.id} className="sw-case-pick" data-case={c.id} disabled={busy} onClick={open(c.id)} title={t(`csD_${c.id}` as TKey)}>
+                <b>{t(`csT_${c.id}` as TKey)}</b><span className="hint">{t(`csD_${c.id}` as TKey)}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

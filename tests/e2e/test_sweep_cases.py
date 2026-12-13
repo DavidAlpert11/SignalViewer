@@ -19,24 +19,35 @@ def _open_case(pg, case, again=False):
     pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
     pg.locator(f".sw-case-pick[data-case={case}]").click()
     pg.wait_for_selector(f".sw-case[data-case={case}]")
-    pg.wait_for_selector(".sw-flow[data-flow=next]")
+    pg.wait_for_selector(".sw-flow[data-flow=columns]" if case == "options_table" else ".sw-flow[data-flow=next]")
 
 
 def _run_to_the_end(pg, case, runs_per_round):
     box = pg.locator(f".sw-case[data-case={case}]")
-    box.locator(".cs-send").click()                                          # 1: round 1
+    box.locator(".cs-send").click()                                          # 1: round 1 (an empty folder: no question)
     pg.wait_for_selector(f".sw-case[data-case={case}] li[data-step='1'].done", timeout=120000)
-    assert pg.evaluate("window.__svStudy.state().loopProgress.runs.done") == runs_per_round
+    if runs_per_round:
+        assert pg.evaluate("window.__svStudy.state().loopProgress.runs.done") == runs_per_round
     box.locator(".cs-results").click()                                       # 2: the best set in Results
     pg.wait_for_selector(".sw-flow[data-flow=results]")
     pg.wait_for_selector(".sw-flow[data-flow=results] [data-testid=sw-best]", timeout=60000)
     assert pg.locator(f".sw-case[data-case={case}] li[data-step='2'].done").count() == 1
-    box.locator(".cs-until").click()                                         # 3: until the study's stop (2 more rounds)
+    box.locator(".cs-until").click()                                         # 3: until the study's stop
+    _answer_clean(pg, case)
     pg.wait_for_selector(f".sw-case[data-case={case}] li[data-step='3'].done", timeout=180000)
     p = pg.evaluate("window.__svStudy.state().loopProgress")
-    assert p["state"] == "max_rounds" and len(p["points"]) == 3 and not p["error"]
-    assert p["runs"]["done"] == 3 * runs_per_round and p["runs"]["failed"] == 0
+    assert p["state"] in ("max_rounds", "converged", "target") and len(p["points"]) >= 2 and not p["error"], p
+    if runs_per_round:
+        assert p["runs"]["done"] == len(p["points"]) * runs_per_round and p["runs"]["failed"] == 0
     assert p["best"] is not None                                             # a set that holds was found
+    return p
+
+
+def _answer_clean(pg, case):
+    if case == "clean_ask":                                                  # the question with the folder: empty it
+        dlg = pg.locator(".dialog").last
+        dlg.wait_for()
+        dlg.locator(".btn.primary").click()
 
 
 @pytest.mark.parametrize("case, runs, workers", [("one_at_a_time", 24, 1), ("parallel", 60, 4)])
@@ -59,3 +70,31 @@ def test_a_case_opens_fresh_each_time(pg):
     _open_case(pg, "one_at_a_time", again=True)                              # again: round 1 again
     pg.wait_for_function("window.__svStudy.state().study && !(window.__svStudy.state().study.history || []).length")
     assert pg.locator(".sw-case[data-case=one_at_a_time] li.done").count() == 0
+
+
+STUDY_CASES = ["wrapper", "envelope_json", "merge_program", "clean_ask", "failing", "next_pool", "next_near",
+               "next_genetic", "next_optimizer", "next_manual", "options"]
+
+
+@pytest.mark.parametrize("case", STUDY_CASES)
+def test_every_case_runs_to_its_end(pg, case):
+    """Each case of the chooser, with the checklist's buttons only, to its stop and a best set."""
+    _open_case(pg, case)
+    p = _run_to_the_end(pg, case, 0)
+    if case == "failing":                                                    # failures are counted, the loop went on
+        assert p["runs"]["failed"] > 0 and p["state"] == "max_rounds"
+    if case == "next_genetic":
+        assert p["state"] in ("target", "max_rounds")
+    if case == "options":                                                    # Results' tree: each branch's best
+        pg.locator(".sw-step-btn[data-flow=results]").click()
+        pg.wait_for_selector("[data-testid=sw-options-tree]")
+
+
+def test_design_choices_in_a_table_are_recognised(pg):
+    _open_case(pg, "options_table")
+    box = pg.locator(".sw-case[data-case=options_table]")
+    pg.locator(".sw-opt-found .btn.primary").click()                         # Columns: the tree found - Use it
+    pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='1'].done")
+    box.locator(".cs-results").click()
+    pg.wait_for_selector("[data-testid=sw-options-tree]")
+    pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='2'].done")

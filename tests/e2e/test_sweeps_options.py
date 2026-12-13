@@ -33,9 +33,7 @@ def _setup(pg, tmp_path):
     for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):           # the guess may differ: say what they are
         pg.locator(f"input[aria-label='{c}: param']").check()
     pg.locator("input[aria-label='wind: hold']").check()
-    pg.locator(".sw-options summary").click() if not pg.locator(".sw-options[open]").count() else None
-    pg.locator(".sw-options button", has_text="Find in the table").click()
-    pg.wait_for_selector(".sw-opt-found code")
+    pg.wait_for_selector(".sw-opt-found code")                               # SX8: proposed by itself, no click
     assert pg.locator(".sw-opt-found code").inner_text() == "controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}"
     pg.locator(".sw-opt-found button", has_text="Use them").click()
     pg.wait_for_selector(".sw-opt-level[data-option=controller] .sw-opt-level[data-option=filter_type]")

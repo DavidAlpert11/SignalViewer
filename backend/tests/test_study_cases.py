@@ -21,7 +21,7 @@ def test_the_frontend_lists_the_same_cases():
     assert ids == study_cases.names()
 
 
-@pytest.mark.parametrize("case", study_cases.names())
+@pytest.mark.parametrize("case", [c for c in study_cases.names() if study_cases.CASES[c].get("kind", "study") == "study"])
 def test_a_case_runs_to_its_stop_from_the_command_line(tmp_path, case, capsys):
     out = tmp_path / case
     assert study_cli(["example", case, "--out", str(out), "--json"]) == 0
@@ -29,11 +29,13 @@ def test_a_case_runs_to_its_stop_from_the_command_line(tmp_path, case, capsys):
     assert os.path.isfile(r["path"]) and os.path.isfile(os.path.join(out, "pid_run.py"))
     s = studies.load(r["path"])
     assert s.launcher.submit[0] == "{{study_cli}}"                  # the app's own Python, never the user's
-    assert study_cli(["loop", r["path"], "--local", "--max-rounds", "1"]) == 0     # round 1 (the app's Send round 1)
-    assert study_cli(["loop", r["path"], "--local"]) == 0             # then until the study's stop (2 more rounds)
-    assert "Stopped: the rounds the study allows were run." in capsys.readouterr().out
+    ok = 4 if case == "failing" else 0                                # failed runs said by the exit code; the loop goes on
+    clean = ["--clean"] if case == "clean_ask" else []               # the question answered "empty it", as in the app
+    assert study_cli(["loop", r["path"], "--local", "--max-rounds", "1", *clean]) in (0, ok)     # round 1 (Send round 1)
+    assert study_cli(["loop", r["path"], "--local", *clean]) in (0, ok)                          # then until the study's stop
+    assert "Stopped: " in capsys.readouterr().out
     pts = loop.points(studies.load(r["path"]))
-    assert [p["round"] for p in pts] == [1, 2, 3]
+    assert len(pts) >= 2 and [p["round"] for p in pts] == list(range(1, len(pts) + 1))
     assert pts[-1]["best"] is not None                                # a set that holds
     # written again: round 1 again (the folder emptied)
     assert study_cli(["example", case, "--out", str(out)]) == 0
@@ -76,3 +78,44 @@ def test_the_app_writes_a_case_fresh(tmp_path, monkeypatch):
     assert os.path.join("examples_work", "cases", "parallel") in d["path"] and "def simulate" in d["source"]
     assert studies.load(d["path"]).launcher.local_workers == 4
     assert c.post("/api/examples/sweep-case/nope").status_code == 404
+
+
+ENGINES = ["pool", "near", "genetic", "external", "manual"]
+MODES = ["one_at_a_time", "parallel", "wrapper", "envelope_json"]
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("engine", ENGINES)
+def test_every_engine_with_every_run_mode(tmp_path, engine, mode):
+    """SX8's matrix: a case of each run mode, its next round chosen by each engine (with its defaults), two rounds."""
+    r = study_cases.make(mode, SRC, str(tmp_path / "c"))
+    s = studies.load(r["path"])
+    s.next.extra["strategy"] = engine
+    if engine == "manual":
+        s.next.extra["manual"] = {"envelope": {"Kp": "2", "Kd": "12:1:15"}, "pick": {"how": "spread", "n": 6}}
+    studies.save(s)
+    assert study_cli(["loop", r["path"], "--local", "--max-rounds", "2"]) == 0
+    s = studies.load(r["path"])
+    assert [h.round for h in s.history] == [1, 2]
+    assert s.history[1].extra.get("strategy") == engine or s.history[1].reason in ("refine", engine)
+    assert all(p.state == "done" for h in s.history for p in h.proposals)
+
+
+def test_the_table_case_is_a_table_with_empty_cells(tmp_path):
+    r = study_cases.make("options_table", SRC, str(tmp_path / "t"))
+    assert r["kind"] == "table" and r["path"].endswith("controllers.svsweep")
+    import csv
+    with open(os.path.join(tmp_path, "t", "controllers.csv"), newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 99
+    assert all(x["kp"] == "" and x["filter_type"] == "" for x in rows if x["controller"] == "LQR")
+    assert all(x["q"] == "" for x in rows if x["controller"] == "PID")
+
+
+def test_a_text_parameter_with_empty_cells_is_a_level_of_its_own():
+    """SX8: the design choices run from the app - filter_type empty on the LQR runs - crashed the sets' grid."""
+    import numpy as np
+    import pandas as pd
+    from svcore.sweep.grid import Grid
+    g = Grid(None, values=pd.DataFrame({"c": ["A", None, "B", np.nan], "k": [1.0, 2.0, np.nan, 1.0]}))
+    assert list(g.levels[0]) == ["", "A", "B"] and [r[0] for r in g.idx.tolist()] == [1, 0, 2, 0]

@@ -712,7 +712,7 @@ export const api = {
   namingRecording: (parts: string[], position: "lla" | "xyz" | "ecef") => call<{ paths: string[]; columns: string[] }>("/api/naming/recording", { parts, position }),
   /** "layout": its templates (one per language) come with it - its recordings open with their tabs and report */
   /** SX8: a guided example of Run from the app, written fresh (backend svcore/study_cases.py) */
-  sweepCase: (id: string) => call<{ case: string; path: string; program: string; source: string }>(`/api/examples/sweep-case/${encodeURIComponent(id)}`, undefined, "POST"),
+  sweepCase: (id: string) => call<{ case: string; kind: "study" | "table"; path: string; program: string; source: string }>(`/api/examples/sweep-case/${encodeURIComponent(id)}`, undefined, "POST"),
   prepareExample: (id: string) => call<{ id: ExampleId; paths: string[]; open?: ExampleOpen; templates?: Template[] }>(`/api/examples/${encodeURIComponent(id)}/prepare`, undefined, "POST"),
   completePath: (text: string, base: string | null, exts?: string[]) =>
     call<{ dir: string | null; items: { name: string; path: string; dir: boolean }[]; common: string }>("/api/fs/complete", { text, base, exts }),

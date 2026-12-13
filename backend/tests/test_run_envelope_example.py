@@ -162,7 +162,7 @@ def test_the_example_opens_from_a_copy_of_its_own(monkeypatch, tmp_path):
     r = c.post("/api/examples/runEnvelope/prepare").json()
     work = os.path.join(str(tmp_path / "home"), "examples_work", "run_envelope")
     assert r["open"] == "study" and r["paths"][-1] == os.path.join(work, "pid.svstudy.json")
-    assert sorted(os.listdir(work)) == ["merge_example.py", "my_optimizer.py", "optuna_optimizer.py", "pid.svstudy.json",
+    assert sorted(os.listdir(work)) == ["controller_run.py", "merge_example.py", "my_optimizer.py", "optuna_optimizer.py", "pid.svstudy.json",
                                         "pid_run.py", "pid_wrapper.svstudy.json", "sweep_wrapper.py"]
     with open(r["paths"][-1], "a") as f:
         f.write(" ")

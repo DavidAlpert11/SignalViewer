@@ -18,7 +18,7 @@ import { formulaFrom } from "../../sweeps/formulaPreset";
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
-import CaseChecklist, { CaseChooser } from "./CaseChecklist";
+import CaseChecklist, { CaseChooser, CasePanel } from "./CaseChecklist";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
@@ -272,6 +272,7 @@ function SweepsWelcome() {
   const [gainsPath, setGainsPath] = useState("");
   const [envelopePath, setEnvelopePath] = useState("");
   const [folderEx, setFolderEx] = useState<Parameters<typeof openExample>[0] | null>(null);
+  const [cases, setCases] = useState(false);          // SX8: the guided examples' panel under the three columns
   useEffect(() => {
     api.examples().then((xs) => {
       setFolderEx(xs.find((e) => e.id === "folderOfFlights") ?? null);
@@ -381,10 +382,11 @@ function SweepsWelcome() {
             <div className="sw-welcome-actions">
               <button className="btn outline sm sw-from-template" disabled={busy} onClick={templates}>{t("stplFrom")} ▾</button>
               <button className="btn outline sm sw-examples" disabled={busy || !runEx.length} onClick={(e) => menu(e, runEx)}>{t("wlExamples")} ▾</button>
+              <CaseChooser open={cases} toggle={() => setCases(!cases)} />
             </div>
-            <CaseChooser before={leave} />
           </section>
         </div>
+        {cases && <CasePanel before={leave} close={() => setCases(false)} />}
         {fromMenu && <button className="btn ghost ns-back" onClick={leave}>{t("nsCancel")}</button>}
         {busy && <p className="hint">{restoring ? t("swReopening") : t("swReading")}</p>}
         {error && <p className="sw-error" role="alert">{error}</p>}

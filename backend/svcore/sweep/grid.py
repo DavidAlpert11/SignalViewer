@@ -29,9 +29,12 @@ class Grid:
             col = vals[c]
             num = pd.api.types.is_numeric_dtype(col) and not pd.api.types.is_bool_dtype(col)
             self.numeric.append(bool(num))
-            lv = np.unique(col.to_numpy(dtype=float)) if num else np.array(sorted(col.astype(str).unique()))
+            # a text column's empty cells (a design choice's "not applicable") as "": astype(str) may keep NaN (pandas'
+            # string dtype), and sorting floats among strings fails (SX8)
+            txt = None if num else np.array(["" if v is None or (isinstance(v, float) and v != v) else str(v) for v in col.tolist()], dtype=object)
+            lv = np.unique(col.to_numpy(dtype=float)) if num else np.array(sorted(set(txt.tolist())), dtype=object)
             self.levels.append(lv)
-            key = col.to_numpy(dtype=float) if num else col.astype(str).to_numpy()
+            key = col.to_numpy(dtype=float) if num else txt
             idx[:, j] = np.searchsorted(lv, key)
         self.idx = idx
         self.at: Dict[Tuple, int] = {tuple(r): i for i, r in enumerate(idx.tolist())}

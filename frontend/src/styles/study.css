@@ -275,17 +275,19 @@
 .rc-how[open] > summary { margin-bottom: var(--sp-2); }
 
 /* SX8: Try it with an example (Run from the app) and the case's checklist above the step */
-.sw-cases { margin-top: var(--sp-2); }
-.sw-cases > summary { list-style: none; cursor: pointer; display: inline-flex; }
-.sw-cases > summary::-webkit-details-marker { display: none; }
-.sw-cases[open] > summary { margin-bottom: var(--sp-1); }
-.sw-cases > .hint { margin: 0 0 var(--sp-1); font-size: var(--fs-s); }
-.sw-cases-group { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); }
-.sw-cases-group h3 { margin: 0; }
-.sw-case-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; padding: var(--sp-1_5) var(--sp-2);
+.sw-cases-open.on { border-color: var(--focus); }
+.sw-cases { margin-top: var(--sp-3); padding: var(--sp-3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l);
+  box-shadow: var(--shadow-sm); text-align: start; }
+.sw-cases-head { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }
+.sw-cases-head .hint { font-size: var(--fs-s); }
+.sw-cases-head .spacer { flex: 1; }
+.sw-cases-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-2); }
+.sw-cases-group { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.sw-cases-group h3 { margin: 0 0 var(--sp-0_5); }
+.sw-case-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; padding: var(--sp-1) var(--sp-2);
   background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-m); cursor: pointer; font: inherit; }
-.sw-case-pick:hover:not(:disabled) { border-color: var(--focus); }
-.sw-case-pick .hint { font-size: var(--fs-s); }
+.sw-case-pick:hover:not(:disabled), .sw-case-pick:focus-visible { border-color: var(--focus); }
+.sw-case-pick .hint { font-size: var(--fs-xs); line-height: 1.35; }
 .sw-case { margin: var(--sp-1) var(--sp-2) 0; padding: var(--sp-1_5) var(--sp-2); background: var(--panel); border: 1px solid var(--line);
   border-inline-start: 4px solid var(--focus); border-radius: var(--r-m); box-shadow: var(--shadow-sm); flex: none; }
 .sw-case-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }

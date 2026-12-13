@@ -9,21 +9,43 @@ import { requestStudy } from "./studyOpen";
 import { studyOpened } from "../templateExample";
 import { goFlow } from "./goFlow";
 
-/** The cases, by group (the order of the chooser). */
+/** The cases, by group (the order of the chooser). `table`: a finished table for I have results, not a study run. */
 export const CASES = [
   { id: "one_at_a_time", group: "start" },
   { id: "parallel", group: "start" },
+  { id: "wrapper", group: "start" },
+  { id: "envelope_json", group: "start" },
+  { id: "merge_program", group: "results" },
+  { id: "clean_ask", group: "results" },
+  { id: "failing", group: "results" },
+  { id: "next_pool", group: "next" },
+  { id: "next_near", group: "next" },
+  { id: "next_genetic", group: "next" },
+  { id: "next_optimizer", group: "next" },
+  { id: "next_manual", group: "next" },
+  { id: "options", group: "options" },
+  { id: "options_table", group: "options", table: true },
 ] as const;
 export type CaseId = typeof CASES[number]["id"];
 export type CaseGroup = typeof CASES[number]["group"];
-export const CASE_GROUPS: CaseGroup[] = ["start"];
+export const CASE_GROUPS: CaseGroup[] = ["start", "results", "next", "options"];
+export const isTableCase = (id: CaseId): boolean => CASES.some((c) => c.id === id && "table" in c);
 
 export interface SweepCase { id: CaseId; path: string; program: string; source: string }
 
-/** Write the case fresh (round 1 again), open its study on Next runs, and its checklist beside it. */
+/** Write the case fresh (round 1 again), open it - a study on Next runs, a table on Columns - and its checklist. */
 export async function openCase(id: CaseId): Promise<void> {
   const r = await api.sweepCase(id);
   useApp.setState({ sweepCase: null, demoGuide: null });
+  if (isTableCase(id)) {
+    const [{ useSweeps }, { openStudyPath }] = await Promise.all([import("./state"), import("./fileMenu")]);
+    await openStudyPath(r.path);                      // its .svsweep: the table and its question (no tree yet)
+    const err = useSweeps.getState().error;
+    if (err) throw new Error(err);
+    useApp.setState({ sweepCase: { id, path: r.path, program: r.program, source: r.source } });
+    goFlow("columns");
+    return;
+  }
   requestStudy(r.path);
   if (!await studyOpened()) throw new Error("not opened");
   useApp.setState({ sweepCase: { id, path: r.path, program: r.program, source: r.source } });
