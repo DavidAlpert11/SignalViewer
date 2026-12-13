@@ -89,6 +89,7 @@ The loop's card in *Next runs*, each a key of the study file's `next` block:
 |---|---|
 | *the envelope's next part* - the first / a spread of the sets not run yet | `"strategy": "pool", "pick": {"how": "first", "n": 50}` |
 | *near the best* (default) - the best sets, their edges and gaps | `"strategy": "near"` (or nothing) |
+| *genetic* - each round bred from the best sets so far, every child a value of the envelope (for many runs a round) | `"strategy": "genetic", "genetic": {"population": 20, "mutation": 0.3, "elite": 2, "seed": 0}` (all optional) |
 | *my optimizer* - ask / tell | `"strategy": "external", "external": {"command": ["python", "my_optimizer.py", "{{state}}", "{{out}}"], "snap": true}` |
 | *a new envelope by hand* - typed when the round is sent (`Kp: 1:0.5:3`), kept in the round's record (`history[k].envelope`) | `"strategy": "manual"` |
 
@@ -98,6 +99,14 @@ as typed, each parameter's values or range, the conditions on the inputs, the go
 round's folder); the command writes `{{out}}` - a CSV with a column per parameter, or JSON (a list of sets). The sets
 are snapped to the envelope's values (`"snap": false`: as given), and those tried already or refused by the conditions
 are dropped. `examples/run_envelope/my_optimizer.py` (plain Python) and `optuna_optimizer.py` (Optuna, installed by you).
+
+*Genetic*: the genes are the values' places on the envelope's grid (a linked group is one gene), so every child is a set
+of the envelope; the parents are the sets run so far, those that hold by their score before those that fail by how far
+they fail; the best `elite` each give a child a step or two away, the rest come from two parents (a tournament of two,
+each value from either, then 1-2 steps moved with the share `mutation`). A child tried already, or refused by the
+conditions on the inputs, is bred again. The same `seed` gives the same rounds. The envelope needs a step on every
+parameter (a continuous range is refused, with what to change). Several systems: the shared parameters are bred, each
+child runs in every system's scenarios.
 
 *Stop when* (`next.stop`, the first that holds; the envelope used up stops it too): `max_rounds`, `max_runs` (runs
 done in all), `converge_pct` in `converge_rounds` (the best better by less than that share over that many rounds),
@@ -118,6 +127,21 @@ time limit, no results - with its time and its log; *Re-run failed* sends those 
 *Merge again* reads the results again (your merge program runs again). `round_<k>/round_report.json`: sent, back,
 missing, failed (exit code, time limit), rows of no run, duplicate rows, the outputs *Columns* expects that no row has.
 On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
+
+### The example, and study templates
+
+*Help ▸ Examples ▸ an envelope run round after round* (`examples/run_envelope`, [the page](examples/sweeps.md#an-envelope-run-round-after-round))
+is all of this on one study: `pid_run.py` plays your program (one JSON in, `statistics_<n>.csv` out), the envelope typed
+in *Columns*, round 1 then genetic rounds until the stop; `pid_wrapper.svstudy.json` is the wrapper's way
+(`sweep_wrapper.py --envelope {{envelope}} --sim pid_run.py`, the wrapper's file as the round's table) with your own
+optimizer; `merge_example.py` is a merge program. They run through `{{study_cli}} wrap script.py …`: the app's own
+Python, none of yours needed.
+
+*File ▾ ▸ Save the study as a template…* keeps a study run from the app - its columns, goal, how it runs and how the
+next round is chosen, without its rounds - in `~/.signalviewer/study_templates`, with the scripts it runs from its folder
+(`{{study_dir}}/…`). *Sweeps ▸ Run from the app ▸ From a template ▾* starts a new study from one (the example's two
+studies are there too); when it is saved, those scripts are written beside it (never over a file already there). Not
+the table templates (*Save as a template…*: a table's roles and view).
 
 ## A sweep wrapper on this PC
 
@@ -171,7 +195,8 @@ python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # 
 python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
 python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results read again; its check
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
-python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local]
+python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
+python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python
 ```
 
 From the Portable: `SignalViewer.exe study …` (no Python needed).

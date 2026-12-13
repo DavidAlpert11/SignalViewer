@@ -7,17 +7,18 @@
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
     python -m signalviewer.study merge  drones.svstudy.json [--round K]          # read the round's results again; its report
-    python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local] [--clean | --no-clean]
+    python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local] [--strategy genetic] [--clean | --no-clean]
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
-    python -m signalviewer.study wrap   sweep_wrapper.py --list params_files.txt [...]   # a sweep wrapper (.py)
+    python -m signalviewer.study wrap   sweep_wrapper.py --list params_files.txt [...]   # any Python script, here
 
     SignalViewer.exe study ...   - the same, headless, from the Portable (no Python needed)
 
 `demo <study>` = `loop <study> --local` plus, per round, the gap to the full-grid optimum and the final
-sentence (W18). `demo-sim` takes one run's parameters file (JSON), not a study file. `wrap` runs a sweep wrapper
-script (examples/smart_sweep_demo/sweep_wrapper.py: one simulation per set of inputs) with this program's Python - the
-Portable has none of its own; the arguments after the script are the wrapper's.
+sentence (W18). `demo-sim` takes one run's parameters file (JSON), not a study file. `wrap` runs a Python script with
+this program's Python - the Portable has none of its own: a sweep wrapper (examples/smart_sweep_demo/sweep_wrapper.py),
+one run (examples/run_envelope/pid_run.py), an optimizer or a merge program; the arguments after it are the script's.
+`loop` chooses each next round as the study says (`next.strategy`; EV5 / EV6), or as --strategy says.
 
 Exit codes: 0 done / ok, 1 an error (the message says what to do), 3 nothing left to propose at the smallest
 step, 4 some runs failed, 5 timed out.
@@ -223,14 +224,15 @@ def cmd_loop(a: argparse.Namespace) -> int:
     from svcore import launcher as L
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
-    from svcore.next_sets import next_runs
+    from svcore import loop
     code = EXIT_OK
     rounds = 0
     while a.max_rounds is None or rounds < a.max_rounds:
         s = _load(a.study)
         try:
-            prop = next_runs(s, write=True)
-            if prop["exhausted"]:
+            # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
+            prop = loop.propose(s, a.strategy)
+            if prop["exhausted"] or not prop["runs"]:
                 print("Nothing left to propose at the smallest step.")
                 return EXIT_EXHAUSTED
             s = studies.load(a.study)
@@ -374,6 +376,8 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument("--max-rounds", type=int, help="stop after this many rounds")
         if name == "loop":
             p.add_argument("--local", action="store_true", help="run on this PC (local_workers), not the launcher")
+            p.add_argument("--strategy", choices=["pool", "near", "genetic", "external"],
+                           help="how the next rounds are chosen (default: the study's next.strategy; none: near the best)")
         if name in ("submit", "loop"):
             p.add_argument("--clean", action=argparse.BooleanOptionalAction, default=None,
                            help="empty the results folder (the files its pattern finds) before each round; "

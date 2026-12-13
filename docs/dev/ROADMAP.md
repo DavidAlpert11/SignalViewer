@@ -2970,7 +2970,16 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   one); store `startFromTemplate`, `saveStudyTemplate`, `fromTemplate`; the welcome's *From a template ▾*, File ▾
   *Save the study as a template…* (only a study with a launcher). Tests: test_run_envelope_example.py (+12),
   test_backend examples list; e2e test_study_loop (+2: from a template, the example's guide), test_welcome_cards (18).
-- [ ] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once.
+- [x] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once. Done
+  2026-12-13: e2e test_study_envelope.py - welcome ▸ Start from nothing ▸ the header line pasted, the envelope typed
+  (`Kp`, `Ki` 1:0.01:5 linked, `Kd` 1:1:11, 18, three winds = 14,436 runs), Goal, Run settings (3 in parallel, the
+  command), first 20, saved, the results folder emptied when asked, 60 statistics files merged and checked, the live
+  table, genetic + stop after 3 rounds, reopened (the Rounds list, one table of 180 runs with `round`, coloured by
+  round), the table opened alone; a needle (one run's phase margin 5000) drawn at the top of its axis. Found and fixed
+  on the way: the system's one table open in Data stayed at round 1 (studyStore `followWholeTables` after each round);
+  `study loop` ignored `next.strategy` (now `loop.propose`, `--strategy`). Docs: launcher.md / .he.md (genetic, the
+  example, study templates, the CLI), examples/sweeps (+he), schema (`next.genetic`, `template`), the study CLI's help.
+  The whole e2e suite: see the Log (before EV9).
 - [ ] EV9 version 1.52.0 prepared (sv-release: five files, CHANGELOG, README / docs review, validation page,
   pictures, ci); the owner tags.
 

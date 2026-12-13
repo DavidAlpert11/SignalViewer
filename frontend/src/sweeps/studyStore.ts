@@ -139,6 +139,20 @@ export async function showStudyTable(table: string, round?: number): Promise<voi
   if (round !== undefined) useSweeps.getState().editTable({ rowFilter: `round == ${round}` });
 }
 
+/** EV8: a round came back - a system's one table open in the area follows it (written again from its files, the
+ *  shown one read again; one open in another tab says it changed - its banner's Refresh reads it). */
+async function followWholeTables(): Promise<void> {
+  const s = get();
+  if (!s.study || !s.path || !useSweeps.getState().studies.length) return;
+  for (const tb of s.study.tables) {
+    const { path } = await studyApi.wholeTable(s.path, tb.id);
+    const st = useSweeps.getState(), cur = st.studies[st.active];
+    if (cur?.path === path) await st.reload();
+    else if (st.studies.some((x) => x.path === path))
+      useSweeps.setState((x) => ({ studies: x.studies.map((y) => (y.path === path ? { ...y, changed: true } : y)) }));
+  }
+}
+
 /** SF1: round 1 sent from Send runs - when it finishes with no table open, its results come in as a regular table in
  *  Data (shown at once when the user is still on Send runs); the usual flow follows from there. */
 async function firstResultsIn(): Promise<void> {
@@ -325,6 +339,7 @@ function pollLoop(): void {
         set({ study, saved: JSON.stringify(study) });
         void evaluate();
         void firstResultsIn().catch(notifyError);
+        void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ });
       }
       if (p.running) pollLoop();
       else if (p.error) set({ error: p.error });

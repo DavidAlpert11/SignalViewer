@@ -4,8 +4,8 @@
 
 It reads one JSON file with the run's inputs - {"run_id": "...", "Kp": 1, "Ki": 1.5, "Kd": 10, "wind": 5,
 "out_dir": "<the results folder>"} - simulates a step of an angle loop (inertia, friction, a motor that saturates,
-a gusting wind) and writes ONE file, statistics_<n>.csv (n: the next free number in the folder; with "out" in the
-JSON instead: exactly that file - the way sweep_wrapper.py runs it), with a header and one row:
+a gusting wind) and writes ONE file, statistics_<n>.csv (n: the next free number in the folder; with only "out" in
+the JSON: exactly that file - the way sweep_wrapper.py runs it), with a header and one row:
 
     Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id
 
@@ -97,7 +97,7 @@ def main(argv=None):
         p = json.load(f)
     kp, ki, kd, wind = (float(p[k]) for k in ("Kp", "Ki", "Kd", "wind"))
     row = {"Kp": kp, "Ki": ki, "Kd": kd, "wind": wind, **simulate(kp, ki, kd, wind), "run_id": p.get("run_id", "")}
-    if p.get("out"):                                       # the exact file asked for
+    if p.get("out") and not p.get("out_dir"):              # the exact file asked for (the wrapper's way)
         os.makedirs(os.path.dirname(os.path.abspath(p["out"])), exist_ok=True)
         with open(p["out"], "w", newline="") as f:
             f.write(",".join(COLUMNS) + "\n" + ",".join(_fmt(row[c]) for c in COLUMNS) + "\n")

@@ -758,6 +758,25 @@
     }
    },
    "additionalProperties": true
+  },
+  "template": {
+   "type": "object",
+   "description": "EV7: a study template's own block (~/.signalviewer/study_templates/<name>.svstudy.json) - name, saved, files: the scripts the study runs from its folder ({{study_dir}}/x), written beside a study started from it; never in a study file itself",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "saved": {
+     "type": "string"
+    },
+    "files": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": true
   }
  },
  "required": [
