@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **Settling time and overshoot measured from the step.** In a folder table, `summarize` and the Runs matrix, *Settling time (2 %)* counted from the start of the recording - a step at 2 s read 3.5 s where the requirement said 1.5 s. It counts from the step now, as the requirement does, and *Overshoot (%)* takes the level before the step (one noisy first sample no longer moves it).
 - Texts with the same name in them twice ("…then **Summarize {folder}**") showed the raw `{folder}` the second time - 41 messages in all; each place is filled now.
 - **The welcome page puts the examples in front.** The three ways into Sweeps (*Continue*, *I have results*, *Run from the app*) and the examples come first: a gallery to filter by area - *Start here* (six, one per area), *All*, *Flight logs*, *Signals*, *Messages*, *Sweeps*, *Reports* - so every example is one click from the start, not only from Help ▸ Examples. Recent files and sessions are one compact list beside them: five, the rest behind *N more*. In English and Hebrew, both themes; on a narrow window the list goes under the examples.
 - **Sweeps: each choice of running says what it does, and *Try it* opens it working.** In *Next runs*, each way of choosing the next round and each run setting (one at a time / in parallel, a wrapper, how results are merged, emptying the results folder, what a failed run does) has a one-line hint, and **Try it ▸** beside it opens that choice's guided example, ready to run.

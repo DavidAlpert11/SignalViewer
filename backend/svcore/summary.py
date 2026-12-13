@@ -5,8 +5,8 @@ measures to a folder, one file at a time (the memory of one file).
 
 A measure: {"name": "max roll", "signal": "ATT.Roll", "op": "max", "where": "", "t": None}
 ops: max, min, mean, rms, std (mean, rms, std weighted by time on uneven sampling, as the Inspector), range, first, final, at (the value at time t), argmax / argmin (when it peaks),
-overshoot (% above the final value, of the step from the first), settle (s until it stays within 2 % of the
-final value). `where`: a condition (Investigate's language) - only the samples where it holds."""
+overshoot (% above the final value, of the step from the level before it), settle (s from the step until it stays
+within 2 % of the final value; B4: the step found where the signal leaves its start level, as a requirement's window). `where`: a condition (Investigate's language) - only the samples where it holds."""
 import os
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -60,16 +60,39 @@ def take(t: np.ndarray, y: np.ndarray, op: str, at: Optional[float] = None,
             return None
         return float(np.interp(at, t, y))
     if op in ("overshoot", "settle"):
-        y0, yf = float(y[0]), float(y[-1])
+        k0, y0 = step_start(y)
+        yf = float(y[-1])
         step = yf - y0
         if abs(step) < 1e-12:
             return None
         if op == "overshoot":
-            peak = y.max() if step > 0 else y.min()
+            peak = y[k0:].max() if step > 0 else y[k0:].min()
             return float(max(0.0, (peak - yf) / step * 100.0))
+        # B4 (lecturer's review): from the step, not from the recording's start (a step at 2 s read 3.5 s for 1.5 s)
         out = np.flatnonzero(np.abs(y - yf) > 0.02 * abs(step))
-        return float(t[out[-1] + 1] - t[0]) if len(out) and out[-1] + 1 < len(t) else (0.0 if not len(out) else None)
+        return float(t[out[-1] + 1] - t[k0]) if len(out) and out[-1] + 1 < len(t) else (0.0 if not len(out) else None)
     raise SummaryError(f"Unknown measure '{op}' - use one of {', '.join(OPS)}.")
+
+
+def step_start(y: np.ndarray) -> Tuple[int, float]:
+    """Where a step begins and the level it starts from: (index, value). The level before the step is the median of
+    the samples before it (one noisy first sample no longer moves overshoot); the step begins at the last sample at
+    or below that level before the signal first passes 10 % of the step - the moment it leaves the start (a smooth
+    response leaves 2 % of a step only some 0.1 s after it). The first pass, from y[0], allows 2 % for its noise."""
+    y0, yf = float(y[0]), float(y[-1])
+    k0 = 0
+    for tol in (0.02, 0.0):
+        step = yf - y0
+        if abs(step) < 1e-12:
+            return 0, y0
+        frac = (y - y0) / step
+        past = np.flatnonzero(frac >= 0.1)
+        if not len(past) or past[0] == 0:
+            return 0, y0
+        near = np.flatnonzero(frac[:past[0]] <= tol)
+        k0 = int(near[-1]) if len(near) else k0
+        y0 = float(np.median(y[:k0 + 1]))
+    return k0, y0
 
 
 def name_pattern(pattern: str) -> Optional["re.Pattern[str]"]:

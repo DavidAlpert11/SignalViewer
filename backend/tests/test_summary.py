@@ -161,3 +161,22 @@ def test_mean_rms_std_are_time_statistics_as_the_inspector():
     assert got["m"] == pytest.approx(compute_signal_stats(t, y, mask=keep)["mean"])
     assert got["m"] < 1.0
     assert take(t, np.full(len(t), np.nan), "mean") is None
+
+
+def test_b4_settle_and_overshoot_from_the_step_not_the_start():
+    """Lecturer's review B4: a step at t = 2 s - the settling time counts from the step (as the requirement does),
+    and a noisy first sample does not move the overshoot."""
+    from svcore import requirements
+    t = np.linspace(0, 8, 8001)
+    wn, z = 4.0, 0.7
+    wd = wn * np.sqrt(1 - z * z)
+    tau = np.clip(t - 2.0, 0, None)
+    y = 10 * (1 - np.exp(-z * wn * tau) * (np.cos(wd * tau) + z / np.sqrt(1 - z * z) * np.sin(wd * tau)))
+    w = t >= 2.0
+    req = requirements.judge({"kind": "settle", "band_pct": 2, "by": 3}, t[w], y[w], target=10.0)
+    assert take(t, y, "settle") == pytest.approx(req["value"], abs=0.02)
+    assert take(t, y, "settle") < 2
+    os_req = requirements.judge({"kind": "overshoot", "max_pct": 20}, t[w], y[w], target=10.0)["value"]
+    y2 = y.copy()
+    y2[0] = 0.5                                          # noise at t = 0
+    assert take(t, y2, "overshoot") == pytest.approx(os_req, abs=0.05)
