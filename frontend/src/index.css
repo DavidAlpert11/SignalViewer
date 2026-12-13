@@ -674,7 +674,8 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 /* §7b: a row's Rename / Delete at its end, over the size, on hover / focus / selection; a name typed in a row */
 .fs-item { position: relative; }
 .fs-acts { position: absolute; inset-block: 0; inset-inline-end: 10px; display: none; align-items: center; gap: 2px; }
-.fs-item:hover .fs-acts, .fs-item:focus-within .fs-acts, .fs-item.on .fs-acts { display: flex; }
+/* C5 (student review): rename / delete only on the row picked (or reached by keyboard) - not a bin beside every file the mouse passes */
+.fs-item:focus-within .fs-acts, .fs-item.on .fs-acts { display: flex; }
 .fs-item:hover .size, .fs-item:focus-within .size, .fs-item.on .size { visibility: hidden; }   /* the actions take its place */
 .fs-acts .fs-delete:hover { color: var(--danger); background: var(--danger-soft); }
 .fs-edit { cursor: default; }

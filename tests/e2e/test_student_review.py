@@ -101,3 +101,15 @@ def test_older_messages_fold(pg):
     hs = pg.evaluate("[...document.querySelectorAll('.toast')].map(t => t.getBoundingClientRect().height)")
     assert hs[0] < hs[2] and hs[1] < hs[2], hs                          # the newest whole, the older on one line
     assert pg.locator(".toast.older").count() == 2
+
+
+def test_open_dialog_shows_delete_only_on_the_picked_file(pg):
+    from test_features import goto_folder
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, pg.env["data"])
+    rows = pg.locator(".fs-dialog .fs-item")
+    rows.first.wait_for()
+    rows.nth(1).hover()
+    assert not rows.nth(1).locator(".fs-delete").is_visible()                 # passing over a file shows no bin
+    rows.nth(1).locator(".fs-row").click()
+    rows.nth(1).locator(".fs-delete").wait_for(state="visible")              # the picked one has its actions
