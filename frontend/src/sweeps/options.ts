@@ -120,3 +120,13 @@ export interface OptionTreeAnswer {
   kind: "tree"; option: string; children: OptionTreeNode[]; goal: { column: string; direction: "max" | "min" };
   conditions: string[]; best: OptionSet | null; bestChild: string | null; bestLeaf: string | null; leaves: number; runs: number;
 }
+
+/** Every node of the tree as a branch's label: each value and each path below it (`controller=PID`,
+ *  `controller=PID / filter_type=A`, ...) - what a condition may be limited to. */
+export function nodeLabels(tree?: OptionNode | null, path: OptionPath = []): string[] {
+  if (!tree) return [];
+  return Object.entries(tree.values).flatMap(([v, sub]) => {
+    const p: OptionPath = [...path, [tree.column, v]];
+    return [pathLabel(p), ...nodeLabels(sub.options, p)];
+  });
+}

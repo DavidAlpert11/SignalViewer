@@ -148,6 +148,18 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if df.empty:
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
         df = df.rename(columns=t.rename)
+        branch = getattr(s, "_branch", None)          # SX3: one branch's view of the study (svcore/branches.py)
+        if branch:
+            keep = np.ones(len(df), bool)
+            for col, val in branch:
+                if col in df.columns:
+                    v = df[col]
+                    txt = v.map(lambda x: str(int(x)) if isinstance(x, float) and x.is_integer() else str(x))
+                    keep &= (txt == str(val)).to_numpy()
+            df = df.loc[keep].reset_index(drop=True)
+            if df.empty:
+                raise StudyError(f"Table '{t.name or t.id}' has no runs of the branch "
+                                 + " / ".join(f"{c}={v}" for c, v in branch) + " yet.")
         roles = {**guessed_roles(df), **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
                  **{c: r for c, r in t.roles.items() if c in df.columns}}
         out.append(TableData(t, files, df, roles))

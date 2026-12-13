@@ -5,6 +5,7 @@ import { OPS, condText, type Condition, type Op } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { activeColumns, columnChoices } from "../../sweeps/view";
 import ColumnSearch from "./ColumnSearch";
+import { nodeLabels } from "../../sweeps/options";
 
 export default function ConditionRow({ study, i, c, outputs, met }: { study: Study; i: number; c: Condition; outputs: string[]; met?: number }) {
   const t = useT();
@@ -52,6 +53,15 @@ export default function ConditionRow({ study, i, c, outputs, met }: { study: Stu
         )}
         {met !== undefined && <span className="hint">{t("swMetBy", { n: met })}</span>}
       </div>
+      {study.question.options && (
+        <div className="sw-cond-line">
+          {/* SX3: a limit that holds only under one design choice (filter B's latency...) */}
+          <select aria-label={t("swCondBranch")} className="sw-cond-branch" value={c.branch ?? ""} onChange={(e) => up({ branch: e.target.value || undefined })}>
+            <option value="">{t("swCondEveryBranch")}</option>
+            {nodeLabels(study.question.options).map((l) => <option key={l} value={l}>{t("swCondOnlyBranch", { b: l })}</option>)}
+          </select>
+        </div>
+      )}
       {c.mode === "only" && holds.map((h) => (
         <div key={h.name} className="sw-hold-values">
           <span className="hint">{h.name}</span>

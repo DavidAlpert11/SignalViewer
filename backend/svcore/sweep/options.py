@@ -242,6 +242,20 @@ def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]],
         return {**base, "runs": 0, "sets": 0, "holding": 0, "best": None, "top": [], "closest": None,
                 "why": "no runs in this branch yet"}
     qb = _question_for_branch(q, tree, path)
+    lab = path_label(path)
+    rows = table[m]
+
+    def applies(c: Dict) -> bool:
+        """A condition holds in a branch unless it names another branch (`branch`: a path's label or its start), or its
+        column is empty on every run of this branch (an output only another branch has: not applicable)."""
+        want = str(c.get("branch") or "")
+        if want and not (lab == want or lab.startswith(want + SEP)):
+            return False
+        col = c.get("column")
+        return not (col in rows.columns and _empty(rows[col]).all())
+    skipped = [c.get("column") for c in qb.get("conditions") or [] if not applies(c)]
+    qb["conditions"] = [c for c in qb.get("conditions") or [] if applies(c)]
+    base["notApplicable"] = skipped
     try:
         V = _Value(table, qb, cols, SEP.join(v for _, v in path), combo)
     except QuestionError as e:

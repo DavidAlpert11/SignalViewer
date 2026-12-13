@@ -300,8 +300,21 @@ export function setMerge(s: Study, o: { by?: MergeBy; file?: string; command?: s
  *  none left: today's rule). */
 export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | null; command?: string; snap?: boolean;
   stop?: Partial<Record<keyof StopRules, number | null>>; genetic?: Partial<Record<keyof GeneticSettings, number | null>>;
-  hand?: { envelope?: Record<string, string>; pick?: RoundPick | null } }): Study {
+  hand?: { envelope?: Record<string, string>; pick?: RoundPick | null };
+  branch?: { label: string; stopped: boolean }; branchRule?: { pct?: number | null; rounds?: number | null } }): Study {
   const n = { ...(s.next ?? {}) };
+  if (o.branch) {                        // SX3: a branch stopped / started again by hand
+    const b = { ...(n.branches ?? {}) };
+    if (o.branch.stopped) b[o.branch.label] = { stopped: true }; else delete b[o.branch.label];
+    if (Object.keys(b).length) n.branches = b; else delete n.branches;
+  }
+  if (o.branchRule) {
+    const r = { ...(n.branch_rule ?? {}) };
+    for (const [k, v] of Object.entries(o.branchRule) as ["pct" | "rounds", number | null][]) {
+      if (v === null || !(v > 0)) delete r[k]; else r[k] = v;
+    }
+    if (Object.keys(r).length) n.branch_rule = r; else delete n.branch_rule;
+  }
   if (o.hand) {                          // SX2: an empty value runs as in the space (written only when typed)
     const m = { ...(n.manual ?? {}) };
     if (o.hand.envelope) {

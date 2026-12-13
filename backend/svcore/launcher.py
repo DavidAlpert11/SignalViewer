@@ -235,12 +235,26 @@ def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tup
         "envelope": {n: (p.extra.get("text") or _envelope_text(p)) for n, p in sp.items()},
         "scenarios": plan.scenarios, "links": {n: p.extra["link"] for n, p in sp.items() if p.extra.get("link")},
         "pick": r.extra.get("pick"),
-        "runs": [{"run_id": p.run_id, "table": tid, **p.values, "params_file": path, "results_file": results_file(s, tid, p.run_id, r.round)}
+        "runs": [{"run_id": p.run_id, "table": tid, **p.values, **_branch_of(s, p.values),
+                  "params_file": path, "results_file": results_file(s, tid, p.run_id, r.round)}
                  for tid, items in files.items() for p, path in items],
     }
+    tree = s.extra.get("options")
+    if isinstance(tree, dict):                       # SX3: the design choices; a run's parameters off its branch are null
+        env["options"] = tree
     path = os.path.join(rdir, ENVELOPE_JSON)
     atomic_write(path, json.dumps(env, indent=1, default=str))
     return path
+
+
+def _branch_of(s: studies.Study, values: Dict[str, Any]) -> Dict[str, Any]:
+    """SX3: a run's branch in words (controller=PID / filter_type=A), for a wrapper that runs the round itself."""
+    from svcore import branches
+    from svcore.sweep.options import path_label
+    for path in branches.all_branches(s):
+        if branches.matches(values, path):
+            return {"branch": path_label(path)}
+    return {}
 
 
 def _envelope_text(p: studies.SearchParam) -> str:

@@ -101,3 +101,30 @@ def test_routes(tmp_path):
     assert a["bestLeaf"] == "controller=PID / filter_type=A"
     bad = client.post("/api/sweep/options", json={"id": r["id"], "question": {**q, "goal": None}})
     assert bad.status_code == 400 and "goal" in bad.json()["detail"]
+
+
+def test_conditions_per_branch():
+    """A condition on an output only PID has is not applicable on LQR; a condition can name its branch."""
+    df = two_levels()
+    df["windup"] = np.where(df["controller"] == "PID", df["kp"] * 1.0, np.nan)     # PID only
+    q = {"roles": {**ROLES, "windup": "output"}, "goal": {"column": "err", "direction": "min"},
+         "conditions": [{"column": "windup", "op": "<=", "value": 1.5, "mode": "all"}]}
+    r = answer_tree(df, q, TREE)
+    pid, lqr = r["children"]
+    assert lqr["best"]["params"] == {"q": 10} and lqr["notApplicable"] == ["windup"]
+    assert pid["children"][0]["best"]["params"]["kp"] == 1                     # kp 2 breaks windup <= 1.5
+    q2 = {**q, "conditions": [{"column": "over", "op": "<=", "value": 0.5, "mode": "all", "branch": "controller=LQR"}]}
+    r2 = answer_tree(df, q2, TREE)
+    assert r2["children"][0]["best"] is not None and r2["children"][1]["best"] is None   # only LQR must hold it
+
+
+def test_the_whole_table_judges_a_branch_condition_only_in_its_branch():
+    from svcore.sweep.evaluate import answer, prepare
+    df = two_levels()
+    q = {"roles": ROLES, "goal": {"column": "err", "direction": "min"}, "options": TREE,
+         "conditions": [{"column": "over", "op": "<=", "value": 0.5, "mode": "all", "branch": "controller=LQR"}]}
+    a = answer(prepare(df, q), q)
+    d = a["data"]
+    ctrl = [df["controller"].iloc[i] for i in prepare(df, q).first_row]
+    assert all(h == 1 for h, c in zip(d["#holds"], ctrl) if c == "PID")       # outside the branch: not judged
+    assert all(h == 0 for h, c in zip(d["#holds"], ctrl) if c == "LQR")

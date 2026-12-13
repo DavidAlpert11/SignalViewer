@@ -338,6 +338,16 @@
      },
      "additionalProperties": true
     },
+    "branches": {
+     "description": "SX3 (optional): the branches of the design choices stopped, by label (controller=LQR): by hand, or by branch_rule (why). Missing: every branch runs.",
+     "type": "object",
+     "additionalProperties": {"type": "object", "properties": {"stopped": {"type": "boolean"}, "why": {"type": "string"}}}
+    },
+    "branch_rule": {
+     "description": "SX3 (optional): a branch is stopped when its best is worse than the best branch's by more than pct % for `rounds` rounds in a row (svcore/branches.py).",
+     "type": "object",
+     "properties": {"pct": {"type": "number", "exclusiveMinimum": 0}, "rounds": {"type": "integer", "minimum": 1}}
+    },
     "genetic": {
      "type": "object",
      "description": "EV6: the genetic algorithm's settings (all optional) - population (default next.batch), mutation (0..1, default 0.3), elite (default 2), seed (default 0)",

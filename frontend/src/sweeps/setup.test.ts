@@ -278,3 +278,16 @@ describe("EV5: how the next round is chosen, when the loop stops", () => {
     expect(params(s).map((p) => [p.scale, p.min, p.max, p.values.length])).toEqual([["values", null, null, 2], ["linear", 1, 5, 0]]);
   });
 });
+
+describe("SX3 branches in Next runs", () => {
+  it("stops a branch by hand and keeps the rule only when set", () => {
+    let s = setNext(newSetupStudy("x"), { branch: { label: "controller=LQR", stopped: true } });
+    expect(s.next?.branches).toEqual({ "controller=LQR": { stopped: true } });
+    s = setNext(s, { branch: { label: "controller=LQR", stopped: false } });
+    expect(s.next?.branches).toBeUndefined();
+    s = setNext(s, { branchRule: { pct: 10 } });
+    s = setNext(s, { branchRule: { rounds: 3 } });
+    expect(s.next?.branch_rule).toEqual({ pct: 10, rounds: 3 });
+    expect(setNext(s, { branchRule: { pct: null, rounds: null } }).next?.branch_rule).toBeUndefined();
+  });
+});

@@ -12,27 +12,37 @@ import { addOption, optionColumns, ownedColumns, removeOption, setOwned, treeTex
 /** an option column has 2..this many values (more: a parameter to search, not a choice) */
 const MAX_VALUES = 12;
 
+export interface TreeParam { name: string; values?: (string | number)[] }
+
+/** The table's Design choices (Columns, a table open): the question's tree, found in the table by the server. */
 export default function OptionsEditor({ study }: { study: Study }) {
-  const t = useT();
-  const tree = study.question.options;
   const removed = new Set(study.question.removed);
   const params = study.columns.filter((c) => c.role === "param" && !removed.has(c.name));
-  const opts = new Set(optionColumns(tree)), owned = new Set(ownedColumns(tree));
-  const plain = params.filter((c) => !opts.has(c.name)).map((c) => c.name);
-  const canNest = params.filter((c) => !opts.has(c.name) && (c.values?.length ?? 0) >= 2 && (c.values?.length ?? 0) <= MAX_VALUES);
-  const [found, setFound] = useState<OptionNode | null | undefined>(undefined);
-  const set = (next: OptionNode | undefined) => useSweeps.getState().setQuestion({ options: next });
   const find = () => {
     const roles = Object.fromEntries(study.columns.map((c) => [c.name, removed.has(c.name) ? "ignore" : c.role] as const));
-    sweepApi.recogniseOptions(study.tableId, roles).then((r) => setFound(r.tree)).catch(notifyError);
+    return sweepApi.recogniseOptions(study.tableId, roles).then((r) => r.tree);
   };
   const accept = (tr: OptionNode) => {
     // what the tree names must be parameters (an option column too: the sets differ by it)
     const want = new Set([...optionColumns(tr), ...ownedColumns(tr)]);
     for (const c of study.columns) if (want.has(c.name) && c.role !== "param") useSweeps.getState().setRole(c.name, "param");
-    set(tr);
-    setFound(undefined);
   };
+  return <TreeEditor tree={study.question.options} params={params} find={find} onAccept={accept}
+    onChange={(next) => useSweeps.getState().setQuestion({ options: next })} />;
+}
+
+/** The tree editor itself: one for a table's question and for a study file run from the app (PlanColumns). With no
+ *  tree, an option column is chosen here (a parameter with 2..12 values). */
+export function TreeEditor({ tree, params, onChange, find, onAccept }: { tree?: OptionNode; params: TreeParam[];
+  onChange: (next: OptionNode | undefined) => void; find?: () => Promise<OptionNode | null>; onAccept?: (tr: OptionNode) => void }) {
+  const t = useT();
+  const opts = new Set(optionColumns(tree)), owned = new Set(ownedColumns(tree));
+  const plain = params.filter((c) => !opts.has(c.name)).map((c) => c.name);
+  const canNest = params.filter((c) => !opts.has(c.name) && (c.values?.length ?? 0) >= 2 && (c.values?.length ?? 0) <= MAX_VALUES);
+  const [found, setFound] = useState<OptionNode | null | undefined>(undefined);
+  const set = onChange;
+  const look = () => { if (find) find().then(setFound).catch(notifyError); };
+  const accept = (tr: OptionNode) => { onAccept?.(tr); set(tr); setFound(undefined); };
 
   const level = (node: OptionNode, path: OptionPath, depth: number, above: Set<string> = new Set()) => (
     <div className="sw-opt-level" data-option={node.column} style={{ paddingInlineStart: depth ? 14 : 0 }}>
@@ -83,8 +93,19 @@ export default function OptionsEditor({ study }: { study: Study }) {
       )}
       {found === null && <p className="hint">{t("swOptionsNotFound")}</p>}
       {tree ? level(tree, [], 0) : <p className="hint">{t("swOptionsNone")}</p>}
+      {!tree && canNest.length > 0 && (
+        <label className="sw-opt-nest sw-opt-root">{t("swOptionsRoot")}{" "}
+          <select value="" onChange={(e) => {
+            const c = canNest.find((x) => x.name === e.target.value);
+            if (c) set(addOption(undefined, c.name, c.values ?? []));
+          }}>
+            <option value="">{t("swOptionsUnderNone")}</option>
+            {canNest.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+          </select>
+        </label>
+      )}
       {tree && shared.length > 0 && <p className="hint sw-opt-shared">{t("swOptionsShared")}: <bdi dir="ltr">{shared.join(", ")}</bdi></p>}
-      {!found && <button className="btn outline" onClick={find}>{t("swOptionsFind")}</button>}
+      {!found && find && <button className="btn outline" onClick={look}>{t("swOptionsFind")}</button>}
     </details>
   );
 }

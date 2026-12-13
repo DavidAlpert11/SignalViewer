@@ -18,6 +18,9 @@ export interface Condition {
   where?: Record<string, (string | number)[]>;
   /** MF01: a parameter among these values (a categorical one's levels); op / value are then unused */
   in?: (string | number)[];
+  /** SX3: applies only in this branch of the design choices ("controller=PID", "controller=PID / filter_type=A");
+   *  missing: every branch */
+  branch?: string;
 }
 
 /** A condition in words: `p ∈ {a, b}` or `out <= 5`. */

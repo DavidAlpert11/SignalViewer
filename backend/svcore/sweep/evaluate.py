@@ -251,6 +251,25 @@ def _condition_in(p: Prepared, col: Any, values: Any) -> Dict:
     return {"ok": ok, "worst": w, "margin": w - 0.5, "passed": w, "needed": np.ones(p.n_sets)}
 
 
+def _branch_scoped(p: Prepared, c: Dict, r: Dict) -> Dict:
+    """SX3: a set outside the condition's branch (`branch`: "controller=PID / filter_type=A" or its start), or whose
+    every run has no value of its column (an output only another branch has), is not judged by it - it passes."""
+    skip = ~np.isfinite(np.asarray(r["worst"], dtype=float))
+    want = str(c.get("branch") or "")
+    if want:
+        out = np.zeros(p.n_sets, bool)
+        for part in want.split(" / "):
+            col, _, val = part.partition("=")
+            if col in p.df.columns:
+                v = p.df[col].to_numpy()[p.first_row]
+                txt = np.array([str(int(x)) if isinstance(x, float) and x.is_integer() else str(x) for x in v])
+                out |= txt != val
+        skip |= out
+    if not skip.any():
+        return r
+    return {**r, "ok": np.asarray(r["ok"], bool) | skip}
+
+
 def _condition(p: Prepared, c: Dict) -> Dict:
     col, op = c.get("column"), c.get("op")
     if c.get("in") is not None:                            # MF01: a parameter among these values (categorical)
@@ -357,6 +376,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
     conds, results = [], []
     for i, c in enumerate(q.get("conditions") or []):
         r = _condition(p, c)
+        if q.get("options"):                             # SX3: design choices - where a condition does not apply
+            r = _branch_scoped(p, c, r)
         results.append(r)
         met = (met | r["ok"]) if any_of else (met & r["ok"])
         label = (f"{c.get('column')} ∈ {{{', '.join(str(x) for x in c['in'])}}}" if c.get("in") is not None

@@ -31,6 +31,8 @@ def fmt_for(path: str) -> str:
 
 
 def _text(v: Any) -> str:
+    if v is None:                                    # SX3: a parameter outside its branch - not applicable, empty
+        return ""
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, float):
@@ -42,6 +44,8 @@ def _escape(v: Any, fmt: str) -> str:
     if fmt == "xml":
         return escape(_text(v), {'"': "&quot;", "'": "&apos;"})
     if fmt == "json":
+        if v is None:
+            return "null"
         if isinstance(v, bool):
             return "true" if v else "false"
         if isinstance(v, (int, float)):

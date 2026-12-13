@@ -56,6 +56,10 @@ export interface Study extends Extra {
     strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
     /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
     genetic?: GeneticSettings;
+    /** SX3: the branches of the design choices stopped (by hand, or by the rule - `why`), by label */
+    branches?: Record<string, { stopped?: boolean; why?: string }>;
+    /** SX3: a branch stopped when its best is worse than the best branch's by more than pct % for `rounds` rounds */
+    branch_rule?: { pct?: number; rounds?: number };
     /** SX2: a new envelope by hand, edited in Next runs (a parameter not named: as in the space); pick absent: all of it */
     manual?: { envelope?: Record<string, string>; pick?: RoundPick } };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];

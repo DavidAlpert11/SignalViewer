@@ -13,11 +13,12 @@ import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, badLinks, headerNames, linkGroups, paramNames, planColumns, readiness, removeColumn, setEnvelope, setLink, setPlanRole,
+import { addColumns, badLinks, headerNames, linkGroups, paramNames, parseValues, planColumns, readiness, removeColumn, setEnvelope, setLink, setPlanRole,
   type PlanRole } from "../../sweeps/setup";
 import { chooseMany, prompt } from "../Overlays";
 import { Stat } from "./Shape";
 import { Field } from "./RunSettings";
+import { TreeEditor } from "./OptionsEditor";
 
 const ROLES: { r: PlanRole; key: TKey; tip: TKey }[] = [
   { r: "param", key: "swRoleParam", tip: "swRoleParamTip" }, { r: "output", key: "swRoleOutput", tip: "swRoleOutputTip" },
@@ -145,6 +146,9 @@ function PlanSide() {
         <button className="btn outline sm pl-link-add" disabled={paramNames(study).length < 2 || free.length + Object.keys(groups).length < 2}
           onClick={() => { void link(); }}>{t("plLink")}…</button>
       </details>
+      {/* SX3: the design choices of a study run from the app - values from each parameter's envelope as typed */}
+      <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
+        onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} />
       <details className="sw-fold pl-conds" open>
         <summary><b>{t("plConditions")}</b> <span className="hint">{(study.search?.constraints ?? []).length}</span></summary>
         <p className="hint">{t("plConditionsHint")}</p>

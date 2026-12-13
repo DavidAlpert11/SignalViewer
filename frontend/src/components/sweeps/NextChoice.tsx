@@ -6,6 +6,7 @@
 import { fmtInt, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { branches, pathLabel } from "../../sweeps/options";
 import { beyondSpace, handStudy, joinCommand, paramNames, setEnvelope, setNext, spaceText, widenSpace } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
@@ -60,6 +61,7 @@ export default function NextChoice() {
         <label className="su-check"><input type="checkbox" className="lp-snap" checked={next.external?.snap !== false}
           onChange={(e) => editStudy((x) => setNext(x, { snap: e.target.checked }))} /> {t("lpSnap")}</label>
       </>}
+      <Branches />
       <details className="lp-stop-when">
         <summary>{t("lpStopWhen")}</summary>
         {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
@@ -121,5 +123,42 @@ function HandEnvelope() {
       {took && <p className={`card-meta lp-hand-count${took.runs > MANY_RUNS ? " sw-warn" : ""}`} data-runs={took.runs}>
         {t("lpHandRound", { runs: fmtInt(took.runs, lang), sets: fmtInt(took.sets, lang), combos: fmtInt(pool?.combos ?? 1, lang) })}</p>}
     </div>
+  );
+}
+
+/** SX3: the branches of the design choices - each one's runs in the last round, stopped / run again by hand, and the
+ *  rule that stops a branch that keeps losing (`next.branches`, `next.branch_rule`; svcore/branches.py). */
+function Branches() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study);
+  if (!study?.options) return null;
+  const next = study.next ?? {};
+  const last = (study.history ?? []).at(-1) as { branches?: Record<string, number> } | undefined;
+  const rule = next.branch_rule ?? {};
+  return (
+    <details className="lp-branches" open>
+      <summary>{t("lpBranches")}</summary>
+      <p className="card-meta">{t("lpBranchesHint")}</p>
+      <ul className="lp-branch-list">
+        {branches(study.options).map((p) => {
+          const label = pathLabel(p), st = next.branches?.[label];
+          return (
+            <li key={label} data-branch={label} className={st?.stopped ? "stopped" : ""}>
+              <bdi dir="ltr">{label}</bdi>
+              {last?.branches?.[label] !== undefined && <span className="card-meta">{t("lpBranchLast", { n: last.branches[label] })}</span>}
+              {st?.stopped && <span className="sw-warn-txt" title={st.why}>{t("lpBranchStopped")}</span>}
+              <button className="btn outline lp-branch-toggle" onClick={() => editStudy((x) => setNext(x, { branch: { label, stopped: !st?.stopped } }))}>
+                {t(st?.stopped ? "lpBranchStart" : "lpBranchStop")}</button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="su-row lp-branch-rule">{t("lpBranchRule")}
+        <Field num value={rule.pct != null ? String(rule.pct) : ""} label={t("lpBranchRule")} className="lp-branch-pct" ph={t("suNone")}
+          onDone={(v) => editStudy((x) => setNext(x, { branchRule: { pct: num(v) } }))} /> {t("lpBranchRulePct")}
+        <Field num value={rule.rounds != null ? String(rule.rounds) : ""} label={t("lpBranchRuleRounds")} className="lp-branch-rounds" ph="3"
+          onDone={(v) => editStudy((x) => setNext(x, { branchRule: { rounds: num(v) } }))} /> {t("lpBranchRuleRounds")}
+      </div>
+    </details>
   );
 }

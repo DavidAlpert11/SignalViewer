@@ -366,7 +366,44 @@ def of_study(s: studies.Study, texts: Optional[Dict[str, str]] = None) -> Pool:
 
 
 def summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """The /api/sweeps/pool answer: the counts, each parameter, the links, and a preview of what a pick would take."""
+    """The /api/sweeps/pool answer: the counts, each parameter, the links, and a preview of what a pick would take.
+    SX3: a study with design choices counts branch by branch (a parameter of one branch never times another's)."""
+    from svcore import branches
+    if branches.tree(s) is not None:
+        return _summary_branches(s, preview, pick)
+    return _summary(s, preview, pick)
+
+
+def _summary_branches(s: studies.Study, preview: int, pick: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    from svcore import branches
+    from svcore.sweep.options import path_label
+    parts = []
+    for path in branches.all_branches(s):
+        parts.append((path, _summary(branches.view(s, path), preview, pick)))
+    if not parts:
+        return _summary(s, preview, pick)
+    add = lambda k: (None if any(p.get(k) is None for _, p in parts) else sum(p[k] for _, p in parts))   # noqa: E731
+    out: Dict[str, Any] = {k: add(k) for k in ("sets", "runs", "remaining", "remaining_runs", "raw") if k in parts[0][1]}
+    out.update({"estimated": any(p.get("estimated") for _, p in parts), "combos": parts[0][1]["combos"],
+                "continuous": any(p["continuous"] for _, p in parts), "taken": sum(p["taken"] for _, p in parts)})
+    seen: Dict[str, Dict[str, Any]] = {}
+    opts, _ = branches.tree_columns(branches.tree(s))
+    for c in sorted(opts):
+        vals = {v for path, _ in parts for col, v in path if col == c}
+        seen[c] = {"name": c, "count": len(vals), "link": None}
+    for _, p in parts:
+        for a in p["params"]:
+            seen.setdefault(a["name"], a)
+    out["params"] = list(seen.values())
+    out["branches"] = [{"branch": path_label(path), "sets": p.get("sets"), "runs": p.get("runs")} for path, p in parts]
+    if pick:
+        out["pick"] = {"sets": sum(p["pick"]["sets"] for _, p in parts), "runs": sum(p["pick"]["runs"] for _, p in parts),
+                       "checked": sum(p["pick"]["checked"] for _, p in parts), "capped": any(p["pick"]["capped"] for _, p in parts),
+                       "preview": [{**dict(path), **r} for path, p in parts for r in p["pick"]["preview"]][:preview]}
+    return out
+
+
+def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     pool = of_study(s)
     out: Dict[str, Any] = {
         **pool.count(), "combos": pool.combos, "continuous": pool.continuous,

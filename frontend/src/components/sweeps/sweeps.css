@@ -757,3 +757,7 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-opt-win { outline: 1px solid var(--focus); }
 .sw-opt-node-body { padding-inline-start: 6px; }
 .sw-opt-set { font-size: 0.846rem; word-break: break-word; }
+.lp-branch-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lp-branch-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lp-branch-list li.stopped bdi { color: var(--muted); text-decoration: line-through; }
+.lp-branch-rule .su-in { width: 5em; }

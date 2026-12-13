@@ -26,7 +26,7 @@ import numpy as np
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
 from svcore import study as studies
-from svcore import next_sets, sweeps_common
+from svcore import branches, next_sets, sweeps_common
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -57,6 +57,13 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
     plan = s.start_plan() or studies.Start()
     if not s.tables:
         raise L.LauncherError("The study has no table yet: add a system (a table) for the runs to belong to.")
+    names, grid, extra = start_sets(s)
+    return round_from_sets(s, 1, names, grid, "start", extra)
+
+
+def start_sets(s: studies.Study) -> Any:
+    """Round 1's sets: (names, sets, the record's extra) - the start grid, or its pick of the envelope (EV1)."""
+    plan = s.start_plan() or studies.Start()
     names = start_names(s)
     if not names:
         raise L.LauncherError("The study varies no parameter yet: add one (its range) under Set up - What varies.")
@@ -75,7 +82,7 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
         space = next_sets.Space(s, names, np.zeros((0, len(names))))
         grid = space.grid([plan.count(n) for n in names])
         grid = grid[space.allowed(grid)]
-    return round_from_sets(s, 1, names, grid, "start", {"strategy": "pool", "pick": dict(pick)} if pick else {})
+    return names, grid, ({"strategy": "pool", "pick": dict(pick)} if pick else {})
 
 
 def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any]) -> Dict[str, Any]:
@@ -128,6 +135,8 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
         if s.start_plan() is None:
             raise L.LauncherError("The tables have no runs yet: give the study a start (Set up - the start grid and the "
                                   "scenarios; in the file: start.grid and start.scenarios) or a first table of runs to begin from.")
+        if branches.tree(s) is not None:          # SX3: round 1 of each branch, as one round
+            return _propose_branches(s, "pool", None, 1)
         return start_round(s)
     how = "manual" if manual else (strategy or next_settings(s)["strategy"])
     if how == "manual" and not manual:
@@ -138,6 +147,8 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
     if how not in STRATEGIES:
         raise L.LauncherError(f"Choose the next round by '{how}'? One of: {', '.join(STRATEGIES)}.")
     k = max((r.round for r in s.history), default=0) + 1
+    if branches.tree(s) is not None:
+        return _propose_branches(s, how, manual, k)
     if how == "near":
         r = next_sets.next_runs(s, write=True)
         if r["written"]:
@@ -145,9 +156,30 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
             s2.history[-1].extra["strategy"] = "near"
             studies.save(s2)
         return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"]}
+    names, sets, extra = _engine(s, how, manual, k)
+    if not len(sets):
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    return round_from_sets(s, k, names, sets, REASONS[how], extra)
+
+
+REASONS = {"pool": "pool", "manual": "manual", "external": "external", "genetic": "genetic", "near": "refine"}
+
+
+def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int) -> Any:
+    """The sets one engine proposes for the study (or one branch's view of it): (names, sets, the record's extra)."""
     from svcore import run_pool
     names = start_names(s)
     try:
+        if how == "near":
+            r = next_sets.next_runs(s, write=False, round_no=k)
+            seen, rows = set(), []
+            for run in r.get("runs") or []:
+                row = [run["values"].get(n) for n in names]
+                key = tuple(str(x) for x in row)
+                if key not in seen:
+                    seen.add(key)
+                    rows.append(row)
+            return names, rows, {"strategy": "near"}
         if how == "external":
             sets, extra = external_sets(s, k, names)
         elif how == "genetic":
@@ -165,10 +197,54 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
                 extra["envelope"] = {n: str(t) for n, t in (texts or {}).items()}
     except run_pool.PoolError as e:
         raise L.LauncherError(str(e)) from None
-    if not len(sets):
+    return names, sets, extra
+
+
+def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int) -> Dict[str, Any]:
+    """SX3: every live branch proposes by the same engine on its own view (svcore/branches.py); the round is the union.
+    A branch with no runs yet starts as a new study does (the start grid / its pick)."""
+    from svcore.sweep.options import path_label
+    paths = branches.live(s)
+    if not paths:
+        raise L.LauncherError("Every branch of the design choices is stopped: start one again in Next runs (Branches).")
+    per, counts, notes = [], {}, {}
+    for path in paths:
+        b = branches.view(s, path)
+        lab = path_label(path)
+        try:
+            if not any(r.proposals for r in b.history) and _branch_empty(b):
+                names, sets, _ = start_sets(b)
+            else:
+                m = manual
+                if how == "manual" and manual and isinstance(manual.get("envelope"), dict):
+                    keep = branches.keeps(s, path)
+                    m = {**manual, "envelope": {n: t for n, t in manual["envelope"].items() if keep(n)}}
+                names, sets, _ = _engine(b, how, m, k)
+        except (L.LauncherError, sweeps_common.StudyError) as e:
+            notes[lab] = str(e)
+            continue
+        rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
+        counts[lab] = len(rows)
+        if rows:
+            per.append((path, names, rows))
+    if not per:
+        if notes and len(notes) == len(paths):
+            raise L.LauncherError("No branch could propose a round: " + "; ".join(f"{k_}: {v}" for k_, v in notes.items()))
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
-    reason = {"pool": "pool", "manual": "manual", "external": "external", "genetic": "genetic"}[how]
-    return round_from_sets(s, k, names, sets, reason, extra)
+    names, rows = branches.union(per, start_names(s))
+    extra: Dict[str, Any] = {"strategy": how, "branches": counts}
+    if notes:
+        extra["branch_notes"] = notes
+    return round_from_sets(s, k, names, rows, REASONS.get(how, how), extra)
+
+
+def _branch_empty(b: studies.Study) -> bool:
+    """No row of the branch in any table yet."""
+    try:
+        sweeps_common.load_tables(b)
+    except sweeps_common.StudyError:
+        return True
+    return False
 
 
 def _state(s: studies.Study, k: int, names: List[str], want: int) -> Dict[str, Any]:
@@ -225,13 +301,15 @@ def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
     want = max(1, int(s.next.batch))
     rdir = os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k)))
     os.makedirs(rdir, exist_ok=True)
-    state, out = os.path.join(rdir, "optimizer_state.json"), os.path.join(rdir, "optimizer_out.csv")
+    tag = getattr(s, "_branch_tag", "")              # SX3: each branch its own files
+    tag = f"_{tag}" if tag else ""
+    state, out = os.path.join(rdir, f"optimizer_state{tag}.json"), os.path.join(rdir, f"optimizer_out{tag}.csv")
     atomic_write(state, json.dumps(_state(s, k, names, want), indent=1, default=str))
     if os.path.exists(out):
         os.remove(out)
     args = ph.render_args(cmd, {"state": state, "out": out, "round_dir": rdir, "study_dir": s.folder, "round": k, "n": want},
                           {"study_cli": L.study_cli()}, "next.external.command")
-    log = os.path.join(rdir, "optimizer.log")
+    log = os.path.join(rdir, f"optimizer{tag}.log")
     code = L._run_command(args, rdir, log)
     if code != 0 or not os.path.isfile(out):
         raise L.LauncherError(f"Your optimizer " + (f"exited with {code}" if code else f"wrote no {out}")
@@ -269,9 +347,21 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     except sweeps_common.StudyError:
         rk = {"rows": []}
     best = next((x for x in rk["rows"] if x["feasible"]), None)
-    return {"round": s.history[-1].round if s.history else 0, "runs": done,
-            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
-            "gap_pct": None, "at": time.time()}
+    out = {"round": s.history[-1].round if s.history else 0, "runs": done,
+           "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
+           "gap_pct": None, "at": time.time()}
+    if branches.tree(s) is not None:                 # SX3: each branch's best (the rule that stops a branch reads it)
+        from svcore.sweep.options import path_label
+        per: Dict[str, Any] = {}
+        for path in branches.all_branches(s):
+            try:
+                rows = sweeps_common.rank(branches.view(s, path))["rows"]
+            except sweeps_common.StudyError:
+                rows = []
+            b = next((x for x in rows if x["feasible"]), None)
+            per[path_label(path)] = None if b is None or b["score"] is None else float(b["score"])
+        out["branches"] = per
+    return out
 
 
 def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None,
@@ -398,6 +488,8 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
             mark(s, exhausted=True, stop="exhausted")
             return 3
         code = out["code"] if out["code"] in (4, 5) else code
+        branches.apply_rule(s, points(s), s.tables[0].objective.sense if s.tables else "min")     # SX3: drop a branch
+        s = studies.load(s.path)
         why = stop_reason(s, points(s), (s.history[-1].round if s.history else 0) - start, t0)
         if why:
             if rules is not None:
