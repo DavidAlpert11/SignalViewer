@@ -115,10 +115,12 @@ portable on a network share, no admin, where students' data goes, how to preload
 although `class30/checks.json` exists. The folder is taken as a file. `summarize` and `report` accept folders, so
 `check` should too (Windows `cmd` users may not have shell wildcards). Where: `cli.py` / `backend/app/batch.py`.
 
-### M5. Using it with an AI agent
-There is no page for this. What exists already suits it: `check --json`, `report --doc`, `summarize`, `why`,
-`signalviewer.show()`. A short "Use with an AI agent" page with recipes ("grade this folder against this checks file
-and write feedback per student from the JSON") would be enough. An MCP server is optional.
+### M5. Using it with an AI agent (updated after `git pull`)
+When I tested at `eb89b17` there was no agent page. The main branch now has `docs/agents.md`, skills
+(`signalviewer-cli skills install`) and an MCP server (`signalviewer-cli mcp`). I have **not** tried these. Teaching
+needs are a recipe there: "grade this folder against this checks file and write short feedback per student from
+`check --json`" (`value` / `limit` / `status` per requirement is already enough), plus B1 / M1 so the agent's output
+has a per-student table. A `signalviewer-check` skill line about a folder of submissions would also help with M4.
 
 ---
 
