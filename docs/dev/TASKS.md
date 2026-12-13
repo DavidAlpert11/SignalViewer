@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **SX - Sweeps explained and working (owner, 2026-12-13)** | IN PROGRESS - SX0, SX1, SX2 done (session 1); SX3, SX4 done (session 2, handed over - its context had grown large; SX3: the owner approved the tree editor and the Results tree, 2026-12-13: "go on; keep everything reproducible - the code that runs the envelope, the wrapper..."); SX5, SX6, SX7 done (session 3, handed over after three parts); SX8 first half done (session 4: the cases catalogue, *Try it with an example*, the checklist, cases one_at_a_time and parallel) - **waiting for the owner's answer** (the spec's *ask* after the first two cases) | SX8's rest after the owner answers: the cases (wrapper, envelope.json, many rows, merge by wrapper / program, emptied first, every engine with its stop, a failing run, the 2-level option tree from the app and as a table), Help -> Examples cards, the engine x run-mode matrix e2e; then SX9-SX12; mechanism: a case = `svcore/study_cases.py` CASES entry (overrides of a base study) + `sweeps/cases.ts` + its strings `csT_/csD_/csSee_/csYours_<id>` (i18n/study.ts); notes for SX8 below the spec's SX0 findings (*Handover notes, session 1*); SX8 must add the 2-level option example run from the app (e2e for Next runs' Branches and the study's tree editor rides on it); a condition's `branch` is not written into a study file's string constraints (stays the table's own) - *Later*; the session prompt `docs/dev/SX_SESSION_PROMPT.md` |
+| **SX - Sweeps explained and working (owner, 2026-12-13)** | IN PROGRESS - SX0, SX1, SX2 done (session 1); SX3, SX4 done (session 2, handed over - its context had grown large; SX3: the owner approved the tree editor and the Results tree, 2026-12-13: "go on; keep everything reproducible - the code that runs the envelope, the wrapper..."); SX5, SX6, SX7 done (session 3, handed over after three parts); SX8 first half done (session 4: the cases catalogue, *Try it with an example*, the checklist, cases one_at_a_time and parallel) - the owner approved the direction (2026-12-13) | SX8's rest after the owner answers: the cases (wrapper, envelope.json, many rows, merge by wrapper / program, emptied first, every engine with its stop, a failing run, the 2-level option tree from the app and as a table), Help -> Examples cards, the engine x run-mode matrix e2e; then SX9-SX12; mechanism: a case = `svcore/study_cases.py` CASES entry (overrides of a base study) + `sweeps/cases.ts` + its strings `csT_/csD_/csSee_/csYours_<id>` (i18n/study.ts); notes for SX8 below the spec's SX0 findings (*Handover notes, session 1*); SX8 must add the 2-level option example run from the app (e2e for Next runs' Branches and the study's tree editor rides on it); a condition's `branch` is not written into a study file's string constraints (stays the table's own) - *Later*; the session prompt `docs/dev/SX_SESSION_PROMPT.md` |
 | **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | DONE 2026-12-13 - EV0a-EV0g, EV1-EV8 (sessions 1-5), EV9 (session 6: 1.52.0 prepared) | the owner tags `v1.52.0` |
 | **REL 1.52.0** | ON MAIN, prepared 2026-12-13 (EV9): the version in the five files + install.md, CHANGELOG `## 1.52.0` with highlights, README / docs reviewed, validation page, Sweeps pictures; the whole e2e suite on 8fc8f8c (the code of 1.52.0 - only docs, pictures and the version changed since) and ci with `[ci]` | the owner tags `v1.52.0` and deletes the old branches |
 | **AG - Signal Viewer for AI agents: skills, MCP, one JSON contract (owner, 2026-12-12)** | DONE 2026-12-13 - AG0-AG13 ( spec `docs/dev/SPEC_AGENTS.md`) | later items in the spec's *Later* |
@@ -28,6 +28,21 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
 | Every earlier round (1.28 … 1.50: N, MT, TR, AR, RP, EX, MS, BL, MV, IN, R50 …) | DONE / tagged | history: `git show 1b2888ef:docs/dev/TASKS.md` |
+
+**SX in parallel (owner, 2026-12-13: "yes - do not wait for my approval; move fast, finish, run the checks at the end").**
+Three sessions at once, each pushing straight to main (`git pull --rebase` before every commit; conflicts only in
+CHANGELOG / TASKS / ROADMAP / i18n - keep both sides): **A** (the session of SX8's first half) SX8's rest, then SX9,
+then SX12; **B** SX10 (agents; the SX2-SX7 parts first, the examples' part - `study example`, the cases - once SX8's
+cases are on main); **C** SX11 (welcome page). The spec's *ask* points are not waited for: build, show the owner the
+screenshot in the final summary. Each session runs only its own e2e files; when done it writes its row below, pushes,
+and sends the parent session (A) one message. A runs SX12 (the whole e2e suite, fixes forward, the release) after B
+and C said done.
+
+| Session | Parts | State |
+|---|---|---|
+| A | SX8 rest, SX9, then SX12 | working |
+| B | SX10 | starting |
+| C | SX11 | starting |
 
 ## Open specs
 
