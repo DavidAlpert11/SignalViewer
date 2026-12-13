@@ -41,8 +41,28 @@ and C said done.
 | Session | Parts | State |
 |---|---|---|
 | A | SX8 rest, SX9, then SX12 | working |
-| B | SX10 | starting |
-| C | SX11 | starting |
+| B | SX10 | working |
+| C | SX11 | working |
+| D | review of the rest of the app and docs, cleanup, later tasks | working |
+| P1 / P2 | personas: a student, a lecturer - findings only (`docs/dev/review_student.md`, `review_lecturer.md`); A turns them into tasks | working |
+
+**Who owns which files (owner, 2026-12-13: "you manage the parallel sessions so none overwrites another").** A session
+edits only its own files; a change needed in another's file is sent to that session (send_message) or to A.
+- **A:** `frontend/src/components/sweeps/**`, `frontend/src/sweeps/**`, `backend/svcore/{study_cases,loop,launcher,branches,run_pool,genetic}.py`,
+  `backend/svcore/sweep/**`, `backend/app/routes/sweep*.py`, `examples/run_envelope/**`, `tests/e2e/test_sweep*.py`, `test_study_*.py`,
+  `backend/tests/test_study_cases.py`, the Sweeps strings (`sweeps/i18n.ts`, `i18n/he/sweeps.ts`, the `cs* lp* su* dm* rc*` keys of
+  `i18n/study.ts` / `i18n/he/study.ts`); at SX12 the version files and the CHANGELOG release section.
+- **B:** `backend/signalviewer/**` (the CLI, MCP, the users' skills - A's `study example` command is already pushed; B owns it
+  from now), `docs/agents.md`, `docs/command-line.md`, `tests/test_agent_skills.py`, `backend/tests/test_cli*.py`.
+- **C:** `frontend/src/components/Welcome.tsx` (+ its CSS), `i18n/welcome.ts`, `i18n/he/welcome.ts`, `tools/make_readme_media.py`,
+  the welcome's e2e files.
+- **D:** everything else - the other areas' components and strings, `docs/*.md` except B's, README, `tools/` except
+  make_readme_media.py, removing unused files (never a file another session owns).
+- **P1 / P2:** only their review file.
+- **Shared, append only:** `CHANGELOG.md` (one line of yours under *Next*), this file (your row and your Log lines),
+  `ROADMAP.md` (your tick). Never reformat or reorder them; `git pull --rebase` before every commit and push; on a
+  conflict keep both sides; never force-push, never `git checkout --` / `reset` another's change. `api.ts`, `store/`,
+  `i18n/index.ts`, `index.css`: add only, never edit another's lines.
 
 ## Open specs
 
