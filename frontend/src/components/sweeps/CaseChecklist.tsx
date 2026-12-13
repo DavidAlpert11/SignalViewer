@@ -6,7 +6,8 @@ import { useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
-import { loopAction, useStudyPanel } from "../../sweeps/studyStore";
+import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
+import { confirmAsk } from "../Overlays";
 import { notifyError } from "../../sweeps/notify";
 import { useFlowStep, goFlow } from "./FlowNav";
 import { useSweeps } from "../../sweeps/state";
@@ -126,4 +127,15 @@ export function CasePanel({ before, close }: { before?: () => void; close: () =>
       </div>
     </section>
   );
+}
+
+/** SX9: *Try it* beside a choice of Next runs / Run settings - the guided example of that choice (sweeps/cases.ts),
+ *  opened fresh; an unsaved study of yours is asked about first. */
+export function TryIt({ id }: { id: CaseId }) {
+  const t = useT();
+  const go = async () => {
+    if (isUnsaved() && !(await confirmAsk(t("csTryLeaveTitle"), t("csTryLeave", { name: t(`csT_${id}` as TKey) }), t("csTryLeaveOk")))) return;
+    try { await openCase(id); } catch (e) { notifyError(e); }
+  };
+  return <button className="linklike sw-try" data-try={id} title={t(`csD_${id}` as TKey)} onClick={() => { void go(); }}>{t("csTryIt")} ▸</button>;
 }

@@ -2,6 +2,7 @@
    Next runs' (step 5, after Columns and Goal) - this PC / a wrapper / a farm, the command, the workers. It was part 3
    of *Send runs* (SetupView, gone: parts 1-2 are the Columns grid, Send round 1 the Next round card's button). Each
    field is the study file's own launcher block, edited through editStudy - one Undo with the tables. */
+import { TryIt } from "./CaseChecklist";
 import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
@@ -28,9 +29,9 @@ function RunOptions() {
     <div className="su-run-options">
       <div className="seg su-parallel" role="group" aria-label={t("suWorkers")}>
         <button data-par="one" className={workers === 1 ? "on" : ""} aria-pressed={workers === 1}
-          onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: 1 }))}>{t("suOneAtATime")}</button>
+          title={t("suOneAtATimeTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: 1 }))}>{t("suOneAtATime")}</button>
         <button data-par="many" className={workers > 1 ? "on" : ""} aria-pressed={workers > 1}
-          onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? workers : cores }))}>{t("suParallel")}</button>
+          title={t("suParallelTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? workers : cores }))}>{t("suParallel")}</button>
       </div>
       {workers > 1 && <label className="su-row">{t("suWorkers")}
         <Field num value={String(workers)} label={t("suWorkers")} className="su-workers"
@@ -43,8 +44,10 @@ function RunOptions() {
           onDone={(v) => editStudy((x) => setRunOptions(x, { retries: Math.max(0, Math.round(n(v) ?? 0)) }))} /> {t("suRetriesThen")}</label>
       <div className="seg su-then" role="group" aria-label={t("suOnFail")}>
         {(["continue", "stop"] as const).map((th) => <button key={th} data-then={th} className={(of.then ?? "continue") === th ? "on" : ""}
-          aria-pressed={(of.then ?? "continue") === th} onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
+          aria-pressed={(of.then ?? "continue") === th} title={t(th === "stop" ? "suThenStopTip" : "suThenGoOnTip")}
+          onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
       </div>
+      <TryIt id="failing" />
       <label className="su-check" title={t("suWorkdirTip")}><input type="checkbox" className="su-workdir" checked={!!wd.per_run}
         onChange={(e) => editStudy((x) => setRunOptions(x, { perRun: e.target.checked }))} /> {t("suWorkdir")}</label>
       {wd.per_run && <div className="seg su-keep" role="group" aria-label={t("suWorkdir")}>
@@ -74,8 +77,8 @@ function ResultsWhere() {
         <div className="su-row">{t("suClean")}
           <div className="seg su-clean" role="group" aria-label={t("suClean")}>
             {(["ask", "always", "never"] as const).map((c) => <button key={c} data-clean={c} className={(r.clean ?? "never") === c ? "on" : ""}
-              aria-pressed={(r.clean ?? "never") === c} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
-          </div></div>
+              aria-pressed={(r.clean ?? "never") === c} title={t(`suCleanTip_${c}`)} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
+          </div> <TryIt id="clean_ask" /></div>
       </>}
       <p className="card-meta">{t("suResultsHint")}</p>
       <MergeHow />
@@ -93,8 +96,8 @@ function MergeHow() {
       <div className="su-row">{t("suMerge")}
         <div className="seg su-merge" role="group" aria-label={t("suMerge")}>
           {(["app", "file", "command"] as const).map((b) => <button key={b} data-merge={b} className={by === b ? "on" : ""} aria-pressed={by === b}
-            onClick={() => editStudy((x) => setMerge(x, { by: b }))}>{t(`suMerge_${b}`)}</button>)}
-        </div></div>
+            title={t(`suMergeTip_${b}`)} onClick={() => editStudy((x) => setMerge(x, { by: b }))}>{t(`suMerge_${b}`)}</button>)}
+        </div> <TryIt id={by === "file" ? "envelope_json" : "merge_program"} /></div>
       {by === "file" && <label className="su-row">{t("suMergeFile")}
         <Field num value={m.file ?? ""} label={t("suMergeFile")} className="su-merge-file" onDone={(v) => editStudy((x) => setMerge(x, { file: v }))} /></label>}
       {by === "command" && <label className="su-wide">{t("suMergeCommand")}
@@ -127,7 +130,8 @@ export function RunHow() {
           onDone={(v) => edit((x) => setRun(x, { command: v }))} /></label>
       {where === "pc" && <RunOptions />}
       <ResultsWhere />
-      <p className="card-meta">{t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}</p>
+      <p className="card-meta">{t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}
+        {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? 1) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>
       {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
     </div>
   );

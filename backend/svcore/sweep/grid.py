@@ -31,10 +31,14 @@ class Grid:
             self.numeric.append(bool(num))
             # a text column's empty cells (a design choice's "not applicable") as "": astype(str) may keep NaN (pandas'
             # string dtype), and sorting floats among strings fails (SX8)
-            txt = None if num else np.array(["" if v is None or (isinstance(v, float) and v != v) else str(v) for v in col.tolist()], dtype=object)
-            lv = np.unique(col.to_numpy(dtype=float)) if num else np.array(sorted(set(txt.tolist())), dtype=object)
+            if num:
+                key: np.ndarray = col.to_numpy(dtype=float)
+                lv = np.unique(key)
+            else:
+                words = ["" if v is None or (isinstance(v, float) and v != v) else str(v) for v in col.tolist()]
+                key = np.asarray(words, dtype=object)
+                lv = np.asarray(sorted(set(words)), dtype=object)
             self.levels.append(lv)
-            key = col.to_numpy(dtype=float) if num else txt
             idx[:, j] = np.searchsorted(lv, key)
         self.idx = idx
         self.at: Dict[Tuple, int] = {tuple(r): i for i, r in enumerate(idx.tolist())}

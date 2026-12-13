@@ -307,3 +307,5 @@
 .sw-case-src pre { max-height: 220px; max-width: min(640px, 90vw); overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-1_5); font-size: var(--fs-xs);
   background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-s); text-align: left; }
 .sw-case-src .hint { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+/* SX9: Try it ▸ beside a choice - the choice's guided example */
+.sw-try { font-size: var(--fs-s); margin-inline-start: var(--sp-1); white-space: nowrap; }

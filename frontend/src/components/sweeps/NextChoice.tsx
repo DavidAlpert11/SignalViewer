@@ -3,6 +3,7 @@
    {{out}}; snapped to the envelope unless said otherwise), or a new envelope by hand (asked when the round is sent,
    kept in the round's record) - and when *Run until a stop condition* stops. Each the study file's own `next` keys,
    edited through editStudy (one Undo). */
+import { TryIt } from "./CaseChecklist";
 import { fmtInt, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -15,6 +16,9 @@ import { Field } from "./RunSettings";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
+
+// SX9: each way of choosing the next round, its guided example
+const BY_CASE = { pool: "next_pool", near: "next_near", genetic: "next_genetic", external: "next_optimizer", manual: "next_manual" } as const;
 
 export default function NextChoice() {
   const t = useT();
@@ -39,7 +43,7 @@ export default function NextChoice() {
           {CHOICES.map((c) => <button key={c} data-strategy={c} className={on === c ? "on" : ""} aria-pressed={on === c}
             onClick={() => editStudy((x) => setNext(x, { strategy: c }))}>{t(`lpBy_${c}`)}</button>)}
         </div></div>
-      <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)}</p>
+      <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)} <TryIt id={BY_CASE[on]} /></p>
       {on === "pool" && <div className="su-row">{t("lpTake")}
         <Field num value={String(pick?.n ?? next.batch ?? 20)} label={t("lpTake")} className="lp-take-n"
           onDone={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Math.max(1, Math.round(num(v) ?? 20)) } }))} />

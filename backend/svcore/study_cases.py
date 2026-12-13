@@ -212,7 +212,7 @@ def _write_table(folder: str, path: str) -> None:
     branches = [({"controller": "PID", "filter_type": "A"}, {"kp": [1, 2], "kd": [6, 10, 14], "fa": [1, 4]}),
                 ({"controller": "PID", "filter_type": "B"}, {"kp": [1, 2], "kd": [6, 10, 14], "fb": [1, 3]}),
                 ({"controller": "LQR"}, {"q": [20, 30, 40], "r": [1, 2, 3]})]
-    rows = []
+    rows: List[Dict[str, Any]] = []
     for fixed, grid in branches:
         for combo in itertools.product(*grid.values()):
             for wind in (0, 5, 10):
