@@ -130,6 +130,8 @@ On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
 
 ### The example, and study templates
 
+![The envelope typed in Columns - the values to run beside each input, the runs counted](images/68_sweeps_envelope.png){ .sv-shot loading=lazy }
+
 *Help ▸ Examples ▸ an envelope run round after round* (`examples/run_envelope`, [the page](examples/sweeps.md#an-envelope-run-round-after-round))
 is all of this on one study: `pid_run.py` plays your program (one JSON in, `statistics_<n>.csv` out), the envelope typed
 in *Columns*, round 1 then genetic rounds until the stop; `pid_wrapper.svstudy.json` is the wrapper's way
@@ -185,8 +187,8 @@ first one is kept, as every round's rows are.
 
 ## In the app and on the command line
 
-Open the study (*Sweeps → File ▾ → Open a saved study*): the **Run** column on its right says what the next round
-will run. **Run them** shows the exact command once per session, runs it, and shows each run under it as
+Open the study (*Sweeps → File ▾ → Open a saved study*): **Next runs** says what the next round will run (*Run
+settings* beside it say how). **Run them** shows the exact command once per session, runs it, and shows each run under it as
 *submitted / done / failed / missing*. *Only write the files* writes the round's parameter files
 (`next/round_<k>/`) and runs nothing - for a launcher you start yourself.
 

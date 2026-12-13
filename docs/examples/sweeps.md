@@ -49,6 +49,8 @@ where to run next and finds the full grid's optimum with about 64 times fewer ru
 
 ## An envelope run round after round
 
+![The example's envelope in Columns: Kp, Ki, Kd typed as in MATLAB, wind as the scenario, 38,496 runs counted](../images/68_sweeps_envelope.png){ .sv-shot loading=lazy }
+
 **an envelope run round after round** - the guide has two steps (*Send round 1*, *Run until a stop condition*). Your
 program is played by `examples/run_envelope/pid_run.py`: it reads one run's JSON and writes `statistics_<n>.csv`
 (`Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id` - any file name; each row finds its run by

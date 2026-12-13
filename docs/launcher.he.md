@@ -57,6 +57,8 @@ description: "מצב Launcher: Signal Viewer שולח את סטי הפרמטרי
 
 ### הדוגמה, ותבניות מחקר
 
+![המעטפת שמוקלדת ב-Columns – הערכים להרצה ליד כל קלט, והריצות נספרות](images/68_sweeps_envelope.png){ .sv-shot loading=lazy }
+
 *עזרה ▸ דוגמאות ▸ מעטפת שרצה סבב אחרי סבב* (`examples/run_envelope`): `pid_run.py` משחק את התוכנית שלכם (JSON אחד
 נכנס, `statistics_<n>.csv` יוצא), המעטפת מוקלדת ב*עמודות*, סבב 1 ואחריו סבבים גנטיים עד העצירה; `pid_wrapper.svstudy.json`
 הוא הדרך עם wrapper (`sweep_wrapper.py --envelope {{envelope}} --sim pid_run.py`) והאופטימייזר שלכם; `merge_example.py`

@@ -81,6 +81,11 @@ account, no cloud, no telemetry, no internet.
   (the report's charts live: hover, zoom); and the report opens on
   the **decision** for a manager - the recommendation, the decision needed and its price, each case one click away,
   *Present* as slides, every chart below it, editable in the Report ([an example, live](https://davidalpert11.github.io/SignalViewer/live/sweeps-working-assumptions.html)).
+- **An envelope run from the app, round after round** – type it as in MATLAB (`Kd: 1:1:15, 18`, `wind: 0, 5, 10`), say
+  what is good, and send it to your program - one run at a time, in parallel, or the whole round to a wrapper. The
+  result files, of any name, are merged into one table and checked; the next round is the envelope's next part, near
+  the best, bred by a genetic algorithm or chosen by your own optimizer, until a stop condition. Try *Help → Examples →
+  an envelope run round after round*.
 - **Bytes to signals** – a link recorded byte by byte, or heard live on a serial port, UDP or TCP: the messages found
   by themselves and decoded into a recording; a channel's anomalies counted, each said to be the link's or the
   sniffer's.
@@ -312,6 +317,7 @@ plots as pictures it can look at; every number still computed on all the samples
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **ההקלטה העשירית:** קובץ נפתח ואומר מה השתנה מאז הקודם מסוגו; היסטוריה של המתקן ובסיס מהריצות הטובות שלכם; ממצא שסומן "לא בעיה" נשאר כך; יחידות בשמות מומרות; כל מה שנוחש מהשמות מתוקן בקובץ אחד ליד ההקלטה.
 - **מעטפות ריצה (Sweeps):** סטי הפרמטרים שעומדים בכל תרחיש, ולולאה שמריצה את הסימולציה שלכם עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הסט שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והסט האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](examples/sweeps/mission_assumptions_report.html)).
+- **מעטפת שרצה מהאפליקציה, סבב אחרי סבב:** מקלידים אותה כמו ב־MATLAB (<code dir="ltr">Kd: 1:1:15, 18</code>), אומרים מה טוב, ושולחים לתוכנה שלכם – ריצה אחת בכל פעם, כמה במקביל, או הסבב כולו ל־wrapper. קובצי התוצאות, בכל שם, מתמזגים לטבלה אחת ונבדקים; הסבב הבא – החלק הבא של המעטפת, ליד הטוב ביותר, אלגוריתם גנטי או אופטימייזר משלכם – עד תנאי עצירה. לנסות: עזרה ← דוגמאות ← מעטפת שרצה סבב אחרי סבב.
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
 - **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט, חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר - טאב לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.
 - **צורת הנתונים:** היסטוגרמה של כל סיגנל (כל הדגימות, או רק אלה שבין שני הסמנים), וקווי גובה (contourf) של סיגנל אחד על פני שניים אחרים – למשל מפת מנוע – גם ב־Sweeps, על פני שני פרמטרים. לנסות: עזרה ← דוגמאות ← מנוע על דינמומטר (גם ספקטרום, ספקטרוגרמה ומעטפת של רעידות).

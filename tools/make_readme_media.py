@@ -1192,6 +1192,25 @@ def _help_example(pg, text):
     pg.locator(".menu.ctx.sub button", has_text=text).click()
 
 
+def img_67_sweeps_welcome(b, app):
+    """EV0a (1.52): the Sweeps welcome - Continue · I have results · Run from the app, each with its Examples."""
+    ctx, pg = page(b, app)
+    sweeps_fresh(pg); pg.wait_for_timeout(400)
+    shot(pg, "67_sweeps_welcome"); ctx.close()
+
+
+def img_68_sweeps_envelope(b, app):
+    """EV0c / EV1 (1.52): the envelope typed in Columns (the example's PID study) - the values as in MATLAB, the
+    runs in the envelope counted, linked parameters and the conditions on the inputs beside it."""
+    ctx, pg = page(b, app)
+    _help_example(pg, "an envelope run round after round")
+    pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('pid.svstudy.json')", timeout=60000)
+    pg.locator(".sw-step-btn[data-flow='columns']").click()
+    pg.wait_for_selector(".sw-step-btn[data-flow='columns'].on"); pg.wait_for_timeout(1500)
+    no_toasts(pg)
+    shot(pg, "68_sweeps_envelope"); ctx.close()
+
+
 def _demo_steps(pg, ex, n):
     """The example's guide line (demoGuide.ts) taken `n` steps on: its button pressed, the line on the next step."""
     for k in range(1, n + 1):

@@ -374,6 +374,21 @@ signalviewer-cli report --auto --sweep a.csv --sweep b.csv --out both.html --lan
 
 The example's: [`examples/sweeps/drone_tuning_auto_report.html`](live/sweeps-drone-tuning-auto.html).
 
+## A study run round after round: `study`
+
+A Sweeps study (`.svstudy.json`) runs its rounds without the app - the same envelope, results folder, merge and next
+round as *Next runs* (all of it in [Run the study on your farm](launcher.md)):
+
+```bash
+python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
+python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # sends the round (--clean: empties its results folder)
+python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results read again; its check
+python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--strategy genetic]   # round after round, to the stop
+python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python
+```
+
+From the Portable: `SignalViewer.exe study …`.
+
 ## Numerical validation: `validate`
 
 ```bash
