@@ -34,9 +34,9 @@ User docs: `docs/messages.md`. Decisions: `docs/dev/TASKS.md` (MSG1, MSG2, MSG3,
 | live links (serial / UDP / TCP) -> `.svraw` | `backend/svcore/rawlink.py`, `app/routes/live.py` |
 | report part | `backend/app/reportparts_messages.py` (`messages`, `find_streams`), run by `app/reportparts.py` |
 | panel, steps, byte view, structure form | `frontend/src/components/MessagesPanel.tsx`, `StreamEditor.tsx`, `ByteView.tsx`, `StructureEditor.tsx` |
-| the channel block (patterns, anomaly chips / strip / list, files compared); *Make one channel* | `components/ChannelView.tsx`; `messages.ts linkCandidates`, `keepChannel`, `channelSides` |
+| the channel block (patterns, anomaly chips / strip / list, files compared); *Make one channel* | `components/ChannelView.tsx`; `messages.ts keepChannels`, `keepChannel`, `channelSides` |
 | actions (decode, make the recording, report, library) | `frontend/src/messages.ts` |
-| strings | `frontend/src/i18n/live.ts` (msg*, msgp*, msgStep*) |
+| strings | `frontend/src/i18n/live.ts` and `i18n/he/live.ts` (msg*, msgp*, msgStep*) |
 | examples | `examples/report_demo` (serial link), `examples/serial_link`, `backend/svcore/example_data/make_serial_link.py`; `examples/channel` (one link twice, every anomaly kind: `make_channel.py`) |
 
 ## Tests

@@ -14,7 +14,7 @@ The packages carry no heavy recordings: the app writes an example's files on fir
 2. **In the app** - `EXAMPLE_SETS` in `backend/app/routes/fs.py` (`id`, `files`, optional `open`: `study` / `sweep` /
    `summary` / `report`); the id in `ExampleId` (`frontend/src/api.ts`); `EXAMPLE_LABEL`, `EXAMPLE_DESC`,
    `EXAMPLE_ICON` (`components/Welcome.tsx`) and a new `open` kind in `openPrepared`; labels `example<Name>`,
-   `example<Name>Desc` in `i18n/templates.ts` (en + he). A welcome card only if the owner wants it (`FEATURED`, six).
+   `example<Name>Desc` in `i18n/welcome.ts` (en) and `i18n/he/welcome.ts` (he). A welcome card only if the owner wants it (`FEATURED` in `exampleTasks.ts`, six).
 3. **Tests** - `backend/tests/test_backend.py::test_examples_listed_with_existing_files_only` (the list, in order),
    `test_example_data` (the generator writes what git has), e2e `test_welcome_cards` (the Help count).
 4. **Docs** - the feature's page says how to open it; CHANGELOG.

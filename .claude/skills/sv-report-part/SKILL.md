@@ -18,7 +18,7 @@ Settings ▸ Events found by themselves, the recording's thresholds file - `svco
 and says `thresholds.words(res, lang)` under its first line (nothing when all are the defaults). A new threshold: its
 default in the module that uses it (`chain.DEFAULTS`, `health.DEFAULTS`, `autocheck.DEFAULTS`), its unit in
 `svcore/thresholds.py` UNITS, its row in `frontend/src/autoSettings.ts` (AUTO_DEFAULTS, AUTO_ROWS), `setAuto_<k>` +
-`setAuto_<k>Hint` in `i18n/app.ts` (en + he), then `python tools/report_words.py` (`tests/test_thresholds.py` keeps
+`setAuto_<k>Hint` in `i18n/app.ts` and `i18n/he/app.ts`, then `python tools/report_words.py` (`tests/test_thresholds.py` keeps
 the four equal).
 
 The command line makes reports without the page (`backend/app/autoreport.py`): `auto_text` is the twin of
@@ -44,7 +44,7 @@ Several runs: `backend/app/reportparts_runs.py` (`[[runs]]`, `why()` shared with
 3. **The app** - the name in `PARTS` (`frontend/src/reportDoc.ts`); the library entry in
    `frontend/src/reportReady.ts partCategories` (and `readyText` if a ready report should include it); what the
    library needs to know in `scan()` (`app/reportparts.py`) and `ReportScan` (`api.ts`). Labels in
-   `frontend/src/i18n/live.ts` (`rp…`, en + he). The `?` help text (`rdHelpText`) lists the parts.
+   `frontend/src/i18n/live.ts` and `i18n/he/live.ts` (`rp…`). The `?` help text (`rdHelpText`) lists the parts.
 4. **Tests** - `backend/tests/test_report_parts.py`: the numbers on a signal whose answer is known (and a needle);
    the demo end to end (`examples/report_demo`); a part that finds nothing. Vitest `src/reportReady.test.ts`,
    `src/reportDoc.test.ts`. e2e `tests/e2e/test_report_parts.py` when the library or the screen changes.

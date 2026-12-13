@@ -16,7 +16,7 @@ Rules: `/CLAUDE.md` ("Before changing anything" §3, "Invariants"). The practica
    rename or repurpose one (old sessions must open). Server calls: one function in `api.ts`, one route in
    `backend/app/routes/<area>.py`.
 3. **Strings** - every visible word through `useT()` / `translate(lang, key)`; the key in the area's
-   `frontend/src/i18n/<area>.ts`, `en` and `he` (tsc fails when one is missing). Hebrew: plain, short, the owner's
+   `frontend/src/i18n/<area>.ts` (`en`) and `frontend/src/i18n/he/<area>.ts` (`he: typeof en` - tsc fails when one is missing). Hebrew: plain, short, the owner's
    words when he gave them. Numbers / ids / hex inside Hebrew text: `<bdi dir="ltr">`.
 4. **RTL** - `margin-inline-start`, `inset-inline-*`, `text-align: start`; a hex / code / table of bytes is
    `dir="ltr"`. Check the screen with the language set to Hebrew.

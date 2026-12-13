@@ -36,7 +36,7 @@ Fast checks while working (seconds, not minutes) - only what the change touches:
 | a `backend/svcore` / `backend/app` module | `cd backend && python -m pytest -q tests/test_<area>*.py -x` (grep the module name in `backend/tests`) |
 | typing of Python | `cd backend && mypy --config-file ../pyproject.toml app svcore signalviewer` (~40 s) |
 | `frontend/src` | `cd frontend && npx tsc -b` (~30 s); a logic file with a `*.test.ts`: `npx vitest run src/<file>.test.ts` |
-| strings | both `en` and `he` in the area's `i18n/*.ts` (tsc enforces it) |
+| strings | `en` in `i18n/<area>.ts` and `he` in `i18n/he/<area>.ts` (tsc enforces both) |
 | a UI flow | the e2e files of that area (skill `sv-checks` §3), after `npm run build` |
 
 Never run the whole e2e suite per task (~30 min).
