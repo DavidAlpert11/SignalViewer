@@ -43,7 +43,7 @@ and C said done.
 | A | SX8 rest, SX9, then SX12 | working |
 | B | SX10 | DONE 2026-12-13 - study-<name> commands (MCP tools), study-set / study-show, sweep's flags, skill + docs (Log) |
 | C | SX11 | working |
-| D | review of the rest of the app and docs, cleanup, later tasks | working |
+| D | review of the rest of the app and docs, cleanup, later tasks | DONE 2026-12-13 - 10 later tasks in *Later - found in the review (session D)* |
 | P1 / P2 | personas: a student, a lecturer - findings only (`docs/dev/review_student.md`, `review_lecturer.md`); A turns them into tasks | working |
 
 **Who owns which files (owner, 2026-12-13: "you manage the parallel sessions so none overwrites another").** A session
@@ -63,6 +63,41 @@ edits only its own files; a change needed in another's file is sent to that sess
   `ROADMAP.md` (your tick). Never reformat or reorder them; `git pull --rebase` before every commit and push; on a
   conflict keep both sides; never force-push, never `git checkout --` / `reset` another's change. `api.ts`, `store/`,
   `i18n/index.ts`, `index.css`: add only, never edit another's lines.
+
+## Later - found in the review (session D, 2026-12-13)
+
+Found while reviewing the rest of the app, the docs and the files, and not done (each: where, why). Done in the same
+review: see the Log line of 2026-12-13 "Session D".
+
+1. **i18n keys nothing uses** - about 100 `en` keys (and their `he` twins) with no reader anywhere in the repository, e.g.
+   `railLog railLogNone` (app), `flightLog playCursor playDraw` (common), `fsActions fsRename` (files), `msgDlg* msgFound
+   msgLoad msgNmea msgPropose msgStruct rdRedo rdUndo` (live), `geo_* globeFailed mapFollowOff mapNorthUp` (mapsAnd3d),
+   `tpl*` x 21 (templates). Remove after checking each against the dynamic keys (`setAuto_${k}`, `cap_`, `h_${code}_…`,
+   `${x}Hint`, `objCls_`, `sr${…}`); `study.ts` ones (`cp* gl* su*`) are A's. Why not now: "likely", not "certain" - one
+   wrong removal is an English fallback on screen.
+2. **README in Hebrew**: still no counterpart of *Where it fits*, the formats table and *Documentation* (CI and the
+   trusted numbers were added). `docs/reports.he.md` has 3 sections against 8 in English (no `[[ ]]` / `{{ }}`,
+   outside tables, "when something cannot be filled"); `docs/launcher.he.md` lacks *A sweep wrapper on this PC*. Why
+   not now: real translation work, better as one docs task.
+3. **One-off measurement scripts** in `tools/` referenced only by history notes: `audit_screens.py`, `count_controls.py`,
+   `measure_sweeps_plot.py`, `browser_benchmark.py` (a comment in `perf.ts`), `measure_summary_memory.py` (a comment in
+   `svcore/summary.py`). Keep or delete - the owner's choice (they re-measure; nothing runs them).
+4. **`tools/make_models.py`, `make_places_fixtures.py`** still run (and write) on `--help` - no `import sys`; the other
+   21 generator wrappers stop and print what they write (session D).
+5. **Exports used only in their own file** (~185 in `frontend/src`) and two used only by tests (`chartUtil.dragAxes`,
+   `naming.NAMING_HEADER`): drop the `export` keyword when the file is next touched - cosmetic.
+6. **Vite build warning**: `src/messages.ts` is imported dynamically by `files.ts` but statically by five components, so
+   the dynamic import does nothing - make `files.ts` import it statically (or the others lazily).
+7. **Shortcut spelling**: the command palette shows `Ctrl ⇧ O`, the File menu `Ctrl+Shift+O` for the same command - one
+   way (`components/CommandPalette.tsx`, `TopBar.tsx` file menu).
+8. **Report panel language**: with the app in Hebrew and a report written in English the ready-made reports and parts
+   list is English (it follows `ws.report.lang`, `ReportParts.tsx:16` - by design); a one-line hint "the parts are in the
+   report's language" would stop it looking untranslated.
+9. **Trail row "The rest faint"**: its ellipsis cannot show (the text is a bare node in an inline-flex label,
+   `TrailRow.tsx`) - wrap the words in a span with `text-overflow`. The slider now gives way first, so it is rare.
+10. **Sent to session A (its files)**: `backend/tests/test_launcher_run.py::test_the_wrapper_runs_an_envelope_json` writes
+    `beside.txt` into the caller's folder (backend/ - committed by mistake in a276e06, removed by D): `monkeypatch.chdir(tmp_path)`;
+    `backend/app/routes/sweeps_common.py` `_fixture` / `FIXTURES` have no caller.
 
 ## Open specs
 
@@ -563,6 +598,7 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 
 ## Log
 - 2026-12-13 SX10 done (session B): every study command also `signalviewer-cli study-<name>` (signalviewer/study.py `add_commands`, used by both parsers; so MCP tools; `study ...` passes through; `study-wrap` / `study-demo-sim` / `study` not offered to agents; study errors now say `error: ...` so `--json` gives the JSON error); new `study-set` (space, round 1 pick, strategy + pick / hand envelope / optimizer, run on pc / wrapper / farm, results, merge, stop rules, judge, options tree file / auto / none, branches by hand / rule, `--set PATH=JSON`; edits the file as setup.ts does, keeps every other key, refuses a name not in the study) and `study-show` (signalviewer/study_agents.py); `sweep` --goal --judge --condition "COL OP V @ PCT%" --derive --where --role --options auto|tree.json (answer_tree) --group --export. Skill signalviewer-sweeps (steps 3, 4, 7; Try it runs `one_at_a_time` to its stop), docs/agents.md, docs/command-line.md, CHANGELOG. Checked by hand: every engine (pool, near, genetic, external, manual) two rounds headless; wrapper mode with `--command` + `--merge-by file` + the template by `--set` (the generic wrapper default needs a template with `out` - session A's wrapper case covers it); a design-choices study runs branch by branch (the example's own template has no tree: LQR's empty Kd fails its runs - the SX8 option-tree case covers it). Tests: tests/test_agent_sweeps.py (13), test_agent_skills, the study / loop / launcher / agent backend files, quick_check; no e2e (no UI change). Half-known: `study-loop` without `--timeout` waits forever on a wrapper whose runs all fail (the wrapper's failures are not marked) - pre-existing, not changed.
+- 2026-12-13 Session D (review of the rest of the app, the docs, the files): the app toured with Playwright - Recordings (the flight-log example: plots, 3D, Attitude, Health), the panels (Data, Create, Compare, Investigate, Messages, Checks), Report, Settings, Help (What can it do?, User guide, Shortcuts), File / Templates / Clear / Live, Ctrl+K - en + he, light + dark, no console error. Fixed: the in-app guide showed its links as raw Markdown; the trail row cut *The rest faint* with a panel open. Docs: stale labels / counts (18 examples, Export the run, Open n in Recordings, the example names, Templates), a wrong script path (servo-step), reports.he (Report at the top), every .he.md page right to left on the site (mkdocs hook), a duplicate nav entry; README Hebrew: CI and trusted numbers; skills and CLAUDE.md: Hebrew strings in i18n/he/. Cleanup: backend/beside.txt (committed by mistake), mesh._read_obj and placeModel.clearMeshes (no caller), .mypy_cache ignored; the example generators no longer write on --help. Two fixes in A's files sent to A. Later: the section above (10 items). Checks: quick_check, backend test_mesh / test_launcher_run, mkdocs build --strict; e2e test_file_help_menus, test_maps_names_pairs.
 - 2026-12-13 SX7 groups that do something (no question to the owner - SX0 found groups used): GroupsPanel - a click on a group (auto or user) highlights its sets in the parallel plot (SweepsArea `highlight`: the pinned set, else the active group) and marks them in the sets table (`tr.in-group`); its numbers beside All's (`[data-testid=sw-grp-stats]`, groups.ts groupStats / statColumns / indicesOf + groupStats.test.ts); each group's menu (right-click, also on the automatic ones, or *More…*): Compare with the active group (`sw-grp-compare`, mean per set and the difference), Keep only this group / Exclude it (store.narrow - the Keep / Exclude steps, set indices of the whole answer), Export its runs (exportRows); Save as group's tooltip says it waits for a drag; the first-time how-to with an inline SVG (pref `sv3.sweepGroupsHowTo`). SX6 fixes forward: the card keeps its place while the ranking is on its way (a layout jump moved the plot under test_results_filter_keep's drag - the test now waits for the card), bestIndex / runNear moved to sweeps/best.ts (lint). Checks: tsc, Vitest 511, lint; e2e test_sweeps_groups (+1), test_sweeps_flow (41), test_sweeps_charts, test_sweeps_reach, test_needle.
 - 2026-12-13 SX8 first half (session 4): the guided examples' mechanism - `svcore/study_cases.py` (the PID example with one choice changed, written fresh), `POST /api/examples/sweep-case/<id>`, CLI `study example`; *Try it with an example* in Run from the app, the checklist above the steps (`CaseChecklist.tsx`, ticks itself from the loop's progress); cases one_at_a_time and parallel. Found and fixed on the way: CLI `study loop` never stopped by `next.stop` (ran forever without --max-rounds); *my optimizer* with no command (or the app's old `python my_optimizer.py` default) now runs the example optimizer with the app's own Python; the loop's error shown beside its buttons (was only for round 1); the convergence chart's title said "worst drone". Decision: the checklist is its own strip (four lines need more than DemoGuide's one line); SX9's *Try it* links will open these cases. Checks: backend test_study_cases + loop / launcher / run_envelope / demo / agent skills; e2e test_sweep_cases. Asked the owner with screenshots; waiting.
 - 2026-12-13 handover after SX7 (session 3: SX5, SX6, SX7 - three parts); the next session starts at SX8 with docs/dev/SX_SESSION_PROMPT.md. Half-known for it: e2e reads an answer column with `window.__svSweeps.col(name)` (SX5); the best set's helpers are sweeps/best.ts (`bestIndex`, `runNear`); SX8's notes are the spec's *Handover notes, session 1* (my optimizer's command runs in the round's folder; the loop's error reason not on screen) and the SX row (the 2-level option example run from the app).
