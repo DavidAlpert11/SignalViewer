@@ -693,6 +693,9 @@ export const api = {
   stats: (signals: string[], t0: number | null, t1: number | null, where?: { state: string; values: number[]; offset?: number } | null) =>
     call<{ stats: Record<string, Stats> }>("/api/stats", { signals, t0, t1,
       ...(where ? { state: where.state, stateValues: where.values, stateOffset: where.offset ?? 0 } : {}) }),
+  /** M1: overshoot / peak / rise / settling of one signal in a window (the Inspector's Step response) */
+  stepInfo: (body: { signal: string; t0: number | null; t1: number | null; stepAt?: number | null; command?: string | null; target?: number | null; bandPct?: number }) =>
+    call<StepInfo>("/api/stepinfo", body),
   limits: (items: { id: string; lo: number | null; hi: number | null; scale: number; offset: number; tOffset: number }[], t0: number | null, t1: number | null) =>
     call<{ results: Record<string, LimitResult> }>("/api/limits", { items, t0, t1 }),
   envelope: async (signals: { id: string; scale: number; offset: number; tOffset: number }[], t0: number | null, t1: number | null, points: number) => {
@@ -1008,3 +1011,11 @@ export interface SyncCandidate {
   unconfirmed?: "vehicle" | "signal";
   check?: { pair: [string, string] | null; scale: number; refMode: string | null; otherMode: string | null };
 }
+
+/** M1: the step-response numbers (svcore/stepinfo.py); times from the step, values in the signal's units */
+export type StepInfo = {
+  stepAt: number; stepSource: "given" | "command" | "detected"; command: string | null;
+  initial: number; final: number; finalSource: "target" | "end"; step: number;
+  overshootPct: number | null; peak: number; peakTime: number; riseTime: number | null; settlingTime: number | null;
+  bandPct: number; ssError: number | null; end: number;
+};

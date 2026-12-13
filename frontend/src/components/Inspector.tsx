@@ -14,6 +14,7 @@ import { unitOf } from "../units";
 import { copyText } from "../errorReport";
 import { openMenu } from "./Overlays";
 import { glanceLabel } from "../templates";
+import StepInfo from "./StepInfo";
 import type { GlanceStat } from "../store/model";
 
 /** 10 significant digits: hides floating-point noise such as 4.596540300000117 */
@@ -472,6 +473,7 @@ export default function Inspector() {
             <div className="field"><label>{t("offset")}</label>
               <NumInput label={t("offset")} value={sel.offset} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { offset: v })} /></div>
             {!sel.state && <Limits plotId={selected.plotId} ps={sel} region={region} />}
+            {!sel.state && !labelsOf(runs, sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} />}
             <div className="field"><label>{t("signalTimeOffset")}</label>
               <NumInput label={t("signalTimeOffset")} value={sel.tOffset ?? 0} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { tOffset: v })} /></div>
             <button className="btn outline" onClick={() => actions.removeSignal(selected.plotId, sel.sig)}>{t("remove")}</button>

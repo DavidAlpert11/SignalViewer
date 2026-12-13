@@ -21,6 +21,7 @@
 - The user guide inside the app (Help → User guide, F1) showed its links as raw Markdown - `[Name your signals](naming.md)` - in both languages; it shows their words now.
 - The playback bar's *The rest faint* was cut to "The re" whenever a side panel was open; the trail slider gives way first now.
 - **Simulink files with several outports open with every signal.** A *Structure with time* saved from a model with two or more root outports (`yout.signals` a 1×N struct array) opened with only `tout` - its signals were dropped without a word. Each outport now loads, named by its label (`yout.u`, `yout.y`), also from v7.3 files; a cell array of vectors loads as `data{1}`, `data{2}`; one signals struct labelled `"u,y"` over two columns gives `yout.u` and `yout.y`.
+- **Step response in the Inspector (as MATLAB's `stepinfo`).** Select a signal: *Step response* gives its overshoot, peak and peak time, rise time (10 → 90 %), settling time in a band you choose (±2 % by default, said beside the number) and, with a final value given, the steady-state error - in the cursors' region, else what is shown, counted from the step. The step's moment is taken from a command beside the response (`u`, `cmd`) when there is one, else detected, or typed; a response in other units than its command just needs its final value. The numbers are the command line's `check` numbers; *Copy* puts them on the clipboard.
 
 ## 1.52.0 – 2026-12-13
 

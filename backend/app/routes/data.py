@@ -16,6 +16,8 @@ from svcore.envelope import envelope
 from svcore.limits import check_limits
 from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
+from svcore.requirements import RequirementError
+from svcore.stepinfo import command_jump, detect_onset, step_info
 
 router = APIRouter()
 
@@ -495,3 +497,73 @@ def error_segments(req: ErrorSegmentsRequest):
             lab = labels.get(int(v)) if float(v).is_integer() else None
             rows.append({"t0": float(a0), "t1": float(a1), "value": float(v), "label": lab, "occurrence": seen[v], **summ})
     return {"total": _err_summary(e, ta), "rows": rows}
+
+
+class StepInfoRequest(BaseModel):
+    signal: str
+    t0: Optional[float] = None
+    t1: Optional[float] = None
+    stepAt: Optional[float] = None          # given by hand; else the command's jump; else detected
+    command: Optional[str] = None           # a signal id; None: looked for in the same file; "": none
+    target: Optional[float] = None          # the final value to measure against; else the window's end
+    bandPct: float = 2.0                    # the settling band, % of the step (MATLAB's default is 2 %)
+
+
+def _step_command(sig_id: str, t0, t1, onset: float) -> Optional[str]:
+    """A step-like signal of the same file that jumps just before the response starts to move (u, cmd, ref...)."""
+    run_id, _, name = sig_id.partition("/")
+    try:
+        names = list(store.get(run_id).run.signals)
+    except KeyError:
+        return None
+    span = (t1 - t0) if t0 is not None and t1 is not None else None
+    best: Optional[tuple] = None
+    for other in names[:400]:
+        if other == name:
+            continue
+        cid = f"{run_id}/{other}"
+        try:
+            t, y = store.signal(cid)
+        except (KeyError, ValueError, TypeError):
+            continue
+        if np.asarray(y).dtype.kind not in "fiub":
+            continue
+        jt = command_jump(t, y, t0, t1)
+        if jt is None or jt > onset + 1e-9:
+            continue
+        if span is not None and onset - jt > 0.2 * span:
+            continue
+        if best is None or jt > best[0]:
+            best = (jt, cid)
+    return best[1] if best else None
+
+
+@router.post("/api/stepinfo")
+def stepinfo_route(req: StepInfoRequest):
+    """M1: overshoot, peak, rise, settling of one signal in a window (the Inspector's *Step response*)."""
+    try:
+        t, y = store.signal(req.signal)
+    except KeyError:
+        fail(404, "The signal is no longer open.")
+    source, command = "given", None
+    step_at = req.stepAt
+    try:
+        if step_at is None:
+            onset = detect_onset(t, y, req.t0, req.t1)
+            command = req.command if req.command else (None if req.command == "" else
+                                                         _step_command(req.signal, req.t0, req.t1, onset))
+            if command:
+                try:
+                    ct, cy = store.signal(command)
+                    step_at = command_jump(ct, cy, req.t0, req.t1)
+                except KeyError:
+                    step_at = None
+                source = "command" if step_at is not None else "detected"
+                if step_at is None:
+                    command = None
+            if step_at is None:
+                step_at, source = onset, "detected"
+        r = step_info(t, y, req.t0, req.t1, step_at, req.target, max(0.1, min(float(req.bandPct), 50.0)), source)
+    except RequirementError as e:
+        fail(422, f"Step response: {e}.")
+    return {**r, "command": command}

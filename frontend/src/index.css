@@ -1102,3 +1102,11 @@ body.resizing { cursor: col-resize; user-select: none; }
 /* UX-7: below the desktop window's smallest width (a browser tab) the stage bar squeezed "Link time" under its word,
    which ran over the next button; there the icon stays (with its tooltip), as the other stage buttons do */
 @media (max-width: 1023px) { .stage-bar > .link-x > span { display: none; } }
+
+/* M1: the Inspector's Step response */
+.step-info { margin: 4px 0 10px; }
+.step-info .si-opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.step-info .si-opts .afield { flex: 1 1 90px; min-width: 0; }
+.step-info .si-opts input, .step-info .si-opts select { width: 100%; }
+.step-info .si-table th { text-align: start; font-weight: 400; color: var(--muted); padding-inline-end: 8px; }
+.step-info .si-table td { text-align: end; }
