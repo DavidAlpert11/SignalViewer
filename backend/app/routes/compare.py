@@ -112,8 +112,9 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         for nm in names_of:
             key = without_unit(nm) if bare_count[without_unit(nm)] == 1 else nm
             present.setdefault(key, {})[rid] = nm
-    groups = [g for g in present.values() if len(g) >= 2]
     tol = _tolerances(ca)
+    _pair_by_tolerances(present, tol, ca.baselineRun if ca.baselineRun in ca.runs else ca.runs[0])
+    groups = [g for key, g in present.items() if len(g) >= 2 and not _time_vector(key, g)]
     out: list = []
     for k, sigs in enumerate(groups):
         rids = list(sigs)
@@ -123,14 +124,20 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         # OR-N6: every file's signal in the shown name's unit when both name one of a kind ("[deg]" against "[rad]")
         how = {rid: un.match(name, sigs[rid], rp.units_of(rid)) for rid in rids}
 
-        def win(sid: str):
-            t, y = _windowed(sid, ca.windows)
-            h = how[sid.split("/")[0]]
-            return (t, un.convert(np.asarray(y, dtype=np.float64), h["b"], h["a"])) if h["how"] == "converted" else (t, y)
-        unit_note = next(({"how": k, **{x: h[x] for x in ("a", "b")}} for k in ("different", "one", "converted")
-                          for h in how.values() if h["how"] == k), None)
         tkey = tolmod.entry_key(tol, name)
         stol = tolmod.for_signal(tol, name, tkey)
+        paired = {rid for rid in rids if rid != ca.baselineRun and stol.get("as") and sigs[rid] != name}
+
+        def win(sid: str):
+            t, y = _windowed(sid, ca.windows)
+            rid = sid.split("/")[0]
+            h = how[rid]
+            if rid in paired:                   # M2: a signal paired by hand, on the baseline's scale (gain, offset)
+                g, o = float(stol.get("gain", 1) or 1), float(stol.get("offset", 0) or 0)
+                return (t, np.asarray(y, dtype=np.float64) * g + o) if (g, o) != (1.0, 0.0) else (t, y)
+            return (t, un.convert(np.asarray(y, dtype=np.float64), h["b"], h["a"])) if h["how"] == "converted" else (t, y)
+        unit_note = next(({"how": k, **{x: h[x] for x in ("a", "b")}} for k in ("different", "one", "converted")
+                          for rid, h in how.items() if h["how"] == k and rid not in paired), None)
         lim = (stol.get("abs"), stol.get("pct"), stol.get("time")) if not stol.get("skip") else (None, None, None)
         try:
             r = _judged(compare_runs([(sid, *win(sid)) for sid in ids], base, ca.alignment, lim[0], lim[1],
@@ -169,12 +176,41 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             # 26.U5: the tolerance this signal is judged by, and the entry of its own (None: the default)
             "tol": stol, "tolKey": tkey, "skipped": bool(stol.get("skip")),
             "files": files, "diffs": diffs, "units": unit_note,
+            **({"paired": {rid: sigs[rid] for rid in paired}} if paired else {}),
         })
         if progress:
             progress((k + 1) / max(1, len(groups)), name)
     out.sort(key=lambda x: -(x.get("worstRmsPct") or -1))
     return out
 
+
+
+def _pair_by_tolerances(present: Dict[str, Dict[str, str]], tol: Dict[str, Any], base_run: str) -> None:
+    """M2 (student review): an entry {"as": "name in the other file"} pairs the baseline's signal with a signal named
+    differently in the other files (y in a simulation, pitch_deg in a measurement) - the rule `cli compare` reads."""
+    from svcore.naming import without_unit
+    for key, entry in (tol.get("signals") or {}).items():
+        other = entry.get("as")
+        if not other:
+            continue
+        home = next((k for k in (key, without_unit(key)) if k in present and base_run in present[k]), None)
+        far = next((k for k in (str(other), without_unit(str(other))) if k in present), None)
+        if home is None or far is None or far == home:
+            continue
+        for rid, nm in list(present[far].items()):
+            if rid != base_run and rid not in present[home]:
+                present[home][rid] = nm
+                del present[far][rid]
+
+
+_TIME_LEAVES = {"time", "t", "tout", "timestamp", "time_s", "times", "t_s"}
+
+
+def _time_vector(key: str, sigs: Dict[str, str]) -> bool:
+    """A time vector kept as a signal (Simulink's tout, a .mat's time): the same in every file, "100 %" - noise in the
+    similarity list (M2)."""
+    from svcore.naming import without_unit
+    return without_unit(key).split(".")[-1].lower() in _TIME_LEAVES
 
 
 @router.post("/api/compare/all")

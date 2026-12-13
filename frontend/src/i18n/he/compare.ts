@@ -237,4 +237,12 @@ export const he: typeof en = {
   cmpRefFile: "קובץ ייחוס… (הפתרון שלך)",
   cmpRefTitle: "קובץ הייחוס - כל ריצה תושווה אליו",
   cmpRunDist: "שונה ב-{pct} % RMS בממוצע · בעיקר ב-{sig}",
+  // M2: pair signals named differently
+  cmpPairs: "צמד סיגנלים בשמות שונים",
+  cmpPairsHint: "סיגנל של קובץ הבסיס והמקביל שלו בשם אחר בקבצים האחרים (y ו-pitch_deg), עם הגבר / היסט לסקאלה של הבסיס. נשמר בקובץ הטולרנסים (שמור…), כפי שה-compare של שורת הפקודה קורא אותו.",
+  cmpPairA: "בקובץ הבסיס",
+  cmpPairB: "בקבצים האחרים",
+  cmpPairGain: "× הגבר",
+  cmpPairOffset: "+ היסט",
+  cmpPairAdd: "צמד אותם",
 };

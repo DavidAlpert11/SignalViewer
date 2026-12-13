@@ -1110,3 +1110,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .step-info .si-opts input, .step-info .si-opts select { width: 100%; }
 .step-info .si-table th { text-align: start; font-weight: 400; color: var(--muted); padding-inline-end: 8px; }
 .step-info .si-table td { text-align: end; }
+
+/* M2: Compare's pairs by hand */
+.cmp-pairs .cmp-pair-add { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cmp-pairs .cmp-pair-add select, .cmp-pairs .cmp-pair-add input { width: 100%; min-width: 0; }
+.cmp-pairs .cmp-pair-list { list-style: none; padding: 0; margin: 4px 0; }
+.cmp-pairs .cmp-pair-list li { display: flex; align-items: center; gap: 6px; justify-content: space-between; }

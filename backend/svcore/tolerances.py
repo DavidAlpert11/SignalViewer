@@ -9,7 +9,9 @@ The file (the format `cli compare --tolerances` has read since T58):
   time         seconds a run may be early or late (the baseline's band is its lowest / highest within +-time)
   outside_pct  share of samples (%) that may be outside and still pass (default 0: every sample)
   skip         leave the signal out of the judgement
-  as           the run's name for this signal (cli compare; the panel pairs signals by name)
+  as           the other file's name for this signal (y in the simulation, pitch_deg in the measurement): Compare and
+               cli compare pair them
+  gain, offset the paired signal on the baseline's scale: other * gain + offset (Compare's *Pair signals*; M2)
 A signal's entry is merged over the default. Keys are signal names, with or without their unit."""
 from typing import Any, Dict, Optional, Tuple
 

@@ -37,3 +37,24 @@ def test_made_signal_has_its_unit(pg):
     pg.locator(".analysis .res-unit input").fill("deg")
     pg.get_by_role("button", name="Create signal", exact=True).click()
     pg.wait_for_function("window.__sv.state().runs.some(r => r.format === 'derived' && r.signals.some(s => s.name === 'twice [deg]'))")
+
+
+def test_compare_pairs_names_that_differ(pg):
+    d = Path(pg.env["data"])
+    t = np.arange(0, 5, 0.01)
+    y = 1 - np.exp(-2 * t)
+    with open(d / "pair_sim.csv", "w") as f:
+        f.write("time,tout,y\n" + "".join(f"{a:.2f},{a:.2f},{b:.6f}\n" for a, b in zip(t, y)))
+    with open(d / "pair_meas.csv", "w") as f:
+        f.write("time,pitch_deg\n" + "".join(f"{a:.2f},{30 * b:.6f}\n" for a, b in zip(t, y)))
+    open_files(pg, "pair_sim.csv", "pair_meas.csv")
+    pg.click("[aria-label='Compare runs']")
+    pg.locator(".cmp-pairs-toggle").click()
+    assert pg.locator(".sim-row", has_text="tout").count() == 0              # a time vector is not a signal to compare
+    pg.select_option(".cmp-pair-a", "y")
+    pg.select_option(".cmp-pair-b", "pitch_deg")
+    pg.fill(".cmp-pair-gain", "0.0333333333")
+    pg.locator(".cmp-pair-btn").click()
+    pg.wait_for_selector(".cmp-pair-list li[data-pair=y]")
+    pg.wait_for_function("[...document.querySelectorAll('.sim-row')].some(r => r.textContent.includes('y'))", timeout=30000)
+    assert S(pg, "s.compareTol.signals.y.as") == "pitch_deg"

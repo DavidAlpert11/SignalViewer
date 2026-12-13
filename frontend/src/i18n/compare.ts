@@ -239,4 +239,12 @@ export const en = {
   cmpRefFile: "A reference file… (your solution)",
   cmpRefTitle: "The reference file - every run is compared against it",
   cmpRunDist: "differs by {pct} % RMS on average · most in {sig}",
+  // M2: pair signals named differently
+  cmpPairs: "Pair signals named differently",
+  cmpPairsHint: "A signal of the baseline file and its counterpart named otherwise in the other files (y and pitch_deg), with a gain / offset onto the baseline's scale. Kept in the tolerances (Save…), as the command line's compare reads them.",
+  cmpPairA: "In the baseline",
+  cmpPairB: "In the other files",
+  cmpPairGain: "× gain",
+  cmpPairOffset: "+ offset",
+  cmpPairAdd: "Pair them",
 };

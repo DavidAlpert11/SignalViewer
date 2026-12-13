@@ -2,6 +2,7 @@ import DiffChart from "./DiffChart";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry, type Tolerances } from "../api";
 import TolFields from "./TolFields";
+import ComparePairs from "./ComparePairs";
 import { appendToDoc } from "../reportDoc";
 import { actions, activeTab, fileLabel, fileMark, styledSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
 import { isGolden, openReference, proposeBaseline, rememberTolerances, reportVerdict, runDistances, setGolden, verdicts } from "../judge";
@@ -670,6 +671,11 @@ export default function ComparePanel() {
         {/* D4: what differs in the files' parameters - context for the list above, so after it */}
         {baseline !== "mean" && active.length >= 2 && (
           <ParamDiffs base={baseline} others={active.filter((r) => r !== baseline)} name={runName} color={runColor} />
+        )}
+
+        {/* M2: signals named differently in the files, paired by hand (kept in the tolerances) */}
+        {baseline !== "mean" && active.length >= 2 && (
+          <ComparePairs runs={runs} base={baseline} others={active.filter((r) => r !== baseline)} tols={tols} setTols={setTols} />
         )}
 
         {/* ---------------- settings ---------------- */}
