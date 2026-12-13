@@ -51,7 +51,9 @@ export interface Study extends Extra {
     /** EV5: how the next round is chosen, what a pool round takes, my optimizer, when the loop stops */
     strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
     /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
-    genetic?: GeneticSettings };
+    genetic?: GeneticSettings;
+    /** SX2: a new envelope by hand, edited in Next runs (a parameter not named: as in the space); pick absent: all of it */
+    manual?: { envelope?: Record<string, string>; pick?: RoundPick } };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;

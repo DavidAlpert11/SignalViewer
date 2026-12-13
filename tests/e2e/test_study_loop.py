@@ -244,7 +244,8 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
 
 
 def test_a_round_by_hand_then_a_stop_by_rounds(pg):
-    """EV5: *Chosen by* - a new envelope by hand (typed when the round is sent, kept in the round's record), then the
+    """EV5 / SX2: *Chosen by* - a new envelope by hand (edited in Next runs, kept in the round's record; a value beyond the space
+    widens it in Columns when asked), then the
     envelope's next part with *Stop when: rounds 1* - *Run until a stop condition* stops after one round and says so."""
     import json
     import sys
@@ -273,23 +274,34 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.locator(".lp-strategy [data-strategy=manual]").click()
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'manual'")
-    assert "type the round's envelope" in pg.locator(".lp-choice-hint").inner_text()
+    assert "narrow a range" in pg.locator(".lp-choice-hint").inner_text()
+    # SX2: the round's envelope is edited here, filled from the space (Columns) - not in a prompt when it is sent
+    from test_sweeps_workspace import _field
+    hand = pg.locator(".lp-hand tr[data-col='a'] .lp-hand-in")
+    assert hand.get_attribute("placeholder") == "1, 2, 3, 4, 5, 6, 7, 8"
+    _field(pg, ".lp-hand tr[data-col='a'] .lp-hand-in", "5, 6")
+    pg.wait_for_function("window.__svStudy.state().study.next.manual?.envelope?.a === '5, 6'")
+    pg.wait_for_selector(".lp-hand-count[data-runs='2']")
     pg.locator(".lp-next").click()
     if pg.locator(".dialog.small", has_text="Save").count():                     # the edit first saved, as Send does
         pg.locator(".dialog.small .btn.primary").click()
-    dlg = pg.locator(".dialog.small", has_text="The next round's envelope")
-    dlg.locator("textarea").fill("a: 5, 6")
-    dlg.locator(".btn.primary").click()
-    dlg.locator(".prompt-choice").select_option("all")
-    dlg.locator(".btn.primary").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '2' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=120000)
     with open(path, encoding="utf-8") as f:
         rnd = json.load(f)["history"][1]
     assert rnd["strategy"] == "manual" and rnd["envelope"] == {"a": "5, 6"} and sorted(p["values"]["a"] for p in rnd["proposals"]) == [5, 6]
+    assert pg.evaluate("window.__svStudy.state().study.search.params.a.text") == "1, 2, 3, 4, 5, 6, 7, 8"     # the space as it was
+    _field(pg, ".lp-hand tr[data-col='a'] .lp-hand-in", "9")                     # beyond the space: widen it first?
+    dlg = pg.locator(".dialog.small", has_text="Widen the space")
+    dlg.locator(".btn.primary").click()
+    pg.wait_for_function("window.__svStudy.state().study.search.params.a.text === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
+    # the space as Next runs shows it, and where it is edited (Columns' envelope, with a table of the study open too)
+    assert "a: 1, 2, 3, 4, 5, 6, 7, 8, 9" in pg.locator(".rc-space li[data-col='a']").inner_text()
+    pg.locator(".rc-space-edit").click()
+    pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
+    pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.locator(".lp-strategy [data-strategy=pool]").click()
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
-    from test_sweeps_workspace import _field
     _field(pg, ".lp-stop-rounds", "1")
     pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 1")
     pg.locator(".lp-run").click()

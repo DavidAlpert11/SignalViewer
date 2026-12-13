@@ -235,6 +235,18 @@
 .su-send.warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--panel); }
 .su-send .card-next { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); margin-top: var(--sp-1); }
 .rc-goal { padding: var(--sp-3); gap: var(--sp-1); }
+/* SX2: the space, read only in Next runs; a round's envelope by hand */
+.rc-space { padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.rc-space-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-s); }
+.rc-space-list li.hold b { color: var(--sw-hold); }
+.rc-space-list code { font-family: var(--mono); overflow-wrap: anywhere; }
+.rc-space .card-next { margin-top: 0; }
+.lp-hand { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-1) 0; }
+.lp-hand-table { border-collapse: collapse; width: 100%; }
+.lp-hand-table th { text-align: start; font-weight: 600; padding-inline-end: var(--sp-2); white-space: nowrap; width: 1%; }
+.lp-hand-table td { padding: 2px 0; }
+.lp-hand-table .lp-hand-in { width: 100%; font-family: var(--mono); }
+.pl-round-where { margin: 0; }
 .rc-goal .su-goal { flex: 1; min-width: 8em; }
 /* FR6: the loop's answer in words once converged */
 .lp-answer { margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border-inline-start: 3px solid var(--ok, var(--focus)); background: var(--panel-2);

@@ -10,7 +10,7 @@ import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
-import { pickOf, readiness, setPick, type Missing } from "../../sweeps/setup";
+import { pickOf, planColumns, readiness, setPick, type Missing } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick } from "../../sweeps/studyTypes";
 import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
@@ -40,10 +40,48 @@ export default function RunPanel() {
   return (
     <section className="sw-run" aria-label={t("rcTitle")}>
       <h3 className="sw-run-title">{t("rcTitle")}</h3>
-      {common.open && common.study ? (common.demo ? <DemoControls /> : <><NextRound suggest={answered && table ? <details className="nx-suggest" open={!ownRounds}><summary>{t("swSuggestedRuns")}</summary><ProposeSide study={table} /></details> : null} /><RunSettings /></>)
+      {common.open && common.study ? (common.demo ? <DemoControls /> : <><SpaceSummary /><NextRound suggest={answered && table ? <details className="nx-suggest" open={!ownRounds}><summary>{t("swSuggestedRuns")}</summary><ProposeSide study={table} /></details> : null} /><RunSettings /></>)
         : table ? <RunOffer /> : null}
     </section>
   );
+}
+
+/** SX2: the space as Columns defines it - read only here (each round takes from it; it is edited in Columns). */
+function SpaceSummary() {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useSweeps((s) => s.common.study)!;
+  const path = useSweeps((s) => s.common.path);
+  const { pool } = usePool(study, path);
+  const cols = planColumns(study).filter((c) => (c.role === "param" || c.role === "hold") && c.text);
+  if (!cols.length) return null;
+  const r = readiness(study);
+  const runs = pool?.runs ?? r.fullRuns;
+  return (
+    <section className="card rc-space" aria-label={t("rcSpace")} title={t("rcSpaceHint")}>
+      <span className="card-title">{t("rcSpace")}{runs !== null && runs !== undefined && <span className="card-meta rc-space-runs"> · {t("rcSpaceRuns", { runs: fmtInt(runs, lang) })}</span>}</span>
+      <ul className="rc-space-list">
+        {cols.map((c) => <li key={c.name} data-col={c.name} className={c.role === "hold" ? "hold" : ""}><bdi dir="ltr"><b>{c.name}</b>: <code>{c.text}</code></bdi></li>)}
+      </ul>
+      <div className="card-next"><button className="btn ghost sm rc-space-edit" onClick={() => useSweeps.setState({ part: "setup", narrowOpen: false })}>{t("rcSpaceEdit")} →</button></div>
+    </section>
+  );
+}
+
+/** SX2: what round 1 runs, one count wherever it is said (the guide, Next runs, the Map): the start grid, or what
+ *  `start.pick` takes from the envelope (counted by the server). */
+export function Round1Count() {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useSweeps((s) => s.common.study)!;
+  const path = useSweeps((s) => s.common.path);
+  const pick = pickOf(study);
+  const { pool } = usePool(study, path, pick);
+  const r = readiness(study);
+  const took = pick ? pool?.pick : null;
+  const c = took ? { sets: took.sets, combos: pool?.combos ?? 1, runs: took.runs } : pick ? null : r.runs > 0 ? { sets: r.sets, combos: r.combos, runs: r.runs } : null;
+  if (!c) return null;
+  return <span className="card-meta rc-round1" data-runs={c.runs}>{t("rcRound1", { sets: fmtInt(c.sets, lang), combos: fmtInt(c.combos, lang), runs: fmtInt(c.runs, lang) })}</span>;
 }
 
 /** A table opened alone: to run its next sets from the app it needs a study file - made from the table (its

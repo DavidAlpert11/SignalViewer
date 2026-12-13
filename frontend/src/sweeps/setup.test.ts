@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
-import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, handEnvelope,
+import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -257,8 +257,24 @@ describe("EV5: how the next round is chosen, when the loop stops", () => {
     expect(s.next?.strategy).toBeUndefined();
     expect(s.next?.stop).toBeUndefined();
   });
-  it("reads an envelope typed by hand", () => {
-    expect(handEnvelope("Kp: 1:0.5:3\nKi = 0.1, 0.2\nwho: 5", ["Kp", "Ki"])).toEqual({ Kp: "1:0.5:3", Ki: "0.1, 0.2" });
-    expect(handEnvelope("x: 1", ["Kp"])).toBeNull();
+  it("SX2: a round's envelope by hand - inside the space or beyond it, the space widened, the round counted", () => {
+    expect(beyondSpace("1:1:15, 18", "2:0.5:4")).toBe(false);          // a finer step between the space's values
+    expect(beyondSpace("1:1:15, 18", "20")).toBe(true);
+    expect(beyondSpace("0:5", "-1, 2")).toBe(true);
+    expect(widenSpace("1:1:15, 18", "20")).toBe("1:1:15, 18, 20");
+    expect(widenSpace("0:5", "-1, 2")).toBe("-1:5");                    // a continuous range: its ends moved
+    let s = newSetupStudy();
+    s = applyParamsText(s, "Kp: 1, 2, 3\nKd: 0:0.5:2");
+    s = setNext(s, { hand: { envelope: { Kp: "2", Kd: " " }, pick: { how: "first", n: 3 } } });
+    expect(s.next?.manual).toEqual({ envelope: { Kp: "2" }, pick: { how: "first", n: 3 } });
+    expect(params(handStudy(s)).find((p) => p.name === "Kp")?.values).toEqual([2]);
+    expect(params(s).find((p) => p.name === "Kp")?.values).toEqual([1, 2, 3]);    // the space is not changed
+    s = setNext(s, { hand: { envelope: { Kp: "" }, pick: { how: "all" } } });
+    expect(s.next?.manual).toBeUndefined();
+  });
+  it("SX2: a parameter kept only as typed (the examples' text) is read from its text", () => {
+    const s = { ...newSetupStudy(), shared: [{ name: "Kp" }, { name: "Ki" }], search: { params: { Kp: { text: "1, 2" }, Ki: { text: "1:0.01:5" } } } };
+    expect(readiness(s).missing).not.toContain("range");
+    expect(params(s).map((p) => [p.scale, p.min, p.max, p.values.length])).toEqual([["values", null, null, 2], ["linear", 1, 5, 0]]);
   });
 });

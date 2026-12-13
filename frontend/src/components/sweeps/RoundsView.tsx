@@ -10,11 +10,11 @@ import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
-import { readiness } from "../../sweeps/setup";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain } from "./NextRunsView";
+import { Round1Count } from "./RunPanel";
 
 type Tab = "rounds" | "runs" | "map";
 
@@ -175,19 +175,17 @@ function RoundRuns() {
 /** The maps with the suggested sets (a table of the study open), or what round 1 will run. */
 function NextMap() {
   const t = useT();
-  const lang = useApp((s) => s.lang);
   const table = useStudy();
   const study = useStudyPanel((s) => s.study);
   const err = useSweeps((s) => s.studies[s.active]?.evalError);
   if (table?.answer) return <ProposeMain study={table} />;
   if (table) return <p className="empty-note">{err || t("swReading")}</p>;
   if (!study) return null;
-  const r = readiness(study);
   if (study.history?.length) return <p className="hint nx-round1">{t("nxRound1Hint")}</p>;
   return (
     <div className="card nx-round1">
       <span className="card-title">{t("nxRound1Title")}</span>
-      {r.runs > 0 && <span className="card-meta">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
+      <Round1Count />
       <p className="card-meta">{t("nxRound1Hint")}</p>
     </div>
   );

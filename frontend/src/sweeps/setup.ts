@@ -38,6 +38,12 @@ const countOf = (s: Study, name: string): number => {
 export function params(s: Study): ParamRow[] {
   return paramNames(s).map((name) => {
     const p: SearchParam = s.search?.params?.[name] ?? {};
+    // SX2: a study file may keep only the envelope as typed (`text`, as the examples do) - read from it, so Next runs
+    // and Columns agree with the server (svcore/envelope.py reads the same text)
+    if (!p.values?.length && p.min == null && p.max == null && p.text?.trim()) {
+      const r = paramFromText(name, p.text.trim(), countOf(s, name));
+      return { ...r, count: r.scale === "values" ? Math.min(countOf(s, name), r.values.length) : countOf(s, name) };
+    }
     const values = p.values ?? [];
     return { name, min: p.min ?? null, max: p.max ?? null, step: p.step ?? null, scale: values.length ? "values" : p.log ? "log" : "linear",
       values, count: values.length ? Math.min(countOf(s, name), values.length) : countOf(s, name) };
@@ -293,8 +299,19 @@ export function setMerge(s: Study, o: { by?: MergeBy; file?: string; command?: s
  *  envelope's next part takes, my optimizer's command / snap, and the stop conditions (a rule set to null or 0 goes;
  *  none left: today's rule). */
 export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | null; command?: string; snap?: boolean;
-  stop?: Partial<Record<keyof StopRules, number | null>>; genetic?: Partial<Record<keyof GeneticSettings, number | null>> }): Study {
+  stop?: Partial<Record<keyof StopRules, number | null>>; genetic?: Partial<Record<keyof GeneticSettings, number | null>>;
+  hand?: { envelope?: Record<string, string>; pick?: RoundPick | null } }): Study {
   const n = { ...(s.next ?? {}) };
+  if (o.hand) {                          // SX2: an empty value runs as in the space (written only when typed)
+    const m = { ...(n.manual ?? {}) };
+    if (o.hand.envelope) {
+      const env = { ...(m.envelope ?? {}) };
+      for (const [k, v] of Object.entries(o.hand.envelope)) { if (v.trim()) env[k] = v.trim(); else delete env[k]; }
+      if (Object.keys(env).length) m.envelope = env; else delete m.envelope;
+    }
+    if (o.hand.pick !== undefined) { if (o.hand.pick && o.hand.pick.how !== "all") m.pick = o.hand.pick; else delete m.pick; }
+    if (Object.keys(m).length) n.manual = m; else delete n.manual;
+  }
   if (o.strategy) { if (o.strategy === "near") delete n.strategy; else n.strategy = o.strategy; }
   if (o.pick !== undefined) { if (o.pick) n.pick = o.pick; else delete n.pick; }
   if (o.command !== undefined || o.snap !== undefined) {
@@ -322,14 +339,42 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
   return { ...s, next: n };
 }
 
-/** EV5: a new envelope typed by hand, one parameter a line (`Kp: 1:0.5:3`) - the parameters it names, or null. */
-export function handEnvelope(text: string, names: string[]): Record<string, string> | null {
-  const out: Record<string, string> = {};
-  for (const line of text.split(/\r?\n|;/)) {
-    const m = line.match(/^\s*([^:=]+?)\s*[:=]\s*(.+?)\s*$/);
-    if (m && names.includes(m[1])) out[m[1]] = m[2];
-  }
-  return Object.keys(out).length ? out : null;
+// ------------------------------------------------------------------ SX2: the space and the round
+
+/** The least and most number an envelope text holds (a list's, a range's ends); null when it has none. */
+export function textBounds(text: string): [number, number] | null {
+  const r = paramFromText("x", text.trim());
+  const xs = r.scale === "values" ? r.values : r.min !== null && r.max !== null ? [r.min, r.max] : [];
+  return xs.length ? [Math.min(...xs), Math.max(...xs)] : null;
+}
+
+/** A round's values go beyond the space (below its least or above its most): the space must be widened first, so
+ *  the two never disagree. Values between the space's own (a finer step, a value between two) are inside it. */
+export function beyondSpace(space: string, round: string): boolean {
+  const a = textBounds(space), b = textBounds(round);
+  return !!a && !!b && (b[0] < a[0] - 1e-12 || b[1] > a[1] + 1e-12);
+}
+
+/** The space widened to take a round's values in: a continuous range's ends moved, else the round's values added. */
+export function widenSpace(space: string, round: string): string {
+  const sp = paramFromText("x", space.trim());
+  const b = textBounds(round);
+  if (b && sp.scale !== "values" && sp.step === null && sp.min !== null && sp.max !== null)
+    return `${sp.scale === "log" ? "log " : ""}${Math.min(sp.min, b[0])}:${Math.max(sp.max, b[1])}`;
+  return space.trim() ? `${space.trim()}, ${round.trim()}` : round.trim();
+}
+
+/** A parameter's values in the space as typed (Columns). */
+export const spaceText = (s: Study, name: string): string => {
+  const p = params(s).find((x) => x.name === name);
+  return p ? envelopeText(s, p) : "";
+};
+
+/** The study as the round by hand would make it: the hand envelope in place of the space (for counting it). */
+export function handStudy(s: Study): Study {
+  let x: Study = structuredClone(s);
+  for (const [n, text] of Object.entries(s.next?.manual?.envelope ?? {})) if (paramNames(x).includes(n)) x = setEnvelope(x, n, text);
+  return x;
 }
 
 /** Where the results are read from, as the study says it (EV3's folder and files, else the results glob). */

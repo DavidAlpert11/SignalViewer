@@ -3019,7 +3019,7 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PROMPT.md`.
 - [x] SX0 Audit first (no code change) - findings in TASKS.md's SX spec (2026-12-13)
 - [x] SX1 Goal never cut - the 720 px cap on `.sw-plan-goal` (study.css) removed; tests/e2e/test_sweeps_reach.py: every control of every step reachable on the three paths, 1280x800, en + he (2026-12-13)
-- [ ] SX2 The space and the round, each in its own place
+- [x] SX2 The space and the round, each in its own place - next.manual (the hand envelope, edited in Next runs; svcore/loop.py reads it), the space summary in Next runs, Columns' pointer, beyondSpace / widenSpace, readiness from the typed text, Round1Count (2026-12-13)
 - [ ] SX3 Design choices, nested to any depth (the "hyper-parameter")
 - [ ] SX4 Changing values: formulas first, a cell correction last
 - [ ] SX5 How a set is judged, honestly

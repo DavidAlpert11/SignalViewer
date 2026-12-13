@@ -109,6 +109,7 @@ export default function PlanColumns() {
         </div>
         {poolError && <p className="sw-warn pl-pool-error" role="alert">{poolError}</p>}
         <p className="hint pl-hint">{t("plHint")}</p>
+        <p className="hint pl-round-where">{t("plRoundWhere")} <button className="linklike pl-to-next" onClick={() => goFlow("next")}>{t("swCenterNext")} →</button></p>
         <div className="card-next pl-next"><button className="btn outline pl-to-goal" onClick={() => goFlow("goal")}>{t("plToGoal")} →</button></div>
       </main>
     </div>

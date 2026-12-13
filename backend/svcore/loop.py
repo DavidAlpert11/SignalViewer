@@ -116,7 +116,8 @@ def next_settings(s: studies.Study) -> Dict[str, Any]:
     pick = ex.get("pick") if isinstance(ex.get("pick"), dict) else None
     ext = ex.get("external") if isinstance(ex.get("external"), dict) else {}
     stop = ex.get("stop") if isinstance(ex.get("stop"), dict) else None
-    return {"strategy": st if st in STRATEGIES else "near", "pick": pick, "external": ext, "stop": stop}
+    manual = ex.get("manual") if isinstance(ex.get("manual"), dict) else {}      # SX2: the hand envelope kept in Next runs
+    return {"strategy": st if st in STRATEGIES else "near", "pick": pick, "external": ext, "stop": stop, "manual": manual}
 
 
 def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -129,6 +130,11 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
                                   "scenarios; in the file: start.grid and start.scenarios) or a first table of runs to begin from.")
         return start_round(s)
     how = "manual" if manual else (strategy or next_settings(s)["strategy"])
+    if how == "manual" and not manual:
+        # SX2: the envelope edited in Next runs (next.manual); a parameter it does not name runs as in the space
+        kept = next_settings(s)["manual"]
+        env = {n: str(t) for n, t in (kept.get("envelope") or {}).items() if str(t).strip()} if isinstance(kept.get("envelope"), dict) else {}
+        manual = {"envelope": env, "pick": kept.get("pick") if isinstance(kept.get("pick"), dict) else {"how": "all"}}
     if how not in STRATEGIES:
         raise L.LauncherError(f"Choose the next round by '{how}'? One of: {', '.join(STRATEGIES)}.")
     k = max((r.round for r in s.history), default=0) + 1

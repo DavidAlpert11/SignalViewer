@@ -3,10 +3,13 @@
    {{out}}; snapped to the envelope unless said otherwise), or a new envelope by hand (asked when the round is sent,
    kept in the round's record) - and when *Run until a stop condition* stops. Each the study file's own `next` keys,
    edited through editStudy (one Undo). */
-import { useT, type TKey } from "../../i18n";
+import { fmtInt, useT, type TKey } from "../../i18n";
+import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { joinCommand, setNext } from "../../sweeps/setup";
-import type { GeneticSettings, StopRules, Strategy } from "../../sweeps/studyTypes";
+import { beyondSpace, handStudy, joinCommand, paramNames, setEnvelope, setNext, spaceText, widenSpace } from "../../sweeps/setup";
+import { MANY_RUNS, usePool } from "../../sweeps/pool";
+import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
+import { confirmAsk } from "../Overlays";
 import { Field } from "./RunSettings";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
@@ -49,6 +52,7 @@ export default function NextChoice() {
         {genField("elite", "lpGenElite", "2", (x) => Math.max(0, Math.round(x)))}
         {genField("seed", "lpGenSeed", "0", (x) => Math.round(x))}
       </div>}
+      {on === "manual" && <HandEnvelope />}
       {on === "external" && <>
         <label className="su-wide">{t("lpOptimizer")}
           <Field num value={joinCommand(next.external?.command ?? [])} label={t("lpOptimizer")} className="lp-optimizer"
@@ -66,6 +70,56 @@ export default function NextChoice() {
         {stopField("hours", "lpStopHours", "lp-stop-hours")}
         <p className="card-meta">{t(next.stop ? "lpStopFirst" : "lpStopDefault")}</p>
       </details>
+    </div>
+  );
+}
+
+/** SX2: a new envelope by hand - this round's own values, edited here (not in a prompt when the round is sent), filled
+ *  from the space as placeholders; a value beyond the space asks to widen the space first (Columns), so the round and
+ *  the space never disagree. Saved as `next.manual` (one Undo); the server runs it (svcore/loop.py propose). */
+function HandEnvelope() {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useStudyPanel((x) => x.study)!;
+  const path = useStudyPanel((x) => x.path);
+  const hand = study.next?.manual ?? {};
+  const pick: RoundPick = hand.pick ?? { how: "all" };
+  const { pool } = usePool(handStudy(study), path, pick);
+  const took = pool?.pick;
+  const write = async (name: string, text: string) => {
+    const space = spaceText(study, name);
+    if (text.trim() && beyondSpace(space, text)) {
+      const ok = await confirmAsk(t("lpWidenTitle"), t("lpWidenText", { name, text: text.trim(), space }), t("lpWidenOk"));
+      if (!ok) return;
+      editStudy((x) => setNext(setEnvelope(x, name, widenSpace(space, text)), { hand: { envelope: { [name]: text } } }));
+      return;
+    }
+    editStudy((x) => setNext(x, { hand: { envelope: { [name]: text } } }));
+  };
+  const setPick = (p: RoundPick) => editStudy((x) => setNext(x, { hand: { pick: p } }));
+  return (
+    <div className="lp-hand" aria-label={t("lpHandTitle")}>
+      <span className="su-row"><b>{t("lpHandTitle")}</b>
+        {!!hand.envelope && <button className="linklike lp-hand-reset" onClick={() => editStudy((x) => setNext(x, { hand: { envelope: Object.fromEntries(paramNames(x).map((n) => [n, ""])) } }))}>{t("lpHandReset")}</button>}</span>
+      <p className="card-meta">{t("lpHandHint")}</p>
+      <table className="lp-hand-table"><tbody>
+        {paramNames(study).map((n) => (
+          <tr key={n} data-col={n}>
+            <th scope="row"><bdi dir="ltr">{n}</bdi></th>
+            <td><Field num value={hand.envelope?.[n] ?? ""} label={`${t("lpHandTitle")}: ${n}`} ph={spaceText(study, n)} className="lp-hand-in"
+              onDone={(v) => { void write(n, v); }} /></td>
+          </tr>))}
+      </tbody></table>
+      <div className="su-row">{t("lpTake")}
+        <div className="seg lp-hand-how" role="group" aria-label={t("lpTake")}>
+          {(["all", "first", "spread"] as const).map((h) => <button key={h} data-how={h} className={pick.how === h ? "on" : ""} aria-pressed={pick.how === h}
+            onClick={() => setPick(h === "all" ? { how: "all" } : { how: h, n: pick.n ?? study.next?.batch ?? 20 })}>{t(h === "all" ? "lpTakeAll" : h === "first" ? "tkFirst" : "tkSpread")}</button>)}
+        </div>
+        {pick.how !== "all" && <Field num value={String(pick.n ?? study.next?.batch ?? 20)} label={t("lpTakeHowMany")} className="lp-hand-n"
+          onDone={(v) => setPick({ ...pick, n: Math.max(1, Math.round(Number(v) || 20)) })} />}
+      </div>
+      {took && <p className={`card-meta lp-hand-count${took.runs > MANY_RUNS ? " sw-warn" : ""}`} data-runs={took.runs}>
+        {t("lpHandRound", { runs: fmtInt(took.runs, lang), sets: fmtInt(took.sets, lang), combos: fmtInt(pool?.combos ?? 1, lang) })}</p>}
     </div>
   );
 }

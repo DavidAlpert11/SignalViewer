@@ -298,6 +298,42 @@
      },
      "additionalProperties": true
     },
+    "manual": {
+     "type": "object",
+     "description": "SX2: a new envelope by hand, edited in Next runs - envelope {parameter: values as typed} (a parameter not named: as in the space, search.params), pick (absent: all of it). Used when strategy is manual.",
+     "properties": {
+      "envelope": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       }
+      },
+      "pick": {
+       "type": "object",
+       "properties": {
+        "how": {
+         "enum": [
+          "all",
+          "first",
+          "spread",
+          "where"
+         ]
+        },
+        "n": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "where": {
+         "type": "string"
+        }
+       },
+       "additionalProperties": true
+      }
+     },
+     "additionalProperties": true
+    },
     "genetic": {
      "type": "object",
      "description": "EV6: the genetic algorithm's settings (all optional) - population (default next.batch), mutation (0..1, default 0.3), elite (default 2), seed (default 0)",

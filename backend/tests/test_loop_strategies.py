@@ -71,6 +71,18 @@ def test_a_new_envelope_by_hand(tmp_path):
         loop.propose(S.load(path), manual={"envelope": {"c": "1"}, "pick": {"how": "all"}})
 
 
+def test_the_hand_envelope_kept_in_next_runs(tmp_path):
+    """SX2: the envelope edited in Next runs (next.manual) is the round's when the strategy is manual - from the app's
+    *Next round* and from the command line alike; a parameter it does not name runs as in the space."""
+    path = _study(tmp_path, strategy="manual", manual={"envelope": {"a": "1, 1.5", "b": ""}, "pick": {"how": "first", "n": 3}})
+    loop.run_round(S.load(path))
+    loop.run_round(S.load(path))
+    r2 = S.load(path).history[-1]
+    assert r2.extra["strategy"] == "manual" and r2.extra["envelope"] == {"a": "1, 1.5"} and r2.extra["pick"] == {"how": "first", "n": 3}
+    assert len(r2.proposals) == 3 and {a for a, _ in _sets(r2)} <= {1.0, 1.5}
+    assert S.load(path).search.params["a"].extra["text"] == "0:0.5:5"           # the space is not changed by the round
+
+
 def test_my_optimizer_ask_and_tell(tmp_path):
     path = _study(tmp_path, strategy="external", external={"command": [sys.executable, OPT, "{{state}}", "{{out}}"]})
     loop.run_round(S.load(path))

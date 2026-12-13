@@ -91,7 +91,7 @@ The loop's card in *Next runs*, each a key of the study file's `next` block:
 | *near the best* (default) - the best sets, their edges and gaps | `"strategy": "near"` (or nothing) |
 | *genetic* - each round bred from the best sets so far, every child a value of the envelope (for many runs a round) | `"strategy": "genetic", "genetic": {"population": 20, "mutation": 0.3, "elite": 2, "seed": 0}` (all optional) |
 | *my optimizer* - ask / tell | `"strategy": "external", "external": {"command": ["python", "my_optimizer.py", "{{state}}", "{{out}}"], "snap": true}` |
-| *a new envelope by hand* - typed when the round is sent (`Kp: 1:0.5:3`), kept in the round's record (`history[k].envelope`) | `"strategy": "manual"` |
+| *a new envelope by hand* - this round's values edited in *Next runs* (`Kp: 1:0.5:3`; empty: as in the space), how many it takes; a value beyond the space asks to widen the space in *Columns* first; kept in the round's record (`history[k].envelope`) | `"strategy": "manual", "manual": {"envelope": {"Kp": "1:0.5:3"}, "pick": {"how": "first", "n": 20}}` |
 
 *My optimizer*: before each round the app writes `{{state}}` (`round_<k>/optimizer_state.json`: `names`, the envelope
 as typed, each parameter's values or range, the conditions on the inputs, the goal, every run so far with its values,

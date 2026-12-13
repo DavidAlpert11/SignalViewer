@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **Sweeps: the space and the round, each in its own place.** *Columns* defines the space - every value that may be run; *Next runs* shows it read only (*Edit in Columns*) and chooses what each round takes. *A new envelope by hand* is now edited right there, filled from the space (narrow a range, add values between, how many to take, the round counted as you type) instead of a prompt when the round is sent; a value beyond the space asks *Widen the space?* so the two never disagree. The examples no longer say *Round 1 cannot run yet - a range for each parameter*, and round 1 is counted the same everywhere (the guide, the card, the Map).
 - **Sweeps: the Goal step is never cut.** With *Run from the app* (or a study before its first round) the Goal table was capped at a narrow width and its last columns - *At most* and what to optimise - were cut off; it now takes the whole step, at every window size, in English and Hebrew.
 
 ## 1.52.0 – 2026-12-13
