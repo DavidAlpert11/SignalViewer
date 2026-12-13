@@ -32,6 +32,7 @@
 - **Report plots for a lab report.** A time plot in the PDF / Word report now labels its value axis with the signals' unit (`pitch [deg]`, `roll, pitch [deg]`); the figures are numbered (*Figure 1. …*) with their caption after the number; a plot's caption is set from its ⋯ menu (*Caption for the report…*, one Undo).
 - **Pick a signal into a formula.** *Create ▸ Formula* has **Insert a signal…** beside the function buttons: the open signals by file, inserted at the caret as the formula names them (`{pitch [deg]}`, `{file:name}` when several files have it) - no name typed from memory.
 - Hebrew: the formula's help line showed `{Speed [m/s]}` and `{file:name}` turned around; the code in it now reads left to right.
+- Messages no longer pile up over the plot: only the newest is shown whole; the older ones still up fold to one line under it (hover opens one).
 
 ## 1.52.0 – 2026-12-13
 

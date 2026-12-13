@@ -91,3 +91,13 @@ def test_formula_picks_a_signal_and_reads_in_hebrew(pg):
     code.wait_for()
     assert code.get_attribute("dir") == "ltr" and code.inner_text() == "{Speed [m/s]}"
     assert pg.locator(".fx-quick button", has_text="abs(").evaluate("b => getComputedStyle(b).direction") == "ltr"
+
+
+def test_older_messages_fold(pg):
+    long = "A long message that says a lot about what was made and where it went, and what to do next with it. " * 2
+    for k in range(3):
+        pg.evaluate(f"window.__sv.state().toast({{ kind: 'info', text: '{k}: ' + {long!r}, ms: 20000 }})")
+    pg.wait_for_function("document.querySelectorAll('.toast').length === 3")
+    hs = pg.evaluate("[...document.querySelectorAll('.toast')].map(t => t.getBoundingClientRect().height)")
+    assert hs[0] < hs[2] and hs[1] < hs[2], hs                          # the newest whole, the older on one line
+    assert pg.locator(".toast.older").count() == 2
