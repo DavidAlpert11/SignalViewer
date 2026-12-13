@@ -1,6 +1,7 @@
 """Owner (2026-11-13): the loop from inside the app - the demo explains itself (its real input / output) and can be
 copied to a folder; the copy opens as an ordinary study whose Run the loop proposes, runs the program, reads the
 results from the folder and ranks them."""
+import json
 import os
 
 import pytest
@@ -311,3 +312,53 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
         rnd = json.load(f)["history"][3]
     assert rnd["strategy"] == "genetic" and rnd["genetic"]["seed"] == 7
     assert {p["values"]["a"] for p in rnd["proposals"]} <= {7, 8} and {p["reason"] for p in rnd["proposals"]} == {"genetic"}
+
+
+def test_a_study_from_a_template_saved_with_its_program_then_kept_as_a_template(pg):
+    """EV7: Run from the app ▸ From a template ▾ (the examples' studies, then the user's): a new study with the
+    template's Columns, Goal and how it runs - saved, the program it runs is written beside it; File ▾ ▸ Save the
+    study as a template… keeps it (without its rounds) for the next study."""
+    from test_features import save_as
+    from test_sweeps_flow import _bar_menu
+    pg.locator(".areas .area-btn", has_text="Sweeps").click()
+    pg.locator(".sw-way[data-start=nothing] .sw-from-template").click()
+    pg.locator(".menu.ctx button", has_text="PID in wind: an exe per run (example)").click()
+    pg.wait_for_function("window.__svStudy.state().study?.next?.strategy === 'genetic' && !!window.__svStudy.state().fromTemplate")
+    assert pg.evaluate("window.__svStudy.state().path") == ""                       # a new study: no file yet
+    folder = os.path.join(pg.env["out"], "from_template")
+    os.makedirs(folder, exist_ok=True)
+    _bar_menu(pg, "Study", "Save the study")
+    save_as(pg, "my_pid.svstudy.json", folder)
+    pg.wait_for_function("!!window.__svStudy.state().path && !window.__svStudy.state().fromTemplate")
+    assert os.path.isfile(os.path.join(folder, "pid_run.py"))                        # the program it runs, beside it
+    _bar_menu(pg, "Study", "Save the study as a template")
+    dlg = pg.locator(".dialog.small", has_text="study template")
+    dlg.locator("input").fill("My PID")
+    dlg.locator(".btn.primary").click()
+    pg.wait_for_selector(".toast:has-text('My PID')")
+    tpl = os.path.join(pg.env["home"], ".signalviewer", "study_templates", "My PID.svstudy.json")
+    with open(tpl, encoding="utf-8") as f:
+        d = json.load(f)
+    assert "history" not in d and "pid_run.py" in d["template"]["files"]
+
+
+def test_the_envelope_example_and_its_guide(pg):
+    """EV7: Help ▸ Examples ▸ an envelope run round after round - it opens from its own copy (it writes its rounds
+    beside the study); the guide sends round 1 (60 runs, statistics files), then genetic rounds until the stop."""
+    open_example(pg, "runEnvelope")
+    pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('pid.svstudy.json')", timeout=30000)
+    path = pg.evaluate("window.__svStudy.state().path")
+    assert os.path.join(".signalviewer", "examples_work", "run_envelope") in path
+    nxt = pg.locator(".demo-guide[data-demo='runEnvelope'] .demo-next")
+    nxt.wait_for(timeout=30000)
+    assert nxt.inner_text() == "Send round 1"
+    nxt.click()
+    pg.wait_for_selector(".demo-guide[data-demo='runEnvelope'][data-step='2'] .demo-next", timeout=180000)
+    res = os.path.join(os.path.dirname(path), "next", "round_1", "results")
+    assert len([f for f in os.listdir(res) if f.startswith("statistics_")]) == 60
+    pg.locator(".demo-guide[data-demo='runEnvelope'] .demo-next").click()
+    pg.wait_for_selector(".demo-guide[data-demo='runEnvelope'][data-step='done']", timeout=300000)
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    assert [r.get("strategy") for r in d["history"]] == ["pool"] + ["genetic"] * 5
+    assert pg.evaluate("window.__svStudy.state().loopProgress.state") == "max_rounds"

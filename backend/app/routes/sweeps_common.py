@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from app.common import fail
 from svcore import study as studies
-from svcore import next_sets, run_pool, sweeps_common
+from svcore import next_sets, run_pool, study_templates, sweeps_common
 
 router = APIRouter()
 FIXTURES = os.path.join(os.path.dirname(__file__), "..", "..", "..", "tests", "fixtures", "sweeps")
@@ -104,17 +104,86 @@ def mapping(req: MappingReq):
 class SaveReq(BaseModel):
     path: str
     study: Dict[str, Any]
+    template: Optional[str] = None          # EV7: a study started from this template - its files written beside it
 
 
 @router.post("/api/sweeps/study/save")
 def save_study(req: SaveReq):
-    """W14: write the panel's study to a .svstudy.json (unknown keys kept)."""
+    """W14: write the panel's study to a .svstudy.json (unknown keys kept); a study started from a template gets the
+    template's files beside it (EV7: never over a file already there)."""
     path = req.path if req.path.endswith(studies.STUDY_SUFFIX) else req.path + studies.STUDY_SUFFIX
     try:
         s = studies.loads(json.dumps(req.study), os.path.abspath(path))
-        return {"path": studies.save(s)}
+        out = studies.save(s)
+        written = study_templates.write_companions(req.template, os.path.dirname(out)) if req.template else []
+        return {"path": out, "written": written}
+    except study_templates.TemplateError as e:
+        fail(400, str(e))
     except (OSError, ValueError) as e:
         fail(400, f"The study could not be saved: {e}")
+
+
+# ------------------------------------------------------------------ EV7: study templates
+
+def _study_templates_dir() -> str:
+    from app import prefs
+    return os.path.join(prefs.APP_DIR, "study_templates")
+
+
+def _example_studies() -> List[str]:
+    from app.routes.fs import EXAMPLES
+    return [os.path.join(EXAMPLES, "run_envelope", f) for f in ("pid.svstudy.json", "pid_wrapper.svstudy.json")]
+
+
+@router.get("/api/sweeps/study/templates")
+def study_template_list():
+    """The study templates: the examples' studies that run from the app, then the user's own."""
+    return {"templates": study_templates.listing(_study_templates_dir(), _example_studies()), "folder": _study_templates_dir()}
+
+
+class StudyTemplateSaveReq(BaseModel):
+    name: str
+    study: Dict[str, Any]
+    study_path: Optional[str] = None        # the study's file: the scripts it runs from its folder go into the template
+
+
+@router.post("/api/sweeps/study/templates/save")
+def study_template_save(req: StudyTemplateSaveReq):
+    folder = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else None
+    try:
+        path = study_templates.save(_study_templates_dir(), req.name, req.study, folder)
+    except study_templates.TemplateError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"The template could not be written to {_study_templates_dir()}: {e}. Check that the folder can be written.")
+    return {"path": path, **study_template_list()}
+
+
+class StudyTemplateReq(BaseModel):
+    path: str
+
+
+@router.post("/api/sweeps/study/templates/start")
+def study_template_start(req: StudyTemplateReq):
+    """A new study from a template (not saved yet): the study, and the names of the files saved beside it later."""
+    try:
+        r = study_templates.start(req.path)
+    except study_templates.TemplateError as e:
+        fail(400, str(e))
+    return {"study": r["study"], "files": sorted(r["files"])}
+
+
+@router.post("/api/sweeps/study/templates/delete")
+def study_template_delete(req: StudyTemplateReq):
+    """One of the user's templates removed (the examples' are not the user's to delete)."""
+    path = os.path.abspath(req.path)
+    if os.path.dirname(path) != os.path.abspath(_study_templates_dir()) or not path.endswith(studies.STUDY_SUFFIX):
+        fail(400, "Only your own study templates can be deleted (those in the study templates folder).")
+    try:
+        os.remove(path)
+    except OSError as e:
+        fail(400, f"The template could not be deleted: {e}")
+    return study_template_list()
 
 
 @router.post("/api/sweeps/study/open")

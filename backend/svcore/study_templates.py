@@ -1,0 +1,117 @@
+"""EV7: study templates - a study run from the app (Columns, Goal, how it runs, how the next round is chosen) kept to
+start the next one from. Not the table templates of Sweeps (`/api/sweep/templates`: the roles and view of a table).
+
+A template is the study file without what belongs to one study's life - its rounds (`history`), its workspace, its
+view, a demo's block - plus the small files it runs from its own folder (`{{study_dir}}/pid_run.py` in a command or a
+template: up to MAX_FILE each), kept inside it (`template.files`), so a template works wherever the new study is saved:
+the files are written beside it then (never over a file already there).
+
+    mine       <folder>/<name>.svstudy.json (the user's: ~/.signalviewer/study_templates)
+    examples   the example studies that run from the app (examples/run_envelope/*.svstudy.json), read where they are
+"""
+from __future__ import annotations
+
+import datetime
+import glob
+import json
+import os
+import re
+from typing import Any, Dict, List, Optional
+
+from svcore import study as studies
+from svcore.atomic import atomic_write
+
+DROP = ("history", "workspace", "view", "demo", "template")
+MAX_FILE = 1_000_000
+_REF = re.compile(r"\{\{study_dir\}\}[/\\]([^\s\"'{}<>|]+)")
+
+
+class TemplateError(ValueError):
+    """A template cannot be saved or used as asked - the message says what to change."""
+
+
+def _strip(d: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in d.items() if k not in DROP}
+
+
+def companions(d: Dict[str, Any], folder: str) -> Dict[str, str]:
+    """The files a study runs from its own folder ({{study_dir}}/<file> in its commands and templates) that are there."""
+    out: Dict[str, str] = {}
+    for rel in sorted(set(_REF.findall(json.dumps(d)))):
+        rel = rel.replace("\\", "/")
+        if rel.startswith("../") or "/../" in rel or os.path.isabs(rel):
+            continue
+        p = os.path.join(folder, rel)
+        if os.path.isfile(p) and os.path.getsize(p) <= MAX_FILE:
+            try:
+                with open(p, encoding="utf-8") as f:
+                    out[rel] = f.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+    return out
+
+
+def _name_ok(name: str) -> str:
+    name = (name or "").strip()
+    if not name or re.search(r'[\\/:*?"<>|]', name) or name.startswith("."):
+        raise TemplateError(f"'{name}' cannot be a template's name: use letters, digits, spaces, - or _ (no / \\ : * ? \" < > |).")
+    return name
+
+
+def save(folder: str, name: str, study: Dict[str, Any], study_folder: Optional[str] = None) -> str:
+    """The study as a template named `name` in `folder` (replaced when it exists); its companion files kept inside."""
+    name = _name_ok(name)
+    d = _strip(study)
+    d["template"] = {"name": name, "saved": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                     "files": companions(study, study_folder) if study_folder else {}}
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, name + studies.STUDY_SUFFIX)
+    atomic_write(path, json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+    return path
+
+
+def _entry(path: str, kind: str) -> Optional[Dict[str, Any]]:
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or d.get("demo") or not d.get("launcher"):
+        return None                                      # a demo, or a study that does not run from the app
+    tpl: Dict[str, Any] = d["template"] if isinstance(d.get("template"), dict) else {}
+    name = tpl.get("name") or d.get("name") or os.path.basename(path)[: -len(studies.STUDY_SUFFIX)]
+    return {"name": str(name), "kind": kind, "path": os.path.abspath(path), "saved": tpl.get("saved", "")}
+
+
+def listing(folder: str, examples: List[str]) -> List[Dict[str, Any]]:
+    """The examples' studies first (as listed), then the user's, by name."""
+    out = [e for e in (_entry(p, "example") for p in examples if os.path.isfile(p)) if e]
+    mine = [e for e in (_entry(p, "mine") for p in glob.glob(os.path.join(folder, "*" + studies.STUDY_SUFFIX))) if e]
+    return out + sorted(mine, key=lambda e: e["name"].lower())
+
+
+def start(path: str) -> Dict[str, Any]:
+    """A new study from a template: {study (no rounds, no workspace - and no file yet), files: the companions}."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        raise TemplateError(f"The template {path} could not be read ({e}): save it again, or delete it.") from None
+    tpl = d.get("template") if isinstance(d.get("template"), dict) else None
+    files = tpl.get("files") if tpl and isinstance(tpl.get("files"), dict) else companions(d, os.path.dirname(path))
+    study = studies.to_dict(studies.loads(json.dumps(_strip(d)), ""))
+    return {"study": _strip(study), "files": {str(k): str(v) for k, v in files.items()}}
+
+
+def write_companions(path: str, study_folder: str) -> List[str]:
+    """The template's files written beside a study saved from it (a file already there is left as it is)."""
+    written = []
+    for rel, text in start(path)["files"].items():
+        target = os.path.normpath(os.path.join(study_folder, rel))
+        if not target.startswith(os.path.normpath(study_folder) + os.sep) or os.path.exists(target):
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        written.append(target)
+    return written

@@ -1,7 +1,10 @@
 /* Sweeps -> Common parameters: the study of several tables, the next runs, the launcher, the loop and the
    smart-sweep demo - English and Hebrew. */
 export const en = {
-  swTryDemo: "Watch it converge (demo)",
+  stplFrom: "From a template", stplExample: "{n} (example)", stplNone: "No study template yet: File ▾ ▸ Save the study as a template…",
+  stplSave: "Save the study as a template…", stplName: "The study template's name (its columns, goal, how it runs - not its rounds)",
+  stplSaved: "Saved as the study template \"{n}\": Sweeps ▸ Run from the app ▸ From a template.",
+  swTryDemo: "Watch it converge (demo)", swTryEnvelope: "An envelope run round after round (PID in wind)",
   swTryGains: "Example: three drones, one set of gains",
   cpTitle: 'Common parameters',
   cpNew: 'New study',

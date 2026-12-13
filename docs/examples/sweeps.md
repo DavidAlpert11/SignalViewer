@@ -47,6 +47,19 @@ where to run next and finds the full grid's optimum with about 64 times fewer ru
 [one parameter set for three drones](../common-gains.md) (`examples/drones`), is the same drones with their grid already run:
 **14 of 150 gain values hold for every drone**, and the Pareto table says which.
 
+## An envelope run round after round
+
+**an envelope run round after round** - the guide has two steps (*Send round 1*, *Run until a stop condition*). Your
+program is played by `examples/run_envelope/pid_run.py`: it reads one run's JSON and writes `statistics_<n>.csv`
+(`Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id` - any file name; each row finds its run by
+`run_id`). *Columns* hold the envelope as typed (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, three winds: 12,832 sets,
+38,496 runs), *Goal* `overshoot < 5`, `phase_margin > 45` and the least `energy`. Round 1 takes 20 sets spread over the
+envelope (60 runs, three at a time), merged and checked (*Next runs ▸ This round's runs*); the next five are bred by the
+genetic algorithm. It opens from a copy of its own (`~/.signalviewer/examples_work/run_envelope`), where its rounds are
+written. Beside it: `pid_wrapper.svstudy.json` (the wrapper gets the whole round - `sweep_wrapper.py --envelope` - and
+your optimizer chooses the next: `my_optimizer.py`, or `optuna_optimizer.py` with Optuna installed), `merge_example.py`
+(a merge program of your own). *Run from the app ▸ From a template ▾* starts a new study from either.
+
 ## Try it on your own data
 
 Open any table (CSV, Parquet) in Sweeps: the app proposes the roles of the columns; state the goal and the limits and read

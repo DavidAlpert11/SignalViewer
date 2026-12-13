@@ -573,11 +573,12 @@ def test_fs_list_and_complete(tmp_path):
 def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     from app.routes import fs as m
     r = client.get("/api/examples").json()
-    # EX: 17 examples, in the order of Help -> Examples
+    # EX: 18 examples (EV7: an envelope run round after round), in the order of Help -> Examples
     assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
                                     "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
-                                    "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo"]
-    assert [x.get("open") for x in r[-4:]] == ["sweep", "sweep", "summary", "study"] and r[-1]["paths"][-1].endswith("demo.svstudy.json")
+                                    "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"]
+    assert [x.get("open") for x in r[-5:]] == ["sweep", "sweep", "summary", "study", "study"]
+    assert r[-2]["paths"][-1].endswith("demo.svstudy.json") and r[-1]["paths"][-1].endswith("pid.svstudy.json")
     assert sum(x.get("open") == "layout" for x in r) == 13
     assert all(os.path.isfile(p) for x in r for p in x["paths"])
     (tmp_path / "copter_flight.bin").write_bytes(b"x")

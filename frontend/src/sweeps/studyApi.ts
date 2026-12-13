@@ -13,6 +13,9 @@ export interface StudyTables {
   history: { round: number; date: string; folder: string; runs: number; done: number; failed: number; pending: number }[];
 }
 
+/** EV7: a study template (not a table template: the setup of a study run from the app, and the scripts it runs) */
+export interface StudyTemplate { name: string; kind: "example" | "mine"; path: string; saved: string }
+
 export const studyApi = {
   fromTable: (id: string, roles: Record<string, string>) => call<FromTable>("/api/sweeps/setup/from-table", { id, roles }),
   /** EV0c: Columns' *Paste a header line* - each name's role guessed from the name (param / hold / output / ignore) */
@@ -21,7 +24,14 @@ export const studyApi = {
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
   wholeTable: (study_path: string, table: string) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table }),
   open: (study_path: string) => call<{ path: string; study: Study }>("/api/sweeps/study/open", { study_path }),
-  save: (path: string, study: Study) => call<{ path: string }>("/api/sweeps/study/save", { path, study }),
+  save: (path: string, study: Study, template?: string) =>
+    call<{ path: string; written: string[] }>("/api/sweeps/study/save", { path, study, ...(template ? { template } : {}) }),
+  /** EV7: study templates - the examples' studies that run from the app, then the user's (~/.signalviewer/study_templates) */
+  templates: () => call<{ templates: StudyTemplate[]; folder: string }>("/api/sweeps/study/templates"),
+  saveTemplate: (name: string, study: Study, study_path?: string) =>
+    call<{ path: string; templates: StudyTemplate[] }>("/api/sweeps/study/templates/save", { name, study, ...(study_path ? { study_path } : {}) }),
+  startTemplate: (path: string) => call<{ study: Study; files: string[] }>("/api/sweeps/study/templates/start", { path }),
+  deleteTemplate: (path: string) => call<{ templates: StudyTemplate[] }>("/api/sweeps/study/templates/delete", { path }),
   /** the example sweep wrapper beside the study (kept when one is there) */
   copyWrapper: (study_path: string) => call<{ path: string; existed: boolean }>("/api/sweeps/study/wrapper", { study_path }),
   mapping: (paths: Record<string, string[]>) =>

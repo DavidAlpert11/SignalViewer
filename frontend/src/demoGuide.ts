@@ -179,6 +179,11 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoSmart2", act: "demoSmart2Act", go: () => smartSweep("run"), sweepsDone: (s) => !!s.common.demoProgress && !s.common.demoProgress.running && (s.common.demoProgress.converged || s.common.demoProgress.exhausted) },
     { text: "demoSmart3", act: "demoSmart3Act", go: threeDronesStudy },
   ], done: "demoSmartDone" },
+  // EV7: an envelope run from the app - round 1 (spread), then genetic rounds until the study's stop condition
+  runEnvelope: { area: "sweeps", steps: [
+    { text: "demoEnv1", act: "demoEnv1Act", go: () => envelopeLoop("next") },
+    { text: "demoEnv2", act: "demoEnv2Act", go: () => envelopeLoop("run") },
+  ], done: "demoEnvDone" },
 };
 
 /** the demo's step on screen now (null once its last button was pressed) */
@@ -466,6 +471,18 @@ async function smartSweep(action: "next" | "run") {
   const end = Date.now() + 10 * 60000;
   const ready = () => { const x = p(); return !!x && !x.running && (action === "next" ? x.round > round : x.converged || x.exhausted); };
   while (Date.now() < end && !ready() && useApp.getState().demoGuide?.id === "smartSweepDemo") await new Promise((r) => window.setTimeout(r, 300));
+}
+
+/** The envelope example's loop: a round (its results folder emptied - the example's own), or rounds until the stop. */
+async function envelopeLoop(action: "next" | "run") {
+  const { loopAction, useStudyPanel } = await import("./sweeps/studyStore");
+  const before = useStudyPanel.getState().loopProgress?.points.length ?? 0;
+  await loopAction(action, true);
+  const err = () => useStudyPanel.getState().error;
+  const done = () => { const p = useStudyPanel.getState().loopProgress; return !!p && !p.running && p.points.length > before; };
+  const end = Date.now() + 10 * 60000;
+  while (Date.now() < end && !done() && !err() && useApp.getState().demoGuide?.id === "runEnvelope") await new Promise((r) => window.setTimeout(r, 300));
+  if (err()) throw new Error(err());
 }
 
 /** The example's second study: the three drones with their grids already run - one set of gains for all of them. */

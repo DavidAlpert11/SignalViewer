@@ -21,3 +21,8 @@ venv/
 *.egg-info/
 .DS_Store
 Thumbs.db
+
+# examples run from the app from source write their rounds beside the study
+examples/run_envelope/next/
+examples/run_envelope/loop_progress.json
+examples/run_envelope/params/

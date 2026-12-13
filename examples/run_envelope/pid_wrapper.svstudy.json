@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "tables": [
+    {
+      "id": "T1",
+      "name": "PID in wind",
+      "paths": [
+        "next/round_*/collected_T1.csv"
+      ],
+      "roles": {
+        "wind": "scenario",
+        "overshoot": "output",
+        "settling_time": "output",
+        "motor_sat": "output",
+        "energy": "output",
+        "phase_margin": "output"
+      },
+      "constraints": [
+        "overshoot < 5",
+        "phase_margin > 45"
+      ],
+      "objective": {
+        "expr": "energy",
+        "sense": "min"
+      },
+      "aggregate": "worst"
+    }
+  ],
+  "shared": [
+    {
+      "name": "Kp"
+    },
+    {
+      "name": "Ki"
+    },
+    {
+      "name": "Kd"
+    }
+  ],
+  "search": {
+    "params": {
+      "Kp": {
+        "text": "1, 2"
+      },
+      "Ki": {
+        "text": "1:0.01:5"
+      },
+      "Kd": {
+        "text": "1:1:15, 18"
+      }
+    },
+    "constraints": []
+  },
+  "start": {
+    "grid": 3,
+    "scenarios": {
+      "T1": {
+        "wind": [
+          0,
+          5,
+          10
+        ]
+      }
+    },
+    "pick": {
+      "how": "spread",
+      "n": 20
+    }
+  },
+  "name": "PID in wind: a wrapper gets the round",
+  "next": {
+    "batch": 20,
+    "folder": "next/round_{{round}}",
+    "strategy": "external",
+    "external": {
+      "command": [
+        "{{study_cli}}",
+        "wrap",
+        "{{study_dir}}/my_optimizer.py",
+        "{{state}}",
+        "{{out}}"
+      ]
+    },
+    "stop": {
+      "max_rounds": 5
+    }
+  },
+  "launcher": {
+    "submit": [
+      "{{study_cli}}",
+      "wrap",
+      "{{study_dir}}/sweep_wrapper.py",
+      "--envelope",
+      "{{envelope}}",
+      "--sim",
+      "{{study_dir}}/pid_run.py",
+      "--out",
+      "{{round_dir}}/all_runs.csv",
+      "--workers",
+      "3"
+    ],
+    "submit_mode": "round",
+    "run_as": "wrapper",
+    "params_name": "params/{{table}}/{{run_id}}.json",
+    "params_template": "{\"run_id\": \"{{run_id}}\", \"Kp\": {{Kp}}, \"Ki\": {{Ki}}, \"Kd\": {{Kd}}, \"wind\": {{wind}}, \"out\": \"{{results_file}}\"}\n",
+    "results": {
+      "dir": "{{round_dir}}/results",
+      "pattern": "*.csv",
+      "clean": "ask"
+    },
+    "merge": {
+      "by": "file",
+      "file": "{{round_dir}}/all_runs.csv"
+    }
+  }
+}

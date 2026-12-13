@@ -310,7 +310,8 @@ EXAMPLE_MENU = {"servoStep": "a simulation against its requirements", "gncEndToE
                 "ballistics": "exterior ballistics - a model against a firing", "engineMap": "an engine on a dyno",
                 "serialLink": "a serial link, from bytes to signals", "gpsNmea": "a GPS receiver under a bridge",
                 "canBus": "a CAN bus with its DBC", "sweepTable": "the settings that hold in every scenario",
-                "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC"}
+                "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC",
+                "runEnvelope": "an envelope run round after round"}
 
 
 def open_example(pg, ex):

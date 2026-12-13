@@ -33,6 +33,8 @@ export interface StudyPanelState {
   /** UI only: a round's file written after this (seconds) is marked *new* - set when the study opens or is first
    *  saved, raised when a round is opened (the loop rewrites the study file each round, so its own time cannot say) */
   seenAt?: number | null;
+  /** EV7: started from this study template (its path) and not saved yet - its files go beside the study on Save */
+  fromTemplate?: string;
 }
 export const emptyCommon = (): StudyPanelState => ({ open: false, demo: false, path: "", study: null, saved: "", past: [], future: [], result: null,
   next: null, submit: null, status: null, demoProgress: null, loopProgress: null, pinned: null, busy: false, error: "", guess: null, seenAt: null });

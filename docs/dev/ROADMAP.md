@@ -2954,8 +2954,22 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   schema, `setNext({genetic})`, NextChoice's fields (`.lp-gen-*`). Tests: test_genetic.py (+7: the optimum of a
   known function on a 41x41 grid in 8 rounds, deterministic, conditions, ranking, linked + several systems,
   farther when the near are tried, continuous refused); e2e test_study_loop (a genetic round after the stop).
-- [ ] EV7 examples/run_envelope (the PID-vs-wind stand-in for the owner's exe, merge and optimizer examples) and
-  study templates (From a template ▾, Save the study as a template).
+- [x] EV7 examples/run_envelope (the PID-vs-wind stand-in for the owner's exe, merge and optimizer examples) and
+  study templates (From a template ▾, Save the study as a template). Done 2026-12-13: `pid_run.py` (a closed loop
+  with a saturating motor and gusts, ~1 ms a run; `out_dir` -> `statistics_<n>.csv` by O_EXCL, `out` -> that file;
+  `run(params)` for the wrapper), `merge_example.py`, `sweep_wrapper.py` (the demo's copy - a test keeps them equal;
+  new `--sim file.py` runs it in process), `pid.svstudy.json` (an exe per run via `{{study_cli}} wrap`, genetic,
+  stop 5 rounds; 12,832 sets / 38,496 runs; ~20 % hold), `pid_wrapper.svstudy.json` (`--envelope`, merge by the
+  wrapper's file, my_optimizer through `study wrap`). No generator in `svcore/example_data`: these are small text
+  files shipped as they are (like smart_sweep_demo) - the generators are for recordings. `study wrap` runs a script
+  as `__main__` when its `main` is not `main(argv)` (`_takes_argv`). Example `runEnvelope` (18th; Many runs) with a
+  `work` flag: /prepare copies it to `~/.signalviewer/examples_work` (it writes rounds beside the study; a file there
+  is kept); its guide (demoGuide.ts `envelopeLoop`). Study templates: `svcore/study_templates.py` (the study minus
+  history / workspace / view / demo, plus its `{{study_dir}}/x` files inside `template.files`), routes
+  `/api/sweeps/study/templates[/save|/start|/delete]`, `save` takes `template` (writes the files beside, never over
+  one); store `startFromTemplate`, `saveStudyTemplate`, `fromTemplate`; the welcome's *From a template ▾*, File ▾
+  *Save the study as a template…* (only a study with a launcher). Tests: test_run_envelope_example.py (+12),
+  test_backend examples list; e2e test_study_loop (+2: from a template, the example's guide), test_welcome_cards (18).
 - [ ] EV8 test_study_envelope.py (the whole flow), docs en + he, schema, CLI help; the whole e2e suite once.
 - [ ] EV9 version 1.52.0 prepared (sv-release: five files, CHANGELOG, README / docs review, validation page,
   pictures, ci); the owner tags.

@@ -7,7 +7,8 @@ import { recipeFiles, savedOf, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
 import { notify, say } from "./notify";
 import { TABLE_EXTS, fileKind } from "./studyFile";
-import { chooseNewStudy, closePanel, haveResults, openStudyFile, refreshLoop, useStudyPanel } from "./studyStore";
+import { chooseNewStudy, closePanel, haveResults, openStudyFile, refreshLoop, saveStudyTemplate, useStudyPanel } from "./studyStore";
+import { studyApi } from "./studyApi";
 import { fromFolder } from "../folderSummary";
 import { choose, confirmAsk, prompt } from "../components/Overlays";
 import { saveStudyDialog } from "../components/sweeps/StudyPanel";
@@ -110,8 +111,17 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   // what is kept of the study: the study itself, a template, a report - COH-5: one Report…, into the report document
   // ([[sweep]]: a study file's answer while one is open, else the table's)
   const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
-  const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, studyReport] : []) : [
+  // EV7: the study file (a study run from the app) as a study template - not the table's template below
+  const studyTemplate: MenuItem[] = common && useStudyPanel.getState().study?.launcher ? [{ label: t("stplSave"), run: async () => {
+    const name = (await prompt(t("stplSave"), t("stplName"), useStudyPanel.getState().study?.name ?? ""))?.trim();
+    if (!name) return;
+    const mine = await studyApi.templates().then((r) => r.templates.filter((x) => x.kind === "mine")).catch(() => []);
+    if (mine.some((x) => x.name === name) && !(await confirmAsk(t("swTplReplace"), t("swTplReplaceAsk", { n: name })))) return;
+    say(saveStudyTemplate(name).then(() => t("stplSaved", { n: name })));
+  } }] : [];
+  const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, ...studyTemplate, studyReport] : []) : [
     { label: t("swSaveStudy"), run: () => saveStudy(t) },
+    ...studyTemplate,
     { label: t("swSaveTemplate"), run: async () => {
       const name = (await prompt(t("swSaveTemplate"), t("swTemplateName"), study.name.replace(/\.[^.]+$/, "")))?.trim();
       if (!name) return;

@@ -1,5 +1,5 @@
 ---
-description: "The 17 examples in Help → Examples, by area: what each one gathers, the data it opens on and its page - a flight log, a test bench, a model against its requirements and reality, a fault to find, bytes and buses, reports and many runs."
+description: "The 18 examples in Help → Examples, by area: what each one gathers, the data it opens on and its page - a flight log, a test bench, a model against its requirements and reality, a fault to find, bytes and buses, reports and many runs."
 ---
 
 # The examples
@@ -8,7 +8,7 @@ An example is a short finished story with a known answer that gathers one area's
 layout in your language, a **guide line** of two or three steps above the plots says what is on screen and its button
 does the next one, a **written report** has its numbers filled in from the data, and a closing section says how to try
 the same on your own data. Everything works offline; the recordings are written the first time you open an example.
-*Help → Examples* lists all 17, in this order; six of them are cards on the welcome screen.
+*Help → Examples* lists all 18, in this order; six of them are cards on the welcome screen.
 
 ## First look
 
@@ -56,6 +56,7 @@ the same on your own data. Everything works offline; the recordings are written 
 | [A tuning and its working assumptions](sweeps.md#a-tuning-and-its-working-assumptions) | a tuning for a planned mission when payload, wind and temperature are uncertain: Across and the decision page | CSV, `.svsweep` |
 | [A folder of recordings, a row each](sweeps.md#a-folder-of-recordings-a-row-each) | a folder becomes a table, a row per recording; a Monte-Carlo folder as an envelope | ArduPilot `.bin`, CSV |
 | [A smart sweep on your PC](sweeps.md#a-smart-sweep-on-your-pc) | the next runs converge on the best gains with far fewer runs; then one gain set for three drones ([the demo](../smart-sweep-demo.md), [common gains](../common-gains.md)) | a simulation program, CSV |
+| [An envelope run round after round](sweeps.md#an-envelope-run-round-after-round) | your program (an exe per run) writes statistics files; merged and checked each round, the next round bred by a genetic algorithm; the wrapper way and your own optimizer beside it | a program per run, CSV |
 
 The older recordings of examples that left the menu (a drone flight, three car runs, the Monte-Carlo set...) stay in
 `examples/` and open with *File → Open*.

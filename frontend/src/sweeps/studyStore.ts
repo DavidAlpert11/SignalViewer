@@ -66,6 +66,21 @@ export function startFromNothing(): void {
   useSweeps.setState({ part: "setup" });
 }
 
+/** EV7 *From a template*: a new study (no file yet) from a study template - its Columns, Goal, how it runs and how
+ *  the next round is chosen; the scripts it runs are written beside it when it is saved. */
+export async function startFromTemplate(path: string): Promise<void> {
+  const { study } = await studyApi.startTemplate(path);
+  set({ ...EMPTY, open: true, study, saved: "", fromTemplate: path });
+  useSweeps.setState({ part: "setup" });
+}
+
+/** EV7: File ▾ *Save the study as a template…* - the study without its rounds, the scripts beside its file kept in it. */
+export async function saveStudyTemplate(name: string): Promise<string> {
+  const s = get();
+  if (!s.study) return "";
+  return (await studyApi.saveTemplate(name, s.study, s.path || undefined)).path;
+}
+
 /** *I have results*: the table opens (its results at once) and the study's Set up is filled from its columns. */
 export async function haveResults(path: string): Promise<void> {
   await useSweeps.getState().open(path);
@@ -219,8 +234,8 @@ export const redoStudy = (): void => useSweeps.getState().redo();
 export async function saveStudyAs(path: string): Promise<string> {
   const s = get();
   if (!s.study) return "";
-  const r = await studyApi.save(path, s.study);
-  set({ path: r.path, saved: JSON.stringify(s.study), seenAt: s.seenAt ?? Date.now() / 1000 });
+  const r = await studyApi.save(path, s.study, s.fromTemplate);
+  set({ path: r.path, saved: JSON.stringify(s.study), seenAt: s.seenAt ?? Date.now() / 1000, fromTemplate: undefined });
   return r.path;
 }
 

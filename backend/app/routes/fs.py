@@ -69,7 +69,7 @@ EXAMPLES = os.environ.get("SV_EXAMPLES") or os.path.join(os.path.dirname(__file_
 # the last file opened in Sweeps; "summary" = the folder of the first file summed up, a row per recording in Sweeps.
 # A file that must sit beside a recording without being opened (checks.json, a .dbc, tolerances.json, a structure
 # file) is not listed: /prepare copies the folder's small files, and the generators write the rest.
-EXAMPLE_SETS = [
+EXAMPLE_SETS: List[Dict[str, Any]] = [
     # --- first look
     {"id": "ardupilot", "open": "layout", "files": ["copter_flight.bin", "ardupilot/flight.template.json", "ardupilot/flight.template.he.json"]},
     {"id": "bench", "open": "layout", "files": ["bench/pump_run_08.parquet", "bench/pump_run_08.template.json", "bench/pump_run_08.template.he.json"]},
@@ -114,6 +114,13 @@ EXAMPLE_SETS = [
     # the study opened is the last file; the three drones' study before it is the guide's last step (one gain set for all)
     {"id": "smartSweepDemo", "open": "study", "files": ["drones/drone_a.csv", "drones/drone_b.csv", "drones/drone_c.csv", "drones/drones.svstudy.json",
                                                         "smart_sweep_demo/sim.py", "smart_sweep_demo/demo.svstudy.json"]},
+    # EV7: an envelope run from the app round after round - the PID stand-in for the user's program, the wrapper way,
+    # a merge program, two optimizers; the study opened is the last file (an exe per run, statistics_<n>.csv).
+    # "work": it writes its rounds beside it, so it opens from a copy of its own (work_copy)
+    {"id": "runEnvelope", "open": "study", "work": True, "files": ["run_envelope/pid_run.py", "run_envelope/sweep_wrapper.py",
+                                                     "run_envelope/merge_example.py", "run_envelope/my_optimizer.py",
+                                                     "run_envelope/optuna_optimizer.py", "run_envelope/pid_wrapper.svstudy.json",
+                                                     "run_envelope/pid.svstudy.json"]},
 ]
 
 
@@ -183,6 +190,22 @@ def list_examples():
     return [_example_entry(ex, root) for ex in EXAMPLE_SETS if (root := _example_root(ex))]
 
 
+def work_copy(ex: Dict[str, Any], root: str) -> str:
+    """EV7: an example that runs from the app writes its rounds beside its study - it opens from a copy in
+    ~/.signalviewer/examples_work (the installed folder may not be writable; from source it is the repository's).
+    A file already there is kept: the rounds run before are still there the next time."""
+    work = os.path.join(prefs.APP_DIR, "examples_work")
+    try:
+        for f in ex["files"]:
+            dst = os.path.join(work, f)
+            if not os.path.isfile(dst):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(os.path.join(root, f), dst)
+    except OSError as e:
+        fail(500, f"Could not copy the example to {work}: {e}. Check that this folder can be written (disk space, permissions).")
+    return work
+
+
 @router.post("/api/examples/{ex_id}/prepare")
 def prepare_example(ex_id: str):
     """The example's files ready to open: written now if they are not yet (a second or two, once per version)."""
@@ -206,6 +229,8 @@ def prepare_example(ex_id: str):
             except OSError as e:
                 fail(500, f"Could not write the example's files to {EXAMPLES_MADE}: {e}. "
                           "Check that this folder can be written (disk space, permissions) and try again.")
+    if ex.get("work"):
+        root = work_copy(ex, root)
     entry = _example_entry(ex, root)
     if ex.get("open") == "layout":                        # its templates, read here (the page reads no file itself)
         try:

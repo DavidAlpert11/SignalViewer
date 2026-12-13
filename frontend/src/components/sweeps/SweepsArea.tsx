@@ -65,7 +65,8 @@ import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
 import PlanGoal from "./PlanGoal";
 import { readiness } from "../../sweeps/setup";
-import { chooseNewStudy, closePanel, startFromNothing, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { studyApi } from "../../sweeps/studyApi";
 import { onStudyRequest, requestStudy, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
@@ -264,13 +265,14 @@ function SweepsWelcome() {
   const fromMenu = useSweeps((s) => s.part === "new");
   const [demoPath, setDemoPath] = useState("");
   const [gainsPath, setGainsPath] = useState("");
+  const [envelopePath, setEnvelopePath] = useState("");
   const [folderEx, setFolderEx] = useState<Parameters<typeof openExample>[0] | null>(null);
   useEffect(() => {
     api.examples().then((xs) => {
       setFolderEx(xs.find((e) => e.id === "folderOfFlights") ?? null);
       const last = (id: string) => { const x = xs.find((e) => e.id === id); return x ? x.paths[x.paths.length - 1] : ""; };
       // the three drones' study is among the smart-sweep example's files (its guide's last step)
-      setDemoPath(last("smartSweepDemo")); setGainsPath(xs.find((e) => e.id === "smartSweepDemo")?.paths.find((p) => /drones\.svstudy\.json$/.test(p)) ?? "");
+      setDemoPath(last("smartSweepDemo")); setEnvelopePath(last("runEnvelope")); setGainsPath(xs.find((e) => e.id === "smartSweepDemo")?.paths.find((p) => /drones\.svstudy\.json$/.test(p)) ?? "");
     }).catch(() => {});
   }, []);
   const busy = useSweeps((s) => s.busy);
@@ -306,7 +308,22 @@ function SweepsWelcome() {
     ...(gainsPath ? [{ label: t("swTryGains"), run: () => { leave(); requestStudy(gainsPath); } }] : []),
     ...(folderEx ? [{ label: t("swTryFolder"), run: () => { leave(); openExample(folderEx); } }] : []),
   ];
-  const runEx: MenuItem[] = demoPath ? [{ label: t("swTryDemo"), run: () => { leave(); requestStudy(demoPath, true); } }] : [];
+  // EV7: *From a template ▾* - the examples' studies, then the user's own (asked when the menu opens: one saved a
+  // moment ago is in it)
+  const templates = (e: React.MouseEvent) => {
+    const at = e.currentTarget as HTMLElement;
+    void studyApi.templates().then(({ templates: ts }) => {
+      const items: MenuItem[] = ts.map((x) => ({ label: x.kind === "example" ? t("stplExample", { n: x.name }) : x.name,
+        run: () => { leave(); void startFromTemplate(x.path).catch(notifyError); } }));
+      const r = at.getBoundingClientRect();
+      useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: items.length ? items : [{ label: t("stplNone"), disabled: true, run: () => {} }] } });
+    }).catch(notifyError);
+  };
+  const runEx: MenuItem[] = [
+    ...(demoPath ? [{ label: t("swTryDemo"), run: () => { leave(); requestStudy(demoPath, true); } }] : []),
+    // EV7: from its own copy (it writes its rounds beside the study) - the same as Help ▸ Examples
+    ...(envelopePath ? [{ label: t("swTryEnvelope"), run: () => { leave(); void api.prepareExample("runEnvelope").then((x) => requestStudy(x.paths[x.paths.length - 1])).catch(notifyError); } }] : []),
+  ];
   return (
     <div className="sw-welcome" data-part={fromMenu ? "new" : undefined}>
       <div className="notices sw-notices"><Toasts /></div>
@@ -357,6 +374,7 @@ function SweepsWelcome() {
             <button className="btn primary sw-start sw-start-nothing" disabled={busy} onClick={() => { leave(); startFromNothing(); }}>{t("nsNothing")}</button>
             <p className="hint">{t("swStartNothingHint")}</p>
             <div className="sw-welcome-actions">
+              <button className="btn outline sm sw-from-template" disabled={busy} onClick={templates}>{t("stplFrom")} ▾</button>
               <button className="btn outline sm sw-examples" disabled={busy || !runEx.length} onClick={(e) => menu(e, runEx)}>{t("wlExamples")} ▾</button>
             </div>
           </section>

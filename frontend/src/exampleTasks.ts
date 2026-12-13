@@ -9,7 +9,7 @@ export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
   { label: "exTaskFind", ids: ["investigate", "engineMap"] },
   { label: "exTaskBytes", ids: ["serialLink", "gpsNmea", "canBus"] },
   { label: "exTaskReports", ids: ["reportDemo"] },
-  { label: "exTaskManyRuns", ids: ["sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo"] },
+  { label: "exTaskManyRuns", ids: ["sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"] },
 ];
 
 /** The welcome screen's six cards, one per area of the app: a flight log, a test bench, a model against its flight,

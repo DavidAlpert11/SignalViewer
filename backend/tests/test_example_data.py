@@ -132,7 +132,12 @@ def test_an_installation_without_them_offers_and_opens_every_example(monkeypatch
     for ex in listed:
         r = client.post(f"/api/examples/{ex['id']}/prepare")
         assert r.status_code == 200, r.text
-        assert r.json()["paths"] == ex["paths"] and all(os.path.isfile(p) for p in ex["paths"]), ex["id"]
+        got = r.json()["paths"]
+        assert all(os.path.isfile(p) for p in ex["paths"] + got), ex["id"]
+        if any(e.get("work") for e in m.EXAMPLE_SETS if e["id"] == ex["id"]):     # EV7: opened from a copy of its own
+            assert [os.path.basename(p) for p in got] == [os.path.basename(p) for p in ex["paths"]] and "examples_work" in got[0]
+        else:
+            assert got == ex["paths"], ex["id"]
     made = tmp_path / "made"
     assert (made / "folder_of_flights" / "measures.json").exists()             # the small files beside them
     assert (made / "bench" / "checks.json").exists() and (made / "sim_vs_flight" / "tolerances.json").exists()

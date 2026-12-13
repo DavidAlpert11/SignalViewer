@@ -8,7 +8,7 @@ export type StorageKind = "cache" | "uploads" | "tiles" | "memory";
 export type StorageInfo = Record<StorageKind, { path: string; bytes: number; limit?: number; kinds?: Record<string, { bytes: number; entries: number }> }>;
 /** The welcome screen's examples (backend routes/fs.py EXAMPLE_SETS). */
 export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "gncEndToEnd" | "bridgeInspection" | "ballistics" | "investigate" | "engineMap"
-  | "serialLink" | "gpsNmea" | "canBus" | "reportDemo" | "sweepTable" | "sweepAssumptions" | "folderOfFlights" | "smartSweepDemo";
+  | "serialLink" | "gpsNmea" | "canBus" | "reportDemo" | "sweepTable" | "sweepAssumptions" | "folderOfFlights" | "smartSweepDemo" | "runEnvelope";
 /** How an example opens: a study file or a table in Sweeps, a folder summed up, recordings with the example's own layout
  *  (its templates, one per language, come with it); none: recordings with their suggested view. */
 export type ExampleOpen = "study" | "sweep" | "summary" | "layout";

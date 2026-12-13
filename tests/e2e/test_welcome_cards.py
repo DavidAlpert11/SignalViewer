@@ -1,7 +1,7 @@
 """W1 (2026-11-13): the welcome screen's example cards show a picture (per theme, language-neutral), the title
 and line under it; 3 columns on a wide window, 2 at 1280, 1 on a narrow one; a missing picture falls back to the
 icon card; the pictures are files (not inlined), loaded lazily, their place reserved.
-EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the seventeen examples in six groups; an
+EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the eighteen examples in six groups; an
 example of recordings opens on its own layout (tabs, objects, the written report) and its line leads through the
 work in two to four steps, ending in the report."""
 import pytest
@@ -23,7 +23,7 @@ MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench
         ("Bytes, messages and buses", ["a serial link, from bytes to signals", "a GPS receiver under a bridge", "a CAN bus with its DBC"]),
         ("Reports", ["a report and its template"]),
         ("Many runs (Sweeps)", ["the settings that hold in every scenario", "a tuning and its working assumptions",
-                                "a folder of recordings, a row each", "a smart sweep on your PC"])]
+                                "a folder of recordings, a row each", "a smart sweep on your PC", "an envelope run round after round"])]
 
 
 def _cols(pg):
@@ -97,7 +97,7 @@ def _examples_menu(pg, help_="Help", examples="Examples"):
 
 def test_every_area_has_its_demo(pg):
     """EX (owner, 2026-12-09: orderly examples by the app's abilities): six cards in one grid, one per area; every
-    example in Help -> Examples - seventeen entries under six headings (disabled), the cards' own among them, in the
+    example in Help -> Examples - eighteen entries under six headings (disabled), the cards' own among them, in the
     order of the work: a first look, a model, a fault, bytes, reports, many runs. The sweep example opens the table
     with its question answered."""
     pg.wait_for_selector(".examples-line .ex-card")
@@ -110,7 +110,7 @@ def test_every_area_has_its_demo(pg):
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
     groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
-    assert sum(len(g[1]) for g in groups) == 17 and len(groups) == 6
+    assert sum(len(g[1]) for g in groups) == 18 and len(groups) == 6
     pg.keyboard.press("Escape")
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
@@ -152,17 +152,17 @@ def test_the_examples_menu_by_keyboard(pg):
 
 
 def test_the_examples_menu_in_hebrew(pg):
-    """The same menu in Hebrew: seventeen entries under six headings, every one in Hebrew words; an entry opens its
+    """The same menu in Hebrew: eighteen entries under six headings, every one in Hebrew words; an entry opens its
     example with its line (in Hebrew)."""
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
     pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.examples-line .ex-card .ex-title')?.innerText || '')")
     groups = _examples_menu(pg, "עזרה", "דוגמאות")
     texts = [h for h, _ in groups] + [x for _, xs in groups for x in xs]
-    assert len(groups) == 6 and len(texts) == 23, groups
+    assert len(groups) == 6 and len(texts) == 24, groups
     import re
     assert all(re.search("[֐-׿]", text) for text in texts), texts
-    assert len(set(texts)) == 23                                           # no two alike
+    assert len(set(texts)) == 24                                           # no two alike
     box = pg.locator(".menu.ctx.sub").bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 900 and box["x"] >= 0, box      # the whole list on screen
     pg.locator(".menu.ctx.sub button").nth(11).click()                     # the CAN bus (the twelfth entry)

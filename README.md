@@ -287,7 +287,7 @@ plots as pictures it can look at; every number still computed on all the samples
 ## Documentation
 
 [User guide](https://davidalpert11.github.io/SignalViewer/GUIDE/) ·
-[The 17 examples](docs/examples/index.md) ·
+[The 18 examples](docs/examples/index.md) ·
 [Everything it does](docs/features.md) ·
 [Install and build](docs/install.md) ·
 [Command line and Python](docs/command-line.md) ·
@@ -320,7 +320,7 @@ plots as pictures it can look at; every number still computed on all the samples
 
 - **עם סוכן AI** (Claude Code, ‏Codex, ‏Cursor): <code dir="ltr">signalviewer-cli skills install</code> נותן לו תשע מיומנויות (skills) – לחקור הקלטה, לבדוק מול דרישות, להשוות ריצות, מפה (גם כדף HTML), לכתוב דוח, הרבה ריצות, בייטים, ולהציג באפליקציה – ו־<code dir="ltr">signalviewer-cli mcp</code> נותן לו כל פקודה ככלי, והגרפים כתמונות שהוא רואה; כל מספר עדיין מחושב על כל הדגימות, בלי אינטרנט ([AI agents](https://davidalpert11.github.io/SignalViewer/agents/)).
 
-- **17 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
+- **18 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 

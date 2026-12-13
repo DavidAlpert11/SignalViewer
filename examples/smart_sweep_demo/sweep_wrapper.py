@@ -27,6 +27,8 @@ Options:
                                Default: sim.py beside this file, called in this process (fast, no Python needed
                                when Signal Viewer runs it: `SignalViewer.exe study wrap sweep_wrapper.py ...`).
                                e.g. --sim "python my_sim.py {params}"   --sim "matlab -batch run_one('{params}')"
+                               --sim my_run.py: that Python file (beside this one, or a full path) in this process -
+                               its run(params) or main([params]).
     --set NAME=VALUE           a value given to every run (repeatable), e.g. --set table=A
     --out FILE                 the sweep's table: every row, appended (runs already in it are skipped - run the same
                                command again to finish an interrupted sweep)
@@ -151,6 +153,22 @@ def split_command(command: str, params_path: str, windows: bool = os.name == "nt
 
 def sim_runner(command: Optional[str]) -> Callable[[str], None]:
     """How one simulation runs: the --sim command, else sim.py beside this file in this process."""
+    py = (command or "").strip().strip('"')
+    if py.lower().endswith(".py") and "{params}" not in py and os.path.isfile(py if os.path.isabs(py) else os.path.join(HERE, py)):
+        path = py if os.path.isabs(py) else os.path.join(HERE, py)
+        spec = importlib.util.spec_from_file_location("sweep_sim", path)
+        if spec is None or spec.loader is None:
+            raise SystemExit(f"--sim {py}: the file could not be loaded (a .py file is expected).")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if callable(getattr(mod, "run", None)):
+            return lambda params_path: mod.run(params_path)
+        if callable(getattr(mod, "main", None)):
+            def run_main(params_path: str) -> None:
+                if mod.main([params_path]):
+                    raise RuntimeError(f"{os.path.basename(path)} returned an error for {params_path}")
+            return run_main
+        raise SystemExit(f"--sim {py}: it has no run(params) or main(argv) to call.")
     if command:
         def run(params_path: str) -> None:
             cp = subprocess.run(split_command(command, params_path), capture_output=True, text=True)

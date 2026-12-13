@@ -294,8 +294,20 @@ def cmd_demo_sim(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _takes_argv(fn: Callable) -> bool:
+    """main(argv) - one argument (or an optional one): the wrapper's own way. Another main (e.g. main(state, out) of
+    an optimizer) is the script's business: it runs as __main__."""
+    import inspect
+    try:
+        ps = list(inspect.signature(fn).parameters.values())
+    except (TypeError, ValueError):
+        return False
+    return len(ps) == 1 and ps[0].kind in (ps[0].POSITIONAL_ONLY, ps[0].POSITIONAL_OR_KEYWORD)
+
+
 def cmd_wrap(a: argparse.Namespace) -> int:
-    """A sweep wrapper script run here: its main(argv) when it has one, else the script as __main__."""
+    """A Python script run here (a sweep wrapper, a run, an optimizer, a merge - no Python of the user's needed): its
+    main(argv) when it has one, else the script as __main__."""
     import importlib.util
     import os
     import runpy
@@ -307,7 +319,7 @@ def cmd_wrap(a: argparse.Namespace) -> int:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     main_fn = getattr(mod, "main", None)
-    if callable(main_fn):
+    if callable(main_fn) and _takes_argv(main_fn):
         return int(main_fn(list(a.args)) or 0)
     old = sys.argv
     try:
