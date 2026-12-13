@@ -4,7 +4,7 @@
    they come from the results' table (Columns, Goal); the loop asks for a goal in Next runs. It is the study file's own blocks - `shared`,
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
-import type { RoundPick, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
+import type { CleanWhen, RoundPick, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 export type Scale = "linear" | "log" | "values";
 export interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
@@ -12,6 +12,8 @@ export interface ScenarioRow { name: string; values: (number | string)[] }
 
 export const DEFAULT_COUNT = 4;
 const RESULTS = "results/{{table}}/{{run_id}}.csv";
+/** EV3: a new study's runs write into a folder of the round's own, any file names; it is emptied only when asked. */
+const NEW_RESULTS = { dir: "{{round_dir}}/results", pattern: "*.csv", clean: "ask" as const, format: "csv_row" as const };
 const PARAMS_NAME = "params/{{table}}/{{run_id}}.json";
 
 /** A new study of one system, nothing run yet (*Start from nothing*). */
@@ -20,7 +22,7 @@ export function newSetupStudy(name = ""): Study {
     version: 1, name, tables: [{ id: "T1", name: "", paths: ["next/round_*/collected_T1.csv"], roles: {}, constraints: [], objective: { expr: "", sense: "min" }, aggregate: "worst" }],
     shared: [], combine: { mode: "auto" }, search: { params: {}, constraints: [] }, next: { batch: 20 },
     start: { grid: {}, scenarios: { T1: {} } },
-    launcher: { params_name: PARAMS_NAME, submit: [], submit_mode: "run", local_workers: 2, results: { glob: RESULTS, format: "csv_row" } },
+    launcher: { params_name: PARAMS_NAME, submit: [], submit_mode: "run", local_workers: 2, results: { ...NEW_RESULTS } },
   };
 }
 
@@ -225,7 +227,7 @@ export const runWhere = (s: Study): RunWhere => (s.launcher?.local_workers ? "pc
 export const WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --list {{params_files}} --workers 2";
 
 export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number }): Study {
-  const l = { params_name: PARAMS_NAME, results: { glob: RESULTS, format: "csv_row" as const }, ...(s.launcher ?? {}) };
+  const l = { params_name: PARAMS_NAME, results: { ...NEW_RESULTS }, ...(s.launcher ?? {}) };
   if (p.command !== undefined) l.submit = splitCommand(p.command);
   const where = p.where ?? runWhere(s);
   if (where === "pc") {
@@ -259,6 +261,25 @@ export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: 
   }
   return { ...s, launcher: l };
 }
+
+/** EV3: where the runs write - a folder and its files (setting a folder replaces the older results glob), and
+ *  whether it is emptied before a round. A value left out is not changed; an empty folder takes it away (the glob). */
+export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?: CleanWhen }): Study {
+  const r = { ...(s.launcher?.results ?? {}) };
+  if (o.dir !== undefined) {
+    if (o.dir.trim()) { r.dir = o.dir.trim(); r.pattern ??= "*.csv"; r.clean ??= "ask"; }
+    else { delete r.dir; if (!r.glob) r.glob = RESULTS; }
+  }
+  if (o.pattern !== undefined) r.pattern = o.pattern.trim() || "*.csv";
+  if (o.clean) r.clean = o.clean;
+  return { ...s, launcher: { ...(s.launcher ?? {}), results: r } };
+}
+
+/** Where the results are read from, as the study says it (EV3's folder and files, else the results glob). */
+export const resultsRead = (s: Study): string => {
+  const r = s.launcher?.results;
+  return r?.dir ? `${r.dir.replace(/\/+$/, "")}/${r.pattern || "*.csv"}` : r?.glob ?? "results/{{table}}/{{run_id}}*";
+};
 
 /** The parameters file one run gets (JSON), made from the Set up while the user has not given their own: every
  *  parameter and scenario, the run's id and where to write its result row. */

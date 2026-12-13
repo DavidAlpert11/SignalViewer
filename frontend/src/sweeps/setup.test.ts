@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
-import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, runWhere,
+import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setResults,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -210,5 +210,22 @@ describe("EV2: how each run is started", () => {
     expect(s.launcher?.on_fail).toBeUndefined();
     expect(s.launcher?.workdir).toBeUndefined();
     expect(s.launcher?.local_workers).toBe(2);                              // untouched
+  });
+});
+
+describe("EV3: where the runs write", () => {
+  it("a new study writes into the round's own folder and asks before emptying it; a folder replaces the glob", () => {
+    let s = newSetupStudy("PID");
+    expect(s.launcher?.results).toEqual({ dir: "{{round_dir}}/results", pattern: "*.csv", clean: "ask", format: "csv_row" });
+    expect(resultsRead(s)).toBe("{{round_dir}}/results/*.csv");
+    s = setResults(s, { pattern: "statistics_*.csv", clean: "always" });
+    expect(resultsRead(s)).toBe("{{round_dir}}/results/statistics_*.csv");
+    expect(s.launcher?.results?.clean).toBe("always");
+    s = setResults(s, { dir: "" });                                         // no folder: the older results glob
+    expect(s.launcher?.results?.dir).toBeUndefined();
+    expect(resultsRead(s)).toBe("results/{{table}}/{{run_id}}.csv");
+    const old = { ...s, launcher: { results: { glob: "out/{{run_id}}*" } } };
+    expect(resultsRead(old)).toBe("out/{{run_id}}*");
+    expect(setResults(old, { dir: "runs" }).launcher?.results).toEqual({ glob: "out/{{run_id}}*", dir: "runs", pattern: "*.csv", clean: "ask" });
   });
 });

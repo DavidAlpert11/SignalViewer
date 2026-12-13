@@ -7,7 +7,9 @@ import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
-import { hasGoal } from "../../sweeps/setup";
+import { hasGoal, resultsRead } from "../../sweeps/setup";
+import { notifyError } from "../../sweeps/notify";
+import { askClean } from "../../sweeps/askClean";
 import LoopAnswer from "./LoopAnswer";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -25,7 +27,12 @@ export default function LoopSection() {
   const why = !goal ? t("lpNeedsGoal") : undefined;
   const act = async (a: "next" | "run" | "stop" | "stop_now" | "reset") => {
     if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t))) return; }
-    try { await loopAction(a); } catch { /* saved first above */ }
+    let clean: boolean | null | undefined;
+    if (a === "next" || a === "run") {
+      try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
+      if (clean === null) return;
+    }
+    try { await loopAction(a, clean ?? undefined); } catch { /* saved first above */ }
   };
   const state = p?.state ?? "";
   return (
@@ -44,7 +51,7 @@ export default function LoopSection() {
         <dl className="lp-what">
           <dt>{t("lpRuns")}</dt><dd><code dir="ltr">{cmd.join(" ")}</code>
             <span className="hint"> · {study?.launcher?.local_workers ? t("lpLocal", { n: study.launcher.local_workers }) : study?.launcher?.run_as === "wrapper" ? t("lpWrapper") : t("lpFarm")}</span></dd>
-          <dt>{t("lpReads")}</dt><dd><code dir="ltr">{study?.launcher?.results?.glob ?? "results/{{table}}/{{run_id}}*"}</code></dd>
+          <dt>{t("lpReads")}</dt><dd><code dir="ltr">{study ? resultsRead(study) : ""}</code></dd>
         </dl>
       )}
       {p && (p.round > 0 || running) && (

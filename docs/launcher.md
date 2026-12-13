@@ -62,6 +62,25 @@ the whole round in one place - `{study, round, table, round_dir, results_dir, en
 pick, runs: [{run_id, ...values, params_file, results_file}]}` - for a wrapper that takes the round at once:
 `sweep_wrapper.py --envelope {{envelope}}` runs its runs (`--expand`: every combination of the envelope as typed).
 
+### Where the runs write, and which row is which run
+
+In *Run settings ▸ Where the runs write* (a new study: `{{round_dir}}/results`, `*.csv`, asked before emptying):
+
+| | in the study file |
+|---|---|
+| *Folder* - placeholders `{{round_dir}}`, `{{round}}`, `{{table}}`, `{{study_dir}}`; relative to the study | `results.dir` (set, it replaces `results.glob`) |
+| *Files* - any names (`statistics_*.csv`), one row or many per file, or one file for the whole round | `results.pattern` (default `*.csv`) |
+| *Empty it before the round*: ask / always / never | `results.clean` (absent: never) |
+| how close a row's inputs must be to a run's (relative) | `results.match_tol` (default `1e-6`) |
+
+Each row is given to its run: the file is the run's `{{results_file}}` (the pattern with `*` made the run's id) ->
+the run's id is in the file's name -> a `run_id` column -> its inputs, within `match_tol` (the closest run). A
+`run_id` of your program's own (1, 2, 3 …) is kept as `program_run_id`; a row of no run is kept with `matched = 0` and
+counted (*This round's runs*). Emptying deletes only the files the pattern finds, and only in a folder inside the
+study's folder - never the study's folder itself, one holding the study file or the round's own files (refused with
+what to change). *Ask*: before a round the app shows the folder and how many files it holds; on the command line,
+`study submit --clean` / `study loop --clean`.
+
 ## A sweep wrapper on this PC
 
 Between "one run per command" and a farm: a **wrapper** gets the whole round and runs your simulation once per
@@ -111,7 +130,7 @@ will run. **Run them** shows the exact command once per session, runs it, and sh
 
 ```bash
 python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
-python -m signalviewer.study submit drones.svstudy.json [--yes]     # shows the command; asks unless --yes
+python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local]
 ```

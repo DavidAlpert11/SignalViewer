@@ -17,6 +17,7 @@ class SubmitReq(StudyReq):
     round: Optional[int] = None            # default: the last round
     confirmed: bool = False                # the user saw the exact command this session (the panel asks once)
     dry_run: bool = False
+    clean: Optional[bool] = None           # EV3: empty the results folder first (None: as the study says)
 
 
 class DemoReq(StudyReq):
@@ -36,8 +37,25 @@ def launcher_submit(req: SubmitReq):
             out = launcher.submit(s, req.round, dry_run=True)
             out["needs_confirm"] = not req.dry_run
             return out
-        return launcher.submit(s, req.round, wait=False)
+        return launcher.submit(s, req.round, wait=False, clean=req.clean)
     except launcher.LauncherError as e:
+        fail(409, str(e))
+
+
+class CleanReq(StudyReq):
+    round: Optional[int] = None            # default: the last round (the one a launcher sends)
+    next: bool = False                     # the round the loop proposes next (the last + 1, or round 1)
+
+
+@router.post("/api/sweeps/launcher/clean-preview")
+def launcher_clean_preview(req: CleanReq):
+    """EV3: what *Empty it before the round* would delete - each results folder, how many files its pattern finds,
+    and whether it may be emptied (only a folder inside the study's folder; the reason when not). Nothing deleted."""
+    s = study_of(req)
+    try:
+        k = (s.history[-1].round + 1 if s.history else 1) if req.next else req.round
+        return launcher.clean_preview(s, k)
+    except (launcher.LauncherError, ValueError) as e:
         fail(409, str(e))
 
 
@@ -106,6 +124,7 @@ def demo_progress(study_path: str):
 class LoopReq(StudyReq):
     action: str = "run"                    # "next" (one round) | "run" (until converged) | "stop" | "stop_now" | "reset"
     max_rounds: Optional[int] = None
+    clean: Optional[bool] = None           # EV3: empty the results folder before each round (None: as the study says)
 
 
 @router.post("/api/sweeps/loop")
@@ -117,7 +136,7 @@ def loop_step(req: LoopReq):
     s = study_of(req)
     try:
         if req.action in ("next", "run"):
-            loop.start_background(s, req.action, req.max_rounds)
+            loop.start_background(s, req.action, req.max_rounds, clean=req.clean)
         elif req.action == "stop":
             loop.stop(s)
         elif req.action == "stop_now":                 # EV2: the running processes ended, the rest never started

@@ -93,6 +93,21 @@ def test_the_envelope_as_typed_and_linked_parameters_round_trip(tmp_path):
     assert "text" not in json.dumps(S.to_dict(S.load(STUDY))["search"])
 
 
+def test_the_results_folder_fields_round_trip(tmp_path):
+    """EV3: `launcher.results.dir / pattern / clean / match_tol` are kept through load / save and fit the schema."""
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.load(open(os.path.join(ROOT, "docs", "dev", "study.schema.json"), encoding="utf-8"))
+    d = json.load(open(STUDY, encoding="utf-8"))
+    d.setdefault("launcher", {}).setdefault("results", {}).update(dir="{{round_dir}}/results", pattern="statistics_*.csv",
+                                                                  clean="ask", match_tol=1e-4)
+    p = tmp_path / "s.svstudy.json"
+    p.write_bytes(json.dumps(d).encode())
+    S.save(S.load(str(p)))
+    back = json.load(open(p, encoding="utf-8"))["launcher"]["results"]
+    assert (back["dir"], back["pattern"], back["clean"], back["match_tol"]) == ("{{round_dir}}/results", "statistics_*.csv", "ask", 1e-4)
+    jsonschema.validate(json.load(open(p, encoding="utf-8")), schema)
+
+
 @pytest.mark.parametrize("method,url,fixture,body", [
     ("post", "/api/sweeps/common", "common.json", {"study_path": STUDY}),
     ("post", "/api/sweeps/next-runs", "next_runs.json", {"study_path": STUDY}),

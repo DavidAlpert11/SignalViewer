@@ -9,7 +9,7 @@ import { fmtNum, useT, type TFn } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { Icon } from "../../icons";
 import { studyApi } from "../../sweeps/studyApi";
-import { runWhere, setRun, type RunWhere } from "../../sweeps/setup";
+import { resultsRead, runWhere, setRun, type RunWhere } from "../../sweeps/setup";
 import {
   editStudy, isUnsaved, reqOf, saveStudyAs, useStudyPanel,
 } from "../../sweeps/studyStore";
@@ -207,9 +207,10 @@ function StudyEditor({ study }: { study: Study }) {
       {runWhere(study) === "farm" && <div className="cp-row"><span>{t("lpMode")}</span>
         <select value={study.launcher?.submit_mode ?? "round"} onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), submit_mode: e.target.value as "run" | "round" } }))}>
           <option value="round">{t("lpModeRound")}</option><option value="run">{t("lpModeRun")}</option></select></div>}
-      <label className="afield"><span>{t("lpResults")}</span>
+      {study.launcher?.results?.dir ? <div className="cp-row"><span>{t("lpResults")}</span><code dir="ltr">{resultsRead(study)}</code></div>
+        : <label className="afield"><span>{t("lpResults")}</span>
         <input dir="ltr" placeholder="results/{{table}}/{{run_id}}*" value={study.launcher?.results?.glob ?? ""}
-          onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), results: { ...(s.launcher?.results ?? {}), glob: e.target.value } } }))} /></label>
+          onChange={(e) => editStudy((s) => ({ ...s, launcher: { ...(s.launcher ?? {}), results: { ...(s.launcher?.results ?? {}), glob: e.target.value } } }))} /></label>}
       <div className="cp-row"><span>{t("cpBatch")}</span>
         <input type="number" min={1} max={500} value={study.next?.batch ?? 20}
           onChange={(e) => editStudy((s) => ({ ...s, next: { ...(s.next ?? {}), batch: Math.max(1, Math.round(Number(e.target.value) || 20)) } }))} /></div>

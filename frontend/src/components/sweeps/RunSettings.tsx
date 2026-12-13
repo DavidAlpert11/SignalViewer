@@ -6,7 +6,7 @@ import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { joinCommand, runWhere, setRun, setRunOptions } from "../../sweeps/setup";
+import { joinCommand, resultsRead, runWhere, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 /** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
 export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
@@ -55,6 +55,33 @@ function RunOptions() {
   );
 }
 
+/** EV3: where the runs write - a folder and its files (any names, one row or many per file) - and whether it is
+ *  emptied before a round (ask / always / never). Each row is given to its run by the server (svcore/launcher.py). */
+function ResultsWhere() {
+  const t = useT();
+  const r = useStudyPanel((x) => x.study?.launcher?.results) ?? {};
+  const study = useStudyPanel((x) => x.study);
+  return (
+    <fieldset className="su-results">
+      <legend>{t("suResultsWhere")}</legend>
+      <label className="su-row">{t("suResultsDir")}
+        <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={study ? resultsRead(study) : ""}
+          onDone={(v) => editStudy((x) => setResults(x, { dir: v }))} /></label>
+      {!!r.dir && <>
+        <label className="su-row">{t("suResultsFiles")}
+          <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
+            onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} /></label>
+        <div className="su-row">{t("suClean")}
+          <div className="seg su-clean" role="group" aria-label={t("suClean")}>
+            {(["ask", "always", "never"] as const).map((c) => <button key={c} data-clean={c} className={(r.clean ?? "never") === c ? "on" : ""}
+              aria-pressed={(r.clean ?? "never") === c} onClick={() => editStudy((x) => setResults(x, { clean: c }))}>{t(`suClean_${c}`)}</button>)}
+          </div></div>
+      </>}
+      <p className="card-meta">{t("suResultsHint")}</p>
+    </fieldset>
+  );
+}
+
 /** How to run (the study's launcher): this PC, a wrapper or a farm, the command, the workers - Send runs' part 3. */
 export function RunHow() {
   const t = useT();
@@ -76,6 +103,7 @@ export function RunHow() {
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
           onDone={(v) => edit((x) => setRun(x, { command: v }))} /></label>
       {where === "pc" && <RunOptions />}
+      <ResultsWhere />
       <p className="card-meta">{t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}</p>
       {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
     </div>

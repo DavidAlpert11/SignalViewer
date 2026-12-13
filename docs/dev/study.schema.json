@@ -307,6 +307,27 @@
        "items": {
         "type": "string"
        }
+      },
+      "dir": {
+       "type": "string",
+       "description": "EV3: the folder the runs write to ({{round_dir}} {{round}} {{table}} {{study_dir}}; relative to the study); set, it replaces glob"
+      },
+      "pattern": {
+       "type": "string",
+       "description": "EV3: the result files in dir (default *.csv); any names, one row or many per file"
+      },
+      "clean": {
+       "enum": [
+        "ask",
+        "always",
+        "never"
+       ],
+       "description": "EV3: empty dir (the files the pattern finds) before a round; absent: never"
+      },
+      "match_tol": {
+       "type": "number",
+       "minimum": 0,
+       "description": "EV3: a row's inputs within this relative tolerance of a run's are its result (default 1e-6)"
       }
      },
      "required": [],

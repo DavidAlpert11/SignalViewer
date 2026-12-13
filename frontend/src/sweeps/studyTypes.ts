@@ -21,7 +21,9 @@ export interface SearchParam extends Extra { min?: number | null; max?: number |
 export interface LauncherBlock extends Extra {
   params_template?: string; params_template_file?: string; params_name?: string;
   submit?: string[]; submit_mode?: "round" | "run"; sim_exe?: string;
-  results?: { glob?: string; format?: "csv_row" | "csv_series" | "json" | "loader"; reduce?: Record<string, string>; json_keys?: Record<string, string>; converter?: string[] };
+  results?: { glob?: string; format?: "csv_row" | "csv_series" | "json" | "loader"; reduce?: Record<string, string>; json_keys?: Record<string, string>; converter?: string[];
+    /** EV3: the folder the runs write to and its files (set: replaces glob); emptied before a round; how close a row's inputs must be */
+    dir?: string; pattern?: string; clean?: CleanWhen; match_tol?: number };
   /** EV2: run_timeout_s - a run stopped after that long (failed, the log says so) */
   status?: { failed_glob?: string; timeout_s?: number | null; run_timeout_s?: number | null };
   local_workers?: number | null;
@@ -99,13 +101,22 @@ export interface NextRunsResult {
 // ------------------------------------------------------------------ W17 launcher
 export interface LauncherSubmitResult {
   study: string; round: number; mode: "round" | "run"; command: string[]; cwd: string; params_files: string[];
-  submitted: number; log: string; exit_code: number | null; needs_confirm: boolean;
+  submitted: number; log: string; exit_code: number | null; needs_confirm: boolean; emptied?: number;
+}
+/** EV3: when the results folder is emptied before a round (a study without it: never). */
+export type CleanWhen = "ask" | "always" | "never";
+/** EV3: what emptying the results folder would delete (POST /api/sweeps/launcher/clean-preview). */
+export interface CleanPreview {
+  round: number; clean: CleanWhen; pattern: string; files: number;
+  dirs: { path: string; files: number; allowed: boolean; reason: string }[];
 }
 export interface LauncherStatusResult {
   study: string; round: number;
   counts: { submitted: number; done: number; failed: number; missing: number };
   runs: { run_id: string; table: string; state: "submitted" | "done" | "failed" | "missing"; result: string | null }[];
   duplicates: number; timed_out: boolean; finished: boolean;
+  /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
+  unmatched?: number;
 }
 
 // ------------------------------------------------------------------ W18 demo

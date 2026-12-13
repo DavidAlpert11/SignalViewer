@@ -2,7 +2,7 @@
    sweeps_farm.py). Types: studyTypes.ts (the W0 contract). */
 import { call } from "../api";
 import type { FromTable } from "./setup";
-import type { CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { CleanPreview, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -36,10 +36,15 @@ export const studyApi = {
   nextRuns: (req: StudyReq) => call<NextRunsResult>("/api/sweeps/next-runs", req),
   /** EV1: the envelope's counts, and what a round would take from it */
   pool: (req: StudyReq, pick?: RoundPick | null, preview = 0) => call<PoolSummary>("/api/sweeps/pool", { ...req, pick: pick ?? null, preview }),
-  submit: (study_path: string, confirmed: boolean) => call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed }),
+  submit: (study_path: string, confirmed: boolean, clean?: boolean) =>
+    call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(clean !== undefined ? { clean } : {}) }),
   status: (study_path: string) => call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
-  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset") => call<LoopProgress>("/api/sweeps/loop", { study_path, action }),
+  /** EV3 clean: empty the results folder before each round (undefined: as the study says) */
+  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean) =>
+    call<LoopProgress>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}) }),
+  /** EV3: what emptying the results folder before the round would delete (nothing is deleted) */
+  cleanPreview: (study_path: string, next: boolean) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next }),
   loopProgress: (study_path: string) => call<LoopProgress>(`/api/sweeps/loop/progress?study_path=${encodeURIComponent(study_path)}`),
   copyDemo: (study_path: string, folder: string) => call<{ path: string }>("/api/sweeps/demo/copy", { study_path, folder }),
   demoProgress: (study_path: string) => call<DemoProgress>(`/api/sweeps/demo/progress?study_path=${encodeURIComponent(study_path)}`),

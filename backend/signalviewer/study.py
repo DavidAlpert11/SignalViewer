@@ -4,9 +4,9 @@
     python -m signalviewer.study next   drones.svstudy.json [--json]          # writes the round, updates history
     python -m signalviewer.study status drones.svstudy.json [--json]
     python -m signalviewer.study pool   drones.svstudy.json [--pick first|spread|all|where --n 100 --where EXPR]
-    python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes]
+    python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
-    python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local]
+    python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local] [--clean | --no-clean]
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
     python -m signalviewer.study wrap   sweep_wrapper.py --list params_files.txt [...]   # a sweep wrapper (.py)
@@ -179,7 +179,7 @@ def cmd_submit(a: argparse.Namespace) -> int:
                 answer = ""
             if answer.strip().lower() not in ("y", "yes"):
                 return _err("Not run: add --yes to run the command without asking (it comes from the study file).")
-        r = L.submit(studies_load(a.study), a.round, wait=False)
+        r = L.submit(studies_load(a.study), a.round, wait=False, clean=a.clean)
     except L.LauncherError as e:
         return _err(str(e))
     print(f"Submitted; log: {r['log']}" + ("" if r["exit_code"] in (0, None) else f" - the launcher exited with {r['exit_code']}"))
@@ -234,7 +234,7 @@ def cmd_loop(a: argparse.Namespace) -> int:
                 return EXIT_EXHAUSTED
             s = studies.load(a.study)
             _local(s, a.local)
-            L.submit(s, wait=False)
+            L.submit(s, wait=False, clean=a.clean)
             c, st = L.wait(s, timeout=a.timeout)
         except (L.LauncherError, StudyError) as e:
             return _err(str(e))
@@ -341,6 +341,10 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument("--max-rounds", type=int, help="stop after this many rounds")
         if name == "loop":
             p.add_argument("--local", action="store_true", help="run on this PC (local_workers), not the launcher")
+        if name in ("submit", "loop"):
+            p.add_argument("--clean", action=argparse.BooleanOptionalAction, default=None,
+                           help="empty the results folder (the files its pattern finds) before each round; "
+                                "default: as the study's results.clean says (always: yes; ask, never: no)")
     p = sub.add_parser("pool")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")

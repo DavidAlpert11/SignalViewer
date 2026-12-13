@@ -2906,8 +2906,18 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   from the results glob, `write_envelope`; sweep_wrapper `--envelope` (`--expand`, links); autoTemplate `out` =
   `{{results_file}}`, `out_dir`. UI: RunOptions in Run settings, *Stop now* / *Stop after this round*; schema.
   pytest test_launcher_run (7), Vitest setup (+1), e2e test_study_loop (+1).
-- [ ] EV3 the results folder (any names, many rows, emptied on request - asked) and matching (results_file, name,
-  run_id column, inputs with a tolerance, unmatched rows kept).
+- [x] EV3 the results folder (any names, many rows, emptied on request - asked) and matching (results_file, name,
+  run_id column, inputs with a tolerance, unmatched rows kept). Built: launcher.py - `results_settings` (the study
+  file's `results.dir / pattern / clean / match_tol`; no `dir`: the glob as before), `results_dir` / `results_file`
+  per round (`{{round_dir}}`), `clean_preview` / `empty_results` (only the pattern's files; refused outside the
+  study's folder, for the study's folder, one holding the study file or the round's own files), `submit(clean=)`,
+  `_dir_results` (file -> name -> run_id column -> `_Inputs`: exact look-up, then numpy within the tolerance, the
+  closest), `read_small_csvs(source=)`, `_collect` many rows per run, unmatched rows with `matched` = 0, the program's
+  own run_id as `program_run_id`; status `unmatched`. Loop / route / CLI `clean` (`--clean / --no-clean`),
+  `POST /api/sweeps/launcher/clean-preview`. UI: Run settings' *Where the runs write* (folder, files, Empty it: ask /
+  always / never), the ask before a round (`sweeps/askClean.ts`, the next round's folder for the loop), *This round's runs* says unmatched rows; new studies write to
+  `{{round_dir}}/results` and ask. pytest test_launcher_results (12), contract (+1), Vitest setup (+1), e2e
+  test_study_loop (+1).
 - [ ] EV4 merge (the app / the wrapper's file / my program), round_report.json, the live runs table, Re-run failed,
   Merge again, `study merge`.
 - [ ] EV5 the next round chosen by: the envelope's next part / near the best / genetic / my optimizer (ask / tell)

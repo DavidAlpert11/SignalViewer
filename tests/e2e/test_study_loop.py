@@ -147,3 +147,39 @@ def test_how_each_run_is_started(pg):
     pg.wait_for_function(f"JSON.stringify({L}.workdir) === JSON.stringify({{per_run: true, keep: false}})")
     pg.locator(".su-parallel [data-par=many]").click()
     pg.wait_for_function(f"{L}.local_workers > 1")
+
+
+def test_the_results_folder_emptied_when_asked(pg):
+    """EV3: Run settings say where the runs write - a folder and its files - and whether it is emptied before a round.
+    *Ask*: a folder holding files from before asks, with its path and how many; *Empty it* deletes those (only the
+    pattern's files) and the round's results are read from the folder."""
+    import json
+    folder = os.path.join(pg.env["out"], "my_results")
+    r = pg.evaluate("async ([s, f]) => (await (await fetch('/api/sweeps/demo/copy', {method: 'POST', headers: {'Content-Type': 'application/json'}, "
+                    "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
+    pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
+    pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
+    from test_sweeps_workspace import _field
+    R = "window.__svStudy.state().study.launcher.results"
+    assert pg.locator(".su-clean").count() == 0                                    # the older glob: nothing to empty
+    _field(pg, ".su-results-dir", "results/{{table}}")
+    pg.wait_for_function(f"{R}.dir === 'results/{{{{table}}}}' && {R}.pattern === '*.csv' && {R}.clean === 'ask'")
+    assert pg.locator(".su-clean [data-clean=ask]").get_attribute("aria-pressed") == "true"
+    os.makedirs(os.path.join(folder, "results", "A"), exist_ok=True)
+    for n, text in (("stale_1.csv", "x\n1\n"), ("stale_2.csv", "x\n2\n"), ("notes.txt", "kept")):
+        with open(os.path.join(folder, "results", "A", n), "w") as f:
+            f.write(text)
+    pg.locator(".su-send-btn").click()
+    dlg = pg.locator(".dialog.small", has_text="Empty the results folder?")
+    dlg.wait_for()
+    assert "holds 2 files (*.csv)" in dlg.inner_text()
+    dlg.locator(".prompt-choice").select_option("empty")
+    dlg.locator(".btn.primary").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+                         timeout=180000)
+    left = os.listdir(os.path.join(folder, "results", "A"))
+    assert "stale_1.csv" not in left and "notes.txt" in left and len(left) > 2
+    with open(r["path"], encoding="utf-8") as f:
+        assert json.load(f)["launcher"]["results"]["clean"] == "ask"

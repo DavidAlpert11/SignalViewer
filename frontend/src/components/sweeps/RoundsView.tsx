@@ -109,6 +109,7 @@ function RoundRuns() {
   return (
     <div className="nr-runs" data-round={status.round}>
       <p className="hint cp-run-states" role="status">{t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</p>
+      {!!status.unmatched && <p className="hint nr-unmatched" role="status">{t("nrUnmatched", { n: status.unmatched })}</p>}
       <div className="sw-table-wrap">
         <table className="sw-table">
           <thead><tr><th>{t("nrRun")}</th><th>{t("nrTable")}</th><th>{t("nrState")}</th><th>{t("nrResult")}</th></tr></thead>

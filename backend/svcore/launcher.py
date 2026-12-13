@@ -122,12 +122,41 @@ def _sim_exe(s: studies.Study, table: studies.TableSpec) -> str:
 def _base_values(s: studies.Study, rdir: str, k: int, table: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     # a demo study's settings are placeholders too ({{sleep_ms}}, {{noise}}, {{seed}}: W18)
     demo = {"sleep_ms": int(s.demo.sleep_ms), "noise": float(s.demo.noise), "seed": int(s.demo.seed)} if s.demo else {}
-    return {"round_dir": rdir, "study_dir": s.folder, "round": k, "table": table, "results_dir": results_dir(s, table),
+    return {"round_dir": rdir, "study_dir": s.folder, "round": k, "table": table, "results_dir": results_dir(s, table, k),
             "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **(extra or {})}
 
 
-def results_dir(s: studies.Study, table: str) -> str:
-    """Where a table's runs write (EV2's {{results_dir}}): the folder part of the results glob, before any wildcard."""
+CLEAN = ("ask", "always", "never")
+
+
+def results_settings(s: studies.Study) -> Dict[str, Any]:
+    """EV3: where the runs write - a folder (`results.dir`, placeholders {{round_dir}} {{round}} {{table}}
+    {{study_dir}}) and a pattern (`results.pattern`, default `*.csv`); whether it is emptied before a round
+    (`results.clean`: ask / always / never - a study without it: never); how close a row's inputs must be to a run's
+    to be its result (`results.match_tol`, relative, default 1e-6). No `dir`: the results glob, as before."""
+    ex = s.launcher.results.extra
+    d, tol = ex.get("dir"), ex.get("match_tol")
+    return {"dir": d.strip() if isinstance(d, str) else "", "pattern": str(ex.get("pattern") or "*.csv").strip() or "*.csv",
+            "clean": ex.get("clean") if ex.get("clean") in CLEAN else "never",
+            "tol": float(tol) if isinstance(tol, (int, float)) and not isinstance(tol, bool) and tol >= 0 else 1e-6}
+
+
+def _round_path(s: studies.Study, k: Optional[int]) -> Tuple[int, str]:
+    """A round's number and folder - also of a round not proposed yet (its folder by the study's `next.folder`)."""
+    if k is None:
+        k = s.history[-1].round if s.history else 1
+    r = next((x for x in s.history if x.round == k), None)
+    return k, (round_dir(s, r) if r else os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k))))
+
+
+def results_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
+    """Where a table's runs write (EV2's {{results_dir}}): EV3's results folder of round k, else the folder part of
+    the results glob, before any wildcard."""
+    R = results_settings(s)
+    if R["dir"]:
+        k, rdir = _round_path(s, k)
+        d = ph.render(R["dir"], {"round": k, "table": table, "round_dir": rdir, "study_dir": s.folder}, "raw", "results.dir")
+        return os.path.normpath(d if os.path.isabs(d) else os.path.join(s.folder, d))
     pat = ph.render(s.launcher.results.glob, {"run_id": "*", "table": table}, "raw", "results.glob")
     pat = pat if os.path.isabs(pat) else os.path.join(s.folder, pat)
     head = pat.replace("\\", "/").split("/")
@@ -139,8 +168,15 @@ def results_dir(s: studies.Study, table: str) -> str:
     return os.path.normpath("/".join(keep) or s.folder)
 
 
-def results_file(s: studies.Study, table: str, run_id: str) -> str:
-    """The exact file a run must write (EV2's {{results_file}}): its results glob with the wildcard made `.csv`."""
+def results_file(s: studies.Study, table: str, run_id: str, k: Optional[int] = None) -> str:
+    """The exact file a run must write (EV2's {{results_file}}): in EV3's folder, the pattern with its wildcard made
+    the run's id (`statistics_*.csv` -> `statistics_<run_id>.csv`); else its results glob with the wildcard made `.csv`."""
+    R = results_settings(s)
+    if R["dir"]:
+        name = os.path.basename(R["pattern"].replace("\\", "/"))
+        name = name.replace("*", run_id, 1) if "*" in name else run_id + (os.path.splitext(name)[1] or ".csv")
+        name = re.sub(r"[*?]", "", name)
+        return os.path.join(results_dir(s, table, k), name)
     pat = _result_glob(s, table, run_id)
     base = re.sub(r"[*?]+$", "", pat)
     base = re.sub(r"[*?]", "", base)
@@ -172,7 +208,7 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
         paths = []
         for p in mine:
             vals = ph.run_values({**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t),
-                                  "results_file": results_file(s, t.id, p.run_id), **p.values}, p.run_id, t.id, r.round)
+                                  "results_file": results_file(s, t.id, p.run_id, r.round), **p.values}, p.run_id, t.id, r.round)
             rel = ph.render(name_pat, vals, "raw", "params_name")
             path = os.path.join(rdir, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -194,11 +230,11 @@ def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tup
     sp = s.search.params
     env = {
         "study": s.name, "round": r.round, "table": s.tables[0].id if s.tables else "", "tables": [t.id for t in s.tables],
-        "round_dir": rdir, "results_dir": results_dir(s, s.tables[0].id) if s.tables else "",
+        "round_dir": rdir, "results_dir": results_dir(s, s.tables[0].id, r.round) if s.tables else "",
         "envelope": {n: (p.extra.get("text") or _envelope_text(p)) for n, p in sp.items()},
         "scenarios": plan.scenarios, "links": {n: p.extra["link"] for n, p in sp.items() if p.extra.get("link")},
         "pick": r.extra.get("pick"),
-        "runs": [{"run_id": p.run_id, "table": tid, **p.values, "params_file": path, "results_file": results_file(s, tid, p.run_id)}
+        "runs": [{"run_id": p.run_id, "table": tid, **p.values, "params_file": path, "results_file": results_file(s, tid, p.run_id, r.round)}
                  for tid, items in files.items() for p, path in items],
     }
     path = os.path.join(rdir, ENVELOPE_JSON)
@@ -350,9 +386,11 @@ def running(s: studies.Study, k: Optional[int] = None) -> bool:
 
 
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
-           dry_run: bool = False, on_done: Optional[Callable[[], None]] = None) -> Dict[str, Any]:
+           dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None) -> Dict[str, Any]:
     """Write the round's parameter files and run the launcher command (or the local pool). The /api shape
-    (tests/fixtures/sweeps/launcher_submit.json). dry_run: the files and the exact command, nothing run."""
+    (tests/fixtures/sweeps/launcher_submit.json). dry_run: the files and the exact command, nothing run.
+    clean (EV3): empty the results folder first - None: as the study says (`results.clean` always; ask and never:
+    not emptied - the page asks and sends the answer)."""
     r = get_round(s, k)
     rdir = round_dir(s, r)
     os.makedirs(rdir, exist_ok=True)
@@ -360,6 +398,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     if not L.submit:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
+    emptied = 0
+    if not dry_run and (clean if clean is not None else results_settings(s)["clean"] == "always"):
+        emptied = empty_results(s, r.round)
     files = write_params(s, r, extra)
     lists = {"study_cli": study_cli()}
     mode = "run" if L.local_workers else L.submit_mode
@@ -380,6 +421,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
            "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v],
            "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
            "exit_code": None, "needs_confirm": False}
+    if emptied:
+        out["emptied"] = emptied
     if dry_run or not jobs:
         return out
     record = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
@@ -480,10 +523,11 @@ def _read_record(rdir: str) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------ results
 
-def read_small_csvs(files: Sequence[str]) -> pd.DataFrame:
-    """Many small CSV files (one row each) as one table, fast: the texts joined under their header and parsed
-    once (5 000 files in well under a second). Files with another header are parsed as their own group."""
-    groups: Dict[str, List[str]] = {}
+def read_small_csvs(files: Sequence[str], source: bool = False) -> pd.DataFrame:
+    """Many small CSV files (one row each, or several) as one table, fast: the texts joined under their header and
+    parsed once (5 000 files in well under a second). Files with another header are parsed as their own group.
+    source: a `__file` column says which file each row came from (EV3: a row is matched to its run by its file)."""
+    groups: Dict[str, List[Tuple[str, str]]] = {}
     for f in files:
         try:
             with open(f, encoding="utf-8-sig") as fh:
@@ -493,8 +537,18 @@ def read_small_csvs(files: Sequence[str]) -> pd.DataFrame:
         head, _, body = text.partition("\n")
         if not body.strip():
             continue
-        groups.setdefault(head.strip(), []).append(body if body.endswith("\n") else body + "\n")
-    parts = [pd.read_csv(io.StringIO(h + "\n" + "".join(bodies))) for h, bodies in groups.items()]
+        groups.setdefault(head.strip(), []).append((f, body if body.endswith("\n") else body + "\n"))
+    parts = []
+    for h, items in groups.items():
+        df = pd.read_csv(io.StringIO(h + "\n" + "".join(b for _, b in items)))
+        if source:
+            lines = [sum(1 for ln in b.splitlines() if ln.strip()) for _, b in items]
+            if sum(lines) == len(df):
+                df["__file"] = [f for (f, _), n in zip(items, lines) for _ in range(n)]
+            else:                       # a quoted line break somewhere: file by file
+                one = [pd.read_csv(io.StringIO(h + "\n" + b)).assign(__file=f) for f, b in items]
+                df = pd.concat(one, ignore_index=True, sort=False)
+        parts.append(df)
     return pd.concat(parts, ignore_index=True, sort=False) if parts else pd.DataFrame()
 
 
@@ -555,6 +609,174 @@ def _reduce(df: pd.DataFrame, expr: str) -> float:
     return _REDUCERS[m.group(1)](pd.to_numeric(df[m.group(2)], errors="coerce"))
 
 
+# ------------------------------------------------------------------ EV3: the results folder, emptied and matched
+
+def _inside(path: str, folder: str) -> bool:
+    """path is folder or under it (both made absolute and real: a link does not escape)."""
+    a, b = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(folder))
+    try:
+        return os.path.commonpath([a, b]) == b
+    except ValueError:                  # another drive
+        return False
+
+
+def _clean_refused(s: studies.Study, d: str, rdir: str) -> str:
+    """Why a results folder may not be emptied ("" = it may): only a folder inside the study's folder - never the
+    study's folder, one holding the study file, or one holding the round's own files."""
+    if not _inside(d, s.folder) or _inside(s.folder, d):
+        return (f"The results folder {d} is not inside the study's folder ({s.folder}), so it is never emptied. Choose "
+                f"a folder inside it (e.g. {{{{round_dir}}}}/results), or set *Empty it before the round* to Never.")
+    if s.path and _inside(s.path, d):
+        return f"The results folder {d} holds the study file, so it is never emptied. Choose a folder of its own."
+    if _inside(rdir, d):
+        return (f"The results folder {d} holds the round's own files (its parameters, envelope.json), so it is never "
+                f"emptied. Choose a folder of its own, e.g. {{{{round_dir}}}}/results.")
+    return ""
+
+
+def _pattern_files(d: str, pattern: str) -> List[str]:
+    return sorted(f for f in glob.glob(os.path.join(d, pattern), recursive=True) if os.path.isfile(f))
+
+
+def clean_preview(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+    """EV3: what *Empty it before the round* would delete - per results folder its path, the files its pattern finds
+    there and whether it may be emptied at all (the reason when not). A study without `results.dir`: nothing."""
+    k, rdir = _round_path(s, k)
+    R = results_settings(s)
+    dirs = []
+    if R["dir"]:
+        for d in sorted({results_dir(s, t.id, k) for t in s.tables}):
+            why = _clean_refused(s, d, rdir)
+            dirs.append({"path": d, "files": len(_pattern_files(d, R["pattern"])), "allowed": not why, "reason": why})
+    return {"round": k, "clean": R["clean"], "pattern": R["pattern"], "dirs": dirs, "files": sum(x["files"] for x in dirs)}
+
+
+def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
+    """Empty the round's results folders (the files their pattern finds - nothing else); refused with what to change
+    when a folder may not be emptied. Returns how many files were deleted."""
+    pv = clean_preview(s, k)
+    bad = next((x for x in pv["dirs"] if not x["allowed"]), None)
+    if bad:
+        raise LauncherError(bad["reason"])
+    n = 0
+    for x in pv["dirs"]:
+        for f in _pattern_files(x["path"], pv["pattern"]):
+            try:
+                os.remove(f)
+                n += 1
+            except OSError:
+                pass
+    return n
+
+
+def _dir_results(s: studies.Study, r: studies.Round, rdir: str) -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, str],
+                                                                          Dict[str, List[Dict[str, Any]]], int]:
+    """EV3: every file of the round's results folders (the pattern), each row given to its run - the file is the
+    run's {{results_file}} -> the run's id is in the file's name -> a `run_id` column -> the inputs within
+    `match_tol` (the closest run). Returns run_id -> its rows, run_id -> its file, table -> the rows that match no run
+    (kept: they are results too), and the duplicate rows (a run already answered: counted, not kept)."""
+    R = results_settings(s)
+    by_dir: Dict[str, List[studies.Proposal]] = {}
+    for q in r.proposals:
+        by_dir.setdefault(results_dir(s, q.table, r.round), []).append(q)
+    p: Optional[studies.Proposal]
+    got: Dict[str, List[Dict[str, Any]]] = {}
+    src: Dict[str, str] = {}
+    lost: Dict[str, List[Dict[str, Any]]] = {}
+    dup = 0
+    key = lambda f: os.path.normcase(os.path.abspath(f))   # noqa: E731
+    for d, props in by_dir.items():
+        files = [f for f in _pattern_files(d, R["pattern"]) if not f.endswith(".tmp")]
+        if not files:
+            continue
+        if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
+            df = read_small_csvs(files, source=True)
+            rows = [(str(x.pop("__file")), x) for x in df.to_dict("records")] if len(df) else []
+        else:
+            rows = [(f, _parse_result(s, f, rdir)) for f in files]
+        ids = {p.run_id: p for p in props}
+        by_path = {key(results_file(s, p.table, p.run_id, r.round)): p for p in props}
+        lens = sorted({len(i) for i in ids})
+        near = _Inputs(props, R["tol"])
+        owner: Dict[str, Optional[studies.Proposal]] = {}
+        for f in dict.fromkeys(f for f, _ in rows):
+            p = by_path.get(key(f))
+            if p is None:
+                name = os.path.basename(f)
+                p = next((ids[name[i:i + n]] for n in lens for i in range(len(name) - n + 1) if name[i:i + n] in ids), None)
+            owner[f] = p
+        claimed: Dict[str, str] = {}               # run_id -> the file that answered it by its name
+        for f, row in rows:
+            p = owner[f]
+            if p is not None:
+                if claimed.setdefault(p.run_id, f) != f:
+                    dup += 1
+                    continue
+            else:
+                rid = row.get("run_id")
+                p = None if rid is None else ids.get(str(rid)) or (ids.get(str(rid).zfill(lens[-1])) if isinstance(rid, int) else None)
+                if p is None:
+                    p = near.find(row)
+                if p is not None and (p.run_id in got):
+                    dup += 1
+                    continue
+            if p is None:
+                lost.setdefault(props[0].table, []).append(row)
+                continue
+            got.setdefault(p.run_id, []).append(row)
+            src.setdefault(p.run_id, f)
+    return got, src, lost, dup
+
+
+def _kv(v: Any) -> Any:
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return round(float(v), 12)
+    return str(v)
+
+
+class _Inputs:
+    """The runs of a results folder by their inputs: the same values first (one look-up), else the closest run whose
+    every input is within tol (relative) - numpy over all the runs at once, a row at a time."""
+
+    def __init__(self, props: List[studies.Proposal], tol: float) -> None:
+        import numpy as np
+        self.np, self.tol = np, tol
+        self.groups = []
+        by_cols: Dict[Tuple[str, ...], List[studies.Proposal]] = {}
+        for p in props:
+            by_cols.setdefault(tuple(sorted(p.values)), []).append(p)
+        for cols, ps in by_cols.items():
+            exact = {tuple(_kv(p.values[c]) for c in cols): p for p in ps}
+            num = [c for c in cols if all(isinstance(p.values[c], (int, float)) and not isinstance(p.values[c], bool) for p in ps)]
+            txt = [c for c in cols if c not in num]
+            M = np.array([[float(p.values[c]) for c in num] for p in ps], dtype=float).reshape(len(ps), len(num))
+            T = [[str(p.values[c]) for c in txt] for p in ps]
+            self.groups.append((cols, exact, num, txt, M, T, ps))
+
+    def find(self, row: Dict[str, Any]) -> Optional[studies.Proposal]:
+        np = self.np
+        for cols, exact, num, txt, M, T, ps in self.groups:
+            if not set(cols) <= set(row):
+                continue
+            hit = exact.get(tuple(_kv(row[c]) for c in cols))
+            if hit is not None:
+                return hit
+            try:
+                v = np.array([float(row[c]) for c in num], dtype=float)
+            except (TypeError, ValueError):
+                continue
+            scale = np.maximum(np.abs(M), np.abs(v))
+            rel = np.abs(M - v)
+            ok = (rel <= self.tol * scale + 1e-12).all(axis=1) if num else np.ones(len(ps), dtype=bool)
+            if txt:
+                want = [str(row[c]) for c in txt]
+                ok &= np.array([t == want for t in T])
+            if ok.any():
+                err = (rel / np.where(scale > 0, scale, 1.0)).max(axis=1) if num else np.zeros(len(ps))
+                return ps[int(np.argmin(np.where(ok, err, np.inf)))]
+        return None
+
+
 def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True) -> Dict[str, Any]:
     """Each run of the round: done (a result found), failed (a marker, or its command failed), submitted, or
     missing (the round timed out). Collects what came back into collected_<table>.csv and marks the
@@ -566,9 +788,16 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     timeout = s.launcher.status.timeout_s
     timed_out = bool(timeout and rec.get("started") and not rec.get("finished") and time.time() - rec["started"] > timeout)
     tables = {t.id: t for t in s.tables}
+    in_dir = bool(results_settings(s)["dir"])
+    got: Dict[str, List[Dict[str, Any]]] = {}
+    src: Dict[str, str] = {}
+    lost: Dict[str, List[Dict[str, Any]]] = {}
+    dup = 0
+    if in_dir:                                   # EV3: the results folder, each row given to its run
+        got, src, lost, dup = _dir_results(s, r, rdir)
     # results by table: one listing per table, not one glob per run (thousands of runs in a folder)
     hits_of: Dict[str, List[str]] = {}
-    for tid in {p.table for p in r.proposals}:
+    for tid in ({p.table for p in r.proposals} if not in_dir else ()):
         ids = {p.run_id for p in r.proposals if p.table == tid}
         n = len(next(iter(ids)))
         for f in glob.glob(_result_glob(s, tid, "*")):
@@ -579,11 +808,11 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                 if name[i:i + n] in ids and _matches(s, tid, name[i:i + n], f):
                     hits_of.setdefault(name[i:i + n], []).append(f)
                     break
-    runs, dup = [], 0
-    rows: Dict[str, List[Dict[str, Any]]] = {}
+    runs = []
+    rows: Dict[str, List[Any]] = {}
     pending_by_values: List[studies.Proposal] = []
     for p in r.proposals:
-        hits = hits_of.get(p.run_id, [])
+        hits = hits_of.get(p.run_id, []) or ([src[p.run_id]] if p.run_id in src else [])
         marker = s.launcher.status.failed_glob and glob.glob(os.path.join(s.folder, ph.render(
             s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
         if hits:
@@ -602,9 +831,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if state in ("done", "failed"):
             p.state = state
         if state == "done" and collect:
-            rows.setdefault(p.table, []).append((p, res))     # type: ignore[arg-type]
+            rows.setdefault(p.table, []).append((p, got[p.run_id] if p.run_id in got else res))
     # not found by run_id: by the run's input values (a launcher that names its results its own way)
-    if pending_by_values:
+    if pending_by_values and not in_dir:
         for tid in {p.table for p in pending_by_values}:
             pat = _result_glob(s, tid, "*")
             files = [f for f in glob.glob(pat) if not f.endswith(".tmp")]
@@ -626,35 +855,50 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                     if collect:
                         rows.setdefault(tid, []).append((p, allrows[m].iloc[0].to_dict()))   # type: ignore[arg-type]
     if collect:
-        _collect(s, r, rdir, rows, tables)
+        _collect(s, r, rdir, rows, tables, lost)
     counts = {k2: sum(1 for x in runs if x["state"] == k2) for k2 in ("submitted", "done", "failed", "missing")}
     if save and s.path:
         studies.save(s)
     finished = counts["submitted"] == 0 and not any(x["state"] == "pending" for x in runs)
-    return {"study": s.name, "round": r.round, "counts": counts, "runs": runs, "duplicates": dup,
-            "timed_out": timed_out, "finished": finished}
+    out = {"study": s.name, "round": r.round, "counts": counts, "runs": runs, "duplicates": dup,
+           "timed_out": timed_out, "finished": finished}
+    if in_dir:
+        out["unmatched"] = sum(len(v) for v in lost.values())
+    return out
 
 
-def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, List[Any]], tables: Dict[str, studies.TableSpec]) -> None:
-    """The round's results, one CSV per table: the run's inputs (as proposed), its outputs, run_id."""
-    for tid, items in rows.items():
+def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, List[Any]], tables: Dict[str, studies.TableSpec],
+             lost: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> None:
+    """The round's results, one CSV per table: the run's inputs (as proposed), its outputs, run_id. EV3: a run may
+    answer with several rows (each one a row here); rows that match no run are kept with `matched` = 0 (their inputs
+    as the file gives them) - then every row says `matched`."""
+    lost = lost or {}
+    for tid in list(rows) + [t for t in lost if t not in rows]:
+        items = rows.get(tid, [])
         csv_files = [res for _, res in items if isinstance(res, str) and s.launcher.results.format == "csv_row"
                      and not s.launcher.results.converter]
         fast = read_small_csvs(csv_files) if csv_files else pd.DataFrame()
         by_id = {str(x): i for i, x in enumerate(fast["run_id"])} if "run_id" in fast.columns else {}
+        echo_names = set(tables[tid].rename.values()) | set(tables[tid].rename) if tid in tables else set()
         out = []
         for p, res in items:
-            if isinstance(res, dict):
-                outputs = res
+            if isinstance(res, list):
+                many = res
+            elif isinstance(res, dict):
+                many = [res]
             elif p.run_id in by_id:
-                outputs = fast.iloc[by_id[p.run_id]].to_dict()
+                many = [fast.iloc[by_id[p.run_id]].to_dict()]
             else:
-                outputs = _parse_result(s, res, rdir)
+                many = [_parse_result(s, res, rdir)]
             # the inputs are the run's own (as proposed); a result that echoes them under other names (Kp for
             # P_gain) must not add a second copy of the column
-            echo = set(p.values) | set(tables[tid].rename.values()) | set(tables[tid].rename)
-            out.append({**{k: v for k, v in outputs.items() if k not in echo and k != "round"}, **p.values, "run_id": p.run_id,
-                        "round": r.round})
+            echo = set(p.values) | echo_names
+            for outputs in many:
+                out.append({**_own(outputs, echo, p.run_id), **p.values, "run_id": p.run_id, "round": r.round})
+        if lost.get(tid):
+            for row in out:
+                row["matched"] = 1
+            out += [{**_own(row, set()), "run_id": "", "round": r.round, "matched": 0} for row in lost[tid]]
         df = pd.DataFrame(out)
         path = os.path.join(rdir, f"collected_{tid}.csv")
         with atomic_path(path) as tmp:
@@ -663,6 +907,16 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, List
             whole_table(s, tid)
         except Exception:   # noqa: BLE001 - the round's own file is what counts; the whole table is made again on open
             pass
+
+
+def _own(outputs: Dict[str, Any], echo: set, mine: str = "") -> Dict[str, Any]:
+    """A result row's own columns: not the inputs it echoes, not `round`; a `run_id` of the program's own (EV3: it
+    names its runs 1, 2, 3 ...) kept as `program_run_id` beside the study's."""
+    out = {k: v for k, v in outputs.items() if k not in echo and k not in ("round", "run_id")}
+    rid = outputs.get("run_id")
+    if rid is not None and not (isinstance(rid, float) and rid != rid) and str(rid) not in ("", mine):
+        out["program_run_id"] = rid
+    return out
 
 
 _ROUND_DIR = re.compile(r"(?:^|[\\/])round_(\d+)(?:[\\/]|$)")

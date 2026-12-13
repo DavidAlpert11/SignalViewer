@@ -15,6 +15,7 @@ import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick } from "../../sweeps/studyTypes";
 import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { Field, RunHow } from "./RunSettings";
+import { askClean } from "../../sweeps/askClean";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -106,14 +107,19 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
         if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, n: cmd.submitted, cmd: cmd.command.join(" ") }), t("cpSendOk")))) return;
         confirmedThisSession = true;
       }
-      await sendToLauncher();
+      const clean = await askClean(t, false);
+      if (clean === null) return;
+      await sendToLauncher(clean);
     } catch (e) { notifyError(e); }
   };
   // round 1 of a study from nothing: the loop's first round (the start grid); later rounds are the loop's (below)
   const first = k === 1 && !guess;
   const send = async () => {
     if (isUnsaved() || !path) { if (!(await saveStudyDialog(t))) return; }
-    try { await loopAction("next"); } catch (e) { notifyError(e); }
+    try {
+      const clean = await askClean(t, true);
+      if (clean !== null) await loopAction("next", clean);
+    } catch (e) { notifyError(e); }
   };
   return (
     <section className={`card rc-next${r.missing.length ? " warn" : " ok"}`} data-missing={r.missing.join(" ")} data-round={k}>

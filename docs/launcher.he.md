@@ -33,6 +33,16 @@ description: "מצב Launcher: Signal Viewer שולח את סטי הפרמטרי
 קובץ `envelope.json` של הסבב: כל הסבב במקום אחד (המעטפת כפי שהוקלדה, התרחישים, הקישורים, מה נלקח, וכל ריצה עם קובץ
 הפרמטרים וקובץ התוצאה שלה). `sweep_wrapper.py --envelope {{envelope}}` מריץ את ריצותיו (`--expand`: כל הצירופים).
 
+### לאן הריצות כותבות, ואיזו שורה של איזו ריצה
+
+ב*הגדרות הרצה ▸ לאן הריצות כותבות*: *תיקייה* (`results.dir`; מחקר חדש: `{{round_dir}}/results`; מחליפה את
+`results.glob`), *קבצים* (`results.pattern`, ברירת מחדל `*.csv`: כל שם, שורה אחת או רבות בכל קובץ, או קובץ אחד לכל
+הסבב), *לרוקן אותה לפני הסבב*: לשאול / תמיד / אף פעם (`results.clean`; בלעדיו: אף פעם), והסבולת היחסית של ערכי הקלט
+(`results.match_tol`, ברירת מחדל `1e-6`). כל שורה משויכת לריצה שלה: לפי הקובץ (`{{results_file}}`), מזהה הריצה בשם
+הקובץ, עמודת `run_id`, או ערכי הקלט בתוך הסבולת. `run_id` של התוכנה עצמה נשמר כ-`program_run_id`; שורה שאינה של אף
+ריצה נשמרת עם `matched = 0` ונספרת. הריקון מוחק רק את הקבצים שהתבנית מוצאת, ורק בתיקייה בתוך תיקיית המחקר - לעולם לא
+תיקיית המחקר עצמה, תיקייה שמחזיקה את קובץ המחקר או את קבצי הסבב. בשורת הפקודה: `study submit --clean`.
+
 ## להריץ שוב את המעניינות, עם הקלטה
 
 1. **הסימולציה כותבת הקלטה כשמבקשים:** שדה בתבנית הפרמטרים, למשל `"record": "{{round_dir}}/record/{{run_id}}.csv"`;
@@ -50,7 +60,7 @@ description: "מצב Launcher: Signal Viewer שולח את סטי הפרמטרי
 
 ```bash
 python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
-python -m signalviewer.study submit drones.svstudy.json [--yes]
+python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]
 python -m signalviewer.study wait   drones.svstudy.json             # 0 הכול בוצע, 4 חלק נכשל, 5 פג הזמן
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local]
 ```

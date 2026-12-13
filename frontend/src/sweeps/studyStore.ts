@@ -247,8 +247,8 @@ export async function launcherCommand(): Promise<LauncherSubmitResult> {
   set({ submit: r });
   return r;
 }
-export async function sendToLauncher(): Promise<void> {
-  const r = await studyApi.submit(get().path, true);
+export async function sendToLauncher(clean?: boolean): Promise<void> {
+  const r = await studyApi.submit(get().path, true, clean);
   set({ submit: r });
   await pollStatus();
 }
@@ -286,11 +286,11 @@ function pollDemo(): void {
 /** The loop (any study with a launcher command): Next round / Run until converged / Stop / Reset, polled while
  *  it runs; the answer and the study (its history) follow each finished round. */
 let loopPoll = 0;
-export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset"): Promise<void> {
+export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean): Promise<void> {
   set({ error: "" });
   try {
     if ((action === "next" || action === "run") && (isUnsaved() || !get().path)) throw new Error("save");
-    set({ loopProgress: await studyApi.loop(get().path, action) });
+    set({ loopProgress: await studyApi.loop(get().path, action, clean) });
     if (action !== "reset") pollLoop();
   } catch (e) { if ((e as Error).message !== "save") set({ error: (e as Error).message }); else throw e; }
 }

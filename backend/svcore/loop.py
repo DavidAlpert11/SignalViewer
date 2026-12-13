@@ -122,14 +122,15 @@ def measure(s: studies.Study) -> Dict[str, Any]:
             "gap_pct": None, "at": time.time()}
 
 
-def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None) -> Dict[str, Any]:
+def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None) -> Dict[str, Any]:
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
-    in the folder, collect them; record the progress point."""
+    in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
+    study says)."""
     p = propose(s)
     if p["exhausted"]:
         return {**p, "code": 3}
     s = studies.load(s.path)
-    L.submit(s)
+    L.submit(s, clean=clean)
     code, st = L.wait(s, poll=0.2, on_poll=on_poll)
     s = studies.load(s.path)
     if not st["counts"]["done"] and not _STOP.get(_key(s)):        # stopped by hand: no error, the round says it
@@ -140,10 +141,16 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
         except OSError:
             tail = ""
         raise L.LauncherError(f"No run of round {st['round']} gave a result in the results folder "
-                              f"({s.launcher.results.glob}). The command's output ({log}) ends with:\n{tail or '(nothing)'}")
+                              f"({reads(s)}). The command's output ({log}) ends with:\n{tail or '(nothing)'}")
     point = (measure_fn or measure)(s)
     append_point(s, point)
     return {**p, "code": code, "status": st, "point": point}
+
+
+def reads(s: studies.Study) -> str:
+    """Where the results are read from, as the study says it: EV3's folder and pattern, else the results glob."""
+    R = L.results_settings(s)
+    return f"{R['dir'].rstrip('/')}/{R['pattern']}" if R["dir"] else s.launcher.results.glob
 
 
 # ------------------------------------------------------------------ the progress file
@@ -179,7 +186,8 @@ def converged(pts: List[Dict[str, Any]]) -> bool:
     return a["values"] is not None and a["values"] == b["values"] == c["values"]
 
 
-def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None, measure_fn: Optional[Measure] = None) -> int:
+def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None, measure_fn: Optional[Measure] = None,
+              clean: Optional[bool] = None) -> int:
     """Rounds until nothing is left (3), converged (0), stopped (0), the limit (0); runs that failed (4) or a round
     that timed out (5) are said, and the loop goes on."""
     limit = max_rounds or (s.demo.max_rounds if s.demo else 12)
@@ -187,7 +195,7 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     _STOP[_key(s)] = False
     start = s.history[-1].round if s.history else 0
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
-        out = run_round(s, measure_fn=measure_fn)
+        out = run_round(s, measure_fn=measure_fn, clean=clean)
         s = studies.load(s.path)
         if on_round:
             on_round(out)
@@ -200,7 +208,8 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
     return code
 
 
-def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = None, measure_fn: Optional[Measure] = None) -> None:
+def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = None, measure_fn: Optional[Measure] = None,
+                     clean: Optional[bool] = None) -> None:
     """The panel's Next round / Run until converged, in a thread; the panel polls progress()."""
     with _LOCK:
         if busy(s):
@@ -214,11 +223,11 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
             try:
                 if action == "next":
                     _STOP[_key(st)] = False
-                    out = run_round(st, measure_fn=measure_fn)
+                    out = run_round(st, measure_fn=measure_fn, clean=clean)
                     if out.get("code") == 3:
                         mark(studies.load(s.path), exhausted=True)
                 else:
-                    run_until(st, max_rounds, measure_fn=measure_fn)
+                    run_until(st, max_rounds, measure_fn=measure_fn, clean=clean)
             except Exception as e:      # noqa: BLE001 - shown in the panel, not lost in a thread
                 ERRORS[_key(st)] = str(e)
 
@@ -299,4 +308,4 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
             "tried": tried(s), "axes": [p.name for p in s.shared],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
-                         "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": s.launcher.results.glob}}
+                         "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s)}}
