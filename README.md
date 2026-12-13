@@ -327,6 +327,10 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 - **עם סוכן AI** (Claude Code, ‏Codex, ‏Cursor): <code dir="ltr">signalviewer-cli skills install</code> נותן לו תשע מיומנויות (skills) – לחקור הקלטה, לבדוק מול דרישות, להשוות ריצות, מפה (גם כדף HTML), לכתוב דוח, הרבה ריצות, בייטים, ולהציג באפליקציה – ו־<code dir="ltr">signalviewer-cli mcp</code> נותן לו כל פקודה ככלי, והגרפים כתמונות שהוא רואה; <code dir="ltr">guide</code> אומר לו מאיפה להתחיל, <code dir="ltr">view</code> מה פתוח אצלך על המסך, ודוח כ־Markdown הוא קורא בעצמו; כל מספר עדיין מחושב על כל הדגימות, בלי אינטרנט ([AI agents](https://davidalpert11.github.io/SignalViewer/agents/)).
 
+- **בסקריפטים וב־CI:** <code dir="ltr">signalviewer-cli check / compare / report --auto / validate</code> – אותם חישובים בלי האפליקציה, עם קודי יציאה ו־JUnit XML ([שורת הפקודה ו־Python](https://davidalpert11.github.io/SignalViewer/command-line/)).
+
+- **מספרים שאפשר לסמוך עליהם:** כל חישוב נבדק מול ייחוס בלתי תלוי ([32 מקרי אימות](docs/validation.md)); מספרים תמיד על כל הנתונים, לא על מה שמצויר; הנתונים הגולמיים לא משתנים לעולם; האפליקציה מאזינה רק ל־127.0.0.1. מה שעוד לא עובד כתוב: [מגבלות ידועות](docs/limitations.md).
+
 - **18 דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
