@@ -51,5 +51,8 @@ that, not the text. With `--json` an error is `{"error": "...", "exit": N}`.
 - **Exit codes mean something:** 0 done / passed, 1 an error or a failed check, 2 a check could not be made (missing
   data - never a silent pass), 3 `when`: never. A failed check is an answer to report, not a tool failure.
 - **Time** is in seconds of the file's own clock; `info` gives each signal's start and end.
+- **Look before you hand it over.** A page or a picture you made for the user (a map, a plot page, a report): add
+  `--check` (or run `signalviewer-cli snapshot PAGE.html`) - a headless Chrome / Edge draws it as its reader will;
+  open the `.check.png` it writes and look. Exit 1 means it looks blank or its script failed: fix it first.
 - **Tell the user what you ran** (the command line), so they can run it again or put it in CI.
 - **Offline and local.** Nothing is sent anywhere; the files stay on the user's machine.

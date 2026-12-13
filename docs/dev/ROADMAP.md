@@ -2973,3 +2973,8 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG8 a map from the command line as in the app: the names file's objects in Python / CLI (Recording._detect applies
   it, as routes/objects.py), `rec.add_object`, `map --object / --names / --places / --title / --cursor`, `.kml`,
   `objects --names`, `plot --out .html`; the skill `signalviewer-map` (nine skills).
+- [x] AG9 an exported page seen as its reader will: `signalviewer/browser.py` (the computer's Chrome / Edge / Chromium,
+  headless, offline - no new dependency), `snapshot`, `--check` on map / plot / report (<name>.check.png, blank and
+  script errors, exit 1), the MCP answers the picture; skills say: look before handing over.
+- [ ] AG10 `render` - a saved session's tabs and written report made without a window, by the app's own page run
+  headless (the same code as the user's click), checked as AG9.

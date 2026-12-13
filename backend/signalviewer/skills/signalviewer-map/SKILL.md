@@ -23,7 +23,10 @@ Find the command as the `signalviewer` skill says. Everything works offline (the
    - `--3d` with `.html` / `.png` - the 3D view on the terrain, models with their attitude;
    - `.kml` - Google Earth (a timed track when the recording has real dates).
    `--places`: a `.kml` / `.kmz`, `.geojson` or `.csv` (`name, lat, lon`) of points, lines and areas.
-4. **Errors between objects** (a navigation against its truth): `signalviewer-compare` (`compare-objects --map-html`).
+4. **See that it loaded.** Add `--check`: a headless Chrome / Edge opens the page offline, as its reader will, and
+   writes what it drew beside it (`map.check.png`) - look at it: the map tiles, the tracks, the names. Exit 1 when the
+   page looks blank or its script failed. (`signalviewer-cli snapshot map.html` does the same for any page.)
+5. **Errors between objects** (a navigation against its truth): `signalviewer-compare` (`compare-objects --map-html`).
 
 ## Python
 
@@ -41,6 +44,7 @@ sv.scene_html(rec, path="view3d.html"); sv.kml(rec, path="drive.kml"); sv.tacvie
 signalviewer-cli objects examples/ardupilot_lanes.csv
 signalviewer-cli map examples/ardupilot_lanes.csv --objects "POS, GPS[0]" --out lanes.png --title "Lanes"
 signalviewer-cli map examples/ardupilot_lanes.csv --out lanes.html
+signalviewer-cli map examples/ardupilot_lanes.csv --out lanes_checked.html --check
 ```
 
 ## Tell the user

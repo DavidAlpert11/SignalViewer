@@ -310,17 +310,65 @@ def cmd_skills(a) -> int:
     return 0
 
 
+def check_page(out: str) -> dict:
+    """AG9: what a reader of this file will see - an HTML page drawn by a headless browser (its picture beside it,
+    <out>.check.png, its script errors), a picture looked at as it is. {"ok": bool, ...}; no browser: skipped."""
+    from . import browser
+    low = out.lower()
+    try:
+        if low.endswith(".html"):
+            d = browser.snapshot(out, os.path.splitext(out)[0] + ".check.png")
+        elif low.endswith(".png"):
+            d = {"out": os.path.abspath(out), "errors": [], **browser.look(out)}
+        else:
+            return {"ok": True, "skipped": "only .html pages and .png pictures are looked at"}
+    except OSError as e:
+        return {"ok": True, "skipped": str(e)}
+    d["ok"] = not d["blank"] and not d["errors"]
+    return d
+
+
+def _say_check(c: dict) -> str:
+    if c.get("skipped"):
+        return f"  not checked: {c['skipped']}"
+    if c["ok"]:
+        return f"  checked: drawn ({c['colours']} colours) - {c['out']}"
+    why = "; ".join((["it looks blank"] if c.get("blank") else []) + [f"script error: {e}" for e in c.get("errors", [])])
+    return f"  CHECK FAILED: {why} - look at {c['out']}"
+
+
+def cmd_snapshot(a) -> int:
+    """AG9: a picture of a page (a map, a plot, a report) as a browser draws it for its reader. Exit 1 when it looks
+    blank or its script failed."""
+    from . import browser
+    out = a.out or os.path.splitext(a.page)[0] + ".png"
+    d = browser.snapshot(a.page, out, a.width, a.height, a.wait)
+    d["ok"] = not d["blank"] and not d["errors"]
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False))
+    else:
+        print(f"{d['out']}: {'drawn' if d['ok'] else 'PROBLEM'} ({d['colours']} colours, {100 * d['ink']:.0f} % ink)")
+        for e in d["errors"]:
+            print(f"  script error: {e}")
+        if d["blank"]:
+            print("  it looks blank: open it, or look at the picture")
+    return 0 if d["ok"] else 1
+
+
 def cmd_plot(a) -> int:
     """AG2: a picture of signals - the app's drawing (min / max per pixel: a short spike stays in it)."""
     from . import explore
     rec = load(a.file)
     names = explore.resolve(rec, explore.split_names(a.signals))
     out = explore.plot(rec, names, a.out, a.mode, a.t0, a.t1, a.x, a.panels, a.title or "", a.theme)
+    chk = check_page(out) if a.check else None
     if a.json:
-        print(json.dumps({"out": os.path.abspath(out), "signals": names, "mode": a.mode}, ensure_ascii=False))
+        print(json.dumps({"out": os.path.abspath(out), "signals": names, "mode": a.mode, **({"check": chk} if chk else {})}, ensure_ascii=False))
     else:
         print(f"{out}: {len(names)} signal{'s' if len(names) != 1 else ''}")
-    return 0
+        if chk:
+            print(_say_check(chk))
+    return 1 if chk and not chk["ok"] else 0
 
 
 def cmd_export(a) -> int:
@@ -366,6 +414,7 @@ def cmd_report(a) -> int:
     res = batch_reports(a.template, files, a.out, a.format or "html", a.lang, a.theme, a.title,
                         log=lambda m: print(m, file=sys.stderr))
     made = [r for r in res if r.get("report")]
+    bad = _check_reports(made, a)
     # AUTO-4: a file that could not be read or whose report failed is exit code 1 (a CI step must see it); a file
     # with none of the template's signals (tabs == 0: a folder of mixed recordings) is only skipped
     failed = [r for r in res if r.get("error") and r.get("tabs") != 0]
@@ -373,7 +422,10 @@ def cmd_report(a) -> int:
         print(json.dumps(res, ensure_ascii=False))
     else:
         print(f"{len(made)} of {len(res)} reports in {a.out}" + (f"; {len(failed)} failed (see above)" if failed else ""))
-    return 0 if made and not failed else 1
+        for r in made:
+            if r.get("check"):
+                print(f"{r['report']}:\n{_say_check(r['check'])}")
+    return 0 if made and not failed and not bad else 1
 
 
 def _report_doc(a) -> int:
@@ -465,11 +517,24 @@ def _report_doc(a) -> int:
         for path in files:
             make([path], _target(a.out, path, autoreport.FORMATS.get(fmt, ".html"), taken))
     made = [r for r in results if r.get("report")]
+    bad = _check_reports(made, a)
     if a.json:
         print(json.dumps(results, ensure_ascii=False))
     else:
         print(f"{len(made)} of {len(results)} reports" + ("" if one else f" in {a.out}") + (f"; {len(results) - len(made)} failed (see above)" if len(made) < len(results) else ""))
-    return 0 if made and len(made) == len(results) else 1
+        for r in made:
+            if r.get("check"):
+                print(f"{r['report']}:\n{_say_check(r['check'])}")
+    return 0 if made and len(made) == len(results) and not bad else 1
+
+
+def _check_reports(made: list, a) -> int:
+    """AG9: --check - each HTML report drawn by a headless browser; how many look blank or broken."""
+    if not getattr(a, "check", False):
+        return 0
+    for r in made:
+        r["check"] = check_page(r["report"])
+    return sum(1 for r in made if not r["check"]["ok"])
 
 
 def cmd_why(a) -> int:
@@ -1191,11 +1256,15 @@ def cmd_map(a) -> int:
         path = sv.map_html(rec, objs, a.out, a.theme, places=places, title=title) if out.endswith(".html") else \
             sv.map_image(rec, objs, a.out, a.theme, cursor=a.cursor, places=places, title=title)
     drawn = [o["name"] for o in rec.objects(all=True) if objs is None and o["addable"] or objs is not None and o["name"] in objs]
+    chk = check_page(path) if a.check else None
     if a.json:
-        print(json.dumps({"out": os.path.abspath(path), "objects": drawn, "places": len(places or [])}, ensure_ascii=False))
+        print(json.dumps({"out": os.path.abspath(path), "objects": drawn, "places": len(places or []),
+                          **({"check": chk} if chk else {})}, ensure_ascii=False))
     else:
         print(path)
-    return 0
+        if chk:
+            print(_say_check(chk))
+    return 1 if chk and not chk["ok"] else 0
 
 
 def _utf8_streams() -> None:
@@ -1256,6 +1325,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--t0", type=float, help="from this time (s)"); p.add_argument("--t1", type=float, help="up to this time (s)")
     p.add_argument("--panels", action="store_true", help="one panel per signal on one time axis (signals of different units)")
     p.add_argument("--title", help="a title"); p.add_argument("--theme", default="light", choices=["light", "dark"])
+    p.add_argument("--check", action="store_true", help="look at the result as its reader will: an .html page drawn by a "
+                   "headless Chrome / Edge (its picture as <out>.check.png, script errors), exit 1 when blank or broken")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_plot)
     p = sub.add_parser("export", help="a part of a recording as .csv / .parquet / .mat / .h5 on one time base",
@@ -1294,6 +1365,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lang", default="en", choices=["en", "he"]); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--title", help="report title (default: file name · template name)")
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")
+    p.add_argument("--check", action="store_true", help="look at each .html report as its reader will (a headless Chrome / "
+                   "Edge: <report>.check.png, script errors); exit 1 when one is blank or broken")
     p.set_defaults(fn=cmd_report)
     p = sub.add_parser("check", help="pass / fail against limits (exit code and JUnit XML for CI)",
                        description="Exit code: 0 all passed, 1 a check failed, 2 a check could not be made.")
@@ -1421,6 +1494,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--places", help="places to draw: a .kml / .kmz, .geojson / .json or .csv (name, lat, lon) file")
     p.add_argument("--title", help="the map's title (default: the file's name)")
     p.add_argument("--cursor", type=float, help="a picture: the objects where they were at this time (s; default: their end)")
+    p.add_argument("--check", action="store_true", help="look at the result as its reader will: an .html page drawn by a "
+                   "headless Chrome / Edge (its picture as <out>.check.png, script errors), exit 1 when blank or broken")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_map)
     p = sub.add_parser("messages", help="the messages in a recording's bytes, by a structure or found by itself (exit code for CI)")
@@ -1435,6 +1510,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_messages)
     p = sub.add_parser("templates", help="list the templates (built-in and yours)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_templates)
+    p = sub.add_parser("snapshot", help="a picture of a page (map, plot, report) as a browser draws it for its reader - "
+                       "is it drawn, did its script fail (exit 1)", description="Draws an HTML page with the Chrome, Edge "
+                       "or Chromium of this computer, headless and offline (SV_CHROMIUM names another).")
+    p.add_argument("page", help="the .html file (or a URL)")
+    p.add_argument("--out", help="the picture (.png; default: beside the page)")
+    p.add_argument("--width", type=int, default=1280, help="the window's width (px)")
+    p.add_argument("--height", type=int, default=800, help="the window's height (px)")
+    p.add_argument("--wait", type=float, default=15.0, help="seconds of the page's time its scripts may run before the picture")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_snapshot)
     p = sub.add_parser("open", help="show the user files in Signal Viewer: the running app, or the app started with them")
     p.add_argument("files", nargs="+", help="recordings (or a .svsession) to open")
     p.add_argument("--no-start", action="store_true", help="only a running app; exit 1 when none runs")

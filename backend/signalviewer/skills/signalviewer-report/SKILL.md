@@ -20,7 +20,8 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 | a report you write for them | `signalviewer-cli report --doc report.md FILES... --out report.docx` |
 | slides | `--out deck.pptx` (`--deck short` or `lecture`), or `--format deck` for one HTML page of slides |
 
-`--out` picks the format: `.html`, `.pdf`, `.docx`, `.pptx`. `--lang he` for Hebrew, `--theme dark`, `--title`.
+`--out` picks the format: `.html`, `.pdf`, `.docx`, `.pptx`. `--check`: each HTML report is opened by a headless Chrome /
+Edge and pictured beside it (`.check.png`) - look at it before you say it is ready (exit 1: blank or broken). `--lang he` for Hebrew, `--theme dark`, `--title`.
 A results table of many runs: `--sweep table.csv` (see `signalviewer-sweeps`). Exit 1 when a file cannot be read.
 
 ## Writing a report (`--doc`)

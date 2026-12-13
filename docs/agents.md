@@ -91,6 +91,12 @@ What the user can see in the app can be sent as a file: `plot --out plot.html` (
 map.html` (the offline map; `--object` names a track by its signals, `--places` adds sites; `--3d`; `.kml`), and
 `report --auto` or `report --doc` (a whole report with plots, as HTML, PDF, Word or PowerPoint).
 
+**Seen as its reader will see it.** `--check` on `map`, `plot` and `report` (or `snapshot PAGE.html` for any page)
+opens the page with the Chrome, Edge or Chromium of the computer - headless, offline - and writes what it drew beside
+it (`<name>.check.png`): the agent looks at the map's tiles and tracks before it says the file is ready, and exit
+code 1 tells a page that looks blank or whose script failed. Over MCP the picture comes with the answer.
+`SV_CHROMIUM` names the browser when it is not found by itself.
+
 From Python the same: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()`, `rec.plot()`.
 
 ## The JSON contract

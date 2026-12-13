@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 READ_ONLY = {"info", "stats", "when", "overview", "objects", "templates", "validate", "compare-similar", "why", "sweep"}
-PICTURES = {"plot": "out", "map": "out"}            # the tools that answer their picture too (the flag naming it)
+PICTURES = {"plot": "out", "map": "out", "snapshot": "out"}   # the tools that answer their picture too (the flag naming it)
 MAX_PICTURE = 4 * 1024 * 1024
 
 INSTRUCTIONS = (
@@ -143,9 +143,14 @@ def call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         text += f"\n(exit code {rc}: {EXIT_CODES.get(str(rc), '')})"
     content: List[Dict[str, Any]] = [{"type": "text", "text": text}]
     flag = PICTURES.get(cmd)
-    pic = (args or {}).get(flag) if flag else None
-    if not failed and isinstance(pic, str) and pic.lower().endswith(".png") and os.path.isfile(pic) \
-            and os.path.getsize(pic) <= MAX_PICTURE:
+    pics = [(args or {}).get(flag) if flag else None, (said or {}).get("out") if cmd == "snapshot" else None,
+            ((said or {}).get("check") or {}).get("out")]           # AG9: the page as its reader sees it
+    seen = set()
+    for pic in pics:
+        if failed or not isinstance(pic, str) or not pic.lower().endswith(".png") or not os.path.isfile(pic) \
+                or os.path.abspath(pic) in seen or os.path.getsize(pic) > MAX_PICTURE:
+            continue
+        seen.add(os.path.abspath(pic))
         with open(pic, "rb") as f:
             content.append({"type": "image", "data": base64.b64encode(f.read()).decode("ascii"), "mimeType": "image/png"})
     return {"content": content, "isError": bool(failed)}

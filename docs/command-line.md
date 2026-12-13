@@ -408,7 +408,10 @@ signalviewer-cli map flight.bin --3d --out view3d.html   # the 3D view on the te
 folder, or `--names FILE`: `{"objects": [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon"}]}`) - which `objects`,
 `compare-objects`, the app and reports read too. `--places` draws points, lines and areas from a `.kml` / `.kmz`,
 `.geojson` or `.csv` (`name, lat, lon`); `--title`; `--cursor S` puts the objects of a picture where they were at that
-time; `--out` `.kml` writes Google Earth's file. In Python: `rec.add_object("Truck", lat="gps_lat", lon="gps_lon")`,
+time; `--out` `.kml` writes Google Earth's file. `--check` (also on `plot` and `report`) opens the page with the
+computer's Chrome / Edge / Chromium, headless and offline, writes what it drew as `<name>.check.png` and exits 1 when
+it looks blank or its script failed; `signalviewer-cli snapshot page.html [--out shot.png]` does the same for any
+page (`SV_CHROMIUM=/path/to/chrome` when the browser is not found). In Python: `rec.add_object("Truck", lat="gps_lat", lon="gps_lon")`,
 then `sv.map_html(rec, path, places=..., title=...)`.
 
 `compare-objects`: `--frame` is `ned`, `enu`, `ecef`, `lla` (north / east / up) or `track` (along / cross / up).
