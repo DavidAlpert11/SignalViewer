@@ -60,9 +60,21 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
     names = start_names(s)
     if not names:
         raise L.LauncherError("The study varies no parameter yet: add one (its range) under Set up - What varies.")
-    space = next_sets.Space(s, names, np.zeros((0, len(names))))
-    grid = space.grid([plan.count(n) for n in names])
-    grid = grid[space.allowed(grid)]
+    pick = plan.extra.get("pick") if isinstance(plan.extra.get("pick"), dict) else None
+    if pick:                                        # EV1: part of the envelope (first / spread / where / all)
+        from svcore import run_pool
+        try:
+            took = run_pool.of_study(s).pick(pick.get("how", "first"), pick.get("n"), pick.get("where", ""))
+        except run_pool.PoolError as e:
+            raise L.LauncherError(str(e)) from None
+        grid = took["sets"][names].to_numpy()
+        if not len(grid):
+            raise L.LauncherError("The envelope gives no set to run: every set was run already, or the conditions on the "
+                                  "inputs (or the 'where') leave none - widen the envelope or change the condition.")
+    else:
+        space = next_sets.Space(s, names, np.zeros((0, len(names))))
+        grid = space.grid([plan.count(n) for n in names])
+        grid = grid[space.allowed(grid)]
     runs = []
     for t in s.tables:
         sc = plan.scenarios.get(t.id, {})
@@ -71,12 +83,13 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
         own = {c: o for o, c in t.rename.items()}
         for g in grid:
             for c in combos:
-                vals = {own.get(n, n): float(v) for n, v in zip(names, g)}
+                vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
                 vals.update({k: (float(v) if isinstance(v, (int, float)) else v) for k, v in zip(keys, c)})
                 runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, 1, t.id, vals), table=t.id, values=vals,
                                              reason="start", state="pending"))
     s.history.append(studies.Round(round=1, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", "1"), proposals=runs))
+                                   folder=s.next.folder.replace("{{round}}", "1"), proposals=runs,
+                                   extra={"strategy": "pool", "pick": dict(pick)} if pick else {}))
     studies.save(s)
     return {"round": 1, "candidates": int(len(grid)), "runs": len(runs), "exhausted": False}
 

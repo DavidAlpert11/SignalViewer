@@ -12,6 +12,7 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { goFlow } from "../../sweeps/goFlow";
+import { usePool } from "../../sweeps/pool";
 import { addColumns, badLinks, headerNames, linkGroups, paramNames, planColumns, readiness, removeColumn, setEnvelope, setLink, setPlanRole,
   type PlanRole } from "../../sweeps/setup";
 import { chooseMany, prompt } from "../Overlays";
@@ -34,10 +35,19 @@ export default function PlanColumns() {
   const lang = useApp((s) => s.lang);
   const study = useStudyPanel((x) => x.study);
   const guess = useStudyPanel((x) => x.guess);
+  const path = useStudyPanel((x) => x.path);
   const [adding, setAdding] = useState(false);
+  // EV1: the envelope counted by the server (linked parameters, the conditions, what was proposed) - never listed here
+  const { pool, error: poolError } = usePool(study, path);
   if (!study) return null;
   const cols = planColumns(study), r = readiness(study);
   const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
+  const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
+  const inEnvelope = pool ? (pool.runs !== null ? about(pool.runs) : t("plContinuous"))
+    : r.fullRuns !== null ? fmtInt(r.fullRuns, lang) : paramNames(study).length ? t("plContinuous") : "–";
+  const notRun = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? about(pool.remaining_runs) : "–")
+    : r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–";
+  const countOf = (c: { name: string; count: number | null }) => pool?.params.find((x) => x.name === c.name)?.count ?? c.count;
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
   const paste = async () => {
     const line = await prompt(t("plPasteTitle"), t("plPasteLabel"), "");
@@ -59,8 +69,8 @@ export default function PlanColumns() {
           <Field value={study.name ?? ""} label={t("suName")} ph={t("suNamePh")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} />
         </div>
         <div className="sw-shape sw-shape-bar">
-          <Stat label={t("plInEnvelope")} value={r.fullRuns !== null ? fmtInt(r.fullRuns, lang) : paramNames(study).length ? t("plContinuous") : "–"} />
-          <Stat label={t("plNotRun")} value={r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–"} />
+          <Stat label={t("plInEnvelope")} value={<span className="pl-in-envelope">{inEnvelope}</span>} />
+          <Stat label={t("plNotRun")} value={<span className="pl-not-run">{notRun}</span>} />
           <Stat label={t("swRoleParam")} value={cols.filter((c) => c.role === "param").length} />
           <Stat label={t("swCombos")} value={r.combos} />
         </div>
@@ -86,7 +96,7 @@ export default function PlanColumns() {
                         ph={seen[c.name] ? t("plSeen", { list: seen[c.name]!.slice(0, 6).join(", ") }) : c.role === "param" ? "1:1:15, 18" : "0, 5, 10"}
                         onDone={(v) => editStudy((x) => setEnvelope(x, c.name, v))} />
                     : <span className="hint">{t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
-                  <td className="num pl-count">{c.role === "param" || c.role === "hold" ? (c.count === null ? (c.text ? t("plContinuous") : "–") : fmtInt(c.count, lang)) : ""}</td>
+                  <td className="num pl-count">{c.role === "param" || c.role === "hold" ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
                   <td><button className="iconbtn" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
                     onClick={() => editStudy((x) => removeColumn(x, c.name))}>×</button></td>
                 </tr>
@@ -97,6 +107,7 @@ export default function PlanColumns() {
             </tbody>
           </table>
         </div>
+        {poolError && <p className="sw-warn pl-pool-error" role="alert">{poolError}</p>}
         <p className="hint pl-hint">{t("plHint")}</p>
         <div className="card-next pl-next"><button className="btn outline pl-to-goal" onClick={() => goFlow("goal")}>{t("plToGoal")} →</button></div>
       </main>

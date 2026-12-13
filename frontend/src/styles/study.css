@@ -202,6 +202,12 @@
 .sw-propose + .sw-run { border-top: 1px solid var(--line); padding-top: var(--sp-3); margin-top: var(--sp-2); }
 .rc-next, .rc-offer { padding: var(--sp-3); gap: var(--sp-1); }
 .rc-next .card-next, .rc-offer .card-next { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); margin-top: var(--sp-1); }
+/* EV1: what round 1 takes from the envelope */
+.tk { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); }
+.tk .tk-how { flex-wrap: wrap; }
+.tk .tk-n { width: 7em; }
+.tk .tk-where { width: 100%; }
+.tk .tk-of.warn { color: var(--warn); }
 .rc-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 .sw-run .lp { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: 0; }
 .sw-run .lp-head { flex-wrap: wrap; }

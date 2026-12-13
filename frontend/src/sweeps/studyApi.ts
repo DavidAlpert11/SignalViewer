@@ -2,7 +2,7 @@
    sweeps_farm.py). Types: studyTypes.ts (the W0 contract). */
 import { call } from "../api";
 import type { FromTable } from "./setup";
-import type { CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, Study, StudyReq } from "./studyTypes";
+import type { CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -34,6 +34,8 @@ export const studyApi = {
   report: (req: StudyReq, path: string, labels: Record<string, string>, lang: string) =>
     call<{ path: string; values: number }>("/api/sweeps/study/report", { ...req, path, labels, lang }),
   nextRuns: (req: StudyReq) => call<NextRunsResult>("/api/sweeps/next-runs", req),
+  /** EV1: the envelope's counts, and what a round would take from it */
+  pool: (req: StudyReq, pick?: RoundPick | null, preview = 0) => call<PoolSummary>("/api/sweeps/pool", { ...req, pick: pick ?? null, preview }),
   submit: (study_path: string, confirmed: boolean) => call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed }),
   status: (study_path: string) => call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),

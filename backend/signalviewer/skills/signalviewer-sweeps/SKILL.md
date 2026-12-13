@@ -37,7 +37,9 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    --question study.svsweep --column payload_kg --out across.html` - the set chosen for each value tried at the
    others, and a robust choice. `--json` for the numbers.
 6. **The next rounds** of a study (headless): `python -m signalviewer.study status|next|loop STUDY` - see
-   `python -m signalviewer.study --help`. It runs the user's programs: ask before `loop` or `submit`.
+   `python -m signalviewer.study --help`. It runs the user's programs: ask before `loop` or `submit`. How many runs
+   the envelope holds, and what round 1 would take, without running anything: `python -m signalviewer.study pool
+   STUDY --pick first --n 20` (`spread`, `where --where "Kd > 10"`, `all`).
 
 ## Try it
 

@@ -29,7 +29,9 @@ export interface LauncherBlock extends Extra {
 }
 export interface DemoBlock extends Extra { sleep_ms?: number; noise?: number; seed?: number; tolerance_pct?: number; max_rounds?: number; reference?: string; start_grid?: number; scenarios?: Record<string, Record<string, (number | string)[]>> }
 export interface StudyProposal extends Extra { run_id: string; table: string; values: Values; reason: Reason; state: RunState }
-export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[] }
+/** EV1: what a round takes from the envelope (svcore/run_pool.py) */
+export interface RoundPick { how: "all" | "first" | "spread" | "where"; n?: number | null; where?: string }
+export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[]; strategy?: string; pick?: RoundPick }
 export interface Study extends Extra {
   version: 1; name?: string;
   tables: StudyTable[];
@@ -43,7 +45,7 @@ export interface Study extends Extra {
   /** C5: what only the Sweeps area needs (each table as shown, the place last shown); the engine never reads it */
   workspace?: WorkspaceBlock | null;
 }
-export interface StartBlock extends Extra { grid?: number | Record<string, number>; scenarios?: Record<string, Record<string, (number | string)[]>> }
+export interface StartBlock extends Extra { grid?: number | Record<string, number>; scenarios?: Record<string, Record<string, (number | string)[]>>; pick?: RoundPick }
 export interface WorkspaceBlock extends Extra {
   version: 1;
   /** each table of the area as its single-table file holds it (.svsweep's document) */
@@ -54,6 +56,15 @@ export interface WorkspaceBlock extends Extra {
 
 /** The request of every /api/sweeps/* POST: a saved study, or the panel's study as it is now. */
 export interface StudyReq { study_path?: string; study?: Study; folder?: string; write?: boolean }
+
+/** EV1 /api/sweeps/pool: the envelope as a pool (svcore/run_pool.py) - never listed, counted. `sets` null: a continuous
+ *  range (no step) - no count; `estimated`: the conditions checked on a sample only (a pool over 5 M sets). */
+export interface PoolSummary {
+  sets: number | null; runs: number | null; remaining: number | null; remaining_runs?: number; estimated: boolean; raw: number | null;
+  combos: number; continuous: string[]; taken: number;
+  params: { name: string; count: number | null; link: string | null; min?: number; max?: number }[];
+  pick?: { sets: number; runs: number; checked: number; capped: boolean; preview: Values[] };
+}
 
 // ------------------------------------------------------------------ W14 /api/sweeps/common
 export interface TableResult {

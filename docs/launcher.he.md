@@ -38,6 +38,7 @@ description: "מצב Launcher: Signal Viewer שולח את סטי הפרמטרי
 שמפעילים בעצמכם.
 
 ```bash
+python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
 python -m signalviewer.study submit drones.svstudy.json [--yes]
 python -m signalviewer.study wait   drones.svstudy.json             # 0 הכול בוצע, 4 חלק נכשל, 5 פג הזמן
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local]

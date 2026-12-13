@@ -371,6 +371,31 @@
       }
      },
      "description": "table -> scenario / local column -> its values"
+    },
+    "pick": {
+     "type": "object",
+     "description": "EV1: what a round takes from the envelope (svcore/run_pool.py): all, the first n, a spread n (Halton, deterministic) or where an expression over the inputs holds",
+     "properties": {
+      "how": {
+       "enum": [
+        "all",
+        "first",
+        "spread",
+        "where"
+       ]
+      },
+      "n": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 1
+      },
+      "where": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": true
     }
    },
    "additionalProperties": true
@@ -472,6 +497,35 @@
        ],
        "additionalProperties": true
       }
+     },
+     "strategy": {
+      "type": "string",
+      "description": "EV0e / EV1: how the round's sets were chosen (pool | near | genetic | external | manual); missing: the next-sets engine"
+     },
+     "pick": {
+      "type": "object",
+      "description": "EV1: what a round takes from the envelope (svcore/run_pool.py): all, the first n, a spread n (Halton, deterministic) or where an expression over the inputs holds",
+      "properties": {
+       "how": {
+        "enum": [
+         "all",
+         "first",
+         "spread",
+         "where"
+        ]
+       },
+       "n": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "minimum": 1
+       },
+       "where": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": true
      }
     },
     "required": [],

@@ -4,7 +4,7 @@
    they come from the results' table (Columns, Goal); the loop asks for a goal in Next runs. It is the study file's own blocks - `shared`,
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
-import type { SearchParam, Study, StudyTable } from "./studyTypes";
+import type { RoundPick, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 export type Scale = "linear" | "log" | "values";
 export interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
@@ -291,6 +291,15 @@ export function readiness(s: Study): Readiness {
   else if (ps.some((p) => p.scale !== "values" && (p.min === null || p.max === null || !(p.max > p.min)))) missing.push("range");
   if (!s.launcher?.submit?.length) missing.push("command");
   return { counts, sets, combos, runs: sets * combos, full, fullRuns: full ? full.reduce((a, b) => a * b, 1) * combos : null, missing };
+}
+
+/** EV1: what round 1 takes from the envelope (`start.pick`); null: today's start grid (`start.grid` values per parameter). */
+export const pickOf = (s: Study): RoundPick | null => s.start?.pick ?? null;
+export function setPick(s: Study, pick: RoundPick | null): Study {
+  const start: StartBlock = { ...(s.start ?? {}) };
+  if (pick) start.pick = { how: pick.how, ...(pick.how === "all" ? {} : { n: pick.n ?? null }), ...(pick.how === "where" ? { where: pick.where ?? "" } : {}) };
+  else delete start.pick;
+  return { ...s, start };
 }
 
 /** The loop (rounds aimed by the results, until converged) ranks the sets: it needs a goal - asked for in Next runs. */

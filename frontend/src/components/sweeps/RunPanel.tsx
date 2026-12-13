@@ -10,9 +10,11 @@ import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
-import { readiness, type Missing } from "../../sweeps/setup";
-import { demoAction, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
-import { RunHow } from "./RunSettings";
+import { pickOf, readiness, setPick, type Missing } from "../../sweeps/setup";
+import { MANY_RUNS, usePool } from "../../sweeps/pool";
+import type { RoundPick } from "../../sweeps/studyTypes";
+import { demoAction, editStudy, isUnsaved, launcherCommand, loopAction, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
+import { Field, RunHow } from "./RunSettings";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -116,7 +118,8 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
   return (
     <section className={`card rc-next${r.missing.length ? " warn" : " ok"}`} data-missing={r.missing.join(" ")} data-round={k}>
       <span className="card-title">{r.missing.length ? t("rcMissingTitle", { k }) : t("rcReady", { k })}</span>
-      {k === 1 && r.runs > 0 && <span className="card-meta">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
+      {k === 1 && r.runs > 0 && !pickOf(study) && <span className="card-meta rc-round1">{t("rcRound1", { sets: fmtInt(r.sets, lang), combos: fmtInt(r.combos, lang), runs: fmtInt(r.runs, lang) })}</span>}
+      {first && !r.missing.includes("params") && !r.missing.includes("range") && <TakeFromEnvelope />}
       {r.missing.length > 0 && <span className="card-meta">{t("rcMissing", { list: missingText(t, r.missing) })}</span>}
       {first && running && p && (
         <div className="dm-strip busy" role="status">
@@ -141,6 +144,47 @@ function NextRound({ suggest }: { suggest: React.ReactNode }) {
       <LoopSection />
       {suggest}
     </section>
+  );
+}
+
+const HOWS: { how: RoundPick["how"] | null; key: "tkGrid" | "tkFirst" | "tkSpread" | "tkWhere" | "tkAll"; tip: "tkGridTip" | "tkFirstTip" | "tkSpreadTip" | "tkWhereTip" | "tkAllTip" }[] = [
+  { how: null, key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
+  { how: "where", key: "tkWhere", tip: "tkWhereTip" }, { how: "all", key: "tkAll", tip: "tkAllTip" },
+];
+
+/** EV1: what round 1 takes from the envelope - the start grid (as before), or the first n / a spread n / where a
+ *  condition holds / all of it; the count of what that is comes from the server (the envelope is never listed here). */
+function TakeFromEnvelope() {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useSweeps((s) => s.common.study)!;
+  const path = useSweeps((s) => s.common.path);
+  const pick = pickOf(study);
+  const { pool, error } = usePool(study, path, pick);
+  const set = (p: RoundPick | null) => editStudy((x) => setPick(x, p));
+  const choose = (how: RoundPick["how"] | null) => set(how === null ? null : { how, n: how === "where" ? null : pick?.n ?? 20, where: pick?.where ?? "" });
+  const took = pool?.pick;
+  return (
+    <div className="tk" data-how={pick?.how ?? "grid"}>
+      <span className="card-meta">{t("tkTake")}</span>
+      <div className="seg tk-how" role="group" aria-label={t("tkTake")}>
+        {HOWS.map((h) => <button key={h.key} data-how={h.how ?? "grid"} className={(pick?.how ?? null) === h.how ? "on" : ""} aria-pressed={(pick?.how ?? null) === h.how}
+          title={t(h.tip)} onClick={() => choose(h.how)}>{t(h.key)}</button>)}
+      </div>
+      {pick && pick.how !== "all" && <label className="su-row tk-n-row">{t("tkN")}
+        <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={pick.how === "where" ? "∞" : "20"}
+          onDone={(v) => set({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} /></label>}
+      {pick?.how === "where" && <Field num value={pick.where ?? ""} label={t("tkWhere")} ph={t("tkWherePh")} className="tk-where"
+        onDone={(v) => set({ ...pick, where: v.trim() })} />}
+      {pick && took && <span className={`card-meta tk-of${took.runs > MANY_RUNS ? " warn" : ""}`} data-runs={took.runs}>
+        {pool?.runs !== null && pool?.runs !== undefined
+          ? t("tkOf", { runs: fmtInt(took.runs, lang), total: fmtInt(pool.runs, lang), sets: fmtInt(took.sets, lang), combos: fmtInt(pool.combos, lang) })
+          : t("tkOfSets", { runs: fmtInt(took.runs, lang), sets: fmtInt(took.sets, lang), combos: fmtInt(pool?.combos ?? 1, lang) })}</span>}
+      {pick && took && took.runs > MANY_RUNS && <p className="sw-warn tk-many">{t("tkMany")}</p>}
+      {pick && took?.capped && <p className="hint tk-capped">{t("tkCapped", { n: fmtInt(took.checked, lang) })}</p>}
+      {!!pool?.continuous.length && pick?.how !== "spread" && <p className="hint tk-cont">{t("tkContinuous", { names: pool.continuous.join(", ") })}</p>}
+      {pick && error && <p className="sw-warn tk-error" role="alert">{error}</p>}
+    </div>
   );
 }
 

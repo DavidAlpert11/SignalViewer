@@ -3,6 +3,7 @@
     python -m signalviewer.study rank   drones.svstudy.json [--json] [--csv ranking.csv]
     python -m signalviewer.study next   drones.svstudy.json [--json]          # writes the round, updates history
     python -m signalviewer.study status drones.svstudy.json [--json]
+    python -m signalviewer.study pool   drones.svstudy.json [--pick first|spread|all|where --n 100 --where EXPR]
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
     python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local]
@@ -100,6 +101,36 @@ def cmd_next(a: argparse.Namespace) -> int:
     return EXIT_EXHAUSTED if r["exhausted"] else EXIT_OK
 
 
+def cmd_pool(a: argparse.Namespace) -> int:
+    """EV1: the envelope as a pool - its sets and runs, how many are left, and what a round would take."""
+    from svcore import run_pool
+    s = _load(a.study)
+    pick = {"how": a.pick, "n": a.n, "where": a.where or ""} if a.pick else None
+    try:
+        r = run_pool.summary(s, a.preview if pick else 0, pick)
+    except run_pool.PoolError as e:
+        return _err(str(e))
+    if a.json:
+        print(json.dumps(r, ensure_ascii=False, default=float))
+        return EXIT_OK
+    if r["sets"] is None:
+        print(f"Continuous (no step): {', '.join(r['continuous'])} - no count; take a spread number of sets.")
+    else:
+        est = "about " if r["estimated"] else ""
+        print(f"The envelope: {est}{r['sets']:,} sets x {r['combos']} scenario combinations = {est}{r['runs']:,} runs; "
+              f"{r['remaining']:,} sets not proposed yet.")
+    for p in r["params"]:
+        cnt = f"{p['count']:,} values" if p["count"] is not None else f"continuous {p['min']:g} .. {p['max']:g}"
+        print(f"  {p['name']}: {cnt}" + (f" (linked: {p['link']})" if p["link"] else ""))
+    if pick:
+        k = r["pick"]
+        print(f"Take {a.pick}{f' {a.n}' if a.n else ''}{f' where {a.where}' if a.where else ''}: {k['sets']:,} sets = {k['runs']:,} runs"
+              + (f" (stopped after {k['checked']:,} sets checked)" if k["capped"] else ""))
+        for row in k["preview"]:
+            print("  " + _fmt_values(row))
+    return EXIT_OK
+
+
 def cmd_status(a: argparse.Namespace) -> int:
     from svcore import study as studies
     from svcore.sweeps_common import StudyError, rank
@@ -127,7 +158,7 @@ def cmd_status(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-COMMANDS.update({"rank": cmd_rank, "next": cmd_next, "status": cmd_status})
+COMMANDS.update({"rank": cmd_rank, "next": cmd_next, "status": cmd_status, "pool": cmd_pool})
 
 
 # ------------------------------------------------------------------ L4: submit / wait / loop / demo / demo-sim
@@ -310,6 +341,13 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument("--max-rounds", type=int, help="stop after this many rounds")
         if name == "loop":
             p.add_argument("--local", action="store_true", help="run on this PC (local_workers), not the launcher")
+    p = sub.add_parser("pool")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
+    p.add_argument("--pick", choices=["all", "first", "spread", "where"], help="what a round would take from the envelope")
+    p.add_argument("--n", type=int, help="how many sets to take (first, spread; where: at most)")
+    p.add_argument("--where", help="take where this expression over the inputs holds, e.g. \"Kd > 10 and wind == 5\"")
+    p.add_argument("--preview", type=int, default=10, help="sets to print of what would be taken (default 10)")
     p = sub.add_parser("demo-sim")
     p.add_argument("params", help="one run's parameters file (JSON)")
     p = sub.add_parser("wrap")

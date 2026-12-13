@@ -88,3 +88,34 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
     assert pg.locator(".cp-rank tbody tr[data-rank='1']").count() == 1           # the round's results ranked
     assert os.path.isdir(os.path.join(folder, "results", "A"))                    # read from where the program wrote them
+
+
+def test_round_1_takes_the_first_20_of_the_envelope(pg):
+    """EV1: the envelope is a pool counted by the server - Columns' tiles say how many runs it holds; Next runs' round 1
+    takes part of it (the first 20 sets here) and says how many runs that is; the round sent is exactly those."""
+    import json
+    folder = os.path.join(pg.env["out"], "my_pool")
+    r = pg.evaluate("async ([s, f]) => (await (await fetch('/api/sweeps/demo/copy', {method: 'POST', headers: {'Content-Type': 'application/json'}, "
+                    "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
+    pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
+    pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
+    pg.locator(".sw-step-btn[data-flow=data]").click()
+    pg.locator(".sw-nav [data-nav=setup]").click()
+    pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '111,132'")     # 21 x 21 x 21 sets x 12 scenarios
+    assert pg.locator(".pl-not-run").inner_text() == "111,132"
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    tk = pg.locator(".sw-run .tk")
+    tk.wait_for()
+    assert tk.get_attribute("data-how") == "grid"                                  # as before: the start grid
+    tk.locator(".tk-how [data-how=first]").click()
+    pg.wait_for_function("window.__svStudy.state().study.start.pick?.how === 'first'")
+    pg.wait_for_function("document.querySelector('.tk-of')?.innerText.startsWith('Round 1: 240 of 111,132 runs')")
+    pg.locator(".su-send-btn").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+                         timeout=180000)
+    with open(r["path"], encoding="utf-8") as f:
+        saved = json.load(f)
+    rnd = saved["history"][0]
+    assert rnd["pick"] == {"how": "first", "n": 20} and rnd["strategy"] == "pool" and len(rnd["proposals"]) == 240
+    sets = {tuple(sorted(v for k, v in p["values"].items() if k not in ("wind", "mass", "filter_hz"))) for p in rnd["proposals"]}
+    assert len(sets) == 20                                                          # (a table's own names: the same sets)

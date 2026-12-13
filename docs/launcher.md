@@ -91,6 +91,7 @@ will run. **Run them** shows the exact command once per session, runs it, and sh
 (`next/round_<k>/`) and runs nothing - for a launcher you start yourself.
 
 ```bash
+python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
 python -m signalviewer.study submit drones.svstudy.json [--yes]     # shows the command; asks unless --yes
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local]

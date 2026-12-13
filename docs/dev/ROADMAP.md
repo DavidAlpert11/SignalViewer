@@ -2886,8 +2886,16 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   finds its neighbours too); `svcore/sweeps_next.py` and analysis.py's `suggest` removed; `study next`,
   `/api/sweeps/next-runs`, `/api/sweep/suggest` unchanged. The demo proposes the same sets as before, round by
   round (1,728 runs to the optimum). pytest test_sweeps_next (+1), the Sweeps / study / launcher / demo tests.
-- [ ] EV1 the envelope as a pool: count, remaining, linked, continuous, pick all / first / spread / where;
-  /api/sweeps/pool; `study pool`.
+- [x] EV1 the envelope as a pool: count, remaining, linked, continuous, pick all / first / spread / where;
+  /api/sweeps/pool; `study pool`. Built: `svcore/run_pool.py` (`Pool`: mixed-radix index <-> set, a digit per
+  parameter or linked group; `count` exact up to 5 M sets with conditions, else estimated on a Halton sample;
+  `remaining` minus every set in the history; `pick` all / first / spread (Halton, deterministic) / where, 5 M sets
+  checked at most; continuous ranges only spread); `loop.start_round` takes `start.pick` (the round's `pick` and
+  `strategy: pool` kept in its history entry); `study.start_plan` keeps the demo's scenarios when `start` holds only a
+  grid or a pick (the page's edit of a demo copy ran one scenario per table); `POST /api/sweeps/pool`; CLI `study pool`
+  (+ the sweeps skill, launcher.md); schema `start.pick`, `history[k].pick / strategy`; UI `sweeps/pool.ts usePool`,
+  Columns' tiles and counts from it, Next runs' *Round 1 takes* (`setPick`). pytest test_run_pool (9), Vitest setup
+  (+1), e2e test_study_loop (+1: 111,132 shown, first 20 sent = 240 runs).
 - [ ] EV2 how a run starts: one at a time / N in parallel, time limit, retries, work folder, Stop now,
   {{results_file}} {{results_dir}} {{envelope}}, envelope.json, sweep_wrapper --envelope.
 - [ ] EV3 the results folder (any names, many rows, emptied on request - asked) and matching (results_file, name,

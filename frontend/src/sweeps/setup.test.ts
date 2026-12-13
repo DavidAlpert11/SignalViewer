@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, runWhere,
-  hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, type FromTable } from "./setup";
+  hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
 function sendRuns() {
@@ -181,5 +181,19 @@ describe("EV0d: the goal before any run", () => {
     const s = sendRuns();
     s.tables[0].constraints = ["err <= 0.5", "err <= 0.4", "(a > 1) or (b < 2)"];
     expect(planGoal(s)).toMatchObject({ limits: { err: { "<=": 0.5 } }, other: ["err <= 0.4", "(a > 1) or (b < 2)"] });
+  });
+});
+
+describe("EV1: what round 1 takes from the envelope", () => {
+  it("is the start grid until a pick is set, and a pick keeps only its own fields", () => {
+    let s = sendRuns();
+    expect(pickOf(s)).toBeNull();
+    s = setPick(s, { how: "first", n: 20, where: "a > 1" });
+    expect(s.start?.pick).toEqual({ how: "first", n: 20 });
+    expect(s.start?.grid).toBeDefined();                                   // the start grid stays for going back
+    s = setPick(s, { how: "where", n: null, where: "a > 1" });
+    expect(pickOf(s)).toEqual({ how: "where", n: null, where: "a > 1" });
+    expect(setPick(s, { how: "all" }).start?.pick).toEqual({ how: "all" });
+    expect(pickOf(setPick(s, null))).toBeNull();
   });
 });

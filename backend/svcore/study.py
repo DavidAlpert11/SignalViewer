@@ -226,6 +226,9 @@ class Study:
         """The start round as the study says it: ``start`` first, else the demo's ``start_grid`` / ``scenarios``
         (studies written before C1); None when neither says the scenarios."""
         if self.start is not None:
+            if not self.start.scenarios and self.demo is not None and self.demo.scenarios:
+                # a start block written only for its grid or its pick (EV1) keeps the demo's scenarios
+                return Start(grid=self.start.grid, scenarios=self.demo.scenarios, extra=self.start.extra)
             return self.start
         if self.demo is not None and self.demo.scenarios:
             return Start(grid=int(self.demo.start_grid), scenarios=self.demo.scenarios)

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from app.common import fail
 from svcore import study as studies
-from svcore import next_sets, sweeps_common
+from svcore import next_sets, run_pool, sweeps_common
 
 router = APIRouter()
 FIXTURES = os.path.join(os.path.dirname(__file__), "..", "..", "..", "tests", "fixtures", "sweeps")
@@ -63,6 +63,22 @@ def next_runs(req: StudyReq):
     try:
         return next_sets.next_runs(s, write=req.write)
     except sweeps_common.StudyError as e:
+        fail(400, str(e))
+
+
+class PoolReq(StudyReq):
+    pick: Optional[Dict[str, Any]] = None  # {how: all | first | spread | where, n, where}: what a round would take
+    preview: int = 20
+
+
+@router.post("/api/sweeps/pool")
+def pool(req: PoolReq):
+    """EV1: the envelope as a pool - how many sets and runs, how many left, each parameter (continuous: no count),
+    and what a pick would take (a preview); the page never lists the envelope itself (svcore/run_pool.py)."""
+    s = study_of(req)
+    try:
+        return run_pool.summary(s, max(0, min(200, req.preview)), req.pick)
+    except run_pool.PoolError as e:
         fail(400, str(e))
 
 
