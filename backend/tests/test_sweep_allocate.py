@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from svcore.sweep.analysis import allocate  # noqa: E402
+from svcore.next_sets import allocate  # noqa: E402
 
 AV = {"edge": 30, "best": 10, "gaps": 2}
 K = ["edge", "best", "gaps"]

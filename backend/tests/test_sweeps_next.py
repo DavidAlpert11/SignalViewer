@@ -1,4 +1,4 @@
-"""W15: the next runs to try (svcore/sweeps_next.py, `study next / rank / status`, /api/sweeps/next-runs) -
+"""W15: the next runs to try (svcore/next_sets.py, `study next / rank / status`, /api/sweeps/next-runs) -
 the toy drone model as the simulator: from a coarse grid the loop through the command line finds the optimum
 of a fine grid within 4 rounds of 20 candidate values; reasons, the search space, nothing proposed twice, the
 same proposal from the panel's study and from the CLI."""
@@ -16,7 +16,7 @@ from app.main import app
 from signalviewer.study import main as study_cli
 from svcore import study as S
 from svcore import sweeps_common as C
-from svcore import sweeps_next as N
+from svcore import next_sets as N
 from svcore.drone_model import simulate
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
@@ -167,3 +167,20 @@ def test_rank_prints_the_best_and_writes_a_csv(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "4 of 8 values hold in every table" in out and "Pareto" in out
     assert len(pd.read_csv(tmp_path / "r.csv")) == 8
+
+
+def test_one_engine_for_a_table_and_a_study():
+    """EV0g: the table's kinds and the study's next round are one engine (svcore/next_sets.propose). Sets added
+    round after round are not a grid: a line neighbour is the nearest value tried on that line; with a study's
+    search space the sets are snapped onto it and `best` steps past the last value tried."""
+    from svcore.sweep.grid import Grid
+    g = Grid(None, pd.DataFrame({"x": [1.0, 2.0, 4.0, 1.0, 4.0], "y": [1.0, 1.0, 1.0, 2.0, 2.0]}))
+    assert (4, 0, 1) in g.line_neighbours(3) and not any(t == 4 for t, _, _ in g.neighbours(3))
+    s = S.Study(name="one", search=S.Search(params={"x": S.SearchParam(min=0, max=10, step=1)}))
+    space = N.Space(s, ["x"], np.array([[2.0], [4.0]]))
+    one = Grid(None, pd.DataFrame({"x": [2.0, 4.0]}))
+    r = N.propose(one, np.array([1, 1]), ["best"], 10, order=[1, 0], value=np.array([2.0, 1.0]), space=space,
+                  split="manual", shares={"best": 10})
+    got = {x["params"]["x"] for x in r["suggestions"]}
+    assert {3.0, 5.0} <= got and all(v == round(v) and 0 <= v <= 10 for v in got) and not got & {2.0, 4.0}
+    assert N.REASON == {"best": "refine", "edge": "boundary", "missing": "gap"}      # a study's saved words

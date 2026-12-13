@@ -19,7 +19,7 @@ saved in the Sweeps panel; the same file drives the panel, the API (``/api/sweep
   whole question, the view, merged tables' recipes) and the place last shown. The engine never reads it.
 
 Loading is backward compatible: unknown keys are kept (``extra``) and written back; missing keys take their
-defaults. Nothing here computes anything - see ``svcore/sweeps_common.py`` (W14), ``sweeps_next.py`` (W15),
+defaults. Nothing here computes anything - see ``svcore/sweeps_common.py`` (W14), ``next_sets.py`` (W15, EV0g),
 ``launcher.py`` (W17) and ``demo.py`` (W18).
 """
 from __future__ import annotations

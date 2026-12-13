@@ -43,6 +43,6 @@ from svcore.sweep.derived import SET_OPS, DerivedError  # noqa: F401,E402
 from svcore.sweep.encode import encode  # noqa: F401,E402
 from svcore.sweep.evaluate import QuestionError, answer, prepare, question_of_study, run_rows, set_rows, kept_runs, table_as_edited  # noqa: F401,E402
 from svcore.sweep.export import rerun_rows, rerun_rows_for, write_csv, write_rows  # noqa: F401,E402
-from svcore.sweep.analysis import KINDS, best_set, map_for, objectives, pair_map, slice_mask, suggest  # noqa: F401,E402
+from svcore.sweep.analysis import best_set, map_for, objectives, pair_map, slice_mask  # noqa: F401,E402
 from svcore.sweep.grid import Grid, stability  # noqa: F401,E402
 from svcore.sweep.io import build, combine, combine_preview, folder_kind, from_rows, merge, read_any, read_folder, recipe_files  # noqa: F401,E402

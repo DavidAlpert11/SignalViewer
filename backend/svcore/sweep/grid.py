@@ -11,14 +11,21 @@ from svcore.sweep.evaluate import Prepared
 
 
 class Grid:
-    def __init__(self, p: Prepared):
+    def __init__(self, p: Optional[Prepared], values: Optional[pd.DataFrame] = None):
+        """From a table (Prepared), or from one row of values per set (the study's sets: svcore/next_sets.py)."""
         self.p = p
-        vals = p.df[p.params].iloc[p.first_row].reset_index(drop=True)
+        if p is not None:
+            vals = p.df[p.params].iloc[p.first_row].reset_index(drop=True)
+        else:
+            assert values is not None, "a Grid needs a table or the sets' values"
+            vals = values.reset_index(drop=True)
+        self.params: List[str] = [str(c) for c in vals.columns]
         self.values = vals                                   # one row per set
         self.numeric: List[bool] = []
         self.levels: List[np.ndarray] = []
-        idx = np.zeros((p.n_sets, len(p.params)), dtype=np.int64)
-        for j, c in enumerate(p.params):
+        idx = np.zeros((len(vals), len(self.params)), dtype=np.int64)
+        self._lines: Dict[int, Dict[Tuple, np.ndarray]] = {}
+        for j, c in enumerate(self.params):
             col = vals[c]
             num = pd.api.types.is_numeric_dtype(col) and not pd.api.types.is_bool_dtype(col)
             self.numeric.append(bool(num))
@@ -45,16 +52,38 @@ class Grid:
                         out.append((t, j, step))
         return out
 
+    def line_neighbours(self, s: int, only: Optional[Set[int]] = None) -> List[Tuple[int, int, int]]:
+        """(set, parameter, side) - the nearest set on each side along one numeric parameter, the same on all
+        the others. On a full grid the same as `neighbours`; on sets added round after round (not a grid any
+        more) it still finds the closest value tried on that line."""
+        out = []
+        for j, num in enumerate(self.numeric):
+            if not num or (only is not None and j not in only):
+                continue
+            if j not in self._lines:
+                lines: Dict[Tuple, List[int]] = {}
+                for t, r in enumerate(self.idx.tolist()):
+                    lines.setdefault(tuple(r[:j] + r[j + 1:]), []).append(t)
+                self._lines[j] = {k: np.array(sorted(v, key=lambda t: self.idx[t, j])) for k, v in lines.items()}
+            r = self.idx[s].tolist()
+            line = self._lines[j][tuple(r[:j] + r[j + 1:])]
+            pos = int(np.flatnonzero(line == s)[0])
+            if pos > 0:
+                out.append((int(line[pos - 1]), j, -1))
+            if pos < len(line) - 1:
+                out.append((int(line[pos + 1]), j, 1))
+        return out
+
     def params_of(self, s: int) -> Dict:
         from svcore.sweep.evaluate import _py
-        return {c: _py(self.values[c].iloc[s]) for c in self.p.params}
+        return {c: _py(self.values[c].iloc[s]) for c in self.params}
 
 
 def stability(g: Grid, holds: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Per set: the share of its neighbours that also hold, and how many steps it can move on every
     numeric parameter, either way, and still hold - the smallest over them: its tolerance (0: a step
     anywhere can break it; the edge of the grid counts as the end of what is known)."""
-    n = g.p.n_sets
+    n = len(g.values)
     share = np.full(n, np.nan)
     tol = np.full(n, np.nan)
     for s in range(n):
@@ -116,6 +145,7 @@ def robustness(g: Grid, holds: np.ndarray, goal: Optional[np.ndarray], maximize:
     the tolerance falls between the grid's values - nothing measured, run the edges: next runs'
     'robust'). Only numeric parameters can have a tolerance."""
     p = g.p
+    assert p is not None, "robustness is a table's (a Grid made from Prepared)"
     js = [p.params.index(c) for c in robust if c in p.params and g.numeric[p.params.index(c)]]
     n = p.n_sets
     rh = np.zeros(n); rg = np.full(n, np.nan); seen = np.zeros(n)

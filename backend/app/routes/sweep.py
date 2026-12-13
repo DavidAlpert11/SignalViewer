@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from app.common import atomic_write, b64, fail
 from app.filecheck import SUPPORTED_EXTS
 from app.routes.fs import EXAMPLES
-from svcore import sweep
+from svcore import next_sets, sweep
 from svcore.sweep.encode import category_labels
 from svcore.sweep.recordings import RecordingsError, find_recordings
 
@@ -674,11 +674,11 @@ class SuggestReq(BaseModel):
 @router.post("/api/sweep/suggest")
 def sweep_suggest(req: SuggestReq):
     p, a = _answer(req.id, req.question)
-    kinds = [k for k in req.kinds if k in sweep.KINDS]
+    kinds = [k for k in req.kinds if k in next_sets.KINDS]
     goal = req.question.get("goal") or {}
     d = a["data"]
     several = len(req.question.get("objectives") or []) >= 2
-    return sweep.suggest(p, d["#holds"], d.get("#goal"), goal.get("direction", "max") != "min",
+    return next_sets.suggest(p, d["#holds"], d.get("#goal"), goal.get("direction", "max") != "min",
                          d["#partial"], kinds, max(1, min(2000, req.budget)), focus=req.focus,
                          score=d.get("#score") if several else None, rank=d["#rank"],
                          robust=req.question.get("robust") or None,

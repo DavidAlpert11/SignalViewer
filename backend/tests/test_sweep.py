@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from svcore import sweep  # noqa: E402
+from svcore import next_sets, sweep  # noqa: E402
 import svcore.sweep.io  # noqa: E402,F401
 
 EXAMPLE = os.path.join(os.path.dirname(__file__), "data", "sweep_payload.csv")
@@ -248,7 +248,7 @@ def test_stability_and_suggestions():
     p = sweep.prepare(_grid(), q)
     d = sweep.answer(p, q)["data"]
     assert np.nanmax(d["#tolerance"]) >= 0 and np.isfinite(d["#neighbours"]).all()
-    s = sweep.suggest(p, d["#holds"], d["#goal"], True, d["#partial"], ["edge", "best", "gaps"], budget=7)
+    s = next_sets.suggest(p, d["#holds"], d["#goal"], True, d["#partial"], ["edge", "best", "gaps"], budget=7)
     got = s["suggestions"]
     assert 0 < len(got) <= 7
     keys = [tuple(x["params"].values()) for x in got]
@@ -554,7 +554,7 @@ def test_robust_to_a_parameter_and_next_runs_on_chosen_parameters():
     pr2 = sweep.prepare(df, rq)
     a = sweep.answer(pr2, rq)
     dd = a["data"]
-    out = sweep.suggest(pr2, dd["#holds"], dd["#goal"], True, dd["#partial"], ["edge", "best", "disagree", "gaps", "robust"], 50,
+    out = next_sets.suggest(pr2, dd["#holds"], dd["#goal"], True, dd["#partial"], ["edge", "best", "disagree", "gaps", "robust"], 50,
                         focus=["k"], rank=dd["#rank"], robust=rq["robust"])
     for sg in out["suggestions"]:
         base = sg["from"]
@@ -565,7 +565,7 @@ def test_robust_to_a_parameter_and_next_runs_on_chosen_parameters():
     pr3 = sweep.prepare(df, rq3)
     d3 = sweep.answer(pr3, rq3)["data"]
     assert d3["#robustSeen"][best_plain] == 0                           # nothing measured within 10 %
-    rb = sweep.suggest(pr3, d3["#holds"], d3["#goal"], True, d3["#partial"], ["robust"], 10, rank=d3["#rank"], robust=rq3["robust"])
+    rb = next_sets.suggest(pr3, d3["#holds"], d3["#goal"], True, d3["#partial"], ["robust"], 10, rank=d3["#rank"], robust=rq3["robust"])
     assert {round(x["params"]["p"], 6) for x in rb["suggestions"] if x["from"] == best_plain} == {3.6, 4.4}
 
 

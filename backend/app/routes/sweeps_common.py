@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from app.common import fail
 from svcore import study as studies
-from svcore import sweeps_common, sweeps_next
+from svcore import next_sets, sweeps_common
 
 router = APIRouter()
 FIXTURES = os.path.join(os.path.dirname(__file__), "..", "..", "..", "tests", "fixtures", "sweeps")
@@ -61,7 +61,7 @@ def next_runs(req: StudyReq):
     if req.write and not s.path:
         fail(400, "Save the study first: the round's files are written next to it.")
     try:
-        return sweeps_next.next_runs(s, write=req.write)
+        return next_sets.next_runs(s, write=req.write)
     except sweeps_common.StudyError as e:
         fail(400, str(e))
 

@@ -2877,7 +2877,15 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   tables (rounds counted, `showStudyTable`), RoundFilter (`round == k`, the table's row filter) in Data and Results,
   Colour by round in Data's plot; Next runs ▸ Rounds ▸ Open its runs = the table filtered. pytest test_launcher_mode
   (+1), Vitest plural (+1), e2e test_sweeps_workspace (navigator, Rounds -> filter).
-- [ ] EV0g one engine for the next sets (Suggested runs and the loop); the demo still converges.
+- [x] EV0g one engine for the next sets (Suggested runs and the loop); the demo still converges. Built:
+  `svcore/next_sets.py` (`propose`: the six kinds edge / best / disagree / gaps / missing / robust, `allocate`;
+  `suggest` = a table's entry, `next_runs` = a study's: its ranking's rows as the sets, `Space` snapping, `best` also
+  stepping past the last value tried, the parabola's minimum and the midpoints of the best, `edge` to the nearest
+  failing sets once the sets are scattered; the study's words kept: refine = best, boundary = edge, gap = missing);
+  `Grid(None, values)` and `Grid.line_neighbours` (the nearest value on a line - a table that is not a full grid
+  finds its neighbours too); `svcore/sweeps_next.py` and analysis.py's `suggest` removed; `study next`,
+  `/api/sweeps/next-runs`, `/api/sweep/suggest` unchanged. The demo proposes the same sets as before, round by
+  round (1,728 runs to the optimum). pytest test_sweeps_next (+1), the Sweeps / study / launcher / demo tests.
 - [ ] EV1 the envelope as a pool: count, remaining, linked, continuous, pick all / first / spread / where;
   /api/sweeps/pool; `study pool`.
 - [ ] EV2 how a run starts: one at a time / N in parallel, time limit, retries, work folder, Stop now,

@@ -26,7 +26,7 @@ import numpy as np
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
 from svcore import study as studies
-from svcore import sweeps_common, sweeps_next
+from svcore import next_sets, sweeps_common
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -60,7 +60,7 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
     names = start_names(s)
     if not names:
         raise L.LauncherError("The study varies no parameter yet: add one (its range) under Set up - What varies.")
-    space = sweeps_next.Space(s, names, np.zeros((0, len(names))))
+    space = next_sets.Space(s, names, np.zeros((0, len(names))))
     grid = space.grid([plan.count(n) for n in names])
     grid = grid[space.allowed(grid)]
     runs = []
@@ -73,7 +73,7 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
             for c in combos:
                 vals = {own.get(n, n): float(v) for n, v in zip(names, g)}
                 vals.update({k: (float(v) if isinstance(v, (int, float)) else v) for k, v in zip(keys, c)})
-                runs.append(studies.Proposal(run_id=sweeps_next.run_id(s.name, 1, t.id, vals), table=t.id, values=vals,
+                runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, 1, t.id, vals), table=t.id, values=vals,
                                              reason="start", state="pending"))
     s.history.append(studies.Round(round=1, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                    folder=s.next.folder.replace("{{round}}", "1"), proposals=runs))
@@ -92,7 +92,7 @@ def propose(s: studies.Study) -> Dict[str, Any]:
             raise L.LauncherError("The tables have no runs yet: give the study a start (Set up - the start grid and the "
                                   "scenarios; in the file: start.grid and start.scenarios) or a first table of runs to begin from.")
         return start_round(s)
-    r = sweeps_next.next_runs(s, write=True)
+    r = next_sets.next_runs(s, write=True)
     return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"]}
 
 

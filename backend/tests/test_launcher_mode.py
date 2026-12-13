@@ -16,7 +16,7 @@ from svcore import launcher as L
 from svcore import placeholders as ph
 from svcore import study as S
 from svcore import sweeps_common as C
-from svcore import sweeps_next as N
+from svcore import next_sets as N
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MOCK = os.path.join(ROOT, "tools", "launcher_mock.py")

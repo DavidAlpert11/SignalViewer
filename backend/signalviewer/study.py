@@ -83,7 +83,7 @@ def cmd_rank(a: argparse.Namespace) -> int:
 
 def cmd_next(a: argparse.Namespace) -> int:
     from svcore.sweeps_common import StudyError
-    from svcore.sweeps_next import next_runs
+    from svcore.next_sets import next_runs
     s = _load(a.study)
     try:
         r = next_runs(s, write=True)
@@ -103,7 +103,7 @@ def cmd_next(a: argparse.Namespace) -> int:
 def cmd_status(a: argparse.Namespace) -> int:
     from svcore import study as studies
     from svcore.sweeps_common import StudyError, rank
-    from svcore.sweeps_next import mark_done
+    from svcore.next_sets import mark_done
     s = _load(a.study)
     try:
         counts = mark_done(s)
@@ -191,7 +191,7 @@ def cmd_loop(a: argparse.Namespace) -> int:
     from svcore import launcher as L
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
-    from svcore.sweeps_next import next_runs
+    from svcore.next_sets import next_runs
     code = EXIT_OK
     rounds = 0
     while a.max_rounds is None or rounds < a.max_rounds:
