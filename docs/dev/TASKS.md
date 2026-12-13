@@ -606,6 +606,8 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-13 RV-S-C7 (session F): Hebrew formula help LTR code (withCode); e2e test_student_review.
+- 2026-12-13 RV-S-M4 (session F): formula signal picker (.fx-insert); e2e test_student_review, test_features -k formula.
 - 2026-12-13 RV-S-M5 (session F): report y label + figure numbers + plot caption menu; backend test_report_figures + -k report, e2e test_student_review, test_plot_room, test_plot_menus.
 - 2026-12-13 RV-S-M2 (session F): Compare pairing by hand (ComparePairs.tsx, compare_table as/gain/offset, time vectors out); backend test_compare_pairs + -k compare, e2e test_student_review.
 - 2026-12-13 RV-S-C8 (session F): run.py busy port said (PortBusy); backend test_run_port + test_splash.

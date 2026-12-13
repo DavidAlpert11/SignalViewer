@@ -1121,3 +1121,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 [dir="rtl"] .cmp-pairs-toggle .chev { transform: rotate(90deg); }
 .cmp-pairs-toggle[aria-expanded="true"] .chev { transform: none; }
 .cmp-pairs-toggle .tag { color: var(--amber); }
+
+/* M4 / C7: the formula's signal picker; code inside a help text */
+.fx-quick .fx-insert { height: 24px; max-width: 100%; font-size: var(--fs-sm); }
+.fx-help .fx-code { font-family: var(--mono, monospace); white-space: nowrap; }

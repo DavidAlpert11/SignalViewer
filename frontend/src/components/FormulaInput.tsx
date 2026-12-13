@@ -8,6 +8,11 @@ import { useT } from "../i18n";
 import ExprInput, { type SigOption } from "./ExprInput";
 import { useApp } from "../store";
 
+/** C7: a text's `code` parts isolated left to right (in Hebrew, "{Speed [m/s]}" and "abs(" were turned around) */
+export function withCode(text: string) {
+  return text.split("`").map((part, i) => (i % 2 ? <bdi key={i} dir="ltr" className="fx-code">{part}</bdi> : part));
+}
+
 const QUICK = ["+", "−", "×", "÷", "(", ")", "^", "abs(", "sqrt(", "sin(", "deriv(", "integ(", "smooth(", "where("];
 const VARS = [VAR_T, VAR_PI, VAR_E];
 
@@ -21,6 +26,11 @@ export default function FormulaInput({ value, onChange, runs, error }: {
   const options: SigOption[] = useMemo(() => runs.flatMap((r) => r.signals.map((s) => ({
     label: s.name, sub: r.format === "derived" ? "ƒ" : fileLabel(runs, r.id), insert: refFor(runs, s.id),
   }))), [runs]);
+  const groups = useMemo(() => {
+    const m = new Map<string, SigOption[]>();
+    options.forEach((o) => { const k = o.sub ?? ""; m.set(k, [...(m.get(k) ?? []), o]); });
+    return Array.from(m, ([label, items]) => ({ label, items }));
+  }, [options]);
   const paren = value.trim() ? parenProblem(value) : null;
   const logs = useApp((s) => s.logs);
   const params = useMemo(() => {
@@ -46,8 +56,15 @@ export default function FormulaInput({ value, onChange, runs, error }: {
         placeholder="2*Speed - RPM/95" ariaLabel={t("formula")} invalid={!!error || !!paren} />
       <div className="fx-quick">
         {QUICK.map((q) => <button key={q} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => quick(q)} dir="ltr">{q}</button>)}
+        {/* M4 (student review): the signals to pick from, not only typed from memory - inserted at the caret, as
+            the formula names them ({name}, {file:name} when several files have it) */}
+        <select className="fx-insert" value="" aria-label={t("fxInsert")} onChange={(e) => { if (e.target.value) quick(e.target.value); }}>
+          <option value="">{t("fxInsert")}</option>
+          {groups.map((g) => <optgroup key={g.label} label={g.label}>
+            {g.items.map((o) => <option key={o.insert + o.label} value={o.insert}>{o.label}</option>)}</optgroup>)}
+        </select>
       </div>
-      {error ? <p className="hint err fx-err">{error}</p> : paren ? <p className="hint err fx-err">{t(paren)}</p> : <p className="hint fx-help">{t("fxHelp")}</p>}
+      {error ? <p className="hint err fx-err">{error}</p> : paren ? <p className="hint err fx-err">{t(paren)}</p> : <p className="hint fx-help">{withCode(t("fxHelp"))}</p>}
     </div>
   );
 }

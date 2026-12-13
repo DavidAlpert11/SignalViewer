@@ -208,7 +208,9 @@ export const en = {
   recentSessions: "Recent sessions",
   filesCol: "Files",
   file: "File",
-  fxHelp: "Signal names as they are, in braces when they have a space or a unit ({Speed [m/s]}); {file:name} when a name is in several files. Functions: sin, sqrt, abs, deriv, integ, smooth, where… Conditions like Speed > 30 give 1 or 0.",
+  // C7: `code` is shown left to right inside the text (Hebrew)
+  fxHelp: "Signal names as they are, in braces when they have a space or a unit (`{Speed [m/s]}`); `{file:name}` when a name is in several files. Functions: `sin, sqrt, abs, deriv, integ, smooth, where…` Conditions like `Speed > 30` give 1 or 0.",
+  fxInsert: "Insert a signal…",
   fxUnknown: "Unknown signal: {name}.",
   fxDidYouMean: "Did you mean {name}?",
   fxNoIf: "There is no if / else: write where(condition, a, b).",

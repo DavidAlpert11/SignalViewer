@@ -30,6 +30,8 @@
 - `run.py --port N` when the port is taken (often by a Signal Viewer already running) now says so - "port N is in use (another Signal Viewer?) - open http://127.0.0.1:N in the browser, or start with another --port" - instead of ending with a traceback; the app window shows the same words.
 - **Compare a simulation with a measurement whose names differ.** Compare has **Pair signals named differently**: a signal of the baseline file (`y`) and its counterpart in the other files (`pitch_deg`), with a gain / offset onto the baseline's scale - then it is compared like any shared signal (similarity, verdict, tolerance band, worst moment). The pairs are kept in the tolerances (*Save…*), as `{"as": "pitch_deg", "gain": 0.0333}` - the entry the command line's `compare` already reads for `as`. Time vectors (`tout`, `time`) are no longer listed as signals that are "100 % the same".
 - **Report plots for a lab report.** A time plot in the PDF / Word report now labels its value axis with the signals' unit (`pitch [deg]`, `roll, pitch [deg]`); the figures are numbered (*Figure 1. …*) with their caption after the number; a plot's caption is set from its ⋯ menu (*Caption for the report…*, one Undo).
+- **Pick a signal into a formula.** *Create ▸ Formula* has **Insert a signal…** beside the function buttons: the open signals by file, inserted at the caret as the formula names them (`{pitch [deg]}`, `{file:name}` when several files have it) - no name typed from memory.
+- Hebrew: the formula's help line showed `{Speed [m/s]}` and `{file:name}` turned around; the code in it now reads left to right.
 
 ## 1.52.0 – 2026-12-13
 

@@ -207,7 +207,9 @@ export const he: typeof en = {
   recentSessions: "סשנים אחרונים",
   filesCol: "קבצים",
   file: "קובץ",
-  fxHelp: "שמות סיגנלים כמו שהם, בסוגריים מסולסלים כשיש בהם רווח או יחידה ({Speed [m/s]}); {קובץ:שם} כשהשם קיים בכמה קבצים. פונקציות: sin, sqrt, abs, deriv, integ, smooth, where… תנאי כמו Speed > 30 נותן 1 או 0.",
+  // C7: `code` is shown left to right inside the text (Hebrew)
+  fxHelp: "שמות סיגנלים כמו שהם, בסוגריים מסולסלים כשיש בהם רווח או יחידה (`{Speed [m/s]}`); `{קובץ:שם}` כשהשם קיים בכמה קבצים. פונקציות: `sin, sqrt, abs, deriv, integ, smooth, where…` תנאי כמו `Speed > 30` נותן 1 או 0.",
+  fxInsert: "הוספת סיגנל…",
   fxUnknown: "סיגנל לא מוכר: {name}.",
   fxDidYouMean: "האם התכוונתם ל-{name}?",
   fxNoIf: "אין if / else: כתבו where(תנאי, a, b).",

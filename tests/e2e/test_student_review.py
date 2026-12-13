@@ -72,3 +72,22 @@ def test_caption_for_the_report(pg):
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].caption === 'The measured step'")
     pg.keyboard.press("Control+z")                                   # one Undo
     pg.wait_for_function("!window.__sv.state().ws.tabs[0].plots[0].caption")
+
+
+def test_formula_picks_a_signal_and_reads_in_hebrew(pg):
+    _meas_csv(Path(pg.env["data"]))
+    open_files(pg, "step_meas.csv")
+    _formula_mode(pg)
+    pg.fill(".fx-input", "2 * ")
+    pg.locator(".fx-input").click()
+    pg.keyboard.press("End")
+    pg.select_option(".fx-insert", label="pitch [deg]")                        # M4: picked, not typed
+    pg.wait_for_function("document.querySelector('.fx-input').value.includes('{pitch [deg]}')")
+    assert pg.locator(".fx-input").input_value().startswith("2 * ")
+    # C7: in Hebrew the code inside the help reads left to right
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.fill(".fx-input", "")
+    code = pg.locator(".fx-help .fx-code").first
+    code.wait_for()
+    assert code.get_attribute("dir") == "ltr" and code.inner_text() == "{Speed [m/s]}"
+    assert pg.locator(".fx-quick button", has_text="abs(").evaluate("b => getComputedStyle(b).direction") == "ltr"
