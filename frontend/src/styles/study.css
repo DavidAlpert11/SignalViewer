@@ -245,8 +245,6 @@
 .sw-no-runs { align-self: start; justify-self: center; align-items: center; max-width: 560px; margin: var(--sp-6) auto; padding: var(--sp-4); text-align: center; }
 .sw-no-runs h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-l); color: var(--ink-strong); }
 .sw-no-runs .card-next { display: flex; gap: var(--sp-2); justify-content: center; flex-wrap: wrap; margin-top: var(--sp-3); }
-.sw-plan-goal { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); max-width: 720px; overflow: auto; }
-.sw-plan-goal > .hint { margin: 0; }
 
 /* EV0c: Columns of a study run from the app - the columns, their roles and the envelope to run */
 .sw-plan-center { overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); }

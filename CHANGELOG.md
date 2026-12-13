@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Sweeps: the Goal step is never cut.** With *Run from the app* (or a study before its first round) the Goal table was capped at a narrow width and its last columns - *At most* and what to optimise - were cut off; it now takes the whole step, at every window size, in English and Hebrew.
+
 ## 1.52.0 – 2026-12-13
 
 **Highlights:** run an envelope from the app, round after round - Sweeps opens on one welcome (*Continue* · *I have results* · *Run from the app*) and its five steps serve every way in: the envelope typed in *Columns* as in MATLAB (`Kd: 1:1:15, 18`) and counted without being listed, the goal set before any run, and *Next runs* about running - one at a time or in parallel, a time limit, retries, a wrapper that takes the whole round as one `envelope.json`; the result files of any name matched to their runs, merged into one table per system with a `round` column and checked as the round runs; the next round from the envelope's next part, near the best (one engine for every suggestion), a genetic algorithm or your own optimizer, until a stop condition; study templates and a new example. And Signal Viewer for AI agents: `info` / `stats` / `when` / `overview` / `plot` on the command line and from Python, an MCP server, nine skills and a `guide` that says where to start, `view` of what the app shows, reports as Markdown, a map and a saved session's report made without a window, and a page checked as its reader will see it.
