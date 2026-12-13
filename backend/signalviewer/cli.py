@@ -441,6 +441,7 @@ def cmd_render(a) -> int:
                 "env": {**os.environ, "SV_RENDER_JOB": job}}
     server = subprocess.Popen(_app_command([]) + ["--no-open", "--port", str(port)], **kw)
     page = None
+    blog = None
     result: dict = {}
     try:
         until = time.time() + a.timeout
@@ -455,12 +456,20 @@ def cmd_render(a) -> int:
                         tail = f.read()[-1500:]
                     raise OSError(f"The app's server did not start. Its last words:\n{tail}")
                 time.sleep(0.3)
-        page = subprocess.Popen(browser.args(exe, os.path.join(work, "profile"), 1440, 900) + [url + "/?render=1"],
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        blog = open(os.path.join(work, "browser.log"), "w", encoding="utf-8")
+        page = subprocess.Popen(browser.args(exe, os.path.join(work, "profile"), 1440, 900) + ["--enable-logging=stderr", url + "/?render=1"],
+                                stdin=subprocess.DEVNULL, stdout=blog, stderr=subprocess.STDOUT)
         done = os.path.splitext(job)[0] + ".result.json"
         while not os.path.isfile(done):
             if time.time() > until:
-                raise OSError(f"The report was not made in {a.timeout:g} s (--timeout gives it longer).")
+                log.flush()
+                blog.flush()
+                tails = []
+                for name, path in (("the browser", blog.name), ("the app's server", log.name)):
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        t = f.read()[-1200:].strip()
+                    tails.append(f"{name}'s last words:\n{t or '(nothing)'}")
+                raise OSError(f"The report was not made in {a.timeout:g} s (--timeout gives it longer). " + "\n".join(tails))
             if page.poll() is not None:
                 raise OSError(f"The browser stopped before the report was made ({exe}).")
             time.sleep(0.3)
@@ -475,6 +484,8 @@ def cmd_render(a) -> int:
                 except subprocess.TimeoutExpired:
                     p.kill()
         log.close()
+        if blog is not None:
+            blog.close()
         shutil.rmtree(work, ignore_errors=True)
     if not result.get("ok"):
         raise OSError("The report was not made: " + "; ".join([result.get("error") or "the app made no file"] + result.get("errors", [])))

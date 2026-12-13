@@ -57,6 +57,8 @@ def args(exe: str, profile: str, width: int, height: int) -> List[str]:
          f"--window-size={width},{height}", *QUIET]
     if sys.platform.startswith("linux") and os.geteuid() == 0:     # a container / CI as root: Chrome refuses its sandbox
         a.append("--no-sandbox")
+    if sys.platform == "darwin":     # a fresh profile asks the Keychain for its password store: headless, nobody answers
+        a.append("--use-mock-keychain")
     return a
 
 

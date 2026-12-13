@@ -93,7 +93,8 @@ def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
 
 
 def round_dir(s: studies.Study, r: studies.Round) -> str:
-    return os.path.join(s.folder, r.folder or s.next.folder.replace("{{round}}", str(r.round)))
+    # normpath: `next.folder` is written with "/" - one spelling per folder on Windows too (paths are compared)
+    return os.path.normpath(os.path.join(s.folder, r.folder or s.next.folder.replace("{{round}}", str(r.round))))
 
 
 def _template(s: studies.Study, table: studies.TableSpec) -> Tuple[str, str]:
@@ -146,7 +147,7 @@ def _round_path(s: studies.Study, k: Optional[int]) -> Tuple[int, str]:
     if k is None:
         k = s.history[-1].round if s.history else 1
     r = next((x for x in s.history if x.round == k), None)
-    return k, (round_dir(s, r) if r else os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k))))
+    return k, (round_dir(s, r) if r else os.path.normpath(os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k)))))
 
 
 def results_dir(s: studies.Study, table: str, k: Optional[int] = None) -> str:
@@ -180,7 +181,7 @@ def results_file(s: studies.Study, table: str, run_id: str, k: Optional[int] = N
     pat = _result_glob(s, table, run_id)
     base = re.sub(r"[*?]+$", "", pat)
     base = re.sub(r"[*?]", "", base)
-    return base if os.path.splitext(base)[1] else base + ".csv"
+    return os.path.normpath(base if os.path.splitext(base)[1] else base + ".csv")
 
 
 def run_settings(s: studies.Study) -> Dict[str, Any]:
