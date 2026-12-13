@@ -606,6 +606,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-13 E: lecturer M4 - `check FOLDER` (summary.folder_files); docs/command-line.md; test_cli_api.py, test_agent_skills.
 - 2026-12-13 E: lecturer B1 - [[requirements]] a row per run above 4 runs (value, unit, ✔ / ✖, Met n / m), `| failures`; docs/reports(.he).md; test_report_parts.py.
 - 2026-12-13 E: lecturer B2 - a session finds its files beside it (relPath on save, by relPath / name on load; old sessions by name); test_session_beside.py. Not done here (F's files): the Open dialog's 'Folder not found.' and the `missingFiles` grammar.
 - 2026-12-13 E: lecturer B4 - summary's settle / overshoot from the step (`step_start`), equal to the requirement's within 0.02 s; test_summary.py.

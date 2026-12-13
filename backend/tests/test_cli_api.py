@@ -133,3 +133,14 @@ def test_cli_check_reads_each_recordings_own_checks_file(tmp_path, capsys):
     plain.write_bytes(b"Time,x\n0,1\n1,2\n")
     assert main(["check", str(plain)]) == 2
     assert "no checks file for plain.csv" in capsys.readouterr().out
+
+
+def test_cli_check_on_a_folder_judges_its_recordings(capsys):
+    """M4 (lecturer's review): `check FOLDER` - its recordings (as summarize / report read a folder), each by the
+    folder's checks.json; the checks file itself is not taken as a recording."""
+    mc = os.path.join(EX, "simulation", "montecarlo")
+    rc = main(["check", mc, "--json"])
+    d = json.loads(capsys.readouterr().out)
+    want = sorted(f for f in os.listdir(mc) if f.endswith(".csv"))
+    assert sorted(os.path.basename(f["file"]) for f in d["files"]) == want
+    assert not d["count"].get("error") and rc == (1 if d["count"]["fail"] else 0)

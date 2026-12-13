@@ -775,9 +775,10 @@ def cmd_templates(a) -> int:
 
 def cmd_check(a) -> int:
     """T57: limits as pass / fail, one line per check, an exit code for CI and optional JUnit XML."""
-    import glob
     from app.checks import ChecksError, checks_file_for, load_checks, run_checks, template_checks
-    files = [f for pat in a.files for f in (sorted(glob.glob(pat)) or [pat])]
+    from svcore.summary import folder_files
+    # M4 (lecturer's review): a folder is its recordings, as summarize / report read it (Windows' cmd has no wildcards)
+    files = folder_files(a.files)
     if a.checks and a.template:
         print("error: give --checks FILE.json or --template NAME, not both.", file=sys.stderr)
         return 2
@@ -1709,7 +1710,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_report)
     p = sub.add_parser("check", help="pass / fail against limits (exit code and JUnit XML for CI)",
                        description="Exit code: 0 all passed, 1 a check failed, 2 a check could not be made.")
-    p.add_argument("files", nargs="+", help="data files (wildcards allowed)")
+    p.add_argument("files", nargs="+", help="data files, wildcards or folders (their recordings)")
     p.add_argument("--checks", help="a .json checks file ({\"checks\": [{\"signal\": \"Speed\", \"hi\": 80}, ...]} - the user guide's Checks section has every field); left out with no --template: "
                    "each recording's own (<name>.checks.json beside it, else checks.json in its folder)")
     p.add_argument("--template", help="use the limits saved in this template instead (name, id or .json)")

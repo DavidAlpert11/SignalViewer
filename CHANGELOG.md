@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- `signalviewer-cli check FOLDER` judges the recordings in the folder (as `summarize` and `report` read one) - it used to take the folder for a file and find no checks file, although `checks.json` was in it.
 - **The report's requirements table reads at class size.** With more than four runs (a class's 30 submissions, a Monte-Carlo folder) `[[requirements]]` - and the ready report *Verification against the requirements* - puts a row per run and a column per requirement, each cell the measured value with ✔ / ✖ (`62.04 % ✖`), and how many requirements the run meets (`1 / 2`); 30 columns squeezed until "pass" broke in two are gone. `[[requirements | failures]]` shows only the runs that fail.
 - **A session opens on another computer, or after its folder was moved.** A session copied with its data - to a USB stick, a shared drive, the lab's PCs - opened empty with *Locate…*, although its files lay right beside it. *Open session* now looks beside the session file first (by the path relative to it, then by the file's name), and *Save session* stores that relative path too. Sessions saved before still open, and find a file of the same name beside them.
 - **Settling time and overshoot measured from the step.** In a folder table, `summarize` and the Runs matrix, *Settling time (2 %)* counted from the start of the recording - a step at 2 s read 3.5 s where the requirement said 1.5 s. It counts from the step now, as the requirement does, and *Overshoot (%)* takes the level before the step (one noisy first sample no longer moves it).
