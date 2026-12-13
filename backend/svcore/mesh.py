@@ -39,11 +39,6 @@ def _merge(tri_vertices: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return uniq.astype(np.float64), inv.reshape(-1, 3).astype(np.int64)
 
 
-def _read_obj(text: str) -> Tuple[np.ndarray, np.ndarray]:
-    v, f, _, _ = _read_obj_full(text)
-    return v, f
-
-
 def _read_obj_full(text: str) -> Tuple[np.ndarray, np.ndarray, List[str], List[str]]:
     """vertices, faces, the material of each face ("" none) and the material libraries named (`mtllib`)"""
     verts: List[List[float]] = []

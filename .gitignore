@@ -11,6 +11,7 @@ site/
 backend/app/tex/
 __pycache__/
 .pytest_cache/
+.mypy_cache/
 *.pyc
 .buildenv/
 wheels/

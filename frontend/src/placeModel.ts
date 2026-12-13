@@ -56,9 +56,6 @@ export function requestMesh(p: Pick<Place, "name" | "lat" | "lon" | "alt" | "mod
   return cache.get(k)!;
 }
 
-/** Forget the cache (tests; a file changed on disk). */
-export function clearMeshes() { cache.clear(); bump(); }
-
 /** A number that changes whenever a mesh arrived or failed - part of the key of what a map draws. */
 export function useMeshVersion(): number {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => version);
