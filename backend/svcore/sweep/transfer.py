@@ -447,6 +447,21 @@ def _whole(table: pd.DataFrame, q: Dict, progress: Optional[Any] = None) -> Dict
     }
 
 
+def closest_index(V: "_Value") -> Optional[int]:
+    """The set that misses its limits by the least (each margin scaled by its limit, the worst of them the highest) -
+    shown when no set holds (TR21's options, SX3's branches). None: no condition, or no margin known."""
+    if not V.conds:
+        return None
+    worst = np.full(V.p.n_sets, np.inf)
+    for c, lim in zip(V.conds, V.limits):
+        scale = abs(lim) if lim not in (None, 0.0) else 1.0
+        m = np.asarray(c["margin"], float) / scale
+        worst = np.minimum(worst, np.where(np.isfinite(m), m, -np.inf))
+    if not np.isfinite(worst).any():
+        return None
+    return int(np.argmax(np.where(np.isfinite(worst), worst, -np.inf)))
+
+
 def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any) -> Dict[str, Any]:
     """TR21: each option's best sets of the other parameters (at its own value: its conditions, the limiting one, its
     goal), the best option, each one's price against it, and the other parameters that change with the option."""
@@ -467,16 +482,10 @@ def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any) -> Di
         g = sets[0]["goal"] if sets else None
         price = None if g is None or best_g is None else sign(best_g) - sign(g)
         closest = None
-        if not sets and V.conds:                         # none holds: the set that misses its limits by the least
-            worst = np.full(V.p.n_sets, np.inf)
-            for c, lim in zip(V.conds, V.limits):
-                scale = abs(lim) if lim not in (None, 0.0) else 1.0
-                m = np.asarray(c["margin"], float) / scale
-                worst = np.minimum(worst, np.where(np.isfinite(m), m, -np.inf))
-            if np.isfinite(worst).any():
-                i = int(np.argmax(np.where(np.isfinite(worst), worst, -np.inf)))
-                closest = {"params": {c: _py(V.a["data"][c][i]) for c in V.params}, **at_value(V.keys[i], V)}
-                closest.pop("runs", None)
+        ci = closest_index(V) if not sets else None
+        if ci is not None:                               # none holds: the set that misses its limits by the least
+            closest = {"params": {c: _py(V.a["data"][c][ci]) for c in V.params}, **at_value(V.keys[ci], V)}
+            closest.pop("runs", None)
         out.append({"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "best": g, "closest": closest,
                     "price": price, "pricePct": None if price is None or not best_g else 100.0 * price / abs(best_g),
                     "top": sets, "bestRuns": None if V.best is None else V.runs(V.best)})

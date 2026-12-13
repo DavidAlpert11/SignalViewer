@@ -139,6 +139,10 @@
    "required": [],
    "additionalProperties": true
   },
+  "options": {
+   "description": "SX3 (optional): the design choices of the study, for every table that has the columns. Missing: none - one branch, as before.",
+   "$ref": "#/$defs/optionNode"
+  },
   "search": {
    "type": "object",
    "properties": {
@@ -819,5 +823,37 @@
   "version",
   "tables"
  ],
+ "$defs": {
+  "optionNode": {
+   "description": "SX3: a design choice - an option column; under each of its values the parameters that exist only there and a further option (to any depth). Parameters under no value are shared (svcore/sweep/options.py).",
+   "type": "object",
+   "required": [
+    "column",
+    "values"
+   ],
+   "properties": {
+    "column": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "params": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "options": {
+        "$ref": "#/$defs/optionNode"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
  "additionalProperties": true
 }

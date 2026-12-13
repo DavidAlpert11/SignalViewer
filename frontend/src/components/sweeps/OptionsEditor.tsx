@@ -1,0 +1,90 @@
+/* SX3: the design choices in the Columns step - an indented tree: an option column, under each of its values the
+   parameters that exist only there (pills) and a further option (a select), to any depth; what is under no value is
+   shared. "Find in the table" asks the server for the tree the table holds by itself (svcore/sweep/options.py
+   recognise) and shows it to accept. One editor for the question's `options` (a study file's table follows it). */
+import { useState } from "react";
+import { useT } from "../../i18n";
+import { sweepApi } from "../../sweeps/api";
+import { useSweeps, type Study } from "../../sweeps/state";
+import { notifyError } from "../../sweeps/notify";
+import { addOption, optionColumns, ownedColumns, removeOption, setOwned, treeText, type OptionNode, type OptionPath } from "../../sweeps/options";
+
+/** an option column has 2..this many values (more: a parameter to search, not a choice) */
+const MAX_VALUES = 12;
+
+export default function OptionsEditor({ study }: { study: Study }) {
+  const t = useT();
+  const tree = study.question.options;
+  const removed = new Set(study.question.removed);
+  const params = study.columns.filter((c) => c.role === "param" && !removed.has(c.name));
+  const opts = new Set(optionColumns(tree)), owned = new Set(ownedColumns(tree));
+  const plain = params.filter((c) => !opts.has(c.name)).map((c) => c.name);
+  const canNest = params.filter((c) => !opts.has(c.name) && (c.values?.length ?? 0) >= 2 && (c.values?.length ?? 0) <= MAX_VALUES);
+  const [found, setFound] = useState<OptionNode | null | undefined>(undefined);
+  const set = (next: OptionNode | undefined) => useSweeps.getState().setQuestion({ options: next });
+  const find = () => {
+    const roles = Object.fromEntries(study.columns.map((c) => [c.name, removed.has(c.name) ? "ignore" : c.role] as const));
+    sweepApi.recogniseOptions(study.tableId, roles).then((r) => setFound(r.tree)).catch(notifyError);
+  };
+  const accept = (tr: OptionNode) => {
+    // what the tree names must be parameters (an option column too: the sets differ by it)
+    const want = new Set([...optionColumns(tr), ...ownedColumns(tr)]);
+    for (const c of study.columns) if (want.has(c.name) && c.role !== "param") useSweeps.getState().setRole(c.name, "param");
+    set(tr);
+    setFound(undefined);
+  };
+
+  const level = (node: OptionNode, path: OptionPath, depth: number, above: Set<string> = new Set()) => (
+    <div className="sw-opt-level" data-option={node.column} style={{ paddingInlineStart: depth ? 14 : 0 }}>
+      <div className="sw-opt-head"><b>{node.column}</b>
+        <button className="linklike" onClick={() => set(removeOption(tree, node.column))}>{t("swOptionsRemove")}</button></div>
+      {Object.entries(node.values).map(([v, sub]) => {
+        const here: OptionPath = [...path, [node.column, v]];
+        const mine = new Set(sub.params ?? []);
+        return (
+          <div key={v} className="sw-opt-value" data-value={v}>
+            <div className="sw-opt-name"><span className="sw-tag">{v}</span></div>
+            <div className="sw-row" role="group" aria-label={t("swOptionsAddParam", { v })}>
+              {plain.filter((p) => !above.has(p)).map((p) => (
+                <button key={p} className={`sw-pill${mine.has(p) ? " on" : ""}`} aria-pressed={mine.has(p)}
+                  onClick={() => tree && set(setOwned(tree, here, p, !mine.has(p)))}>{p}</button>
+              ))}
+            </div>
+            {!sub.options && canNest.length > 0 && (
+              <label className="sw-opt-nest">{t("swOptionsUnder", { v })}{" "}
+                <select value="" onChange={(e) => {
+                  const c = canNest.find((x) => x.name === e.target.value);
+                  if (c && tree) set(addOption(tree, c.name, c.values ?? [], here));
+                }}>
+                  <option value="">{t("swOptionsUnderNone")}</option>
+                  {canNest.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </select>
+              </label>
+            )}
+            {sub.options && level(sub.options, here, depth + 1, new Set([...above, ...mine]))}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const shared = plain.filter((p) => !owned.has(p));
+  return (
+    <details className="sw-fold sw-options" open={!!tree || !!found}>
+      <summary><b>{t("swOptions")}</b> <span className="hint">{tree ? optionColumns(tree).length : ""}</span></summary>
+      <p className="hint">{t("swOptionsLead")}</p>
+      {found && (
+        <div className="sw-opt-found" role="status">
+          <p>{t("swOptionsFound")}</p>
+          <code dir="ltr">{treeText(found)}</code>
+          <div className="sw-row"><button className="btn primary" onClick={() => accept(found)}>{t("swOptionsUse")}</button>
+            <button className="btn outline" onClick={() => setFound(undefined)}>{t("swOptionsNo")}</button></div>
+        </div>
+      )}
+      {found === null && <p className="hint">{t("swOptionsNotFound")}</p>}
+      {tree ? level(tree, [], 0) : <p className="hint">{t("swOptionsNone")}</p>}
+      {tree && shared.length > 0 && <p className="hint sw-opt-shared">{t("swOptionsShared")}: <bdi dir="ltr">{shared.join(", ")}</bdi></p>}
+      {!found && <button className="btn outline" onClick={find}>{t("swOptionsFind")}</button>}
+    </details>
+  );
+}

@@ -17,6 +17,7 @@ import { translate, type TFn } from "../i18n";
 import { registerWork, workChanged } from "../unsaved";
 import { STUDY_EXT, fileKind } from "./studyFile";
 import type { DemoProgress, LauncherSubmitResult, LoopMore, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
+import { prune, type OptionNode } from "./options";
 
 export type { StudyPanelState };
 
@@ -107,7 +108,12 @@ export function applyStudyTable(index: number, tableId: string): void {
   const roles = areaRoles({ ...rest, ...named } as Parameters<typeof areaRoles>[0], was);
   if (t.columns.some((c) => c.name === "run_id") && !("run_id" in named)) roles.run_id = "id";     // the launcher's run id: never a role of its own
   const values = Object.fromEntries(t.columns.filter((c) => c.values?.length).map((c) => [c.name, c.values!]));
-  const { question } = studyToGoal(spec, t.question, values);
+  const { question: asked } = studyToGoal(spec, t.question, values);
+  // SX3: the study's design choices, on the columns this table has (a table alone keeps its own)
+  const have = new Set(t.columns.map((c) => c.name));
+  const options = get().study?.options ? prune(get().study?.options, (c) => have.has(c)) : asked.options;
+  const question = { ...asked, options };
+  if (!options) delete question.options;
   asRead.set(t.tableId, { question: JSON.stringify(question), goal: { constraints: spec.constraints, objective: spec.objective, aggregate: spec.aggregate, drop: spec.drop } });
   useSweeps.setState({ studies: st.studies.map((x, i) => (i === index
     ? { ...x, columns: x.columns.map((c) => (roles[c.name] && roles[c.name] !== c.role ? { ...c, role: roles[c.name] } : c)), question, studyTable: tableId } : x)) });
@@ -185,6 +191,7 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   const study = st.common.study;
   if (!study || st.studies === prev.studies) return;
   let tables = study.tables;
+  let options: { tree?: OptionNode } | null = null;
   for (const t of st.studies) {
     const was = prev.studies.find((x) => x.tableId === t.tableId);
     if (!t.studyTable || !was || was.studyTable !== t.studyTable || was.question === t.question) continue;   // just opened: as read
@@ -194,9 +201,13 @@ function followTableGoals(st: ReturnType<typeof useSweeps.getState>, prev: Retur
     const patch = read && read.question === JSON.stringify(t.question) ? read.goal
       : Object.fromEntries(Object.entries(goalToStudy(t.question, values).patch).filter(([, v]) => v !== undefined));
     tables = tables.map((x) => (x.id === t.studyTable ? { ...x, ...patch } : x));
+    if (JSON.stringify(was.question.options) !== JSON.stringify(t.question.options)) options = { tree: t.question.options };
   }
-  if (tables === study.tables || JSON.stringify(tables) === JSON.stringify(study.tables)) return;
-  set({ study: { ...study, tables } });
+  const sameTables = tables === study.tables || JSON.stringify(tables) === JSON.stringify(study.tables);
+  if (sameTables && !options) return;
+  const next: Study = { ...study, tables };
+  if (options) { if (options.tree) next.options = options.tree; else delete next.options; }    // SX3: one tree per study
+  set({ study: next });
   void evaluate();
 }
 useSweeps.subscribe(followTableGoals);

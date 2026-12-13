@@ -16,6 +16,8 @@ import { newHoldColumns } from "../../sweeps/view";
 import { Stat } from "./Shape";
 import DerivedEditor from "./DerivedEditor";
 import TableTools from "./TableTools";
+import OptionsEditor from "./OptionsEditor";
+import { addOption, optionColumns, removeOption } from "../../sweeps/options";
 import { fmtValue } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
@@ -27,15 +29,19 @@ import { Field } from "./RunSettings";
 const tellsNothing = (c: { constant: boolean; empty: boolean }) => c.constant || c.empty;
 
 /** The table's role columns; Identifiers is a run id or a recording (chosen beside it). */
-type Choice = "param" | "output" | "hold" | "assume" | "ident" | "ignore";
+type Choice = "param" | "option" | "output" | "hold" | "assume" | "ident" | "ignore";
 const ROLE_ORDER: { r: Choice; key: TKey; tip: TKey }[] = [
-  { r: "param", key: "swRoleParam", tip: "swRoleParamTip" }, { r: "output", key: "swRoleOutput", tip: "swRoleOutputTip" },
+  { r: "param", key: "swRoleParam", tip: "swRoleParamTip" },
+  // SX3: a parameter compared value by value, each at its own best (the Design choices beside the table)
+  { r: "option", key: "swRoleOption", tip: "swRoleOptionTip" }, { r: "output", key: "swRoleOutput", tip: "swRoleOutputTip" },
   { r: "hold", key: "swRoleHold", tip: "swRoleHoldTip" },
   // TR9: a scenario the sets are chosen for that may turn out otherwise - Results -> Across studies its combinations
   { r: "assume", key: "swRoleAssume", tip: "swRoleAssumeTip" }, { r: "ident", key: "swRoleIdent", tip: "swRoleIdentTip" },
   { r: "ignore", key: "swRoleIgnore", tip: "swRoleIgnoreTip" },
 ];
 const choiceOf = (r: Role): Choice => (r === "id" || r === "recording" ? "ident" : r);
+/** the class of a role's header (its colour) */
+const thOf = (r: Choice) => (r === "ident" ? "id" : r === "assume" ? "hold" : r === "option" ? "param" : r);
 /** a condition with more values than this gets a search and "+N more" */
 const FEW = 8;
 
@@ -53,6 +59,7 @@ export function RolesSide({ study }: { study: Study }) {
         <summary><b>{t("swConditions")}</b> <span className="hint">{holds.length}</span></summary>
         {holds.length ? holds.map((c) => <ConditionCard key={c.name} study={study} c={c} />) : <p className="hint">{t("swNoConditions")}</p>}
       </details>
+      <OptionsEditor study={study} />
       <NothingBox study={study} />
       <NewColumns study={study} />
       <TableTools study={study} />
@@ -214,10 +221,19 @@ export function RolesCenter({ study }: { study: Study }) {
   // a column taken out in the old "clean" step shows as not used; any other role brings it back
   const roleOf = (c: StudyColumn): Role => (removed.has(c.name) ? "ignore" : c.role);
   const assumed = new Set(assumptionsOf(study));
+  const tree = study.question.options, optCols = new Set(optionColumns(tree));
   const choose = (c: StudyColumn, r: Choice) => {
     if (removed.has(c.name)) st.setRemoved([...removed].filter((x) => x !== c.name));
     if (r === "assume") { st.setAssume(c.name, true); return; }
     if (assumed.has(c.name)) st.setAssume(c.name, false);
+    if (r === "option") {
+      // the root when there is none; else under the first value of the root (moved in Design choices)
+      if (c.role !== "param") st.setRole(c.name, "param");
+      const first = tree ? Object.keys(tree.values)[0] : undefined;
+      st.setQuestion({ options: tree && first !== undefined ? addOption(tree, c.name, c.values ?? [], [[tree.column, first]]) : addOption(tree, c.name, c.values ?? []) });
+      return;
+    }
+    if (optCols.has(c.name)) st.setQuestion({ options: removeOption(tree, c.name) });
     const role: Role = r === "ident" ? (c.guessRole === "recording" || c.paths ? "recording" : "id") : r;
     st.setRole(c.name, role);
   };
@@ -228,10 +244,10 @@ export function RolesCenter({ study }: { study: Study }) {
   const plan = cs ? Object.fromEntries(planColumns(cs).map((c) => [c.name, c])) : null;
   const studyName = (n: string) => spec?.rename?.[n] ?? n;
   const envelope = (c: StudyColumn, ch: Choice) => {
-    if (!plan || (ch !== "param" && ch !== "hold")) return null;
+    if (!plan || (ch !== "param" && ch !== "hold" && ch !== "option")) return null;
     const n = studyName(c.name), p = plan[n];
     return <Field num value={p?.text ?? ""} label={t("plEnvelope")} className="pl-text" ph={t("plWiden")}
-      onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, ch), n, v))} />;
+      onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, ch === "option" ? "param" : ch), n, v))} />;
   };
   const runs = useMemo(() => (sm.rowsAll !== undefined && sm.rowsAll !== sm.rows
     ? t("swNOfM", { n: sm.rows.toLocaleString(), of: sm.rowsAll.toLocaleString() }) : sm.rows), [sm, t]);
@@ -262,10 +278,10 @@ export function RolesCenter({ study }: { study: Study }) {
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       <div className="sw-table-wrap">
         <table className="sw-table sw-roles sw-sticky-first">
-          <thead><tr><th>{t("swColumn")}</th>{ROLE_ORDER.map(({ r, key, tip }) => <th key={r} className={`sw-th-${r === "ident" ? "id" : r === "assume" ? "hold" : r}`} title={t(tip)}>{t(key)}</th>)}
+          <thead><tr><th>{t("swColumn")}</th>{ROLE_ORDER.map(({ r, key, tip }) => <th key={r} className={`sw-th-${thOf(r)}`} title={t(tip)}>{t(key)}</th>)}
             <th>{t("swKind")}</th><th>{t("swValuesShort")}</th>{plan && <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th>}</tr></thead>
           <tbody>{cols.map((c) => {
-            const role = roleOf(c), ch = assumed.has(c.name) ? "assume" : choiceOf(role);
+            const role = roleOf(c), ch: Choice = assumed.has(c.name) ? "assume" : optCols.has(c.name) && role === "param" ? "option" : choiceOf(role);
             return (
               <tr key={c.name} className={`${role === "ignore" ? "sw-unused" : ""}${check.has(c.name) ? " sw-to-check" : ""}`}>
                 <td className="sw-col-name" title={c.name}><span className="sw-ellipsis">{c.name}</span>{c.role !== c.guessRole && <span className="sw-changed"> · {t("swYourChoice")}</span>}</td>

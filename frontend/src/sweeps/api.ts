@@ -80,6 +80,7 @@ export interface SweepOpened {
 import type { WireCol } from "./decode";
 import type { RunSelection, WireFilter } from "./selection";
 import type { AcrossSpec, CellFix, Condition, Density, Derived, Objective, SetOp, Tolerance } from "./model";
+import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** What the server is asked: the roles of the columns and the question. */
 export interface WireQuestion {
@@ -96,6 +97,8 @@ export interface WireQuestion {
   rankBy?: "pareto";
   cells?: CellFix[];
   rowFilter?: string;
+  /** SX3: the design choices (read by /api/sweep/options; the rest of the server ignores it) */
+  options?: OptionNode;
 }
 /** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
 export interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
@@ -240,6 +243,11 @@ export const sweepApi = {
   /** TR1: the study across a column's values (svcore/sweep/transfer.py); with `save`, its report written instead */
   across: (id: string, question: WireQuestion, across: AcrossSpec) =>
     call<AcrossAnswer>("/api/sweep/across", { id, question, across }),
+  /** SX3: the question answered within each branch of the design choices (svcore/sweep/options.py) */
+  options: (id: string, question: WireQuestion, top = 3) => call<OptionTreeAnswer>("/api/sweep/options", { id, question, top }),
+  /** SX3: the design choices the table holds by itself (columns empty where an option has other values) */
+  recogniseOptions: (id: string, roles: Record<string, Role>) =>
+    call<{ tree: OptionNode | null }>("/api/sweep/options/recognise", { id, roles }),
   /** TR5: the across report as text for the report document, each part a live [[sweep across KEY]] */
   acrossSkeleton: (id: string, question: WireQuestion, across: AcrossSpec, lang: string) =>
     call<{ text: string }>("/api/sweep/across", { id, question, across, lang, skeleton: true }),

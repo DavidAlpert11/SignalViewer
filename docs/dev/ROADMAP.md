@@ -3020,7 +3020,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] SX0 Audit first (no code change) - findings in TASKS.md's SX spec (2026-12-13)
 - [x] SX1 Goal never cut - the 720 px cap on `.sw-plan-goal` (study.css) removed; tests/e2e/test_sweeps_reach.py: every control of every step reachable on the three paths, 1280x800, en + he (2026-12-13)
 - [x] SX2 The space and the round, each in its own place - next.manual (the hand envelope, edited in Next runs; svcore/loop.py reads it), the space summary in Next runs, Columns' pointer, beyondSpace / widenSpace, readiness from the typed text, Round1Count (2026-12-13)
-- [ ] SX3 Design choices, nested to any depth (the "hyper-parameter")
+- [ ] SX3 Design choices, nested to any depth (the "hyper-parameter") - model, recognition, Columns editor, Results tree built (svcore/sweep/options.py, OptionsEditor, OptionsTree); the Next-runs part waits for the owner's answer
 - [ ] SX4 Changing values: formulas first, a cell correction last
 - [ ] SX5 How a set is judged, honestly
 - [ ] SX6 The best set lives in Results

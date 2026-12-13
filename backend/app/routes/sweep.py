@@ -743,3 +743,32 @@ def _stat(path: str):
         return [st.st_mtime_ns, st.st_size]
     except OSError:
         return None
+
+
+class OptionsReq(BaseModel):
+    id: str
+    question: Dict[str, Any]
+    tree: Optional[Dict[str, Any]] = None   # SX3: the design choices (missing: the question's `options`)
+    top: int = 3
+
+
+@router.post("/api/sweep/options")
+def sweep_options(req: OptionsReq):
+    """SX3: the question answered within each branch of the design choices, each level's best child."""
+    from svcore.sweep.options import answer_tree
+    try:
+        return answer_tree(_get(req.id)["df"], req.question, req.tree, req.top)
+    except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
+        fail(400, str(e))
+
+
+class RecogniseReq(BaseModel):
+    id: str
+    roles: Dict[str, str] = {}
+
+
+@router.post("/api/sweep/options/recognise")
+def sweep_options_recognise(req: RecogniseReq):
+    """SX3: the design choices a table holds by itself (columns empty exactly where an option has other values)."""
+    from svcore.sweep.options import recognise
+    return {"tree": recognise(_get(req.id)["df"], req.roles or None)}

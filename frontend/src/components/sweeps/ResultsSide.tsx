@@ -8,6 +8,7 @@ import { goalName, goalSummary } from "./GoalsStep";
 import BestSet from "./BestSet";
 import GroupsPanel from "./GroupsPanel";
 import JournalFold from "./JournalFold";
+import OptionsTree from "./OptionsTree";
 import RoundFilter from "./RoundFilter";
 
 export default function ResultsSide({ study }: { study: Study }) {
@@ -39,6 +40,7 @@ export default function ResultsSide({ study }: { study: Study }) {
       </div>
       {a && <GroupsPanel study={study} />}
       {a && <BestSet study={study} />}
+      {a && <OptionsTree study={study} />}
       <div className="sw-hide-box">
         <b>{t("swNowShown")}</b>
         {filters.length === 0 && steps.length === 0 && <span className="hint">{t("swRepNothing")}</span>}

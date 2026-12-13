@@ -1,0 +1,103 @@
+"""SX3: design choices nested to any depth - recognised in a table, answered branch by branch."""
+import numpy as np
+import pandas as pd
+import pytest
+
+from svcore.sweep.evaluate import QuestionError
+from svcore.sweep.options import answer_tree, leaves, recognise, tree_columns
+
+TREE = {"column": "controller", "values": {
+    "PID": {"params": ["kp"], "options": {"column": "filter_type", "values": {
+        "A": {"params": ["fa"]}, "B": {"params": ["fb"]}}}},
+    "LQR": {"params": ["q"]}}}
+
+
+def two_levels() -> pd.DataFrame:
+    """controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}; scenario wind; output err (smaller is better)."""
+    rows = []
+    for wind in (0, 5):
+        for kp in (1, 2):
+            for fa in (0.1, 0.2):
+                rows.append(dict(controller="PID", kp=kp, filter_type="A", fa=fa, fb=np.nan, q=np.nan, wind=wind,
+                                 err=3 - kp + fa + wind * 0.1, over=kp * 2.0))
+            for fb in (1, 3):
+                rows.append(dict(controller="PID", kp=kp, filter_type="B", fa=np.nan, fb=fb, q=np.nan, wind=wind,
+                                 err=2.5 - kp * 0.5 + fb * 0.1 + wind * 0.1, over=kp * 2.0))
+        for q in (10, 20, 30):
+            rows.append(dict(controller="LQR", kp=np.nan, filter_type="-", fa=np.nan, fb=np.nan, q=q, wind=wind,
+                             err=q / 10.0 + wind * 0.2, over=1.0))
+    return pd.DataFrame(rows)
+
+
+ROLES = {"controller": "param", "kp": "param", "filter_type": "param", "fa": "param", "fb": "param", "q": "param",
+         "wind": "hold", "err": "output", "over": "output"}
+
+
+def test_recognise_two_levels():
+    t = recognise(two_levels(), ROLES)
+    assert t is not None and t["column"] == "controller"
+    pid = t["values"]["PID"]
+    assert pid["params"] == ["kp"]
+    assert pid["options"]["column"] == "filter_type"
+    assert pid["options"]["values"]["A"] == {"params": ["fa"]}
+    assert pid["options"]["values"]["B"] == {"params": ["fb"]}
+    assert t["values"]["LQR"] == {"params": ["q"]}
+    assert len(leaves(t)) == 3
+
+
+def test_recognise_nothing_in_a_plain_grid():
+    df = pd.DataFrame({"a": [1, 1, 2, 2], "b": [1, 2, 1, 2], "y": [1.0, 2, 3, 4]})
+    assert recognise(df, {"a": "param", "b": "param", "y": "output"}) is None
+
+
+def test_answer_tree_best_per_branch():
+    q = {"roles": ROLES, "goal": {"column": "err", "direction": "min"}, "conditions": []}
+    r = answer_tree(two_levels(), q, TREE, top=2)
+    pid, lqr = r["children"]
+    assert pid["value"] == "PID" and lqr["value"] == "LQR"
+    a, b = pid["children"]
+    # within a branch, every scenario must hold: the goal is its worst case (wind 5)
+    assert a["best"]["params"] == {"kp": 2, "fa": 0.1}
+    assert a["best"]["goal"] == pytest.approx(3 - 2 + 0.1 + 0.5)
+    assert b["best"]["params"] == {"kp": 2, "fb": 1}
+    assert b["best"]["goal"] == pytest.approx(1.5 + 0.1 + 0.5)
+    assert lqr["best"]["params"] == {"q": 10}           # kp / fa / fb not applicable: not a parameter of LQR
+    assert lqr["best"]["goal"] == pytest.approx(2.0)
+    assert pid["bestChild"] == "A" and pid["best"]["goal"] == pytest.approx(1.6)
+    assert r["bestChild"] == "PID" and r["bestLeaf"] == "controller=PID / filter_type=A"
+    assert lqr["price"] == pytest.approx(0.4) and pid["price"] == 0 and pid["isBest"]
+
+
+def test_answer_tree_none_holds_gives_the_closest():
+    q = {"roles": ROLES, "goal": {"column": "err", "direction": "min"},
+         "conditions": [{"column": "over", "op": "<=", "value": 0.5, "mode": "all"}]}
+    r = answer_tree(two_levels(), q, TREE)
+    lqr = r["children"][1]
+    assert lqr["best"] is None and lqr["closest"] is not None
+    assert r["best"] is None
+    pid = r["children"][0]
+    assert pid["closest"]["branch"].startswith("controller=PID")
+
+
+def test_answer_tree_names_a_missing_column():
+    q = {"roles": ROLES, "goal": {"column": "err", "direction": "min"}}
+    bad = {"column": "controller", "values": {"PID": {"params": ["kd"]}, "LQR": {"params": ["q"]}}}
+    with pytest.raises(QuestionError, match="kd"):
+        answer_tree(two_levels(), q, bad)
+    assert tree_columns(TREE) == ({"controller", "filter_type"}, {"kp", "fa", "fb", "q"})
+
+
+def test_routes(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    client = TestClient(app)
+    p = tmp_path / "tree.csv"
+    two_levels().to_csv(p, index=False)
+    r = client.post("/api/sweep/open", json={"path": str(p)}).json()
+    t = client.post("/api/sweep/options/recognise", json={"id": r["id"], "roles": ROLES}).json()["tree"]
+    assert t["column"] == "controller" and t["values"]["PID"]["options"]["column"] == "filter_type"
+    q = {"roles": ROLES, "goal": {"column": "err", "direction": "min"}, "options": t}
+    a = client.post("/api/sweep/options", json={"id": r["id"], "question": q}).json()
+    assert a["bestLeaf"] == "controller=PID / filter_type=A"
+    bad = client.post("/api/sweep/options", json={"id": r["id"], "question": {**q, "goal": None}})
+    assert bad.status_code == 400 and "goal" in bad.json()["detail"]

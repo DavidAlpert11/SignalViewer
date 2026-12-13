@@ -1,0 +1,75 @@
+"""SX3 (owner, 2026-12-13: "a hyper-parameter - not sure whether A or B, and for EACH the best set of the others"):
+design choices nested to any depth. A table brought from outside with `kp` empty on the LQR rows and `fa` / `fb` empty
+outside their filter is recognised by itself in Columns (Find in the table -> Use them), and Results shows the tree:
+each branch its best set, the best child of each level, the price of the others."""
+import os
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import env, pg, set_language  # noqa: E402,F401
+from test_sweeps_flow import _open_table  # noqa: E402
+from test_sweeps_workspace import _flow  # noqa: E402
+
+
+def tree_csv(folder):
+    rows = ["controller,kp,filter_type,fa,fb,q,wind,err,over"]
+    for wind in (0, 5):
+        for kp in (1, 2):
+            for fa in (0.1, 0.2):
+                rows.append(f"PID,{kp},A,{fa},,,{wind},{3 - kp + fa + wind * 0.1:.3f},{kp * 2.0}")
+            for fb in (1, 3):
+                rows.append(f"PID,{kp},B,,{fb},,{wind},{2.5 - kp * 0.5 + fb * 0.1 + wind * 0.1:.3f},{kp * 2.0}")
+        for q in (10, 20, 30):
+            rows.append(f"LQR,,-,,,{q},{wind},{q / 10 + wind * 0.2:.3f},1")
+    (folder / "controllers.csv").write_bytes(("\n".join(rows) + "\n").encode())
+
+
+def _setup(pg, tmp_path):
+    tree_csv(tmp_path)
+    _open_table(pg, tmp_path, "controllers.csv")
+    pg.wait_for_function("window.__svSweeps.idle()", timeout=30000)
+    _flow(pg, "columns")
+    for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):           # the guess may differ: say what they are
+        pg.locator(f"input[aria-label='{c}: param']").check()
+    pg.locator("input[aria-label='wind: hold']").check()
+    pg.locator(".sw-options summary").click() if not pg.locator(".sw-options[open]").count() else None
+    pg.locator(".sw-options button", has_text="Find in the table").click()
+    pg.wait_for_selector(".sw-opt-found code")
+    assert pg.locator(".sw-opt-found code").inner_text() == "controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}"
+    pg.locator(".sw-opt-found button", has_text="Use them").click()
+    pg.wait_for_selector(".sw-opt-level[data-option=controller] .sw-opt-level[data-option=filter_type]")
+    # the option columns show their role as Option (compare)
+    assert pg.locator("input[aria-label='controller: option']").is_checked()
+    assert pg.locator("input[aria-label='filter_type: option']").is_checked()
+
+
+def test_options_recognised_and_answered_branch_by_branch(pg, tmp_path):
+    pg.set_viewport_size({"width": 1600, "height": 900})
+    _setup(pg, tmp_path)
+    shots = os.environ.get("SV_SHOTS")
+    if shots:
+        pg.screenshot(path=os.path.join(shots, "sx3_columns_en.png"))
+    _flow(pg, "goal")
+    # the goal: err, smaller is better (through the store - the Goal step's own controls are tested elsewhere)
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'err', direction: 'min' } })")
+    _flow(pg, "results")
+    tree = pg.locator("[data-testid=sw-options-tree]")
+    tree.wait_for()
+    pg.wait_for_selector("[data-testid=sw-options-tree] li[data-branch='controller=PID / filter_type=A'] .sw-opt-goal")
+    a = pg.locator("li[data-branch='controller=PID / filter_type=A']")
+    assert a.locator(".sw-opt-goal").inner_text() == "1.6"
+    assert "kp=2, fa=0.1" in a.locator(".sw-opt-set").inner_text()
+    lqr = pg.locator("li[data-branch='controller=LQR']")
+    assert lqr.locator(".sw-opt-goal").inner_text() == "2"
+    assert "q=10" in lqr.locator(".sw-opt-set").inner_text() and "kp" not in lqr.locator(".sw-opt-set").inner_text()
+    assert "against PID" in lqr.inner_text()
+    if shots:
+        tree.scroll_into_view_if_needed()
+        pg.screenshot(path=os.path.join(shots, "sx3_results_en.png"))
+        set_language(pg, "he")
+        pg.wait_for_timeout(500)
+        tree.scroll_into_view_if_needed()
+        pg.screenshot(path=os.path.join(shots, "sx3_results_he.png"))
+        _flow(pg, "columns")
+        pg.screenshot(path=os.path.join(shots, "sx3_columns_he.png"))

@@ -6,6 +6,8 @@
 export type Role = "shared" | "scenario" | "local" | "output" | "ignore";
 export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
+import type { OptionNode } from "./options";
+
 type Extra = { [k: string]: unknown };
 type Values = Record<string, number | string>;
 
@@ -47,6 +49,8 @@ export interface Study extends Extra {
   shared?: { name: string; tolerance?: number }[];
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };
   search?: { params: Record<string, SearchParam>; constraints?: string[] };
+  /** SX3: the design choices (svcore/sweep/options.py; missing: none) - every table of the study that has the columns */
+  options?: OptionNode;
   next?: { batch?: number; mix?: { refine: number; boundary: number; gap: number }; folder?: string; columns?: string[] | null; format?: "csv" | "xlsx";
     /** EV5: how the next round is chosen, what a pool round takes, my optimizer, when the loop stops */
     strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;

@@ -373,7 +373,8 @@ export function wireQuestion(s: Study): WireQuestion {
     outputAgg: Object.fromEntries(outputs.map((o) => [o, q.outputAgg])), objectives: q.objectives, exclude: q.exclude,
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
-    ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}) };
+    ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),
+    ...(q.options ? { options: q.options } : {}) };
 }
 
 /** TR9: the working assumptions in force - those of the question that are still scenarios (role "hold", not taken

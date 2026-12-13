@@ -1,0 +1,353 @@
+"""Design choices nested to any depth (SX3, owner 2026-12-13: "a hyper-parameter - not sure whether A or B, and for
+EACH the best set of the others").
+
+A third kind of input, beside a *parameter* (I choose; the best combination is searched) and a *scenario* (the world
+chooses; every value must hold): an **option** - I choose, but only after seeing each value at its own best tuning.
+Options nest: under each value of an option column, the parameters that exist only there, and further options::
+
+    controller: PID {kp, kd, filter_type: A {fa}, B {fb1, fb2}}, LQR {q, r}
+
+The tree (the question's `options`, the study file's top-level `options`)::
+
+    {"column": "controller", "values": {
+        "PID": {"params": ["kp", "kd"], "options": {"column": "filter_type", "values": {
+            "A": {"params": ["fa"]}, "B": {"params": ["fb1", "fb2"]}}}},
+        "LQR": {"params": ["q", "r"]}}}
+
+Parameters not under any value are shared. A run's *branch* is its path in the tree (controller=PID / filter_type=B).
+A parameter outside its branch is "not applicable" (empty on those runs) - never a missing result, never a failure.
+
+* `recognise` finds the tree in a table brought from outside: a column empty exactly on the rows where an option
+  column has certain values belongs under the others; nested levels the same way, within each value's rows.
+* `answer_tree` answers the question within each leaf branch (every scenario still has to hold - the one answer of
+  svcore/sweep/evaluate.py through transfer._Value), then each option level picks its best child; each node carries
+  its best set, goal, margins, the price against its siblings, and "no set holds" with the closest set.
+
+No tree = one branch = the question as it always was.
+"""
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+import numpy as np
+import pandas as pd
+
+from svcore.sweep.evaluate import QuestionError, _py
+from svcore.sweep.transfer import SEP, _f, _fmt_v, _key, _match, _Value, closest_index
+
+MAX_VALUES = 12          # an option column has 2..MAX_VALUES values (more: a parameter, not a choice)
+MAX_LEAVES = 64          # the branches answered at once
+MAX_DEPTH = 8
+EMPTY_TEXT = {"", "-", "nan", "none", "n/a", "na", "null"}
+
+
+# --- the tree --------------------------------------------------------------------------------------------------------
+
+def _node(tree: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(tree, dict) or not tree.get("column") or not isinstance(tree.get("values"), dict):
+        return None
+    return tree
+
+
+def tree_columns(tree: Any) -> Tuple[Set[str], Set[str]]:
+    """Every option column and every parameter that belongs under some value of the tree."""
+    opts: Set[str] = set()
+    owned: Set[str] = set()
+
+    def walk(n: Any, depth: int) -> None:
+        n = _node(n)
+        if n is None or depth > MAX_DEPTH:
+            return
+        opts.add(str(n["column"]))
+        for sub in n["values"].values():
+            sub = sub or {}
+            owned.update(str(p) for p in sub.get("params") or [])
+            walk(sub.get("options"), depth + 1)
+    walk(tree, 0)
+    return opts, owned
+
+
+def leaves(tree: Any) -> List[List[Tuple[str, str]]]:
+    """Every branch of the tree: its path [(column, value), ...] down to a value with no option under it."""
+    out: List[List[Tuple[str, str]]] = []
+
+    def walk(n: Any, path: List[Tuple[str, str]], depth: int) -> None:
+        n = _node(n)
+        if n is None or depth > MAX_DEPTH:
+            if path:
+                out.append(path)
+            return
+        for v, sub in n["values"].items():
+            walk((sub or {}).get("options"), path + [(str(n["column"]), str(v))], depth + 1)
+    walk(tree, [], 0)
+    return out
+
+
+def branch_params(tree: Any, path: Sequence[Tuple[str, str]]) -> List[str]:
+    """The parameters a branch owns: those listed under each value along its path."""
+    own: List[str] = []
+    n = _node(tree)
+    for col, v in path:
+        if n is None or str(n["column"]) != col:
+            break
+        sub = n["values"].get(v) or {}
+        own += [str(p) for p in sub.get("params") or []]
+        n = _node(sub.get("options"))
+    return own
+
+
+def path_label(path: Sequence[Tuple[str, str]]) -> str:
+    return SEP.join(f"{c}={v}" for c, v in path)
+
+
+def validate(table: pd.DataFrame, tree: Any) -> None:
+    """Say what is wrong with a tree in words an engineer can act on (a column that is not in the table...)."""
+    n = _node(tree)
+    if n is None:
+        raise QuestionError("The design choices: give an option column and its values")
+    opts, owned = tree_columns(tree)
+    missing = sorted(c for c in opts | owned if c not in table.columns)
+    if missing:
+        raise QuestionError("The design choices name columns the table has not: " + ", ".join(missing)
+                            + " - correct them in the Columns step")
+    if len(leaves(tree)) > MAX_LEAVES:
+        raise QuestionError(f"{len(leaves(tree))} branches - at most {MAX_LEAVES}: fewer values under the options")
+
+
+# --- recognised in a table from outside ------------------------------------------------------------------------------
+
+def _empty(s: pd.Series) -> np.ndarray:
+    """Empty cells: NaN / None, or a text that says nothing ("", "-", "nan", "n/a")."""
+    m = s.isna().to_numpy()
+    if not pd.api.types.is_numeric_dtype(s):
+        m = m | s.astype(str).str.strip().str.lower().isin(EMPTY_TEXT).to_numpy()
+    return m
+
+
+def _values(s: pd.Series) -> List[Any]:
+    u = pd.unique(s.dropna())
+    try:
+        u = sorted(u)
+    except TypeError:
+        u = sorted(u, key=str)
+    return [_py(v) for v in u]
+
+
+def _belongs(empty: np.ndarray, masks: List[np.ndarray]) -> Optional[List[bool]]:
+    """Under which values a column exists: absent (False) where it is empty on every row of the value, present (True)
+    elsewhere - partly empty is present (a deeper option explains it). None when it is everywhere or nowhere."""
+    out = []
+    for m in masks:
+        e = empty[m]
+        if not len(e):
+            return None
+        out.append(not e.all())
+    return out if any(out) and not all(out) else None
+
+
+def recognise(table: pd.DataFrame, roles: Optional[Dict[str, str]] = None,
+              columns: Optional[Sequence[str]] = None, _depth: int = 0) -> Optional[Dict[str, Any]]:
+    """The option tree a table holds, or None. `columns`: those that may take part (default: the parameters by `roles`,
+    or every column that is not an output / id). An option column is fully filled with 2..MAX_VALUES values; a column
+    belongs under its values when it is empty on exactly the rows of the others. The option that explains the most
+    columns is taken (ties: the fewer values, then the table's order); then the same within each value's rows."""
+    if _depth > MAX_DEPTH or not len(table):
+        return None
+    roles = roles or {}
+    if columns is None:
+        columns = [c for c in table.columns
+                   if (roles.get(c) == "param" if roles else roles.get(c) not in ("output", "id", "recording"))]
+    cols = [c for c in columns if c in table.columns]
+    empties = {c: _empty(table[c]) for c in cols}
+    best: Optional[Tuple[int, int, int, str, List[Any], Dict[str, List[bool]]]] = None
+    for at, x in enumerate(cols):
+        if empties[x].any():
+            continue
+        vals = [_py(v) for v in pd.unique(table[x].dropna())]      # as the table has them, the first seen first
+        if not 2 <= len(vals) <= MAX_VALUES:
+            continue
+        masks = [_match(table[x], v) for v in vals]
+        under = {}
+        for c in cols:
+            if c == x:
+                continue
+            b = _belongs(empties[c], masks)
+            if b is not None:
+                under[c] = b
+        if not under:
+            continue
+        score = (-len(under), len(vals), at)
+        if best is None or score < best[:3]:
+            best = (*score, x, vals, under)
+    if best is None:
+        return None
+    _, _, _, x, vals, under = best
+    node: Dict[str, Any] = {"column": x, "values": {}}
+    for k, v in enumerate(vals):
+        own = [c for c in cols if c in under and under[c][k]]
+        rows = table[_match(table[x], v)]
+        sub = recognise(rows, roles, own, _depth + 1) if len(own) > 1 else None
+        nested: Set[str] = set()
+        if sub:
+            o, w = tree_columns(sub)
+            nested = o | w
+        entry: Dict[str, Any] = {"params": [c for c in own if c not in nested]}
+        if sub:
+            entry["options"] = sub
+        node["values"][_fmt_v(v)] = entry
+    return node
+
+
+# --- answered branch by branch ---------------------------------------------------------------------------------------
+
+def _question_for_branch(q: Dict, tree: Dict, path: Sequence[Tuple[str, str]]) -> Dict:
+    """The question for one branch: the parameters and options of the other branches not applicable (role "ignore")."""
+    opts, owned = tree_columns(tree)
+    mine = set(branch_params(tree, path))
+    roles = dict(q.get("roles") or {})
+    for c in (opts | owned) - mine:
+        roles[c] = "ignore"
+    for c in opts:                                       # an option column of the path: one value here
+        roles[c] = "ignore"
+    qb = {**q, "roles": roles}
+    qb.pop("options", None)
+    qb["conditions"] = [c for c in q.get("conditions") or [] if roles.get(c.get("column")) != "ignore"
+                        or c.get("column") not in opts | owned]
+    return qb
+
+
+def _set_of(V: _Value, i: int) -> Dict[str, Any]:
+    conds = []
+    for c, lim in zip(V.conds, V.limits):
+        m = _f(c["margin"][i])
+        scale = abs(lim) if lim not in (None, 0.0) else 1.0
+        conds.append({"ok": bool(c["ok"][i]), "worst": _f(c["worst"][i]), "margin": m,
+                      "norm": None if m is None else m / scale})
+    with_m = [(c["norm"], j) for j, c in enumerate(conds) if c["norm"] is not None]
+    return {"params": {c: _py(V.a["data"][c][i]) for c in V.params},
+            "goal": _f(V.goal[i]) if V.goal is not None else None,
+            "holds": bool(V.holds[i]), "conditions": conds, "binding": min(with_m)[1] if with_m else None}
+
+
+def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]], top: int) -> Dict[str, Any]:
+    cols = [c for c, _ in path]
+    combo: List[Any] = []
+    for c, v in path:                                    # the value as the column holds it (2.0 for "2")
+        hit = next((x for x in _values(table[c]) if _key([x]) == _key([v]) or _fmt_v(x) == v), v)
+        combo.append(hit)
+    base = {"path": [{"column": c, "value": v} for c, v in path], "label": path_label(path),
+            "column": path[-1][0], "value": path[-1][1], "own": branch_params(tree, path)}
+    m = np.ones(len(table), bool)
+    for c, v in zip(cols, combo):
+        m &= _match(table[c], v)
+    if not m.any():
+        return {**base, "runs": 0, "sets": 0, "holding": 0, "best": None, "top": [], "closest": None,
+                "why": "no runs in this branch yet"}
+    qb = _question_for_branch(q, tree, path)
+    try:
+        V = _Value(table, qb, cols, SEP.join(v for _, v in path), combo)
+    except QuestionError as e:
+        return {**base, "runs": int(m.sum()), "sets": 0, "holding": 0, "best": None, "top": [], "closest": None,
+                "why": str(e)}
+    tops = [_set_of(V, i) for i in V.ranked[:top]]
+    ci = closest_index(V) if not tops else None
+    return {**base, "runs": int(len(V.p.df)), "sets": int(V.p.n_sets), "holding": int(V.holds.sum()),
+            "best": tops[0] if tops else None, "top": tops,
+            "closest": None if ci is None else _set_of(V, ci), "params": list(V.params)}
+
+
+def answer_tree(table: pd.DataFrame, q: Dict, tree: Optional[Dict] = None, top: int = 3) -> Dict[str, Any]:
+    """The question answered branch by branch (module docstring). Returns the tree with each node's best (its best
+    child's best), the price of each child against its best sibling and the best leaf overall."""
+    tree = tree if tree is not None else q.get("options")
+    validate(table, tree)
+    assert tree is not None                              # validate refuses a missing tree
+    goal = q.get("goal") or {}
+    if not goal.get("column"):
+        raise QuestionError("Choose what to optimize (the goal) first - each design choice is compared by its best set")
+    maximize = goal.get("direction", "max") != "min"
+    top = max(1, min(int(top or 1), 10))
+
+    def sign(x: float) -> float:
+        return x if maximize else -x
+
+    def walk(n: Dict, path: List[Tuple[str, str]], depth: int) -> List[Dict[str, Any]]:
+        kids = []
+        for v, sub in n["values"].items():
+            p = path + [(str(n["column"]), str(v))]
+            inner = _node((sub or {}).get("options"))
+            if inner is None or depth >= MAX_DEPTH:
+                kids.append(_leaf(table, q, tree, p, top))
+                continue
+            children = walk(inner, p, depth + 1)
+            node = {"path": [{"column": c, "value": x} for c, x in p], "label": path_label(p),
+                    "column": str(n["column"]), "value": str(v), "own": branch_params(tree, p),
+                    "option": str(inner["column"]), "children": children,
+                    "runs": sum(c["runs"] for c in children), "sets": sum(c["sets"] for c in children),
+                    "holding": sum(c["holding"] for c in children)}
+            win = _winner(children, sign)
+            node["best"] = children[win]["best"] if win is not None else None
+            node["bestChild"] = children[win]["value"] if win is not None else None
+            node["closest"] = None if win is not None else _closest_child(children)
+            kids.append(node)
+        _prices(kids, sign)
+        return kids
+
+    root = _node(tree)
+    assert root is not None
+    children = walk(root, [], 0)
+    win = _winner(children, sign)
+    every = []
+
+    def flat(ns: List[Dict]) -> None:
+        for x in ns:
+            if "children" in x:
+                flat(x["children"])
+            else:
+                every.append(x)
+    flat(children)
+    holding = [x for x in every if x.get("best") and x["best"].get("goal") is not None]
+    overall = max(holding, key=lambda x: sign(x["best"]["goal"])) if holding else None
+    return {"kind": "tree", "option": str(root["column"]), "children": children,
+            "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
+            "conditions": [c.get("label") or f"{c.get('column')} {c.get('op')} {c.get('value')}"
+                           for c in q.get("conditions") or []],
+            "best": children[win]["best"] if win is not None else None,
+            "bestChild": children[win]["value"] if win is not None else None,
+            "bestLeaf": None if overall is None else overall["label"],
+            "leaves": len(every), "runs": sum(x["runs"] for x in every)}
+
+
+def _winner(kids: List[Dict], sign: Any) -> Optional[int]:
+    best = None
+    for n, k in enumerate(kids):
+        g = (k.get("best") or {}).get("goal")
+        if g is None:
+            continue
+        if best is None or sign(g) > sign(kids[best]["best"]["goal"]):
+            best = n
+    return best
+
+
+def _prices(kids: List[Dict], sign: Any) -> None:
+    """Each child's price against its best sibling (0 for the best, never negative)."""
+    w = _winner(kids, sign)
+    bg = kids[w]["best"]["goal"] if w is not None else None
+    for k in kids:
+        g = (k.get("best") or {}).get("goal")
+        pr = None if g is None or bg is None else sign(bg) - sign(g)
+        k["price"] = pr
+        k["pricePct"] = None if pr is None or not bg else 100.0 * pr / abs(bg)
+        k["isBest"] = w is not None and k is kids[w]
+
+
+def _closest_child(kids: List[Dict]) -> Optional[Dict[str, Any]]:
+    """None holds under any child: the closest set of all (the least missed limit)."""
+    best, at = None, -np.inf
+    for k in kids:
+        c = k.get("closest")
+        if not c:
+            continue
+        norms = [x["norm"] for x in c.get("conditions") or [] if x.get("norm") is not None]
+        w = min(norms) if norms else -np.inf
+        if best is None or w > at:
+            best, at = {**c, "branch": k["label"]}, w
+    return best

@@ -1,6 +1,7 @@
 /* The Sweeps area's data model: the question asked of a results table, how its columns are shown,
    and the decoded answer. Plain types only - state.ts keeps them, components draw them. */
 import type { Role, Scale } from "./api";
+import type { OptionNode } from "./options";
 
 export type Op = ">=" | "<=" | ">" | "<" | "==" | "!=";
 export const OPS: Op[] = [">=", "<=", ">", "<", "==", "!="];
@@ -87,6 +88,10 @@ export interface Question {
   /** M3 (optional): where the runs' recordings are when the table has no recording column - a folder and a file
    *  name made from the row (`flight_{run_id}.bin`; empty: the name ends with the run's number) */
   recordings?: RecordingsPlace;
+  /** SX3 (owner, 2026-12-13): design choices nested to any depth - an option column, under each of its values the
+   *  parameters that exist only there and further options; each branch answered at its own best (missing: no
+   *  options - the question as it always was) */
+  options?: OptionNode;
 }
 
 /** TR1: what *Across a column* studies and what its report shows (svcore/sweep/transfer.py, app/sweep_transfer.py). */

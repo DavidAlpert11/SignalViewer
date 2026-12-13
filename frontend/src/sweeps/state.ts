@@ -746,7 +746,8 @@ export const sweepsIdle = () => !askPending && !runsPending && !tabPending && !u
   idle: sweepsIdle,
   saved: () => !savePending,
   doc: () => useSweeps.getState().saved(),          // the active study as a .svsweep document (the examples are made from it)
-  show: (part: Part) => useSweeps.setState({ part }),   // C6: a part of the study shown (the navigator's clicks, C7)
+  show: (part: Part) => useSweeps.setState({ part }),
+  ask: (p: Partial<Question>) => useSweeps.getState().setQuestion(p),     // SX3: a part of the question set (the goal...)   // C6: a part of the study shown (the navigator's clicks, C7)
   rawViews: () => useSweeps.getState().rawViews,       // the Data step's plots: their filters (a drag's exact range)
   // an exact brush on an axis of the plot on screen (a text column's by its labels), as a drag would set it
   filter: (name: string, f: Filter | { kind: "labels"; labels: string[] }) => {
