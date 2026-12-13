@@ -1,6 +1,6 @@
 ---
 name: signalviewer-sweeps
-description: Work with many runs in Signal Viewer (Sweeps) - make one results table from a folder of recordings (a row per run, parameters from file names, measures), find which parameter sets meet every condition in every scenario and the best of them, find what sets the runs whose result differs apart, study a choice across a column's values (working assumptions), and run a study's rounds headless. Use when the user has a parameter sweep, a Monte Carlo, a test matrix or tuning runs.
+description: Work with many runs in Signal Viewer (Sweeps) - make one results table from a folder of recordings (a row per run, parameters from file names, measures), find which parameter sets meet every condition in every scenario and the best of them (judged by the worst case, mean, median, p90 or best), new columns from formulas, groups, design choices nested to any depth (the best set per branch), find what sets the runs whose result differs apart, study a choice across a column's values, and run a study round after round headless (the space, round 1, every next-round engine, the run mode, the stop). Use when the user has a parameter sweep, a Monte Carlo, a test matrix or tuning runs.
 license: MIT
 ---
 
@@ -31,24 +31,61 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
 
    `signalviewer-cli sweep table.csv --question question.json --top 5 --json` - how many sets meet every condition
    in every scenario, and the best. A study saved by the app (`.svsweep`) is a question too. Exit 1: none holds.
-4. **Why some runs differ:** `signalviewer-cli why table.csv --result COLUMN [--rule "> 5"] --json` - the columns
+   The same without a file, flag by flag (on top of `--question` when both are given):
+   `signalviewer-cli sweep table.csv --goal energy_wh:min --judge mean --condition "overshoot_pct <= 15" --json`.
+   - `--judge worst|mean|median|p90|best` - how a set's goal is judged over its scenarios (default: its worst case;
+     say which one you used). `--condition "COL OP VALUE @ 80%"`: held in at least 80 % of the combinations.
+   - `--derive NAME=FORMULA` - a new column per run (`roll_rad=deg2rad(roll_deg)`, `mean(a, b)`, `hypot(x, y)`,
+     `wrap180(yaw)`); the raw column is never changed. `--where FORMULA` keeps only the runs where it holds.
+   - `--role COL=param|hold|output|ignore` when a column was guessed wrong (`hold` = a scenario: every value must hold).
+   - `--group NAME=FORMULA` (over parameters and outputs) - each group's count, holding, best and outputs beside
+     All's; `--export sets.csv` writes every set with its verdict, goal, rank and a column per group.
+4. **Design choices** (a "hyper-parameter": controller PID or LQR, each at its own best tuning; nested to any depth):
+   `signalviewer-cli sweep table.csv --options auto --goal err:min --json` - the tree recognised in the table (a
+   column empty exactly where another has certain values belongs under them), the best set within each branch
+   (every scenario still holds), each option's best child and the price of the others. `--options tree.json` gives
+   the tree: `{"column": "controller", "values": {"PID": {"params": ["kp"]}, "LQR": {"params": ["q"]}}}`.
+5. **Why some runs differ:** `signalviewer-cli why table.csv --result COLUMN [--rule "> 5"] --json` - the columns
    that separate those rows, then the ones that lean, with the odds of chance.
-5. **Across a column** (payload, wind - a value not known in advance): `signalviewer-cli sweep-across table.csv
+6. **Across a column** (payload, wind - a value not known in advance): `signalviewer-cli sweep-across table.csv
    --question study.svsweep --column payload_kg --out across.html` - the set chosen for each value tried at the
    others, and a robust choice. `--json` for the numbers.
-6. **The next rounds** of a study (headless): `python -m signalviewer.study status|next|loop STUDY` - see
-   `python -m signalviewer.study --help`. It runs the user's programs: ask before `loop` or `submit`. How many runs
-   the envelope holds, and what round 1 would take, without running anything: `python -m signalviewer.study pool
-   STUDY --pick first --n 20` (`spread`, `where --where "Kd > 10"`, `all`).
+7. **Run the runs, round after round** (a study file, `.svstudy.json`). It runs programs: ask the user before
+   `study-loop` / `study-submit` on their own study; the built-in examples run the bundled model only.
+   - Start from an example: `signalviewer-cli study-example` lists them; `signalviewer-cli study-example NAME
+     --out DIR --json` writes one fresh (its study path in `path`).
+   - Read it: `signalviewer-cli study-show STUDY --json` - the space, round 1, the next round's engine, the run, the
+     stop, the judge, the design choices and each branch's best, the rounds done, the best set.
+   - The space (Columns) and the round (Next runs): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
+     counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
+     --start-n 20` changes them.
+   - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|near|genetic|external|manual`
+     (`--pick` / `--n` for pool; `--hand "Kd=5:1:9" --hand-pick spread --n 6` for manual; `--optimizer "CMD
+     {{state}} {{out}}"` for external - none: the example optimizer).
+   - How runs start: `--run-on pc --workers 1` (one at a time) / `--workers 4` (in parallel); `--run-on wrapper
+     --command "..."` (one command gets the whole round: `{{params_files}}` or `{{envelope}}`); `--merge-by
+     app|file|command`; `--results-dir`, `--clean always`.
+   - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
+     `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
+     `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40`.
+   - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
+     stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
 
 ## Try it
 
 ```bash
 signalviewer-cli sweep examples/sweeps/drone_tuning.csv --question examples/sweeps/drone_tuning.svsweep --top 3
+signalviewer-cli sweep examples/sweeps/drone_tuning.csv --goal energy_wh:min --judge mean --condition "overshoot_pct <= 15 @ 80%" --top 2
 signalviewer-cli why examples/sweeps/drone_tuning.csv --result overshoot_pct --top 3
+signalviewer-cli study-example one_at_a_time --out try_study
+signalviewer-cli study-set try_study/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 2 --workers 4
+signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --local --timeout 120
+signalviewer-cli study-show try_study/one_at_a_time.svstudy.json
 ```
 
 ## Tell the user
 
-How many sets hold out of how many, the best (its values and goal), which condition limits the rest, and the command.
-Say plainly when nothing holds and which condition is closest.
+How many sets hold out of how many, the best (its values and goal) and how it was judged (worst case, mean...),
+which condition limits the rest, and the command. With design choices: each branch's best and the winner's margin.
+After a loop: the rounds run, why it stopped, the best set. Say plainly when nothing holds and which condition is
+closest.

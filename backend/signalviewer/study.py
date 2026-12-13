@@ -11,6 +11,11 @@
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
     python -m signalviewer.study wrap   sweep_wrapper.py --list params_files.txt [...]   # any Python script, here
+    python -m signalviewer.study example one_at_a_time --out DIR                 # a guided example (SX8), then loop it
+    python -m signalviewer.study set    drones.svstudy.json [--strategy genetic --stop-rounds 3 ...]   # the app's choices
+    python -m signalviewer.study show   drones.svstudy.json [--json]          # all of it read back, the best per branch
+
+    signalviewer-cli study-<command> ...   - the same commands (and so MCP tools: study_set, study_loop...)
 
     SignalViewer.exe study ...   - the same, headless, from the Portable (no Python needed)
 
@@ -54,7 +59,7 @@ def _load(path: str):
 
 
 def _err(msg: str) -> int:
-    print(msg, file=sys.stderr)
+    print(f"error: {msg}", file=sys.stderr)       # SX10: as signalviewer-cli says it (with --json: JSON too)
     return EXIT_ERROR
 
 
@@ -402,11 +407,31 @@ COMMANDS.update({"merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "lo
                  "example": cmd_example})
 
 
-def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="study", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
+HELPS = {
+    "rank": "a study's values ranked over its tables (each value's worst case or the Pareto front)",
+    "next": "write the next round near the best (W15) and add it to the study's history",
+    "status": "a study's rounds, its proposals' states and the best value so far",
+    "submit": "send a round to the study's launcher command (it runs the user's programs: --yes to run without asking)",
+    "wait": "wait for a round's results to come back (exit 4: some failed, 5: timed out)",
+    "loop": "run the study round after round until its stop condition (next.stop) - headless run until done",
+    "demo": "the smart-sweep demo study round after round, with the gap to the full-grid optimum",
+    "merge": "read a round's results again (the merge program too) and its check: sent, back, failed, missing",
+    "pool": "the envelope (the space) as a pool: its sets and runs, how many are left, what a round would take",
+    "example": "a guided example study of running from the app, written fresh into a folder (no name: the list)",
+    "demo-sim": "one run of the demo simulator (a parameters file)",
+    "wrap": "run a Python script (a wrapper, a run, an optimizer, a merge) with this program's own Python",
+}
+
+
+def add_commands(sub, prefix: str = "") -> None:
+    """Every study command on a subparsers object - `study` itself, and `signalviewer-cli` as `study-<name>` (SX10:
+    so each is an MCP tool too, made from the same parser)."""
+    def add(name: str):
+        p = sub.add_parser(prefix + name, help=HELPS[name], description=HELPS[name])
+        p.set_defaults(fn=COMMANDS[name])
+        return p
     for name in ("rank", "next", "status", "submit", "wait", "loop", "demo", "merge"):
-        p = sub.add_parser(name)
+        p = add(name)
         p.add_argument("study", help="the .svstudy.json file")
         p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
         if name == "rank":
@@ -421,28 +446,35 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument("--max-rounds", type=int, help="stop after this many rounds")
         if name == "loop":
             p.add_argument("--local", action="store_true", help="run on this PC (local_workers), not the launcher")
-            p.add_argument("--strategy", choices=["pool", "near", "genetic", "external"],
+            p.add_argument("--strategy", choices=["pool", "near", "genetic", "external", "manual"],
                            help="how the next rounds are chosen (default: the study's next.strategy; none: near the best)")
         if name in ("submit", "loop"):
             p.add_argument("--clean", action=argparse.BooleanOptionalAction, default=None,
                            help="empty the results folder (the files its pattern finds) before each round; "
                                 "default: as the study's results.clean says (always: yes; ask, never: no)")
-    p = sub.add_parser("pool")
+    p = add("pool")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p.add_argument("--pick", choices=["all", "first", "spread", "where"], help="what a round would take from the envelope")
     p.add_argument("--n", type=int, help="how many sets to take (first, spread; where: at most)")
     p.add_argument("--where", help="take where this expression over the inputs holds, e.g. \"Kd > 10 and wind == 5\"")
     p.add_argument("--preview", type=int, default=10, help="sets to print of what would be taken (default 10)")
-    p = sub.add_parser("example", help="a guided example of running from the app (no name: the list)")
+    p = add("example")
     p.add_argument("name", nargs="?", help="the example's name (without one: list them)")
     p.add_argument("--out", help="the folder to write it to (emptied first)")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
-    p = sub.add_parser("demo-sim")
+    from .study_agents import add_agent_commands       # SX10: set / show
+    add_agent_commands(sub, prefix, COMMANDS)
+    p = add("demo-sim")
     p.add_argument("params", help="one run's parameters file (JSON)")
-    p = sub.add_parser("wrap")
+    p = add("wrap")
     p.add_argument("script", help="the sweep wrapper (.py)")
     p.add_argument("args", nargs=argparse.REMAINDER, help="the wrapper's own arguments")
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="study", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_commands(ap.add_subparsers(dest="cmd", required=True))
     return ap
 
 
@@ -450,7 +482,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     from .cli import _utf8_streams    # Windows consoles: UTF-8 output (the 1.26.0 CI failure)
     _utf8_streams()
     a = parser().parse_args(argv)
-    return COMMANDS[a.cmd](a)
+    return a.fn(a)
 
 
 if __name__ == "__main__":

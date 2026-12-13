@@ -364,6 +364,23 @@ combination, and the best of them. On the bundled example (`examples/sweeps/dron
 Exit code 0 = at least `--min-holding` sets hold (default 1), 1 = fewer, 2 = the table or the
 question cannot be read - so a CI job fails when a change leaves no tuning that works everywhere.
 
+**The question flag by flag** (on top of `--question` when both are given) - what the app's Columns and Goal steps set:
+
+```bash
+signalviewer-cli sweep results.csv --goal energy_wh:min --judge mean      # each set's goal judged by its mean over the scenarios
+signalviewer-cli sweep results.csv --goal energy_wh --condition "overshoot_pct <= 15 @ 80%"   # held in 80 % of the combinations
+signalviewer-cli sweep results.csv --derive "roll_rad=deg2rad(roll_deg)" --goal roll_rad:min   # a new column from a formula
+signalviewer-cli sweep results.csv --where "not (wind_mps > 12)" --role sim_version=ignore    # keep only some runs; a role
+signalviewer-cli sweep results.csv --goal err:min --options auto --json   # design choices: the best set per branch
+signalviewer-cli sweep results.csv --goal err --group "fast=kp > 2" --export sets.csv   # a group beside All; every set as CSV
+```
+
+`--judge worst|mean|median|p90|best` (default: the worst case). `--derive` takes the row functions of the app's *New
+column from a formula* (`deg2rad`, `rad2deg`, `hypot`, `wrap180`, `wrappi`, n-ary `mean` / `sum` / `min` / `max`,
+`pow`, `abs`, `sin`...). `--options auto` recognises the design choices in the table (a column empty exactly where
+another has certain values belongs under them, to any depth) - or `--options tree.json` gives them; the answer's
+`options` is the tree, each node with its best set, how many hold and the price against its siblings.
+
 **Before any question - the table read by itself** (AR 4): `report --auto --sweep` writes a report of a results table
 with no goal or limit set - the best parameter set by its worst case over the scenarios, what moves each result
 (parameters against scenarios), failures and where, the sets that hold up, what to try next:
@@ -376,20 +393,36 @@ signalviewer-cli report --auto --sweep a.csv --sweep b.csv --out both.html --lan
 
 The example's: [`examples/sweeps/drone_tuning_auto_report.html`](live/sweeps-drone-tuning-auto.html).
 
-## A study run round after round: `study`
+## A study run round after round: `study-…`
 
 A Sweeps study (`.svstudy.json`) runs its rounds without the app - the same envelope, results folder, merge and next
-round as *Next runs* (all of it in [Run the study on your farm](launcher.md)):
+round as *Next runs* (all of it in [Run the study on your farm](launcher.md)). Every study command is a command of its
+own, `study-<name>` (and so a tool of the [MCP server](agents.md)); `signalviewer-cli study <name> …` and
+`python -m signalviewer.study <name> …` are the same.
 
 ```bash
-python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
-python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # sends the round (--clean: empties its results folder)
-python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results read again; its check
-python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--strategy genetic]   # round after round, to the stop
-python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python
+signalviewer-cli study-example                                            # the guided examples, by name
+signalviewer-cli study-example one_at_a_time --out try --json             # one written fresh into a folder
+signalviewer-cli study-show  try/one_at_a_time.svstudy.json --json        # the space, round 1, the engine, the run, the stop, the best
+signalviewer-cli study-set   try/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 3 --workers 4
+signalviewer-cli study-loop  try/one_at_a_time.svstudy.json --local --timeout 600   # round after round, to the stop
+signalviewer-cli study-pool  drones.svstudy.json --pick first --n 20     # the envelope's count; what round 1 takes
+signalviewer-cli study-submit drones.svstudy.json [--yes] [--clean]      # sends the round (--clean: empties its results folder)
+signalviewer-cli study-merge drones.svstudy.json [--round K]             # the round's results read again; its check
+signalviewer-cli study-wrap  pid_run.py params.json                      # any Python script with the app's own Python
 ```
 
-From the Portable: `SignalViewer.exe study …`.
+`study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
+`--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine
+(`--strategy pool|near|genetic|external|manual`, with `--pick` / `--n`, `--hand NAME=VALUES --hand-pick`,
+`--optimizer CMD`), how the runs start (`--run-on pc|wrapper|farm`, `--workers N`, `--command`, `--results-dir`,
+`--clean`, `--merge-by app|file|command`), the stop (`--stop-rounds`, `--stop-runs`, `--stop-converge [--stop-converge-pct]`,
+`--stop-target`, `--stop-hours`, `--no-stop`), the judge (`--judge`), the design choices (`--options auto|tree.json|none`,
+`--drop-branch` / `--keep-branch LABEL`, `--branch-rule PCT,ROUNDS`) and any field by its path (`--set
+next.genetic.population=40`; `null` takes it away). `study-show --json` reads all of it back, with each branch's
+best. `study-loop` stops by the study's stop rules (exit 3: nothing left to propose, 4: some runs failed, 5: timed out).
+
+From the Portable: `SignalViewer.exe cli study-…` or `SignalViewer.exe study …`.
 
 ## Numerical validation: `validate`
 

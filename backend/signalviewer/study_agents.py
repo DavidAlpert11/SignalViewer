@@ -1,0 +1,470 @@
+"""SX10: a study's choices set and read without the app - for AI agents and scripts (owner, 2026-12-13: "support for
+AI agents: the API, the agents' skills, the MCP tools - for everything of this round").
+
+    study set  STUDY [--space Kd="1:1:15, 18"] [--strategy genetic] [--run-on pc --workers 4] [--stop-rounds 3] ...
+    study show STUDY [--json]          # the space, round 1, the next round, the run, the stop, the judge, the option
+                                       # tree, its branches and each one's best, the rounds done and the best set
+
+`set` changes the study file as the app's Columns / Next runs / Run settings do (the same fields, the same meaning -
+frontend/src/sweeps/setup.ts setRun / setNext / setEnvelope / setResults / setMerge), keeping every other key; `show`
+reads it back as one JSON document. Both are `signalviewer-cli study-set` / `study-show` too, and so MCP tools.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import sys
+from typing import Any, Callable, Dict, List, Optional
+
+EXIT_OK, EXIT_ERROR = 0, 1
+JUDGES = ("worst", "mean", "median", "p90", "best")
+STRATEGIES = ("pool", "near", "genetic", "external", "manual")
+PICKS = ("all", "first", "spread", "where")
+STOPS = {"stop_rounds": "max_rounds", "stop_runs": "max_runs", "stop_converge": "converge_rounds",
+         "stop_converge_pct": "converge_pct", "stop_target": "target", "stop_hours": "hours"}
+WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --list {{params_files}} --workers 2"
+
+
+def _err(msg: str) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return EXIT_ERROR
+
+
+def _split(text: str) -> List[str]:
+    """A command line as its arguments (no shell): spaces split, quotes keep a part whole (setup.ts splitCommand)."""
+    import shlex
+    return shlex.split(text, posix=True)
+
+
+def _pair(text: str, what: str) -> tuple:
+    if "=" not in text:
+        raise ValueError(f"{what} '{text}': write NAME=VALUE.")
+    k, v = text.split("=", 1)
+    return k.strip(), v.strip()
+
+
+def _value(text: str) -> Any:
+    """A --set value: JSON when it reads as JSON (numbers, true, null, lists, objects), else the text itself."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def _set_path(d: Dict[str, Any], dotted: str, value: Any) -> None:
+    from svcore.study_cases import _set
+    if value is None:                                   # null takes the key away
+        keys = dotted.split(".")
+        node: Dict[str, Any] = d
+        for k in keys[:-1]:
+            nxt = node.get(k)
+            node = nxt if isinstance(nxt, dict) else {}
+        node.pop(keys[-1], None)
+        return
+    _set(d, dotted, value)
+
+
+def _pick(how: Optional[str], n: Optional[int], where: Optional[str]) -> Optional[Dict[str, Any]]:
+    if how is None:
+        return None
+    p: Dict[str, Any] = {"how": how}
+    if n is not None:
+        p["n"] = int(n)
+    if where:
+        p["where"] = where
+    if how in ("first", "spread") and "n" not in p:
+        raise ValueError(f"A round that takes the {how} sets needs how many: --n (or --start-n).")
+    if how == "where" and not where:
+        raise ValueError("A round that takes where an expression holds needs it: --where (or --start-where).")
+    return p
+
+
+def _space(d: Dict[str, Any], name: str, text: str) -> str:
+    """A column's values in the space (Columns): a parameter's envelope as typed, or a scenario's values."""
+    from svcore import run_pool
+    from svcore import study as studies
+    params = (d.setdefault("search", {}).setdefault("params", {}))
+    shared = [str(x.get("name")) for x in d.get("shared") or [] if isinstance(x, dict)]
+    tables = d.get("tables") or []
+    roles = (tables[0].get("roles") or {}) if tables else {}
+    scen = ((d.get("start") or {}).get("scenarios") or {})
+    from svcore.sweep.options import tree_columns
+    opts, owned = tree_columns(d.get("options")) if isinstance(d.get("options"), dict) else (set(), set())
+    if name in params or name in shared or name in opts or name in owned:
+        old = params.get(name) if isinstance(params.get(name), dict) else {}
+        p: Dict[str, Any] = {k: v for k, v in old.items() if k not in ("min", "max", "step", "values", "text")}
+        if text:
+            ax = run_pool.axis_of(name, studies.SearchParam(extra={"text": text}))   # read as the pool reads it
+            p["text"] = text
+            if ax.values is not None:
+                try:
+                    nums = [float(v) for v in ax.values]
+                except (TypeError, ValueError):
+                    nums = []                            # text values: the typed envelope alone
+                if nums:
+                    p.update(values=nums, min=min(nums), max=max(nums))
+            elif ax.lo is not None and ax.hi is not None:
+                p.update(min=float(ax.lo), max=float(ax.hi))
+        params[name] = p
+        if name not in shared:
+            d.setdefault("shared", []).append({"name": name})
+        return "param"
+    tid = next((t for t, cols in scen.items() if isinstance(cols, dict) and name in cols), None)
+    if tid is None and roles.get(name) in ("scenario", "hold") and tables:
+        tid = tables[0].get("id") or "T1"
+    if tid is None:
+        known = sorted(set(params) | set(shared) | {c for cols in scen.values() if isinstance(cols, dict) for c in cols})
+        raise ValueError(f"'{name}' is neither a parameter nor a scenario of the study (they are: {', '.join(known)}).")
+    vals = [int(v) if isinstance(v, float) and v.is_integer() else v for v in run_pool.parse_values(text)]
+    d.setdefault("start", {}).setdefault("scenarios", {}).setdefault(tid, {})[name] = list(vals)
+    return "scenario"
+
+
+def _run(d: Dict[str, Any], where: Optional[str], workers: Optional[int], command: Optional[str]) -> None:
+    """How the runs start (setup.ts setRun): pc - a pool here runs the command per run; wrapper - the command is a sweep
+    wrapper here that gets the whole round; farm - the farm's launcher gets the round."""
+    lch = d.setdefault("launcher", {})
+    if command is not None:
+        lch["submit"] = _split(command)
+    if where is None:
+        where = "pc" if lch.get("local_workers") else "wrapper" if lch.get("run_as") == "wrapper" else "farm"
+    if where == "pc":
+        if command is None and lch.get("run_as") == "wrapper":
+            lch["submit"] = []
+        lch["local_workers"] = int(workers or lch.get("local_workers") or 2)
+        lch["submit_mode"] = "run"
+        lch.pop("run_as", None)
+    elif where == "wrapper":
+        if command is None and not any(x in a for a in lch.get("submit") or [] for x in ("{{params_files}}", "{{envelope}}")):
+            lch["submit"] = _split(WRAPPER_COMMAND)
+        lch["local_workers"] = None
+        lch["submit_mode"] = "round"
+        lch["run_as"] = "wrapper"
+    else:
+        lch["local_workers"] = None
+        lch.pop("run_as", None)
+        lch["submit_mode"] = "round" if any("{{params_files}}" in a for a in lch.get("submit") or []) else "run"
+
+
+def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
+    """The study (as in the file) changed as the flags say; returns what was changed, in words."""
+    said: List[str] = []
+    if a.options is not None:                   # first: an option column and its own parameters are in the space
+        said.append(_options(d, a.options))
+    for item in a.space or []:
+        k, v = _pair(item, "--space")
+        said.append(f"{k}: {_space(d, k, v)} values '{v}'")
+    st = d.setdefault("start", {})
+    sp = _pick(a.start_pick, a.start_n, a.start_where)
+    if sp is not None:
+        st["pick"] = sp
+        said.append(f"round 1 takes {sp}")
+    nx = d.setdefault("next", {})
+    if a.strategy:
+        if a.strategy == "near":
+            nx.pop("strategy", None)
+        else:
+            nx["strategy"] = a.strategy
+        said.append(f"the next round chosen by {a.strategy}")
+    np_ = _pick(a.pick, a.n, a.where)
+    if np_ is not None:
+        nx["pick"] = np_
+        said.append(f"the envelope's next part takes {np_}")
+    if a.batch:
+        nx["batch"] = int(a.batch)
+    for item in a.hand or []:
+        k, v = _pair(item, "--hand")
+        env = nx.setdefault("manual", {}).setdefault("envelope", {})
+        if v:
+            env[k] = v
+        else:
+            env.pop(k, None)
+        said.append(f"by hand: {k} '{v}'")
+    hp = _pick(a.hand_pick, a.n, a.where)
+    if hp is not None:
+        m = nx.setdefault("manual", {})
+        if hp["how"] == "all":
+            m.pop("pick", None)
+        else:
+            m["pick"] = hp
+        said.append(f"the round by hand takes {hp}")
+    if a.optimizer is not None:
+        ext = nx.setdefault("external", {})
+        if a.optimizer.strip():
+            ext["command"] = _split(a.optimizer)
+        else:
+            ext.pop("command", None)          # the example optimizer, run by the app itself
+        said.append("my optimizer's command")
+    stop = dict(nx.get("stop") or {})
+    if a.no_stop:
+        stop = {}
+    for flag, key in STOPS.items():
+        v = getattr(a, flag)
+        if v is not None:
+            if key != "target" and not v > 0:
+                stop.pop(key, None)
+            else:
+                stop[key] = v
+    if stop:
+        nx["stop"] = stop
+    elif "stop" in nx and (a.no_stop or any(getattr(a, f) is not None for f in STOPS)):
+        nx.pop("stop")
+    if a.no_stop or any(getattr(a, f) is not None for f in STOPS):
+        said.append(f"stop: {stop or 'the best unchanged for two rounds'}")
+    br = dict(nx.get("branches") or {})
+    for lab in a.drop_branch or []:
+        br[lab] = {"stopped": True}
+    for lab in a.keep_branch or []:
+        br.pop(lab, None)
+    if a.drop_branch or a.keep_branch:
+        if br:
+            nx["branches"] = br
+        else:
+            nx.pop("branches", None)
+        said.append(f"branches stopped: {', '.join(br) or 'none'}")
+    if a.branch_rule is not None:
+        if a.branch_rule.strip():
+            pct, _, rounds = a.branch_rule.partition(",")
+            nx["branch_rule"] = {"pct": float(pct), "rounds": int(rounds or 2)}
+        else:
+            nx.pop("branch_rule", None)
+        said.append(f"branch rule: {nx.get('branch_rule')}")
+    if a.run_on or a.workers or a.command is not None:
+        _run(d, a.run_on, a.workers, a.command)
+        said.append(f"runs: {a.run_on or 'as before'}" + (f", {a.workers} at once" if a.workers else ""))
+    res = d.setdefault("launcher", {}).setdefault("results", {})
+    if a.results_dir is not None:
+        if a.results_dir.strip():
+            res["dir"] = a.results_dir.strip()
+            res.setdefault("pattern", "*.csv")
+            res.setdefault("clean", "ask")
+        else:
+            res.pop("dir", None)
+        said.append(f"results read from {a.results_dir or 'the results glob'}")
+    if a.pattern:
+        res["pattern"] = a.pattern
+    if a.clean:
+        res["clean"] = a.clean
+        said.append(f"results folder emptied first: {a.clean}")
+    if a.merge_by:
+        lch = d["launcher"]
+        if a.merge_by == "app":
+            lch.pop("merge", None)
+        else:
+            m = dict(lch.get("merge") or {}, by=a.merge_by)
+            if a.merge_by == "file":
+                m["file"] = a.merge_file or m.get("file") or "{{round_dir}}/sweep.csv"
+            else:
+                m["command"] = _split(a.merge_command) if a.merge_command else (
+                    m.get("command") or ["python", "merge.py", "{{results_dir}}", "{{out}}"])
+            lch["merge"] = m
+        said.append(f"results merged by {a.merge_by}")
+    if a.judge:
+        for t in d.get("tables") or []:
+            t["aggregate"] = a.judge
+        said.append(f"each set judged by its {a.judge} over the scenarios")
+    for item in a.set or []:
+        k, v = _pair(item, "--set")
+        _set_path(d, k, _value(v))
+        said.append(f"{k} = {v}")
+    for k in ("start", "next"):
+        if d.get(k) == {}:
+            d.pop(k)
+    return said
+
+
+def _options(d: Dict[str, Any], how: str) -> str:
+    """The study's design choices: a tree from a JSON file, recognised in its tables (auto), or none."""
+    if how in ("", "none"):
+        d.pop("options", None)
+        return "no design choices"
+    if how == "auto":
+        from svcore import study as studies
+        from svcore.sweep.options import recognise
+        from svcore.sweeps_common import load_tables
+        s = studies.from_dict(studies.Study, copy.deepcopy(d))
+        s.path = getattr(_options, "path", "")
+        td = load_tables(s)[0]
+        tree = recognise(td.df, {c: ("param" if c in td.shared else r) for c, r in td.roles.items()})
+        if tree is None:
+            raise ValueError("No design choices were found in the study's table: no column is empty exactly where "
+                             "another has certain values. Write the tree in a JSON file and give it: --options tree.json")
+    else:
+        with open(how, encoding="utf-8") as f:
+            tree = json.load(f)
+        if not isinstance(tree, dict) or not tree.get("column") or not isinstance(tree.get("values"), dict):
+            raise ValueError(f"{how}: a tree is {{\"column\": ..., \"values\": {{value: {{\"params\": [...], "
+                             "\"options\": {...}}}}} (svcore/sweep/options.py).")
+    d["options"] = tree
+    from svcore.sweep.options import leaves, path_label
+    return "design choices: " + "; ".join(path_label(p) for p in leaves(tree))
+
+
+def cmd_set(a: argparse.Namespace) -> int:
+    from svcore import study as studies
+    from svcore.atomic import atomic_write
+    try:
+        with open(a.study, encoding="utf-8") as f:
+            d = json.load(f)
+        _options.path = os.path.abspath(a.study)        # type: ignore[attr-defined]
+        said = apply(d, a)
+        text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+        studies.loads(text, os.path.abspath(a.study))    # still a study the app and the loop read
+    except (OSError, ValueError, KeyError) as e:
+        return _err(f"The study '{a.study}' was not changed: {e}")
+    except Exception as e:                               # a table that cannot be read for --options auto
+        return _err(f"The study '{a.study}' was not changed: {e}")
+    atomic_write(a.study, text)
+    if a.json:
+        print(json.dumps({"study": os.path.abspath(a.study), "changed": said, "show": show(a.study)}, ensure_ascii=False, default=float))
+    else:
+        print("\n".join(said) if said else "Nothing to change: give a flag (study set --help).")
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------ show
+
+def _best(s) -> Optional[Dict[str, Any]]:
+    from svcore.sweeps_common import StudyError, rank
+    try:
+        r = rank(s)
+    except (StudyError, OSError, ValueError):
+        return None
+    b = next((x for x in r["rows"] if x["feasible"]), None)
+    return {"values": b["values"], "score": b["score"], "held": r["counts"]["feasible"], "of": r["counts"]["values"]} if b else \
+        {"values": None, "score": None, "held": 0, "of": r["counts"]["values"]}
+
+
+def show(path: str) -> Dict[str, Any]:
+    """The study as an agent reads it: the space, round 1, the next round, the run, the stop, the judge, the option tree
+    and its branches (each one's best), the rounds done, the loop's points and the best set."""
+    from svcore import branches, loop, run_pool
+    from svcore import study as studies
+    from svcore.sweep.options import path_label
+    s = studies.load(path)
+    lch = s.launcher
+    ns = loop.next_settings(s)
+    space = {n: (p.extra.get("text") or (f"{p.min}:{p.max}" if p.min is not None else p.values)) for n, p in s.search.params.items()}
+    plan = s.start_plan()
+    try:
+        pool = run_pool.summary(s, 0, None)
+        pool_counts = {k: pool.get(k) for k in ("sets", "combos", "runs", "remaining", "estimated")}
+    except Exception as e:                               # a space that cannot be counted: said, not a failure
+        pool_counts = {"error": str(e)}
+    tree = branches.tree(s)
+    out: Dict[str, Any] = {
+        "study": os.path.abspath(path), "name": s.name,
+        "space": {"params": space, "scenarios": plan.scenarios if plan else {}, "pool": pool_counts},
+        "round1": {"pick": (plan.extra.get("pick") if plan else None), "grid": plan.grid if plan else None},
+        "next": {"strategy": ns["strategy"], "pick": ns["pick"], "manual": ns["manual"] or None,
+                 "optimizer": ns["external"].get("command") or "the example optimizer (my_optimizer.py, run by the app)",
+                 "genetic": s.next.extra.get("genetic"), "batch": s.next.batch},
+        "stop": ns["stop"] or {"converged": "the best unchanged for two rounds (no next.stop)"},
+        "run": {"on": "pc" if lch.local_workers else "wrapper" if lch.run_as == "wrapper" else "farm",
+                "workers": lch.local_workers, "command": list(lch.submit), "mode": lch.submit_mode,
+                "results": {k: v for k, v in lch.results.extra.items() if k in ("dir", "pattern", "clean")} or {"glob": lch.results.glob},
+                "merge": lch.extra.get("merge") or {"by": "app"}},
+        "judge": {t.id: t.aggregate for t in s.tables},
+        "goal": {t.id: {"expr": t.objective.expr, "sense": t.objective.sense, "constraints": t.constraints} for t in s.tables},
+        "rounds": [{"round": r.round, "runs": len(r.proposals), "strategy": r.extra.get("strategy"),
+                    "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
+                   for r in s.history],
+        "points": loop.points(s),
+        "best": _best(s),
+    }
+    if tree is not None:
+        per = []
+        for p in branches.all_branches(s):
+            lab = path_label(p)
+            per.append({"branch": lab, "stopped": branches.stopped(s, lab), "best": _best(branches.view(s, p))})
+        out["options"] = {"tree": tree, "branches": per, "rule": s.next.extra.get("branch_rule")}
+    return out
+
+
+def cmd_show(a: argparse.Namespace) -> int:
+    try:
+        d = show(a.study)
+    except (OSError, ValueError) as e:
+        return _err(f"The study '{a.study}' could not be read: {e}")
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False, default=float))
+        return EXIT_OK
+    print(f"{d['name'] or d['study']}")
+    print("  space: " + "; ".join(f"{k} {v}" for k, v in d["space"]["params"].items())
+          + "".join(f"; {c} {v}" for t in d["space"]["scenarios"].values() for c, v in t.items()))
+    pc = d["space"]["pool"]
+    if pc.get("sets") is not None:
+        print(f"  {pc['sets']:,} sets x {pc['combos']} scenario combinations = {pc['runs']:,} runs; {pc['remaining']:,} not proposed yet")
+    print(f"  round 1: {d['round1']['pick'] or {'grid': d['round1']['grid']}}; next: {d['next']['strategy']}"
+          + (f" {d['next']['pick']}" if d['next']['pick'] else "") + f"; stop: {d['stop']}")
+    r = d["run"]
+    print(f"  runs on {r['on']}" + (f", {r['workers']} at once" if r["workers"] else "") + f": {' '.join(r['command'])}")
+    print(f"  judged by: {', '.join(f'{k} {v}' for k, v in d['judge'].items())}; {len(d['rounds'])} round(s) done")
+    b = d["best"]
+    if b and b["values"]:
+        print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")
+    for x in (d.get("options") or {}).get("branches", []):
+        bb = x["best"] or {}
+        print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "
+              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set holds yet"))
+    return EXIT_OK
+
+
+def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.Namespace], int]]) -> None:
+    commands.update({"set": cmd_set, "show": cmd_show})
+    p = sub.add_parser(prefix + "set", help="change a study's choices as the app does: the space, round 1, how the next "
+                       "round is chosen, how runs start, the stop, the judge, the design choices (then study-loop)",
+                       description="Every flag is optional; what is not given is not changed.")
+    p.set_defaults(fn=cmd_set)
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--space", action="append", metavar="NAME=VALUES", help="a column's values in the space (Columns): "
+                   "a parameter's envelope as typed (Kd=\"1:1:15, 18\", Ki=0.5:2 continuous) or a scenario's values (wind=0,5,10)")
+    p.add_argument("--start-pick", choices=PICKS, help="what round 1 takes from the space")
+    p.add_argument("--start-n", type=int, help="round 1: how many sets (first, spread)")
+    p.add_argument("--start-where", help="round 1: where this expression over the inputs holds")
+    p.add_argument("--strategy", choices=STRATEGIES, help="how each next round is chosen: pool (the envelope's next "
+                   "part), near (the best), genetic, external (my optimizer), manual (a new envelope by hand: --hand)")
+    p.add_argument("--pick", choices=PICKS, help="pool: what each next round takes from the envelope")
+    p.add_argument("--n", type=int, help="pool: how many sets a round takes")
+    p.add_argument("--where", help="pool: take where this expression holds")
+    p.add_argument("--batch", type=int, help="near / genetic: how many sets a round proposes")
+    p.add_argument("--hand", action="append", metavar="NAME=VALUES", help="manual: a parameter's envelope for the next "
+                   "round by hand (narrower, or values between the space's); empty: as in the space")
+    p.add_argument("--hand-pick", choices=PICKS, help="manual: what the round takes from the hand envelope (--n, --where)")
+    p.add_argument("--optimizer", help="external: my optimizer's command ({{state}} {{out}}); empty: the example optimizer")
+    p.add_argument("--stop-rounds", type=int, help="stop after this many rounds (0: no such rule)")
+    p.add_argument("--stop-runs", type=int, help="stop when this many runs are done")
+    p.add_argument("--stop-converge", type=int, help="stop when the best did not improve over this many rounds")
+    p.add_argument("--stop-converge-pct", type=float, help="... by more than this %% (with --stop-converge)")
+    p.add_argument("--stop-target", type=float, help="stop when the goal reaches this value with every condition held")
+    p.add_argument("--stop-hours", type=float, help="stop after this many hours")
+    p.add_argument("--no-stop", action="store_true", help="no stop rules (the best unchanged for two rounds)")
+    p.add_argument("--run-on", choices=("pc", "wrapper", "farm"), help="pc: the command per run, here (--workers at "
+                   "once); wrapper: one command gets the whole round; farm: the launcher command gets the round")
+    p.add_argument("--workers", type=int, help="pc: how many runs at once (1: one at a time)")
+    p.add_argument("--command", help="the run command ({{params_file}} {{results_dir}} {{study_cli}} {{study_dir}}...)")
+    p.add_argument("--results-dir", help="the folder the runs write their results to ({{round_dir}}/results)")
+    p.add_argument("--pattern", help="the results files in it (default *.csv)")
+    p.add_argument("--clean", choices=("always", "ask", "never"), help="empty the results folder before a round")
+    p.add_argument("--merge-by", choices=("app", "file", "command"), help="who makes the round's table: the app, the "
+                   "wrapper's one file (--merge-file), or a merge program (--merge-command)")
+    p.add_argument("--merge-file", help="file: the table the wrapper writes ({{round_dir}}/sweep.csv)")
+    p.add_argument("--merge-command", help="command: the merge program ({{results_dir}} {{out}})")
+    p.add_argument("--judge", choices=JUDGES, help="each set judged by its worst case over the scenarios (default), "
+                   "mean, median, p90 or best")
+    p.add_argument("--options", help="the design choices: a tree in a JSON file, auto (recognised in the study's "
+                   "table), or none")
+    p.add_argument("--drop-branch", action="append", metavar="LABEL", help="stop a branch (controller=LQR)")
+    p.add_argument("--keep-branch", action="append", metavar="LABEL", help="start a stopped branch again")
+    p.add_argument("--branch-rule", metavar="PCT,ROUNDS", help="stop a branch whose best is worse than the best "
+                   "branch's by more than PCT %% for ROUNDS rounds; empty: no rule")
+    p.add_argument("--set", action="append", metavar="PATH=JSON", help="any field by its path in the file "
+                   "(next.genetic.population=40; null takes it away)")
+    p.add_argument("--json", action="store_true", help="print JSON: what changed and the study as study show reads it")
+    p = sub.add_parser(prefix + "show", help="a study as one JSON document: the space, round 1, the next round, the run, "
+                       "the stop, the judge, the design choices and each branch's best, the rounds and the best set")
+    p.set_defaults(fn=cmd_show)
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")

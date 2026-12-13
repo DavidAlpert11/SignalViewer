@@ -142,7 +142,8 @@ EXIT_CODES = {
     "3": "when: the condition never holds",
 }
 # commands an AI agent is not offered over MCP: they change the user's machine beyond the output asked for (AG4)
-NOT_FOR_AGENTS = {"cache", "history", "readers", "describe", "mcp", "skills"}
+# (study: the study-<name> commands are the tools; study-wrap / study-demo-sim run any script - not offered)
+NOT_FOR_AGENTS = {"cache", "history", "readers", "describe", "mcp", "skills", "study", "study-wrap", "study-demo-sim"}
 
 
 def describe_parser(ap: "argparse.ArgumentParser", only: str = "") -> dict:
@@ -179,7 +180,7 @@ def describe_parser(ap: "argparse.ArgumentParser", only: str = "") -> dict:
             "conditions": "--where / when: comparisons (< <= == != >= >), and / or / not, + - * / abs(), "
                           "{Name with spaces or units}, a state's text in quotes: {Mode} == \"CRUISE\"",
             "names": "a signal's name may be written without its unit and in any case when that is one signal",
-            "also": {"study": "python -m signalviewer.study (SignalViewer.exe study): a Sweeps study's rounds headless"},
+            "also": {"study": "study-<command> (or study <command>; python -m signalviewer.study): a Sweeps study's rounds headless"},
             "full_data": "every number (stats, when, check, compare) is computed on all the samples; plot draws min / max per pixel"}
 
 
@@ -1038,6 +1039,113 @@ def cmd_summarize(a) -> int:
     return 0 if rows else 1
 
 
+_COND = re.compile(r"^\s*(.+?)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*(?:@\s*([0-9.]+)\s*%)?\s*$")
+
+
+def sweep_question(a, df) -> dict:
+    """SX10: the question of `sweep` - a JSON question or a study saved by the app, then the flags on top of it:
+    --role, --derive (a new column from a formula, SX4), --goal / --judge (how a set is judged, SX5), --condition,
+    --where (keep only the runs where), --options (the design choices, SX3)."""
+    import json as _json
+    from svcore import sweep
+    q: dict = {}
+    if a.question:
+        with open(a.question, encoding="utf-8") as f:
+            q = sweep.question_of_study(_json.load(f))     # a study saved by the app (.svsweep), or a question
+    for d in a.derive or []:
+        if "=" not in d:
+            raise ValueError(f"--derive '{d}': write NAME=FORMULA, e.g. roll_rad=deg2rad(roll_deg)")
+        n, e = (x.strip() for x in d.split("=", 1))
+        q["derived"] = [x for x in q.get("derived") or [] if x.get("name") != n] + [{"name": n, "kind": "row", "expr": e}]
+    roles = {c["name"]: c["role"] for c in sweep.describe(df)}
+    roles.update(q.get("roles") or {})
+    for r in a.role or []:
+        if "=" not in r:
+            raise ValueError(f"--role '{r}': write COLUMN=ROLE (param, hold, output, id, ignore)")
+        c, v = (x.strip() for x in r.split("=", 1))
+        roles[c] = {"scenario": "hold", "parameter": "param", "option": "param"}.get(v, v)
+    q["roles"] = roles
+    if a.goal:
+        col, _, sense = a.goal.partition(":")
+        q["goal"] = {**(q.get("goal") or {}), "column": col.strip(), "direction": "max" if sense.strip() == "max" else "min"}
+    if a.judge:
+        if not (q.get("goal") or {}).get("column"):
+            raise ValueError("--judge judges the goal: give it (--goal COLUMN[:min|max]) or a question that has one.")
+        q["goal"]["judge"] = a.judge
+    for c in a.condition or []:
+        m = _COND.match(c)
+        if not m:
+            raise ValueError(f"--condition '{c}': write COLUMN OP VALUE (>= <= > < == !=), e.g. \"overshoot_pct <= 15\" "
+                             "or \"overshoot_pct <= 15 @ 80%\" (in at least 80 % of the scenario combinations)")
+        col, op, v, pct = m.groups()
+        cond = {"column": col, "op": op, "value": _num_or_text(v.strip("'\"")), "mode": "share" if pct else "all"}
+        if pct:
+            cond["pct"] = float(pct)
+        q["conditions"] = list(q.get("conditions") or []) + [cond]
+    if a.where:
+        q["rowFilter"] = a.where
+    return q
+
+
+def _sweep_options(a, df, q: dict) -> dict:
+    """The design choices: the question's own tree, a JSON file, or recognised in the table (auto)."""
+    import json as _json
+    from svcore.sweep.options import recognise, tree_columns
+    if a.options == "auto":
+        roles = q["roles"]
+        cols = [c for c in df.columns if roles.get(c) in ("param", "hold", "ignore")]
+        tree = q.get("options") or recognise(df, None, cols)
+        if tree is None:
+            raise ValueError("No design choices found in the table: no column is empty exactly where another has "
+                             "certain values. Give the tree in a JSON file: --options tree.json")
+    else:
+        with open(a.options, encoding="utf-8") as f:
+            tree = _json.load(f)
+    opts, owned = tree_columns(tree)
+    for c in opts | owned:                       # an option column and its own parameters are parameters
+        q["roles"][c] = "param"
+    q["options"] = tree
+    return tree
+
+
+def _sweep_groups(a, d: dict, params: list, outputs: list) -> list:
+    """SX7: each group's sets beside All's - how many, how many hold, its best, each output's min / mean / max."""
+    import numpy as _np
+    import pandas as _pd
+    from svcore.sweep.derived import row_formula
+    cols = [c for c in params + outputs if c in d]
+    frame = _pd.DataFrame({c: d[c] for c in cols})
+    goal = _np.asarray(d["#goal"], float) if "#goal" in d else None
+    holds = _np.asarray(d["#holds"]) == 1
+    rank = _np.asarray(d["#rank"], float)
+    out = []
+    for g in [f"All={'True'}"] + list(a.group or []):
+        if "=" not in g:
+            raise ValueError(f"--group '{g}': write NAME=FORMULA over the parameters and outputs, e.g. fast=\"kp_roll > 2\"")
+        name, expr = (x.strip() for x in g.split("=", 1))
+        m = _np.ones(len(frame), bool) if expr == "True" else _np.asarray(row_formula(frame, expr)) == 1
+        idx = [int(i) for i in _np.flatnonzero(m)]
+        ranked = [i for i in idx if _np.isfinite(rank[i])]
+        best = min(ranked, key=lambda i: rank[i]) if ranked else None
+        stats = {}
+        for c in outputs:
+            v = _np.asarray(d[c], float)[m] if c in d else _np.array([])
+            v = v[_np.isfinite(v)]
+            if len(v):
+                stats[c] = {"min": float(v.min()), "mean": float(v.mean()), "max": float(v.max())}
+        out.append({"name": name if g != "All=True" else "All", "where": None if expr == "True" else expr,
+                    "sets": len(idx), "holding": int(holds[m].sum()),
+                    "best": None if best is None else {**{p: _py_value(d[p][best]) for p in params},
+                                                       **({"goal": float(goal[best])} if goal is not None else {})},
+                    "outputs": stats})
+    return out
+
+
+def _py_value(v):
+    v = v.item() if hasattr(v, "item") else v
+    return None if isinstance(v, float) and v != v else v
+
+
 def cmd_sweep(a) -> int:
     """A run envelope's results table against a question: how many parameter sets hold in every
     must-hold-across combination, the best of them. Exit 0 when at least --min-holding hold, 1 when
@@ -1045,36 +1153,72 @@ def cmd_sweep(a) -> int:
     import json as _json
     import numpy as _np
     from svcore import sweep
+    tree_ans = None
     try:
         df = sweep.read_any(a.table)
-        cols = sweep.describe(df)
-        q: dict = {}
-        if a.question:
-            with open(a.question, encoding="utf-8") as f:
-                doc = _json.load(f)
-            q = sweep.question_of_study(doc)                  # a study saved by the app (.svsweep), or a question
-        roles = {c["name"]: c["role"] for c in cols}
-        roles.update(q.get("roles") or {})
-        q["roles"] = roles
+        q = sweep_question(a, df)
+        if a.options:
+            _sweep_options(a, df, q)
         p = sweep.prepare(df, q)
         ans = sweep.answer(p, q)
+        if a.options:
+            from svcore.sweep.options import answer_tree
+            tree_ans = answer_tree(df, q, None, a.top)
+        d, n = ans["data"], ans["counts"]
+        groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    d, n = ans["data"], ans["counts"]
     order = [i for i in _np.argsort(d["#rank"]) if _np.isfinite(d["#rank"][i])] or list(_np.where(d["#holds"] == 1)[0])
-    best = [{**{c: (None if v != v else v) for c, v in ((c, d[c][i].item() if hasattr(d[c][i], "item") else d[c][i]) for c in p.params)},
+    best = [{**{c: _py_value(d[c][i]) for c in p.params},
              **({"goal": float(d["#goal"][i])} if "#goal" in d else {})} for i in order[: a.top]]
+    if a.export:                                  # every set: its parameters, outputs, verdict, goal, rank, groups
+        import pandas as _pd
+        from svcore.sweep.derived import row_formula
+        cols = [c for c in list(p.params) + list(p.outputs) + ["#holds", "#goal", "#rank"] if c in d]
+        t = _pd.DataFrame({c: d[c] for c in cols})
+        for g in a.group or []:
+            name, expr = (x.strip() for x in g.split("=", 1))
+            t[f"group:{name}"] = _np.asarray(row_formula(t, expr)) == 1
+        t.to_csv(a.export, index=False, encoding="utf-8-sig")
+    goal = q.get("goal") or {}
     if a.json:
-        print(_json.dumps({"counts": n, "conditions": ans["conditions"], "best": best}, indent=2, default=str))
+        out = {"counts": n, "conditions": ans["conditions"], "best": best,
+               "goal": goal and {"column": goal.get("column"), "direction": goal.get("direction"),
+                                 "judge": goal.get("judge") or "worst"},
+               "derived": [x["name"] for x in q.get("derived") or []]}
+        if tree_ans is not None:
+            out["options"] = tree_ans
+        if groups is not None:
+            out["groups"] = groups
+        if a.export:
+            out["export"] = os.path.abspath(a.export)
+        print(_json.dumps(out, indent=2, default=str))
     else:
         print(f"{n['holding']} of {n['sets']} parameter sets hold in all {n['combos']} combinations "
-              f"({n['sets'] - n['complete']} miss a combination)")
+              f"({n['sets'] - n['complete']} miss a combination)"
+              + (f"; the goal {goal['column']} judged by its {goal.get('judge') or 'worst'} case" if goal.get("column") else ""))
         for c in ans["conditions"]:
             print(f"  {c['label']}: met by {c['met']}")
         for i, b in enumerate(best, 1):
             print(f"  {i}. " + ", ".join(f"{k}={v}" for k, v in b.items()))
+        if tree_ans is not None:
+            _print_tree(tree_ans["children"], 1)
+            print(f"  best branch: {tree_ans['bestLeaf'] or 'none holds'}")
+        for g in groups or []:
+            print(f"  group {g['name']}: {g['sets']} sets, {g['holding']} hold" + (f"; best {g['best']}" if g["best"] else ""))
     return 0 if n["holding"] >= a.min_holding else 1
+
+
+def _print_tree(nodes: list, depth: int) -> None:
+    for x in nodes:
+        b = x.get("best") or {}
+        price = x.get("price")
+        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} sets hold"
+              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", no set holds")
+              + (f" (+{price:.3g} vs the best sibling)" if isinstance(price, (int, float)) and price else ""))
+        if x.get("children"):
+            _print_tree(x["children"], depth + 1)
 
 
 def cmd_sweep_across(a) -> int:
@@ -1631,6 +1775,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
     p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets hold")
+    p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="a column's role: param, hold (a scenario), "
+                   "output, id, ignore, option (a design choice; with --options)")
+    p.add_argument("--derive", action="append", metavar="NAME=FORMULA", help="a new column from a formula per run "
+                   "(deg2rad, rad2deg, hypot, wrap180, wrappi, mean / sum / min / max of several, pow, abs, sin...)")
+    p.add_argument("--goal", metavar="COLUMN[:min|max]", help="what to optimize (default: min)")
+    p.add_argument("--judge", choices=("worst", "mean", "median", "p90", "best"), help="judge each set's goal over its "
+                   "scenarios by its worst case (default), mean, median, p90 or best case")
+    p.add_argument("--condition", action="append", metavar="\"COL OP VALUE [@ PCT%]\"", help="a condition every "
+                   "scenario must meet (or at least PCT %% of the combinations), e.g. \"overshoot_pct <= 15\"")
+    p.add_argument("--where", help="keep only the runs where this formula holds (\"not (...)\": exclude them)")
+    p.add_argument("--options", metavar="auto|TREE.json", help="the design choices: the best set within each branch "
+                   "and each option's best child (auto: recognised in the table - columns empty where another has certain values)")
+    p.add_argument("--group", action="append", metavar="NAME=FORMULA", help="a group of sets (a formula over the "
+                   "parameters and outputs): its count, how many hold, its best, its outputs beside All's")
+    p.add_argument("--export", metavar="FILE.csv", help="every set as a table: parameters, outputs, holds, goal, "
+                   "rank, a column per group")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
     p.set_defaults(fn=cmd_sweep)
     p = sub.add_parser("sweep-across", help="a Sweeps study across one column's values: the set chosen for each value, run on the others (a report)")
@@ -1745,6 +1905,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", action="store_true", help="into this project's folder (.claude/skills, .agents/skills...) instead of yours")
     p.add_argument("--dir", help="into this folder instead")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_skills)
+    # SX10: a Sweeps study's rounds headless - `study <cmd> ...` as `python -m signalviewer.study`, and each of its
+    # commands as `study-<cmd>` (so an MCP tool too: the space, the round, the engine, the run, the stop, the loop)
+    p = sub.add_parser("study", help="a Sweeps study's rounds headless: study <command> ... (the same as study-<command>)",
+                       add_help=False)
+    p.add_argument("args", nargs=argparse.REMAINDER, help="the study command and its arguments (study --help)")
+    p.set_defaults(fn=lambda a: __import__("signalviewer.study", fromlist=["main"]).main(list(a.args) or ["--help"]))
+    from .study import add_commands as _study_commands
+    _study_commands(sub, prefix="study-")
     p = sub.add_parser("describe", help="every command, its flags and exit codes, the formats - for a program or an AI agent")
     p.add_argument("command", nargs="?", help="one command only")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_describe)

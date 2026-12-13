@@ -73,10 +73,10 @@ args = ["mcp"]
 
 Any client that starts a stdio MCP server works the same way. The server answers on stdin / stdout only - no port,
 nothing leaves the computer. Its tools are the command line's own commands (`compare-objects` is `compare_objects`)
-and their arguments are the flags, made from the same parser, so the two never disagree. A call runs the command with
+and their arguments are the flags (a study's commands are `study_set`, `study_loop`, `study_show`...), made from the same parser, so the two never disagree. A call runs the command with
 `--json` and answers its JSON; a failed check is an answer (*exit code 1: a check failed*), not a tool error. `plot`
 and `map` (to a `.png`) also answer the picture, so the agent sees the data it talks about. `cache`, `history` and
-`readers`, which change your machine beyond the file asked for, are not offered.
+`readers`, which change your machine beyond the file asked for, are not offered, nor `study_wrap` (it runs any script).
 
 The guides come with it: the `guide` tool (start here; `topic` for one), one **prompt** per guide - in Claude Code
 `/mcp__signalviewer__map` starts a task with the map guide - and one **resource** per guide
@@ -119,6 +119,25 @@ with `--tab`, one tab as a page) without a window: the app's own page runs headl
 Report button makes, and the user's last work and settings are left as they were.
 
 From Python the same: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()`, `rec.plot()`.
+
+## Many runs: the whole Sweeps loop
+
+Everything the Sweeps panel does is a command, so a tool: the agent can open a built-in example, change how its next
+round is chosen, run it round after round and read the best set - and the same on the user's own study.
+
+```bash
+signalviewer-cli study-example one_at_a_time --out try --json           # a guided example, fresh (its study in "path")
+signalviewer-cli study-set try/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 3 --workers 4
+signalviewer-cli study-loop try/one_at_a_time.svstudy.json --local       # round after round, to the study's stop
+signalviewer-cli study-show try/one_at_a_time.svstudy.json --json        # the space, the round, the run, the best (per branch)
+signalviewer-cli sweep results.csv --goal err:min --judge mean --options auto --json   # a table: judged, per design choice
+```
+
+`study-set` covers the space and round 1, every next-round engine (the envelope's next part, near the best, genetic,
+my optimizer, a new envelope by hand), how the runs start (one at a time, in parallel, a wrapper for the round), the
+merge, the stop conditions, how a set is judged and the design choices (stop a branch by hand or by a rule). `sweep`
+takes new columns from formulas (`--derive`), the judge, conditions held in a share of the scenarios, groups and an
+export. The skill `signalviewer-sweeps` has the steps; [Command line](command-line.md) every flag.
 
 ## The JSON contract
 
