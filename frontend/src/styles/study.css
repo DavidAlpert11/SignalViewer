@@ -149,6 +149,11 @@
 .su-wide { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1; min-width: 240px; color: var(--muted); font-size: var(--fs-s); }
 .su-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; color: var(--muted); }
 .su-row .su-workers { width: 6em; }
+/* EV2: how each run is started */
+.su-run-options { display: flex; flex-direction: column; gap: var(--sp-1_5); }
+.su-run-options .seg { flex-wrap: wrap; }
+.su-row .su-timeout, .su-row .su-retries { width: 5em; }
+.su-check { display: flex; align-items: center; gap: var(--sp-1); color: var(--muted); }
 .su-where { align-self: flex-start; }
 .su-note { padding: var(--sp-1) var(--sp-3) 0; }
 

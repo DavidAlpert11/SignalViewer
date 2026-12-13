@@ -13,6 +13,8 @@ Three ways to give the inputs (each run = one row = one JSON file):
     python sweep_wrapper.py --inputs runs.csv --out sweep.csv     # a table: one row per run, a column per input
     python sweep_wrapper.py --list params_files.txt               # JSON files already written (what Signal Viewer
                                                                   # passes: {{params_files}}, one round of a study)
+    python sweep_wrapper.py --envelope envelope.json              # the whole round in one file ({{envelope}}): its runs
+    python sweep_wrapper.py --envelope envelope.json --expand     # ... or every combination of its envelope as typed
 
 grid.txt - one input per line, MATLAB-style values:
 
@@ -106,6 +108,30 @@ def read_spec(path: str) -> List[Dict[str, Any]]:
     return [dict(zip(names, combo)) for combo in itertools.product(*lists)]
 
 
+def expand_envelope(env: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Every combination of an envelope.json's envelope as typed (linked parameters together: value k of each) x its
+    first table's scenarios."""
+    names = list(env.get("envelope", {}))
+    links: Dict[str, List[str]] = {}
+    for n in names:
+        g = (env.get("links") or {}).get(n)
+        links.setdefault(g or "\0" + n, []).append(n)
+    groups = list(links.values())
+    vals = {n: parse_values(str(env["envelope"][n])) for n in names}
+    for g in groups:
+        if len({len(vals[n]) for n in g}) > 1:
+            raise SystemExit(f"linked {', '.join(g)}: the same number of values each is needed")
+    scen = (env.get("scenarios") or {}).get(env.get("table", ""), {})
+    out = []
+    for combo in itertools.product(*[range(len(vals[g[0]])) for g in groups], *[[(k, v) for v in vs] for k, vs in scen.items()]):
+        row: Dict[str, Any] = {}
+        for g, i in zip(groups, combo[:len(groups)]):
+            row.update({n: vals[n][i] for n in g})
+        row.update(dict(combo[len(groups):]))
+        out.append(row)
+    return out
+
+
 def read_table(path: str) -> List[Dict[str, Any]]:
     with open(path, encoding="utf-8-sig", newline="") as f:
         return [{k: _num(v) for k, v in row.items() if k} for row in csv.DictReader(f)]
@@ -165,6 +191,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     src.add_argument("--spec", help="a file of 'name: values' lines - every combination is run")
     src.add_argument("--inputs", help="a CSV table, one run per row")
     src.add_argument("--list", help="a file listing JSON parameter files, one per line")
+    src.add_argument("--envelope", help="a round's envelope.json (Signal Viewer's {{envelope}}): its runs are run")
+    ap.add_argument("--expand", action="store_true", help="with --envelope: run every combination of the envelope as typed "
+                    "(x the scenarios) instead of the round's runs")
     ap.add_argument("--sim", help='how to run one simulation, e.g. "python my_sim.py {params}"')
     ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="a value given to every run")
     ap.add_argument("--out", help="the sweep's table (CSV): every row, appended")
@@ -179,12 +208,22 @@ def main(argv: Optional[List[str]] = None) -> int:
             ap.error(f"--set {kv}: write NAME=VALUE")
         fixed[k.strip()] = _num(v.strip())
 
-    if a.list:                                   # JSON files written by the app: run them as they are
-        with open(a.list, encoding="utf-8") as f:
-            files = [ln.strip() for ln in f if ln.strip()]
+    if a.expand and not a.envelope:
+        ap.error("--expand goes with --envelope")
+    env = None
+    if a.envelope:
+        with open(a.envelope, encoding="utf-8") as f:
+            env = json.load(f)
+    if a.list or (env is not None and not a.expand):   # JSON files written by the app: run them as they are
+        if env is not None:
+            files = [r["params_file"] for r in env.get("runs", [])]
+        else:
+            with open(a.list, encoding="utf-8") as f:
+                files = [ln.strip() for ln in f if ln.strip()]
     else:
-        rows = read_spec(a.spec) if a.spec else read_table(a.inputs)
-        work = tempfile.mkdtemp(prefix="sweep_")
+        rows = expand_envelope(env) if env is not None else read_spec(a.spec) if a.spec else read_table(a.inputs)
+        work = (env or {}).get("results_dir") or tempfile.mkdtemp(prefix="sweep_")
+        os.makedirs(work, exist_ok=True)
         skip = done_ids(a.out)
         files = []
         for i, row in enumerate(rows, 1):

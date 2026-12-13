@@ -27,6 +27,15 @@ compute nodes. It speaks the launcher's language, all of it written in the study
   PC (examples/smart_sweep_demo/sweep_wrapper.py: one simulation per parameters file, its own workers), run in the
   background; the smart-sweep demo (W18) runs this way.
 
+* EV2 - how a run is started: ``launcher.status.run_timeout_s`` (a run stopped after that long: failed, the log
+  says so), ``launcher.on_fail`` ``{retries, then: continue | stop}``, ``launcher.workdir`` ``{per_run, keep}`` (each
+  run in its own folder ``round_<k>/work/<run_id>`` - for programs that write beside themselves - kept or deleted).
+  The local pool runs an external command as a process of its own from threads (``stop_now`` ends them; what has
+  not started never starts); the study command line itself keeps its process pool. Placeholders ``{{results_file}}``
+  (the exact file a run must write: the results glob of the run), ``{{results_dir}}`` and ``{{envelope}}`` (the
+  round's ``envelope.json``: the envelope as typed, the scenarios, the links, the pick and every run with its
+  parameters file and results file - for a wrapper that gets the whole round, ``sweep_wrapper.py --envelope``).
+
 What comes back is collected per round into ``round_<k>/collected_<table>.csv`` (the run's inputs, the outputs,
 ``run_id``): a table whose paths include ``next/round_*/collected_<table>.csv`` grows with each round.
 
@@ -55,6 +64,8 @@ from svcore.atomic import atomic_path, atomic_write
 from svcore import study as studies
 
 SUBMIT_JSON = "submit.json"
+ENVELOPE_JSON = "envelope.json"
+TIMED_OUT, STOPPED = 124, 143        # a run's exit code when its time limit or Stop now ended it
 
 
 class LauncherError(ValueError):
@@ -111,7 +122,40 @@ def _sim_exe(s: studies.Study, table: studies.TableSpec) -> str:
 def _base_values(s: studies.Study, rdir: str, k: int, table: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     # a demo study's settings are placeholders too ({{sleep_ms}}, {{noise}}, {{seed}}: W18)
     demo = {"sleep_ms": int(s.demo.sleep_ms), "noise": float(s.demo.noise), "seed": int(s.demo.seed)} if s.demo else {}
-    return {"round_dir": rdir, "study_dir": s.folder, "round": k, "table": table, **demo, **(extra or {})}
+    return {"round_dir": rdir, "study_dir": s.folder, "round": k, "table": table, "results_dir": results_dir(s, table),
+            "envelope": os.path.join(rdir, ENVELOPE_JSON), **demo, **(extra or {})}
+
+
+def results_dir(s: studies.Study, table: str) -> str:
+    """Where a table's runs write (EV2's {{results_dir}}): the folder part of the results glob, before any wildcard."""
+    pat = ph.render(s.launcher.results.glob, {"run_id": "*", "table": table}, "raw", "results.glob")
+    pat = pat if os.path.isabs(pat) else os.path.join(s.folder, pat)
+    head = pat.replace("\\", "/").split("/")
+    keep = []
+    for part in head:
+        if any(c in part for c in "*?["):
+            break
+        keep.append(part)
+    return os.path.normpath("/".join(keep) or s.folder)
+
+
+def results_file(s: studies.Study, table: str, run_id: str) -> str:
+    """The exact file a run must write (EV2's {{results_file}}): its results glob with the wildcard made `.csv`."""
+    pat = _result_glob(s, table, run_id)
+    base = re.sub(r"[*?]+$", "", pat)
+    base = re.sub(r"[*?]", "", base)
+    return base if os.path.splitext(base)[1] else base + ".csv"
+
+
+def run_settings(s: studies.Study) -> Dict[str, Any]:
+    """EV2's options (kept as the study file's own keys; a study without them runs as before)."""
+    st, ex = s.launcher.status.extra, s.launcher.extra
+    of: Dict[str, Any] = ex["on_fail"] if isinstance(ex.get("on_fail"), dict) else {}
+    wd: Dict[str, Any] = ex["workdir"] if isinstance(ex.get("workdir"), dict) else {}
+    t = st.get("run_timeout_s")
+    return {"timeout": float(t) if isinstance(t, (int, float)) and t > 0 else None,
+            "retries": max(0, int(of.get("retries") or 0)), "then": "stop" if of.get("then") == "stop" else "continue",
+            "per_run": bool(wd.get("per_run")), "keep": wd.get("keep", True) is not False}
 
 
 def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, Any]] = None) -> Dict[str, List[Tuple[studies.Proposal, str]]]:
@@ -127,8 +171,8 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
         name_pat = s.launcher.params_name or ("{{table}}/{{run_id}}" + {"json": ".json", "xml": ".xml"}.get(fmt, ".txt"))
         paths = []
         for p in mine:
-            vals = ph.run_values({**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t), **p.values},
-                                 p.run_id, t.id, r.round)
+            vals = ph.run_values({**_base_values(s, rdir, r.round, t.id, extra), "sim_exe": _sim_exe(s, t),
+                                  "results_file": results_file(s, t.id, p.run_id), **p.values}, p.run_id, t.id, r.round)
             rel = ph.render(name_pat, vals, "raw", "params_name")
             path = os.path.join(rdir, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -138,7 +182,36 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
         with open(os.path.join(rdir, f"params_files_{t.id}.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("".join(path + "\n" for _, path in paths))
         out[t.id] = paths
+    write_envelope(s, r, out)
     return out
+
+
+def write_envelope(s: studies.Study, r: studies.Round, files: Dict[str, List[Tuple[studies.Proposal, str]]]) -> str:
+    """The round as one file (EV2): what a wrapper needs to run it all - the envelope as typed, the scenarios, the
+    links, the pick, and each run with its values, parameters file and results file."""
+    rdir = round_dir(s, r)
+    plan = s.start_plan() or studies.Start()
+    sp = s.search.params
+    env = {
+        "study": s.name, "round": r.round, "table": s.tables[0].id if s.tables else "", "tables": [t.id for t in s.tables],
+        "round_dir": rdir, "results_dir": results_dir(s, s.tables[0].id) if s.tables else "",
+        "envelope": {n: (p.extra.get("text") or _envelope_text(p)) for n, p in sp.items()},
+        "scenarios": plan.scenarios, "links": {n: p.extra["link"] for n, p in sp.items() if p.extra.get("link")},
+        "pick": r.extra.get("pick"),
+        "runs": [{"run_id": p.run_id, "table": tid, **p.values, "params_file": path, "results_file": results_file(s, tid, p.run_id)}
+                 for tid, items in files.items() for p, path in items],
+    }
+    path = os.path.join(rdir, ENVELOPE_JSON)
+    atomic_write(path, json.dumps(env, indent=1, default=str))
+    return path
+
+
+def _envelope_text(p: studies.SearchParam) -> str:
+    if p.values:
+        return ", ".join(f"{v:g}" if isinstance(v, (int, float)) else str(v) for v in p.values)
+    if p.min is not None and p.max is not None:
+        return f"{p.min:g}:{p.step:g}:{p.max:g}" if p.step else f"{p.min:g}:{p.max:g}"
+    return ""
 
 
 # ------------------------------------------------------------------ running commands
@@ -178,6 +251,93 @@ def _pool_job(args: List[str], cwd: str, log: str) -> int:
 
 
 _RUNNING: Dict[str, threading.Thread] = {}       # round folder -> its local pool, while it runs
+_PROCS: Dict[str, Dict[str, subprocess.Popen]] = {}   # round folder -> run -> its process (EV2: Stop now ends them)
+_STOPS: Dict[str, threading.Event] = {}          # round folder -> set by Stop now: nothing more starts
+
+
+def _is_cli(args: Sequence[str]) -> bool:
+    cli = study_cli()
+    return list(args[:len(cli)]) == cli
+
+
+def _end(proc: subprocess.Popen) -> None:
+    """Terminate, then kill what does not end within 3 s."""
+    try:
+        proc.terminate()
+        proc.wait(timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, timeout: Optional[float]) -> int:
+    """An external command as a process of its own (no shell), registered so that Stop now can end it; stopped after
+    `timeout` seconds (TIMED_OUT). The log says how it ended."""
+    stop = _STOPS.get(rdir)
+    with open(log, "a", encoding="utf-8") as lf:
+        if stop is not None and stop.is_set():
+            lf.write(f"run {key}: not started (stopped)\n")
+            return STOPPED
+        lf.write(f"$ {' '.join(args)}\n")
+        lf.flush()
+        try:
+            proc = subprocess.Popen(list(args), cwd=cwd, stdout=lf, stderr=subprocess.STDOUT, shell=False)
+        except OSError as e:
+            lf.write(f"could not start: {e}\n")
+            return 127
+        _PROCS.setdefault(rdir, {})[key] = proc
+        try:
+            code = proc.wait(timeout=timeout)
+            return STOPPED if code != 0 and stop is not None and stop.is_set() else code
+        except subprocess.TimeoutExpired:
+            _end(proc)
+            lf.write(f"run {key}: stopped after its time limit of {timeout:g} s - counted as failed\n")
+            return TIMED_OUT
+        finally:
+            _PROCS.get(rdir, {}).pop(key, None)
+            if stop is not None and stop.is_set() and proc.returncode not in (0, None):
+                lf.write(f"run {key}: stopped (Stop now)\n")
+
+
+def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str, Any], stop: threading.Event) -> int:
+    """One run, retried `retries` times when it fails; in its own work folder when asked (deleted after unless kept)."""
+    import shutil
+    cwd = os.path.join(rdir, "work", key) if cfg["per_run"] else rdir
+    code = 0
+    for attempt in range(cfg["retries"] + 1):
+        if stop.is_set():
+            return STOPPED
+        if cfg["per_run"]:
+            os.makedirs(cwd, exist_ok=True)
+        code = _run_process(args, cwd, log, rdir, key, cfg["timeout"])
+        if code == 0 or stop.is_set():
+            break
+        if attempt < cfg["retries"]:
+            with open(log, "a", encoding="utf-8") as lf:
+                lf.write(f"run {key}: failed (exit {code}) - trying again ({attempt + 1} of {cfg['retries']})\n")
+    if cfg["per_run"] and not cfg["keep"]:
+        shutil.rmtree(cwd, ignore_errors=True)
+    if code not in (0, STOPPED) and cfg["then"] == "stop" and not stop.is_set():
+        stop.set()
+        with open(log, "a", encoding="utf-8") as lf:
+            lf.write(f"run {key} failed: the round stops here (If a run fails: stop the round) - what has not started is not run\n")
+    return code
+
+
+def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+    """EV2: end the round now - its running processes terminated, the runs not started never start (the study's
+    command line jobs in the process pool end with their run; the ones not started are cancelled)."""
+    try:
+        rdir = os.path.abspath(round_dir(s, get_round(s, k)))
+    except LauncherError:
+        return {"stopped": 0}
+    _STOPS.setdefault(rdir, threading.Event()).set()
+    procs = list(_PROCS.get(rdir, {}).values())
+    for proc in procs:
+        _end(proc)
+    return {"stopped": len(procs)}
 
 
 def running(s: studies.Study, k: Optional[int] = None) -> bool:
@@ -223,6 +383,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     if dry_run or not jobs:
         return out
     record = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
+    _STOPS[os.path.abspath(rdir)] = threading.Event()
     in_jobs = {id(j[1]) for j in jobs}
     for prop in r.proposals:
         if id(prop) in in_jobs or (mode == "round" and prop.table in files):
@@ -233,6 +394,8 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
 
     def finish(codes: Dict[str, int]) -> None:
         record["exit_codes"] = codes
+        record["timed_out"] = sorted(k2 for k2, c in codes.items() if c == TIMED_OUT)
+        record["stopped"] = sorted(k2 for k2, c in codes.items() if c == STOPPED)
         record["finished"] = time.time()
         _write_record(rdir, record)
         if on_done:
@@ -242,7 +405,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         # a sweep wrapper on this PC runs the round's runs itself (its own workers): one command per table, in the
         # background like the local pool, so the app keeps showing the results as they come
         def wrapped() -> None:
-            finish({tid: _run_command(a, rdir, log) for a, _p, tid in jobs})
+            key = os.path.abspath(rdir)
+            finish({tid: (_run_command(a, rdir, log) if _is_cli(a) else _run_process(a, rdir, log, key, tid, None))
+                    for a, _p, tid in jobs})
 
         th = threading.Thread(target=wrapped, daemon=True, name=f"study-wrapper-{r.round}")
         _RUNNING[os.path.abspath(rdir)] = th
@@ -253,17 +418,37 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         return out
     if L.local_workers:
         workers = max(1, int(L.local_workers))
+        cfg = run_settings(s)
+        key = os.path.abspath(rdir)
 
         def pool() -> None:
             codes: Dict[str, int] = {}
-            ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
-            with cf.ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
-                futs = {ex.submit(_pool_job, a, rdir, log): (p.run_id if p else tid) for a, p, tid in jobs}
-                for f in cf.as_completed(futs):
-                    try:
-                        codes[futs[f]] = f.result()
-                    except Exception:                         # noqa: BLE001 - a worker that died: that run failed
-                        codes[futs[f]] = 1
+            stop = _STOPS[key]
+            if all(_is_cli(a) for a, _p, _t in jobs):
+                # the study's own command line (the demo's simulator): in a process pool, as before
+                ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
+                with cf.ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
+                    futs = {ex.submit(_pool_job, a, rdir, log): (p.run_id if p else tid) for a, p, tid in jobs}
+                    for f in cf.as_completed(futs):
+                        if stop.is_set():
+                            for g in futs:
+                                g.cancel()
+                        try:
+                            codes[futs[f]] = f.result()
+                        except cf.CancelledError:
+                            codes[futs[f]] = STOPPED
+                        except Exception:                         # noqa: BLE001 - a worker that died: that run failed
+                            codes[futs[f]] = 1
+            else:
+                # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
+                with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+                    tfuts = {ex.submit(_attempts, a, key, log, p.run_id if p else tid, cfg, stop): (p.run_id if p else tid)
+                             for a, p, tid in jobs}
+                    for tf in cf.as_completed(tfuts):
+                        try:
+                            codes[tfuts[tf]] = tf.result()
+                        except Exception:                         # noqa: BLE001 - logged as a failed run
+                            codes[tfuts[tf]] = 1
             finish(codes)
 
         th = threading.Thread(target=pool, daemon=True, name=f"study-pool-{r.round}")

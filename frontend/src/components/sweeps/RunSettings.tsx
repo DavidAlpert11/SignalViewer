@@ -6,7 +6,7 @@ import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { joinCommand, runWhere, setRun } from "../../sweeps/setup";
+import { joinCommand, runWhere, setRun, setRunOptions } from "../../sweeps/setup";
 
 /** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
 export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
@@ -15,6 +15,45 @@ export function Field({ value, onDone, label, ph, className, num }: { value: str
     onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
 }
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
+
+/** EV2: how each run is started on this PC - one at a time or N in parallel (`local_workers`, 1 = one at a time), a
+ *  time limit per run, what happens when one fails (retries, then go on or stop the round), a work folder per run. */
+function RunOptions() {
+  const t = useT();
+  const l = useStudyPanel((x) => x.study?.launcher) ?? {};
+  const workers = l.local_workers ?? 2;
+  const cores = Math.max(1, (navigator.hardwareConcurrency || 2) - 1);
+  const of = l.on_fail ?? {}, wd = l.workdir ?? {};
+  return (
+    <div className="su-run-options">
+      <div className="seg su-parallel" role="group" aria-label={t("suWorkers")}>
+        <button data-par="one" className={workers === 1 ? "on" : ""} aria-pressed={workers === 1}
+          onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: 1 }))}>{t("suOneAtATime")}</button>
+        <button data-par="many" className={workers > 1 ? "on" : ""} aria-pressed={workers > 1}
+          onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? workers : cores }))}>{t("suParallel")}</button>
+      </div>
+      {workers > 1 && <label className="su-row">{t("suWorkers")}
+        <Field num value={String(workers)} label={t("suWorkers")} className="su-workers"
+          onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: Math.max(1, Math.round(n(v) ?? cores)) }))} /></label>}
+      <label className="su-row" title={t("suTimeLimitTip")}>{t("suTimeLimit")}
+        <Field num value={l.status?.run_timeout_s ? String(l.status.run_timeout_s) : ""} label={t("suTimeLimit")} className="su-timeout" ph={t("suNone")}
+          onDone={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} /></label>
+      <label className="su-row">{t("suOnFail")}
+        <Field num value={String(of.retries ?? 0)} label={t("suRetries")} className="su-retries"
+          onDone={(v) => editStudy((x) => setRunOptions(x, { retries: Math.max(0, Math.round(n(v) ?? 0)) }))} /> {t("suRetriesThen")}</label>
+      <div className="seg su-then" role="group" aria-label={t("suOnFail")}>
+        {(["continue", "stop"] as const).map((th) => <button key={th} data-then={th} className={(of.then ?? "continue") === th ? "on" : ""}
+          aria-pressed={(of.then ?? "continue") === th} onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
+      </div>
+      <label className="su-check" title={t("suWorkdirTip")}><input type="checkbox" className="su-workdir" checked={!!wd.per_run}
+        onChange={(e) => editStudy((x) => setRunOptions(x, { perRun: e.target.checked }))} /> {t("suWorkdir")}</label>
+      {wd.per_run && <div className="seg su-keep" role="group" aria-label={t("suWorkdir")}>
+        {[true, false].map((k) => <button key={String(k)} data-keep={k ? "keep" : "delete"} className={(wd.keep !== false) === k ? "on" : ""}
+          aria-pressed={(wd.keep !== false) === k} onClick={() => editStudy((x) => setRunOptions(x, { keep: k }))}>{t(k ? "suKeep" : "suDelete")}</button>)}
+      </div>}
+    </div>
+  );
+}
 
 /** How to run (the study's launcher): this PC, a wrapper or a farm, the command, the workers - Send runs' part 3. */
 export function RunHow() {
@@ -36,9 +75,7 @@ export function RunHow() {
         <Field num value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")} className="su-command"
           ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
           onDone={(v) => edit((x) => setRun(x, { command: v }))} /></label>
-      {where === "pc" && <label className="su-row">{t("suWorkers")}
-        <Field num value={String(study.launcher?.local_workers ?? 2)} label={t("suWorkers")} className="su-workers"
-          onDone={(v) => edit((x) => setRun(x, { where: "pc", workers: Math.max(1, Math.round(n(v) ?? 2)) }))} /></label>}
+      {where === "pc" && <RunOptions />}
       <p className="card-meta">{t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}</p>
       {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
     </div>

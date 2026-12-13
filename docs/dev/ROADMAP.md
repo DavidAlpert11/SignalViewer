@@ -2896,8 +2896,16 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   (+ the sweeps skill, launcher.md); schema `start.pick`, `history[k].pick / strategy`; UI `sweeps/pool.ts usePool`,
   Columns' tiles and counts from it, Next runs' *Round 1 takes* (`setPick`). pytest test_run_pool (9), Vitest setup
   (+1), e2e test_study_loop (+1: 111,132 shown, first 20 sent = 240 runs).
-- [ ] EV2 how a run starts: one at a time / N in parallel, time limit, retries, work folder, Stop now,
-  {{results_file}} {{results_dir}} {{envelope}}, envelope.json, sweep_wrapper --envelope.
+- [x] EV2 how a run starts: one at a time / N in parallel, time limit, retries, work folder, Stop now,
+  {{results_file}} {{results_dir}} {{envelope}}, envelope.json, sweep_wrapper --envelope. Built: launcher.py -
+  `run_settings` (`status.run_timeout_s`, `on_fail`, `workdir` as the study file's own keys), an external command in
+  the local pool = a `Popen` per run from a ThreadPoolExecutor with a registry (`_PROCS`, `_STOPS`; `_attempts`:
+  retries, work folder, then stop), the study CLI's jobs keep their process pool (pending futures cancelled on Stop
+  now), the wrapper as a process too; `stop_now` + loop action `stop_now` (no error for a round stopped by hand);
+  exit codes TIMED_OUT 124 / STOPPED 143 and `timed_out` / `stopped` in submit.json; `results_dir` / `results_file`
+  from the results glob, `write_envelope`; sweep_wrapper `--envelope` (`--expand`, links); autoTemplate `out` =
+  `{{results_file}}`, `out_dir`. UI: RunOptions in Run settings, *Stop now* / *Stop after this round*; schema.
+  pytest test_launcher_run (7), Vitest setup (+1), e2e test_study_loop (+1).
 - [ ] EV3 the results folder (any names, many rows, emptied on request - asked) and matching (results_file, name,
   run_id column, inputs with a tolerance, unmatched rows kept).
 - [ ] EV4 merge (the app / the wrapper's file / my program), round_report.json, the live runs table, Re-run failed,

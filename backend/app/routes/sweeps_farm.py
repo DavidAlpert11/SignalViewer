@@ -104,7 +104,7 @@ def demo_progress(study_path: str):
 # ------------------------------------------------------------------ the loop for any study (owner, 2026-11-13)
 
 class LoopReq(StudyReq):
-    action: str = "run"                    # "next" (one round) | "run" (until converged) | "stop" | "reset"
+    action: str = "run"                    # "next" (one round) | "run" (until converged) | "stop" | "stop_now" | "reset"
     max_rounds: Optional[int] = None
 
 
@@ -120,12 +120,15 @@ def loop_step(req: LoopReq):
             loop.start_background(s, req.action, req.max_rounds)
         elif req.action == "stop":
             loop.stop(s)
+        elif req.action == "stop_now":                 # EV2: the running processes ended, the rest never started
+            loop.stop(s)
+            launcher.stop_now(s)
         elif req.action == "reset":
             if loop.busy(s):
                 fail(409, "A round is running: stop the loop and wait for the round to finish first.")
             loop.reset(s)
         else:
-            fail(400, f"Unknown loop action '{req.action}' (next, run, stop, reset).")
+            fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, reset).")
     except launcher.LauncherError as e:
         fail(409, str(e))
     return loop.progress(studies.load(s.path))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, runWhere,
-  hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, type FromTable } from "./setup";
+  hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
 function sendRuns() {
@@ -33,8 +33,8 @@ describe("Set up (C6)", () => {
     expect(s.tables[0].objective).toEqual({ expr: "err", sense: "min" });
     expect(s.launcher?.submit).toEqual(["python", "my sim.py", "{{params_file}}"]);
     expect(s.launcher?.local_workers).toBe(2);
-    expect(JSON.parse(autoTemplate(s).replace(/\{\{(\w+)\}\}/g, (_, n) => (n === "run_id" || n === "table" || n === "study_dir" ? n : "1")))).toEqual(
-      { run_id: "run_id", table: "table", a: 1, b: 1, wind: 1, out: "study_dir/results/table/run_id.csv" });
+    expect(JSON.parse(autoTemplate(s).replace(/\{\{(\w+)\}\}/g, (_, n) => (n === "run_id" || n === "table" || n.startsWith("results_") ? n : "1")))).toEqual(
+      { run_id: "run_id", table: "table", a: 1, b: 1, wind: 1, out: "results_file", out_dir: "results_dir" });
     expect(fileKind(s, 1)).toBe("svstudy");
   });
 
@@ -195,5 +195,20 @@ describe("EV1: what round 1 takes from the envelope", () => {
     expect(pickOf(s)).toEqual({ how: "where", n: null, where: "a > 1" });
     expect(setPick(s, { how: "all" }).start?.pick).toEqual({ how: "all" });
     expect(pickOf(setPick(s, null))).toBeNull();
+  });
+});
+
+describe("EV2: how each run is started", () => {
+  it("writes only what is asked, and takes a key away when it is back to the default", () => {
+    let s = sendRuns();
+    s = setRunOptions(s, { timeout: 60, retries: 2, then: "stop", perRun: true, keep: false });
+    expect(s.launcher?.status?.run_timeout_s).toBe(60);
+    expect(s.launcher?.on_fail).toEqual({ retries: 2, then: "stop" });
+    expect(s.launcher?.workdir).toEqual({ per_run: true, keep: false });
+    s = setRunOptions(s, { timeout: null, retries: 0, then: "continue", perRun: false });
+    expect(s.launcher?.status?.run_timeout_s).toBeUndefined();
+    expect(s.launcher?.on_fail).toBeUndefined();
+    expect(s.launcher?.workdir).toBeUndefined();
+    expect(s.launcher?.local_workers).toBe(2);                              // untouched
   });
 });

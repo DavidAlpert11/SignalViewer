@@ -39,7 +39,7 @@ export const studyApi = {
   submit: (study_path: string, confirmed: boolean) => call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed }),
   status: (study_path: string) => call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
-  loop: (study_path: string, action: "next" | "run" | "stop" | "reset") => call<LoopProgress>("/api/sweeps/loop", { study_path, action }),
+  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset") => call<LoopProgress>("/api/sweeps/loop", { study_path, action }),
   loopProgress: (study_path: string) => call<LoopProgress>(`/api/sweeps/loop/progress?study_path=${encodeURIComponent(study_path)}`),
   copyDemo: (study_path: string, folder: string) => call<{ path: string }>("/api/sweeps/demo/copy", { study_path, folder }),
   demoProgress: (study_path: string) => call<DemoProgress>(`/api/sweeps/demo/progress?study_path=${encodeURIComponent(study_path)}`),

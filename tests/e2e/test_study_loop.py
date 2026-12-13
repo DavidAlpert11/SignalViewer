@@ -119,3 +119,31 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     assert rnd["pick"] == {"how": "first", "n": 20} and rnd["strategy"] == "pool" and len(rnd["proposals"]) == 240
     sets = {tuple(sorted(v for k, v in p["values"].items() if k not in ("wind", "mass", "filter_hz"))) for p in rnd["proposals"]}
     assert len(sets) == 20                                                          # (a table's own names: the same sets)
+
+
+def test_how_each_run_is_started(pg):
+    """EV2: Run settings say how each run is started on this PC - one at a time or in parallel, a time limit, retries
+    and then go on or stop the round, a work folder per run - each the study file's own key."""
+    folder = os.path.join(pg.env["out"], "my_runs")
+    r = pg.evaluate("async ([s, f]) => (await (await fetch('/api/sweeps/demo/copy', {method: 'POST', headers: {'Content-Type': 'application/json'}, "
+                    "body: JSON.stringify({study_path: s, folder: f})})).json())", [DEMO, folder])
+    pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
+    pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".sw-run .rc-how").evaluate("d => { d.open = true }")
+    pg.locator(".sw-run .su-where [data-where='pc']").click()
+    from test_sweeps_workspace import _field
+    L = "window.__svStudy.state().study.launcher"
+    pg.locator(".su-parallel [data-par=one]").click()
+    pg.wait_for_function(f"{L}.local_workers === 1")
+    assert pg.locator(".su-workers").count() == 0                                  # one at a time: no count
+    _field(pg, ".su-timeout", "30")
+    pg.wait_for_function(f"{L}.status.run_timeout_s === 30")
+    _field(pg, ".su-retries", "2")
+    pg.locator(".su-then [data-then=stop]").click()
+    pg.wait_for_function(f"JSON.stringify({L}.on_fail) === JSON.stringify({{retries: 2, then: 'stop'}})")
+    pg.locator(".su-workdir").check()
+    pg.locator(".su-keep [data-keep=delete]").click()
+    pg.wait_for_function(f"JSON.stringify({L}.workdir) === JSON.stringify({{per_run: true, keep: false}})")
+    pg.locator(".su-parallel [data-par=many]").click()
+    pg.wait_for_function(f"{L}.local_workers > 1")

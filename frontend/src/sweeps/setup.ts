@@ -240,6 +240,26 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
   return withTemplate(s);
 }
 
+/** EV2: how each run is started on this PC - a time limit, what happens when one fails, a work folder per run. A
+ *  value left out is not changed; null (or 0 retries, no work folder) takes the key away (the study as before). */
+export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean }): Study {
+  const l = { ...(s.launcher ?? {}) };
+  if (o.timeout !== undefined) {
+    const st = { ...(l.status ?? {}) };
+    if (o.timeout && o.timeout > 0) st.run_timeout_s = o.timeout; else delete st.run_timeout_s;
+    l.status = st;
+  }
+  if (o.retries !== undefined || o.then !== undefined) {
+    const f = { ...(l.on_fail ?? {}), ...(o.retries !== undefined ? { retries: Math.max(0, Math.round(o.retries)) } : {}), ...(o.then ? { then: o.then } : {}) };
+    if (!f.retries && f.then !== "stop") delete l.on_fail; else l.on_fail = f;
+  }
+  if (o.perRun !== undefined || o.keep !== undefined) {
+    const w = { ...(l.workdir ?? {}), ...(o.perRun !== undefined ? { per_run: o.perRun } : {}), ...(o.keep !== undefined ? { keep: o.keep } : {}) };
+    if (!w.per_run) delete l.workdir; else l.workdir = w;
+  }
+  return { ...s, launcher: l };
+}
+
 /** The parameters file one run gets (JSON), made from the Set up while the user has not given their own: every
  *  parameter and scenario, the run's id and where to write its result row. */
 export function autoTemplate(s: Study): string {
@@ -248,7 +268,8 @@ export function autoTemplate(s: Study): string {
   const fields = [`"run_id": "{{run_id}}"`, `"table": "{{table}}"`,
     ...paramNames(s).map((n) => `"${n}": {{${n}}}`),
     ...Object.entries(scen).map(([n, vs]) => (vs.every((v) => typeof v === "number") ? `"${n}": {{${n}}}` : `"${n}": "{{${n}}}"`)),
-    `"out": "{{study_dir}}/${RESULTS}"`];
+    // EV2: the exact file the run writes, and its folder (the launcher renders both from the study's results glob)
+    `"out": "{{results_file}}"`, `"out_dir": "{{results_dir}}"`];
   return `{${fields.join(", ")}}\n`;
 }
 

@@ -22,8 +22,13 @@ export interface LauncherBlock extends Extra {
   params_template?: string; params_template_file?: string; params_name?: string;
   submit?: string[]; submit_mode?: "round" | "run"; sim_exe?: string;
   results?: { glob?: string; format?: "csv_row" | "csv_series" | "json" | "loader"; reduce?: Record<string, string>; json_keys?: Record<string, string>; converter?: string[] };
-  status?: { failed_glob?: string; timeout_s?: number | null };
+  /** EV2: run_timeout_s - a run stopped after that long (failed, the log says so) */
+  status?: { failed_glob?: string; timeout_s?: number | null; run_timeout_s?: number | null };
   local_workers?: number | null;
+  /** EV2: retry a failed run N times, then go on or stop the round */
+  on_fail?: { retries?: number; then?: "continue" | "stop" };
+  /** EV2: each run in its own folder (round_k/work/<run_id>), kept or deleted after */
+  workdir?: { per_run?: boolean; keep?: boolean };
   /** "wrapper": the round's command is a sweep wrapper run on this PC in the background (sweep_wrapper.py) */
   run_as?: "wrapper";
 }

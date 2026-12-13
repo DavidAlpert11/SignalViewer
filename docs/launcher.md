@@ -43,6 +43,25 @@ to each table's paths and every round's results join the ranking.
 Optional: `status.failed_glob` (a file that marks a failed run), `status.timeout_s` (per round),
 `local_workers` (run the command per run on this PC with N workers – the same path, without a farm).
 
+### How each run is started on this PC
+
+In *Next runs ▸ Run settings* (this PC), each a key of the study file:
+
+| | in the study file |
+|---|---|
+| *One at a time* / *In parallel: N* | `local_workers` (1 = one at a time) |
+| *Time limit per run* - a run still going is stopped, counted as failed, and the log says so | `status.run_timeout_s` |
+| *If a run fails: try again N times, then go on / stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
+| *A work folder per run* (for programs that write beside themselves), kept or deleted after | `workdir: {"per_run": true, "keep": false}` |
+
+*Stop now* (beside *Stop after this round*) ends the runs going now; the rest of the round is not started.
+
+More placeholders: `{{results_file}}` - the exact file the run should write (the results glob of that run, e.g.
+`results/T1/<run_id>.csv`); `{{results_dir}}` - its folder; `{{envelope}}` - the round's `envelope.json`. That file is
+the whole round in one place - `{study, round, table, round_dir, results_dir, envelope (as typed), scenarios, links,
+pick, runs: [{run_id, ...values, params_file, results_file}]}` - for a wrapper that takes the round at once:
+`sweep_wrapper.py --envelope {{envelope}}` runs its runs (`--expand`: every combination of the envelope as typed).
+
 ## A sweep wrapper on this PC
 
 Between "one run per command" and a farm: a **wrapper** gets the whole round and runs your simulation once per

@@ -286,7 +286,7 @@ function pollDemo(): void {
 /** The loop (any study with a launcher command): Next round / Run until converged / Stop / Reset, polled while
  *  it runs; the answer and the study (its history) follow each finished round. */
 let loopPoll = 0;
-export async function loopAction(action: "next" | "run" | "stop" | "reset"): Promise<void> {
+export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset"): Promise<void> {
   set({ error: "" });
   try {
     if ((action === "next" || action === "run") && (isUnsaved() || !get().path)) throw new Error("save");

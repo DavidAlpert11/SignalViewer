@@ -132,7 +132,7 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     L.submit(s)
     code, st = L.wait(s, poll=0.2, on_poll=on_poll)
     s = studies.load(s.path)
-    if not st["counts"]["done"]:
+    if not st["counts"]["done"] and not _STOP.get(_key(s)):        # stopped by hand: no error, the round says it
         log = os.path.join(L.round_dir(s, s.history[-1]), "submit.log")
         try:
             with open(log, encoding="utf-8", errors="replace") as f:
