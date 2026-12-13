@@ -33,3 +33,7 @@ test("EV0f: a study table's rounds in the navigator", () => {
   expect(translate("en", "nvRounds", { n: 1 })).toBe("1 round");
   expect(translate("en", "nvRounds", { n: 3 })).toBe("3 rounds");
 });
+
+test("A's request: Sweeps' Columns line - 1 scenario · 1 parameter · 1 output", () => {
+  expect(translate("en", "swStRoles", { h: 1, p: 3, o: 1 })).toBe(translate("en", "swStRoles", { h: 2, p: 3, o: 2 }).replace("2 scenarios", "1 scenario").replace("2 outputs", "1 output"));
+});

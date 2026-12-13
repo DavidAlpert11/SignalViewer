@@ -608,6 +608,7 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 ## Log
 - 2026-12-13 RV-S-M2 (session F): Compare pairing by hand (ComparePairs.tsx, compare_table as/gain/offset, time vectors out); backend test_compare_pairs + -k compare, e2e test_student_review.
 - 2026-12-13 RV-S-C8 (session F): run.py busy port said (PortBusy); backend test_run_port + test_splash.
+- 2026-12-13 E: for A - English singular after 1 for scenarios / parameters / outputs / inputs ("1 scenarios" in Sweeps' Columns line; Hebrew had them); plural.test.ts.
 - 2026-12-13 E: lecturer 3.3 / 3.4 / 3.5 - no "show them" in a delivered file, the reproduce command sorted, the report's file name not cut in a name; test_gnc_example, reportReady.test.ts.
 - 2026-12-13 E: lecturer M2 - Compare against *A reference file…* (opens it as the baseline), each run's RMS distance from it without tolerances, verdicts worst first; Vitest judge.test.ts; e2e test_judge_a_run, test_compare_diff.
 - 2026-12-13 E: lecturer M1 - the grade sheet: `check --grades --pattern` (CSV with BOM), the folder table's `value: …` / `requirements met (count)` columns (REQ_ALL stays last), leading-zero IDs as text; test_cli_api.py, test_summary.py.
