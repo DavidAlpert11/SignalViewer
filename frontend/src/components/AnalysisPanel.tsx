@@ -101,6 +101,8 @@ export default function AnalysisPanel() {
   // C3b: a missing input - the sample stays missing (default), or the inputs that have a value are used
   const [nanPolicy, setNanPolicy] = useState<"propagate" | "skip" | "bridge">("propagate");
   const [name, setName] = useState("");
+  const [resUnit, setResUnit] = useState("");             // M3: empty = followed from the sources
+  const sentUnit = resUnit.trim() || "auto";
   const [fx, setFx] = useState("");
   const [output, setOutput] = useState<"new" | "edit">("new");
   const [addToPlot, setAddToPlot] = useState(true);
@@ -262,7 +264,7 @@ export default function AnalysisPanel() {
       try {
         const sides = pairSides(pairing.pairs, runs);        // MT6: a file / prefix each, else the names' patterns (v* − v*1)
         await createPairGroup(op, pairing.pairs, sides.label, { alignment }, name, addToPlot, sides.members);
-        setName("");
+        setName(""); setResUnit("");
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }
       return;
@@ -284,7 +286,7 @@ export default function AnalysisPanel() {
         const ids = await createFrameGroup(frameSources, frameParams(), name.trim() || frameGroupName(frSrc, frDst, qty));
         if (frameAdd === "active") actions.addSignals(ids);              // one undo step for the three
         else if (frameAdd === "each") actions.addSignalsToNewPlots(ids);
-        setName("");
+        setName(""); setResUnit("");
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }
       return;
@@ -295,7 +297,7 @@ export default function AnalysisPanel() {
       try {
         const ids = await createSmoothGroup(many, smoothSec, smoothLla ? "lla" : "vector", name.trim() || undefined, alignment);
         if (addToPlot) actions.addSignals(ids);
-        setName(""); markUsed();
+        setName(""); setResUnit(""); markUsed();
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }
       return;
@@ -304,13 +306,13 @@ export default function AnalysisPanel() {
       if (!fxRes || fxRes.error) return;
       setBusy(true);
       try {
-        const r = await api.createDerived("expr", fxRes.sources, { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}), ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, name);
+        const r = await api.createDerived("expr", fxRes.sources, { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}), ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, name, sentUnit);
         useApp.setState({ runs: r.runs });
         warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
         await linkNewDerived(r.id);                               // Link operations: the other files too
         announceMade([r.id]);
-        setName("");
+        setName(""); setResUnit("");
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }
       return;
@@ -325,7 +327,7 @@ export default function AnalysisPanel() {
         const [jOp, jParams, jSources] = kind === "py" ? ["py", pyParams, sources] : derivedCall(sources);
         // Link operations: Speed of run_a and of run_b both chosen - the second was made with the first
         if (useApp.getState().linkEdits && findDerived(useApp.getState().runs, jOp, jParams, jSources)) continue;
-        const r = await api.createDerived(jOp, jSources, jParams, jobs.length === 1 ? name : undefined);
+        const r = await api.createDerived(jOp, jSources, jParams, jobs.length === 1 ? name : undefined, jobs.length === 1 ? sentUnit : undefined);
         useApp.setState({ runs: r.runs });
         warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
@@ -334,7 +336,7 @@ export default function AnalysisPanel() {
       }
       announceLinked(linked);
       announceMade(madeIds);
-      setName("");
+      setName(""); setResUnit("");
       markUsed();
     } catch (e) {
       useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
@@ -593,6 +595,10 @@ export default function AnalysisPanel() {
             <label className="afield"><span>{t("resultName")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)}
                 placeholder={kind === "frame" ? frameGroupName(frSrc, frDst, qty) : t("auto")} /></label>
+          )}
+          {(kind === "fx" || ((kind === "one" || kind === "two" || kind === "many") && !batch && output !== "edit" && !pairing && op !== "vecsmooth")) && (
+            <label className="afield res-unit"><span>{t("resultUnit")}</span>
+              <input value={resUnit} dir="ltr" onChange={(e) => setResUnit(e.target.value)} placeholder={t("resultUnitAuto")} title={t("resultUnitHint")} /></label>
           )}
           {kind === "frame" && (
             <label className="afield"><span>{t("frameAddTo")}</span>

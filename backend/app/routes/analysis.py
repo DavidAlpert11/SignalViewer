@@ -28,6 +28,7 @@ class DerivedRequest(BaseModel):
     sources: List[str]
     params: Optional[dict] = None
     name: Optional[str] = None
+    unit: Optional[str] = None      # M3: the result's unit; "auto": followed from the sources; "": none
 
 
 
@@ -36,7 +37,7 @@ async def create_derived(req: DerivedRequest):
     if req.op not in OPS:
         fail(400, f"Unknown operation: {req.op}")
     try:
-        d = await heavy(store.add_derived, req.op, req.sources, req.params or {}, req.name)
+        d = await heavy(store.add_derived, req.op, req.sources, req.params or {}, req.name, False, req.unit)
     except KeyError:
         fail(404, "One of the chosen signals is no longer open.")
     except OpError as e:

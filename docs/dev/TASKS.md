@@ -608,6 +608,7 @@ an existing study ranks its sets (the demo's tolerance is the guard); deleting f
 ## Log
 - 2026-12-13 E: lecturer M2 - Compare against *A reference file…* (opens it as the baseline), each run's RMS distance from it without tolerances, verdicts worst first; Vitest judge.test.ts; e2e test_judge_a_run, test_compare_diff.
 - 2026-12-13 E: lecturer M1 - the grade sheet: `check --grades --pattern` (CSV with BOM), the folder table's `value: …` / `requirements met (count)` columns (REQ_ALL stays last), leading-zero IDs as text; test_cli_api.py, test_summary.py.
+- 2026-12-13 RV-S-M3 (session F): units on derived signals (derived_units.py, add_derived unit=, Create's Unit field); backend full pytest green, e2e test_student_review.
 - 2026-12-13 E: lecturer M4 - `check FOLDER` (summary.folder_files); docs/command-line.md; test_cli_api.py, test_agent_skills.
 - 2026-12-13 E: lecturer B1 - [[requirements]] a row per run above 4 runs (value, unit, ✔ / ✖, Met n / m), `| failures`; docs/reports(.he).md; test_report_parts.py.
 - 2026-12-13 E: lecturer B2 - a session finds its files beside it (relPath on save, by relPath / name on load; old sessions by name); test_session_beside.py. Not done here (F's files): the Open dialog's 'Folder not found.' and the `missingFiles` grammar.

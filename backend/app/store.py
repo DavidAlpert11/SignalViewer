@@ -18,6 +18,7 @@ import numpy as np
 from svcore import memory
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
+from svcore.derived_units import infer_unit, unit_of
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
 from svcore.readers import read as user_read
@@ -799,7 +800,7 @@ class Store:
         return f"{name} ({lr.name})" if lr and clash else name
 
     def add_derived(self, op: str, sources: List[str], params: dict, name: Optional[str] = None,
-                    legacy: bool = False) -> DerivedDef:
+                    legacy: bool = False, unit: Optional[str] = None) -> DerivedDef:
         """legacy: a recipe restored from a session / autosave. C3: an operation with a missing-data
         policy always stores it explicitly - a new recipe "propagate", a restored one WITHOUT `nan`
         (saved before 1.23) "legacy", so its numbers stay what they were; Undo and Clear re-send the
@@ -820,6 +821,15 @@ class Store:
             base = d.formula(self.short_name)          # stays the signal's formula (its tooltip, the Inspector)
             if len(base) > AUTO_NAME_MAX:
                 base = base[:AUTO_NAME_MAX - 1].rstrip() + "…"
+        # M3 (student review): the result's unit, written after its name as a file's header writes it ("x [rad]"):
+        # given, or followed from the operation and its sources' units ("auto"; also for a name made here).
+        # A name given by a caller without unit= (a template, a session) is kept exactly - others refer to it.
+        if not legacy and unit != "" and not unit_of(base):
+            want = unit.strip() if unit and unit != "auto" else None
+            if want is None and (unit == "auto" or not (name or "").strip()):
+                want = infer_unit(op, params, [self._unit_of_signal(s) for s in sources])
+            if want:
+                base = f"{base} [{want}]"
         base = base.replace("/", "∕")  # "/" separates run id and name in signal ids
         # the name chosen and held under the lock: two signals made at once took the same free name, and the
         # second replaced the first (a stress test, 2026-11-18); the computing itself runs outside the lock
@@ -837,6 +847,13 @@ class Store:
             with self._lock:
                 self._naming.discard(final)
         return d
+
+    def _unit_of_signal(self, sig_id: str) -> Optional[str]:
+        """A signal's unit: a unit set on it (a conversion), else the one written after its name."""
+        spec = self.transforms.get(sig_id) or {}
+        if spec.get("unit"):
+            return str(spec["unit"])
+        return unit_of(sig_id.partition("/")[2].replace("∕", "/"))
 
     def remove_derived(self, name: str):
         with self._lock:

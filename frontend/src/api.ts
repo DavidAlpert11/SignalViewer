@@ -613,8 +613,10 @@ export const api = {
   /** P3: binary (no base64), cancellable (a plot that moved on aborts its older requests) */
   data: async (signals: string[], x0: number | null, x1: number | null, points: number, signal?: AbortSignal): Promise<Series[]> =>
     unpackSeries(await (await send("/api/data", { signals, x0, x1, points, format: "bin" }, "POST", signal)).arrayBuffer()),
-  createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string) =>
-    call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null }),
+  /** unit (M3): written after the name; "auto" follows it from the sources; "" none; left out: followed only for a
+   *  name made by the server */
+  createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>
+    call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null, ...(unit !== undefined ? { unit } : {}) }),
   restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[]) =>
     call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items }),
   renameDerived: (old: string, name: string) => call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived/rename", { old, new: name }),
