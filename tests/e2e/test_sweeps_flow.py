@@ -255,6 +255,7 @@ def test_results_filter_keep_exclude_export_and_why(pg):
     _the_goal(pg)
     _step(pg, "results")
     pg.wait_for_selector(".sw-table tbody tr")
+    pg.wait_for_selector(".sw-best-card[data-testid=sw-best]")     # SX6: the card above the plot is in place before the drag
     rows = lambda: pg.locator(".sw-table-wrap .sw-table tbody tr").count()
     total = rows()
     b = pg.locator(".pp canvas").bounding_box()

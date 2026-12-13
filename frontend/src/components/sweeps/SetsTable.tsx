@@ -20,7 +20,7 @@ import ColumnPicker from "./ColumnPicker";
 import { exportPlot } from "./exportPlot";
 import { say } from "../../sweeps/notify";
 import { category } from "../../sweeps/colors";
-import { failedConditions, groupMask, setIds, statuses } from "../../sweeps/groups";
+import { failedConditions, groupMask, maskOfKey, setIds, statuses } from "../../sweeps/groups";
 
 const PAGE = 100;
 
@@ -50,6 +50,9 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
   const status = useMemo(() => statuses(a, [], ids), [a, ids]);
   const groups = useMemo(() => v.groups ?? [], [v.groups]);
   const masks = useMemo(() => groups.map((g) => groupMask(g, a, ids)), [groups, a, ids]);
+  // SX7: the active group's sets marked (a click on a group shows them)
+  const activeM = useMemo(() => (v.activeGroup && v.activeGroup !== "all" ? maskOfKey(a, groups, v.activeGroup, v.rerun, [], ids) : null),
+    [a, groups, ids, v.activeGroup, v.rerun]);
   const why = (i: number) => {
     if (unjudged) return t("swNoGoalCell");
     if (status[i] === "holds") return t("swStatusHolds");
@@ -129,7 +132,7 @@ export default function SetsTable({ study, draft = false }: { study: Study; draf
           </tr></thead>
           <tbody>
             {rows.map((i) => (
-              <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} onClick={() => setView({ pinned: i })}>
+              <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${activeM?.[i] ? " in-group" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} onClick={() => setView({ pinned: i })}>
                 <td className="st st-0" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={t("swRerunThis")} checked={inRerunNow(study, i)}
                     onChange={(e) => { useSweeps.getState().toggleRerun(i); if (e.target.checked) addedToNext(t); }} />

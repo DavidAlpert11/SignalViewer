@@ -21,6 +21,8 @@ export default function BestSet({ study }: { study: Study }) {
   const holdsLine = q.conditions.length
     ? <span className="sw-best-holds">{a.counts.holding.toLocaleString()} {t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span> : null;
   const best = bestIndex(study);
+  // sets hold but the ranking has not arrived yet: the card's place kept (nothing below jumps twice)
+  if (best < 0 && a.counts.holding > 0) return <section className="sw-best-card sw-best" aria-busy="true"><div className="sw-best-head"><b>★ {t("swBestSetTitle")}</b>{holdsLine}</div></section>;
   if (best < 0) {
     // R48-J2: the count says that none holds - said once; this box is the way out
     // R48-A6: not a dead end - the limit that blocks most, and the two places that show the way out: the Goal step's

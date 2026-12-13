@@ -165,3 +165,28 @@ export function freeColor(groups: Group[]): number {
   return c;
 }
 
+
+/** SX7: a group's numbers beside All - per column (the goal, each output as shown per set), its mean / min / max over
+ *  the group's sets that have a value, and over all the sets; the sets' indices of a mask. */
+export interface GroupStat { name: string; n: number; mean: number; min: number; max: number }
+export function groupStats(a: Answer, mask: Uint8Array, names: string[]): GroupStat[] {
+  const out: GroupStat[] = [];
+  for (const name of names) {
+    const c = a.sets.find((x) => x.name === name);
+    if (!c || c.kind !== "num") continue;
+    let n = 0, s = 0, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < mask.length; i++) {
+      const v = c.values[i];
+      if (!mask[i] || !Number.isFinite(v)) continue;
+      n++; s += v; if (v < lo) lo = v; if (v > hi) hi = v;
+    }
+    out.push({ name, n, mean: n ? s / n : NaN, min: n ? lo : NaN, max: n ? hi : NaN });
+  }
+  return out;
+}
+
+export const indicesOf = (m: Uint8Array): number[] => { const r: number[] = []; for (let i = 0; i < m.length; i++) if (m[i]) r.push(i); return r; };
+
+/** The columns a group's numbers are told on: the goal first, then each output shown per set. */
+export const statColumns = (a: Answer): string[] =>
+  [...a.sets.filter((c) => c.name === "#goal").map((c) => c.name), ...a.sets.filter((c) => c.group === "output" || c.group === "derived").map((c) => c.name)];

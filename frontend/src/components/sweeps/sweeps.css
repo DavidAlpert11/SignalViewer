@@ -771,3 +771,24 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .lp-branch-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lp-branch-list li.stopped bdi { color: var(--muted); text-decoration: line-through; }
 .lp-branch-rule .su-in { width: 5em; }
+
+/* SX7: the active group - its numbers, two groups compared, the first-time how-to; its sets marked in the table */
+.sw-group-stats { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sw-mini-table { border-collapse: collapse; font-size: .8rem; width: 100%; table-layout: fixed; }
+.sw-mini-table th, .sw-mini-table td { padding: 2px 4px; text-align: start; border-bottom: 1px solid var(--line); }
+.sw-mini-table td.num { text-align: end; font-variant-numeric: tabular-nums; }
+.sw-mini-table thead th { color: var(--muted); font-weight: 500; }
+.sw-group-acts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .82rem; }
+.sw-group-howto { position: relative; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding: 8px 28px 8px 8px; border: 1px dashed var(--line); border-radius: 6px; font-size: .8rem; color: var(--muted); }
+[dir="rtl"] .sw-group-howto { padding: 8px 8px 8px 28px; }
+.sw-group-howto ol { margin: 0; padding-inline-start: 18px; }
+.sw-group-howto > .iconbtn { position: absolute; top: 4px; inset-inline-end: 4px; }
+.sw-group-howto .ax { stroke: var(--muted); stroke-width: 1.5; }
+.sw-group-howto .brush { fill: var(--info); opacity: .35; stroke: var(--info); }
+.sw-group-howto .ln { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.sw-group-howto .ln.on { stroke: var(--ok); stroke-width: 2; }
+.sw-group-howto .btnr { fill: none; stroke: var(--ink-strong); }
+.sw-group-howto .arr { stroke: var(--info); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.sw-sets-table tr.in-group td { box-shadow: inset 3px 0 0 var(--info); }
+[dir="rtl"] .sw-sets-table tr.in-group td { box-shadow: inset -3px 0 0 var(--info); }
+.sw-group-compare > .sw-row { justify-content: space-between; flex-wrap: nowrap; }

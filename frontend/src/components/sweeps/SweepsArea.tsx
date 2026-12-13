@@ -50,6 +50,7 @@ import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import { GoalsCenter, GoalsSide } from "./GoalsStep";
 import BestSet from "./BestSet";
+import { maskOfKey, setIds } from "../../sweeps/groups";
 import ResultsSide from "./ResultsSide";
 import { StepFoot } from "./StepNav";
 import { exportPlot } from "./exportPlot";
@@ -497,13 +498,17 @@ function ResultsCenter({ study }: { study: Study }) {
   const exact = (!partial || runs!.selKey === wantKey) && !tabPending;
   const shown = partial && runs!.kept !== undefined ? runs!.kept : drawnKept;
   const total = partial ? runs!.total : n;
+  // the open set drawn thick; else (SX7) the active group's sets - a click on a group shows them
+  const groupM = useMemo(() => (study.answer && v.activeGroup && v.activeGroup !== "all"
+    ? maskOfKey(study.answer, v.groups ?? [], v.activeGroup, v.rerun, [], setIds(study.answer)) : null),
+    [study.answer, v.activeGroup, v.groups, v.rerun]);
   const highlight = useMemo(() => {
-    if (v.pinned === null || !n) return null;
+    if ((v.pinned === null && !groupM) || !n) return null;
     const h = new Uint8Array(n);
-    for (let i = 0; i < n; i++) if (setOfRow(i) === v.pinned) h[i] = 1;
+    for (let i = 0; i < n; i++) { const s = setOfRow(i); if (v.pinned !== null ? s === v.pinned : !!groupM![s]) h[i] = 1; }
     return h;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v.pinned, v.mode, cols, n, index]);
+  }, [v.pinned, v.mode, cols, n, index, groupM]);
   // what is selected now. Parameter sets: the lines every filter keeps (every set is drawn). All runs: the
   // runs drawn are a sample above the cap, so the server resolves the brush on the whole table (1.29)
   const shownSets = () => {
