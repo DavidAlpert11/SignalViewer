@@ -12,6 +12,8 @@ export interface AxisMenuProps {
   col: Col; label: string; at: DOMRect; scale: Scale; reversed: boolean; filter?: Filter; colouring: boolean;
   onScale: (s: Scale) => void; onReverse: () => void; onColour: () => void; onHide: () => void;
   onFilter: (f: Filter | null) => void; onClose: () => void;
+  /** SX4: a new column from a formula on this one (Table tools, Columns step) */
+  onFormula?: () => void;
 }
 
 export default function AxisMenu(p: AxisMenuProps) {
@@ -80,6 +82,7 @@ export default function AxisMenu(p: AxisMenuProps) {
         <button onClick={p.onReverse}>{p.reversed ? t("swUnreverse") : t("swReverse")}</button>
         {p.filter && <button onClick={() => p.onFilter(null)}>{t("swClearFilter")}</button>}
         <button onClick={p.onHide}>{t("swHideAxis")}</button>
+        {p.onFormula && <button className="sw-axis-formula" onClick={p.onFormula}>{t("swFormulaFromAxis")}</button>}
       </div>
     </div>
   );

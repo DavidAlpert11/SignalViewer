@@ -30,10 +30,25 @@ class DerivedError(ValueError):
 _FUN: Dict[str, Callable[..., Any]] = {"abs": np.abs, "sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10,
         "sin": np.sin, "cos": np.cos, "tan": np.tan, "atan2": np.arctan2, "sign": np.sign,
         "floor": np.floor, "ceil": np.ceil, "round": np.round, "min": np.fmin, "max": np.fmax,
-        "clip": np.clip, "isnan": np.isnan}
+        "clip": np.clip, "isnan": np.isnan,
+        # SX4: angles and units; several columns at once (a missing value makes the mean / sum missing; min / max skip it)
+        "deg2rad": np.deg2rad, "rad2deg": np.rad2deg, "pow": np.power,
+        "wrap180": lambda x: (np.asarray(x) + 180.0) % 360.0 - 180.0,
+        "wrappi": lambda x: (np.asarray(x) + np.pi) % (2 * np.pi) - np.pi}
+# n-ary: two or more columns (min / max were pairwise)
+_MANY: Dict[str, Callable[..., Any]] = {"min": lambda *a: _reduce(np.fmin, a), "max": lambda *a: _reduce(np.fmax, a),
+         "mean": lambda *a: np.sum(np.broadcast_arrays(*a), axis=0) / len(a), "sum": lambda *a: np.sum(np.broadcast_arrays(*a), axis=0),
+         "hypot": lambda *a: np.sqrt(np.sum(np.square(np.broadcast_arrays(*a)), axis=0))}
+
+
+def _reduce(f: Callable[..., Any], a: Any) -> Any:
+    out = a[0]
+    for x in a[1:]:
+        out = f(out, x)
+    return out
 # the functions of conditions and text (S1), handled by the evaluator itself
 _OWN = ("if", "where", "between", "contains", "text", "bins", "rank", "pct")
-FUNCTIONS = sorted(set(_FUN) | set(_OWN))
+FUNCTIONS = sorted(set(_FUN) | set(_MANY) | set(_OWN))
 # the whitelist (svcore/formula.py) names the functions; here is what each does - the two lists are one
 assert set(FUNCTIONS) == set(ROW_FUNCTIONS), "svcore.formula.ROW_FUNCTIONS and the row functions here differ"
 _CONST = {"pi": np.pi, "e": np.e, "nan": np.nan, "inf": np.inf}
@@ -192,6 +207,12 @@ def row_formula(df: pd.DataFrame, expr: str) -> np.ndarray:
             want(1)
             s = pd.Series(np.broadcast_to(num(ev(args[0])), (n,)))
             return (s.rank(method="min") if name == "rank" else s.rank(pct=True) * 100.0).to_numpy(dtype=float)
+        if name in _MANY:
+            if len(args) < (1 if name in ("mean", "sum", "hypot") else 2):
+                raise DerivedError(f"{name}() takes two or more columns or values: {name}(a, b, ...)")
+            vals = [num(ev(a), f"{name}()") for a in args]
+            with np.errstate(all="ignore"):
+                return np.asarray(_MANY[name](*vals), dtype=float)
         if name in _FUN:
             vals = [num(ev(a), f"{name}()") for a in args]
             try:

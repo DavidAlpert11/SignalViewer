@@ -14,6 +14,7 @@
      SetDetail                      one set on the right: why it fails, its runs, its recordings
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
 import { openExample } from "../Welcome";
+import { formulaFrom } from "../../sweeps/formulaPreset";
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
@@ -570,7 +571,8 @@ function ResultsCenter({ study }: { study: Study }) {
           onReverse={() => st.setView({ reversed: { ...v.reversed, [menu.name]: !v.reversed[menu.name] } })}
           onColour={() => st.setView({ colorBy: menu.name })}
           onHide={() => { st.toggleAxis(menu.name, false); setMenu(null); }}
-          onFilter={(f) => st.setFilter(menu.name, f)} onClose={() => setMenu(null)} />
+          onFilter={(f) => st.setFilter(menu.name, f)} onClose={() => setMenu(null)} 
+          onFormula={() => { setMenu(null); formulaFrom(menu.name); }} />
       )}
     </>
   );

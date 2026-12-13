@@ -4,6 +4,7 @@
    the study's navigator (C7, Navigator.tsx): the tables (tick to merge, a click works on one, export,
    close) and the merge. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formulaFrom } from "../../sweeps/formulaPreset";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { Icon } from "../../icons";
@@ -293,7 +294,8 @@ export function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
           filter={v.filters[menu.name]} colouring={v.colorBy === menu.name}
           onScale={(s) => put({ scales: { ...v.scales, [menu.name]: s } })} onReverse={() => put({ reversed: { ...v.reversed, [menu.name]: !v.reversed[menu.name] } })}
           onColour={() => put({ colorBy: v.colorBy === menu.name ? null : menu.name })} onHide={() => { put({ axes: axes.filter((a) => a !== menu.name) }); setMenu(null); }}
-          onFilter={(f) => setFilter(menu.name, f)} onClose={() => setMenu(null)} />
+          onFilter={(f) => setFilter(menu.name, f)} onClose={() => setMenu(null)}
+          onFormula={() => { setMenu(null); formulaFrom(menu.name); }} />
       )}
     </>
   );

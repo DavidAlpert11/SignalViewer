@@ -20,15 +20,21 @@ const FUNCS: { name: string; key: TKey }[] = [
   { name: "where", key: "swFnWhere" }, { name: "round", key: "swFnRound" }, { name: "floor", key: "swFnFloor" }, { name: "ceil", key: "swFnCeil" },
   { name: "sign", key: "swFnSign" }, { name: "isnan", key: "swFnIsnan" }, { name: "sin", key: "swFnTrig" }, { name: "cos", key: "swFnTrig" },
   { name: "tan", key: "swFnTrig" }, { name: "atan2", key: "swFnAtan2" },
+  // SX4
+  { name: "deg2rad", key: "swFnDeg2rad" }, { name: "rad2deg", key: "swFnRad2deg" }, { name: "wrap180", key: "swFnWrap180" },
+  { name: "wrappi", key: "swFnWrappi" }, { name: "hypot", key: "swFnHypot" }, { name: "mean", key: "swFnMean" },
+  { name: "sum", key: "swFnSum" }, { name: "pow", key: "swFnPow" },
 ];
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MAX_SUGG = 8;
 
 interface Sugg { insert: string; label: string; detail: string; fn: boolean }
 
-export default function DerivedEditor({ study, edit, onDone }: { study: Study; edit?: { i: number; d: Derived }; onDone?: () => void }) {
+export default function DerivedEditor({ study, edit, preset, onDone }: { study: Study; edit?: { i: number; d: Derived };
+  /** SX4: a new column's name and formula to start from (a one-click transform) */
+  preset?: { name: string; expr: string }; onDone?: () => void }) {
   const t = useT();
-  const init = edit?.d;
+  const init: Derived | undefined = edit?.d ?? (preset ? { name: preset.name, kind: "row", expr: preset.expr } : undefined);
   const [kind, setKind] = useState<"row" | "set">(init?.kind ?? "row");
   const [name, setName] = useState(init?.name ?? "");
   const [expr, setExpr] = useState(init?.kind === "row" ? init.expr : "");
@@ -178,7 +184,7 @@ export default function DerivedEditor({ study, edit, onDone }: { study: Study; e
         </>
       )}
       <div className="sw-row">
-        <button className="btn primary" disabled={!ok} onClick={save}>{edit ? t("swSaveColumn") : t("swAddColumn")}</button>
+        <button className="btn primary sw-derived-save" disabled={!ok} onClick={save}>{edit ? t("swSaveColumn") : t("swAddColumn")}</button>
         <button className="btn" onClick={() => onDone?.()}>{t("cancel")}</button>
       </div>
     </div>

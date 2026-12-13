@@ -135,7 +135,8 @@ export interface TemplateResult {
 }
 
 const FORMULA_WORDS = new Set(["abs", "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "atan2", "sign", "floor", "ceil", "round",
-  "min", "max", "clip", "where", "isnan", "col", "pi", "e", "nan", "inf", "and", "or", "not"]);
+  "min", "max", "clip", "where", "isnan", "col", "pi", "e", "nan", "inf", "and", "or", "not",
+  "deg2rad", "rad2deg", "hypot", "wrap180", "wrappi", "mean", "sum", "pow"]);
 /** The columns a formula reads (names and col("...")), as far as a quick look can tell. */
 export function formulaColumns(expr: string): string[] {
   const out = new Set<string>();

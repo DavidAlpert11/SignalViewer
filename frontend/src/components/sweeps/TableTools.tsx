@@ -1,8 +1,13 @@
 /* S2 (PLAN_2026-11-17 §2b): the table's own tools, in the Columns step's side panel. Each one is a step of
-   the study (saved with it, one Undo each, the file on disk never changes): drop every *Not used* column
-   (and bring them back), keep only the runs where a condition holds, a column's display name and unit,
-   and values fixed by hand. Export (the Data step's table menu) writes the table as edited. */
+   the study (saved with it, one Undo each, the file on disk never changes). SX4 (owner, 2026-12-13): first a new
+   column from a formula - one-click transforms of a column (deg -> rad, sin, wrap to ±180...) and the mean / min /
+   max / sum of several, each filled into the one editor (DerivedEditor) - then drop every *Not used* column, keep
+   only the runs where a condition holds, a column's display name and unit; last, folded, one cell corrected by hand.
+   Export (the Data step's table menu) writes the table as edited. */
 import { useState } from "react";
+import DerivedEditor from "./DerivedEditor";
+import { chooseMany } from "../Overlays";
+import { OF_SEVERAL, TRANSFORMS, ofSeveral, takePreset, transform, type FormulaPreset } from "../../sweeps/formulaPreset";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import type { CellFix } from "../../sweeps/model";
@@ -19,6 +24,16 @@ export default function TableTools({ study }: { study: Study }) {
   const [col, setCol] = useState(names[0] ?? "");
   const [label, setLabel] = useState(q.labels?.[col] ?? "");
   const [unit, setUnit] = useState(q.units?.[col] ?? "");
+  const numeric = study.columns.filter((c) => c.kind === "number" && !removed.has(c.name)).map((c) => c.name)
+    .concat(q.derived.filter((d) => d.kind === "row").map((d) => d.name));
+  const [src, setSrc] = useState(numeric[0] ?? "");
+  // asked from a column's menu (formulaPreset.ts): taken once, when Table tools appears
+  const [preset, setPreset] = useState<FormulaPreset | null>(takePreset);
+  const [open, setOpen] = useState(!!preset);
+  const several = async (op: (typeof OF_SEVERAL)[number]) => {
+    const cols = await chooseMany(t("swOfSeveralTitle", { op }), t("swOfSeveralLabel"), numeric.map((c) => ({ value: c, label: c })), []);
+    if (cols && cols.length >= 2) setPreset(ofSeveral(op, cols));
+  };
   const [cell, setCell] = useState<{ row: string; column: string; value: string }>({ row: "", column: names[0] ?? "", value: "" });
   const pick = (c: string) => { setCol(c); setLabel(q.labels?.[c] ?? ""); setUnit(q.units?.[c] ?? ""); };
   const without = (m: Record<string, string> | undefined, k: string, v: string) => {
@@ -39,9 +54,24 @@ export default function TableTools({ study }: { study: Study }) {
     setCell({ ...cell, row: "", value: "" });
   };
   return (
-    <details className="sw-fold sw-table-tools">
+    <details className="sw-fold sw-table-tools" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary><b>{t("swTableTools")}</b> <span className="hint">{n || ""}</span></summary>
       <p className="hint">{t("swTableToolsHint")}</p>
+      <div className="sw-tt-group sw-tt-formula">
+        <b>{t("swNewFromFormula")}</b>
+        <span className="hint">{t("swNewFromFormulaHint")}</span>
+        {numeric.length > 0 && <div className="sw-row">
+          <select aria-label={t("swColumn")} value={src} onChange={(e) => setSrc(e.target.value)}>{numeric.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        </div>}
+        {numeric.length > 0 && <div className="sw-row" role="group" aria-label={t("swNewFromFormula")}>
+          {TRANSFORMS.map((k) => <button key={k} className="sw-pill" data-transform={k} disabled={!src} onClick={() => setPreset(transform(src, k))}>{t(`swTf_${k}`)}</button>)}
+        </div>}
+        <div className="sw-row">
+          {OF_SEVERAL.map((op) => <button key={op} className="sw-pill" data-several={op} disabled={numeric.length < 2} onClick={() => { void several(op); }}>{t(`swOf_${op}`)}</button>)}
+          <button className="btn outline sm sw-tt-formula-any" onClick={() => setPreset({ name: "", expr: "" })}>{t("swAnyFormula")}</button>
+        </div>
+        {preset && <DerivedEditor key={`${preset.name}|${preset.expr}`} study={study} preset={preset} onDone={() => setPreset(null)} />}
+      </div>
       <div className="sw-row">
         <button className="btn outline" disabled={!unused.length} onClick={() => st.setRemoved([...q.removed, ...unused])}>{t("swDropUnused", { n: unused.length })}</button>
         {q.removed.length > 0 && <button className="btn" onClick={() => st.setRemoved([])}>{t("swBringBack", { n: q.removed.length })}</button>}
@@ -65,8 +95,9 @@ export default function TableTools({ study }: { study: Study }) {
               onClick={() => st.editTable({ labels: without(q.labels, c, ""), units: without(q.units, c, "") })}><Icon.X width={12} height={12} /></button></div>
         ))}
       </div>
-      <div className="sw-tt-group">
-        <span className="hint">{t("swFixValue")}</span>
+      <details className="sw-tt-group sw-tt-cell" open={cells.length > 0}>
+        <summary className="hint">{t("swFixValue")}</summary>
+        <p className="hint">{t("swFixValueHint")}</p>
         <div className="sw-row">
           <input aria-label={t("swRunRow")} placeholder={t("swRunRow")} inputMode="numeric" size={5} value={cell.row} onChange={(e) => setCell({ ...cell, row: e.target.value })} />
           <select aria-label={t("swColumn")} value={cell.column} onChange={(e) => setCell({ ...cell, column: e.target.value })}>{names.map((c) => <option key={c} value={c}>{c}</option>)}</select>
@@ -79,7 +110,7 @@ export default function TableTools({ study }: { study: Study }) {
             <button className="iconbtn sm" aria-label={t("swUndoFix", { n: c.row })} title={t("swUndoFix", { n: c.row })}
               onClick={() => st.editTable({ cells: cells.filter((x) => x !== c) })}><Icon.X width={12} height={12} /></button></div>
         ))}
-      </div>
+      </details>
     </details>
   );
 }

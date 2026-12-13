@@ -3021,7 +3021,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] SX1 Goal never cut - the 720 px cap on `.sw-plan-goal` (study.css) removed; tests/e2e/test_sweeps_reach.py: every control of every step reachable on the three paths, 1280x800, en + he (2026-12-13)
 - [x] SX2 The space and the round, each in its own place - next.manual (the hand envelope, edited in Next runs; svcore/loop.py reads it), the space summary in Next runs, Columns' pointer, beyondSpace / widenSpace, readiness from the typed text, Round1Count (2026-12-13)
 - [x] SX3 Design choices, nested to any depth (the "hyper-parameter") - svcore/sweep/options.py (recognise, answer_tree, per-branch conditions), svcore/branches.py (every engine per branch, the union, stop by hand / rule), run_pool counted per branch, envelope.json `branch`, placeholders: None = empty / null; OptionsEditor (table + study), OptionsTree, Next runs' Branches, a condition's *Applies in* (2026-12-13)
-- [ ] SX4 Changing values: formulas first, a cell correction last
+- [x] SX4 Changing values: formulas first, a cell correction last - row functions deg2rad / rad2deg / wrap180 / wrappi / hypot / pow, n-ary mean / sum / min / max (svcore/formula.py ROW_FUNCTIONS + svcore/sweep/derived.py `_MANY`); Table tools' *New column from a formula* (transforms, of several, sweeps/formulaPreset.ts) and the axis menu's entry; *Correct one cell* folded last. Later: a unit change (scale + unit label in one step) (2026-12-13)
 - [ ] SX5 How a set is judged, honestly
 - [ ] SX6 The best set lives in Results
 - [ ] SX7 Groups that do something, or out of the way

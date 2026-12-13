@@ -164,7 +164,7 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
     _fresh(pg)
     _step(pg, "roles")
     tools = pg.locator(".sw-table-tools")
-    tools.locator("summary").click()
+    tools.locator("summary").first.click()
     lead = pg.locator(".sw-shape-bar .sw-stat").first.locator(".sw-stat-value")
     total = lead.inner_text()
     f = tools.locator("label", has_text="Keep only the runs where").locator("input")
@@ -177,7 +177,7 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
     tools.locator("select[aria-label='Column']").first.select_option("energy_wh")
     tools.locator("input[aria-label='Shown as']").fill("energy")
     tools.locator("input[aria-label='Unit']").fill("Wh")
-    tools.locator(".btn", has_text="Apply").first.click()
+    tools.locator(".sw-tt-group").filter(has=pg.locator("input[aria-label='Shown as']")).locator(".btn", has_text="Apply").click()
     tools.locator(".sw-tt-item", has_text="energy [Wh]").wait_for()
     # every Not used column out, then back
     drop = tools.locator(".btn", has_text="Drop every Not used")
