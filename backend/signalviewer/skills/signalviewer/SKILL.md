@@ -27,6 +27,18 @@ If the agent has the `signalviewer` MCP server, its tools are the same commands 
 `signalviewer-cli <command> --help` the details. Add `--json` to any command for one JSON answer on stdout - read
 that, not the text. With `--json` an error is `{"error": "...", "exit": N}`.
 
+## A first look, in three commands
+
+```bash
+signalviewer-cli overview FILE --json            # what the recording is: length, phases, what stands out
+signalviewer-cli info FILE --match "alt" --json  # the signals you need, their exact names and units
+signalviewer-cli stats FILE --signals "Alt" --json   # the numbers, on every sample
+```
+
+Then the skill that fits the task, below. An agent that does not load skills reads the same text with
+`signalviewer-cli guide TOPIC` (the MCP tool `guide`; `guide` alone prints this page): the skill
+`signalviewer-map` is `guide map`, and so on.
+
 ## Which skill next
 
 | The user wants | Skill |

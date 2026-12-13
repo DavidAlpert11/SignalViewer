@@ -81,3 +81,32 @@ def test_the_server_as_a_process_keeps_stdout_for_the_protocol():
     assert any(t["name"] == "plot" for t in lines[1]["result"]["tools"])
     assert json.loads(lines[2]["result"]["content"][0]["text"])["name"] == "run_012.csv"
     assert lines[3]["error"]["code"] == -32700
+
+
+def test_an_agent_finds_the_guides_as_a_tool_prompts_and_resources():
+    """AG11: one that never loads skills reads them: the `guide` tool, prompts (slash commands), resources."""
+    from signalviewer import mcp
+    h = lambda m, p=None: mcp.handle({"jsonrpc": "2.0", "id": 1, "method": m, "params": p or {}})   # noqa: E731
+    init = h("initialize", {"protocolVersion": "2025-06-18"})["result"]
+    assert {"tools", "prompts", "resources"} <= set(init["capabilities"]) and "`guide`" in init["instructions"]
+    topics = [p["name"] for p in h("prompts/list")["result"]["prompts"]]
+    assert topics[0] == "start" and {"explore", "check", "compare", "map", "report", "sweeps", "messages", "show"} <= set(topics)
+    msg = h("prompts/get", {"name": "map", "arguments": {"task": "lanes on a map"}})["result"]["messages"][0]["content"]["text"]
+    assert "# Maps" in msg and msg.endswith("The task: lanes on a map") and "---" not in msg[:5]
+    assert h("prompts/get", {"name": "nope"})["error"]["code"] == -32602
+    uris = [r["uri"] for r in h("resources/list")["result"]["resources"]]
+    assert "signalviewer://guide/report" in uris
+    assert "# Reports" in h("resources/read", {"uri": "signalviewer://guide/report"})["result"]["contents"][0]["text"]
+    assert "error" in h("resources/read", {"uri": "signalviewer://guide/nope"})
+    got = mcp.call("guide", {"topic": "check"})
+    assert not got["isError"] and got["content"][0]["text"].startswith("Topics") and "# Check" in got["content"][0]["text"]
+    assert mcp.call("guide", {"topic": "nope"})["isError"]
+
+
+def test_guide_on_the_command_line(capsys):
+    from signalviewer.cli import main
+    assert main(["guide"]) == 0
+    out = capsys.readouterr().out
+    assert "Which skill next" in out and "explore" in out
+    assert main(["guide", "signalviewer-sweeps", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["topic"] == "sweeps"

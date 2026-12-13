@@ -42,6 +42,7 @@ import os
 import re
 import shutil
 import sys
+from typing import Optional
 
 import numpy as np
 
@@ -268,6 +269,51 @@ def skill_list() -> list:
         out.append({"name": meta.get("name", name).strip(), "description": meta.get("description", "").strip(),
                     "path": os.path.dirname(f)})
     return out
+
+
+def skill_text(topic: str = "") -> dict:
+    """AG11: one skill read as a guide - "" (the entry), "explore" or "signalviewer-explore". {name, text, topics};
+    KeyError naming the topics when there is no such one."""
+    items = skill_list()
+    want = (topic or "signalviewer").strip().lower()
+    by = {i["name"]: i for i in items}
+    hit = by.get(want) or by.get("signalviewer-" + want)
+    if hit is None:
+        raise KeyError(f"No guide {topic!r}. Topics: {', '.join(short_name(i['name']) for i in items)}.")
+    with open(os.path.join(hit["path"], "SKILL.md"), encoding="utf-8") as f:
+        parts = f.read().split("---", 2)
+    return {"name": hit["name"], "topic": short_name(hit["name"]), "text": (parts[2] if len(parts) == 3 else parts[0]).strip(),
+            "topics": [{"topic": short_name(i["name"]), "skill": i["name"], "description": i["description"]} for i in items]}
+
+
+def short_name(skill: str) -> str:
+    return "start" if skill == "signalviewer" else skill.replace("signalviewer-", "")
+
+
+def examples_dir() -> Optional[str]:
+    """The example recordings shipped beside this installation (a source folder, the Portable), if any."""
+    for d in (os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples"),
+              os.path.join(os.path.dirname(sys.executable), "examples")):
+        if os.path.isdir(d):
+            return d
+    return None
+
+
+def cmd_guide(a) -> int:
+    """AG11: how to use Signal Viewer for a task - the skills, read by any agent (one that cannot load skills too)."""
+    try:
+        g = skill_text("" if a.topic in (None, "start") else a.topic)
+    except KeyError as e:
+        raise ValueError(e.args[0]) from None
+    ex = examples_dir()
+    if a.json:
+        print(json.dumps({**g, **({"examples": ex} if ex else {})}, ensure_ascii=False))
+        return 0
+    print(f"# Signal Viewer guide: {g['topic']}\n")
+    print("Topics (`guide TOPIC`; a skill named signalviewer-TOPIC is the same text): "
+          + ", ".join(t["topic"] for t in g["topics"]) + (f". Example recordings to try: {ex}" if ex else "") + "\n")
+    print(g["text"])
+    return 0
 
 
 def cmd_skills(a) -> int:
@@ -1383,9 +1429,14 @@ def build_parser() -> argparse.ArgumentParser:
     """Every command and flag - read by main, by `describe` and by the MCP server (AG4: one source)."""
     from app.version import __version__
     ap = argparse.ArgumentParser(prog="signalviewer-cli", description="Signal Viewer without the window: read, explore, "
-                                 "check, compare, report (`describe --json` lists every command for a program or an AI agent).")
+                                 "check, compare, report. New here (a person or an AI agent): `signalviewer-cli guide`.")
     ap.add_argument("--version", action="version", version=f"signalviewer {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("guide", help="START HERE - how to use Signal Viewer for a task: which commands, in which order, "
+                       "what to tell the user", description="The skills of Signal Viewer as text: no topic gives the entry "
+                       "(which topic fits the task); a topic gives its steps.")
+    p.add_argument("topic", nargs="?", help="start, explore, check, compare, map, report, sweeps, messages, show")
+    p.add_argument("--json", action="store_true", help="machine-readable output"); p.set_defaults(fn=cmd_guide)
     p = sub.add_parser("info", help="list the signals of a file: unit, rate, kind, min / max",
                        description="List the signals of a file: names, units, samples, time span, rate, kind (number, "
                                    "state, text, bytes), min / max and a state's text values.")

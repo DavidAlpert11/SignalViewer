@@ -3002,3 +3002,6 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG10 `render` - a saved session's written report (or a tab as a page) made without a window, by the app's own
   page run headless on a private server (`SV_RENDER_JOB`, app/routes/render.py, frontend/src/render.ts: docBody /
   replayBody, the buttons' code); exit 1 when not whole; `--check`. tests/test_agent_render.py.
+- [x] AG11 the agent finds its way (owner, 2026-12-13: "the agent must understand easily how to use the skills"):
+  `guide [TOPIC]` (the skills as text; MCP tool, read only), the MCP server's prompts and resources (one per guide)
+  and instructions that start with `guide`; the entry skill's first look in three commands.

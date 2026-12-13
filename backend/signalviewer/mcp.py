@@ -17,16 +17,20 @@ import sys
 from typing import Any, Dict, List, Optional, TextIO, Tuple
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-READ_ONLY = {"info", "stats", "when", "overview", "objects", "templates", "validate", "compare-similar", "why", "sweep"}
+READ_ONLY = {"guide", "info", "stats", "when", "overview", "objects", "templates", "validate", "compare-similar", "why", "sweep"}
 PICTURES = {"plot": "out", "map": "out", "snapshot": "out"}   # the tools that answer their picture too (the flag naming it)
 MAX_PICTURE = 4 * 1024 * 1024
 
 INSTRUCTIONS = (
     "Signal Viewer reads recordings (CSV, Parquet, MATLAB .mat, HDF5, ArduPilot .bin / .tlog, PX4 .ulg, MCAP, CAN with "
-    "DBC...) and answers with numbers computed on every sample. Start with `info` (the signals: unit, rate, kind, "
-    "min / max) or `overview`, then `stats`, `when` (when a condition holds) and `plot` (a picture to look at). "
-    "`check`, `compare` and `report` make verdicts and reports for people. Paths: absolute, or relative to %s. "
-    "Signal names may leave out their unit. Conditions: Speed > 20 and {Mode} == \"CRUISE\".")
+    "DBC...) and answers with numbers computed on every sample. START with the `guide` tool: with no topic it says "
+    "which topic fits the task (explore, check, compare, map, report, sweeps, messages, show); `guide` with that topic "
+    "gives the steps, the tools in order and what to tell the user. The same guides are this server's prompts and "
+    "resources (signalviewer://guide/<topic>). In short: `info` or `overview` first (the signals: unit, rate, kind, "
+    "min / max), then `stats`, `when` (when a condition holds) and `plot` (a picture to look at); `check`, `compare`, "
+    "`map` and `report` make verdicts, maps and reports for people - with `check: true` on map / plot / report you get "
+    "the page as its reader sees it. Paths: absolute, or relative to %s. Signal names may leave out their unit. "
+    "Conditions: Speed > 20 and {Mode} == \"CRUISE\".")
 
 
 def _tool_name(cmd: str) -> str:
@@ -141,6 +145,9 @@ def call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         text = (said or {}).get("error") or "\n".join(words) or f"{cmd} failed (exit code {rc})."
     elif rc:
         text += f"\n(exit code {rc}: {EXIT_CODES.get(str(rc), '')})"
+    if cmd == "guide" and not failed and said and "text" in said:      # a guide is read: its Markdown, not JSON
+        text = (f"Topics (guide with topic=...): {', '.join(t['topic'] for t in said.get('topics', []))}"
+                + (f". Example recordings: {said['examples']}" if said.get("examples") else "") + "\n\n" + said["text"])
     content: List[Dict[str, Any]] = [{"type": "text", "text": text}]
     flag = PICTURES.get(cmd)
     pics = [(args or {}).get(flag) if flag else None, (said or {}).get("out") if cmd == "snapshot" else None,
@@ -156,6 +163,20 @@ def call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": content, "isError": bool(failed)}
 
 
+def guides() -> List[Dict[str, Any]]:
+    """AG11: the skills as MCP prompts and resources - an agent that never loads skills still finds them."""
+    from .cli import skill_list, short_name
+    return [{"topic": short_name(i["name"]), "skill": i["name"], "description": i["description"]} for i in skill_list()]
+
+
+def guide_text(topic: str) -> str:
+    from .cli import skill_text
+    return skill_text("" if topic == "start" else topic)["text"]
+
+
+GUIDE_URI = "signalviewer://guide/"
+
+
 def handle(msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """One JSON-RPC message -> its answer (None for a notification)."""
     from app.version import __version__
@@ -169,13 +190,43 @@ def handle(msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if method == "initialize":
         want = params.get("protocolVersion")
         return ok({"protocolVersion": want if want in PROTOCOLS else PROTOCOLS[0],
-                   "capabilities": {"tools": {"listChanged": False}},
+                   "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False},
+                                    "resources": {"listChanged": False}},
                    "serverInfo": {"name": "signalviewer", "title": "Signal Viewer", "version": __version__},
                    "instructions": INSTRUCTIONS % os.getcwd()})
     if method == "ping":
         return ok({})
     if method == "tools/list":
         return ok({"tools": tools()})
+    if method == "prompts/list":
+        return ok({"prompts": [{"name": g["topic"], "title": f"Signal Viewer: {g['topic']}", "description": g["description"],
+                                "arguments": [{"name": "task", "description": "what the user asked (optional)", "required": False}]}
+                               for g in guides()]})
+    if method == "prompts/get":
+        name = str(params.get("name", ""))
+        try:
+            text = guide_text(name)
+        except KeyError as e:
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": e.args[0]}}
+        task = str((params.get("arguments") or {}).get("task") or "").strip()
+        text = ("Use the signalviewer MCP tools as this guide says (a command `signalviewer-cli X --flag` is the tool X "
+                "with the argument flag).\n\n" + text + (f"\n\nThe task: {task}" if task else ""))
+        return ok({"description": f"Signal Viewer: {name}", "messages": [{"role": "user", "content": {"type": "text", "text": text}}]})
+    if method == "resources/list":
+        return ok({"resources": [{"uri": GUIDE_URI + g["topic"], "name": g["topic"], "title": f"Signal Viewer guide: {g['topic']}",
+                                  "description": g["description"], "mimeType": "text/markdown"} for g in guides()]})
+    if method == "resources/templates/list":
+        return ok({"resourceTemplates": []})
+    if method == "resources/read":
+        uri = str(params.get("uri", ""))
+        try:
+            text = guide_text(uri[len(GUIDE_URI):]) if uri.startswith(GUIDE_URI) else ""
+        except KeyError:
+            text = ""
+        if not text:
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32002, "message": f"No resource {uri}. Guides: "
+                    + ", ".join(GUIDE_URI + g["topic"] for g in guides())}}
+        return ok({"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]})
     if method == "tools/call":
         return ok(call(str(params.get("name", "")), params.get("arguments") or {}))
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"Method not found: {method}"}}

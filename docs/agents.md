@@ -15,6 +15,11 @@ that work, all shipped with Signal Viewer, all offline:
 | **MCP server** | Every command as a tool the agent calls directly; `plot` and `map` answer the picture | `claude mcp add signalviewer -- signalviewer-cli mcp` |
 | **JSON** | Every command answers one JSON document with `--json`; `describe --json` lists them all | nothing |
 
+**How the agent finds its way.** Whatever it can load, the agent reaches the same nine guides: as skills
+(Claude Code, Codex, Cursor), as the MCP server's `guide` tool, prompts and resources, or from the command line -
+`signalviewer-cli guide` says which topic fits the task (explore, check, compare, map, report, sweeps, messages,
+show) and `signalviewer-cli guide map` gives that topic's steps. The MCP server tells the agent to start there.
+
 Signal Viewer must be installed: `pip install signalviewer` (the commands are `signalviewer-cli ...`), the source
 folder (`python cli.py ...`) or the Windows Portable (`SignalViewer.exe cli ...`).
 
@@ -72,6 +77,10 @@ and their arguments are the flags, made from the same parser, so the two never d
 `--json` and answers its JSON; a failed check is an answer (*exit code 1: a check failed*), not a tool error. `plot`
 and `map` (to a `.png`) also answer the picture, so the agent sees the data it talks about. `cache`, `history` and
 `readers`, which change your machine beyond the file asked for, are not offered.
+
+The guides come with it: the `guide` tool (start here; `topic` for one), one **prompt** per guide - in Claude Code
+`/mcp__signalviewer__map` starts a task with the map guide - and one **resource** per guide
+(`signalviewer://guide/report`).
 
 ## Commands made for exploring
 
