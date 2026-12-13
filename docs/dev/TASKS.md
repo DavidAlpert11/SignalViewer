@@ -44,7 +44,10 @@ and C said done.
 | B | SX10 | DONE 2026-12-13 - study-<name> commands (MCP tools), study-set / study-show, sweep's flags, skill + docs (Log) |
 | C | SX11 | working |
 | D | review of the rest of the app and docs, cleanup, later tasks | DONE 2026-12-13 - 10 later tasks in *Later - found in the review (session D)* |
-| P1 / P2 | personas: a student, a lecturer - findings only (`docs/dev/review_student.md`, `review_lecturer.md`); A turns them into tasks | working |
+| P1 / P2 | personas: a student, a lecturer - findings only (`docs/dev/review_student.md`, `review_lecturer.md`); A turns them into tasks | DONE 2026-12-13 - both reviews on main |
+| E | the lecturer's findings: B1 requirements table a row per run, B2 a session opens beside its files, B3 a placeholder used twice, B4 settling time from the step, M1 grade sheet, M2 a reference run, M4 `check` on a folder (+ M3 if cheap) | working |
+| F | the student's findings outside Sweeps: B1 Simulink outports, M1 step-response numbers, M2 compare with names that differ, M3 units on derived signals, M4 names in a formula, M5 report plots, C4-C8 | working |
+| A | the student's Sweeps findings B2 (results folder created, a failed round 1 re-runnable, its reason shown), C1 (round 1 = the typed grid when small), C2 (contradicting texts), C3 (re-check) - then SX12 | next |
 
 **Who owns which files (owner, 2026-12-13: "you manage the parallel sessions so none overwrites another").** A session
 edits only its own files; a change needed in another's file is sent to that session (send_message) or to A.
@@ -59,6 +62,12 @@ edits only its own files; a change needed in another's file is sent to that sess
 - **D:** everything else - the other areas' components and strings, `docs/*.md` except B's, README, `tools/` except
   make_readme_media.py, removing unused files (never a file another session owns).
 - **P1 / P2:** only their review file.
+- **E:** `backend/app/reportparts.py` and the report's requirement parts, `backend/app/routes/session.py`, `routes/files.py`
+  (locate), `frontend/src/files.ts` (session restore), `backend/svcore/summary.py`, `svcore/requirements.py`,
+  `frontend/src/i18n/index.ts` (translate - B3), the CLI's `check` / `summarize` (`backend/signalviewer/` - B is done).
+- **F:** the loaders (`svcore/loaders*` / .mat), the formula editor and derived signals (`svcore/formula.py` units, its
+  frontend), Compare's pairing, toasts, the Open dialog, `run.py`, the Recordings / Signals / Plots components and strings.
+  E and F do not edit each other's files; anything in between is sent to A.
 - **Shared, append only:** `CHANGELOG.md` (one line of yours under *Next*), this file (your row and your Log lines),
   `ROADMAP.md` (your tick). Never reformat or reorder them; `git pull --rebase` before every commit and push; on a
   conflict keep both sides; never force-push, never `git checkout --` / `reset` another's change. `api.ts`, `store/`,
