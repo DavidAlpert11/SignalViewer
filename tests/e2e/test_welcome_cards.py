@@ -3,7 +3,9 @@ and line under it; 3 columns on a wide window, 2 at 1280, 1 on a narrow one; a m
 icon card; the pictures are files (not inlined), loaded lazily, their place reserved.
 EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the eighteen examples in six groups; an
 example of recordings opens on its own layout (tabs, objects, the written report) and its line leads through the
-work in two to four steps, ending in the report."""
+work in two to four steps, ending in the report.
+SX11 (2026-12-13): examples in front - the three ways into Sweeps and the gallery by area in the main column (six to
+start with, all, or one area's), the recent list beside it: five, the rest behind "more"."""
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -50,15 +52,74 @@ def test_cards_show_their_picture_in_each_theme(pg, theme):
 
 
 def test_columns_follow_the_window(pg):
+    """SX11: three across beside the recent list, the list under them below 1100 px, two below 900, one below 720."""
     pg.set_viewport_size({"width": 1920, "height": 1080})
     pg.wait_for_selector(".ex-card.pic")
     assert _cols(pg) == 3
     pg.set_viewport_size({"width": 1280, "height": 900})
-    pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 2")
-    pg.set_viewport_size({"width": 1280, "height": 720})      # R48-F6: a short window takes three across
     pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 3")
-    pg.set_viewport_size({"width": 700, "height": 720})
+    side, main = pg.locator(".welcome-side").bounding_box(), pg.locator(".welcome-main").bounding_box()
+    assert side["x"] > main["x"] + main["width"] - 1                   # the list beside the examples
+    pg.set_viewport_size({"width": 1000, "height": 720})
+    pg.wait_for_function("document.querySelector('.welcome-side').getBoundingClientRect().top > document.querySelector('.examples-line').getBoundingClientRect().bottom")
+    pg.set_viewport_size({"width": 850, "height": 720})
+    pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 2")
+    pg.set_viewport_size({"width": 600, "height": 720})
     pg.wait_for_function("getComputedStyle(document.querySelector('.examples-line')).gridTemplateColumns.split(' ').length === 1")
+
+
+def test_the_gallery_by_area(pg):
+    """SX11: *Start here* (the six) first; *All* every example, the six first; an area its own; a card opens its
+    example from any filter."""
+    pg.wait_for_selector(".ex-filter[data-area='featured'][aria-pressed='true']")
+    assert pg.locator(".examples-line .ex-card").count() == 6
+    areas = pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")
+    assert areas == ["featured", "all", "flight", "signals", "messages", "sweeps", "reports"], areas
+    pg.click(".ex-filter[data-area='all']")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 18")
+    cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
+    assert cards[:6] == CARDS and len(set(cards)) == 18
+    pg.click(".ex-filter[data-area='messages']")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 3")
+    assert pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)") == ["serialLink", "gpsNmea", "canBus"]
+    assert pg.locator(".ex-card.tile .ex-tile svg").count() == 3        # no picture shipped: the icon in its place
+    assert "3" in pg.locator(".ex-filter[data-area='messages']").inner_text()
+    pg.click(".ex-filter[data-area='sweeps']")
+    pg.locator(".ex-card[data-example='sweepTable']").click()
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'")
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.doc()?.view.step === 'results'")
+
+
+def test_the_three_ways_into_sweeps(pg):
+    """SX11: Run from the app starts a study from nothing in Sweeps (its Columns); Continue with nothing saved shows the
+    area's own welcome; I have results opens the picker there."""
+    pg.wait_for_selector(".sweeps-path")
+    assert pg.locator(".sweeps-path").evaluate_all("els => els.map((e) => e.dataset.path)") == ["continue", "have", "run"]
+    pg.click(".sweeps-path[data-path='run']")
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'")
+    pg.wait_for_selector(".sw-study-wrap, .sw-flow")
+    assert pg.locator(".sw-welcome").count() == 0
+    pg.evaluate("window.__sv.setState({ area: 'recordings' })")
+    pg.click(".sweeps-path[data-path='have']")
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'")
+    pg.wait_for_selector(".dialog")                                   # the picker: a file or a folder
+    pg.keyboard.press("Escape")
+
+
+def test_recent_is_five_then_more(pg):
+    """SX11: files and sessions in one list, five shown; *N more* shows the rest, *Fewer* folds them again."""
+    items = [{"path": f"/data/run_{i}.csv", "name": f"run_{i}.csv", "folder": "/data", "kind": "file", "exists": True} for i in range(6)]
+    items.append({"path": "/data/s.svsession", "name": "s.svsession", "folder": "/data", "kind": "session", "exists": True})
+    pg.wait_for_selector(".ex-card")
+    pg.evaluate("r => window.__sv.setState({ recent: r })", items)
+    pg.wait_for_function("document.querySelectorAll('.recent-row').length === 5")
+    more = pg.locator(".recent-more")
+    assert more.inner_text().strip() == "2 more"
+    more.click()
+    pg.wait_for_function("document.querySelectorAll('.recent-row').length === 7")
+    assert pg.locator(".recent-row[data-kind='session'] [aria-label='With new files…']").count() == 1
+    pg.click(".recent-more")
+    pg.wait_for_function("document.querySelectorAll('.recent-row').length === 5")
 
 
 def test_hebrew_is_mirrored_and_pictures_stay(pg):

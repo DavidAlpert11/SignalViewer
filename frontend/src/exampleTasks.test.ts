@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExampleId } from "./api";
-import { EXAMPLE_TASKS, FEATURED } from "./exampleTasks";
+import { EXAMPLE_AREAS, EXAMPLE_AREAS_ORDER, EXAMPLE_TASKS, FEATURED, galleryIds } from "./exampleTasks";
 import { en as welcome } from "./i18n/welcome";
 import { en as templates } from "./i18n/templates";
 
@@ -34,5 +34,21 @@ describe("the examples' menu", () => {
     const labels = Object.keys(all).filter((k) => /^example[A-Z][A-Za-z]*$/.test(k) && !k.endsWith("Desc"));
     expect(labels).toHaveLength(ORDER.length);
     for (const k of labels) expect(all[k], k).toMatch(/^[a-z].*[^.]$/);
+  });
+});
+
+describe("the welcome gallery (SX11)", () => {
+  it("puts every example in at least one area, every area has examples", () => {
+    for (const id of ORDER) expect(EXAMPLE_AREAS[id].length, id).toBeGreaterThan(0);
+    for (const a of EXAMPLE_AREAS_ORDER) expect(galleryIds(a, ORDER).length, a).toBeGreaterThan(0);
+  });
+  it("shows the six first, then every example once", () => {
+    const all = galleryIds("all", ORDER);
+    expect(all.slice(0, FEATURED.length)).toEqual(FEATURED);
+    expect([...all].sort()).toEqual([...ORDER].sort());
+    expect(galleryIds("featured", ORDER)).toEqual(FEATURED);
+  });
+  it("keeps only the examples the server has", () => {
+    expect(galleryIds("messages", ["canBus", "bench"])).toEqual(["canBus"]);
   });
 });

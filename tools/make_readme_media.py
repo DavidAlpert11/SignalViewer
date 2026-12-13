@@ -1022,13 +1022,37 @@ def _ex_save(png: bytes, path: str) -> int:
     return buf.tell()
 
 
-def img_38_welcome_cards(b, app):
-    """The welcome screen a new user sees: the demos grouped by area, each card with its picture."""
-    ctx, pg = page(b, app)
+def _welcome_recent(pg, app):
+    """SX11: a returning user's recent list beside the examples - seven of the example files (five shown, "2 more")."""
+    names = [f for f in sorted(os.listdir(app.data)) if os.path.isfile(app.path(f)) and not f.startswith(".")][:7]
+    pg.evaluate("r => window.__sv.setState({ recent: r })",
+                [{"path": app.path(n), "name": n, "folder": app.data, "kind": "file", "exists": True} for n in names])
+
+
+def _welcome_pictures(pg):
     pg.wait_for_selector(".ex-card img", timeout=30000)
     pg.evaluate("Promise.all([...document.querySelectorAll('.ex-card img')].map((i) => i.complete ? 1 : new Promise((r) => { i.onload = i.onerror = r; })))")
     pg.wait_for_timeout(600)
+
+
+def img_38_welcome_cards(b, app):
+    """SX11: the welcome screen - the three ways into Sweeps and the six examples to start with in front, the
+    recent files beside them."""
+    ctx, pg = page(b, app)
+    _welcome_pictures(pg)
+    _welcome_recent(pg, app); pg.wait_for_selector(".recent-more")
     shot(pg, "38_welcome_cards"); ctx.close()
+
+
+def img_69_welcome_gallery(b, app):
+    """SX11: the welcome's gallery by area - every example (All), the recent list beside it."""
+    ctx, pg = page(b, app)
+    _welcome_pictures(pg)
+    _welcome_recent(pg, app)
+    pg.click(".ex-filter[data-area='all']")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length >= 18")
+    pg.wait_for_timeout(400)
+    shot(pg, "69_welcome_gallery"); ctx.close()
 
 
 def img_examples(browser, app):
@@ -1038,7 +1062,7 @@ def img_examples(browser, app):
     os.makedirs(EX_PICS, exist_ok=True)
     sets = json.loads(urllib.request.urlopen(app.url + "/api/examples").read())
     only = [x for x in os.environ.get("SV_EX_ONLY", "").split(",") if x]          # e.g. SV_EX_ONLY=car,sweepTable
-    # FR11: only the six cards on the welcome screen have a picture (the others are in Help -> Examples)
+    # FR11 / SX11: only the six cards of *Start here* (the gallery's first filter) have a picture; the others show their icon
     for ex in [x for x in sets if x["id"] not in MENU_LABEL and (not only or x["id"] in only)]:
         for theme in ("dark", "light"):
             ctx, pg = page(browser, app, dark=theme == "dark", scale=2)

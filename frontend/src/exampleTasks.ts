@@ -15,3 +15,23 @@ export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
 /** The welcome screen's six cards, one per area of the app: a flight log, a test bench, a model against its flight,
  *  a fault to find, a report, a decision over many runs. Every example is in Help -> Examples (EXAMPLE_TASKS). */
 export const FEATURED: ExampleId[] = ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"];
+
+/** SX11 (owner, 2026-12-13: examples in front): the welcome gallery's areas - an example can sit in more than one
+ *  (a flight log whose line ends in its report). tsc keeps every example in at least the record. */
+export type ExampleArea = "flight" | "signals" | "messages" | "sweeps" | "reports";
+export const EXAMPLE_AREAS_ORDER: ExampleArea[] = ["flight", "signals", "messages", "sweeps", "reports"];
+export const EXAMPLE_AREAS = {
+  ardupilot: ["flight", "reports"], bench: ["signals"], servoStep: ["signals"], simVsFlight: ["flight"],
+  gncEndToEnd: ["flight", "signals"], bridgeInspection: ["signals", "reports"], ballistics: ["signals", "reports"],
+  investigate: ["flight"], engineMap: ["signals"], serialLink: ["messages", "reports"], gpsNmea: ["messages"],
+  canBus: ["messages"], reportDemo: ["reports"], sweepTable: ["sweeps"], sweepAssumptions: ["sweeps"],
+  folderOfFlights: ["sweeps", "flight"], smartSweepDemo: ["sweeps"], runEnvelope: ["sweeps"],
+} as const satisfies Record<ExampleId, readonly ExampleArea[]>;
+
+/** The gallery's cards for a filter: "featured" the six, "all" every example (the six first, then Help's order). */
+export function galleryIds(filter: ExampleArea | "featured" | "all", have: ExampleId[]): ExampleId[] {
+  const order = [...FEATURED, ...EXAMPLE_TASKS.flatMap((g) => g.ids).filter((id) => !FEATURED.includes(id))];
+  const ids = filter === "featured" ? FEATURED : filter === "all" ? order
+    : order.filter((id) => (EXAMPLE_AREAS[id] as readonly ExampleArea[]).includes(filter));
+  return ids.filter((id) => have.includes(id));
+}

@@ -1,5 +1,6 @@
 /* The welcome screen with no file open: what the app is for, open files, the examples (A3: moved
-   out of App.tsx with the examples' labels). */
+   out of App.tsx with the examples' labels). SX11 (owner, 2026-12-13): examples in front - the three ways into
+   Sweeps and a gallery filtered by area take the main column; where you left off is a compact list beside it. */
 import { useEffect, useState } from "react";
 import { api, type ExampleId, type ExampleOpen, type Template } from "../api";
 import { useApp } from "../store";
@@ -13,7 +14,7 @@ import { summarizeFolder } from "../folderSummary";
 import { startDemoGuide } from "../demoGuide";
 import { preloadMap } from "../mapPreload";
 import { openLayoutExample, studyOpened, sweepAnswered } from "../templateExample";
-import { FEATURED } from "../exampleTasks";
+import { EXAMPLE_AREAS_ORDER, FEATURED, galleryIds, type ExampleArea } from "../exampleTasks";
 import { startTour } from "./Tour";
 import { CAPABILITIES } from "../capabilities";
 
@@ -64,6 +65,15 @@ function ExampleCard({ ex }: { ex: Example }) {
   const src = `examples/${ex.id}.${theme}.webp`;
   const Ico = EXAMPLE_ICON[ex.id];
   const open = () => openExample(ex);
+  // SX11: only the six have a picture shipped - the others show their icon in the picture's place (one height per row)
+  if (!FEATURED.includes(ex.id)) return (
+    <button className="ex-card tile" data-example={ex.id} onClick={open}
+      onPointerEnter={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined} onFocus={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined}>
+      <span className="ex-pic ex-tile" aria-hidden="true"><Ico width={34} height={34} /></span>
+      <span className="ex-text"><span className="ex-title">{t(EXAMPLE_LABEL[ex.id])}</span>
+        <span className="ex-desc">{t(EXAMPLE_DESC[ex.id])}</span></span>
+    </button>
+  );
   const pic = broken !== src;
   return (
     <button className={`ex-card${pic ? " pic" : ""}`} data-example={ex.id} onClick={open}
@@ -79,6 +89,35 @@ function ExampleCard({ ex }: { ex: Example }) {
 }
 
 
+type Filter = ExampleArea | "featured" | "all";
+const FILTER_LABEL: Record<Filter, TKey> = { featured: "exAreaFeatured", all: "exAreaAll", flight: "exAreaFlight", signals: "exAreaSignals",
+  messages: "exAreaMessages", sweeps: "exAreaSweeps", reports: "exAreaReports" };
+const FILTERS: Filter[] = ["featured", "all", ...EXAMPLE_AREAS_ORDER];
+const RECENT_SHOWN = 5;
+
+/** SX11: the three ways into Sweeps (its own welcome's three columns), each a click that does its first step. The
+ *  Sweeps code is fetched on the click (the area is lazy). */
+type SweepsPath = "continue" | "have" | "run";
+async function startSweeps(path: SweepsPath, t: ReturnType<typeof useT>): Promise<void> {
+  const notifyErr = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message ?? e) });
+  try {
+    if (path === "continue") {
+      // the last studies when there are (asked before the area restores anything), else the area's own welcome
+      const { lastStudies } = await import("../sweeps/state");
+      const names = await lastStudies();
+      useApp.setState({ startOpen: false, area: "sweeps" });
+      if (names.length) await (await import("../sweeps/reopen")).reopenLastStudies();
+    } else if (path === "have") {
+      useApp.setState({ startOpen: false, area: "sweeps" });
+      await (await import("../sweeps/fileMenu")).openResults(t);
+    } else {
+      const { startFromNothing } = await import("../sweeps/studyStore");
+      startFromNothing();
+      useApp.setState({ startOpen: false, area: "sweeps" });
+    }
+  } catch (e) { notifyErr(e); }
+}
+
 export default function Welcome() {
   const t = useT();
   const items = useApp((s) => s.recent);
@@ -88,8 +127,11 @@ export default function Welcome() {
   useEffect(() => { api.examples().then(setExamples).catch(() => setExamples([])); }, []);
   // T60: files of the user's own readers can be chosen and dropped like the built-in types
   useEffect(() => { api.readers().then((r) => addDataExts(r.readers.flatMap((x) => x.extensions))).catch(() => {}); }, []);
-  const files = items.filter((x) => x.kind === "file").slice(0, 6);
-  const sessions = items.filter((x) => x.kind === "session").slice(0, 4);
+  const [filter, setFilter] = useState<Filter>("featured");
+  const [allRecent, setAllRecent] = useState(false);
+  // SX11: files and sessions in one list, newest first (the server's order) - five, the rest behind "More"
+  const recent = items.filter((x) => x.kind === "file" || x.kind === "session");
+  const shownRecent = allRecent ? recent : recent.slice(0, RECENT_SHOWN);
   const openRecent = async (x: (typeof items)[number]) => {
     if (!x.exists) return;
     if (x.kind === "session" && !(await confirmReplaceWork())) return;
@@ -101,90 +143,127 @@ export default function Welcome() {
     }
   };
   const forget = async (path: string) => useApp.setState({ recent: (await api.forgetRecent(path)).items });
-  const list = (title: string, xs: typeof items, icon: React.ReactNode) => xs.length > 0 && (
-    <div className="recent-col">
-      <h3 className="eyebrow">{title}</h3>
-      {xs.map((x) => (
-        <div key={x.path} className={`recent-row${x.exists ? "" : " gone"}`}>
-          <button className="recent-open" disabled={!x.exists} onClick={() => openRecent(x)} title={x.path}>
-            {icon}<span className="recent-name">{x.name}</span><span className="recent-folder">{x.exists ? x.folder : t("notFound")}</span>
-          </button>
-          {x.kind === "session" && x.exists && (
-            <button className="iconbtn sm" onClick={() => startRetarget(x.path)} aria-label={t("withNewFiles")} title={t("withNewFiles")}><Icon.Replace /></button>
-          )}
-          <button className="iconbtn sm" onClick={() => forget(x.path)} aria-label={t("forget")} title={t("forget")}><Icon.X /></button>
-        </div>
-      ))}
-    </div>
-  );
   const hasRuns = useApp((s) => s.runs.length > 0);
   const lastWork = useApp((s) => s.lastWork);
   const lastNames = lastWork ? lastWork.files.slice(0, 3).join(", ") + (lastWork.files.length > 3 ? ", …" : "") : "";
+  const have = examples.map((x) => x.id);
+  const shown = galleryIds(filter, have).map((id) => examples.find((ex) => ex.id === id)).filter((ex): ex is Example => !!ex);
+  const paths: { id: SweepsPath; title: TKey; hint: TKey; ico: React.ReactNode }[] = [
+    { id: "continue", title: "wlContinue", hint: "whContinueHint", ico: <Icon.Open /> },
+    { id: "have", title: "nsHave", hint: "whHaveHint", ico: <Icon.Table /> },
+    { id: "run", title: "wlRun", hint: "whRunHint", ico: <Icon.Reload /> },
+  ];
   return (
-    <div className="welcome">
+    <div className="welcome welcome-top">
       {hasRuns && <button className="btn outline welcome-back" onClick={() => useApp.setState({ startOpen: false })}>
-        <span aria-hidden="true">{"\u2190"}</span> {t("startBack")}</button>}
-      <div className={`welcome-card${examples.length ? " with-examples" : ""}`}>
-        <svg className="trace" viewBox="0 0 220 64" aria-hidden="true">
-          <path d="M0 40 C 18 40, 22 14, 40 14 S 62 54, 80 54 S 102 22, 120 22 S 142 46, 160 46 S 190 30, 220 30"
-            fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" />
-          <line x1="132" y1="2" x2="132" y2="62" stroke="var(--amber)" strokeWidth="1.6" />
-          <rect x="133" y="2" width="34" height="13" fill="var(--amber)" />
-        </svg>
-        <h1>{t("dropTitle")}</h1>
-        <p className="tagline">{t("welcomeTagline")}</p>
-        <p>{t("dropHint")}</p>
-        {/* UR5: the side panel is closed on an empty start - the tour's "Open files" step points here (the panel's, once open) */}
-        <button className="btn primary lg" onClick={() => useApp.setState({ browserOpen: true })} data-tour={hasRuns ? undefined : "open"}>
-          <Icon.Folder /> {t("openFiles")}
-        </button>
-        {/* 1.40: the app starts empty - the last work is one click away, first */}
-        {lastWork && (
-          <div className="last-work">
-            <h3 className="eyebrow">{t("lastWorkTitle")}</h3>
-            <button className="btn outline last-work-open" onClick={openLastWork} title={lastWork.files.join("\n")}>
-              <Icon.Open /> {t("lastWorkOpen")}
-              <span className="muted"> · {t(lastWork.files.length === 1 ? "lastWorkOne" : "lastWorkFiles", { n: lastWork.files.length, names: lastNames })}</span>
-            </button>
+        <span aria-hidden="true">{"←"}</span> {t("startBack")}</button>}
+      <div className={`welcome-card welcome-home${examples.length ? " with-examples" : ""}`}>
+        <header className="welcome-head">
+          <svg className="trace" viewBox="0 0 220 64" aria-hidden="true">
+            <path d="M0 40 C 18 40, 22 14, 40 14 S 62 54, 80 54 S 102 22, 120 22 S 142 46, 160 46 S 190 30, 220 30"
+              fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" />
+            <line x1="132" y1="2" x2="132" y2="62" stroke="var(--amber)" strokeWidth="1.6" />
+            <rect x="133" y="2" width="34" height="13" fill="var(--amber)" />
+          </svg>
+          <div className="welcome-head-text">
+            <h1>{t("dropTitle")}</h1>
+            <p className="tagline">{t("welcomeTagline")}</p>
+            <p className="welcome-formats">{t("dropHint")}</p>
           </div>
-        )}
-        {/* D11: where you left off comes before the examples - a returning user's first need */}
-        {(files.length > 0 || sessions.length > 0) && (
-          <div className="recent">
-            {list(t("recentFiles"), files, <Icon.File />)}
-            {list(t("recentSessions"), sessions, <Icon.Open />)}
+          {/* UR5: the side panel is closed on an empty start - the tour's "Open files" step points here (the panel's, once open) */}
+          <button className="btn primary lg" onClick={() => useApp.setState({ browserOpen: true })} data-tour={hasRuns ? undefined : "open"}>
+            <Icon.Folder /> {t("openFiles")}
+          </button>
+        </header>
+        <div className="welcome-cols">
+          <div className="welcome-main">
+            {/* SX11: many runs - the three ways in, as in the Sweeps area's own welcome */}
+            <section className="welcome-sweeps" aria-labelledby="wh-sweeps">
+              <h2 id="wh-sweeps" className="eyebrow">{t("whSweepsTitle")}</h2>
+              <div className="sweeps-paths">
+                {paths.map((p) => (
+                  <button key={p.id} className="sweeps-path" data-path={p.id} onClick={() => { void startSweeps(p.id, t); }}>
+                    <span className="know-ico" aria-hidden="true">{p.ico}</span>
+                    <span className="know-text"><span className="know-head">{t(p.title)}</span><span className="know-desc">{t(p.hint)}</span></span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            {examples.length > 0 && (
+              <section className="welcome-examples" aria-labelledby="wh-examples">
+                <div className="examples-head">
+                  <h2 id="wh-examples" className="examples-title eyebrow">{t("examplesTitle")}</h2>
+                  {/* the gallery by area: the six to start with, all of them, or one area's */}
+                  <div className="ex-filters" role="group" aria-label={t("exAreaLabel")}>
+                    {FILTERS.map((f) => {
+                      const n = galleryIds(f, have).length;
+                      return n > 0 && (
+                        <button key={f} className={`ex-filter${filter === f ? " on" : ""}`} data-area={f} aria-pressed={filter === f}
+                          onClick={() => setFilter(f)}>{t(FILTER_LABEL[f])}{f !== "featured" && <span className="ex-filter-n"> {n}</span>}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="examples-line" data-filter={filter}>
+                  {shown.map((ex) => <ExampleCard key={ex.id} ex={ex} />)}
+                </div>
+                <p className="hint examples-more">{t("examplesMore")}</p>
+              </section>
+            )}
           </div>
-        )}
-        {/* owner, 2026-12-08: "many abilities, not clear how a user gets to know them" - preparing a recording and
-            the map of what it can do, as cards beside the work (not only in Help) */}
-        <div className="know" role="group" aria-label={t("capKnow")}>
-          <button className="know-card know-naming" onClick={() => useApp.setState({ namingOpen: true })}>
-            <span className="know-ico" aria-hidden="true"><Icon.Table /></span>
-            <span className="know-text"><span className="know-head">{t("capNamingTitle")}</span><span className="know-desc">{t("capNamingDesc")}</span></span>
-          </button>
-          <button className="know-card know-caps" onClick={() => useApp.setState({ capsOpen: true })}>
-            <span className="know-ico" aria-hidden="true"><Icon.Search /></span>
-            <span className="know-text"><span className="know-head">{t("capCardTitle")}</span>
-              <span className="know-desc">{t("capCardDesc", { n: CAPABILITIES.length })}</span></span>
-          </button>
-          <span className="know-links">
-            <button className="linklike know-tour" onClick={startTour}>{t("capTourLink")}</button>
-            <button className="linklike know-guide" onClick={() => useApp.setState({ guideOpen: true })}>{t("capGuideLink")}</button>
-          </span>
-        </div>
-        {examples.length > 0 && (
-          <>
-            {/* cards, not a line of links: the line did not wrap and its last example (the
-                Investigate one) ran off the screen below 1920 px */}
-            <h2 className="examples-title eyebrow">{t("startFromExample")}</h2>
-            {/* CC9 / CC16: one grid of six, generic first (no second level of groups to read) */}
-            <div className="examples-line">
-              {FEATURED.map((id) => examples.find((ex) => ex.id === id)).filter((ex): ex is Example => !!ex)
-                .map((ex) => <ExampleCard key={ex.id} ex={ex} />)}
+          <aside className="welcome-side">
+            {/* 1.40: the app starts empty - the last work is one click away */}
+            {lastWork && (
+              <div className="last-work">
+                <h3 className="eyebrow">{t("lastWorkTitle")}</h3>
+                <button className="btn outline last-work-open" onClick={openLastWork} title={lastWork.files.join("\n")}>
+                  <Icon.Open /> {t("lastWorkOpen")}
+                </button>
+                <span className="hint last-work-names">{t(lastWork.files.length === 1 ? "lastWorkOne" : "lastWorkFiles", { n: lastWork.files.length, names: lastNames })}</span>
+              </div>
+            )}
+            {recent.length > 0 && (
+              <div className="recent">
+                <div className="recent-col">
+                  <h3 className="eyebrow">{t("recentTitle")}</h3>
+                  {shownRecent.map((x) => (
+                    <div key={x.path} className={`recent-row${x.exists ? "" : " gone"}`} data-kind={x.kind}>
+                      <button className="recent-open" disabled={!x.exists} onClick={() => openRecent(x)} title={x.path}>
+                        {x.kind === "session" ? <Icon.Open /> : <Icon.File />}<span className="recent-name">{x.name}</span>
+                        <span className="recent-folder">{x.exists ? x.folder : t("notFound")}</span>
+                      </button>
+                      {x.kind === "session" && x.exists && (
+                        <button className="iconbtn sm" onClick={() => startRetarget(x.path)} aria-label={t("withNewFiles")} title={t("withNewFiles")}><Icon.Replace /></button>
+                      )}
+                      <button className="iconbtn sm" onClick={() => forget(x.path)} aria-label={t("forget")} title={t("forget")}><Icon.X /></button>
+                    </div>
+                  ))}
+                  {recent.length > RECENT_SHOWN && (
+                    <button className="linklike recent-more" aria-expanded={allRecent} onClick={() => setAllRecent(!allRecent)}>
+                      {allRecent ? t("recentLess") : t("recentMore", { n: recent.length - RECENT_SHOWN })}</button>
+                  )}
+                </div>
+              </div>
+            )}
+            {/* owner, 2026-12-08: "many abilities, not clear how a user gets to know them" - preparing a recording and
+                the map of what it can do, as cards beside the work (not only in Help) */}
+            <div className="know" role="group" aria-label={t("capKnow")}>
+              <button className="know-card know-naming" onClick={() => useApp.setState({ namingOpen: true })}>
+                <span className="know-ico" aria-hidden="true"><Icon.Table /></span>
+                <span className="know-text"><span className="know-head">{t("capNamingTitle")}</span><span className="know-desc">{t("capNamingDesc")}</span></span>
+              </button>
+              <button className="know-card know-caps" onClick={() => useApp.setState({ capsOpen: true })}>
+                <span className="know-ico" aria-hidden="true"><Icon.Search /></span>
+                <span className="know-text"><span className="know-head">{t("capCardTitle")}</span>
+                  <span className="know-desc">{t("capCardDesc", { n: CAPABILITIES.length })}</span></span>
+              </button>
+              <span className="know-links">
+                <button className="linklike know-tour" onClick={startTour}>{t("capTourLink")}</button>
+                <button className="linklike know-guide" onClick={() => useApp.setState({ guideOpen: true })}>{t("capGuideLink")}</button>
+              </span>
             </div>
-            <p className="hint examples-more">{t("examplesMore")}</p>
-          </>
-        )}
+          </aside>
+        </div>
       </div>
     </div>
   );
