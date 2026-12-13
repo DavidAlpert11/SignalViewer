@@ -86,14 +86,21 @@ def _walk_scipy(obj, prefix: str, out: Dict[str, np.ndarray], depth: int = 0,
                 found.append(prefix)
         return
     if isinstance(obj, np.ndarray) and obj.dtype.names:  # struct array
-        if obj.size == 1:
-            rec = obj.reshape(-1)[0]
+        recs = obj.reshape(-1, order="F")
+        # a 1x1 struct is "var.field"; a struct ARRAY (Simulink's Structure with time with several root outports:
+        # yout.signals is 1xN) is walked element by element as "var(k).field", MATLAB's own indexing (B1)
+        for k, rec in enumerate(recs[:256]):
+            base = prefix if len(recs) == 1 else f"{prefix}({k + 1})"
             for f in obj.dtype.names:
-                _walk_scipy(rec[f], f"{prefix}.{f}" if prefix else f, out, depth + 1, consts)
+                _walk_scipy(rec[f], f"{base}.{f}" if base else f, out, depth + 1, consts)
         return
     if isinstance(obj, np.ndarray) and obj.dtype == object:
-        if obj.size == 1:
-            _walk_scipy(obj.reshape(-1)[0], prefix, out, depth + 1, consts)
+        cells = obj.reshape(-1, order="F")
+        # a cell array of vectors: "var{k}" (MATLAB's indexing), each walked like a variable of its own
+        for k, cell in enumerate(cells[:256]):
+            # (texts inside a cell list are not run parameters: only its vectors are kept)
+            _walk_scipy(cell, prefix if len(cells) == 1 else f"{prefix}{{{k + 1}}}", out, depth + 1,
+                        consts if len(cells) == 1 else None)
         return
     if hasattr(obj, "_fieldnames"):  # mat_struct (squeeze_me/struct_as_record=False)
         for f in obj._fieldnames:
@@ -158,19 +165,49 @@ def _read_h5(path: str, consts: Optional[Dict[str, object]] = None) -> Dict[str,
     import h5py
     out: Dict[str, np.ndarray] = {}
 
-    def visit(name, node):
-        if not isinstance(node, h5py.Dataset) or name.startswith("#refs#") or node.dtype.kind not in "fiub":
-            return
+    def cls_of(node) -> str:
         cls = node.attrs.get("MATLAB_class", b"")
-        cls = cls.decode("latin1") if isinstance(cls, bytes) else str(cls)
-        if cls == "char" and consts is not None and node.size <= 200:
-            # v7.3 keeps text as uint16 code points
-            _const(consts, name.replace("/", "."), np.array(["".join(chr(int(c)) for c in np.asarray(node[()]).reshape(-1))]))
+        return cls.decode("latin1") if isinstance(cls, bytes) else str(cls)
+
+    def leaf(key: str, node, keep_consts: bool = True):
+        if node.dtype.kind not in "fiub":
+            return
+        cls = cls_of(node)
+        if cls == "char":
+            if keep_consts and consts is not None and node.size <= 200:
+                # v7.3 keeps text as uint16 code points
+                _const(consts, key, np.array(["".join(chr(int(c)) for c in np.asarray(node[()]).reshape(-1))]))
         elif node.size > 1:
             # MATLAB stores arrays transposed in HDF5
-            _add_array(out, name.replace("/", "."), np.asarray(node[()]).T)
-        elif node.size == 1:
-            _const(consts, name.replace("/", "."), np.asarray(node[()]))
+            _add_array(out, key, np.asarray(node[()]).T)
+        elif node.size == 1 and keep_consts:
+            _const(consts, key, np.asarray(node[()]))
+
+    def visit(name, node):
+        if not isinstance(node, h5py.Dataset) or name.startswith("#refs#"):
+            return
+        key = name.replace("/", ".")
+        if h5py.check_ref_dtype(node.dtype) is not None:
+            # B1: a struct ARRAY's field (Simulink's yout.signals for several root outports) or a cell array is a
+            # dataset of references, one per element: "var(k).field" / "var{k}", as in the scipy reader
+            refs = np.asarray(node[()]).reshape(-1, order="F")[:256]
+            cell = cls_of(node) == "cell"
+            parent, _, field = key.rpartition(".")
+            for k, ref in enumerate(refs):
+                if not ref:
+                    continue
+                target = f[ref]
+                if not isinstance(target, h5py.Dataset):
+                    continue
+                if len(refs) == 1:
+                    sub = key
+                elif cell:
+                    sub = f"{key}{{{k + 1}}}"
+                else:
+                    sub = f"{parent}({k + 1}).{field}" if parent else f"{field}({k + 1})"
+                leaf(sub, target, keep_consts=not cell or len(refs) == 1)
+            return
+        leaf(key, node)
 
     with h5py.File(path, "r") as f:
         f.visititems(visit)
@@ -276,7 +313,7 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) 
     return run, skipped
 
 
-_SIM_VALUES = re.compile(r"^(?P<var>.+?)\.signals(?:\.values|\.values\[(?P<k>\d+)\])$")
+_SIM_VALUES = re.compile(r"^(?P<var>.+?)\.signals(?P<idx>\(\d+\))?(?:\.values|\.values\[(?P<k>\d+)\])$")
 
 
 def _simulink_names(run: Run, consts: Dict[str, object]) -> None:
@@ -288,13 +325,20 @@ def _simulink_names(run: Run, consts: Dict[str, object]) -> None:
         m = _SIM_VALUES.match(name)
         label = None
         if m:
-            var = m.group("var")
-            lab = consts.get(f"{var}.signals.label") or consts.get(f"{var}.signals.blockName")
+            var, idx = m.group("var"), m.group("idx") or ""
+            lab = consts.get(f"{var}.signals{idx}.label") or consts.get(f"{var}.signals{idx}.blockName")
+            k = m.group("k")
             if isinstance(lab, str) and lab.strip():
-                label = re.sub(r"[\s/]+", "_", lab.strip().split("/")[-1] if "/" in lab else lab.strip())
-            new = f"{var}.{label}" if label else var
-            if m.group("k"):
-                new += f"[{m.group('k')}]"
+                lab = lab.strip()
+                parts = [x.strip() for x in lab.split(",")]
+                if k and len(parts) > 1 and int(k) <= len(parts) and all(parts) and \
+                        f"{var}.signals{idx}.values[{len(parts)}]" in run.signals and \
+                        f"{var}.signals{idx}.values[{len(parts) + 1}]" not in run.signals:
+                    lab, k = parts[int(k) - 1], None     # N7: label "u,y" over N x 2 values names each column
+                label = re.sub(r"[\s/]+", "_", lab.split("/")[-1] if "/" in lab else lab)
+            new = f"{var}.{label}" if label else (f"{var}{idx}" if idx else var)
+            if k:
+                new += f"[{k}]"
             if new not in run.signals and new not in renamed:
                 sig.name = new
                 renamed[new] = sig

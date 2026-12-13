@@ -3035,3 +3035,4 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 
 - [x] RV-L-B3 a placeholder used twice is filled each time - `translate` (i18n/index.ts) replaces every `{k}`;
   i18n/placeholders.test.ts fills every key of both languages and checks no `{k}` is left.
+- [x] RV-S-B1 Simulink Structure with time with several root outports loads every signal (student review B1, N7) - mat_loader: struct arrays walked element-wise as `var(k).field`, cell arrays as `var{k}` (scipy and v7.3 references), `_simulink_names` reads `signals(k).label`, a comma label over N columns split. Tests: backend test_mat_simulink (+5).

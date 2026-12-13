@@ -16,6 +16,7 @@
 - **Sweeps: the Goal step is never cut.** With *Run from the app* (or a study before its first round) the Goal table was capped at a narrow width and its last columns - *At most* and what to optimise - were cut off; it now takes the whole step, at every window size, in English and Hebrew.
 - The user guide inside the app (Help → User guide, F1) showed its links as raw Markdown - `[Name your signals](naming.md)` - in both languages; it shows their words now.
 - The playback bar's *The rest faint* was cut to "The re" whenever a side panel was open; the trail slider gives way first now.
+- **Simulink files with several outports open with every signal.** A *Structure with time* saved from a model with two or more root outports (`yout.signals` a 1×N struct array) opened with only `tout` - its signals were dropped without a word. Each outport now loads, named by its label (`yout.u`, `yout.y`), also from v7.3 files; a cell array of vectors loads as `data{1}`, `data{2}`; one signals struct labelled `"u,y"` over two columns gives `yout.u` and `yout.y`.
 
 ## 1.52.0 – 2026-12-13
 
