@@ -441,7 +441,7 @@ def img_23_sweeps_goal(b, app):
         box = pg.locator(f"input[aria-label='{col} at most']"); box.fill(str(v)); box.press("Enter")
         pg.locator(f".sw-goal-table tr[data-col='{col}'] .sw-limit-met").first.wait_for()
     pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")
-    pg.wait_for_selector(".sw-side-step .sw-best:has-text('kp_roll = ')"); pg.wait_for_timeout(600)
+    pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')"); pg.wait_for_timeout(600)
     shot(pg, "23_sweeps_goal"); ctx.close()
 
 

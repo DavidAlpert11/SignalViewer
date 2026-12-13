@@ -49,6 +49,7 @@ import { NO_ZOOM } from "../../sweeps/zoom";
 import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import { GoalsCenter, GoalsSide } from "./GoalsStep";
+import BestSet from "./BestSet";
 import ResultsSide from "./ResultsSide";
 import { StepFoot } from "./StepNav";
 import { exportPlot } from "./exportPlot";
@@ -445,6 +446,7 @@ function StudyView({ study }: { study: Study }) {
           {step === "raw" && <RawCenter study={study} />}
           {step === "roles" && <RolesCenter study={study} />}
           {step === "goals" && <GoalsCenter study={study} />}
+          {step === "results" && <BestSet study={study} />}
           {step === "results" && <ResultsCenter study={study} />}
         </main>
         {detail && <SetDetail study={study} set={study.view.pinned!} />}

@@ -18,7 +18,7 @@ import { blockers } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
 import RobustEditor from "./RobustEditor";
-import BestSet from "./BestSet";
+import { GoalLine } from "./BestSet";
 
 export const goalName = (t: TFn, g: GoalVariant, i: number) => (g.name && Number.isNaN(Number(g.name)) ? g.name : t("swGoalN", { n: i + 1 }));
 
@@ -98,11 +98,9 @@ export function GoalsSide({ study }: { study: Study }) {
         <button className="linklike" onClick={() => st.addGoal(true)} title={t("swGoalCopyHint")}>{t("swGoalCopy")}</button>
         <button className="linklike" onClick={() => st.addGoal(false)}>{t("swGoalNew")}</button>
       </div>
-      {a && <div className="sw-answer sw-goal-count" aria-live="polite">{q.conditions.length
-        ? <div className="sw-answer-n">{a.counts.holding.toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></div>
-        : <p className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</p>}</div>}
+      {/* SX6: the answer in one live line; the best set itself is Results' */}
+      <GoalLine study={study} />
       {g.optimize.length > 0 && <JudgeSelect study={study} />}
-      {a && <BestSet study={study} />}
       <details className="sw-more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
       <summary>{t("swGoalMore")}</summary>
       <label className="sw-field">{t("swGoalName")}

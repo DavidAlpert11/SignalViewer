@@ -888,10 +888,9 @@ def test_nothing_holds_leads_somewhere(pg):
     _the_goal(pg)
     _condition(pg, "roll_error_deg", "<=", 1.5)
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
-    assert pg.locator("[data-testid=sw-best-none] button[data-go=goals]").count() == 0     # on the Goal step: the line is there
-    assert "none is ranked" not in pg.locator("[data-testid=sw-best-none]").inner_text()
+    assert pg.locator("[data-testid=sw-best-none]").count() == 0     # SX6: on the Goal step only its line (and what blocks)
     _step(pg, "results")
-    box = pg.locator(".sw-left [data-testid=sw-best-none]")
+    box = pg.locator(".sw-center [data-testid=sw-best-none]")
     box.wait_for()
     assert "roll_error_deg <= 1.5" in box.inner_text() and "would hold without it" in box.inner_text()
     # R48-J2: said once - "0 of 45 hold" is the count's; the best set's box does not say it again
@@ -901,7 +900,7 @@ def test_nothing_holds_leads_somewhere(pg):
     pg.wait_for_function("document.querySelector('.sw-step-btn.on')?.dataset.step === 'goals'")
     pg.locator("[data-testid=sw-blockers]").wait_for()
     _step(pg, "results")
-    pg.locator(".sw-left [data-testid=sw-best-none] button[data-go=decide]").click()
+    pg.locator(".sw-center [data-testid=sw-best-none] button[data-go=decide]").click()
     pg.wait_for_function("window.__svSweeps.doc().view.center === 'across'")
     assert pg.locator(".sw-center-tabs [data-tab=across]").get_attribute("aria-selected") == "true"
 
@@ -1096,19 +1095,29 @@ def test_the_best_set_while_editing_a_goal(pg):
     _step(pg, "goals")
     _condition(pg, "roll_error_deg", "<=", 5)
     _optimize(pg, "energy_wh", "min")
-    pg.wait_for_selector(".sw-side-step .sw-best:has-text('kp_roll = ')")
+    # SX6: the Goal step keeps one live line - how many hold, the best goal, the way to Results; the card is Results'
+    pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')")
     assert "parameter sets hold" in pg.locator(".sw-goal-count").inner_text()
+    assert pg.locator(".sw-best-card").count() == 0
     _optimize(pg, "roll_error_deg", "min")
     w = lambda i, v: (pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).fill(v),
                       pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).press("Tab"))
     w(0, "10"); w(1, "0")
     _idle(pg)
-    a = pg.locator(".sw-side-step .sw-best-params").inner_text()
+    a = pg.locator(".sw-side-step .sw-best-line").inner_text()
     w(0, "0"); w(1, "10")
-    pg.wait_for_function(f"document.querySelector('.sw-side-step .sw-best-params').innerText !== {a!r}")
-    pg.locator(".sw-side-step .sw-best .btn", has_text="Open it").click()
+    pg.wait_for_function(f"document.querySelector('.sw-side-step .sw-best-line').innerText !== {a!r}")
+    pg.locator(".sw-best-line button[data-go=results]").click()
+    card = pg.locator(".sw-center .sw-best-card[data-testid=sw-best]")
+    card.wait_for()
+    assert "kp_roll = " in card.inner_text() and "Margins" in card.inner_text()
+    assert pg.locator(".sw-left .sw-best").count() == 0                      # shown once
+    card.locator(".btn", has_text="Open it").click()
     pg.wait_for_selector(".sw-detail")
     assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == "4"
+    card.locator(".btn[data-act=near]").click()                              # a table alone: Next runs, near the best
+    pg.wait_for_selector(".sw-flow[data-flow=next]")
+    assert pg.evaluate("window.__svSweeps.doc().view.next.kinds") == ["best"]
 
 
 def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
@@ -1135,7 +1144,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     box.fill(""); box.press("Enter")                              # emptied: no limit
     pg.wait_for_function(f"+document.querySelector('.sw-answer-n').innerText.split(' ')[0] > {n}")
     _optimize(pg, "energy_wh", "min")
-    pg.wait_for_selector(".sw-best:has-text('kp_roll = ')")
+    pg.wait_for_selector(".sw-best-line:has-text('best energy_wh')")
     _step(pg, "results")
     tabs = pg.locator(".sw-center-tabs button").all_inner_texts()
     # the two kinds of lines say how many they draw (owner, 2026-11-03: the tabs looked the same)
@@ -1246,7 +1255,7 @@ def test_how_each_set_is_judged_is_chosen_and_said(pg):
     _step(pg, "goals")
     _condition(pg, "roll_error_deg", "<=", 5)
     _optimize(pg, "energy_wh", "min")
-    pg.wait_for_selector(".sw-side-step .sw-best:has-text('kp_roll = ')")
+    pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')")
     assert pg.locator("[data-testid=sw-judge]").input_value() == "worst"
     assert pg.locator(".sw-goal-part .sw-agg").count() == 0          # not in the Goal step any more
     _idle(pg)

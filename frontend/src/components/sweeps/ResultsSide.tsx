@@ -5,7 +5,6 @@ import { hasFilter } from "../../sweeps/filters";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { colLabel, scopeKey } from "../../sweeps/view";
 import { goalName, goalSummary } from "./GoalsStep";
-import BestSet from "./BestSet";
 import GroupsPanel from "./GroupsPanel";
 import JournalFold from "./JournalFold";
 import OptionsTree from "./OptionsTree";
@@ -39,7 +38,6 @@ export default function ResultsSide({ study }: { study: Study }) {
         ) : <p className="hint">{t("swReading")}</p>}
       </div>
       {a && <GroupsPanel study={study} />}
-      {a && <BestSet study={study} />}
       {a && <OptionsTree study={study} />}
       <div className="sw-hide-box">
         <b>{t("swNowShown")}</b>

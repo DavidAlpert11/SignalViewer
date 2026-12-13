@@ -336,6 +336,16 @@
 .sw-best .sw-best-goal span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-best-params { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .82rem; }
 .sw-best .btn { align-self: flex-start; }
+/* SX6: the card that opens Results - one row of facts, wrapping on a narrow window */
+.sw-best-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 12px; margin-bottom: 8px;
+  border: 1px solid var(--line); border-inline-start: 3px solid var(--sw-best); border-radius: 8px; background: var(--bg); }
+.sw-best-card .sw-best-goal { justify-content: flex-start; }
+.sw-best-head { display: flex; align-items: baseline; gap: 10px; }
+.sw-best-holds { color: var(--muted); font-size: .85rem; }
+.sw-best-margins { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .82rem; }
+.sw-best-margins .bad b { color: var(--danger); }
+.sw-best-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.sw-best-line .sw-best-val { font-size: .9rem; }
 
 /* the plots' style (S12) */
 .sw-style { position: relative; flex: none; }
