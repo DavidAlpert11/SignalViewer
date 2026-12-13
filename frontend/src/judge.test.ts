@@ -1,7 +1,7 @@
 // T1: judge.ts - the baseline proposed, the verdict per file (26.U4)
 import { expect, test } from "vitest";
 import type { CompareAllRow } from "./api";
-import { proposeBaseline, setGolden, verdicts } from "./judge";
+import { proposeBaseline, runDistances, setGolden, verdicts } from "./judge";
 
 const r = (id: string, name: string) => ({ id, name, path: `/d/${name}` });
 
@@ -23,4 +23,16 @@ test("per file: the signals judged, those outside - worst first; unjudged are no
   ] as unknown as CompareAllRow[];
   const v = verdicts(rows, "base", ["base", "x", "y"]);
   expect(v.map((f) => [f.run, f.judged, f.failed.map((x) => x.name)])).toEqual([["x", 2, ["B", "A"]], ["y", 2, []]]);
+});
+
+test("M2: against a reference - the run that differs most first, with or without tolerances", () => {
+  const rows = [
+    { name: "Pos", diffs: [{ run: "s1", pass: true, rmsPct: 1 }, { run: "s5", pass: false, outsidePct: 40, rmsPct: 30 }, { run: "s2", pass: true, rmsPct: 2 }] },
+    { name: "Rate", diffs: [{ run: "s1", pass: true, rmsPct: 3 }, { run: "s5", pass: false, outsidePct: 20, rmsPct: 50 }, { run: "s2", pass: true, rmsPct: 4 }] },
+  ] as unknown as CompareAllRow[];
+  expect(verdicts(rows, "sol", ["s1", "s2", "s5", "sol"]).map((v) => v.run)).toEqual(["s5", "s1", "s2"]);
+  const d = runDistances(rows, "sol", ["s1", "s2", "s5", "sol"]);
+  expect(d.map((x) => x.run)).toEqual(["s5", "s2", "s1"]);
+  expect(d[0].rmsPct).toBeCloseTo(40);
+  expect(d[0].worst).toBe("Rate");
 });

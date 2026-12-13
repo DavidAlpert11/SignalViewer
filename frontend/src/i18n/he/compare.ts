@@ -234,4 +234,7 @@ export const he: typeof en = {
   cmpParamsNone: "אין פרמטרים באף אחד מהקבצים.",
   cmpParamsChanged: "השתנה במהלך הריצה",
   cmpParamsFail: "לא ניתן לקרוא את הפרמטרים של {name}.",
+  cmpRefFile: "קובץ ייחוס… (הפתרון שלך)",
+  cmpRefTitle: "קובץ הייחוס - כל ריצה תושווה אליו",
+  cmpRunDist: "שונה ב-{pct} % RMS בממוצע · בעיקר ב-{sig}",
 };

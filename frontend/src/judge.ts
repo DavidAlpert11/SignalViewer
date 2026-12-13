@@ -79,13 +79,34 @@ export async function judgeAgainst(runId: string, golden: Golden) {
 /** Per file against the baseline: the signals judged, those outside (worst first). */
 export interface FileVerdict { run: string; judged: number; failed: { name: string; outsidePct: number | null; maxAbs: number }[] }
 export function verdicts(rows: CompareAllRow[], baseline: string, active: string[]): FileVerdict[] {
+  // M2 (lecturer's review): the runs that differ most from the reference first - a class graded against a solution
+  const worst = (v: FileVerdict) => v.failed.length / Math.max(v.judged, 1);
   return active.filter((rid) => rid !== baseline).map((rid) => {
     const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && d.pass !== null && d.pass !== undefined)
       .map((d) => ({ name: x.name, pass: d.pass!, outsidePct: d.outsidePct ?? null, maxAbs: d.maxAbsDiff })));
     const failed = per.filter((p) => !p.pass).sort((a, b) => (b.outsidePct ?? 0) - (a.outsidePct ?? 0))
       .map(({ name, outsidePct, maxAbs }) => ({ name, outsidePct, maxAbs }));
     return { run: rid, judged: per.length, failed };
-  });
+  }).sort((a, b) => worst(b) - worst(a) || (b.failed[0]?.outsidePct ?? 0) - (a.failed[0]?.outsidePct ?? 0));
+}
+
+/** M2: each run against the reference without tolerances - its RMS difference as % (the mean over the signals both
+ *  have) and the signal that differs most; the run that differs most first. */
+export interface RunDistance { run: string; rmsPct: number; worst: string; signals: number }
+export function runDistances(rows: CompareAllRow[], baseline: string, active: string[]): RunDistance[] {
+  return active.filter((rid) => rid !== baseline).map((rid) => {
+    const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && Number.isFinite(d.rmsPct)).map((d) => ({ name: x.name, pct: d.rmsPct })));
+    const top = per.reduce<{ name: string; pct: number } | null>((m, p) => (!m || p.pct > m.pct ? p : m), null);
+    return { run: rid, rmsPct: per.length ? per.reduce((a, p) => a + p.pct, 0) / per.length : NaN, worst: top?.name ?? "", signals: per.length };
+  }).filter((d) => d.signals > 0).sort((a, b) => b.rmsPct - a.rmsPct);
+}
+
+/** M2: open a file as the reference (the instructor's solution) - Compare then judges every chosen run against it. */
+export async function openReference(path: string, chosen: string[]) {
+  const key = norm(path);
+  await openPaths([path], undefined, { noStart: true });
+  const g = useApp.getState().runs.find((r) => r.format !== "derived" && norm(r.path) === key);
+  if (g) useApp.setState({ compareJudge: { baseline: g.id, runs: [...chosen.filter((r) => r !== g.id), g.id] }, panel: "compare" });
 }
 
 const tolText = (x: CompareAllRow) => {

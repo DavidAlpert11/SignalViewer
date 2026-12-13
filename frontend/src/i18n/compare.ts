@@ -236,4 +236,7 @@ export const en = {
   cmpParamsNone: "No parameters in either file.",
   cmpParamsChanged: "changed during the run",
   cmpParamsFail: "The parameters of {name} could not be read.",
+  cmpRefFile: "A reference file… (your solution)",
+  cmpRefTitle: "The reference file - every run is compared against it",
+  cmpRunDist: "differs by {pct} % RMS on average · most in {sig}",
 };

@@ -59,3 +59,29 @@ def test_golden_run_proposed_judged_and_reported(pg):
     li = pg.locator(".judge-verdict li")
     assert li.count() == 1 and "run_014.csv" in li.inner_text()
     assert "★" in pg.locator(".cmp-panel select").first.inner_text()                 # the golden run, marked
+
+
+def test_a_reference_file_not_open_is_the_baseline_and_runs_ranked(pg):
+    """M2 (lecturer's review): Compare against ▸ A reference file… - the instructor's solution, not open - becomes the
+    baseline for every run; without a tolerance each run's distance from it is listed, the farthest first."""
+    from test_compare_diff import ROOT
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, os.path.join(ROOT, "examples"))
+    for i, n in enumerate(("run_012.csv", "run_013.csv")):
+        row = pg.locator(".dialog .dialog-body .fs-row", has_text=n).first
+        row.wait_for()
+        row.click(modifiers=["Control"] if i else [])
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("document.querySelectorAll('.run-head').length === 2")
+    pg.click("[aria-label='Compare runs']")
+    pg.wait_for_selector(".sim-row", timeout=30000)
+    pg.locator(".cmp-panel select").first.select_option(label="A reference file… (your solution)")
+    goto_folder(pg, os.path.join(ROOT, "examples"))
+    pg.locator(".dialog .dialog-body .fs-row", has_text="run_014.csv").first.click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length === 3", timeout=30000)
+    verdict = pg.locator(".judge-verdict")
+    pg.wait_for_function("document.querySelectorAll('.judge-verdict .run-distance li').length === 2", timeout=30000)
+    assert "run_014.csv" in verdict.locator("h3").inner_text()
+    pcts = [float(x.split(" % ")[0].split()[-1]) for x in verdict.locator(".run-distance li .jv-text").all_inner_texts()]
+    assert pcts == sorted(pcts, reverse=True)                                # the farthest first

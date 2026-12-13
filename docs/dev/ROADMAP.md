@@ -3047,3 +3047,6 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RV-L-M1 a grade sheet - `check --grades OUT.csv --pattern` (cli.write_grades: a row per recording, name fields,
   value + verdict per requirement, met / of / score %, BOM); checks.verdict_columns adds `value: <name>` and
   `requirements met (count)`; params_from_name keeps a leading-zero value as text. test_cli_api.py, test_summary.py.
+- [x] RV-L-M2 a reference file as the baseline - ComparePanel's *A reference file…* (judge.openReference), the runs'
+  distance without tolerances (judge.runDistances, `.run-distance`), verdicts worst first. judge.test.ts; e2e
+  test_judge_a_run.py::test_a_reference_file_not_open_is_the_baseline_and_runs_ranked.

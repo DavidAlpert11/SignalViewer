@@ -606,6 +606,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-13 E: lecturer M2 - Compare against *A reference file…* (opens it as the baseline), each run's RMS distance from it without tolerances, verdicts worst first; Vitest judge.test.ts; e2e test_judge_a_run, test_compare_diff.
 - 2026-12-13 E: lecturer M1 - the grade sheet: `check --grades --pattern` (CSV with BOM), the folder table's `value: …` / `requirements met (count)` columns (REQ_ALL stays last), leading-zero IDs as text; test_cli_api.py, test_summary.py.
 - 2026-12-13 E: lecturer M4 - `check FOLDER` (summary.folder_files); docs/command-line.md; test_cli_api.py, test_agent_skills.
 - 2026-12-13 E: lecturer B1 - [[requirements]] a row per run above 4 runs (value, unit, ✔ / ✖, Met n / m), `| failures`; docs/reports(.he).md; test_report_parts.py.

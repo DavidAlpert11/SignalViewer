@@ -4,7 +4,8 @@ import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry
 import TolFields from "./TolFields";
 import { appendToDoc } from "../reportDoc";
 import { actions, activeTab, fileLabel, fileMark, styledSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
-import { isGolden, proposeBaseline, rememberTolerances, reportVerdict, setGolden, verdicts } from "../judge";
+import { isGolden, openReference, proposeBaseline, rememberTolerances, reportVerdict, runDistances, setGolden, verdicts } from "../judge";
+import { DATA_EXTS } from "../values";
 import { fmtNum, translate, useT } from "../i18n";
 import { startJob } from "../files";
 import { Icon } from "../icons";
@@ -104,6 +105,8 @@ function ParamDiffs({ base, others, name, color }: { base: string; others: strin
 /** CC20: an RMS difference up to this many times the baseline's own noise is the noise of two runs (sqrt(2) ≈ 1.4
  *  for two runs that differ by noise only, with room for a little of the shape) */
 const NOISE_LEVEL = 2;
+
+const REF_FILE = "\u0000ref-file";          // the baseline menu's "A reference file…" (M2)
 
 export default function ComparePanel() {
   const t = useT();
@@ -325,6 +328,9 @@ export default function ComparePanel() {
   };
   /* ------------------------- 26.U4: the verdict per file ------------------------- */
   // only on a list computed for the current choice (not the previous one while the new one is computed)
+  const dist = useMemo(() => (sim && simKey === key && baseline !== "mean" && !tolSet ? runDistances(sim, baseline, active) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sim, simKey, key, baseline, tolSet, active.join(",")]);
   const vs = useMemo(() => (sim && simKey === key && baseline !== "mean" && tolSet ? verdicts(sim, baseline, active) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sim, simKey, key, baseline, tolSet, active.join(",")]);
@@ -471,9 +477,15 @@ export default function ComparePanel() {
           ))}
         </div>
         <label className="afield"><span>{t("baseline")}</span>
-          <select value={baseline} onChange={(e) => setBaseline(e.target.value)}>
+          <select value={baseline} onChange={async (e) => {
+            if (e.target.value !== REF_FILE) { setBaseline(e.target.value); return; }
+            // M2 (lecturer's review): a reference that is not open - the instructor's solution - as the baseline
+            const p = await pickPath({ mode: "open", title: t("cmpRefTitle"), exts: DATA_EXTS });
+            if (p) await openReference(p, chosen);
+          }}>
             <option value="mean">{t("meanOfRuns")}</option>
             {runs.filter((r) => chosen.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{isGolden(r.path) ? "★ " : ""}{runName(r.id)}</option>)}
+            <option value={REF_FILE}>{t("cmpRefFile")}</option>
           </select></label>
         {/* 26.U4: a golden run is proposed for later recordings that have its signals, with its tolerances */}
         {baseline !== "mean" && basePath && (
@@ -536,8 +548,17 @@ export default function ComparePanel() {
                 {vs.some((v) => v.failed.length > 0) && <button className="btn primary" onClick={showWorst}>{t("judgeWorst")}</button>}
                 <button className="btn outline" onClick={makeReport}>{t("judgeReport")}</button>
               </div>
-            </> : <p className="card-meta">{t("judgeNoTol", { base: runName(baseline) })}{" "}
-              <button className="linklike" onClick={() => setSettingsOpen(true)}>{t("judgeSetTol")}</button></p>}
+            </> : <>
+              {/* M2: without tolerances each run's distance from the reference, the farthest first */}
+              {dist && dist.length > 0 && <ul className="card-list run-distance">{dist.map((d) => (
+                <li key={d.run}>
+                  <span className="run-dot" style={{ background: runColor(d.run) }} />
+                  <b className="nm">{runName(d.run)}</b>
+                  <span className="jv-text">{t("cmpRunDist", { pct: fmtNum(d.rmsPct, lang, 3), sig: d.worst })}</span>
+                </li>))}
+              </ul>}
+              <p className="card-meta">{t("judgeNoTol", { base: runName(baseline) })}{" "}
+              <button className="linklike" onClick={() => setSettingsOpen(true)}>{t("judgeSetTol")}</button></p></>}
           </section>
         )}
 
