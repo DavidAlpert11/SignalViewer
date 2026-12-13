@@ -7,9 +7,12 @@ import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
-import { hasGoal, resultsRead } from "../../sweeps/setup";
+import { handEnvelope, hasGoal, paramNames, resultsRead } from "../../sweeps/setup";
 import { notifyError } from "../../sweeps/notify";
 import { askClean } from "../../sweeps/askClean";
+import type { LoopMore, RoundPick } from "../../sweeps/studyTypes";
+import { choose, prompt } from "../Overlays";
+import NextChoice from "./NextChoice";
 import LoopAnswer from "./LoopAnswer";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -28,11 +31,29 @@ export default function LoopSection() {
   const act = async (a: "next" | "run" | "stop" | "stop_now" | "reset") => {
     if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t))) return; }
     let clean: boolean | null | undefined;
+    let more: LoopMore | undefined;
+    if (a === "next" && study?.next?.strategy === "manual") {             // EV5: the round's envelope, typed by hand
+      const names = paramNames(study);
+      const text = await prompt(t("lpManualTitle"), t("lpManualText", { names: names.join(", ") }),
+        names.map((n) => `${n}: ${study.search?.params?.[n]?.text ?? ""}`).join("\n"), true);
+      if (text === null) return;
+      const envelope = handEnvelope(text, names);
+      if (!envelope) { notifyError(new Error(t("lpManualNone", { names: names.join(", ") }))); return; }
+      const how = await choose(t("lpManualTitle"), t("lpTake"), (["all", "first", "spread"] as const).map((h) => ({ value: h, label: t(h === "all" ? "lpTakeAll" : h === "first" ? "tkFirst" : "tkSpread") })), "all");
+      if (how === null) return;
+      let pick: RoundPick = { how: how as RoundPick["how"] };
+      if (how !== "all") {
+        const n = await prompt(t("lpManualTitle"), t("lpTakeHowMany"), String(study.next?.batch ?? 20));
+        if (n === null) return;
+        pick = { ...pick, n: Math.max(1, Math.round(Number(n) || 20)) };
+      }
+      more = { manual: { envelope, pick } };
+    }
     if (a === "next" || a === "run") {
       try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
       if (clean === null) return;
     }
-    try { await loopAction(a, clean ?? undefined); } catch { /* saved first above */ }
+    try { await loopAction(a, clean ?? undefined, more); } catch { /* saved first above */ }
   };
   const state = p?.state ?? "";
   return (
@@ -42,11 +63,12 @@ export default function LoopSection() {
         {state && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
         <span className="spacer" />
         <button className="btn primary lp-next" disabled={off} title={why} onClick={() => act("next")}>{t("dmNext")}</button>
-        <button className="btn outline lp-run" disabled={off} title={why} onClick={() => act("run")}><Icon.Reload /> {t("dmRun")}</button>
+        <button className="btn outline lp-run" disabled={off} title={why} onClick={() => act("run")}><Icon.Reload /> {t("lpRunUntil")}</button>
         {running && <button className="btn outline lp-stop-now" title={t("lpStopNowHint")} onClick={() => act("stop_now")}>{t("lpStopNow")}</button>}
         {running ? <button className="btn outline lp-stop" title={t("lpStopAfterHint")} onClick={() => act("stop")}>{t("lpStopAfter")}</button>
           : <button className="btn outline lp-reset" disabled={!p?.points.length} onClick={() => act("reset")} title={t("lpResetHint")}>{t("dmReset")}</button>}
       </div>
+      <NextChoice />
       {!cmd.length ? <p className="hint">{t("lpNoCommand")}</p> : (
         <dl className="lp-what">
           <dt>{t("lpRuns")}</dt><dd><code dir="ltr">{cmd.join(" ")}</code>

@@ -325,12 +325,22 @@ def scenario_combos(s: studies.Study) -> int:
     return sum(int(math.prod(max(1, len(v)) for v in plan.scenarios.get(t.id, {}).values())) for t in s.tables) or 1
 
 
-def of_study(s: studies.Study) -> Pool:
+def of_study(s: studies.Study, texts: Optional[Dict[str, str]] = None) -> Pool:
+    """The study's envelope as a pool. texts (EV5, a round's envelope by hand): a parameter's values typed anew for
+    this round (its link kept); the others as the study has them."""
     from svcore.loop import start_names
     names = start_names(s)
     if not names:
         raise PoolError("The study varies no parameter yet: add one in Columns (its values to run).")
-    axes = [axis_of(n, s.search.params.get(n) or studies.SearchParam()) for n in names]
+    unknown = sorted(set(texts or {}) - set(names))
+    if unknown:
+        raise PoolError(f"{', '.join(unknown)}: not a parameter of the study (they are: {', '.join(names)}).")
+
+    def param(n: str) -> studies.SearchParam:
+        p = s.search.params.get(n) or studies.SearchParam()
+        t = (texts or {}).get(n)
+        return studies.SearchParam(extra={"text": str(t), "link": p.extra.get("link", "")}) if t is not None and str(t).strip() else p
+    axes = [axis_of(n, param(n)) for n in names]
     groups: Dict[str, List[int]] = {}
     digits: List[List[int]] = []
     for j, a in enumerate(axes):

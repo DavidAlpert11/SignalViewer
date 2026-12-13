@@ -98,6 +98,10 @@
 .lp-state.running { color: var(--info); border-color: var(--info); }
 .lp-state.converged { color: var(--ok); border-color: var(--ok); }
 .lp-state.error { color: var(--danger); border-color: var(--danger); }
+.lp-choice { display: flex; flex-direction: column; gap: var(--sp-1_5); margin-bottom: var(--sp-2); }
+.lp-choice .seg { flex-wrap: wrap; }
+.lp-stop-when > summary { cursor: pointer; color: var(--muted); }
+.lp-stop-when[open] { display: flex; flex-direction: column; gap: var(--sp-1_5); }
 .lp-what { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-2); margin: 0; font-size: var(--fs-sm); }
 .lp-what dt { color: var(--muted); }
 .lp-what dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

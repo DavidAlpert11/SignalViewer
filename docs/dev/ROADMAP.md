@@ -2929,8 +2929,21 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   status `collect`; CLI `study merge [--round k] [--json]`. UI: *This round's runs* live (polled while running),
   the report line, Re-run failed, Merge again, a run's log inline; Run settings' *One table from* (the app / the
   wrapper's file / my program). pytest test_launcher_merge (5), Vitest setup (+1), e2e test_study_loop (+1).
-- [ ] EV5 the next round chosen by: the envelope's next part / near the best / genetic / my optimizer (ask / tell)
-  / a new envelope by hand; stop conditions and which one stopped the loop.
+- [x] EV5 the next round chosen by: the envelope's next part / near the best / genetic / my optimizer (ask / tell)
+  / a new envelope by hand; stop conditions and which one stopped the loop. Built: loop.py - `next_settings`
+  (`next.strategy / pick / external / stop`), `propose(s, strategy, manual)` (pool: `run_pool.pick` on later rounds,
+  default first `next.batch`, spread for a continuous range; near: `next_sets.next_runs`, record `near`; external:
+  `external_sets` - `optimizer_state.json` (`_state`: names, envelope, params, conditions, goal, runs with holds /
+  score, tried, want) -> the command (no shell; {{state}} {{out}} {{round_dir}} {{n}}) -> CSV / JSON sets, `snap` to
+  the envelope unless `snap: false`, conditions held, tried dropped; manual: `run_pool.of_study(s, texts=)`, record
+  `envelope` + `pick`; genetic refused until EV6), `round_from_sets` (start_round uses it), `stop_reason`
+  (max_rounds, max_runs, target, converge_rounds / converge_pct, hours; no `next.stop`: today's rule), `run_until`
+  marks `stop` on the last point, progress `state` = it (+ `strategy`). Route loop `strategy` / `manual`. Examples
+  `examples/run_envelope/my_optimizer.py` (plain Python), `optuna_optimizer.py` (Optuna the user's). UI: NextChoice
+  in the loop card (*Chosen by* with a hint each, Take n first / spread, the optimizer's command and snap, *Stop when*
+  folded), the envelope-by-hand dialogs on Next round, *Run until a stop condition*, new states. Schema: next.*,
+  history `envelope`, reasons pool / manual / external / genetic. pytest test_loop_strategies (10), Vitest setup (+2),
+  e2e test_study_loop (+1). Genetic: EV6 adds it to `propose` and to NextChoice's CHOICES.
 - [ ] EV6 the genetic algorithm on the envelope's grid (numpy only, seeded).
 - [ ] EV7 examples/run_envelope (the PID-vs-wind stand-in for the owner's exe, merge and optimizer examples) and
   study templates (From a template ▾, Save the study as a template).

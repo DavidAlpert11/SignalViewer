@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
-import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setResults,
+import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, handEnvelope,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -239,5 +239,26 @@ describe("EV4: who makes the round's table", () => {
     s = setMerge(s, { by: "command", command: "python my_merge.py {{results_dir}} {{out}}" });
     expect(s.launcher?.merge?.command).toEqual(["python", "my_merge.py", "{{results_dir}}", "{{out}}"]);
     expect(setMerge(s, { by: "app" }).launcher?.merge).toBeUndefined();
+  });
+});
+
+describe("EV5: how the next round is chosen, when the loop stops", () => {
+  it("writes only what is asked; near the best and no stop rule are the study as before", () => {
+    let s = newSetupStudy("PID");
+    s = setNext(s, { strategy: "pool", pick: { how: "spread", n: 30 } });
+    expect(s.next?.strategy).toBe("pool");
+    expect(s.next?.pick).toEqual({ how: "spread", n: 30 });
+    s = setNext(s, { strategy: "external" });
+    expect(s.next?.external?.command).toEqual(["python", "my_optimizer.py", "{{state}}", "{{out}}"]);
+    s = setNext(s, { snap: false, stop: { max_rounds: 3, target: 0, hours: null } });
+    expect(s.next?.external?.snap).toBe(false);
+    expect(s.next?.stop).toEqual({ max_rounds: 3, target: 0 });
+    s = setNext(s, { strategy: "near", stop: { max_rounds: null, target: null } });
+    expect(s.next?.strategy).toBeUndefined();
+    expect(s.next?.stop).toBeUndefined();
+  });
+  it("reads an envelope typed by hand", () => {
+    expect(handEnvelope("Kp: 1:0.5:3\nKi = 0.1, 0.2\nwho: 5", ["Kp", "Ki"])).toEqual({ Kp: "1:0.5:3", Ki: "0.1, 0.2" });
+    expect(handEnvelope("x: 1", ["Kp"])).toBeNull();
   });
 });

@@ -170,6 +170,8 @@ class LoopReq(StudyReq):
     action: str = "run"                    # "next" (one round) | "run" (until converged) | "stop" | "stop_now" | "reset"
     max_rounds: Optional[int] = None
     clean: Optional[bool] = None           # EV3: empty the results folder before each round (None: as the study says)
+    strategy: Optional[str] = None         # EV5: how the next round is chosen, this time only (None: the study's next.strategy)
+    manual: Optional[dict] = None          # EV5: a new envelope by hand for the next round {envelope: {param: text}, pick}
 
 
 @router.post("/api/sweeps/loop")
@@ -181,7 +183,8 @@ def loop_step(req: LoopReq):
     s = study_of(req)
     try:
         if req.action in ("next", "run"):
-            loop.start_background(s, req.action, req.max_rounds, clean=req.clean)
+            loop.start_background(s, req.action, req.max_rounds, clean=req.clean, strategy=req.strategy,
+                                  manual=req.manual if req.action == "next" else None)
         elif req.action == "stop":
             loop.stop(s)
         elif req.action == "stop_now":                 # EV2: the running processes ended, the rest never started

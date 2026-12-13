@@ -81,6 +81,29 @@ study's folder - never the study's folder itself, one holding the study file or 
 what to change). *Ask*: before a round the app shows the folder and how many files it holds; on the command line,
 `study submit --clean` / `study loop --clean`.
 
+### How the next round is chosen, and when the loop stops
+
+The loop's card in *Next runs*, each a key of the study file's `next` block:
+
+| *Chosen by* | in the study file |
+|---|---|
+| *the envelope's next part* - the first / a spread of the sets not run yet | `"strategy": "pool", "pick": {"how": "first", "n": 50}` |
+| *near the best* (default) - the best sets, their edges and gaps | `"strategy": "near"` (or nothing) |
+| *my optimizer* - ask / tell | `"strategy": "external", "external": {"command": ["python", "my_optimizer.py", "{{state}}", "{{out}}"], "snap": true}` |
+| *a new envelope by hand* - typed when the round is sent (`Kp: 1:0.5:3`), kept in the round's record (`history[k].envelope`) | `"strategy": "manual"` |
+
+*My optimizer*: before each round the app writes `{{state}}` (`round_<k>/optimizer_state.json`: `names`, the envelope
+as typed, each parameter's values or range, the conditions on the inputs, the goal, every run so far with its values,
+`holds` and `score`, the sets `tried`, and `want` - how many the round wants) and runs the command (no shell, in the
+round's folder); the command writes `{{out}}` - a CSV with a column per parameter, or JSON (a list of sets). The sets
+are snapped to the envelope's values (`"snap": false`: as given), and those tried already or refused by the conditions
+are dropped. `examples/run_envelope/my_optimizer.py` (plain Python) and `optuna_optimizer.py` (Optuna, installed by you).
+
+*Stop when* (`next.stop`, the first that holds; the envelope used up stops it too): `max_rounds`, `max_runs` (runs
+done in all), `converge_pct` in `converge_rounds` (the best better by less than that share over that many rounds),
+`target` (the goal's value reached with every condition held), `hours`. The loop says which stopped it. No `next.stop`:
+the best unchanged for two rounds, 12 rounds at most (as before).
+
 ### One table from the round, and its check
 
 *Run settings ▸ One table from* (`launcher.merge`): **the app** (default: every file of the results folder),

@@ -75,38 +75,184 @@ def start_round(s: studies.Study) -> Dict[str, Any]:
         space = next_sets.Space(s, names, np.zeros((0, len(names))))
         grid = space.grid([plan.count(n) for n in names])
         grid = grid[space.allowed(grid)]
+    return round_from_sets(s, 1, names, grid, "start", {"strategy": "pool", "pick": dict(pick)} if pick else {})
+
+
+def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reason: str, extra: Dict[str, Any]) -> Dict[str, Any]:
+    """A round of the given sets of the parameters: each set in each table, times the table's scenarios (as the study
+    declares them), written into the study's history (the record says how the round was chosen)."""
+    plan = s.start_plan() or studies.Start()
+    rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
     runs = []
     for t in s.tables:
         sc = plan.scenarios.get(t.id, {})
         combos = list(itertools.product(*sc.values())) or [()]
         keys = list(sc)
         own = {c: o for o, c in t.rename.items()}
-        for g in grid:
+        for g in rows:
             for c in combos:
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
-                vals.update({k: (float(v) if isinstance(v, (int, float)) else v) for k, v in zip(keys, c)})
-                runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, 1, t.id, vals), table=t.id, values=vals,
-                                             reason="start", state="pending"))
-    s.history.append(studies.Round(round=1, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                                   folder=s.next.folder.replace("{{round}}", "1"), proposals=runs,
-                                   extra={"strategy": "pool", "pick": dict(pick)} if pick else {}))
+                vals.update({kk: (float(v) if isinstance(v, (int, float)) else v) for kk, v in zip(keys, c)})
+                runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, k, t.id, vals), table=t.id, values=vals,
+                                             reason=reason, state="pending"))
+    s.history.append(studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+                                   folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=dict(extra)))
     studies.save(s)
-    return {"round": 1, "candidates": int(len(grid)), "runs": len(runs), "exhausted": False}
+    return {"round": k, "candidates": len(rows), "runs": len(runs), "exhausted": False}
 
 
 def _tables_empty(s: studies.Study) -> bool:
     return all(not s.table_files(t) for t in s.tables)
 
 
-def propose(s: studies.Study) -> Dict[str, Any]:
-    """The next round: the start grid when nothing has been run yet (and the study says its start), else W15."""
-    if not s.history and _tables_empty(s):
+STRATEGIES = ("pool", "near", "genetic", "external", "manual")
+
+
+def next_settings(s: studies.Study) -> Dict[str, Any]:
+    """EV5 (`next.strategy`, `next.pick`, `next.external`, `next.stop`): how the next round is chosen and when the loop
+    stops. A study without them: near the best (W15's kinds), today's stop rule."""
+    ex = s.next.extra
+    st = ex.get("strategy")
+    pick = ex.get("pick") if isinstance(ex.get("pick"), dict) else None
+    ext = ex.get("external") if isinstance(ex.get("external"), dict) else {}
+    stop = ex.get("stop") if isinstance(ex.get("stop"), dict) else None
+    return {"strategy": st if st in STRATEGIES else "near", "pick": pick, "external": ext, "stop": stop}
+
+
+def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The next round: the start (round 1: the start grid or its pick), else as the study says it is chosen (EV5) -
+    the next part of the envelope (pool), near the best (the next-sets engine), my optimizer (external), a new
+    envelope by hand (manual: {envelope: {param: text}, pick}). strategy / manual: this round only."""
+    if not s.history and _tables_empty(s) and not manual:
         if s.start_plan() is None:
             raise L.LauncherError("The tables have no runs yet: give the study a start (Set up - the start grid and the "
                                   "scenarios; in the file: start.grid and start.scenarios) or a first table of runs to begin from.")
         return start_round(s)
-    r = next_sets.next_runs(s, write=True)
-    return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"]}
+    how = "manual" if manual else (strategy or next_settings(s)["strategy"])
+    if how not in STRATEGIES:
+        raise L.LauncherError(f"Choose the next round by '{how}'? One of: {', '.join(STRATEGIES)}.")
+    k = max((r.round for r in s.history), default=0) + 1
+    if how == "near":
+        r = next_sets.next_runs(s, write=True)
+        if r["written"]:
+            s2 = studies.load(s.path)
+            s2.history[-1].extra["strategy"] = "near"
+            studies.save(s2)
+        return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"]}
+    if how == "genetic":
+        raise L.LauncherError("The genetic algorithm is not built yet: choose the next part of the envelope, near the best, "
+                              "your optimizer or a new envelope by hand.")
+    from svcore import run_pool
+    names = start_names(s)
+    try:
+        if how == "external":
+            sets, extra = external_sets(s, k, names)
+        else:
+            texts = (manual or {}).get("envelope") if how == "manual" else None
+            pool = run_pool.of_study(s, texts=texts if isinstance(texts, dict) else None)
+            pick = (manual or {}).get("pick") if how == "manual" else next_settings(s)["pick"]
+            if not isinstance(pick, dict) or not pick.get("how"):
+                pick = {"how": "spread" if pool.continuous else "first", "n": max(1, int(s.next.batch))}
+            sets = pool.pick(pick["how"], pick.get("n"), pick.get("where", ""))["sets"][names]
+            extra = {"strategy": how, "pick": dict(pick)}
+            if how == "manual":
+                extra["envelope"] = {n: str(t) for n, t in (texts or {}).items()}
+    except run_pool.PoolError as e:
+        raise L.LauncherError(str(e)) from None
+    if not len(sets):
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    reason = {"pool": "pool", "manual": "manual", "external": "external"}[how]
+    return round_from_sets(s, k, names, sets, reason, extra)
+
+
+def _state(s: studies.Study, k: int, names: List[str], want: int) -> Dict[str, Any]:
+    """What an outside optimizer is told (ask / tell): the envelope, every run so far (inputs, holds, score, each
+    table's state), the conditions, the goal, how many sets are wanted and what was tried."""
+    from svcore import run_pool
+    pool = run_pool.of_study(s)
+    try:
+        rows = sweeps_common.rank(s)["rows"]
+    except sweeps_common.StudyError:
+        rows = []
+    return {
+        "study": s.name, "round": k, "want": want, "names": names,
+        "envelope": {n: (s.search.params[n].extra.get("text") if n in s.search.params else "") or "" for n in names},
+        "params": [{"name": a.name, **({"values": [x if isinstance(x, str) else float(x) for x in a.values]} if a.values is not None
+                                       else {"min": a.lo, "max": a.hi, "log": a.log})} for a in pool.axes],
+        "conditions": list(s.search.constraints),
+        "goal": [{"table": t.id, "objective": {"expr": t.objective.expr, "sense": t.objective.sense}, "constraints": list(t.constraints)}
+                 for t in s.tables],
+        "runs": [{"values": r["values"], "holds": bool(r["feasible"]), "score": r["score"],
+                  "tables": {x["table"]: x["status"] for x in r.get("tables", [])}} for r in rows],
+        "tried": [list(x) for x in sorted(pool.taken, key=str)],
+    }
+
+
+def snap(pool: Any, df: Any) -> Any:
+    """Each value to the envelope: a list's nearest value, a continuous range's clip."""
+    import pandas as pd
+    out = df.copy()
+    for a in pool.axes:
+        col = pd.to_numeric(out[a.name], errors="coerce") if a.values is None or a.values.dtype != object else out[a.name]
+        if a.values is None:
+            out[a.name] = np.clip(col.astype(float), a.lo, a.hi)
+        elif a.values.dtype != object:
+            v = np.asarray(a.values, float)
+            x = col.astype(float).to_numpy()
+            out[a.name] = v[np.abs(v[None, :] - x[:, None]).argmin(axis=1)]
+    return out
+
+
+def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
+    """My optimizer (EV5, ask / tell): the app writes {{state}} (JSON) and runs the command (no shell, in the round's
+    folder); it writes {{out}} - CSV, or JSON (a list of sets or {"sets": [...]}); the sets are snapped to the
+    envelope (unless `snap: false`), the ones tried already and those the conditions refuse are dropped."""
+    import pandas as pd
+    from svcore import placeholders as ph
+    from svcore import run_pool
+    ex = next_settings(s)["external"]
+    cmd = ex.get("command")
+    cmd = [str(a) for a in cmd] if isinstance(cmd, list) else L.ph_split(cmd) if isinstance(cmd, str) else []
+    if not cmd:
+        raise L.LauncherError("My optimizer: its command is empty. Give it, e.g. "
+                              "[\"python\", \"my_optimizer.py\", \"{{state}}\", \"{{out}}\"].")
+    want = max(1, int(s.next.batch))
+    rdir = os.path.join(s.folder, s.next.folder.replace("{{round}}", str(k)))
+    os.makedirs(rdir, exist_ok=True)
+    state, out = os.path.join(rdir, "optimizer_state.json"), os.path.join(rdir, "optimizer_out.csv")
+    atomic_write(state, json.dumps(_state(s, k, names, want), indent=1, default=str))
+    if os.path.exists(out):
+        os.remove(out)
+    args = ph.render_args(cmd, {"state": state, "out": out, "round_dir": rdir, "study_dir": s.folder, "round": k, "n": want},
+                          {"study_cli": L.study_cli()}, "next.external.command")
+    log = os.path.join(rdir, "optimizer.log")
+    code = L._run_command(args, rdir, log)
+    if code != 0 or not os.path.isfile(out):
+        raise L.LauncherError(f"Your optimizer " + (f"exited with {code}" if code else f"wrote no {out}")
+                              + f" - its output is in {log}:\n{L._tail(log)}")
+    try:
+        with open(out, encoding="utf-8-sig") as f:
+            text = f.read()
+        if text.lstrip().startswith(("[", "{")):
+            d = json.loads(text)
+            df = pd.DataFrame(d["sets"] if isinstance(d, dict) else d)
+        else:
+            import io
+            df = pd.read_csv(io.StringIO(text))
+    except (ValueError, KeyError) as e:
+        raise L.LauncherError(f"Your optimizer's {out} could not be read ({e}): write a CSV with a column per parameter "
+                              f"({', '.join(names)}), or JSON - a list of sets.") from None
+    lack = [n for n in names if n not in df.columns]
+    if lack:
+        raise L.LauncherError(f"Your optimizer's sets have no {', '.join(lack)}: a column (or key) per parameter, "
+                              f"{', '.join(names)}.")
+    pool = run_pool.of_study(s)
+    df = df[names]
+    if ex.get("snap", True) is not False:
+        df = snap(pool, df)
+    df = df.drop_duplicates()
+    df = df[pool.holds(df) & pool._fresh(df)].reset_index(drop=True)
+    return df, {"strategy": "external", "asked": want, "snap": ex.get("snap", True) is not False}
 
 
 def measure(s: studies.Study) -> Dict[str, Any]:
@@ -122,11 +268,12 @@ def measure(s: studies.Study) -> Dict[str, Any]:
             "gap_pct": None, "at": time.time()}
 
 
-def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None) -> Dict[str, Any]:
+def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None,
+              strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Propose, hand the runs over (the launcher block: a local pool or your launcher), wait for their results
     in the folder, collect them; record the progress point. clean: empty the results folder first (EV3; None: as the
     study says)."""
-    p = propose(s)
+    p = propose(s, strategy, manual)
     if p["exhausted"]:
         return {**p, "code": 3}
     s = studies.load(s.path)
@@ -188,30 +335,75 @@ def converged(pts: List[Dict[str, Any]]) -> bool:
     return a["values"] is not None and a["values"] == b["values"] == c["values"]
 
 
+STOP_STATES = ("converged", "target", "max_rounds", "max_runs", "exhausted", "time", "stopped")
+
+
+def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: float) -> Optional[str]:
+    """EV5 `next.stop` - the first that holds: max_rounds (rounds this run of the loop), max_runs (runs done in all),
+    converge_rounds / converge_pct (the best better by less than pct % over that many rounds; 0 %: unchanged),
+    target (the goal's value reached with every condition held), hours. No `next.stop`: today's rule (the best
+    unchanged for two rounds)."""
+    rules = next_settings(s)["stop"]
+    if rules is None:
+        return "converged" if converged(pts) else None
+    num = lambda k: float(rules[k]) if isinstance(rules.get(k), (int, float)) and not isinstance(rules.get(k), bool) and rules[k] > 0 else None   # noqa: E731
+    last = pts[-1] if pts else None
+    mr, mx, hrs = num("max_rounds"), num("max_runs"), num("hours")
+    if mr and rounds >= mr:
+        return "max_rounds"
+    if mx and last and last["runs"] >= mx:
+        return "max_runs"
+    tgt = rules.get("target")
+    if isinstance(tgt, (int, float)) and not isinstance(tgt, bool) and last and last["best"] is not None:
+        sense = s.tables[0].objective.sense if s.tables else "min"
+        if (last["best"] <= tgt) if sense != "max" else (last["best"] >= tgt):
+            return "target"
+    n = int(num("converge_rounds") or 0)
+    if n and len(pts) > n:
+        a, b = pts[-1 - n]["best"], pts[-1]["best"]
+        pct = num("converge_pct") or 0.0
+        if a is not None and b is not None:
+            gain = abs(b - a) / max(abs(a), 1e-300) * 100.0
+            if (gain <= pct) if pct else (pts[-1 - n]["values"] == pts[-1]["values"]):
+                return "converged"
+    if hrs and time.time() - t0 >= hrs * 3600:
+        return "time"
+    return None
+
+
 def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None, measure_fn: Optional[Measure] = None,
-              clean: Optional[bool] = None) -> int:
-    """Rounds until nothing is left (3), converged (0), stopped (0), the limit (0); runs that failed (4) or a round
-    that timed out (5) are said, and the loop goes on."""
-    limit = max_rounds or (s.demo.max_rounds if s.demo else 12)
+              clean: Optional[bool] = None, strategy: Optional[str] = None) -> int:
+    """Rounds until a stop condition (EV5's `next.stop`, else converged = the best unchanged for two rounds), nothing
+    left to propose (3), stopped by hand or the round limit (0); runs that failed (4) or a round that timed out (5) are
+    said, and the loop goes on. The last progress point says which condition stopped it (`stop`)."""
+    rules = next_settings(s)["stop"]
+    limit = max_rounds or (int(rules["max_rounds"]) if rules and isinstance(rules.get("max_rounds"), (int, float)) and rules["max_rounds"] > 0
+                           else 1000 if rules else (s.demo.max_rounds if s.demo else 12))
     code = 0
     _STOP[_key(s)] = False
     start = s.history[-1].round if s.history else 0
+    t0 = time.time()
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
-        out = run_round(s, measure_fn=measure_fn, clean=clean)
+        out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy)
         s = studies.load(s.path)
         if on_round:
             on_round(out)
         if out["code"] == 3:
-            mark(s, exhausted=True)
+            mark(s, exhausted=True, stop="exhausted")
             return 3
         code = out["code"] if out["code"] in (4, 5) else code
-        if converged(points(s)):
+        why = stop_reason(s, points(s), (s.history[-1].round if s.history else 0) - start, t0)
+        if why:
+            if rules is not None:
+                mark(s, stop=why)
             return 0
+    if rules is not None and points(s):
+        mark(s, stop="stopped" if _STOP.get(_key(s)) else "max_rounds")
     return code
 
 
 def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = None, measure_fn: Optional[Measure] = None,
-                     clean: Optional[bool] = None) -> None:
+                     clean: Optional[bool] = None, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> None:
     """The panel's Next round / Run until converged, in a thread; the panel polls progress()."""
     with _LOCK:
         if busy(s):
@@ -225,11 +417,11 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
             try:
                 if action == "next":
                     _STOP[_key(st)] = False
-                    out = run_round(st, measure_fn=measure_fn, clean=clean)
+                    out = run_round(st, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
                     if out.get("code") == 3:
                         mark(studies.load(s.path), exhausted=True)
                 else:
-                    run_until(st, max_rounds, measure_fn=measure_fn, clean=clean)
+                    run_until(st, max_rounds, measure_fn=measure_fn, clean=clean, strategy=strategy)
             except Exception as e:      # noqa: BLE001 - shown in the panel, not lost in a thread
                 ERRORS[_key(st)] = str(e)
 
@@ -300,14 +492,15 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     pts = points(s)
     last = pts[-1] if pts else None
     running_now = busy(s) or L.running(s)
-    reason = ("running" if running_now else "exhausted" if last and last.get("exhausted") else "converged" if converged(pts)
-              else "error" if _key(s) in ERRORS else "stopped" if pts else "")
+    said = last.get("stop") if last and last.get("stop") in STOP_STATES else None     # EV5: which condition stopped it
+    reason = ("running" if running_now else said if said else "exhausted" if last and last.get("exhausted")
+              else "converged" if converged(pts) else "error" if _key(s) in ERRORS else "stopped" if pts else "")
     return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now,
-            "converged": converged(pts), "exhausted": bool(last and last.get("exhausted")), "state": reason,
+            "converged": reason == "converged" or (said is None and converged(pts)), "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),
             "runs": live_counts(s),
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct")} for p in pts],
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
-            "tried": tried(s), "axes": [p.name for p in s.shared],
+            "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s)}}

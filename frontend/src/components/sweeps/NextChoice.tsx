@@ -1,0 +1,59 @@
+/* EV5 (owner, 2026-12-12): how the next round is chosen - the next part of the envelope (pool + take n first /
+   spread), near the best (the next-sets engine's kinds), my optimizer (ask / tell: a command with {{state}} and
+   {{out}}; snapped to the envelope unless said otherwise), or a new envelope by hand (asked when the round is sent,
+   kept in the round's record) - and when *Run until a stop condition* stops. Each the study file's own `next` keys,
+   edited through editStudy (one Undo). */
+import { useT, type TKey } from "../../i18n";
+import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { joinCommand, setNext } from "../../sweeps/setup";
+import type { StopRules, Strategy } from "../../sweeps/studyTypes";
+import { Field } from "./RunSettings";
+
+const CHOICES: Strategy[] = ["pool", "near", "external", "manual"];
+const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
+
+export default function NextChoice() {
+  const t = useT();
+  const next = useStudyPanel((x) => x.study?.next) ?? {};
+  const on: Strategy = next.strategy ?? "near";
+  const pick = next.pick ?? null;
+  const stop = next.stop ?? {};
+  const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
+    <label className="su-row">{t(label)}
+      <Field num value={stop[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
+        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></label>);
+  return (
+    <div className="lp-choice" data-strategy={on}>
+      <div className="su-row">{t("lpChosenBy")}
+        <div className="seg lp-strategy" role="group" aria-label={t("lpChosenBy")}>
+          {CHOICES.map((c) => <button key={c} data-strategy={c} className={on === c ? "on" : ""} aria-pressed={on === c}
+            onClick={() => editStudy((x) => setNext(x, { strategy: c }))}>{t(`lpBy_${c}`)}</button>)}
+        </div></div>
+      <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)}</p>
+      {on === "pool" && <div className="su-row">{t("lpTake")}
+        <Field num value={String(pick?.n ?? next.batch ?? 20)} label={t("lpTake")} className="lp-take-n"
+          onDone={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Math.max(1, Math.round(num(v) ?? 20)) } }))} />
+        <div className="seg lp-take-how" role="group" aria-label={t("lpTake")}>
+          {(["first", "spread"] as const).map((h) => <button key={h} data-how={h} className={(pick?.how ?? "first") === h ? "on" : ""}
+            aria-pressed={(pick?.how ?? "first") === h} onClick={() => editStudy((x) => setNext(x, { pick: { how: h, n: pick?.n ?? next.batch ?? 20 } }))}>{t(h === "first" ? "tkFirst" : "tkSpread")}</button>)}
+        </div></div>}
+      {on === "external" && <>
+        <label className="su-wide">{t("lpOptimizer")}
+          <Field num value={joinCommand(next.external?.command ?? [])} label={t("lpOptimizer")} className="lp-optimizer"
+            ph="python my_optimizer.py {{state}} {{out}}" onDone={(v) => editStudy((x) => setNext(x, { command: v }))} /></label>
+        <label className="su-check"><input type="checkbox" className="lp-snap" checked={next.external?.snap !== false}
+          onChange={(e) => editStudy((x) => setNext(x, { snap: e.target.checked }))} /> {t("lpSnap")}</label>
+      </>}
+      <details className="lp-stop-when">
+        <summary>{t("lpStopWhen")}</summary>
+        {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
+        {stopField("max_runs", "lpStopRuns", "lp-stop-runs")}
+        {stopField("converge_pct", "lpStopPct", "lp-stop-pct")}
+        {stopField("converge_rounds", "lpStopPctRounds", "lp-stop-pct-rounds")}
+        {stopField("target", "lpStopTarget", "lp-stop-target")}
+        {stopField("hours", "lpStopHours", "lp-stop-hours")}
+        <p className="card-meta">{t(next.stop ? "lpStopFirst" : "lpStopDefault")}</p>
+      </details>
+    </div>
+  );
+}

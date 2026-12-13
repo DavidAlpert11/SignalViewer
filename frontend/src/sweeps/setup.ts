@@ -4,7 +4,7 @@
    they come from the results' table (Columns, Goal); the loop asks for a goal in Next runs. It is the study file's own blocks - `shared`,
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
-import type { CleanWhen, MergeBy, RoundPick, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
+import type { CleanWhen, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 export type Scale = "linear" | "log" | "values";
 export interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
@@ -287,6 +287,42 @@ export function setMerge(s: Study, o: { by?: MergeBy; file?: string; command?: s
   const l = { ...(s.launcher ?? {}) };
   if (!m.by || m.by === "app") delete l.merge; else l.merge = m;
   return { ...s, launcher: l };
+}
+
+/** EV5: how the next round is chosen (near the best takes the key away: the study as before), what a round of the
+ *  envelope's next part takes, my optimizer's command / snap, and the stop conditions (a rule set to null or 0 goes;
+ *  none left: today's rule). */
+export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | null; command?: string; snap?: boolean;
+  stop?: Partial<Record<keyof StopRules, number | null>> }): Study {
+  const n = { ...(s.next ?? {}) };
+  if (o.strategy) { if (o.strategy === "near") delete n.strategy; else n.strategy = o.strategy; }
+  if (o.pick !== undefined) { if (o.pick) n.pick = o.pick; else delete n.pick; }
+  if (o.command !== undefined || o.snap !== undefined) {
+    const e = { ...(n.external ?? {}) };
+    if (o.command !== undefined) e.command = splitCommand(o.command);
+    if (o.snap !== undefined) { if (o.snap) delete e.snap; else e.snap = false; }
+    n.external = e;
+  }
+  if (n.strategy === "external" && !n.external?.command?.length)
+    n.external = { ...(n.external ?? {}), command: ["python", "my_optimizer.py", "{{state}}", "{{out}}"] };
+  if (o.stop) {
+    const st: StopRules = { ...(n.stop ?? {}) };
+    for (const [k, v] of Object.entries(o.stop) as [keyof StopRules, number | null][]) {
+      if (v === null || (k !== "target" && !(v > 0))) delete st[k]; else st[k] = v;
+    }
+    if (Object.keys(st).length) n.stop = st; else delete n.stop;
+  }
+  return { ...s, next: n };
+}
+
+/** EV5: a new envelope typed by hand, one parameter a line (`Kp: 1:0.5:3`) - the parameters it names, or null. */
+export function handEnvelope(text: string, names: string[]): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const line of text.split(/\r?\n|;/)) {
+    const m = line.match(/^\s*([^:=]+?)\s*[:=]\s*(.+?)\s*$/);
+    if (m && names.includes(m[1])) out[m[1]] = m[2];
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Where the results are read from, as the study says it (EV3's folder and files, else the results glob). */

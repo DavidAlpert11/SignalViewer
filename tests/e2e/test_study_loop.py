@@ -240,3 +240,60 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
     pg.wait_for_function("document.body.innerText.includes('Merged again: 4 of 4 runs have results.')")
     rep = json.load(open(os.path.join(folder, "next", "round_1", "round_report.json")))
     assert rep["back"] == 4 and rep["failed"] == []
+
+
+def test_a_round_by_hand_then_a_stop_by_rounds(pg):
+    """EV5: *Chosen by* - a new envelope by hand (typed when the round is sent, kept in the round's record), then the
+    envelope's next part with *Stop when: rounds 1* - *Run until a stop condition* stops after one round and says so."""
+    import json
+    import sys
+    folder = os.path.join(pg.env["out"], "ev5_choice")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "prog.py"), "w") as f:
+        f.write(PROG_EV4)
+    open(os.path.join(folder, "fixed"), "w").close()
+    study = {"version": 1, "name": "ev5", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"},
+                                                      "objective": {"expr": "y", "sense": "min"}}],
+             "shared": [{"name": "a"}], "search": {"params": {"a": {"text": "1, 2, 3, 4, 5, 6, 7, 8", "values": [1, 2, 3, 4, 5, 6, 7, 8]}}},
+             "start": {"grid": 4, "scenarios": {"T1": {}}, "pick": {"how": "first", "n": 2}}, "next": {"batch": 2},
+             "launcher": {"submit": [sys.executable, "{{study_dir}}/prog.py", "{{params_file}}"], "submit_mode": "run", "local_workers": 2,
+                          "params_name": "{{table}}/{{run_id}}.json",
+                          "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "study_dir": "{{study_dir}}", "out": "{{results_file}}"}',
+                          "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "never"}}}
+    path = os.path.join(folder, "ev5.svstudy.json")
+    with open(path, "w") as f:
+        json.dump(study, f)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".su-send-btn").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+                         timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=60000)
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".lp-strategy [data-strategy=manual]").click()
+    pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'manual'")
+    assert "type the round's envelope" in pg.locator(".lp-choice-hint").inner_text()
+    pg.locator(".lp-next").click()
+    if pg.locator(".dialog.small", has_text="Save").count():                     # the edit first saved, as Send does
+        pg.locator(".dialog.small .btn.primary").click()
+    dlg = pg.locator(".dialog.small", has_text="The next round's envelope")
+    dlg.locator("textarea").fill("a: 5, 6")
+    dlg.locator(".btn.primary").click()
+    dlg.locator(".prompt-choice").select_option("all")
+    dlg.locator(".btn.primary").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '2' && document.querySelector('.lp').dataset.state !== 'running'",
+                         timeout=120000)
+    with open(path, encoding="utf-8") as f:
+        rnd = json.load(f)["history"][1]
+    assert rnd["strategy"] == "manual" and rnd["envelope"] == {"a": "5, 6"} and sorted(p["values"]["a"] for p in rnd["proposals"]) == [5, 6]
+    pg.locator(".lp-strategy [data-strategy=pool]").click()
+    pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
+    from test_sweeps_workspace import _field
+    _field(pg, ".lp-stop-rounds", "1")
+    pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 1")
+    pg.locator(".lp-run").click()
+    if pg.locator(".dialog.small", has_text="Save").count():
+        pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=120000)
+    assert pg.locator(".lp").get_attribute("data-points") == "3"
+    assert "its rounds are done" in pg.locator(".lp-state").inner_text()

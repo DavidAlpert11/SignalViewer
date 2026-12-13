@@ -4,7 +4,7 @@
    saved back, so fields this version does not know survive. */
 
 export type Role = "shared" | "scenario" | "local" | "output" | "ignore";
-export type Reason = "refine" | "boundary" | "gap" | "start";
+export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 type Extra = { [k: string]: unknown };
 type Values = Record<string, number | string>;
@@ -47,7 +47,9 @@ export interface Study extends Extra {
   shared?: { name: string; tolerance?: number }[];
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };
   search?: { params: Record<string, SearchParam>; constraints?: string[] };
-  next?: { batch?: number; mix?: { refine: number; boundary: number; gap: number }; folder?: string; columns?: string[] | null; format?: "csv" | "xlsx" };
+  next?: { batch?: number; mix?: { refine: number; boundary: number; gap: number }; folder?: string; columns?: string[] | null; format?: "csv" | "xlsx";
+    /** EV5: how the next round is chosen, what a pool round takes, my optimizer, when the loop stops */
+    strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
@@ -107,6 +109,12 @@ export interface LauncherSubmitResult {
 }
 /** EV3: when the results folder is emptied before a round (a study without it: never). */
 export type CleanWhen = "ask" | "always" | "never";
+/** EV5: this round only - chosen another way, or a new envelope by hand */
+export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } }
+/** EV5: how the next round is chosen */
+export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
+/** EV5: the loop stops when the first holds */
+export interface StopRules { max_rounds?: number; max_runs?: number; converge_rounds?: number; converge_pct?: number; target?: number; hours?: number }
 export type MergeBy = "app" | "file" | "command";
 /** EV4: a run as the live table shows it */
 export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
@@ -137,7 +145,8 @@ export interface LauncherStatusResult {
 /** The loop of any study (svcore/loop.py progress()): rounds so far, the runs now, the best, every value tried. */
 export interface LoopProgress {
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
-  state: "" | "running" | "converged" | "exhausted" | "stopped" | "error"; error: string;
+  state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
+  strategy?: Strategy;
   runs: { done: number; running: number; failed: number };
   points: { round: number; runs: number; best: number | null; gap_pct: number | null }[];
   best: { values: Values; score: number } | null;

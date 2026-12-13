@@ -16,7 +16,7 @@ import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
 import { registerWork, workChanged } from "../unsaved";
 import { STUDY_EXT, fileKind } from "./studyFile";
-import type { DemoProgress, LauncherSubmitResult, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
+import type { DemoProgress, LauncherSubmitResult, LoopMore, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
 
 export type { StudyPanelState };
 
@@ -286,11 +286,11 @@ function pollDemo(): void {
 /** The loop (any study with a launcher command): Next round / Run until converged / Stop / Reset, polled while
  *  it runs; the answer and the study (its history) follow each finished round. */
 let loopPoll = 0;
-export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean): Promise<void> {
+export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
   set({ error: "" });
   try {
     if ((action === "next" || action === "run") && (isUnsaved() || !get().path)) throw new Error("save");
-    set({ loopProgress: await studyApi.loop(get().path, action, clean) });
+    set({ loopProgress: await studyApi.loop(get().path, action, clean, more) });
     if (action !== "reset") pollLoop();
   } catch (e) { if ((e as Error).message !== "save") set({ error: (e as Error).message }); else throw e; }
 }

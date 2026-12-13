@@ -244,6 +244,89 @@
       "csv",
       "xlsx"
      ]
+    },
+    "strategy": {
+     "enum": [
+      "pool",
+      "near",
+      "genetic",
+      "external",
+      "manual"
+     ],
+     "description": "EV5: how the next round is chosen (absent: near the best)"
+    },
+    "pick": {
+     "type": "object",
+     "properties": {
+      "how": {
+       "enum": [
+        "all",
+        "first",
+        "spread",
+        "where"
+       ]
+      },
+      "n": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "where": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": true,
+     "description": "EV5: what a round chosen by the next part of the envelope takes (absent: first next.batch)"
+    },
+    "external": {
+     "type": "object",
+     "description": "EV5: my optimizer - command (no shell; {{state}} {{out}} {{round_dir}} {{n}}), snap (default true)",
+     "properties": {
+      "command": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       }
+      },
+      "snap": {
+       "type": "boolean"
+      }
+     },
+     "additionalProperties": true
+    },
+    "stop": {
+     "type": "object",
+     "description": "EV5: stop when the first holds (absent: the best unchanged for two rounds, 12 rounds at most)",
+     "properties": {
+      "max_rounds": {
+       "type": "number",
+       "minimum": 0
+      },
+      "max_runs": {
+       "type": "number",
+       "minimum": 0
+      },
+      "converge_rounds": {
+       "type": "number",
+       "minimum": 0
+      },
+      "converge_pct": {
+       "type": "number",
+       "minimum": 0
+      },
+      "hours": {
+       "type": "number",
+       "minimum": 0
+      },
+      "target": {
+       "type": "number"
+      }
+     },
+     "additionalProperties": true
     }
    },
    "required": [],
@@ -562,7 +645,11 @@
           "refine",
           "boundary",
           "gap",
-          "start"
+          "start",
+          "pool",
+          "manual",
+          "external",
+          "genetic"
          ]
         },
         "state": {
@@ -610,6 +697,13 @@
        }
       },
       "additionalProperties": true
+     },
+     "envelope": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "EV5: a round's envelope typed by hand"
      }
     },
     "required": [],

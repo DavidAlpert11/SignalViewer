@@ -2,7 +2,7 @@
    sweeps_farm.py). Types: studyTypes.ts (the W0 contract). */
 import { call } from "../api";
 import type { FromTable } from "./setup";
-import type { CleanPreview, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { CleanPreview, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -43,8 +43,8 @@ export const studyApi = {
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}`),
   demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
   /** EV3 clean: empty the results folder before each round (undefined: as the study says) */
-  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean) =>
-    call<LoopProgress>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}) }),
+  loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean, more?: LoopMore) =>
+    call<LoopProgress>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
   /** EV3: what emptying the results folder before the round would delete (nothing is deleted) */
   /** EV4: Merge again / Re-run failed / one run's log */
   merge: (study_path: string) => call<RoundReport>("/api/sweeps/launcher/merge", { study_path }),
