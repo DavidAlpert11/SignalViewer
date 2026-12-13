@@ -3,6 +3,7 @@ that the page, the PDF and Word draw like any other text. The numbers are checke
 known; the demo recordings (examples/report_demo) are checked end to end."""
 import json
 import os
+import re
 
 import numpy as np
 import pandas as pd
@@ -496,3 +497,27 @@ def test_stretches_lines_up_every_stretch_at_its_start(tmp_path):
     assert "never held" in md
     md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "stretches", "arg": "", "opts": [], "runs": [rid]}], "en")
     assert "Write the condition" in md
+
+
+def test_b1_requirements_a_row_per_run_above_four_runs_and_failures_only():
+    """Lecturer's review B1: 30 students as 30 columns could not be read - above four runs a row per run, a column per
+    requirement with the measured value and its mark, and how many it meets; `| failures` keeps the failing runs."""
+    from app.reportparts import REQ_RUN_COLUMNS
+    s = Store()
+    mc = os.path.join(SIM, "montecarlo")
+    files = sorted(f for f in os.listdir(mc) if f.endswith(".csv"))
+    assert len(files) > REQ_RUN_COLUMNS
+    rids = [s.open_file(os.path.join(mc, f)).id for f in files]
+    md, _, _ = parts(s, rids, "requirements", opts={"requirements": ["table"]})
+    head = next(line for line in md.splitlines() if line.startswith("| File"))
+    assert head.rstrip(" |").endswith("Met")
+    body = [line for line in md.splitlines() if line.startswith("| ") and not line.startswith("| File")]
+    assert len(body) == len(rids)                                     # a row per run
+    assert all(re.search(r"\| \d+ / \d+ \|$", line) for line in body)
+    assert any("✔" in line for line in body)
+    n_bad = int(re.search(r"(\d+) of %d runs meet" % len(rids), md).group(1))
+    md2, _, _ = parts(s, rids, "requirements", opts={"requirements": ["table", "failures"]})
+    rows2 = [line for line in md2.splitlines() if line.startswith("| ") and not line.startswith("| File")]
+    assert len(rows2) == len(rids) - n_bad and all("✖" in line for line in rows2)
+    if not rows2:
+        assert "No run fails" in md2

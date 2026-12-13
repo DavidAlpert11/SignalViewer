@@ -26,6 +26,7 @@ S: Dict[str, Dict[str, Any]] = {
         "req_verdict_pass": "**Verdict: ✔ every requirement is met.**", "req_verdict_fail": "**Verdict: ✖ {n} not met.**",
         "req_runs": "**{ok} of {n} runs meet every requirement.**", "req_runs_bad": "Not met: {list}.",
         "req_head": ["Requirement", "Verdict", "Measured", "First failed at (s)"], "req_req": "Requirement",
+        "req_met": "Met", "req_times": "{n}× outside", "req_no_fail": "No run fails a requirement.",
         "req_skipped": "– not judged", "req_error": "⚠ error", "req_limit": "limit", "req_outside": "outside {n} times, first at {t} s", "req_outside1": "outside once, at {t} s",
         "n_runs": ["1 run", "{n} runs"], "n_reqs": ["1 requirement", "{n} requirements"],
         "req_hl": "{r} not met - {m}", "req_plot": "{r} - where it failed",
@@ -272,6 +273,7 @@ S: Dict[str, Dict[str, Any]] = {
         "req_verdict_pass": "**פסק דין: ✔ כל הדרישות מתקיימות.**", "req_verdict_fail": "**פסק דין: ✖ {n} לא מתקיימות.**", "req_verdict_fail1": "**פסק דין: ✖ דרישה אחת לא מתקיימת.**",
         "req_runs": "**{ok} מתוך {n} ריצות עומדות בכל הדרישות.**", "req_runs_bad": "לא עומדות: {list}.",
         "req_head": ["דרישה", "פסק דין", "נמדד", "נכשלה לראשונה (ש')"], "req_req": "דרישה",
+        "req_met": "התקיימו", "req_times": "{n}× מחוץ לגבול", "req_no_fail": "אף ריצה לא נכשלת בדרישה.",
         "req_skipped": "– לא נבדקה", "req_error": "⚠ שגיאה", "req_limit": "גבול", "req_outside": "מחוץ לגבול {n} פעמים, לראשונה ב-{t} ש'", "req_outside1": "מחוץ לגבול פעם אחת, ב-{t} ש'",
         "n_runs": ["ריצה אחת", "{n} ריצות"], "n_reqs": ["דרישה אחת", "{n} דרישות"],
         "req_hl": "{r} לא מתקיימת - {m}", "req_plot": "{r} - היכן נכשלה",
@@ -506,7 +508,7 @@ S: Dict[str, Dict[str, Any]] = {
         "no_ref": "אין אובייקט בשם \"{r}\" (אובייקטים: {list}).", "no_base": "אין קובץ פתוח בשם כמו \"{b}\" (קבצים: {list}).",
     },
 }
-KNOWN = {"requirements": "top N, table", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
+KNOWN = {"requirements": "top N, table, failures", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
@@ -661,6 +663,8 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             out["quiet"] = True                          # the part writes nothing when it has nothing (its heading goes too)
         elif lo in ("table", "table only"):
             out["table"] = True
+        elif lo in ("failures", "failures only") and part == "requirements":
+            out["failures"] = True                       # B1: only what fails
         elif lo in ("position", "velocity", "attitude"):
             out.setdefault("what", []).append(lo)
         else:

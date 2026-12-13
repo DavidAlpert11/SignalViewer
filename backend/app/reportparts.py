@@ -1006,14 +1006,22 @@ def _verdicts(store, rids: Sequence[str], lang: Optional[str] = None) -> Tuple[O
     return first, out, errors
 
 
+REQ_RUN_COLUMNS = 4               # above it the table turns: a row per run (B1)
+REQ_UNITS = {"overshoot": "%", "settle": "s", "rise": "s"}     # the measured value's unit when the file names none
+
+
 def requirements(p: Part, rids: List[str], arg: str, o: Dict):
-    """CC15: the verification - every run against its checks file: a verdict line, the requirements table (a row
-    per requirement, a column per run when there are several), and a plot of each failure where it failed."""
+    """CC15: the verification - every run against its checks file: a verdict line, the requirements table, and a plot
+    of each failure where it failed. The table: one run - a row per requirement; up to REQ_RUN_COLUMNS runs - a column
+    per run; more (a class's 30 submissions, B1 of the lecturer's review) - a row per run, a column per requirement
+    with the measured value and its mark, and how many it meets. `| failures`: only the runs (one run: the
+    requirements) that fail."""
     st, S_ = p.store, p.S
     cf, runs, errors = _verdicts(st, rids, p.lang)
     flt = arg.strip().lower()
     if flt:
         runs = [(rid, [r for r in res if flt in str(r.get("name", "")).lower()]) for rid, res in runs]
+    all_runs = len(runs)
     for e in errors:
         p.say("*⚠ %s*" % e)
     if not runs or not any(res for _, res in runs):
@@ -1042,18 +1050,45 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
             return S_["req_outside"].format(n=r["violations"], t=secs(r.get("first")))
         return "—"
 
-    if len(runs) == 1:
-        rid, res = runs[0]
+    shown = runs
+    if o.get("failures"):
+        shown = [(rid, [r for r in res if r["status"] == "fail"] if all_runs == 1 else res) for rid, res in runs if rid in bad_runs]
+        if not shown:
+            p.say("*%s*" % S_["req_no_fail"])
+    if not shown:
+        pass                                             # said above: nothing fails
+    elif all_runs == 1:
+        rid, res = shown[0]
         p.say(table(S_["req_head"], [[r["name"], status.get(r["status"], r["status"]), measured(r), secs(r.get("first")) if r["status"] == "fail" else "—"]
                                      for r in res]))
-    else:
-        names = list(dict.fromkeys(r["name"] for _, res in runs for r in res))
-        by = {(rid, r["name"]): r for rid, res in runs for r in res}
+    elif all_runs <= REQ_RUN_COLUMNS:
+        names = list(dict.fromkeys(r["name"] for _, res in shown for r in res))
+        by = {(rid, r["name"]): r for rid, res in shown for r in res}
         rows = []
         for n in names:
-            cells = [status.get(by[(rid, n)]["status"], "") if (rid, n) in by else "—" for rid, _ in runs]
+            cells = [status.get(by[(rid, n)]["status"], "") if (rid, n) in by else "—" for rid, _ in shown]
             rows.append([n] + cells)
-        p.say(table([S_["req_req"]] + [_name(st, rid) for rid, _ in runs], rows))
+        p.say(table([S_["req_req"]] + [_name(st, rid) for rid, _ in shown], rows))
+    else:
+        names = list(dict.fromkeys(r["name"] for _, res in runs for r in res))
+        mark = {"pass": "✔", "fail": "✖"}
+
+        def cell(r: Optional[dict]) -> str:
+            if r is None:
+                return "—"
+            if r["status"] in mark:
+                u = r.get("unit") or REQ_UNITS.get(str(r.get("kind")), "")
+                v = ("%s %s" % (fmt(r["value"]), u)).strip() if r.get("value") is not None else \
+                    (S_["req_times"].format(n=r["violations"]) if r["status"] == "fail" and r.get("violations") else "")
+                return ("%s %s" % (v, mark[r["status"]])).strip()
+            return status.get(r["status"], r["status"])
+        rows = []
+        for rid, res in shown:
+            by_n = {r["name"]: r for r in res}
+            judged = [r for r in res if r["status"] in ("pass", "fail")]
+            rows.append([_name(st, rid)] + [cell(by_n.get(n)) for n in names]
+                        + ["%d / %d" % (sum(1 for r in judged if r["status"] == "pass"), len(judged))])
+        p.say(table([S_["file"]] + names + [S_["req_met"]], rows))
     fails = [(rid, r) for rid, res in runs for r in res if r["status"] == "fail"]
     for rid, r in fails:
         who = r["name"] if len(runs) == 1 else "%s: %s" % (_name(st, rid), r["name"])

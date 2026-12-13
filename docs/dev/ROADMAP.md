@@ -3040,3 +3040,5 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   the step's start where the signal leaves it); test_summary.py checks it against `requirements.judge`.
 - [x] RV-L-B2 a session finds its files beside it - routes/session.py: save adds each run's `relPath` (optional),
   load (`find_beside`) tries a missing path by relPath, then by name in the session's folder. test_session_beside.py.
+- [x] RV-L-B1 the requirements table at class size - reportparts.requirements: above `REQ_RUN_COLUMNS` (4) runs a row per
+  run, a column per requirement (value + unit + ✔ / ✖), *Met* n / m; option `failures`. test_report_parts.py.
