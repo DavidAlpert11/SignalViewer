@@ -39,7 +39,7 @@ export default function ComparePairs({ runs, base, others, tols, setTols }: {
   };
   return (
     <div className="cmp-pairs">
-      <button className="sim-settings-toggle cmp-pairs-toggle" aria-expanded={open} onClick={() => setOpen(!open)} title={t("cmpPairsHint")}>
+      <button className="cmp-pairs-toggle" aria-expanded={open} onClick={() => setOpen(!open)} title={t("cmpPairsHint")}>
         <Icon.Chevron className="chev" /> {t("cmpPairs")}{pairs.length > 0 && <span className="tag">{pairs.length}</span>}
       </button>
       {open && <>
