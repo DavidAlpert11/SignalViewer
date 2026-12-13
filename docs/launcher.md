@@ -81,6 +81,21 @@ study's folder - never the study's folder itself, one holding the study file or 
 what to change). *Ask*: before a round the app shows the folder and how many files it holds; on the command line,
 `study submit --clean` / `study loop --clean`.
 
+### One table from the round, and its check
+
+*Run settings ▸ One table from* (`launcher.merge`): **the app** (default: every file of the results folder),
+**the wrapper's file** (`{"by": "file", "file": "{{round_dir}}/sweep.csv"}` - one file your wrapper writes for the whole
+round) or **my program** (`{"by": "command", "command": ["python", "merge.py", "{{results_dir}}", "{{out}}"]}` - run in
+the round's folder without a shell once the round's runs have ended; it writes the table at `{{out}}`). Either way the
+rows are matched to the runs as above and the result is `round_<k>/collected_<table>.csv` with `round`.
+
+Each run's output goes to its own log, `round_<k>/logs/<run_id>.log` (submit.log keeps how each run ended and the end
+of a failed run's log). *This round's runs* shows every run live - waiting, running, done, failed (exit code), over its
+time limit, no results - with its time and its log; *Re-run failed* sends those runs again (the others are kept);
+*Merge again* reads the results again (your merge program runs again). `round_<k>/round_report.json`: sent, back,
+missing, failed (exit code, time limit), rows of no run, duplicate rows, the outputs *Columns* expects that no row has.
+On the command line: `study merge drones.svstudy.json [--round K] [--json]`.
+
 ## A sweep wrapper on this PC
 
 Between "one run per command" and a farm: a **wrapper** gets the whole round and runs your simulation once per
@@ -131,6 +146,7 @@ will run. **Run them** shows the exact command once per session, runs it, and sh
 ```bash
 python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # the envelope's count; what round 1 takes
 python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
+python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results read again; its check
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
 python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local]
 ```

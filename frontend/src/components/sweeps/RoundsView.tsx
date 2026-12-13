@@ -11,7 +11,7 @@ import { useStudy, useSweeps } from "../../sweeps/state";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { readiness } from "../../sweeps/setup";
-import { notifyError } from "../../sweeps/notify";
+import { notify, notifyError } from "../../sweeps/notify";
 import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain } from "./NextRunsView";
@@ -101,25 +101,71 @@ function Rounds() {
   );
 }
 
-/** The last round's runs and their states (the launcher's status, polled while a round runs). */
+/** EV4: the last round's runs, live - each one's state (queued / running / done / failed / timed out / no results),
+ *  its time and its own log; the round's check (sent, back, failed, rows of no run, duplicates, outputs no row has);
+ *  *Re-run failed* and *Merge again*. Polled while the round runs (the status read only: nothing written). */
 function RoundRuns() {
   const t = useT();
+  const lang = useApp((s) => s.lang);
   const status = useStudyPanel((s) => s.status);
+  const path = useStudyPanel((s) => s.path);
+  const running = useStudyPanel((s) => !!s.loopProgress?.running);
+  const [log, setLog] = useState<{ run: string; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const live = running || (!!status && !status.finished);
+  useEffect(() => {
+    if (!path) return;
+    let gone = false;
+    const tick = async () => {
+      try { const st = await studyApi.status(path, false); if (!gone) useStudyPanel.setState({ status: st }); } catch { /* no round yet */ }
+    };
+    void tick();
+    const id = live ? window.setInterval(() => { void tick(); }, 1500) : 0;
+    return () => { gone = true; window.clearInterval(id); };
+  }, [path, live]);
   if (!status?.runs.length) return <p className="empty-note nr-none">{t("nrNoStatus")}</p>;
+  const rep = status.report;
+  const again = status.runs.filter((r) => r.state === "failed" || r.state === "missing").length;
+  const act = async (what: "rerun" | "merge") => {
+    setBusy(true);
+    try {
+      if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
+      else { const r = await studyApi.merge(path); notify(t("nrMerged", { back: r.back, sent: r.sent })); }
+      useStudyPanel.setState({ status: await studyApi.status(path, what === "merge") });
+    } catch (e) { notifyError(e); } finally { setBusy(false); }
+  };
+  const showLog = async (run: string) => {
+    if (log?.run === run) { setLog(null); return; }
+    try { setLog({ run, text: (await studyApi.runLog(path, run)).text }); } catch (e) { notifyError(e); }
+  };
   return (
-    <div className="nr-runs" data-round={status.round}>
-      <p className="hint cp-run-states" role="status">{t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</p>
-      {!!status.unmatched && <p className="hint nr-unmatched" role="status">{t("nrUnmatched", { n: status.unmatched })}</p>}
+    <div className="nr-runs" data-round={status.round} data-live={live ? "1" : "0"}>
+      {rep ? <p className="hint nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running })}
+        {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
+        {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
+        {rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}</p>
+        : <p className="hint cp-run-states" role="status">{t("cpRunsCount", { k: status.round, done: status.counts.done, sub: status.counts.submitted, failed: status.counts.failed, missing: status.counts.missing })}</p>}
+      <div className="card-next">
+        <button className="btn outline sm nr-rerun" disabled={busy || live || !again} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: again })}</button>
+        <button className="btn outline sm nr-merge" disabled={busy || live} title={t("nrMergeTip")} onClick={() => { void act("merge"); }}>{t("nrMergeAgain")}</button>
+      </div>
       <div className="sw-table-wrap">
         <table className="sw-table">
-          <thead><tr><th>{t("nrRun")}</th><th>{t("nrTable")}</th><th>{t("nrState")}</th><th>{t("nrResult")}</th></tr></thead>
-          <tbody>{status.runs.map((r) => (
-            <tr key={`${r.table}/${r.run_id}`} data-state={r.state}>
-              <td className="mono">{r.run_id}</td><td>{r.table}</td>
-              <td className={r.state === "failed" ? "sw-error" : ""}>{t(`nrState_${r.state}` as TKey)}</td>
-              <td className="hint mono"><bdi dir="ltr">{r.result ?? ""}</bdi></td>
-            </tr>
-          ))}</tbody>
+          <thead><tr><th>{t("nrRun")}</th><th>{t("nrTable")}</th><th>{t("nrState")}</th><th>{t("nrTime")}</th><th>{t("nrLog")}</th><th>{t("nrResult")}</th></tr></thead>
+          <tbody>{status.runs.flatMap((r) => {
+            const st = r.live ?? r.state;
+            const row = (
+              <tr key={`${r.table}/${r.run_id}`} data-run={r.run_id} data-state={r.state} data-live={st}>
+                <td className="mono">{r.run_id}</td><td>{r.table}</td>
+                <td className={st === "failed" || st === "timed_out" ? "sw-error" : ""}>{t(`nrState_${st}` as TKey)}{r.code ? ` (${r.code})` : ""}</td>
+                <td className="num">{r.seconds != null ? `${fmtNum(r.seconds, lang, 3)} s` : ""}</td>
+                <td>{r.log && <button className="linklike nr-log" aria-expanded={log?.run === r.run_id} onClick={() => { void showLog(r.run_id); }}>{t("nrShowLog")}</button>}</td>
+                <td className="hint mono"><bdi dir="ltr">{r.result ?? ""}</bdi></td>
+              </tr>);
+            return log?.run === r.run_id
+              ? [row, <tr key={`${r.run_id}/log`} className="nr-log-row"><td colSpan={6}><pre dir="ltr" className="nr-log-text">{log.text || "-"}</pre></td></tr>]
+              : [row];
+          })}</tbody>
         </table>
       </div>
     </div>

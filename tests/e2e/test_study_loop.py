@@ -183,3 +183,60 @@ def test_the_results_folder_emptied_when_asked(pg):
     assert "stale_1.csv" not in left and "notes.txt" in left and len(left) > 2
     with open(r["path"], encoding="utf-8") as f:
         assert json.load(f)["launcher"]["results"]["clean"] == "ask"
+
+
+PROG_EV4 = r'''
+import json, os, sys
+p = json.load(open(sys.argv[1]))
+print("run", p["run_id"], "a =", p["a"])
+if p["a"] == 3 and not os.path.exists(os.path.join(p["study_dir"], "fixed")):
+    print("cannot open the licence file")
+    sys.exit(2)
+os.makedirs(os.path.dirname(p["out"]), exist_ok=True)
+open(p["out"], "w").write("a,y,run_id\n%s,%s,%s\n" % (p["a"], (p["a"] - 2) ** 2, p["run_id"]))
+'''
+
+
+def test_the_rounds_runs_live_and_re_run_failed(pg):
+    """EV4: *This round's runs* - each run's state, its time and its own log; the round's check; *Re-run failed*
+    sends only the failed run again; *Merge again* reads the results again."""
+    import json
+    import sys
+    folder = os.path.join(pg.env["out"], "ev4_live")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "prog.py"), "w") as f:
+        f.write(PROG_EV4)
+    study = {"version": 1, "name": "ev4", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"},
+                                                      "objective": {"expr": "y", "sense": "min"}}],
+             "shared": [{"name": "a"}], "search": {"params": {"a": {"text": "1, 2, 3, 4", "values": [1, 2, 3, 4]}}},
+             "start": {"grid": 4, "scenarios": {"T1": {}}, "pick": {"how": "all"}},
+             "launcher": {"submit": [sys.executable, "{{study_dir}}/prog.py", "{{params_file}}"], "submit_mode": "run", "local_workers": 2,
+                          "params_name": "{{table}}/{{run_id}}.json",
+                          "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "study_dir": "{{study_dir}}", "out": "{{results_file}}"}',
+                          "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "never"}}}
+    path = os.path.join(folder, "ev4.svstudy.json")
+    with open(path, "w") as f:
+        json.dump(study, f)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".su-send-btn").click()
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+                         timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=60000)      # the first results shown at once
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    runs = pg.locator(".nr-runs")
+    pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 3")
+    bad = runs.locator("tr[data-live=failed]")
+    assert bad.count() == 1 and "(2)" in bad.inner_text()
+    assert "sent 4 · back 3 · failed 1" in runs.locator(".nr-report").inner_text()
+    bad.locator(".nr-log").click()
+    pg.locator(".nr-log-text", has_text="cannot open the licence file").wait_for()
+    open(os.path.join(folder, "fixed"), "w").close()
+    runs.locator(".nr-rerun").click()
+    pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 4", timeout=60000)
+    pg.wait_for_function("document.querySelector('.nr-runs .nr-report')?.innerText.includes('back 4')", timeout=30000)
+    runs.locator(".nr-merge").click()
+    pg.wait_for_function("document.body.innerText.includes('Merged again: 4 of 4 runs have results.')")
+    rep = json.load(open(os.path.join(folder, "next", "round_1", "round_report.json")))
+    assert rep["back"] == 4 and rep["failed"] == []

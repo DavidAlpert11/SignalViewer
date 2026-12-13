@@ -170,6 +170,8 @@
 /* EV0e: Next runs' tabs (Rounds / This round's runs / Map) and the suggested runs folded in the next round's card */
 .nr-tabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .nr-rounds, .nr-runs { display: flex; flex-direction: column; gap: 10px; }
+.nr-runs .card-next { display: flex; gap: var(--sp-1_5); flex-wrap: wrap; }
+.nr-log-text { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 12px; color: var(--muted); background: var(--panel-2); padding: 6px 8px; border-radius: var(--r-xs); }
 .nx-suggest { border-top: 1px solid var(--line); padding-top: 6px; }
 .nx-suggest > summary { cursor: pointer; font-weight: 600; }
 .nx-suggest .sw-propose { margin-top: 6px; }

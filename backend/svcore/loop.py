@@ -134,14 +134,16 @@ def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = No
     code, st = L.wait(s, poll=0.2, on_poll=on_poll)
     s = studies.load(s.path)
     if not st["counts"]["done"] and not _STOP.get(_key(s)):        # stopped by hand: no error, the round says it
-        log = os.path.join(L.round_dir(s, s.history[-1]), "submit.log")
-        try:
-            with open(log, encoding="utf-8", errors="replace") as f:
-                tail = "".join(f.readlines()[-6:]).strip()
-        except OSError:
-            tail = ""
-        raise L.LauncherError(f"No run of round {st['round']} gave a result in the results folder "
-                              f"({reads(s)}). The command's output ({log}) ends with:\n{tail or '(nothing)'}")
+        rdir = L.round_dir(s, s.history[-1])
+        rep = st.get("report") or {}
+        # EV4: the round's report, and the end of the first run's own log (else the round's submit.log)
+        logs = [os.path.join(s.folder, x["log"]) for x in st["runs"] if x.get("log")]
+        log = logs[0] if logs else os.path.join(rdir, "submit.log")
+        tail = L._tail(log)
+        said = (f"sent {rep.get('sent', 0)}, failed {len(rep.get('failed', []))}, missing {rep.get('missing', 0)}"
+                + (f", rows of no run {rep['unmatched']}" if rep.get("unmatched") else ""))
+        raise L.LauncherError(f"No run of round {st['round']} gave a result in the results folder ({reads(s)}) - {said}. "
+                              f"The output ({log}) ends with:\n{tail or '(nothing)'}")
     point = (measure_fn or measure)(s)
     append_point(s, point)
     return {**p, "code": code, "status": st, "point": point}

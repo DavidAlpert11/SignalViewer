@@ -6,7 +6,7 @@ import { useT } from "../../i18n";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { joinCommand, resultsRead, runWhere, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { joinCommand, resultsRead, runWhere, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 /** A text field written when it is left; it shows the stored value again after an undo (key = the value). */
 export function Field({ value, onDone, label, ph, className, num }: { value: string; onDone: (v: string) => void; label: string; ph?: string; className?: string; num?: boolean }) {
@@ -78,7 +78,30 @@ function ResultsWhere() {
           </div></div>
       </>}
       <p className="card-meta">{t("suResultsHint")}</p>
+      <MergeHow />
     </fieldset>
+  );
+}
+
+/** EV4: who makes the round's table - the app (every file of the folder), the wrapper's file, or my program. */
+function MergeHow() {
+  const t = useT();
+  const m = useStudyPanel((x) => x.study?.launcher?.merge) ?? {};
+  const by = m.by ?? "app";
+  return (
+    <>
+      <div className="su-row">{t("suMerge")}
+        <div className="seg su-merge" role="group" aria-label={t("suMerge")}>
+          {(["app", "file", "command"] as const).map((b) => <button key={b} data-merge={b} className={by === b ? "on" : ""} aria-pressed={by === b}
+            onClick={() => editStudy((x) => setMerge(x, { by: b }))}>{t(`suMerge_${b}`)}</button>)}
+        </div></div>
+      {by === "file" && <label className="su-row">{t("suMergeFile")}
+        <Field num value={m.file ?? ""} label={t("suMergeFile")} className="su-merge-file" onDone={(v) => editStudy((x) => setMerge(x, { file: v }))} /></label>}
+      {by === "command" && <label className="su-wide">{t("suMergeCommand")}
+        <Field num value={joinCommand(m.command ?? [])} label={t("suMergeCommand")} className="su-merge-command"
+          onDone={(v) => editStudy((x) => setMerge(x, { command: v }))} /></label>}
+      {by !== "app" && <p className="card-meta">{t(by === "file" ? "suMergeFileHint" : "suMergeCommandHint")}</p>}
+    </>
   );
 }
 

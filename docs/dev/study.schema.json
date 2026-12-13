@@ -392,6 +392,32 @@
       }
      },
      "additionalProperties": true
+    },
+    "merge": {
+     "type": "object",
+     "description": "EV4: who makes the round's table - the app (every file of the results folder), the wrapper's file (file) or the user's program (command: no shell, {{results_dir}} {{out}} {{round_dir}}; its {{out}} is the table)",
+     "properties": {
+      "by": {
+       "enum": [
+        "app",
+        "file",
+        "command"
+       ]
+      },
+      "file": {
+       "type": "string"
+      },
+      "command": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "additionalProperties": true
     }
    },
    "required": [],

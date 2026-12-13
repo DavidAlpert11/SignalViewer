@@ -31,6 +31,8 @@ export interface LauncherBlock extends Extra {
   on_fail?: { retries?: number; then?: "continue" | "stop" };
   /** EV2: each run in its own folder (round_k/work/<run_id>), kept or deleted after */
   workdir?: { per_run?: boolean; keep?: boolean };
+  /** EV4: who makes the round's table - the app, the wrapper's file, or my program ({{results_dir}} {{out}} {{round_dir}}) */
+  merge?: { by?: MergeBy; file?: string; command?: string[] };
   /** "wrapper": the round's command is a sweep wrapper run on this PC in the background (sweep_wrapper.py) */
   run_as?: "wrapper";
 }
@@ -105,6 +107,15 @@ export interface LauncherSubmitResult {
 }
 /** EV3: when the results folder is emptied before a round (a study without it: never). */
 export type CleanWhen = "ask" | "always" | "never";
+export type MergeBy = "app" | "file" | "command";
+/** EV4: a run as the live table shows it */
+export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
+/** EV4: the check of a round (round_<k>/round_report.json) */
+export interface RoundReport {
+  round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
+  failed: { run_id: string; code: number | null; timed_out: boolean }[];
+  unmatched: number; duplicates: number; outputs_missing: string[]; merge: MergeBy; finished: boolean;
+}
 /** EV3: what emptying the results folder would delete (POST /api/sweeps/launcher/clean-preview). */
 export interface CleanPreview {
   round: number; clean: CleanWhen; pattern: string; files: number;
@@ -113,10 +124,13 @@ export interface CleanPreview {
 export interface LauncherStatusResult {
   study: string; round: number;
   counts: { submitted: number; done: number; failed: number; missing: number };
-  runs: { run_id: string; table: string; state: "submitted" | "done" | "failed" | "missing"; result: string | null }[];
+  runs: { run_id: string; table: string; state: "submitted" | "done" | "failed" | "missing" | "pending"; result: string | null;
+    /** EV4: the live table */
+    live?: LiveState; code?: number | null; seconds?: number | null; log?: string | null }[];
   duplicates: number; timed_out: boolean; finished: boolean;
   /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
   unmatched?: number;
+  report?: RoundReport;
 }
 
 // ------------------------------------------------------------------ W18 demo

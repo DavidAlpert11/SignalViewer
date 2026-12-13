@@ -6,6 +6,7 @@
     python -m signalviewer.study pool   drones.svstudy.json [--pick first|spread|all|where --n 100 --where EXPR]
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
+    python -m signalviewer.study merge  drones.svstudy.json [--round K]          # read the round's results again; its report
     python -m signalviewer.study loop   drones.svstudy.json [--max-rounds N] [--local] [--clean | --no-clean]
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
@@ -319,19 +320,39 @@ def cmd_wrap(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-COMMANDS.update({"submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap})
+def cmd_merge(a: argparse.Namespace) -> int:
+    """EV4: the round's results merged again (the merge program run again when the study has one) and its report."""
+    from svcore import launcher as L
+    s = _load(a.study)
+    try:
+        rep = L.merge(s, a.round)
+    except L.LauncherError as e:
+        return _err(str(e))
+    failed = rep["failed"]
+    if a.json:
+        print(json.dumps(rep))
+    else:
+        print(f"Round {rep['round']}: sent {rep['sent']}, back {rep['back']}, failed {len(failed)}"
+              + (f" ({rep['timed_out']} over their time limit)" if rep["timed_out"] else "")
+              + f", missing {rep['missing']}, rows of no run {rep['unmatched']}, duplicate rows {rep['duplicates']}")
+        if rep["outputs_missing"]:
+            print("Outputs no row has: " + ", ".join(rep["outputs_missing"]))
+    return EXIT_OK if not failed and not rep["missing"] else EXIT_FAILED
+
+
+COMMANDS.update({"merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap})
 
 
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="study", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("rank", "next", "status", "submit", "wait", "loop", "demo"):
+    for name in ("rank", "next", "status", "submit", "wait", "loop", "demo", "merge"):
         p = sub.add_parser(name)
         p.add_argument("study", help="the .svstudy.json file")
         p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
         if name == "rank":
             p.add_argument("--csv", help="also write the ranking table to this CSV")
-        if name in ("submit", "wait"):
+        if name in ("submit", "wait", "merge"):
             p.add_argument("--round", type=int, help="the round (default: the last)")
         if name == "submit":
             p.add_argument("--yes", action="store_true", help="run the launcher command without asking")

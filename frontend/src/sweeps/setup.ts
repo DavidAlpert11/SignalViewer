@@ -4,7 +4,7 @@
    they come from the results' table (Columns, Goal); the loop asks for a goal in Next runs. It is the study file's own blocks - `shared`,
    `search`, `start`, a table's roles / objective, `launcher` - edited in place, so the engine (the loop, the
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
-import type { CleanWhen, RoundPick, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
+import type { CleanWhen, MergeBy, RoundPick, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
 export type Scale = "linear" | "log" | "values";
 export interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
@@ -273,6 +273,20 @@ export function setResults(s: Study, o: { dir?: string; pattern?: string; clean?
   if (o.pattern !== undefined) r.pattern = o.pattern.trim() || "*.csv";
   if (o.clean) r.clean = o.clean;
   return { ...s, launcher: { ...(s.launcher ?? {}), results: r } };
+}
+
+/** EV4: who makes the round's table - the app (every file of the folder), the wrapper's one file, or my program (a
+ *  command with {{results_dir}} {{out}} {{round_dir}}). Back to the app takes the key away (the study as before). */
+export function setMerge(s: Study, o: { by?: MergeBy; file?: string; command?: string }): Study {
+  const m = { ...(s.launcher?.merge ?? {}) };
+  if (o.by) m.by = o.by;
+  if (o.file !== undefined) m.file = o.file.trim();
+  if (o.command !== undefined) m.command = splitCommand(o.command);
+  if (m.by === "file" && !m.file) m.file = "{{round_dir}}/sweep.csv";
+  if (m.by === "command" && !m.command?.length) m.command = ["python", "merge.py", "{{results_dir}}", "{{out}}"];
+  const l = { ...(s.launcher ?? {}) };
+  if (!m.by || m.by === "app") delete l.merge; else l.merge = m;
+  return { ...s, launcher: l };
 }
 
 /** Where the results are read from, as the study says it (EV3's folder and files, else the results glob). */

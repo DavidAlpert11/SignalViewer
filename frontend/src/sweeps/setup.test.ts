@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
-import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setResults,
+import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setResults,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -227,5 +227,17 @@ describe("EV3: where the runs write", () => {
     const old = { ...s, launcher: { results: { glob: "out/{{run_id}}*" } } };
     expect(resultsRead(old)).toBe("out/{{run_id}}*");
     expect(setResults(old, { dir: "runs" }).launcher?.results).toEqual({ glob: "out/{{run_id}}*", dir: "runs", pattern: "*.csv", clean: "ask" });
+  });
+});
+
+describe("EV4: who makes the round's table", () => {
+  it("the app by default; a file or a program with a starting value; back to the app takes the key away", () => {
+    let s = newSetupStudy("PID");
+    expect(s.launcher?.merge).toBeUndefined();
+    s = setMerge(s, { by: "file" });
+    expect(s.launcher?.merge).toEqual({ by: "file", file: "{{round_dir}}/sweep.csv" });
+    s = setMerge(s, { by: "command", command: "python my_merge.py {{results_dir}} {{out}}" });
+    expect(s.launcher?.merge?.command).toEqual(["python", "my_merge.py", "{{results_dir}}", "{{out}}"]);
+    expect(setMerge(s, { by: "app" }).launcher?.merge).toBeUndefined();
   });
 });

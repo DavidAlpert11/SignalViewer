@@ -289,6 +289,7 @@ def _pool_job(args: List[str], cwd: str, log: str) -> int:
 _RUNNING: Dict[str, threading.Thread] = {}       # round folder -> its local pool, while it runs
 _PROCS: Dict[str, Dict[str, subprocess.Popen]] = {}   # round folder -> run -> its process (EV2: Stop now ends them)
 _STOPS: Dict[str, threading.Event] = {}          # round folder -> set by Stop now: nothing more starts
+_TIMES: Dict[str, Dict[str, List[Optional[float]]]] = {}   # round folder -> run -> [started, ended] (EV4: the live table)
 
 
 def _is_cli(args: Sequence[str]) -> bool:
@@ -308,33 +309,63 @@ def _end(proc: subprocess.Popen) -> None:
             pass
 
 
+def run_log(rdir: str, key: str) -> str:
+    """EV4: a run's own log (its program's output), beside the round's submit.log."""
+    return os.path.join(rdir, "logs", f"{key}.log")
+
+
+def _tail(path: str, n: int = 6) -> str:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return "".join(f.readlines()[-n:]).rstrip()
+    except OSError:
+        return ""
+
+
 def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, timeout: Optional[float]) -> int:
     """An external command as a process of its own (no shell), registered so that Stop now can end it; stopped after
-    `timeout` seconds (TIMED_OUT). The log says how it ended."""
+    `timeout` seconds (TIMED_OUT). Its output goes to its own log (EV4: `logs/<run>.log`, shown per run); submit.log
+    says how it ended, with the end of its log when it failed."""
     stop = _STOPS.get(rdir)
-    with open(log, "a", encoding="utf-8") as lf:
+    plog = run_log(os.path.dirname(log), key)
+    os.makedirs(os.path.dirname(plog), exist_ok=True)
+    with open(log, "a", encoding="utf-8") as lf, open(plog, "a", encoding="utf-8") as pf:
         if stop is not None and stop.is_set():
             lf.write(f"run {key}: not started (stopped)\n")
             return STOPPED
         lf.write(f"$ {' '.join(args)}\n")
+        pf.write(f"$ {' '.join(args)}\n")
         lf.flush()
+        pf.flush()
+        times = _TIMES.setdefault(rdir, {})
+        times[key] = [time.time(), None]
         try:
-            proc = subprocess.Popen(list(args), cwd=cwd, stdout=lf, stderr=subprocess.STDOUT, shell=False)
+            proc = subprocess.Popen(list(args), cwd=cwd, stdout=pf, stderr=subprocess.STDOUT, shell=False)
         except OSError as e:
             lf.write(f"could not start: {e}\n")
+            pf.write(f"could not start: {e}\n")
+            times[key][1] = time.time()
             return 127
         _PROCS.setdefault(rdir, {})[key] = proc
+        code: Optional[int] = None
         try:
             code = proc.wait(timeout=timeout)
-            return STOPPED if code != 0 and stop is not None and stop.is_set() else code
+            code = STOPPED if code != 0 and stop is not None and stop.is_set() else code
+            return code
         except subprocess.TimeoutExpired:
             _end(proc)
             lf.write(f"run {key}: stopped after its time limit of {timeout:g} s - counted as failed\n")
-            return TIMED_OUT
+            code = TIMED_OUT
+            return code
         finally:
+            times[key][1] = time.time()
             _PROCS.get(rdir, {}).pop(key, None)
             if stop is not None and stop.is_set() and proc.returncode not in (0, None):
                 lf.write(f"run {key}: stopped (Stop now)\n")
+            elif code not in (0, None, TIMED_OUT, STOPPED):
+                pf.flush()
+                lf.write(f"run {key}: exit {code}; its log ({os.path.relpath(plog, os.path.dirname(log))}) ends with:\n"
+                         f"{_tail(plog)}\n")
 
 
 def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str, Any], stop: threading.Event) -> int:
@@ -386,11 +417,13 @@ def running(s: studies.Study, k: Optional[int] = None) -> bool:
 
 
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
-           dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None) -> Dict[str, Any]:
+           dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None,
+           rerun: bool = False) -> Dict[str, Any]:
     """Write the round's parameter files and run the launcher command (or the local pool). The /api shape
     (tests/fixtures/sweeps/launcher_submit.json). dry_run: the files and the exact command, nothing run.
     clean (EV3): empty the results folder first - None: as the study says (`results.clean` always; ask and never:
-    not emptied - the page asks and sends the answer)."""
+    not emptied - the page asks and sends the answer). rerun (EV4): the round's failed runs sent again - the
+    others' exit codes and times kept."""
     r = get_round(s, k)
     rdir = round_dir(s, r)
     os.makedirs(rdir, exist_ok=True)
@@ -399,7 +432,7 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
     emptied = 0
-    if not dry_run and (clean if clean is not None else results_settings(s)["clean"] == "always"):
+    if not dry_run and not rerun and (clean if clean is not None else results_settings(s)["clean"] == "always"):
         emptied = empty_results(s, r.round)
     files = write_params(s, r, extra)
     lists = {"study_cli": study_cli()}
@@ -426,6 +459,9 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
     if dry_run or not jobs:
         return out
     record = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None}
+    before = _read_record(rdir) if rerun else {}
+    again = {(p.run_id if p else tid) for _a, p, tid in jobs}
+    _TIMES[os.path.abspath(rdir)] = {k2: v for k2, v in (before.get("times") or {}).items() if k2 not in again}
     _STOPS[os.path.abspath(rdir)] = threading.Event()
     in_jobs = {id(j[1]) for j in jobs}
     for prop in r.proposals:
@@ -436,10 +472,18 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
         studies.save(s)
 
     def finish(codes: Dict[str, int]) -> None:
+        codes = {**{k2: c for k2, c in (before.get("exit_codes") or {}).items() if k2 not in again}, **codes}
         record["exit_codes"] = codes
         record["timed_out"] = sorted(k2 for k2, c in codes.items() if c == TIMED_OUT)
         record["stopped"] = sorted(k2 for k2, c in codes.items() if c == STOPPED)
+        record["times"] = {k2: v for k2, v in _TIMES.get(os.path.abspath(rdir), {}).items()}
         record["finished"] = time.time()
+        if merge_settings(s)["by"] == "command":
+            try:
+                run_merge(s, r.round)          # EV4: the user's merge program, once the round's runs have ended
+            except LauncherError as e:
+                with open(log, "a", encoding="utf-8") as lf:
+                    lf.write(f"{e}\n")
         _write_record(rdir, record)
         if on_done:
             on_done()
@@ -686,7 +730,7 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str) -> Tuple[Dict[st
     dup = 0
     key = lambda f: os.path.normcase(os.path.abspath(f))   # noqa: E731
     for d, props in by_dir.items():
-        files = [f for f in _pattern_files(d, R["pattern"]) if not f.endswith(".tmp")]
+        files = _sources(s, r.round, d, list(dict.fromkeys(q.table for q in props)))
         if not files:
             continue
         if s.launcher.results.format == "csv_row" and not s.launcher.results.converter:
@@ -777,6 +821,132 @@ class _Inputs:
         return None
 
 
+# ------------------------------------------------------------------ EV4: the merge, the round's report
+
+MERGES = ("app", "file", "command")
+REPORT_JSON = "round_report.json"
+
+
+def merge_settings(s: studies.Study) -> Dict[str, Any]:
+    """EV4 (`launcher.merge`): who makes the round's table - the app (every file of the results folder), the
+    wrapper's file (`file`: one path) or the user's program (`command`: an argument list, no shell, with
+    {{results_dir}} {{out}} {{round_dir}}; its {{out}} is the table). Absent: the app."""
+    m = s.launcher.extra.get("merge")
+    m = m if isinstance(m, dict) else {}
+    by = m.get("by") if m.get("by") in MERGES else "app"
+    cmd = m.get("command")
+    return {"by": by, "file": str(m.get("file") or "").strip(),
+            "command": [str(a) for a in cmd] if isinstance(cmd, list) else ph_split(cmd) if isinstance(cmd, str) else []}
+
+
+def ph_split(text: str) -> List[str]:
+    import shlex
+    try:
+        return shlex.split(text, posix=os.name != "nt")
+    except ValueError:
+        return text.split()
+
+
+def _merge_values(s: studies.Study, k: int, table: str) -> Dict[str, Any]:
+    k, rdir = _round_path(s, k)
+    return {"round_dir": rdir, "round": k, "table": table, "study_dir": s.folder, "results_dir": results_dir(s, table, k),
+            "out": os.path.join(rdir, f"merged_{table}.csv")}
+
+
+def merged_file(s: studies.Study, k: int, table: str) -> str:
+    """The one file the round's rows are read from when the app does not merge: the wrapper's (`merge.file`) or
+    what the user's program wrote (`{{out}}`)."""
+    m, v = merge_settings(s), _merge_values(s, k, table)
+    if m["by"] == "file":
+        f = ph.render(m["file"], v, "raw", "merge.file")
+        return os.path.normpath(f if os.path.isabs(f) else os.path.join(s.folder, f))
+    return v["out"]
+
+
+def run_merge(s: studies.Study, k: Optional[int] = None) -> List[str]:
+    """Run the user's merge program for each table of the round (cwd = the round folder, no shell, output to
+    submit.log); refused with what to change when it fails or writes nothing."""
+    m = merge_settings(s)
+    if m["by"] != "command":
+        return []
+    if not m["command"]:
+        raise LauncherError("Merge by my program: the command is empty. Give it, e.g. "
+                            "[\"python\", \"merge.py\", \"{{results_dir}}\", \"{{out}}\"].")
+    k, rdir = _round_path(s, k)
+    log = os.path.join(rdir, "submit.log")
+    outs = []
+    for tid in dict.fromkeys(p.table for p in get_round(s, k).proposals):
+        v = _merge_values(s, k, tid)
+        args = ph.render_args(m["command"], v, {"study_cli": study_cli()}, "merge.command")
+        code = _run_command(args, rdir, log)
+        if code != 0 or not os.path.isfile(v["out"]):
+            raise LauncherError(f"The merge program of round {k} " + (f"exited with {code}" if code else f"wrote no {v['out']}")
+                                + f" - its output is in {log}. Fix it, then *Merge again*.")
+        outs.append(v["out"])
+    return outs
+
+
+def _sources(s: studies.Study, k: int, d: str, tables: Sequence[str]) -> List[str]:
+    """The files a results folder's rows are read from: the folder's files (the app) or the one merged file."""
+    m = merge_settings(s)
+    if m["by"] == "app":
+        return [f for f in _pattern_files(d, results_settings(s)["pattern"]) if not f.endswith(".tmp")]
+    return [f for f in dict.fromkeys(merged_file(s, k, t) for t in tables) if os.path.isfile(f)]
+
+
+def matched_mode(s: studies.Study) -> bool:
+    """EV3 / EV4: rows read and matched to runs (a results folder, or a merge that is not the app's)."""
+    return bool(results_settings(s)["dir"]) or merge_settings(s)["by"] != "app"
+
+
+def _live(state: str, code: Optional[int], times: Optional[List[Optional[float]]]) -> str:
+    """A run's state as the live table says it: queued / running / done / failed / timed out / no results."""
+    if state == "submitted":
+        return "running" if times and times[0] and not times[1] else "queued" if not times else "missing" if times[1] else "running"
+    if state == "failed" and code == TIMED_OUT:
+        return "timed_out"
+    return state
+
+
+def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], columns: Sequence[str]) -> Dict[str, Any]:
+    """EV4: the check of a round - sent, back, missing, failed (exit code / time limit), rows of no run, duplicate rows,
+    the outputs Columns expects that no row has."""
+    runs = st["runs"]
+    failed = [{"run_id": x["run_id"], "code": x.get("code"), "timed_out": x.get("live") == "timed_out"}
+              for x in runs if x["state"] == "failed"]
+    expected = sorted({c for t in s.tables for c, role in (t.roles or {}).items() if role == "output"})
+    return {"round": st["round"], "sent": len(runs), "back": st["counts"]["done"], "missing": st["counts"]["missing"],
+            "running": st["counts"]["submitted"], "failed": failed, "timed_out": sum(1 for f in failed if f["timed_out"]),
+            "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
+            "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
+            "merge": merge_settings(s)["by"], "finished": st["finished"], "at": time.time()}
+
+
+def merge(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
+    """*Merge again* (and `study merge`): the user's program run again (by command), the round's rows read again from
+    where they are, the round's table and report written. Returns the report."""
+    run_merge(s, k)
+    return status(s, k)["report"]
+
+
+def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) -> Dict[str, Any]:
+    """*Re-run failed*: the round's failed runs (and those that gave no result) sent again, the rest kept."""
+    r = get_round(s, k)
+    st = status(s, r.round)
+    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing")}
+    if not again:
+        raise LauncherError(f"Round {r.round} has no failed run to send again.")
+    if running(s, r.round):
+        raise LauncherError(f"Round {r.round} is still running: wait for it to end (or Stop now) first.")
+    s = studies.load(s.path) if s.path else s
+    r = get_round(s, r.round)
+    for p in r.proposals:
+        if p.run_id in again:
+            p.state = "pending"
+    out = submit(s, r.round, wait=wait, rerun=True)
+    return {**out, "again": len(again)}
+
+
 def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True) -> Dict[str, Any]:
     """Each run of the round: done (a result found), failed (a marker, or its command failed), submitted, or
     missing (the round timed out). Collects what came back into collected_<table>.csv and marks the
@@ -785,10 +955,11 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     rdir = round_dir(s, r)
     rec = _read_record(rdir)
     codes = rec.get("exit_codes") or {}
+    times = {**(rec.get("times") or {}), **_TIMES.get(os.path.abspath(rdir), {})}
     timeout = s.launcher.status.timeout_s
     timed_out = bool(timeout and rec.get("started") and not rec.get("finished") and time.time() - rec["started"] > timeout)
     tables = {t.id: t for t in s.tables}
-    in_dir = bool(results_settings(s)["dir"])
+    in_dir = matched_mode(s)
     got: Dict[str, List[Dict[str, Any]]] = {}
     src: Dict[str, str] = {}
     lost: Dict[str, List[Dict[str, Any]]] = {}
@@ -827,7 +998,13 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             ended = rec.get("mode") == "run" and p.run_id in codes and rec.get("finished") and time.time() - rec["finished"] > 2
             state, res = ("missing" if timed_out or ended else "submitted"), None
             pending_by_values.append(p)
-        runs.append({"run_id": p.run_id, "table": p.table, "state": state, "result": res and os.path.relpath(res, s.folder).replace(os.sep, "/")})
+        code = codes.get(p.run_id)
+        tm = times.get(p.run_id)
+        plog = run_log(rdir, p.run_id)
+        runs.append({"run_id": p.run_id, "table": p.table, "state": state, "result": res and os.path.relpath(res, s.folder).replace(os.sep, "/"),
+                     "live": _live(state, code, tm), "code": code,
+                     "seconds": round((tm[1] or time.time()) - tm[0], 2) if tm and tm[0] else None,
+                     "log": os.path.relpath(plog, s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None})
         if state in ("done", "failed"):
             p.state = state
         if state == "done" and collect:
@@ -864,6 +1041,18 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
            "timed_out": timed_out, "finished": finished}
     if in_dir:
         out["unmatched"] = sum(len(v) for v in lost.values())
+    for x in runs:                                 # the live table: a run that ended with no result
+        if x["state"] == "missing":
+            x["live"] = "missing"
+    cols: List[str] = []
+    for tid in {p.table for p in r.proposals}:
+        try:
+            cols += list(pd.read_csv(os.path.join(rdir, f"collected_{tid}.csv"), nrows=0).columns)
+        except (OSError, ValueError):
+            pass
+    out["report"] = round_report(s, out, rec, cols)
+    if collect and rec and finished:
+        atomic_write(os.path.join(rdir, REPORT_JSON), json.dumps(out["report"]))
     return out
 
 

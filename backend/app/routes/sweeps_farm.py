@@ -60,12 +60,57 @@ def launcher_clean_preview(req: CleanReq):
 
 
 @router.get("/api/sweeps/launcher/status")
-def launcher_status(study_path: str, round: Optional[int] = None):
+def launcher_status(study_path: str, round: Optional[int] = None, collect: bool = True):
+    """The round's runs and their states; collect false (EV4's live table, polled): read only, nothing written."""
     s = study_of(StudyReq(study_path=study_path))
     try:
-        return launcher.status(s, round)
+        return launcher.status(s, round, collect=collect, save=collect)
     except launcher.LauncherError as e:
         fail(409, str(e))
+
+
+class RoundReq(StudyReq):
+    round: Optional[int] = None            # default: the last round
+
+
+@router.post("/api/sweeps/launcher/merge")
+def launcher_merge(req: RoundReq):
+    """EV4 *Merge again*: the merge program run again (when the study merges by one), the round's rows read again,
+    its table and round_report.json written; the report."""
+    s = study_of(req)
+    try:
+        return launcher.merge(s, req.round)
+    except (launcher.LauncherError, ValueError, OSError) as e:
+        fail(409, str(e))
+
+
+@router.post("/api/sweeps/launcher/rerun-failed")
+def launcher_rerun_failed(req: RoundReq):
+    """EV4 *Re-run failed*: the round's failed runs (and those with no result) sent again, in the background."""
+    if req.study is not None:
+        fail(400, "The launcher runs only a saved study: save it, then send study_path.")
+    s = study_of(req)
+    try:
+        return launcher.rerun_failed(s, req.round)
+    except launcher.LauncherError as e:
+        fail(409, str(e))
+
+
+@router.get("/api/sweeps/launcher/log")
+def launcher_log(study_path: str, run_id: str, round: Optional[int] = None):
+    """EV4: the end of one run's own log (its program's output) - the live table's *log*."""
+    import os
+    s = study_of(StudyReq(study_path=study_path))
+    try:
+        rdir = launcher.round_dir(s, launcher.get_round(s, round))
+    except launcher.LauncherError as e:
+        fail(409, str(e))
+    if not run_id.replace("_", "").replace("-", "").isalnum():
+        fail(400, "run_id: letters, digits, - and _ only.")
+    path = launcher.run_log(rdir, run_id)
+    if not os.path.isfile(path):
+        fail(404, f"Run {run_id} has no log of its own (it has not started, or the study's command line ran it).")
+    return {"path": path, "text": launcher._tail(path, 200)}
 
 
 class WholeReq(StudyReq):

@@ -2918,8 +2918,17 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
   always / never), the ask before a round (`sweeps/askClean.ts`, the next round's folder for the loop), *This round's runs* says unmatched rows; new studies write to
   `{{round_dir}}/results` and ask. pytest test_launcher_results (12), contract (+1), Vitest setup (+1), e2e
   test_study_loop (+1).
-- [ ] EV4 merge (the app / the wrapper's file / my program), round_report.json, the live runs table, Re-run failed,
-  Merge again, `study merge`.
+- [x] EV4 merge (the app / the wrapper's file / my program), round_report.json, the live runs table, Re-run failed,
+  Merge again, `study merge`. Built: launcher.py - `merge_settings` (`launcher.merge {by, file, command}`; absent: the
+  app), `merged_file`, `run_merge` (after the round's runs end, and on Merge again; no shell), `_sources` feeding EV3's
+  matcher (`matched_mode`), a run's own log `logs/<run>.log` (submit.log keeps the markers and a failed run's tail),
+  `_TIMES` -> submit.json `times`, status runs `live / code / seconds / log` and `report` (`round_report`, written as
+  `round_report.json` when the round is finished), `status(collect=False)` read-only for polling, `merge`,
+  `rerun_failed` (`submit(rerun=True)` keeps the others' codes and times; never empties the folder). The loop's
+  "nothing came back" error says the report and the first run's log. Routes `launcher/merge`, `rerun-failed`, `log`,
+  status `collect`; CLI `study merge [--round k] [--json]`. UI: *This round's runs* live (polled while running),
+  the report line, Re-run failed, Merge again, a run's log inline; Run settings' *One table from* (the app / the
+  wrapper's file / my program). pytest test_launcher_merge (5), Vitest setup (+1), e2e test_study_loop (+1).
 - [ ] EV5 the next round chosen by: the envelope's next part / near the best / genetic / my optimizer (ask / tell)
   / a new envelope by hand; stop conditions and which one stopped the loop.
 - [ ] EV6 the genetic algorithm on the envelope's grid (numpy only, seeded).
