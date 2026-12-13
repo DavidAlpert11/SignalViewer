@@ -45,7 +45,8 @@ condition holds. `when` lists each stretch where a condition holds, their count,
 recording (`--merge-gap`, `--min-duration`). `plot` draws as the app does - the minimum and maximum of each pixel, so
 a one-sample spike is in the picture; `--out plot.html` is an interactive page (zoom, values under the pointer). `describe` lists every command and flag (`--json`: as data); `--version`. `guide` says how to use them for a task
 (`guide` alone: which topic fits; `guide explore`, `guide map`, `guide report`... the steps - the skills of
-[AI agents](agents.md) as text).
+[AI agents](agents.md) as text). `view` says what the app shows now: the files, the tabs and their plots, the time
+each shows, the cursors, the notes (`--json`, with ready `stats` lines for the tab on screen).
 With `--json`, an error is also `{"error": ..., "exit": N}` on stdout. For AI agents - skills and an MCP server: [AI
 agents](agents.md).
 

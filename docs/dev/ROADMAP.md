@@ -3005,3 +3005,6 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG11 the agent finds its way (owner, 2026-12-13: "the agent must understand easily how to use the skills"):
   `guide [TOPIC]` (the skills as text; MCP tool, read only), the MCP server's prompts and resources (one per guide)
   and instructions that start with `guide`; the entry skill's first look in three commands.
+- [x] AG12 `view` - what the user sees in the app now (signalviewer/appview.py: autosave.json + push.json; files, tabs,
+  plots with the time shown, cursors, notes, ready `stats` lines); the show skill; fixed on the way: a name with
+  its unit in brackets was read as a glob (explore.resolve).

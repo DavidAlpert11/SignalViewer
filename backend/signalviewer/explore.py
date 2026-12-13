@@ -235,11 +235,16 @@ def resolve(rec, names: Sequence[str]) -> List[str]:
     from svcore.naming import resolve_signal_name
     out: List[str] = []
     for n in names:
-        if any(c in n for c in "*?["):
+        if n in rec.signals:                  # a name as the file has it: "ctrl.alt [m]" is a name, not a pattern
+            out.append(n)
+        elif any(c in n for c in "*?["):
             got = matches(rec.signals, n)
-            if not got:
+            if got:
+                out += got
+            elif "[" in n and not any(c in n for c in "*?"):
+                out.append(resolve_signal_name(rec.signals, n, rec.name))     # a unit written another way, any case
+            else:
                 raise KeyError(f"No signal of {rec.name} matches {n!r}.")
-            out += got
         else:
             out.append(resolve_signal_name(rec.signals, n, rec.name))
     return out

@@ -82,6 +82,10 @@ The guides come with it: the `guide` tool (start here; `topic` for one), one **p
 `/mcp__signalviewer__map` starts a task with the map guide - and one **resource** per guide
 (`signalviewer://guide/report`).
 
+**What you are looking at.** `view` (a tool too) reads what the app shows now - its files, tabs and plots, the time
+each shows, the cursors and your notes - from the app's own record of its work. Ask the agent about *this plot* or
+*the moment under the cursor*: it runs `view`, then `stats` on exactly that.
+
 ## Commands made for exploring
 
 Besides `check`, `compare`, `report` and the rest ([Command line](command-line.md)), five commands answer the

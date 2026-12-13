@@ -85,3 +85,11 @@ def test_plot_modes(run, tmp_path):
     assert run.plot(["RPM"], str(tmp_path / "c.png"), mode="xy", x="Speed")
     with pytest.raises(ValueError, match="No samples"):
         run.plot(["RPM"], str(tmp_path / "d.png"), t0=500, t1=600)
+
+
+def test_a_name_with_its_unit_in_brackets_is_a_name_not_a_pattern():
+    """AG12: "ctrl.alt [m]" read as a glob found nothing ([m] is a class of one letter)."""
+    from signalviewer import explore
+    import signalviewer as sv
+    rec = sv.load(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "report_demo", "mission_ref.csv"))
+    assert explore.resolve(rec, ["ctrl.alt [m]", "CTRL.ALT_CMD [M]", "ctrl.roll*"]) == ["ctrl.alt [m]", "ctrl.alt_cmd [m]", "ctrl.roll_cmd [deg]", "ctrl.roll [deg]"]

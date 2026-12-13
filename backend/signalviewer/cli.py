@@ -500,6 +500,40 @@ def cmd_render(a) -> int:
     return rc
 
 
+def cmd_view(a) -> int:
+    """AG12: what the user sees in the app now - files, tabs and plots, the time shown, the cursors, the notes."""
+    from . import appview
+    d = appview.look()
+    act = next((t for t in d["tabs"] if t["active"]), None)
+    nxt = []
+    for p in (act or {}).get("plots", [])[:3]:            # the next step for the plots on screen, ready to run
+        f = next((s["file"] for s in p["signals"] if s.get("file")), None)
+        if f:
+            sigs = ",".join(s["signal"] for s in p["signals"] if s.get("file") == f)
+            rng = f" --t0 {p['shown'][0]:g} --t1 {p['shown'][1]:g}" if p.get("shown") else ""
+            nxt.append(f'signalviewer-cli stats "{f}" --signals "{sigs}"{rng} --json')
+    d["next"] = nxt
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False))
+        return 0
+    print(("Signal Viewer is open" if d["running"] else "Signal Viewer is not running - its last work")
+          + f" (written {d['age']:g} s ago)" + (f", session {d['session']}" if d.get("session") else "") + (", unsaved changes" if d["unsaved"] else ""))
+    for f in d["files"]:
+        print(f"  file: {f['name']}  ({f['path']})")
+    for t in d["tabs"]:
+        print(f"{'>' if t['active'] else ' '} tab {t['n']}: {t['name'] or '(no name)'}")
+        for p in t["plots"]:
+            shown = f"  shown {p['shown'][0]:g}..{p['shown'][1]:g} s" if p.get("shown") else ""
+            print(f"      {p['title'] or p['mode']}: {', '.join(s['signal'] for s in p['signals'])}{shown}")
+    if d["cursor"]:
+        print("cursor: " + ", ".join(f"{k} = {v:g} s" for k, v in d["cursor"].items()))
+    for n in d["notes"]:
+        print(f"note at {n['t']:g} s: {n['text']}")
+    for c in nxt:
+        print(f"next: {c}")
+    return 0
+
+
 def cmd_plot(a) -> int:
     """AG2: a picture of signals - the app's drawing (min / max per pixel: a short spike stays in it)."""
     from . import explore
@@ -1681,6 +1715,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true", help="draw the .html made as its reader will (snapshot); exit 1 when blank")
     p.add_argument("--timeout", type=float, default=600, help="seconds to wait for the app and the report (default 600)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_render)
+    p = sub.add_parser("view", help="what the user sees in Signal Viewer now: files, tabs and plots, the time shown, "
+                       "the cursors, the notes", description="Read from the app's own record of its work (written a "
+                       "second after each change); says whether the app runs. Nothing is sent to the app.")
+    p.add_argument("--json", action="store_true", help="machine-readable output"); p.set_defaults(fn=cmd_view)
     p = sub.add_parser("open", help="show the user files in Signal Viewer: the running app, or the app started with them")
     p.add_argument("files", nargs="+", help="recordings (or a .svsession) to open")
     p.add_argument("--no-start", action="store_true", help="only a running app; exit 1 when none runs")
