@@ -3056,3 +3056,4 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RV-L-3.3/3.4/3.5 static exports list the rest of *What to look at* (reportparts.summary on `p.final`), the
   reproduce command's files by name (reportReady.checkArgs), the report's file name (reportReady.fileBase).
   test_gnc_example.py, reportReady.test.ts.
+- [x] RV-S-M5 Report plots for a lab report (student review M5, the cheap part, outside the requirement parts) - report.py `y_label` (one unit: names + [unit]; many: [unit]; none honest: no label) on time plots without a right axis, spec `yLabel` wins; report_office PDF / Word "Figure n. caption"; PlotView menu *Caption for the report…* -> actions.setPlotCaption (commit). Not done: the HTML report's own axis label. Tests: backend test_report_figures (2), e2e test_student_review::test_caption_for_the_report; report tests (-k report) green.

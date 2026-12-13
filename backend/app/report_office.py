@@ -101,8 +101,8 @@ def build_pdf(store, req: Dict, path: str, progress=None):
             else:
                 draw_axes(ax, p, "light")
             y = 0.47
-            if p["caption"]:
-                y = paragraphs(fig, p["caption"], y, size=9.5, color=muted) - 0.01
+            # M5: figures numbered as a lab report numbers them, the caption after the number
+            y = paragraphs(fig, f"{S['figure']} {i + 1}" + (f". {p['caption']}" if p["caption"] else ""), y, size=9.5, color=muted) - 0.01
             rows = [s for s in p["signals"] if s.get("stats")]
             if rows and p["mode"] != "xy":
                 cols = [S["signal"], S["min"], S["max"], S["mean"], S["rms"], S["std"]]
@@ -201,8 +201,7 @@ def build_docx(store, req: Dict, path: str, progress=None):
         png = base64.b64decode(p["geo_png"]) if p.get("geo_png") else \
             figure_bytes(render_figure(p, "light", size=(7, 5) if p["mode"] in ("xyz", "contour") else (9, 3.6), dpi=170), "png")
         doc.add_picture(io.BytesIO(png), width=Inches(6.3))
-        if p["caption"]:
-            rtlize(doc.add_paragraph(p["caption"]))
+        rtlize(doc.add_paragraph(f"{S['figure']} {i + 1}" + (f". {p['caption']}" if p["caption"] else "")))   # M5
         rows = [s for s in p["signals"] if s.get("stats")]
         if rows and p["mode"] != "xy":
             cols = [S["signal"], S["min"], S["max"], S["mean"], S["rms"], S["std"]]

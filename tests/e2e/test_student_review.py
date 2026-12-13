@@ -58,3 +58,17 @@ def test_compare_pairs_names_that_differ(pg):
     pg.wait_for_selector(".cmp-pair-list li[data-pair=y]")
     pg.wait_for_function("[...document.querySelectorAll('.sim-row')].some(r => r.textContent.includes('y'))", timeout=30000)
     assert S(pg, "s.compareTol.signals.y.as") == "pitch_deg"
+
+
+def test_caption_for_the_report(pg):
+    _meas_csv(Path(pg.env["data"]))
+    open_files(pg, "step_meas.csv")
+    sig(pg, "pitch").click()
+    pg.wait_for_selector(".plot .chip")
+    pg.locator(".plot .plot-more").first.click()
+    pg.locator(".menu.ctx button", has_text="Caption for the report").click()
+    pg.fill(".dialog textarea", "The measured step")
+    pg.locator(".dialog-foot .btn.primary").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].caption === 'The measured step'")
+    pg.keyboard.press("Control+z")                                   # one Undo
+    pg.wait_for_function("!window.__sv.state().ws.tabs[0].plots[0].caption")

@@ -36,7 +36,7 @@ STRINGS = {
            "min": "Min", "max": "Max", "mean": "Mean", "rms": "RMS", "std": "Std", "samples": "Samples",
            "signal": "Signal", "hint": "Drag to zoom · wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
            "page": "Page", "plot": "Plot", "notOpen": "its signals are not open", "peak": "Peak", "visible": "Statistics for the shown time range",
-           "limits": "Limits", "pass": "Pass", "fail": "Fail",
+           "limits": "Limits", "pass": "Pass", "fail": "Fail", "figure": "Figure",
            "envNote": "{n} runs · median, {p}–{q} % band, min–max", "envFar": "Far from the rest:",
            "rpHint": "Click a plot or drag the timeline - every plot, the map and the 3D view follow · Space: play · drag on a plot: zoom them all",
            "lvHint": "Click a plot or drag the timeline at the bottom - every plot, the map and the 3D view follow · Space: play · drag on a plot: zoom it",
@@ -50,7 +50,7 @@ STRINGS = {
            "min": "מינ׳", "max": "מקס׳", "mean": "ממוצע", "rms": "RMS", "std": "סטיית תקן", "samples": "דגימות",
            "signal": "סיגנל", "hint": "גרירה לזום · גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הטאב",
            "page": "עמוד", "plot": "גרף", "notOpen": "הסיגנלים שלו אינם פתוחים", "peak": "שיא", "visible": "סטטיסטיקות לטווח הזמן המוצג",
-           "limits": "גבולות", "pass": "עבר", "fail": "נכשל",
+           "limits": "גבולות", "pass": "עבר", "fail": "נכשל", "figure": "איור",
            "envNote": "{n} ריצות · חציון, רצועת {p}–{q} %, מינ׳–מקס׳", "envFar": "רחוקות מהשאר:",
            "rpHint": "לחיצה על גרף או גרירה בציר הזמן - כל הגרפים, המפה והתלת-ממד זזים יחד · רווח: ניגון · גרירה על גרף: זום לכולם",
            "lvHint": "לחיצה על גרף או גרירה בציר הזמן למטה - כל הגרפים, המפה והתלת-ממד זזים יחד · רווח: ניגון · גרירה על גרף: זום שלו",
@@ -79,6 +79,24 @@ STATE_DARK = ["#5B8FD0", "#F59A3D", "#62B85A", "#C08CC0", "#EA6B6A", "#7FCAC4", 
 LINE_STYLES = {"solid": "-", "dash": "--", "dot": ":", "dashdot": "-."}   # N3: the app's line styles in matplotlib
 
 
+def y_label(signals: List[Dict]) -> str:
+    """M5: the value axis of a time plot - "pitch [deg]" for one signal, "roll, pitch [deg]" for a few of one unit,
+    "[deg]" for many of one unit, the names for a few without one; "" when nothing honest can be said."""
+    from svcore.derived_units import unit_of
+    from svcore.naming import without_unit
+    lines = [x for x in signals if not x.get("state") and x.get("name")]
+    if not lines:
+        return ""
+    units = {unit_of(x["name"]) for x in lines}
+    names = list(dict.fromkeys(without_unit(x["name"]) for x in lines))
+    unit = next(iter(units)) if len(units) == 1 else None
+    if unit:
+        return f"{', '.join(names)} [{unit}]" if len(names) <= 3 else f"[{unit}]"
+    if None in units and len(units) == 1 and len(names) <= 3:
+        return ", ".join(names)
+    return ""
+
+
 def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool = False) -> Dict:
     """Resolve a plot spec from the UI into display data + full-resolution statistics. `full` (CP1, the page for
     Confluence): a long line keeps every sample as its finest level (the zoom levels draw it until zoomed in)."""
@@ -103,6 +121,8 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         return _hist_data(store, spec, out)
     if mode == "contour":
         return _contour_data(store, spec, out)
+    if spec.get("yLabel"):
+        out["yLabel"] = str(spec["yLabel"])
     if mode == "xy":
         xs = spec.get("xSignal")
         if not xs:
@@ -120,7 +140,7 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         if t_off:
             t = np.asarray(t, dtype=np.float64) + t_off
         ys = np.asarray(y, dtype=np.float64) * scale + offset if (scale != 1 or offset != 0) else y
-        sig = {"label": s.get("label") or sid.split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
+        sig = {"label": s.get("label") or sid.split("/", 1)[-1], "name": sid.split("/", 1)[-1], "color": s.get("color", "#3D8BFD"),
                "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style")}
         if s.get("axis") == "right" and mode == "time" and not s.get("state"):
             sig["axis"] = "right"                    # T47: the plot's second value axis
@@ -1048,6 +1068,9 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         ax2.spines["right"].set_color(right[0]["color"])
         if left:
             ax.set_ylabel(_bidi(", ".join(x["label"] for x in left)), color=th["axis"], fontsize=8)
+    elif mode == "time" and pdata.get("yLabel", y_label(pdata["signals"])):
+        # M5 (student review): a lab report's plot names its value axis - the plot's own label, else the signals' unit
+        ax.set_ylabel(_bidi(pdata.get("yLabel") or y_label(pdata["signals"])), color=th["axis"], fontsize=8)
     for s in pdata["signals"]:
         x, y = s.get("x"), s.get("y")
         if x is None or not len(x):

@@ -46,7 +46,7 @@ import { globeImage } from "../globeBridge";
 export const SIGNAL_MIME = "application/x-sv-signal";
 export const CHIP_MIME = "application/x-sv-chip";      // a chip dragged from a plot legend
 export const PLOT_MIME = "application/x-sv-plot-move"; // N2: a plot dragged by its handle to another cell
-import { openMenu } from "./Overlays";
+import { openMenu, prompt } from "./Overlays";
 import { compareObjects, errorSignals, pairOf } from "../relation";
 import { laneMenuItems } from "../lanes";
 import { addFoundObjects, allFilesFresh, manyFiles } from "../found";
@@ -241,6 +241,11 @@ export default function PlotView({ tab, plot, index, active }: Props) {
     // six to nine lines at the top of the menu; Copy image (the everyday one) stays a line of its own
     // FR1: the rename is always here (a one-line plot shows no title; the others only a double-click on it)
     ...(!editingTitle ? [{ label: t("plotRename"), run: () => setEditingTitle(true) }] : []),
+    // M5 (student review): a figure's caption and y-axis label for the report (PDF / Word / HTML)
+    { label: t("plotCaption"), run: async () => {
+      const v = await prompt(t("plotCaption"), t("plotCaptionLabel"), plot.caption ?? "", true, t("plotCaptionNote"));
+      if (v !== null) actions.setPlotCaption(plot.id, v.trim());
+    } },
     { label: t("plotSaveExport"), run: () => {}, items: saveExportItems() },
     { label: t("copyImage"), run: copyImage, disabled: !plot.signals.length },
     // CP1: for a Confluence page (the HTML macro: interactive; pasted straight in: picture + table + notes)

@@ -284,4 +284,8 @@ export const en = {
   siSsError: "Steady-state error",
   siCopy: "Copy the step-response numbers",
   siStale: "The window changed - Measure again.",
+  // M5: a figure's caption for the report
+  plotCaption: "Caption for the report…",
+  plotCaptionLabel: "Caption (under the figure in the PDF, Word and HTML report)",
+  plotCaptionNote: "The report numbers its figures (Figure 1, Figure 2…) and labels the value axis with the signals' unit.",
 };

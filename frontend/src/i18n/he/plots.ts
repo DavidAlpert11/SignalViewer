@@ -284,4 +284,8 @@ export const he: typeof en = {
   siSsError: "שגיאת מצב מתמיד",
   siCopy: "העתק את מספרי תגובת המדרגה",
   siStale: "החלון השתנה - מדוד שוב.",
+  // M5: a figure's caption for the report
+  plotCaption: "כיתוב לדוח…",
+  plotCaptionLabel: "כיתוב (מתחת לאיור בדוח PDF, ‏Word ו-HTML)",
+  plotCaptionNote: "הדוח ממספר את האיורים (איור 1, איור 2…) ומסמן את ציר הערכים ביחידה של הסיגנלים.",
 };

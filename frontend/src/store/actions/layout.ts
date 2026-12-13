@@ -176,6 +176,13 @@ export const layoutActions = {
     // selection is not an undoable edit
     useApp.setState({ ws: { ...st.ws, tabs: st.ws.tabs.map((t) => (t.id === tab.id ? { ...t, active: index } : t)) } });
   },
+  /** M5: the caption under the plot in reports ("" removes it) */
+  setPlotCaption(plotId: string, caption: string) {
+    useApp.getState().commit((ws) => {
+      ws.tabs.forEach((t) => t.plots.forEach((p) => { if (p.id === plotId) { if (caption) p.caption = caption; else delete p.caption; } }));
+      return ws;
+    });
+  },
   renamePlot(plotId: string, title: string) {
     useApp.getState().commit((ws) => {
       ws.tabs.forEach((t) => t.plots.forEach((p) => { if (p.id === plotId) p.title = title; }));
