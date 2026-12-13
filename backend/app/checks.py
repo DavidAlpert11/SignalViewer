@@ -303,11 +303,13 @@ def _sec(t: float) -> str:
 
 
 REQ_ALL = "requirements met"
+REQ_COUNT = "requirements met (count)"
 
 
 def verdict_columns(store: Any, run_id: str, path: str) -> Dict[str, Optional[float]]:
     """CC13: a run's requirements as columns of the runs table - one per requirement (1 met, 0 not met, empty: not
-    judged) and `requirements met` (1 when every judged one is) - from its own checks file, as Checks judges it.
+    judged), `value: <name>` (what was measured, M1), `requirements met` (1 when every judged one is) and how many are
+    met (`requirements met (count)`) - from its own checks file, as Checks judges it.
     No checks file (or one made for other recordings): no columns."""
     cf = checks_file_for(path)
     if not cf:
@@ -320,7 +322,12 @@ def verdict_columns(store: Any, run_id: str, path: str) -> Dict[str, Optional[fl
     if not judged:
         return {}
     out: Dict[str, Optional[float]] = {f"req: {r['name']}": (1.0 if r["status"] == "pass" else 0.0) if r in judged else None for r in res}
-    out[REQ_ALL] = 1.0 if all(r["status"] == "pass" for r in judged) else 0.0
+    # M1 (lecturer's review): a grade sheet needs the number measured beside the verdict, and how many are met
+    for r in judged:
+        if r.get("value") is not None:
+            out[f"value: {r['name']}"] = float(r["value"])
+    out[REQ_COUNT] = float(sum(r["status"] == "pass" for r in judged))
+    out[REQ_ALL] = 1.0 if all(r["status"] == "pass" for r in judged) else 0.0          # last, as before
     return out
 
 

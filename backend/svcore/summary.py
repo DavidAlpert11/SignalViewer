@@ -111,7 +111,8 @@ def _group(name: str) -> str:
 
 
 def params_from_name(pattern: str, path: str) -> Dict[str, object]:
-    """The pattern's values in the file's name (numbers as numbers); {} when it does not match."""
+    """The pattern's values in the file's name (numbers as numbers, but one with a leading zero - an ID - stays text); {}
+    when it does not match."""
     rx = name_pattern(pattern)
     if rx is None:
         return {}
@@ -122,6 +123,9 @@ def params_from_name(pattern: str, path: str) -> Dict[str, object]:
     out: Dict[str, object] = {}
     for n in names:
         v = m.group(_group(n))
+        if re.fullmatch(r"0\d+", v):              # M1: an ID (012345678, s01) keeps its leading zero - text
+            out[n.strip()] = v
+            continue
         try:
             out[n.strip()] = float(v)
         except (TypeError, ValueError):

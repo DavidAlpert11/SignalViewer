@@ -3044,3 +3044,6 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   run, a column per requirement (value + unit + ✔ / ✖), *Met* n / m; option `failures`. test_report_parts.py.
 - [x] RV-L-M4 `check` on a folder - cli.cmd_check reads its files by `summary.folder_files`; test_cli_api.py.
 - [x] RV-S-M1 Step-response numbers in the Inspector (student review M1) - svcore/stepinfo.py over requirements.py's overshoot / rise / settle (read only): step moment given / a step-like command of the same file (`command_jump`) / detected; initial = median before the step (N1's idea); final = target or the window's last 5 %; POST /api/stepinfo; components/StepInfo.tsx under Limits (band 1/2/5/10 %, final value, step at, copy). Tests: backend test_stepinfo (4: hand numbers 37.2 % / 2.81 s / 0.33 s / 2.54 s at 5 %), e2e test_step_info.
+- [x] RV-L-M1 a grade sheet - `check --grades OUT.csv --pattern` (cli.write_grades: a row per recording, name fields,
+  value + verdict per requirement, met / of / score %, BOM); checks.verdict_columns adds `value: <name>` and
+  `requirements met (count)`; params_from_name keeps a leading-zero value as text. test_cli_api.py, test_summary.py.

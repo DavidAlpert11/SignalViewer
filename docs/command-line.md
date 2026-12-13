@@ -183,6 +183,7 @@ signalviewer-cli check runs/*.csv --checks checks.json --junit results.xml
 signalviewer-cli check flight.bin --template "My limits"   # the limits saved on signals in the app
 signalviewer-cli check runs/*.csv                         # 1.38: each file's own checks file (<name>.checks.json, else checks.json beside it)
 signalviewer-cli check submissions                      # a folder: its recordings (Windows' cmd has no wildcards)
+signalviewer-cli check submissions --grades grades.csv --pattern "s{id}_{student}"   # a grade sheet: a row per student, each requirement's value and verdict, met / of, a score in %
 signalviewer-cli check runs/*.csv --auto                  # no checks file needed: what the app's Checks finds by itself (a problem fails)
 signalviewer-cli check runs/*.csv --auto --strict --junit auto.xml   # a warning fails too
 signalviewer-cli history run_014.csv [--good]            # the recordings of its kind checked before; --good: a good run (the baseline)

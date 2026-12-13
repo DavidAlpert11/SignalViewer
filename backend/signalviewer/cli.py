@@ -825,8 +825,49 @@ def cmd_check(a) -> int:
     except ChecksError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if a.grades:
+        write_grades(results, a.grades, a.pattern or "")
     count = _print_results(results, a)
+    if a.grades and not a.json:
+        print(f"Grade sheet: {a.grades}")
     return 2 if count["error"] else 1 if count["fail"] else 0
+
+
+def write_grades(results, out: str, pattern: str = "") -> None:
+    """M1 (lecturer's review): a grade sheet - a row per recording (a student), the fields of its name by --pattern
+    (kept as text where they have a leading zero), each requirement's measured value and its verdict, how many it
+    meets of those judged and that as a score in %. A CSV with a UTF-8 BOM, so Excel and Moodle read the Hebrew."""
+    import csv
+    from svcore.summary import params_from_name
+    names: list = []
+    for f in results:
+        for r in f["results"]:
+            if r["name"] not in names and r["name"] != "(time alignment)":
+                names.append(r["name"])
+    fields = [n.strip() for n in re.findall(r"\{([^}]+)\}", pattern)]
+    head = ["recording"] + fields + [h for n in names for h in (n, f"{n}: verdict")] + ["met", "of", "score %"]
+    with open(out, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        for f in results:
+            by = {r["name"]: r for r in f["results"]}
+            judged = [r for r in f["results"] if r["status"] in ("pass", "fail")]
+            met = sum(r["status"] == "pass" for r in judged)
+            got = params_from_name(pattern, f["file"]) if pattern else {}
+            row = [os.path.basename(f["file"])] + [_cell(got.get(k, "")) for k in fields]
+            for n in names:
+                r = by.get(n)
+                row += [_cell(r.get("value")) if r else "", r["status"] if r else ""]
+            row += [met, len(judged), round(100.0 * met / len(judged), 1) if judged else ""]
+            w.writerow(row)
+
+
+def _cell(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return f"{v:.6g}"
+    return str(v)
 
 
 def cmd_history(a) -> int:
@@ -1720,6 +1761,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "holes in the numbers, oscillations, commanded / measured pairs, your profiles); alone, no checks file is needed. "
                    "A problem fails; a warning is printed and passes")
     p.add_argument("--strict", action="store_true", help="with --auto: a warning fails too")
+    p.add_argument("--grades", metavar="OUT.csv", help="also write a grade sheet: a row per recording, each requirement's "
+                   "measured value and verdict, how many it meets and a score in %% (UTF-8 CSV for Excel / Moodle)")
+    p.add_argument("--pattern", help="with --grades: fields of the file's name as columns, e.g. s{id}_{student} "
+                   "(a value with a leading zero stays text)")
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("history", help="the recordings of a file's kind checked before (the rig's trend) and when each finding began")
     p.add_argument("file", help="a recording")

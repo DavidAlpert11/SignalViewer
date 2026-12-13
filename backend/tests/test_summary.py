@@ -140,6 +140,10 @@ def test_a_folder_with_a_checks_file_gets_a_verdict_column_per_requirement():
     assert len(met) == 24 and set(met) == {0.0, 1.0} and 0 < met.count(0.0) < 24
     for r in res["rows"]:                                    # every requirement met <=> the run is met
         assert r[k] == float(all(r[cols.index(c)] == 1.0 for c in reqs))
+    # M1: the measured value beside each verdict, and how many are met
+    n = cols.index("requirements met (count)")
+    assert len([c for c in cols if c.startswith("value: ")]) == 2
+    assert all(r[n] == sum(r[cols.index(c)] for c in reqs) for r in res["rows"])
 
 
 def test_mean_rms_std_are_time_statistics_as_the_inspector():

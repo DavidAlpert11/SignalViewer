@@ -144,3 +144,31 @@ def test_cli_check_on_a_folder_judges_its_recordings(capsys):
     want = sorted(f for f in os.listdir(mc) if f.endswith(".csv"))
     assert sorted(os.path.basename(f["file"]) for f in d["files"]) == want
     assert not d["count"].get("error") and rc == (1 if d["count"]["fail"] else 0)
+
+
+def test_cli_check_grades_a_class(tmp_path, capsys):
+    """M1 (lecturer's review): `check FOLDER --grades g.csv --pattern s{id}_{student}` - a row per student, the ID
+    kept as text (leading zero), each requirement's value and verdict, met / of and a score."""
+    import csv
+    import shutil
+    cls = tmp_path / "class"
+    cls.mkdir()
+    t = np.linspace(0, 6, 601)
+    for i, (name, z) in enumerate((("cohen", 0.7), ("biton", 0.15)), start=1):
+        wn = 4.0
+        wd = wn * np.sqrt(1 - z * z)
+        tau = np.clip(t - 1, 0, None)
+        y = 10 * (1 - np.exp(-z * wn * tau) * (np.cos(wd * tau) + z / np.sqrt(1 - z * z) * np.sin(wd * tau)))
+        rows = "\n".join("%g,%g,%g" % (a, 10.0 if a >= 1 else 0.0, b) for a, b in zip(t, y))
+        (cls / f"s0{i}_{name}.csv").write_bytes(("Time,Pos_cmd,Pos\n" + rows + "\n").encode())
+    (cls / "checks.json").write_text(json.dumps({"checks": [
+        {"name": "overshoot", "kind": "overshoot", "signal": "Pos", "target": 10, "max_pct": 20, "t0": 1}]}), encoding="utf-8")
+    out = tmp_path / "grades.csv"
+    rc = main(["check", str(cls), "--grades", str(out), "--pattern", "s{id}_{student}"])
+    assert rc == 1 and "Grade sheet" in capsys.readouterr().out
+    assert out.read_bytes().startswith(b"\xef\xbb\xbf")                  # a BOM: Excel reads it as UTF-8
+    rows = list(csv.DictReader(open(out, encoding="utf-8-sig")))
+    assert [r["id"] for r in rows] == ["01", "02"] and [r["student"] for r in rows] == ["cohen", "biton"]
+    assert [r["overshoot: verdict"] for r in rows] == ["pass", "fail"]
+    assert float(rows[1]["overshoot"]) > 50 and [r["score %"] for r in rows] == ["100.0", "0.0"]
+    shutil.rmtree(cls)
