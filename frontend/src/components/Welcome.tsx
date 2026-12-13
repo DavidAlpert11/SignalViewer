@@ -95,6 +95,34 @@ const FILTER_LABEL: Record<Filter, TKey> = { featured: "exAreaFeatured", all: "e
 const FILTERS: Filter[] = ["featured", "all", ...EXAMPLE_AREAS_ORDER];
 const RECENT_SHOWN = 5;
 
+/** SX8 / SX11: the guided cases of *Run from the app* under the gallery's Sweeps filter - sweeps/cases.ts, fetched with
+ *  the filter (the Sweeps code stays out of the first screen); a click opens the case fresh with its checklist. */
+type CasesMod = typeof import("../sweeps/cases");
+function SweepCases() {
+  const t = useT();
+  const [mod, setMod] = useState<CasesMod | null>(null);
+  useEffect(() => { void import("../sweeps/cases").then(setMod).catch(() => setMod(null)); }, []);
+  if (!mod) return null;
+  const open = (id: Parameters<CasesMod["openCase"]>[0]) => {
+    useApp.setState({ startOpen: false });
+    void mod.openCase(id).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
+  };
+  return (
+    <div className="ex-cases" role="group" aria-labelledby="wh-cases">
+      <h3 id="wh-cases" className="eyebrow">{t("whCasesTitle")}</h3>
+      {mod.CASE_GROUPS.map((g) => (
+        <div key={g} className="ex-cases-row">
+          <span className="ex-cases-group">{t(`csGroup_${g}` as TKey)}</span>
+          {mod.CASES.filter((c) => c.group === g).map((c) => (
+            <button key={c.id} className="ex-filter ex-case" data-case={c.id} title={t(`csD_${c.id}` as TKey)}
+              onClick={() => open(c.id)}>{t(`csT_${c.id}` as TKey)}</button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** SX11: the three ways into Sweeps (its own welcome's three columns), each a click that does its first step. The
  *  Sweeps code is fetched on the click (the area is lazy). */
 type SweepsPath = "continue" | "have" | "run";
@@ -207,6 +235,7 @@ export default function Welcome() {
                 <div className="examples-line" data-filter={filter}>
                   {shown.map((ex) => <ExampleCard key={ex.id} ex={ex} />)}
                 </div>
+                {filter === "sweeps" && <SweepCases />}
                 <p className="hint examples-more">{t("examplesMore")}</p>
               </section>
             )}

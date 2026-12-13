@@ -181,3 +181,8 @@
 /* a filter that leaves fewer cards does not move the page: it starts at the top */
 .welcome.welcome-top { align-content: start; justify-items: center; }
 .welcome.welcome-top .welcome-back { justify-self: start; }
+/* SX8 / SX11: the guided cases under the Sweeps filter - a row per group, the cases as small buttons */
+.ex-cases { margin-top: var(--sp-4); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+.ex-cases h3.eyebrow { margin: 0 0 var(--sp-2); }
+.ex-cases-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1_5); }
+.ex-cases-group { min-width: 190px; color: var(--muted); font-size: var(--fs-sm); }

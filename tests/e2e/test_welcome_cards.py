@@ -641,3 +641,16 @@ def test_a_short_window_shows_both_rows_and_the_hint(pg, lang, theme):
     assert r["cards"] == 6 and r["block"] <= 450, r              # the examples' own block: two rows and the line
     if not r["recents"]:                                         # a first start (no recent files above them): all of it fits
         assert r["hint"] <= r["fold"], r
+
+
+def test_the_sweeps_filter_offers_the_guided_cases(pg):
+    """SX8 / SX11: under the gallery's Sweeps filter, the guided cases of Run from the app by group; a click opens the
+    case fresh in Sweeps with its checklist."""
+    pg.wait_for_selector(".ex-filter[data-area='sweeps']")
+    assert pg.locator(".ex-cases").count() == 0                       # only with the Sweeps filter
+    pg.click(".ex-filter[data-area='sweeps']")
+    pg.wait_for_selector(".ex-case[data-case='one_at_a_time']")
+    assert pg.locator(".ex-case").count() == 14 and pg.locator(".ex-cases-row").count() == 4
+    pg.click(".ex-case[data-case='one_at_a_time']")
+    pg.wait_for_function("window.__sv.state().area === 'sweeps'")
+    pg.wait_for_selector(".sw-case[data-case='one_at_a_time']", timeout=60000)

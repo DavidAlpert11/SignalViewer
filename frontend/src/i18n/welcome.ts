@@ -53,6 +53,7 @@ export const en = {
   exAreaMessages: "Messages",
   exAreaSweeps: "Sweeps",
   exAreaReports: "Reports",
+  whCasesTitle: "Try Run from the app with an example - one case each, ready to run",
   recentTitle: "Recent",
   recentMore: "{n} more",
   recentLess: "Fewer",

@@ -54,6 +54,7 @@ export const he: typeof en = {
   exAreaMessages: "הודעות",
   exAreaSweeps: "Sweeps",
   exAreaReports: "דוחות",
+  whCasesTitle: "לנסות הרצה מהאפליקציה עם דוגמה - מקרה אחד בכל פעם, מוכן להרצה",
   recentTitle: "אחרונים",
   recentMore: "עוד {n}",
   recentLess: "פחות",
