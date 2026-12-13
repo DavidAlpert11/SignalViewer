@@ -9,26 +9,7 @@ import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { colLabel, setColumns } from "../../sweeps/view";
 import { blockers } from "../../sweeps/limits";
 import { notify, notifyError } from "../../sweeps/notify";
-import { goFlow } from "../../sweeps/goFlow";
-import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { setNext } from "../../sweeps/setup";
-
-/** the set ranked first (-1: none is ranked - none holds, or no goal) */
-export function bestIndex(study: Study): number {
-  const rank = setColumns(study).get("#rank")?.values;
-  let best = -1;
-  if (rank) for (let i = 0; i < rank.length; i++) if (Number.isFinite(rank[i]) && (best < 0 || rank[i] < rank[best])) best = i;
-  return best;
-}
-
-/** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the
- *  best* suggestions. Either way Next runs opens. */
-export function runNear(study: Study): void {
-  const file = useStudyPanel.getState().study;
-  if (file) editStudy((s) => setNext(s, { strategy: "near" }));
-  else useSweeps.getState().setView({ next: { ...(study.view.next ?? {}), kinds: ["best"] } });
-  goFlow("next");
-}
+import { bestIndex, runNear } from "../../sweeps/best";
 
 export default function BestSet({ study }: { study: Study }) {
   const t = useT();
