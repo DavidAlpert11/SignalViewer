@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from app.report_words import WORDS
 from app.reportparts_base import PALETTE, PARTS
 
-FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx"}   # RP 8: + the HTML deck ("deck", .html) by --format only
+FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx", "md": ".md"}   # RP 8: + the HTML deck ("deck", .html) by --format only
 # the parts' own words in what `prepare` says of a reference only the app can fill
 ONLY_APP = {"en": "[[{ref}]] is filled from a session in the app (a tab, notes, a verdict, Sweeps): the command line has the ready-made parts ({parts}), [[plot A, B]] and {{{{ values }}}}.",
             "he": "[[{ref}]] מתמלא מתוך סשן באפליקציה (לשונית, הערות, הכרעה, מעטפות ריצה): בשורת הפקודה יש את החלקים המוכנים ({parts}), ‎[[plot A, B]] ו-{{{{ ערכים }}}}."}
@@ -257,7 +257,7 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
     from app.reportparts import scan
     fmt = fmt or {v: k for k, v in FORMATS.items()}.get(os.path.splitext(out)[1].lower(), "html")
     if fmt not in FORMATS and fmt != "deck":
-        raise ValueError("The report is .html, .pdf, .docx or .pptx (a presentation; --format deck: one HTML page of slides).")
+        raise ValueError("The report is .html, .pdf, .docx, .pptx (a presentation; --format deck: one HTML page of slides) or .md (Markdown).")
     names = [os.path.splitext(os.path.basename(s))[0] for s in sweeps]
     text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True, sweeps=names)
     body, items, problems = prepare(store, text, rids, lang, sweeps)

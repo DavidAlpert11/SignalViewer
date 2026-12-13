@@ -3011,3 +3011,5 @@ sessions hand over to each other by themselves (TASKS, EV, "Handing over").
 - [x] AG12 `view` - what the user sees in the app now (signalviewer/appview.py: autosave.json + push.json; files, tabs,
   plots with the time shown, cursors, notes, ready `stats` lines); the show skill; fixed on the way: a name with
   its unit in brackets was read as a glob (explore.resolve).
+- [x] AG13 the report as Markdown (`report ... --out x.md`, `--format md`): app/reportmd.py on reportdoc.resolve and
+  reportparts.expand_all, the plots as pictures in `<name>_files/`; report skill. tests/test_report_md.py.

@@ -110,6 +110,10 @@ it (`<name>.check.png`): the agent looks at the map's tiles and tracks before it
 code 1 tells a page that looks blank or whose script failed. Over MCP the picture comes with the answer.
 `SV_CHROMIUM` names the browser when it is not found by itself.
 
+**A report the agent can read.** `report --auto FILES --out report.md` writes the automatic report as Markdown (its
+plots as pictures beside it): the agent reads the verdict and the findings and tells you, and the same file goes into
+a wiki page or a merge request.
+
 **The report written in the app.** `render work.svsession --out report.pdf` makes a saved session's report (or,
 with `--tab`, one tab as a page) without a window: the app's own page runs headless, so the agent gets the file the
 Report button makes, and the user's last work and settings are left as they were.

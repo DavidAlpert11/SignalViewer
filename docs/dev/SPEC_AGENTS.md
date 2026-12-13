@@ -91,7 +91,10 @@ in `--help` / `describe`; a skill copies no flag list.
 
 ## Later (not in this round)
 
-- A Markdown form of the automatic report (`report --auto --out x.md`) - the parts render to HTML / PDF / Word today;
-  an agent reads the numbers from `check --auto --json`, `stats`, `why --json` meanwhile.
-- MCP tools on the **open** app (its plots, cursor, the tab the user looks at) - through the REST the page uses.
-- An MCP resource per example file.
+- MCP tools that **change** the open app (add a plot, move the cursor) - `view` reads it (AG12) and `open` / `show`
+  send files and arrays; driving the page itself needs a channel to it (the push events), a later round.
+- An MCP resource per example file - `guide` names the examples folder (AG11), which is enough for an agent.
+- `{{ value }}` errors listed in a report's `problems` (they are said in place in every format, not on stderr).
+
+Done from this list: the Markdown report (AG13), what the open app shows (`view`, AG12), the guides as MCP
+prompts and resources (AG11).

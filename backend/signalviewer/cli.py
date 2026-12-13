@@ -1542,7 +1542,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--doc", help="a report you wrote - a Markdown file with [[parts]], [[plot A, B]] and {{ max(A) }} values")
     p.add_argument("--out", required=True, help="folder for the reports; with --auto / --doc also one file (.html, .pdf, .docx): "
                    "ONE report of all the files together")
-    p.add_argument("--format", choices=["html", "pdf", "docx", "pptx", "deck"],
+    p.add_argument("--format", choices=["html", "pdf", "docx", "pptx", "deck", "md"],
                    help="default: html (or what --out's extension says); pptx / deck: the report as a presentation (PowerPoint / one HTML page of slides)")
     p.add_argument("--deck", choices=["short", "lecture"], default="short",
                    help="a presentation's reading - short (the answer, a slide per section) or lecture (every section, speaker notes)")

@@ -22,7 +22,8 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 | one tab of their saved work as a page | `signalviewer-cli render work.svsession --tab Altitude --out altitude.html` (a name or 1, 2...) |
 | slides | `--out deck.pptx` (`--deck short` or `lecture`), or `--format deck` for one HTML page of slides |
 
-`--out` picks the format: `.html`, `.pdf`, `.docx`, `.pptx`. `--check`: each HTML report is opened by a headless Chrome /
+`--out` picks the format: `.html`, `.pdf`, `.docx`, `.pptx`, `.md` (Markdown, the plots as pictures in
+`<name>_files/`: read it yourself to tell the user what the report found, or for a wiki / merge request). `--check`: each HTML report is opened by a headless Chrome /
 Edge and pictured beside it (`.check.png`) - look at it before you say it is ready (exit 1: blank or broken). `--lang he` for Hebrew, `--theme dark`, `--title`.
 `render` runs the app's own page headless (Chrome / Edge on the computer): the same report as the app's
 Report button, made without a window and writing nothing of the user's; exit 1 also when it is not whole (a file of

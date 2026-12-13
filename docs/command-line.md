@@ -112,7 +112,9 @@ what to look at, the verdict against the requirements when a checks file is besi
 automatic check, the scenario and its moments, commanded vs actual, navigation, messages, the chain's final table,
 and with several files the runs side by side and their differences - only the parts that have something to find.
 `--out` with `.html` / `.pdf` / `.docx` makes one report of all the files given (files, patterns or folders);
-`--out` a folder makes one per file. `--runs` is the ready report *Several runs*.
+`--out` a folder makes one per file. `--runs` is the ready report *Several runs*. `--out report.md` (or `--format md`)
+writes the same report as **Markdown** - its tables as Markdown tables, each plot a picture in `report_files/` beside
+it - for a wiki, a merge request, or an AI agent to read.
 
 The automatic checks in a report judge by **thresholds**: the defaults, your app's Settings ▸ *Events found by
 themselves* over them (the same file the app saves, in `~/.signalviewer`), and over both the **thresholds file kept
