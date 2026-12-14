@@ -1241,7 +1241,7 @@ def _tracking(p: Part, q: Dict, tol: Optional[float]) -> Dict:
 
 
 def expand_all(store, text: str, items: List[dict], lang: str, final: bool = False,
-               foldable: bool = True) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
+               foldable: bool = False) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     """Every part item of the document -> its Markdown in place of its marker (the summary last, from the others'
     highlights). Returns the new text and the inline series the parts' plots draw."""
     extra: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
@@ -1253,7 +1253,7 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
 
 
 def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, extra: Dict[str, Tuple[np.ndarray, np.ndarray]],
-                foldable: bool = True) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
+                foldable: bool = False) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     highlights: List[Dict] = []
     facts: List[Dict] = []                               # AR 1: the key numbers for [[answer]]
     later: List[int] = []

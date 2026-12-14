@@ -1235,6 +1235,22 @@ def img_68_sweeps_envelope(b, app):
     shot(pg, "68_sweeps_envelope"); ctx.close()
 
 
+def img_70_sweeps_case(b, app):
+    """SX8 (1.53): Run from the app - Try it with an example: a guided case after its round 1, its checklist above the
+    steps (two lines ticked), the best set in Results."""
+    ctx, pg = page(b, app)
+    sweeps_fresh(pg)
+    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=one_at_a_time]").click()
+    pg.wait_for_selector(".sw-case[data-case=one_at_a_time] .cs-send")
+    pg.locator(".cs-send").click()
+    pg.wait_for_selector(".sw-case li[data-step='1'].done", timeout=120000)
+    pg.locator(".cs-results").click()
+    pg.wait_for_selector(".sw-flow[data-flow=results] [data-testid=sw-best]", timeout=60000); pg.wait_for_timeout(1500)
+    no_toasts(pg)
+    shot(pg, "70_sweeps_case"); ctx.close()
+
+
 def _demo_steps(pg, ex, n):
     """The example's guide line (demoGuide.ts) taken `n` steps on: its button pressed, the line on the next step."""
     for k in range(1, n + 1):

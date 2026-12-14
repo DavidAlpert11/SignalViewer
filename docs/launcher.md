@@ -139,6 +139,8 @@ in *Columns*, round 1 then genetic rounds until the stop; `pid_wrapper.svstudy.j
 optimizer; `merge_example.py` is a merge program. They run through `{{study_cli}} wrap script.py …`: the app's own
 Python, none of yours needed.
 
+![Try it with an example - the checklist above the steps after round 1, the best set in Results](images/70_sweeps_case.png){ .sv-shot loading=lazy }
+
 **Try it with an example** (*Sweeps ▸ Run from the app*, and the welcome page's gallery under *Sweeps*) opens the same
 PID model with one choice changed - one case per choice, written fresh into `~/.signalviewer/examples_work/cases/<case>`
 so it starts at round 1 - and a four-line checklist above the steps: what to press, what you should see, what to press
