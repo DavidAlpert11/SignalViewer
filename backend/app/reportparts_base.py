@@ -682,6 +682,7 @@ class Part:
     def __init__(self, store, items: List[dict], extra: Dict[str, Tuple[np.ndarray, np.ndarray]], lang: str, final: bool = False):
         self.store, self.items, self.extra, self.lang = store, items, extra, lang
         self.final = final                               # a delivered file (export, command line): no editing hints
+        self.foldable = True                             # "and N more" may fold (an HTML page); False: listed in full
         self.S = S.get(lang, S["en"])
         self.md: List[str] = []
         self.highlights: List[Dict] = []

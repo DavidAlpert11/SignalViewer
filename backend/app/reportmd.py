@@ -30,7 +30,7 @@ def build_doc_md(store, req: Dict, path: str, progress=None) -> str:
     text = str(req.get("text") or "")
     if any(it.get("kind") == "part" for it in items):
         from app.reportparts import WithExtra, expand_all
-        text, extra = expand_all(store, text, items, lang, final=True)
+        text, extra = expand_all(store, text, items, lang, final=True, foldable=False)
         store = WithExtra(store, extra)
     # the parts are written in the text now: resolve computes the rest (values, plots)
     _, items = resolve(store, {**req, "text": text, "items": [{"kind": "spent"} if it.get("kind") == "part" else it for it in items]},

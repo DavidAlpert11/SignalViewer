@@ -975,7 +975,7 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
     p.say(S_["sum_intro"])
     p.say("\n".join(line(h) for h in hs))
     more = [h for h in ranked[len(hs):] if h["level"] in ("fail", "warn")]
-    if more and p.final:    # a delivered file (PDF, Word, slides) cannot unfold: every one listed (lecturer's review 3.3)
+    if more and p.final and not p.foldable:   # PDF / Word / slides cannot unfold: every one listed (3.3)
         p.say("\n".join(line(h) for h in more))
     elif more:          # unfolds in place in the page
         p.say("> [!MORE] %s\n%s" % (S_["sum_more"].format(n=len(more)), "\n".join("> " + line(h) for h in more)))
@@ -1240,18 +1240,20 @@ def _tracking(p: Part, q: Dict, tol: Optional[float]) -> Dict:
     return r
 
 
-def expand_all(store, text: str, items: List[dict], lang: str, final: bool = False) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
+def expand_all(store, text: str, items: List[dict], lang: str, final: bool = False,
+               foldable: bool = True) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     """Every part item of the document -> its Markdown in place of its marker (the summary last, from the others'
     highlights). Returns the new text and the inline series the parts' plots draw."""
     extra: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
     _SHARED[id(extra)] = {}
     try:
-        return _expand_all(store, text, items, lang, final, extra)
+        return _expand_all(store, text, items, lang, final, extra, foldable)
     finally:
         _SHARED.pop(id(extra), None)
 
 
-def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, extra: Dict[str, Tuple[np.ndarray, np.ndarray]]) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
+def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, extra: Dict[str, Tuple[np.ndarray, np.ndarray]],
+                foldable: bool = True) -> Tuple[str, Dict[str, Tuple[np.ndarray, np.ndarray]]]:
     highlights: List[Dict] = []
     facts: List[Dict] = []                               # AR 1: the key numbers for [[answer]]
     later: List[int] = []
@@ -1272,7 +1274,7 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
             later.append(k)
             continue
         n0 = len(highlights)
-        md = _one(store, k, it, items, extra, lang, highlights, final, facts)
+        md = _one(store, k, it, items, extra, lang, highlights, final, facts, foldable)
         at = _section_of(out, "\u27e6%d\u27e7" % k)          # RP3: where it was found - What to look at links there
         for h in highlights[n0:]:
             h.setdefault("at", at)
@@ -1288,7 +1290,7 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
     for k in later:
         if items[k].get("part") == "toc":
             continue
-        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, items[k], items, extra, lang, highlights, final, facts))
+        out = out.replace("\u27e6%d\u27e7" % k, _one(store, k, items[k], items, extra, lang, highlights, final, facts, foldable))
     for k in later:                                      # the table of contents last: the parts' headings are in
         if items[k].get("part") == "toc":
             out = out.replace("\u27e6%d\u27e7" % k, toc_markdown(out, S.get(lang, S["en"])))
@@ -1366,9 +1368,10 @@ def _req_msg(S_: Dict, r: dict) -> str:
                                                   side=S_["req_hi" if r["worst"] > 0 else "req_lo"], t="%.3f" % r.get("worstT", r["first"]))
 
 def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlights: List[Dict], final: bool = False,
-         facts: Optional[List[Dict]] = None) -> str:
+         facts: Optional[List[Dict]] = None, foldable: bool = True) -> str:
     part = str(it.get("part") or "")
     p = Part(store, items, extra, lang, final)
+    p.foldable = foldable            # an HTML page unfolds "and N more" in place; a PDF / Word / slides cannot
     p.base = str(it.get("mapBase") or "")
     p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
     p.doc_parts = set(it.get("_parts") or [])

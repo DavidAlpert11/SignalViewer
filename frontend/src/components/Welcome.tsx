@@ -158,7 +158,9 @@ export default function Welcome() {
   const [filter, setFilter] = useState<Filter>("featured");
   const [allRecent, setAllRecent] = useState(false);
   // SX11: files and sessions in one list, newest first (the server's order) - five, the rest behind "More"
-  const recent = items.filter((x) => x.kind === "file" || x.kind === "session");
+  // (the server lists the files, then the sessions: sorted here by when each was opened, so a session just saved is on top)
+  const recent = items.filter((x) => x.kind === "file" || x.kind === "session")
+    .map((x, i) => ({ x, i })).sort((a, b) => (Number(b.x.time) || 0) - (Number(a.x.time) || 0) || a.i - b.i).map((o) => o.x);
   const shownRecent = allRecent ? recent : recent.slice(0, RECENT_SHOWN);
   const openRecent = async (x: (typeof items)[number]) => {
     if (!x.exists) return;
