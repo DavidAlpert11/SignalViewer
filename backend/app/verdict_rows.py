@@ -144,9 +144,15 @@ def profile_in(text: str) -> str:
 
 
 def write_beside(store, rids: Sequence[str], report: str, lang: str = "en", command: str = "", profile: str = "",
-                 against: str = "") -> str:
+                 against: str = "", opening: Optional[List[Dict[str, Any]]] = None) -> str:
     """Write the results file beside a report; its path."""
     path = results_path(report)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(vd.dumps(results(store, rids, lang, command, profile, against)))
+        doc = results(store, rids, lang, command, profile, against)
+        if opening is not None:                          # page 1's items with their ids (the same ids as the report's)
+            uniq: Dict[str, Dict[str, Any]] = {}
+            for x in opening:
+                uniq.setdefault(x["id"], x)
+            doc["opening"] = list(uniq.values())
+        fh.write(vd.dumps(doc))
     return path

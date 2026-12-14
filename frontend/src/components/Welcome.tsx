@@ -14,7 +14,7 @@ import { summarizeFolder } from "../folderSummary";
 import { startDemoGuide } from "../demoGuide";
 import { preloadMap } from "../mapPreload";
 import { openLayoutExample, studyOpened, sweepAnswered } from "../templateExample";
-import { EXAMPLE_AREAS_ORDER, FEATURED, galleryIds, type ExampleArea } from "../exampleTasks";
+import { EXAMPLE_AREAS_ORDER, galleryIds, type ExampleArea } from "../exampleTasks";
 import { startTour } from "./Tour";
 import { CAPABILITIES } from "../capabilities";
 
@@ -65,8 +65,12 @@ function ExampleCard({ ex }: { ex: Example }) {
   const src = `examples/${ex.id}.${theme}.webp`;
   const Ico = EXAMPLE_ICON[ex.id];
   const open = () => openExample(ex);
-  // SX11: only the six have a picture shipped - the others show their icon in the picture's place (one height per row)
-  if (!FEATURED.includes(ex.id)) return (
+  const pic = broken !== src;
+  const altKey = `exampleAlt_${ex.id}` as TKey;        // the six of Start here say what their picture shows
+  const alt = t(altKey);
+  // owner, 2026-12-14 ("an example card with no picture"): every card shows its picture; one whose picture did not
+  // load keeps its icon in the picture's place (one height per row) - never an empty frame
+  if (!pic) return (
     <button className="ex-card tile" data-example={ex.id} onClick={open}
       onPointerEnter={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined} onFocus={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined}>
       <span className="ex-pic ex-tile" aria-hidden="true"><Ico width={34} height={34} /></span>
@@ -74,14 +78,11 @@ function ExampleCard({ ex }: { ex: Example }) {
         <span className="ex-desc">{t(EXAMPLE_DESC[ex.id])}</span></span>
     </button>
   );
-  const pic = broken !== src;
   return (
-    <button className={`ex-card${pic ? " pic" : ""}`} data-example={ex.id} onClick={open}
+    <button className="ex-card pic" data-example={ex.id} onClick={open}
       onPointerEnter={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined} onFocus={MAP_EXAMPLES.has(ex.id) ? preloadMap : undefined}>
-      {pic ? (
-        <span className="ex-pic"><img src={src} alt={t(`exampleAlt_${ex.id}` as TKey)} loading="lazy" decoding="async"
-          width={480} height={270} onError={() => setBroken(src)} /></span>
-      ) : <Ico width={18} height={18} />}
+      <span className="ex-pic"><img src={src} alt={alt === altKey ? t(EXAMPLE_LABEL[ex.id]) : alt} loading="lazy" decoding="async"
+        width={480} height={270} onError={() => setBroken(src)} /></span>
       <span className="ex-text"><span className="ex-title">{t(EXAMPLE_LABEL[ex.id])}</span>
         <span className="ex-desc">{t(EXAMPLE_DESC[ex.id])}</span></span>
     </button>

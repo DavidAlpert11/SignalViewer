@@ -1062,7 +1062,7 @@ def img_examples(browser, app):
     os.makedirs(EX_PICS, exist_ok=True)
     sets = json.loads(urllib.request.urlopen(app.url + "/api/examples").read())
     only = [x for x in os.environ.get("SV_EX_ONLY", "").split(",") if x]          # e.g. SV_EX_ONLY=car,sweepTable
-    # FR11 / SX11: only the six cards of *Start here* (the gallery's first filter) have a picture; the others show their icon
+    # owner, 2026-12-14: every card of the gallery has its picture (All shows them; the six of *Start here* first)
     for ex in [x for x in sets if x["id"] not in MENU_LABEL and (not only or x["id"] in only)]:
         for theme in ("dark", "light"):
             ctx, pg = page(browser, app, dark=theme == "dark", scale=2)
@@ -1072,6 +1072,8 @@ def img_examples(browser, app):
                 offline = os.environ.get("SV_CARD_MAP") == "offline"
                 pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', geoBase: 'offline', mapFlat: {'true' if offline else 'false'} }})")
                 pg.wait_for_selector(".ex-card")
+                if pg.locator(".ex-filter[data-area=all]").count():
+                    pg.locator(".ex-filter[data-area=all]").click()          # every card, not only the six of Start here
                 if not pg.locator(f".ex-card[data-example='{ex['id']}']").count():      # a Help -> Examples one: no card
                     continue
                 pg.locator(f".ex-card[data-example='{ex['id']}']").click()

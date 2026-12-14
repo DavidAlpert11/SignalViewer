@@ -482,7 +482,7 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
            "text": body if not title or not m else body.replace(m.group(0), "# " + title, 1), "items": items, "notes": [], "assets": {}, "deck": deck}
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     from app import verdict_rows
-    from app.reportparts_verdicts import REPRODUCE
+    from app.reportparts_verdicts import OPENING, REPRODUCE
     cmd = ""
     if rids:                     # TM1 (spec ★ A11): how to make it again - the same command in the report and results.json
         files = [{"name": os.path.basename(store.get(r).run.file_path or store.get(r).name)} for r in rids]
@@ -491,11 +491,13 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
         cmd = "signalviewer-cli report %s %s%s%s --out %s" % (
             "--runs" if kind == "runs" else "--auto" if doc is None else "--doc <report.md>", check_args(files),
             " --profile %s" % prof if prof else "", " --against %s" % os.path.basename(base) if base else "", os.path.basename(out))
-    token = REPRODUCE.set(cmd)
+    token, shown = REPRODUCE.set(cmd), OPENING.set([])
     try:
         page = reportdoc.build_doc(store, req, fmt, out)
+        opening = list(OPENING.get() or [])
     finally:
         REPRODUCE.reset(token)
+        OPENING.reset(shown)
     if page is not None:
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(page)
@@ -503,5 +505,5 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
             "plots": sum(len(it.get("plots") or []) for it in items if it.get("kind") == "plots"), "problems": problems}
     if rids:                     # TM1 (spec ★ A11): the verdicts beside the report - what it depends on, how to make it again
         made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd, prof,
-                                                    base if not base or os.path.isabs(base) else os.path.abspath(base))
+                                                    base if not base or os.path.isabs(base) else os.path.abspath(base), opening)
     return made

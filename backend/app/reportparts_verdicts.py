@@ -209,6 +209,15 @@ import contextvars
 # prints exactly what results.json holds; in the app (no command) Method writes the files' own `report --auto`
 REPRODUCE: "contextvars.ContextVar[str]" = contextvars.ContextVar("reproduce", default="")
 
+# the items page 1 shows (failed events, observation events) - the command line writes them into results.json (A11)
+OPENING: "contextvars.ContextVar[Optional[List[Dict[str, Any]]]]" = contextvars.ContextVar("opening", default=None)
+
+
+def _shown(item: Dict[str, Any]) -> None:
+    lst = OPENING.get()
+    if lst is not None:
+        lst.append(item)
+
 TOP_EVENTS = 3
 GLANCE = 5
 _MEMO: Dict[Any, Dict[str, Any]] = {}
@@ -416,6 +425,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             if near:
                 t = near[0]["text"].split(" - with it")[0]
                 more += w["ev_with"].format(t=(t if len(t) <= 120 else t[:120].rsplit(" ", 1)[0] + " …").rstrip("."))
+            _shown({"id": e["id"], "kind": "failed", "t0": round(e["t0"], 3), "t1": round(e["t1"], 3), "rows": e["rows"]})
             return "- ✖ %s · %s%s %s · %s%s%s" % (e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"], what, nums, more)
         p.say(w["top_failed"] + "\n" + "\n".join(ev_line(e) for e in evs[:TOP_EVENTS]))
         if len(evs) > TOP_EVENTS:
@@ -423,14 +433,27 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     # B5 / A7: an item of the top 3 is an event - with its time (one without is in its section) and an id
     # a pair's RMS / max error is a statistic (its max often at a command's step, A6), not an event: only a pair
     # outside its tolerance (level fail) reaches page 1
-    ranked = [h for h in ranked if id(h) not in joined and "t0" in h and not ((h.get("part") == "tracking" or str(h.get("key") or "").startswith("trk:")) and h["level"] != "fail")
-              ][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
+    cands = [h for h in ranked if id(h) not in joined and "t0" in h and not ((h.get("part") == "tracking" or str(h.get("key") or "").startswith("trk:")) and h["level"] != "fail")]
+    # A7: an event is one moment - a finding repeated over minutes (spikes 78 s apart) is in its section, not page 1;
+    # and no two items of page 1 overlap in time (one incident is said once)
+    taken = [(e["t0"] - vd.EVENT_GAP, e["t1"] + vd.EVENT_GAP, rid_of.get(e["run"])) for e in evs[:TOP_EVENTS]]
+    ranked = []
+    for h in cands:
+        if h["t1"] - h["t0"] > EVENT_SPAN:
+            continue
+        if any(a <= h["t1"] and h["t0"] <= b and (not h.get("run") or not r or h.get("run") == r) for a, b, r in taken):
+            continue
+        ranked.append(h)
+        taken.append((h["t0"] - vd.EVENT_GAP, h["t1"] + vd.EVENT_GAP, h.get("run")))
+        if len(ranked) >= max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS)):
+            break
     if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
         def line(h: Dict) -> str:
             go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
             t = h["text"] if len(h["text"]) <= 320 else h["text"][:320].rsplit(" ", 1)[0] + " …"
             import hashlib
             oid = "O" + hashlib.sha1(("%s|%s|%s" % (h.get("run", ""), round(h["t0"], 2), h.get("key", ""))).encode("utf-8")).hexdigest()[:8]
+            _shown({"id": oid, "kind": "observation", "t0": round(h["t0"], 3), "t1": round(h["t1"], 3), "text": t})
             return "- ⚠ %s · %s%s" % (oid, t.rstrip("."), go)
         p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked))
     _evidence(p, rids, rows)

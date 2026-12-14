@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0 - TM7 done (one builder; the verdict model + results.json; events and validity masks; the skeleton; a profile per object kind; regression; sim vs test; campaign + comparison delta-first) | TM8 done 2026-12-14; the five reviewers' round 1: all CHANGES REQUIRED - the 13 fixes in `docs/dev/reviews/tm/signoff.md` (round 2), then show them again; then the release prep (sv-release) |
+| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0 - TM7 done (one builder; the verdict model + results.json; events and validity masks; the skeleton; a profile per object kind; regression; sim vs test; campaign + comparison delta-first) | TM8 done; sign-off: 4 of 5 SIGNED (academic, quality, manager, marketing); the engineer's last item fixed, to show him (round 5) - `docs/dev/reviews/tm/signoff.md`; then: e2e test_welcome_cards (chain card), the example pictures for every card (owner), the release prep (sv-release, 1.54.0) |
 | **RC - every leftover completed (owner, 2026-12-14)** | DONE 2026-12-14 - RC1 cleanup, RC2 lab folder's other parts, RC3 presenter lines, RC4 a profile's limit in Hebrew, RC5 the report research | RX (the report proposals) waits for the owner's choice; the whole e2e suite at the end of the round |
 | **SX - Sweeps explained and working (owner, 2026-12-13)** | DONE 2026-12-14 - SX0-SX12 (sessions 1-4 = A; in parallel B: SX10, C: SX11, D: review / cleanup, E / F: the lecturer's and the student's findings, P1 / P2: the persona reviews) | the owner tags `v1.53.0`; later tasks: *Later - found in the review (session D)*, and the reviews' items left (M3 lab-wide templates; the C2 tiles / status bar / Sweeps reload; cli compare gain/offset; CSV `_deg` units; the HTML report's y-axis label) |
 | **REL 1.53.0** | ON MAIN, prepared 2026-12-14 (SX12): version, CHANGELOG `## 1.53.0` with highlights, README / docs, validation page, pictures; the whole e2e suite (Log) and ci with `[ci]` | the owner tags `v1.53.0` |
@@ -120,6 +120,14 @@ quality - in three rounds; the owner asked to build once they agreed): Fail only
 (heuristics are observations); every row criterion · measured + unit · limit · margin · source · time · rule; events
 instead of echoes; validity masks; honest coverage; data quality as a gate; one opening (identity, badge + counts from
 one function, how checked, top 3 events, one evidence plot); results.json, deterministic. Build TM0 -> TM8 (section 7).
+
+### INS1 - the IMU integrated alone against the navigation solution (owner, 2026-12-14) - OPEN
+
+Owner: "is there a comparison between the INS integrated alone (pure integration) and the nav solution?". Today the chain
+compares the IMU integrated **with GPS aiding** (svcore/chain.py imu_track, svcore/ins.py aid "gps") to the solution;
+unaided dead reckoning exists only as a derived signal (ins, aid "none"). Build: a part (e.g. `[[navigation ins]]`) -
+svcore/ins.py aid none from the solution's initial state, its drift against the solution per axis (position, velocity)
+over time, plots per axis, the drift rate; in the End-to-end report's navigation stage too.
 
 ### RX - ideas from other tools' automatic reports (2026-12-14) - WAITING FOR THE OWNER
 
@@ -647,6 +655,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 TM sign-off rounds 1-4 (signoff.md): the opening (identity, how checked, events with ids, evidence plot), units / rule / window in the rows, the per-check data-quality gate, one clock for a model and its test, the chain as observations, results.json report id / events / opening / outside-inside; 4 of 5 signed. Owner asked: every example card with its picture (Welcome.tsx: all cards try their picture, the icon when missing; make_readme_media.py --only examples clicks All). Owner's questions answered: [[navigation]] compares each nav solution to a GPS / 6-DOF reference in position, velocity, attitude; INS-alone (unaided) vs the solution is not a ready part - new task INS1 below. e2e: test_report_parts, test_report_doc, test_report_templates, test_checks_view, test_chain, test_report_sections, test_live_report, test_findings_report, test_first_minute green; test_welcome_cards: the chain card test failed once with Connection refused (run again alone).
 - 2026-12-14 TM8: the Checks panel, the strip's chip, the rail's mark and `check` on the report's vocabulary (a Fail only against a declared criterion; not evaluated; waived; observations apart - `check --auto` fails only with --strict); docs (reports en / he - the Hebrew guide still named the removed ready reports -, command-line, limitations, features, sim-vs-flight), skills signalviewer-check / -report. Backend test_checks (+1), autocheck_robust, agent skills, Vitest (524), tsc.
 - 2026-12-14 TM7: campaign ([[campaign]], [[campaign cpk]] - Cpk only with >= 30 runs, in the appendix) and comparison delta-first ([[comparison]]) on the per-run `summary`; the opening of several runs says the change across them and labels its counts per criterion × run; the sim_vs_flight template judges [[fidelity]] first. Backend test_campaign (5) + autoreport / report / verdicts / regression / cli / agents (307), sim_vs_flight / example data / fidelity, tsc, Vitest reportReady.
 - 2026-12-14 TM6: [[fidelity]] - a simulation against a test (alignOn, NRMSE, lag, Theil folded), verdicts only against tolerances; backend suite green (2508), mypy, tsc. NOT YET RUN for TM5/TM6: e2e (test_report_parts, test_report_doc) and the whole e2e suite; the sim_vs_flight template still uses [[differences]] (could move to [[fidelity]]). Handed over: next TM7, TM8.
