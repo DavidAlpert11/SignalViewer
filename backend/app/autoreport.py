@@ -154,7 +154,7 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base), "## " + W["rpHCompare"], "[[differences%s]]" % base]
     if rid == "runs" or (auto and n >= 3):
         out += ["## " + W["rpHCampaign"], "[[campaign]]"]
-    elif auto and n == 2:
+    elif auto and n == 2 and not scan.get("tolerances"):   # a model and its test: [[fidelity]] judges the pair
         out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base)]
     if not auto:                                         # TM7: every declared criterion of every run, worst first
         out += ["## " + W["rpHResults"], "[[verdicts]]"]
@@ -177,7 +177,7 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         if has["nav"]:
             out += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
         if scan.get("chain"):
-            out += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table]]"]
+            out += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
     if rid in ("auto", "runs") and n >= 3:
         out += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
     if has["many"] and (rid == "runs" or (auto and not has["streams"])):

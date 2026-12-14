@@ -150,7 +150,7 @@ export const en = {
   rpChainFidelity: "The model against reality", rpChainFidelityHint: "The first recording (the simulation) against the next (the test): every measure the chain takes of an element both have - delay, overshoot, noise, bias, drift, saturation, the mission - the different ones first, with what in the model to check",
   rpReadyChain: "End to end (guidance, navigation, control)", rpReadyChainHint: "A section per stage of the chain, each checked on its own, and the final table: which part has errors or limitations",
   rpTitleChain: "The chain end to end", rpIntroChain: "Write here what was flown or simulated, and why. Each stage below is checked on its own, on every sample; a loop not in control in a mode is not counted there.",
-  rpHChainTable: "Which part has errors or limitations",
+  rpHChainTable: "Which part is off or limited - observations",
   rpHMarked: "The events marked as findings", rpMarkedHint: "Checks ▸ Events: ☆ on an event (or *Mark the warnings*) puts it here, with its time - write what it means beside it.",
   rdSplitLib: "The library's width", rdSplitEd: "The text against the preview", rdSplitHint: "Drag to size the panels (← → on it; a double click: as at first)",
   rpCatMessages: "Messages (byte streams)", rpFoundStreams: "{n} byte streams with messages", rpNoStreams: "No byte stream with repeating messages (a signal of bytes 0..255, or columns byte_0..byte_N).",

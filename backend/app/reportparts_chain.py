@@ -14,8 +14,11 @@ from svcore import reportparts as rp
 from svcore import site as st_
 from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
 
-STATUS = {"en": {"ok": "✔ sound", "limit": "◐ limitation", "doubt": "? doubtful", "error": "✖ error", "inactive": "– not active", "none": "– not checked"},
-          "he": {"ok": "✔ תקין", "limit": "◐ מגבלה", "doubt": "? מפוקפק", "error": "✖ שגיאה", "inactive": "– לא פעיל", "none": "– לא נבדק"}}
+# TM (spec ★ A2): the chain's statuses are judged by the app's own bounds - observations, never ✔ / ✖ verdicts
+STATUS = {"en": {"ok": "○ sound", "limit": "◐ limitation", "doubt": "? doubtful", "error": "⚠ off", "inactive": "– not active", "none": "– not checked",
+                 "partial": "◐ partly checked"},
+          "he": {"ok": "○ תקין", "limit": "◐ מגבלה", "doubt": "? מפוקפק", "error": "⚠ חורג", "inactive": "– לא פעיל", "none": "– לא נבדק",
+                 "partial": "◐ נבדק בחלקו"}}
 STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": "Sensors", "navigation": "Navigation", "guidance": "Guidance",
                 "control": "Control", "actuators": "Actuators (servos)", "mixer": "Mixer", "mission": "Mission"},
          "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
@@ -377,8 +380,11 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
             "stage_none": "*Not in the recording - record: {r}*", "none": "No stage of the guidance-navigation-control chain found in the open files (names: Help ▸ Name your signals ▸ What to record at each stage).",
-            "verdict_ok": "**Verdict: ✔ every stage recorded is sound.**", "verdict": "**Verdict: {list}** - in {where}.",
-            "v_err": ["1 error", "{n} errors"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
+            "verdict_ok": "**Observed: every stage recorded looks sound** (the app's own bounds - observations, not verdicts).",
+            "verdict": "**Observed: {list}** - in {where} (the app's own bounds - observations, not verdicts).",
+            "unasked": "*Not judged here - nothing in this recording to judge them by: {list}.*",
+            "imu_partial": "{text}; the navigation is not checked here, so neither is what they measure",
+            "v_err": ["1 off", "{n} off"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
             "plot": "{m} vs its command", "strip": "The chain:", "diff": "difference (right axis)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
@@ -387,8 +393,11 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
                                                           "חוג שאינו בשליטה במוד אינו נספר בו.",
             "table": "כל שלב, כל רכיב", "head": ["שלב", "רכיב", "מצב", "למה"],
             "stage_none": "*לא בהקלטה - להקליט: {r}*", "none": "לא נמצא אף שלב של שרשרת ההנחיה-ניווט-בקרה בקבצים הפתוחים (שמות: עזרה ▸ תנו שמות לסיגנלים ▸ מה להקליט בכל שלב).",
-            "verdict_ok": "**שורה תחתונה: ✔ כל שלב שהוקלט תקין.**", "verdict": "**שורה תחתונה: {list}** - ב{where}.",
-            "v_err": ["שגיאה אחת", "{n} שגיאות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
+            "verdict_ok": "**נצפה: כל שלב שהוקלט נראה תקין** (הגבולות של האפליקציה עצמה - תצפיות, לא הכרעות).",
+            "verdict": "**נצפה: {list}** - ב{where} (הגבולות של האפליקציה עצמה - תצפיות, לא הכרעות).",
+            "unasked": "*לא נשפט כאן - אין בהקלטה הזו במה לשפוט אותם: {list}.*",
+            "imu_partial": "{text}; הניווט אינו נבדק כאן, ולכן גם לא מה שהם מודדים",
+            "v_err": ["חריגה אחת", "{n} חריגות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
             "plot": "{m} מול הפקודה", "strip": "השרשרת:", "diff": "ההפרש (ציר ימני)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "סיגנל", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
@@ -453,14 +462,14 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         for s in stages:
             _stage(p, r, s, o, L, many=not want)
         if not want or want == "table":
-            _table(p, r, L, f, heading=not want)
+            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")))
         for row in r["table"]:                           # what to look at: the stages this part writes
             if want and want != "table" and row["stage"] != want:
                 continue
             if row["status"] in ("error", "limit", "doubt"):
-                lvl = "fail" if row["status"] == "error" else "warn"
+                # an observation (spec ★ A2): ⚠, never ✖ - an element off its bound still ranks first
                 wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
-                p.hl(lvl, 20 if lvl == "fail" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
+                p.hl("warn", 20 if row["status"] == "error" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
     if want in ("", "mission") and sum(1 for r in results if r["stages"].get("mission")) > 1:
         _mission_runs(p, results, L)
@@ -547,12 +556,26 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         p.plot(W["plot"].format(m=e["label"]), lines, caption="%s: %s" % (r["statusWords"][e["status"]], e["text"]))
 
 
-def _table(p: Part, r: Dict, L: str, f: str, heading: bool):
+def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False):
+    """`recorded` (the automatic report): only what this recording lets the app judge - a copter is not asked for a
+    6-DOF, a model or a mixer (spec ★ A4); what is left out is named in one line. An IMU said sound only by a
+    navigation check that did not run is partly checked, never sound."""
     W = H[L]
     if heading:
         p.say("### %s" % W["table"])
-    rows = [[STAGE[L][x["stage"]], x["label"] or "—", r["statusWords"][x["status"]], x["text"]] for x in r["table"]]
+    nav = any(x["stage"] == "navigation" and x["status"] != "none" for x in r["table"])
+    items = []
+    for x in r["table"]:
+        if x["status"] == "ok" and not nav and any(k == "imu_ok" for k, _ in x.get("why") or []):
+            x = {**x, "status": "partial", "text": W["imu_partial"].format(text=x["text"])}
+        items.append(x)
+    shown = [x for x in items if not (recorded and x["status"] == "none")]
+    rows = [[STAGE[L][x["stage"]], x["label"] or "—", STATUS[L].get(x["status"], r["statusWords"].get(x["status"], x["status"])), x["text"]]
+            for x in shown]
     p.say(table(W["head"], rows))
+    left = list(dict.fromkeys(STAGE[L][x["stage"]] + (" · " + x["label"] if x["label"] else "") for x in items if recorded and x["status"] == "none"))
+    if left:
+        p.say(W["unasked"].format(list=", ".join(left)))
     bad = [x for x in r["table"] if x["status"] == "error"]
     lim = [x for x in r["table"] if x["status"] == "limit"]
     dbt = [x for x in r["table"] if x["status"] == "doubt"]

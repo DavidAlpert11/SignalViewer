@@ -262,8 +262,8 @@ def test_several_runs_what_sets_the_different_ones_apart(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Several runs").click()
-    committed(pg, "[[summary]]", "[[runs]]", "[[runs why]]", "[[differences]]")
-    preview_has(pg, "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
+    committed(pg, "[[bottomline]]", "[[campaign]]", "[[runs]]", "[[runs why]]", "[[differences]]", "[[campaign cpk]]")
+    preview_has(pg, "Across the runs", "10 runs, 6 checks", "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
                 "splits the runs most clearly", "by luck")
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n'; return w; })")
     preview_has(pg, "The different ones are where mean VIBE[0].VibeZ [m/s/s] &gt; 20", "3 of the 10 runs", "X8-A_2026-10-07.bin",

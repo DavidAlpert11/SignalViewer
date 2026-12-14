@@ -1088,11 +1088,13 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     if not runs or not any(res for _, res in runs):
         p.say("*%s*" % S_["none_req"])
         return
-    status = {"pass": S_["pass"], "fail": S_["fail"], "skipped": S_["req_skipped"], "error": S_["req_error"]}
+    status = {"pass": S_["pass"], "fail": S_["fail"], "skipped": S_["req_skipped"], "error": S_["req_error"], "waived": S_["req_skipped"]}
     n_pass = sum(1 for _, res in runs for r in res if r["status"] == "pass")
     n_fail = sum(1 for _, res in runs for r in res if r["status"] == "fail")
     bad_runs = [rid for rid, res in runs if any(r["status"] == "fail" for r in res)]
-    p.fact("req", "%d / %d" % (n_pass, n_pass + n_fail), 5)
+    # A1: one run - its requirements met; several - the runs that met every one (never a criterion x run count unlabelled)
+    p.fact("req", "%d / %d" % (n_pass, n_pass + n_fail) if len(runs) == 1 else
+           S_["req_runs_met"].format(k=len(runs) - len(bad_runs), n=len(runs)), 5)
     p.say(S_["req_intro"].format(n=len({r["name"] for _, res in runs for r in res}), runs=_count(S_, "n_runs", len(runs)), file=os.path.basename(cf or ""),
                                  ok=n_pass, bad=n_fail))
     if len(runs) == 1:

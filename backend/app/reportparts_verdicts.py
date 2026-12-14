@@ -31,10 +31,11 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "Every declared criterion passed in every run ({m} criteria, {R} runs).",
         "cells": " - counted per criterion × run",
         "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
-        "state_obs": "Nothing here can fail: no checks file or profile was given. {n} observations; {k} outside the app's own bounds.",
+        "state_obs": "Nothing here can fail: no checks file or profile was given.",
         "counts": "✔ {pass} passed · ✖ {fail} failed · ? {inconclusive} inconclusive · – {not_evaluated} not evaluated",
         "partial": " ({n} only partly checkable)", "waived": " · {n} waived",
-        "obs_count": "Observations (never a Fail): {n}, {k} outside the app's own bounds.",
+        "obs_count": "Observations (never a Fail): {k} outside of {n} looked at{src}.",
+        "obs_src": {"auto": "{n} by the app's automatic check", "profile": "{n} by the suggested profile's limits", "other": "{n} other"},
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
@@ -95,10 +96,11 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "כל קריטריון מוצהר עבר בכל ריצה ({m} קריטריונים, {R} ריצות).",
         "cells": " - נספר לפי קריטריון × ריצה",
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
-        "state_obs": "שום דבר כאן לא יכול להיכשל: לא ניתן קובץ בדיקות או פרופיל. {n} תצפיות; {k} מחוץ לגבולות של האפליקציה עצמה.",
+        "state_obs": "שום דבר כאן לא יכול להיכשל: לא ניתן קובץ בדיקות או פרופיל.",
         "counts": "✔ {pass} עברו · ✖ {fail} נכשלו · ? {inconclusive} לא חד-משמעיים · – {not_evaluated} לא הוערכו",
         "partial": " ({n} ניתנים לבדיקה רק בחלקם)", "waived": " · {n} בפטור",
-        "obs_count": "תצפיות (אף פעם לא כישלון): {n}, {k} מחוץ לגבולות של האפליקציה עצמה.",
+        "obs_count": "תצפיות (אף פעם לא כישלון): {k} מחוץ לגבול מתוך {n} שנבדקו{src}.",
+        "obs_src": {"auto": "{n} בבדיקה האוטומטית של האפליקציה", "profile": "{n} בגבולות הפרופיל המוצע", "other": "{n} אחרות"},
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
@@ -217,6 +219,16 @@ def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
     return out
 
 
+def _obs_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, Any]]) -> str:
+    """A1: the observations counted from the same rows, and where the ones outside come from - the automatic check
+    (`check --auto` counts the same), a suggested profile's limits."""
+    out = [r for r in rows if not r["normative"] and r["verdict"] == vd.FAIL]
+    k = {"auto": sum(r["source"] == "automatic check" for r in out), "profile": sum(r["source"].startswith("profile") for r in out)}
+    k["other"] = len(out) - k["auto"] - k["profile"]
+    src = ", ".join(w["obs_src"][x].format(n=n) for x, n in k.items() if n)
+    return w["obs_count"].format(n=s["observations"], k=s["observations_outside"], src=" (%s)" % src if src else "")
+
+
 def _state_line(w: Dict[str, Any], s: Dict[str, Any]) -> str:
     st, of = s["state"], s["total"] - s["counts"][vd.WAIVED]
     if st == "findings_only":
@@ -269,8 +281,10 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             head = "%s - %s" % (w["state"][s["state"]], w[k].format(k=sum(1 for ch in c["checks"] if ch["fail"]),
                                                                   m=len(c["checks"]), r=len(c["runs_failed"]), R=len(rids)))
     p.say(head)
+    if s["state"] == "findings_only" and s["observations"]:
+        p.say(_obs_line(w, s, rows))
     if s["state"] != "findings_only":
-        p.say(_counts(w, s) + (w["cells"] if per_run else "") + (" · " + w["obs_count"].format(n=s["observations"], k=s["observations_outside"])
+        p.say(_counts(w, s) + (w["cells"] if per_run else "") + (" · " + _obs_line(w, s, rows)
                                if s["observations"] else ""))
     from app.reportparts import _SHARED
     against = ((_SHARED.get(id(p.extra)) or {}).get("against") or {}).get("file")
@@ -288,8 +302,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             p.say(across)
     files = ", ".join("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—") for i in j["config"]["inputs"])
     p.say(w["identity"].format(files=files, hash=j["config"]["hash"], app=j["app"]))
-    how = [w["how_req"].format(f=os.path.basename(c), n=sum(1 for r in rows if r["basis"] == "requirement" and c and
-                                                              r["source"].startswith(os.path.basename(c))))
+    how = [w["how_req"].format(f=os.path.basename(c), n=len({r["name"] for r in rows if r["basis"] == "requirement" and c and
+                                                              r["source"].startswith(os.path.basename(c))}))
            for c in j["used"]]
     if j["pick"]:
         how.append(w["how_pf" if j["pick"]["chosen"] else "how_pf_guess"].format(kind=_kind(p, j["pick"])))

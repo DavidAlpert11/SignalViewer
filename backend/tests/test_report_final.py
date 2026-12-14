@@ -28,9 +28,10 @@ def _verdict(lang, bad, lim, dbt):
 
 
 def test_the_chain_verdict_has_plurals():
-    assert _verdict("en", 1, 2, 0).startswith("**Verdict: 1 error, 2 limitations, 0 doubtful**")
-    assert _verdict("en", 6, 1, 1).startswith("**Verdict: 6 errors, 1 limitation, 1 doubtful**")
-    assert "שגיאה אחת, 2 מגבלות" in _verdict("he", 1, 2, 0)
+    # TM (spec ★ A2): the chain's own bounds give observations - never "Verdict", never ✖
+    assert _verdict("en", 1, 2, 0).startswith("**Observed: 1 off, 2 limitations, 0 doubtful**")
+    assert _verdict("en", 6, 1, 1).startswith("**Observed: 6 off, 1 limitation, 1 doubtful**")
+    assert "חריגה אחת, 2 מגבלות" in _verdict("he", 1, 2, 0)
 
 
 # ---------------------------------------------------------------- editing hints: the preview keeps them, a delivered file has none

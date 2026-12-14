@@ -60,7 +60,7 @@ def test_the_automatic_report_is_everything_found():
     order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures]]", "[[health | quiet]]", "[[coverage]]", "[[quality]]",
              "[[method]]", "[[overview]]"]
     assert [allx.index(x) for x in order] == sorted(allx.index(x) for x in order)
-    assert "[[chain table]]" in allx and "[[chain sixdof]]" not in allx
+    assert "[[chain table | recorded]]" in allx and "[[chain sixdof]]" not in allx
     # what Verification had: how to judge the same files again outside the app
     assert "signalviewer-cli check mission_gust.csv mission_ref.csv" in allx
     streams = dict(ONE, streams=[{"name": "tx", "file": "a", "count": 3}])
