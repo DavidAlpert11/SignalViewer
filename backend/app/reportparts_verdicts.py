@@ -51,7 +51,7 @@ W: Dict[str, Dict[str, Any]] = {
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} inconclusive)", "sec": "s",
         "ev_ref": "reference", "ev_tol": "tolerance", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
-        "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s", "out_span": "{at} (outside {a} – {b})",
+        "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s", "out_span": "{at} (outside the limit {d} s in all, within {a} – {b})", "out_span0": "{at} (outside the limit within {a} – {b})",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
@@ -141,7 +141,7 @@ W: Dict[str, Dict[str, Any]] = {
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} לא חד-משמעיים)", "sec": "ש'",
         "ev_ref": "ייחוס", "ev_tol": "סבולת", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
-        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'", "out_span": "{at} (מחוץ ⁨{a} – {b}⁩)",
+        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'", "out_span": "{at} (מחוץ לגבול ⁨{d}⁩ ש' בסך הכול, בתוך ⁨{a} – {b}⁩)", "out_span0": "{at} (מחוץ לגבול בתוך ⁨{a} – {b}⁩)",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
@@ -751,7 +751,11 @@ def _row(w: Dict[str, Any], r: Dict[str, Any]) -> List[str]:
     d = _dec(r["measured"] if r["measured"] is not None else r["limit"])
     at = "—" if r["at"] is None else "%.2f" % r["at"]
     if r.get("first") is not None and r.get("last") is not None and r["last"] - r["first"] >= 0.005:
-        at = w["out_span"].format(at=at, a="%.2f" % r["first"], b="%.2f" % r["last"])     # when it was outside, not only its worst
+        # when it was outside its limit, not only its worst moment: the time in all (results.json's outside_s) and the
+        # stretch it lies in, at the page's precision
+        a, b = vd.fmt(round(r["first"], 2)), vd.fmt(round(r["last"], 2))
+        at = (w["out_span"].format(at=at, d=vd.fmt(round(r["outside_s"], 1)), a=a, b=b) if r.get("outside_s") is not None
+              else w["out_span0"].format(at=at, a=a, b=b))
     return [vd.MARK[r["verdict"]], _crit(r), _fixed(r["measured"], d, u), _fixed(r["limit"], d, u), _fixed(r["margin"], d, u),
             at, _rule_text(w, r), r["run"], r["source"] + (" · id `%s`" % r["id"])]
 
