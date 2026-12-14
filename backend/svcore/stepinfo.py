@@ -91,8 +91,8 @@ def step_info(t, y, t0: Optional[float] = None, t1: Optional[float] = None, step
     if abs(step) <= 1e-12 * max(1.0, abs(final)):
         raise RequirementError("no step: the signal ends where it starts")
     band = abs(step) * float(band_pct) / 100.0
-    ov = req.overshoot(tt, yy, final, INF)
-    ri = req.rise(tt, yy, final, INF)
+    ov = req.overshoot(tt, yy, final, INF, y0)
+    ri = req.rise(tt, yy, final, INF, y0)
     se = req.settle(tt, yy, final, band, INF)
     k = int(np.argmax((yy - final) * np.sign(step)))
     return {

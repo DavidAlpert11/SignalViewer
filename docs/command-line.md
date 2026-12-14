@@ -292,7 +292,9 @@ way, so the app and the command line give the same verdict.
 Two loggers, two clocks, two naming habits: `--align auto` lines the run up with the golden run by
 cross-correlation (`--align-on NAME` to choose the signal, `--align SECONDS` to give the shift),
 names match with or without their unit, and `{"as": "name in the run"}` in the tolerances pairs
-signals named differently. A worked example: [Simulation against flight](sim-vs-flight.md).
+signals named differently. `"gain"` and `"offset"` beside it put the run's signal on the golden run's scale
+(run × gain + offset - a measurement in degrees against a simulation in radians: `{"as": "pitch_deg", "gain":
+0.0174533}`), as Compare's *Pair signals* does. A worked example: [Simulation against flight](sim-vs-flight.md).
 
 ## A sweep across a column's values: `sweep-across`
 

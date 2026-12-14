@@ -9,7 +9,8 @@ Kinds (a checks file's entry, beside "signal"; target = a number, or "ref": anot
 window is the target):
     settle    {"band": 2, "band_pct": 2, "by": 3.0}    within the band around the target from `by` s (after the window's
                                                      start) on; value = the settling time
-    overshoot {"max_pct": 10}                        beyond the target, as % of the step (target - first value)
+    overshoot {"max_pct": 10}                        beyond the target, as % of the step (target - the start value: the
+                                                     median of the samples before the response leaves it)
     rise      {"within": 0.5}                        10 % -> 90 % of the step within `within` s
     sserror   {"max": 0.1, "last": 1.0}               |mean of the last `last` s - target| at most `max`
     rate      {"max": 50}                            |dy/dt| at most `max` (units per second)
@@ -56,8 +57,26 @@ def _clean(t: np.ndarray, y: np.ndarray):
     return t, y
 
 
-def _step(y: np.ndarray, target: float):
-    y0 = float(y[0])
+def start_value(y: np.ndarray, target: float) -> float:
+    """The value a step starts from (student review N1): the median of the samples before the response leaves its start
+    by more than its own noise (or 0.1 % of the step) - one noisy first sample does not move it. A clean signal
+    gives its first sample."""
+    y = np.asarray(y, dtype=np.float64)
+    head = y[: max(5, len(y) // 50)]
+    y0 = float(np.median(head))
+    noise = float(np.std(np.diff(head))) / np.sqrt(2) if len(head) > 2 else 0.0
+    band = max(4 * noise, 1e-3 * abs(target - y0))
+    away = (np.abs(y - y0) > band).astype(np.int8)
+    run = np.convolve(away, np.ones(5, dtype=np.int8), "valid")      # left for good: 5 samples in a row (not one spike)
+    out = np.flatnonzero(run == 5)
+    k = int(out[0]) if len(out) else len(y)
+    if k < 3 or noise <= 1e-9 * max(1.0, abs(target - y0)):
+        return float(y[0])
+    return float(np.median(y[:k]))
+
+
+def _step(y: np.ndarray, target: float, y0: Optional[float] = None):
+    y0 = start_value(y, target) if y0 is None else float(y0)
     step = target - y0
     if step == 0 or not np.isfinite(step):
         raise RequirementError(f"no step: the signal starts at its target ({_f(target)})")
@@ -81,13 +100,14 @@ def settle(t, y, target: float, band: float, by: float) -> Dict[str, Any]:
                             f"never settles within ±{_f(band)} of {_f(target)} (still outside at the end, {_f(t[-1])} s)")
         ts = float(t[last + 1] - t[0])
     ok = ts <= by
+    # lecturer review 3.1: the band and the moment it counts from are said, so the number can be set beside others
     return _verdict(ok, ts, by, float(t[0] + ts), f"settles within ±{_f(band)} of {_f(target)} after {_f(ts)} s "
-                    f"({'at most' if ok else 'more than'} {_f(by)} s)")
+                    f"counted from {_f(t[0])} s ({'at most' if ok else 'more than'} {_f(by)} s)")
 
 
-def overshoot(t, y, target: float, max_pct: float) -> Dict[str, Any]:
+def overshoot(t, y, target: float, max_pct: float, y0: Optional[float] = None) -> Dict[str, Any]:
     t, y = _clean(t, y)
-    y0, step = _step(y, target)
+    y0, step = _step(y, target, y0)
     beyond = (y - target) * np.sign(step)
     k = int(np.argmax(beyond))
     pct = max(0.0, float(beyond[k]) / abs(step) * 100)
@@ -97,9 +117,9 @@ def overshoot(t, y, target: float, max_pct: float) -> Dict[str, Any]:
                     + f" ({'at most' if ok else 'more than'} {_f(max_pct)} %)")
 
 
-def rise(t, y, target: float, within: float) -> Dict[str, Any]:
+def rise(t, y, target: float, within: float, y0: Optional[float] = None) -> Dict[str, Any]:
     t, y = _clean(t, y)
-    y0, step = _step(y, target)
+    y0, step = _step(y, target, y0)
     frac = (y - y0) / step
     lo, hi = np.flatnonzero(frac >= 0.1), np.flatnonzero(frac >= 0.9)
     if not len(hi):
@@ -214,7 +234,8 @@ def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None) -> 
         assert target is not None
         band = c.get("band")
         if band is None:
-            y0 = float(np.asarray(y, dtype=np.float64)[0])
+            yy = _clean(t, y)[1]
+            y0 = start_value(yy, target)
             band = abs(target - y0) * float(c["band_pct"]) / 100
         return settle(t, y, target, float(band), float(c["by"]))
     if kind == "overshoot":

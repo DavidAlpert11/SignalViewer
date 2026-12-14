@@ -8,7 +8,7 @@ from app.report_words import WORDS
 
 def test_a_count_of_one_reads_in_the_singular_in_both_languages():
     f = {"code": "stepResponse", "level": "ok", "vals": {"meas": "Alt", "n": 1, "os": 3, "settle": 2}}
-    assert sentence(f, "en") == "Alt: 1 step – overshoot up to 3 %, settled within 2 s"
+    assert sentence(f, "en") == "Alt: 1 step – overshoot up to 3 %, settled within 2 s of the step (inside ±5 % of it)"
     assert "מדרגה אחת" in sentence(f, "he")
     f["vals"]["n"] = 4
     assert "4 steps" in sentence(f, "en") and "4 מדרגות" in sentence(f, "he")

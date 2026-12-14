@@ -9,6 +9,7 @@ const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >=
 /** A finding's sentence ("Vibration above 30 m/s² - highest 49.3 (VibeZ)"). */
 export function findingText(t: (k: TKey, v?: Record<string, string | number>) => string, f: HealthFinding): string {
   const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
+  if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
   return t(healthKey(f, vals), vals);
 }
 
@@ -71,6 +72,7 @@ export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setA
   const ids = f.signals.map((n) => `${runId}/${n}`).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)));
   const fmtT = (v: number) => fmtTime(v, lang);
   const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
+  if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
   return (
     <li className={`hrow ${f.level}`}>
       <span className={`hicon ${f.level}`} aria-label={t(`level_${f.level}` as "level_ok")}>{f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>

@@ -135,6 +135,12 @@ def _steps(tc: np.ndarray, yc: np.ndarray, hold: float = 0.5) -> List[int]:
     return out
 
 
+def _held(yc: np.ndarray) -> bool:
+    """A command that holds its value between jumps (a set point), not one that moves all the time (a stick, a
+    trajectory): at most 5 % of its samples change."""
+    return len(yc) > 2 and float(np.mean(np.diff(yc) != 0)) <= 0.05
+
+
 def _wrap(name: str, e: np.ndarray, values: List[np.ndarray]) -> np.ndarray:
     """An angle that wraps (yaw, heading 0..360 or 0..2 pi): 359 and 1 are 2 apart, not 358 - by the report's own
     rule (svcore/compare.loop_angle_period), so the check and the report's pairs say the same error."""
@@ -162,10 +168,14 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     tail = tm >= tm[-1] - 0.1 * (tm[-1] - tm[0])
     bias = float(np.mean(e[tail]))
     level = "warning" if rms > o["anyTrkRms"] / 100 * sp or abs(bias) > o["anyTrkBias"] / 100 * sp else "ok"
+    st = _steps(tc, yc)
+    # lecturer review 3.2: a command made of held steps is judged by its steps (overshoot, settling - below); its RMS
+    # error is mostly the transient after each jump, so plain tracking says it but does not warn
+    if st and _held(yc):
+        level = "ok"
     out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(abs(e[worst])), "bias": _r(bias),
                                          "pct": round(100 * rms / sp)}, float(tm[worst]), [], [nm, nc])]
     # the first steps: overshoot and settling (5 % of the step) until the next step
-    st = _steps(tc, yc)
     res = []
     sp = span(yc)
     for k in st[:STEPS_PER_PAIR]:
@@ -188,16 +198,18 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
         q = yw[tw >= tw[0] + 0.75 * (tw[-1] - tw[0])]
         noise = float(np.std(np.diff(q))) / np.sqrt(2) if len(q) > 3 else 0.0
         try:
-            os_ = req.overshoot(np.r_[tw[0], tw], np.r_[y0, yw], target, 1e9)
-            se = req.settle(tw, yw, target, max(abs(target - y0) * 0.05, 3 * noise), 1e9)
+            os_ = req.overshoot(np.r_[tw[0], tw], np.r_[y0, yw], target, 1e9, y0)
+            band = max(abs(target - y0) * 0.05, 3 * noise)
+            se = req.settle(tw, yw, target, band, 1e9)
         except req.RequirementError:
             continue
-        res.append((float(a), os_["value"] or 0.0, se["value"], os_["at"]))
+        res.append((float(a), os_["value"] or 0.0, se["value"], os_["at"], 100 * band / abs(target - y0)))
     if res:
-        a, osv, sev, at = max(res, key=lambda r: (r[1], r[2] if r[2] is not None else np.inf))
+        a, osv, sev, at, _b = max(res, key=lambda r: (r[1], r[2] if r[2] is not None else np.inf))
         never = any(r[2] is None for r in res)
         level = "warning" if osv > o["anyOvershoot"] or never else "ok"
-        vals = {"meas": nm, "n": len(res), "os": _r(osv)}
+        # lecturer review 3.1: the band (5 % of the step, wider on a noisy signal) and the start (the step) are said
+        vals = {"meas": nm, "n": len(res), "os": _r(osv), "band": _r(max(r[4] for r in res)), "at": _r(a)}
         if not never:
             vals["settle"] = _r(max(r[2] for r in res))
         # a step it never settles after (within 5 % or its own noise) is said as such - its own sentence

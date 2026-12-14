@@ -172,3 +172,29 @@ def test_messages_read_at_a_sensible_precision_values_stay_whole():
     assert f"steady-state error {req._f(s['value'])} over" in s["message"] and s["value"] < 1e-3
     assert req._f(10.781234) == "10.78" and req._f(1.9131) == "1.913" and req._f(9.862e-05) == "0.00009862"
     assert req._f(0.0) == "0" and req._y0(0.5, 10.0) == "0.5"
+
+
+def test_the_start_of_a_noisy_step_is_the_median_before_it():
+    """Student review N1: one noisy first sample does not move the overshoot - the step starts from the median of the
+    samples before the response leaves its start."""
+    t = np.linspace(0, 8, 8001)
+    tt = np.clip(t - 2, 0, None)
+    zeta, wn = 0.3, 4.0
+    wd = wn * np.sqrt(1 - zeta ** 2)
+    clean = 30 * (1 - np.exp(-zeta * wn * tt) * (np.cos(wd * tt) + zeta / np.sqrt(1 - zeta ** 2) * np.sin(wd * tt)))
+    y = clean + np.random.default_rng(1).normal(0, 0.3, len(t))
+    y[0] = -1.7                                                       # the one bad sample
+    want = 100 * np.exp(-np.pi * zeta / np.sqrt(1 - zeta ** 2))
+    v = req.overshoot(t, y, 30.0, 100)
+    assert v["value"] == pytest.approx(want, abs=2.5)                 # the noise on the peak, not the first sample
+    assert v["value"] == pytest.approx(req.overshoot(t, y, 30.0, 100, 0.0)["value"], abs=0.3)
+    assert req.start_value(y, 30.0) == pytest.approx(0.0, abs=0.1)
+    tc, yc = _step(zeta=0.3)                                         # a clean signal: its first sample, as before
+    assert req.start_value(yc, 1.0) == yc[0]
+
+
+def test_settle_says_where_it_counts_from():
+    """Lecturer review 3.1: the band and the start are in the message."""
+    t, y = _step(zeta=0.7)
+    m = req.settle(t + 2.0, y, 1.0, 0.02, 3.0)["message"]
+    assert "±0.02" in m and "counted from 2 s" in m

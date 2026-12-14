@@ -145,3 +145,24 @@ def test_the_command_line_checks_a_recording_by_itself(tmp_path, capsys):
     plain = _csv(tmp_path, "plain.csv", load=np.cumsum(np.ones(len(T))))
     assert main(["check", "--auto", plain]) == 0 and "nothing found by the automatic check" in capsys.readouterr().out
     assert main(["check", "--auto", str(tmp_path / "missing.csv")]) == 2
+
+
+def test_a_step_command_is_judged_by_its_steps_not_by_tracking():
+    """Lecturer review 3.2: a command of held steps gets no tracking warning (its RMS error is the transient); the step
+    finding says its band and where it counts from (3.1)."""
+    from svcore import autocheck
+    t = np.linspace(0, 10, 5001)
+    cmd = np.where(t >= 2, 10.0, 0.0)
+    tt = np.clip(t - 2, 0, None)
+    zeta, wn = 0.5, 4.0
+    wd = wn * np.sqrt(1 - zeta ** 2)
+    y = 10 * (1 - np.exp(-zeta * wn * tt) * (np.cos(wd * tt) + zeta / np.sqrt(1 - zeta ** 2) * np.sin(wd * tt)))
+    out = autocheck.pair(("Pos_cmd", t, cmd), ("Pos", t, y))
+    trk = next(r for r in out if r["code"] == "tracking")
+    assert trk["level"] == "ok"
+    st = next(r for r in out if r["code"] in ("stepResponse", "stepNoSettle"))
+    assert st["vals"]["band"] == pytest.approx(5.0) and st["vals"]["at"] == pytest.approx(2.0, abs=0.01)
+    # a command that moves all the time is still judged by tracking
+    ramp = t * 3.0
+    out = autocheck.pair(("Pos_cmd", t, ramp), ("Pos", t, ramp * 0.5))
+    assert next(r for r in out if r["code"] == "tracking")["level"] == "warning"

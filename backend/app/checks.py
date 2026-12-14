@@ -448,7 +448,8 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
 
     C13 - a simulation against a flight, two loggers, two formats:
       * names match with or without their unit ("ATT.Roll" in a .mat is "ATT.Roll [deg]" in a .bin);
-        a tolerance entry {"as": "name in the run"} pairs differently named signals;
+        a tolerance entry {"as": "name in the run"} pairs differently named signals, and its "gain" / "offset"
+        put the run's signal on the golden run's scale (run * gain + offset - Compare's *Pair signals*);
       * align: None (the times as recorded), a number of seconds added to the run's time, or "auto"
         (cross-correlation, like the app's *Align*; align_on names the golden signal to use, else
         the best-correlated of the compared signals). The shift used is the first result row."""
@@ -545,6 +546,16 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
         ta, ya = store.signal(f"{g.id}/{name}")
         tb, yb = store.signal(f"{n.id}/{other}")
         tb = np.asarray(tb, dtype=np.float64) + shift
+        try:                                           # Compare's *Pair signals*: the run's signal on the baseline's scale
+            gain = float(tol["gain"]) if tol.get("gain") not in (None, "") else 1.0
+            off = float(tol["offset"]) if tol.get("offset") not in (None, "") else 0.0
+        except (TypeError, ValueError):
+            res.update(status="error", message=f"tolerances: gain / offset are numbers, not {tol.get('gain')!r} / {tol.get('offset')!r}")
+            rows.append(res)
+            continue
+        if gain != 1.0 or off != 0.0:
+            yb = np.asarray(yb, dtype=np.float64) * gain + off
+            res["gain"], res["offset"] = gain, off
         try:
             r = compare_runs([("g/" + name, np.asarray(ta, dtype=np.float64), np.asarray(ya, dtype=np.float64)),
                               ("n/" + name, np.asarray(tb, dtype=np.float64), np.asarray(yb, dtype=np.float64))],

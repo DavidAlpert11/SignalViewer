@@ -86,6 +86,8 @@ def sentence(f: Dict[str, Any], lang: str) -> str:
     W = WORDS.get(lang, WORDS["en"])
     key = "h_%s_%s" % (f.get("code"), f.get("level"))
     vals = f.get("vals") or {}
+    if f.get("code") in ("stepResponse", "stepNoSettle") and "band" not in vals:   # a finding kept from before 3.1
+        vals = {**vals, "band": 5}
     if _val(vals.get("n", vals.get("count"))) == "1" and key + "_one" in WORDS["en"]:      # "1 step", "lost once"
         key += "_one"
     text = W.get(key) or WORDS["en"].get(key)

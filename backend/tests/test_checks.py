@@ -4,6 +4,7 @@ import json
 import os
 import xml.etree.ElementTree as ET
 
+import pandas as pd
 import pytest
 
 import app.prefs as prefs
@@ -211,3 +212,22 @@ def test_the_window_runs_the_checks_file_kept_with_the_recording(tmp_path):
         assert os.path.basename(d["file"]) == "f.checks.json" and d["results"][0]["status"] == "pass"
     finally:
         c.delete(f"/api/runs/{rid}")
+
+
+def test_compare_reads_gain_and_offset(tmp_path, capsys):
+    """RL-G: `cli compare` puts the run's signal on the golden run's scale with "gain" / "offset" (Compare's *Pair
+    signals*) - a run in degrees against a golden run in radians matches."""
+    import numpy as np
+    t = np.linspace(0, 5, 501)
+    g, r = tmp_path / "sim.csv", tmp_path / "meas.csv"
+    pd.DataFrame({"time": t, "pitch": np.sin(t)}).to_csv(g, index=False)
+    pd.DataFrame({"time": t, "pitch_deg": np.degrees(np.sin(t)) - 2.0}).to_csv(r, index=False)
+    tol = tmp_path / "tol.json"
+    tol.write_text(json.dumps({"default": {"abs": 0.01},
+                               "signals": {"pitch": {"as": "pitch_deg", "gain": float(np.pi / 180), "offset": float(2.0 * np.pi / 180)}}}))
+    rc, so, _ = run(capsys, "compare", str(g), str(r), "--tolerances", str(tol), "--json")
+    row = json.loads(so)["files"][0]["results"][0]
+    assert rc == 0 and row["status"] == "pass" and row["as"] == "pitch_deg" and row["gain"] == pytest.approx(np.pi / 180)
+    tol.write_text(json.dumps({"default": {"abs": 0.01}, "signals": {"pitch": {"as": "pitch_deg"}}}))
+    rc, so, _ = run(capsys, "compare", str(g), str(r), "--tolerances", str(tol), "--json")
+    assert rc == 1
