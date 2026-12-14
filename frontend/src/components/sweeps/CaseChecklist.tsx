@@ -4,7 +4,7 @@
    case's own study is the one open; closed with its ×. */
 import { useState } from "react";
 import { useT, type TKey } from "../../i18n";
-import { useApp } from "../../store";
+import { useApp, type MenuItem } from "../../store";
 import { Icon } from "../../icons";
 import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
 import { confirmAsk } from "../Overlays";
@@ -101,7 +101,9 @@ export function CaseChooser({ open, toggle }: { open: boolean; toggle: () => voi
   return <button className={`btn outline sm sw-cases-open${open ? " on" : ""}`} aria-expanded={open} aria-controls="sw-cases" onClick={toggle}>{t("csTry")} {open ? "▴" : "▾"}</button>;
 }
 
-export function CasePanel({ before, close }: { before?: () => void; close: () => void }) {
+export function CasePanel({ before, close, more = [] }: { before?: () => void; close: () => void;
+  /** the area's other run-from-the-app examples (the smart sweep demo, the PID envelope study): one place for all */
+  more?: MenuItem[] }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const open = (id: CaseId) => async () => {
@@ -124,6 +126,10 @@ export function CasePanel({ before, close }: { before?: () => void; close: () =>
             ))}
           </div>
         ))}
+        {more.length > 0 && <div className="sw-cases-group" role="group" aria-label={t("csGroup_more")}>
+          <h3 className="eyebrow">{t("csGroup_more")}</h3>
+          {more.map((m, i) => <button key={i} className="sw-case-pick sw-case-more" disabled={busy} onClick={m.run}><b>{m.label}</b></button>)}
+        </div>}
       </div>
     </section>
   );

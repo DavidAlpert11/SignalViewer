@@ -473,9 +473,9 @@ def test_three_equal_starts_each_one_click(pg, tmp_path):
     for label in ("Try an example", "two sweeps, merged", "three drones", "ten flights"):
         pg.wait_for_selector(f".menu.ctx button:has-text('{label}')")
     pg.keyboard.press("Escape")
-    pg.locator(".sw-way[data-start=nothing] .sw-examples").click()
-    pg.wait_for_selector(".menu.ctx button:has-text('Watch it converge')")
-    pg.keyboard.press("Escape")
+    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()            # SX8: one place for every example of running
+    pg.wait_for_selector(".sw-cases .sw-case-more:has-text('Watch it converge')")
+    pg.locator(".sw-way[data-start=nothing] .sw-cases-open").click()
     pg.locator(".sw-way[data-start=continue] .sw-start").click()                 # one click: the saved study's dialog
     pg.wait_for_selector(".dialog .crumbs"); pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog", state="detached")

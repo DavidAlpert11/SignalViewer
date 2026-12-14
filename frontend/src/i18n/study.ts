@@ -20,6 +20,7 @@ export const en = {
   csOpenResults: "Open Results",
   csYours_one_at_a_time: "Your own program: Next runs > Run settings > the command - put yours where pid_run.py is. It gets one parameters file per run and writes one row (any file name) into the results folder.",
   csYours_parallel: "Your own program: as one at a time, and Run settings > In parallel: N - how many of your programs may run at once on this PC (one core each).",
+  csGroup_more: "More examples",
   csGroup_results: "How the results come back",
   csGroup_next: "The next round: chosen by",
   csGroup_options: "Design choices",

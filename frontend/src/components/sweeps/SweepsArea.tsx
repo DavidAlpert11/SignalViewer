@@ -381,12 +381,11 @@ function SweepsWelcome() {
             <p className="hint">{t("swStartNothingHint")}</p>
             <div className="sw-welcome-actions">
               <button className="btn outline sm sw-from-template" disabled={busy} onClick={templates}>{t("stplFrom")} ▾</button>
-              <button className="btn outline sm sw-examples" disabled={busy || !runEx.length} onClick={(e) => menu(e, runEx)}>{t("wlExamples")} ▾</button>
               <CaseChooser open={cases} toggle={() => setCases(!cases)} />
             </div>
           </section>
         </div>
-        {cases && <CasePanel before={leave} close={() => setCases(false)} />}
+        {cases && <CasePanel before={leave} close={() => setCases(false)} more={runEx} />}
         {fromMenu && <button className="btn ghost ns-back" onClick={leave}>{t("nsCancel")}</button>}
         {busy && <p className="hint">{restoring ? t("swReopening") : t("swReading")}</p>}
         {error && <p className="sw-error" role="alert">{error}</p>}
