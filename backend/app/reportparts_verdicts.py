@@ -51,7 +51,7 @@ W: Dict[str, Dict[str, Any]] = {
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} inconclusive)", "sec": "s",
         "ev_ref": "reference", "ev_tol": "tolerance", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
-        "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s",
+        "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s", "out_span": "{at} (outside {a} – {b})",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
@@ -141,7 +141,7 @@ W: Dict[str, Dict[str, Any]] = {
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} לא חד-משמעיים)", "sec": "ש'",
         "ev_ref": "ייחוס", "ev_tol": "סבולת", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
-        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'",
+        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'", "out_span": "{at} (מחוץ ⁨{a} – {b}⁩)",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
@@ -276,7 +276,7 @@ def data_quality(store, rid: str) -> Dict[str, Any]:
     doubt = back > 0 or share > 0.01 or (length > 0 and lost > 0.05 * length)
     per = {r["name"]: {"gap": float(r.get("gapTime") or 0.0), "at": r.get("firstGap"), "missing": float(r.get("missingPct") or 0.0)}
            for r in rows}
-    return {"length": length, "signals": len(rows), "gaps": q["count"]["gaps"], "longest": lost, "back": back,
+    return {"length": round(length, 3), "signals": len(rows), "gaps": q["count"]["gaps"], "longest": lost, "back": back,
             "missing": missing, "share": share, "doubt": bool(doubt), "per": per}
 
 
@@ -355,7 +355,6 @@ def _windows(p: Part, rids: Sequence[str]) -> List[str]:
 
 def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List[Dict], o: Dict):
     """The opening (skeleton B): what a manager reads and stops - page 1 alone answers."""
-    from app.reportparts import EVENT_SPAN
     w, S_ = _w(p), p.S
     if not rids:
         p.say("*%s*" % S_["sum_none"])
@@ -438,7 +437,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
     # B5 / A2: the observations outside, as events - "outside" (⚠), never ✖; one moment each (a row's repeats over
     # minutes are in its section), the top 3 with the failed events
-    obs = [e for e in allev if not e["normative"] and e["t1"] - e["t0"] <= EVENT_SPAN][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
+    # (an event spans the time its rows were outside - a whole flight above a limit is one event of that length)
+    obs = [e for e in allev if not e["normative"]][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
     if obs:
         p.say(w["top"] + "\n" + "\n".join(ev_line(e, "⚠") for e in obs))
     _evidence(p, rids, rows)
@@ -680,7 +680,7 @@ def regression(p: Part, rids: List[str], arg: str, o: Dict):
                 if x is None:
                     return "—"
                 v = x.get(f)
-                return ("%s %s" % (vd.fmt(v), x.get("unit") or "")).strip() if f == "measured" and v is not None else vd.fmt(v)
+                return vd.with_unit(v, vd.unit(x))            # A9: a unit on the limit, the values and the margins
             lim_a, lim_b = m(was, "limit"), m(now, "limit")
             lim = lim_b if lim_a == lim_b or was is None else lim_a if now is None else "%s → %s" % (lim_a, lim_b)
             lines.append([w["rg_mark"][k], _crit(r), lim, "%s %s" % (vd.MARK.get(was["verdict"], "") if was else "", m(was, "measured")),
@@ -750,6 +750,8 @@ def _row(w: Dict[str, Any], r: Dict[str, Any]) -> List[str]:
     u = vd.unit(r)
     d = _dec(r["measured"] if r["measured"] is not None else r["limit"])
     at = "—" if r["at"] is None else "%.2f" % r["at"]
+    if r.get("first") is not None and r.get("last") is not None and r["last"] - r["first"] >= 0.005:
+        at = w["out_span"].format(at=at, a="%.2f" % r["first"], b="%.2f" % r["last"])     # when it was outside, not only its worst
     return [vd.MARK[r["verdict"]], _crit(r), _fixed(r["measured"], d, u), _fixed(r["limit"], d, u), _fixed(r["margin"], d, u),
             at, _rule_text(w, r), r["run"], r["source"] + (" · id `%s`" % r["id"])]
 

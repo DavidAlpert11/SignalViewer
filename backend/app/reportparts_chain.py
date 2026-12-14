@@ -47,7 +47,7 @@ EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "r
 WHY: Dict[str, Dict[str, str]] = {
     "en": {
         "unreadable": "could not be checked: {e}",
-        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, largest {peak} at {tPeak} s",
+        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, largest {peak} {u} at {tPeak} s",
         "closing": "closes on its command steadily ({rate}/s on average; {n}×, first {t0}–{t1} s): a slow response or its own rate limit, not a failure",
         "brief": "behind its command's steps for a moment ({n}×, at most {longest} s): slower than its steps",
         "rate": "held back by its rate limit",
@@ -127,7 +127,7 @@ WHY: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
-        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', הגדולה {peak} ב-{tPeak} ש'",
+        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', הגדולה {peak} {u} ב-{tPeak} ש'",
         "closing": "נסגר על הפקודה בהתמדה ({rate}/ש' בממוצע; {n} פעמים, לראשונה {t0}–{t1} ש'): תגובה איטית או גבול הקצב שלו, לא כשל",
         "brief": "מפגר רגע אחרי מדרגות הפקודה ({n} פעמים, לכל היותר {longest} ש'): איטי מהמדרגות",
         "rate": "מוגבל בגבול הקצב שלו",
@@ -260,6 +260,8 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = secs(x) if isinstance(x, (int, float)) else "—"
         else:
             vals[k] = _v(x)
+    if not v.get("u"):                                   # no unit known: none written (not "—")
+        t = t.replace(" {u}", "")
     try:
         # Hebrew counts once in its own words ("פעם אחת", not "1 פעמים"); English writes 1×
         return _ONCE_HE.sub("פעם אחת", t.format(**vals)) if lang == "he" else t.format(**vals)

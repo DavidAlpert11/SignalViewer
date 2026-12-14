@@ -174,7 +174,7 @@ def campaign(p: Part, rids: List[str], arg: str, o: Dict):
         failed = ", ".join(ch["failed_in"][:3]) + (" …" if len(ch["failed_in"]) > 3 else "")
         lines.append([mark, _crit(ch) + (" (%s)" % w["inter_mark"] if ch["intermittent"] else ""), rate, str(ch["pass"]),
                       str(ch["fail"]), str(ch["not_evaluated"]), wr.get("run") or "—", _m(wr.get("measured"), ch["unit"]),
-                      vd.fmt(wr.get("margin")), failed or "—"])
+                      _m(wr.get("margin"), ch["unit"]), failed or "—"])
     p.say(table(w["head" if norm else "head_obs"], lines))
     p.say(w["foot"])
     if norm:
@@ -225,8 +225,8 @@ def comparison(p: Part, rids: List[str], arg: str, o: Dict):
             mark = w["cmp_mark"][k] if d["normative"] else w["cmp_mark"][k].replace("✖", "⚠").replace("✔ ", "")
             va = (vd.MARK.get(x["a"]["verdict"], "") + " " + _m(x["a"]["measured"], x["unit"])).strip() if x["a"] else "—"
             vb = (vd.MARK.get(x["b"]["verdict"], "") + " " + _m(x["b"]["measured"], x["unit"])).strip() if x["b"] else "—"
-            lines.append([mark, _crit(x), vd.fmt(x["limit"]), va, vb, _m(x["delta"], x["unit"]),
-                          vd.fmt((x["a"] or {}).get("margin")), vd.fmt((x["b"] or {}).get("margin"))])
+            lines.append([mark, _crit(x), _m(x["limit"], x["unit"]), va, vb, _m(x["delta"], x["unit"]),
+                          _m((x["a"] or {}).get("margin"), x["unit"]), _m((x["b"] or {}).get("margin"), x["unit"])])
         if lines:
             p.say(table([h.format(a="A", b="B") for h in w["cmp_head"]], lines))
         rest = len(d["rows"]) - len(shown)

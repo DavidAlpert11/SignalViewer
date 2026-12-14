@@ -121,3 +121,17 @@ def test_reference_report_homework_has_no_exponent_noise_and_one_count(tmp_path)
         for k in ("measured", "limit", "margin"):
             if r[k] is not None:
                 assert "e" not in vd.fmt(r[k]), (r["name"], k, r[k])
+
+
+def test_an_event_spans_the_time_its_rows_were_outside():
+    """Engineer, sign-off round 6 (A3 / A7): a failed check carries when it was outside (first - last), and its event
+    spans that time, not only the worst instant; m/s² written one way, the id that of the name as given."""
+    a = vd.row("|vibration| at most 30 m/s/s · VibeZ", vd.FAIL, run="r", at=140.4, measured=67.0, unit="m/s/s",
+               outside=(29.6, 231.6, 190.0), basis="profile")
+    b = vd.row("Clipping", vd.FAIL, run="r", at=150.0)
+    c = vd.row("Late", vd.FAIL, run="r", at=240.0)
+    assert (a["first"], a["last"], a["outside_s"]) == (29.6, 231.6, 190.0) and a["unit"] == "m/s²"
+    assert "m/s/s" not in a["name"] and a["id"] == vd._id("r", "|vibration| at most 30 m/s/s · VibeZ")
+    ev = vd.events([a, b, c])
+    assert [(e["t0"], e["t1"], e["merged"]) for e in ev] == [(29.6, 231.6, 2), (240.0, 240.0, 1)]
+    assert vd.row("x", vd.PASS, at=1.0, outside=(0.5, 2.0, 1.0))["first"] is None          # only a failure was outside

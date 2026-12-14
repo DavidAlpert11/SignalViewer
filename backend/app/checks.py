@@ -136,7 +136,7 @@ def _windows(store, run_id: str, names: List[str], c: dict, where: str) -> Tuple
     t0, t1 = c.get("t0"), c.get("t1")
     dur = c.get("during")
     if not dur:
-        say = "" if t0 is None and t1 is None else f"{'start' if t0 is None else t0} – {'end' if t1 is None else t1} s"
+        say = "" if t0 is None and t1 is None else f"{'start' if t0 is None else _sec(t0)} – {'end' if t1 is None else _sec(t1)} s"
         return [(t0, t1)], say
     from app.routes.data import _stretches
     state = resolve_signal_name(names, str(dur["state"]), where)
@@ -227,7 +227,8 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                 worst = max(failed, key=lambda p: abs(p["worst"]))
                 res.update(status="fail", violations=sum(p["violations"] for p in failed),
                            timeOutside=sum(p["timeOutside"] for p in failed),
-                           first=min(p["first"] for p in failed), worst=worst["worst"], worstT=worst["worstT"])
+                           first=min(p["first"] for p in failed), last=max(p["last"] for p in failed),
+                           worst=worst["worst"], worstT=worst["worstT"])
                 # C1: in words, not the file's field names ("above hi"); a time to the ms without trailing zeros
                 side = "above the upper limit" if worst["worst"] > 0 else "below the lower limit"
                 res["message"] = (f"{full}: {res['violations']} {'time' if res['violations'] == 1 else 'times'} outside, first at {_sec(res['first'])} s; "

@@ -60,11 +60,11 @@ def test_the_chain_finds_them():
     rows = {tuple(c.strip() for c in ln.strip("|").split("|")[:2]): ln for ln in md.splitlines() if ln.startswith("| ")}
     for key in (("6-DOF on its own", "6dof"), ("Model data", "aero.Cnb"), ("Sensors", "mag.heading"), ("Navigation", "ins"),
                 ("Guidance", "waypoints"), ("Control", "ctrl.q")):
-        assert "✖" in rows[key], key
+        assert "⚠ off" in rows[key], key                 # TM: the chain's statuses are observations, never ✖
     assert "◐" in rows[("Control", "ctrl.roll")] and "MANUAL" in rows[("Control", "ctrl.roll")]
-    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "✔" in rows[("Actuators (servos)", "act.aileron_l")]
+    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "○ sound" in rows[("Actuators (servos)", "act.aileron_l")]
     assert "◐" in rows[("Sensors", "gps")] and "ends in the air" in rows[("6-DOF on its own", "end of the recording")]
-    assert "6 errors" in md
+    assert "Observed: 6 off" in md
 
 
 @pytest.mark.parametrize("lang,suffix", [("en", ""), ("he", ".he")])
@@ -99,7 +99,7 @@ def test_the_template_and_report_fit_the_recording(lang, suffix):
     assert not [r for r in got if r.get("error")], [r for r in got if r.get("error")][:3]
     assert [r["text"] for r in got] == ["15", "24", "8", "8"]
     md, _ = expand_all(st, out, items, lang)
-    assert "⚠ [[" not in md and md.count("✖") >= 12                    # no part refused its options; the errors are said
+    assert "⚠ [[" not in md and md.count("⚠") >= 12                    # no part refused its options; what is off is said
 
 
 def test_a_loop_against_its_command_shows_the_difference_on_the_right():

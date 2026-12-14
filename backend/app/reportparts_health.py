@@ -49,7 +49,7 @@ def findings(store, run_id: str) -> Dict[str, Any]:
             found.append({"code": "rule", "level": lvl, "vals": {"profile": p["name"], "name": r["name"],
                           "msg": r.get("message") or ""}, "t": r.get("first"), "spans": [],
                           # RC4: what the sentence is made from, to say it again in the report's language
-                          "req": {k: r.get(k) for k in ("status", "message", "violations", "first", "worst", "worstT")},
+                          "req": {k: r.get(k) for k in ("status", "message", "violations", "first", "last", "timeOutside", "worst", "worstT")},
                           "signals": [r["signal"]] if r.get("signal") else []})
     from app import history as ah
     row = ah.row_of(store, run_id)

@@ -49,7 +49,7 @@ def test_findings_alone_are_observations_never_a_fail(tmp_path):
     assert top.count("No declared criteria - observations only") == 1 and "✖" not in top
     assert "judged while airborne" in top
     events = [ln for ln in top.splitlines() if ln.startswith("- ⚠")]
-    assert 1 <= len(events) <= 3 and events[0].startswith("- ⚠ E") and " · 138.4 – 140.4 s" in events[0]        # one event for the jolt of 138 - 140 s
+    assert 1 <= len(events) <= 3 and events[0].startswith("- ⚠ E") and " · 138.4 – 142.8 s" in events[0]        # one event: the time VibeZ was outside
     assert "49.33 m/s² (margin -19.33 m/s²) at 140.4 s" in events[0] and "6 findings merged" in events[0]   # the automatic check's own, folded in
     assert "| ⚠ | Vibration above 30" in md                                              # [[verdicts | all]]: the observations
 

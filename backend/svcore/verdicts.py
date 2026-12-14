@@ -31,20 +31,35 @@ SCHEMA = 2                        # 2 (TM sign-off): observations "outside" / "i
 def row(name: str, verdict: str, *, run: str = "", signal: str = "", kind: str = "", criterion: str = "",
         measured: Optional[float] = None, unit: str = "", limit: Optional[float] = None, margin: Optional[float] = None,
         at: Optional[float] = None, window: str = "", rule: str = "", basis: Optional[str] = None, source: str = "",
-        partial: bool = False, reason: str = "", severity: Optional[int] = None, rid: str = "") -> Dict[str, Any]:
+        partial: bool = False, reason: str = "", severity: Optional[int] = None, rid: str = "",
+        outside: Optional[Sequence[Optional[float]]] = None) -> Dict[str, Any]:
     """One judged check. `basis` None = an observation (no declared criterion: never a Fail - a fail found by the
-    app's own heuristic is said as an observation that something is outside)."""
+    app's own heuristic is said as an observation that something is outside). `outside`: (first, last, seconds) - when a
+    failed check was outside its limit (engineer, sign-off round 6: an event spans the time outside, not the worst
+    instant); m/s² written one way in the words (the id stays the one of the name as given)."""
     if verdict not in VERDICTS:
         raise ValueError("unknown verdict %r" % verdict)
     normative = basis in ("requirement", "profile")
     if partial and verdict == PASS:                  # A4: a partial check never adds to ✔
         verdict = NOT_EVALUATED
-    return {"id": rid or _id(run, name), "name": name, "run": run, "signal": signal, "kind": kind, "criterion": criterion,
-            "measured": _num(measured), "unit": unit, "limit": _num(limit), "margin": _num(margin), "at": _num(at),
+    rid = rid or _id(run, name)
+    name, criterion, unit = (x.replace("m/s/s", "m/s²") for x in (name, criterion, unit))
+    span = [_num(x) for x in (outside or [])] if verdict == FAIL else []
+    first, last = (span + [None, None])[:2]
+    if first is not None and at is not None:
+        first, last = min(first, float(at)), max(last if last is not None else first, float(at))
+    return {"id": rid, "name": name, "run": run, "signal": signal, "kind": kind, "criterion": criterion,
+            "measured": _num(measured), "unit": unit,
+            "first": None if first is None else round(first, 3), "last": None if last is None else round(last, 3),
+            "outside_s": round(span[2], 3) if len(span) > 2 and span[2] is not None and first is not None else None, "limit": _num(limit), "margin": _num(margin), "at": _round3(_num(at)),
             "window": window, "rule": rule, "verdict": verdict, "basis": basis, "source": source, "normative": normative,
             "partial": partial, "reason": reason,
             # A8: severity 1 only from a requirement or profile that declares it - never decided by the app
             "severity": severity if normative else None}
+
+
+def _round3(x: Optional[float]) -> Optional[float]:
+    return None if x is None else round(x, 3)          # a time to the ms (results.json without float noise)
 
 
 def _num(x: Optional[float]) -> Optional[float]:
@@ -102,7 +117,7 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
                        window=r.get("window") or "", rule=_rule(kind), basis=basis, source=source,
                        reason=(r.get("message") or "") if v in (NOT_EVALUATED, WAIVED) and not c.get("waived") else
                        (str(c.get("waived")) if c.get("waived") else ""),
-                       severity=c.get("severity"),
+                       severity=c.get("severity"), outside=(r.get("first"), r.get("last"), r.get("timeOutside")),
                        # a stable id in every language: the file's own id, else the name as written / the profile's role
                        rid=str(c.get("id") or _id(run, str(c.get("_key") or c.get("_name") or r.get("name") or "")))))
     return out
@@ -166,6 +181,7 @@ def from_health(findings: Sequence[Dict[str, Any]], run: str, say) -> List[Dict[
             v = _REQ_VERDICT.get(str(req.get("status")), NOT_EVALUATED)
             out.append(row(f["vals"].get("name") or code, v, run=run, signal=(f.get("signals") or [""])[0], kind="range",
                            criterion=f["vals"].get("name") or "", at=req.get("worstT", req.get("first")),
+                           outside=(req.get("first"), req.get("last"), req.get("timeOutside")),
                            basis="profile", source="profile %s" % f["vals"].get("profile", ""),
                            reason=req.get("message") or "" if v == NOT_EVALUATED else "", rid=_id(run, "rule:" + code + (f["vals"].get("name") or ""))))
             continue
@@ -351,7 +367,7 @@ def campaign(rows: Sequence[Dict[str, Any]], runs: Sequence[str]) -> Dict[str, A
             sd = math.sqrt(sum((m - mean) ** 2 for m in ms) / (len(ms) - 1))
             cpk = mean / (3 * sd) if sd > 0 else None
         checks.append({"key": k, "name": rs[0]["name"], "criterion": rs[0]["criterion"], "signal": rs[0]["signal"],
-                       "unit": rs[0]["unit"], "limit": rs[0]["limit"], "basis": rs[0]["basis"], "source": rs[0]["source"],
+                       "unit": unit(rs[0]), "limit": rs[0]["limit"], "basis": rs[0]["basis"], "source": rs[0]["source"],
                        "runs": len(rs), "judged": len(ev), "pass": npass, "fail": nfail,
                        "not_evaluated": sum(r["verdict"] in (NOT_EVALUATED, INCONCLUSIVE) for r in rs),
                        "rate": (npass / len(ev)) if ev else None, "intermittent": npass > 0 and nfail > 0,
@@ -405,7 +421,7 @@ def comparison(rows: Sequence[Dict[str, Any]], a: str, b: str) -> Dict[str, Any]
         if x and y and x["margin"] is not None and y["margin"] is not None:
             dmargin = float(y["margin"]) - float(x["margin"])
         scale = abs(r["limit"]) if r.get("limit") else 1.0
-        out.append({"key": k, "name": r["name"], "criterion": r["criterion"], "unit": r["unit"], "limit": r["limit"],
+        out.append({"key": k, "name": r["name"], "criterion": r["criterion"], "unit": unit(r), "limit": r["limit"],
                     "basis": r["basis"], "what": what, "a": x, "b": y, "delta": dm, "dmargin": dmargin,
                     "moved": None if dmargin is None else abs(dmargin) / scale})
     order = {"only_b": 0, "only_a": 1, "both": 2, "one_side": 4, "same": 3}
@@ -441,22 +457,26 @@ EVENT_GAP = 5.0                  # s: failures of one run closer than this are o
 def events(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """A7: the failures (normative) and the observations outside, clustered per run by time - one event per moment, with
     a stable id (from its rows' ids), its span, the rows merged, and the worst normative row in it (or None)."""
+    def span(r: Dict[str, Any]):                     # when it was outside (first - last), else its moment
+        a = r.get("first") if r.get("first") is not None else r["at"]
+        return a, max(r.get("last") if r.get("last") is not None else a, r["at"])
     bad = sorted((r for r in rows if r["verdict"] == FAIL and r["at"] is not None),
-                 key=lambda r: (r["run"], r["at"]))
+                 key=lambda r: (r["run"], span(r)[0]))
     out: List[Dict[str, Any]] = []
     for r in bad:
         e = out[-1] if out else None
-        if e and e["run"] == r["run"] and r["at"] - e["t1"] <= EVENT_GAP:
+        a, b = span(r)
+        if e and e["run"] == r["run"] and a - e["t1"] <= EVENT_GAP:
             e["rows"].append(r)
-            e["t1"] = max(e["t1"], r["at"])
+            e["t1"] = max(e["t1"], b)
         else:
-            out.append({"run": r["run"], "t0": r["at"], "t1": r["at"], "rows": [r]})
+            out.append({"run": r["run"], "t0": a, "t1": b, "rows": [r]})
     res = []
     for e in out:
         norm = [r for r in e["rows"] if r["normative"]]
         worst_row = min(norm, key=lambda r: r["margin"] if r["margin"] is not None else 0.0) if norm else None
         res.append({"id": "E" + hashlib.sha1("|".join(sorted(r["id"] for r in e["rows"])).encode("utf-8")).hexdigest()[:8],
-                    "run": e["run"], "t0": e["t0"], "t1": e["t1"], "normative": bool(norm), "merged": len(e["rows"]),
+                    "run": e["run"], "t0": round(e["t0"], 3), "t1": round(e["t1"], 3), "normative": bool(norm), "merged": len(e["rows"]),
                     "rows": [r["id"] for r in e["rows"]], "worst": worst_row["id"] if worst_row else None})
     # the events with a failed criterion first, the worst margin first; then the observations' by size
     res.sort(key=lambda e: (not e["normative"], min((r["margin"] or 0.0) for r in rows if r["id"] in e["rows"] and r["normative"])

@@ -428,7 +428,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         or is brief (a loop slower than its command's steps);
     steps taken in a mode where the loop is not in control do not count for the overshoot."""
     sp, ms = read(lp["setpoint"]), read(lp["measured"])
-    ms, _ = rp.in_command_unit(lp["setpoint"], lp["measured"], ms)       # OR-N6: rad/s against deg/s compared in one unit
+    ms, um = rp.in_command_unit(lp["setpoint"], lp["measured"], ms)      # OR-N6: rad/s against deg/s compared in one unit
     st = is_state(lp["setpoint"])
     name = _loop_name(lp, sp, ms)
     tr = rp.tracking(sp, ms, name, None, st)
@@ -489,6 +489,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         status = "error"
         worst_ = max(bad, key=lambda s: s["peak"])
         why.append(("poor", {"n": len(bad), "t0": bad[0]["t0"], "t1": bad[0]["t1"], "peak": worst_["peak"], "tPeak": worst_["tPeak"],
+                             "u": um.get("a") or um.get("b") or "",     # A9: the largest error with its unit
                              "time": sum(s["t1"] - s["t0"] for s in bad)}))
     closes = [s for s in lim if s.get("why") == "closing"]
     brief = [s for s in lim if s.get("why") == "brief"]

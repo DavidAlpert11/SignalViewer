@@ -52,5 +52,6 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
             spans.append([ta, tb])
     k = int(np.argmax(np.abs(excess)))
     res.update({"pass": False, "violations": len(starts), "timeOutside": outside, "first": float(t[starts[0]]),
+                "last": float(t[ends[-1]]) if ends[-1] < len(t) else float(t[-1]),
                 "worst": float(excess[k]), "worstT": float(t[k]), "spans": spans})
     return res
