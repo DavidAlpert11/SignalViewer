@@ -18,6 +18,7 @@ import "./styles/review.css";
 import "./styles/panels.css";   // L5: the side panels (D7+)
 import "./styles/map.css";       // B6: the map / 3D chrome, after the rest
 import App from "./App";
+import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)
 import { useApp } from "./store";
 import { installErrorReporting } from "./errorReport";
 import { setRunNames } from "./desired";
@@ -42,10 +43,10 @@ installNarrowFold();                 // REV-S4: a narrow window holds a side pan
 (window as unknown as { __sv: unknown }).__sv = { state: () => useApp.getState(), setState: useApp.setState,   // for the end-to-end tests
   // EX: an example opened by its id, as its menu entry does (tools/view_example.py; an id may not be in the menu yet)
   openExample: async (id: string) => {
-    const [{ api }, { openExample }] = await Promise.all([import("./api"), import("./components/Welcome")]);
+    const { api } = await import("./api");
     const ex = (await api.examples()).find((x) => x.id === id);
     if (!ex) throw new Error(`no example ${id}`);
-    openExample(ex);
+    openExampleHook(ex);
   } };
 
 // T18 / F30: the user's settings first (the UI reads them while it starts)

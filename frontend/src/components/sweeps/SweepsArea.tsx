@@ -109,8 +109,8 @@ registerArea("sweeps", {
     ];
     if (!study && !common) return open;
     const both = [
-      { id: "sw-undo", label: t("undo"), group: g, icon: "undo" as const, keys: "Ctrl Z", run: undoStudy },
-      { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl Y", run: redoStudy },
+      { id: "sw-undo", label: t("undo"), group: g, icon: "undo" as const, keys: "Ctrl+Z", run: undoStudy },
+      { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closePanel },
