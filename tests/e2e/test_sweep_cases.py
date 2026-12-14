@@ -119,9 +119,15 @@ def test_an_open_study_is_offered_again_after_a_reload(pg):
     """RL (the student's review C2): a study run from the app, with no table open yet, is remembered - a reload of the
     window opens it again by itself (as it does the tables)."""
     _open_case(pg, "one_at_a_time")
-    pg.wait_for_function("window.__svSweeps.saved()")
-    pg.wait_for_timeout(1500)                                                # the autosave's debounce
-    pg.wait_for_function("window.__svSweeps.saved()")
+    # the end state, not a pause: the server's autosave names the study file (its debounce took longer under load)
+    import json, time, urllib.request
+    end = time.time() + 30
+    while time.time() < end:
+        st = json.loads(urllib.request.urlopen(pg.env["url"] + "/api/sweep/autosave").read()).get("state") or {}
+        if (st.get("studyFile") or "").endswith("one_at_a_time.svstudy.json"):
+            break
+        time.sleep(0.3)
+    assert (st.get("studyFile") or "").endswith("one_at_a_time.svstudy.json"), st
     pg.reload()
     pg.wait_for_selector(".app")
     if not pg.locator(".sw-study-wrap").count():
