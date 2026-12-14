@@ -104,6 +104,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "mix_ok": "a fixed mix of the inputs (R² {r2})",
         "mixType": "a {type} mixer of {axes}",
         "noFeedback": "no feedback recorded - only its saturation checked",
+        "copy": "identical to its command - the same channel recorded twice; not judged",
         "notRecorded": "not in the recording",
         "noTrack": "no position (latitude / longitude) in the recording - the mission cannot be judged",
         "covOk": "{n} of {of} points inspected ({pct} %; required {lim} %)",
@@ -183,6 +184,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "mix_ok": "ערבוב קבוע של הכניסות (R² {r2})",
         "mixType": "מיקסר {type} של {axes}",
         "noFeedback": "לא הוקלט משוב - נבדקה רק הרוויה",
+        "copy": "זהה לפקודה שלו - אותו ערוץ הוקלט פעמיים; לא נשפט",
         "notRecorded": "לא בהקלטה",
         "noTrack": "אין מיקום (קו רוחב / אורך) בהקלטה - אי אפשר לשפוט את המשימה",
         "covOk": "{n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
@@ -318,7 +320,10 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         except (OSError, st_.SiteError) as e:
             site_err = f"{os.path.basename(sf)}: {e}"
     lim = thresholds.for_run(store, rid, opts)
-    r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site)
+    from app.validity import active_window
+    w = active_window(store, rid)
+    r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
+    r["window"] = w
     r["thresholds"] = thresholds.public(lim)
     r["thresholdsWords"] = thresholds.words(lim, lang)
     p["stages"] = ch.found_stages(p) if not model else sorted(set(ch.found_stages(p)) | {"model"}, key=ch.STAGES.index)
@@ -344,7 +349,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     extra = {"_mission": r.get("missionSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
-            "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
+            "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"], "window": r["window"],
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
@@ -454,7 +459,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 continue
             if row["status"] in ("error", "limit", "doubt"):
                 lvl = "fail" if row["status"] == "error" else "warn"
-                p.hl(lvl, 20 if lvl == "fail" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]))
+                wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
+                p.hl(lvl, 20 if lvl == "fail" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
+                     t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
     if want in ("", "mission") and sum(1 for r in results if r["stages"].get("mission")) > 1:
         _mission_runs(p, results, L)
 

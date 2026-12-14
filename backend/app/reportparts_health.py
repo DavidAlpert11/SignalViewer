@@ -144,5 +144,8 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         for f in found:
             if f["level"] == "ok" or f.get("code") in _BY_TRACKING:
                 continue
+            # TM2: the event it belongs to is where it peaked (a warning that lasts the whole flight would swallow the rest)
+            sp = [s for s in (f.get("spans") or []) if len(s) == 2]
+            when = (f["t"], f["t"]) if f.get("t") is not None else (sp[0][0], sp[0][1]) if sp and sp[0][1] - sp[0][0] <= 20 else None
             p.hl("fail" if f["level"] == "error" else "warn", 8.0 if f["level"] == "error" else 2.2,
-                 ("%s: " % name if len(rids) > 1 else "") + sentence(f, p.lang))
+                 ("%s: " % name if len(rids) > 1 else "") + sentence(f, p.lang), t=when, run=rid)

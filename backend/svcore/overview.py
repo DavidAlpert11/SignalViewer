@@ -96,7 +96,10 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
         a0 = max(0, a - 1)
         ta, tb = float(t[a0]), float(t[min(b, len(t) - 1)])
         v = y[a0]
-        if tb - ta >= max(2.0, 0.05 * dur) and lo < v < hi and inside(ta, tb):
+        # TM2 (spec ★ A5): rounding noise around zero (-2.1e-14) is a computed value at rest - a vertical speed in level
+        # flight - not a frozen sensor; an exact value (0.0 included) a sensor holds still is
+        at_rest = v != 0 and abs(v) <= 1e-9 * max(abs(lo), abs(hi))
+        if tb - ta >= max(2.0, 0.05 * dur) and lo < v < hi and inside(ta, tb) and not at_rest:
             flags.append({"kind": "stuck", "signal": name, "a": ta, "b": tb, "value": float(v), "score": tb - ta})
     # saturated: flat at the very maximum / minimum (>= 0.3 s, >= 10 samples), rarely there (<= 10% of the run)
     for edge, kind in ((hi, "max"), (lo, "min")):

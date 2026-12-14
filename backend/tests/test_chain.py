@@ -207,7 +207,8 @@ def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
     assert st[("mixer", "type")]["text"] == "a V-tail mixer of roll, pitch, yaw, thrust"
     assert st[("mixer", "act.aileron_l_cmd")]["status"] == "limit"                         # at its stop in the turn
     assert st[("control", "ctrl.roll")]["status"] == "limit" and "MANUAL" in st[("control", "ctrl.roll")]["text"]
-    assert "TAKEOFF" in st[("guidance", "gdn.alt")]["text"]                                # the speed weight: not counted
+    # TM2 (spec ★ A6): the loops are judged only while airborne - the takeoff roll and climb on the ground are outside
+    assert r["window"]["how"] == "airborne" and st[("guidance", "gdn.alt")]["status"] != "error"
     assert st[("guidance", "target")]["status"] == "ok"
     he = run_chain(s, rid, None, "he")
     assert he["table"][0]["text"] and he["stageWords"]["guidance"] == "הנחיה"

@@ -435,6 +435,8 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     if tr.get("error"):
         return {**_el(lp, "none"), "why": [("unreadable", {"e": tr["error"]})]}
     tr.pop("e", None)
+    if tr.get("max") == 0 and tr.get("rms") == 0:   # TM2 (spec ★ A4): a response identical to its command is the same
+        return {**_el(lp, "none"), "why": [("copy", {})]}    # channel recorded twice - not a loop that followed, not judged
     pt = rp.poor_tracking(sp, ms, name, st, o["trkFrac"] / 100, o["trkMin"], max_delay=o["trkDelay"], modes=modes, frozen=True)
     spans = pt.get("spans", [])
     for s in spans:                                   # the speed weight: pitch holds the speed there, not the height
@@ -1593,11 +1595,20 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
 
 
 def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, opts: Optional[Dict] = None,
-          model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = (), site: Optional[Dict[str, Any]] = None) -> Dict:
+          model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = (), site: Optional[Dict[str, Any]] = None,
+          window: Optional[Tuple[float, float]] = None) -> Dict:
     """Every stage of the plan checked: {stage: {status, elements: [...]}} and the final table rows (stage, element,
     status, why codes). model: the parameters (a file's, else the signals'); ids: every signal id (6DOF extras);
-    site: the site file's content (svcore/site.clean) - the mission is judged against it."""
+    site: the site file's content (svcore/site.clean) - the mission is judged against it. window (TM2, spec ★ A6):
+    (from, to) the vehicle was working (airborne / armed) - its loops are judged only there."""
     o = options(opts)
+
+    def lread(sid: str):
+        t, y = read(sid)
+        if window is None:
+            return t, y
+        k = (t >= window[0]) & (t <= window[1])
+        return (t[k], y[k]) if k.sum() >= 3 else (t, y)
     stages: Dict[str, Dict] = {}
 
     def put(stage: str, els: List[Dict]):
@@ -1618,7 +1629,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             if lp["layer"] != layer:
                 continue
             try:
-                out.append(check_loop(lp, read, is_state, modes, o, excused if lp["kind"] in ("altitude", "climb") else ()))
+                out.append(check_loop(lp, lread, is_state, modes, o, excused if lp["kind"] in ("altitude", "climb") else ()))
             except Exception as e:
                 out.append({**_el(lp, "none"), "why": [("unreadable", {"e": str(e)})]})
         return out
@@ -1712,7 +1723,8 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
         if p.get("mixer") and i in p["mixer"]["outputs"]:
             continue
         sat = saturation(*read(i))
-        st = "limit" if sat["share"] * 100 >= o["satShare"] else "ok"
+        # TM2 (spec ★ A4): only its saturation could be checked - partial, never "sound"
+        st = "limit" if sat["share"] * 100 >= o["satShare"] else "none"
         why = [("saturated", {"share": sat["share"], "edge": sat.get("edge"), "v": sat.get("value"), "t": sat.get("t0")})] if st == "limit" else [("noFeedback", {})]
         a.append({"element": rp.bare(i.split("/", 1)[1]), "kind": "actuator", "layer": "actuators", "status": st, "why": why,
                   "numbers": {"saturated": sat["share"]}, "ids": [i]})

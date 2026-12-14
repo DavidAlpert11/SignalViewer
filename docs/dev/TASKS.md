@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0, TM1 done (one builder; the verdict model + results.json) | TM2 - TM8 (spec section 7) |
+| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0, TM1, TM2 done (one builder; the verdict model + results.json; events and validity masks) | TM3 - TM8 (spec section 7) |
 | **RC - every leftover completed (owner, 2026-12-14)** | DONE 2026-12-14 - RC1 cleanup, RC2 lab folder's other parts, RC3 presenter lines, RC4 a profile's limit in Hebrew, RC5 the report research | RX (the report proposals) waits for the owner's choice; the whole e2e suite at the end of the round |
 | **SX - Sweeps explained and working (owner, 2026-12-13)** | DONE 2026-12-14 - SX0-SX12 (sessions 1-4 = A; in parallel B: SX10, C: SX11, D: review / cleanup, E / F: the lecturer's and the student's findings, P1 / P2: the persona reviews) | the owner tags `v1.53.0`; later tasks: *Later - found in the review (session D)*, and the reviews' items left (M3 lab-wide templates; the C2 tiles / status bar / Sweeps reload; cli compare gain/offset; CSV `_deg` units; the HTML report's y-axis label) |
 | **REL 1.53.0** | ON MAIN, prepared 2026-12-14 (SX12): version, CHANGELOG `## 1.53.0` with highlights, README / docs, validation page, pictures; the whole e2e suite (Log) and ci with `[ci]` | the owner tags `v1.53.0` |
@@ -647,6 +647,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 TM2: events (one line per moment), validity masks (airborne / armed), self-copy and actuator-without-feedback not judged, stuck-at-zero plausible; backend test_events_masks (4), chain / report / overview / health / autoreport / verdicts / cli (235), mypy clean.
 - 2026-12-14 TM1: svcore/verdicts.py + app/verdict_rows.py, results.json beside every report, fmt_row in the statistics / tracking tables; backend test_verdicts (7), report / CLI / jobs tests (156); e2e test_report_doc.
 - 2026-12-14 TM0 checks: quick_check green (tsc, oxlint 140, Vitest, pytest, mypy); e2e test_report_parts (11), test_chain (4), test_report_templates (5), test_first_minute (7), test_welcome_cards (44) green.
 - 2026-12-14 TM0: one builder for the ready reports (app/autoreport.py ready_text, /api/report/ready); Verification, Full test, Control, Navigation, Link review deleted (+15 strings); backend test_autoreport (+6), Vitest reportReady; e2e test_report_parts, test_chain, test_report_templates, test_first_minute, test_welcome_cards (below).

@@ -1,0 +1,79 @@
+"""TM2 (spec docs/dev/SPEC_TEST_METHOD.md ★ A6 - binding validity masks): checks that need the vehicle working (how a
+loop follows its command, its steps' overshoot) are judged only while it is: airborne (its height above the start
+crosses a few metres and stays - svcore/story.py's takeoff / landing), else armed (an armed state, or ARMED /
+DISARMED / LAND_COMPLETE events). Data outside is never judged. A recording with neither is judged whole - a bench
+run, a simulation, a CSV - and the report says which window it used."""
+from typing import Dict, Optional
+
+import numpy as np
+
+_CACHE: Dict[tuple, Optional[Dict]] = {}
+
+
+def active_window(store, rid: str) -> Optional[Dict]:
+    """{t0, t1, how: "airborne" | "armed"} of one open run, or None (judged whole)."""
+    lr = store.get(rid)
+    key = (id(store), rid, getattr(lr, "version", None))
+    if key not in _CACHE:
+        try:
+            _CACHE[key] = _airborne(store, rid) or _armed(store, rid)
+        except Exception:                      # a recording these readers were not written for: judged whole, as before
+            _CACHE[key] = None
+    return _CACHE[key]
+
+
+def _airborne(store, rid: str) -> Optional[Dict]:
+    from app.reportparts import detect_objects
+    from svcore.story import _crossings
+    for c in detect_objects(store, [rid]):
+        alt_id = (c.get("picks") or {}).get("alt", {}).get("id")
+        if not alt_id or c.get("pos") != "lla":
+            continue
+        t, alt = store.signal(alt_id)
+        t, alt = np.asarray(t, float), np.asarray(alt, float)
+        ok = np.isfinite(alt)
+        if ok.sum() < 20:
+            continue
+        ground = float(np.nanmedian(alt[ok][:max(5, int(ok.sum() * 0.02))]))
+        agl = alt - ground
+        top = float(np.nanmax(agl))
+        if top < 2.0:                          # never left the ground (a ground vehicle, a bench): not this rule
+            return None
+        cr = _crossings(t, agl, level=min(5.0, 0.3 * top))
+        ups = [x for x, k in cr if k == "takeoff"]
+        downs = [x for x, k in cr if k == "landing"]
+        if not ups:
+            return None
+        t0 = ups[0]
+        t1 = max([d for d in downs if d > t0], default=float(t[-1]))
+        return {"t0": float(t0), "t1": float(t1), "how": "airborne"}
+    return None
+
+
+def _armed(store, rid: str) -> Optional[Dict]:
+    lr = store.get(rid)
+    for n in lr.run.signals:
+        sid = "%s/%s" % (rid, n)
+        if not store.is_state(sid):
+            continue
+        labels = {int(k): str(v).upper() for k, v in (store.labels(sid) or {}).items() if str(k).lstrip("-").isdigit()}
+        t, y = store.signal(sid)
+        t, y = np.asarray(t, float), np.asarray(y, float)
+        if not len(t):
+            continue
+        arm = [k for k, v in labels.items() if v in ("ARMED", "ARM")]
+        off = [k for k, v in labels.items() if v in ("DISARMED", "DISARM", "LAND_COMPLETE")]
+        if arm and np.isin(y, arm).any():
+            t0 = float(t[np.isin(y, arm)][0])
+            after = t[(t > t0) & np.isin(y, off)] if off else np.array([])
+            return {"t0": t0, "t1": float(after[0]) if len(after) else float(lr.run.end_time), "how": "armed"}
+    return None
+
+
+def clip(series, w: Optional[Dict]):
+    """A (t, y) series cut to the window (unchanged without one)."""
+    if not w:
+        return series
+    t, y = np.asarray(series[0], float), np.asarray(series[1])
+    k = (t >= w["t0"]) & (t <= w["t1"])
+    return (t[k], y[k]) if k.sum() >= 3 else series

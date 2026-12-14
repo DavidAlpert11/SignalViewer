@@ -32,6 +32,7 @@ S: Dict[str, Dict[str, Any]] = {
         "req_hl": "{r} not met - {m}", "req_plot": "{r} - where it failed",
         "none_trk": "No commanded / measured pairs in the open files (a pair is found by its names: Des…, …_cmd, …_setpoint, target…, …_ref).",
         "trk_intro": "**{n} commanded / measured pairs**, found by their names; each compared on all its samples (error = measured − commanded).",
+        "trk_copy": "Not judged - identical to its command (the same channel recorded twice): {list}.",
         "trk_intro1": "**1 commanded / measured pair**, found by its names; compared on all its samples (error = measured − commanded).",
         "trk_head": ["Commanded", "Measured", "RMS error", "Max error", "at (s)", "Mean error", "Delay (s)", "Steps", "Overshoot", "Settling (s)"],
         "trk_tol": ["Outside ±{tol}", "Pass"], "file": "File", "pass": "✔ pass", "fail": "✖ fail",
@@ -86,7 +87,7 @@ S: Dict[str, Dict[str, Any]] = {
         "mo_det": {"stuck": "at {v} for {d} s", "saturated": "{v} for {d} s", "gap": "{d} s without samples", "spike": "{v}",
                    "highest": "{v} m", "farthest": "{v}", "error": "{v} (command {c})", "takeoff": "{v} m above the start", "landing": ""},
         "edge": {"max": "maximum", "min": "minimum"},
-        "mo_hl": "{f}: {what} at {t} s", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} signals at {t} s - {list}",
+        "ev_hl": "{f}{span} s: {top} - with it {n} more findings: {rest}", "ev_hl1": "{f}{span} s: {top} - with it: {rest}", "mo_hl": "{f}: {what} at {t} s", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} signals at {t} s - {list}",
         "n_sigs": ["1 signal", "{n} signals"], "ov_quality1": "Data quality: 1 signal needs a look - {kinds}: {list}.",
         "ov_intro": "**{f}** - {n}, {d} s (from {t0} to {t1} s){r}.", "ov_rate": "about {r} samples a second",
         "ov_quality": "Data quality: {n} need a look - {kinds}: {list}.", "ov_clean": "Data quality: nothing to say - no missing values, gaps, repeated or backward time stamps, or rate changes.",
@@ -303,6 +304,7 @@ S: Dict[str, Dict[str, Any]] = {
         "req_say_words": {"at most": "לכל היותר ", "more than": "יותר מ־", " at ": "ב־\u2066{0}\u2069 ש'"},
         "none_trk": "אין בקבצים הפתוחים זוגות פקודה / ביצוע (זוג נמצא לפי השמות: Des…, …_cmd, …_setpoint, target…, …_ref).",
         "trk_intro": "**{n} זוגות פקודה / ביצוע**, שנמצאו לפי השמות; כל זוג מושווה על כל הדגימות (שגיאה = ביצוע − פקודה).",
+        "trk_copy": "לא נשפט - זהה לפקודה שלו (אותו ערוץ הוקלט פעמיים): {list}.",
         "trk_intro1": "**זוג אחד של פקודה / ביצוע**, שנמצא לפי השמות; מושווה על כל הדגימות (שגיאה = ביצוע − פקודה).",
         "trk_head": ["פקודה", "ביצוע", "שגיאת RMS", "שגיאה מרבית", "בזמן (ש')", "שגיאה ממוצעת", "השהיה (ש')", "צעדים", "Overshoot", "התייצבות (ש')"],
         "trk_tol": ["מחוץ ל-±{tol}", "תקין"], "file": "קובץ", "pass": "✔ תקין", "fail": "✖ נכשל",
@@ -356,7 +358,7 @@ S: Dict[str, Dict[str, Any]] = {
         "mo_det": {"stuck": "על {v} במשך {d} ש'", "saturated": "{v} במשך {d} ש'", "gap": "{d} ש' בלי דגימות", "spike": "{v}",
                    "highest": "{v} מ'", "farthest": "{v}", "error": "{v} (פקודה {c})", "takeoff": "{v} מ' מעל ההתחלה", "landing": ""},
         "edge": {"max": "מקסימום", "min": "מינימום"},
-        "mo_hl": "{f}: {what} בזמן {t} ש'", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} סיגנלים בזמן {t} ש' - {list}",
+        "ev_hl": "{f}{span} ש': {top} - ואיתו עוד {n} ממצאים: {rest}", "ev_hl1": "{f}{span} ש': {top} - ואיתו: {rest}", "mo_hl": "{f}: {what} בזמן {t} ש'", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} סיגנלים בזמן {t} ש' - {list}",
         "n_sigs": ["סיגנל אחד", "{n} סיגנלים"], "ov_quality1": "איכות הנתונים: סיגנל אחד דורש בדיקה - {kinds}: {list}.",
         "ov_intro": "**{f}** - {n}, {d} ש' (מ-{t0} עד {t1} ש'){r}.", "ov_rate": "בערך {r} דגימות בשנייה",
         "ov_quality": "איכות הנתונים: {n} דורשים בדיקה - {kinds}: {list}.", "ov_clean": "איכות הנתונים: אין מה לציין - אין ערכים חסרים, חורים, חותמות זמן כפולות או אחורה, או שינויי קצב.",
@@ -745,10 +747,15 @@ class Part:
         self.extra[sid] = (np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64))
         return sid
 
-    def hl(self, level: str, score: float, text: str, key: str = "", weak: bool = False):
+    def hl(self, level: str, score: float, text: str, key: str = "", weak: bool = False, t: Optional[Tuple[float, float]] = None,
+           run: str = ""):
         """`key`: what the finding is about; a `weak` one is left out of What to look at when another part says the
-        same thing (the same key) with its numbers."""
-        self.highlights.append({"level": level, "score": float(score), "text": text, "key": key, "weak": weak})
+        same thing (the same key) with its numbers. TM2: `t` (from, to) and `run` - findings of one run that happen
+        together are one event (ranked_highlights), not one line each."""
+        h = {"level": level, "score": float(score), "text": text, "key": key, "weak": weak}
+        if t is not None and all(x is not None and np.isfinite(x) for x in t):
+            h.update(t0=float(min(t)), t1=float(max(t)), run=run)
+        self.highlights.append(h)
 
 
     def fact(self, key: str, value: str, order: int):

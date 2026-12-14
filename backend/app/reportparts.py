@@ -36,10 +36,18 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         return
     tol, outside = o.get("tol"), o.get("outside", 0.0)
     rows = []
+    copies = []
     for q in pairs:
         r = _tracking(p, q, tol)
+        if not r.get("error") and r.get("max") == 0 and r.get("rms") == 0:
+            copies.append(q)                 # TM2 (spec ★ A4): a signal against itself proves nothing - said, not judged
+            continue
         rows.append((q, r))
     rows.sort(key=lambda x: -(x[1].get("score") or 0))
+    if copies:
+        p.say("*%s*" % S_["trk_copy"].format(list=", ".join("%s = %s" % (rp.bare(q["measured"].split("/", 1)[1]), rp.bare(q["setpoint"].split("/", 1)[1])) for q in copies)))
+    if not rows:
+        return
     p.say(S_["trk_intro1" if len(pairs) == 1 else "trk_intro"].format(n=len(pairs)))
     head = ([S_["file"]] if len(rids) > 1 else []) + S_["trk_head"] + ([h.format(tol=fmt(tol)) for h in S_["trk_tol"]] if tol else [])
     body = []
@@ -64,7 +72,8 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         else:
             if not (r.get("max") or 0) > 0:                          # followed exactly: nothing to look at (the table says it)
                 continue
-            p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])))
+            p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])),
+                 t=(r["tmax"], r["tmax"]) if r.get("tmax") is not None else None, run=q["measured"].split("/")[0])
     p.say(table(head, body))
     for q, r in rows:                                    # OR-N6: what was done with the units, said under the table
         u = r.get("units") or {}
@@ -607,7 +616,12 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
                 errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
         for sc, tm, m, mx, c in sorted(errs, reverse=True)[:3]:
             rows.append((tm, M["error"].format(m=m), D["error"].format(v=fmt(mx), c=fmt(c)), "warn" if sc > 0.1 else "info", 1.0, "trk:%s/%s" % (rid, m)))
-        for fl in ov.get("flags") or []:
+        # TM2 (spec ★ A6): the recording's flags count while the vehicle worked - a glitch on the ground before takeoff
+        # is not a finding (the window is said in the method)
+        from app.validity import active_window
+        w = active_window(st, rid)
+        flags = [fl for fl in ov.get("flags") or [] if not w or (fl["b"] >= w["t0"] and fl["a"] <= w["t1"])]
+        for fl in flags:
             k = fl["kind"]
             dur = secs(fl["b"] - fl["a"])
             title = M[k].format(sig=fl.get("signal", ""), edge=S_["edge"].get(fl.get("edge", ""), ""))
@@ -624,13 +638,13 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
         p.say(table(S_["mo_head"], [[secs(r[0]), r[1], r[2]] for r in rows[:o.get("top", 60)]]))
         for r in rows:
             if r[3] == "warn" and len(r) > 5:        # a largest error: [[tracking]] says it with its numbers (weak)
-                p.hl("warn", 1.0, S_["mo_hl"].format(f=f_name, what=r[1], t=secs(r[0])), key=r[5], weak=True)
-        _flag_highlights(p, f_name, ov.get("flags") or [])
+                p.hl("warn", 1.0, S_["mo_hl"].format(f=f_name, what=r[1], t=secs(r[0])), key=r[5], weak=True, t=(r[0], r[0]), run=rid)
+        _flag_highlights(p, f_name, flags, rid)
     if not any_found and not o.get("quiet"):
         p.say("*%s*" % S_["mo_none"])
 
 
-def _flag_highlights(p: Part, f_name: str, flags: List[dict]):
+def _flag_highlights(p: Part, f_name: str, flags: List[dict], rid: str = ""):
     """1.50: What to look at was filled by one event - a signal spiking five times in four seconds, or six signals
     spiking in the same second, took its seven lines. The flags of one kind are said together: a signal's repeats in
     one line (how many, from when to when), and signals flagged within 2 s of each other in one line (which)."""
@@ -658,11 +672,12 @@ def _flag_highlights(p: Part, f_name: str, flags: List[dict]):
             when = secs(a) if b - a < 0.05 else "%s – %s" % (secs(a), secs(b))
             if len(grp) == 1 or not grp[0][2] or kind == "gap":
                 for x in grp:
-                    p.hl("warn", w, S_["mo_hl"].format(f=f_name, what=x[2], t=secs(x[0]) if x[1] - x[0] < 0.05 else "%s – %s" % (secs(x[0]), secs(x[1]))))
+                    p.hl("warn", w, S_["mo_hl"].format(f=f_name, what=x[2], t=secs(x[0]) if x[1] - x[0] < 0.05 else "%s – %s" % (secs(x[0]), secs(x[1]))),
+                         t=(x[0], x[1]), run=rid)
             else:
                 names = [x[2] for x in grp]
                 p.hl("warn", w + 0.1 * min(len(grp), 5), S_["mo_hl_many"].format(
-                    f=f_name, n=len(grp), list=", ".join(names[:4]) + (" …" if len(names) > 4 else ""), t=when))
+                    f=f_name, n=len(grp), list=", ".join(names[:4]) + (" …" if len(names) > 4 else ""), t=when), t=(a, b), run=rid)
             k = j
 
 
@@ -875,7 +890,7 @@ def _same(a, b) -> bool:
 
 # ------------------------------------------------------------------------------------------------ summary
 
-def ranked_highlights(highlights: List[Dict]) -> List[Dict]:
+def ranked_highlights(highlights: List[Dict], words: Optional[Dict] = None) -> List[Dict]:
     """What the parts found, each once, the worst first (What to look at and [[answer]] read the same list)."""
     order = {"fail": 0, "warn": 1, "info": 2}
     once = list({h["text"]: h for h in reversed(highlights)}.values())[::-1]      # two parts saying the same thing: once
@@ -884,7 +899,47 @@ def ranked_highlights(highlights: List[Dict]) -> List[Dict]:
     # a finding said twice (the verdict table, then its stage): its link goes to the later, more specific section
     at = {h["text"]: h["at"] for h in highlights if h.get("at")}
     once = _siblings([{**h, "at": at.get(h["text"], h.get("at"))} for h in once])
+    once = _events(once, words)
     return sorted(once, key=lambda h: (order.get(h["level"], 3), -h["score"]))
+
+
+EVENT_GAP = 2.0                   # s: findings of one run this close are one event (TM2, spec ★ A7)
+EVENT_SPAN = 20.0                 # s: a finding longer than this is said on its own
+
+
+def _events(once: List[Dict], words: Optional[Dict] = None) -> List[Dict]:
+    """TM2: what happened together is one event - findings of one run whose times overlap or lie within EVENT_GAP s
+    (the vibration, the clipping, the rate error and the spikes of 137 - 143 s) become one line: the worst finding,
+    the span, and how many were merged (so the grouping can be checked). A finding with no time stays as it is."""
+    order = {"fail": 0, "warn": 1, "info": 2}
+    # a finding spread over a long stretch (a signal's repeats from 60 s to 139 s) belongs to no one event
+    can = lambda h: "t0" in h and h["level"] in ("fail", "warn") and h["t1"] - h["t0"] <= EVENT_SPAN    # noqa: E731
+    timed = sorted((h for h in once if can(h)), key=lambda h: (h.get("run", ""), h["t0"]))
+    rest = [h for h in once if not can(h)]
+    groups: List[List[Dict]] = []
+    for h in timed:
+        g = groups[-1] if groups else None
+        if g and g[0].get("run", "") == h.get("run", "") and h["t0"] - max(x["t1"] for x in g) <= EVENT_GAP:
+            g.append(h)
+        else:
+            groups.append([h])
+    out = list(rest)
+    for g in groups:
+        if len(g) == 1 or words is None:
+            out.extend(g)
+            continue
+        g.sort(key=lambda h: (order.get(h["level"], 3), -h["score"]))
+        top, others = g[0], g[1:]
+        a, b = min(x["t0"] for x in g), max(x["t1"] for x in g)
+        b = max(b, a)
+        fname = re.match(r"^([^:\s]+\.[A-Za-z0-9]{1,5}): ", top["text"])
+        lead = (fname.group(1) + ": ") if fname else ""
+        gist = lambda x: _gist(x["text"][len(lead):] if lead and x["text"].startswith(lead) else x["text"], 90).rstrip(".")   # noqa: E731
+        text = (words["ev_hl1"] if len(others) == 1 else words["ev_hl"]).format(
+            f=lead, span=secs(a) if b - a < 0.05 else "%s – %s" % (secs(a), secs(b)), top=gist(top), n=len(others), rest="; ".join(gist(x) for x in others[:3]) + (" …" if len(others) > 3 else ""))
+        out.append({**top, "text": text, "score": max(x["score"] for x in g) + 0.5 * len(others), "t0": a, "t1": b,
+                    "merged": len(g), "key": "", "weak": False})
+    return out
 
 
 # a name that ends in a number - RCOU.C1, MOT[2], servo3 (not 137.4, not 1×)
@@ -931,7 +986,7 @@ def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
     """AR 1: the report's answer, computed - one sentence from what the parts found (the problems, else the warnings,
     with the largest quoted and linked to where it was found) and *At a glance*: the key numbers the parts gave."""
     S_ = p.S
-    ranked = ranked_highlights(highlights)
+    ranked = ranked_highlights(highlights, S_)
     fails = [h for h in ranked if h["level"] == "fail"]
     warns = [h for h in ranked if h["level"] == "warn"]
 
@@ -966,7 +1021,7 @@ def summary(p: Part, highlights: List[Dict], o: Dict):
     if not highlights:
         p.say("*%s*" % S_["sum_none"])
         return
-    ranked = ranked_highlights(highlights)
+    ranked = ranked_highlights(highlights, S_)
     hs = ranked[:o.get("top", 7)]
     mark = {"fail": "✖ ", "warn": "⚠ "}                # a note has the list's own dot
 
@@ -1228,8 +1283,11 @@ def _tracking(p: Part, q: Dict, tol: Optional[float]) -> Dict:
     key = (q["setpoint"], q["measured"], tol)
     if memo is not None and key in memo:
         return dict(memo[key])
-    ms, um = rp.in_command_unit(q["setpoint"], q["measured"], _sig(st, q["measured"]))
-    r = rp.tracking(_sig(st, q["setpoint"]), ms, q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
+    from app.validity import active_window, clip
+    w = active_window(st, q["measured"].split("/")[0])      # TM2 (spec ★ A6): judged only while the vehicle worked
+    ms, um = rp.in_command_unit(q["setpoint"], q["measured"], clip(_sig(st, q["measured"]), w))
+    r = rp.tracking(clip(_sig(st, q["setpoint"]), w), ms, q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
+    r["window"] = w
     r["units"] = um
     if um["how"] == "converted":
         r["ms"] = ms                                     # what is drawn beside the command: the response in its unit
