@@ -315,8 +315,15 @@ def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Di
             import numpy as _np
             fin = _np.asarray(y_, dtype=float)
             fin = fin[_np.isfinite(fin)]
-            floor = (float(_np.ptp(fin)) if fin.size else 0.0) * 1e-4
-            rows.append([n] + ["0" if m.get(c) is not None and abs(m[c]) < floor else fmt(m.get(c)) for c in cols])
+            span = float(_np.ptp(fin)) if fin.size else 0.0
+            def cell(v):                                 # below a thousandth of the span: 0; else plain digits
+                if v is None:
+                    return "—"
+                if abs(v) < span * 1e-3:
+                    return "0"
+                s_ = fmt(v)
+                return s_ if "e" not in s_ else ("%.6f" % v).rstrip("0").rstrip(".")
+            rows.append([n] + [cell(m.get(c)) for c in cols])
     if not rows:
         return
     p.say(S_["st_means"].format(name=name) + (" " + S_["st_means_more"].format(n=len(rows), m=len(nums)) if len(nums) > len(rows) else "")

@@ -222,10 +222,10 @@ def test_the_automatic_report_of_a_general_recording(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[bottomline]]", "[[requirements | failures]]", "[[overview]]", "[[health | quiet]]", "[[states]]", "[[moments | quiet]]")
-    text = S(pg, "s.ws.report.doc.text")      # TM3: the verdict, the observations, the statistics last
-    assert text.index("[[bottomline]]") < text.index("[[requirements | failures]]") < text.index("[[health | quiet]]") < text.index("[[overview]]") and "[[chain" not in text
-    preview_has(pg, "What stands out:", "Pressure below 16 bar", "pump_run_07.parquet</strong> - ",
+    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview]]", "[[health | quiet]]", "[[states]]", "[[moments | quiet]]")
+    text = S(pg, "s.ws.report.doc.text")      # spec ★ B: the verdict, the results, method, the observations, the statistics last
+    assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[overview]]") and "[[chain" not in text
+    preview_has(pg, "Failed:", "Pressure below 16 bar", "Evidence: ",
                 "Each signal's mean in each state of Phase", "STEADY", "Pressure [bar] spike")
     h = S(pg, "s.reportPreviewHtml")
     assert h.count('class="plot') >= 7                               # RPM, flow, pressure, current, temperature, vibration + the phase

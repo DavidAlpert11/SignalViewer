@@ -50,7 +50,7 @@ W: Dict[str, Dict[str, Any]] = {
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} inconclusive)", "sec": "s",
-        "ev_ref": "reference", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
+        "ev_ref": "reference", "ev_tol": "tolerance", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
         "ev_more": "{n} more failed events - see Results.", "ev_with": " · with it: {t}",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
@@ -140,7 +140,7 @@ W: Dict[str, Dict[str, Any]] = {
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} לא חד-משמעיים)", "sec": "ש'",
-        "ev_ref": "ייחוס", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
+        "ev_ref": "ייחוס", "ev_tol": "סבולת", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "ev_with": " · יחד איתו: {t}",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
@@ -408,7 +408,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             nums = " - %s (%s %s)" % (_fixed(r["measured"], d, u), w["margin_w"], _fixed(r["margin"], d, u)) if r["measured"] is not None else ""
             more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > len(mine) else ""
             # A7: what the app observed at the same moment is this event, not another line on page 1
-            near = [h for h in ranked if "t0" in h and (not h.get("run") or h.get("run") == rid_of.get(e["run"]))
+            near = [h for h in ranked if "t0" in h and not ((h.get("part") == "tracking" or str(h.get("key") or "").startswith("trk:")) and h["level"] != "fail")
+                    and (not h.get("run") or h.get("run") == rid_of.get(e["run"]))
                     and h["t0"] <= e["t1"] + vd.EVENT_GAP and h["t1"] >= e["t0"] - vd.EVENT_GAP]
             for h in near:
                 joined.add(id(h))
@@ -420,7 +421,10 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         if len(evs) > TOP_EVENTS:
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
     # B5 / A7: an item of the top 3 is an event - with its time (one without is in its section) and an id
-    ranked = [h for h in ranked if id(h) not in joined and "t0" in h][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
+    # a pair's RMS / max error is a statistic (its max often at a command's step, A6), not an event: only a pair
+    # outside its tolerance (level fail) reaches page 1
+    ranked = [h for h in ranked if id(h) not in joined and "t0" in h and not ((h.get("part") == "tracking" or str(h.get("key") or "").startswith("trk:")) and h["level"] != "fail")
+              ][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
     if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
         def line(h: Dict) -> str:
             go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
@@ -484,6 +488,15 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
                 sh = float((c.get("shift") or {}).get("seconds") or 0.0)
                 rsid = "%s/%s" % (c["ref"], rname)
                 lines.append(sig_line(rsid, "%s (%s)" % (_label(p.store, rsid, list(rids)), w["ev_ref"]), 1, tOffset=-sh))
+                if r["limit"] is not None:               # B6: the tolerance drawn - the reference ± its declared band
+                    import numpy as np
+                    tr, yr = _sig(p.store, rsid)
+                    tr = np.asarray(tr, dtype=float) - sh
+                    yr = np.asarray(yr, dtype=float)
+                    band = "%s ± %s" % (w["ev_tol"], vd.with_unit(r["limit"], u))
+                    lines.append(sig_line(p.series(band, tr, yr + float(r["limit"])), band, 2, style="dash", width=1))
+                    lines.append(sig_line(p.series(band + " ", tr, yr - float(r["limit"])), band + " ", 2, style="dash", width=1))
+                lims = []
         lims = [r["limit"]] if r["limit"] is not None and r["kind"] in ("range", "") else []
         if r["kind"] == "range" and r["criterion"].count(",") == 1 and "∈" in r["criterion"] and r["limit"] is not None:
             lims = [r["limit"], -r["limit"]] if r["limit"] > 0 else [r["limit"], -r["limit"]]
@@ -507,7 +520,7 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
             lines.append(sig_line(p.series(name, [t[0], t[-1]], [lim, lim]), name, 2, style="dash", width=1))
         half = max((float(t[-1]) - float(t[0])) * 0.06, 2.0)
         rng = [max(float(t[0]), r["at"] - half), min(float(t[-1]), r["at"] + half)]
-        p.plot(w["ev_plot"].format(c=_crit(r)), lines, rng=rng,
+        p.plot(w["ev_plot"].format(c=_crit(r)), lines, rng=rng, ylabel=("%s [%s]" % (sig.split(" [")[0], u)) if u else "",
                caption=w["ev_cap"].format(m=vd.with_unit(r["measured"], u), l=vd.with_unit(r["limit"], u), t="%.2f" % r["at"]))
         return
 

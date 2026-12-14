@@ -31,7 +31,9 @@ def test_the_end_to_end_report_folds_by_stage(browser, page_file):
     assert pg.evaluate("[...document.querySelectorAll('details.sec')].every((d) => !d.open)")
     assert pg.evaluate("document.body.scrollHeight") < 2500                       # was 13,400 px, everything open
     stage = pg.locator("details.sec2", has=pg.locator("h2", has_text="Stage by stage"))
-    assert stage.locator(":scope > summary .st-error").count() == 1               # the worst under it
+    # the worst under it - the chain's own bounds give observations (spec ★ A2): amber, never the red of a Fail
+    summ = stage.locator(":scope > summary")
+    assert summ.locator(".st-error").count() == 0 and (summ.locator(".st-limit").count() == 1 or "⚠" in summ.inner_text())
     stage.locator(":scope > summary").click()
     control = stage.locator("details.sec3", has=pg.locator("h3", has_text="Control"))
     control.locator(":scope > summary").click()

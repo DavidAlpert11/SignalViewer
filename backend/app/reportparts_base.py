@@ -735,8 +735,10 @@ class Part:
         return "" if self.final else self.S["hint"][key].format(**kw)
 
     def plot(self, title: str, signals: List[dict], rng=None, caption: str = "", mode: str = "time", x: Optional[str] = None,
-             table: str = "none"):
+             table: str = "none", ylabel: str = ""):
         sp = {"title": title, "caption": caption, "mode": mode, "range": rng, "signals": signals}
+        if ylabel:                                       # the value axis said outright (two sources of one quantity)
+            sp["yLabel"] = ylabel
         if x:
             sp["xSignal"], sp["xLabel"] = x, x.split("/", 1)[-1]
         self.items.append({"kind": "plots", "plots": [sp], "table": table, "tab": "", "auto": True})
