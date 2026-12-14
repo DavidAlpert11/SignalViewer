@@ -12,6 +12,58 @@ verification results and accomplishment summary, ISO 26262-8 verification, ECSS 
 Theil's U for time histories, Allure history and stability, Cpk). Parts of the standards are paywalled: their
 structure is from previews and secondary sources - the spec takes only what is common to all of them.
 
+## 0. The audit of what exists (owner, 2026-12-14: "look at the templates; clean what is less good; rebuild them in
+## order, part by part; keep what is good, delete what is old or does not meet the criteria; start the templates from
+## zero, using the tools already built")
+
+**Two families, not one.** A *verification* report answers "did it meet the criteria?" (the test method below). An
+*investigation* report answers "what happened / why?" (engine_dyno, serial_link, investigate, sim_vs_flight's
+first look). Both lead with the question and the answer; only the first has verdicts. Today they are mixed.
+
+### 0.1 Ready reports - 12 today -> 8
+
+| Today | Decision | Why |
+|---|---|---|
+| Automatic report (`auto`) | **rebuild** as *Test report - one run* on the skeleton (section 3) | the main report; today description before verdicts, no criteria / sources / coverage |
+| Verification (`verification`) | **delete** - merged into the one-run report | the one-run report already starts with the requirements when a checks file is there; its *Reproduce* goes to every report's appendix |
+| Full flight / test (`fullTest`) | **delete** | the automatic report + notes + reproduce, built by a second copy of the same code |
+| Control review, Navigation review, Messages (`control`, `navigation`, `messages`) | **delete** as ready reports | each is one part of the one-run report; the parts stay in *Insert* for a report someone writes |
+| End to end (`chain`) | **keep, align** | the most method-like report (method first, stage by stage, a final table); its opening becomes the common bottom-line box, `[[chain method]]` becomes the generic `[[method]]` |
+| Comparison of the files (`compare`) | **rebuild** as *Comparison* (section 4) | today differences only: no conditions first, no check x run |
+| Several runs (`runs`) | **rebuild** as *Campaign* | today side by side means; no pass rate, spread, intermittent checks |
+| Lab sheet (`lab`) | **keep, align** (bottom line = the requirements' verdict) | new, fits the method |
+| Sweeps (`sweeps`), Recordings + Sweeps (`combined`) | **keep** | Sweeps' own answer-first report; `combined` gets the common bottom line |
+| - | **new**: *Sim vs test* (validation), *Regression* (against a baseline), *Investigation* (question -> answer -> evidence, no verdicts) | section 4 |
+
+### 0.2 Ready-made parts - 22 today
+
+| Part | Decision |
+|---|---|
+| `[[answer]]` + `[[summary]]` | **merge** into `[[bottomline]]` (verdict, counts, how it was checked, top 3, recommendation); the old names keep working in reports people wrote (they draw the bottom line) |
+| `[[overview]]` | **split**: data quality -> `[[quality]]` (the gate); the statistics table and every-signal plots -> the appendix (`[[overview]]` keeps working) |
+| `[[requirements]]` | **keep, improve**: the threshold's source, the margin, the requirement's id when given, Marginal / Not evaluated |
+| `[[health]]`, `[[tracking]]`, `[[navigation]]`, `[[messages]]`, `[[chain …]]` | **keep**; each gives verdict rows (criterion, measured, margin, source) to `svcore/verdicts.py` - the tolerance and its source said |
+| `[[moments]]` | **keep** as *observations* (severity 4) - never the bottom line's top 3 while a real finding exists |
+| `[[states]]`, `[[trajectory]]`, `[[stretches]]` | **keep** - *Test article and conditions* |
+| `[[differences]]`, `[[runs]]`, `[[runs why]]` | **keep** inside Comparison / Campaign |
+| `[[chain method]]` | **generalize** into `[[method]]` for every profile (the idea came from here) |
+| `[[toc]]`, `[[plot …]]`, `[[findings]]`, `[[notes]]`, `[[sweep …]]` | **keep** |
+| - | **new**: `[[bottomline]]`, `[[verdicts]]` (rows that fold to their plot), `[[coverage]]`, `[[method]]`, `[[quality]]`, `[[conditions]]`, `[[appendix]]` |
+
+### 0.3 Code and strings to delete
+- **The second builder of the same reports**: the automatic / several-runs report is written twice - `backend/app/autoreport.auto_text`
+  (the CLI) and `frontend/src/reportReady.ts readyText` (the app); they have drifted (order, `fullTest`). **One builder, in
+  the backend** (`/api/report/ready/<id>` gives the text; the CLI calls it directly); `readyText`'s copies go.
+- The ready reports deleted above, their titles / hints / intros (en + he), their e2e steps and docs lines.
+- Headings and words of the four vocabularies, replaced by one (section 2.1).
+
+### 0.4 The example reports (10 written by hand)
+All start with the question and the answer (good). Verification ones (report_demo, homework, simulation, can_bus,
+gps_nmea, ballistics): **align** - the bottom line box, *How it was checked*, criteria with sources. Investigation ones
+(engine_dyno, serial_link, investigate, sim_vs_flight): **keep** their shape (question -> answer -> evidence), check
+each states its method and data; sim_vs_flight gains the validation metrics (TM6). Their templates (`*.template.json`)
+follow. None deleted: each is an example the welcome page or Help opens.
+
 ## 1. What the reports do today (checked on two real reports, 2026-12-14)
 
 Good: the answer first (*The answer*, *At a glance*, *What to look at*), every section folded with a status dot and a
@@ -128,6 +180,7 @@ become profiles (old settings open).
 
 | Part | What | Done when |
 |---|---|---|
+| TM0 | **Cleanup first**: one builder for the ready reports (backend); delete `verification`, `fullTest`, `control`, `navigation`, `messages` and their strings / tests / docs; the remaining ones unchanged until rebuilt | the app and the CLI give the same text for a ready report; nothing deleted is offered |
 | TM1 | `svcore/verdicts.py`: the verdict model + one row per check from every source, **with the threshold's source** (owner's a); the tracking tolerance and the chain's bounds said | each existing check gives a row with criterion, measured, margin, verdict, severity, source; tests |
 | TM2 | the bottom line `[[bottomline]]` with *How it was checked* (owner's b) and the new order (owner's c); `[[verdicts]]` (rows that fold to their plot), `[[coverage]]`, `[[method]]`, `[[quality]]`; the auto report and the ready reports on the skeleton; en + he | the copter and homework reports read as section 3; e2e for the fold / open |
 | TM3 | platform profiles (JSON) + choosing them by themselves / in Settings / `--profile`; the vehicle kinds as profiles | each profile's checks and conditions show in the report; old settings open |
@@ -137,4 +190,4 @@ become profiles (old settings open).
 | TM7 | campaign: pass rate, spread, intermittent checks, Cpk, the matrix | folder_of_flights example's report |
 | TM8 | the Checks panel and the CLI on the same vocabulary; docs (reports.md, he), CHANGELOG; the whole e2e suite | - |
 
-Order: TM1 -> TM2 (the owner's a, b, c) first and shown; TM3 next; TM4 - TM7 each on its own; TM8 at the end.
+Order: TM0 (cleanup) -> TM1 -> TM2 (the owner's a, b, c) first and shown; TM3 next; TM4 - TM7 each on its own; TM8 at the end.
