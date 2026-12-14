@@ -9,7 +9,7 @@ export type RunState = "pending" | "submitted" | "done" | "failed" | "partly don
 import type { OptionNode } from "./options";
 
 type Extra = { [k: string]: unknown };
-type Values = Record<string, number | string>;
+export type Values = Record<string, number | string>;
 
 export interface StudyTable extends Extra {
   id: string; name?: string; paths: string[];

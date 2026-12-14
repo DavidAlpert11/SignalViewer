@@ -3175,3 +3175,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   min / max / values, so a typed envelope ("1, 2", "1:0.01:5") gave a start grid over 0..1. test_loop typed.
 - [ ] SR9 (later) Suggested runs in a study use the study's envelope: on a table of 20 sets spread over a large envelope every kind
   found 0 (the table's own values make the grid).
+- [x] SR10 The best run in one clear place (owner, 2026-12-14): a card (BestRun.tsx) at the top of Next and on Results
+  before a table is open - the best set that holds every condition, score, round, how many hold, *See it in Results*
+  (opens the merged table, pins the set; 32-bit answer values matched to six digits); none holds: the closest and why.
+  e2e test_sweep_cases (one_at_a_time).

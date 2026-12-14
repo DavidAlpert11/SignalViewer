@@ -792,3 +792,9 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-sets-table tr.in-group td { box-shadow: inset 3px 0 0 var(--info); }
 [dir="rtl"] .sw-sets-table tr.in-group td { box-shadow: inset -3px 0 0 var(--info); }
 .sw-group-compare > .sw-row { justify-content: space-between; flex-wrap: nowrap; }
+
+/* SR10: the best set that holds every condition - at the top of Next runs and of an empty Results */
+.sw-best-run { border-inline-start: 3px solid var(--ok); margin-bottom: 10px; }
+.sw-best-run.none { border-inline-start-color: var(--warn); }
+.sw-best-run-set { font-family: var(--mono); font-weight: 600; margin: 4px 0; }
+.sw-no-runs .sw-best-run { max-width: 640px; margin: 0 auto 18px; text-align: start; }

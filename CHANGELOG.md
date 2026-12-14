@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **The best run, in one clear place.** A study's Next step and the Results page (when no table is open yet) show a
+  card: the best set that holds every condition, its score, the round it was found in and how many sets hold, with
+  *See it in Results* (opens every round's runs with that set marked). When no set holds yet, the card shows the
+  closest one and the condition it misses.
 - **Run from the app: start over, run a suggestion, change the goal (the owner's findings on the PID example).**
   Reset asks whether to start over from round 1 - the rounds' folders are moved aside into `next/old_<date>` (kept) - so
   a new run no longer needs the folder deleted by hand. The suggested sets of Next runs have *Run these N as the next

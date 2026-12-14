@@ -69,7 +69,8 @@ import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
 import PlanGoal from "./PlanGoal";
 import { readiness } from "../../sweeps/setup";
-import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import BestRun from "./BestRun";
+import { chooseNewStudy, closePanel, startFromNothing, startFromTemplate, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { onStudyRequest, requestStudy, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
@@ -213,9 +214,12 @@ function NoRuns({ step }: { step: "data" | "results" }) {
   const ready = cs ? readiness(cs).missing.length === 0 : false;
   return (
     <div className="empty-state sw-no-runs" data-empty={step}>
+      {step === "results" && rounds > 0 && <BestRun />}
       <h2>{t(rounds ? "flNoneOpen" : "flNoRuns")}</h2>
       <p className="hint">{t(rounds ? "flNoneOpenHint" : ready ? "flNoRunsReady" : "flNoRunsHint")}</p>
       <div className="card-next">
+        {rounds > 0 && cs?.tables[0] && <button className="btn primary sw-open-whole" onClick={() => {
+          void showStudyTable(cs.tables[0].id).then(() => goFlow(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
         {!rounds && !ready && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
         <button className={`btn ${!rounds && ready ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
         {step === "results" && rounds > 0 && <button className="btn outline sw-to-data" onClick={() => goFlow("data")}>{t("swStepData")}</button>}

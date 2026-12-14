@@ -15,6 +15,7 @@ import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain } from "./NextRunsView";
 import { Round1Count } from "./RunPanel";
+import BestRun from "./BestRun";
 
 type Tab = "rounds" | "runs" | "map";
 
@@ -26,6 +27,7 @@ export default function NextTabs() {
   const tabs: [Tab, TKey][] = [["rounds", "nrTabRounds"], ["runs", "nrTabRuns"], ["map", "nrTabMap"]];
   return (
     <div className="nr-tabs" data-tab={on}>
+      <BestRun />
       <div className="sw-center-tabs" role="tablist">
         {tabs.map(([k, key]) => <button key={k} role="tab" data-tab={k} aria-selected={on === k} className={on === k ? "on" : ""} onClick={() => setTab(k)}>{t(key)}</button>)}
       </div>
