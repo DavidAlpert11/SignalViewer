@@ -10,6 +10,14 @@ const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >=
 export function findingText(t: (k: TKey, v?: Record<string, string | number>) => string, f: HealthFinding): string {
   const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
   if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
+  // RC4 (lecturer 3.6): a profile's limit that was left, said again from its numbers (the check writes English)
+  const r = f.req;
+  if (f.code === "rule" && r?.status === "fail" && r.worst != null && r.first != null && r.violations != null && vals.msg) {
+    const w = Number(r.worst);
+    vals.msg = vals.msg.split(": ", 1)[0] + ": " + t(r.violations === 1 ? "hRuleOutside_one" : "hRuleOutside", {
+      n: r.violations, first: Number(r.first).toFixed(3), w: Math.abs(w).toPrecision(4).replace(/\.?0+$/, ""),
+      side: t(w > 0 ? "hRuleAbove" : "hRuleBelow"), t: Number(r.worstT ?? r.first).toFixed(3) });
+  }
   return t(healthKey(f, vals), vals);
 }
 

@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **RC - every leftover completed (owner, 2026-12-14)** | IN PROGRESS - RC1 cleanup, RC2 lab folder's other parts, RC3 presenter lines done | RC4 `range` check sentences in Hebrew; RC5 the report research (other tools) and proposals |
+| **RC - every leftover completed (owner, 2026-12-14)** | DONE 2026-12-14 - RC1 cleanup, RC2 lab folder's other parts, RC3 presenter lines, RC4 a profile's limit in Hebrew, RC5 the report research | RX (the report proposals) waits for the owner's choice; the whole e2e suite at the end of the round |
 | **SX - Sweeps explained and working (owner, 2026-12-13)** | DONE 2026-12-14 - SX0-SX12 (sessions 1-4 = A; in parallel B: SX10, C: SX11, D: review / cleanup, E / F: the lecturer's and the student's findings, P1 / P2: the persona reviews) | the owner tags `v1.53.0`; later tasks: *Later - found in the review (session D)*, and the reviews' items left (M3 lab-wide templates; the C2 tiles / status bar / Sweeps reload; cli compare gain/offset; CSV `_deg` units; the HTML report's y-axis label) |
 | **REL 1.53.0** | ON MAIN, prepared 2026-12-14 (SX12): version, CHANGELOG `## 1.53.0` with highlights, README / docs, validation page, pictures; the whole e2e suite (Log) and ci with `[ci]` | the owner tags `v1.53.0` |
 | **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | DONE 2026-12-13 - EV0a-EV0g, EV1-EV8 (sessions 1-5), EV9 (session 6: 1.52.0 prepared) | the owner tags `v1.52.0` |
@@ -111,6 +111,16 @@ review: see the Log line of 2026-12-13 "Session D".
     `backend/app/routes/sweeps_common.py` `_fixture` / `FIXTURES` have no caller.
 
 ## Open specs
+
+### RX - ideas from other tools' automatic reports (2026-12-14) - WAITING FOR THE OWNER
+
+The research: `docs/dev/REPORTS_RESEARCH.md` (what each tool does, 15 proposals ranked, what Signal Viewer already has).
+Recommended first round: (1) conditional sections in the report's text `[[if failed]] … [[end]]`; (2) requirement IDs and a
+requirement x run coverage table (optional `id` / `source` / `link` in `checks.json`, `--junit` carries them); (3)
+`report --params runs.csv` - one report per row with `{{ param.x }}`; (8) Export ▸ Archive (.zip: report, session,
+template, checks, the inputs' SHA-256, version, the CLI command); (10) a CSV excerpt beside each failure. Then a
+results file beside every report -> "what changed since the last report" -> an index page for a batch. Not built until
+the owner chooses.
 
 ### RL - the reviews' later tasks, in parallel (owner, 2026-12-14: "continue to the follow-up tasks of the reviews in parallel sessions")
 
@@ -628,6 +638,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 RC4 (a profile's limit in Hebrew: report [[health]] + Checks panel), RC5 (docs/dev/REPORTS_RESEARCH.md, spec RX waiting for the owner); perf.ts restored (test_map_smooth reads __svRenders - RC1's search had been cut by `head`); backend test_health_rule_lang + test_report* / test_health* (156), Vitest healthRule; e2e test_map_smooth, test_checks_view, test_lab_presenter, test_report_parts (result below).
 - 2026-12-14 RC3 (presenter lines in every plot kind): tsc, oxlint (no new), Vitest presenter; e2e test_lab_presenter, test_file_browser_edit, test_messages green (+ step / map / xy files, Log below).
 - 2026-12-14 RC2 (lab folder): study_templates / structures / examples read from the lab folder (read-only); backend test_lab_folder 9 green, tsc; e2e with RC3 (test_lab_presenter).
 - 2026-12-14 RC1 (cleanup): D-3 measurement scripts + perf.ts deleted, D-5 141 exports used only in their file un-exported (knip) + 7 dead declarations, D-1 65 unused i18n keys (en + he), backend unused imports / variables (ruff, vulture); tsc, oxlint (baseline 151 -> 140), Vitest 528, backend pytest 2468 (test_thresholds reads VEHICLES - kept exported), mypy clean. No screen change: no e2e needed beyond the end-of-round suite.

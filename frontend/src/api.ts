@@ -948,6 +948,8 @@ export interface LogInfo {
 export interface HealthFinding {
   code: string; level: "ok" | "warning" | "error"; vals: Record<string, any>; t: number | null;
   spans: [number, number][]; signals: string[];
+  /** RC4: a profile's result ("rule") as the check gave it - to say its sentence in the page's language */
+  req?: { status: string; message?: string; violations?: number; first?: number; worst?: number; worstT?: number };
 }
 /** CC12: the profiles that looked at the file - the flight log's, "any data", the user's (an unreadable one: its error) */
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }

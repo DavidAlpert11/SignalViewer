@@ -3096,8 +3096,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 ### RC - every leftover completed (owner, 2026-12-14: "complete all that is left; delete everything not in use")
 
 - [x] RC1 Unused code removed (2026-12-14) - D-3: the five one-off measurement scripts (`tools/audit_screens.py`,
-  `count_controls.py`, `measure_sweeps_plot.py`, `browser_benchmark.py`, `measure_summary_memory.py`) and the render
-  counter only the benchmark read (`frontend/src/perf.ts`, `countRender` in 13 components); D-5: 77 values and 64 types
+  `count_controls.py`, `measure_sweeps_plot.py`, `browser_benchmark.py`, `measure_summary_memory.py`) (the render counter
+  `frontend/src/perf.ts` stays: e2e test_map_smooth reads `window.__svRenders` - removed and restored the same day); D-5: 77 values and 64 types
   exported but used only in their own file lose `export` (knip; `VEHICLES` stays exported - test_thresholds reads it;
   four types read through `import("…")` stay) and the dead code it showed (`BODY`, `orderedLines`, `tieredFilter`,
   `PartName`, `STEPS`, `outputs`, `fmtValue`); D-1: 65 i18n keys (en + he) with no reader, also not through a built
@@ -3111,3 +3111,11 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RC3 Presenter lines in every plot kind (RL-I's leftover, 2026-12-14) - `presenter.lineFactor` (a selector: x2 when on)
   in FFTChart, XYChart, StepChart, EnvelopeChart, XYZChart (the trace) and GeoChart (tracks, the trace's halo), in each
   chart's rebuild dependencies; walls, grids and marks unchanged. Vitest presenter.test.ts; e2e test_lab_presenter.
+- [x] RC4 A profile's limit in Hebrew (lecturer 3.6's leftover, 2026-12-14) - a `rule` finding keeps its result (`req`:
+  status, message, violations, first, worst, worstT); `reportparts_health.sentence` says it with `_req_msg` in a non-English
+  report, `HealthRow.findingText` with `hRuleOutside(_one)` / `hRuleAbove` / `hRuleBelow` in the page's language; a finding
+  without `req` (saved before) stays as written; the CLI's lines stay English. Tests: test_health_rule_lang,
+  Vitest healthRule; e2e test_checks_view.
+- [x] RC5 Automatic reports in other tools (2026-12-14) - research and 15 ranked proposals in `docs/dev/REPORTS_RESEARCH.md`
+  (MATLAB / Simulink Test, NI DIAdem / TestStand, Vector, dSPACE, Simcenter, HEAD, Altair, Quarto / papermill, Allure,
+  Grafana, PX4 Flight Review); the build waits for the owner (TASKS.md *Open specs* RX).
