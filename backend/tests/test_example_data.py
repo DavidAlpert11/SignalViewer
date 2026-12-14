@@ -143,3 +143,31 @@ def test_an_installation_without_them_offers_and_opens_every_example(monkeypatch
     assert (made / "bench" / "checks.json").exists() and (made / "sim_vs_flight" / "tolerances.json").exists()
     assert _same(os.path.join(EXAMPLES, "copter_flight.bin"), str(made / "copter_flight.bin"))
     assert client.post("/api/examples/nope/prepare").status_code == 404
+
+
+def test_homework_example_tells_the_story_its_report_tells():
+    """RL / student review N2: the homework's numbers, as its report quotes them - the model meets the four
+    requirements; the measurement fails the overshoot (about 20 %) and the settling (about 1.73 s), its rise and
+    steady-state error hold; the Inspector's Step response finds the step at 1 s by the command u beside y."""
+    import json
+    import pytest
+    from app.checks import run_checks
+    from app.store import Store
+    from svcore.stepinfo import step_info
+    folder = os.path.join(EXAMPLES, "homework")
+    checks = json.load(open(os.path.join(folder, "checks.json"), encoding="utf-8"))["checks"]
+    got = {f: {r["kind"]: r for r in run_checks(os.path.join(folder, f), checks)["results"]} for f in ("step_sim.mat", "step_measured.csv")}
+    assert {k: r["status"] for k, r in got["step_sim.mat"].items()} == {"overshoot": "pass", "rise": "pass", "settle": "pass", "sserror": "pass"}
+    assert {k: r["status"] for k, r in got["step_measured.csv"].items()} == {"overshoot": "fail", "rise": "pass", "settle": "fail", "sserror": "pass"}
+    sim, meas = got["step_sim.mat"], got["step_measured.csv"]
+    assert sim["overshoot"]["value"] == pytest.approx(9.48, abs=0.01) and sim["rise"]["value"] == pytest.approx(0.372, abs=0.002)
+    assert sim["settle"]["value"] == pytest.approx(1.19, abs=0.01)
+    assert meas["overshoot"]["value"] == pytest.approx(20.2, abs=0.3) and meas["settle"]["value"] == pytest.approx(1.73, abs=0.02)
+    assert meas["rise"]["value"] == pytest.approx(0.31, abs=0.01) and meas["sserror"]["value"] == pytest.approx(0.005, abs=0.001)
+    st = Store()
+    lr = st.open_file(os.path.join(folder, "step_measured.csv"))
+    assert sorted(lr.run.signals) == ["u", "y"]
+    t, y = st.signal(f"{lr.id}/y")
+    si = step_info(t, y, step_at=1.0)
+    assert si["peak"] == pytest.approx(1.202, abs=0.002) and si["peakTime"] == pytest.approx(0.74, abs=0.01)
+    assert sorted(st.open_file(os.path.join(folder, "step_sim.mat")).run.signals) == ["u", "y"]

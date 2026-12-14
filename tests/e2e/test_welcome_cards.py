@@ -1,7 +1,7 @@
 """W1 (2026-11-13): the welcome screen's example cards show a picture (per theme, language-neutral), the title
 and line under it; 3 columns on a wide window, 2 at 1280, 1 on a narrow one; a missing picture falls back to the
 icon card; the pictures are files (not inlined), loaded lazily, their place reserved.
-EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the eighteen examples in six groups; an
+EX (2026-12-09): six cards, one per area of the app; Help -> Examples holds the nineteen examples in six groups; an
 example of recordings opens on its own layout (tabs, objects, the written report) and its line leads through the
 work in two to four steps, ending in the report.
 SX11 (2026-12-13): examples in front - the three ways into Sweeps and the gallery by area in the main column (six to
@@ -17,7 +17,9 @@ from test_report_doc import preview_has  # noqa: E402
 # the server's EXAMPLE_SETS), by the labels in i18n/welcome.ts
 CARDS = ["ardupilot", "bench", "simVsFlight", "investigate", "reportDemo", "sweepAssumptions"]
 MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench"]),
-        ("A model against its requirements and reality", ["a simulation against its requirements", "a model against its flight",
+        ("A model against its requirements and reality", ["a simulation against its requirements",
+                                                          "homework - a second-order step, simulated and measured",
+                                                          "a model against its flight",
                                                           "guidance, control and navigation - end to end",
                                                           "a bridge inspection - simulation and field test",
                                                           "exterior ballistics - a model against a firing (lecture)"]),
@@ -76,9 +78,9 @@ def test_the_gallery_by_area(pg):
     areas = pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")
     assert areas == ["featured", "all", "flight", "signals", "messages", "sweeps", "reports"], areas
     pg.click(".ex-filter[data-area='all']")
-    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 18")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 19")
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
-    assert cards[:6] == CARDS and len(set(cards)) == 18
+    assert cards[:6] == CARDS and len(set(cards)) == 19
     pg.click(".ex-filter[data-area='messages']")
     pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 3")
     assert pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)") == ["serialLink", "gpsNmea", "canBus"]
@@ -158,7 +160,7 @@ def _examples_menu(pg, help_="Help", examples="Examples"):
 
 def test_every_area_has_its_demo(pg):
     """EX (owner, 2026-12-09: orderly examples by the app's abilities): six cards in one grid, one per area; every
-    example in Help -> Examples - eighteen entries under six headings (disabled), the cards' own among them, in the
+    example in Help -> Examples - nineteen entries under six headings (disabled), the cards' own among them, in the
     order of the work: a first look, a model, a fault, bytes, reports, many runs. The sweep example opens the table
     with its question answered."""
     pg.wait_for_selector(".examples-line .ex-card")
@@ -171,7 +173,7 @@ def test_every_area_has_its_demo(pg):
     assert "Help → Examples" in pg.locator(".examples-more").inner_text()
     groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
-    assert sum(len(g[1]) for g in groups) == 18 and len(groups) == 6
+    assert sum(len(g[1]) for g in groups) == 19 and len(groups) == 6
     pg.keyboard.press("Escape")
     open_example(pg, "sweepTable")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
@@ -213,20 +215,20 @@ def test_the_examples_menu_by_keyboard(pg):
 
 
 def test_the_examples_menu_in_hebrew(pg):
-    """The same menu in Hebrew: eighteen entries under six headings, every one in Hebrew words; an entry opens its
+    """The same menu in Hebrew: nineteen entries under six headings, every one in Hebrew words; an entry opens its
     example with its line (in Hebrew)."""
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
     pg.wait_for_function("/[\\u0590-\\u05FF]/.test(document.querySelector('.examples-line .ex-card .ex-title')?.innerText || '')")
     groups = _examples_menu(pg, "עזרה", "דוגמאות")
     texts = [h for h, _ in groups] + [x for _, xs in groups for x in xs]
-    assert len(groups) == 6 and len(texts) == 24, groups
+    assert len(groups) == 6 and len(texts) == 25, groups
     import re
     assert all(re.search("[֐-׿]", text) for text in texts), texts
-    assert len(set(texts)) == 24                                           # no two alike
+    assert len(set(texts)) == 25                                           # no two alike
     box = pg.locator(".menu.ctx.sub").bounding_box()
     assert box["y"] >= 0 and box["y"] + box["height"] <= 900 and box["x"] >= 0, box      # the whole list on screen
-    pg.locator(".menu.ctx.sub button").nth(11).click()                     # the CAN bus (the twelfth entry)
+    pg.locator(".menu.ctx.sub button").nth(12).click()                     # the CAN bus (the thirteenth entry)
     pg.wait_for_selector(".demo-guide[data-demo='canBus'] .demo-next", timeout=30000)
     assert re.search("[֐-׿]", pg.locator(".demo-guide .demo-text").inner_text())
     assert S(pg, "s.ws.tabs.length") == 4 and re.search("[֐-׿]", S(pg, "s.ws.tabs[0].name"))   # its Hebrew layout
@@ -276,6 +278,8 @@ LAYOUTS = {
     "bench": (["pump_run_08.parquet"], ["Requirements", "One cause", "Pump curve"], None, None, "1/3", "Open Checks"),
     "servoStep": (["servo_step.mat", "process_plant.h5"], ["Step response", "Drive current", "Process: set point", "Process: disturbance"],
                   ["time", "time"], "# A simulation against its requirements", "1/3", "Open Checks"),
+    "homework": (["step_sim.mat", "step_measured.csv"], ["Step response", "Simulation", "Measurement"], ["time"],
+                 "# Homework: a second-order step", "1/3", "Show the step's numbers"),
     "simVsFlight": (["sim_attitude_doublets.mat", "flight_attitude_doublets.bin"],
                     ["Two clocks", "Roll doublets", "Pitch doublets", "Flight only: vibration"], ["time", "time", "time"], None, "1/3", "Align time"),
     "gncEndToEnd": (["mission_run.csv"], ["The flight", "Guidance and control", "Navigation and sensors", "6-DOF and mixer"],
@@ -304,7 +308,7 @@ LAYOUTS = {
 
 @pytest.mark.parametrize("ex", list(LAYOUTS))
 def test_an_example_opens_on_its_own_layout(pg, ex):
-    """EX: each of the thirteen examples of recordings opens its files with its own template - its tabs (and nothing
+    """EX: each of the fourteen examples of recordings opens its files with its own template - its tabs (and nothing
     else: no empty "Tab 1", no view made for another format), the first one on screen, the report written - and its
     line says the first step. Nothing is done before a click: no panel over the plots, no cursor, nothing playing."""
     files, tabs, modes, report, steps, nxt = LAYOUTS[ex]
@@ -602,6 +606,27 @@ def test_the_simulation_example_is_judged_by_the_files_beside_it(pg):
     assert panel.locator(".card[data-status='fail']").count() >= 1
     _next(pg, "Open the report")
     _report_filled(pg, val("10.8"))                                     # the overshoot, in per cent
+
+
+def test_the_homework_example_shows_the_step_numbers_compares_and_reports(pg):
+    """RL / student review N2: the homework - a second-order step simulated (.mat) and measured (CSV) - opens on the
+    step; its line selects the measured y and opens the Inspector's Step response (the step found by the command u
+    beside it, the overshoot about 21 % of its own final value), then Compare, then the two-page report: the verdict
+    of checks.json for both files and the values computed from the data."""
+    _open_demo(pg, "homework")
+    _next(pg, "Show the step's numbers")
+    pg.wait_for_selector(".step-info .si-table tr[data-k='overshoot']", timeout=30000)
+    meas = S(pg, "s.demoGuide.runs[1]")
+    assert S(pg, "[s.inspectorOpen, s.selected?.sig]") == [True, f"{meas}/y"]
+    over = pg.locator(".si-table tr[data-k='overshoot'] td").inner_text()
+    assert over.startswith("20.") or over.startswith("21."), over
+    assert "u" in pg.locator(".si-table tr[data-k='stepAt'] td").inner_text()          # found by the command beside y
+    pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
+    _next(pg, "Rank the differences")
+    pg.wait_for_function("window.__sv.state().panel === 'compare'", timeout=30000)
+    pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
+    _next(pg, "Open the report")
+    _report_filled(pg, val("1.202"), "step_measured.csv", "Settles within 2 % in 1.5 s")
 
 
 def test_the_ballistics_lecture_opens_with_its_layout_and_report(pg):

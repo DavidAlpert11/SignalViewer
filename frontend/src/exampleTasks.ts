@@ -5,7 +5,7 @@ import type { TKey } from "./i18n";
 
 export const EXAMPLE_TASKS: { label: TKey; ids: ExampleId[] }[] = [
   { label: "exTaskFirst", ids: ["ardupilot", "bench"] },
-  { label: "exTaskModel", ids: ["servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics"] },
+  { label: "exTaskModel", ids: ["servoStep", "homework", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics"] },
   { label: "exTaskFind", ids: ["investigate", "engineMap"] },
   { label: "exTaskBytes", ids: ["serialLink", "gpsNmea", "canBus"] },
   { label: "exTaskReports", ids: ["reportDemo"] },
@@ -26,6 +26,7 @@ export const EXAMPLE_AREAS = {
   investigate: ["flight"], engineMap: ["signals"], serialLink: ["messages", "reports"], gpsNmea: ["messages"],
   canBus: ["messages"], reportDemo: ["reports"], sweepTable: ["sweeps"], sweepAssumptions: ["sweeps"],
   folderOfFlights: ["sweeps", "flight"], smartSweepDemo: ["sweeps"], runEnvelope: ["sweeps"],
+  homework: ["signals", "reports"],
 } as const satisfies Record<ExampleId, readonly ExampleArea[]>;
 
 /** The gallery's cards for a filter: "featured" the six, "all" every example (the six first, then Help's order). */

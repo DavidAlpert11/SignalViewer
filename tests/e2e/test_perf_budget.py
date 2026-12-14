@@ -30,7 +30,7 @@ def test_the_largest_example_opens_within_budget(pg):
 # 2 s (measured on a 4-CPU sandbox: tabs 0.4 - 1.2 s, drawn 0.5 - 1.3 s); the 3D view loads after (Cesium,
 # its own chunk) and is not counted. The budget here is about 3x, for CI's slower machines.
 LAYOUT_EXAMPLES = ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
-                   "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo"]
+                   "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo", "homework"]
 TABS_S, DRAWN_S = 3.0, 6.0
 
 

@@ -368,5 +368,17 @@ export const en = {
   cap_cli: "Command line and Python",
   cap_cli_d: "signalviewer check / report in CI, and a Python package that opens files and sends data to the app.",
   cap_cli_w: "signalviewer --help; the docs site's Command line page",
+  // RL / student review N2: the homework example
+  exampleHomework: "homework - a second-order step, simulated and measured",
+  exampleHomeworkDesc: "A step response simulated (.mat) and measured (CSV), judged by the assignment's requirements, with a two-page report",
+  demoHomework1: "A second-order step: the simulation (blue) and the bench measurement (red) against the command - the measurement crosses the 10 % overshoot line. Next: the measured step's numbers, as MATLAB's stepinfo gives them.",
+  demoHomework1Line: "One step, simulated and measured - the measurement crosses the 10 % line. Next: its step numbers.",
+  demoHomework1Act: "Show the step's numbers",
+  demoHomework2: "The Inspector's Step response: the measurement overshoots about 20 % and settles in about 1.7 s - the assignment allows 10 % and 1.5 s. Next: compare the simulation with the measurement.",
+  demoHomework2Line: "Measured: about 20 % overshoot, settles in 1.7 s (limits 10 %, 1.5 s). Next: compare with the model.",
+  demoHomework3: "Compare ranks how far the measurement is from the model: y differs, the command does not. Next: the report - two pages: the task, the verdict of checks.json for both files, the numbers and the discussion.",
+  demoHomework3Line: "The measurement and the model differ in y. Next: the two-page report.",
+  demoHomeworkDone: "The homework report: the task, the requirements' verdict for both files, the numbers and why they differ. Export it (PDF, Word) or edit it; open your own pair of files named u and y with the same layout (Templates).",
+  demoHomeworkDoneLine: "The two-page report. Export it (PDF, Word) or edit it.",
 };
 

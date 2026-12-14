@@ -9,9 +9,10 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 REPORTS = sorted(p for p in EXAMPLES.glob("*/*_report*.md"))
 
 
-def test_all_thirteen_reports_are_found():
-    assert len([p for p in REPORTS if not p.name.endswith(".he.md")]) == 13
-    assert len(REPORTS) == 26
+def test_all_fourteen_reports_are_found():
+    # RL: the homework's report the fourteenth
+    assert len([p for p in REPORTS if not p.name.endswith(".he.md")]) == 14
+    assert len(REPORTS) == 28
 
 
 @pytest.mark.parametrize("path", REPORTS, ids=lambda p: f"{p.parent.name}/{p.name}")

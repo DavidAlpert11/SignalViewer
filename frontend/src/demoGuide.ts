@@ -184,7 +184,31 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
     { text: "demoEnv1", act: "demoEnv1Act", go: () => envelopeLoop("next") },
     { text: "demoEnv2", act: "demoEnv2Act", go: () => envelopeLoop("run") },
   ], done: "demoEnvDone" },
+  // RL / student review N2: a homework - the measured step's numbers (the Inspector's Step response), the simulation
+  // against the measurement in Compare, then the two-page report
+  homework: { steps: [
+    { text: "demoHomework1", act: "demoHomework1Act", go: ([, meas]) => stepNumbersOf(`${meas}/y`),
+      done: (s) => s.inspectorOpen && s.selected?.sig === `${s.demoGuide?.runs[1]}/y` },
+    open("demoHomework2", "demoCompareAct", "compare"),
+    toReport("demoHomework3"),
+  ], done: "demoHomeworkDone" },
 };
+
+/** RL (homework): select a signal of the tab on screen in the Inspector and open its *Step response* (a section the
+ *  Inspector keeps folded until asked - pressed for the user once it is drawn). */
+function stepNumbersOf(sig: string) {
+  const s = useApp.getState(), tab = s.ws.tabs.find((t) => t.id === s.ws.activeTab);
+  const plot = tab?.plots.find((p) => p.signals.some((x) => x.sig === sig));
+  if (!plot) return;
+  useApp.setState({ selected: { plotId: plot.id, sig }, inspectorOpen: true, panel: null });
+  let tries = 0;
+  const unfold = () => {
+    const btn = document.querySelector<HTMLButtonElement>(".step-info .si-toggle");
+    if (btn) { if (!btn.classList.contains("on")) btn.click(); }
+    else if (++tries < 40) setTimeout(unfold, 50);
+  };
+  setTimeout(unfold, 0);
+}
 
 /** the demo's step on screen now (null once its last button was pressed) */
 export const currentStep = (g: DemoGuide): Step | null => DEMOS[g.id]?.steps[g.step ?? 0] ?? null;

@@ -573,13 +573,13 @@ def test_fs_list_and_complete(tmp_path):
 def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     from app.routes import fs as m
     r = client.get("/api/examples").json()
-    # EX: 18 examples (EV7: an envelope run round after round), in the order of Help -> Examples
-    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
-                                    "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
+    # EX: 19 examples (EV7: an envelope run round after round; RL: the homework), in the order of Help -> Examples
+    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "bridgeInspection",
+                                    "ballistics", "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights", "smartSweepDemo", "runEnvelope"]
     assert [x.get("open") for x in r[-5:]] == ["sweep", "sweep", "summary", "study", "study"]
     assert r[-2]["paths"][-1].endswith("demo.svstudy.json") and r[-1]["paths"][-1].endswith("pid.svstudy.json")
-    assert sum(x.get("open") == "layout" for x in r) == 13
+    assert sum(x.get("open") == "layout" for x in r) == 14
     assert all(os.path.isfile(p) for x in r for p in x["paths"])
     (tmp_path / "copter_flight.bin").write_bytes(b"x")
     monkeypatch.setattr(m, "EXAMPLES", str(tmp_path))
@@ -587,8 +587,8 @@ def test_examples_listed_with_existing_files_only(monkeypatch, tmp_path):
     r = client.get("/api/examples").json()
     # owner, 2026-11-18: a recording the app can write counts as there (svcore/example_data); a set with a file
     # that is neither shipped nor written by code (a hand-written study and its simulation) is left out
-    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "simVsFlight", "gncEndToEnd", "bridgeInspection", "ballistics",
-                                    "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
+    assert [x["id"] for x in r] == ["ardupilot", "bench", "servoStep", "homework", "simVsFlight", "gncEndToEnd", "bridgeInspection",
+                                    "ballistics", "investigate", "engineMap", "serialLink", "gpsNmea", "canBus", "reportDemo",
                                     "sweepTable", "sweepAssumptions", "folderOfFlights"]
     assert r[0]["paths"][0] == str(tmp_path / "made" / "copter_flight.bin")         # one file missing: all where they will be written
 

@@ -1,0 +1,123 @@
+{
+ "version": 2,
+ "id": "homework-en",
+ "name": "Homework: a second-order step",
+ "description": "A second-order system's step - the simulation (.mat) and the bench measurement (.csv) - judged by the assignment's requirements, with a two-page report.",
+ "slots": [
+  {
+   "id": "sim",
+   "name": "The simulation (MATLAB .mat)",
+   "file": "step_sim.mat"
+  },
+  {
+   "id": "meas",
+   "name": "The measurement (CSV)",
+   "file": "step_measured.csv"
+  }
+ ],
+ "tabs": [
+  {
+   "name": "Step response",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "The step: the model against the measurement - the line is the 10 % overshoot limit",
+     "signals": [
+      {
+       "name": "u",
+       "slot": "sim",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command u"
+      },
+      {
+       "name": "y",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "y simulated"
+      },
+      {
+       "name": "y",
+       "slot": "meas",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "y measured",
+       "limits": {
+        "hi": 1.1
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Simulation",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "The simulation in its 2 % band",
+     "signals": [
+      {
+       "name": "u",
+       "slot": "sim",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command u"
+      },
+      {
+       "name": "y",
+       "slot": "sim",
+       "color": "#3D8BFD",
+       "width": 1.5,
+       "label": "y simulated",
+       "limits": {
+        "lo": 0.98,
+        "hi": 1.02
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Measurement",
+   "rows": 1,
+   "cols": 1,
+   "linkX": true,
+   "plots": [
+    {
+     "title": "The measurement in its 2 % band",
+     "signals": [
+      {
+       "name": "u",
+       "slot": "meas",
+       "color": "#8B949E",
+       "width": 1.5,
+       "label": "command u"
+      },
+      {
+       "name": "y",
+       "slot": "meas",
+       "color": "#E5534B",
+       "width": 1.5,
+       "label": "y measured",
+       "limits": {
+        "lo": 0.98,
+        "hi": 1.02
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "report": {
+  "v": 1,
+  "text": "# Homework: a second-order step\n\n**The question:** does the system meet the assignment's requirements - in the simulation, and on the bench?\n\n**The answer:** the model meets all four; the measured system overshoots about twice as much and settles too late. It is less damped than the model ($\\zeta \\approx 0.45$ against 0.6).\n\n## 1. The task\n\nThe plant is modelled as a standard second-order system,\n\n$$G(s) = \\frac{\\omega_n^2}{s^2 + 2\\zeta\\omega_n s + \\omega_n^2}, \\qquad \\zeta = 0.6, \\quad \\omega_n = 5\\ \\mathrm{rad/s}$$\n\nA unit step is applied at $t = 1$ s. The requirements (`checks.json`, beside the two files):\n\n| Requirement | Limit |\n|---|---|\n| Overshoot | at most 10 % |\n| Rise time, 10 to 90 % | at most 0.4 s |\n| Settling time, within 2 % | at most 1.5 s |\n| Steady-state error | at most 0.02 |\n\n**Theory.** For this $\\zeta$, $M_p = e^{-\\pi\\zeta/\\sqrt{1-\\zeta^2}} = 9.5\\ \\%$, $t_s \\approx 4/(\\zeta\\omega_n) = 1.33$ s and $t_r \\approx (1 - 0.42\\zeta + 2.92\\zeta^2)/\\omega_n = 0.36$ s: the design meets every requirement on paper.\n\n## 2. Method\n\n- **Simulation:** `lsim` of $G(s)$ at 500 Hz, saved from MATLAB as `step_sim.mat` (`t`, `u`, `y`).\n- **Measurement:** the same step on the bench, logged at 100 Hz to `step_measured.csv` (`time`, `u`, `y`).\n- Both files opened in Signal Viewer; the step numbers read with the Inspector's *Step response*, the two files set side by side with *Compare*, and the requirements checked on every sample by *Checks* (the verdict below).\n\n## 3. Results\n\n[[requirements | table]]\n\n[[plot u, y | 0..5]]\n\n| Measure | Theory | Simulation | Measurement | Required |\n|---|---|---|---|---|\n| Overshoot | 9.5 % | 9.48 % | 20.2 % | at most 10 % |\n| Rise time, 10 to 90 % | 0.36 s | 0.372 s | 0.31 s | at most 0.4 s |\n| Settling time, 2 % | 1.33 s | 1.19 s | 1.73 s | at most 1.5 s |\n| Steady-state error | 0 | 0.0000 | 0.005 | at most 0.02 |\n\nTimes are counted from the step. The peak: {{ max({step_measured.csv:y}) :.3f }} measured (at 0.74 s), {{ max({step_sim.mat:y}) :.3f }} simulated (at 0.79 s); over the last second the measurement holds {{ mean({step_measured.csv:y}, 4, 5) :.4f }}, the simulation {{ mean({step_sim.mat:y}, 4, 5) :.4f }}.\n\n## 4. Discussion\n\n- **The model is too well damped.** The damping ratio that gives the measured overshoot, $\\zeta = -\\ln M_p / \\sqrt{\\pi^2 + \\ln^2 M_p}$, is about **0.45** - not the model's 0.6. Less damping means more overshoot and a longer ring-down: the two requirements that fail.\n- **Rise time and steady-state error hold** in both. The measurement starts about 20 ms late (the bench's delay) and ends 0.5 % short of the command (a DC gain of 0.995) - well inside the 0.02 allowed.\n- **The noise** (about 0.003, the sensor) does not change the verdict: the 2 % band is 0.02, about seven times the noise.\n\n## 5. Conclusion\n\nThe design meets the requirements only on paper: on the bench the overshoot is about 20 % (limit 10 %) and the settling time 1.73 s (limit 1.5 s). Redesign for the measured damping (more derivative action, or a pre-filter on the command) and measure again: the same `checks.json` judges the new run.\n"
+ }
+}

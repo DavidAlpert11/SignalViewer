@@ -70,6 +70,8 @@ nav:
       - A model against its requirements and reality:
           - "A simulation against its requirements": examples/servo-step.md
           - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
+          - "Homework: a second-order step": examples/homework.md
+          - "תרגיל בית: מדרגה של מערכת מסדר שני": examples/homework.he.md
           - "A model against its flight": examples/sim-vs-flight.md
           - "מודל מול הטיסה שלו": examples/sim-vs-flight.he.md
           - "Simulation against flight (command line)": sim-vs-flight.md

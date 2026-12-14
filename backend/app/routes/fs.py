@@ -76,6 +76,9 @@ EXAMPLE_SETS: List[Dict[str, Any]] = [
     # --- a model against its requirements and against reality
     {"id": "servoStep", "open": "layout", "files": ["simulation/servo_step.mat", "simulation/process_plant.h5",
                                                     "simulation/servo_step.template.json", "simulation/servo_step.template.he.json"]},
+    # RL / student review N2: a homework - a second-order step, simulated and measured, its requirements and report
+    {"id": "homework", "open": "layout", "files": ["homework/step_sim.mat", "homework/step_measured.csv",
+                                                   "homework/homework.template.json", "homework/homework.template.he.json"]},
     {"id": "simVsFlight", "open": "layout", "files": ["sim_vs_flight/sim_attitude_doublets.mat", "sim_vs_flight/flight_attitude_doublets.bin",
                                                       "sim_vs_flight/sim_vs_flight.template.json", "sim_vs_flight/sim_vs_flight.template.he.json"]},
     # N13: end to end - guidance, control, actuators, navigation with its IMU, the modes; a manual phase, an INS fault
