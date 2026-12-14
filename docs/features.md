@@ -875,6 +875,7 @@ overshoot, energy...), with a second, finer sweep to merge. The same answer on t
 ### AI agents
 
 - Nine skills for Claude Code, Codex, Cursor and other agents (`signalviewer-cli skills install`; a Claude Code plugin marketplace), and an MCP server (`signalviewer-cli mcp`) whose tools are the command line's commands - `plot` and `map` answer the picture - [AI agents](agents.md)
+- Easy to find and try (1.54): `signalviewer-cli examples` lists the examples and writes one (so `uvx --from signalviewer signalviewer-cli report --auto …` makes a report with nothing installed); a [live report](https://davidalpert11.github.io/SignalViewer/live/flight_report.html) on the site; [`llms.txt`](llms.txt) and the results file's [JSON Schema](results.schema.json); an MCP Registry entry (`server.json`)
 
 ## Everything else { #general }
 
