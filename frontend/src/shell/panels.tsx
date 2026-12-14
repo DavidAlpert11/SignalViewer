@@ -72,7 +72,8 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
   // it used to mark a log's errors only
   const found = useApp((s) => s.checksMark);
   const nMark = found ? found.bad + found.warn : logErrors ?? 0;
-  const markLevel = logErrors || found?.bad ? "error" : "warning";
+  // TM8: red only for a declared criterion failed; a log's own errors are observations (amber)
+  const markLevel = found?.bad ? "error" : "warning";
   return (
     <nav className="rail" aria-label={t("railPanels")}>
       {RAIL.filter((r) => !r.hidden).map((r) => {

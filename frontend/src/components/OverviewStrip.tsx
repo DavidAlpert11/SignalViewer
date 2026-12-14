@@ -15,8 +15,8 @@ import { useSize } from "./chartUtil";
 const PHASE_COLORS = ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#BA7517", "#888780", "#D4537E", "#639922"];
 const hue = (label: string) => PHASE_COLORS[[...label].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % PHASE_COLORS.length];
 const SEL_COLOR = "#E5534B";
-/** D7 / D14: what the Checks view would say about a run, in two numbers - failed (limits broken, the log's
- *  errors) and to look at (signals with quality issues, the log's warnings) - as ChecksView's `Checks` counts them.
+/** D7 / D14: what the Checks view would say about a run, in two numbers - failed (declared criteria broken: limits,
+ *  the checks file, the user's profile rules) and to look at (observations: quality issues, the log's findings) - as ChecksView's `Checks` counts them.
  *  null until every part has answered. */
 function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean): { bad: number; warn: number; checked: boolean } | null {
   const tabs = useApp((s) => s.ws.tabs);
@@ -57,9 +57,14 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   const h = health === "none" ? null : health;
   const cf = checksFileCounts(cfile);
   // RV2: "0 failed" only when something was checked - with no limits it says so (it read as a pass)
-  return { bad: Object.values(lim).filter((x) => !x.pass).length + (h?.errors ?? 0) + cf.bad,
-    warn: q.signals.filter((x) => x.issues.length).length + (h?.warnings ?? 0) + (healthFailed && isLog ? 1 : 0),
-    checked: items.length > 0 || !!h || cf.bad + cf.ok > 0 };
+  // TM8: failed = declared criteria only (limits, the checks file, the user's own profile rules); the log's findings
+  // and the data quality are observations - "to look at", never failed (as the Checks panel and the report count)
+  const rules = h ? h.findings.filter((f) => f.code === "rule") : [];
+  const ruleBad = rules.filter((f) => f.level === "error").length;
+  return { bad: Object.values(lim).filter((x) => !x.pass).length + ruleBad + cf.bad,
+    warn: q.signals.filter((x) => x.issues.length).length + (h ? h.errors + h.warnings - rules.filter((f) => f.level !== "ok").length : 0)
+      + (healthFailed && isLog ? 1 : 0),
+    checked: items.length > 0 || rules.length > 0 || cf.bad + cf.ok + cf.ne > 0 };
 }
 
 const keyOf = (r: StripRow) => (r.kind === "state" ? `s:${r.name}` : `c:${r.id}`);

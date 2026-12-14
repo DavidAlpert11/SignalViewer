@@ -221,8 +221,8 @@ signalviewer-cli check flight.bin --template "My limits"   # the limits saved on
 signalviewer-cli check runs/*.csv                         # 1.38: each file's own checks file (<name>.checks.json, else checks.json beside it)
 signalviewer-cli check submissions                      # a folder: its recordings (Windows' cmd has no wildcards)
 signalviewer-cli check submissions --grades grades.csv --pattern "s{id}_{student}"   # a grade sheet: a row per student, each requirement's value and verdict, met / of, a score in %
-signalviewer-cli check runs/*.csv --auto                  # no checks file needed: what the app's Checks finds by itself (a problem fails)
-signalviewer-cli check runs/*.csv --auto --strict --junit auto.xml   # a warning fails too
+signalviewer-cli check runs/*.csv --auto                  # no checks file needed: what the app's Checks finds by itself - observations, never a failure
+signalviewer-cli check runs/*.csv --auto --strict --junit auto.xml   # declare the app's own thresholds as the criteria: its problems and warnings fail
 signalviewer-cli history run_014.csv [--good]            # the recordings of its kind checked before; --good: a good run (the baseline)
 ```
 
@@ -271,8 +271,17 @@ range, as before.
 ```
 
 Each failure says how many times the signal left its limits, when first, and the worst point.
-Exit code **0** all passed, **1** a check failed, **2** a check could not be made (a missing file,
-signal or state value - never a silent pass). `--junit` writes results CI systems show as tests.
+
+**The verdicts are the report's** (1.54): each check is `PASS`, `FAIL`, `NOT EVALUATED` (it could not be made - a
+missing file, signal or state value - or found nothing to judge in its window), or `WAIVED` - a check the file marks
+`"waived": "the reason"` (a concession, a known deviation) is listed with its reason and never fails the run. A Fail
+exists only against a declared criterion (your checks file, the limits saved in the app, your own check profile):
+what `--auto` finds by the app's own thresholds is an `OBSERVATION` - printed and counted apart, never a failure -
+unless `--strict` declares those thresholds as your criteria. The last line starts with the verdict (`FAIL: 5 passed,
+1 failed, 0 not evaluated`); `--json` gives the same counts (`count.verdict`, `not_evaluated`, `waived`,
+`observation`, beside the earlier `error` / `skipped`). Exit code **0** nothing failed, **1** a check failed, **2** a
+check could not be made (never a silent pass). `--junit` writes results CI systems show as tests (a waived check is
+*skipped*, an observation is output, never a failure).
 
 **A test-bench example** (`examples/bench`; Help → Examples → *a pump on a test bench* opens the newer run 08 with its own `pump_run_08.checks.json`): a pump run recorded as
 Parquet - phases as a state (`Phase`), units, a 0.2 s pressure spike, a 2 s gap and a motor temperature
@@ -283,11 +292,11 @@ signalviewer-cli check examples/bench/pump_run_07.parquet --checks examples/benc
 ```
 
 ```
-  FAIL  Motor temperature below 85 °C  - MotorTemp [°C]: 30 times outside, first at 545.980 s; worst 1.277 above hi at 559.740 s
-  FAIL  Pressure below 16 bar  - Pressure [bar]: 1 time outside, first at 412.000 s; worst 5 above hi at 412.000 s
+  FAIL  Motor temperature below 85 °C  - MotorTemp [°C]: 30 times outside, first at 545.98 s; worst 1.277 above the upper limit at 559.74 s
+  FAIL  Pressure below 16 bar  - Pressure [bar]: 1 time outside, first at 412 s; worst 5 above the upper limit at 412 s
   PASS  Speed 2850 - 2950 rpm while steady
   PASS  Vibration below 0.5 g
-2 passed, 2 failed, 0 errors, 0 skipped
+FAIL: 2 passed, 2 failed, 0 not evaluated
 ```
 
 2 of the 4 checks fail on purpose, so the exit code is 1 - the way a CI job fails. In the app the same file

@@ -917,16 +917,26 @@ def _auto_results(path: str, strict: bool) -> list:
     out = []
     for f in found:
         said = sentence(f, "en")
-        status = "fail" if f["level"] == "error" or (strict and f["level"] == "warning") else "pass"
+        if f.get("code") == "rule":                  # a rule of the user's own check profile: declared - it can fail
+            status = "fail" if f["level"] == "error" or (strict and f["level"] == "warning") else "pass"
+        elif f["level"] == "ok":                     # fine by the app's own thresholds: said, not a verdict
+            status = "pass" if strict else "noted"
+        else:                                        # TM8 (spec ★ A2): the app's own thresholds - an observation, never a
+            status = "fail" if strict else "observation"   # Fail, unless --strict declares them as the criteria
         out.append({"name": "auto: %s" % f["code"], "status": status, "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
-                    "level": f["level"], "message": ("warning - " if f["level"] == "warning" and not strict else "") + said})
-    return out or [{"name": "auto", "status": "pass", "message": "nothing found by the automatic check"}]
+                    "level": f["level"], "message": ("%s - " % f["level"] if status == "observation" else "") + said})
+    return out or [{"name": "auto", "status": "pass" if strict else "noted", "message": "nothing found by the automatic check"}]
 
 
 def _print_results(results, a) -> dict:
     rs = [r for f in results for r in f["results"]]
-    count = {k: sum(r["status"] == k for r in rs) for k in ("pass", "fail", "error", "skipped", "info")}
+    count = {k: sum(r["status"] == k for r in rs) for k in ("pass", "fail", "error", "skipped", "info", "waived", "observation")}
     count["info"] -= sum(r["name"] == "(time alignment)" and r["status"] == "info" for r in rs)   # not a signal
+    # TM8 (spec ★ A1): the report's vocabulary - a check that could not be made (error) or found nothing to judge
+    # (skipped) is "not evaluated"; the verdict is the worst of the declared checks
+    count["not_evaluated"] = count["error"] + count["skipped"]
+    count["verdict"] = ("fail" if count["fail"] else "not_evaluated" if count["not_evaluated"] else
+                        "pass" if count["pass"] else "findings_only")
     if a.junit:
         from app.checks import junit_xml
         with open(a.junit, "w", encoding="utf-8") as fh:
@@ -934,7 +944,8 @@ def _print_results(results, a) -> dict:
     if a.json:
         print(json.dumps({"files": results, "count": count}, ensure_ascii=False))
         return count
-    mark = {"pass": "PASS", "fail": "FAIL", "error": "ERROR", "skipped": "SKIP", "info": "     "}
+    mark = {"pass": "PASS", "fail": "FAIL", "error": "NOT EVALUATED", "skipped": "NOT EVALUATED", "info": "",
+            "waived": "WAIVED", "observation": "OBSERVATION", "noted": "ok (observed)"}
     top = getattr(a, "top", None)
     for f in results:
         print(f["file"] + (f"  vs  {f['golden']}" if f.get("golden") else ""))
@@ -945,8 +956,13 @@ def _print_results(results, a) -> dict:
             print(f"  {mark[r['status']]:5} {r['name']}" + (f"  - {r['message']}" if r.get("message") else ""))
         if top and len(rest) > len(shown[:top]):
             print(f"  ... {len(rest) - len(shown[:top])} more (--top 0 shows all)")
-    print(f"{count['pass']} passed, {count['fail']} failed, {count['error']} errors, {count['skipped']} skipped"
+    word = {"fail": "FAIL", "not_evaluated": "NOT EVALUATED", "pass": "PASS", "findings_only": "no declared checks - observations only"}
+    said = "" if count["verdict"] == "findings_only" else f" {count['pass']} passed, {count['fail']} failed, {count['not_evaluated']} not evaluated"
+    print(f"{word[count['verdict']]}:{said}"
+          + (f" ({count['error']} could not be made)" if count["error"] else "")
+          + (f", {count['waived']} waived" if count["waived"] else "")
           + (f", {count['info']} without a tolerance" if count["info"] else "")
+          + (f"{';' if said else ''} {count['observation']} observations (never a failure; --strict judges them)" if count["observation"] else "")
           + (f"; JUnit XML: {a.junit}" if a.junit else ""))
     return count
 

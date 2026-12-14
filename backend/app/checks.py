@@ -243,6 +243,9 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file
             res.update(status="error", message=str(e))
         out["results"].append(res)
+    for c, r in zip(checks, out["results"]):
+        if c.get("waived"):                              # TM8 (spec ★ A1): listed, never judged - the CLI, the panel and
+            r.update(judged=r.get("status"), status="waived", message="waived: %s" % c["waived"])   # the report agree
     return out
 
 
@@ -342,7 +345,7 @@ def junit_xml(files: List[Dict[str, Any]]) -> str:
     for f in files:
         rs = f["results"]
         n = {"tests": len(rs), "failures": sum(r["status"] == "fail" for r in rs),
-             "errors": sum(r["status"] == "error" for r in rs), "skipped": sum(r["status"] == "skipped" for r in rs)}
+             "errors": sum(r["status"] == "error" for r in rs), "skipped": sum(r["status"] in ("skipped", "waived") for r in rs)}
         for k in total:
             total[k] += n[k]
         name = os.path.basename(f["file"])
@@ -352,7 +355,7 @@ def junit_xml(files: List[Dict[str, Any]]) -> str:
             msg = quoteattr(r.get("message", ""))
             if r["status"] == "pass":
                 cases.append(open_ + "/>")
-            elif r["status"] == "info":
+            elif r["status"] in ("info", "observation", "noted"):          # TM8: an observation is never a failure
                 cases.append(open_ + f'>\n      <system-out>{escape(r.get("message", ""))}</system-out>\n    </testcase>')
             elif r["status"] == "fail":
                 cases.append(open_ + f'>\n      <failure message={msg} type="limit"/>\n    </testcase>')

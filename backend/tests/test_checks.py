@@ -37,7 +37,8 @@ def test_example_checks_pass_and_fail_with_junit(tmp_path, capsys):
     rc, so, _ = run(capsys, "check", *RUNS, "--checks", os.path.join(EX, "checks.json"), "--junit", str(junit), "--json")
     assert rc == 1                                                    # one check failed
     d = json.loads(so)
-    assert d["count"] == {"pass": 8, "fail": 1, "error": 0, "skipped": 0, "info": 0}
+    assert d["count"] == {"pass": 8, "fail": 1, "error": 0, "skipped": 0, "info": 0, "waived": 0, "observation": 0,
+                          "not_evaluated": 0, "verdict": "fail"}          # TM8: the report's vocabulary beside the old keys
     r = by_name(d)
     bad = r[("run_013.csv", "Speed while cruising below 76 km/h")]
     assert bad["status"] == "fail" and bad["signal"] == "Speed [km/h]" and bad["worst"] > 0
@@ -87,7 +88,7 @@ def test_errors_exit_2_and_say_what_to_do(tmp_path, capsys):
     (other / "checks.json").write_text(json.dumps({"checks": [{"signal": "EngineTemp", "hi": 1}, {"signal": "RPM", "hi": 1}]}))
     (other / "uav.csv").write_bytes(b"Time,alt\n0,1\n1,2\n")
     rc, so, _ = run(capsys, "check", str(other / "uav.csv"))
-    assert rc == 2 and "judges nothing in uav.csv" in so and "1 errors" in so
+    assert rc == 2 and "judges nothing in uav.csv" in so and "1 not evaluated (1 could not be made)" in so
 
 
 def test_limits_saved_in_a_template(home, capsys):
@@ -231,3 +232,24 @@ def test_compare_reads_gain_and_offset(tmp_path, capsys):
     tol.write_text(json.dumps({"default": {"abs": 0.01}, "signals": {"pitch": {"as": "pitch_deg"}}}))
     rc, so, _ = run(capsys, "compare", str(g), str(r), "--tolerances", str(tol), "--json")
     assert rc == 1
+
+
+def test_tm8_waived_and_observations_on_the_reports_vocabulary(tmp_path, capsys):
+    """TM8 (spec ★ A1 / A2): `check` says pass / fail / not evaluated / waived like the report; a waived check is
+    listed and never fails the run; the app's own findings (--auto) are observations unless --strict declares them."""
+    import numpy as np
+    import pandas as pd
+    t = np.arange(0, 10, 0.1)
+    f = tmp_path / "rig.csv"
+    pd.DataFrame({"time": t, "Temp": 60 * np.sin(t / 3) ** 2, "Load": np.where(np.arange(len(t)) == 50, np.nan, 1.0)}).to_csv(f, index=False)
+    c = tmp_path / "c.json"
+    c.write_text(json.dumps({"checks": [{"name": "Temp below 50", "signal": "Temp", "hi": 50, "waived": "sensor replaced, NCR-12"},
+                                        {"name": "Load below 2", "signal": "Load", "hi": 2}]}))
+    rc, so, _ = run(capsys, "check", str(f), "--checks", str(c))
+    assert rc == 0 and "WAIVED Temp below 50  - waived: sensor replaced, NCR-12" in so
+    assert "PASS: 1 passed, 0 failed, 0 not evaluated, 1 waived" in so
+    rc, so, _ = run(capsys, "check", str(f), "--checks", str(c), "--auto")
+    assert rc == 0 and "OBSERVATION auto: nonFinite" in so and "observations (never a failure" in so
+    rc, so, _ = run(capsys, "check", str(f), "--checks", str(c), "--auto", "--strict", "--junit", str(tmp_path / "j.xml"))
+    assert rc == 1 and "FAIL  auto: nonFinite" in so
+    assert 'skipped="1"' in (tmp_path / "j.xml").read_text(encoding="utf-8")          # the waived check

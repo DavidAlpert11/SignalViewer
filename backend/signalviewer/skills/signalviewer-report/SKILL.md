@@ -17,7 +17,8 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 | one report per file | `signalviewer-cli report --auto FOLDER --out reports/` (a folder as `--out`) |
 | what changed since the last report | `signalviewer-cli report --auto NEW_FILES... --against old_report.results.json --out report.html` (newly failing, fixed, still failing, moved - page 1 and a section; `against` in the new results file) |
 | judged as a kind of vehicle | `signalviewer-cli report --auto FILES... --profile drone --out report.html` (aircraft, uav, drone, missile, ship, vehicle, generic, or a profile file's name with a `"base"`; without it the kind is only suggested and its limits are observations) |
-| several runs side by side, what sets some apart | `signalviewer-cli report --runs FILES... --out runs.pdf` |
+| several runs - pass rate, worst run, intermittent checks, what sets some apart | `signalviewer-cli report --runs FILES... --out runs.pdf` (opens with the verdict and each check's pass rate across the runs; Cpk only from 30 runs, in the appendix) |
+| two runs - what changed between them | `signalviewer-cli report --auto A B --out cmp.html` (opens with what fails only in B, only in A, in both, what moved most) |
 | their template (made in the app) | `signalviewer-cli report --template NAME --out reports/ FILES...` (`signalviewer-cli templates` lists them) |
 | a report you write for them | `signalviewer-cli report --doc report.md FILES... --out report.docx` |
 | the report they wrote in the app (a saved session) | `signalviewer-cli render work.svsession --out report.pdf` |
@@ -37,7 +38,9 @@ Markdown with:
 
 - ready-made parts in double brackets: `[[overview]]`, `[[health]]`, `[[requirements]]`, `[[tracking | tol 2]]`,
   `[[navigation]]`, `[[states]]`, `[[stretches]]`, `[[trajectory]]`, `[[moments]]`, `[[runs]]`, `[[differences]]`,
-  `[[messages]]`, `[[summary]]`, `[[toc]]`;
+  `[[messages]]`, `[[summary]]`, `[[toc]]`; the verdict parts `[[bottomline]]`, `[[verdicts]]`, `[[coverage]]`,
+  `[[quality]]`, `[[method]]`, `[[profile KIND]]`, `[[regression FILE]]`, `[[fidelity]]`, and for several runs
+  `[[campaign]]`, `[[campaign cpk]]`, `[[comparison]]`;
 - plots: `[[plot RPM, Speed | 10..60]]`;
 - values computed on every sample: `{{ max(RPM) :.0f }} rpm`, `{{ mean(Speed) :.1f }}`.
 
@@ -53,5 +56,6 @@ signalviewer-cli report --auto examples/bench/pump_run_08.parquet --out pump_rep
 
 ## Tell the user
 
-Where the file is, what is in it (the parts made, `--json` gives the count) and anything not filled. Offer to open
+The verdict as the report says it: PASS / FAIL only against declared criteria (a checks file, a chosen
+profile, tolerances); what the app found by itself is an observation - never call it a failure. Where the file is, what is in it (the parts made, `--json` gives the count) and anything not filled. Offer to open
 it, or to open the recording in the app (`signalviewer-show`).

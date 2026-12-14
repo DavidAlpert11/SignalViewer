@@ -81,7 +81,7 @@ flight_attitude_doublets.bin  vs  sim_attitude_doublets.mat
   FAIL  RATE.R  - 0.089 % of samples outside ±30.0; RMS 5.598 (4.04 % of range), max |Δ| 39.32, r 0.917
   FAIL  ATT.Roll  - 1.4 % of samples outside ±3.0; RMS 0.7111 (1.76 % of range), max |Δ| 6.065, r 0.993
   ... 5 more (--top 0 shows all)
-5 passed, 2 failed, 0 errors, 0 skipped
+FAIL: 5 passed, 2 failed, 0 not evaluated
 ```
 
 Exit code 1: the roll loop is outside the model's tolerance – exactly the finding above; pitch,

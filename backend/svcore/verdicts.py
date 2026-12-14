@@ -90,7 +90,7 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
     out = []
     for k, r in enumerate(results):
         c = checks[k] if k < len(checks) else {}
-        v = _REQ_VERDICT.get(str(r.get("status")), NOT_EVALUATED)
+        v = _REQ_VERDICT.get(str(r.get("judged", r.get("status"))), NOT_EVALUATED)
         if c.get("waived"):
             v = WAIVED
         kind = r.get("kind") or c.get("kind") or "range"
@@ -109,7 +109,7 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
 def _req_numbers(r: Dict[str, Any], kind: str, lo, hi):
     """What was measured, what it may be, and the margin (positive = inside) of a requirement's result."""
     if kind == "range":
-        if r.get("status") == "fail" and r.get("worst") is not None:
+        if r.get("judged", r.get("status")) == "fail" and r.get("worst") is not None:
             w = float(r["worst"])                          # how far outside the violated limit (signed: + above)
             lim = hi if w > 0 else lo
             return (None if lim is None else float(lim) + w), lim, -abs(w)

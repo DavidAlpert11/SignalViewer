@@ -982,7 +982,7 @@ export interface ThresholdsInfo {
   vehicle?: string; fileVehicle?: string | null;
 }
 /** RV2: the checks file kept with a recording, run on it (the CLI's verdict); file null = none beside it */
-export interface ChecksFileResult { name: string; status: "pass" | "fail" | "error" | "skipped"; lo?: number | null; hi?: number | null;
+export interface ChecksFileResult { name: string; status: "pass" | "fail" | "error" | "skipped" | "waived"; lo?: number | null; hi?: number | null;
   window?: string; violations?: number; first?: number; worstT?: number; message?: string;
   /** CC11: a requirement of another kind (settle, overshoot, rise, sserror, rate, track, order) - its measured value */
   kind?: string; value?: number | null; limit?: number }

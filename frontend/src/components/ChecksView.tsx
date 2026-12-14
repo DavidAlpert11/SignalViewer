@@ -53,9 +53,10 @@ export function useChecksFile(runId: string | undefined, key: unknown): ChecksFi
   }, [runId, key, lang]);
   return res;
 }
-/** How many checks of a checks file failed / passed (an error or a skip counts as neither). */
+/** How many checks of a checks file failed / passed / could not be evaluated (an error or a skip: TM8 "not evaluated"). */
 export const checksFileCounts = (cf: ChecksFile | null) => ({
-  bad: cf?.results.filter((r) => r.status === "fail").length ?? 0, ok: cf?.results.filter((r) => r.status === "pass").length ?? 0 });
+  bad: cf?.results.filter((r) => r.status === "fail").length ?? 0, ok: cf?.results.filter((r) => r.status === "pass").length ?? 0,
+  ne: cf?.results.filter((r) => r.status === "error" || r.status === "skipped").length ?? 0 });
 
 /** An automatic flag (svcore/overview.py: stuck, saturated, gap, spike) in words - the strip's tooltip and the
  *  Checks list say it the same way. */
@@ -125,19 +126,27 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const badLim = limRows.filter((x) => !x.r!.pass).length;
   const qIssues = q ? q.signals.filter((s) => s.issues.length) : [];
   const hRep = health !== null && health !== "none" ? health : null;
-  const bad = badLim + (hRep?.errors ?? 0) + cf.bad;
-  const warn = qIssues.length + (hRep?.warnings ?? 0);
-  const ok = limRows.length - badLim + cf.ok + (q && !qIssues.length ? 1 : 0) + (hRep ? hRep.findings.filter((f) => f.level === "ok").length : 0);
+  // TM8 (spec ★ A1 / A2): one vocabulary with the report and `check` - a Fail only against a declared criterion (a
+  // limit set in the Inspector, a checks file, a rule of the user's own check profile); what the app finds by itself
+  // (the log's health findings, data quality, the automatic flags) is an observation: counted apart, never a Fail
+  const rules = hRep ? hRep.findings.filter((f) => f.code === "rule") : [];
+  const ruleBad = rules.filter((f) => f.level === "error").length;
+  const bad = badLim + cf.bad + ruleBad;
+  const declared = limRows.length + cf.bad + cf.ok + cf.ne + rules.length;
+  const notEval = cf.ne;
+  const warn = qIssues.length + (hRep?.errors ?? 0) - ruleBad + (hRep?.warnings ?? 0) - rules.filter((f) => f.level === "warning").length;
   const nFlags = flags?.length ?? 0;
   const ready = lim !== null && !!q && health !== null && cfile !== null && flags !== null;
-  // green only means "checked and fine": with no limits, no checks file and no health check nothing was judged -
-  // the verdict says so in grey (data quality alone is not a pass)
-  const judged = items.length > 0 || !!hRep || cf.bad + cf.ok > 0;
+  // green only means "checked and fine": with no declared criterion nothing was judged - the verdict says so (data
+  // quality and the app's own findings alone are not a pass)
+  const judged = declared > 0;
   const tone = bad ? "error" : warn || nFlags || healthFailed ? "warning" : judged ? "ok" : "none";
-  const parts = ([[bad, "chkBad"], [warn, "chkWarn"], [nFlags, nFlags === 1 ? "chkFlagsOne" : "chkFlags"], [ok, "chkFine"]] as const)
+  const obs = ([[warn, "chkWarn"], [nFlags, nFlags === 1 ? "chkFlagsOne" : "chkFlags"]] as const)
     .filter(([n]) => n > 0).map(([n, k]) => t(k, { n }));
-  const verdict = tone === "ok" ? t("chkVerdictOk") : tone === "none" ? t("chkVerdictNone")
-    : [...parts, ...(healthFailed ? [t("healthFailed")] : []), ...(judged ? [] : [t("chkNotJudged")])].join(" · ");
+  const head = bad ? t("chkVFail", { n: bad, of: declared }) : judged ? t("chkVPass", { n: declared - notEval })
+    : obs.length || healthFailed ? t("chkVObsOnly") : t("chkVerdictNone");
+  const verdict = [head, ...(notEval ? [t("chkVNotEval", { n: notEval })] : []),
+    ...(obs.length ? [t("chkVObs", { list: obs.join(" · ") })] : []), ...(healthFailed ? [t("healthFailed")] : [])].join(" · ");
 
   // review R1 (round 2): where the file has a judge of its own (a log's health check, a checks file) its findings come
   // first - the automatic flags (often a log's spikes, symptoms of what the health check found) after them, three
@@ -175,13 +184,14 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           {cfile.error ? <p className="empty-state"><span>{t("chkFileBroken", { file: fileName(cfile.file), why: cfile.error })}</span></p> : (
             <ul className="card-list">
               {cfile.results.map((r, k) => (
-                <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : "warn"}`} data-check={r.name} data-status={r.status}>
+                <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : r.status === "waived" ? "muted" : "warn"}`} data-check={r.name} data-status={r.status}>
                   <p className="card-title">{r.status === "pass" ? t("chkFilePass", { name: r.name })
                     : r.status === "fail" && r.kind ? r.name
                     : r.status === "fail" ? limitBad(r.name, r.lo ?? null, r.hi ?? null, r.violations ?? 0, r.first ?? null)
+                    : r.status === "waived" ? t("chkFileWaived", { name: r.name, why: (r.message ?? "").replace(/^waived: /, "") })
                     : t("chkFileNotRun", { name: r.name, why: r.message ?? "" })}</p>
                   {/* CC11: a requirement says what it measured (overshoot 11 % of the step… at 1.9 s) */}
-                  {r.kind && r.message && r.status !== "error" && r.status !== "skipped" && <p className="card-meta">{r.message.replace(/^[^:]*: /, "")}</p>}
+                  {r.kind && r.message && r.status !== "error" && r.status !== "skipped" && r.status !== "waived" && <p className="card-meta">{r.message.replace(/^[^:]*: /, "")}</p>}
                   {r.status === "fail" && (r.worstT ?? r.first) !== undefined && (
                     <div className="card-next"><button className="pchange span" onClick={() => actions.goToTime((r.worstT ?? r.first)!)} title={t("healthSpan")}>
                       {fmtTime((r.worstT ?? r.first)!, lang)}</button></div>

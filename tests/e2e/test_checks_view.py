@@ -34,7 +34,7 @@ def test_checks_file_and_parameters_for_csv_runs(pg):
     panel.locator("select").first.select_option(rid)
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
     # the verdict first; a failed limit is a red card, the gap a data-quality card
-    assert panel.locator("[data-testid=checks-verdict]").inner_text().startswith("1 failed")
+    assert panel.locator("[data-testid=checks-verdict]").inner_text().startswith("✖ FAIL - 1 of ")
     lim = panel.locator(".card.bad[data-limit='Engine_rpm [1/min]']")
     assert "outside -5 … 5" in lim.inner_text()
     assert panel.locator(".card.warn[data-quality]").count() >= 1
@@ -82,7 +82,7 @@ def test_the_checks_file_beside_a_recording_gives_the_verdict(pg):
     panel = pg.locator("aside.log-panel")
     panel.locator("select").first.select_option(rid)
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
-    assert panel.locator("[data-testid=checks-verdict]").inner_text().startswith("1 failed")
+    assert panel.locator("[data-testid=checks-verdict]").inner_text().startswith("✖ FAIL - 1 of ")
     sec = panel.locator("[data-checks-file='pump.checks.json']")
     assert sec.locator(".card.bad[data-check='Temp below 85']").count() == 1
     assert sec.locator(".card.ok[data-status=pass]").count() == 1

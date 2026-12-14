@@ -36,9 +36,13 @@ Find the command as the `signalviewer` skill says.
    `--checks` each recording's own file is used (`<name>.checks.json` beside it, else `checks.json` in its folder).
    Limits saved in the app: `--template NAME`.
 4. **No limits at all?** `signalviewer-cli check FILES... --auto --json` - what the app's Checks finds by itself
-   (the log's health, holes in the numbers, oscillation, commanded against measured); `--strict` fails on warnings.
-5. **Read the answer.** Exit 0 all passed, 1 a check failed, 2 a check could not be made (a missing signal or state
-   value - say which, never call it a pass). Each failure says how many times, when first, and the worst point.
+   (the log's health, holes in the numbers, oscillation, commanded against measured) - observations, never a
+   failure; `--strict` declares the app's thresholds as the criteria (its problems and warnings then fail).
+5. **Read the answer.** Each check is PASS, FAIL, NOT EVALUATED (could not be made, or nothing to judge in its
+   window), WAIVED (`"waived": "reason"` in the checks file: listed, never fails) or OBSERVATION (`--auto` without
+   `--strict`). The last line starts with the verdict; `--json` has `count.verdict`. Exit 0 nothing failed, 1 a check
+   failed, 2 a check could not be made (a missing signal or state value - say which, never call it a pass). Never
+   call an observation a failure. Each failure says how many times, when first, and the worst point.
 6. **A rig's history** (read only): `signalviewer-cli history FILE --json` lists the earlier recordings of its kind
    and when each finding began. Do not pass `--good` unless the user asks to mark a run as good.
 
