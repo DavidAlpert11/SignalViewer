@@ -20,6 +20,7 @@ from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, 
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_verdicts as _rv
+from app.reportparts_fidelity import fidelity as _fidelity
 
 # ------------------------------------------------------------------------------------------------ tracking
 
@@ -1270,7 +1271,7 @@ def stretches(p: Part, rids: List[str], arg: str, o: Dict):
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
        "chain": chain, "health": health, "runs": runs, "stretches": stretches,
        "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method,
-       "profile": _rv.profile, "regression": _rv.regression}
+       "profile": _rv.profile, "regression": _rv.regression, "fidelity": _fidelity}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded
@@ -1551,6 +1552,11 @@ def _checks_files(store, rids: Sequence[str]) -> int:
     return len(judged) + (1 if errors else 0)
 
 
+def _tolerances_file(store, rids):
+    from app.reportparts_fidelity import tolerances_file
+    return tolerances_file(store, rids)
+
+
 def _guess_profile(store, rids: Sequence[str]) -> Optional[str]:
     """TM4: the vehicle kind the names suggest (the library's Profile category names it)."""
     from svcore.profiles import guess
@@ -1575,6 +1581,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "tracks": sum(1 for c in objs if c.get("pos") == "lla"),
             "checks": _checks_files(store, rids),
             "profile": _guess_profile(store, rids),
+            "tolerances": bool(len(rids) == 2 and _tolerances_file(store, rids)),
             "chain": [store.get(r).name for r in _chain_files(store, rids)],
             "site": any(_site_file(store.get(r).run.file_path) for r in rids),
             "streams": [{"name": s_["name"], "file": store.get(s_["rid"]).name, "count": s_["r"]["count"]} for s_ in find_streams(store, rids, defs) if not s_.get("error")]}

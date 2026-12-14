@@ -74,6 +74,13 @@ def rows_of(store, rids: Sequence[str], lang: str = "en", pick: Optional[Dict[st
             found = []
         rows += vd.from_health(found, lr.name, lambda f: sentence(f, lang))
         rows += profile_rows(store, rid, pick, lang)[0]
+    from app.reportparts_fidelity import rows as fidelity_rows, tolerances_file
+    got = fidelity_rows(store, rids)                     # TM6: a simulation against a test, against declared tolerances
+    if got:
+        rows += got
+        tf = tolerances_file(store, rids)
+        if tf and tf not in used:
+            used.append(tf)
     return rows, used
 
 

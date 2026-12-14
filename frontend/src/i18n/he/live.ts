@@ -265,6 +265,7 @@ export const he: typeof en = {
   rpOverview: "סקירת ההקלטה", rpOverviewHint: "כל הקלטה: גודל וקצב, איכות הנתונים, הסטטיסטיקה של כל סיגנל, המצבים, והסיגנלים הראשונים בגרף",
   rpHRecording: "ההקלטה",
   rpHResults: "תוצאות",
+  rpHFidelity: "הייחוס מול הניסוי",
   rpHAgainst: "השינוי מול קו הבסיס",
   rpHObservations: "תצפיות",
   rpHCoverage: "כיסוי",

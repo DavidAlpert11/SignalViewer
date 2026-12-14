@@ -443,7 +443,8 @@ def _align_auto(store, g, n, pairs: List[Tuple[str, str]]) -> Optional[Dict[str,
 
 
 def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Optional[List[str]] = None,
-                align: Optional[str] = None, align_on: Optional[str] = None) -> Dict[str, Any]:
+                align: Optional[str] = None, align_on: Optional[str] = None, store: Any = None,
+                ids: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
     """Every signal of `path` that the golden run also has, compared with svcore/compare (the
     Compare panel's numbers: RMS / max |difference|, correlation; angles wrap). With a tolerance
     a signal passes when every sample is within it (or all but "outside_pct" % of them, T65);
@@ -459,16 +460,19 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
     from app.store import Store
     from svcore.compare import compare as compare_runs
     from svcore.tolerances import judge
-    store = Store()
     out: Dict[str, Any] = {"file": path, "golden": golden, "results": []}
-    try:
-        with contextlib.redirect_stdout(sys.stderr):
-            g = store.open_file(os.path.abspath(golden))
-            n = store.open_file(os.path.abspath(path))
-    except Exception as e:
-        msg = str(e) or e.__class__.__name__
-        out.update(error=msg, results=[{"name": "(open the files)", "status": "error", "message": msg}])
-        return out
+    if store is not None and ids is not None:            # TM6: the two runs already open (the report's [[fidelity]])
+        g, n = store.get(ids[0]), store.get(ids[1])
+    else:
+        store = Store()
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                g = store.open_file(os.path.abspath(golden))
+                n = store.open_file(os.path.abspath(path))
+        except Exception as e:
+            msg = str(e) or e.__class__.__name__
+            out.update(error=msg, results=[{"name": "(open the files)", "status": "error", "message": msg}])
+            return out
     gnames, nnames = list(g.run.signals.keys()), list(n.run.signals.keys())
     where = os.path.basename(golden)
     per: Dict[str, dict] = {}
@@ -574,6 +578,7 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
             continue
         res.update({k: m.get(k) for k in ("rmsDiff", "rmsPct", "maxAbsDiff", "meanDiff", "correlation", "withinPct")})
         res["overlap"] = r["overlap"]
+        res["tol"] = {k: tol[k] for k in ("abs", "pct", "time") if tol.get(k) not in (None, "")}   # TM6: the row's limit
         say = f"RMS {m['rmsDiff']:.4g} ({m['rmsPct']:.2f} % of range), max |Δ| {m['maxAbsDiff']:.4g}, r {m['correlation']:.3f}"
         if "pass" in m:
             ok, outside = judge(m, {**tol, "outside_pct": allowed})       # 26.U5: the Compare panel's rule

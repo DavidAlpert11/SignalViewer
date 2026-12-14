@@ -11,7 +11,7 @@ import numpy as np
 from svcore.docfields import format_value
 
 PALETTE = ["#3D8BFD", "#E8590C", "#2F9E44", "#AE3EC9", "#F08C00", "#0CA678", "#E64980", "#1C7ED6"]
-PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression")
+PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
@@ -180,7 +180,7 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_warn": "**The answer:** no problem found; {n} points to check - the largest: {top}.",
         "ans_ok": "**The answer:** nothing out of the ordinary was found - no problem and no warning in what the parts below checked.",
         "ans_glance": "**At a glance:**",
-        "facts": {"files": "Files", "dur": "Duration", "trav": "Travelled", "far": "Farthest from the start", "high": "Highest above the start",
+        "facts": {"lag": "Test after reference", "files": "Files", "dur": "Duration", "trav": "Travelled", "far": "Farthest from the start", "high": "Highest above the start",
                   "speed": "Fastest", "mode": "Most of the time", "req": "Requirements met", "pairs": "Commanded / measured pairs",
                   "runs": "Runs", "sets": "Parameter sets", "scen": "Scenarios", "best": "Best set"},
         "ans_lead": "**The answer:** {lead}{rest}.", "ans_lead_rest1": "; one point to check - {top}",
@@ -449,7 +449,7 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_warn": "**התשובה:** לא נמצאה בעיה; {n} נקודות לבדיקה - הגדולה שבהן: {top}.",
         "ans_ok": "**התשובה:** לא נמצא דבר חריג - אין בעיה ואין אזהרה במה שהחלקים שלהלן בדקו.",
         "ans_glance": "**במבט אחד:**",
-        "facts": {"files": "קבצים", "dur": "משך", "trav": "מרחק שעבר", "far": "הכי רחוק מההתחלה", "high": "הגובה המרבי מעל ההתחלה",
+        "facts": {"lag": "הניסוי אחרי הייחוס", "files": "קבצים", "dur": "משך", "trav": "מרחק שעבר", "far": "הכי רחוק מההתחלה", "high": "הגובה המרבי מעל ההתחלה",
                   "speed": "המהירות הרבה ביותר", "mode": "רוב הזמן", "req": "דרישות שעמדו", "pairs": "זוגות פקודה / מדידה",
                   "runs": "ריצות", "sets": "סטים של פרמטרים", "scen": "תרחישים", "best": "הסט הטוב ביותר"},
         "ans_lead": "**התשובה:** {lead}{rest}.", "ans_lead_rest1": "; נקודה אחת לבדיקה - {top}",
@@ -533,7 +533,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table, failures", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
+         "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
 
@@ -673,6 +673,10 @@ def options(part: str, opts: Sequence[str]) -> Dict:
         m = re.fullmatch(r"(pattern)\s*[= ]\s*(.+)", o, re.I)
         if m and part == "runs":                         # 1.50: the file names' parameters, as the Runs matrix reads them
             out["pattern"] = m.group(2).strip().strip('"')
+            continue
+        m = re.fullmatch(r"(align)\s*[= ]\s*(.+)", o, re.I)
+        if m and part == "fidelity":                     # TM6: the signal the two runs are aligned on
+            out["align"] = m.group(2).strip().strip('"')
             continue
         m = re.fullmatch(r"(ref|base|skip)\s*[= ]\s*(.+)", o, re.I)
         if m:

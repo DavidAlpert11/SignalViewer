@@ -147,6 +147,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     if auto:
         out += ["## " + W["rpHResults"], "[[verdicts]]"] + (["[[requirements | failures]]"] if scan.get("checks") else [])
+        if n == 2 and scan.get("tolerances"):            # TM6: a simulation and a test with declared tolerances
+            out += ["## " + W["rpHFidelity"], "[[fidelity]]"]
         if choice.get("against"):                        # TM5: what changed against an earlier report's results
             out += ["## " + W["rpHAgainst"], "[[regression %s]]" % choice["against"]]
         out += ["## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHScenario"]]
