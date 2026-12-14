@@ -5,7 +5,7 @@ import { api, type FilterSetup, type SpectrumGrid, latest } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { actions, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
-import { shownScale } from "../presenter";
+import { lineFactor, shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; onPeaks: (p: Record<string, number>) => void }
 
@@ -13,6 +13,7 @@ interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; on
 export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
   const theme = useApp((s) => s.theme);
   const scale = useApp(shownScale);
+  const lf = useApp(lineFactor);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);
@@ -117,8 +118,8 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
       },
       hooks: { setSelect: [boxZoomSelect(zoom)] },
       axes: [{ ...axis, size: 46, label: "Hz", labelSize: 14, labelGap: 2 }, { ...axis, size: 60, values: tickValues }],
-      series: [{}, ...rows.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: ps.width, points: { show: false } })),
-        ...est.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: Math.max(1, ps.width - 0.5), dash: [6, 4], points: { show: false } }))],
+      series: [{}, ...rows.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: ps.width * lf, points: { show: false } })),
+        ...est.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: Math.max(1, ps.width - 0.5) * lf, dash: [6, 4], points: { show: false } }))],
       plugins: [...(orderHz ? [orderMarks(orderHz, ord?.blades ?? 0, axis.stroke as string)] : []),
         ...(filt ? [filterMarks(filt.setup, axis.stroke as string)] : [])],
     };
@@ -128,7 +129,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
     host.addEventListener("mousedown", () => actions.setActivePlot(index), true);
     return () => { off(); u.destroy(); uRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, filt, plot.fftMethod, styleKey, theme, scale, plot.fftLog, size.w > 0 && size.h > 0, plot.xlim?.[0], plot.xlim?.[1], plot.ylim?.[0], plot.ylim?.[1], orderHz, ord?.blades]);
+  }, [data, filt, plot.fftMethod, styleKey, theme, scale, lf, plot.fftLog, size.w > 0 && size.h > 0, plot.xlim?.[0], plot.xlim?.[1], plot.ylim?.[0], plot.ylim?.[1], orderHz, ord?.blades]);
 
   useEffect(() => { uRef.current?.setSize({ width: size.w, height: size.h }); }, [size]);
   // data-orders: the marked base frequency (Hz) - what the marks are drawn at, readable by tests / tools

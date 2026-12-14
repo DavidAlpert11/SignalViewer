@@ -4,7 +4,7 @@ import { api } from "../api";
 import { actions, shownSpan, signalName, useApp, type Plot, type PlotSignal } from "../store";
 import { useT } from "../i18n";
 import { dpr, indexSpan, PLOT_THEME, uiScale, useSize, wheelZoom } from "./chartUtil";
-import { shownScale } from "../presenter";
+import { lineFactor, shownScale } from "../presenter";
 
 /* T17c: a plain 3D plot - any three signals as X, Y, Z (a trajectory in metres, three sensor axes,
    a state space...). Nothing geographic: the map and the 3D globe are for places on Earth; "Place
@@ -108,6 +108,7 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
   const playMode = useApp((s) => s.playMode);
   const windowSec = useApp((s) => s.windowSec);
   const scale = useApp(shownScale);
+  const lf = useApp(lineFactor);
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useSize(wrapRef);
@@ -215,7 +216,7 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
       ctx.save();
       ctx.lineJoin = "round";
       path(true); ctx.strokeStyle = tr.color + "40"; ctx.lineWidth = 1 * r; ctx.stroke();
-      path(false); ctx.strokeStyle = tr.color; ctx.lineWidth = (tr.width || 1.5) * r; ctx.stroke();
+      path(false); ctx.strokeStyle = tr.color; ctx.lineWidth = (tr.width || 1.5) * r * lf; ctx.stroke();
       for (let i = i0; i < i1; i++) {
         if ([0, 1, 2].every((a) => Number.isFinite(tr.v[a][i]))) {
           const q = P(tr.v[0][i], tr.v[1][i], tr.v[2][i]);
@@ -256,7 +257,7 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
       letters.forEach((a, i) => ctx.fillText(`${a} ${fmt(ro.v[i])}`, W - 8 * r, 8 * r + i * fs * 1.4));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [box, shown, size.w, size.h, theme, flipZ, cursor, playMode, windowSec, letters.join(), legendTop]);
+  }, [box, shown, size.w, size.h, theme, flipZ, cursor, playMode, windowSec, letters.join(), legendTop, lf]);
 
   useEffect(() => { draw(); }, [draw, scale]);
 

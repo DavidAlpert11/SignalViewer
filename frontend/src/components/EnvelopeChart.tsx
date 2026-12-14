@@ -4,7 +4,7 @@ import { api, latest } from "../api";
 import { actions, rangeKey, signalName, TRACE_COLORS, useApp, type Plot, type Range, type Tab } from "../store";
 import { useT } from "../i18n";
 import { axisStyle, reportGutter, tickValues, useGutter, useSize, attachBoxZoom, boxZoomSelect, zoomRange, type BoxZoom } from "./chartUtil";
-import { shownScale } from "../presenter";
+import { lineFactor, shownScale } from "../presenter";
 
 interface Props { tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void }
 type Env = Awaited<ReturnType<typeof api.envelope>>;
@@ -18,6 +18,7 @@ export default function EnvelopeChart({ tab, plot, index, onLoading }: Props) {
   const t = useT();
   const theme = useApp((s) => s.theme);
   const scale = useApp(shownScale);
+  const lf = useApp(lineFactor);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);
@@ -62,7 +63,7 @@ export default function EnvelopeChart({ tab, plot, index, onLoading }: Props) {
     const a = (k: "min" | "max" | "lo" | "hi" | "median") => Array.from(env[k]!, (v) => (Number.isFinite(v) ? v : null));
     // series: 1 min, 2 max, 3 lo, 4 hi, 5 median
     const data = [Array.from(env.t!), a("min"), a("max"), a("lo"), a("hi"), a("median")] as uPlot.AlignedData;
-    const faint = { stroke: color + "55", width: 0.75, points: { show: false } };
+    const faint = { stroke: color + "55", width: 0.75 * lf, points: { show: false } };
     const opts: uPlot.Options = {
       width: size.w, height: size.h,
       padding: [8, Math.max(12, gutter[1]), 0, 4],
@@ -80,7 +81,7 @@ export default function EnvelopeChart({ tab, plot, index, onLoading }: Props) {
       },
       series: [{}, { ...faint, label: "min" }, { ...faint, label: "max" },
         { ...faint, label: "lo" }, { ...faint, label: "hi" },
-        { stroke: color, width: 2, points: { show: false }, label: "median" }],
+        { stroke: color, width: 2 * lf, points: { show: false }, label: "median" }],
       bands: [{ series: [2, 1], fill: color + "22" }, { series: [4, 3], fill: color + "55" }],
     };
     const u = new uPlot(opts, data, host);
@@ -95,7 +96,7 @@ export default function EnvelopeChart({ tab, plot, index, onLoading }: Props) {
     host.addEventListener("mousedown", onDown, true);
     return () => { host.removeEventListener("mousedown", onDown, true); offZoom(); u.destroy(); uRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [env, color, theme, scale, size.w > 0 && size.h > 0, plot.ylim?.[0], plot.ylim?.[1], key, gutter[0], gutter[1]]);
+  }, [env, color, theme, scale, lf, size.w > 0 && size.h > 0, plot.ylim?.[0], plot.ylim?.[1], key, gutter[0], gutter[1]]);
   // the tab's time window changed (a zoom here or in a linked plot): move the axis, no rebuild
   useEffect(() => {
     const u = uRef.current;

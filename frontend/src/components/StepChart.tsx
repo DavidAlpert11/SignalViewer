@@ -5,7 +5,7 @@ import { api, type StepSeries } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { actions, signalName, TRACE_COLORS, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
-import { shownScale } from "../presenter";
+import { lineFactor, shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void }
 
@@ -15,6 +15,7 @@ interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void }
 export default function StepChart({ plot, index, onLoading }: Props) {
   const theme = useApp((s) => s.theme);
   const scale = useApp(shownScale);
+  const lf = useApp(lineFactor);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);
@@ -67,7 +68,7 @@ export default function StepChart({ plot, index, onLoading }: Props) {
         y: { auto: true, range: zoomRange(zoom, "y", (lo, hi) => [Math.min(0, lo), Math.max(1.2, hi * 1.05)]) } },
       hooks: { setSelect: [boxZoomSelect(zoom)] },
       axes: [{ ...axis, size: 46, label: "s", labelSize: 14, labelGap: 2 }, { ...axis, size: 60, values: tickValues }],
-      series: [{}, ...ok.map((d) => ({ stroke: colorOf(d.pair[1]), width: widthOf(d.pair[1]) + 0.5, points: { show: false } }))],
+      series: [{}, ...ok.map((d) => ({ stroke: colorOf(d.pair[1]), width: (widthOf(d.pair[1]) + 0.5) * lf, points: { show: false } }))],
       plugins: [unityLine(axis.stroke as string)],
     };
     const u = new uPlot(opts, aligned, host);
@@ -76,7 +77,7 @@ export default function StepChart({ plot, index, onLoading }: Props) {
     host.addEventListener("mousedown", () => actions.setActivePlot(index), true);
     return () => { off(); u.destroy(); uRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, styleKey, theme, scale, size.w > 0 && size.h > 0]);
+  }, [data, styleKey, theme, scale, lf, size.w > 0 && size.h > 0]);
   useEffect(() => { uRef.current?.setSize({ width: size.w, height: size.h }); }, [size]);
 
   const ms = (s?: number | null) => (typeof s === "number" ? `${fmtNum(s * 1000, lang, 3)} ms` : "–");

@@ -31,7 +31,7 @@ import { getPrefValue, setPref } from "../prefs";
 import type { Country } from "../worldCountries";
 import { ATTRIB, borderRings, countryShown, fitView, getTile, HINT_PREF, latOf, loadCountries, loadPlaces, lonOf, mapInk, mx, my, normLon, OFFLINE_MAXZ, offlineSrc, onTile, OVERLAY, placeShown, reducedMotion, strokeBorders, tileState, type Place, type Track, type View } from "./geoMap";
 import { dpr, indexSpan, ink, PLOT_THEME, uiScale, useSize, wheelZoom } from "./chartUtil";
-import { shownScale } from "../presenter";
+import { lineFactor, shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; emptyText: string; notDegrees: string }
 
@@ -44,6 +44,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
   const theme = useApp((s) => s.theme);
   const lang = useApp((s) => s.lang);
   const scale = useApp(shownScale);
+  const lf = useApp(lineFactor);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   // N6: the time is read when drawing (useApp.getState) - the map moves its objects without a React
@@ -499,10 +500,10 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
       const span = mapSpan(withTailPreview(plot, tailPreview), { playMode, windowSec, cursor, end: recEnd });
       const [i0, i1] = span && t.t.length === t.lon.length ? indexSpan(t.t, span) : [0, t.lon.length];
       if (span && mapGhost(withTailPreview(plot, tailPreview))) {
-        path(); ctx.globalAlpha = 0.28; ctx.strokeStyle = ink(ps.color, theme); ctx.lineWidth = ps.width + 0.5; ctx.stroke(); ctx.globalAlpha = 1;
+        path(); ctx.globalAlpha = 0.28; ctx.strokeStyle = ink(ps.color, theme); ctx.lineWidth = (ps.width + 0.5) * lf; ctx.stroke(); ctx.globalAlpha = 1;
       }
-      path(i0, i1); ctx.strokeStyle = dark ? "rgba(0,0,0,.65)" : "rgba(255,255,255,.9)"; ctx.lineWidth = ps.width + 3.5; ctx.stroke();
-      path(i0, i1); ctx.strokeStyle = ink(ps.color, theme); ctx.lineWidth = ps.width + 0.5; ctx.stroke();
+      path(i0, i1); ctx.strokeStyle = dark ? "rgba(0,0,0,.65)" : "rgba(255,255,255,.9)"; ctx.lineWidth = (ps.width + 0.5) * lf + 3; ctx.stroke();
+      path(i0, i1); ctx.strokeStyle = ink(ps.color, theme); ctx.lineWidth = (ps.width + 0.5) * lf; ctx.stroke();
       const dot = (p: [number, number] | undefined, fill: string) => {
         if (!p) return;
         ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
@@ -571,7 +572,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
           else for (const r of colorRuns(cols.at, i0, i1)) { pathIn(r.a, r.b); ctx.strokeStyle = r.color; ctx.lineWidth = w; ctx.stroke(); }
           ctx.setLineDash([]);
         };
-        const tw = mp.trackWidth / 2.5;                 // P8: the track's width (2.5 px = as before)
+        const tw = mp.trackWidth / 2.5 * lf;            // P8: the track's width (2.5 px = as before); RC3 presenter
         if (span5 && ghost5) { ctx.globalAlpha = 0.28; stroke(0, tr.t.length, 2 * tw); ctx.globalAlpha = 1; }
         if (o.track === "points") dots(a0, a1, 3.2, () => (dark ? "rgba(0,0,0,.6)" : "rgba(255,255,255,.85)"));
         else { ctx.setLineDash(dash); pathIn(a0, a1); ctx.strokeStyle = dark ? "rgba(0,0,0,.6)" : "rgba(255,255,255,.85)"; ctx.lineWidth = (cols ? 5.5 : 4.5) * tw; ctx.stroke(); ctx.setLineDash([]); }
@@ -738,7 +739,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
    };
    drawRef.current = draw;
    draw();
-  }, [tracks, view, size.w, size.h, plot.mapUp, plot.camera, plot.followObject, plot.primaryObject, plot.relatedObjects, plot.relLines, theme, scale, cvals, plot.signals, plot.xSignal, countries, places, base, tick, lang, playMode, windowSec, plot.tail, plot.tailGhost, tailPreview, recEnd, objTracks, objects, streaming, objColors, borders, pointerT, userPlacesKey, meshVer, mp, vecs]);
+  }, [tracks, view, size.w, size.h, plot.mapUp, plot.camera, plot.followObject, plot.primaryObject, plot.relatedObjects, plot.relLines, theme, scale, lf, cvals, plot.signals, plot.xSignal, countries, places, base, tick, lang, playMode, windowSec, plot.tail, plot.tailGhost, tailPreview, recEnd, objTracks, objects, streaming, objColors, borders, pointerT, userPlacesKey, meshVer, mp, vecs]);
   // the time moves: follow the object (a new view, drawn by the effect above) or just draw again
   useEffect(() => useApp.subscribe((st, prev) => {
     if (st.cursor === prev.cursor) return;

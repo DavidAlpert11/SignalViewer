@@ -4,7 +4,7 @@ import uPlot from "uplot";
 import { api } from "../api";
 import { actions, shownSpan, signalName, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, tickValues, dpr, ink, indexSpan, orderedLinesIn, PLOT_THEME, useSize, zoomRange, type BoxZoom } from "./chartUtil";
-import { shownScale } from "../presenter";
+import { lineFactor, shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; emptyText: string }
 
@@ -12,6 +12,7 @@ interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; em
 export default function XYChart({ plot, index, onLoading, emptyText }: Props) {
   const theme = useApp((s) => s.theme);
   const scale = useApp(shownScale);
+  const lf = useApp(lineFactor);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);
@@ -95,7 +96,7 @@ export default function XYChart({ plot, index, onLoading, emptyText }: Props) {
         { ...axis, size: 56, values: tickValues },
       ],
       // the timeline's mode: only the points up to the time / in the last seconds
-      series: [{}, ...rows.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: ps.width, points: { show: false },
+      series: [{}, ...rows.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: ps.width * lf, points: { show: false },
         paths: orderedLinesIn((si) => indexSpan(rows[si - 1]?.d?.t ?? [], shownSpan(markRef.current))) }))],
       hooks: { draw: [drawMarks], setSelect: [boxZoomSelect(zoom)] },
     } as unknown as uPlot.Options;
@@ -105,7 +106,7 @@ export default function XYChart({ plot, index, onLoading, emptyText }: Props) {
     host.addEventListener("mousedown", () => actions.setActivePlot(index), true);
     return () => { off(); u.destroy(); uRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, styleKey, theme, scale, size.w > 0 && size.h > 0, plot.xSignal, plot.xlim?.[0], plot.xlim?.[1], plot.ylim?.[0], plot.ylim?.[1]]);
+  }, [data, styleKey, theme, scale, lf, size.w > 0 && size.h > 0, plot.xSignal, plot.xlim?.[0], plot.xlim?.[1], plot.ylim?.[0], plot.ylim?.[1]]);
 
   useEffect(() => { uRef.current?.setSize({ width: size.w, height: size.h }); }, [size]);
   useEffect(() => { uRef.current?.redraw(false); }, [cursor, cvals, playMode, windowSec]);

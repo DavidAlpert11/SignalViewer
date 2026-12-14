@@ -3108,3 +3108,6 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   `lab/structures` in `/api/messages/library` (source `lab`) and `/api/messages/decodings` (+ `lab: true`; `match`
   offers them too), `lab/examples` as the `lab` place in `/api/fs/places` (*Lab files*); `/api/lab` lists `folders`
   (Settings: "also: …"). Tests: test_lab_folder (+2). docs/install.md *For a lab*.
+- [x] RC3 Presenter lines in every plot kind (RL-I's leftover, 2026-12-14) - `presenter.lineFactor` (a selector: x2 when on)
+  in FFTChart, XYChart, StepChart, EnvelopeChart, XYZChart (the trace) and GeoChart (tracks, the trace's halo), in each
+  chart's rebuild dependencies; walls, grids and marks unchanged. Vitest presenter.test.ts; e2e test_lab_presenter.
