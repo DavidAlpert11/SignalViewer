@@ -2,14 +2,54 @@
 the automatic check (observations; the user's own check profiles: normative) - and the `<report>.results.json` written
 beside a report: the configuration it depends on, how to make it again, the one summary, every row."""
 import os
-from typing import Any, Dict, List, Sequence, Tuple
+import re
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from svcore import verdicts as vd
 
 
-def rows_of(store, rids: Sequence[str], lang: str = "en") -> Tuple[List[Dict[str, Any]], List[str]]:
+def pick_profile(store, rids: Sequence[str], want: str = "") -> Optional[Dict[str, Any]]:
+    """TM4: the profile these runs are judged with - {"profile", "chosen", "label"}. `want`: a kind, or the name of a
+    user's profile file with a "base"; empty: guessed from the names (a suggestion - chosen False); None when nothing
+    says what the vehicle is."""
+    from svcore import autocheck, profiles
+    want = (want or "").strip()
+    if want:
+        user = next((u for u in autocheck.user_profiles() if u.get("base") and str(u.get("name", "")).lower() == want.lower()), None)
+        prof = profiles.load(want.lower() if user is None else str(user["base"]), user)
+        return {"profile": prof, "chosen": True}
+    names: List[str] = []
+    for rid in rids:
+        names += list(store.get(rid).run.signals)
+    kind = profiles.guess(names)
+    return {"profile": profiles.load(kind), "chosen": False} if kind else None
+
+
+def profile_rows(store, rid: str, pick: Optional[Dict[str, Any]], lang: str = "en") -> Tuple[List[Dict[str, Any]], List[str]]:
+    """(the rows a profile gives one run, the roles it asks that the recording lacks). A flying kind is judged in the
+    airborne / armed window (A6). Chosen: basis "profile" (can fail); guessed: observations."""
+    from app.checks import run_checks
+    from app.validity import active_window
+    from svcore import profiles
+    if not pick or not pick["profile"]["checks"]:
+        return [], []
+    prof = pick["profile"]
+    lr = store.get(rid)
+    crit, missing = profiles.criteria(prof, list(lr.run.signals), lang)
+    if not crit:
+        return [], missing
+    w = active_window(store, rid) if prof["flies"] else None
+    if w:
+        crit = [{**c, "t0": w["t0"], "t1": w["t1"]} for c in crit]
+    res = run_checks(lr.run.file_path or lr.name, crit, store, rid)["results"]
+    label = profiles.WORDS.get(lang, profiles.WORDS["en"])["kind"].get(prof["kind"], prof["kind"])
+    src = "profile %s%s" % (prof["id"] if prof["id"] != prof["kind"] else label, "" if pick["chosen"] else " (suggested)")
+    return vd.from_requirements(res, crit, lr.name, src, basis="profile" if pick["chosen"] else None), missing
+
+
+def rows_of(store, rids: Sequence[str], lang: str = "en", pick: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, Any]], List[str]]:
     """(every row of these runs, the checks files used). A checks file in a folder made for other recordings (none of
-    its checks could run here) does not count - as in the report's [[requirements]]."""
+    its checks could run here) does not count - as in the report's [[requirements]]. `pick`: the profile (TM4)."""
     from app.checks import ChecksError, checks_file_for, in_language, load_checks, run_checks
     from app.reportparts_health import findings, sentence
     rows: List[Dict[str, Any]] = []
@@ -33,16 +73,18 @@ def rows_of(store, rids: Sequence[str], lang: str = "en") -> Tuple[List[Dict[str
         except KeyError:
             found = []
         rows += vd.from_health(found, lr.name, lambda f: sentence(f, lang))
+        rows += profile_rows(store, rid, pick, lang)[0]
     return rows, used
 
 
-def results(store, rids: Sequence[str], lang: str = "en", command: str = "") -> Dict[str, Any]:
+def results(store, rids: Sequence[str], lang: str = "en", command: str = "", profile: str = "") -> Dict[str, Any]:
     """The results file's content for these runs (deterministic: no time in it)."""
     from app.version import __version__
     from app.reportparts_verdicts import data_quality, gated
-    rows, used = rows_of(store, rids, lang)
+    pick = pick_profile(store, rids, profile)
+    rows, used = rows_of(store, rids, lang, pick)
     paths = [store.get(r).run.file_path or store.get(r).name for r in rids]
-    doc = vd.results_doc(rows, vd.configuration(paths, __version__, used), command)
+    doc = vd.results_doc(rows, vd.configuration(paths, __version__, used, profile_ref(pick)), command)
     quality = {store.get(r).name: data_quality(store, r) for r in rids}
     doc["summary"] = gated(doc["summary"], quality)          # A5: the same state as the report's opening
     doc["quality"] = quality
@@ -54,9 +96,27 @@ def results_path(report: str) -> str:
     return os.path.splitext(report)[0] + ".results.json"
 
 
-def write_beside(store, rids: Sequence[str], report: str, lang: str = "en", command: str = "") -> str:
+def profile_ref(pick: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
+    """What the configuration names of a profile (A11): which, chosen or suggested, its limits."""
+    if not pick:
+        return None
+    p = pick["profile"]
+    return {"id": p["id"], "kind": p["kind"], "chosen": "yes" if pick["chosen"] else "suggested",
+            "limits": "; ".join("%s %g..%g" % c for c in p["checks"])}
+
+
+PROFILE_MARK = re.compile(r"\[\[\s*profile\s+([^\]|]+?)\s*\]\]", re.I)
+
+
+def profile_in(text: str) -> str:
+    """The profile a document names ([[profile drone]]), else ''."""
+    m = PROFILE_MARK.search(text or "")
+    return m.group(1).strip() if m else ""
+
+
+def write_beside(store, rids: Sequence[str], report: str, lang: str = "en", command: str = "", profile: str = "") -> str:
     """Write the results file beside a report; its path."""
     path = results_path(report)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(vd.dumps(results(store, rids, lang, command)))
+        fh.write(vd.dumps(results(store, rids, lang, command, profile)))
     return path

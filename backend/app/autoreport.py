@@ -167,7 +167,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     if auto:
         out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
-                "## " + W["rpHMethod"], "[[method]]", "## " + W["rpHAppendix"], "[[overview]]"]
+                "## " + W["rpHMethod"], "[[profile%s]]" % (" " + choice["profile"] if choice.get("profile") else ""), "[[method]]",
+                "## " + W["rpHAppendix"], "[[overview]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if auto and scan.get("checks"):      # TM0: what Verification had - the same verdict again outside the app (CI)
@@ -261,9 +262,9 @@ def _template_text(rid: str, scan: Dict[str, Any], W: Dict[str, str], choice: Di
 
 
 def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_file: bool = False,
-              sweeps: Sequence[str] = ()) -> str:
+              sweeps: Sequence[str] = (), profile: str = "") -> str:
     """The command line's `report --auto`: the automatic report (`kind` "runs": the several-runs one) - ready_text."""
-    return ready_text(kind, scan, lang, {"sweeps": list(sweeps)}, for_file=for_file)
+    return ready_text(kind, scan, lang, {"sweeps": list(sweeps), "profile": profile}, for_file=for_file)
 
 
 def _code_ranges(text: str) -> List[Tuple[int, int]]:
@@ -433,17 +434,20 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en", sweeps: Seq
 
 def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: str = "en", theme: str = "light",
          title: Optional[str] = None, doc: Optional[str] = None, kind: str = "auto", deck: str = "short",
-         sweeps: Sequence[str] = ()) -> Dict[str, Any]:
+         sweeps: Sequence[str] = (), profile: str = "") -> Dict[str, Any]:
     """One report of the open runs `rids` written to `out`: the automatic report (`kind` "auto" / "runs"), or the
     text `doc` (Markdown); as a presentation (`fmt` deck / pptx, RP 8) its `deck` reading - short or lecture.
-    Returns {report, format, parts, plots, problems}."""
+    `profile` (TM4): the vehicle profile to judge against. Returns {report, format, parts, plots, problems}."""
     from app import reportdoc
     from app.reportparts import scan
     fmt = fmt or {v: k for k, v in FORMATS.items()}.get(os.path.splitext(out)[1].lower(), "html")
     if fmt not in FORMATS and fmt != "deck":
         raise ValueError("The report is .html, .pdf, .docx, .pptx (a presentation; --format deck: one HTML page of slides) or .md (Markdown).")
     names = [os.path.splitext(os.path.basename(s))[0] for s in sweeps]
-    text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True, sweeps=names)
+    from app.verdict_rows import profile_in
+    text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True, sweeps=names, profile=profile)
+    if profile and not profile_in(text):                 # a written report judged with the profile asked for
+        text = text.rstrip() + "\n\n[[profile %s]]\n" % profile
     body, items, problems = prepare(store, text, rids, lang, sweeps)
     m = re.search(r"^#\s+(.+)$", text, re.M)
     req: Dict[str, Any] = {"path": out, "format": fmt, "title": title or (m.group(1).strip() if m else ""), "lang": lang, "theme": theme,
@@ -460,5 +464,6 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
         files = [{"name": os.path.basename(store.get(r).run.file_path or store.get(r).name)} for r in rids]
         cmd = "signalviewer-cli report %s %s --out %s" % ("--runs" if kind == "runs" else "--auto" if doc is None else "--doc <report.md>",
                                                          check_args(files), os.path.basename(out))
-        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd)
+        prof = profile_in(text)
+        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd + (" --profile %s" % prof if prof else ""), prof)
     return made

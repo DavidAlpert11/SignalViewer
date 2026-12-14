@@ -27,6 +27,12 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
     excess = np.where(over > 0, over, -under)          # + above hi, - below lo, 0 inside
     bad = excess != 0
     if not bad.any():
+        # TM4 (spec ★ A3): a pass says how close it came - the sample nearest a limit, and the margin left
+        room = np.minimum(np.inf if hi is None else hi - y, np.inf if lo is None else y - lo)
+        k = int(np.argmin(room))
+        if np.isfinite(room[k]):
+            res.update(closest=float(y[k]), closestT=float(t[k]), margin=float(room[k]),
+                       near="hi" if hi is not None and (lo is None or hi - y[k] <= y[k] - lo) else "lo")
         return res
     # stretches of consecutive outside samples; a stretch lasts until the next sample inside
     d = np.diff(bad.astype(np.int8))

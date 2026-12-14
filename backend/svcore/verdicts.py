@@ -83,9 +83,10 @@ _REQ_VERDICT = {"pass": PASS, "fail": FAIL, "skipped": NOT_EVALUATED, "error": N
 
 
 def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[str, Any]], run: str,
-                      source: str) -> List[Dict[str, Any]]:
+                      source: str, basis: Optional[str] = "requirement") -> List[Dict[str, Any]]:
     """The rows of one run's checks file (app/checks.py run_checks results, in the file's order). `source` names the
-    file and its revision ("checks.json a1b2c3d4"). A check the file marks `"waived": "<reason>"` is listed, not judged."""
+    file and its revision ("checks.json a1b2c3d4"). A check the file marks `"waived": "<reason>"` is listed, not judged.
+    `basis`: "profile" for a profile's checks the user chose (TM4), None for a guessed profile's (observations)."""
     out = []
     for k, r in enumerate(results):
         c = checks[k] if k < len(checks) else {}
@@ -97,8 +98,8 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
         measured, limit, margin = _req_numbers(r, kind, lo, hi)
         out.append(row(r.get("name") or "", v, run=run, signal=r.get("signal") or c.get("signal") or "", kind=kind,
                        criterion=criterion_of(c, r), measured=measured, unit=r.get("unit") or c.get("unit") or _UNITS.get(kind, ""),
-                       limit=limit, margin=margin, at=r.get("worstT", r.get("at", r.get("first"))),
-                       window=r.get("window") or "", rule=_rule(kind), basis="requirement", source=source,
+                       limit=limit, margin=margin, at=r.get("worstT", r.get("at", r.get("first", r.get("closestT")))),
+                       window=r.get("window") or "", rule=_rule(kind), basis=basis, source=source,
                        reason=(r.get("message") or "") if v in (NOT_EVALUATED, WAIVED) and not c.get("waived") else
                        (str(c.get("waived")) if c.get("waived") else ""),
                        severity=c.get("severity"), rid=str(c.get("id") or "")))
@@ -112,6 +113,8 @@ def _req_numbers(r: Dict[str, Any], kind: str, lo, hi):
             w = float(r["worst"])                          # how far outside the violated limit (signed: + above)
             lim = hi if w > 0 else lo
             return (None if lim is None else float(lim) + w), lim, -abs(w)
+        if r.get("closest") is not None:                 # a pass: the sample nearest a limit and the room left
+            return float(r["closest"]), (hi if r.get("near") == "hi" else lo), float(r.get("margin") or 0.0)
         return None, hi if hi is not None else lo, None
     v, lim = r.get("value"), r.get("limit")
     if v is None or lim is None:

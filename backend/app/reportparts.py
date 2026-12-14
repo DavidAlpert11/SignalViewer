@@ -1269,7 +1269,8 @@ def stretches(p: Part, rids: List[str], arg: str, o: Dict):
 
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
        "chain": chain, "health": health, "runs": runs, "stretches": stretches,
-       "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method}
+       "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method,
+       "profile": _rv.profile}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded
@@ -1324,6 +1325,10 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
     stage_at = {str(it.get("arg") or "").strip().lower(): _section_of(text, "\u27e6%d\u27e7" % k) for k, it in enumerate(items)
                 if it.get("kind") == "part" and it.get("part") == "chain"}
     doc_parts = sorted({str(it.get("part")) for it in items if it.get("kind") == "part"})   # a list: items stay JSON
+    memo = _SHARED.get(id(extra))
+    if memo is not None:                                 # TM4: the document's profile judges every part, wherever it is written
+        memo["profile"] = {"want": next((str(it.get("arg") or "").strip() for it in items
+                                         if it.get("kind") == "part" and it.get("part") == "profile"), "")}   # a dict, as the memo's others
     for k, it in enumerate(list(items)):
         if it.get("kind") != "part":
             continue
@@ -1544,6 +1549,12 @@ def _checks_files(store, rids: Sequence[str]) -> int:
     return len(judged) + (1 if errors else 0)
 
 
+def _guess_profile(store, rids: Sequence[str]) -> Optional[str]:
+    """TM4: the vehicle kind the names suggest (the library's Profile category names it)."""
+    from svcore.profiles import guess
+    return guess([n for r in rids for n in store.get(r).run.signals]) if rids else None
+
+
 def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Dict]] = None) -> Dict:
     """What the parts would find - for the Report screen's library: the files, the pairs, the objects with the
     guessed reference, the state signals, the tracks."""
@@ -1561,6 +1572,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
             "tracks": sum(1 for c in objs if c.get("pos") == "lla"),
             "checks": _checks_files(store, rids),
+            "profile": _guess_profile(store, rids),
             "chain": [store.get(r).name for r in _chain_files(store, rids)],
             "site": any(_site_file(store.get(r).run.file_path) for r in rids),
             "streams": [{"name": s_["name"], "file": store.get(s_["rid"]).name, "count": s_["r"]["count"]} for s_ in find_streams(store, rids, defs) if not s_.get("error")]}

@@ -271,6 +271,8 @@ export interface ReportScan {
   streams?: { name: string; file: string; count: number }[];
   /** CC15: how many of the files have a checks file beside them ([[requirements]]) */
   checks?: number;
+  /** TM4: the vehicle kind the names suggest (svcore/profiles.py guess) - a suggestion, never a choice */
+  profile?: string | null;
   /** N16: the files with two stages of the guidance-navigation-control chain or more ([[chain]], the ready End to end) */
   chain?: string[];
   /** IN1: one of them has a site file beside it (the mission is judged: [[chain mission]]) */

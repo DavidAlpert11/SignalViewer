@@ -1,0 +1,106 @@
+"""TM4 (owner, 2026-12-14: a profile for each icon of the objects one can add): one profile per object kind, matched to
+any recording's names by role; chosen it judges (can fail), guessed it only suggests (observations); a ship is not
+asked for altitude; a user's profile file changes a kind's limits."""
+import json
+import os
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app import autoreport
+from signalviewer.cli import main
+from svcore import profiles as P
+
+EX = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples"))
+COPTER = os.path.join(EX, "copter_flight.bin")
+
+
+def test_every_kind_of_the_map_has_a_profile_in_both_languages():
+    kinds = ("aircraft", "uav", "drone", "missile", "ship", "vehicle")     # frontend mapIcons.ts OBJECT_KINDS
+    assert P.KINDS == kinds
+    for k in ("generic",) + kinds:
+        prof = P.load(k)
+        assert prof["kind"] == k
+        for lang in ("en", "he"):
+            assert P.WORDS[lang]["kind"][k]
+            assert all(P.WORDS[lang]["role"][r] for r, _, _ in prof["checks"])
+            assert all(P.WORDS[lang]["role"][r] for r in prof["notAsked"])
+    # each its own fit: what is asked of one kind is not asked of another
+    assert "climb" in P.load("ship")["notAsked"] and "airspeed" in P.load("drone")["notAsked"]
+    assert dict((r, (lo, hi)) for r, lo, hi in P.load("vehicle")["checks"])["roll"] != dict(
+        (r, (lo, hi)) for r, lo, hi in P.load("drone")["checks"])["roll"]
+    with pytest.raises(KeyError):
+        P.load("submarine")
+
+
+def test_roles_are_found_by_name_whatever_the_format():
+    names = ["ATT.DesRoll [deg]", "ATT.Roll [deg]", "AHR2.Roll [deg]", "VIBE[0].VibeX [m/s/s]", "VIBE[0].VibeY [m/s/s]",
+             "CTUN.CRt [m/s]", "GPS[0].Spd [m/s]"]
+    assert P.resolve(names, "roll") == ["ATT.Roll [deg]"]                 # the command (DesRoll) is not the roll
+    assert P.resolve(names, "vibration") == ["VIBE[0].VibeX [m/s/s]", "VIBE[0].VibeY [m/s/s]"]
+    assert P.resolve(["phi", "theta", "speed"], "roll") == ["phi"]
+    assert P.resolve(["cmd.roll", "nav.roll"], "roll") == ["nav.roll"]               # a command group is not the roll
+    assert P.guess(names) == "drone"
+    assert P.guess(["ARSP.Airspeed [m/s]", "ATT.Roll [deg]"]) == "uav"
+    assert P.guess(["mach", "alpha [deg]", "nz [g]"]) == "missile"
+    assert P.guess(["time", "Temp", "Pressure"]) is None
+
+
+def test_a_chosen_profile_judges_and_its_limits_can_fail(tmp_path):
+    out = tmp_path / "c.md"
+    assert main(["report", "--auto", COPTER, "--profile", "drone", "--out", str(out)]) == 0
+    md = out.read_text(encoding="utf-8")
+    top = md.split("## Results")[0]
+    assert "✖ **FAIL**" in top and "the profile Multirotor drone" in top and "VibeZ" in top
+    assert "| ✔ | \\|roll\\| at most 45 deg" in md and "17.09 deg" in md              # a pass says how close it came
+    assert "Not asked of this kind: airspeed" in md
+    res = json.loads((tmp_path / "c.results.json").read_text(encoding="utf-8"))
+    assert res["configuration"]["profile"]["kind"] == "drone" and res["configuration"]["profile"]["chosen"] == "yes"
+    assert res["reproduce"].endswith("--profile drone")
+    assert any(r["basis"] == "profile" and r["verdict"] == "fail" for r in res["rows"])
+
+
+def test_a_guessed_profile_only_suggests(tmp_path):
+    out = tmp_path / "g.md"
+    assert main(["report", "--auto", COPTER, "--out", str(out)]) == 0
+    md = out.read_text(encoding="utf-8")
+    assert "No declared criteria - observations only" in md.split("## Results")[0]
+    assert "**Profile (suggested): Multirotor drone**" in md and "`[[profile drone]]`" in md
+    res = json.loads((tmp_path / "g.results.json").read_text(encoding="utf-8"))
+    assert res["configuration"]["profile"]["chosen"] == "suggested"
+    assert not any(r["normative"] for r in res["rows"])
+
+
+def test_a_ship_is_not_asked_for_altitude_and_radians_are_converted(tmp_path):
+    t = np.arange(0, 60, 0.1)
+    pd.DataFrame({"time": t, "roll [rad]": 0.6 * np.sin(t / 5), "pitch [deg]": np.zeros(len(t)),
+                  "climb [m/s]": np.full(len(t), 50.0)}).to_csv(tmp_path / "hull.csv", index=False)
+    doc = tmp_path / "d.md"
+    doc.write_text("# Sea trial\n\n[[bottomline]]\n\n[[verdicts]]\n\n[[profile ship]]\n", encoding="utf-8")
+    out = tmp_path / "s.md"
+    assert main(["report", "--doc", str(doc), str(tmp_path / "hull.csv"), "--out", str(out)]) == 0
+    md = out.read_text(encoding="utf-8")
+    assert "|roll| at most 30 deg" in md and "34.38 deg" in md                     # 0.6 rad = 34.4 deg: outside ±30
+    assert "| ✔ | \\|climb" not in md and "| ✖ | \\|climb" not in md                 # a ship's climb rate is not judged
+    assert "Not asked of this kind: climb rate" in md
+
+
+def test_your_own_profile_changes_a_kinds_limits(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".signalviewer" / "profiles").mkdir(parents=True)
+    (home / ".signalviewer" / "profiles" / "heavy.json").write_text(json.dumps(
+        {"name": "heavy-lift", "base": "drone", "limits": {"vibration": 60}}), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    out = tmp_path / "h.md"
+    assert main(["report", "--auto", COPTER, "--profile", "heavy-lift", "--out", str(out)]) == 0
+    top = out.read_text(encoding="utf-8").split("## Results")[0]
+    assert "✔ **PASS**" in top and "heavy-lift (Multirotor drone)" in top
+
+
+def test_the_ready_report_names_the_profile_the_map_chose():
+    scan = {"files": [{"id": "a", "name": "f.bin"}], "pairs": [], "objects": [], "reference": None, "base": None,
+            "states": [], "tracks": 0, "checks": 0, "chain": [], "streams": []}
+    assert "[[profile ship]]" in autoreport.ready_text("auto", scan, "en", {"profile": "ship"})
+    assert "[[profile]]" in autoreport.ready_text("auto", scan, "en")

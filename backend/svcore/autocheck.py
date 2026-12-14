@@ -245,14 +245,17 @@ def user_profiles(folder: Optional[str] = None) -> List[Dict[str, Any]]:
         try:
             with open(p, encoding="utf-8") as f:
                 d = json.load(f)
+            if isinstance(d, dict) and d.get("base") and "checks" not in d:
+                d["checks"] = []                         # TM4: a vehicle profile's limits changed - {"base": "drone", "limits": {...}}
             if not isinstance(d, dict) or not isinstance(d.get("checks"), list):
-                raise ValueError('expected {"name": ..., "checks": [...]}')
+                raise ValueError('expected {"name": ..., "checks": [...]} or {"name": ..., "base": "drone", "limits": {...}}')
             for i, c in enumerate(d["checks"], 1):
                 bad = req.validate(c)
                 if bad:
                     raise ValueError(f"check {i}: {bad}")
             out.append({"name": d.get("name") or os.path.splitext(os.path.basename(p))[0], "path": p,
-                        "match": [str(m) for m in d.get("match") or []], "checks": d["checks"]})
+                        "match": [str(m) for m in d.get("match") or []], "checks": d["checks"],
+                        **({"base": str(d["base"]), "limits": d.get("limits") or {}} if d.get("base") else {})})
         except (OSError, ValueError) as e:
             out.append({"name": os.path.basename(p), "path": p, "error": str(e), "checks": []})
     return out

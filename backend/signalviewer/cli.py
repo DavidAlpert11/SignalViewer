@@ -678,7 +678,8 @@ def _report_doc(a) -> int:
                         print(f"skip {p}: {str(ex) or ex.__class__.__name__}", file=sys.stderr)
             if not rids and not sweeps:
                 raise ValueError("none of the files could be read as a recording")
-            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps))
+            res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps,
+                                       getattr(a, "profile", None) or ""))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
             for pr in res["problems"]:
                 print(f"  not filled - {pr}", file=sys.stderr)
@@ -1743,6 +1744,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="default: html (or what --out's extension says); pptx / deck: the report as a presentation (PowerPoint / one HTML page of slides)")
     p.add_argument("--deck", choices=["short", "lecture"], default="short",
                    help="a presentation's reading - short (the answer, a slide per section) or lecture (every section, speaker notes)")
+    p.add_argument("--profile", help="judge against a vehicle profile (TM4): generic, aircraft, uav, drone, missile, ship, vehicle, or "
+                   "the name of your own profile file with a \"base\" (~/.signalviewer/profiles); its limits can then fail. "
+                   "Without it the kind is guessed from the names and its limits are observations only")
     p.add_argument("--lang", default="en", choices=["en", "he"]); p.add_argument("--theme", default="light", choices=["light", "dark"])
     p.add_argument("--title", help="report title (default: file name · template name)")
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")

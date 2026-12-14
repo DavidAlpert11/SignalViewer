@@ -55,7 +55,7 @@ W: Dict[str, Dict[str, Any]] = {
         "m_vocab": "**Verdicts.** ✔ pass: inside its declared limit on every sample its rule names. ✖ fail: outside a declared limit. "
                    "? inconclusive: the data could not decide (missing, in doubt). – not evaluated: not in the recording, or "
                    "only part of it checkable. w waived: declared, listed, not judged.",
-        "m_rule": "**What can fail.** Only a criterion someone declared - a checks file's requirement or a profile the user wrote. "
+        "m_rule": "**What can fail.** Only a criterion someone declared - a checks file's requirement or a profile you chose. "
                   "What the app finds by itself (its own thresholds: oscillations, tracking, gaps) is an observation, ranked "
                   "and linked, never a Fail; findings within 2 s of each other are one event.",
         "m_window": "**When.** Loops and moments are judged while the vehicle works - airborne (from its altitude), else armed; "
@@ -63,6 +63,14 @@ W: Dict[str, Dict[str, Any]] = {
         "m_config": "**Configuration** `{hash}`: {inputs}{checks}; Signal Viewer {app}. The same files and checks give the same "
                     "results file, byte for byte.",
         "m_reproduce": "**Reproduce:**",
+        "pf_chosen": "**Profile: {kind}.** Judged against: {list}.",
+        "pf_guess": "**Profile (suggested): {kind}** - the names look like one. Its limits ran as observations only; write "
+                    "`[[profile {id}]]` (or choose the kind of its object on the map) to judge against them: {list}.",
+        "pf_none": "**Profile: none** - nothing in the names says what the vehicle is. Write `[[profile KIND]]` - aircraft, uav, "
+                   "drone, missile, ship or vehicle - to judge against its limits.",
+        "pf_not": "Not asked of this kind: {list}.", "pf_missing": "Asked, not in the recording: {list}.",
+        "pf_generic": "**Profile: generic** - no limits of a kind; only the checks file and the app's own observations.",
+        "how_pf": "the profile {kind}", "how_pf_guess": "the profile {kind} (suggested - observations)",
     },
     "he": {
         "state": {"fail": "✖ **נכשל**", "inconclusive": "? **לא חד-משמעי**", "not_evaluated": "– **לא הוערך**",
@@ -98,7 +106,7 @@ W: Dict[str, Dict[str, Any]] = {
                   "ללא חד-משמעי: ייתכן שהקריטריונים לא ראו את הרגעים החסרים.",
         "m_vocab": "**פסקים.** ✔ עבר: בתוך הגבול המוצהר בכל דגימה שהכלל שלו מונה. ✖ נכשל: מחוץ לגבול מוצהר. ? לא חד-משמעי: "
                    "הנתונים לא הכריעו (חסרים, בספק). – לא הוערך: לא בהקלטה, או ניתן לבדיקה רק בחלקו. w פטור: מוצהר, מופיע, לא נשפט.",
-        "m_rule": "**מה יכול להיכשל.** רק קריטריון שמישהו הצהיר עליו - דרישה בקובץ בדיקות או פרופיל שהמשתמש כתב. מה שהאפליקציה "
+        "m_rule": "**מה יכול להיכשל.** רק קריטריון שמישהו הצהיר עליו - דרישה בקובץ בדיקות או פרופיל שבחרתם. מה שהאפליקציה "
                   "מוצאת בעצמה (בספים שלה: תנודות, עקיבה, פערים) הוא תצפית, מדורגת ומקושרת, אף פעם לא כישלון; ממצאים בטווח 2 ש' "
                   "זה מזה הם אירוע אחד.",
         "m_window": "**מתי.** חוגים ורגעים נשפטים בזמן שהכלי עובד - באוויר (לפי הגובה), אחרת חמוש; סיגנל שהוא העתק מדויק של "
@@ -106,6 +114,14 @@ W: Dict[str, Dict[str, Any]] = {
         "m_config": "**תצורה** `{hash}`: {inputs}{checks}; Signal Viewer {app}. אותם קבצים ובדיקות נותנים אותו קובץ תוצאות, "
                     "בית אחר בית.",
         "m_reproduce": "**לשחזור:**",
+        "pf_chosen": "**פרופיל: {kind}.** נשפט מול: {list}.",
+        "pf_guess": "**פרופיל (הצעה): {kind}** - השמות נראים כך. הגבולות שלו רצו כתצפיות בלבד; כתבו `[[profile {id}]]` "
+                    "(או בחרו את סוג האובייקט שלו במפה) כדי לשפוט מולם: {list}.",
+        "pf_none": "**פרופיל: אין** - שום דבר בשמות לא אומר מה הכלי. כתבו `[[profile KIND]]` - aircraft, uav, drone, missile, "
+                   "ship או vehicle - כדי לשפוט מול הגבולות שלו.",
+        "pf_not": "לא נדרש מסוג כזה: {list}.", "pf_missing": "נדרש, לא בהקלטה: {list}.",
+        "pf_generic": "**פרופיל: כללי** - בלי גבולות של סוג; רק קובץ הבדיקות והתצפיות של האפליקציה.",
+        "how_pf": "הפרופיל {kind}", "how_pf_guess": "הפרופיל {kind} (הצעה - תצפיות)",
     },
 }
 
@@ -125,13 +141,15 @@ def judged(p: Part, rids: Sequence[str]) -> Dict[str, Any]:
     key = ("verdicts", tuple(rids), p.lang)
     if memo is not None and key in memo:
         return memo[key]
-    from app.verdict_rows import rows_of
+    from app.verdict_rows import pick_profile, profile_ref, profile_rows, rows_of
     from app.version import __version__
-    rows, used = rows_of(p.store, rids, p.lang)
+    pick = pick_profile(p.store, rids, str(((memo or {}).get("profile") or {}).get("want") or ""))
+    rows, used = rows_of(p.store, rids, p.lang, pick)
     quality = {rid: data_quality(p.store, rid) for rid in rids}
     paths = [p.store.get(r).run.file_path or p.store.get(r).name for r in rids]
-    out = {"rows": rows, "used": used, "quality": quality, "config": vd.configuration(paths, __version__, used),
-           "app": __version__, "summary": gated(vd.summary(rows), quality)}
+    missing = {rid: profile_rows(p.store, rid, pick, p.lang)[1] for rid in rids} if pick else {}
+    out = {"rows": rows, "used": used, "quality": quality, "config": vd.configuration(paths, __version__, used, profile_ref(pick)),
+           "app": __version__, "summary": gated(vd.summary(rows), quality), "pick": pick, "missing": missing}
     if memo is not None:
         memo[key] = out
     return out
@@ -222,7 +240,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     how = [w["how_req"].format(f=os.path.basename(c), n=sum(1 for r in rows if r["basis"] == "requirement" and c and
                                                               r["source"].startswith(os.path.basename(c))))
            for c in j["used"]]
-    how += sorted({r["source"] for r in rows if r["basis"] == "profile"})
+    if j["pick"]:
+        how.append(w["how_pf" if j["pick"]["chosen"] else "how_pf_guess"].format(kind=_kind(p, j["pick"])))
     how.append(w["how_auto"])
     p.say(w["how"].format(list=" · ".join(how + _windows(p, rids))))
     failed = [r for r in rows if r["normative"] and r["verdict"] == vd.FAIL]
@@ -253,6 +272,40 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
 
 
 _LOG_LINES = ("logWarnings", "logErrors")          # what the log says of itself ranks under what was measured
+
+
+def _kind(p: Part, pick: Dict[str, Any]) -> str:
+    from svcore import profiles
+    pr = pick["profile"]
+    label = profiles.WORDS.get(p.lang, profiles.WORDS["en"])["kind"].get(pr["kind"], pr["kind"])
+    return label if pr["id"] == pr["kind"] else "%s (%s)" % (pr["id"], label)
+
+
+def profile(p: Part, rids: List[str], arg: str, o: Dict):
+    """TM4: which profile judges this report and against what - chosen ([[profile drone]]), suggested, or none."""
+    from svcore import profiles
+    w = _w(p)
+    j = judged(p, rids)
+    pick = j["pick"]
+    if not pick:
+        p.say(w["pf_none"])
+        return
+    pr = pick["profile"]
+    if not pr["checks"]:
+        p.say(w["pf_generic"])
+        return
+    names: List[str] = []
+    for rid in rids:
+        names += list(p.store.get(rid).run.signals)
+    crit, _ = profiles.criteria(pr, names, p.lang)
+    words = profiles.WORDS.get(p.lang, profiles.WORDS["en"])
+    said = sorted({c["name"].split(" · ")[0] for c in crit}) or [words["role"][r] for r, _, _ in pr["checks"]]
+    p.say(w["pf_chosen" if pick["chosen"] else "pf_guess"].format(kind=_kind(p, pick), id=pr["kind"], list="; ".join(said)))
+    if pr["notAsked"]:
+        p.say("*%s*" % w["pf_not"].format(list=", ".join(words["role"][r] for r in pr["notAsked"])))
+    miss = sorted({r for rid in rids for r in j["missing"].get(rid, [])})
+    if miss and pick["chosen"]:
+        p.say("*%s*" % w["pf_missing"].format(list="; ".join(profiles.missing_text(r, p.lang) for r in miss)))
 
 
 def _crit(r: Dict[str, Any]) -> str:
@@ -318,6 +371,11 @@ def coverage(p: Part, rids: List[str], arg: str, o: Dict):
         lines.append([name, str(len(mine)), str(sum(r["verdict"] in (vd.PASS, vd.FAIL) for r in mine)),
                       str(sum(r["verdict"] == vd.NOT_EVALUATED for r in mine)), str(sum(r["partial"] for r in mine)), span])
     p.say(table(w["cov_head"], lines))
+    if j["pick"] and j["pick"]["chosen"]:
+        from svcore import profiles
+        miss = sorted({r for rid in rids for r in j["missing"].get(rid, [])})
+        if miss:
+            p.say("*%s*" % w["pf_missing"].format(list="; ".join(profiles.missing_text(r, p.lang) for r in miss)))
     why = [r for r in norm if r["verdict"] == vd.NOT_EVALUATED]
     if why:
         p.say(w["cov_why"] + "\n" + "\n".join("- %s%s" % (_crit(r), " - " + r["reason"] if r["reason"] else "")

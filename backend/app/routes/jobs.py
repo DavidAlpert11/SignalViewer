@@ -68,9 +68,9 @@ def start_job(req: JobRequest):
                     report_office.build_docx(store, body, tmp, progress=job.report)
             out = {"path": path, "size": os.path.getsize(path)}
             if rr.text is not None and store.runs:     # TM1 (spec ★ A11): the verdicts beside the written report
-                from app.verdict_rows import write_beside
+                from app.verdict_rows import profile_in, write_beside
                 try:
-                    out["results"] = write_beside(store, list(store.runs), path, rr.lang or "en")
+                    out["results"] = write_beside(store, list(store.runs), path, rr.lang or "en", "", profile_in(rr.text))
                 except Exception as e:                  # the report is made; its results file is a bonus - said, not fatal
                     out["resultsError"] = str(e) or e.__class__.__name__
             return out

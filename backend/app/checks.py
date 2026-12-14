@@ -235,6 +235,9 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                     res["message"] += f" ({note})"
             else:
                 res["status"] = "pass"
+                near = min((p for p in parts if p.get("margin") is not None), key=lambda p: p["margin"], default=None)
+                if near is not None:                     # TM4: how close the pass came (the results file, the Results table)
+                    res.update(closest=near["closest"], closestT=near["closestT"], margin=near["margin"], near=near["near"])
                 if note:
                     res["message"] = note
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file

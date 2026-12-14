@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0 - TM3 done (one builder; the verdict model + results.json; events and validity masks; the skeleton) | TM4 - TM8 (TM4: one profile per object kind - owner, 2026-12-14) (spec section 7) |
+| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0 - TM4 done (one builder; the verdict model + results.json; events and validity masks; the skeleton; a profile per object kind) | TM5 - TM8 (spec section 7) |
 | **RC - every leftover completed (owner, 2026-12-14)** | DONE 2026-12-14 - RC1 cleanup, RC2 lab folder's other parts, RC3 presenter lines, RC4 a profile's limit in Hebrew, RC5 the report research | RX (the report proposals) waits for the owner's choice; the whole e2e suite at the end of the round |
 | **SX - Sweeps explained and working (owner, 2026-12-13)** | DONE 2026-12-14 - SX0-SX12 (sessions 1-4 = A; in parallel B: SX10, C: SX11, D: review / cleanup, E / F: the lecturer's and the student's findings, P1 / P2: the persona reviews) | the owner tags `v1.53.0`; later tasks: *Later - found in the review (session D)*, and the reviews' items left (M3 lab-wide templates; the C2 tiles / status bar / Sweeps reload; cli compare gain/offset; CSV `_deg` units; the HTML report's y-axis label) |
 | **REL 1.53.0** | ON MAIN, prepared 2026-12-14 (SX12): version, CHANGELOG `## 1.53.0` with highlights, README / docs, validation page, pictures; the whole e2e suite (Log) and ci with `[ci]` | the owner tags `v1.53.0` |
@@ -647,6 +647,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 TM4: a profile per object kind (aircraft, uav, drone, missile, ship, vehicle + generic), [[profile]], --profile, the library's Profile, the map's kind; backend test_profiles (7), the whole backend suite (2502), Vitest reportReady (7), tsc, mypy.
 - 2026-12-14 TM3 checks (fix forward): e2e test_report_parts (11, updated to the skeleton), test_chain (4), test_report_doc (6+1 skipped), test_checks_view (11); backend suite 2494 green after the batch-report test learned about results.json and the Hebrew strings took the glossary's word; a health event leads with the measurement, not the log line.
 - 2026-12-14 TM3: the skeleton parts (bottomline, verdicts, coverage, quality, method), the automatic report on it; backend test_report_skeleton (4), report / autoreport / deck / md / cli / chain / verdicts (235+), Vitest reportReady, tsc, mypy. Owner asked for a profile per object kind (aircraft, uav, drone, missile, ship, vehicle): written into TM4 in the spec.
 - 2026-12-14 TM2: events (one line per moment), validity masks (airborne / armed), self-copy and actuator-without-feedback not judged, stuck-at-zero plausible; backend test_events_masks (4), chain / report / overview / health / autoreport / verdicts / cli (235), mypy clean.

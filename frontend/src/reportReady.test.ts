@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
-import { fileBase, partCategories, readyInsert } from "./reportReady";
+import { fileBase, mapProfile, partCategories, readyInsert } from "./reportReady";
 import { rowsToMarkdown, tsvToMarkdown, usedAssets } from "./reportPaste";
 
 const SCAN: ReportScan = {
@@ -17,7 +17,7 @@ const ONE: ReportScan = { files: [{ id: "a", name: "bench.csv" }], pairs: [], ob
 
 test("the categories: each part one insert, a pair once however many files have it, the choices written only when changed", () => {
   const c = partCategories(SCAN, "en");
-  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "chain", "sweep", "summary"]);
+  expect(c.map((x) => x.id)).toEqual(["requirements", "tracking", "navigation", "scenario", "compare", "messages", "chain", "sweep", "profile", "summary"]);
   expect(c[5].empty).toBeTruthy();                                  // no byte stream: the category says so
   const trk = c[1].parts.map((p) => p.insert);
   expect(trk).toContain("[[tracking]]");
@@ -82,4 +82,10 @@ test("the library's parts for byte streams, a checks file and the chain", () => 
   expect(two.slice(-4)).toEqual(["[[chain mixer]]", "[[chain mission]]", "[[chain fidelity]]", "[[chain identify]]"]);
   const sum = partCategories(ONE, "en").find((x) => x.id === "summary")!;
   expect(sum.parts.map((p) => p.insert)).toEqual(["[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
+});
+
+test("TM4: the map's objects choose the profile only when set to a kind other than the default", () => {
+  expect(mapProfile(["aircraft", "aircraft"])).toBeUndefined();
+  expect(mapProfile(["aircraft", "ship", "ship", "drone"])).toBe("ship");
+  expect(mapProfile([])).toBeUndefined();
 });

@@ -12,14 +12,26 @@ import { sweepForReport } from "./reportDoc";
 
 type Lang = "en" | "he";
 interface PartEntry { label: string; insert: string; title?: string }
-interface PartCategory { id: "requirements" | "chain" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
+interface PartCategory { id: "requirements" | "chain" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "profile" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
 /** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing; `sweeps`: every table open there
  *  (RT1: the Sweeps and the combined ready reports write a section for each) */
 export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[];
   /** REV-S1: the session's named conditions - each a [[stretches]] in the library */
   conditions?: { name: string; text: string }[];
   /** TR18: [[differences]] - how many signals on top, and from what % of a signal's range a change counts */
-  top?: number; small?: number }
+  top?: number; small?: number;
+  /** TM4: the profile the map's objects choose (a kind set other than the default) - judged against its limits */
+  profile?: string }
+
+/** TM4: the profile of the objects on the map - the kind most of them were set to, when it is not the default "aircraft"
+ *  (a new object is an aircraft until someone says otherwise: that is no choice; [[profile aircraft]] says it). */
+export function mapProfile(kinds: string[]): string | undefined {
+  const n = new Map<string, number>();
+  for (const k of kinds) if (k && k !== "aircraft") n.set(k, (n.get(k) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+}
+
+export const PROFILE_KINDS = ["generic", "aircraft", "uav", "drone", "missile", "ship", "vehicle"] as const;
 
 /** TR18: [[differences]]'s own defaults (backend/app/reportparts.py differences): top 6, the same under 2 % */
 const DIFF_TOP = 6, DIFF_SMALL = 2;
@@ -109,6 +121,10 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpSweepTable"), insert: "[[sweep | table]]" },
         { label: t("rpSweepWhy"), insert: "[[sweep why COLUMN]]", title: t("rpSweepWhyHint") },
       ] : [] },
+    // TM4: the vehicle profile - its limits judge the recording (backend/svcore/profiles.py); the guessed one marked
+    { id: "profile", title: t("rpCatProfile"), found: scan.profile ? t("rpFoundProfile", { k: t(`obj_${scan.profile}` as TKey) }) : "",
+      parts: PROFILE_KINDS.map((k) => ({ label: (k === "generic" ? t("rpProfileGeneric") : t(`obj_${k}` as TKey)) + (k === scan.profile ? " ✓" : ""),
+        insert: `[[profile ${k}]]`, title: t("rpProfileHint") })) },
     // TM3: the verification skeleton - the opening and the tables read from one verdict model (reportparts_verdicts.py)
     { id: "summary", title: t("rpCatSummary"), found: "", parts: [{ label: t("rpBottomline"), insert: "[[bottomline]]", title: t("rpBottomlineHint") },
       { label: t("rpVerdicts"), insert: "[[verdicts]]", title: t("rpVerdictsHint") },

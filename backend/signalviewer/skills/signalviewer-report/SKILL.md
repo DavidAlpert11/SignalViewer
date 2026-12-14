@@ -15,6 +15,7 @@ Find the command as the `signalviewer` skill says. A report is for people; for y
 |---|---|
 | everything found, no setup | `signalviewer-cli report --auto FILES... --out report.html` (one report of all the files) |
 | one report per file | `signalviewer-cli report --auto FOLDER --out reports/` (a folder as `--out`) |
+| judged as a kind of vehicle | `signalviewer-cli report --auto FILES... --profile drone --out report.html` (aircraft, uav, drone, missile, ship, vehicle, generic, or a profile file's name with a `"base"`; without it the kind is only suggested and its limits are observations) |
 | several runs side by side, what sets some apart | `signalviewer-cli report --runs FILES... --out runs.pdf` |
 | their template (made in the app) | `signalviewer-cli report --template NAME --out reports/ FILES...` (`signalviewer-cli templates` lists them) |
 | a report you write for them | `signalviewer-cli report --doc report.md FILES... --out report.docx` |
