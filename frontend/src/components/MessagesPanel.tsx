@@ -264,7 +264,7 @@ export default function MessagesPanel() {
         {(lib?.items ?? []).map((i) => (
           <li key={i.key} title={i.path ?? ""}>
             <span className="msgp-name" dir="ltr">{i.name}</span>
-            <span className="tag">{t(i.source === "builtin" ? "msgpBuiltin" : i.source === "readers" ? "msgpIcd" : "msgpYours")}</span>
+            <span className="tag">{t(i.source === "builtin" ? "msgpBuiltin" : i.source === "readers" ? "msgpIcd" : i.source === "lab" ? "msgpLab" : "msgpYours")}</span>
             {i.error ? <span className="msgp-bad">⚠ {i.error}</span> : <span className="msgp-file">{t("msgpLibMsgs", { n: i.messages ?? 0 })}</span>}
           </li>
         ))}

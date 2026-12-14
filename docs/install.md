@@ -120,9 +120,13 @@ them, without importing anything on each account.
 2. **Make a lab folder** with what every student should get:
     ```
     lab/
-      templates/      the lab's templates (.json, as Templates ▸ Export… writes them)
-      settings.json   default settings, e.g. {"lang": "he", "uiScale": 1.25, "offlineOnly": true}
+      templates/        the lab's templates (.json, as Templates ▸ Export… writes them)
+      study_templates/  the lab's Sweeps studies (.svstudy.json, as File ▾ ▸ Save the study as a template writes them)
+      structures/       message structures (.svmsg.json) and decoding templates (.svdecode.json)
+      examples/         the lab's own data files - the course's examples, homework files
+      settings.json     default settings, e.g. {"lang": "he", "uiScale": 1.25, "offlineOnly": true}
     ```
+   Every part is optional: a lab folder may hold only what you need.
    `settings.json` takes the same keys as `~/.signalviewer/ui_settings.json` - the easiest way is to set the app up
    on one account and copy the keys you want from that file.
 3. **Put it where the app finds it** - either beside the app (beside *Signal Viewer.bat* in the portable package and
@@ -135,6 +139,9 @@ What the students see:
 - The lab's templates are in the template library with the built-in ones, read-only: a student opens them and can
   make a copy of their own, but cannot change or delete the lab's (the app never writes into the lab folder). A
   student's own template of the same name (file) is used instead of the lab's.
+- The lab's study templates are in Sweeps ▸ *From a template ▾*, marked *(lab)*; the lab's structures and decoding
+  templates are in the Messages panel's library, marked *lab* (a decoding template is offered for every file that has
+  its signals); the lab's `examples/` folder is **Lab files** in the Open dialog's places. All read-only.
 - The lab's settings are the defaults: whatever a student changes is theirs and wins. Settings ▸ *Lab folder* (at
   the end) shows the folder in use and what it gives.
 - No lab folder: nothing changes.

@@ -14,7 +14,7 @@ export interface StudyTables {
 }
 
 /** EV7: a study template (not a table template: the setup of a study run from the app, and the scripts it runs) */
-interface StudyTemplate { name: string; kind: "example" | "mine"; path: string; saved: string }
+interface StudyTemplate { name: string; kind: "example" | "lab" | "mine"; path: string; saved: string }
 
 export const studyApi = {
   fromTable: (id: string, roles: Record<string, string>) => call<FromTable>("/api/sweeps/setup/from-table", { id, roles }),

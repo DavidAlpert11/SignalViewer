@@ -131,8 +131,10 @@ def _example_studies() -> List[str]:
 
 @router.get("/api/sweeps/study/templates")
 def study_template_list():
-    """The study templates: the examples' studies that run from the app, then the user's own."""
-    return {"templates": study_templates.listing(_study_templates_dir(), _example_studies()), "folder": _study_templates_dir()}
+    """The study templates: the examples' studies that run from the app, the lab's (RC2), then the user's own."""
+    from app import prefs
+    return {"templates": study_templates.listing(_study_templates_dir(), _example_studies(), prefs.lab_sub("study_templates")),
+            "folder": _study_templates_dir()}
 
 
 class StudyTemplateSaveReq(BaseModel):

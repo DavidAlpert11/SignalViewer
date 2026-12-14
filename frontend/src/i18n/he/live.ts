@@ -254,7 +254,7 @@ export const he: typeof en = {
   msgpLogs: "לוגים עם הודעות (MAVLink, ArduPilot, PX4 ועוד)", msgpLogsHint: "כל סוג הודעה בלוגים ובהקלטות הפתוחים: השדות שלו, כמה, באיזה קצב. לחיצה מציגה את השדות שלו בגרף.",
   msgpType: "הודעה", msgpFields: "שדות", msgpCount: "כמות", msgpRate: "Hz",
   msgpLib: "ספריית מבנים", msgpLibHint: "NMEA מובנה, המבנים שלכם (‎.svmsg.json בתיקייה שלמטה - אפשר להעתיק לעמית) ופריסות ה-ICD של תיקיית הקוראים. מוצעים כאן ובקובץ ▾ ← הגדרות מצב חי… ← האזנה לקו.",
-  msgpOpenFolder: "פתח את התיקייה", msgpBuiltin: "מובנה", msgpYours: "שלכם", msgpIcd: "פריסת ICD", msgpLibMsgs: "{n} הודעות",
+  msgpOpenFolder: "פתח את התיקייה", msgpBuiltin: "מובנה", msgpYours: "שלכם", msgpLab: "מעבדה", msgpIcd: "פריסת ICD", msgpLibMsgs: "{n} הודעות",
   msgpFromLib: "מהספרייה…", msgpFile: "קובץ מבנה…", msgpSaveLib: "שמור בספרייה", msgpSaved: "בספריית המבנים: {path}",
   msgpReplace: "\"{name}\" כבר בספריית המבנים. להחליף?",
   msgpSaveAsk: "שם המבנה בספרייה:", msgpAddReport: "הוסף לדוח", msgpPlot: "הצג את ההודעות בגרפים",

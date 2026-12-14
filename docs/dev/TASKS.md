@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **RC - every leftover completed (owner, 2026-12-14)** | IN PROGRESS - RC1 cleanup done | RC2 lab folder: study templates, structures, examples; RC3 presenter lines in every plot kind; RC4 `range` check sentences in Hebrew; RC5 the report research (other tools) and proposals |
+| **RC - every leftover completed (owner, 2026-12-14)** | IN PROGRESS - RC1 cleanup, RC2 lab folder's other parts done | RC3 presenter lines in every plot kind; RC4 `range` check sentences in Hebrew; RC5 the report research (other tools) and proposals |
 | **SX - Sweeps explained and working (owner, 2026-12-13)** | DONE 2026-12-14 - SX0-SX12 (sessions 1-4 = A; in parallel B: SX10, C: SX11, D: review / cleanup, E / F: the lecturer's and the student's findings, P1 / P2: the persona reviews) | the owner tags `v1.53.0`; later tasks: *Later - found in the review (session D)*, and the reviews' items left (M3 lab-wide templates; the C2 tiles / status bar / Sweeps reload; cli compare gain/offset; CSV `_deg` units; the HTML report's y-axis label) |
 | **REL 1.53.0** | ON MAIN, prepared 2026-12-14 (SX12): version, CHANGELOG `## 1.53.0` with highlights, README / docs, validation page, pictures; the whole e2e suite (Log) and ci with `[ci]` | the owner tags `v1.53.0` |
 | **EV - Sweeps put in order + an envelope run from the app, round after round (owner, 2026-12-12)** | DONE 2026-12-13 - EV0a-EV0g, EV1-EV8 (sessions 1-5), EV9 (session 6: 1.52.0 prepared) | the owner tags `v1.52.0` |
@@ -628,6 +628,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 RC2 (lab folder): study_templates / structures / examples read from the lab folder (read-only); backend test_lab_folder 9 green, tsc; e2e with RC3 (test_lab_presenter).
 - 2026-12-14 RC1 (cleanup): D-3 measurement scripts + perf.ts deleted, D-5 141 exports used only in their file un-exported (knip) + 7 dead declarations, D-1 65 unused i18n keys (en + he), backend unused imports / variables (ruff, vulture); tsc, oxlint (baseline 151 -> 140), Vitest 528, backend pytest 2468 (test_thresholds reads VEHICLES - kept exported), mypy clean. No screen change: no e2e needed beyond the end-of-round suite.
 - 2026-12-14 Pictures (owner: the map card in satellite): with Esri + AWS terrain reachable, the ardupilot welcome card (both themes) and scenes 05 28 31 44 46 54 63 made again on the satellite photos; the card script frames the whole track (no wheel step), hides the track-key dock and the log's event words drawn in the globe. Without internet the app still shows the built-in map (no app change). OSM-layer pictures not touched (tile.openstreetmap.org not allowed here). No tests needed (tools + pictures).
 - 2026-12-14 G done (session G): G1-G6 (ROADMAP RL-G1..G6); quick_check: tsc, lint, Vitest green, backend pytest 2468 passed (-n 8), mypy clean; a radius token fixed (test_design_tokens). e2e run: test_found, test_runs_matrix, test_report_doc, test_report_parts, test_workflows, test_checks_view, test_folder_of_recordings, test_step_info - all green.

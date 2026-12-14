@@ -1,7 +1,7 @@
 /* Sweeps -> Common parameters: the study of several tables, the next runs, the launcher, the loop and the
    smart-sweep demo - English and Hebrew. */
 export const en = {
-  stplFrom: "From a template", stplExample: "{n} (example)", stplNone: "No study template yet: File ▾ ▸ Save the study as a template…",
+  stplFrom: "From a template", stplExample: "{n} (example)", stplLab: "{n} (lab)", stplNone: "No study template yet: File ▾ ▸ Save the study as a template…",
   stplSave: "Save the study as a template…", stplName: "The study template's name (its columns, goal, how it runs - not its rounds)",
   stplSaved: "Saved as the study template \"{n}\": Sweeps ▸ Run from the app ▸ From a template.",
   // SX8: the guided examples of Run from the app (sweeps/cases.ts) and their checklist (CaseChecklist.tsx)

@@ -114,3 +114,38 @@ def test_a_lab_folder_beside_signal_viewer_bat(tmp_path, monkeypatch, home):
     # SV_LAB_DIR wins (a network share)
     monkeypatch.setenv(prefs.LAB_ENV, str(tmp_path / "share"))
     assert prefs.lab_dir() == str(tmp_path / "share")
+
+
+def test_the_lab_folder_also_gives_study_templates_structures_and_its_files(lab, home, monkeypatch):
+    """RC2: lab/study_templates (Sweeps ▸ From a template, read-only), lab/structures (the structure library and its
+    decoding templates), lab/examples (a place in the Open dialog)."""
+    import shutil
+    root = os.path.join(HERE, "..", "..", "examples")
+    lab_dir = os.environ[prefs.LAB_ENV]
+    os.makedirs(os.path.join(lab_dir, "study_templates"))
+    shutil.copy(os.path.join(root, "run_envelope", "pid.svstudy.json"), os.path.join(lab_dir, "study_templates", "Lab PID.svstudy.json"))
+    os.makedirs(os.path.join(lab_dir, "structures"))
+    for f in ("sensor.svmsg.json", "link.svdecode.json"):
+        shutil.copy(os.path.join(root, "serial_link", f), os.path.join(lab_dir, "structures", f))
+    os.makedirs(os.path.join(lab_dir, "examples"))
+    monkeypatch.setattr("app.routes.messages.structures_dir", lambda: str(home / "structures"))
+
+    tpls = client.get("/api/sweeps/study/templates").json()["templates"]
+    mine = [t for t in tpls if t["kind"] == "lab"]
+    assert len(mine) == 1 and mine[0]["path"].endswith("Lab PID.svstudy.json")
+    assert client.post("/api/sweeps/study/templates/delete", json={"path": mine[0]["path"]}).status_code == 400
+    assert client.post("/api/sweeps/study/templates/start", json={"path": mine[0]["path"]}).json()["study"]
+
+    lib = client.get("/api/messages/library").json()["items"]
+    assert [i["file"] for i in lib if i["source"] == "lab"] == ["sensor.svmsg.json"]
+    decs = client.get("/api/messages/decodings").json()["items"]
+    assert [d["file"] for d in decs if d.get("lab")] == ["link.svdecode.json"]
+
+    std = client.get("/api/fs/places").json()["standard"]
+    assert {"id": "lab", "path": os.path.join(lab_dir, "examples")} in std
+    assert set(client.get("/api/lab").json()["folders"]) == {"templates", "study_templates", "structures", "examples"}
+
+
+def test_no_lab_folder_no_lab_place(home):
+    assert all(s["id"] != "lab" for s in client.get("/api/fs/places").json()["standard"])
+    assert all(t["kind"] != "lab" for t in client.get("/api/sweeps/study/templates").json()["templates"])

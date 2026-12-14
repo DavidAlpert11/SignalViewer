@@ -56,6 +56,7 @@ def _read_file(path: str, default):
 # "Signal Viewer.bat" in the portable package and the installed one (<folder>/app/run.py: <folder>/lab), beside
 # run.py in a source checkout. The app never writes there. No lab folder: nothing changes.
 LAB_ENV = "SV_LAB_DIR"
+LAB_FOLDERS = ("templates", "study_templates", "structures", "examples")     # what the lab folder may hold
 _RUN_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))     # <run.py's folder>/backend/app
 
 
@@ -75,6 +76,13 @@ def lab_dir() -> Optional[str]:
     if env:
         return os.path.abspath(os.path.expanduser(env))
     return next((d for d in _beside_app() if os.path.isdir(d)), None)
+
+
+def lab_sub(name: str) -> Optional[str]:
+    """RC2: one of the lab folder's own folders (study_templates, structures, examples) when it is there."""
+    d = lab_dir()
+    sub = os.path.join(d, name) if d else ""
+    return sub if sub and os.path.isdir(sub) else None
 
 
 def lab_settings() -> Dict[str, Any]:
@@ -110,7 +118,8 @@ def lab_templates(skip_ids=()) -> List[Dict[str, Any]]:
 def lab_info() -> Dict[str, Any]:
     d = lab_dir()
     return {"folder": d, "exists": bool(d and os.path.isdir(d)), "fromEnv": bool(os.environ.get(LAB_ENV, "").strip()),
-            "templates": len(lab_templates()) if d else 0, "settings": sorted(lab_settings())}
+            "templates": len(lab_templates()) if d else 0, "settings": sorted(lab_settings()),
+            "folders": [n for n in LAB_FOLDERS if lab_sub(n)]}
 
 
 def _write(name: str, data) -> None:

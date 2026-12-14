@@ -255,7 +255,7 @@ export const en = {
   msgpLogs: "Logs with messages (MAVLink, ArduPilot, PX4…)", msgpLogsHint: "Each message type of the open logs and recordings: its fields, how many, how often. Click one to plot its fields.",
   msgpType: "Message", msgpFields: "Fields", msgpCount: "Count", msgpRate: "Hz",
   msgpLib: "Structure library", msgpLibHint: "NMEA built in, your structures (.svmsg.json in the folder below - copy them to a colleague) and the ICD layouts of the readers folder. Offered here and in File ▾ → Live mode settings… → Listen to a link.",
-  msgpOpenFolder: "Open the folder", msgpBuiltin: "built in", msgpYours: "yours", msgpIcd: "ICD layout", msgpLibMsgs: "{n} messages",
+  msgpOpenFolder: "Open the folder", msgpBuiltin: "built in", msgpYours: "yours", msgpLab: "lab", msgpIcd: "ICD layout", msgpLibMsgs: "{n} messages",
   msgpFromLib: "From the library…", msgpFile: "A structure file…", msgpSaveLib: "Save to the library", msgpSaved: "In the structure library: {path}",
   msgpReplace: "\"{name}\" is already in the structure library. Replace it?",
   msgpSaveAsk: "The structure's name in the library:", msgpAddReport: "Add to the report", msgpPlot: "Plot the messages",

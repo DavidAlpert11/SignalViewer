@@ -326,6 +326,7 @@ def messages_library():
     return {"folder": folder,
             "items": [{"key": "builtin:nmea", "name": "NMEA 0183", "kind": "text", "source": "builtin", "messages": len(NMEA["messages"])}]
             + _entries(folder, (STRUCT_SUFFIX, ".json"), "folder")
+            + _entries(prefs.lab_sub("structures") or "", (STRUCT_SUFFIX, ".json"), "lab")
             + _entries(userreaders.folder(), userreaders.ICD_SUFFIXES, "readers")}
 
 
@@ -416,8 +417,9 @@ def _decodings(folder: Optional[str] = None) -> List[Dict[str, Any]]:
 
 @router.get("/api/messages/decodings")
 def messages_decodings():
-    """The decoding templates in the library's folder (<name>.svdecode.json)."""
-    return {"folder": structures_dir(), "items": _decodings()}
+    """The decoding templates in the library's folder (<name>.svdecode.json), then the lab's (RC2, read-only)."""
+    lab = prefs.lab_sub("structures")
+    return {"folder": structures_dir(), "items": _decodings() + ([{**d, "lab": True} for d in _decodings(lab)] if lab else [])}
 
 
 class DecodingSave(BaseModel):
@@ -452,7 +454,7 @@ class DecodingMatch(BaseModel):
 def messages_decodings_match(req: DecodingMatch):
     """Which open files a decoding template fits: every signal it names (and its direction column) is in the file -
     with the ids to decode them by. A file and a template once each, the template saved last first."""
-    lib = [x for x in _decodings() if "template" in x]
+    lib = [x for x in messages_decodings()["items"] if "template" in x]       # the user's, then the lab's (RC2)
     beside: Dict[str, List[Dict[str, Any]]] = {}
     out = []
     for rid in (req.runs or list(store.order)):

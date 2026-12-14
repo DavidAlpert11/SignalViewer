@@ -50,7 +50,7 @@ export interface DerivedQuality {
 }
 /** LINK1: a byte link (serial / UDP / TCP) recorded to `path` (.svraw, its structure beside it), followed live. */
 /** MSG3: a structure in the library - NMEA built in, a file of the structures folder, an ICD layout of the readers folder. */
-export interface LibraryItem { key: string; name: string; kind?: "binary" | "text"; source: "builtin" | "folder" | "readers";
+export interface LibraryItem { key: string; name: string; kind?: "binary" | "text"; source: "builtin" | "folder" | "readers" | "lab";
   path?: string; file?: string; messages?: number; error?: string }
 /** MSG3: a byte stream of an open file (one direction), its messages at a glance. `key`: its definition's sources. */
 export interface StreamRow { key: string; name: string; rid: string; file: string; ids: string[]; params: Record<string, unknown>;
@@ -299,7 +299,7 @@ export interface FsPlaces {
   open: string[];                                         // folders of the open files
   favourites: { path: string; exists: boolean }[];        // pinned, in the user's order
   recent: { path: string; exists: boolean }[];            // folders of recent files / sessions
-  standard: { id: "home" | "desktop" | "documents" | "downloads"; path: string }[];
+  standard: { id: "home" | "desktop" | "documents" | "downloads" | "lab"; path: string }[];
   drives: string[];
 }
 
@@ -1025,5 +1025,5 @@ export type StepInfo = {
 };
 
 /** RL-I: the lab folder this machine reads before the user's own (templates and default settings), for Settings */
-export interface LabInfo { folder: string | null; exists: boolean; fromEnv: boolean; templates: number; settings: string[] }
+export interface LabInfo { folder: string | null; exists: boolean; fromEnv: boolean; templates: number; settings: string[]; folders?: string[] }
 export const labInfo = () => call<LabInfo>("/api/lab");

@@ -83,9 +83,12 @@ def _entry(path: str, kind: str) -> Optional[Dict[str, Any]]:
     return {"name": str(name), "kind": kind, "path": os.path.abspath(path), "saved": tpl.get("saved", "")}
 
 
-def listing(folder: str, examples: List[str]) -> List[Dict[str, Any]]:
-    """The examples' studies first (as listed), then the user's, by name."""
+def listing(folder: str, examples: List[str], lab: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The examples' studies first (as listed), then the lab's (RC2: read-only, by name), then the user's, by name."""
     out = [e for e in (_entry(p, "example") for p in examples if os.path.isfile(p)) if e]
+    if lab:
+        labs = [e for e in (_entry(p, "lab") for p in glob.glob(os.path.join(lab, "*" + studies.STUDY_SUFFIX))) if e]
+        out += sorted(labs, key=lambda e: e["name"].lower())
     mine = [e for e in (_entry(p, "mine") for p in glob.glob(os.path.join(folder, "*" + studies.STUDY_SUFFIX))) if e]
     return out + sorted(mine, key=lambda e: e["name"].lower())
 

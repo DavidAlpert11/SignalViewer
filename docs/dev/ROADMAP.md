@@ -3103,3 +3103,8 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   `PartName`, `STEPS`, `outputs`, `fmtValue`); D-1: 65 i18n keys (en + he) with no reader, also not through a built
   key (`` `prefix_${k}` ``, `"x" + k`, `@key` in templates); backend: unused imports / variables (ruff F401 / F841,
   `ROW_CONSTANTS`, `EDITABLE`). Nothing a user sees changes.
+- [x] RC2 The lab folder's other parts (RL-I's leftover, 2026-12-14) - `prefs.lab_sub(name)` / `LAB_FOLDERS`; `lab/study_templates`
+  in `study_templates.listing(..., lab)` (kind `lab`, after the examples; delete refused - not the user's folder),
+  `lab/structures` in `/api/messages/library` (source `lab`) and `/api/messages/decodings` (+ `lab: true`; `match`
+  offers them too), `lab/examples` as the `lab` place in `/api/fs/places` (*Lab files*); `/api/lab` lists `folders`
+  (Settings: "also: …"). Tests: test_lab_folder (+2). docs/install.md *For a lab*.

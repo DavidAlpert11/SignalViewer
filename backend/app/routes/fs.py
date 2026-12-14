@@ -314,6 +314,9 @@ def _standard_folders() -> List[Dict[str, str]]:
             if hit:
                 out.append({"id": key, "path": hit})
                 break
+    lab = prefs.lab_sub("examples")          # RC2: the lab's own files (the lecturer's examples), one click away
+    if lab:
+        out.append({"id": "lab", "path": lab})
     return out
 
 

@@ -10,6 +10,7 @@ export const en = {
   placeDesktop: "Desktop",
   placeDocuments: "Documents",
   placeDownloads: "Downloads",
+  placeLab: "Lab files",
   geoBorders: "Borders",
   geoBordersHint: "Country borders and the names of countries and places over the offline map and the satellite photos, on the flat map and in 3D - they work with no internet; the street maps show their own",
   geoLayerHintOff: "Map layer. Never use the network is on (Settings): the online layers are off and the offline map is drawn.",

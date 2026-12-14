@@ -323,7 +323,7 @@ export default function FileBrowser() {
       {extra}
     </div>
   );
-  const stdLabel: Record<string, string> = { home: t("home"), desktop: t("placeDesktop"), documents: t("placeDocuments"), downloads: t("placeDownloads") };
+  const stdLabel: Record<string, string> = { home: t("home"), desktop: t("placeDesktop"), documents: t("placeDocuments"), downloads: t("placeDownloads"), lab: t("placeLab") };
   // a recent folder that is also a folder of an open file or a favourite is listed there already
   const recentDirs = (places?.recent ?? []).filter((r) => !places!.open.some((o) => samePath(o, r.path)) && !favs.some((f) => samePath(f.path, r.path)));
   const placesCol = places && (

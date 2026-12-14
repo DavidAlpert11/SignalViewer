@@ -2,7 +2,7 @@
 import type { en } from "../study";
 
 export const he: typeof en = {
-  stplFrom: "מתבנית", stplExample: "{n} (דוגמה)", stplNone: "עדיין אין תבנית מחקר: קובץ ▾ ▸ שמירת המחקר כתבנית…",
+  stplFrom: "מתבנית", stplExample: "{n} (דוגמה)", stplLab: "{n} (מעבדה)", stplNone: "עדיין אין תבנית מחקר: קובץ ▾ ▸ שמירת המחקר כתבנית…",
   stplSave: "שמירת המחקר כתבנית…", stplName: "שם תבנית המחקר (העמודות, המטרה, איך מריצים - בלי הסבבים)",
   stplSaved: "נשמר כתבנית המחקר \"{n}\": מעטפות ריצה ▸ להריץ מהאפליקציה ▸ מתבנית.",
   // SX8

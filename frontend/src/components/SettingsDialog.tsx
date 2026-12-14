@@ -63,7 +63,8 @@ function LabRow() {
   return (
     <div className="set-row set-lab"><span>{t("setLab")}<small>{t("setLabHint")}</small></span>
       <span><bdi className="set-lab-folder" dir="ltr">{lab.folder}</bdi>
-        <small className="set-lab-count">{lab.exists ? t("setLabCount", { n: lab.templates, m: lab.settings.length }) : t("setLabMissing")}</small></span></div>
+        <small className="set-lab-count">{lab.exists ? t("setLabCount", { n: lab.templates, m: lab.settings.length }) : t("setLabMissing")}
+          {lab.exists && (lab.folders ?? []).some((f) => f !== "templates") && <> · {t("setLabAlso", { list: (lab.folders ?? []).filter((f) => f !== "templates").join(", ") })}</>}</small></span></div>
   );
 }
 

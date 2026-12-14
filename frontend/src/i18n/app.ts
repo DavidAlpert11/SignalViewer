@@ -279,5 +279,6 @@ export const en = {
   setLab: "Lab folder",
   setLabHint: "Templates and default settings for every user of this computer - read-only; your own choices win",
   setLabCount: "{n} templates · {m} settings",
+  setLabAlso: "also: {list}",
   setLabMissing: "Not found - check SV_LAB_DIR, or the folder \"lab\" beside the app",
 };

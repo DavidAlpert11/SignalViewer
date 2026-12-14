@@ -319,7 +319,7 @@ function SweepsWelcome() {
   const templates = (e: React.MouseEvent) => {
     const at = e.currentTarget as HTMLElement;
     void studyApi.templates().then(({ templates: ts }) => {
-      const items: MenuItem[] = ts.map((x) => ({ label: x.kind === "example" ? t("stplExample", { n: x.name }) : x.name,
+      const items: MenuItem[] = ts.map((x) => ({ label: x.kind === "example" ? t("stplExample", { n: x.name }) : x.kind === "lab" ? t("stplLab", { n: x.name }) : x.name,
         run: () => { leave(); void startFromTemplate(x.path).catch(notifyError); } }));
       const r = at.getBoundingClientRect();
       useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: items.length ? items : [{ label: t("stplNone"), disabled: true, run: () => {} }] } });

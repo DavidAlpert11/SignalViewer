@@ -277,5 +277,6 @@ export const he: typeof en = {
   setLab: "תיקיית מעבדה",
   setLabHint: "תבניות והגדרות ברירת מחדל לכל משתמשי המחשב - לקריאה בלבד; הבחירות שלך גוברות",
   setLabCount: "{n} תבניות · {m} הגדרות",
+  setLabAlso: "וגם: {list}",
   setLabMissing: "לא נמצאה - בדקו את SV_LAB_DIR, או את התיקייה \"lab\" ליד היישום",
 };
