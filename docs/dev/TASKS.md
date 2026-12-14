@@ -638,6 +638,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 RC round closed: the whole e2e suite on main 834f238 - 137 of 137 files green; quick checks (tsc, oxlint, Vitest, backend pytest, mypy) green.
 - 2026-12-14 RC4 (a profile's limit in Hebrew: report [[health]] + Checks panel), RC5 (docs/dev/REPORTS_RESEARCH.md, spec RX waiting for the owner); perf.ts restored (test_map_smooth reads __svRenders - RC1's search had been cut by `head`); backend test_health_rule_lang + test_report* / test_health* (156), Vitest healthRule; e2e test_map_smooth, test_checks_view, test_lab_presenter, test_report_parts (result below).
 - 2026-12-14 RC3 (presenter lines in every plot kind): tsc, oxlint (no new), Vitest presenter; e2e test_lab_presenter, test_file_browser_edit, test_messages green (+ step / map / xy files, Log below).
 - 2026-12-14 RC2 (lab folder): study_templates / structures / examples read from the lab folder (read-only); backend test_lab_folder 9 green, tsc; e2e with RC3 (test_lab_presenter).
