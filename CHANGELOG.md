@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Every report comes with its results file** (`<report>.results.json`, beside it): the files and checks file it was made from (with short hashes), the app version, the command that makes it again, and one row per check - criterion, measured, limit, margin, where, and the threshold's source. Only a requirement in your checks file (or a rule of your own check profile) can fail; what the app finds by itself is an observation, counted apart. The same inputs give the same file, byte for byte.
+- **No more numbers like -4.712e-09 in reports.** In the statistics and the commanded-vs-actual tables a value far below the rest of its row (rounding noise) reads 0.
 - **Fewer, clearer ready reports.** *Report* ▸ *Ready reports* now offers the *Automatic report* (everything found; with a checks file it ends with how to reproduce the verdict from the command line), *Comparison*, *Several runs*, *End to end*, *Lab sheet* and the Sweeps reports. *Verification*, *Control review*, *Navigation review*, *Link review* and *Full flight / test report* are gone - the automatic report has every part they had. The app and `signalviewer-cli report --auto` now write the very same text. Reports written from the old ones still open.
 - **A limit of your own check profile reads in Hebrew** in the Checks panel and in the report's *Automatic check* ([[health]]) when the app or the report is in Hebrew ("3 חריגות, הראשונה ב-…"), as the requirements already did. The command line's lines stay English.
 - **Presenter view thickens every plot's lines**, not only the time plots': X-Y, spectrum, step response, envelope, the 3D axes and the map's tracks.

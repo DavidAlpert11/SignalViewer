@@ -448,5 +448,12 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
     if page is not None:
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(page)
-    return {"report": out, "format": fmt, "parts": sum(1 for it in items if it.get("kind") == "part"),
+    made = {"report": out, "format": fmt, "parts": sum(1 for it in items if it.get("kind") == "part"),
             "plots": sum(len(it.get("plots") or []) for it in items if it.get("kind") == "plots"), "problems": problems}
+    if rids:                     # TM1 (spec ★ A11): the verdicts beside the report - what it depends on, how to make it again
+        from app import verdict_rows
+        files = [{"name": os.path.basename(store.get(r).run.file_path or store.get(r).name)} for r in rids]
+        cmd = "signalviewer-cli report %s %s --out %s" % ("--runs" if kind == "runs" else "--auto" if doc is None else "--doc <report.md>",
+                                                         check_args(files), os.path.basename(out))
+        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd)
+    return made

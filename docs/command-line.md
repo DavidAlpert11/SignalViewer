@@ -107,6 +107,13 @@ signalviewer-cli report --doc my_report.md flight.bin --out flight.pptx --deck l
 signalviewer-cli report --doc my_report.md flight.bin --format deck --out slides.html      # the same as one HTML page of slides
 ```
 
+**Beside every report, its results** (`report.results.json`): what the verdicts depend on (each file and checks file
+by name and short SHA-256 hash, the app version, one configuration hash), the command that makes it again, the
+summary and one row per check - criterion, measured, limit, margin, where, the threshold's source, and whether it is
+*normative* (a requirement in a checks file, a rule of your own check profile: these can fail) or an *observation*
+(what the app found by itself - shown, counted apart, never a failure). The same inputs give the same file, byte for
+byte: keep it with the report, compare it, give it to an agent. A report made in the app writes one too.
+
 `--auto` is the app's *Automatic report - everything found* ([Writing a report](reports.md#ready-reports-and-ready-made-parts-132)):
 what to look at, the verdict against the requirements when a checks file is beside a recording, the recording, the
 automatic check, the scenario and its moments, commanded vs actual, navigation, messages, the chain's final table,

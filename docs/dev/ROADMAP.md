@@ -3131,7 +3131,15 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   Verification had). `tools/report_words.py` copies every ready report's words (+ the chain's stages). Old saved reports
   open (their text is theirs; the old prompts still drop). Tests: test_autoreport (+6, the page's ready-report tests
   moved here), Vitest reportReady (library parts only).
-- [ ] TM1 Verdict model + rows + normative / observations + numbers + results.json (deterministic) + first reference-report tests
+- [x] TM1 The verdict model (2026-12-14) - `svcore/verdicts.py`: `row` (criterion, measured, unit, limit, margin, at,
+  window, rule, verdict, basis, source, normative, partial, reason, severity), `summary` (THE count: normative rows by
+  verdict, partial, waived, observations apart; `findings_only` without a declared criterion), `from_requirements`
+  (checks.json results; `waived` in a check), `from_health` (the automatic check = observations; a user profile's rule =
+  normative), `fmt` / `fmt_row` (A9: noise under a row's resolution reads 0), `configuration` (inputs / checks by
+  short SHA-256, app version, one config hash), `results_doc` / `dumps` (deterministic). `app/verdict_rows.py`:
+  rows of open runs, `write_beside`. `<report>.results.json` beside every CLI report (`autoreport.make`, with the
+  reproduce command) and every written report made in the app (jobs `report`). The statistics table and the tracking
+  table use `fmt_row`. Tests: test_verdicts (7, incl. byte-identical results and the homework reference report).
 - [ ] TM2 Events, validity masks, self-pair / stuck plausibility
 - [ ] TM3 The skeleton: [[bottomline]] opening, [[verdicts]], [[coverage]], [[quality]], [[method]], appendix; page 1 alone
 - [ ] TM4 Profiles as data (generic, multirotor, control-step / sim); `--profile`

@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import reportparts as rp
+from svcore.verdicts import fmt_row
 from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, run_label, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
@@ -49,8 +50,8 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         sett = r.get("settling")
         settle = S_["not_settled"].format(n=r["unsettled"]) if r.get("steps") and sett is None else secs(sett) if r.get("steps") else "—"
         row = ([_name(st, q["measured"].split("/")[0])] if len(rids) > 1 else []) + [
-            rp.bare(q["setpoint"].split("/", 1)[1]), rp.bare(q["measured"].split("/", 1)[1]), fmt(r["rms"]), fmt(r["max"]), secs(r["tmax"]),
-            fmt(r["bias"]), secs(r.get("delay")), str(r.get("steps") or 0),
+            rp.bare(q["setpoint"].split("/", 1)[1]), rp.bare(q["measured"].split("/", 1)[1]), *fmt_row([r["rms"], r["max"]]), secs(r["tmax"]),
+            fmt_row([r["bias"], r["rms"], r["max"]])[0], secs(r.get("delay")), str(r.get("steps") or 0),
             ("%.0f %%" % r["overshoot"]) if r.get("steps") else "—", settle]
         if tol:
             row += ["%.2g %%" % r["outside"], S_["fail"] if fails else S_["pass"]]
@@ -476,8 +477,9 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
                 if cs:
                     mean, ss = cs["mean"], {**ss, "std": cs["std"]}
                     circular.append(n)
+            # TM1 (spec ★ A9): one signal's numbers the same way - noise under the row's resolution reads 0, never 1e-09
             rows.append([n + (" " + S_["ov_const"] if _constant(ss) else "")]
-                        + [fmt(v).replace(",", "") for v in (ss.get("min"), ss.get("max"), mean, ss.get("std"))] + [secs(tmax)])
+                        + fmt_row([ss.get("min"), ss.get("max"), mean, ss.get("std")]) + [secs(tmax)])
         if rows:
             slots.append((len(p.md), lr.name, rows, len(nums)))
             p.say("")                                      # filled after the loop: one table for files with the same signals

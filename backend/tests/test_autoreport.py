@@ -179,7 +179,8 @@ def test_the_command_line_one_report_of_all_or_one_per_file_and_a_written_one(ru
     assert main(["report", "--auto", *runs, "--out", one]) == 0 and os.path.getsize(one) > 10_000
     each = str(tmp_path / "each")
     assert main(["report", "--auto", *runs[:2], "--out", each, "--lang", "he"]) == 0
-    assert sorted(os.listdir(each)) == ["bench_1.html", "bench_2.html"]
+    # TM1: each report has its verdicts beside it
+    assert sorted(os.listdir(each)) == ["bench_1.html", "bench_1.results.json", "bench_2.html", "bench_2.results.json"]
     doc = tmp_path / "mine.md"
     doc.write_text("# Mine\n\n[[runs max Temp > 60]]\n\nPeak {{ max(Temp) :.0f }}\n", encoding="utf-8")
     pdf = str(tmp_path / "mine.pdf")

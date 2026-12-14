@@ -66,7 +66,14 @@ def start_job(req: JobRequest):
                     report_office.build_pdf(store, body, tmp, progress=job.report)
                 else:
                     report_office.build_docx(store, body, tmp, progress=job.report)
-            return {"path": path, "size": os.path.getsize(path)}
+            out = {"path": path, "size": os.path.getsize(path)}
+            if rr.text is not None and store.runs:     # TM1 (spec ★ A11): the verdicts beside the written report
+                from app.verdict_rows import write_beside
+                try:
+                    out["results"] = write_beside(store, list(store.runs), path, rr.lang or "en")
+                except Exception as e:                  # the report is made; its results file is a bonus - said, not fatal
+                    out["resultsError"] = str(e) or e.__class__.__name__
+            return out
     elif req.kind == "reloadAll":
         def work(job):
             res = store.reload_all(progress=lambda f, name: job.report(f, name), cancelled=job.cancelled)
