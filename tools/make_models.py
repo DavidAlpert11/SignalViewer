@@ -11,6 +11,7 @@ Axes (glTF): +X forward (the nose), +Y up, +Z to the right side. Sizes in metres
 import json
 import math
 import os
+import sys
 import struct
 
 import numpy as np
@@ -229,4 +230,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):     # say what it writes - never write it when asked for help
+        print(__doc__)
+        sys.exit(0)
     main()

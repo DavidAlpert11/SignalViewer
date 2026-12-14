@@ -198,7 +198,6 @@ export const en = {
   startHealthOk: "The health check found nothing wrong.",
   startLogPanel: "All findings, events and parameters",
   // RT1: the three report templates
-  startFromExample: "Or start from an example:",
   // D14: a profile's run-at-a-glance numbers (the built-in templates' labels) and the statistics' words
   glMaxAlt: "Max altitude", glMaxSpeed: "Max speed", glBatUsed: "Battery used", glMinVolt: "Lowest voltage",
   glMaxCurrent: "Max current", glMinSats: "Fewest satellites", glMaxHdop: "Worst HDOP", glMaxClimb: "Fastest climb", glMaxXt: "Largest cross-track error (right)", glMinXt: "Largest cross-track error (left)",

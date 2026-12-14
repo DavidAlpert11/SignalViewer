@@ -266,7 +266,6 @@ export const en = {
   // M1: the Inspector's Step response (MATLAB's stepinfo)
   siTitle: "Step response",
   siHint: "Overshoot, rise and settling time of this signal in the window (the cursors' region, else what is shown) - as MATLAB's stepinfo, counted from the step.",
-  siMeasure: "Measure",
   siBand: "Settling band",
   siTarget: "Final value",
   siTargetAuto: "the window's end",
@@ -284,7 +283,6 @@ export const en = {
   siNever: "not within the window",
   siSsError: "Steady-state error",
   siCopy: "Copy the step-response numbers",
-  siStale: "The window changed - Measure again.",
   // M5: a figure's caption for the report
   plotCaption: "Caption for the report…",
   plotCaptionLabel: "Caption (under the figure in the PDF, Word and HTML report)",

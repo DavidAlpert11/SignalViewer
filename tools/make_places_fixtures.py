@@ -3,6 +3,7 @@ a line, an area) in each format the Places panel imports: KML, KMZ (a zip of tha
 (points only). Run again only to change them: python tools/make_places_fixtures.py"""
 import json
 import os
+import sys
 import zipfile
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "backend", "tests", "data", "places")
@@ -55,4 +56,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):     # say what it writes - never write it when asked for help
+        print(__doc__)
+        sys.exit(0)
     main()

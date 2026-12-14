@@ -199,7 +199,6 @@ export const he: typeof en = {
   startHealthOk: "בדיקת התקינות לא מצאה בעיות.",
   startLogPanel: "כל הממצאים, האירועים והפרמטרים",
   // RT1: the three report templates
-  startFromExample: "או התחילו מדוגמה:",
   glMaxAlt: "גובה מרבי", glMaxSpeed: "מהירות מרבית", glBatUsed: "צריכת סוללה", glMinVolt: "מתח נמוך ביותר",
   glMaxCurrent: "זרם מרבי", glMinSats: "מעט לוויינים ביותר", glMaxHdop: "HDOP גרוע ביותר", glMaxClimb: "טיפוס מהיר ביותר", glMaxXt: "הסטייה הגדולה מהמסלול (ימינה)", glMinXt: "הסטייה הגדולה מהמסלול (שמאלה)",
   glMinClimb: "קצב טיפוס נמוך ביותר",

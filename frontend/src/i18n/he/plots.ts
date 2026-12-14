@@ -266,7 +266,6 @@ export const he: typeof en = {
   // M1: the Inspector's Step response (MATLAB's stepinfo)
   siTitle: "תגובת מדרגה",
   siHint: "חריגה, זמן עלייה וזמן התייצבות של הסיגנל בחלון (בין הסמנים, אחרת מה שמוצג) - כמו stepinfo של MATLAB, נמדד מרגע המדרגה.",
-  siMeasure: "מדוד",
   siBand: "רצועת התייצבות",
   siTarget: "ערך סופי",
   siTargetAuto: "סוף החלון",
@@ -284,7 +283,6 @@ export const he: typeof en = {
   siNever: "לא בתוך החלון",
   siSsError: "שגיאת מצב מתמיד",
   siCopy: "העתק את מספרי תגובת המדרגה",
-  siStale: "החלון השתנה - מדוד שוב.",
   // M5: a figure's caption for the report
   plotCaption: "כיתוב לדוח…",
   plotCaptionLabel: "כיתוב (מתחת לאיור בדוח PDF, ‏Word ו-HTML)",
