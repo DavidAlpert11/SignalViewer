@@ -49,8 +49,8 @@ def test_findings_alone_are_observations_never_a_fail(tmp_path):
     assert top.count("No declared criteria - observations only") == 1 and "✖" not in top
     assert "judged while airborne" in top
     events = [ln for ln in top.splitlines() if ln.startswith("- ⚠")]
-    assert 1 <= len(events) <= 3 and events[0].startswith("- ⚠ O") and " · 138.4 – 140.4 s" in events[0]        # one event for the jolt of 138 - 140 s
-    assert "Vibration above 30" in events[0]                                            # the automatic check's own, folded in
+    assert 1 <= len(events) <= 3 and events[0].startswith("- ⚠ E") and " · 138.4 – 140.4 s" in events[0]        # one event for the jolt of 138 - 140 s
+    assert "49.33 m/s² (margin -19.33 m/s²) at 140.4 s" in events[0] and "6 findings merged" in events[0]   # the automatic check's own, folded in
     assert "| ⚠ | Vibration above 30" in md                                              # [[verdicts | all]]: the observations
 
 
@@ -71,3 +71,25 @@ def test_the_opening_in_hebrew(tmp_path):
     md = _md(tmp_path, [os.path.join(EX, "homework", "step_measured.csv")], "he.md", "he")
     top = _opening(md)
     assert "✖ **נכשל** - 2 מתוך 4 הקריטריונים המוצהרים נכשלו." in top and "*אוטומטי - לא נסקר*" in top
+
+
+def test_page_one_items_are_the_events_of_results_json(tmp_path):
+    """Engineer, sign-off round 5 (A7 / A11): an item of page 1 is an event of the one model - its id, span and merged
+    rows are results.json's `events`, its line not cut (the lead's value with its unit and time), nothing joined to it
+    that is not a row; every item of page 1 is in results.json's `opening`."""
+    import re
+    for extra in ([], ["--profile", "drone"]):
+        out = tmp_path / ("a%d.md" % len(extra))
+        assert main(["report", "--auto", os.path.join(EX, "copter_flight.bin"), *extra, "--out", str(out)]) == 0
+        top = _opening(out.read_text(encoding="utf-8"))
+        res = json.loads(out.with_name(out.stem + ".results.json").read_text(encoding="utf-8"))
+        evs = {e["id"]: e for e in res["events"]}
+        items = [ln for ln in top.splitlines() if ln.startswith("- ✖") or ln.startswith("- ⚠")]
+        assert items and [o["id"] for o in res["opening"]] == [ln.split()[2] for ln in items]
+        for ln, o in zip(items, res["opening"]):
+            e = evs[o["id"]]
+            assert o["rows"] == e["rows"] and (o["t0"], o["t1"]) == (round(e["t0"], 3), round(e["t1"], 3))
+            m = re.search(r"(\d+) findings merged", ln)
+            assert (int(m.group(1)) if m else 1) == len(e["rows"]) or not m and all(r for r in e["rows"])
+            assert "…" not in ln and "with it" not in ln and "m/s/s" not in ln
+        assert "49.33 m/s²" in items[0] and "at 140.4 s" in items[0]

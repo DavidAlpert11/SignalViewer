@@ -51,7 +51,7 @@ W: Dict[str, Dict[str, Any]] = {
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} inconclusive)", "sec": "s",
         "ev_ref": "reference", "ev_tol": "tolerance", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
-        "ev_more": "{n} more failed events - see Results.", "ev_with": " · with it: {t}",
+        "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
@@ -141,7 +141,7 @@ W: Dict[str, Dict[str, Any]] = {
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
         "gl_met": "{p} / {n}", "gl_inc": " ({n} לא חד-משמעיים)", "sec": "ש'",
         "ev_ref": "ייחוס", "ev_tol": "סבולת", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
-        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "ev_with": " · יחד איתו: {t}",
+        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
@@ -355,7 +355,7 @@ def _windows(p: Part, rids: Sequence[str]) -> List[str]:
 
 def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List[Dict], o: Dict):
     """The opening (skeleton B): what a manager reads and stops - page 1 alone answers."""
-    from app.reportparts import EVENT_SPAN, ranked_highlights
+    from app.reportparts import EVENT_SPAN
     w, S_ = _w(p), p.S
     if not rids:
         p.say("*%s*" % S_["sum_none"])
@@ -398,64 +398,49 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         how.append(w["how_pf" if j["pick"]["chosen"] else "how_pf_guess"].format(kind=_kind(p, j["pick"]), v=j["pick"]["profile"]["version"]))
     how.append(w["how_auto"])
     p.say(w["how"].format(list=" · ".join(how + _windows(p, rids) + _how_more(p, rids, j))))
-    mine = [h for h in highlights if h.get("part") != "requirements"]       # those are the ✖ above, with their numbers
-    ranked = [h for h in ranked_highlights(mine + _observed(p, rids, rows, mine), S_) if h["level"] in ("fail", "warn")]
-    # A7: events first - a finding spread over minutes (a signal's repeats) is in the details, not on page 1
-    ranked.sort(key=lambda h: "t0" in h and h["t1"] - h["t0"] > EVENT_SPAN)
-    evs = [e for e in vd.events(rows) if e["normative"]]
-    joined: set = set()
+    # A1 / A7 / A11 (engineer, sign-off round 5): page 1's items are the events of the one model (vd.events) - the same
+    # ids, spans and merged rows as results.json's `events`; a finding that is not a row (a stage's tracking, a special
+    # moment) stays in its section, never joined to a line here
+    allev = vd.events(rows)
+    evs = [e for e in allev if e["normative"]]
+    by = {r["id"]: r for r in rows}
     rid_of = {p.store.get(r).name: r for r in rids}
+    # the section where the app found it (What to look at's link): a finding at the same moment of the same run
+    found = [h for h in highlights if "t0" in h and h.get("at")]
+
+    def go(e: Dict[str, Any]) -> str:
+        h = next((h for h in found if (not h.get("run") or h.get("run") == rid_of.get(e["run"]))
+                  and h["t0"] <= e["t1"] + vd.EVENT_GAP and h["t1"] >= e["t0"] - vd.EVENT_GAP), None)
+        return " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h else ""
+
+    def ev_line(e: Dict[str, Any], mark: str) -> str:
+        """One event: its id, run, span, the lead row in full (its measured value with the unit, the margin), how many
+        rows were merged (their ids are results.json's) - shortened by leaving the members out, never by cutting."""
+        mine = [by[i] for i in e["rows"] if by[i]["normative"]]
+        r = _lead(e, by)
+        u = vd.unit(r)
+        span = vd.fmt(round(e["t0"], 2)) if e["t1"] - e["t0"] < 0.005 else "%s – %s" % (vd.fmt(round(e["t0"], 2)), vd.fmt(round(e["t1"], 2)))
+        what = _crit(r) if len(mine) <= 1 else (w["ev_one"] if len(mine) == 2 else w["ev_many"]).format(first=_crit(r), n=len(mine) - 1)
+        d = _dec(r["measured"])
+        nums = ""
+        if r["measured"] is not None:
+            nums = " - %s" % _fixed(r["measured"], d, u) + (" (%s %s)" % (w["margin_w"], _fixed(r["margin"], d, u)) if r["margin"] is not None else "")
+            if e["t1"] - e["t0"] >= 0.005 and r["at"] is not None:
+                nums += " " + w["at_t"].format(t=vd.fmt(round(r["at"], 2)))
+        more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
+        _shown({"id": e["id"], "kind": "failed" if e["normative"] else "observation", "t0": round(e["t0"], 3),
+                "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
+        return "- %s %s · %s%s %s · %s%s%s%s" % (mark, e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
+                                               what, nums, more, go(e))
     if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
-        by = {r["id"]: r for r in rows}
-        def ev_line(e: Dict[str, Any]) -> str:
-            mine = [by[i] for i in e["rows"] if by[i]["normative"]]
-            r = by[e["worst"]]
-            u = vd.unit(r)
-            span = vd.fmt(round(e["t0"], 2)) if e["t1"] - e["t0"] < 0.005 else "%s – %s" % (vd.fmt(round(e["t0"], 2)), vd.fmt(round(e["t1"], 2)))
-            what = _crit(r) if len(mine) == 1 else (w["ev_one"] if len(mine) == 2 else w["ev_many"]).format(first=_crit(r), n=len(mine) - 1)
-            d = _dec(r["measured"])
-            nums = " - %s (%s %s)" % (_fixed(r["measured"], d, u), w["margin_w"], _fixed(r["margin"], d, u)) if r["measured"] is not None else ""
-            more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > len(mine) else ""
-            # A7: what the app observed at the same moment is this event, not another line on page 1
-            near = [h for h in ranked if "t0" in h and not ((h.get("part") == "tracking" or str(h.get("key") or "").startswith("trk:")) and h["level"] != "fail")
-                    and (not h.get("run") or h.get("run") == rid_of.get(e["run"]))
-                    and h["t0"] <= e["t1"] + vd.EVENT_GAP and h["t1"] >= e["t0"] - vd.EVENT_GAP]
-            for h in near:
-                joined.add(id(h))
-            if near:
-                t = near[0]["text"].split(" - with it")[0]
-                more += w["ev_with"].format(t=(t if len(t) <= 120 else t[:120].rsplit(" ", 1)[0] + " …").rstrip("."))
-            _shown({"id": e["id"], "kind": "failed", "t0": round(e["t0"], 3), "t1": round(e["t1"], 3), "rows": e["rows"]})
-            return "- ✖ %s · %s%s %s · %s%s%s" % (e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"], what, nums, more)
-        p.say(w["top_failed"] + "\n" + "\n".join(ev_line(e) for e in evs[:TOP_EVENTS]))
+        p.say(w["top_failed"] + "\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
         if len(evs) > TOP_EVENTS:
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
-    # B5 / A7: an item of the top 3 is an event - with its time (one without is in its section) and an id
-    # a pair's RMS / max error is a statistic (its max often at a command's step, A6), not an event: only a pair
-    # outside its tolerance (level fail) reaches page 1
-    cands = [h for h in ranked if id(h) not in joined and "t0" in h and not ((h.get("part") == "tracking" or str(h.get("key") or "").startswith("trk:")) and h["level"] != "fail")]
-    # A7: an event is one moment - a finding repeated over minutes (spikes 78 s apart) is in its section, not page 1;
-    # and no two items of page 1 overlap in time (one incident is said once)
-    taken = [(e["t0"] - vd.EVENT_GAP, e["t1"] + vd.EVENT_GAP, rid_of.get(e["run"])) for e in evs[:TOP_EVENTS]]
-    ranked = []
-    for h in cands:
-        if h["t1"] - h["t0"] > EVENT_SPAN:
-            continue
-        if any(a <= h["t1"] and h["t0"] <= b and (not h.get("run") or not r or h.get("run") == r) for a, b, r in taken):
-            continue
-        ranked.append(h)
-        taken.append((h["t0"] - vd.EVENT_GAP, h["t1"] + vd.EVENT_GAP, h.get("run")))
-        if len(ranked) >= max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS)):
-            break
-    if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
-        def line(h: Dict) -> str:
-            go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
-            t = h["text"] if len(h["text"]) <= 320 else h["text"][:320].rsplit(" ", 1)[0] + " …"
-            import hashlib
-            oid = "O" + hashlib.sha1(("%s|%s|%s" % (h.get("run", ""), round(h["t0"], 2), h.get("key", ""))).encode("utf-8")).hexdigest()[:8]
-            _shown({"id": oid, "kind": "observation", "t0": round(h["t0"], 3), "t1": round(h["t1"], 3), "text": t})
-            return "- ⚠ %s · %s%s" % (oid, t.rstrip("."), go)
-        p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked))
+    # B5 / A2: the observations outside, as events - "outside" (⚠), never ✖; one moment each (a row's repeats over
+    # minutes are in its section), the top 3 with the failed events
+    obs = [e for e in allev if not e["normative"] and e["t1"] - e["t0"] <= EVENT_SPAN][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
+    if obs:
+        p.say(w["top"] + "\n" + "\n".join(ev_line(e, "⚠") for e in obs))
     _evidence(p, rids, rows)
     seen: Dict[str, Dict] = {}
     for f in facts:
@@ -486,7 +471,7 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
     if not cands:
         evs = [e for e in vd.events(rows) if not e["normative"]]
         by = {r["id"]: r for r in rows}
-        cands = [by[i] for e in evs[:1] for i in e["rows"] if by[i]["signal"]][:1]
+        cands = [r for r in (_lead(e, by) for e in evs[:1]) if r["signal"]]
     for r in cands[:1]:
         rid = rid_of.get(r["run"])
         sig = r["signal"].split(",")[0]
@@ -641,7 +626,7 @@ def profile(p: Part, rids: List[str], arg: str, o: Dict):
     crit, _ = profiles.criteria(pr, names, p.lang)
     words = profiles.WORDS.get(p.lang, profiles.WORDS["en"])
     said = sorted({c["name"].split(" · ")[0] for c in crit}) or [words["role"][r] for r, _, _ in pr["checks"]]
-    p.say(w["pf_chosen" if pick["chosen"] else "pf_guess"].format(kind=_kind(p, pick), id=pr["kind"], list="; ".join(said)))
+    p.say(w["pf_chosen" if pick["chosen"] else "pf_guess"].format(kind=_kind(p, pick), id=pr["kind"], list="; ".join(said).replace("m/s/s", "m/s²")))
     if pr["notAsked"]:
         p.say("*%s*" % w["pf_not"].format(list=", ".join(words["role"][r] for r in pr["notAsked"])))
     miss = sorted({r for rid in rids for r in j["missing"].get(rid, [])})
@@ -708,27 +693,21 @@ def regression(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % w["rg_obs"].format(a=a, b=b2))
 
 
+def _lead(e: Dict[str, Any], by: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """An event's lead row: its worst failed criterion; with none, the observation furthest outside its bound (a row
+    with a margin and a signal first), what the app's log says of itself last."""
+    if e.get("worst"):
+        return by[e["worst"]]
+    rs = [by[i] for i in e["rows"]]
+    return min(rs, key=lambda r: (r["kind"] in _LOG_LINES, r["margin"] is None, not r["signal"],
+                                  r["margin"] if r["margin"] is not None else 0.0))
+
+
 def _crit(r: Dict[str, Any]) -> str:
     """A3: the requirement's own name, and the criterion it states when the name does not say it."""
-    name, crit = r["name"], r["criterion"]
+    # A9: m/s² written one way (a profile's criterion says m/s/s, the signal's unit is kept as the log has it)
+    name, crit = (str(r[k] or "").replace("m/s/s", "m/s²") for k in ("name", "criterion"))
     return name if not crit or crit == name else crit if not name else "%s (%s)" % (name, crit)
-
-
-def _observed(p: Part, rids: Sequence[str], rows: List[Dict], highlights: List[Dict]) -> List[Dict]:
-    """The automatic check's observations outside its bounds as events, when no part of the document said them (a
-    report without [[health]] still opens with the vibration of 140 s)."""
-    said = " ".join(h["text"] for h in highlights)
-    rid_of = {p.store.get(r).name: r for r in rids}
-    out = []
-    for r in rows:
-        if r["normative"] or r["verdict"] != vd.FAIL or r["name"] in said:
-            continue
-        h: Dict[str, Any] = {"level": "warn", "score": 3.0 if r["kind"] in _LOG_LINES else 6.0, "text": ("%s: %s" % (r["run"], r["name"])) if len(rids) > 1 else r["name"],
-                             "key": "", "weak": False}
-        if r["at"] is not None:
-            h.update(t0=float(r["at"]), t1=float(r["at"]), run=rid_of.get(r["run"], ""))
-        out.append(h)
-    return out
 
 
 STEP_KINDS = ("settle", "overshoot", "rise", "sserror")
@@ -790,7 +769,7 @@ def verdicts(p: Part, rids: List[str], arg: str, o: Dict):
     obs = [r for r in rows if not r["normative"] and r["verdict"] == vd.FAIL]
     if obs and (o.get("all") or not norm):
         p.say(w["obs_title"])
-        p.say(table(w["obs_head"], [["⚠", r["name"], vd.fmt(None if r["at"] is None else round(r["at"], 2)), r["run"]]
+        p.say(table(w["obs_head"], [["⚠", r["name"].replace("m/s/s", "m/s²"), vd.fmt(None if r["at"] is None else round(r["at"], 2)), r["run"]]
                                     for r in obs]))
 
 
