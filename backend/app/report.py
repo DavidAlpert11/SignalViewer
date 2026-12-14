@@ -85,6 +85,8 @@ def y_label(signals: List[Dict]) -> str:
     from svcore.derived_units import unit_of
     from svcore.naming import without_unit
     lines = [x for x in signals if not x.get("state") and x.get("name")]
+    # a limit / reference line drawn dashed or dotted (a report part's) names nothing on the axis - the legend says it
+    lines = [x for x in lines if x.get("style") not in ("dash", "dot")] or lines
     if not lines:
         return ""
     units = {unit_of(x["name"]) for x in lines}

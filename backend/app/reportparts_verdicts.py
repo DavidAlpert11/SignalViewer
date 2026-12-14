@@ -49,7 +49,7 @@ W: Dict[str, Dict[str, Any]] = {
         "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
-        "ev_limit": "limit", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
+        "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
         "ev_more": "{n} more failed events - see Results.", "ev_with": " · with it: {t}",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
@@ -138,7 +138,7 @@ W: Dict[str, Dict[str, Any]] = {
         "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
-        "ev_limit": "גבול", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
+        "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "ev_with": " · יחד איתו: {t}",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
@@ -464,6 +464,21 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
         lims = [r["limit"]] if r["limit"] is not None and r["kind"] in ("range", "") else []
         if r["kind"] == "range" and r["criterion"].count(",") == 1 and "∈" in r["criterion"] and r["limit"] is not None:
             lims = [r["limit"], -r["limit"]] if r["limit"] > 0 else [r["limit"], -r["limit"]]
+        if r["kind"] in STEP_KINDS:                       # a step metric: the step, its final value and the overshoot allowed
+            import re
+            import numpy as np
+            m = re.match(r"\s*([-\d.]+)", r["window"] or "")
+            ts = float(m.group(1)) if m else float(t[0])
+            y = np.asarray(_y, dtype=float)
+            y0 = float(np.median(y[t < ts])) if np.any(t < ts) else float(y[0])
+            y1 = float(np.mean(y[t >= t[-1] - 1.0]))
+            fin = ("%s %s %s" % (w["ev_final"], vd.fmt(y1, 3), vd.unit({"signal": sig}))).strip()
+            lines.append(sig_line(p.series(fin, [t[0], t[-1]], [y1, y1]), fin, 3, style="dot", width=1))
+            if r["kind"] == "overshoot" and r["limit"] is not None:
+                yl = y1 + float(r["limit"]) / 100.0 * (y1 - y0)
+                name = w["ev_os_limit"]
+                lines.append(sig_line(p.series(name, [t[0], t[-1]], [yl, yl]), name, 2, style="dash", width=1))
+            r = {**r, "at": max(r["at"], ts)}
         for k, lim in enumerate(lims):
             name = ("%s %s %s" % (w["ev_limit"], vd.fmt(lim), u)).strip() + (" " if k else "")
             lines.append(sig_line(p.series(name, [t[0], t[-1]], [lim, lim]), name, 2, style="dash", width=1))
@@ -531,7 +546,7 @@ def _how_more(p: Part, rids: Sequence[str], j: Dict[str, Any]) -> List[str]:
     out = [w["how_time"]]
     if rates:
         lo, hi = min(rates), max(rates)
-        rate = vd.fmt(round(lo)) if hi - lo < 0.5 else "%s – %s" % (vd.fmt(round(lo)), vd.fmt(round(hi)))
+        rate = vd.fmt(lo, 3) if hi - lo < 0.5 else "%s – %s" % (vd.fmt(lo, 2), vd.fmt(hi, 3))
         out.append(w["how_rate"].format(r=rate, dt=vd.fmt(1.0 / hi, 2)))
     hit = sum(1 for r in j["rows"] if r.get("gated"))
     out.append(w["how_gate_doubt"] if j["summary"]["doubt"] else w["how_gate_hit"].format(n=hit) if hit else w["how_gate_ok"])
@@ -664,7 +679,7 @@ def _dec(v: Optional[float], sig: int = 4) -> int:
     import math
     if v is None or v == 0 or not math.isfinite(v):
         return 2
-    return max(0, min(6, sig - 1 - int(math.floor(math.log10(abs(v))))))
+    return max(0, min(4, sig - 1 - int(math.floor(math.log10(abs(v))))))
 
 
 def _fixed(v: Optional[float], d: int, u: str) -> str:

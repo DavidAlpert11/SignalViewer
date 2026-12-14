@@ -128,7 +128,7 @@ def _req_numbers(r: Dict[str, Any], kind: str, lo, hi):
 def _rule(kind: str) -> str:
     """How the check is evaluated (A3: any sample vs sustained) - the drill-down says it."""
     return {"range": "every sample in the window", "rate": "every sample in the window", "track": "every sample in the window",
-            "settle": "from the time given on", "overshoot": "the peak after the step", "rise": "10 % to 90 % of the step",
+            "settle": "from the step until it stays inside its band", "overshoot": "the peak after the step", "rise": "10 % to 90 % of the step",
             "sserror": "the mean of the last part of the window", "order": "the first moment of each"}.get(kind, "")
 
 
@@ -437,7 +437,7 @@ EVENT_GAP = 5.0                  # s: failures of one run closer than this are o
 def events(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """A7: the failures (normative) and the observations outside, clustered per run by time - one event per moment, with
     a stable id (from its rows' ids), its span, the rows merged, and the worst normative row in it (or None)."""
-    bad = sorted((r for r in rows if r["verdict"] == FAIL and r["at"] is not None and r.get("kind") != "fidelity"),
+    bad = sorted((r for r in rows if r["verdict"] == FAIL and r["at"] is not None),
                  key=lambda r: (r["run"], r["at"]))
     out: List[Dict[str, Any]] = []
     for r in bad:
