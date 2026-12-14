@@ -139,6 +139,18 @@ in *Columns*, round 1 then genetic rounds until the stop; `pid_wrapper.svstudy.j
 optimizer; `merge_example.py` is a merge program. They run through `{{study_cli}} wrap script.py …`: the app's own
 Python, none of yours needed.
 
+**Try it with an example** (*Sweeps ▸ Run from the app*, and the welcome page's gallery under *Sweeps*) opens the same
+PID model with one choice changed - one case per choice, written fresh into `~/.signalviewer/examples_work/cases/<case>`
+so it starts at round 1 - and a four-line checklist above the steps: what to press, what you should see, what to press
+next, and where your own program goes (its source one click away). The cases: how the runs start (one at a time, in
+parallel, a wrapper that gets the whole round, the round as one `envelope.json`), how the results come back (merged by a
+program of yours, the results folder emptied first - asked, a run that fails on purpose), how the next round is chosen
+(the envelope's next part, near the best, genetic, my optimizer, a new envelope by hand - each with its stop condition)
+and design choices (a PID / LQR tree with a filter under PID, run from the app; the same as a finished table with empty
+cells, recognised in *Columns* by itself). Beside each choice in *Next runs* and *Run settings*, **Try it ▸** opens its
+case. From the command line: `signalviewer-cli study-example` lists them, `study-example <case> --out <folder>` writes
+one, `study loop <its study> --local` runs it to its stop.
+
 *File ▾ ▸ Save the study as a template…* keeps a study run from the app - its columns, goal, how it runs and how the
 next round is chosen, without its rounds - in `~/.signalviewer/study_templates`, with the scripts it runs from its folder
 (`{{study_dir}}/…`). *Sweeps ▸ Run from the app ▸ From a template ▾* starts a new study from one (the example's two
