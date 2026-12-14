@@ -433,7 +433,7 @@ export const en = {
   fndTruthNav: "Truth vs navigation: errors", fndTruthNavHint: "Both on a map and Compare objects opened on them: position, velocity and attitude errors with their statistics",
   fndStates: "Modes ({n} signals)", fndStatesHint: "As coloured bands over the time plots",
   fndCopies: "Sensors in copies ({n} sets)", fndCopiesHint: "A plot per field with every copy, so a copy that disagrees shows",
-  fndEffort: "Actuators ({n} signals)", fndEffortHint: "Each in a plot of its own, so a saturation or a chatter shows",
+  fndEffort: "Actuators and control outputs ({n} signals)", fndEffortHint: "Each in a plot of its own, so a saturation or a chatter shows",
   fndBytes: "Byte columns → Messages", fndBytesHint: "Decode them as messages (the Messages panel)",
   fndEnvelope: "Envelope of {n} runs", fndEnvelopeHint: "The signals the runs share, each as one envelope",
   fndWhy: "Why?", fndWhyTitle: "What the app matched, by name",

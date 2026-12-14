@@ -317,6 +317,13 @@ export async function anglesFromQuaternions(run: RunInfo): Promise<string[]> {
 
 /* ---- everything found in one file ------------------------------------------------------------------ */
 
+const EFFORT_WORD = /effort|actuat|motor|servo|valve|throttle|pwm|duty|torque|rc_?out/i;
+/** C4 (student review): a homework step file's lone `u` (or `x.out`) is an input, not news - the *Found* line names
+ *  actuators when one says so by its name (motor, servo, throttle...) or when there are several. */
+export function effortWorthSaying(names: string[]): boolean {
+  return names.length >= 2 || names.some((n) => EFFORT_WORD.test(n.split(/[./]/).pop() ?? n));
+}
+
 const MAX_WHY = 12;
 const cut = (xs: string[]) => (xs.length > MAX_WHY ? [...xs.slice(0, MAX_WHY), `… +${xs.length - MAX_WHY}`] : xs);
 const leaf = (id: string) => bare(id.slice(id.indexOf("/") + 1));
@@ -347,7 +354,7 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   const copies = copySets(run.signals);
   if (copies.length) out.push({ id: "copies", n: copies.length, why: cut(copies.map((c) => `${c.copies.join(" / ")}: ${c.fields.slice(0, 4).map((f) => f.field).join(", ")}${c.fields.length > 4 ? "…" : ""}`)) });
   const effort = effortNames(run);
-  if (effort.length) out.push({ id: "effort", n: effort.length, why: cut(effort.map(bare)) });
+  if (effortWorthSaying(effort)) out.push({ id: "effort", n: effort.length, why: cut(effort.map(bare)) });
   const bytes = byteColumns(run);
   if (bytes.length >= 2) out.push({ id: "bytes", n: 1, why: [`${leaf(bytes[0])} … ${leaf(bytes[bytes.length - 1])}`] });
   const files = runs.filter((r) => r.format !== "derived");

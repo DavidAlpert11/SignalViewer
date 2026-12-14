@@ -606,6 +606,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-13 RV-S-C4 (session F): Found line: a lone u not an actuator; Vitest found.effort, e2e test_found, test_chain, test_maps_names_pairs.
 - 2026-12-13 RV-S-C5 (session F): file dialog row actions on the picked row only; e2e test_student_review, test_file_browser_edit.
 - 2026-12-13 RV-S-C6 (session F): older toasts fold to one line; e2e test_student_review + calm_screen, flat_line_solo, less_clutter, clear_follows.
 - 2026-12-13 RV-S-C7 (session F): Hebrew formula help LTR code (withCode); e2e test_student_review.
