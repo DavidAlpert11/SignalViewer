@@ -70,11 +70,11 @@ export default function CommandPalette() {
     // "Clear: the report" - the item's own words go on after the colon, so not with a capital (English)
     const cl = (x: string) => `${t("clearMenu")}: ${st().lang === "en" ? x.charAt(0).toLowerCase() + x.slice(1) : x}`;
     const base: Cmd[] = [
-      { id: "open", label: t("openFiles"), group: t("files"), icon: <Icon.Folder />, run: () => useApp.setState({ browserOpen: true }), keys: "Ctrl O" },
-      { id: "quickopen", label: t("quickOpen"), group: t("files"), icon: <Icon.Folder />, run: () => window.setTimeout(() => useApp.setState({ paletteOpen: true, paletteMode: "open" }), 0), keys: "Ctrl P" },
-      { id: "savesession", label: t("saveSession"), group: t("files"), icon: <Icon.Save />, run: saveSession, keys: "Ctrl S" },
+      { id: "open", label: t("openFiles"), group: t("files"), icon: <Icon.Folder />, run: () => useApp.setState({ browserOpen: true }), keys: "Ctrl+O" },
+      { id: "quickopen", label: t("quickOpen"), group: t("files"), icon: <Icon.Folder />, run: () => window.setTimeout(() => useApp.setState({ paletteOpen: true, paletteMode: "open" }), 0), keys: "Ctrl+P" },
+      { id: "savesession", label: t("saveSession"), group: t("files"), icon: <Icon.Save />, run: saveSession, keys: "Ctrl+S" },
       { id: "exportrec", label: t("xrMenu"), group: t("files"), icon: <Icon.Download />, run: () => useApp.setState({ exportRecOpen: true }) },
-      { id: "opensession", label: t("openSession"), group: t("files"), icon: <Icon.Open />, run: () => openSession(), keys: "Ctrl ⇧ O" },
+      { id: "opensession", label: t("openSession"), group: t("files"), icon: <Icon.Open />, run: () => openSession(), keys: "Ctrl+Shift+O" },
       ...(st().lastWork ? [{ id: "lastwork", label: t("lastWorkMenu"), group: t("files"), icon: <Icon.Open />, run: () => { void openLastWork(); } }] : []),
       { id: "retarget-current", label: t("replaceInputFiles"), group: t("files"), icon: <Icon.Replace />, run: () => startRetarget() },
       { id: "retarget-session", label: t("openSessionNewFiles"), group: t("files"), icon: <Icon.Replace />, run: pickSessionForRetarget },
@@ -92,7 +92,7 @@ export default function CommandPalette() {
       // TR19: the signals selected in the list, together (A − B, pairs, magnitude, RMS across)
       ...selectionOps(st().listSel, (k, p) => t(k, p)).map((o) => ({ id: `sel-${o.id}`, label: o.label,
         group: t("palSelOps", { n: new Set(st().listSel).size }), icon: <Icon.Analysis />, run: o.run })),
-      { id: "settings", label: t("settings"), group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ settingsOpen: true }), keys: "Ctrl ," },
+      { id: "settings", label: t("settings"), group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ settingsOpen: true }), keys: "Ctrl+," },
       { id: "startpage", label: t("startPage"), group: t("hHelp"), run: () => useApp.setState({ area: "recordings", startOpen: true }) },
       { id: "guide", label: t("menuGuide"), group: t("hHelp"), icon: <Icon.Keyboard />, run: () => useApp.setState({ guideOpen: true }), keys: "F1" },
       { id: "help", label: t("shortcuts"), group: t("hHelp"), icon: <Icon.Keyboard />, run: () => useApp.setState({ helpOpen: true }), keys: "?" },
@@ -214,9 +214,9 @@ export default function CommandPalette() {
       { id: "restyle-lines", label: t("setLinesApply"), group: t("plot"), icon: <Icon.Layout />, run: () => { actions.applyLineDefaults(); } },
       { id: "sppairs", label: t("spPairs"), group: t("plot"), icon: <Icon.Layout />, run: () => { actions.plotSetpointPairs(); } },
       ...(["left", "right", "up", "down"] as const).map((d) => ({ id: `moveplot-${d}`, label: t(`plotMove_${d}`), group: t("plot"),
-        run: () => { actions.moveActivePlot(d); }, keys: `Ctrl ⇧ ${{ left: "←", right: "→", up: "↑", down: "↓" }[d]}` })),
-      { id: "undo", label: t("undo"), group: t("undo"), icon: <Icon.Undo />, run: () => st().undo(), keys: "Ctrl Z" },
-      { id: "redo", label: t("redo"), group: t("undo"), icon: <Icon.Redo />, run: () => st().redo(), keys: "Ctrl Y" },
+        run: () => { actions.moveActivePlot(d); }, keys: `Ctrl+Shift+${{ left: "←", right: "→", up: "↑", down: "↓" }[d]}` })),
+      { id: "undo", label: t("undo"), group: t("undo"), icon: <Icon.Undo />, run: () => st().undo(), keys: "Ctrl+Z" },
+      { id: "redo", label: t("redo"), group: t("undo"), icon: <Icon.Redo />, run: () => st().redo(), keys: "Ctrl+Y" },
       { id: "theme", label: `${t("theme")}: ${st().theme === "dark" ? t("light") : t("dark")}`, group: t("theme"), icon: <Icon.Sun />, run: () => useApp.setState({ theme: st().theme === "dark" ? "light" : "dark" }) },
       { id: "lang", label: t("language"), group: t("theme"), icon: <Icon.Globe />, run: () => useApp.setState({ lang: st().lang === "he" ? "en" : "he" }) },
       { id: "live", label: t("stream"), group: t("files"), icon: <Icon.Live />, run: toggleLive },

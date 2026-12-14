@@ -48,7 +48,9 @@ export default function TrailRow() {
       <button type="button" className="btn tl-trail-all" aria-pressed={whole} title={t("tlTrailWholeHint")}
         onClick={() => set(own === null ? { tail: 0 } : { tail: undefined, tailGhost: undefined })}>{t("tlTrailWhole")}</button>
       {!whole && <label className="check tl-trail-ghost" title={t("mapTailGhostHint")}>
-        <input type="checkbox" checked={!!first.tailGhost} onChange={(e) => set({ tailGhost: e.target.checked || undefined })} />{t("mapTailGhost")}</label>}
+        <input type="checkbox" checked={!!first.tailGhost} onChange={(e) => set({ tailGhost: e.target.checked || undefined })} />
+        {/* D-9: the words in a box of their own - a bare text node in the inline-flex label could not end in "…" */}
+        <span className="tl-trail-ghost-text">{t("mapTailGhost")}</span></label>}
     </div>
   );
 }

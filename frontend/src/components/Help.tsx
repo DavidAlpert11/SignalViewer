@@ -5,12 +5,12 @@ import { Icon } from "../icons";
 import { copyErrorDetails } from "../errorReport";
 
 const ROWS: [string, TKey][] = [
-  ["Ctrl K", "hCommands"], ["Ctrl O", "openFiles"], ["Ctrl S", "saveSession"], ["Ctrl ⇧ O", "openSession"],
-  ["Ctrl Z", "undo"], ["Ctrl Y", "redo"], ["Space", "hCursor"], ["D", "dualCursor"], ["← →", "hMoveCursor"],
-  ["⇧ ← →", "hMoveCursorFast"], ["1 – 9", "hSelectPlot"], ["Ctrl P", "quickOpen"], ["Ctrl PgUp / PgDn", "hSwitchTab"], ["M", "soloPlot"], ["R", "resetZoom"], ["Backspace", "zoomBack"], ["F5", "refreshAll"], ["P", "hPlay"], ["] / [", "hEvents"], ["Delete", "hRemoveSignal"],
-  ["← → ↑ ↓ · + − · F · 0", "hMapKeys"], ["Q · ⇧ Q · X", "relKeysHint"],
+  ["Ctrl+K", "hCommands"], ["Ctrl+O", "openFiles"], ["Ctrl+S", "saveSession"], ["Ctrl+Shift+O", "openSession"],
+  ["Ctrl+Z", "undo"], ["Ctrl+Y", "redo"], ["Space", "hCursor"], ["D", "dualCursor"], ["← →", "hMoveCursor"],
+  ["Shift+← →", "hMoveCursorFast"], ["1 – 9", "hSelectPlot"], ["Ctrl+P", "quickOpen"], ["Ctrl+PgUp / PgDn", "hSwitchTab"], ["M", "soloPlot"], ["R", "resetZoom"], ["Backspace", "zoomBack"], ["F5", "refreshAll"], ["P", "hPlay"], ["] / [", "hEvents"], ["Delete", "hRemoveSignal"],
+  ["← → ↑ ↓ · + − · F · 0", "hMapKeys"], ["Q · Shift+Q · X", "relKeysHint"],
   ["Ctrl+Shift+← → ↑ ↓", "hMovePlot"],
-  ["Ctrl +  /  Ctrl −", "hTextSize"], ["Ctrl 0", "hTextReset"], ["?", "shortcuts"], ["F1", "menuGuide"], ["Esc", "hEscape"],
+  ["Ctrl+Plus / Ctrl+Minus", "hTextSize"], ["Ctrl+0", "hTextReset"], ["?", "shortcuts"], ["F1", "menuGuide"], ["Esc", "hEscape"],
 ];
 const MOUSE: [TKey, TKey][] = [
   ["hDrag", "hDragDo"], ["hWheel", "hWheelDo"], ["hDouble", "hDoubleDo"], ["hClick", "hClickDo"],

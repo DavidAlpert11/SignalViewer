@@ -115,7 +115,7 @@ def test_palette_one_confluence_entry_and_shortcuts_on_the_right(pg):
     pg.fill(".palette-input", "Settings")
     row = pg.locator(".pal-item[data-cmd=settings]")
     assert row.locator(".grp").inner_text().strip() == ""                         # no category beside it
-    assert row.locator(".pal-keys").inner_text().strip() == "Ctrl ,"
+    assert row.locator(".pal-keys").inner_text().strip() == "Ctrl+,"
     pg.fill(".palette-input", "Clear the report")
     assert "Clear: the report" in pg.locator(".pal-item[data-cmd=clearreport]").inner_text()
     pg.keyboard.press("Escape")
