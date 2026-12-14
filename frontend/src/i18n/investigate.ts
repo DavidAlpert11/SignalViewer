@@ -68,6 +68,8 @@ export const en = {
   ovTitle: "The run at a glance",
   ovFile: "Which run",
   ovSummary2: "{d} s · {f} flags",
+  ovSummaryFile: "this file: {d} s · {f} flags",
+  ovFileWhich: "The strip describes this one file; the time bar and the plots span every open file",
   ovPickHint: "Click: pick · Ctrl or Shift+click: add (same row: or · another row: and) · double-click: zoom",
   ovView: "Where the active plot is zoomed",
   ovAdd: "Add a row: a state signal or a condition",
