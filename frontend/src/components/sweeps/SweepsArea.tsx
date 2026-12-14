@@ -34,7 +34,7 @@ import { Icon } from "../../icons";
 import { sweepApi } from "../../sweeps/api";
 import { drawOf, lastStudies, useCanRedo, useCanUndo, useSweeps, useStudy, wireQuestion, type Study } from "../../sweeps/state";
 import { notify, notifyError, say } from "../../sweeps/notify";
-import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showMask, shownAxes } from "../../sweeps/view";
+import { activeParams, colLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes } from "../../sweeps/view";
 import { hasFilter } from "../../sweeps/filters";
 import { acrossFilters, filterParts, modeKeep, ownFilters, runsTabAsk, setFilterColumns, setKeep } from "../../sweeps/tabs";
 import { filterText } from "../../sweeps/scales";
@@ -503,9 +503,11 @@ function ResultsCenter({ study }: { study: Study }) {
   const shown = partial && runs!.kept !== undefined ? runs!.kept : drawnKept;
   const total = partial ? runs!.total : n;
   // the open set drawn thick; else (SX7) the active group's sets - a click on a group shows them
-  const groupM = useMemo(() => (study.answer && v.activeGroup && v.activeGroup !== "all"
+  // (not when the group is what Show ▾ shows: every line drawn would be thick - no mark at all)
+  const showing = showKeyOf(study);
+  const groupM = useMemo(() => (study.answer && v.activeGroup && v.activeGroup !== "all" && v.activeGroup !== (showing === "fail" ? "fails" : showing)
     ? maskOfKey(study.answer, v.groups ?? [], v.activeGroup, v.rerun, [], setIds(study.answer)) : null),
-    [study.answer, v.activeGroup, v.groups, v.rerun]);
+    [study.answer, v.activeGroup, v.groups, v.rerun, showing]);
   const highlight = useMemo(() => {
     if ((v.pinned === null && !groupM) || !n) return null;
     const h = new Uint8Array(n);

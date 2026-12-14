@@ -2,6 +2,17 @@
 
 ## Next – unreleased
 
+- **Run from the app: start over, run a suggestion, change the goal (the owner's findings on the PID example).**
+  Reset asks whether to start over from round 1 - the rounds' folders are moved aside into `next/old_<date>` (kept) - so
+  a new run no longer needs the folder deleted by hand. The suggested sets of Next runs have *Run these N as the next
+  round* (exactly those sets, not the strategy's choice). A goal of limits only works (no "has no objective"); when the
+  goal changes, the rounds before it are not compared with the rounds after it (Rounds says "another goal"). Switching
+  between this PC and a wrapper keeps each one's command. Run settings say how your program learns the results folder
+  ({{results_dir}} in its command or parameters file) and warn when nothing tells it; the time limit is the app's
+  watchdog, not a parameter of your program. The start grid and *near the best* stay inside an envelope typed as text
+  (they went over 0..1). A save dialog no longer suggests a name with ":" (Windows refused "PID in wind: …"). A click on
+  Fail (or any group) in Results shows those sets - it no longer drew every line thick.
+
 ## 1.54.0 – 2026-12-14
 
 **Highlights:** one test method for every report - a first page that answers alone (the verdict against what you

@@ -751,6 +751,8 @@ export const swEn = {
   swExploreAllN: "All {n} parameters",
   swExploreN: "{n} of {of} parameters",
   swExploredOnly: "exploring {list}",
+  swNextSend: "Run these {n} as the next round", swNextSendHint: "The next round is exactly these sets, each in every scenario - the way of choosing set above is not asked this time. The round's runs are then in Rounds and This round's runs.",
+  swNextSent: "The next round is running: the {n} suggested sets, each in every scenario.",
   swNextStale: "The question changed since these were suggested.",
   swMarkOther: "moves {p}, which this map does not show",
   swRepRobust: "Robust to: {list}",

@@ -18,6 +18,9 @@ import RerunList from "./RerunList";
 import MapsView from "./MapView";
 import { KINDS, MARK, stamp } from "../../sweeps/next";
 import { copyText } from "../../errorReport";
+import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
+import { askClean } from "../../sweeps/askClean";
+import { saveStudyDialog } from "./StudyPanel";
 
 const DEFAULT_KINDS: SuggestKind[] = ["edge", "best", "disagree", "missing"];
 /** the run list's formats: a file name's ending, its name in the menu */
@@ -163,6 +166,21 @@ export function ProposeSide({ study }: { study: Study }) {
 /** The suggested runs on the maps and as a list (exported to run outside). */
 export function ProposeMain({ study }: { study: Study }) {
   const { t, res, run, combos, exportMenu, same, shownCols, everyCol, setEveryCol, stale, marks } = useNext(study);
+  // the owner (2026-12-14: "how do I take THIS suggestion, not the algorithm above it"): in a study run from the app,
+  // the sets listed here are the next round as they are (the strategy chosen above is not asked this time)
+  const runsHere = useStudyPanel((s) => s.open && !s.demo && !!s.study?.launcher?.submit?.length);
+  const running = useStudyPanel((s) => !!s.loopProgress?.running);
+  const sendThese = async () => {
+    if (!res?.suggestions.length) return;
+    if (isUnsaved() || !useStudyPanel.getState().path) { if (!(await saveStudyDialog(t))) return; }
+    let clean: boolean | null | undefined;
+    try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
+    if (clean === null) return;
+    try {
+      await loopAction("next", clean ?? undefined, { manual: { sets: res.suggestions.map((x) => x.params) } });
+      if (!useStudyPanel.getState().error) notify(t("swNextSent", { n: res.suggestions.length }));
+    } catch (e) { notifyError(e); }
+  };
   return (
     <>
     {stale && <div className="sw-banner" role="status">{t("swNextStale")}<button className="btn primary" onClick={run}>{t("swSuggest")}</button></div>}
@@ -174,7 +192,9 @@ export function ProposeMain({ study }: { study: Study }) {
           {res.budget !== undefined && res.suggestions.length < res.budget &&
             <span className="hint sw-fewer">{t("swFewerFound", { n: res.suggestions.length, b: res.budget })}</span>}
           {res.focus && <span className="hint">{t("swExploredOnly", { list: res.focus.join(", ") })}</span>}
-          <button className="btn outline" disabled={!res.suggestions.length} onClick={exportMenu}>{t("swNextExport")} ▾</button></div>
+          <button className="btn outline" disabled={!res.suggestions.length} onClick={exportMenu}>{t("swNextExport")} ▾</button>
+          {runsHere && <button className="btn primary sw-next-send" disabled={!res.suggestions.length || running || stale} title={t(stale ? "swNextStale" : "swNextSendHint")}
+            onClick={() => { void sendThese(); }}>{t("swNextSend", { n: res.suggestions.length })}</button>}</div>
         {same.length > 0 && <p className="hint sw-next-same">
           {t("swSameInAll", { n: res.suggestions.length })} <b>{same.map((c) => `${c} = ${res.suggestions[0].params[c] ?? "–"}`).join(", ")}</b>
           {" · "}<button className="linklike" onClick={() => setEveryCol(!everyCol)}>{t(everyCol ? "swNextCompact" : "swNextEveryCol")}</button></p>}

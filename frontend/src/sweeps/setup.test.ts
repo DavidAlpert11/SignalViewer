@@ -58,6 +58,9 @@ describe("Set up (C6)", () => {
     expect(setupDone(s, false)).toEqual([true, true, true]);
     expect(hasGoal(s)).toBe(false);
     expect(hasGoal(fromNothing())).toBe(true);                    // an older study keeps its goal
+    const limitsOnly = sendRuns();                                // limits alone are a goal (owner, 2026-12-14)
+    limitsOnly.tables[0] = { ...limitsOnly.tables[0], constraints: ["overshoot < 5"] };
+    expect(hasGoal(limitsOnly)).toBe(true);
     expect(setupDone(newSetupStudy(), false)).toEqual([false, false, false]);
   });
 
@@ -129,6 +132,16 @@ describe("the inputs as text (owner, 2026-11-16: 'name: 1,2,5,8:0.1:9', MATLAB-s
     expect(runWhere(s)).toBe("pc");
     expect(s.launcher?.run_as).toBeUndefined();
   });
+  it("each way to run keeps its command: to the wrapper and back restores this PC's (owner, 2026-12-14)", () => {
+    let s = setRun(fromNothing(), { where: "pc", command: "my.exe {{params_file}}" });
+    s = setRun(s, { where: "wrapper" });
+    expect(s.launcher?.submit?.join(" ")).toContain("{{params_files}}");
+    s = setRun(s, { command: "python my_wrapper.py --list {{params_files}}" });
+    s = setRun(s, { where: "pc" });
+    expect(s.launcher?.submit).toEqual(["my.exe", "{{params_file}}"]);
+    s = setRun(s, { where: "wrapper" });
+    expect(s.launcher?.submit).toEqual(["python", "my_wrapper.py", "--list", "{{params_files}}"]);
+  });
 });
 
 describe("EV0c: Columns holds the definition", () => {
@@ -175,7 +188,7 @@ describe("EV0d: the goal before any run", () => {
     s = setPlanOther(s, []);
     expect(s.tables[0].constraints).toEqual(["overshoot <= 4"]);
     s = setPlanObjective(s, "", "min");
-    expect(hasGoal(s)).toBe(false);
+    expect(hasGoal(s)).toBe(true);                                 // its limits alone are a goal (owner, 2026-12-14)
   });
   it("reads what the table's Goal wrote (C11): a limit written twice is kept as typed", () => {
     const s = sendRuns();

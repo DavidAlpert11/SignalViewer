@@ -750,6 +750,8 @@ export const swHe: typeof swEn = {
   swExploreAllN: "כל {n} הפרמטרים",
   swExploreN: "{n} מתוך {of} פרמטרים",
   swExploredOnly: "חוקרים את {list}",
+  swNextSend: "להריץ את {n} אלה כסבב הבא", swNextSendHint: "הסבב הבא הוא בדיוק הסטים האלה, כל אחד בכל תרחיש - דרך הבחירה שנקבעה למעלה לא נשאלת הפעם. הריצות של הסבב מופיעות אחר כך בסבבים ובריצות הסבב הזה.",
+  swNextSent: "הסבב הבא רץ: {n} הסטים המוצעים, כל אחד בכל תרחיש.",
   swNextStale: "השאלה השתנתה מאז שההצעות האלה חושבו.",
   swMarkOther: "מזיז את {p}, שהמפה הזו לא מציגה",
   swRepRobust: "חסינות ל: {list}",

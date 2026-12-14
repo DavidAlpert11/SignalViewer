@@ -37,6 +37,7 @@ export default function NextTabs() {
 /** How a round's sets were chosen: its record (EV5 writes `strategy`), else round 1 = the start grid, later = the loop. */
 function chosenBy(h: StudyRound | undefined, k: number): TKey {
   const s = typeof h?.strategy === "string" ? h.strategy : "";
+  if (s === "manual" && typeof h?.sets === "number") return "nrBy_sets";          // the suggested sets, run as they were
   if (s === "pool" || s === "manual" || s === "genetic" || s === "external" || s === "near") return `nrBy_${s}` as TKey;
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }
@@ -74,7 +75,10 @@ function Rounds() {
           <tbody>{ks.map((k, i) => {
             const h = study.history?.find((x) => x.round === k);
             const pt = p?.points.find((x) => x.round === k);
-            const prev = i ? p?.points.find((x) => x.round === ks[i - 1])?.best ?? null : null;
+            const before = i ? p?.points.find((x) => x.round === ks[i - 1]) : undefined;
+            // the goal changed between the two rounds: their bests measure different things - no change, a mark
+            const newGoal = !!(before && pt && before.goal && pt.goal && before.goal !== pt.goal);
+            const prev = before && !newGoal ? before.best : null;
             const best = pt?.best ?? null;
             const d = prev !== null && best !== null ? best - prev : null;
             const props = h?.proposals ?? [];
@@ -89,7 +93,7 @@ function Rounds() {
                 <td className="num">{h ? fmtInt(back, lang) : "–"}</td>
                 <td className={`num${failed ? " sw-error" : ""}`}>{h ? fmtInt(failed, lang) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(best, lang, 5)}</td>
-                <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{d === null ? "" : d === 0 ? t("lpSame") : fmtNum(d, lang, 3)}</td>
+                <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : fmtNum(d, lang, 3)}</td>
                 <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyTable(f.table, k).catch(notifyError); }}>{t("nrOpen")}</button></td>
               </tr>
             );

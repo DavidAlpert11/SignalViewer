@@ -44,6 +44,25 @@ REASON = {"best": "refine", "edge": "boundary", "missing": "gap"}
 
 # ------------------------------------------------------------------ a study's search space
 
+def _typed(name: str, p: studies.SearchParam) -> studies.SearchParam:
+    """A parameter whose envelope was typed in Columns (`text`: "1:0.01:5", "1, 2", "log 1:100") read as its values or
+    its range - the start grid and *near the best* once ignored it and went over 0..1 (the owner, 2026-12-14)."""
+    if p.values or p.min is not None or p.max is not None or not str(p.extra.get("text") or "").strip():
+        return p
+    from svcore import run_pool
+    try:
+        a = run_pool.axis_of(name, p)
+    except run_pool.PoolError:
+        return p
+    if a.values is None:
+        return studies.SearchParam(min=a.lo, max=a.hi, log=a.log, extra=p.extra)
+    try:
+        vals = [float(v) for v in a.values]
+    except (TypeError, ValueError):                 # text values (a mode, a name): not a numeric axis
+        return p
+    return studies.SearchParam(min=min(vals), max=max(vals), values=vals, extra=p.extra) if vals else p
+
+
 class Space:
     """The allowed values per shared parameter: bounds, the smallest step (or a list), integer, log scale."""
 
@@ -52,7 +71,7 @@ class Space:
         self.params: List[Dict[str, Any]] = []
         self.constraints = list(s.search.constraints)
         for k, n in enumerate(self.names):
-            p = s.search.params.get(n) or studies.SearchParam()
+            p = _typed(n, s.search.params.get(n) or studies.SearchParam())
             col = tried[:, k] if len(tried) else np.array([])
             lo = p.min if p.min is not None else (float(np.nanmin(col)) if len(col) else 0.0)
             hi = p.max if p.max is not None else (float(np.nanmax(col)) if len(col) else 1.0)

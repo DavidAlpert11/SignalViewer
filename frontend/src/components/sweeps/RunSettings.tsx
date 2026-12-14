@@ -64,6 +64,9 @@ function ResultsWhere() {
   const t = useT();
   const r = useStudyPanel((x) => x.study?.launcher?.results) ?? {};
   const study = useStudyPanel((x) => x.study);
+  const L = study?.launcher;
+  const told = [...(L?.submit ?? []), L?.params_template ?? "", L?.params_template_file ?? "", ...(study?.tables ?? []).map((x) => x.params_template ?? "")]
+    .some((a) => /\{\{\s*(results_dir|results_file|round_dir|out)\s*\}\}/.test(a)) || !!L?.params_template_file;
   return (
     <fieldset className="su-results">
       <legend>{t("suResultsWhere")}</legend>
@@ -81,6 +84,9 @@ function ResultsWhere() {
           </div> <TryIt id="clean_ask" /></div>
       </>}
       <p className="card-meta">{t("suResultsHint")}</p>
+      {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
+          placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
+      <p className={`card-meta su-results-tell${told ? "" : " sw-error"}`} data-told={told ? "1" : "0"}>{t(told ? "suResultsTold" : "suResultsNotTold")}</p>
       <MergeHow />
     </fieldset>
   );

@@ -553,6 +553,16 @@
      },
      "additionalProperties": true
     },
+    "commands": {
+     "type": "object",
+     "description": "The command each way to run had last (pc: this PC, wrapper, farm) - switching back restores it (owner, 2026-12-14). Optional; submit is the one used.",
+     "properties": {
+      "pc": {"type": "array", "items": {"type": "string"}},
+      "wrapper": {"type": "array", "items": {"type": "string"}},
+      "farm": {"type": "array", "items": {"type": "string"}}
+     },
+     "additionalProperties": true
+    },
     "merge": {
      "type": "object",
      "description": "EV4: who makes the round's table - the app (every file of the results folder), the wrapper's file (file) or the user's program (command: no shell, {{results_dir}} {{out}} {{round_dir}}; its {{out}} is the table)",

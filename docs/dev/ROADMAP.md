@@ -3147,3 +3147,31 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] TM6 Sim vs test - app/reportparts_fidelity.py [[fidelity]] (run_compare on the open runs, alignOn / | align, NRMSE, max |Δ|, lag (svcore/fidelity.py, parabolic), r, overlays of the worst two, Theil U folded), its rows in the verdict model only against a tolerances file beside the runs; the automatic report adds it for two files with one. tests/test_fidelity.py
 - [x] TM7 Campaign and Comparison delta-first - svcore/verdicts.py campaign / comparison (per run `summary`; per check pass rate, worst run by margin, intermittent; Cpk one-sided from margins with >= 30 judged runs; fidelity rows are a pair's, left out), app/reportparts_campaign.py [[campaign]] / [[campaign cpk]] / [[comparison]] (base NAME), the opening's line across runs and criterion × run counts labelled (A1); ready_text compare / runs / auto (2 files: comparison, 3+: campaign, Cpk in the appendix); the sim_vs_flight template has [[fidelity]] before [[differences]]. tests/test_campaign.py
 - [x] TM8 Checks panel / CLI on the same vocabulary; docs; the whole e2e suite - ChecksView's verdict (✔ PASS / ✖ FAIL of the declared criteria: limits, checks file, the user's profile rules; – not evaluated; observations apart, never red), the strip's chip and the rail's mark count the same; app/checks.py run_checks: `waived` (listed, not judged; JUnit skipped); cli check: PASS / FAIL / NOT EVALUATED / WAIVED / OBSERVATION, the verdict first on the last line, --json count.verdict; `--auto` findings are observations unless --strict. Docs: reports(.he), command-line, limitations, features, sim-vs-flight; skills check / report. tests/test_checks.py (TM8)
+
+## SR - Run from the app: the owner's findings on the PID example (owner, 2026-12-14)
+
+- [x] SR1 A save dialog's suggested name is a valid file name (2026-12-14) - `frontend/src/fileName.ts safeFileName` in the
+  file dialog (FileBrowser): a study started from the PID template offered "PID in wind: an exe per run.svstudy.json" (":"
+  refused by Windows); `<>:"/\|?*`, control characters and trailing dots / spaces go. Vitest fileName.
+- [x] SR2 Start over (2026-12-14) - Reset asks: *Start over from round 1* (`loop.start_over`, action `start_over`: the history and
+  the progress file forgotten, `next/round_*` and the whole tables moved into `next/old_<date-time>/`, kept, not read) or only
+  forget the progress (as before). The run-envelope tour's steps are done by rounds already run (no "Send round 1" over a study
+  four rounds in). test_loop start_over.
+- [x] SR3 A click on a group is what Results show (2026-12-14) - GroupsPanel sets the table's Show ▾ (All / Holds / Fail / the
+  user's groups); the active group is drawn thick only when it is not what is shown (Fail drawn over a plot of the holding sets
+  looked like every line marked).
+- [x] SR4 The suggested sets run as the next round (2026-12-14) - *Run these N as the next round* in the suggestions' list of a
+  study run from the app: `manual: {sets}` (`loop._given_sets`, a table's own names mapped), Rounds says "the sets chosen
+  (suggested)". test_loop exactly-the-sets.
+- [x] SR5 The goal changed between rounds (2026-12-14) - limits alone are a goal (`answer_table`: every set that holds scores the
+  same; `hasGoal`); each progress point keeps the goal it was judged by (`loop.goal_of`); converged / the stop rules compare only
+  points of the last goal (`same_goal`), Rounds says "another goal" instead of a change. test_sweeps_common, test_loop.
+- [x] SR6 Each way to run keeps its command (2026-12-14) - `launcher.commands` {pc, wrapper, farm} (optional, schema): to the
+  wrapper and back restores this PC's command. Vitest setup.
+- [x] SR7 What the program is told (2026-12-14) - Run settings say how the program learns the results folder ({{results_dir}} /
+  {{results_file}} in its command or parameters file) and warn when nothing tells it; the time limit's tip says it is the app's
+  watchdog (the process is ended), not a parameter of the program.
+- [x] SR8 The start grid and *near the best* inside an envelope typed as text (2026-12-14) - `next_sets._typed`: Space read only
+  min / max / values, so a typed envelope ("1, 2", "1:0.01:5") gave a start grid over 0..1. test_loop typed.
+- [ ] SR9 (later) Suggested runs in a study use the study's envelope: on a table of 20 sets spread over a large envelope every kind
+  found 0 (the table's own values make the grid).

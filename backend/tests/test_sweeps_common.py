@@ -236,3 +236,19 @@ def test_each_judge_of_the_goal_in_the_loops_ranking(agg, want):
     r = C.rank(s)
     a = {p["table"]: p for x in r["rows"] if x["values"] == {"Kp": 1.0, "Ki": 0.5} for p in x["tables"]}["A"]
     assert a["score"] == pytest.approx(want)
+
+
+def test_a_goal_of_limits_only_ranks_the_sets_that_hold_first():
+    """The owner (2026-12-14): the objective taken away and a limit kept - the study is ranked by its limits alone
+    (every set that holds scores the same), not stopped by "no objective"; no limit and no objective says what to do."""
+    s = S.load(EX)
+    for t in s.tables:
+        t.objective = S.Objective(expr="", sense="min")
+    r = C.rank(s)
+    feas = [x for x in r["rows"] if x["feasible"]]
+    assert feas and all(x["score"] == pytest.approx(0.0) for x in feas)
+    assert all(x["feasible"] for x in r["rows"][:len(feas)])                  # the sets that hold come first
+    for t in s.tables:
+        t.constraints = []
+    with pytest.raises(C.StudyError, match="has no goal yet"):
+        C.rank(s)

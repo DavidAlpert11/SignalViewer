@@ -265,10 +265,13 @@ def answer_table(td: TableData, tol: Dict[str, float]) -> TableAnswer:
         raise StudyError(f"Table '{spec.name or spec.id}': every scenario value is left out.")
     chk = check(sub, spec.constraints)
     obj = spec.objective.expr.strip()
-    if not obj:
-        raise StudyError(f"Table '{spec.name or spec.id}' has no objective. Choose what to minimise or maximise.")
+    if not obj and not spec.constraints:
+        raise StudyError(f"Table '{spec.name or spec.id}' has no goal yet. In the Goal step, choose what to minimise or "
+                         "maximise, or give a limit (at most / at least) the runs must hold.")
     sign = 1.0 if spec.objective.sense == "min" else -1.0
-    j = sign * _eval(sub, obj, "Objective")                      # always minimised from here on
+    # the owner (2026-12-14): a goal of limits only ("find the sets that hold") is a goal - every set that holds
+    # scores the same; the sets that fail are ordered by how many of their runs fail, as always
+    j = sign * _eval(sub, obj, "Objective") if obj else np.zeros(len(sub))   # always minimised from here on
     S, L, E = td.shared, td.local, td.scenarios
     keys = _key(sub, S, tol)
     scen = sub[E] if E else pd.DataFrame(index=sub.index)

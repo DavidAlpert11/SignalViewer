@@ -167,7 +167,7 @@ def demo_progress(study_path: str):
 # ------------------------------------------------------------------ the loop for any study (owner, 2026-11-13)
 
 class LoopReq(StudyReq):
-    action: str = "run"                    # "next" (one round) | "run" (until converged) | "stop" | "stop_now" | "reset"
+    action: str = "run"                    # "next" (one round) | "run" (until converged) | "stop" | "stop_now" | "reset" | "start_over"
     max_rounds: Optional[int] = None
     clean: Optional[bool] = None           # EV3: empty the results folder before each round (None: as the study says)
     strategy: Optional[str] = None         # EV5: how the next round is chosen, this time only (None: the study's next.strategy)
@@ -194,8 +194,15 @@ def loop_step(req: LoopReq):
             if loop.busy(s):
                 fail(409, "A round is running: stop the loop and wait for the round to finish first.")
             loop.reset(s)
+        elif req.action == "start_over":               # round 1 again: the rounds' folders moved aside, not deleted
+            try:
+                moved = loop.start_over(s)
+            except OSError as e:
+                fail(409, f"The rounds' folders could not be moved aside: {e}. Close any program that has a file of "
+                          "them open (Excel, an editor, a running run) and try again.")
+            return {**loop.progress(studies.load(s.path)), "started_over": moved}
         else:
-            fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, reset).")
+            fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, reset, start_over).")
     except launcher.LauncherError as e:
         fail(409, str(e))
     return loop.progress(studies.load(s.path))

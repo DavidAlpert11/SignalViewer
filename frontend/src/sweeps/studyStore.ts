@@ -340,6 +340,15 @@ export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | 
     if (action !== "reset") pollLoop();
   } catch (e) { if ((e as Error).message !== "save") set({ error: (e as Error).message }); else throw e; }
 }
+/** Round 1 again (the owner, 2026-12-14): the rounds forgotten, their folders moved aside into old_<date> (kept, not
+ *  read); the study opened again without its history. Returns the folder they went to ("" when there was none). */
+export async function startOver(): Promise<string> {
+  const r = await studyApi.loop(get().path, "start_over");
+  const { study } = await studyApi.open(get().path);
+  set({ loopProgress: r, study, saved: JSON.stringify(study), past: [], future: [], next: null, submit: null, status: null, error: "" });
+  void evaluate();
+  return r.started_over?.moved_to ?? "";
+}
 export async function refreshLoop(): Promise<void> {
   if (!get().path || get().demo) return;
   try { set({ loopProgress: await studyApi.loopProgress(get().path) }); } catch { /* a study never run: nothing to show */ }

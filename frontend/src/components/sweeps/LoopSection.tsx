@@ -6,9 +6,10 @@
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
-import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
+import { isUnsaved, loopAction, startOver, useStudyPanel } from "../../sweeps/studyStore";
+import { choose } from "../Overlays";
 import { hasGoal, resultsRead } from "../../sweeps/setup";
-import { notifyError } from "../../sweeps/notify";
+import { notify, notifyError } from "../../sweeps/notify";
 import { askClean } from "../../sweeps/askClean";
 import NextChoice from "./NextChoice";
 import LoopAnswer from "./LoopAnswer";
@@ -28,6 +29,19 @@ export default function LoopSection() {
   const why = !goal ? t("lpNeedsGoal") : undefined;
   const act = async (a: "next" | "run" | "stop" | "stop_now" | "reset") => {
     if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t))) return; }
+    // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
+    // folders moved aside, kept), or only the progress chart forgotten (the rounds stay; the next round goes on)
+    if (a === "reset") {
+      const sent = study?.history?.length ?? 0;
+      const v = sent ? await choose(t("lpResetTitle"), t("lpResetText", { n: sent }),
+        [{ value: "over", label: t("lpStartOver") }, { value: "progress", label: t("lpForgetProgress") }], "over") : "progress";
+      if (v === null) return;
+      if (v === "over") {
+        try { const to = await startOver(); notify(to ? t("lpStartedOverTo", { path: to }) : t("lpStartedOver")); }
+        catch (e) { notifyError(e); }
+        return;
+      }
+    }
     let clean: boolean | null | undefined;
     // SX2: a round by hand takes the envelope edited above (next.manual) - the server reads it from the saved study
     if (a === "next" || a === "run") {
@@ -47,7 +61,7 @@ export default function LoopSection() {
         <button className="btn outline lp-run" disabled={off} title={why} onClick={() => act("run")}><Icon.Reload /> {t("lpRunUntil")}</button>
         {running && <button className="btn outline lp-stop-now" title={t("lpStopNowHint")} onClick={() => act("stop_now")}>{t("lpStopNow")}</button>}
         {running ? <button className="btn outline lp-stop" title={t("lpStopAfterHint")} onClick={() => act("stop")}>{t("lpStopAfter")}</button>
-          : <button className="btn outline lp-reset" disabled={!p?.points.length && !p?.error} onClick={() => act("reset")} title={t("lpResetHint")}>{t("dmReset")}</button>}
+          : <button className="btn outline lp-reset" disabled={!p?.points.length && !p?.error && !study?.history?.length} onClick={() => act("reset")} title={t("lpResetHint")}>{t("dmReset")}</button>}
       </div>
       <NextChoice />
       {!cmd.length ? <p className="hint">{t("lpNoCommand")}</p> : (

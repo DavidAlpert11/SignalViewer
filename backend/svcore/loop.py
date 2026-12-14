@@ -129,7 +129,8 @@ def next_settings(s: studies.Study) -> Dict[str, Any]:
 def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The next round: the start (round 1: the start grid or its pick), else as the study says it is chosen (EV5) -
     the next part of the envelope (pool), near the best (the next-sets engine), genetic (EV6), my optimizer (external), a new
-    envelope by hand (manual: {envelope: {param: text}, pick}). strategy / manual: this round only."""
+    envelope by hand (manual: {envelope: {param: text}, pick}, or exactly the given sets: {sets: [{param: value}]}).
+    strategy / manual: this round only."""
     if not s.history and _tables_empty(s) and not manual:
         if s.start_plan() is None:
             raise L.LauncherError("The tables have no runs yet: give the study a start (Set up - the start grid and the "
@@ -184,6 +185,8 @@ def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int
         elif how == "genetic":
             from svcore import genetic
             sets, extra = genetic.next_sets(s, k, names)
+        elif how == "manual" and manual is not None and isinstance(manual.get("sets"), list):
+            return _given_sets(s, names, manual["sets"])
         else:
             texts = (manual or {}).get("envelope") if how == "manual" else None
             pool = run_pool.of_study(s, texts=texts if isinstance(texts, dict) else None)
@@ -197,6 +200,29 @@ def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int
     except run_pool.PoolError as e:
         raise L.LauncherError(str(e)) from None
     return names, sets, extra
+
+
+def _given_sets(s: studies.Study, names: List[str], given: List[Any]) -> Any:
+    """The owner (2026-12-14: "how do I run THIS suggestion, not the algorithm"): the next round is exactly these sets
+    ({parameter: value} each - Next runs' suggestions, or sets picked by hand), each in every scenario as always."""
+    rows, seen = [], set()
+    raw = {shared: col for t in s.tables for col, shared in t.rename.items()}     # a table's own name for a parameter
+    for i, g in enumerate(given):
+        if not isinstance(g, dict):
+            raise L.LauncherError(f"Set {i + 1} of the round is not a list of parameter values: {g!r}.")
+        g = {n: g.get(n) if g.get(n) is not None else g.get(raw.get(n, n)) for n in names}
+        miss = [n for n in names if g.get(n) is None]
+        if miss:
+            raise L.LauncherError(f"Set {i + 1} of the round gives no value for {', '.join(miss)} - every set needs one "
+                                  f"for each parameter the study varies ({', '.join(names)}).")
+        row = [g[n] for n in names]
+        key = tuple(str(x) for x in row)
+        if key not in seen:                          # the same set twice runs once
+            seen.add(key)
+            rows.append(row)
+    if not rows:
+        raise L.LauncherError("No set was given for the round: choose the sets to run first.")
+    return names, rows, {"strategy": "manual", "sets": len(rows)}
 
 
 def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int) -> Dict[str, Any]:
@@ -340,6 +366,13 @@ def external_sets(s: studies.Study, k: int, names: List[str]) -> Any:
     return df, {"strategy": "external", "asked": want, "snap": ex.get("snap", True) is not False}
 
 
+def goal_of(s: studies.Study) -> str:
+    """The goal a round was judged by, as one string (each table's objective and limits): a best found under another
+    goal is not compared with it (the owner, 2026-12-14: the goal changed between rounds)."""
+    return "; ".join(f"{t.id}: {t.objective.sense} {t.objective.expr.replace(' ', '')} | {', '.join(c.replace(' ', '') for c in t.constraints)}"
+                     for t in s.tables)
+
+
 def measure(s: studies.Study) -> Dict[str, Any]:
     """After a round: runs done so far and the best value found (no reference: the loop's own view)."""
     done = sum(1 for r in s.history for p in r.proposals if p.state == "done")
@@ -350,7 +383,7 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     best = next((x for x in rk["rows"] if x["feasible"]), None)
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
-           "gap_pct": None, "at": time.time()}
+           "gap_pct": None, "at": time.time(), "goal": goal_of(s)}
     if branches.tree(s) is not None:                 # SX3: each branch's best (the rule that stops a branch reads it)
         from svcore.sweep.options import path_label
         per: Dict[str, Any] = {}
@@ -443,8 +476,21 @@ def mark(s: studies.Study, **flags: Any) -> None:
         atomic_write(progress_path(s), json.dumps(pts))
 
 
+def same_goal(pts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The last points judged by the last point's goal: a change of the goal starts the comparison again (points written
+    before goals were kept have none - they count as the same goal)."""
+    if not pts:
+        return pts
+    g = pts[-1].get("goal")
+    i = len(pts)
+    while i > 0 and pts[i - 1].get("goal") in (g, None):
+        i -= 1
+    return pts[i:]
+
+
 def converged(pts: List[Dict[str, Any]]) -> bool:
     """The best unchanged for two rounds after it was found (the proposer's own rule: no reference)."""
+    pts = same_goal(pts)
     if len(pts) < 3:
         return False
     a, b, c = pts[-3:]
@@ -475,6 +521,7 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
         if (last["best"] <= tgt) if sense != "max" else (last["best"] >= tgt):
             return "target"
     n = int(num("converge_rounds") or 0)
+    pts = same_goal(pts)
     if n and len(pts) > n:
         a, b = pts[-1 - n]["best"], pts[-1]["best"]
         pct = num("converge_pct") or 0.0
@@ -566,6 +613,34 @@ def reset(s: studies.Study) -> None:
         pass
 
 
+def start_over(s: studies.Study) -> Dict[str, Any]:
+    """Round 1 again (the owner, 2026-12-14: "to run anew I had to delete the whole folder"): the rounds sent are
+    forgotten (the study's history and the progress file), and their folders, with the whole tables made from them, are
+    moved aside into `<rounds' folder>/old_<date-time>/` - kept, never deleted, and no longer read (the study reads
+    `round_*`). The study's settings (envelope, goal, how to run) stay as they are."""
+    if busy(s) or L.running(s):
+        raise L.LauncherError("A round is running: stop it (Stop now) and wait for it to end, then start over.")
+    base = os.path.normpath(os.path.join(s.folder, os.path.dirname(s.next.folder.replace("\\", "/")) or "."))
+    dirs = {L.round_dir(s, r) for r in s.history}
+    pattern = os.path.basename(s.next.folder.replace("\\", "/")).replace("{{round}}", "*")
+    if os.path.isdir(base) and "*" in pattern:                   # rounds on disk the history no longer names
+        import fnmatch
+        dirs |= {os.path.join(base, d) for d in os.listdir(base) if fnmatch.fnmatch(d, pattern) and os.path.isdir(os.path.join(base, d))}
+    whole = [L.whole_path(s, t.id) for t in s.tables]
+    moving = sorted(d for d in dirs if os.path.isdir(d)) + [f for f in whole if os.path.isfile(f)]
+    old = ""
+    if moving:
+        old = os.path.join(base, "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S"))
+        os.makedirs(old, exist_ok=True)
+        for src in moving:
+            os.replace(src, os.path.join(old, os.path.basename(src)))
+    s.history = []
+    studies.save(s)
+    reset(s)
+    _STOP.pop(_key(s), None)
+    return {"moved_to": old, "moved": len(moving)}
+
+
 # ------------------------------------------------------------------ what the panel shows
 
 def live_counts(s: studies.Study) -> Dict[str, int]:
@@ -619,7 +694,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "error": ERRORS.get(_key(s), ""),
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "runs": live_counts(s),
-            "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct")} for p in pts],
+            "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal")} for p in pts],
             "best": None if not last or last["values"] is None else {"values": last["values"], "score": last["best"]},
             "tried": tried(s), "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,

@@ -35,6 +35,8 @@ export interface LauncherBlock extends Extra {
   workdir?: { per_run?: boolean; keep?: boolean };
   /** EV4: who makes the round's table - the app, the wrapper's file, or my program ({{results_dir}} {{out}} {{round_dir}}) */
   merge?: { by?: MergeBy; file?: string; command?: string[] };
+  /** the command each way to run had last (this PC, the wrapper, a farm): switching back restores it */
+  commands?: Partial<Record<"pc" | "wrapper" | "farm", string[]>>;
   /** "wrapper": the round's command is a sweep wrapper run on this PC in the background (sweep_wrapper.py) */
   run_as?: "wrapper";
 }
@@ -122,7 +124,8 @@ export interface LauncherSubmitResult {
 /** EV3: when the results folder is emptied before a round (a study without it: never). */
 export type CleanWhen = "ask" | "always" | "never";
 /** EV5: this round only - chosen another way, or a new envelope by hand */
-export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } }
+/** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
+export interface LoopMore { strategy?: Strategy; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] } }
 /** EV5: how the next round is chosen */
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
 export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
@@ -163,7 +166,8 @@ export interface LoopProgress {
   again?: boolean;
   strategy?: Strategy;
   runs: { done: number; running: number; failed: number };
-  points: { round: number; runs: number; best: number | null; gap_pct: number | null }[];
+  /** goal: what the round was judged by (a best under another goal is not compared with it) */
+  points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null }[];
   best: { values: Values; score: number } | null;
   tried: { values: Values; round: number; feasible: boolean; state?: RunState }[];
   axes: string[];

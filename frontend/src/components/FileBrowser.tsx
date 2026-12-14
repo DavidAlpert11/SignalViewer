@@ -7,6 +7,7 @@ import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { fmtSize } from "../values";
+import { safeFileName } from "../fileName";
 
 const LAST_DIR = "sv3.lastDir";        // opening data files (the key since 1.0 - kept)
 /** F21: each use of the dialog remembers its own folder (saving a report somewhere else must not
@@ -144,7 +145,7 @@ export default function FileBrowser() {
       setPath(""); setTyped(""); setEntries([]); setSugg([]); setFilter(""); setLoading(false);   // not the previous open's folder, even for a moment
       setMaking(false); setRenaming(null); setAsking(null); setNote(null);
       api.places().then(setPlaces).catch(() => setPlaces(null));        // T24: the side column
-      navigated.current = false; userTyped.current = false; listed.current = null; setWithOptions(false); go(startFolder(picker), true); setName(picker?.defaultName ?? "");
+      navigated.current = false; userTyped.current = false; listed.current = null; setWithOptions(false); go(startFolder(picker), true); setName(safeFileName(picker?.defaultName ?? ""));
       setTypeAt(Math.max(0, Math.min((picker?.types?.length ?? 1) - 1, picker?.type ?? 0)));
       if (!picker) refreshRecent();
     }

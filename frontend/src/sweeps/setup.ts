@@ -231,10 +231,18 @@ const WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --lis
 
 export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number }): Study {
   const l = { params_name: PARAMS_NAME, results: { ...NEW_RESULTS }, ...(s.launcher ?? {}) };
+  const was = runWhere(s);
   if (p.command !== undefined) l.submit = splitCommand(p.command);
-  const where = p.where ?? runWhere(s);
+  const where = p.where ?? was;
+  // the owner (2026-12-14: "switching to the wrapper and back lost my command"): each way keeps the command it had -
+  // the one left is kept, the one come back to is restored
+  const kept = { ...(l.commands ?? {}) };
+  if (l.submit?.length) kept[was] = [...l.submit];
+  const restored = p.command === undefined && where !== was && !!kept[where]?.length;
+  if (restored) l.submit = [...kept[where]!];
+  l.commands = kept;
   if (where === "pc") {
-    if (p.command === undefined && l.run_as === "wrapper") l.submit = [];   // the wrapper's command runs a round, not one run
+    if (p.command === undefined && !restored && l.run_as === "wrapper") l.submit = [];   // the wrapper's command runs a round, not one run
     l.local_workers = p.workers ?? l.local_workers ?? 2; l.submit_mode = "run"; delete l.run_as;
   }
   else if (where === "wrapper") {
@@ -456,7 +464,9 @@ export function setPick(s: Study, pick: RoundPick | null): Study {
 }
 
 /** The loop (rounds aimed by the results, until converged) ranks the sets: it needs a goal - asked for in Next runs. */
-export const hasGoal = (s: Study): boolean => s.tables.some((t) => !!t.objective?.expr);
+/** A goal to aim the loop by: something to minimise / maximise, or (the owner, 2026-12-14) only limits - the sets that
+ *  hold are what is looked for. */
+export const hasGoal = (s: Study): boolean => s.tables.some((t) => !!t.objective?.expr || !!t.constraints?.length);
 
 /** Which of Send runs' three parts are filled (what varies, the scenarios, how to run) - SetupView's ✓, the
  *  navigator's and the stepper's count (C7). `fromTable`: the scenarios are an open table's columns (I have results). */

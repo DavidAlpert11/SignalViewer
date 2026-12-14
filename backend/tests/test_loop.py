@@ -97,3 +97,74 @@ def test_a_study_without_a_command_says_what_to_do(tmp_path):
     c = TestClient(app, base_url="http://127.0.0.1")
     r = c.post("/api/sweeps/loop", json={"study_path": path, "action": "run"})
     assert r.status_code == 409 and "launcher command" in r.json()["detail"]
+
+
+def test_a_change_of_goal_starts_the_comparison_again():
+    """The owner (2026-12-14): the goal changed between rounds - the rounds before the change do not count towards
+    'converged' (their best measured something else); points written before goals were kept count as the same goal."""
+    from svcore import loop
+    v = {"Kp": 1}
+    old = [{"round": k, "runs": 10 * k, "best": 1.0, "values": v, "goal": "T1: min energy | "} for k in (1, 2, 3)]
+    assert loop.converged(old)
+    new = old + [{"round": 4, "runs": 40, "best": 0.2, "values": v, "goal": "T1: min settling_time | "}]
+    assert not loop.converged(new) and loop.same_goal(new) == new[3:]
+    legacy = [{k: x for k, x in p.items() if k != "goal"} for p in old]
+    assert loop.converged(legacy) and loop.same_goal(legacy) == legacy
+
+
+def test_start_over_runs_round_1_again_and_keeps_the_old_rounds_aside(tmp_path):
+    """The owner (2026-12-14: "to run anew I had to delete the whole folder"): Start over forgets the rounds and moves
+    their folders (and the whole table made of them) into next/old_<date>/ - then round 1 is round 1 again."""
+    from svcore import study_cases
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_envelope")
+    path = study_cases.make("one_at_a_time", src, str(tmp_path / "case"))["path"]
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    from svcore import launcher as L
+    L.whole_table(s, s.tables[0].id)
+    nxt = tmp_path / "case" / "next"
+    assert (nxt / "round_1").is_dir() and (nxt / f"collected_{s.tables[0].id}.csv").is_file() and loop.points(s)
+    c = TestClient(app, base_url="http://127.0.0.1")
+    r = c.post("/api/sweeps/loop", json={"study_path": path, "action": "start_over"})
+    assert r.status_code == 200, r.text
+    old = r.json()["started_over"]["moved_to"]
+    assert os.path.basename(old).startswith("old_") and os.path.isdir(os.path.join(old, "round_1"))
+    assert os.path.isfile(os.path.join(old, f"collected_{s.tables[0].id}.csv"))
+    s = S.load(path)
+    assert s.history == [] and loop.points(s) == [] and not (nxt / "round_1").exists()
+    out = loop.run_round(s)                                    # round 1 again, in a fresh round_1
+    assert out["round"] == 1 and (nxt / "round_1" / "round_report.json").is_file()
+
+
+def test_the_next_round_can_be_exactly_the_sets_given(tmp_path):
+    """The owner (2026-12-14): a suggestion run as it is - the next round is the sets given (each in every scenario),
+    not what the study's strategy would choose; a set without a value for a parameter says which."""
+    from svcore import study_cases
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_envelope")
+    path = study_cases.make("one_at_a_time", src, str(tmp_path / "case"))["path"]
+    loop.run_round(S.load(path))
+    sets = [{"Kp": 2, "Ki": 3.19, "Kd": 8}, {"Kp": 1, "Ki": 1.5, "Kd": 18}, {"Kp": 2, "Ki": 3.19, "Kd": 8}]
+    p = loop.propose(S.load(path), manual={"sets": sets})
+    s = S.load(path)
+    r = s.history[-1]
+    assert p["round"] == 2 and p["candidates"] == 2 and r.extra["strategy"] == "manual" and r.extra["sets"] == 2
+    winds = {q.values["wind"] for q in r.proposals}
+    assert len(r.proposals) == 2 * len(winds) and len(winds) > 1
+    assert {(q.values["Kp"], q.values["Ki"], q.values["Kd"]) for q in r.proposals} == {(2, 3.19, 8), (1, 1.5, 18)}
+    with pytest.raises(Exception, match="no value for Kd"):
+        loop.propose(S.load(path), manual={"sets": [{"Kp": 2, "Ki": 3}]})
+
+
+def test_the_start_grid_and_near_the_best_stay_inside_an_envelope_typed_as_text():
+    """The owner's example (2026-12-14): the envelope typed in Columns (Kp "1, 2", Ki "1:0.01:5", Kd "1:1:15, 18") -
+    the start grid went over 0..1 (it read only min / max / values); now it takes the typed values."""
+    import numpy as np
+    from svcore import next_sets
+    s = S.load(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_envelope", "pid.svstudy.json"))
+    s.start_plan().extra.pop("pick", None)
+    names, grid, _ = loop.start_sets(s)
+    assert names == ["Kp", "Ki", "Kd"] and len(grid)
+    assert set(np.unique(grid[:, 0])) <= {1.0, 2.0}
+    assert grid[:, 1].min() >= 1 and grid[:, 1].max() <= 5 and set(np.unique(grid[:, 2])) <= {*map(float, range(1, 16)), 18.0}
+    sp = next_sets.Space(s, names, np.zeros((0, 3)))
+    assert sp.snap(np.array([[1.4, 0.2, 17.0]])).tolist() == [[1.0, 1.0, 18.0]]

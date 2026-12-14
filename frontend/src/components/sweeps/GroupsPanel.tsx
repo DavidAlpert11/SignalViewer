@@ -46,6 +46,11 @@ export default function GroupsPanel({ study }: { study: Study }) {
   const nameOf = (key: string) => (key in AUTO_KEYS ? t(AUTO_KEYS[key as AutoGroup]) : groups.find((g) => g.id === key)?.name ?? key);
   const nextName = () => t("swGrpNew", { n: groups.length + 1 });
 
+  // the owner (2026-12-14: "Fail marks them all"): a click on a group is what the results show - the table's Show ▾
+  // follows it (All / Holds / Fail and the user's groups); a Fail drawn thick over a plot that showed only the holding
+  // sets looked like every line marked. Pareto, errors, marked: Show ▾ has no such choice - every set, these thick.
+  const showOf = (k: AutoGroup | "marked"): { show?: string } =>
+    k === "all" || k === "holds" ? { show: k } : k === "fails" ? { show: "fail" } : unjudged ? {} : { show: "all" };
   const autoRows: (AutoGroup | "marked")[] = ["all", "holds",
     ...(a.sets.some((c) => c.name === "#pareto") ? ["pareto" as const] : []), "fails",
     ...(count(auto.error) ? ["error" as const] : []), ...(v.rerun.length ? ["marked" as const] : [])];
@@ -107,7 +112,7 @@ export default function GroupsPanel({ study }: { study: Study }) {
           const m = k === "marked" ? maskOfKey(a, groups, "marked", v.rerun, [], ids)! : auto[k];
           return (
             <li key={k} className={`sw-group auto${active === k ? " active" : ""}`} data-group={k}
-              onClick={() => st.setView({ activeGroup: k === "all" ? undefined : k })}
+              onClick={() => st.setView({ activeGroup: k === "all" ? undefined : k, ...showOf(k) })}
               onContextMenu={(e) => { if (k !== "all") openMenu(e, groupActs(k)); }}>
               <span className="sw-group-sw auto" />
               <span className="sw-group-name">{t(AUTO_KEYS[k])}</span>
@@ -120,7 +125,7 @@ export default function GroupsPanel({ study }: { study: Study }) {
         })}
         {groups.map((g) => (
           <li key={g.id} className={`sw-group${active === g.id ? " active" : ""}${g.hidden ? " hidden" : ""}`} data-group={g.id}
-            onClick={() => st.setView({ activeGroup: g.id })} onContextMenu={(e) => menu(e, g.id)}>
+            onClick={() => st.setView({ activeGroup: g.id, show: g.id })} onContextMenu={(e) => menu(e, g.id)}>
             <span className="sw-group-sw" style={{ background: category(g.color) }} />
             {editing === g.id
               ? <input className="sw-group-edit" autoFocus defaultValue={g.name} onClick={(e) => e.stopPropagation()}

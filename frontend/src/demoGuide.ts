@@ -181,8 +181,10 @@ export const DEMOS: Partial<Record<ExampleId, Demo>> = {
   ], done: "demoSmartDone" },
   // EV7: an envelope run from the app - round 1 (spread), then genetic rounds until the study's stop condition
   runEnvelope: { area: "sweeps", steps: [
-    { text: "demoEnv1", act: "demoEnv1Act", go: () => envelopeLoop("next") },
-    { text: "demoEnv2", act: "demoEnv2Act", go: () => envelopeLoop("run") },
+    // done already (the example's copy keeps its rounds - opened again, or run with Next runs' own buttons): the line
+    // moves on, never "Send round 1" over a study four rounds in (the owner, 2026-12-14)
+    { text: "demoEnv1", act: "demoEnv1Act", go: () => envelopeLoop("next"), sweepsDone: (s) => envRounds(s) >= 1 },
+    { text: "demoEnv2", act: "demoEnv2Act", go: () => envelopeLoop("run"), sweepsDone: (s) => envRounds(s) >= 2 },
   ], done: "demoEnvDone" },
   // RL / student review N2: a homework - the measured step's numbers (the Inspector's Step response), the simulation
   // against the measurement in Compare, then the two-page report
@@ -498,6 +500,9 @@ async function smartSweep(action: "next" | "run") {
 }
 
 /** The envelope example's loop: a round (its results folder emptied - the example's own), or rounds until the stop. */
+/** The rounds of the open study that came back (none while one runs). */
+const envRounds = (s: SweepsState) => (s.common.loopProgress?.running ? 0 : s.common.study?.history?.length ?? 0);
+
 async function envelopeLoop(action: "next" | "run") {
   const { loopAction, useStudyPanel } = await import("./sweeps/studyStore");
   const before = useStudyPanel.getState().loopProgress?.points.length ?? 0;
