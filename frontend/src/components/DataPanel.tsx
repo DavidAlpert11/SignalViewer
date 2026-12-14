@@ -1,3 +1,4 @@
+import { countRender } from "../perf";
 import { tagStyle } from "../tagInk";
 import { kindsText, signalLines } from "../quality";
 import { DATA_EXTS } from "../values";
@@ -59,6 +60,7 @@ const FLIGHT_FORMATS = new Set(["bin", "tlog", "ulg"]);
 
 export default function DataPanel() {
   const busyNow = useApp((s) => s.busy);
+  countRender("DataPanel");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);

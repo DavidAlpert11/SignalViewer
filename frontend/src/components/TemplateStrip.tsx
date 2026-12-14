@@ -1,3 +1,4 @@
+import { countRender } from "../perf";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api, type Template } from "../api";
 import { tabHasContent, useApp } from "../store";
@@ -82,6 +83,7 @@ export function EmptyPlotSuggestions() {
    files best, the whole library, and saving the current plots as a template. W3: only once something is
    plotted - before that the suggestions are in the empty plot itself (one place at a time). */
 export default function TemplateStrip() {
+  countRender("TemplateStrip");
   const t = useT();
   const runs = useApp((s) => s.runs);
   const hasPlots = useApp((s) => s.ws.tabs.some(tabHasContent));

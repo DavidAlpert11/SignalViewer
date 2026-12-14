@@ -1,3 +1,4 @@
+import { countRender } from "../perf";
 import { runsDataKey } from "../values";
 import { pathThin } from "../thin";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +41,7 @@ interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; em
  *  seen work offline), over bundled country borders and names that always work offline.
  *  Wheel = zoom, drag = pan, double-click = fit to the track. */
 export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees }: Props) {
+  countRender("GeoChart");
   const t = useT();
   const theme = useApp((s) => s.theme);
   const lang = useApp((s) => s.lang);

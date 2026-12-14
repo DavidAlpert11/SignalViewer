@@ -4,6 +4,7 @@ import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
 import { RingIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
+import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -59,6 +60,7 @@ import { spanMenuItems } from "../spanActions";
 interface Props { tab: Tab; plot: Plot; index: number; active: boolean }
 
 export default function PlotView({ tab, plot, index, active }: Props) {
+  countRender("PlotView");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const hasFiles = useApp((s) => s.runs.some((r) => r.format !== "derived"));
