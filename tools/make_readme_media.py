@@ -982,7 +982,19 @@ def _ex_ready(pg, ex):
     """The example's view has settled: nothing loading, the plots (or the study's view) drawn."""
     pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=60000)
     if ex.get("open") == "study":                      # the Sweeps panel marks its picture area when its answer is in
-        pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
+        # a guided example opens on its first step (no runs yet): the card shows what it ends with - Show the result
+        pg.wait_for_timeout(2000)
+        if pg.locator(".demo-finish").count():
+            pg.locator(".demo-finish").click()
+            pg.wait_for_timeout(1500)
+            pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=120000)
+            # its result a study's chart (the smart sweep), or its table of runs - then the table's parallel plot
+            pg.wait_for_function("document.querySelector(\"[data-shot='study'][data-settled='1']\") || document.querySelector('.sw-raw tbody tr')", timeout=180000)
+            if not pg.locator("[data-shot='study']").count():
+                pg.locator(".sw-center-tabs [role=tab]").nth(1).click()
+                pg.wait_for_selector(".pp canvas", timeout=60000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
+        else:
+            pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
     elif ex.get("open") == "sweep":                    # the table and its question: the results' parallel plot, or -
         # a study that opens on Decide (working assumptions) - its decision page with the offers in
         pg.wait_for_selector(f".pp canvas, {EX_DECISION}", state="attached", timeout=120000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
@@ -1063,8 +1075,10 @@ def img_examples(browser, app):
     sets = json.loads(urllib.request.urlopen(app.url + "/api/examples").read())
     only = [x for x in os.environ.get("SV_EX_ONLY", "").split(",") if x]          # e.g. SV_EX_ONLY=car,sweepTable
     # owner, 2026-12-14: every card of the gallery has its picture (All shows them; the six of *Start here* first)
-    for ex in [x for x in sets if x["id"] not in MENU_LABEL and (not only or x["id"] in only)]:
-        for theme in ("dark", "light"):
+    # every example of the list: the gallery shows each as a card under All (MENU_LABEL names those Help -> Examples
+    # opens too - they are cards as well since SX11; one with no card is skipped below)
+    for ex in [x for x in sets if not only or x["id"] in only]:
+        for theme in os.environ.get("SV_EX_THEMES", "dark,light").split(","):     # SV_EX_THEMES=light: one theme again
             ctx, pg = page(browser, app, dark=theme == "dark", scale=2)
             try:
                 # maps: the built-in basemap while it opens. SV_CARD_MAP=offline (no internet): the map drawn flat on
@@ -1113,6 +1127,8 @@ def img_examples(browser, app):
                     png = pg.screenshot(clip={"x": box["x"], "y": box["y"], "width": box["width"], "height": box["width"] * 9 / 16})
                 else:
                     area = {"study": "[data-shot] .cp-space-svg", "sweep": ".pp", "summary": ".pp"}.get(ex.get("open", ""), ".grid")
+                    if ex.get("open") == "study" and not pg.locator(area).count():      # a study's result as its table's plot
+                        area = ".pp"
                     png = pg.locator(area).first.screenshot()
                 size = _ex_save(png, os.path.join(EX_PICS, f"{ex['id']}.{theme}.webp"))
                 print("example picture", ex["id"], theme, f"{size / 1000:.1f} kB")

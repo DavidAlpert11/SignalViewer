@@ -49,15 +49,34 @@ run_012's results, the comparison of run_012 and run_013, and `check` on the com
 | Marketing | changes (05 evidence plot broken; 04 at-a-glance; copter named 6-DOF / mixer) | changes (no tolerance band on the 05 plot) | **SIGNED** |
 | Engineer | changes (04 count, 05 clock / gate / exponents, top-3 without times, copter stages, units) | changes (exponents; tracking maxima at command steps on page 1) | changes: one left - 01's "What stands out" item merged spikes 78 s apart and repeated event 1; its id not in results.json |
 
-**Round 5 (engineer only) - fixed, NOT yet shown to him:** an observation event on page 1 may not span more than
-EVENT_SPAN (20 s) nor overlap another item of page 1; every page-1 item (failed events and observation events, with
-their ids) is written into results.json as `opening` (app/reportparts_verdicts.py OPENING / _shown, autoreport.make,
-verdict_rows.write_beside). Next: regenerate the reports (the list in README.md) and send the engineer round 5.
+## Rounds 5-8 (2026-12-14) - all five SIGNED
 
-Non-blocking notes the reviewers left (later tasks): one spelling m/s² in criterion names and Hebrew; the copter's
+| Round | Reviewer | Verdict | What was asked / fixed |
+|---|---|---|---|
+| 5 | Engineer | changes | page 1's observation items had ids (O…) of their own, not results.json's `events`; a page-1 line cut ("largest 73.5 …", no unit / time); a "with it" text outside its event, not in `opening`. **Fixed (8b0f1eb):** page 1's items ARE the events of the one model (svcore/verdicts.events): the same ids, spans and merged rows as `events` / `opening`; the lead row in full (value, unit, margin, time), members left out (their ids in results.json); nothing that is not a row joined (a stage's tracking finding stays in its section); the evidence plot with no failed criterion is the first observation event's lead row; criteria write m/s² |
+| 6 | Academic, Quality, Manager, Marketing | **SIGNED** (re-shown: page 1 changed) | non-blocking notes only |
+| 6 | Engineer | changes | an event's span built from peak times, not from the time outside the limit (07: VibeZ above 30 the whole flight shown as 2 s); units missing in the comparison / regression / campaign tables and the chain's "largest …"; m/s/s left in names. **Fixed (1ebe934):** a failed check carries `first` / `last` / `outside_s`; an event is the union of those times; units on limit, values, Δ, margins; m/s² in row names / criteria / units (ids unchanged; a signal's own name keeps the log's text); times in results.json to the ms |
+| 7 | Engineer | **SIGNED** | - |
+| 7 | Academic, Quality, Marketing | **SIGNED** (re-shown: spans and results.json changed) | - |
+| 7 | Manager | changes | the Results "At" cell "140.41 (outside 138.41 – 142.81)" read as a contradiction and implied more time outside than `outside_s`. **Fixed (0049f60):** "140.41 (outside the limit 4.4 s in all, within 138.4 – 142.8)", Hebrew "מחוץ לגבול … בסך הכול, בתוך …" |
+| 8 | Manager | **SIGNED** | - |
+
+**Result: all five reviewers SIGNED the build (2026-12-14).** The reports they read were made by `report --auto` /
+`--runs` / `--against` on the list in README.md (the last set: commit 0049f60).
+
+Non-blocking notes the reviewers left (later tasks; rounds 1-4): one spelling m/s² in criterion names and Hebrew; the copter's
 "alt -197.8 m" (GPS altitude) in the scenario - height above the start; the 01 evidence plot vs event 1; the CLI
 `check` numbers to the data's resolution ("step 0.001 → 1", "±0.01998"); `check --strict` lines marked "(strict)";
 the event count spelled on the opening (criteria -> events -> observations); the 05 identity line per file; regression
 listing shrinking margins; a measured climb rate instead of CTUN.CRt (a copy of its command); "near a step" hint on
 model-vs-test rows; windows in one precision; the tolerance band once in the legend; the exponent test stricter (1e5,
 E-05) and over the campaign / comparison / regression / Hebrew / HTML reports.
+
+Non-blocking notes of rounds 5-8 (later tasks): `last` is the first sample back inside (one sample late against "last
+outside" - state the convention in Method or report the last sample outside); a whole-flight event absorbs every finding
+of its run (cluster on the actual stretches outside); one precision per stretch / per column ("29.61 – 231.6", "2 s" next
+to "4.4 s"); a failed event's link goes to Observations, not Results; 06 / 07 page 1 without links; a |pitch| limit shown
+"-45 deg"; tolerance rows (05) without first / last; results.json `unit` empty where the page shows one; `measured`
+unrounded in results.json; 05 "4.8 peak to peak" without a unit, "sampled at 50 Hz" beside an 82 Hz finding; RPM rows
+without a unit; 06's foot note names old column titles; the evidence plot's caption when the event is longer than the
+plot; the members of a 2-3 row event named on page 1 ("+ Settling time 1.73 s"); "3 criteria + 3 observations merged".

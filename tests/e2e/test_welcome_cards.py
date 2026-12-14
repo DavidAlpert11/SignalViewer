@@ -49,6 +49,13 @@ def test_cards_show_their_picture_in_each_theme(pg, theme):
         img.scroll_into_view_if_needed()
     _pictures_loaded(pg)
     assert all(pg.eval_on_selector_all(".ex-card.pic img", "els => els.map((e) => e.loading === 'lazy' && !!e.alt)"))
+    # owner, 2026-12-14: every card of the gallery has its picture, not only the six of Start here
+    pg.click(".ex-filter[data-area='all']")
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 19")
+    for img in pg.locator(".ex-card.pic img").all():
+        img.scroll_into_view_if_needed()
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card.pic img').length === 19")
+    _pictures_loaded(pg)
     # the title stays real text in the button (the other e2e files click the cards by it)
     assert pg.locator(".examples-line button", has_text="a fault in one of three flights").count() == 1
 
@@ -84,7 +91,8 @@ def test_the_gallery_by_area(pg):
     pg.click(".ex-filter[data-area='messages']")
     pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 3")
     assert pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)") == ["serialLink", "gpsNmea", "canBus"]
-    assert pg.locator(".ex-card.tile .ex-tile svg").count() == 3        # no picture shipped: the icon in its place
+    # owner, 2026-12-14: every card has its picture (the icon only when one fails to load - see the 404 test)
+    pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card.pic img').length === 3")
     assert "3" in pg.locator(".ex-filter[data-area='messages']").inner_text()
     pg.click(".ex-filter[data-area='sweeps']")
     pg.locator(".ex-card[data-example='sweepTable']").click()
@@ -139,7 +147,7 @@ def test_a_missing_picture_falls_back_to_the_icon_card(pg):
     pg.route("**/examples/investigate.*.webp", lambda r: r.fulfill(status=404, body=""))
     pg.reload()
     pg.wait_for_selector(".ex-card[data-example='investigate']")
-    pg.wait_for_selector(".ex-card[data-example='investigate']:not(.pic) > svg")
+    pg.wait_for_selector(".ex-card[data-example='investigate'].tile .ex-tile svg")
     assert pg.locator(".ex-card[data-example='ardupilot'].pic img").count() == 1
 
 
@@ -363,7 +371,7 @@ def test_the_chain_end_to_end_its_events_its_fall_then_its_report(pg):
     assert S(pg, "[s.panel, s.ws.tabs.length, s.ws.activeTab === s.ws.tabs[0].id]") == ["data", 4, True]
     pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
     _next(pg, "Open the report")
-    _report_filled(pg, "6 errors", "not in control in MANUAL", "ends in the air", "a V-tail mixer")
+    _report_filled(pg, "6 off", "not in control in MANUAL", "ends in the air", "a V-tail mixer")
 
 
 def test_the_bridge_inspection_its_site_played_then_its_report(pg):
