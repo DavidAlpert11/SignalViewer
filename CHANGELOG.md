@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **For a course: a lab sheet and written feedback per student.** *Report* ▸ *Ready reports* ▸ **Lab sheet**: the question, an empty *Your answer*, the requirements judged on the student's own file - write the question, save it, and each student exports one PDF to hand in. `docs/command-line.md` has the recipe for one feedback PDF per submission (`report --auto submissions --out feedback/` with the class's `checks.json`). The Hebrew requirements line no longer says "ריצה אחת ריצות".
 - **The HTML report's plots name their value axis** as the PDF's do ("pitch [deg]", or the plot's own *Value axis* label).
 - **Report: *A value* starts from your signal.** The value form's signal box starts with the selected signal (else the first one on the plots), lists the open signals as you type, and a name that no open file has is said at once instead of a red field later. With the app in one language and the report in the other, a line above the ready-made parts says they follow the report's language.
 - **Hebrew reports say the requirements in Hebrew.** A requirement's sentence (settling, overshoot, rise time, steady-state error, fastest change, tracking a reference) reads in Hebrew in a Hebrew report, its numbers kept left to right; a title over several runs no longer turns a file name around ("6 ריצות (s01.csv … s06.csv)").

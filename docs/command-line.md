@@ -116,6 +116,22 @@ and with several files the runs side by side and their differences - only the pa
 writes the same report as **Markdown** - its tables as Markdown tables, each plot a picture in `report_files/` beside
 it - for a wiki, a merge request, or an AI agent to read.
 
+**Written feedback for each student** - one short PDF per submission, judged by the class's checks file. Put the
+checks file in the submissions folder as `checks.json` (every recording there is then judged by it, as `check` does),
+and give `--out` a folder:
+
+```bash
+cp class.checks.json submissions/checks.json
+signalviewer-cli report --auto submissions --out feedback/ --format pdf --lang he   # feedback/s01_cohen.pdf, s02_….pdf …
+signalviewer-cli check submissions --grades grades.csv --pattern "s{id}_{student}"  # the grade sheet beside it
+```
+
+Each PDF opens with the answer (the requirements not met, the worst first), then the requirements table - what was
+measured against each limit, where it first failed - and the automatic checks of that recording (overshoot and
+settling of every step of a command, a signal stuck or noisy). The sentences are in the report's language. A
+student's own report, written in the app, is made the same way with `--doc lab_sheet.md` (see [Writing a
+report](reports.md#a-lab-sheet)).
+
 The automatic checks in a report judge by **thresholds**: the defaults, your app's Settings ▸ *Events found by
 themselves* over them (the same file the app saves, in `~/.signalviewer`), and over both the **thresholds file kept
 with a recording** - `<name>.thresholds.json` beside it, else `thresholds.json` in its folder (the app writes one from

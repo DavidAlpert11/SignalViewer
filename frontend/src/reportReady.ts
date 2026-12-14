@@ -117,7 +117,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
   return out;
 }
 
-export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined";
+export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined" | "lab";
 /** N16: the chain's stages in order (backend/svcore/chain.py STAGES) */
 export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission"] as const;
 
@@ -136,6 +136,7 @@ export function readyReports(scan: ReportScan, lang: Lang, sweeps: string[] = []
     ...(scan.files.length >= 2 ? [{ id: "compare" as const, label: t("rpReadyCompare"), hint: t("rpReadyCompareHint") }] : []),
     ...(scan.files.length >= 3 ? [{ id: "runs" as const, label: t("rpReadyRuns"), hint: t("rpReadyRunsHint") }] : []),
     ...(scan.files.length ? [{ id: "fullTest" as const, label: t("rpReadyFull"), hint: t("rpReadyFullHint") }] : []),
+    ...(scan.files.length ? [{ id: "lab" as const, label: t("rpReadyLab"), hint: t("rpReadyLabHint") }] : []),
     ...(sweeps.length ? [{ id: "sweeps" as const, label: t("rpReadySweeps"), hint: t("rpReadySweepsHint") }] : []),
     ...(scan.files.length && sweeps.length ? [{ id: "combined" as const, label: t("rpReadyCombined"), hint: t("rpReadyCombinedHint") }] : []),
   ];
@@ -147,6 +148,7 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   if (id === "fullTest" || id === "sweeps" || id === "combined") return templateText(id, scan, lang, choice, notes);
   if (id === "chain") return chainText(scan, lang, notes);
+  if (id === "lab") return labText(scan, lang);
   const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
   const base = diffOptions(scan, choice);
   // beyond three files the title says how many and the first and the last, not every name
@@ -192,6 +194,18 @@ export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Cho
   // CC15: how to judge the same files again, outside the app (CI) - the same verdict
   if (id === "verification") out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + checkArgs(scan.files) + "\n```");
   out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
+  return out.join("\n\n") + "\n";
+}
+
+/** Lecturer review 4 - a lab sheet: the question, an empty *Your answer*, the requirements judged on the student's own
+ *  file and the response against its command. The lecturer writes the question and saves it (*Save as my report*, or
+ *  with a template's layout); the student opens it on a run and exports one PDF to hand in. */
+function labText(scan: ReportScan, lang: Lang): string {
+  const t = (k: TKey) => translate(lang, k);
+  const out = [`# ${t("rpTitleLab")}`, `**${t("rpLabQ")}** ${t("rpLabQText")}`, `## ${t("rpHLabAnswer")}`, t("rpLabAnswerText"),
+    `## ${t("rpHReq")}`, "[[requirements]]"];
+  if (scan.pairs.length) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
+  out.push(`## ${t("rpHRecording")}`, "[[overview | table]]", `## ${t("rpHConclusion")}`, t("rdSummaryHint"));
   return out.join("\n\n") + "\n";
 }
 

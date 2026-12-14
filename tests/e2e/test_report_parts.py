@@ -282,3 +282,12 @@ def test_a_report_in_the_other_language_says_its_parts_follow_it(demo):
     assert pg.locator(".rd-lang-hint").count() == 0
     pg.evaluate("() => window.__sv.state().commit(ws => { ws.report = { ...(ws.report || {}), lang: 'he' }; return ws; })")
     pg.locator(".rd-lang-hint", has_text="the report's language (עברית)").wait_for()
+
+
+def test_a_lab_sheet_is_a_ready_report(demo):
+    """Lecturer review 4: *Lab sheet* writes the question, an empty answer and the requirements."""
+    pg = demo
+    pg.locator(".rd-parts .rd-ready .rd-lib-item", has_text="Lab sheet").click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').startsWith('# Lab sheet')")
+    text = pg.evaluate("window.__sv.state().ws.report.doc.text")
+    assert "## Your answer" in text and "[[requirements]]" in text and "[[tracking]]" in text

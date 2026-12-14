@@ -309,3 +309,10 @@ def test_a_requirement_is_said_in_hebrew_in_a_hebrew_report():
         assert he.startswith("Pos: ") and not any(w in he for w in ("settles", "overshoot ", "rise time", "error", "change", "reaches"))
     assert "יותר מ־" in _req_say(S["he"], "Pos: " + req.overshoot(t, y, 1, 10)["message"])
     assert _req_say(S["en"], "Pos: x") == "Pos: x" and _req_say(S["he"], "Pos: something new") == "Pos: something new"
+
+
+def test_the_requirements_intro_counts_one_run_in_hebrew():
+    from app.reportparts import _count
+    from app.reportparts_base import S
+    s = S["he"]["req_intro"].format(n=2, file="checks.json", runs=_count(S["he"], "n_runs", 1), ok=0, bad=2)
+    assert "ריצה אחת:" in s and "ריצה אחת ריצות" not in s

@@ -50,8 +50,8 @@ test("MSG1: byte streams found - the Messages category, the Link review, the aut
 });
 
 test("ready reports: only the ones that fit; the automatic one has only parts that found something", () => {
-  expect(readyReports(SCAN, "en").map((r) => r.id)).toEqual(["auto", "control", "navigation", "compare", "fullTest"]);
-  expect(readyReports(ONE, "en").map((r) => r.id)).toEqual(["auto", "fullTest"]);
+  expect(readyReports(SCAN, "en").map((r) => r.id)).toEqual(["auto", "control", "navigation", "compare", "fullTest", "lab"]);
+  expect(readyReports(ONE, "en").map((r) => r.id)).toEqual(["auto", "fullTest", "lab"]);
   const full = readyText("auto", SCAN, "en");
   for (const p of ["[[summary]]", "[[states]]", "[[trajectory]]", "[[moments | quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"]) expect(full).toContain(p);
   const bare = readyText("auto", ONE, "he");
@@ -80,7 +80,7 @@ test("CC15: a checks file with the files - the Requirements category and the Ver
   const cat = partCategories(scan, "en")[0];
   expect(cat.id).toBe("requirements");
   expect(cat.parts.map((p) => p.insert)).toEqual(["[[requirements]]", "[[requirements | table]]"]);
-  expect(readyReports(scan, "en").map((r) => r.id)).toEqual(["auto", "verification", "fullTest"]);
+  expect(readyReports(scan, "en").map((r) => r.id)).toEqual(["auto", "verification", "fullTest", "lab"]);
   expect(readyReports(ONE, "en").map((r) => r.id)).not.toContain("verification");
   const text = readyText("verification", scan, "en");
   expect(text.startsWith("# Verification report - bench.csv")).toBe(true);
@@ -214,4 +214,13 @@ test("a report's file name: no '…', never cut inside a name or an open bracket
   expect(fileBase("Verification report - 6 runs (s01_cohen.csv … s06_friedman.csv)")).toBe("Verification report - 6 runs");
   expect(fileBase("Flight 12: the climb")).toBe("Flight 12_ the climb");
   expect(fileBase("a".repeat(30) + " " + "b".repeat(40)).length).toBe(30);
+});
+
+test("a lab sheet: the question, an empty answer, the requirements on the student's file (lecturer review 4)", () => {
+  const md = readyText("lab", ONE, "en");
+  expect(md.startsWith("# Lab sheet\n\n**The question:**")).toBe(true);
+  expect(md).toContain("## Your answer");
+  expect(md).toContain("[[requirements]]");
+  expect(md.indexOf("## Your answer")).toBeLessThan(md.indexOf("[[requirements]]"));
+  expect(readyText("lab", ONE, "he")).toContain("## התשובה שלך");
 });

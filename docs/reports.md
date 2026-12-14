@@ -263,6 +263,24 @@ commands, positions or modes still gets the recording overview (signals, quality
 special moments (stuck or saturated signals, gaps, spikes, state changes) and, with two files or more, what
 differs between them.
 
+### A lab sheet
+
+For a course: *Ready reports* ▸ **Lab sheet** writes a sheet a student fills in - **The question** (yours to write:
+what to show, on which signals, what it is judged by), an empty **Your answer**, the **requirements** judged on the
+student's own recording (`[[requirements]]` - a checks file beside it, or `checks.json` in its folder), the
+commanded / actual pairs when the names show some (`[[tracking]]`), the recording and a conclusion. Write the
+question, then **Save as my report template…** - or save a session template from the template library, which keeps
+the plots' layout with it. A student opens it on a run (*Report* ▸ the saved sheet, or the template on the recording)
+and exports one PDF to hand in.
+
+The same sheet on every submission, without the app: the report is Markdown - copy its text (Ctrl+A, Ctrl+C in the editor) into `lab_sheet.md` - and run
+
+```bash
+signalviewer-cli report --doc lab_sheet.md submissions/s01_cohen.csv --out s01_cohen.pdf
+```
+
+For written feedback on every submission at once, see [the per-student recipe](command-line.md#reports).
+
 ## The report's signature: logo, organisation, author
 
 *Settings ▸ Reports ▸ Sign the reports* (off by default): an **organisation**, the **author** (empty: the computer's
