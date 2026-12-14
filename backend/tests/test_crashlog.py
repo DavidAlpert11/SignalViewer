@@ -33,6 +33,15 @@ def test_citation_names_the_same_version():
     assert m and m.group(1) == __version__, "change CITATION.cff (version, date-released) with app/version.py"
 
 
+def test_the_mcp_registry_entry_names_the_same_version():
+    """FD: server.json (the MCP Registry's entry) names the release and its PyPI package's version."""
+    import json
+    d = json.load(open(os.path.join(ROOT, "server.json"), encoding="utf-8"))
+    assert d["version"] == __version__ and all(p["version"] == __version__ for p in d["packages"]), \
+        "change server.json (version, packages[].version) with app/version.py"
+    assert len(d["description"]) <= 100                     # the registry's limit
+
+
 def test_log_file_is_in_the_test_folder_not_the_users():
     assert "sv-test-logs-" in crashlog.LOG_FILE
     assert os.path.isfile(crashlog.LOG_FILE)

@@ -148,6 +148,20 @@ export. The skill `signalviewer-sweeps` has the steps; [Command line](command-li
 - `signalviewer-cli describe --json` - every command, its arguments (flag, kind, required, choices, default), the
   exit codes, the condition language and the version. `--version` alone.
 
+- Every report writes `<report>.results.json` beside it - the verdicts, the events, the command that makes it
+  again; its layout is published as a JSON Schema: [results.schema.json](results.schema.json) (a live one:
+  [the example flight's](live/flight_report.results.json), from [its report](live/flight_report.html)).
+
+## Find it, try it
+
+- `signalviewer-cli examples` lists the example recordings; `signalviewer-cli examples ardupilot --json` writes one
+  and gives its paths - something to try every command on, from a plain install.
+- Nothing installed: `uvx --from signalviewer signalviewer-cli ...` runs any command once (`uvx signalviewer cli mcp`
+  starts the MCP server the same way).
+- [`llms.txt`](llms.txt) on this site says in one page what Signal Viewer is and where each guide is, for the
+  tools that read it; `server.json` in the repository describes the MCP server for the
+  [MCP Registry](https://registry.modelcontextprotocol.io/).
+
 ## Why the numbers can be trusted
 
 What the app promises holds for an agent too: every number is computed on all the samples (time-weighted on uneven

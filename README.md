@@ -22,11 +22,24 @@
   &nbsp;·&nbsp; <a href="https://davidalpert11.github.io/SignalViewer/"><b>Documentation</b></a>
   &nbsp;·&nbsp; <a href="https://davidalpert11.github.io/SignalViewer/GUIDE.he/"><b>מדריך בעברית</b></a>
   &nbsp;·&nbsp; 🎬 <a href="docs/media/demo_simulation.mp4">90-second demo</a>
+  &nbsp;·&nbsp; 📄 <a href="https://davidalpert11.github.io/SignalViewer/live/flight_report.html"><b>A live report</b></a> (no install)
 </p>
 
 ```bash
 pip install signalviewer && signalviewer        # the app, with its examples - nothing else to prepare
 ```
+
+Or try the command line without installing anything for good ([uv](https://docs.astral.sh/uv/)) - an example flight
+log's automatic report, what failed, when and by how much:
+
+```bash
+uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples ardupilot | head -1)" --out report.html
+```
+
+For AI agents (Claude, Cursor, Codex…): `signalviewer-cli mcp` is an MCP server, `signalviewer-cli guide` says how to
+use it, every command answers `--json` - [AI agents](https://davidalpert11.github.io/SignalViewer/agents/).
+
+<!-- mcp-name: io.github.DavidAlpert11/signalviewer -->
 
 <p align="center">
   <img src="docs/images/00_hero.png" alt="A flight judged against its simulation: roll and pitch overlaid, the differences within a ±3° tolerance, the cursor on the worst moment, and Compare's verdict" width="100%">
@@ -309,6 +322,8 @@ and `report --out report.md` gives it a report to read. Every number still compu
 <div dir="rtl">
 
 **Signal Viewer** – סביבת עבודה הנדסית לניתוח ואימות של נתוני מדידה וסדרות זמן מכל מקור: ניסויי טיסה, רכב וספסל, פלט סימולציות, ROS 2 ו־CAN. הכול על המחשב שלכם, בלי חשבון, בלי ענן ובלי אינטרנט.
+
+**לראות בלי להתקין:** [דוח חי](https://davidalpert11.github.io/SignalViewer/live/flight_report.he.html) שנכתב לבד מלוג טיסה לדוגמה; או, עם [uv](https://docs.astral.sh/uv/), לנסות בשורה אחת: <code dir="ltr">uvx --from signalviewer signalviewer-cli examples</code> ואז <code dir="ltr">report --auto</code> על אחת הדוגמאות.
 
 **מריצה אחת ועד מעטפת ריצה שלמה, במקום אחד:** **1. ריצה** – פותחים, מסתכלים, מוצאים מה השתבש; **2. ריצות** – תיקייה של הקלטות או סימולציות הופכת לטבלה אחת, שורה לכל ריצה, קליק בחזרה להקלטה; **3. מעטפות ריצה** – אילו פרמטרים עומדים בכל תרחיש, ומה להריץ אחר כך.
 

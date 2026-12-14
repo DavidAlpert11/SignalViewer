@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.DavidAlpert11/signalviewer",
+  "title": "Signal Viewer",
+  "description": "Offline time-series and test data: read logs, CSV, .mat, HDF5; check limits; compare; report.",
+  "websiteUrl": "https://davidalpert11.github.io/SignalViewer/agents/",
+  "repository": {
+    "url": "https://github.com/DavidAlpert11/SignalViewer",
+    "source": "github"
+  },
+  "version": "1.54.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "signalviewer",
+      "version": "1.54.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "cli"
+        },
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

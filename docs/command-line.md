@@ -7,6 +7,17 @@ description: "Signal Viewer headless: info, export, checks with JUnit XML for CI
 Everything here works without the window, on a PC without a screen and in CI. `signalviewer-cli`
 is installed by `pip install signalviewer`; from the source folder it is `python cli.py`.
 
+Nothing to try it on yet? The examples of the app are one command away:
+
+```bash
+signalviewer-cli examples                               # their ids and files
+signalviewer-cli examples ardupilot                     # its files written (once) and their paths printed
+uvx --from signalviewer signalviewer-cli report --auto "$(uvx --from signalviewer signalviewer-cli examples ardupilot | head -1)" --out report.html
+```
+
+The last line installs nothing for good ([uv](https://docs.astral.sh/uv/)): a flight log's automatic report - what
+failed, when and by how much - in a minute.
+
 ## Read and export
 
 ```bash

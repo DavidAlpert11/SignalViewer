@@ -19,6 +19,10 @@ LIVE_REPORTS = {
     "sweeps-one-tuning-every-payload.he.html": "sweeps/payload_transfer_report_he.html",
     "sweeps-drone-tuning-auto.html": "sweeps/drone_tuning_auto_report.html",          # AR 4: the table read with no question
     "sweeps-drone-tuning-auto.he.html": "sweeps/drone_tuning_auto_report.he.html",
+    # FD: the flight log's automatic report against the drone profile, and its results file (tools/make_live_reports.py)
+    "flight_report.html": "ardupilot/auto_report.html",
+    "flight_report.he.html": "ardupilot/auto_report.he.html",
+    "flight_report.results.json": "ardupilot/auto_report.results.json",
 }
 
 # every Hebrew page reads right to left (its tables and lists too) - before, only the guide and the lecture did

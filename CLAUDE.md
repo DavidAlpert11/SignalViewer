@@ -136,7 +136,7 @@ every command and flag a skill names, and runs its *Try it* lines).
 1. Refresh the pictures (above) when the interface changed.
 2. The version in `build.bat` (`VERSION`), `backend/app/version.py` (a test keeps the two equal), `CITATION.cff`
    (`version`, `date-released`; a test checks it), `installer/SignalViewer.iss` (`AppVersion`),
-   `installer/version_info.txt` (four places). The workflow takes it from the tag.
+   `installer/version_info.txt` (four places), `server.json` (`version` twice: the MCP Registry entry; a test checks it). The workflow takes it from the tag.
 3. CHANGELOG: rename the open section to `## X.Y.Z – date` with a highlights line. **README review before EVERY
    release (owner's rule):** check each CHANGELOG item against the README and the docs site - `docs/features.md`,
    `docs/limitations.md` (remove what was fixed, add what is new), `docs/install.md` (file names with the version,

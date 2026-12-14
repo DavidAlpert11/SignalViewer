@@ -135,3 +135,20 @@ def test_an_event_spans_the_time_its_rows_were_outside():
     ev = vd.events([a, b, c])
     assert [(e["t0"], e["t1"], e["merged"]) for e in ev] == [(29.6, 231.6, 2), (240.0, 240.0, 1)]
     assert vd.row("x", vd.PASS, at=1.0, outside=(0.5, 2.0, 1.0))["first"] is None          # only a failure was outside
+
+
+def test_results_json_follows_its_published_schema(tmp_path):
+    """FD: docs/results.schema.json (on the site, for tools and agents that read reports) describes the file the
+    reports write - a findings-only, a judged and an --against report validate."""
+    jsonschema = __import__("pytest").importorskip("jsonschema")
+    from signalviewer.cli import main
+    root = os.path.join(os.path.dirname(__file__), "..", "..")
+    with open(os.path.join(root, "docs", "results.schema.json"), encoding="utf-8") as f:
+        schema = json.load(f)
+    ex = os.path.join(root, "examples")
+    runs = [(["--auto", os.path.join(ex, "copter_flight.bin")], "a"), (["--auto", os.path.join(ex, "run_012.csv")], "b"),
+            (["--auto", os.path.join(ex, "run_013.csv"), "--against", str(tmp_path / "b.results.json")], "c")]
+    for args, name in runs:
+        assert main(["report", *args, "--out", str(tmp_path / (name + ".md"))]) == 0
+        with open(tmp_path / (name + ".results.json"), encoding="utf-8") as f:
+            jsonschema.validate(json.load(f), schema)

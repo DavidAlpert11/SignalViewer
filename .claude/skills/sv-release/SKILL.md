@@ -10,7 +10,7 @@ The owner tags; an agent prepares. Never change the version unless the owner ask
 
 1. **Checks** - the whole e2e suite one file at a time (skill `sv-checks` §4) and `tools/quick_check.py`, green.
 2. **The version** (X.Y.Z) in: `build.bat` (`set VERSION=`), `backend/app/version.py`, `CITATION.cff` (`version`,
-   `date-released`), `installer/SignalViewer.iss` (`AppVersion`), `installer/version_info.txt` (four places: the two
+   `date-released`), `installer/SignalViewer.iss` (`AppVersion`), `server.json` (the MCP Registry entry: `version`, `packages[].version`), `installer/version_info.txt` (four places: the two
    tuples `(X, Y, Z, 0)` and two strings), `docs/install.md` (the installer's file name).
    `grep -rn "<old version>" build.bat backend/app/version.py CITATION.cff installer docs/install.md` must find nothing.
 3. **CHANGELOG.md** - rename `## Next – unreleased` to `## X.Y.Z – <date>` (keep an empty `## Next – unreleased`
@@ -20,7 +20,7 @@ The owner tags; an agent prepares. Never change the version unless the owner ask
    `docs/limitations.md` (remove what was fixed, add what is new), `docs/install.md`, `docs/command-line.md`, and
    the user page of the feature.
 5. **The validation page** - `python tools/make_validation_doc.py` (a test checks the page names this version).
-6. **Pictures** when the interface changed - skill `sv-media`.
+6. **Pictures** when the interface changed - skill `sv-media`; the live reports on the site: `python tools/make_live_reports.py` (FD).
 7. **TASKS.md / ROADMAP.md** - the release row, the log line (which e2e ran), tasks ticked.
 8. **Commit** small ("Release X.Y.Z prepared: …"), the last message with `[ci]` so ci runs on the push; push to main
    only when the owner says so (CLAUDE.md "Publishing").

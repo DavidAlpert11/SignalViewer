@@ -1,0 +1,37 @@
+# Signal Viewer
+
+> Signal Viewer is a free, offline (MIT) workbench for engineers who analyse and validate time-series and measurement data: flight and vehicle test logs (ArduPilot .bin/.tlog, PX4 .ulg, ROS 2 .mcap, CAN with DBC), bench and lab data (CSV, Parquet, Excel, HDF5) and simulation output (MATLAB/Simulink .mat). It finds what went wrong, judges a recording against declared requirements (pass / fail with the time and the margin), compares runs and a model against its test, analyses parameter sweeps, and writes the report (HTML, PDF, Word, PowerPoint, Markdown, LaTeX) - every number on all the samples. A desktop app, a command line (`signalviewer-cli`), an MCP server and skills for AI agents.
+
+Install: `pip install signalviewer` (then `signalviewer` for the app, `signalviewer-cli` for the command line), or the
+Windows / Linux / macOS packages on GitHub Releases. Try it with nothing prepared:
+`uvx --from signalviewer signalviewer-cli examples ardupilot` gives an example flight log's path;
+`signalviewer-cli report --auto <that .bin> --out report.html` makes its automatic report.
+
+For an AI agent: `signalviewer-cli guide` prints how to use it for a task (which commands, in which order); every
+command takes `--json` for one JSON answer; `signalviewer-cli mcp` is an MCP server whose tools are the same commands
+(`claude mcp add signalviewer -- signalviewer-cli mcp`); `signalviewer-cli skills install` copies Agent Skills.
+Every report writes `<report>.results.json` beside it (verdicts, events, the command to make it again) - its schema
+is linked below.
+
+## Docs
+
+- [AI agents: skills and MCP](https://davidalpert11.github.io/SignalViewer/agents/): the MCP server, the skills, the JSON contract
+- [Command line, Python and formats](https://davidalpert11.github.io/SignalViewer/command-line/): every command - info, stats, when, plot, export, check (JUnit for CI), compare, report, summarize, sweep, messages
+- [Writing a report](https://davidalpert11.github.io/SignalViewer/reports/): the automatic report, ready-made parts, verdicts against requirements and profiles
+- [results.json schema](https://davidalpert11.github.io/SignalViewer/results.schema.json): what a report's results file holds
+- [What works](https://davidalpert11.github.io/SignalViewer/features/): every feature, by area
+- [Limitations](https://davidalpert11.github.io/SignalViewer/limitations/): what it does not do (yet)
+- [Install](https://davidalpert11.github.io/SignalViewer/install/): pip, Windows installer / Portable, Linux, macOS
+
+## Examples
+
+- [A live report](https://davidalpert11.github.io/SignalViewer/live/flight_report.html): a copter flight log judged against the drone profile - what failed, when, by how much ([Hebrew](https://davidalpert11.github.io/SignalViewer/live/flight_report.he.html), [results.json](https://davidalpert11.github.io/SignalViewer/live/flight_report.results.json))
+- [The examples](https://davidalpert11.github.io/SignalViewer/examples/): nineteen finished stories - a flight log, a pump bench, a simulation against its requirements and against its flight, a fault in one of three flights, serial / GPS / CAN bytes to signals, parameter sweeps
+- [ArduPilot logs](https://davidalpert11.github.io/SignalViewer/ardupilot-log-viewer/), [PX4 logs](https://davidalpert11.github.io/SignalViewer/px4-ulog-viewer/), [MATLAB .mat](https://davidalpert11.github.io/SignalViewer/matlab-mat-viewer/), [MCAP / ROS 2](https://davidalpert11.github.io/SignalViewer/mcap-viewer/), [CAN + DBC](https://davidalpert11.github.io/SignalViewer/can-log-viewer/), [CSV / Parquet / HDF5](https://davidalpert11.github.io/SignalViewer/csv-time-series-viewer/)
+
+## Optional
+
+- [Source code](https://github.com/DavidAlpert11/SignalViewer)
+- [Changelog](https://github.com/DavidAlpert11/SignalViewer/blob/main/CHANGELOG.md)
+- [Numerical validation](https://davidalpert11.github.io/SignalViewer/validation/): how its numbers are checked
+- [User guide in Hebrew](https://davidalpert11.github.io/SignalViewer/GUIDE.he/)

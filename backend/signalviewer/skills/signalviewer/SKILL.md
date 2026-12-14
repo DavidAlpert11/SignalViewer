@@ -35,6 +35,9 @@ signalviewer-cli info FILE --match "alt" --json  # the signals you need, their e
 signalviewer-cli stats FILE --signals "Alt" --json   # the numbers, on every sample
 ```
 
+No recording at hand (to try, to show the user what the tool does)? `signalviewer-cli examples` lists the
+examples; `signalviewer-cli examples ardupilot --json` writes one's files and gives their paths.
+
 Then the skill that fits the task, below. An agent that does not load skills reads the same text with
 `signalviewer-cli guide TOPIC` (the MCP tool `guide`; `guide` alone prints this page): the skill
 `signalviewer-map` is `guide map`, and so on.

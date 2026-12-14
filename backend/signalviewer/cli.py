@@ -300,6 +300,35 @@ def examples_dir() -> Optional[str]:
     return None
 
 
+def cmd_examples(a) -> int:
+    """FD (owner, 2026-12-14: easy to find and to try, for people and AI agents): the examples of the app - their ids
+    and files; with an id, its files written now if they are not yet (a recording to try every command on, from a
+    plain `pip install` / `uvx` with nothing else to prepare)."""
+    from fastapi import HTTPException
+    from app.routes import fs
+    if not a.id:
+        items = fs.list_examples()
+        if a.json:
+            print(json.dumps({"examples": [{"id": e["id"], "files": [os.path.basename(x) for x in e["paths"]]} for e in items]},
+                             ensure_ascii=False))
+            return 0
+        for e in items:
+            print(f"  {e['id']:<18} {', '.join(os.path.basename(x) for x in e['paths'])}")
+        print("\n`signalviewer-cli examples ID` writes one's files and prints their paths, e.g. "
+              "`signalviewer-cli examples ardupilot`, then `signalviewer-cli report --auto <its .bin> --out report.html`.")
+        return 0
+    try:
+        e = fs.prepare_example(a.id)
+    except HTTPException as err:
+        ids = ", ".join(x["id"] for x in fs.EXAMPLE_SETS)
+        raise ValueError(f"{err.detail} The examples: {ids}.") from None
+    if a.json:
+        print(json.dumps({"id": e["id"], "paths": e["paths"]}, ensure_ascii=False))
+        return 0
+    print("\n".join(e["paths"]))
+    return 0
+
+
 def cmd_guide(a) -> int:
     """AG11: how to use Signal Viewer for a task - the skills, read by any agent (one that cannot load skills too)."""
     try:
@@ -1689,6 +1718,12 @@ def build_parser() -> argparse.ArgumentParser:
                        "(which topic fits the task); a topic gives its steps.")
     p.add_argument("topic", nargs="?", help="start, explore, check, compare, map, report, sweeps, messages, show")
     p.add_argument("--json", action="store_true", help="machine-readable output"); p.set_defaults(fn=cmd_guide)
+    p = sub.add_parser("examples", help="the example recordings - their ids; with an id, its files written and their "
+                       "paths printed (something to try every command on)",
+                       description="The examples of the app (the welcome page's cards): no id lists them; an id writes "
+                                   "its files if they are not yet there and prints their paths.")
+    p.add_argument("id", nargs="?", help="an example's id (ardupilot, bench, homework, simVsFlight, ...)")
+    p.add_argument("--json", action="store_true", help="machine-readable output"); p.set_defaults(fn=cmd_examples)
     p = sub.add_parser("info", help="list the signals of a file: unit, rate, kind, min / max",
                        description="List the signals of a file: names, units, samples, time span, rate, kind (number, "
                                    "state, text, bytes), min / max and a state's text values.")

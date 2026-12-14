@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://davidalpert11.github.io/SignalViewer/results.schema.json",
+  "title": "Signal Viewer report results (<report>.results.json)",
+  "description": "Written beside every report Signal Viewer makes (signalviewer-cli report, the app's Report). Deterministic: the same inputs and checks give the same bytes - no time stamps. A row is one check judged once; only a row against a declared criterion (a checks file, a chosen profile) can fail - the app's own findings are observations, 'outside' / 'inside'. Events group what failed together; 'opening' lists the items the report's first page shows, by the same ids.",
+  "type": "object",
+  "required": ["schema", "report", "configuration", "reproduce", "summary", "rows", "events", "opening"],
+  "properties": {
+    "schema": {"const": 2, "description": "the version of this layout"},
+    "report": {
+      "type": "object", "required": ["id", "revision"],
+      "properties": {"id": {"type": "string", "pattern": "^TR-[0-9a-f]+$"}, "revision": {"type": "integer"}}
+    },
+    "configuration": {
+      "type": "object", "required": ["app", "hash", "inputs"],
+      "description": "what the report was made of: the app's version, each input file with its hash, the checks files, the profile",
+      "properties": {
+        "app": {"type": "string"},
+        "hash": {"type": "string", "description": "one hash of everything below: the same hash, the same verdicts"},
+        "inputs": {"type": "array", "items": {"type": "object", "required": ["name", "sha256"],
+                   "properties": {"name": {"type": "string"}, "sha256": {"type": "string"}}}},
+        "checks": {"type": "array"},
+        "profile": {"type": ["object", "null"]},
+        "settings": {"type": "object"}
+      }
+    },
+    "reproduce": {"type": "string", "description": "the command that makes this report again"},
+    "summary": {
+      "type": "object", "required": ["state", "counts", "total", "observations"],
+      "description": "THE count of the report: the first page, the tables and this file read it",
+      "properties": {
+        "state": {"enum": ["fail", "inconclusive", "not_evaluated", "pass", "findings_only"]},
+        "counts": {"type": "object", "properties": {
+          "pass": {"type": "integer"}, "fail": {"type": "integer"}, "inconclusive": {"type": "integer"},
+          "not_evaluated": {"type": "integer"}, "waived": {"type": "integer"}}},
+        "total": {"type": "integer"}, "evaluated": {"type": "integer"}, "partial": {"type": "integer"},
+        "observations": {"type": "integer"}, "observations_outside": {"type": "integer"}, "doubt": {"type": "boolean"}
+      }
+    },
+    "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}},
+    "events": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+    "opening": {
+      "type": "array", "description": "the first page's items, in its order - each an event of `events` (the same id, span and rows)",
+      "items": {"type": "object", "required": ["id", "kind", "t0", "t1", "rows"],
+                "properties": {"id": {"type": "string"}, "kind": {"enum": ["failed", "observation"]},
+                               "t0": {"type": "number"}, "t1": {"type": "number"}, "merged": {"type": "integer"},
+                               "rows": {"type": "array", "items": {"type": "string"}}}}
+    },
+    "deficiencies": {"type": "array", "items": {"type": "string"}, "description": "the ids of the failed declared criteria"},
+    "quality": {"type": "object", "description": "the data-quality gate per run: gaps, time going back, missing values, doubt",
+                "additionalProperties": {"type": "object"}},
+    "against": {"type": "object", "description": "with --against: newly failing, fixed, still failing, moved against an earlier results.json"}
+  },
+  "$defs": {
+    "row": {
+      "type": "object",
+      "required": ["id", "name", "run", "verdict", "normative", "measured", "limit", "margin", "unit", "at"],
+      "properties": {
+        "id": {"type": "string", "description": "stable: the same check of the same run has the same id in every language and report"},
+        "name": {"type": "string"}, "criterion": {"type": "string"}, "run": {"type": "string"}, "signal": {"type": "string"},
+        "kind": {"type": "string"}, "rule": {"type": "string"}, "window": {"type": "string"},
+        "verdict": {"enum": ["pass", "fail", "inconclusive", "not_evaluated", "waived", "outside", "inside"],
+                    "description": "outside / inside: an observation (the app's own bounds) - never a failure"},
+        "normative": {"type": "boolean"},
+        "basis": {"enum": ["requirement", "profile", null]},
+        "measured": {"type": ["number", "null"]}, "limit": {"type": ["number", "null"]},
+        "margin": {"type": ["number", "null"], "description": "positive inside, negative outside"},
+        "unit": {"type": "string"},
+        "at": {"type": ["number", "null"], "description": "s, the recording's own clock: the worst moment"},
+        "first": {"type": ["number", "null"], "description": "s: the first moment outside its limit"},
+        "last": {"type": ["number", "null"], "description": "s: the end of the last stretch outside"},
+        "outside_s": {"type": ["number", "null"], "description": "s: the time outside in all"},
+        "partial": {"type": "boolean"}, "reason": {"type": "string"}, "source": {"type": "string"},
+        "severity": {"type": ["integer", "null"]}
+      }
+    },
+    "event": {
+      "type": "object", "required": ["id", "run", "t0", "t1", "normative", "merged", "rows"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^E[0-9a-f]{8}$"}, "run": {"type": "string"},
+        "t0": {"type": "number"}, "t1": {"type": "number"},
+        "normative": {"type": "boolean", "description": "true: a declared criterion failed in it"},
+        "merged": {"type": "integer"}, "rows": {"type": "array", "items": {"type": "string"}},
+        "worst": {"type": ["string", "null"]}
+      }
+    }
+  }
+}
