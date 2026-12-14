@@ -16,7 +16,7 @@ import { activeParams, mapList, nextMapPair, setColumns, styleOf } from "../../s
 import { MARK } from "../../sweeps/next";
 
 /** a suggestion: where it is, why, and the parameter it moves (when one) */
-export interface Mark { params: Record<string, number | string | null>; kind: string; param?: string }
+interface Mark { params: Record<string, number | string | null>; kind: string; param?: string }
 type MapAnswer = PairMap & { rest: "all" | "best"; fixed: Record<string, number | string | null> | null;
   goal: boolean; direction: "max" | "min"; bestAt: [number, number] | null };
 type MapColor = "share" | "goal";

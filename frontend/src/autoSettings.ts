@@ -54,8 +54,8 @@ export function withVehicle(o: AutoSettings, v: VehicleKind): AutoSettings {
   return out as unknown as AutoSettings;
 }
 
-export type NumKey = Exclude<{ [K in keyof AutoSettings]-?: AutoSettings[K] extends number ? K : never }[keyof AutoSettings], undefined>;
-export type AutoGroup = "pairs" | "nav" | "sixdof" | "sensors" | "path" | "act" | "health" | "any";
+type NumKey = Exclude<{ [K in keyof AutoSettings]-?: AutoSettings[K] extends number ? K : never }[keyof AutoSettings], undefined>;
+type AutoGroup = "pairs" | "nav" | "sixdof" | "sensors" | "path" | "act" | "health" | "any";
 /** Settings ▸ Events found by themselves: each number's row - its unit, step and range, under its group's heading */
 export const AUTO_ROWS: { k: NumKey; unit: string; step: number; min: number; max: number; grp: AutoGroup }[] = [
   { k: "trkFrac", unit: "%", step: 1, min: 0, max: 100, grp: "pairs" }, { k: "trkMin", unit: "s", step: 0.1, min: 0, max: 60, grp: "pairs" },

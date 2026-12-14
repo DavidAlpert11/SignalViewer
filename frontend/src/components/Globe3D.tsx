@@ -7,7 +7,6 @@ import { borderProvider, globeNames, mapWithBorders, type Rect } from "./globeBo
 import type { Country } from "../worldCountries";
 import MapLayers from "./MapLayers";
 import HeightProfile from "./HeightProfile";
-import { countRender } from "../perf";
 import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
@@ -56,7 +55,6 @@ export default function Globe3D(props: Props) {
 }
 
 function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Props & { onRenderFailed: () => void }) {
-  countRender("Globe3D");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const theme = useApp((s) => s.theme);

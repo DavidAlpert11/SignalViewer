@@ -8,7 +8,7 @@ import { useApp, type Place, type PlaceModel } from "./store";
 export const MODEL_EXTS = [".obj", ".stl", ".gltf", ".glb"];
 
 /** The up axis when none is chosen: glTF is y up by its standard, OBJ / STL z up (svcore/mesh.default_up). */
-export const defaultUp = (file: string): "y" | "z" => (/\.(gltf|glb)$/i.test(file) ? "y" : "z");
+const defaultUp = (file: string): "y" | "z" => (/\.(gltf|glb)$/i.test(file) ? "y" : "z");
 
 /** The model with every default filled in. */
 export const modelFields = (m: PlaceModel): Required<PlaceModel> => ({ file: m.file, heading: m.heading ?? 0, scale: m.scale ?? 1, up: m.up ?? defaultUp(m.file) });
@@ -25,7 +25,7 @@ export function modelKey(p: Pick<Place, "lat" | "lon" | "alt" | "model">): strin
   return JSON.stringify([m.file, m.heading, m.scale, m.up, p.lat, p.lon, p.alt ?? null]);
 }
 
-export type MeshState = { status: "loading" } | { status: "ready"; mesh: MeshData } | { status: "error"; message: string };
+type MeshState = { status: "loading" } | { status: "ready"; mesh: MeshData } | { status: "error"; message: string };
 
 const cache = new Map<string, MeshState>();
 let version = 0;

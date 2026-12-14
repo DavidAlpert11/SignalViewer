@@ -32,7 +32,7 @@ export async function applyTransform(ids: string[], tf: SignalTransform | null) 
    the previous ones ("abs" then "smooth" = smooth(abs(x))), and the whole stack
    stays ONE change on the signal, shown by its ƒ mark.
 ------------------------------------------------------------------------- */
-export interface Step { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string }
+interface Step { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string }
 
 /** Analysis operation -> an in-place step (every one-signal operation has one). */
 export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gain?: number; bias?: number; expr?: string; hz?: number }): Step | null {
@@ -67,7 +67,7 @@ function substitute(expr: string, inner: string): string {
 }
 
 /** prev, then step  ->  one transform. */
-export function composeTransform(prev: SignalTransform | undefined | null, step: Step): SignalTransform {
+function composeTransform(prev: SignalTransform | undefined | null, step: Step): SignalTransform {
   const k1 = prev?.scale ?? 1, c1 = prev?.offset ?? 0, dt = (prev?.dt ?? 0) + (step.dt ?? 0);
   if (step.expr) {
     let inner = prev?.expr || "x";

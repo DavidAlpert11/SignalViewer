@@ -18,7 +18,7 @@ export function limitsOn(conditions: Condition[], name: string, col?: Col): Axis
   return out;
 }
 
-export interface Blocker { i: number; label: string; op?: string; drop: number; at: number | null }
+interface Blocker { i: number; label: string; op?: string; drop: number; at: number | null }
 
 /** R48-A3 / A6: when no set holds the goal's limits together, the limits that block - each with how many sets would
  *  hold were it the only one dropped and the value at which the first of them holds (the server's, on every set),

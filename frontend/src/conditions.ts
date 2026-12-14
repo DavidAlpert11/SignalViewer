@@ -8,7 +8,7 @@ import { actions, styledSignal, TRACE_COLORS, uid, useApp, type Condition, type 
 import { record } from "./investigation";
 
 /** A small fixed palette: conditions never take the signals' colours. */
-export const COND_COLORS = ["#D4A72C", "#B392F0", "#2DA44E", "#E16F24", "#1F6FEB", "#BF3989"];
+const COND_COLORS = ["#D4A72C", "#B392F0", "#2DA44E", "#E16F24", "#1F6FEB", "#BF3989"];
 
 type Iv = [number, number][];
 export function intersect(a: Iv, b: Iv): Iv {
@@ -67,7 +67,7 @@ export async function evaluateAll() {
 }
 
 /** The stretches of a condition across the files open now, in time order (with their file). */
-export function occurrences(id: string): { rid: string; a: number; b: number }[] {
+function occurrences(id: string): { rid: string; a: number; b: number }[] {
   const r = useApp.getState().condResults[id] ?? {};
   return Object.entries(r).flatMap(([rid, x]) => (x.intervals ?? []).map(([a, b]) => ({ rid, a, b }))).sort((p, q) => p.a - q.a);
 }

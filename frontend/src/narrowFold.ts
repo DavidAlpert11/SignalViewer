@@ -5,7 +5,7 @@ import { translate } from "./i18n";
 import { useApp } from "./store";
 import type { PanelId } from "./store/types";
 
-export const NARROW = 1000;
+const NARROW = 1000;
 
 export function installNarrowFold() {
   let folded: PanelId | null = null;

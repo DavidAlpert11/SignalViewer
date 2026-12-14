@@ -4,7 +4,7 @@
  * Groups are used only when they actually organise the list (enough signals,
  * at least two groups, and not one group per signal).
  */
-export interface SigGroup<T> { key: string; items: T[] }
+interface SigGroup<T> { key: string; items: T[] }
 
 const SEPS = [".", "/", ":", "_"];
 /** N1: in a file whose names are not a flight log's, "." and "/" are explicit (nameTree) - the
@@ -50,14 +50,14 @@ export function groupDerived<T extends { params?: Record<string, unknown> }>(ite
   return out;
 }
 
-export const groupOf = (t: { params?: Record<string, unknown> }) => (typeof t.params?.group === "string" ? t.params.group : "");
+const groupOf = (t: { params?: Record<string, unknown> }) => (typeof t.params?.group === "string" ? t.params.group : "");
 
 /** "ned_Pos_lla.N" in group "ned_Pos_lla" -> "N" (the name shown inside the group). */
 export const memberLabel = (name: string, group: string) => (group && name.startsWith(group + ".") ? name.slice(group.length + 1) : name);
 
 /** A group's own sub-groups (owner, 2026-11-03: nested by the name, more than one level): the part of
  *  each name after the group's key and its separator, grouped again - for big groups only. */
-export const SUBGROUP_MIN = 12;
+const SUBGROUP_MIN = 12;
 export function subGroups<T>(key: string, items: T[], name: (t: T) => string, seps = SEPS): SigGroup<T>[] | null {
   const rest = (t: T) => { const n = name(t); return n.length > key.length + 1 && n.startsWith(key) ? n.slice(key.length + 1) : n; };
   return groupByPrefix(items, rest, SUBGROUP_MIN, seps);

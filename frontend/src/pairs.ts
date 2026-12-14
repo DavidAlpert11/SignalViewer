@@ -7,14 +7,14 @@ import { freeGroup } from "./frames";
 import { actions, useApp } from "./store";
 
 export type PairBy = "order" | "names";
-export interface Pairing { pairs: [string, string][]; left: string[] }
+interface Pairing { pairs: [string, string][]; left: string[] }
 
 /** A signal's name without its file and unit, lower case ("run/IMU.AccX [m/s²]" -> "imu.accx"). */
 const bare = (name: string) => name.replace(/\s*\[[^\]]*\]$/, "").trim().toLowerCase();
 /** Its last part ("imu.accx" -> "accx", "gps_vel_n" stays): what tells x from y from z. */
-export const leafOf = (name: string) => { const b = bare(name); return b.slice(b.lastIndexOf(".") + 1); };
+const leafOf = (name: string) => { const b = bare(name); return b.slice(b.lastIndexOf(".") + 1); };
 /** Its group: the name before the last dot ("IMU.AccX" -> "IMU"), "" for a flat name. */
-export const prefixOf = (name: string) => { const b = name.replace(/\s*\[[^\]]*\]$/, "").trim(); return b.includes(".") ? b.slice(0, b.lastIndexOf(".")) : ""; };
+const prefixOf = (name: string) => { const b = name.replace(/\s*\[[^\]]*\]$/, "").trim(); return b.includes(".") ? b.slice(0, b.lastIndexOf(".")) : ""; };
 
 /** A with B: by order (1st with 1st - the shorter list sets how many), or by names - the same name first, then the
  *  same last part (x with x) - each B used once. `left`: the signals without a partner. */
@@ -97,7 +97,7 @@ export function namePattern(names: string[]): string {
   for (const n of ns) while (!n.slice(pre.length).endsWith(suf)) suf = suf.slice(1);
   return `${pre}*${suf}`;
 }
-export type PairHow = "names" | "diff" | "order";
+type PairHow = "names" | "diff" | "order";
 /** MT6: how a selection of several signals pairs up by itself - two files or two prefixes (same names), else one name
  *  difference that pairs them all (vx / vx1 - whichever order they were chosen in), else - an even count chosen as
  *  two runs (Shift: the first three, then Shift again: the other three) - the first half with the second, by order.

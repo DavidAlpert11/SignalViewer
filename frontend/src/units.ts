@@ -26,7 +26,7 @@ export interface UnitConversion { from: string; to: string; scale: number; offse
 export type ConvGroup = "angle" | "rate" | "speed" | "length" | "accel" | "temp" | "pressure" | "time" | "coord";
 
 const D = 180 / Math.PI;
-export const CONVERSIONS: UnitConversion[] = [
+const CONVERSIONS: UnitConversion[] = [
   { group: "angle", from: "rad", to: "deg", scale: D },
   { group: "angle", from: "deg", to: "rad", scale: 1 / D },
   { group: "angle", from: "cdeg", to: "deg", scale: 0.01 },
@@ -82,7 +82,7 @@ const ALIAS: Record<string, string> = {
 };
 
 /** "deg" for "Yaw [degrees]", null when the unit is not one of the table's. */
-export function canonUnit(u: string | null | undefined): string | null {
+function canonUnit(u: string | null | undefined): string | null {
   if (!u) return null;
   const k = u.trim();
   return ALIAS[k] ?? ALIAS[k.toLowerCase()] ?? (CONVERSIONS.some((c) => c.from === k || c.to === k) ? k : null);

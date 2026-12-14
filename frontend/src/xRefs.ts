@@ -15,7 +15,7 @@ const TOKEN = /"[^"]*"|\{([^}]+)\}|([A-Za-z_\u0590-\u05FF][\w.\u0590-\u05FF[\]]*
 const BASE = new Set(["x", "t", "pi", "e"]);
 const BARE = /^[A-Za-z_\u0590-\u05FF][\w\u0590-\u05FF]*$/;      // a name that needs no braces
 
-export interface XRefs { text: string; names: string[]; error?: string }
+interface XRefs { text: string; names: string[]; error?: string }
 type Lang = (k: string, v?: Record<string, string | number>) => string;
 
 /** Check `textIn` for the files `homes` (each target's own file) and write its signal names as

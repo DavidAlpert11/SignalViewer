@@ -19,11 +19,11 @@ export function laneCss(plotH: number, n: number): number {
 }
 
 /** A named condition shown on the plot: its stretches, its colour, whether it is the one in focus. */
-export interface CondMark { color: string; focus: boolean; iv: [number, number][] }
+interface CondMark { color: string; focus: boolean; iv: [number, number][] }
 /** "What changed?": where a signal of the plot first left its usual range. */
-export interface ChangeMark { t: number; color: string }
+interface ChangeMark { t: number; color: string }
 /** An event of a log or a note (t2: a note over a time range). */
-export interface LogMark { t: number; t2?: number; text: string; level: string }
+interface LogMark { t: number; t2?: number; text: string; level: string }
 
 /** Where each state lane is (device px): filling the plot when it has only states, else thin rows along its bottom. */
 export function laneRows(u: uPlot, n: number, onlyStates: boolean): { y: number; h: number }[] {

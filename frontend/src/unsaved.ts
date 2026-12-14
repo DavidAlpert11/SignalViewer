@@ -9,7 +9,7 @@ import { useApp } from "./store";
 
 /** COH-7: unsaved work outside the Recordings workspace (the Sweeps area's study file), registered by its area when it
  *  loads - the close prompt counts it without pulling the area into the main bundle. */
-export interface OtherWork { dirty: () => boolean; save: () => Promise<boolean>; /** what is unsaved, in a sentence (the close prompt) */ what: () => string }
+interface OtherWork { dirty: () => boolean; save: () => Promise<boolean>; /** what is unsaved, in a sentence (the close prompt) */ what: () => string }
 const others = new Set<OtherWork>();
 let pushDirty = () => {};
 export function registerWork(w: OtherWork): () => void {

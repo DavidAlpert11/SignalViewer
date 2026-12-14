@@ -5,7 +5,7 @@
 import { useT } from "../../i18n";
 import { fmtValue } from "../../sweeps/scales";
 
-export interface DistData { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
+interface DistData { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
 
 const W = 120, H = 22;
 

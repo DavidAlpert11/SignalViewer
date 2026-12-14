@@ -32,7 +32,7 @@ export function placeOf(tree: OptionNode | null | undefined, column: string, pat
 }
 
 /** The tree with one value's entry changed (a copy - the question is never edited in place). */
-export function editAt(tree: OptionNode, path: OptionPath, f: (v: OptionValue) => OptionValue): OptionNode {
+function editAt(tree: OptionNode, path: OptionPath, f: (v: OptionValue) => OptionValue): OptionNode {
   const [[col, v], ...rest] = path;
   if (col !== tree.column || !(v in tree.values)) return tree;
   const cur = tree.values[v];

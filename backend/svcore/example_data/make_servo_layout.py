@@ -12,7 +12,7 @@ lines, the written report) and the same report as plain text for `signalviewer-c
 """
 import json
 import os
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 from . import REPO_EXAMPLES
 

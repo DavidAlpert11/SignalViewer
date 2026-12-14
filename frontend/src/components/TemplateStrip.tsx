@@ -1,4 +1,3 @@
-import { countRender } from "../perf";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api, type Template } from "../api";
 import { tabHasContent, useApp } from "../store";
@@ -10,7 +9,7 @@ import { openTemplateNow } from "../smartStart";
 
 /** The few templates that fit the open files best (the same matching as everywhere), worked out after the
  *  panel is drawn. One list for both places the chips show (W3): the empty plot, then the file panel. */
-export function useTemplatePicks(): Template[] {
+function useTemplatePicks(): Template[] {
   const runs = useApp((s) => s.runs);
   const laterRuns = useDeferredValue(runs);
   const libOpen = useApp((s) => s.templatesOpen);
@@ -42,7 +41,7 @@ export function useTemplatePicks(): Template[] {
 
 /** The chips: T48 one click opens the template when nothing has to be chosen (else the library);
  *  right-click: the library with its details. */
-export function TemplateChips({ picks }: { picks: Template[] }) {
+function TemplateChips({ picks }: { picks: Template[] }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   return (
@@ -83,7 +82,6 @@ export function EmptyPlotSuggestions() {
    files best, the whole library, and saving the current plots as a template. W3: only once something is
    plotted - before that the suggestions are in the empty plot itself (one place at a time). */
 export default function TemplateStrip() {
-  countRender("TemplateStrip");
   const t = useT();
   const runs = useApp((s) => s.runs);
   const hasPlots = useApp((s) => s.ws.tabs.some(tabHasContent));

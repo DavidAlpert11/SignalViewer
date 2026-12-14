@@ -122,7 +122,7 @@ const DASH_LEN = BORDER_DASH[0] + BORDER_DASH[1];
 
 /** A piece of a border inside the picture: pixels [x0, y0, x1, y1, ...] and how far along its ring it starts
  *  (the dash pattern's phase - so a line cut by a tile's edge goes on in the next tile with no jump). */
-export interface BorderRun { off: number; pts: number[] }
+interface BorderRun { off: number; pts: number[] }
 
 /** The borders' pieces that cross a picture of w x h pixels whose top-left corner is the world point (ox, oy) at
  *  `scale` pixels per world; each segment is clipped to the picture (+ pad), so the numbers stay small at any zoom. */

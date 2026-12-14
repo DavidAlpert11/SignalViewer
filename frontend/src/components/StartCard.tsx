@@ -99,7 +99,7 @@ export function FindingsDock() {
    place; each reason is said once per session. */
 const said = new Set<string>();
 type Next = { reason: string; text: string; link: string; go: () => void };
-export function nextStepOf(t: ReturnType<typeof useT>, card: NonNullable<ReturnType<typeof useApp.getState>["startCard"]>): Next | null {
+function nextStepOf(t: ReturnType<typeof useT>, card: NonNullable<ReturnType<typeof useApp.getState>["startCard"]>): Next | null {
   if (card.files && card.files >= 2) return { reason: "compare", text: t("nextCompare", { n: card.files }), link: t("nextCompareLink"), go: () => useApp.setState({ panel: "compare" }) };
   if (card.health?.length) return { reason: "findings", text: card.health.length === 1 ? t("nextFindingsOne") : t("nextFindings", { n: card.health.length }),
     link: t("nextFindingsLink"), go: () => useApp.setState({ panel: "log" }) };

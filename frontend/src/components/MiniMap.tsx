@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 /* P9: the mini-map while the camera is close to an object (On the object, Chase, Cockpit) - the whole flight
    from above, north up, the object as a dot with its heading, the camera's view as a wedge; a click flies the
    camera there. A small 2D canvas over the view (not a second globe). */
-export interface MiniTrack { color: string; lat: ArrayLike<number>; lon: ArrayLike<number> }
+interface MiniTrack { color: string; lat: ArrayLike<number>; lon: ArrayLike<number> }
 const W = 150;
 export default function MiniMap({ tracks, focus, camera, onPick }: {
   tracks: MiniTrack[];

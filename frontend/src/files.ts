@@ -109,10 +109,10 @@ export async function cancelJob(id: string) {
   await api.cancelJob(id);
 }
 
-export const SUPPORTED_LABEL = DATA_EXTS.map((e) => e.slice(1).toUpperCase()).join(", ");
+const SUPPORTED_LABEL = DATA_EXTS.map((e) => e.slice(1).toUpperCase()).join(", ");
 
 /** The reason a file could not be opened, in the UI language when the server gave a known code. */
-export function loadErrorText(err: LoadErrorInfo, lang: Lang): string {
+function loadErrorText(err: LoadErrorInfo, lang: Lang): string {
   const key = `err_${err.code}` as TKey;
   if (err.code && key in dictionaries.en) return translate(lang, key, err.params as Record<string, string | number> | undefined);
   return err.message;

@@ -17,7 +17,7 @@ const FIT_MIN = 0.5;                 // a golden run is proposed for a file with
 const norm = (p: string) => p.replace(/\\/g, "/").toLowerCase();
 const bare = (n: string) => n.replace(/\s*\[[^\]]*\]\s*$/, "").toLowerCase();
 
-export const goldenRuns = (): Golden[] => getPrefValue<Golden[]>(KEY) ?? [];
+const goldenRuns = (): Golden[] => getPrefValue<Golden[]>(KEY) ?? [];
 export const isGolden = (path: string | undefined) => !!path && goldenRuns().some((g) => norm(g.path) === norm(path));
 
 /** Mark (or unmark) a file as a golden run; its tolerances are remembered with it. */
@@ -77,7 +77,7 @@ export async function judgeAgainst(runId: string, golden: Golden) {
 }
 
 /** Per file against the baseline: the signals judged, those outside (worst first). */
-export interface FileVerdict { run: string; judged: number; failed: { name: string; outsidePct: number | null; maxAbs: number }[] }
+interface FileVerdict { run: string; judged: number; failed: { name: string; outsidePct: number | null; maxAbs: number }[] }
 export function verdicts(rows: CompareAllRow[], baseline: string, active: string[]): FileVerdict[] {
   // M2 (lecturer's review): the runs that differ most from the reference first - a class graded against a solution
   const worst = (v: FileVerdict) => v.failed.length / Math.max(v.judged, 1);
@@ -92,7 +92,7 @@ export function verdicts(rows: CompareAllRow[], baseline: string, active: string
 
 /** M2: each run against the reference without tolerances - its RMS difference as % (the mean over the signals both
  *  have) and the signal that differs most; the run that differs most first. */
-export interface RunDistance { run: string; rmsPct: number; worst: string; signals: number }
+interface RunDistance { run: string; rmsPct: number; worst: string; signals: number }
 export function runDistances(rows: CompareAllRow[], baseline: string, active: string[]): RunDistance[] {
   return active.filter((rid) => rid !== baseline).map((rid) => {
     const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && Number.isFinite(d.rmsPct)).map((d) => ({ name: x.name, pct: d.rmsPct })));

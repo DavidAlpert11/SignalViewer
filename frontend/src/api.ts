@@ -15,7 +15,7 @@ export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "g
 export type ExampleOpen = "study" | "sweep" | "summary" | "layout";
 /** P1: what an export of a map's objects reports: the rate used (lowered for a long recording) and the
  *  objects left out because they have no position (P2). */
-export interface FlightExport { path: string; objects: number; size?: number; rate: number; lowered: boolean; leftOut: string[] }
+interface FlightExport { path: string; objects: number; size?: number; rate: number; lowered: boolean; leftOut: string[] }
 
 /** P3: a message type the firmware wrote with another length than its FMT (written), or unreadable. */
 export interface FaultyMessage {
@@ -335,7 +335,7 @@ export interface TplTab { name: string; rows: number; cols: number; rowSizes?: n
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
 export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string }
 /** A template tab with real signal ids for the open files (/api/templates/resolve). */
-export interface ResolvedTab {
+interface ResolvedTab {
   name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null;
   sharedStates?: string[] | null;
   plots: { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
@@ -464,7 +464,7 @@ export async function call<T>(url: string, body?: unknown, method = body === und
 /** P3: the binary /api/data answer (backend routes/data.py pack_series): a uint32 header length, the JSON
  *  header, then each series' x (float64) and y - yRef (float32) at the offsets it gives. x is viewed in
  *  place; y is rebuilt in float64 around its reference (float32 alone rounds 1.7e9 to steps of 128). */
-export function unpackSeries(buf: ArrayBuffer): Series[] {
+function unpackSeries(buf: ArrayBuffer): Series[] {
   const n = new DataView(buf).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as { series: any[] };
   const base = 4 + n;
@@ -909,14 +909,14 @@ export const api = {
 };
 
 /** F1: one column of "The file" (a signal's samples, mean rate, unit, gaps). */
-export interface FileColumn { name: string; field: string; n: number; rate?: number; gaps?: number; unit?: string; state?: boolean; ownTime?: boolean }
+interface FileColumn { name: string; field: string; n: number; rate?: number; gaps?: number; unit?: string; state?: boolean; ownTime?: boolean }
 /** F1: a group - a log's message type, an MCAP topic, a MAT / HDF5 struct, a table's column prefix ("" = the rest). */
 export interface FileGroup { name: string; kind: "message" | "topic" | "struct" | "prefix" | "columns"; columns: FileColumn[];
   n?: number; rate?: number; gaps?: number; longestGap?: number; t0?: number; t1?: number }
 export interface FileStructure { format: string; columns: number; timeVectors: number; groups: FileGroup[];
   timeBase: { column?: string; index?: boolean; clock?: "log" | "index"; start?: number; end?: number } }
 /** F2: the visible window's statistics; mean weighted by time on uneven sampling (R48-I1, as the Runs matrix). */
-export interface WindowStat { n: number; min: number; max: number; mean: number; t0: number; t1: number }
+interface WindowStat { n: number; min: number; max: number; mean: number; t0: number; t1: number }
 /** F3: one parameter of a run and where it comes from. */
 export interface RunParam { name: string; value: number | string; source: "log" | "file" | "side" | "constant" | "name";
   last?: number; changes?: [number, number][]; default?: number }
@@ -981,7 +981,7 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
   kind?: string; value?: number | null; limit?: number }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
 /** T25: the error A − B over some time. */
-export interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }
+interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }
 /** A1: how a spectrum's samples were put on an even time grid (gaps and NaN are bridged in time). */
 export interface SpectrumGrid { resampled?: boolean; fs?: number | null; gaps?: number; gapTime?: number; error?: string; bursts?: number }
 

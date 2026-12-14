@@ -11,7 +11,7 @@ import type { RunInfo } from "./api";
 const parts = (p: string) => p.split(/[\\/]+/).filter(Boolean);
 const base = (p: string) => parts(p).pop() ?? p;
 
-export function uniqueLabels(paths: string[]): string[] {
+function uniqueLabels(paths: string[]): string[] {
   const split = paths.map(parts);
   const k = paths.map(() => 1);
   for (let guard = 0; guard < 64; guard++) {

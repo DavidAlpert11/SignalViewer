@@ -33,7 +33,7 @@ function undoToast(text: string, undo?: () => Promise<void>, action2?: { label: 
 }
 
 /** CLR1: how many of the written report's [[references]] point at the tabs (or their plots) of `ws`. */
-export function reportTabRefs(ws: Workspace): number {
+function reportTabRefs(ws: Workspace): number {
   const text = ws.report?.doc?.text;
   if (!text) return 0;                       // no written report: the default one follows the tabs by itself
   const names = new Set(ws.tabs.map((tb) => tabRef(ws, tb).toLowerCase()));
@@ -131,10 +131,10 @@ export function clearMenuItems(): MenuItem[] {
 /* Q88: one file's work only, each part on its own - its signals out of every plot (signals made from
    it too), its edits (ƒ) undone, the signals made from it deleted (and whatever was made from those).
    The file stays open; one Undo puts all of it back. */
-export interface FileParts { plots?: boolean; edits?: boolean; derived?: boolean }
+interface FileParts { plots?: boolean; edits?: boolean; derived?: boolean }
 
 /** what clearing `parts` of file `runId` would touch (for the menu's numbers and the work itself) */
-export function fileWork(runId: string, parts: FileParts) {
+function fileWork(runId: string, parts: FileParts) {
   const st = useApp.getState();
   const all = st.runs.find((r) => r.format === "derived")?.signals ?? [];
   const doomed = new Set(parts.derived ? all.filter((d) => homeRun(st.runs, d.id) === runId).map((d) => d.id) : []);
@@ -149,7 +149,7 @@ export function fileWork(runId: string, parts: FileParts) {
   return { doomed: all.filter((d) => doomed.has(d.id)), edited, leaves, plotted };
 }
 
-export async function clearFileWork(runId: string, parts: FileParts) {
+async function clearFileWork(runId: string, parts: FileParts) {
   const st = useApp.getState();
   const name = st.runs.find((r) => r.id === runId)?.name ?? runId;
   const { doomed, edited, leaves, plotted } = fileWork(runId, parts);

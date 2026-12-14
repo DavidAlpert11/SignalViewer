@@ -197,7 +197,7 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
 /** Every run as a line - before roles or goals. A click on a column's name colours by it (its menu:
  *  right-click); the wheel zooms, a drag pans while zoomed; a click on a line shows that run. What
  *  is left stays when the tab or the table changes (the store's rawViews / zooms). */
-export function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
+function RawPlot({ study, tb }: { study: Study; tb: StudyTable }) {
   const t = useT();
   const st = useSweeps.getState();
   const saved = useSweeps((s) => s.rawViews[tb.id]);

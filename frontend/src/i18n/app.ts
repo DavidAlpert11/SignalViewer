@@ -85,8 +85,6 @@ export const en = {
   railCompare: "Compare",
   railInvestigate: "Investigate",
   railReport: "Report",
-  railLog: "Log",
-  railLogNone: "Flight log - none of the open files has one (ArduPilot .bin, MAVLink .tlog, PX4 .ulg)",
   dismiss: "Dismiss",
   moreMessages: "{n} more messages",
   creatingReport: "Creating report",

@@ -53,7 +53,7 @@ export async function resolveFrames<C extends Candidate>(cands: C[]): Promise<C[
 /** L4: how an object's lat / lon / alt were made - a chain of "vecsmooth" (smoothing) and "frame"
  *  (ECEF / NED / ENU -> LLA) derived signals, walked back to the recorded signals. One walk, used by the
  *  form (reading an object back) and by "already on the map". */
-export interface ObjectChain {
+interface ObjectChain {
   smooth: number;                                  // the smoothing window (s), 0 = none
   lat: string; lon: string; alt: string | null;    // after smoothing is undone: the frame's output or the recorded ones
   frame?: { src: string; sources: string[]; params: Record<string, unknown> };   // the conversion, when there is one

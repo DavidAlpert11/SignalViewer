@@ -14,7 +14,7 @@ import { useSize } from "./chartUtil";
 
 const PHASE_COLORS = ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#BA7517", "#888780", "#D4537E", "#639922"];
 const hue = (label: string) => PHASE_COLORS[[...label].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % PHASE_COLORS.length];
-export const SEL_COLOR = "#E5534B";
+const SEL_COLOR = "#E5534B";
 /** D7 / D14: what the Checks view would say about a run, in two numbers - failed (limits broken, the log's
  *  errors) and to look at (signals with quality issues, the log's warnings) - as ChecksView's `Checks` counts them.
  *  null until every part has answered. */

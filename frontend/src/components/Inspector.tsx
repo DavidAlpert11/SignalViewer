@@ -1,4 +1,3 @@
-import { countRender } from "../perf";
 import { tagStyle } from "../tagInk";
 import type { RunInfo } from "../api";
 import { restoreView, setFindingStatus } from "../investigation";
@@ -155,7 +154,6 @@ function BatchInput({ value, onCommit, label }: { value: number | null; onCommit
 }
 
 export default function Inspector() {
-  countRender("Inspector");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const ws = useApp((s) => s.ws);

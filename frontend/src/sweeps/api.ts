@@ -101,8 +101,8 @@ export interface WireQuestion {
   options?: OptionNode;
 }
 /** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
-export interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
-export interface WireAnswer {
+interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
+interface WireAnswer {
   counts: { sets: number; holding: number; complete: number; combos: number; rows: number };
   conditions: { label: string; column: string; met: number; dropHolds?: number; firstAt?: number | null }[];
   sets: WireCol[];
@@ -139,14 +139,14 @@ export interface VariantResult { holding?: number; sets?: number; error?: string
   best?: { value: number; params: Record<string, string | number | null>; score?: number | null } | null; conditions?: { label: string; met: number }[] }
 export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][] }
 export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "robust";
-export interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }
+interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }
 
 /** LF2 (c): a table's run count, known from its opening and its summaries - over BIG_ROWS its heavy questions
  *  (evaluate / summary / run-charts) go as a background job: the jobs bar with Stop after a moment, instead of a page
  *  that waits with no word; the page keeps its last answer meanwhile. */
 const tableRows = new Map<string, number>();
-export const BIG_ROWS = 500_000;
-export function noteRows(id: string, rows: number | undefined) { if (id && rows != null) tableRows.set(id, rows); }
+const BIG_ROWS = 500_000;
+function noteRows(id: string, rows: number | undefined) { if (id && rows != null) tableRows.set(id, rows); }
 
 function opened<T extends { id: string; rows: number }>(o: T): T { noteRows(o.id, o.rows); return o; }
 

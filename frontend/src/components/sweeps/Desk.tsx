@@ -29,7 +29,7 @@ import { ShapePane } from "./ShapePane";
 import { ScatterPanel } from "./ScatterView";
 import { limitsOn, type AxisLimit } from "../../sweeps/limits";
 
-export const PANE_KINDS: PaneKind[] = ["lines", "scatter", "bubble", "histogram", "contour", "box", "matrix", "map", "history", "pareto", "compare", "broken", "pca", "som"];
+const PANE_KINDS: PaneKind[] = ["lines", "scatter", "bubble", "histogram", "contour", "box", "matrix", "map", "history", "pareto", "compare", "broken", "pca", "som"];
 const KIND_KEY: Record<PaneKind, TKey> = { lines: "swPaneLines", scatter: "swPaneScatter", bubble: "swPaneBubble", histogram: "swPaneHistogram", contour: "swPaneContour", box: "swPaneBox",
   matrix: "swPaneMatrix", map: "swPaneMap", history: "swPaneHistory", pareto: "swPaneParetoKind", compare: "swPaneCompare", broken: "swPaneBroken", pca: "swPanePca", som: "swPaneSom" };
 const AUTO_KEYS: Record<string, TKey> = { all: "swGrpAll", holds: "swGrpHolds", pareto: "swGrpPareto", fails: "swGrpFails", error: "swGrpError", marked: "swGrpMarked" };

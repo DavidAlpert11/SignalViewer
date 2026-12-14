@@ -11,7 +11,7 @@ import { placeIconSvg, shownPlaces } from "./places";
 export const placesSpec = () => shownPlaces().map(({ mine: _m, hidden: _h, ...p }) => (p.kind === "point" ? { ...p, img: placeIconSvg(p.icon, p.color, 48) } : p));
 
 /** 1.26: why a plot is not in a report / replay page (listed with this reason, never dropped without a word) */
-export type PageWhy = "pageWhyEmpty" | "pageWhyOcc" | "pageWhyVideo" | "pageWhyAtt";
+type PageWhy = "pageWhyEmpty" | "pageWhyOcc" | "pageWhyVideo" | "pageWhyAtt";
 /** One rule for what goes into a page - the report (every format), the replay and the report panel's list. */
 export function pagePlot(p: Plot): { include: boolean; why?: PageWhy } {
   const m = p.mode ?? "time";

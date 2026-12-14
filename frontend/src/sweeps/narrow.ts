@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSweeps } from "./state";
 
 /** A window narrower than this: the side panel folds into a panel opened with its button. */
-export const NARROW_PX = 900;
+const NARROW_PX = 900;
 export function useNarrow(): boolean {
   const q = `(max-width: ${NARROW_PX - 1}px)`;
   const [narrow, setNarrow] = useState(() => window.matchMedia?.(q).matches ?? false);

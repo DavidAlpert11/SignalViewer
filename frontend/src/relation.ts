@@ -42,7 +42,7 @@ export function pairOf(plot: Pick<Plot, "objects" | "primaryObject" | "relatedOb
 
 const A = 6378137.0, F = 1 / 298.257223563, E2 = F * (2 - F);
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
-export const wrap180 = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
+const wrap180 = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
 function ecef(lat: number, lon: number, alt: number): [number, number, number] {
   const la = rad(lat), lo = rad(lon), n = A / Math.sqrt(1 - E2 * Math.sin(la) ** 2);
   return [(n + alt) * Math.cos(la) * Math.cos(lo), (n + alt) * Math.cos(la) * Math.sin(lo), (n * (1 - E2) + alt) * Math.sin(la)];
@@ -52,7 +52,7 @@ function toNed(lat: number, lon: number, d: [number, number, number]): [number, 
   return [-sla * clo * d[0] - sla * slo * d[1] + cla * d[2], -slo * d[0] + clo * d[1], -cla * clo * d[0] - cla * slo * d[1] - sla * d[2]];
 }
 export interface At { lat: number; lon: number; alt: number | null; hdg: number | null }
-export interface Relation {
+interface Relation {
   horiz: number; slant: number | null; dalt: number | null; bearing: number; relBearing: number | null;
   closure: number | null; tca: number | null; hdgDiff: number | null; aspect: number | null; aspectSide: "L" | "R" | null;
 }
@@ -230,10 +230,10 @@ async function exprOnce(expr: string, id: string, name: string): Promise<string>
 
 export type CmpQty = "position" | "velocity" | "attitude";
 export type CmpShow = "values" | "errors" | "both";
-export interface CompareChoice { ref: MapObject; others: MapObject[]; qty: CmpQty[]; show: CmpShow; frame: CompareFrame }
+interface CompareChoice { ref: MapObject; others: MapObject[]; qty: CmpQty[]; show: CmpShow; frame: CompareFrame }
 /** What each quantity can compare: `reason` when the reference itself cannot (the quantity is off), and
  *  the objects left out with why (an i18n key and its values). */
-export interface Comparable { reason?: string; out: { o: MapObject; why: string }[] }
+interface Comparable { reason?: string; out: { o: MapObject; why: string }[] }
 
 export function comparable(ref: MapObject, others: MapObject[], all: MapObject[]): Record<CmpQty, Comparable> {
   const euler = (o: MapObject) => { const r = trackRequest(o, all); return !!(r.roll && r.pitch && r.yaw); };
@@ -389,7 +389,7 @@ export function statsCsv(rows: CmpStat[]): string {
  *  are metres apart). null when they do not overlap in time. `same`: the median under 20 m - one vehicle,
  *  not two. The 3D view draws a surface between them coloured by d / p95; the flat drawing colours the
  *  second track. */
-export interface ErrorAlong { rows: { i: number; lat: number; lon: number; h: number; d: number }[]; median: number; p95: number; same: boolean }
+interface ErrorAlong { rows: { i: number; lat: number; lon: number; h: number; d: number }[]; median: number; p95: number; same: boolean }
 type Tr = { t: ArrayLike<number>; lat: ArrayLike<number>; lon: ArrayLike<number> };
 export function errorAlong(P: Tr, ph: (i: number) => number, S: Tr, sh: (j: number) => number, max = 600): ErrorAlong | null {
   const n = P.t.length, m = S.t.length;

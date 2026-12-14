@@ -46,7 +46,6 @@ from functools import cmp_to_key
 from typing import Any, Dict, List, Optional, Sequence
 
 LOWER_WORSE = (">=", ">")
-EDITABLE = ("<=", "<", ">=", ">")
 EPS = 1e-12
 
 

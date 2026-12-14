@@ -58,7 +58,7 @@ function optimizeLine(t: TFn, g: GoalVariant, a: Study["answer"], n: string): st
 const JUDGE_WORDS = { worst: "swJudge_worst", mean: "swJudge_mean", median: "swJudge_median", p90: "swJudge_p90", best: "swJudge_best" } as const;
 
 /** SX5: how the goal judges each set over its runs (the scenarios) - said on screen, never only implied. */
-export function JudgeSelect({ study }: { study: Study }) {
+function JudgeSelect({ study }: { study: Study }) {
   const t = useT();
   const g = study.question.goals[study.question.active];
   const cur: Judge = g?.judge ?? "worst";
@@ -399,7 +399,7 @@ function GoalsCompare({ study }: { study: Study }) {
 }
 
 /** The Results' charts with a Pareto chart (added when there is none): the objectives' trade-off. */
-export function showPareto(study: Study) {
+function showPareto(study: Study) {
   const st = useSweeps.getState();
   const desk = deskOf(study);
   const has = desk.panes.findIndex((p) => p.kind === "pareto");

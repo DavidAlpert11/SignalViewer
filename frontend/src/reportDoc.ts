@@ -20,7 +20,7 @@ import { usedAssets } from "./reportPaste";
 import { effectiveBase } from "./mapBase";
 
 type Lang = "en" | "he";
-export const REPORT_DEFAULT: ReportMeta = { title: "", intro: "", summary: "", lang: "he", theme: "light", scope: "tab" };
+const REPORT_DEFAULT: ReportMeta = { title: "", intro: "", summary: "", lang: "he", theme: "light", scope: "tab" };
 /** the statistics a value can take, and the other functions of a value (svcore/docfields.py) */
 export const DOC_STATS = ["max", "min", "mean", "rms", "std", "range", "first", "final", "samples", "duration", "tmax", "tmin", "absmax", "integral"] as const;
 const DOC_FUNCS = [...DOC_STATS, "stretches", "holds", "abs", "sqrt", "round", "floor", "ceil", "log10", "log", "exp"];
@@ -28,14 +28,13 @@ export const SPECIALS = ["notes", "findings", "investigation", "process", "verdi
 /** RE2: the ready-made parts - each finds what it needs in the open files by the signals' names and writes its
  *  sentence, tables and plots on the server (backend/app/reportparts.py). `[[tracking]]`, `[[tracking roll | tol 2]]`. */
 export const PARTS = ["toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer"] as const;
-export type PartName = typeof PARTS[number];
 
 /** COH-5: what the Sweeps area puts in `[[sweep]]` - registered by the area when it loads (sweeps/reportPart.ts), so
  *  the report does not pull the area into the main bundle. `data` is what only the page knows, in the report's
  *  language (the server makes the numbers and figures: app/reportparts_sweep.py); `made` is told a saved report.
  *  TR8: `[[sweep NAME]]` is the open table (or study file) of that name - `data(lang, name)`, `has`, `names` (the
  *  editor's suggestions); `ready` opens the last studies when nothing is open and waits for their answers. */
-export interface SweepSource {
+interface SweepSource {
   data: (lang: Lang, name?: string) => Record<string, unknown> | null; name: () => string; made: (path: string) => void;
   has: (name: string) => boolean; names: () => string[]; ready: () => Promise<void>;
 }
@@ -67,7 +66,7 @@ export function matchSweepName(names: string[], want: string, prefer = -1): numb
 /** TR8: a report that has `[[sweep` needs the Sweeps area's part (a lazy chunk) and its studies - after a reload or a
  *  session opened before Sweeps was visited nothing would be open there. Loaded once; the last studies opened again
  *  as the area's own start page does (reopenLast); their answers awaited. */
-export async function sweepsForReport(text: string): Promise<void> {
+async function sweepsForReport(text: string): Promise<void> {
   if (!/\[\[\s*sweep\b/i.test(text)) return;
   if (!sweepSource) { try { await import("./sweeps/reportPart"); } catch { return; } }
   try { await sweepSource?.ready(); } catch { /* the part then says nothing is open */ }
@@ -127,8 +126,8 @@ export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace
 
 // ------------------------------------------------------------------------------------------------ resolve
 
-export interface DocItem { kind: "value" | "plots" | "notes" | "sections" | "error" | "special" | "part" | "done"; [k: string]: unknown }
-export interface Prepared { text: string; items: DocItem[]; problems: string[]; plots: number }
+interface DocItem { kind: "value" | "plots" | "notes" | "sections" | "error" | "special" | "part" | "done"; [k: string]: unknown }
+interface Prepared { text: string; items: DocItem[]; problems: string[]; plots: number }
 
 function findTab(ws: Workspace, name: string): Tab | undefined {
   const n = name.trim().toLowerCase();
@@ -152,7 +151,7 @@ function sweepItem(rest: string, lang: Lang): { sweep: Record<string, unknown> |
 }
 
 /** [[...]] -> what to draw. Exported for the tests. */
-export interface Special { kind: "special"; special: string; opts: string[] }
+interface Special { kind: "special"; special: string; opts: string[] }
 export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Special {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   const [target, ...rest] = raw.split("|");
@@ -293,7 +292,7 @@ function codeRanges(text: string): [number, number][] {
 
 /** R48-C2: the ready reports' prompts, in both languages (a report may change language after it was made). */
 const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
-export const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
+const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
 
 /** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. `preview`: a prompt the
  *  writer did not replace stays, dim (R48-C2); in what is saved it is left out. */

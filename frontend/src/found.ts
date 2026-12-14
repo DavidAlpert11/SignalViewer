@@ -58,7 +58,7 @@ export function truthNavPairs(cands: Candidate[]): { truth: Candidate; nav: Cand
 const INSTANCE = /^(?:(.+?)\[(\d+)\]|(.*[A-Za-z])[_-]?(\d+))$/;
 /** Fields every message has (time, its counter, the instance itself): not what makes two groups copies. */
 const COMMON = /^(time|timeus|timems|timestamp|t|c|i|id|idx|index|inst|instance)$/i;
-export interface CopySet {
+interface CopySet {
   base: string;                   // "IMU", "imu"
   copies: string[];               // "IMU[0]", "IMU[1]"
   fields: { field: string; ids: string[] }[];
@@ -169,7 +169,7 @@ function loopLayer(name: string): string {
 /** FI 6: a file is offered *End to end* only with real evidence of a chain - a guidance stage, or a truth with a
  *  navigation solution to check against it (the server's chain.is_chain); two command / response loops and an output
  *  (a pump's speed and current) are loops, not a chain. */
-export function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
+function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
   if (layers.includes("guidance")) return true;
   const c = detectObjects(run).candidates.filter(addable);
   return c.some((x) => x.cls === "truth") && c.some((x) => x.cls === "navigation");
@@ -180,7 +180,7 @@ export function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
  *  with its status, the command dashed, the mode as a lane), the objects on a map (truth, solutions, waypoints, target),
  *  the navigation's consistency checks, and the events. The toast says what was found and opens the report with the
  *  final table. Without the server's answer: the tabs from the names alone (N9). */
-export async function endToEnd(run: RunInfo) {
+async function endToEnd(run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
   let ch: ChainResult | null = null;
@@ -242,7 +242,7 @@ function endToEndByNames(run: RunInfo) {
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-export async function navigationCheck(run: RunInfo): Promise<string[]> {
+async function navigationCheck(run: RunInfo): Promise<string[]> {
   const nav = navInputs(run);
   const st = useApp.getState();
   if (!nav) return [];
@@ -269,7 +269,7 @@ export async function navigationCheck(run: RunInfo): Promise<string[]> {
 
 /** IN6: the mission's coverage (% of the site's points seen so far) and clearance (m to the nearest body) as signals
  *  (op "mission": the numbers the check judges, over time) in a Mission tab, each with its limit from the site file. */
-export async function missionSignals(run: RunInfo, site: string, els: ChainElement[]): Promise<string[]> {
+async function missionSignals(run: RunInfo, site: string, els: ChainElement[]): Promise<string[]> {
   const st = useApp.getState();
   const grp = freeGroup("mission", st.runs, ["coverage", "clearance"]);
   const made: { id: string; lo: number | null; hi: number | null; title: string }[] = [];
@@ -297,7 +297,7 @@ export async function missionSignals(run: RunInfo, site: string, els: ChainEleme
 
 /** N3: roll / pitch / yaw (degrees, aerospace order) of each quaternion group as formulas (q2roll / q2pitch / q2yaw -
  *  editable, made again with the file), one group per quaternion, in a new tab. */
-export async function anglesFromQuaternions(run: RunInfo): Promise<string[]> {
+async function anglesFromQuaternions(run: RunInfo): Promise<string[]> {
   const st = useApp.getState();
   const many = st.runs.filter((r) => r.format !== "derived").length > 1;
   const ref = (id: string) => { const n = id.slice(id.indexOf("/") + 1); return many ? `{${fileLabel(st.runs, run.id)}:${n}}` : `{${n}}`; };
@@ -366,7 +366,7 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
 }
 
 /** The byte columns of a file (byte_0 … byte_N): one message per row, for Messages. */
-export const byteColumns = (run: Pick<RunInfo, "signals">) => data(run).filter((s) => BYTE_COL.test(bare(s.name))).map((s) => s.id);
+const byteColumns = (run: Pick<RunInfo, "signals">) => data(run).filter((s) => BYTE_COL.test(bare(s.name))).map((s) => s.id);
 
 /* ---- what a click does ------------------------------------------------------------------------------ */
 
@@ -379,7 +379,7 @@ export const FIND_LABEL: Record<FindId, TKey> = {
 
 const derivedSignals = () => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
 /** Every map / 3D plot of every tab. */
-export const mapPlots = (): Plot[] => useApp.getState().ws.tabs.flatMap((tb) => tb.plots).filter((p) => p.mode === "geo" || p.mode === "3d");
+const mapPlots = (): Plot[] => useApp.getState().ws.tabs.flatMap((tb) => tb.plots).filter((p) => p.mode === "geo" || p.mode === "3d");
 /** The objects not on any map yet (L4: the same first recorded source, through any conversion). */
 export const onSomeMap = (c: Candidate) => mapPlots().some((p) => isAdded(c, p, derivedSignals()));
 const tabMap = (): Plot | undefined => activeTab(useApp.getState().ws).plots.find((p) => p.mode === "geo" || p.mode === "3d");
@@ -424,7 +424,7 @@ export const manyFiles = (cands: Candidate[]) => new Set(cands.map((c) => c.runI
 
 /** AU2: truth and navigation on a map (added when missing), the truth the reference, the navigation solution the
  *  compared one, and *Compare objects…* opened on them. */
-export async function compareTruthNav(pair: { truth: Candidate; nav: Candidate }) {
+async function compareTruthNav(pair: { truth: Candidate; nav: Candidate }) {
   const missing = [pair.truth, pair.nav].filter((c) => !isAdded(c, tabMap(), derivedSignals()));
   const plotId = missing.length ? (await addFoundObjects(missing)).plotId : tabMap()?.id ?? null;
   const plot = plotId ? useApp.getState().ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId) : null;

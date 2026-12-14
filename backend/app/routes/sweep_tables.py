@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
 from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, OpenReq, _prepared,
-                              QuestionReq, _recipe, _register, _stat, _TABLES, _value)
+                              QuestionReq, _recipe, _register, _stat, _TABLES)
 from svcore import sweep
 
 router = APIRouter()

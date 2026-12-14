@@ -11,7 +11,7 @@ import { newPlotSignal, useApp, type PlotSignal, type Workspace } from "./store"
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
 const nameOf = (id: string) => id.slice(id.indexOf("/") + 1);
-export const dataRuns = (runs: RunInfo[]) => runs.filter((r) => r.format !== DERIVED);
+const dataRuns = (runs: RunInfo[]) => runs.filter((r) => r.format !== DERIVED);
 const derivedRun = (runs: RunInfo[]) => runs.find((r) => r.format === DERIVED);
 const sigOf = (runs: RunInfo[], id: string): SignalInfo | undefined => runs.find((r) => r.id === runOf(id))?.signals.find((s) => s.id === id);
 
@@ -154,7 +154,7 @@ export function announceLinked(n: number) {
 }
 
 /** Put `ids` into every plot that shows `beside` (one undo step). */
-export function addBeside(beside: string, ids: string[]) {
+function addBeside(beside: string, ids: string[]) {
   const st = useApp.getState();
   const inSome = st.ws.tabs.some((t) => t.plots.some((p) => p.signals.some((s) => s.sig === beside)));
   if (!inSome) return;

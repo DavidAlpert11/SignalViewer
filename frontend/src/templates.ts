@@ -178,7 +178,7 @@ function mergeConditions(ws: { conditions?: Condition[] }, tpls: Template[]): nu
 }
 
 /* --------------------------------------------------------------- collections */
-export interface Expanded { slots: TplSlot[]; tabs: (TplTab & { from: string })[]; missing: string[]; generators: Template[] }
+interface Expanded { slots: TplSlot[]; tabs: (TplTab & { from: string })[]; missing: string[]; generators: Template[] }
 
 /** A template with its included templates (recursively, each once; a loop is cut). */
 export function expand(t: Template, all: Template[], seen = new Set<string>()): Expanded {
@@ -365,7 +365,7 @@ function compareTabs(runs: RunInfo[], slot: string, lang: "en" | "he"): TplTab[]
 }
 
 /* --------------------------------------------------------------- open a template */
-export interface ApplyResult { tabs: number; plots: number; dropped: string[]; missing: string[]; conditions: number;
+interface ApplyResult { tabs: number; plots: number; dropped: string[]; missing: string[]; conditions: number;
   /** N5: the objects the objects generator added (for the toast's list and its *Why?*) */
   objects?: Candidate[] }
 
@@ -379,7 +379,7 @@ export function defaultTabIdx(t: Template, tabs: { name: string }[]): number[] {
 }
 
 /** Indexes of the expanded tabs with these names (each name once, the first tab of that name). */
-export function tabIdxByName(tabs: { name: string }[], names: string[]): number[] {
+function tabIdxByName(tabs: { name: string }[], names: string[]): number[] {
   const left = [...names];
   return tabs.flatMap((x, i) => { const k = left.indexOf(x.name); if (k < 0) return []; left.splice(k, 1); return [i]; });
 }

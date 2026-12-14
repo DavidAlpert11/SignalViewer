@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { call } from "./api";
 import type { MapObject } from "./store";
 
-export interface Vectors { t: number[]; lat: number[]; lon: number[]; alt: number[] | null; vn: number[]; ve: number[]; max: number }
+interface Vectors { t: number[]; lat: number[]; lon: number[]; alt: number[] | null; vn: number[]; ve: number[]; max: number }
 
 /** The arrows of each object that has its two signals, by object id (refetched when its signals change). */
 export function useVectors(objects: MapObject[], n = 40): Record<string, Vectors> {

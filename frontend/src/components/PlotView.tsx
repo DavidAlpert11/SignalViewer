@@ -4,7 +4,6 @@ import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
 import { RingIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
-import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -45,8 +44,8 @@ import { ink, useSize } from "./chartUtil";
 import { globeImage } from "../globeBridge";
 
 export const SIGNAL_MIME = "application/x-sv-signal";
-export const CHIP_MIME = "application/x-sv-chip";      // a chip dragged from a plot legend
-export const PLOT_MIME = "application/x-sv-plot-move"; // N2: a plot dragged by its handle to another cell
+const CHIP_MIME = "application/x-sv-chip";      // a chip dragged from a plot legend
+const PLOT_MIME = "application/x-sv-plot-move"; // N2: a plot dragged by its handle to another cell
 import { openMenu, prompt } from "./Overlays";
 import { compareObjects, errorSignals, pairOf } from "../relation";
 import { laneMenuItems } from "../lanes";
@@ -60,7 +59,6 @@ import { spanMenuItems } from "../spanActions";
 interface Props { tab: Tab; plot: Plot; index: number; active: boolean }
 
 export default function PlotView({ tab, plot, index, active }: Props) {
-  countRender("PlotView");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const hasFiles = useApp((s) => s.runs.some((r) => r.format !== "derived"));

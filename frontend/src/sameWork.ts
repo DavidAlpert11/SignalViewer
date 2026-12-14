@@ -9,13 +9,13 @@ import { fitLayout, MAX_PLOTS, uid, useApp, type Plot, type Tab } from "./store"
 
 export type SameWorkMode = "none" | "overlay" | "beside" | "tabs";
 /** what to copy: each part on its own (Q88) */
-export interface CopyParts { edits: boolean; derived: boolean; plots: SameWorkMode;
+interface CopyParts { edits: boolean; derived: boolean; plots: SameWorkMode;
   /** Q91: signals of `from` and another file whose intent is not recorded (crossFileOf), to make
    *  for the target anyway - `from`'s sources swapped, the others kept */
   cross?: string[] }
 /** the file that gets the work: one already open, or a file to open */
 export type CopyTarget = { run: string } | { path: string };
-export interface SameWorkResult { to: string; edits: number; derived: number; plots: number; tabs: number; besideFull: number; missing: string[] }
+interface SameWorkResult { to: string; edits: number; derived: number; plots: number; tabs: number; besideFull: number; missing: string[] }
 
 const nameOf = (id: string) => id.slice(id.indexOf("/") + 1);
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();

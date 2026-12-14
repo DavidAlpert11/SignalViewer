@@ -1,7 +1,6 @@
 /* The app's frame: the top bar, the area on screen (Recordings: the rail, a panel, the stage, the Inspector;
    Sweeps), the status bar and what floats over them. The background work is in shell/effects.ts, the panels in
    shell/panels.tsx (their table: components/rail.ts), the dialogs in shell/Dialogs.tsx. */
-import { countRender } from "./perf";
 import { Suspense, useEffect } from "react";
 import { lazyPreload, preloadAll } from "./lazyPreload";
 import OverviewStrip from "./components/OverviewStrip";
@@ -59,7 +58,6 @@ function SkipLink() {
 }
 
 export default function App() {
-  countRender("App");
   useEffect(() => { preloadAll(); }, []);          // panels / dialogs: ready before their first open
   const t = useT();
   const area = useApp((s) => s.area);

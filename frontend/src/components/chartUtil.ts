@@ -23,7 +23,7 @@ const lum = (hex: string): number => {
   const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 };
-export const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const mix = (hex: string, to: number, f: number) =>
   "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - f) + to * f).toString(16).padStart(2, "0")).join("");
 const inkCache = new Map<string, string>();
@@ -45,7 +45,7 @@ export const uiScale = () => parseFloat(getComputedStyle(document.documentElemen
 
 /** B4: numbers on the canvas (axes, the cursor's flag) in the mono face of the design system, the page's
  *  font where it is not defined. */
-export function monoFamily(): string {
+function monoFamily(): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue("--mono").trim();
   return v || getComputedStyle(document.body).fontFamily;
 }
@@ -114,8 +114,6 @@ export const orderedLinesIn = (range: (si: number) => [number, number]): uPlot.S
   const [i0, i1] = range(si);
   return orderedLinesFrom(u, si, i0, i1);
 };
-
-export const orderedLines: uPlot.Series.PathBuilder = (u, si) => orderedLinesFrom(u, si, 0, Infinity);
 
 function orderedLinesFrom(u: uPlot, si: number, i0: number, i1: number) {
   const [xs, ys] = u.data[si] as unknown as [ArrayLike<number>, ArrayLike<number | null>];
@@ -243,7 +241,7 @@ export const WHEEL_GESTURE_MS = 400;
    zooms when the drag along it reaches it - so it is set during the drag to a share of the longer side: a drag
    within about 22° of an axis stays on that axis, whatever its length. */
 export const DRAG_UNI_MIN = 20;
-export const DRAG_STRAIGHT = 0.4;
+const DRAG_STRAIGHT = 0.4;
 export const dragUni = (dx: number, dy: number) => Math.max(DRAG_UNI_MIN, DRAG_STRAIGHT * Math.max(dx, dy));
 /** What a drag of (dx, dy) pixels zooms, as uPlot decides it with dragUni (for tests and hints). */
 export function dragAxes(dx: number, dy: number): "x" | "y" | "xy" {

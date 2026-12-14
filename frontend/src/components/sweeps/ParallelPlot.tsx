@@ -15,7 +15,7 @@ import { labelOf, makeScale, type AxisScale } from "../../sweeps/scales";
 import { NO_ZOOM, zoomAt, type Zoom } from "../../sweeps/zoom";
 import { drawOrder, runProgressive, type Pass } from "../../sweeps/progressive";
 
-export interface ParallelPlotProps {
+interface ParallelPlotProps {
   cols: Map<string, Col>;
   n: number;
   axes: string[];

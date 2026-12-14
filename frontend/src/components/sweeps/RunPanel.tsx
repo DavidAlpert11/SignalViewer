@@ -26,7 +26,7 @@ import { ProposeSide } from "./NextRunsView";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 const MISSING: Record<Missing, string> = { params: "rcMissParams", range: "rcMissRange", command: "rcMissCommand" };
-export const missingText = (t: TFn, m: Missing[]) => m.map((x) => t(MISSING[x] as never)).join(", ");
+const missingText = (t: TFn, m: Missing[]) => m.map((x) => t(MISSING[x] as never)).join(", ");
 
 /** EV0e: the side of a study's Next runs - *The next round* (round 1 or the loop's next, the suggested runs of the open
  *  table folded in it) and *Run settings*; the demo's controls; a table opened alone gets the offer of a study file. */

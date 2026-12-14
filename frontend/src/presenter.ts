@@ -5,7 +5,7 @@
 import { useApp } from "./store";
 
 /** the text, over the text size chosen (125 % becomes about 170 %) */
-export const PRESENTER_TEXT = 1.35;
+const PRESENTER_TEXT = 1.35;
 /** the lines of time plots, times their own width (the dense-line fast path is off then: thin lines vanish on a projector) */
 export const PRESENTER_LINE = 2;
 

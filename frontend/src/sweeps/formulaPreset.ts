@@ -8,12 +8,12 @@ export const takePreset = (): FormulaPreset | null => { const p = pending; pendi
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** a column as a formula names it (col("a b") when it is not a plain name) */
-export const ref = (c: string) => (IDENT.test(c) ? c : `col("${c}")`);
+const ref = (c: string) => (IDENT.test(c) ? c : `col("${c}")`);
 const base = (c: string) => c.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "col";
 
 /** The one-click transforms of a column: each makes a new column (the raw one is never overwritten). */
 export const TRANSFORMS = ["scale", "offset", "deg2rad", "rad2deg", "abs", "sin", "cos", "wrap180", "wrappi"] as const;
-export type Transform = (typeof TRANSFORMS)[number];
+type Transform = (typeof TRANSFORMS)[number];
 export function transform(c: string, k: Transform): FormulaPreset {
   const r = ref(c), b = base(c);
   switch (k) {

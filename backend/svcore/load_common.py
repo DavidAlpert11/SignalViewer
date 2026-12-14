@@ -2,7 +2,6 @@
 CSV reader for it): the per-thread progress and cancel of a background load, text values as state codes, and a file's
 content fingerprint (the caches' key). csv_loader re-exports these names."""
 import hashlib
-import os
 import threading as _threading
 from typing import Dict, Optional, Tuple
 

@@ -11,7 +11,7 @@ import type { Role as StudyRole, StudyTable } from "./studyTypes";
 
 /** A column's study role from its area role. A parameter is *shared* unless the study has two systems or more
  *  and the column is not one of the shared ones (then it is this system's own: *local*). */
-export function toStudyRole(r: AreaRole, opts: { shared?: boolean } = {}): StudyRole {
+function toStudyRole(r: AreaRole, opts: { shared?: boolean } = {}): StudyRole {
   if (r === "param") return opts.shared === false ? "local" : "shared";
   if (r === "hold") return "scenario";
   if (r === "output") return "output";
@@ -20,7 +20,7 @@ export function toStudyRole(r: AreaRole, opts: { shared?: boolean } = {}): Study
 
 /** A column's area role from its study role; `was` keeps a finer area role the study has no word for (id,
  *  recording - both "ignore" in the study). */
-export function toAreaRole(r: StudyRole, was?: AreaRole): AreaRole {
+function toAreaRole(r: StudyRole, was?: AreaRole): AreaRole {
   if (r === "shared" || r === "local") return "param";
   if (r === "scenario") return "hold";
   if (r === "output") return "output";
@@ -42,10 +42,10 @@ export function areaRoles(study: Record<string, StudyRole>, was: Record<string, 
 // ------------------------------------------------------------------ the Goal step <-> the study table
 
 /** What of a question the study cannot hold - shown as *this table only* in the Goal step. */
-export type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "name" | "or" | "objectives" | "rankBy"
+type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "name" | "or" | "objectives" | "rankBy"
   | "aggregate" | "robust" | "split" | "exclude" | "goals";
 
-export interface GoalWrite {
+interface GoalWrite {
   /** the study table's fields the question writes */
   patch: Pick<StudyTable, "constraints" | "objective" | "aggregate" | "drop">;
   /** what stayed the table's own (each kind once, in the order met) */
@@ -151,7 +151,7 @@ export function splitAnd(expr: string): string[] {
   return out.filter(Boolean);
 }
 
-export interface GoalRead {
+interface GoalRead {
   question: Question;
   /** constraints the Goal step cannot show as conditions (kept in the study as they are) */
   unread: string[];

@@ -9,7 +9,7 @@ import { goalToStudy, studyRoles } from "./studyRoles";
 import { upgradeQuestion } from "./model";
 import type { Study, StudyTable, WorkspaceBlock } from "./studyTypes";
 
-export const SWEEP_EXT = ".svsweep";
+const SWEEP_EXT = ".svsweep";
 /** The results tables the area opens. */
 export const TABLE_EXTS = [".csv", ".tsv", ".txt", ".parquet", ".pq", ".xlsx", ".xls"];
 export const STUDY_EXT = ".svstudy.json";
@@ -34,7 +34,7 @@ function docPaths(d: SavedStudy, i: number): string[] {
 }
 
 /** A study table from the area's table: its files, roles in the study's words, and its goal as the study holds it. */
-export function tableOfDoc(d: SavedStudy, i: number, id = `T${i + 1}`): StudyTable {
+function tableOfDoc(d: SavedStudy, i: number, id = `T${i + 1}`): StudyTable {
   const area = Object.fromEntries(d.columns.map((c) => [c.name, c.role]));
   const name = (d.path || d.tables?.[d.use ?? 0]?.name || id).replace(/\\/g, "/").split("/").pop()!.replace(/\.[^.]+$/, "");
   const { patch } = goalToStudy(upgradeQuestion(d.question));

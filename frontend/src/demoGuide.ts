@@ -25,7 +25,7 @@ export interface DemoGuide { id: ExampleId; runs: string[]; step?: number; done?
    *  another file ends the line (the files the demo itself made, a recording of messages, are among them) */
   donePanel?: string | null; doneRuns?: string[] }
 
-export interface Step {
+interface Step {
   text: TKey; act?: TKey; go?: (runs: string[]) => Promise<void> | void;
   /** the step's result already holds (the user did it by hand: opened the panel, played): the line moves on by itself
    *  - it never offers what is already done (review 2026-11-24) */

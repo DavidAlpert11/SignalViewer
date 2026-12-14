@@ -7,7 +7,7 @@ import { api } from "./api";
 import { useApp, type MenuItem } from "./store";
 import { translate } from "./i18n";
 
-export type ReadAs = "state" | "value";
+type ReadAs = "state" | "value";
 
 let started = false;
 let sent: string | null = null;

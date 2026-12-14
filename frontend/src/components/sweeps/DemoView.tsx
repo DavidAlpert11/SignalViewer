@@ -14,7 +14,7 @@ import type { DemoProgress } from "../../sweeps/studyTypes";
 import SpaceView from "./SpaceView";
 
 /** The result in one sentence - the same numbers as `study demo` prints (svcore/demo.py sentence()). */
-export function demoSentence(t: TFn, p: DemoProgress, lang: "en" | "he"): string {
+function demoSentence(t: TFn, p: DemoProgress, lang: "en" | "he"): string {
   const pts = p.points.filter((x) => x.gap_pct !== null);
   if (!pts.length) return "";
   const hit = pts.find((x) => (x.gap_pct as number) <= p.tolerance_pct);

@@ -2,7 +2,7 @@
    quartiles for a box. Pure functions on Float32Array; NaN is left out, pairwise. */
 
 /** Ranks with ties averaged (1-based), NaN stays NaN. */
-export function ranks(v: ArrayLike<number>): Float64Array {
+function ranks(v: ArrayLike<number>): Float64Array {
   const idx: number[] = [];
   for (let i = 0; i < v.length; i++) if (Number.isFinite(v[i])) idx.push(i);
   idx.sort((a, b) => v[a] - v[b]);

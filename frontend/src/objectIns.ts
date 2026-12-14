@@ -10,7 +10,7 @@ import type { DetRole } from "./objectDetect";
 import { createInsGroup, insGroupName } from "./frames";
 
 /** How to make the solution's missing groups again: its sources and settings (the group's own keys left out). */
-export interface InsRecipe { sources: string[]; params: Record<string, unknown> }
+interface InsRecipe { sources: string[]; params: Record<string, unknown> }
 
 const KEEP_OUT = new Set(["axis", "group", "out", "frame"]);
 

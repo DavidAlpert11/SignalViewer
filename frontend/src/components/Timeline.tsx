@@ -1,4 +1,3 @@
-import { countRender } from "../perf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { actions, activeTab, rangeKey, recordingExtent, tabBandLanes, useApp, type PlayMode } from "../store";
 import { stateColor } from "../values";
@@ -35,7 +34,6 @@ function fmtSec(v: number, span: number, lang: string): string {
 }
 
 export default function Timeline() {
-  countRender("Timeline");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const timeFormat = useApp((s) => s.timeFormat);

@@ -86,8 +86,6 @@ export const he: typeof en = {
   railCompare: "השוואה",
   railInvestigate: "חקירה",
   railReport: "דוח",
-  railLog: "לוג",
-  railLogNone: "לוג טיסה - לאף קובץ פתוח אין (ArduPilot .bin, MAVLink .tlog, PX4 .ulg)",
   dismiss: "סגירה",
   moreMessages: "עוד {n} הודעות",
   creatingReport: "יוצר דוח",

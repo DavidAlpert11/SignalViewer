@@ -153,7 +153,7 @@ export function formulaColumns(expr: string): string[] {
 const UNDO_VIEW = ["mode", "axes", "colorBy", "filters", "filterTab", "reversed", "scales", "hideConstant", "hideFlat", "rerun", "rerunSplit", "onlyMissing", "scope",
   "onlyHolding", "show", "tableColumns", "tableSort", "maps", "scatters", "groups", "desk"] as const;
 type UndoView = Pick<View, (typeof UNDO_VIEW)[number]>;
-export interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView }
+interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView }
 export interface History { past: Snap[]; future: Snap[]; kind: string; at: number }
 export const emptyHistory = (): History => ({ past: [], future: [], kind: "", at: 0 });
 export const UNDO_DEPTH = 100;
@@ -490,7 +490,7 @@ export function drawOf(s: Study): DrawSpec {
   const select = runSelection(s), pinned = s.view.pinned ?? null, axes = axesSpec(s), colour = colourSpec(s);
   return { cap, select, pinned, over, axes, colour, key: JSON.stringify([cap, over, select, pinned, axes, colour ?? null]) };
 }
-export interface DrawSpec {
+interface DrawSpec {
   cap: number; select: RunSelection; pinned: number | null; over: "density" | "sample";
   axes: { column: string; scale: string }[]; colour?: { column?: string; sets?: number[]; n: number }; key: string;
 }

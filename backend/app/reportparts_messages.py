@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.reportparts_base import (fmt, _name, Part, PartError, pct, S, secs, _sig, sig_line, table)
+from app.reportparts_base import (fmt, _name, Part, PartError, pct, secs, _sig, sig_line, table)
 
 
 # ------------------------------------------------------------------------------------------------ messages

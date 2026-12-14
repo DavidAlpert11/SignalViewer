@@ -6,11 +6,11 @@
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
 
-export type Scale = "linear" | "log" | "values";
-export interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
-export interface ScenarioRow { name: string; values: (number | string)[] }
+type Scale = "linear" | "log" | "values";
+interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
+interface ScenarioRow { name: string; values: (number | string)[] }
 
-export const DEFAULT_COUNT = 4;
+const DEFAULT_COUNT = 4;
 const RESULTS = "results/{{table}}/{{run_id}}.csv";
 /** EV3: a new study's runs write into a folder of the round's own, any file names; it is emptied only when asked. */
 const NEW_RESULTS = { dir: "{{round_dir}}/results", pattern: "*.csv", clean: "ask" as const, format: "csv_row" as const };
@@ -89,7 +89,7 @@ export function removeParam(s: Study, name: string): Study {
 }
 
 /** The table the Set up's scenarios and goal belong to (the study's first system). */
-export const firstTable = (s: Study): StudyTable | undefined => s.tables[0];
+const firstTable = (s: Study): StudyTable | undefined => s.tables[0];
 
 export function scenarios(s: Study, table = firstTable(s)?.id ?? ""): ScenarioRow[] {
   // the demo keeps its start scenarios in its own block (the engine reads start's first, then the demo's)
@@ -118,7 +118,7 @@ export function parseValues(text: string): (number | string)[] {
 // ------------------------------------------------------------------ the inputs as text ("name: values" lines)
 
 /** A parameter as one text line: a list of values, or its range (start:step:end; log a:b; start:end = no step). */
-export function paramLine(p: ParamRow): string {
+function paramLine(p: ParamRow): string {
   const v = p.scale === "values" ? p.values.join(", ")
     : p.min === null || p.max === null ? "" : p.scale === "log" ? `log ${p.min}:${p.max}`
     : p.step ? `${p.min}:${p.step}:${p.max}` : `${p.min}:${p.max}`;
@@ -136,7 +136,7 @@ function lines(text: string): [string, string][] {
 
 /** One parameter's values as text: a range alone is the search range (`start:step:end`, or `start:end` - no step, a
  *  continuous range; `log a:b`), anything else a list of values (MATLAB ranges inside it expanded). */
-export function paramFromText(name: string, vals: string, count = DEFAULT_COUNT): ParamRow {
+function paramFromText(name: string, vals: string, count = DEFAULT_COUNT): ParamRow {
   const log = /^log\s+/i.test(vals);
   const r = vals.replace(/^log\s+/i, "").split(":");
   if (!vals.includes(",") && (r.length === 2 || r.length === 3) && r.every(isNum))
@@ -188,16 +188,13 @@ export function setScenario(s: Study, old: string, r: ScenarioRow, table = first
   return withTemplate(s);
 }
 
-export function removeScenario(s: Study, name: string, table = firstTable(s)?.id ?? ""): Study {
+function removeScenario(s: Study, name: string, table = firstTable(s)?.id ?? ""): Study {
   const all = { ...(s.start?.scenarios ?? {}) };
   all[table] = Object.fromEntries(Object.entries(all[table] ?? {}).filter(([k]) => k !== name));
   s.start = { ...(s.start ?? {}), scenarios: all };
   s.tables = s.tables.map((t) => (t.id === table ? { ...t, roles: Object.fromEntries(Object.entries(t.roles ?? {}).filter(([k]) => k !== name)) } : t));
   return withTemplate(s);
 }
-
-/** The outputs of the first system (what the program writes) and what ranks the sets. */
-export const outputs = (s: Study): string[] => Object.entries(firstTable(s)?.roles ?? {}).filter(([, r]) => r === "output").map(([c]) => c);
 
 export function setOutputs(s: Study, names: string[]): Study {
   const t = firstTable(s);
@@ -230,7 +227,7 @@ export const joinCommand = (args: string[]): string => args.map((a) => (/\s/.tes
 export type RunWhere = "pc" | "wrapper" | "farm";
 export const runWhere = (s: Study): RunWhere => (s.launcher?.local_workers ? "pc" : s.launcher?.run_as === "wrapper" ? "wrapper" : "farm");
 /** The wrapper's command when the user has none yet: the sweep wrapper beside the study, run by this program. */
-export const WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --list {{params_files}} --workers 2";
+const WRAPPER_COMMAND = "{{study_cli}} wrap {{study_dir}}/sweep_wrapper.py --list {{params_files}} --workers 2";
 
 export function setRun(s: Study, p: { where?: RunWhere; command?: string; workers?: number }): Study {
   const l = { params_name: PARAMS_NAME, results: { ...NEW_RESULTS }, ...(s.launcher ?? {}) };
@@ -354,7 +351,7 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
 // ------------------------------------------------------------------ SX2: the space and the round
 
 /** The least and most number an envelope text holds (a list's, a range's ends); null when it has none. */
-export function textBounds(text: string): [number, number] | null {
+function textBounds(text: string): [number, number] | null {
   const r = paramFromText("x", text.trim());
   const xs = r.scale === "values" ? r.values : r.min !== null && r.max !== null ? [r.min, r.max] : [];
   return xs.length ? [Math.min(...xs), Math.max(...xs)] : null;
@@ -409,7 +406,7 @@ export function autoTemplate(s: Study): string {
 }
 
 /** The generated template follows the Set up (`template_auto`); one the user wrote is left alone. */
-export function withTemplate(s: Study): Study {
+function withTemplate(s: Study): Study {
   const l = s.launcher;
   if (!l) return s;
   const auto = l.template_auto === true || (!l.params_template && !l.params_template_file);
@@ -421,7 +418,7 @@ export function withTemplate(s: Study): Study {
 
 /** What round 1 still needs (SF1: what varies, its ranges and the command - no output, no goal). */
 export type Missing = "params" | "range" | "command";
-export interface Readiness {
+interface Readiness {
   /** values per parameter in the start grid, and their product */
   counts: number[]; sets: number;
   /** scenario combinations, and runs = sets x combinations */
@@ -432,7 +429,7 @@ export interface Readiness {
 }
 
 /** The values a parameter can take in the envelope (its list, or its range by its step); null: a continuous range. */
-export const fineCount = (p: ParamRow): number | null =>
+const fineCount = (p: ParamRow): number | null =>
   p.scale === "values" ? p.values.length : p.min !== null && p.max !== null && p.step ? Math.floor((p.max - p.min) / p.step + 1e-9) + 1 : null;
 
 export function readiness(s: Study): Readiness {
@@ -474,10 +471,10 @@ export function setupDone(s: Study, fromTable: boolean): boolean[] {
  *  values to run, as typed) - parameters and scenarios from `shared` / `search` / `start.scenarios`, the rest from the
  *  first table's roles. Identifiers are "not used" (a study's roles have no id). */
 export type PlanRole = "param" | "hold" | "output" | "ignore";
-export interface PlanColumn { name: string; role: PlanRole; text: string; count: number | null }
+interface PlanColumn { name: string; role: PlanRole; text: string; count: number | null }
 
 /** A parameter's envelope as typed (`text`), else as its range / list reads back. */
-export const envelopeText = (s: Study, p: ParamRow): string => s.search?.params?.[p.name]?.text ?? paramLine(p).slice(p.name.length + 2);
+const envelopeText = (s: Study, p: ParamRow): string => s.search?.params?.[p.name]?.text ?? paramLine(p).slice(p.name.length + 2);
 
 export function planColumns(s: Study): PlanColumn[] {
   const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: "param", text: envelopeText(s, p), count: fineCount(p) }));
@@ -590,7 +587,7 @@ export function setupFromResults(g: FromTable, path: string, name: string, goal:
 /** The study's goal as the Goal step shows it with no table: at least / at most per column (`col >= v`, `col <= v`
  *  in the first table's `constraints`), what to optimise (`objective`, a column or an expression) and the rest of the
  *  constraints as typed. The same fields the table's Goal writes (C11) - one goal. */
-export interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; other: string[]; expr: string; sense: "min" | "max" }
+interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; other: string[]; expr: string; sense: "min" | "max" }
 
 const LIMIT = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$/;
 

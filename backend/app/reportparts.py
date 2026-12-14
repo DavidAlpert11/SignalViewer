@@ -15,10 +15,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import reportparts as rp
-from svcore.docfields import format_value
 from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, run_label, S,
                                   secs, _sig, sig_line, table, UNITS)
-from app.reportparts_messages import (byte_streams, find_streams, links, messages)
+from app.reportparts_messages import (byte_streams, find_streams, messages)
 
 # ------------------------------------------------------------------------------------------------ tracking
 

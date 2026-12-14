@@ -15,7 +15,7 @@ export function RingIcon({ kind }: { kind: "primary" | "secondary" }) {
 
 /** L7: the one place to choose the pair - Reference ⇄ Compared with - shared by the map's relation box
  *  and the 3D view's bar (it replaced the 3D view's own Primary / Second selects). Each choice is one Undo. */
-export function RelationPicker({ plot, objects }: { plot: Plot; objects: MapObject[] }) {
+function RelationPicker({ plot, objects }: { plot: Plot; objects: MapObject[] }) {
   const t = useT();
   const { primary, secondary } = pairOf(plot);
   // P7: the compared list ends with the places (distance and bearing from the reference to a fixed point)

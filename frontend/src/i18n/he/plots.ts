@@ -162,7 +162,6 @@ export const he: typeof en = {
   fftBladesN: "{n} להבים",
   plotIt: "הצגה",
   showMore: "הצגת עוד {n}",
-  linkShort: "קישור",
   linkOnNote: "הגרפים מקושרים: סיגנל נוסף ויורד בכל הקבצים שיש בהם אותו שם (גם סיגנלים שנוצרו ממנו).",
   clearEverything: "ניקוי הכל",
   clearEverythingAsk: "לסגור את כל הקבצים, למחוק את הסיגנלים הנגזרים ולהתחיל טאב ריק? הקבצים בדיסק לא נפגעים.",

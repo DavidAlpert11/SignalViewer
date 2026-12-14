@@ -4,10 +4,10 @@
  * files (a CSV with no units) say nothing there, so the same offer is also made from the values'
  * ranges. Names only: the ranges come from the file list's small pictures (`api.sparks`).
  */
-export type Range = [number, number] | null;
+type Range = [number, number] | null;
 
 /** Below this share of the axis a line's whole movement is a few pixels of a plot's height. */
-export const FLAT_SHARE = 0.04;
+const FLAT_SHARE = 0.04;
 
 /** The range of a small picture's slices (null when it has no value). */
 export function rangeOf(sp: { lo: (number | null)[]; hi: (number | null)[] } | null | undefined, scale = 1, offset = 0): Range {

@@ -34,11 +34,11 @@ interface Cmd { id: string; label: string; group: string; icon?: React.ReactNode
 /* W8: the last commands run, newest first (kept in the app folder), shown first when nothing is typed */
 const RECENT_KEY = "paletteRecent";
 const RECENT_N = 5;
-export function recentCommands(): string[] {
+function recentCommands(): string[] {
   const v = getPrefValue<unknown>(RECENT_KEY);
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, RECENT_N) : [];
 }
-export function rememberCommand(id: string, kept: string[] = recentCommands()): string[] {
+function rememberCommand(id: string, kept: string[] = recentCommands()): string[] {
   const next = [id, ...kept.filter((x) => x !== id)].slice(0, RECENT_N);
   setPref(RECENT_KEY, next);
   return next;

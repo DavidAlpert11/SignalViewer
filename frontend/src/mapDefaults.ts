@@ -72,7 +72,7 @@ export function loadMapPrefs(): void {
   const m = readMapPrefs();
   useApp.setState({ mapPrefs: m, ...(m.drawing === "flat" ? { mapFlat: true } : {}) });
 }
-export const mapPrefs = (): MapPrefs => useApp.getState().mapPrefs;
+const mapPrefs = (): MapPrefs => useApp.getState().mapPrefs;
 
 type Flat = Omit<MapPrefs, "icon">;
 export function setMapPref<K extends keyof Flat>(k: K, v: Flat[K]): void {

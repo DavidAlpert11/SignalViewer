@@ -27,7 +27,7 @@ import { deskOf } from "../components/sweeps/Desk";
 type Lang = "en" | "he";
 
 /** The question, as sentences. */
-export function questionLines(t: TFn, s: Study): string[] {
+function questionLines(t: TFn, s: Study): string[] {
   const q = s.question;
   const out = [`${t("swRoleParam")}: ${activeParams(s).join(", ")}`];
   const holds = new Set(activeColumns(s, "hold"));
@@ -51,7 +51,7 @@ export function questionLines(t: TFn, s: Study): string[] {
 }
 
 /** How the answer on screen was reached: tables merged, runs left out, filters, keep / exclude, re-run list. */
-export function processLines(t: TFn, s: Study): string[] {
+function processLines(t: TFn, s: Study): string[] {
   const v = s.view, out: string[] = [];
   if (s.sources.length > 1) out.push(t("swRepMerged", { list: s.sources.join(" + ") }));
   if (s.question.exclude.length) out.push(t("swLeftOutN", { n: s.question.exclude.length }));
@@ -83,7 +83,7 @@ export function processLines(t: TFn, s: Study): string[] {
 
 /** The maps and point plots of the report: those on screen - the Charts' panes (a points or bubble
  *  pane is a point plot), then next runs' maps; the same pair once. */
-export function reportFigures(study: Study): { maps: MapSpec[]; scatters: { x: string; y: string }[] } {
+function reportFigures(study: Study): { maps: MapSpec[]; scatters: { x: string; y: string }[] } {
   const setCols = new Set(study.answer?.sets.map((c) => c.name) ?? []);
   const desk = deskOf(study), panes = desk.panes.filter((p) => p.inReport !== false);
   const scatters = panes.filter((p) => (p.kind === "scatter" || p.kind === "bubble") && setCols.has(p.x ?? "") && setCols.has(p.y ?? ""))
@@ -97,7 +97,7 @@ export function reportFigures(study: Study): { maps: MapSpec[]; scatters: { x: s
 }
 
 /** The columns' names on screen and the report's headings - also for the answer's CSV. */
-export function reportLabels(t: TFn, study: Study): Record<string, string> {
+function reportLabels(t: TFn, study: Study): Record<string, string> {
   const labels: Record<string, string> = Object.fromEntries([...setColumns(study).keys()].map((n) => [n, colLabel(t, study, n)]));
   return Object.assign(labels, { "#answer": t("swRepAnswer"), "#best": t("swBestSets"), "#plot": t("swCenterLines"),
     "#mapTitle": t("swCenterMap"), "#mapAt": t("swMapAt"),
@@ -122,7 +122,7 @@ async function refreshSplit(s: Study, lang: Lang): Promise<void> {
 }
 
 /** The active table's part: what sweep_report.py needs, as the Sweeps report sent it. */
-export function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
+function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   const a = study.answer;
   if (!a) return null;
   const t: TFn = (k, v) => translate(lang, k, v);

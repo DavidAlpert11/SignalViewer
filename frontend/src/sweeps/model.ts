@@ -190,7 +190,6 @@ export function upgradeQuestion(q: Partial<Question>): Question {
  *  what to optimize), the results. "clean", "report" and "run" are older steps: a saved study that
  *  stands on one opens on its place now (normStep) - the columns, the report tool, the run tool. */
 export type Step = "raw" | "clean" | "roles" | "goals" | "results" | "report" | "run";
-export const STEPS: Step[] = ["raw", "roles", "goals", "results"];
 export const normStep = (s: Step): Step => (s === "clean" ? "roles" : s === "report" || s === "run" ? "results" : s);
 
 /** What the middle of the area shows. */

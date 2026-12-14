@@ -6,7 +6,7 @@ import { api } from "./api";
  * request (a short wait collects the rows of one scroll), and the answer is kept per signal and
  * per version (its sample count and change), so scrolling back costs nothing.
  */
-export type Spark = { lo: (number | null)[]; hi: (number | null)[] } | null;
+type Spark = { lo: (number | null)[]; hi: (number | null)[] } | null;
 
 const cache = new Map<string, Spark>();
 const waiting = new Map<string, Set<(s: Spark) => void>>();

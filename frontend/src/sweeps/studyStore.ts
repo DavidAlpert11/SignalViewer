@@ -42,7 +42,7 @@ let seq = 0;
 export const noRunsYet = (st: Study): boolean =>
   !st.history?.length && st.tables.every((t) => t.paths.length > 0 && t.paths.every((x) => /round_/.test(x)));
 
-export async function evaluate(): Promise<void> {
+async function evaluate(): Promise<void> {
   const s = get();
   if (!s.study || s.demo) return;
   if (noRunsYet(s.study)) { set({ result: null, busy: false, error: "" }); return; }
@@ -129,7 +129,7 @@ export function applyStudyTable(index: number, tableId: string): void {
 
 /** A file of the study's tables (a round's results) shown in the Data step: the open table read from it, or opened
  *  now as that study table (its roles and goal, C11). The navigator's rounds and the first results (SF1). */
-export async function showStudyFile(file: string, table?: string): Promise<void> {
+async function showStudyFile(file: string, table?: string): Promise<void> {
   const st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === file || s.tables.some((tb) => recipeFiles(tb.recipe).includes(file)));
   if (i < 0) {
@@ -299,7 +299,7 @@ export async function sendToLauncher(clean?: boolean): Promise<void> {
   await pollStatus();
 }
 let polling = 0;
-export async function pollStatus(): Promise<void> {
+async function pollStatus(): Promise<void> {
   window.clearTimeout(polling);
   try {
     const st = await studyApi.status(get().path);

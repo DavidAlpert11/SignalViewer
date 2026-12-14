@@ -1,4 +1,3 @@
-import { countRender } from "../perf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
@@ -25,7 +24,6 @@ const drawnIn = new Map<string, number>();
 const DRAW_IN_MAX = 400_000;
 
 export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: Props) {
-  countRender("TimeChart");
   const theme = useApp((s) => s.theme);
   const scale = useApp(shownScale);
   const presenter = useApp((s) => s.presenter);       // RL-I: thicker lines (the plot is rebuilt: scale changes too)

@@ -14,8 +14,8 @@ import { pagePlots, plotSpec } from "./plotSpec";
 import { runJob } from "./files";
 import { findingText } from "./components/HealthRow";
 
-export type ReplayLevel = "error" | "warning" | "note" | "finding";
-export interface ReplayEvent { t: number; text: string; level: ReplayLevel }
+type ReplayLevel = "error" | "warning" | "note" | "finding";
+interface ReplayEvent { t: number; text: string; level: ReplayLevel }
 
 /** The moment the page opens on: the cursor when it is on, else the middle of what is shown, else null
  *  (the page starts at the beginning). */
@@ -51,9 +51,9 @@ export function replayFileName(tabName: string, fileName: string | undefined): s
 }
 
 /** Plots a replay can draw: the one rule of every page (plotSpec.ts pagePlot) - lines, a map in 2D or 3D. */
-export const replayPlots = (tab: Tab) => pagePlots(tab).filter((x) => x.include);
+const replayPlots = (tab: Tab) => pagePlots(tab).filter((x) => x.include);
 /** What a page left out, and why (a video, occurrences) - said in the toast, not dropped without a word. */
-export const replayLeftOut = (tab: Tab) => pagePlots(tab).filter((x) => !x.include && x.why !== "pageWhyEmpty");
+const replayLeftOut = (tab: Tab) => pagePlots(tab).filter((x) => !x.include && x.why !== "pageWhyEmpty");
 
 function findingTime(f: HealthFinding): number { return f.t ?? f.spans[0]?.[0] ?? NaN; }
 

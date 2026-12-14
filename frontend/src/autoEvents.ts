@@ -18,7 +18,6 @@ import { detectObjects, type Candidate } from "./objectDetect";
 import { angleUnit, suggestIns } from "./frames";
 import type { Ev } from "./events";
 import type { PairMarks } from "./autoSettings";
-export { AUTO_DEFAULTS, validAuto, type AutoSettings, type PairMarks } from "./autoSettings";
 
 type NavCheck = { check: "posvel" | "velimu" | "gyroatt"; ids: string[]; params: Record<string, unknown> };
 const LLA = (c: Candidate) => c.pos === "lla" && c.picks.lat && c.picks.lon && c.picks.alt;

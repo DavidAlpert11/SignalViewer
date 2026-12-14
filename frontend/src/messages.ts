@@ -18,7 +18,7 @@ import { confirmAsk, prompt } from "./components/Overlays";
 
 /** One message per row, its bytes in columns: byte_0 … byte_N, b[0] …, data0 … (AddStream, found.ts). */
 export const BYTE_COL = /^(byte|b|data|d)[_[]?\d+\]?$/i;
-export const DIR_NAME = /^(.*[._ ])?(dir|direction|rxtx|tx_rx|rx_tx|txrx|port|channel|src|source)$/i;
+const DIR_NAME = /^(.*[._ ])?(dir|direction|rxtx|tx_rx|rx_tx|txrx|port|channel|src|source)$/i;
 const WHATS = [["type", "msgType"], ["length", "msgLen"], ["interval", "msgInterval"], ["ok", "msgOk"]] as const;
 const bare = (id: string) => id.slice(id.indexOf("/") + 1);
 const safe = (s: string) => s.replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") || "bytes";
@@ -356,7 +356,7 @@ export async function saveToLibrary(structure: Structure): Promise<boolean> {
 
 /** The message types of a log / recording (MAVLink .tlog, DataFlash .bin, .ulg, a link's or a stream's recording):
  *  its signals grouped by the name before the first dot - each type's fields, count and rate. */
-export const LOG_FORMATS = new Set(["tlog", "bin", "ulg", "mcap"]);
+const LOG_FORMATS = new Set(["tlog", "bin", "ulg", "mcap"]);
 export function isMessageLog(r: { format?: string; path?: string; importSettings?: Record<string, unknown> }) {
   return LOG_FORMATS.has(r.format ?? "") || r.importSettings?.format === "svraw" || (r.path ?? "").startsWith("python:messages/");
 }

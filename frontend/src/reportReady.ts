@@ -11,8 +11,8 @@ import { translate, type TKey } from "./i18n";
 import { sweepForReport } from "./reportDoc";
 
 type Lang = "en" | "he";
-export interface PartEntry { label: string; insert: string; title?: string }
-export interface PartCategory { id: "requirements" | "chain" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
+interface PartEntry { label: string; insert: string; title?: string }
+interface PartCategory { id: "requirements" | "chain" | "tracking" | "navigation" | "scenario" | "compare" | "messages" | "sweep" | "summary"; title: string; found: string; empty?: string; parts: PartEntry[] }
 /** `sweep`: what is open in Sweeps, by its name (COH-5: [[sweep]]), or nothing; `sweeps`: every table open there
  *  (RT1: the Sweeps and the combined ready reports write a section for each) */
 export interface Choice { reference?: string; base?: string; sweep?: string | null; sweeps?: string[];
@@ -22,11 +22,11 @@ export interface Choice { reference?: string; base?: string; sweep?: string | nu
   top?: number; small?: number }
 
 /** TR18: [[differences]]'s own defaults (backend/app/reportparts.py differences): top 6, the same under 2 % */
-export const DIFF_TOP = 6, DIFF_SMALL = 2;
+const DIFF_TOP = 6, DIFF_SMALL = 2;
 
 /** TR18 (owner, 2026-12-07): [[differences]]'s options from the choice - the baseline when another than the guessed
  *  one, how many signals and the change tolerance when other than the part's own; `more` after them (table). */
-export function diffOptions(scan: ReportScan, choice: Choice, ...more: string[]): string {
+function diffOptions(scan: ReportScan, choice: Choice, ...more: string[]): string {
   const o: string[] = [];
   if (choice.base && choice.base !== (scan.base ?? scan.files[0]?.name)) o.push(`base ${choice.base}`);
   if (choice.top && choice.top !== DIFF_TOP) o.push(`top ${Math.round(choice.top)}`);
@@ -117,9 +117,9 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
   return out;
 }
 
-export type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined" | "lab";
+type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined" | "lab";
 /** N16: the chain's stages in order (backend/svcore/chain.py STAGES) */
-export const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission"] as const;
+const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission"] as const;
 
 /** The ready reports that fit what was found (the automatic one always). RT1 (owner, 2026-12-06): three templates -
  *  the whole flight / test (every part the recordings have), Sweeps (each open table's answer) and the two together;
@@ -231,7 +231,7 @@ function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
 }
 
 /** AR 4: `[[sweep auto]]` - the open table read with no question; a section per table when several are open. */
-export function autoSweepLines(names: string[]): string[] {
+function autoSweepLines(names: string[]): string[] {
   const usable = names.filter((n) => n && !/[[\]|\n]/.test(n));
   if (usable.length <= 1) return ["[[sweep auto]]"];
   return usable.flatMap((n) => [`### ${n}`, `[[sweep ${n} auto]]`]);
@@ -239,7 +239,7 @@ export function autoSweepLines(names: string[]): string[] {
 
 /** RT1: Sweeps' answer - plain [[sweep]] (the active table: a template kept from it works with any table) when one
  *  table is open, else a section per table by its name ([[sweep NAME]], TR8). `sub`: the tables' headings' level. */
-export function sweepLines(names: string[], sub = "###"): string[] {
+function sweepLines(names: string[], sub = "###"): string[] {
   const usable = names.filter((n) => n && !/[[\]|\n]/.test(n));
   if (usable.length <= 1) return ["[[sweep]]"];
   return usable.flatMap((n) => [`${sub} ${n}`, `[[sweep ${n}]]`]);

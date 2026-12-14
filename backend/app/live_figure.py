@@ -11,7 +11,6 @@ SVG (the same figure); nothing is sampled.
 """
 import base64
 import hashlib
-import html
 import io
 import json
 import re

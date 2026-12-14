@@ -1,7 +1,7 @@
 /* OR-N7: a finding handed over - *Copy as an issue*: its sentence, the file, where in it, the signals behind it and the
    thresholds in force, as Markdown for the tracker a team already uses (GitHub, GitLab, Jira's Markdown). Pure. */
 
-export interface IssueInput {
+interface IssueInput {
   sentence: string; level: string; file: string; path?: string;
   t: number | null; spans: [number, number][]; signals: string[];
   /** thresholds the user or the recording's file changed from the defaults: name -> [value, default, from] */

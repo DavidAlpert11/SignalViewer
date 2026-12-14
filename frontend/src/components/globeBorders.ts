@@ -81,7 +81,7 @@ export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => 
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface NamesInput {
+interface NamesInput {
   countries: Country[]; places: Place[]; lang: string; ink: MapInk; family: string;
   /** the most names at once (each is a few textured squares a frame: fewer in the light mode) */
   max: number;
@@ -95,7 +95,7 @@ const R_EARTH = 6371008;
 
 /** The zoom of a flat map that would show the ground at the middle of the screen at this size, and the camera's
  *  distance to that ground. */
-export function globeZoom(cz: C, w: Widget): { z: number; dist: number } {
+function globeZoom(cz: C, w: Widget): { z: number; dist: number } {
   const cv = w.scene.canvas, cam = w.camera;
   const mid = cam.pickEllipsoid(new cz.Cartesian2(cv.clientWidth / 2, cv.clientHeight / 2));
   const dist = mid ? cz.Cartesian3.distance(cam.positionWC, mid) : Math.max(1, cam.positionCartographic.height);

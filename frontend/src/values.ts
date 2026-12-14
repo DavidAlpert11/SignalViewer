@@ -1,6 +1,4 @@
 import type { RunInfo } from "./api";
-import { fmtNum, type Lang } from "./i18n";
-import { withUnit } from "./units";
 
 /** File types the app opens (file dialogs, "choose the original", "locate"...). */
 export const DATA_EXTS = [".csv", ".txt", ".tsv", ".dat", ".mat", ".bin", ".tlog", ".ulg", ".mcap", ".h5", ".hdf5", ".parquet", ".pq", ".asc", ".log", ".blf", ".mf4", ".nmea", ".svraw", ".pcap", ".pcapng", ".cap", ".raw", ".dump"];
@@ -41,13 +39,6 @@ export function labelText(labels: Record<string, string> | undefined, v: number 
   if (v === null || v === undefined || !Number.isFinite(v)) return null;
   if (labels && Number.isInteger(v) && labels[String(v)] !== undefined) return labels[String(v)];
   return null;
-}
-
-/** A value as shown to the user: its text for text signals, else the number with its unit. */
-export function fmtValue(runs: RunInfo[], sig: string, v: number, lang: Lang, unit?: string | null, digits?: number): string {
-  const txt = labelText(labelsOf(runs, sig), v);
-  if (txt !== null) return txt;
-  return withUnit(fmtNum(v, lang, digits), unit ?? null);
 }
 
 /* ------------------------------------------------------------------ state colours

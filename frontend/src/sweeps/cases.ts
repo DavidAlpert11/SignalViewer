@@ -27,7 +27,7 @@ export const CASES = [
   { id: "options_table", group: "options", table: true },
 ] as const;
 export type CaseId = typeof CASES[number]["id"];
-export type CaseGroup = typeof CASES[number]["group"];
+type CaseGroup = typeof CASES[number]["group"];
 export const CASE_GROUPS: CaseGroup[] = ["start", "results", "next", "options"];
 export const isTableCase = (id: CaseId): boolean => CASES.some((c) => c.id === id && "table" in c);
 

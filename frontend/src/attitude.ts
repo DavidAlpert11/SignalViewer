@@ -4,7 +4,7 @@ import { angleUnitOf, objectAt, type ObjTrack } from "./mapObjects";
 
 export type V3 = [number, number, number];
 export interface AttTrack extends ObjTrack { pitch: Float32Array | null; roll: Float32Array | null }
-export interface Body { lines: [V3, V3][]; faces: V3[][] }
+interface Body { lines: [V3, V3][]; faces: V3[][] }
 const ring = (cx: number, cy: number, r: number, n = 8): V3[] => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * 2 * Math.PI), cy + r * Math.sin((i / n) * 2 * Math.PI), 0] as V3);
 /** Each kind's model in body axes (x forward, y right, z down), about 2.5 long - the attitude view draws the object's
  *  own kind (owner, 2026-12-09: "I changed the icon and it stayed the same one"), as the maps do. */
@@ -57,7 +57,6 @@ export const BODIES: Record<ObjectKind, Body> = {
     ],
   },
 };
-export const BODY = BODIES.aircraft;
 export const VIEWS: Record<string, { az: number; el: number }> = { behind: { az: 180, el: 12 }, side: { az: 270, el: 5 }, top: { az: 180, el: 89 }, iso: { az: 215, el: 28 } };
 export const rad = (d: number) => (d * Math.PI) / 180;
 export const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;

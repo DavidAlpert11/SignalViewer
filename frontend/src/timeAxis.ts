@@ -32,7 +32,7 @@ export const conversionOf = (scale: number): string =>
 
 /** FR1: the unit a file's time is in now - what its column's name says (seconds when it says nothing), through
  *  the conversion set in the Time axis dialog; "" when the scale is a number that names no unit. */
-export function runTimeUnit(r: RunInfo): string {
+function runTimeUnit(r: RunInfo): string {
   const from = r.timeAxis?.columnUnit && r.timeAxis.columnUnit in UNIT_SECONDS ? r.timeAxis.columnUnit : "s";
   const scale = r.timeAxis?.scale ?? 1;
   if (Math.abs(scale - 1) < 1e-9) return from;

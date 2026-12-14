@@ -35,7 +35,7 @@ function inline(el: Node): string {
 
 /** A <table> as rows of cell texts. A merged cell (rowspan / colspan) is repeated in the cells it covers - a
  *  Markdown table has no merged cells, and an empty cell would read as "nothing there". */
-export function tableRows(t: HTMLTableElement): { rows: string[][]; merged: boolean } {
+function tableRows(t: HTMLTableElement): { rows: string[][]; merged: boolean } {
   const grid: string[][] = [];
   let merged = false;
   Array.from(t.rows).forEach((tr, r) => {
@@ -100,9 +100,9 @@ export function tsvToMarkdown(text: string): string | null {
 
 // ------------------------------------------------------------------------------------------------ pictures
 
-export interface Asset { name: string; mime: string; data: string; w: number; h: number }
+interface Asset { name: string; mime: string; data: string; w: number; h: number }
 /** a picture is downscaled to this on its long side; above the caps the screen says so */
-export const MAX_SIDE = 2000;
+const MAX_SIDE = 2000;
 export const MAX_ONE = 5 * 1024 * 1024;
 export const MAX_ALL = 20 * 1024 * 1024;
 

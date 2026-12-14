@@ -162,7 +162,6 @@ export const en = {
   fftBladesN: "{n} blades",
   plotIt: "Plot",
   showMore: "Show {n} more",
-  linkShort: "Link",
   linkOnNote: "Plots are linked: a signal is added and removed in every file that has it (signals made from it too).",
   clearEverything: "Clear everything",
   clearEverythingAsk: "Close all files, delete derived signals and start with an empty tab? Files on disk are not touched.",

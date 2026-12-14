@@ -9,7 +9,7 @@ export const CHAIN_MARK: Record<string, string> = { ok: "✔", limit: "◐", dou
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, "");
 const last = (id: string) => leaf(id).split(".").pop()!.toLowerCase();
 
-export interface ChainTab {
+interface ChainTab {
   name: string;
   plots: { title: string; ids: string[] }[];
   lanes?: string[];

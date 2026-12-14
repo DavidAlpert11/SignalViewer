@@ -1,4 +1,3 @@
-import { countRender } from "../perf";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, latest } from "../api";
@@ -35,7 +34,6 @@ export default function TabBand() {
 }
 
 function Band() {
-  countRender("TabBand");
   const t = useT();
   const lang = useApp((s) => s.lang);
   const theme = useApp((s) => s.theme);

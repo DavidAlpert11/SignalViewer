@@ -68,8 +68,8 @@ export interface Candidate {
   lane?: { ekf: string; n: number };
 }
 /** A prefix with some position but not enough for an object (lat without lon...). */
-export interface Incomplete { runId: string; prefix: string; has: DetRole[]; missing: DetRole[] }
-export interface Detection { candidates: Candidate[]; incomplete: Incomplete[]; nearMisses: NearMiss[] }
+interface Incomplete { runId: string; prefix: string; has: DetRole[]; missing: DetRole[] }
+interface Detection { candidates: Candidate[]; incomplete: Incomplete[]; nearMisses: NearMiss[] }
 
 /* ---- the tables (one place, easy to extend) ---------------------------------------------------- */
 
@@ -90,11 +90,11 @@ const LOCAL_ROLE: Record<"ned" | "enu", Partial<Record<Axis, DetRole>>> = { ned:
 const GLUED = /^(?:(ecef|ned|enu)([xyz])|([xyz])(ecef|ned|enu))$/i;
 /** N10: the words of a point aimed at (a whole segment of the prefix, or after lat / lon / alt: lat_cmd) and its kind */
 export type AimKind = "target" | "impact" | "waypoint" | "command";
-export const AIM_WORDS = NAMES.aim_words as Record<AimKind, string[]>;
+const AIM_WORDS = NAMES.aim_words as Record<AimKind, string[]>;
 const AIM_OF = new Map<string, AimKind>();
 for (const [k, ws] of Object.entries(AIM_WORDS)) for (const w of ws) AIM_OF.set(w, k as AimKind);
 /** N10: the aim kind of a prefix - the deepest whole segment (or two joined by _: cmd_pos) that is an aim word */
-export function aimOf(prefix: string): { kind: AimKind; word: string } | undefined {
+function aimOf(prefix: string): { kind: AimKind; word: string } | undefined {
   const segs = prefix.split(/[./]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
   for (let i = segs.length - 1; i >= 0; i--) {
     const whole = segs[i].replace(/\d+$/, "");
@@ -117,7 +117,7 @@ const POS_SUB = new Set(NAMES.pos_sub);
 /** N7: a velocity sub-group - its north / east / down (vn / ve / vd) compare between objects */
 const VEL_SUB = new Set(NAMES.vel_sub);
 const VEL_WORDS: Record<string, DetRole> = { north: "vn", east: "ve", down: "vd", n: "vn", e: "ve", d: "vd" };
-export const VEL_ROLES: DetRole[] = ["vn", "ve", "vd"];
+const VEL_ROLES: DetRole[] = ["vn", "ve", "vd"];
 /** NED velocity fields right under an object's prefix (XKF1[0].VN, nav.vel_n) - one table, also used by
  *  frames.ts for its conversion suggestions. Taken only by a prefix that has a position. */
 export const NED_VEL: string[][] = NAMES.ned_vel;
@@ -151,7 +151,7 @@ interface Known {
   ned?: [string, string, string]; vel?: [string, string, string]; origin?: string[]; originMoves?: boolean;
   skip?: string[]; order?: number; lane?: string;
 }
-export const KNOWN_GROUPS = NAMES.known_groups as unknown as Record<string, Known>;
+const KNOWN_GROUPS = NAMES.known_groups as unknown as Record<string, Known>;
 /** The flight-log groups whose plain x / y / z are north / east / down (frames.ts builds its pattern from it). */
 export const NED_XYZ_GROUPS = Object.keys(KNOWN_GROUPS).filter((k) => KNOWN_GROUPS[k].ned?.[0] === "x");
 const baseOf = (prefix: string) => prefix.replace(/\[[^\]]*\]$/, "");
@@ -339,7 +339,7 @@ export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals"> & { 
 
 /** REV-S3: the recording's names file over what the names told (as svcore/objects.apply_names): `roles` sets a found
  *  object's class, `objects` adds the objects defined by their signals' names (a found one of the same name gives way) */
-export function applyNames(d: Detection, run: Pick<RunInfo, "id" | "signals"> & { names?: RunInfo["names"] }): Detection {
+function applyNames(d: Detection, run: Pick<RunInfo, "id" | "signals"> & { names?: RunInfo["names"] }): Detection {
   const n = run.names;
   if (!n || (!n.objects?.length && !Object.keys(n.roles ?? {}).length)) return d;
   const have = new Map(run.signals.map((s) => [s.name, s.id]));

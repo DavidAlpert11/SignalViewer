@@ -7,7 +7,7 @@ import { useT } from "../i18n";
    tape with the height above the ground on its right, the name and heading under it. Numbers in the units
    of Settings > Map and objects (m/s and m, or kt and ft). Its colours are an instrument's, the same in both
    themes (sky, ground, amber marks). */
-export interface FdState { name: string; roll: number | null; pitch: number | null; hdg: number | null; gs: number | null; alt: number; agl: number | null }
+interface FdState { name: string; roll: number | null; pitch: number | null; hdg: number | null; gs: number | null; alt: number; agl: number | null }
 
 const W = 236, H = 136;
 export default function FlightDisplay({ s }: { s: FdState }) {

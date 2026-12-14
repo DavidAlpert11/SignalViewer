@@ -14,14 +14,14 @@ export type ByteRole = { kind: "header"; upto: number } | { kind: "length"; at: 
   | { kind: "footer"; from: number } | { kind: "field"; at: number; type: string; endian: "le" | "be"; size?: number } | { kind: "nofield"; at: number }
   | { kind: "text"; index: number; type: string } | { kind: "start"; at: number };
 
-export const ROLES = ["header", "length", "type", "field", "checksum", "footer", "payload"] as const;
+const ROLES = ["header", "length", "type", "field", "checksum", "footer", "payload"] as const;
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, "0");
 /** MSG8: a byte as a character (a dot when it is not a printable one) */
-export const chr = (v: number) => (v >= 32 && v < 127) || v >= 160 ? String.fromCharCode(v) : "·";
+const chr = (v: number) => (v >= 32 && v < 127) || v >= 160 ? String.fromCharCode(v) : "·";
 
 /** MSG8 (owner, 2026-11-22: "convert the data from hex to double and to ascii"): what the bytes from `i` read as -
  *  integers and floats LSB / MSB first, and as text - shown on the byte, before anything is defined. */
-export function readsAs(b: number[], i: number): string[] {
+function readsAs(b: number[], i: number): string[] {
   const out: string[] = [];
   const take = (n: number, be: boolean) => {
     if (i + n > b.length) return null;

@@ -48,7 +48,7 @@ export function targetPlots(plots: Plot[]): number[] {
     .map(({ i }) => i);
 }
 
-export interface Pairing { pairs: { sig: string; plot: number }[]; extra: string[]; byName: boolean }
+interface Pairing { pairs: { sig: string; plot: number }[]; extra: string[]; byName: boolean }
 
 /** Which plot each signal goes to. Signals with no plot left over go to new plots (`extra`). */
 export function pairWithPlots(ids: string[], plots: Plot[], active: number): Pairing {

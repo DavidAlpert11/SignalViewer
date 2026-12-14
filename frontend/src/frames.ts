@@ -53,7 +53,7 @@ async function createAxesGroup(op: string, sources: string[], params: Record<str
 
 /* ------------------------------------------------------------- Q102: vector smoothing */
 
-export type SmoothKind = "vector" | "lla";
+type SmoothKind = "vector" | "lla";
 /** The axis names of a smoothed vector: lat / lon / alt, else the components' own field names
  *  (vn, ve, vd), else x / y / z. */
 export function smoothLabels(sources: string[], kind: SmoothKind): string[] {
@@ -143,7 +143,7 @@ export const insGroupName = (name: string, out: "pos" | "vel" | "att", frame?: F
 
 /** What a file's names suggest for the IMU solver: the accelerometers (and the gyros of the same IMU), the
  *  attitude and the GPS (position, and its NED velocity when there is one) - the user only checks. */
-export interface InsSuggestion {
+interface InsSuggestion {
   acc?: string[]; gyro?: string[]; gyroUnit: "rad" | "deg"; accUnit: "mps2" | "g";
   att?: FrameSuggestion["att"]; gps?: string[]; gpsVel?: string[];
 }

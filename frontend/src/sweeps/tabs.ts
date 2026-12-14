@@ -11,13 +11,13 @@ import { groupColumn } from "./groups";
 import { wireQuestion, type Study } from "./state";
 import { wireFilter, type RunSelection, type WireFilter } from "./selection";
 
-export type Tab = "sets" | "runs";
-export const tabOf = (v: View, column: string): Tab => v.filterTab?.[column] ?? "sets";
+type Tab = "sets" | "runs";
+const tabOf = (v: View, column: string): Tab => v.filterTab?.[column] ?? "sets";
 
 /** columns of All runs that are one value per set: the same in both tabs */
 export const PER_SET = new Set(["#set", "#holds", "#group"]);
 
-export interface FilterParts {
+interface FilterParts {
   /** the same in both tabs (parameters, per-set flags) */
   both: Record<string, Filter>;
   /** made in Parameter sets: they keep sets */

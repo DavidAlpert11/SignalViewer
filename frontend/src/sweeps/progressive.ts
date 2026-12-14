@@ -17,7 +17,7 @@ export interface Clock {
   cancel: (h: number) => void;
 }
 
-export const browserClock: Clock = {
+const browserClock: Clock = {
   now: () => performance.now(),
   frame: (cb) => requestAnimationFrame(cb),
   cancel: (h) => cancelAnimationFrame(h),

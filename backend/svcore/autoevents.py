@@ -11,7 +11,7 @@ large navigation error"): the events a recording's names and values give without
 Each is computed on all the data; only the events go back. Pure numpy, no app imports (the route reads the signals)."""
 from __future__ import annotations
 
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Sequence, Tuple
 
 import numpy as np
 

@@ -8,10 +8,10 @@ import { actions, useApp, type AppState, type PanelId } from "./store";
 import type { TKey } from "./i18n";
 import { openExample } from "./components/Welcome";
 
-export type CapGroup = "in" | "look" | "compare" | "check" | "sweeps" | "bytes" | "share";
+type CapGroup = "in" | "look" | "compare" | "check" | "sweeps" | "bytes" | "share";
 export const CAP_GROUPS: CapGroup[] = ["in", "look", "compare", "check", "sweeps", "bytes", "share"];
 
-export interface Capability {
+interface Capability {
   id: string;
   group: CapGroup;
   /** the ready example that shows it (Help -> Examples), opened by *Show me* */

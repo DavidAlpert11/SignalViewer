@@ -17,7 +17,7 @@ export function shownPlaces(st = useApp.getState()): ListedPlace[] {
 export const findPlace = (id: string | null | undefined, st = useApp.getState()) => (id ? allPlaces(st).find((p) => p.id === id) ?? null : null);
 
 /** Metres on the ground between two points (haversine, as the map's readout). */
-export function placeDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+function placeDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371008.8, r = Math.PI / 180;
   const a = Math.sin(((lat2 - lat1) * r) / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(((lon2 - lon1) * r) / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));

@@ -8,7 +8,7 @@ import { fmtValue, labelOf, makeScale } from "../../sweeps/scales";
 const SCALES: { s: Scale; key: "swScaleLinear" | "swScaleLog" | "swScaleCategory" | "swScaleOrdinal" }[] =
   [{ s: "linear", key: "swScaleLinear" }, { s: "log", key: "swScaleLog" }, { s: "category", key: "swScaleCategory" }, { s: "ordinal", key: "swScaleOrdinal" }];
 
-export interface AxisMenuProps {
+interface AxisMenuProps {
   col: Col; label: string; at: DOMRect; scale: Scale; reversed: boolean; filter?: Filter; colouring: boolean;
   onScale: (s: Scale) => void; onReverse: () => void; onColour: () => void; onHide: () => void;
   onFilter: (f: Filter | null) => void; onClose: () => void;

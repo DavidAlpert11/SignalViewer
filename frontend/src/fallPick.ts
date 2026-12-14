@@ -7,8 +7,8 @@ import type { MapObject } from "./store/model";
 
 /** why an object cannot be continued: a marked point (target / waypoint / impact), no altitude signal, a prediction
  *  made by this command (or *to the ground*) itself, or its file is not open (its signals are not there) */
-export type FallReason = "aim" | "noAlt" | "prediction" | "missing";
-export interface FallChoice { o: MapObject; label: string; reason: FallReason | null }
+type FallReason = "aim" | "noAlt" | "prediction" | "missing";
+interface FallChoice { o: MapObject; label: string; reason: FallReason | null }
 
 const isPrediction = (o: MapObject) => o.id.includes("-fall-") || o.id.includes("-shadow-");
 

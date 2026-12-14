@@ -8,7 +8,7 @@ import { keptMask } from "./filters";
 
 export type GroupSource = "auto" | "user" | "doe" | "virtual" | "cluster" | "rerun";
 export type AutoGroup = "all" | "holds" | "pareto" | "fails" | "error" | "suggested";
-export const AUTO_GROUPS: AutoGroup[] = ["all", "holds", "pareto", "fails", "error", "suggested"];
+const AUTO_GROUPS: AutoGroup[] = ["all", "holds", "pareto", "fails", "error", "suggested"];
 
 export interface Group {
   id: string;
@@ -26,7 +26,7 @@ export interface Group {
 }
 
 /** A set's status in the table (MF00). */
-export type SetStatus = "holds" | "fails" | "error" | "virtual";
+type SetStatus = "holds" | "fails" | "error" | "virtual";
 
 const fmt = (v: number, c: Col): string => {
   if (!Number.isFinite(v)) return "";
@@ -66,7 +66,7 @@ export function autoMasks(a: Answer, suggested: string[] = [], ids = setIds(a)):
   return { all: new Uint8Array(n).fill(1), holds, pareto: flag(a, "#pareto", false), fails, error, suggested: idsMask(ids, suggested) };
 }
 
-export function idsMask(ids: string[], members: string[]): Uint8Array {
+function idsMask(ids: string[], members: string[]): Uint8Array {
   const want = new Set(members);
   return Uint8Array.from(ids, (x) => (want.has(x) ? 1 : 0));
 }
@@ -168,7 +168,7 @@ export function freeColor(groups: Group[]): number {
 
 /** SX7: a group's numbers beside All - per column (the goal, each output as shown per set), its mean / min / max over
  *  the group's sets that have a value, and over all the sets; the sets' indices of a mask. */
-export interface GroupStat { name: string; n: number; mean: number; min: number; max: number }
+interface GroupStat { name: string; n: number; mean: number; min: number; max: number }
 export function groupStats(a: Answer, mask: Uint8Array, names: string[]): GroupStat[] {
   const out: GroupStat[] = [];
   for (const name of names) {

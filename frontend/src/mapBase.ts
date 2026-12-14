@@ -7,7 +7,7 @@ import { isMyMap, myMap, myMapsLoaded, useMyMaps } from "./mapLayers";
 
 /** M4: "my:<id>" = a layer of My maps (an MBTiles file or the user's own tile server). */
 export type GeoBase = "auto" | "osm" | "esri" | "light" | "dark" | "satellite" | "satroads" | "topo" | "offline" | `my:${string}`;
-export const GEO_BASES: GeoBase[] = ["auto", "offline", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
+const GEO_BASES: GeoBase[] = ["auto", "offline", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
 /** A layer whose picture is a photo (names and borders drawn light over it). M2: "satroads" = the photo + roads. */
 export const isPhotoBase = (b: string): boolean => b === "satellite" || b === "satroads";
 

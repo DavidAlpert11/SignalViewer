@@ -4,7 +4,7 @@
 import { useApp } from "./store";
 import type { SigGroupDef } from "./store/model";
 
-export const cleanGroupName = (name: string) => name.split("/").map((p) => p.trim()).filter(Boolean).join("/");
+const cleanGroupName = (name: string) => name.split("/").map((p) => p.trim()).filter(Boolean).join("/");
 
 const edit = (f: (gs: SigGroupDef[]) => SigGroupDef[]) =>
   useApp.getState().commit((ws) => { ws.sigGroups = f(structuredClone(ws.sigGroups ?? [])).filter((g) => g.sigs.length); return ws; });

@@ -54,7 +54,6 @@ def start_names(s: studies.Study) -> List[str]:
 def start_round(s: studies.Study) -> Dict[str, Any]:
     """Round 1 of a study whose tables are still empty: a coarse grid (start.grid values per parameter) x each
     table's scenarios and local values as the study declares them (start.scenarios; older studies: demo.*)."""
-    plan = s.start_plan() or studies.Start()
     if not s.tables:
         raise L.LauncherError("The study has no table yet: add a system (a table) for the runs to belong to.")
     names, grid, extra = start_sets(s)

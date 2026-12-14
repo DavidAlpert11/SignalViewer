@@ -116,7 +116,7 @@ export const showFileTags = (runs: RunInfo[]) => dataRuns(runs).length > 1;
 
 /** A shade of a colour: k = 0 the colour, then darker / lighter in turn - several signals of one
  *  file in a plot coloured by file stay apart. */
-export function shade(hex: string, k: number): string {
+function shade(hex: string, k: number): string {
   if (!k) return hex;
   const n = parseInt(hex.slice(1), 16), step = 0.24 * Math.ceil(k / 2), to = k % 2 ? 0 : 255;
   const ch = (v: number) => Math.round(v + (to - v) * Math.min(0.75, step)).toString(16).padStart(2, "0");

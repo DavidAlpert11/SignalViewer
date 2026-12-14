@@ -16,7 +16,7 @@ const refresh = async (runs?: RunInfo[]) =>
   useApp.setState({ runs: runs ?? await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
 
 /** The chosen made signals and every one made from them (in the order they were made). */
-export function withDependents(ids: string[]): Sig[] {
+function withDependents(ids: string[]): Sig[] {
   const all = madeSignals();
   const doomed = new Set(ids.filter((id) => id.startsWith("derived/")));
   for (let grew = true; grew;) {

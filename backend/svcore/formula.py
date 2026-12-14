@@ -178,7 +178,6 @@ ROW_FUNCTIONS = ("abs", "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "ata
                  "min", "max", "clip", "isnan", "if", "where", "between", "contains", "text", "bins", "rank", "pct",
                  # SX4: units and angles, several columns at once
                  "deg2rad", "rad2deg", "hypot", "wrap180", "wrappi", "mean", "sum", "pow")
-ROW_CONSTANTS = ("pi", "e", "nan", "inf", "True", "False")
 _ROW_CALLS = frozenset(ROW_FUNCTIONS) - {"if"} | {"_if", "col"}
 _STRINGS = re.compile(r"(\"[^\"]*\"|'[^']*')")
 

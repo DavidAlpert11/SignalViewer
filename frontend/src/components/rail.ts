@@ -14,7 +14,7 @@ export const RAIL_W = 64;
  *  Compare, Checks) sit beside them (Checks may take the stage with its ⤢ - a long list read); the workspaces read and worked in are pages on the whole stage, all in one frame
  *  (shell/PanelFrame.tsx): the Report always, Investigate and Messages by their rule - and beside the plots with the ⤡
  *  in their head (remembered), or for a moment when what they did needs the plots. */
-export interface PanelDef {
+interface PanelDef {
   id: PanelId; icon: keyof typeof Icon; key: "data" | "analysis" | "compare" | "report" | "chkTitle" | "investigate" | "msgPanel"; short: TKey;
   /** its remembered width beside the plots (panelWidth.ts key, default px) */
   width: [string, number];

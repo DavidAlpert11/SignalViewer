@@ -204,7 +204,6 @@ def build(path, parts=DEFAULT_PARTS, position="lla", seed=20261126, variant=0.0,
         rc, ac, sc = commands(t)
         sc += variant
         roll = lag(roll, rc, 0.8, dt)
-        before = speed
         speed = lag(speed, sc, 4.0, dt)
         climb = max(-4.0, min(5.0, 0.15 * (ac - alt)))
         alt += climb * dt

@@ -9,7 +9,7 @@ import { openWhatChanged } from "./investigation";
 export const spanFallback = new Map<string, (a: number, b: number) => void>();
 
 /** The span between the two cursors, ordered; null with fewer than two cursors or none between them. */
-export function cursorSpan(): { a: number; b: number } | null {
+function cursorSpan(): { a: number; b: number } | null {
   const c = useApp.getState().cursor;
   if (!c.on || !c.dual || c.t1 === null || c.t2 === null || c.t1 === c.t2) return null;
   return { a: Math.min(c.t1, c.t2), b: Math.max(c.t1, c.t2) };
@@ -18,7 +18,7 @@ export function cursorSpan(): { a: number; b: number } | null {
 /** "Find similar": a condition from the span. Of the signals on this tab's time plots, the one most unusual inside
  *  the span (the server reads each one's usual level before it) - not just this plot's first line, which is often
  *  not what the user marked. Without an answer: the plot's own guess (spanFallback). */
-export async function findSimilar(plotId: string): Promise<void> {
+async function findSimilar(plotId: string): Promise<void> {
   const span = cursorSpan();
   if (!span) return;
   const tb = activeTab(useApp.getState().ws);

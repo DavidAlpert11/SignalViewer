@@ -26,7 +26,7 @@ export function withEntry(log: LogEntry[], e: LogEntry): LogEntry[] {
 }
 
 /** A goal in a line: its conditions and what it optimizes, in symbols (no language). */
-export function goalText(g: GoalVariant): string {
+function goalText(g: GoalVariant): string {
   const conds = g.conditions.filter((c) => c.column).map((c) => `${c.column} ${c.op} ${c.value}`).join(g.combine === "or" ? " | " : " & ");
   const opt = g.optimize.map((o) => `${o.direction === "max" ? "↑" : "↓"}${o.column}${g.optimize.length > 1 ? `×${o.weight}` : ""}`).join(", ");
   return [conds, opt].filter(Boolean).join(" · ");

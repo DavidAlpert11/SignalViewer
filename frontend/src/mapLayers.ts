@@ -4,7 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { call } from "./api";
 
-export interface MyMap {
+interface MyMap {
   id: string; src: string; kind: "mbtiles" | "xyz" | "tms"; name: string; path?: string; url?: string;
   minzoom: number; maxzoom: number; bounds: [number, number, number, number] | null; attribution: string;
   ok: boolean; problem: string; localOnly: boolean;
@@ -22,7 +22,7 @@ let loaded = false;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-export async function loadMyMaps(): Promise<MyMap[]> {
+async function loadMyMaps(): Promise<MyMap[]> {
   try {
     maps = (await call<{ maps: MyMap[] }>("/api/mymaps")).maps;
   } catch {

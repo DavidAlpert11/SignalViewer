@@ -1,7 +1,6 @@
 """Sweeps (the run-envelope area): open a results table, describe its columns, and the shape of
 the study for a set of roles (svcore/sweep.py). Tables stay here; the page gets descriptions,
 counts and - later - what it draws."""
-import csv
 import json
 import os
 import time

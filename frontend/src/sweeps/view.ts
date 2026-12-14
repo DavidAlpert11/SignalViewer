@@ -212,7 +212,7 @@ export function scopedColumns(s: Study): { cols: Map<string, Col>; n: number; in
 }
 
 /** A new column that is a scenario (S1): asked so, or its formula gives text (the server says). */
-export const isNewHold = (s: Study, name: string) =>
+const isNewHold = (s: Study, name: string) =>
   s.question.derived.some((d) => d.name === name && d.kind === "row" && d.role === "hold") || !!s.answer?.newHolds?.[name];
 
 /** The new columns used as scenarios, as columns of the table (the conditions' cards, their kept values). */
@@ -228,10 +228,10 @@ export function newHoldColumns(s: Study): StudyColumn[] {
 
 /** Which columns to show, at once: every one, or a group by role. */
 export type ColumnPreset = "all" | "params-outputs" | "params-goal" | "params" | "scenarios" | "outputs";
-export const PRESETS: ColumnPreset[] = ["all", "params-outputs", "params-goal", "params", "scenarios", "outputs"];
+const PRESETS: ColumnPreset[] = ["all", "params-outputs", "params-goal", "params", "scenarios", "outputs"];
 
 /** The columns of a group, in table order, among `available` (what the current view can show). */
-export function presetColumns(s: Study, preset: ColumnPreset, available: string[]): string[] {
+function presetColumns(s: Study, preset: ColumnPreset, available: string[]): string[] {
   const role = (r: "param" | "hold" | "output") => activeColumns(s, r);
   const newHolds = s.question.derived.filter((d) => isNewHold(s, d.name)).map((d) => d.name);
   const derived = s.question.derived.map((d) => d.name).filter((n) => !newHolds.includes(n));
@@ -280,7 +280,7 @@ const NOT_IN_TABLE = new Set(["#set", "#row", ...TABLE_FIXED]);
 
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
-export function defaultTableColumns(s: Study): string[] {
+function defaultTableColumns(s: Study): string[] {
   const sets = s.answer?.sets ?? [];
   const have = new Set(sets.map((c) => c.name));
   return [...sets.filter((c) => c.group === "param").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
@@ -303,7 +303,7 @@ export function tableOptions(t: TFn, s: Study): { id: string; label: string; gro
 }
 
 /** Which sets the results show (Show: Holds ▾): all, those that hold, those that fail, a group. */
-export const showKey = (v: View): string => v.show ?? (v.onlyHolding === false ? "all" : "holds");
+const showKey = (v: View): string => v.show ?? (v.onlyHolding === false ? "all" : "holds");
 /** Is the active goal without any limit: nothing judged, so no set "holds" or "fails" (review C1) */
 export const noGoal = (s: Study): boolean => !s.question.conditions.length;
 /** showKey for a study: with no limit in the goal "holds" / "fail" mean nothing - every set is shown */

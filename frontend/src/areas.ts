@@ -13,7 +13,7 @@ import type { TKey } from "./i18n";
 
 export type AreaId = "recordings" | "sweeps";
 
-export interface AreaDef {
+interface AreaDef {
   id: AreaId;
   /** its name in the top row */
   label: TKey;

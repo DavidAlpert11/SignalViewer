@@ -1,7 +1,7 @@
 /* What the formula language offers, for suggestions and help while typing. The list must match
    the server (backend/svcore/formula.py, FUNCTION_NAMES) - a backend test checks that. */
 
-export interface FuncInfo { args: string[]; en: string; he: string }
+interface FuncInfo { args: string[]; en: string; he: string }
 
 export const FUNC_INFO: Record<string, FuncInfo> = {
   abs: { args: ["x"], en: "absolute value", he: "ערך מוחלט" },

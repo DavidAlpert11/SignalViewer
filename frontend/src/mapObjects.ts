@@ -80,7 +80,7 @@ function guessRolesNow(run: RunInfo): Partial<Record<Role, string>> {
 export const hasOwnAttitude = (o: Pick<MapObject, "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz">) =>
   !!(o.yaw || o.pitch || o.roll || (o.qw && o.qx && o.qy && o.qz));
 
-export type AttitudeOf = { kind: "own" } | { kind: "motion" } | { kind: "borrowed"; from: MapObject } | { kind: "none" };
+type AttitudeOf = { kind: "own" } | { kind: "motion" } | { kind: "borrowed"; from: MapObject } | { kind: "none" };
 /** What its attitude is drawn from. Its own signals win; "motion" or another object's (that object's
  *  own angles only - no chains; a source gone or without angles falls back to motion). An object
  *  with no angles and no source (made before) is "none": it points along its course, as before. */
@@ -282,7 +282,7 @@ export function mapObjectsFor(ws: { tabs: { plots: { id: string; mode?: string; 
   return near.length ? near : from(ws.tabs);
 }
 
-export type MapCamera = "free" | "object";
+type MapCamera = "free" | "object";
 
 /** The Map's camera (owner, 2026-11-16: "enough to mark whether the camera is free or on the object"): Free,
  *  or On the object - it stays on the object as it moves; turn around it, nearer / further down to sitting on

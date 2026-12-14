@@ -12,7 +12,7 @@ import { addOption, optionColumns, ownedColumns, removeOption, setOwned, treeTex
 /** an option column has 2..this many values (more: a parameter to search, not a choice) */
 const MAX_VALUES = 12;
 
-export interface TreeParam { name: string; values?: (string | number)[] }
+interface TreeParam { name: string; values?: (string | number)[] }
 
 /** The table's Design choices (Columns, a table open): the question's tree, found in the table by the server. */
 export default function OptionsEditor({ study }: { study: Study }) {

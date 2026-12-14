@@ -6,7 +6,7 @@ import { studyApi } from "./studyApi";
 import type { RoundPick, PoolSummary, Study } from "./studyTypes";
 
 /** What changes the pool's answer (the rest of the study does not). */
-export const poolKey = (s: Study, pick: RoundPick | null | undefined): string => JSON.stringify([
+const poolKey = (s: Study, pick: RoundPick | null | undefined): string => JSON.stringify([
   s.shared, s.search, s.start?.scenarios, s.demo?.scenarios, s.tables.map((t) => [t.id, t.rename]),
   (s.history ?? []).map((h) => h.proposals?.length ?? 0), pick ?? null]);
 

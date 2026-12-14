@@ -9,9 +9,9 @@ import { colourSpec, describeStudy, type RunSelection } from "./selection";
 import { maskOfKey } from "./groups";
 import { scopeMask } from "./view";
 
-export interface BoxNumbers { q1: number; med: number; q3: number; lo: number; hi: number; n: number; out: number[] }
-export interface CellCounts { x: number[]; y: number[]; s: number[]; n: number[] }
-export interface RunCharts {
+interface BoxNumbers { q1: number; med: number; q3: number; lo: number; hi: number; n: number; out: number[] }
+interface CellCounts { x: number[]; y: number[]; s: number[]; n: number[] }
+interface RunCharts {
   kept: number; total: number; series: number;
   hist?: { lo: number; hi: number; bins: number; counts: number[][] };
   /** TB4: z over x and y on a grid of every kept run (z: base64 float32), or why not */
@@ -25,10 +25,10 @@ export interface RunCharts {
 }
 
 /** Whether a chart of this study must ask the server: All runs, and not every run is on the page. */
-export const chartsPartial = (s: Study) => s.view.mode === "runs" && !!(s.answer?.runs?.sampled || s.answer?.runs?.density);
+const chartsPartial = (s: Study) => s.view.mode === "runs" && !!(s.answer?.runs?.sampled || s.answer?.runs?.density);
 
 /** The brush and the sets a chart of a pane shows (the keep / exclude steps and hidden groups, its group). */
-export function chartSelection(s: Study, group?: string): RunSelection {
+function chartSelection(s: Study, group?: string): RunSelection {
   const a = s.answer!, n = a.sets[0]?.values.length ?? 0;
   const scope = scopeMask(s), g = group && group !== "all" ? maskOfKey(a, s.view.groups ?? [], group, s.view.rerun) : null;
   let shown: Uint8Array | null = null;

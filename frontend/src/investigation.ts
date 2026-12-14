@@ -6,7 +6,7 @@ import { activeTab, fileLabel, rangeKey, uid, useApp, type FindingStatus, type J
 import { forgetPlotsBeside } from "./components/rail";
 
 /** What is on screen now (to bring it back later). */
-export function captureView(): SavedView {
+function captureView(): SavedView {
   const st = useApp.getState();
   const tab = activeTab(st.ws);
   const ranges: Record<string, [number, number]> = {};

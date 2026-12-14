@@ -33,7 +33,7 @@ function subsequence(text: string, tok: string): number | null {
   return gaps;
 }
 
-export function fuzzyScore(text: string, query: string): number | null {
+function fuzzyScore(text: string, query: string): number | null {
   const toks = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!toks.length) return 0;
   const t = text.toLowerCase();
@@ -69,14 +69,6 @@ export function exactMatch(text: string, q: string): boolean {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((tok) => t.includes(tok));
 }
 
-/** For lists that keep their order: exact matches when there are any, otherwise
- *  the approximate ones (letters in order, one typo). */
-export function tieredFilter<T>(items: T[], text: (t: T) => string, q: string): T[] {
-  if (!q.trim()) return items;
-  const exact = items.filter((it) => exactMatch(text(it), q));
-  return exact.length ? exact : items.filter((it) => fuzzyScore(text(it), q) !== null);
-}
-
 /** Filter and sort best-first (pickers, palette). */
 export function fuzzySort<T>(items: T[], text: (t: T) => string, q: string): T[] {
   if (!q.trim()) return items;
@@ -86,7 +78,7 @@ export function fuzzySort<T>(items: T[], text: (t: T) => string, q: string): T[]
   return scored.map((x) => x[0]);
 }
 
-/** The palette (review R9): best-first, and like tieredFilter the approximate matches only when nothing
+/** The palette (review R9): best-first, and exact matches first: the approximate matches only when nothing
  *  matches exactly - "roll" lists the Roll signals, not "Open a template or collection" (r..o..l..l). */
 export function tieredSort<T>(items: T[], text: (t: T) => string, q: string): T[] {
   const all = fuzzySort(items, text, q);

@@ -1,4 +1,3 @@
-import { countRender } from "../perf";
 import { openMenu } from "./Overlays";
 import { useEffect, useRef, useState } from "react";
 import { actions, activeTab, MAX_PLOTS, rangeKey, useApp } from "../store";
@@ -75,7 +74,6 @@ function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo }: { row
 }
 
 export default function StageBar() {
-  countRender("StageBar");
   const t = useT();
   const tab = useApp((s) => activeTab(s.ws));
   // N6: only what the buttons show - the time itself changes every frame of playback

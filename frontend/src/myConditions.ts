@@ -25,7 +25,7 @@ export async function saveToMine(conds: Condition[]) {
 }
 
 /** conditions into the session (the same name and text already there: left as it is) */
-export function addToSession(list: SavedCondition[]) {
+function addToSession(list: SavedCondition[]) {
   const now = useApp.getState().ws.conditions ?? [];
   const fresh = list.filter((c) => !now.some((x) => x.name === c.name && x.text === c.text));
   for (const c of fresh) saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap });

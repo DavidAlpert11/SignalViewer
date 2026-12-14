@@ -5,14 +5,14 @@ import { fuzzySort } from "./fuzzy";
 import { FUNC_NAMES } from "./formulaHelp";
 
 /** Functions understood by the server (backend/svcore/formula.py), from the shared list. */
-export const FORMULA_FUNCS = FUNC_NAMES;
+const FORMULA_FUNCS = FUNC_NAMES;
 const CONSTS = new Set(["t", "pi", "e"]);
 const LOGIC = new Set(["and", "or", "not"]);      // conditions: Speed > 3 and Alt < 9 (a signal of that very name still wins)
 
 // {any text}  or  a bare name (letters incl. Hebrew, digits, _ . [ ])
 const TOKEN = /\{([^}]+)\}|([A-Za-z_\u0590-\u05FF][\w.\u0590-\u05FF[\]]*)/g;
 
-export interface Resolved { expr: string; sources: string[]; error?: string; pinned?: number[] }
+interface Resolved { expr: string; sources: string[]; error?: string; pinned?: number[] }
 
 /** Turn "2*Speed - {run_b.csv:RPM}/95" into "2*v0 - v1/95" + [id of Speed, id of RPM]. */
 const PARAM = /param\(\s*"([^"]*)"\s*\)/g;
@@ -56,7 +56,7 @@ export function substituteParams(text: string, runs: RunInfo[], lang: (k: string
 
 /** opts (RE1, a report's values): more function names (max, rms...), names that are not signals (the report's
  *  variables), and no error when the text uses no signal ({{ peak * 2 }}). */
-export interface ResolveOpts { funcs?: readonly string[]; names?: readonly string[]; noSignalOk?: boolean;
+interface ResolveOpts { funcs?: readonly string[]; names?: readonly string[]; noSignalOk?: boolean;
   /** a report's values read a name as the server's report does (F31, svcore/naming.py), so one text works in the app
    *  and on the command line: a name with no such signal is tried without the signals' units - Flow for "Flow [l/min]" */
   unitless?: boolean }

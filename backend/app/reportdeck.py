@@ -20,7 +20,7 @@ import base64
 import html
 import io
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from app import report as R
 from app.reportdoc import MARK, _SENTENCE, _block_item, math_png, math_svg, para_rtl, parse_inline, plain, resolve

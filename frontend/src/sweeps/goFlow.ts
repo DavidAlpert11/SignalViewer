@@ -4,7 +4,7 @@ import { flowGo, type FlowAt, type FlowStep } from "./flow";
 import { useSweeps, type Part } from "./state";
 
 /** Where the area stands now (the store read once - for clicks, not for rendering). */
-export function flowAt(): FlowAt {
+function flowAt(): FlowAt {
   const st = useSweeps.getState(), s = st.studies[st.active];
   return { part: st.part, table: s ? { step: s.view.step, center: s.view.center } : null, common: st.common.open, systems: st.common.study?.tables.length ?? 0 };
 }
