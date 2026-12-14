@@ -20,6 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
+| **TM - one test method for every report (owner, 2026-12-14)** | BEING BUILT - design agreed (spec ★); TM0 next | TM0 - TM8 (spec section 7) |
 | **RC - every leftover completed (owner, 2026-12-14)** | DONE 2026-12-14 - RC1 cleanup, RC2 lab folder's other parts, RC3 presenter lines, RC4 a profile's limit in Hebrew, RC5 the report research | RX (the report proposals) waits for the owner's choice; the whole e2e suite at the end of the round |
 | **SX - Sweeps explained and working (owner, 2026-12-13)** | DONE 2026-12-14 - SX0-SX12 (sessions 1-4 = A; in parallel B: SX10, C: SX11, D: review / cleanup, E / F: the lecturer's and the student's findings, P1 / P2: the persona reviews) | the owner tags `v1.53.0`; later tasks: *Later - found in the review (session D)*, and the reviews' items left (M3 lab-wide templates; the C2 tiles / status bar / Sweeps reload; cli compare gain/offset; CSV `_deg` units; the HTML report's y-axis label) |
 | **REL 1.53.0** | ON MAIN, prepared 2026-12-14 (SX12): version, CHANGELOG `## 1.53.0` with highlights, README / docs, validation page, pictures; the whole e2e suite (Log) and ci with `[ci]` | the owner tags `v1.53.0` |
@@ -112,14 +113,13 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### TM - one test method for every report (owner, 2026-12-14) - SPEC, WAITING FOR THE OWNER
+### TM - one test method for every report (owner, 2026-12-14) - AGREED, BEING BUILT
 
-`docs/dev/SPEC_TEST_METHOD.md`: one verdict model (Pass / Marginal / Fail / Inconclusive / Not evaluated / Info,
-severity 1-4, worst wins with counts), one row per check with the threshold's source, data quality as a gate, one
-skeleton for every report (a bottom-line box open; folded: results against criteria, deficiencies, what was not checked,
-method and criteria, data quality, test article and conditions, details, appendix), the kinds (one run, comparison,
-sim vs test, regression, campaign), platform profiles as data (generic, fixed wing / multirotor / missile, ground
-vehicle, dyno, bench / HIL, CAN network, simulation only). Build TM1 -> TM8; TM1 + TM2 are the owner's a, b, c.
+`docs/dev/SPEC_TEST_METHOD.md`, section ★ (agreed by five reviewers - academic, engineer, manager, marketing,
+quality - in three rounds; the owner asked to build once they agreed): Fail only against a declared criterion
+(heuristics are observations); every row criterion · measured + unit · limit · margin · source · time · rule; events
+instead of echoes; validity masks; honest coverage; data quality as a gate; one opening (identity, badge + counts from
+one function, how checked, top 3 events, one evidence plot); results.json, deterministic. Build TM0 -> TM8 (section 7).
 
 ### RX - ideas from other tools' automatic reports (2026-12-14) - WAITING FOR THE OWNER
 
@@ -647,6 +647,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 TM design agreed: five reviewer sessions (academic, engineer, manager, marketing, quality) - round 1 needs, round 2 blockers merged, round 3 all five signed; written into SPEC_TEST_METHOD.md section ★ and the build order (section 7).
 - 2026-12-14 TM spec written (test method research + the two real reports checked); waiting for the owner.
 - 2026-12-14 RC round closed: the whole e2e suite on main 834f238 - 137 of 137 files green; quick checks (tsc, oxlint, Vitest, backend pytest, mypy) green.
 - 2026-12-14 RC4 (a profile's limit in Hebrew: report [[health]] + Checks panel), RC5 (docs/dev/REPORTS_RESEARCH.md, spec RX waiting for the owner); perf.ts restored (test_map_smooth reads __svRenders - RC1's search had been cut by `head`); backend test_health_rule_lang + test_report* / test_health* (156), Vitest healthRule; e2e test_map_smooth, test_checks_view, test_lab_presenter, test_report_parts (result below).
