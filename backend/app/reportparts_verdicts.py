@@ -43,9 +43,13 @@ W: Dict[str, Dict[str, Any]] = {
         "id_config": "**configuration** `{hash}`", "id_stamp": "*Automatic - not reviewed*",
         "how_time": "time base: the recording's own clock, s (a step's metrics from its step)",
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
-        "how_gate_ok": "data quality: usable", "how_gate_doubt": "data quality: in doubt - see Data quality",
+        "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
         "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
         "ev_many": "{first} and {n} more criteria", "ev_merged": " · {n} findings merged", "margin_w": "margin",
+        "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
+        "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
+        "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
+        "ev_limit": "limit", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
         "ev_more": "{n} more failed events - see Results.", "ev_with": " · with it: {t}",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
@@ -54,7 +58,9 @@ W: Dict[str, Dict[str, Any]] = {
         "top": "**What stands out:**", "top_failed": "**Failed:**",
         "glance": "**At a glance:**",
         "review": "**Reviewed by:** ____________ · **Disposition:** ____________ · **Date:** ________",
-        "head": ["", "Criterion", "Measured", "Limit", "Margin", "At (s)", "Run", "Source"],
+        "head": ["", "Criterion", "Measured", "Limit", "Margin", "At (s, recording time)", "Rule · window", "Run", "Source"],
+        "step_from": "from the step at {t} s", "whole": "the whole recording",
+        "rules": {},
         "no_crit": "No declared criteria. Put a checks file beside the recording (the Checks panel writes one) or choose a "
                    "profile, and this table gives each criterion a verdict.",
         "footer": "{counts}. Margin: positive inside the limit, negative outside.",
@@ -119,9 +125,13 @@ W: Dict[str, Dict[str, Any]] = {
         "id_config": "**תצורה** `{hash}`", "id_stamp": "*אוטומטי - לא נסקר*",
         "how_time": "בסיס הזמן: השעון של ההקלטה עצמה, בשניות (מדדי מדרגה - מהמדרגה)",
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
-        "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
+        "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
         "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
         "ev_many": "{first} ועוד {n} קריטריונים", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח",
+        "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
+        "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
+        "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
+        "ev_limit": "גבול", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "ev_with": " · יחד איתו: {t}",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
@@ -130,7 +140,11 @@ W: Dict[str, Dict[str, Any]] = {
         "top": "**מה בולט:**", "top_failed": "**נכשלו:**",
         "glance": "**במבט אחד:**",
         "review": "**נסקר על ידי:** ____________ · **החלטה:** ____________ · **תאריך:** ________",
-        "head": ["", "קריטריון", "נמדד", "גבול", "מרווח", "בזמן (ש')", "ריצה", "מקור"],
+        "head": ["", "קריטריון", "נמדד", "גבול", "מרווח", "בזמן (ש', זמן ההקלטה)", "כלל · חלון", "ריצה", "מקור"],
+        "step_from": "מהמדרגה ב-{t} ש'", "whole": "כל ההקלטה",
+        "rules": {"every sample in the window": "כל דגימה בחלון", "from the time given on": "מהזמן שניתן והלאה",
+                  "the peak after the step": "השיא אחרי המדרגה", "10 % to 90 % of the step": "10 % עד 90 % מהמדרגה",
+                  "the mean of the last part of the window": "הממוצע של החלק האחרון של החלון", "the first moment of each": "הרגע הראשון של כל אחד"},
         "no_crit": "אין קריטריונים מוצהרים. שימו קובץ בדיקות ליד ההקלטה (חלונית הבדיקות כותבת אחד) או בחרו פרופיל, "
                    "והטבלה הזו תיתן לכל קריטריון פסק.",
         "footer": "{counts}. מרווח: חיובי בתוך הגבול, שלילי מחוצה לו.",
@@ -200,6 +214,7 @@ def judged(p: Part, rids: Sequence[str]) -> Dict[str, Any]:
     pick = pick_profile(p.store, rids, str(((memo or {}).get("profile") or {}).get("want") or ""))
     rows, used = rows_of(p.store, rids, p.lang, pick)
     quality = {rid: data_quality(p.store, rid) for rid in rids}
+    rows = gate_rows(rows, {p.store.get(r).name: q for r, q in quality.items()}, p.lang)
     paths = [p.store.get(r).run.file_path or p.store.get(r).name for r in rids]
     missing = {rid: profile_rows(p.store, rid, pick, p.lang)[1] for rid in rids} if pick else {}
     out = {"rows": rows, "used": used, "quality": quality, "config": vd.configuration(paths, __version__, used, profile_ref(pick)),
@@ -233,8 +248,29 @@ def data_quality(store, rid: str) -> Dict[str, Any]:
     back = sum(int(r.get("backwards") or 0) for r in rows)
     # in doubt: time running backwards, more than 1 % of the numbers missing, or more than 5 % of the recording lost in gaps
     doubt = back > 0 or share > 0.01 or (length > 0 and lost > 0.05 * length)
+    per = {r["name"]: {"gap": float(r.get("gapTime") or 0.0), "at": r.get("firstGap"), "missing": float(r.get("missingPct") or 0.0)}
+           for r in rows}
     return {"length": length, "signals": len(rows), "gaps": q["count"]["gaps"], "longest": lost, "back": back,
-            "missing": missing, "share": share, "doubt": bool(doubt)}
+            "missing": missing, "share": share, "doubt": bool(doubt), "per": per}
+
+
+GAP_TOL = 1.0                    # s: a gap up to this long in a judged signal is tolerated (Method says so)
+MISSING_TOL = 1.0                # %: of a judged signal's values missing
+
+
+def gate_rows(rows: List[Dict[str, Any]], quality: Dict[str, Dict[str, Any]], lang: str = "en") -> List[Dict[str, Any]]:
+    """A5 per check: a pass on a signal with a gap longer than GAP_TOL or more than MISSING_TOL % of its values missing
+    is inconclusive - the reason says which and where (`quality` by run name)."""
+    w = W.get(lang, W["en"])
+    out = []
+    for r in rows:
+        q = (quality.get(r["run"]) or {}).get("per", {}).get(r["signal"]) if r["normative"] and r["verdict"] == vd.PASS else None
+        if q and (q["gap"] > GAP_TOL or q["missing"] > MISSING_TOL):
+            why = (w["gate_gap"].format(s=r["signal"], g=vd.fmt(round(q["gap"], 2)), t=vd.fmt(round(q["at"] or 0.0, 2)))
+                   if q["gap"] > GAP_TOL else w["gate_missing"].format(s=r["signal"], p=vd.fmt(round(q["missing"], 2))))
+            r = {**r, "verdict": vd.INCONCLUSIVE, "reason": why, "gated": True}
+        out.append(r)
+    return out
 
 
 def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
@@ -372,6 +408,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             t = h["text"] if len(h["text"]) <= 220 else h["text"][:220].rsplit(" ", 1)[0] + " …"
             return "- ⚠ %s%s" % (t.rstrip("."), go)
         p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked))
+    _evidence(p, rids, rows)
     seen: Dict[str, Dict] = {}
     for f in facts:
         seen.setdefault(f["key"], f)
@@ -384,6 +421,42 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
 
 
 _LOG_LINES = ("logWarnings", "logErrors")          # what the log says of itself ranks under what was measured
+
+
+def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
+    """B6: one evidence plot on page 1 - the worst failed criterion at its moment with its limit drawn; with no criterion
+    failed, the worst observation outside (the first event's); the same size and style in every report and language."""
+    from app.reportparts import _label, _sig, sig_line
+    w = _w(p)
+    rid_of = {p.store.get(r).name: r for r in rids}
+    cands = [r for r in rows if r["normative"] and r["verdict"] == vd.FAIL and r["signal"] and r["at"] is not None]
+    cands.sort(key=lambda r: r["margin"] if r["margin"] is not None else 0.0)
+    if not cands:
+        evs = [e for e in vd.events(rows) if not e["normative"]]
+        by = {r["id"]: r for r in rows}
+        cands = [by[i] for e in evs[:1] for i in e["rows"] if by[i]["signal"]][:1]
+    for r in cands[:1]:
+        rid = rid_of.get(r["run"])
+        sig = r["signal"].split(",")[0]
+        if not rid or sig not in p.store.get(rid).run.signals:
+            continue
+        sid = "%s/%s" % (rid, sig)
+        t, _y = _sig(p.store, sid)
+        if not len(t):
+            continue
+        lines = [sig_line(sid, _label(p.store, sid, list(rids)), 0)]
+        u = vd.unit(r)
+        lims = [r["limit"]] if r["limit"] is not None and r["kind"] in ("range", "") else []
+        if r["kind"] == "range" and r["criterion"].count(",") == 1 and "∈" in r["criterion"] and r["limit"] is not None:
+            lims = [r["limit"], -r["limit"]] if r["limit"] > 0 else [r["limit"], -r["limit"]]
+        for k, lim in enumerate(lims):
+            name = ("%s %s %s" % (w["ev_limit"], vd.fmt(lim), u)).strip() + (" " if k else "")
+            lines.append(sig_line(p.series(name, [t[0], t[-1]], [lim, lim]), name, 2, style="dash", width=1))
+        half = max((float(t[-1]) - float(t[0])) * 0.06, 2.0)
+        rng = [max(float(t[0]), r["at"] - half), min(float(t[-1]), r["at"] + half)]
+        p.plot(w["ev_plot"].format(c=_crit(r)), lines, rng=rng,
+               caption=w["ev_cap"].format(m=vd.with_unit(r["measured"], u), l=vd.with_unit(r["limit"], u), t="%.2f" % r["at"]))
+        return
 
 
 def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any]) -> str:
@@ -445,7 +518,8 @@ def _how_more(p: Part, rids: Sequence[str], j: Dict[str, Any]) -> List[str]:
         lo, hi = min(rates), max(rates)
         rate = vd.fmt(round(lo)) if hi - lo < 0.5 else "%s – %s" % (vd.fmt(round(lo)), vd.fmt(round(hi)))
         out.append(w["how_rate"].format(r=rate, dt=vd.fmt(1.0 / hi, 2)))
-    out.append(w["how_gate_doubt" if j["summary"]["doubt"] else "how_gate_ok"])
+    hit = sum(1 for r in j["rows"] if r.get("gated"))
+    out.append(w["how_gate_doubt"] if j["summary"]["doubt"] else w["how_gate_hit"].format(n=hit) if hit else w["how_gate_ok"])
     ne = [r for r in j["rows"] if r["normative"] and r["verdict"] == vd.NOT_EVALUATED]
     out.append(w["how_ne"].format(n=len(ne)) if ne else w["how_ne_none"])
     return out
@@ -567,6 +641,50 @@ def _observed(p: Part, rids: Sequence[str], rows: List[Dict], highlights: List[D
     return out
 
 
+STEP_KINDS = ("settle", "overshoot", "rise", "sserror")
+
+
+def _dec(v: Optional[float], sig: int = 4) -> int:
+    """The decimals `sig` significant digits of v take (a row's measured value sets its margin's - A9)."""
+    import math
+    if v is None or v == 0 or not math.isfinite(v):
+        return 2
+    return max(0, min(6, sig - 1 - int(math.floor(math.log10(abs(v))))))
+
+
+def _fixed(v: Optional[float], d: int, u: str) -> str:
+    if v is None:
+        return "—"
+    s = "%.*f" % (d, v)
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return ("%s %s" % ("0" if s in ("-0", "") else s, u)).strip()
+
+
+def _rule_text(w: Dict[str, Any], r: Dict[str, Any]) -> str:
+    """A3: how the row was judged - its rule, its window, and a step's metrics from the step (one time base)."""
+    rule = w["rules"].get(r["rule"], r["rule"]) if r["rule"] else ""
+    win = r["window"] or ""
+    if r["kind"] in STEP_KINDS:
+        import re
+        m = re.match(r"\s*([-\d.]+)", win)
+        if m:
+            rule = (rule + " · " if rule else "") + w["step_from"].format(t=vd.fmt(float(m.group(1))))
+    elif not win and r["kind"] in ("range", "rate", "track"):
+        win = w["whole"]
+    return " · ".join(x for x in (rule, win) if x) or "—"
+
+
+def _row(w: Dict[str, Any], r: Dict[str, Any]) -> List[str]:
+    """One verdict row (A3, A9): the unit on every number, the margin to the measured value's precision, the time to
+    0.01 s (the recording's own clock), the rule and the window."""
+    u = vd.unit(r)
+    d = _dec(r["measured"] if r["measured"] is not None else r["limit"])
+    at = "—" if r["at"] is None else "%.2f" % r["at"]
+    return [vd.MARK[r["verdict"]], _crit(r), _fixed(r["measured"], d, u), _fixed(r["limit"], d, u), _fixed(r["margin"], d, u),
+            at, _rule_text(w, r), r["run"], r["source"] + (" · id `%s`" % r["id"])]
+
+
 def verdicts(p: Part, rids: List[str], arg: str, o: Dict):
     """Every declared criterion, worst first; `| all` adds the app's observations under it."""
     w = _w(p)
@@ -575,10 +693,7 @@ def verdicts(p: Part, rids: List[str], arg: str, o: Dict):
     norm = sorted((r for r in rows if r["normative"]), key=lambda r: (vd.VERDICTS.index(r["verdict"]),
                                                                        r["margin"] if r["margin"] is not None else 0.0))
     if norm:
-        p.say(table(w["head"], [[vd.MARK[r["verdict"]], _crit(r),
-                                 ("%s %s" % (vd.fmt(r["measured"]), r["unit"])).strip() if r["measured"] is not None else "—",
-                                 vd.fmt(r["limit"]), vd.fmt(r["margin"]), vd.fmt(None if r["at"] is None else round(r["at"], 2)),
-                                 r["run"], r["source"]] for r in norm]))
+        p.say(table(w["head"], [_row(w, r) for r in norm]))
         p.say("*%s*" % w["footer"].format(counts=_counts(w, j["summary"])))
     else:
         p.say("*%s*" % w["no_crit"])
@@ -628,8 +743,12 @@ def quality(p: Part, rids: List[str], arg: str, o: Dict):
         lines.append([p.store.get(rid).name, vd.fmt(round(q["length"], 1)), str(q["signals"]), str(q["gaps"]),
                       vd.fmt(round(q["longest"], 2)) if q["gaps"] else "—", str(q["back"]),
                       ("%d (%s %%)" % (q["missing"], vd.fmt(round(100 * q["share"], 2)))) if q["missing"] else "0",
-                      w["q_doubt"] if q["doubt"] else w["q_ok"]])
+                      w["q_doubt"] if q["doubt"] else w["q_hit"].format(n=sum(1 for r in j["rows"] if r.get("gated") and r["run"] == p.store.get(rid).name))
+                      if any(r.get("gated") and r["run"] == p.store.get(rid).name for r in j["rows"]) else w["q_ok"]])
     p.say(table(w["q_head"], lines))
+    hit = [r for r in j["rows"] if r.get("gated")]
+    p.say(w["q_affected"] + "\n" + "\n".join("- ? %s · id `%s` - %s" % (_crit(r), r["id"], r["reason"]) for r in hit)
+          if hit else "*%s*" % w["q_none_affected"])
     p.say("*%s*" % w["q_note"])
 
 

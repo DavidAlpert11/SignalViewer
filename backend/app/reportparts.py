@@ -1095,13 +1095,15 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     # A1: one run - its requirements met; several - the runs that met every one (never a criterion x run count unlabelled)
     p.fact("req", "%d / %d" % (n_pass, n_pass + n_fail) if len(runs) == 1 else
            S_["req_runs_met"].format(k=len(runs) - len(bad_runs), n=len(runs)), 5)
-    p.say(S_["req_intro"].format(n=len({r["name"] for _, res in runs for r in res}), runs=_count(S_, "n_runs", len(runs)), file=os.path.basename(cf or ""),
+    # TM (sign-off): `| plots` - only the failures' plots, under the Results table that already holds every verdict
+    say = (lambda *_: None) if o.get("plots") else p.say
+    say(S_["req_intro"].format(n=len({r["name"] for _, res in runs for r in res}), runs=_count(S_, "n_runs", len(runs)), file=os.path.basename(cf or ""),
                                  ok=n_pass, bad=n_fail))
     if len(runs) == 1:
-        p.say(S_["req_verdict_pass"] if not bad_runs else
+        say(S_["req_verdict_pass"] if not bad_runs else
               S_["req_verdict_fail1"] if n_fail == 1 and "req_verdict_fail1" in S_ else S_["req_verdict_fail"].format(n=_count(S_, "n_reqs", n_fail)))
     else:
-        p.say(S_["req_runs"].format(ok=len(runs) - len(bad_runs), n=len(runs))
+        say(S_["req_runs"].format(ok=len(runs) - len(bad_runs), n=len(runs))
               + (" " + S_["req_runs_bad"].format(list=", ".join(_name(st, r) for r in bad_runs)) if bad_runs else ""))
 
     def measured(r: dict) -> str:
@@ -1117,12 +1119,12 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
     if o.get("failures"):
         shown = [(rid, [r for r in res if r["status"] == "fail"] if all_runs == 1 else res) for rid, res in runs if rid in bad_runs]
         if not shown:
-            p.say("*%s*" % S_["req_no_fail"])
+            say("*%s*" % S_["req_no_fail"])
     if not shown:
         pass                                             # said above: nothing fails
     elif all_runs == 1:
         rid, res = shown[0]
-        p.say(table(S_["req_head"], [[r["name"], status.get(r["status"], r["status"]), measured(r), secs(r.get("first")) if r["status"] == "fail" else "—"]
+        say(table(S_["req_head"], [[r["name"], status.get(r["status"], r["status"]), measured(r), secs(r.get("first")) if r["status"] == "fail" else "—"]
                                      for r in res]))
     elif all_runs <= REQ_RUN_COLUMNS:
         names = list(dict.fromkeys(r["name"] for _, res in shown for r in res))
@@ -1131,7 +1133,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
         for n in names:
             cells = [status.get(by[(rid, n)]["status"], "") if (rid, n) in by else "—" for rid, _ in shown]
             rows.append([n] + cells)
-        p.say(table([S_["req_req"]] + [_name(st, rid) for rid, _ in shown], rows))
+        say(table([S_["req_req"]] + [_name(st, rid) for rid, _ in shown], rows))
     else:
         names = list(dict.fromkeys(r["name"] for _, res in runs for r in res))
         mark = {"pass": "✔", "fail": "✖"}
@@ -1151,7 +1153,7 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
             judged = [r for r in res if r["status"] in ("pass", "fail")]
             rows.append([_name(st, rid)] + [cell(by_n.get(n)) for n in names]
                         + ["%d / %d" % (sum(1 for r in judged if r["status"] == "pass"), len(judged))])
-        p.say(table([S_["file"]] + names + [S_["req_met"]], rows))
+        say(table([S_["file"]] + names + [S_["req_met"]], rows))
     fails = [(rid, r) for rid, res in runs for r in res if r["status"] == "fail"]
     for rid, r in fails:
         who = r["name"] if len(runs) == 1 else "%s: %s" % (_name(st, rid), r["name"])
@@ -1173,9 +1175,11 @@ def requirements(p: Part, rids: List[str], arg: str, o: Dict):
             w = max((float(t[-1]) - float(t[0])) * 0.15, 1e-9)
             rng = [max(float(t[0]), at - w), min(float(t[-1]), at + w)]
         lines = [sig_line(sid, _label(st, sid, [x for x, _ in runs]), 0)]
+        u = (r.get("unit") or (sig[sig.rindex("[") + 1:-1] if sig.endswith("]") and "[" in sig else "")).replace("m/s/s", "m/s²")
         for lim, k in (("lo", 2), ("hi", 2)):
-            if r.get(lim) is not None:
-                lines.append(sig_line(p.series("%s %s" % (lim, fmt(r[lim])), [t[0], t[-1]], [r[lim], r[lim]]), "%s %s" % (lim, fmt(r[lim])), k, style="dash", width=1))
+            if r.get(lim) is not None:                   # named as the limit it is, in its unit (not the file's field)
+                name = ("%s %s %s" % (S_["req_lim_line"], fmt(r[lim]), u)).strip()
+                lines.append(sig_line(p.series(name, [t[0], t[-1]], [r[lim], r[lim]]), name, k, style="dash", width=1))
         p.plot(S_["req_plot"].format(r=r["name"] if len(runs) == 1 else "%s · %s" % (_name(st, rid), r["name"])), lines, rng=rng,
                caption=_req_msg(S_, r))
 

@@ -90,14 +90,15 @@ def results(store, rids: Sequence[str], lang: str = "en", command: str = "", pro
             against: str = "") -> Dict[str, Any]:
     """The results file's content for these runs (deterministic: no time in it)."""
     from app.version import __version__
-    from app.reportparts_verdicts import data_quality, gated
+    from app.reportparts_verdicts import data_quality, gate_rows, gated
     pick = pick_profile(store, rids, profile)
     rows, used = rows_of(store, rids, lang, pick)
+    quality = {store.get(r).name: data_quality(store, r) for r in rids}
+    rows = gate_rows(rows, quality, lang)             # A5: the same per-check gate as the report
     paths = [store.get(r).run.file_path or store.get(r).name for r in rids]
     doc = vd.results_doc(rows, vd.configuration(paths, __version__, used, profile_ref(pick)), command)
-    quality = {store.get(r).name: data_quality(store, r) for r in rids}
     doc["summary"] = gated(doc["summary"], quality)          # A5: the same state as the report's opening
-    doc["quality"] = quality
+    doc["quality"] = {k: {x: y for x, y in q.items() if x != "per"} for k, q in quality.items()}
     if against:                                          # TM5: the change against the baseline, for CI and the archive
         import json
         try:

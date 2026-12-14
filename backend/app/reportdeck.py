@@ -196,7 +196,7 @@ def outline(blocks: List[dict], items: List[dict], mode: str, title: str, lang: 
     if len(pts) > 1:
         slides.append({"kind": "text", "title": S["lead"], "points": pts[1:1 + MAX_POINTS], "notes": "\n\n".join(pts[1 + MAX_POINTS:])})
     if c["plots"] and mode == "lecture":
-        slides += _plot_slides(title, c["plots"], S, lang)
+        slides += _plot_slides(S["lead"], c["plots"], S, lang)     # the opening's evidence: "In short", not the file's name
     for name, part in sections:
         name = plain(parse_inline(name), items, math=False)
         if mode != "lecture":

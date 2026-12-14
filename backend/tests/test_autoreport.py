@@ -57,7 +57,7 @@ def test_the_automatic_report_is_everything_found():
     assert "## Observations\n\n[[health | quiet]]" in autoreport.ready_text("auto", ONE, "en")
     allx = autoreport.ready_text("auto", dict(SCAN, checks=1, chain=["mission_ref.csv"]), "en")
     # TM3 skeleton: the verdict, the results, the observations, coverage / quality / method, the statistics last
-    order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures]]", "[[health | quiet]]", "[[coverage]]", "[[quality]]",
+    order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[health | quiet]]", "[[coverage]]", "[[quality]]",
              "[[method]]", "[[overview]]"]
     assert [allx.index(x) for x in order] == sorted(allx.index(x) for x in order)
     assert "[[chain table | recorded]]" in allx and "[[chain sixdof]]" not in allx
@@ -239,7 +239,7 @@ def test_a_checks_file_made_for_other_recordings_is_no_requirements_section(tmp_
     st = Store()
     a, b = st.open_file(str(tmp_path / "flight.csv")).id, st.open_file(str(tmp_path / "bench.csv")).id
     assert scan(st, [a])["checks"] == 0 and "[[requirements" not in autoreport.auto_text(scan(st, [a]))
-    assert scan(st, [b])["checks"] == 1 and "[[requirements | failures]]" in autoreport.auto_text(scan(st, [b]))
+    assert scan(st, [b])["checks"] == 1 and "[[requirements | failures, plots]]" in autoreport.auto_text(scan(st, [b]))
 
 
 def test_a_small_file_has_no_empty_sections_in_the_automatic_report(tmp_path):

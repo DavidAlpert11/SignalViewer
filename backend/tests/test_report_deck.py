@@ -155,7 +155,8 @@ def test_a_lecture_shows_at_most_three_plot_slides_a_section(tmp_path):
             per[sec] = per.get(sec, 0) + 1
     assert per and max(per.values()) <= 3, per
     # TM3: the skeleton adds Results, Coverage, Data quality and How it was checked (one slide each); the statistics last
-    assert ("plots", "Appendix - the recording's statistics") in sl and len(sl) <= 20, sl
+    # the sign-off: the opening's evidence plot is one slide more
+    assert ("plots", "Appendix - the recording's statistics") in sl and len(sl) <= 21, sl
     grid = page.split('<section class="slide plots"')[-1].split("</section>")[0]      # the statistics' grid, last
     assert 2 <= grid.count("<img") <= 6 and 'class="notes"' in grid and "BARO[0].Press" in grid
     short, _ = _make(tmp_path, "copter.short.html", ["copter_flight.bin"], None, "deck", "short")
