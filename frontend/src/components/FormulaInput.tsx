@@ -9,7 +9,7 @@ import ExprInput, { type SigOption } from "./ExprInput";
 import { useApp } from "../store";
 
 /** C7: a text's `code` parts isolated left to right (in Hebrew, "{Speed [m/s]}" and "abs(" were turned around) */
-export function withCode(text: string) {
+function withCode(text: string) {
   return text.split("`").map((part, i) => (i % 2 ? <bdi key={i} dir="ltr" className="fx-code">{part}</bdi> : part));
 }
 
