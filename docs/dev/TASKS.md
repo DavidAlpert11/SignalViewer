@@ -111,6 +111,26 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
+### RL - the reviews' later tasks, in parallel (owner, 2026-12-14: "continue to the follow-up tasks of the reviews in parallel sessions")
+
+Sources: `docs/dev/review_lecturer.md` (sections 3 and 4), `docs/dev/review_student.md` (*Nice to have*), *Later - found in
+the review (session D)* below, and the items the SX round left. No version change (the owner tags 1.53.0; a next
+release only when he asks). Each session: small commits pushed straight to main (`git pull --rebase` first), its tests,
+CHANGELOG (*Next*), a ROADMAP line under "RL" (ticked), its row below and a Log line; it messages the coordinator (A,
+session_01E3xZuxB1aWkZUpaJLoeUXs) when done. A runs the whole e2e suite at the end.
+
+| Session | Work | Files it owns | State |
+|---|---|---|---|
+| A (coordinator) | Sweeps: the student's C2 leftovers (a tile "continuous · In the envelope" with no values, the status bar "Study: –", Sweeps forgets the open study on reload / *Continue* lists none, "no runs yet" after the demo's round), lecturer 3.10 (a folder table's steps say "0 scenarios · 0 parameters"), 3.11 (the smart sweep's labels, *Next round* active after it converged, "envelope 27,783" jargon), "the best is at the edge of the range - widen it", student N4 (`/api/sweeps/common` 400 on every edit of a new study); then K | the Sweeps area (as in SX) | working |
+| G | Checks and reports: lecturer 3.1 (one definition of settling / overshoot on screen, the band and the start said), 3.2 (a step command judged by plain tracking - a warning for every student), 3.6 (Hebrew PDF: check messages, bidi around file names), 3.9 (legend chips A..F - the file's name), 3.13 (the Runs-matrix dialog), 3.14 (*Found in* names only the last file), student N1 (the step's start from a median), N5 (the report's *A value* signal as a list), D-8 (the report panel's language hint), `compare` CLI reading gain / offset (`app/checks.py`), the HTML report's value-axis label, lecturer 4 "per-student feedback" recipe (docs/command-line.md) and a "lab sheet" report template | `svcore/requirements.py`, `svcore/autocheck.py`, `svcore/stepinfo.py`, `app/reportparts*.py`, `app/reportdoc*.py`, `app/checks.py`, the Checks / Report / Compare-legend components and their i18n files, `docs/command-line.md`, `docs/reports.md` | starting |
+| H | Recordings, loading, small UI: lecturer 3.7 (`missingFiles` grammar, "last workspace" after a session; the Open dialog's "Folder not found." with an empty path), 3.8 (a prefix letter + number read as a parameter), student N3 (*Copy as MATLAB code*), N6 (which file the toolbar describes with *Link time*), N7 (a Simulink label "u,y" split), a CSV `_deg` / `_m` suffix read as the unit (without renaming the signal), D-6 (messages.ts imported both ways), D-7 (one shortcut spelling), D-9 (the trail row's ellipsis) | the loaders, `files.ts`, `i18n/files.ts`, the Open dialog, the run-parameters guesser, export / copy-code, TopBar / CommandPalette / TrailRow, `messages.ts` imports | starting |
+| I | Lab-wide install (lecturer M3): templates and settings for a whole lab - a folder per machine beside the app / an env var read before `~/.signalviewer`, read-only for students; a presenter view (bigger fonts and lines in one toggle, lecturer 4); `docs/install.md` *For a lab* | `app/prefs.py`, the templates' folder code (`routes/templates.py`), the Settings dialog and its i18n, `docs/install.md` | starting |
+| J | Hebrew docs (D-2): README's Hebrew section (*Where it fits*, the formats table, *Documentation*), `docs/reports.he.md` brought level with `reports.md`, `docs/launcher.he.md` *A sweep wrapper on this PC* | README's Hebrew section, `docs/*.he.md` | starting |
+| L | A "homework" example (student N2): a 2nd-order step - a simulation and a noisy measurement - with its step numbers, a requirements file and a two-page report, per `sv-example` | `svcore/example_data/make_homework*`, `examples/homework/`, its entry in `EXAMPLE_SETS` / `ExampleId` / the example labels (append only), its tests | starting |
+| K (A, after all) | Cleanup: D-1 unused i18n keys (every area - only after G, H, I, L are done), D-4 (`make_models.py`, `make_places_fixtures.py` on `--help`), D-5 (exports used only in their file - cosmetic, only files nobody else touches); D-3 kept (the owner's measurement tools) | - | waiting |
+
+Shared files (CHANGELOG, TASKS, ROADMAP, `api.ts`, `store/`, `i18n/index.ts`, `index.css`, `routes/fs.py`'s `EXAMPLE_SETS`, `Welcome.tsx`'s label maps): append only, never edit another's lines; on a conflict keep both sides; never force-push.
+
 ### SX - Sweeps explained and working (owner, 2026-12-13) - SPEC, approved 2026-12-13
 
 How to work it and how to hand over: `docs/dev/SX_SESSION_PROMPT.md` (the same text starts every session).
