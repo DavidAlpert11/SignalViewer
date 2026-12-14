@@ -103,7 +103,7 @@ def test_the_title_names_the_count_and_the_ends_beyond_three_files():
     scan = lambda n: {"files": [{"id": str(i), "name": "f%d.csv" % i} for i in range(n)], "pairs": [], "objects": [], "states": [], "tracks": 0}
     assert autoreport.auto_text(scan(3), "en", "runs").startswith("# Runs review - f0.csv, f1.csv, f2.csv\n")
     assert autoreport.auto_text(scan(10), "en", "runs").startswith("# Runs review - 10 runs (f0.csv … f9.csv)\n")
-    assert autoreport.auto_text(scan(10), "he", "runs").startswith("# סקירת ריצות - 10 ריצות, מ-f0.csv עד f9.csv\n")
+    assert autoreport.auto_text(scan(10), "he", "runs").startswith("# סקירת ריצות - 10 ריצות (f0.csv … f9.csv)\n")
 
 
 @pytest.fixture()
@@ -292,3 +292,20 @@ def test_state_names_on_a_picture_never_overlap(tmp_path, with_values):
     assert any(x.endswith("…") for x in texts) or "ALT_HOLD" not in texts, texts
     boxes = sorted((a.get_window_extent(r).x0, a.get_window_extent(r).x1) for a in drawn)
     assert all(b[0] >= a[1] - 0.5 for a, b in zip(boxes, boxes[1:])), (texts, boxes)
+
+
+def test_a_requirement_is_said_in_hebrew_in_a_hebrew_report():
+    """Lecturer review 3.6: the requirements' sentences (English in svcore/requirements.py) are said again in the
+    report's language; a sentence it has no words for stays as written."""
+    import numpy as np
+    from app.reportparts import _req_say
+    from app.reportparts_base import S
+    from svcore import requirements as req
+    t = np.linspace(0, 6, 601)
+    y = 1 - np.exp(-3 * t) * np.cos(5 * t)
+    for v in (req.overshoot(t, y, 1, 10), req.settle(t, y, 1, 0.02, 3), req.rise(t, y, 1, 0.5),
+              req.sserror(t, y, 1, 0.1, 1), req.rate(t, y, 50), req.rise(t, y * 0.5, 1, 0.5)):
+        he = _req_say(S["he"], "Pos: " + v["message"])
+        assert he.startswith("Pos: ") and not any(w in he for w in ("settles", "overshoot ", "rise time", "error", "change", "reaches"))
+    assert "יותר מ־" in _req_say(S["he"], "Pos: " + req.overshoot(t, y, 1, 10)["message"])
+    assert _req_say(S["en"], "Pos: x") == "Pos: x" and _req_say(S["he"], "Pos: something new") == "Pos: something new"

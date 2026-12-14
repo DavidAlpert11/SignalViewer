@@ -1356,10 +1356,32 @@ def _count(S_: Dict, key: str, n: int) -> str:
     return one if n == 1 else many.format(n=n)
 
 
+def _req_say(S_: Dict, msg: str) -> str:
+    """A requirement's sentence ("Pos: overshoot 4.9 % of the step 0 → 1 (at most 10 %)") in the report's language when
+    it has the words (S_["req_say"]: the English pattern, the sentence with its groups) - lecturer review 3.6; an
+    unknown sentence stays as written."""
+    say = S_.get("req_say")
+    if not say:
+        return msg
+    head, _, body = msg.rpartition(": ")
+    words = S_.get("req_say_words") or {}
+    for pat, out in say:
+        m = re.fullmatch(pat, body)
+        if m:
+            g = [x or "" for x in m.groups()]
+            g = [words.get(x, x) if x in ("at most", "more than") else x for x in g]   # "(at most 3 s)"
+            if "overshoot" in pat:                       # its optional " at t s"
+                g[3] = words[" at "].format(g[3]) if g[3] else ""
+                g[3] = " " + g[3] if g[3] else ""
+            return (head + ": " if head else "") + out.format(*g)
+    return msg
+
+
 def _req_msg(S_: Dict, r: dict) -> str:
     """A failed requirement's sentence in the report's language: the checks write it in English (the CLI, the logs);
     a limit that was left is said again from its numbers where the language has the words."""
     msg = str(r.get("message") or "")
+    msg = _req_say(S_, msg)
     w = S_.get("req_msg")
     if not w or r.get("status") != "fail" or not re.search(r"\d+ (time\(s\)|times?) outside", msg) or r.get("worst") is None or r.get("first") is None:
         return msg
