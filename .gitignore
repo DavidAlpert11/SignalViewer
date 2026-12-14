@@ -27,3 +27,6 @@ Thumbs.db
 examples/run_envelope/next/
 examples/run_envelope/loop_progress.json
 examples/run_envelope/params/
+
+# RL-I: a lab folder beside run.py (templates and default settings for every user of the machine) - never committed
+/lab/
