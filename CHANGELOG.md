@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **The HTML report's plots name their value axis** as the PDF's do ("pitch [deg]", or the plot's own *Value axis* label).
 - **Report: *A value* starts from your signal.** The value form's signal box starts with the selected signal (else the first one on the plots), lists the open signals as you type, and a name that no open file has is said at once instead of a red field later. With the app in one language and the report in the other, a line above the ready-made parts says they follow the report's language.
 - **Hebrew reports say the requirements in Hebrew.** A requirement's sentence (settling, overshoot, rise time, steady-state error, fastest change, tracking a reference) reads in Hebrew in a Hebrew report, its numbers kept left to right; a title over several runs no longer turns a file name around ("6 ריצות (s01.csv … s06.csv)").
 - **Several students' files on one plot.** The same signal from several files shows each file's short name beside its letter in the legend (and the letter's tooltip names the file); the *Found in …* line offers a choice of every open file with something found, not only the last one; the Runs matrix hides the panel behind it and offers an example measure (*e.g. the max of Pos*) before the first one.

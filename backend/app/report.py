@@ -186,6 +186,10 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         if for_html and "x" in sig:
             sig["x"], sig["y"] = _b64(sig["x"], np.float64), _b64(sig["y"], np.float32)
         out["signals"].append(sig)
+    if for_html and mode == "time" and "yLabel" not in out:   # the page's value axis says what the PDF's says (M5)
+        lab = y_label(out["signals"])
+        if lab:
+            out["yLabel"] = lab
     return out
 
 

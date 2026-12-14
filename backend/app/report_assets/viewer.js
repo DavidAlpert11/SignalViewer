@@ -231,7 +231,8 @@
           y: { auto: true, range: function (u, mn, mx) { return self.yZoom || uPlot.rangeNum(mn, mx, 0.1, true); } } },   // Z1: the values
           hasRight ? { y2: { auto: true } } : {}),
         axes: [Object.assign({}, axis, { size: 34 }), Object.assign({}, axis, { size: 56, values: ticks },
-            hasRight ? { label: sideNames(false), labelSize: 16, labelFont: "11px sans-serif" } : {})]
+            hasRight ? { label: sideNames(false), labelSize: 16, labelFont: "11px sans-serif" }
+              : spec.yLabel ? { label: spec.yLabel, labelSize: 16, labelFont: "11px sans-serif" } : {})]   // RL-G: as the PDF's
           .concat(hasRight ? [Object.assign({}, axis, { scale: "y2", side: 1, size: 56, values: ticks, grid: { show: false },
             label: sideNames(true), labelSize: 16, labelFont: "bold 11px sans-serif", stroke: rightColor })] : []),
         series: series,
