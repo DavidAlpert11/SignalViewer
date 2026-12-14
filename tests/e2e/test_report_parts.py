@@ -274,3 +274,11 @@ def test_several_runs_what_sets_the_different_ones_apart(pg):
     if SHOT:
         with open(os.path.join(SHOT, "runs_why.html"), "w", encoding="utf-8") as fh:
             fh.write(h)
+
+
+def test_a_report_in_the_other_language_says_its_parts_follow_it(demo):
+    """Review D-8: the app in English, the report in Hebrew - one line says the parts are in the report's language."""
+    pg = demo
+    assert pg.locator(".rd-lang-hint").count() == 0
+    pg.evaluate("() => window.__sv.state().commit(ws => { ws.report = { ...(ws.report || {}), lang: 'he' }; return ws; })")
+    pg.locator(".rd-lang-hint", has_text="the report's language (עברית)").wait_for()

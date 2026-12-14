@@ -100,7 +100,11 @@ def test_add_to_report_from_a_plot_and_back(pg):
     pg.locator(".toast button", has_text="Report").click()                 # the toast's way to the report
     pg.wait_for_selector(".rd .rd-text")
     assert pg.locator(".rd-text").input_value().rstrip().endswith(".Engine]]")
-    # the value form writes a value by name
+    # the value form writes a value by name - it starts from the signal on the plot (N5) and says a name it does not know
+    assert pg.locator(".rd-value-sig").input_value() == "RPM"
+    pg.locator(".rd-value-sig").fill("RPMX")
+    pg.locator(".rd-value-insert").click()
+    pg.locator(".toast", has_text="No open signal is named RPMX").wait_for()
     pg.locator(".rd-value-sig").fill("RPM")
     pg.locator(".rd-value-stat").select_option("mean")
     pg.locator(".rd-text").click()

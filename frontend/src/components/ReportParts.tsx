@@ -14,6 +14,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   selected: () => string }) {
   const t = useT();
   const lang = useApp((s) => s.ws.report?.lang ?? s.lang);
+  const appLang = useApp((s) => s.lang);
   const allConditions = useApp((s) => s.ws.conditions);
   const version = useApp((s) => s.runs.map((r) => r.id + ":" + (r.version ?? "")).join(","));
   const notes = useApp((s) => (s.ws.notes ?? []).length > 0);
@@ -80,6 +81,9 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   return (
     <div className="rd-parts">
       <h3 className="eyebrow">{t("rpReady")}</h3>
+      {/* review D-8: in a report of the other language the parts below are in its words, by design - said, so it does
+          not look untranslated */}
+      {lang !== appLang && <p className="hint rd-lang-hint">{t("rpLangHint", { lang: lang === "he" ? "עברית" : "English" })}</p>}
       <div className="rd-lib-tab rd-ready">
         {readyReports(scan, lang, sweeps).map((r) => item(r.label, readyText(r.id, scan, lang, ch, notes), r.hint,
           () => ready(readyText(r.id, scan, lang, ch, notes))))}

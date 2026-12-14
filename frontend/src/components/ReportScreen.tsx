@@ -599,7 +599,12 @@ function ValueForm({ put }: { put: (s: string) => void }) {
   const t = useT();
   const runs = useApp((s) => s.runs);
   const conds = useApp((s) => s.ws.conditions) ?? [];
-  const [sig, setSig] = useState("");
+  // student review N5: start from the signal in hand (the one selected, else the first on the plots) - not an empty box
+  const [sig, setSig] = useState(() => {
+    const st = useApp.getState();
+    const id = st.selected?.sig ?? st.ws.tabs.flatMap((tb) => tb.plots).flatMap((p) => p.signals)[0]?.sig;
+    return id && st.runs.some((r) => r.signals.some((x) => x.id === id)) ? refFor(st.runs, id) : "";
+  });
   const [stat, setStat] = useState<string>("max");
   const [where, setWhere] = useState<"all" | "cursors" | "shown">("all");
   const [when, setWhen] = useState("");
@@ -610,6 +615,10 @@ function ValueForm({ put }: { put: (s: string) => void }) {
   const go = () => {
     const st = useApp.getState();
     if (!sig.trim()) { st.toast({ kind: "error", text: t("rdValueNoSignal") }); return; }
+    // a typo is said here, not as a red field in the document later (N5)
+    if (!st.runs.some((r) => r.signals.some((x) => refFor(st.runs, x.id) === sig.trim()))) {
+      st.toast({ kind: "error", text: t("rdValueUnknown", { name: sig.trim() }) }); return;
+    }
     let win = "";
     if (where === "cursors") {
       const c = st.cursor;
@@ -626,7 +635,8 @@ function ValueForm({ put }: { put: (s: string) => void }) {
     <div className="rd-value">
       <h3 className="eyebrow">{t("rdValue")}</h3>
       <label className="afield"><span>{t("rdValueSignal")}</span>
-        <input list="rd-sigs" value={sig} onChange={(e) => setSig(e.target.value)} className="rd-value-sig" aria-label={t("rdValueSignal")} /></label>
+        <input list="rd-sigs" value={sig} onChange={(e) => setSig(e.target.value)} onFocus={(e) => e.target.select()} placeholder={t("rdValuePick")}
+          className="rd-value-sig" aria-label={t("rdValueSignal")} /></label>
       <datalist id="rd-sigs">{names.map((n) => <option key={n} value={n} />)}</datalist>
       <div className="arow">
         <label className="afield"><span>{t("rdValueStat")}</span>
