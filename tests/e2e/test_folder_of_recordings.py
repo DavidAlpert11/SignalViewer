@@ -81,7 +81,8 @@ def test_a_folder_of_recordings_reads_as_recordings(pg, lang):
 
     def no_words():
         txt = pg.locator(".app").inner_text()
-        assert not words.search(txt.lower()), words.search(txt.lower())
+        m = words.search(txt.lower())
+        assert not m, txt[max(0, m.start() - 120):m.end() + 60]
 
     no_words()
     guide.locator(".btn.primary").click()                                   # its one button shows X8-A's six flights

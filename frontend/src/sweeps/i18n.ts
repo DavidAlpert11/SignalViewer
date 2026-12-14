@@ -157,6 +157,7 @@ export const swEn = {
   rcRepHolding: "Recordings within the limits",
   rcGrpHow2: "Save as group: the recordings kept become a group that follows new results (Shift: only these, frozen).",
   rcGrpHow3: "Click a group: its recordings drawn thick, its numbers beside All's. Right-click: compare, keep only it, exclude it, export it.",
+  rcOutputsPerSet: "Other outputs shown per recording as:",
   rcGrpHolds: "Within every limit",
   rcStResults: "{n} of {of} recordings within the limits",
   swStepLimits: "Limits",
@@ -1030,5 +1031,5 @@ export const RECORDING_WORDS = {
   swOfSetsHold: "rcOfSetsHold", swNoGoalYet: "rcNoGoalYet", swPerSetHint: "rcPerSetHint", swRepNothing: "rcRepNothing", swCombosEach: "rcCombosEach",
   swOptimizeNone: "rcOptimizeNone", swGoalIntro2: "rcGoalIntro2", swCompareSetsHint: "rcCompareSetsHint",
   swSetsInTable: "rcSetsInTable", swSets: "rcSets", swTabSets: "rcTabSets", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
-  swGrpHolds: "rcGrpHolds", swGrpHow2: "rcGrpHow2", swGrpHow3: "rcGrpHow3", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepGoal: "swStepLimits", swStepColumns: "swStepMeasures",
+  swGrpHolds: "rcGrpHolds", swGrpHow2: "rcGrpHow2", swGrpHow3: "rcGrpHow3", swOutputsPerSet: "rcOutputsPerSet", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepGoal: "swStepLimits", swStepColumns: "swStepMeasures",
 } as const;
