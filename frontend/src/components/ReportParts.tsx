@@ -7,7 +7,7 @@ import { pickPath, useApp } from "../store";
 import { useT } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
-import { deleteMyPart, deleteMyReport, mergeLibrary, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, readyText, saveMyReport, type Choice, type MyReport } from "../reportReady";
+import { deleteMyPart, deleteMyReport, mergeLibrary, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, saveMyReport, type Choice, type MyReport, type ReadyReport } from "../reportReady";
 
 export default function ReportParts({ block, ready, text, selected }: { block: (s: string) => void; ready: (s: string) => void; text: string;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
@@ -31,6 +31,16 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
     api.reportParts(undefined, useApp.getState().ws.messageStreams).then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
     return () => { gone = true; };
   }, [version, streamsKey]);
+  // TM0: the ready reports and their texts come from the server (one builder with the command line)
+  const [readyList, setReady] = useState<ReadyReport[]>([]);
+  const readyChoice: Choice = { ...choice, top: choice.top ?? diffTop, small: choice.small ?? diffSmall, sweeps: sweepForReport()?.names() ?? [] };
+  const readyKey = JSON.stringify([readyChoice, lang, notes]);
+  useEffect(() => {
+    if (!scan) return;
+    let gone = false;
+    readyReports(scan, lang, JSON.parse(readyKey)[0] as Choice, notes).then((r) => { if (!gone) setReady(r); }).catch(() => { if (!gone) setReady([]); });
+    return () => { gone = true; };
+  }, [scan, readyKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!scan) return null;
   const item = (label: string, insert: string, title?: string, run?: () => void) => (
     <button key={label + insert} className="rd-lib-item" title={title ?? insert} draggable
@@ -75,9 +85,6 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   const conditions = (allConditions ?? []).filter((c) => !c.combine);
   const top = choice.top ?? diffTop, small = choice.small ?? diffSmall;
   const cats = partCategories(scan, lang, { ...choice, top, small, sweep: sweepForReport()?.name() || null, conditions });
-  // RT1: the tables open in Sweeps - the Sweeps and the combined ready reports write a section for each
-  const sweeps = sweepForReport()?.names() ?? [];
-  const ch: Choice = { ...choice, top, small, sweeps };
   return (
     <div className="rd-parts">
       <h3 className="eyebrow">{t("rpReady")}</h3>
@@ -85,8 +92,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
           not look untranslated */}
       {lang !== appLang && <p className="hint rd-lang-hint">{t("rpLangHint", { lang: lang === "he" ? "עברית" : "English" })}</p>}
       <div className="rd-lib-tab rd-ready">
-        {readyReports(scan, lang, sweeps).map((r) => item(r.label, readyText(r.id, scan, lang, ch, notes), r.hint,
-          () => ready(readyText(r.id, scan, lang, ch, notes))))}
+        {readyList.map((r) => item(r.label, r.text, r.hint, () => ready(r.text)))}
         {mine.map((m) => (
           <span key={m.name} className="rd-mine">
             {item("★ " + m.name, m.text, t("rpMineHint"), () => ready(m.text))}

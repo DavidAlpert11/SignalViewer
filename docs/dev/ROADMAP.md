@@ -3119,3 +3119,23 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RC5 Automatic reports in other tools (2026-12-14) - research and 15 ranked proposals in `docs/dev/REPORTS_RESEARCH.md`
   (MATLAB / Simulink Test, NI DIAdem / TestStand, Vector, dSPACE, Simcenter, HEAD, Altair, Quarto / papermill, Allure,
   Grafana, PX4 Flight Review); the build waits for the owner (TASKS.md *Open specs* RX).
+
+## TM - one test method for every report (owner, 2026-12-14; spec `docs/dev/SPEC_TEST_METHOD.md`, section ★ agreed by five reviewers)
+
+- [x] TM0 Cleanup: one builder for the ready reports (2026-12-14) - `app/autoreport.py ready_list` / `ready_text` build every
+  ready report (auto, compare, runs, chain, lab, sweeps, combined); the page asks `/api/report/ready` (`reportReady.readyReports`,
+  async - ReportParts, ReportScreen's Sweeps start, `openAutoReport`), the CLI's `report --auto` calls the same (`auto_text`).
+  Deleted: the page's builders (`readyText`, `labText`, `chainText`, `templateText`, `checkArgs`), the ready reports
+  Verification, Full flight / test, Control review, Navigation review, Link review and their 15 strings (en + he); the
+  shared fixture `tests/data/auto_text.json`. The automatic report gains *How to reproduce* with a checks file (what
+  Verification had). `tools/report_words.py` copies every ready report's words (+ the chain's stages). Old saved reports
+  open (their text is theirs; the old prompts still drop). Tests: test_autoreport (+6, the page's ready-report tests
+  moved here), Vitest reportReady (library parts only).
+- [ ] TM1 Verdict model + rows + normative / observations + numbers + results.json (deterministic) + first reference-report tests
+- [ ] TM2 Events, validity masks, self-pair / stuck plausibility
+- [ ] TM3 The skeleton: [[bottomline]] opening, [[verdicts]], [[coverage]], [[quality]], [[method]], appendix; page 1 alone
+- [ ] TM4 Profiles as data (generic, multirotor, control-step / sim); `--profile`
+- [ ] TM5 Regression against a baseline results.json
+- [ ] TM6 Sim vs test
+- [ ] TM7 Campaign and Comparison delta-first
+- [ ] TM8 Checks panel / CLI on the same vocabulary; docs; the whole e2e suite

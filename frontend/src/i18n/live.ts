@@ -110,15 +110,15 @@ export const en = {
   rdPlotEmpty: "[[plot …]] needs signal names after plot, with commas between them (plot xy needs two).",
   rpReady: "Ready reports", rpParts: "Ready-made parts",
   rpReadyAuto: "Automatic report - everything found", rpReadyAutoHint: "What to look at, the verdict against the requirements, the recording, the automatic check, the scenario and its moments, commanded vs actual, navigation, the chain's final table and the differences between the files - only the parts that found something",
-  rpReadyControl: "Control review", rpReadyControlHint: "Every commanded / measured pair: error, delay, overshoot, settling - with the scenario around it",
-  rpReadyNav: "Navigation review", rpReadyNavHint: "Each object's position, velocity and attitude errors against the reference, with the track",
+  
+  
   rpCatReq: "Requirements (a checks file)", rpFoundChecks: "{n} files with a checks file", rpNoChecks: "No checks file with the open files - a <name>.checks.json beside a recording, or a checks.json in its folder.",
   rpReqAll: "Requirements - the verdict, the table, each failure", rpReqHint: "Every run against its checks file: a verdict, a row per requirement (a column per run), a plot where each one failed", rpReqTable: "Requirements - the table only",
-  rpReadyVerify: "Verification against the requirements", rpReadyVerifyHint: "The verdict per run and per requirement, the plot of each failure, the recording and how to reproduce it",
-  rpTitleVerify: "Verification report", rpHReq: "Requirements", rpHReproduce: "How to reproduce",
+  
+  rpHReq: "Requirements", rpHReproduce: "How to reproduce",
   rpReproduce: "The same files and checks files give the same verdict outside the app (exit code 1 on a failure; --junit results.xml for CI):",
   rpReadyCompare: "Comparison of the files", rpReadyCompareHint: "The signals that differ most, the central region of the change, states and parameters that differ",
-  rpTitleAuto: "Test report", rpTitleControl: "Control review", rpTitleNav: "Navigation review", rpTitleCompare: "Comparison of the files",
+  rpTitleAuto: "Test report", rpTitleCompare: "Comparison of the files",
   rpIntro: "Write here what was tested and why.",
   rpHScenario: "The scenario", rpHMoments: "Special moments", rpHTracking: "Commanded vs actual", rpHNav: "Navigation", rpHCompare: "Differences between the files",
   rpHNotes: "Notes", rpHConclusion: "Conclusion",
@@ -156,8 +156,8 @@ export const en = {
   rpCatMessages: "Messages (byte streams)", rpFoundStreams: "{n} byte streams with messages", rpNoStreams: "No byte stream with repeating messages (a signal of bytes 0..255, or columns byte_0..byte_N).",
   rpMsgAll: "Messages - every stream", rpMsgHint: "Each stream's framing (header, length, type, checksum), a table per message type, the order, gaps, plots",
   rpMsgTable: "Messages - tables only",
-  rpReadyMessages: "Link review - the messages", rpReadyMessagesHint: "The byte streams' messages: how many, which types, the order, rates, checksum errors, dropouts",
-  rpTitleMessages: "Link review", rpHMessages: "Messages",
+  
+  rpHMessages: "Messages",
   sigDecodeMessages: "Decode as messages…", sigDecodeMessagesHint: "Find the messages in these bytes (header, length, type, checksum) and plot them in a new tab",
   msgTab: "Messages: {name}", msgBytes: "The bytes", msgType: "Message type", msgLen: "Message length (bytes)", msgInterval: "Interval between messages of a type (s)",
   msgOk: "Checksum good (1) / bad (0)", msgCount: "Messages so far",
@@ -274,10 +274,10 @@ export const en = {
   rpSweepWhy: "Why is a column different in some rows…", rpSweepWhyHint: "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: which other columns of the table set those rows apart",
   rpChainGlance: "Every element of the chain at a glance - the ready report *End to end* has each stage in full.",
   // RT1: the three report templates (Ready reports) and their examples
-  rpReadyFull: "Full flight / test report", rpReadyFullHint: "Every part the open recordings have: the recording, the requirements (a checks file), the scenario and its moments, commanded vs actual, navigation, messages, the differences, how to reproduce",
+  
   rpReadySweeps: "Sweeps report", rpReadySweepsHint: "The answer of each table open in Sweeps: the question, how it was reached, the journal, the best parameter sets - a section per table",
   rpReadyCombined: "Recordings and Sweeps together", rpReadyCombinedHint: "The tuning chosen in Sweeps, then the whole flight / test that checks it - one report",
-  rpTitleFull: "Flight / test report", rpTitleSweeps: "Sweeps report", rpTitleCombined: "Tuning and test report",
+  rpTitleSweeps: "Sweeps report", rpTitleCombined: "Tuning and test report",
   rpIntroFull: "Write here what was tested, on what, and why.",
   rpIntroSweeps: "Write here what the runs were for and what was varied.",
   rpIntroCombined: "Write here what was tuned, how the tuning was chosen, and how it was then tested.",

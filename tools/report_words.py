@@ -16,7 +16,15 @@ LABEL = re.compile(r'\b(setAuto_[A-Za-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 # the automatic report's words (frontend/src/reportReady.ts readyText "auto" and "runs")
 REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHHealth", "rpHScenario", "rpHMoments",
           "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpFilesMany", "rpHCompare", "rpHRuns", "rpHRunsWhy", "rpHConclusion",
-          "rpTitleSweeps", "rpTitleCombined", "rpHTuning")
+          "rpTitleSweeps", "rpTitleCombined", "rpHTuning",
+          # TM0: every ready report is built by the server (app/autoreport.py ready_text)
+          "rpReadyAuto", "rpReadyAutoHint", "rpReadyChain", "rpReadyChainHint", "rpReadyCompare", "rpReadyCompareHint",
+          "rpReadyRuns", "rpReadyRunsHint", "rpReadyLab", "rpReadyLabHint", "rpReadySweeps", "rpReadySweepsHint",
+          "rpReadyCombined", "rpReadyCombinedHint", "rpTitleCompare", "rpHNotes", "rpHReproduce", "rpReproduce",
+          "rpTitleLab", "rpLabQ", "rpLabQText", "rpHLabAnswer", "rpLabAnswerText", "rpTitleChain", "rpIntroChain",
+          "rpChainMethod", "rpChainFidelity", "rpChainIdentify", "rpHMarked", "rpMarkedHint", "rpIntroSweeps",
+          "rpIntroCombined", "rpHSweeps")
+STAGE = re.compile(r'\b(gncStage_[a-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 HEAD = '''"""The page's strings the server also says (1.50) - the automatic check's findings for [[health]] (`h_<code>_<level>`,
 frontend/src/i18n/flightlog.ts) and the automatic report's title and headings (live.ts) for the command line's
 `report --auto`. WRITTEN BY `python tools/report_words.py` - change a sentence in the page's file and run it; a test
@@ -41,6 +49,9 @@ def words(lang: str) -> dict:
         if not m:
             raise SystemExit("%s is not in i18n/%slive.ts" % (k, "" if lang == "en" else lang + "/"))
         out[k] = json.loads('"' + m.group(1) + '"')
+    # the chain's stages (files.ts) - the chain report's headings
+    for m in STAGE.finditer(_read(*sub, "files.ts")):
+        out[m.group(1)] = json.loads('"' + m.group(2) + '"')
     # each threshold's name, as Settings ▸ Events found by themselves says it (a report says which thresholds judged)
     for m in LABEL.finditer(_read(*sub, "app.ts")):
         if not m.group(1).endswith("Hint"):

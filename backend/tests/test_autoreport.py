@@ -1,5 +1,4 @@
-"""The command line's report (app/autoreport.py): the automatic report's text is the page's (one fixture, written
-by the page's test and read by both), a written report's references, the files it makes; the words copied from the
+"""The command line's report (app/autoreport.py): the ready reports' one builder (TM0: the page asks it too), a written report's references, the files it makes; the words copied from the
 page's strings are current."""
 import json
 import os
@@ -17,12 +16,100 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
 
-def test_the_automatic_text_is_the_one_the_page_writes():
-    with open(os.path.join(HERE, "data", "auto_text.json"), encoding="utf-8") as f:
-        cases = json.load(f)
-    assert len(cases) >= 16
-    for c in cases:
-        assert autoreport.auto_text(c["scan"], c["lang"], c["kind"]) == c["text"], (c["name"], c["kind"], c["lang"])
+SCAN = {"files": [{"id": "a", "name": "mission_ref.csv"}, {"id": "b", "name": "mission_gust.csv"}],
+        "pairs": [{"setpoint": "ctrl.roll_cmd [deg]", "measured": "ctrl.roll [deg]", "file": "mission_ref.csv"}],
+        "objects": [{"name": "sim", "cls": "truth", "pos": "lla"}, {"name": "nav", "cls": "navigation", "pos": "lla"}],
+        "reference": "sim", "base": "mission_ref.csv", "states": [{"name": "mission.phase", "file": "mission_ref.csv"}], "tracks": 2}
+ONE = {"files": [{"id": "a", "name": "bench.csv"}], "pairs": [], "objects": [], "reference": None, "base": "bench.csv",
+       "states": [], "tracks": 0}
+
+
+def more(n):
+    return dict(SCAN, files=[{"id": "r%d" % i, "name": "run_%d.csv" % (i + 1)} for i in range(n)])
+
+
+def ids(scan, sweeps=()):
+    return [r["id"] for r in autoreport.ready_list(scan, "en", sweeps)]
+
+
+def test_tm0_the_ready_reports_that_fit_and_none_of_the_deleted_ones():
+    """TM0 (spec ★, the audit): Verification, Full test, Control, Navigation and Messages are gone - the automatic report
+    has everything they had (requirements, tracking, navigation, messages, reproduce)."""
+    assert ids(SCAN) == ["auto", "compare", "lab"]
+    assert ids(ONE) == ["auto", "lab"]
+    assert ids(dict(ONE, files=[]), ["drone_tuning"]) == ["auto", "sweeps"]
+    assert ids(SCAN, ["drone_tuning"])[-2:] == ["sweeps", "combined"]
+    assert "chain" in ids(dict(SCAN, chain=["x.csv"])) and "chain" not in ids(SCAN)
+    assert "runs" in ids(more(3)) and "runs" not in ids(SCAN)          # two files: Comparison is the report
+    for l in ("en", "he"):
+        for r in autoreport.ready_list(dict(SCAN, chain=["x.csv"]), l, ["t"]):
+            assert r["label"] and r["hint"] and autoreport.ready_text(r["id"], SCAN, l, {"sweeps": ["t"]}).startswith("# ")
+
+
+def test_the_automatic_report_is_everything_found():
+    full = autoreport.ready_text("auto", SCAN, "en")
+    for p in ("[[summary]]", "[[states]]", "[[trajectory]]", "[[moments | quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"):
+        assert p in full
+    bare = autoreport.ready_text("auto", ONE, "he")
+    assert bare.startswith("# דוח ניסוי - bench.csv") and "[[overview]]" in bare and "[[moments | quiet]]" in bare
+    for p in ("[[tracking]]", "[[navigation]]", "[[differences]]", "[[states]]", "[[requirements]]", "[[chain table]]"):
+        assert p not in bare
+    assert "## The automatic check\n\n[[health | quiet]]" in autoreport.ready_text("auto", ONE, "en")
+    allx = autoreport.ready_text("auto", dict(SCAN, checks=1, chain=["mission_ref.csv"]), "en")
+    assert allx.index("[[summary]]") < allx.index("[[requirements]]") < allx.index("[[overview]]")    # the verdict first
+    assert "[[chain table]]" in allx and "[[chain sixdof]]" not in allx
+    # what Verification had: how to judge the same files again outside the app
+    assert "signalviewer-cli check mission_gust.csv mission_ref.csv" in allx
+    streams = dict(ONE, streams=[{"name": "tx", "file": "a", "count": 3}])
+    assert "[[messages]]" in autoreport.ready_text("auto", streams, "en") and "[[messages]]" not in bare
+    assert "[[differences | base mission_gust.csv]]" in autoreport.ready_text("compare", SCAN, "en", {"base": "mission_gust.csv"})
+    assert "[[differences | top 10, small 5%]]" in autoreport.ready_text("compare", SCAN, "en", {"top": 10, "small": 5})
+    assert "[[navigation | ref nav]]" in autoreport.ready_text("auto", SCAN, "en", {"reference": "nav"})
+    assert "[[notes]]" in autoreport.ready_text("auto", ONE, "en", notes=True) and "[[notes]]" not in bare
+
+
+def test_several_runs_and_the_sweeps_tables():
+    text = autoreport.ready_text("runs", more(5), "en")
+    assert text.startswith("# Runs review - 5 runs (run_1.csv … run_5.csv)")
+    assert "## The runs side by side\n\n[[runs]]\n\n## What sets the different runs apart\n\n[[runs why]]\n\n## Differences between the files\n\n[[differences]]" in text
+    assert "[[runs why]]" not in autoreport.ready_text("runs", more(3), "en")
+    assert "[[runs why]]" in autoreport.ready_text("auto", more(5), "en") and "[[runs" not in autoreport.ready_text("auto", SCAN, "en")
+    assert "## מה מייחד את הריצות השונות" in autoreport.ready_text("runs", more(5), "he")
+    assert "## The tuning (Sweeps)\n\n[[sweep auto]]" in autoreport.ready_text("auto", ONE, "en", {"sweeps": ["gains"]})
+    two = autoreport.ready_text("auto", ONE, "en", {"sweeps": ["a.csv", "b.csv"]})
+    assert "### a.csv\n\n[[sweep a.csv auto]]\n\n### b.csv\n\n[[sweep b.csv auto]]" in two
+    one = autoreport.ready_text("sweeps", ONE, "he", {"sweeps": ["drone_tuning"]})
+    assert "[[sweep]]" in one and "[[overview]]" not in one
+    comb = autoreport.ready_text("combined", SCAN, "en", {"sweeps": ["drone_tuning", "drone_tuning_refine", "bad|name"]})
+    assert "### drone_tuning\n\n[[sweep drone_tuning]]" in comb and "bad|name" not in comb and "[[overview]]" in comb
+
+
+def test_the_chain_and_the_lab_sheet():
+    scan = dict(SCAN, chain=["mission_run.csv"])
+    both = autoreport.ready_text("chain", dict(scan, chain=["sim.csv", "field.csv"], site=True), "en")
+    assert both.index("[[chain mission]]") < both.index("[[chain fidelity]]") < both.index("[[chain identify]]") < both.index("[[chain table]]")
+    text = autoreport.ready_text("chain", scan, "he")
+    assert text.startswith("# השרשרת מקצה לקצה - mission_run.csv")
+    assert text.index("[[chain strip]]") < text.index("[[chain method]]") < text.index("[[chain sixdof]]") < text.index("[[chain mixer]]") < text.index("[[chain table]]")
+    assert "[[chain mission]]" not in text                           # the mission only with a site file
+    md = autoreport.ready_text("lab", ONE, "en")
+    assert md.startswith("# Lab sheet\n\n**The question:**") and md.index("## Your answer") < md.index("[[requirements]]")
+    assert "## התשובה שלך" in autoreport.ready_text("lab", ONE, "he")
+
+
+def test_how_to_reproduce_names_the_files_in_order():
+    assert autoreport.check_args([{"name": "s03.csv"}, {"name": "s01.csv"}, {"name": "s10.csv"}, {"name": "s02 b.csv"}]) == 's01.csv "s02 b.csv" s03.csv s10.csv'
+    assert autoreport.check_args([]) == "<files>"
+
+
+def test_the_page_asks_the_server_for_the_ready_reports():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).post("/api/report/ready", json={"scan": SCAN, "lang": "he", "choice": {"sweeps": ["t"]}, "notes": True})
+    assert r.status_code == 200
+    got = {x["id"]: x for x in r.json()["reports"]}
+    assert list(got) == ["auto", "compare", "lab", "sweeps", "combined"]
+    assert got["auto"]["text"] == autoreport.ready_text("auto", SCAN, "he", {"sweeps": ["t"]}, True)
 
 
 def test_for_a_file_nobody_writes_in_there_are_no_prompts_and_no_empty_conclusion():

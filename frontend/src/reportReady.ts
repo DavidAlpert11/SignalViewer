@@ -117,163 +117,18 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
   return out;
 }
 
-type ReadyId = "auto" | "verification" | "chain" | "control" | "navigation" | "compare" | "runs" | "messages" | "fullTest" | "sweeps" | "combined" | "lab";
 /** N16: the chain's stages in order (backend/svcore/chain.py STAGES) */
 const CHAIN_STAGES = ["sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission"] as const;
 
-/** The ready reports that fit what was found (the automatic one always). RT1 (owner, 2026-12-06): three templates -
- *  the whole flight / test (every part the recordings have), Sweeps (each open table's answer) and the two together;
- *  `sweeps` = the tables open in Sweeps (Choice.sweeps). */
-export function readyReports(scan: ReportScan, lang: Lang, sweeps: string[] = []): { id: ReadyId; label: string; hint: string }[] {
-  const t = (k: TKey) => translate(lang, k);
-  return [
-    { id: "auto" as const, label: t("rpReadyAuto"), hint: t("rpReadyAutoHint") },
-    ...(scan.checks ? [{ id: "verification" as const, label: t("rpReadyVerify"), hint: t("rpReadyVerifyHint") }] : []),
-    ...((scan.chain ?? []).length ? [{ id: "chain" as const, label: t("rpReadyChain"), hint: t("rpReadyChainHint") }] : []),
-    ...(scan.pairs.length ? [{ id: "control" as const, label: t("rpReadyControl"), hint: t("rpReadyControlHint") }] : []),
-    ...(scan.objects.length >= 2 ? [{ id: "navigation" as const, label: t("rpReadyNav"), hint: t("rpReadyNavHint") }] : []),
-    ...((scan.streams ?? []).length ? [{ id: "messages" as const, label: t("rpReadyMessages"), hint: t("rpReadyMessagesHint") }] : []),
-    ...(scan.files.length >= 2 ? [{ id: "compare" as const, label: t("rpReadyCompare"), hint: t("rpReadyCompareHint") }] : []),
-    ...(scan.files.length >= 3 ? [{ id: "runs" as const, label: t("rpReadyRuns"), hint: t("rpReadyRunsHint") }] : []),
-    ...(scan.files.length ? [{ id: "fullTest" as const, label: t("rpReadyFull"), hint: t("rpReadyFullHint") }] : []),
-    ...(scan.files.length ? [{ id: "lab" as const, label: t("rpReadyLab"), hint: t("rpReadyLabHint") }] : []),
-    ...(sweeps.length ? [{ id: "sweeps" as const, label: t("rpReadySweeps"), hint: t("rpReadySweepsHint") }] : []),
-    ...(scan.files.length && sweeps.length ? [{ id: "combined" as const, label: t("rpReadyCombined"), hint: t("rpReadyCombinedHint") }] : []),
-  ];
-}
+/** A ready report: what fits what was found, with its text. TM0: one builder, the server's (backend/app/autoreport.py
+ *  ready_text) - the command line's `report --auto` writes the same text. */
+export interface ReadyReport { id: string; label: string; hint: string; text: string }
 
-/** A ready report's text: a title, what to look at, then the parts that fit, each under its heading, and a place
- *  for the conclusion. Only parts that have something to find are written. */
-export function readyText(id: ReadyId, scan: ReportScan, lang: Lang, choice: Choice = {}, notes = false): string {
-  const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  if (id === "fullTest" || id === "sweeps" || id === "combined") return templateText(id, scan, lang, choice, notes);
-  if (id === "chain") return chainText(scan, lang, notes);
-  if (id === "lab") return labText(scan, lang);
-  const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
-  const base = diffOptions(scan, choice);
-  // beyond three files the title says how many and the first and the last, not every name
-  const names = scan.files.map((f) => f.name);
-  const files = names.length > 3 ? t("rpFilesMany", { n: names.length, first: names[0], last: names[names.length - 1] }) : names.join(", ");
-  const has = { pairs: scan.pairs.length > 0, nav: scan.objects.length >= 2, states: scan.states.length > 0, tracks: scan.tracks > 0, many: scan.files.length >= 2,
-    streams: (scan.streams ?? []).length > 0 };
-  const want = {
-    verification: { scenario: false, tracking: has.pairs, nav: false, compare: false, messages: false },
-    auto: { scenario: true, tracking: has.pairs, nav: has.nav, compare: has.many && !has.streams, messages: has.streams },
-    control: { scenario: has.states, tracking: true, nav: false, compare: has.many, messages: false },
-    navigation: { scenario: has.tracks, tracking: false, nav: true, compare: false, messages: false },
-    compare: { scenario: false, tracking: false, nav: false, compare: true, messages: false },
-    runs: { scenario: false, tracking: false, nav: false, compare: true, messages: false },
-    messages: { scenario: false, tracking: false, nav: false, compare: false, messages: true },
-  }[id];
-  const title = { verification: "rpTitleVerify", auto: "rpTitleAuto", control: "rpTitleControl", navigation: "rpTitleNav", compare: "rpTitleCompare", runs: "rpTitleRuns", messages: "rpTitleMessages" }[id] as TKey;
-  const out = [`# ${t(title)}${files ? ` - ${files}` : ""}`, t("rpIntro"), "[[answer]]", "[[summary]]"];      // AR 1: the answer first
-  // AR 4: the tables open in Sweeps read by themselves, after the answer (as the command line's --sweep: autoreport.auto_text)
-  if (id === "auto" && choice.sweeps?.length) out.push(`## ${t("rpHTuning")}`, ...autoSweepLines(choice.sweeps));
-  if (id === "compare") out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
-  if (id === "verification") out.push(`## ${t("rpHReq")}`, "[[requirements]]", `## ${t("rpHRecording")}`, "[[overview | table]]");
-  // 1.50: the automatic report is everything found - the requirements first when a checks file is beside a
-  // recording (the verdict), the recording, then what the app's own check found in it (any file)
-  if (id === "auto" && scan.checks) out.push(`## ${t("rpHReq")}`, "[[requirements]]");
-  if (id === "auto") out.push(`## ${t("rpHRecording")}`, "[[overview]]", `## ${t("rpHHealth")}`, "[[health | quiet]]");
-  if (want.scenario) {
-    out.push(`## ${t("rpHScenario")}`);
-    if (has.states) out.push("[[states]]");
-    if (has.tracks) out.push("[[trajectory]]");
-    out.push(`### ${t("rpHMoments")}`, id === "auto" ? "[[moments | quiet]]" : "[[moments]]");
-  }
-  if (want.messages && has.streams) out.push(`## ${t("rpHMessages")}`, "[[messages]]");
-  if (want.tracking && has.pairs) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
-  if (want.nav && has.nav) out.push(`## ${t("rpHNav")}`, `[[navigation${ref}]]`);
-  // ... and the chain's final table when two of its stages or more are recorded (the whole of it: *End to end*)
-  if (id === "auto" && (scan.chain ?? []).length) out.push(`## ${t("rpHChainTable")}`, t("rpChainGlance"), "[[chain table]]");
-  // 1.50: three runs or more - side by side; from five, what sets the different ones apart (found by the part itself:
-  // with fewer runs any number splits them by chance)
-  if ((id === "auto" || id === "runs") && scan.files.length >= 3) out.push(`## ${t("rpHRuns")}`, "[[runs]]", ...(scan.files.length >= 5 ? [`## ${t("rpHRunsWhy")}`, "[[runs why]]"] : []));
-  if (want.compare && id !== "compare" && has.many) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
-  if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
-  // CC15: how to judge the same files again, outside the app (CI) - the same verdict
-  if (id === "verification") out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + checkArgs(scan.files) + "\n```");
-  out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
-  return out.join("\n\n") + "\n";
-}
-
-/** Lecturer review 4 - a lab sheet: the question, an empty *Your answer*, the requirements judged on the student's own
- *  file and the response against its command. The lecturer writes the question and saves it (*Save as my report*, or
- *  with a template's layout); the student opens it on a run and exports one PDF to hand in. */
-function labText(scan: ReportScan, lang: Lang): string {
-  const t = (k: TKey) => translate(lang, k);
-  const out = [`# ${t("rpTitleLab")}`, `**${t("rpLabQ")}** ${t("rpLabQText")}`, `## ${t("rpHLabAnswer")}`, t("rpLabAnswerText"),
-    `## ${t("rpHReq")}`, "[[requirements]]"];
-  if (scan.pairs.length) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
-  out.push(`## ${t("rpHRecording")}`, "[[overview | table]]", `## ${t("rpHConclusion")}`, t("rdSummaryHint"));
-  return out.join("\n\n") + "\n";
-}
-
-/** N16 (owner, 2026-12-08: "an orderly end-to-end report with a table at the end: which part has errors or
- *  limitations"): a section per stage of the chain, the scenario before them, the final table after. */
-function chainText(scan: ReportScan, lang: Lang, notes: boolean): string {
-  const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const out = [`# ${t("rpTitleChain")}${scan.chain?.length ? ` - ${scan.chain.join(", ")}` : ""}`, t("rpIntroChain"), "[[answer]]", "[[chain strip]]", "[[summary]]",
-    `## ${t("rpChainMethod")}`, "[[chain method]]"];       // IN8: what is checked and how, before any result
-  if (scan.states.length || scan.tracks) {
-    out.push(`## ${t("rpHScenario")}`);
-    if (scan.states.length) out.push("[[states]]");
-    if (scan.tracks) out.push("[[trajectory]]");
-  }
-  // IN1: the mission only where a site file says what it was; IN4: the model against reality with two recordings
-  for (const s of CHAIN_STAGES) if (s !== "mission" || scan.site) out.push(`## ${t(`gncStage_${s}` as TKey)}`, `[[chain ${s}]]`);
-  if ((scan.chain?.length ?? 0) > 1) out.push(`## ${t("rpChainFidelity")}`, "[[chain fidelity]]", `## ${t("rpChainIdentify")}`, "[[chain identify]]");
-  out.push(`## ${t("rpHChainTable")}`, "[[chain table]]");
-  out.push(`## ${t("rpHMarked")}`, t("rpMarkedHint"), "[[findings]]");      // N16c: the events marked as findings
-  if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
-  out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
-  return out.join("\n\n") + "\n";
-}
-
-/** AR 4: `[[sweep auto]]` - the open table read with no question; a section per table when several are open. */
-function autoSweepLines(names: string[]): string[] {
-  const usable = names.filter((n) => n && !/[[\]|\n]/.test(n));
-  if (usable.length <= 1) return ["[[sweep auto]]"];
-  return usable.flatMap((n) => [`### ${n}`, `[[sweep ${n} auto]]`]);
-}
-
-/** RT1: Sweeps' answer - plain [[sweep]] (the active table: a template kept from it works with any table) when one
- *  table is open, else a section per table by its name ([[sweep NAME]], TR8). `sub`: the tables' headings' level. */
-function sweepLines(names: string[], sub = "###"): string[] {
-  const usable = names.filter((n) => n && !/[[\]|\n]/.test(n));
-  if (usable.length <= 1) return ["[[sweep]]"];
-  return usable.flatMap((n) => [`${sub} ${n}`, `[[sweep ${n}]]`]);
-}
-
-/** RT1: the three templates. Every part is generic - the data comes from what is open when the report is made (a
- *  part with nothing to find says so in its place), so a template kept from them works with the next flight too. */
-function templateText(id: "fullTest" | "sweeps" | "combined", scan: ReportScan, lang: Lang, choice: Choice, notes: boolean): string {
-  const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const ref = choice.reference && choice.reference !== scan.reference ? ` | ref ${choice.reference}` : "";
-  const base = diffOptions(scan, choice);
-  const sweeps = choice.sweeps ?? (choice.sweep ? [choice.sweep] : []);
-  const title = { fullTest: "rpTitleFull", sweeps: "rpTitleSweeps", combined: "rpTitleCombined" }[id] as TKey;
-  const out = [`# ${t(title)}`, t(id === "sweeps" ? "rpIntroSweeps" : id === "combined" ? "rpIntroCombined" : "rpIntroFull"), "[[answer]]"];
-  if (id !== "sweeps") out.push("[[summary]]");
-  if (id !== "fullTest") out.push(`## ${t(id === "combined" ? "rpHTuning" : "rpHSweeps")}`, ...sweepLines(sweeps));
-  if (id !== "sweeps") {
-    out.push(`## ${t("rpHRecording")}`, "[[overview]]");
-    if (scan.checks) out.push(`## ${t("rpHReq")}`, "[[requirements]]");
-    out.push(`## ${t("rpHHealth")}`, "[[health]]");
-    out.push(`## ${t("rpHScenario")}`);
-    if (scan.states.length) out.push("[[states]]");
-    if (scan.tracks) out.push("[[trajectory]]");
-    out.push(`### ${t("rpHMoments")}`, "[[moments]]");
-    if (scan.pairs.length) out.push(`## ${t("rpHTracking")}`, "[[tracking]]");
-    if (scan.objects.length >= 2) out.push(`## ${t("rpHNav")}`, `[[navigation${ref}]]`);
-    if ((scan.chain ?? []).length) out.push(`## ${t("rpTitleChain")}`, "[[chain]]");
-    if ((scan.streams ?? []).length) out.push(`## ${t("rpHMessages")}`, "[[messages]]");
-    if (scan.files.length >= 2) out.push(`## ${t("rpHCompare")}`, `[[differences${base}]]`);
-  }
-  if (notes) out.push(`## ${t("rpHNotes")}`, "[[notes]]");
-  if (id !== "sweeps" && scan.checks) out.push(`## ${t("rpHReproduce")}`, t("rpReproduce"), "```\nsignalviewer-cli check " + checkArgs(scan.files) + "\n```");
-  out.push(`## ${t("rpHConclusion")}`, t("rdSummaryHint"));
-  return out.join("\n\n") + "\n";
+/** The ready reports for what was found (the automatic one always), each with its text. */
+export async function readyReports(scan: ReportScan, lang: Lang, choice: Choice = {}, notes = false): Promise<ReadyReport[]> {
+  // the choice the server reads: the differences' options and the navigation's reference, the open Sweeps tables
+  const { reference, base, top, small, sweeps, sweep } = choice;
+  return (await api.reportReady(scan, lang, { reference, base, top, small, sweeps, sweep }, notes)).reports;
 }
 
 // ------------------------------------------------------------------------------------------------ the user's own
@@ -335,22 +190,17 @@ export function deleteMyPart(name: string): MyPart[] {
 
 /** The Report screen with the automatic report of the open files (the report demo example; a report already
  *  written is kept - the screen only opens). One Undo step. */
-export async function openAutoReport(id: ReadyId = "auto"): Promise<void> {
+export async function openAutoReport(id = "auto"): Promise<void> {
   const scan = await api.reportParts(undefined, useApp.getState().ws.messageStreams);
+  const st0 = useApp.getState();
+  const lang = st0.ws.report?.lang ?? st0.lang;
+  const list = await readyReports(scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st0.ws.notes ?? []).length > 0);
   const st = useApp.getState();
-  const lang = st.ws.report?.lang ?? st.lang;
   if (!st.ws.report?.doc) {
-    const text = readyText(id, scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st.ws.notes ?? []).length > 0);
+    const text = (list.find((r) => r.id === id) ?? list[0]).text;
     st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: { v: 1, text } }; return w; });
   }
   actions.openReport();
-}
-
-/** "How to reproduce": the files by name (the load order changed from one run to the next - lecturer's review 3.4),
- *  a name with a space quoted. */
-export function checkArgs(files: { name: string }[]): string {
-  const names = files.map((f) => f.name).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-  return names.map((n) => (/[\s"'&|<>()]/.test(n) ? `"${n}"` : n)).join(" ") || "<files>";
 }
 
 /** A report's file name from its title: no character a file system refuses, no "…", and never cut inside a word or an

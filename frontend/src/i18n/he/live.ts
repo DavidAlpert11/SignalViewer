@@ -110,15 +110,15 @@ export const he: typeof en = {
   rdPlotEmpty: "[[plot …]] צריך שמות סיגנלים אחרי plot, מופרדים בפסיקים (plot xy צריך שניים).",
   rpReady: "דוחות מוכנים", rpParts: "חלקים מוכנים",
   rpReadyAuto: "דוח אוטומטי - כל מה שנמצא", rpReadyAutoHint: "על מה להסתכל, ההכרעה מול הדרישות, ההקלטה, הבדיקה האוטומטית, התרחיש והרגעים שלו, פקודה מול ביצוע, ניווט, הטבלה המסכמת של השרשרת וההבדלים בין הקבצים - רק החלקים שמצאו משהו",
-  rpReadyControl: "סקירת בקרה", rpReadyControlHint: "כל זוג פקודה / ביצוע: שגיאה, השהיה, overshoot, התייצבות - עם התרחיש סביבו",
-  rpReadyNav: "סקירת ניווט", rpReadyNavHint: "שגיאות מיקום, מהירות וזוויות של כל אובייקט מול הייחוס, עם המסלול",
+  
+  
   rpCatReq: "דרישות (קובץ בדיקות)", rpFoundChecks: "{n} קבצים עם קובץ בדיקות", rpNoChecks: "אין קובץ בדיקות לקבצים הפתוחים - <name>.checks.json ליד הקלטה, או checks.json בתיקייה שלה.",
   rpReqAll: "דרישות - פסק הדין, הטבלה, כל כישלון", rpReqHint: "כל ריצה מול קובץ הבדיקות שלה: פסק דין, שורה לכל דרישה (עמודה לכל ריצה), גרף של המקום שבו כל דרישה נכשלה", rpReqTable: "דרישות - הטבלה בלבד",
-  rpReadyVerify: "אימות מול הדרישות", rpReadyVerifyHint: "פסק הדין לכל ריצה ולכל דרישה, גרף של כל כישלון, ההקלטה ואיך לשחזר",
-  rpTitleVerify: "דוח אימות", rpHReq: "דרישות", rpHReproduce: "איך לשחזר",
+  
+  rpHReq: "דרישות", rpHReproduce: "איך לשחזר",
   rpReproduce: "אותם קבצים ואותם קובצי בדיקות נותנים את אותו פסק דין גם מחוץ לאפליקציה (קוד יציאה 1 בכישלון; ‎--junit results.xml ל-CI):",
   rpReadyCompare: "השוואת הקבצים", rpReadyCompareHint: "הסיגנלים השונים ביותר, האזור המרכזי של השינוי, מצבים ופרמטרים שונים",
-  rpTitleAuto: "דוח ניסוי", rpTitleControl: "סקירת בקרה", rpTitleNav: "סקירת ניווט", rpTitleCompare: "השוואת הקבצים",
+  rpTitleAuto: "דוח ניסוי", rpTitleCompare: "השוואת הקבצים",
   rpIntro: "כתבו כאן מה נבדק ולמה.",
   rpHScenario: "התרחיש", rpHMoments: "רגעים מיוחדים", rpHTracking: "פקודה מול ביצוע", rpHNav: "ניווט", rpHCompare: "ההבדלים בין הקבצים",
   rpHNotes: "הערות", rpHConclusion: "מסקנה",
@@ -156,8 +156,8 @@ export const he: typeof en = {
   rpCatMessages: "הודעות (זרמי בתים)", rpFoundStreams: "{n} זרמי בתים עם הודעות", rpNoStreams: "אין זרם בתים עם הודעות חוזרות (סיגנל של בתים 0..255, או עמודות byte_0..byte_N).",
   rpMsgAll: "הודעות - כל הזרמים", rpMsgHint: "המסגור של כל זרם (כותרת, אורך, סוג, checksum), טבלה לכל סוג הודעה, הסדר, הפסקות, גרפים",
   rpMsgTable: "הודעות - טבלאות בלבד",
-  rpReadyMessages: "סקירת קשר - ההודעות", rpReadyMessagesHint: "ההודעות של זרמי הבתים: כמה, אילו סוגים, הסדר, קצבים, שגיאות checksum, נפילות",
-  rpTitleMessages: "סקירת קשר", rpHMessages: "הודעות",
+  
+  rpHMessages: "הודעות",
   sigDecodeMessages: "פענוח כהודעות…", sigDecodeMessagesHint: "מציאת ההודעות בבתים האלה (כותרת, אורך, סוג, checksum) והצגתן בגרפים בלשונית חדשה",
   msgTab: "הודעות: {name}", msgBytes: "הבתים", msgType: "סוג ההודעה", msgLen: "אורך ההודעה (בתים)", msgInterval: "המרווח בין הודעות מאותו סוג (ש')",
   msgOk: "checksum תקין (1) / שגוי (0)", msgCount: "הודעות עד כה",
@@ -273,10 +273,10 @@ export const he: typeof en = {
   rpSweepWhy: "למה עמודה שונה בחלק מהשורות…", rpSweepWhyHint: "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: אילו עמודות אחרות בטבלה מייחדות את אותן שורות",
   rpChainGlance: "כל רכיב בשרשרת במבט אחד - בדוח המוכן *מקצה לקצה* כל שלב מפורט במלואו.",
   // RT1: the three report templates (Ready reports) and their examples
-  rpReadyFull: "דוח טיסה / ניסוי מלא", rpReadyFullHint: "כל חלק שיש להקלטות הפתוחות: ההקלטה, הדרישות (קובץ בדיקות), התרחיש והרגעים שלו, פקודה מול ביצוע, ניווט, הודעות, ההבדלים, ואיך לשחזר",
+  
   rpReadySweeps: "דוח Sweeps", rpReadySweepsHint: "התשובה של כל טבלה פתוחה ב-Sweeps: השאלה, איך הגיעו אליה, היומן, סטי הפרמטרים הטובים - פרק לכל טבלה",
   rpReadyCombined: "הקלטות ו-Sweeps יחד", rpReadyCombinedHint: "הכיוונון שנבחר ב-Sweeps, ואחריו הטיסה / הניסוי המלא שבודק אותו - דוח אחד",
-  rpTitleFull: "דוח טיסה / ניסוי", rpTitleSweeps: "דוח Sweeps", rpTitleCombined: "דוח כיוונון וניסוי",
+  rpTitleSweeps: "דוח Sweeps", rpTitleCombined: "דוח כיוונון וניסוי",
   rpIntroFull: "כתבו כאן מה נבדק, על מה, ולמה.",
   rpIntroSweeps: "כתבו כאן לשם מה היו הריצות ומה שונה בהן.",
   rpIntroCombined: "כתבו כאן מה כוונן, איך נבחר הכיוונון, ואיך הוא נבדק אחר כך.",

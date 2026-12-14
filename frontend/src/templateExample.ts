@@ -51,7 +51,7 @@ export async function keepCurrentReport(): Promise<void> {
   const st = useApp.getState(), lang = st.lang;
   const text = st.ws.report?.doc?.text ?? "";
   if (!text.trim()) throw new Error("no report");
-  const name = await prompt(translate(lang, "rpSaveMine"), translate(lang, "rpSaveMineAsk"), translate(lang, "rpReadyFull"));
+  const name = await prompt(translate(lang, "rpSaveMine"), translate(lang, "rpSaveMineAsk"), translate(lang, "rpReadyAuto"));
   // cancelled: nothing kept - the line goes (Help -> Examples offers it again; the Report's own button stays)
   if (!name?.trim()) { useApp.setState({ demoGuide: null }); return; }
   saveMyReport(name.trim(), text);

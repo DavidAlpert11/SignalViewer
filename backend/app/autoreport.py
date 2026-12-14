@@ -5,8 +5,8 @@ report the user wrote (Markdown with [[parts]], [[plot A, B]] and {{ values }}),
     signalviewer-cli report --auto run_*.csv --out report.html
     signalviewer-cli report --doc my_report.md flight.bin --out flight.pdf
 
-`auto_text` is the twin of the page's readyText (frontend/src/reportReady.ts: "auto" and "runs") - a fixture both
-sides' tests read (tests/data/auto_text.json) keeps them one text. `prepare` does for a written text what the page's
+TM0: `ready_text` is THE builder of every ready report - the page asks it (/api/report/ready), the command line calls
+it (`auto_text`). `prepare` does for a written text what the page's
 prepareDoc does (frontend/src/reportDoc.ts) for what needs no session: the ready-made parts, plots from signal names
 and values; a tab, the notes or the verdict of a session is said in place as only the app's. The drawing is
 app/reportdoc.py's, as for a report made in the app.
@@ -27,38 +27,124 @@ NO_SIGNAL = {"en": "No open file has a signal named \"{name}\".", "he": "באף 
 _MARK = "\u27e6%d\u27e7"
 
 
+# N16: the chain's stages in order (svcore/chain.py STAGES)
+CHAIN_STAGES = ("sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission")
+# TR18: [[differences]]'s own defaults (app/reportparts.py differences): top 6, the same under 2 %
+DIFF_TOP, DIFF_SMALL = 6, 2
+
+
+def _usable(names: Sequence[str]) -> List[str]:
+    """A table's name a part can carry: not empty, no bracket, bar or line break."""
+    return [n for n in names if n and not re.search(r"[\[\]|\n]", n)]
+
+
 def sweep_lines(names: Sequence[str]) -> List[str]:
-    """AR 4: the Sweeps tables given to the command line - `[[sweep auto]]` for one, a section per table for several."""
-    if len(names) <= 1:
+    """AR 4: the Sweeps tables read with no question - `[[sweep auto]]` for one, a section per table for several."""
+    usable = _usable(names)
+    if len(usable) <= 1:
         return ["[[sweep auto]]"]
-    return [x for n in names for x in ("### " + n, "[[sweep %s auto]]" % n)]
+    return [x for n in usable for x in ("### " + n, "[[sweep %s auto]]" % n)]
 
 
-def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_file: bool = False,
-              sweeps: Sequence[str] = ()) -> str:
-    """The automatic report's text for what `scan` (app.reportparts.scan) found. `kind` "runs": the several-runs
-    report. `for_file`: nobody will write in it - no prompts ("Write here what was tested"), no empty Conclusion.
-    AR 4: `sweeps` - the names of results tables read too: their section first, after the answer (a report of
-    tables only when no recording is open)."""
+def _sweep_answers(names: Sequence[str], sub: str = "###") -> List[str]:
+    """RT1: Sweeps' answer - plain [[sweep]] (the active table) for one table, else a section per table by its name."""
+    usable = _usable(names)
+    if len(usable) <= 1:
+        return ["[[sweep]]"]
+    return [x for n in usable for x in ("%s %s" % (sub, n), "[[sweep %s]]" % n)]
+
+
+def check_args(files: Sequence[Dict[str, Any]]) -> str:
+    """"How to reproduce": the files by name (the load order changes from one run to the next - lecturer's review
+    3.4), numbers in order, a name with a space quoted."""
+    def key(n: str) -> List[Any]:
+        return [(0, int(x), "") if x.isdigit() else (1, 0, x.lower()) for x in re.split(r"(\d+)", n) if x]
+    names = sorted((f["name"] for f in files), key=key)
+    return " ".join('"%s"' % n if re.search(r"[\s\"'&|<>()]", n) else n for n in names) or "<files>"
+
+
+def _num(x: float) -> str:
+    """A number as the page's JavaScript writes it (+x.toFixed(3)): 10, 0.5."""
+    v = round(float(x), 3)
+    return str(int(v)) if v == int(v) else repr(v)
+
+
+def _diff_options(scan: Dict[str, Any], choice: Dict[str, Any], *more: str) -> str:
+    """TR18: [[differences]]'s options - the baseline when another than the guessed one, the top N and the change
+    tolerance when other than the part's own; `more` after them."""
+    o: List[str] = []
+    base = choice.get("base")
+    guessed = scan.get("base") or (scan["files"][0]["name"] if scan["files"] else None)
+    if base and base != guessed:
+        o.append("base " + base)
+    top = choice.get("top")
+    if top and top != DIFF_TOP:
+        o.append("top %d" % round(top))
+    small = choice.get("small")
+    if small is not None and small == small and abs(small) != float("inf") and small != DIFF_SMALL:
+        o.append("small %s%%" % _num(small))
+    o.extend(more)
+    return " | " + ", ".join(o) if o else ""
+
+
+def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = ()) -> List[Dict[str, str]]:
+    """The ready reports that fit what was found (the automatic one always), each with its label and hint."""
     W = WORDS.get(lang, WORDS["en"])
-    if sweeps and not scan["files"]:
-        out = ["# " + W["rpTitleSweeps"], "[[answer]]"] + sweep_lines(sweeps)
-        return "\n\n".join(out) + "\n"
+    files = scan["files"]
+    ids = ["auto"]
+    if scan.get("chain"):
+        ids.append("chain")
+    if len(files) >= 2:
+        ids.append("compare")
+    if len(files) >= 3:
+        ids.append("runs")
+    if files:
+        ids.append("lab")
+    if sweeps:
+        ids.append("sweeps")
+    if files and sweeps:
+        ids.append("combined")
+    key = {"auto": "rpReadyAuto", "chain": "rpReadyChain", "compare": "rpReadyCompare", "runs": "rpReadyRuns",
+           "lab": "rpReadyLab", "sweeps": "rpReadySweeps", "combined": "rpReadyCombined"}
+    return [{"id": i, "label": W[key[i]], "hint": W[key[i] + "Hint"]} for i in ids]
+
+
+def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optional[Dict[str, Any]] = None,
+               notes: bool = False, for_file: bool = False) -> str:
+    """TM0: THE builder of every ready report - the page asks it (/api/report/ready), the command line's `report
+    --auto` calls it. A title, the answer, then the parts that fit, each under its heading; only parts that have
+    something to find are written. `for_file`: nobody will write in it - no prompts, no empty Conclusion."""
+    W = WORDS.get(lang, WORDS["en"])
+    choice = choice or {}
+    if rid in ("sweeps", "combined"):
+        return _template_text(rid, scan, W, choice, notes, for_file)
+    if rid == "chain":
+        return _chain_text(scan, W, notes, for_file)
+    if rid == "lab":
+        return _lab_text(scan, W, for_file)
+    sweeps = list(choice.get("sweeps") or [])
+    if rid == "auto" and sweeps and not scan["files"]:          # AR 4: a report of tables only
+        return "\n\n".join(["# " + W["rpTitleSweeps"], "[[answer]]"] + sweep_lines(sweeps)) + "\n"
+    ref = " | ref " + choice["reference"] if choice.get("reference") and choice["reference"] != scan.get("reference") else ""
+    base = _diff_options(scan, choice)
     names = [f["name"] for f in scan["files"]]
     files = W["rpFilesMany"].format(n=len(names), first=names[0], last=names[-1]) if len(names) > 3 else ", ".join(names)
-    n = len(scan["files"])
+    n = len(names)
     has = {"pairs": bool(scan["pairs"]), "nav": len(scan["objects"]) >= 2, "states": bool(scan["states"]),
            "tracks": scan["tracks"] > 0, "many": n >= 2, "streams": bool(scan.get("streams"))}
-    auto = kind == "auto"
-    out = ["# %s%s" % (W["rpTitleAuto" if auto else "rpTitleRuns"], " - " + files if files else "")]
+    auto = rid == "auto"
+    title = {"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[rid]
+    out = ["# %s%s" % (W[title], " - " + files if files else "")]
     if not for_file:
         out.append(W["rpIntro"])
-    out += ["[[answer]]", "[[summary]]"]          # AR 1: the answer and its key numbers first (the folded sections are the contents)
-    if sweeps:
+    out += ["[[answer]]", "[[summary]]"]          # AR 1: the answer and its key numbers first
+    if auto and sweeps:
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
-    if auto and scan.get("checks"):
-        out += ["## " + W["rpHReq"], "[[requirements]]"]
+    if rid == "compare":
+        out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     if auto:
+        if scan.get("checks"):
+            out += ["## " + W["rpHReq"], "[[requirements]]"]
         out += ["## " + W["rpHRecording"], "[[overview]]", "## " + W["rpHHealth"], "[[health | quiet]]", "## " + W["rpHScenario"]]
         if has["states"]:
             out.append("[[states]]")
@@ -70,16 +156,109 @@ def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_fi
         if has["pairs"]:
             out += ["## " + W["rpHTracking"], "[[tracking]]"]
         if has["nav"]:
-            out += ["## " + W["rpHNav"], "[[navigation]]"]
+            out += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
         if scan.get("chain"):
             out += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table]]"]
-    if n >= 3:
+    if rid in ("auto", "runs") and n >= 3:
         out += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
-    if has["many"] and (not auto or not has["streams"]):
-        out += ["## " + W["rpHCompare"], "[[differences]]"]
+    if has["many"] and (rid == "runs" or (auto and not has["streams"])):
+        out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if auto and scan.get("checks"):      # TM0: what Verification had - the same verdict again outside the app (CI)
+        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
     if not for_file:
         out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
     return "\n\n".join(out) + "\n"
+
+
+def _lab_text(scan: Dict[str, Any], W: Dict[str, str], for_file: bool) -> str:
+    """Lecturer review 4 - a lab sheet: the question, an empty *Your answer*, the requirements judged on the student's
+    own file and the response against its command."""
+    out = ["# " + W["rpTitleLab"], "**%s** %s" % (W["rpLabQ"], W["rpLabQText"]), "## " + W["rpHLabAnswer"], W["rpLabAnswerText"],
+           "## " + W["rpHReq"], "[[requirements]]"]
+    if scan["pairs"]:
+        out += ["## " + W["rpHTracking"], "[[tracking]]"]
+    out += ["## " + W["rpHRecording"], "[[overview | table]]"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    return "\n\n".join(out) + "\n"
+
+
+def _chain_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: bool) -> str:
+    """N16: a section per stage of the chain, the method and the scenario before them, the final table after."""
+    chain = scan.get("chain") or []
+    out = ["# %s%s" % (W["rpTitleChain"], " - " + ", ".join(chain) if chain else "")]
+    if not for_file:
+        out.append(W["rpIntroChain"])
+    out += ["[[answer]]", "[[chain strip]]", "[[summary]]", "## " + W["rpChainMethod"], "[[chain method]]"]
+    if scan["states"] or scan["tracks"]:
+        out.append("## " + W["rpHScenario"])
+        if scan["states"]:
+            out.append("[[states]]")
+        if scan["tracks"]:
+            out.append("[[trajectory]]")
+    for s in CHAIN_STAGES:            # IN1: the mission only where a site file says what it was
+        if s != "mission" or scan.get("site"):
+            out += ["## " + W["gncStage_" + s], "[[chain %s]]" % s]
+    if len(chain) > 1:                # IN4: the model against reality with two recordings
+        out += ["## " + W["rpChainFidelity"], "[[chain fidelity]]", "## " + W["rpChainIdentify"], "[[chain identify]]"]
+    out += ["## " + W["rpHChainTable"], "[[chain table]]", "## " + W["rpHMarked"], W["rpMarkedHint"], "[[findings]]"]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    return "\n\n".join(out) + "\n"
+
+
+def _template_text(rid: str, scan: Dict[str, Any], W: Dict[str, str], choice: Dict[str, Any], notes: bool,
+                   for_file: bool) -> str:
+    """RT1: Sweeps' answer for each open table, alone or with everything the recordings have. Every part is generic -
+    a template kept from it works with the next flight too."""
+    ref = " | ref " + choice["reference"] if choice.get("reference") and choice["reference"] != scan.get("reference") else ""
+    base = _diff_options(scan, choice)
+    sweeps = list(choice.get("sweeps") or ([choice["sweep"]] if choice.get("sweep") else []))
+    combined = rid == "combined"
+    out = ["# " + W["rpTitleCombined" if combined else "rpTitleSweeps"]]
+    if not for_file:
+        out.append(W["rpIntroCombined" if combined else "rpIntroSweeps"])
+    out.append("[[answer]]")
+    if combined:
+        out.append("[[summary]]")
+    out += ["## " + W["rpHTuning" if combined else "rpHSweeps"]] + _sweep_answers(sweeps)
+    if combined:
+        out += ["## " + W["rpHRecording"], "[[overview]]"]
+        if scan.get("checks"):
+            out += ["## " + W["rpHReq"], "[[requirements]]"]
+        out += ["## " + W["rpHHealth"], "[[health]]", "## " + W["rpHScenario"]]
+        if scan["states"]:
+            out.append("[[states]]")
+        if scan["tracks"]:
+            out.append("[[trajectory]]")
+        out += ["### " + W["rpHMoments"], "[[moments]]"]
+        if scan["pairs"]:
+            out += ["## " + W["rpHTracking"], "[[tracking]]"]
+        if len(scan["objects"]) >= 2:
+            out += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
+        if scan.get("chain"):
+            out += ["## " + W["rpTitleChain"], "[[chain]]"]
+        if scan.get("streams"):
+            out += ["## " + W["rpHMessages"], "[[messages]]"]
+        if len(scan["files"]) >= 2:
+            out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if combined and scan.get("checks"):
+        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    return "\n\n".join(out) + "\n"
+
+
+def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_file: bool = False,
+              sweeps: Sequence[str] = ()) -> str:
+    """The command line's `report --auto`: the automatic report (`kind` "runs": the several-runs one) - ready_text."""
+    return ready_text(kind, scan, lang, {"sweeps": list(sweeps)}, for_file=for_file)
 
 
 def _code_ranges(text: str) -> List[Tuple[int, int]]:

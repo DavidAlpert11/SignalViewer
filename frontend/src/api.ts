@@ -585,6 +585,9 @@ export const api = {
   directionValues: (id: string) => call<{ values: { v: number; n: number; label: string | null }[]; distinct: number; most: number }>("/api/messages/direction-values", { id }),
   messagesStreams: (streams: unknown[], runs?: string[]) => call<{ streams: StreamRow[]; links: StreamLink[] }>("/api/messages/streams", { streams, runs: runs ?? null }),
   reportParts: (runs?: string[], streams?: unknown[]) => call<ReportScan>("/api/report/parts", { runs: runs ?? null, streams: streams ?? null }),
+  /** TM0: the ready reports for what was found, each with its text (backend/app/autoreport.py ready_text) */
+  reportReady: (scan: ReportScan, lang: string, choice: Record<string, unknown>, notes: boolean) =>
+    call<{ reports: { id: string; label: string; hint: string; text: string }[] }>("/api/report/ready", { scan, lang, choice, notes }),
   /** the page (Markdown) - or, for a report written in LaTeX (RE3), the PDF this computer's TeX made (a token) / its error */
   reportPreview: (body: Record<string, unknown>) =>
     call<{ html?: string; tex?: boolean; pdf?: string | null; error?: string | null; line?: number | null }>("/api/report/preview", body),

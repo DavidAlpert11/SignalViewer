@@ -19,7 +19,7 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { fileBase, readyInsert, readyText } from "../reportReady";
+import { fileBase, readyInsert, readyReports } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
@@ -235,7 +235,9 @@ export default function ReportScreen() {
   const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
   const startSweeps = async () => {
     const scan = await api.reportParts(undefined, ws.messageStreams);
-    ready(readyText("sweeps", scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0));
+    const list = await readyReports(scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0);
+    const r = list.find((x) => x.id === "sweeps");
+    if (r) ready(r.text);
   };
   // RE2: a picture kept in the session (downscaled), written ![name](asset:<id>) where the cursor is
   const addPictures = async (files: File[]) => {

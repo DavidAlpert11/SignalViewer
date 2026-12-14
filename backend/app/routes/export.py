@@ -197,6 +197,23 @@ async def report_parts(req: PartsRequest):
     return await heavy(scan, store, req.runs, req.streams)
 
 
+class ReadyRequest(BaseModel):
+    scan: dict                      # what /api/report/parts found (the page keeps it)
+    lang: str = "en"
+    choice: dict = {}               # reference, base, top, small, sweeps (frontend/src/reportReady.ts Choice)
+    notes: bool = False             # the session has notes: a section for them
+
+
+@router.post("/api/report/ready")
+async def report_ready(req: ReadyRequest):
+    """TM0: the ready reports that fit what was found, each with its text - one builder (app/autoreport.py
+    ready_text), the same the command line's `report --auto` uses."""
+    from app.autoreport import ready_list, ready_text
+    sweeps = req.choice.get("sweeps") or []
+    return {"reports": [dict(r, text=ready_text(r["id"], req.scan, req.lang, req.choice, req.notes))
+                        for r in ready_list(req.scan, req.lang, sweeps)]}
+
+
 @router.post("/api/report/preview")
 async def report_preview(req: ReportRequest):
     body = req.model_dump()

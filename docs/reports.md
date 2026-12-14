@@ -72,17 +72,15 @@ not one format:
 recording - 1.50: what to look at, the verdict against the requirements when a checks file is beside the recording,
 the recording with every signal plotted, the automatic check, the scenario with each signal's mean in each state,
 its moments, commanded vs actual, navigation, the chain's final table, the differences between the files - only the
-parts that have something to find), *Control review*, *Navigation review*, *Comparison of the files*, *Several runs - what sets some apart* (1.50, three files or more) (offered when they fit). A report nobody wrote yet
+parts that have something to find; with a checks file, how to reproduce the verdict from the command line), *Comparison of the files*, *Several runs - what sets some apart* (1.50, three files or more), *End to end*, *Lab sheet* (offered when they fit). One builder writes them, the same the command line's `report --auto` uses (*Verification*, *Control review*, *Navigation review*, *Link review* and *Full flight / test report* became the automatic report - it has every part they had; a report written from them still opens). A report nobody wrote yet
 is replaced; otherwise the parts go in where the cursor is. Edit the result like any text - delete a part, move it,
 write around it. **Save as my report template…** keeps your report under a name and offers it again in any
 session; **My parts** (at the end of the list) keeps any piece you select in the text - a paragraph, a table, a few
 parts with their options - under a name, one click into any report; a session template saved from the template library carries the report too, and opening it on the next
 recording brings the report (only when that session has no report of its own yet).
 
-**Report templates** (1.45): three ready reports are templates for a whole round of work - *Full flight / test
-report* (every part the open recordings have: the recording, the requirements when a checks file is beside it, the
-scenario and its moments, commanded vs actual, navigation, messages, the differences, how to reproduce the verdict),
-*Sweeps report* (the answer of the table open in Sweeps - with several tables open, a section for each,
+**Report templates** (1.45): the ready reports are templates for a whole round of work - the *Automatic report*
+(every part the open recordings have), *Sweeps report* (the answer of the table open in Sweeps - with several tables open, a section for each,
 `[[sweep NAME]]`) and *Recordings and Sweeps together* (the tuning chosen in Sweeps, then the flight that tests it).
 A template names no file: each part fills from what is open when the report is made, and a part with nothing open
 says so in its place - so keep it (*Save as my report template…*), then on the next flight open the recordings in
@@ -96,7 +94,7 @@ area of its own: Recordings' tool rail (Data, Create, Compare…) is not beside 
 
 | Write | Puts in |
 |---|---|
-| `[[requirements]]` | **the verification** (1.38): each run against its checks file (`<name>.checks.json` beside it, else `checks.json` in its folder - what *Checks* and `signalviewer-cli check` read): the verdict, a row per requirement (a column per run for two to four runs; above four - a class's submissions, a Monte-Carlo folder - a row per run, a column per requirement with the measured value and ✔ / ✖, and how many it meets), what was measured against its limit, and a plot of each failure around where it failed. `| table` for the table only, `| failures` for only the runs that fail. The ready report *Verification against the requirements* puts it first, then the recording, and how to reproduce the verdict from the command line |
+| `[[requirements]]` | **the verification** (1.38): each run against its checks file (`<name>.checks.json` beside it, else `checks.json` in its folder - what *Checks* and `signalviewer-cli check` read): the verdict, a row per requirement (a column per run for two to four runs; above four - a class's submissions, a Monte-Carlo folder - a row per run, a column per requirement with the measured value and ✔ / ✖, and how many it meets), what was measured against its limit, and a plot of each failure around where it failed. `| table` for the table only, `| failures` for only the runs that fail. The *Automatic report* puts it right after the answer, and ends with how to reproduce the verdict from the command line |
 | `[[overview]]` | **the recording, whatever it holds** (not only flight logs): each file's signals, duration and rate, its data quality (missing values, gaps, repeated or backward time stamps, rate changes), every numeric signal's min / max / mean / std on all its samples, its state signals, and its signals plotted - one file: every signal in the file's order, those of one unit (`[deg]`, `[V]`) that show in one range together, eight plots (`\| plots N` for more or fewer; what is left is said); several files: the first four signals, every file's line in one plot. The automatic report always has it |
 | `[[health]]` | **the automatic check** (1.50): what the app's own check finds in each open file, as in *Checks* - a flight log's health (vibration, clipping, GPS, battery, EKF, motors, board power, the log's errors), any file's (values that are not numbers, a signal that oscillates, commands and how their responses follow) and your own rules (a profile in the profiles folder): a line per file with how many problems and warnings, then a row per finding and when. Judged by the thresholds in force - Settings ▸ *Events found by themselves*, or the recording's thresholds file (Checks shows it); when they are not the defaults the part says where they came from and each one that differs. Its problems and warnings go to `[[summary]]` |
 | `[[tracking]]` | **commanded vs actual**: every command and its measured value, paired by name (`DesRoll`/`Roll`, `roll_cmd`/`roll`, `alt_target`/`alt`, `x_setpoint`/`x`…) - RMS and largest error (and when), bias, delay, and for each step of the command the overshoot and settling time; a table, worst first, and the worst pairs plotted (the command dashed, the error on the right axis - the axis titled with its name and in its colour) |
@@ -175,8 +173,8 @@ direction.
 *Help → Examples → a serial link, from bytes to signals* opens a demo (`examples/serial_link`): TX (header AA 55, a length
 byte, sum8) and RX (header EB 90, CRC-16) as two signals, and the same link as one signal with a `dir` column -
 with a handshake, commands answered by an ACK that echoes their sequence number, three commands lost, one sent
-again, a few checksum errors, a broken length byte and a 1.5 s dropout followed by a reconnect - in a *Link review*
-report.
+again, a few checksum errors, a broken length byte and a 1.5 s dropout followed by a reconnect - in the *Automatic report*
+(its *Messages* section).
 
 ### Comparing files: the main differences and the central region of the change
 

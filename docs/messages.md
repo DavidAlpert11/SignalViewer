@@ -155,7 +155,7 @@ whole message goes only from its own 🗑, after a question that says how many f
 - **Add to the report** - `[[messages <its name>]]` at the end of the report: the framing, a table per message type,
   the order, rates, gaps, requests and replies, the handshake; a stream of NMEA-like text gets the same table by
   sentence id (`GNGGA`, `GPGSV`…) with the sentences whose checksum is wrong (see
-  [Writing a report](reports.md#messages-in-a-byte-stream)). *Report → Ready reports → Link review* writes it all.
+  [Writing a report](reports.md#messages-in-a-byte-stream)). *Report → Ready reports → Automatic report* writes it all (its *Messages* section).
 
 ## A communication channel: patterns, anomalies, similar files
 
