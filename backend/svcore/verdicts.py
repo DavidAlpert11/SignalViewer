@@ -25,7 +25,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 PASS, FAIL, INCONCLUSIVE, NOT_EVALUATED, WAIVED = "pass", "fail", "inconclusive", "not_evaluated", "waived"
 VERDICTS = (FAIL, INCONCLUSIVE, NOT_EVALUATED, PASS, WAIVED)          # worst first
 MARK = {PASS: "✔", FAIL: "✖", INCONCLUSIVE: "?", NOT_EVALUATED: "–", WAIVED: "w"}
-SCHEMA = 1
+SCHEMA = 2                        # 2 (TM sign-off): observations "outside" / "inside", events, the report id
 
 
 def row(name: str, verdict: str, *, run: str = "", signal: str = "", kind: str = "", criterion: str = "",
@@ -102,7 +102,9 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
                        window=r.get("window") or "", rule=_rule(kind), basis=basis, source=source,
                        reason=(r.get("message") or "") if v in (NOT_EVALUATED, WAIVED) and not c.get("waived") else
                        (str(c.get("waived")) if c.get("waived") else ""),
-                       severity=c.get("severity"), rid=str(c.get("id") or "")))
+                       severity=c.get("severity"),
+                       # a stable id in every language: the file's own id, else the name as written / the profile's role
+                       rid=str(c.get("id") or _id(run, str(c.get("_key") or c.get("_name") or r.get("name") or "")))))
     return out
 
 
@@ -241,8 +243,15 @@ def results_doc(rows: Sequence[Dict[str, Any]], config: Dict[str, Any], command:
     """The results file's content: the configuration, the reproduce command, the summary (from `summary`), the rows,
     and the deficiencies (failed normative rows) listed apart - for regression, an archive, an agent."""
     rows = list(rows)
-    return {"schema": SCHEMA, "configuration": config, "reproduce": command, "summary": summary(rows),
-            "rows": rows, "deficiencies": [r["id"] for r in rows if r["normative"] and r["verdict"] == FAIL]}
+    # A2: an observation is never a pass or a fail in the evidence file - "outside" / "inside" the app's own bounds
+    said = [r if r["normative"] else {**r, "verdict": OBS_WORD.get(r["verdict"], r["verdict"])} for r in rows]
+    cfg = config.get("hash") or ""
+    return {"schema": SCHEMA, "report": {"id": "TR-%s" % cfg, "revision": 1}, "configuration": config, "reproduce": command,
+            "summary": summary(rows), "events": events(rows),
+            "rows": said, "deficiencies": [r["id"] for r in rows if r["normative"] and r["verdict"] == FAIL]}
+
+
+OBS_WORD = {FAIL: "outside", PASS: "inside"}
 
 
 def dumps(doc: Dict[str, Any]) -> str:
@@ -404,3 +413,48 @@ def comparison(rows: Sequence[Dict[str, Any]], a: str, b: str) -> Dict[str, Any]
     counts = {k: sum(d["what"] == k for d in out) for k in order}
     counts["moved"] = sum(1 for d in out if d["what"] == "same" and (d["moved"] or 0.0) > CHANGED)
     return {"a": a, "b": b, "normative": any(r["normative"] for r in use), "rows": out, "counts": counts}
+
+
+# ------------------------------------------------------------------------------------------------ units, events (sign-off)
+
+def unit(r: Dict[str, Any]) -> str:
+    """A9: a row's unit - its own, else the one its signal's name carries ("Flow [l/min]"); written one way (m/s²)."""
+    u = r.get("unit") or ""
+    if not u:
+        sig = str(r.get("signal") or "")
+        if sig.endswith("]") and "[" in sig:
+            u = sig[sig.rindex("[") + 1:-1]
+    return u.replace("m/s/s", "m/s²").replace("m/s^2", "m/s²")
+
+
+def with_unit(v: Any, u: str) -> str:
+    return "—" if v is None else ("%s %s" % (fmt(v), u)).strip()
+
+
+EVENT_GAP = 5.0                  # s: failures of one run closer than this are one event (A7)
+
+
+def events(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A7: the failures (normative) and the observations outside, clustered per run by time - one event per moment, with
+    a stable id (from its rows' ids), its span, the rows merged, and the worst normative row in it (or None)."""
+    bad = sorted((r for r in rows if r["verdict"] == FAIL and r["at"] is not None and r.get("kind") != "fidelity"),
+                 key=lambda r: (r["run"], r["at"]))
+    out: List[Dict[str, Any]] = []
+    for r in bad:
+        e = out[-1] if out else None
+        if e and e["run"] == r["run"] and r["at"] - e["t1"] <= EVENT_GAP:
+            e["rows"].append(r)
+            e["t1"] = max(e["t1"], r["at"])
+        else:
+            out.append({"run": r["run"], "t0": r["at"], "t1": r["at"], "rows": [r]})
+    res = []
+    for e in out:
+        norm = [r for r in e["rows"] if r["normative"]]
+        worst_row = min(norm, key=lambda r: r["margin"] if r["margin"] is not None else 0.0) if norm else None
+        res.append({"id": "E" + hashlib.sha1("|".join(sorted(r["id"] for r in e["rows"])).encode("utf-8")).hexdigest()[:8],
+                    "run": e["run"], "t0": e["t0"], "t1": e["t1"], "normative": bool(norm), "merged": len(e["rows"]),
+                    "rows": [r["id"] for r in e["rows"]], "worst": worst_row["id"] if worst_row else None})
+    # the events with a failed criterion first, the worst margin first; then the observations' by size
+    res.sort(key=lambda e: (not e["normative"], min((r["margin"] or 0.0) for r in rows if r["id"] in e["rows"] and r["normative"])
+                            if e["normative"] else -e["merged"], e["t0"]))
+    return res

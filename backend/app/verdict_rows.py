@@ -43,7 +43,9 @@ def profile_rows(store, rid: str, pick: Optional[Dict[str, Any]], lang: str = "e
         crit = [{**c, "t0": w["t0"], "t1": w["t1"]} for c in crit]
     res = run_checks(lr.run.file_path or lr.name, crit, store, rid)["results"]
     label = profiles.WORDS.get(lang, profiles.WORDS["en"])["kind"].get(prof["kind"], prof["kind"])
-    src = "profile %s%s" % (prof["id"] if prof["id"] != prof["kind"] else label, "" if pick["chosen"] else " (suggested)")
+    src = "%s %s v%s, %s" % (profiles.WORDS.get(lang, profiles.WORDS["en"]).get("profile", "profile"), prof["id"], prof["version"],
+                             profiles.WORDS.get(lang, profiles.WORDS["en"]).get("chosen" if pick["chosen"] else "suggested",
+                                                                               "chosen" if pick["chosen"] else "suggested"))
     return vd.from_requirements(res, crit, lr.name, src, basis="profile" if pick["chosen"] else None), missing
 
 
@@ -118,7 +120,7 @@ def profile_ref(pick: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
     if not pick:
         return None
     p = pick["profile"]
-    return {"id": p["id"], "kind": p["kind"], "chosen": "yes" if pick["chosen"] else "suggested",
+    return {"id": p["id"], "kind": p["kind"], "version": p["version"], "chosen": "yes" if pick["chosen"] else "suggested",
             "limits": "; ".join("%s %g..%g" % c for c in p["checks"])}
 
 

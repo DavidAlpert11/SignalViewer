@@ -32,7 +32,8 @@ def test_new_failures_fixed_and_moved_against_the_baseline(tmp_path):
     res = json.loads((tmp_path / "b.results.json").read_text(encoding="utf-8"))
     base = json.loads((tmp_path / "a.results.json").read_text(encoding="utf-8"))
     assert res["against"]["baseline"] == base["configuration"]["hash"] and res["against"]["counts"]["new_fail"] == 1
-    assert res["reproduce"].endswith("--against a.results.json")
+    assert res["reproduce"].endswith("--against a.results.json --out b.md")
+    assert res["reproduce"] in (tmp_path / "b.md").read_text(encoding="utf-8")         # the same command in the report
 
 
 def test_the_comparison_itself():

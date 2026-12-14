@@ -50,14 +50,16 @@ PROFILES: Dict[str, Dict[str, Any]] = {
 }
 
 WORDS: Dict[str, Dict[str, Any]] = {
-    "en": {"kind": {"generic": "Generic", "aircraft": "Aircraft", "uav": "Fixed-wing UAV", "drone": "Multirotor drone",
+    "en": {"profile": "profile", "chosen": "chosen", "suggested": "suggested - observations",
+           "kind": {"generic": "Generic", "aircraft": "Aircraft", "uav": "Fixed-wing UAV", "drone": "Multirotor drone",
                     "missile": "Missile", "ship": "Ship", "vehicle": "Ground vehicle"},
            "role": {"roll": "roll", "pitch": "pitch", "climb": "climb rate", "airspeed": "airspeed", "speed": "speed",
                     "vibration": "vibration", "load": "load factor", "alpha": "angle of attack", "lateral": "lateral acceleration",
                     "xtrack": "cross-track error", "mach": "Mach"},
            "within": "{role} within {lo} … {hi} {unit}", "below": "{role} at most {hi} {unit}",
            "abs": "|{role}| at most {hi} {unit}", "missing": "no {role} in the recording (a signal named like {words})"},
-    "he": {"kind": {"generic": "כללי", "aircraft": "כלי טיס", "uav": "כטב\"ם כנף קבועה", "drone": "רחפן רב-להבי",
+    "he": {"profile": "פרופיל", "chosen": "נבחר", "suggested": "מוצע - תצפיות",
+           "kind": {"generic": "כללי", "aircraft": "כלי טיס", "uav": "כטב\"ם כנף קבועה", "drone": "רחפן רב-להבי",
                     "missile": "טיל", "ship": "כלי שיט", "vehicle": "רכב קרקעי"},
            "role": {"roll": "גלגול", "pitch": "עלרוד", "climb": "קצב טיפוס", "airspeed": "מהירות אוויר", "speed": "מהירות",
                     "vibration": "רעידות", "load": "מקדם עומס", "alpha": "זווית התקפה", "lateral": "תאוצה רוחבית",
@@ -125,6 +127,9 @@ def guess(names: Sequence[str]) -> Optional[str]:
     return None
 
 
+VERSION = "1"                   # the built-in profiles' limits; raised whenever one of them changes
+
+
 def load(kind: str, user: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """A profile ready to judge: {"id", "kind", "checks": [(role, lo, hi)], "notAsked", "flies"} - a user's profile file
     with "base" takes its base's checks and changes the limits it names ("roll": 30 for ±30, or [lo, hi])."""
@@ -141,8 +146,9 @@ def load(kind: str, user: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         elif isinstance(v, (list, tuple)) and len(v) == 2:
             lo, hi = v
         checks.append((role, lo, hi))
+    # A2 / A11: a profile is named with its version - the built-in ones' VERSION, a user's file its own "version"
     return {"id": (user or {}).get("name") or base, "kind": base, "checks": checks, "notAsked": list(p["notAsked"]),
-            "flies": bool(p.get("flies"))}
+            "flies": bool(p.get("flies")), "version": str((user or {}).get("version") or VERSION)}
 
 
 def criteria(profile: Dict[str, Any], names: Sequence[str], lang: str = "en") -> Tuple[List[Dict[str, Any]], List[str]]:
@@ -160,7 +166,7 @@ def criteria(profile: Dict[str, Any], names: Sequence[str], lang: str = "en") ->
         for s in sigs:
             k = 1.0 if unit and unit_of(s) else scale(role, s)        # a unit named: the check converts the signal (OR-N6)
             leaf = re.split(r"[./]", re.sub(r"\s*\[[^\]]*\]\s*$", "", s))[-1]
-            out.append({"name": name + (" · " + leaf if len(sigs) > 1 else ""), "signal": s,
+            out.append({"name": name + (" · " + leaf if len(sigs) > 1 else ""), "signal": s, "_key": "profile:%s:%s" % (role, s),
                         "lo": lo * k, "hi": hi * k, "role": role, **({"unit": unit} if unit and unit_of(s) else {})})
     return out, missing
 

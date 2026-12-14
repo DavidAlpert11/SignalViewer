@@ -57,7 +57,7 @@ def test_a_chosen_profile_judges_and_its_limits_can_fail(tmp_path):
     assert "Not asked of this kind: airspeed" in md
     res = json.loads((tmp_path / "c.results.json").read_text(encoding="utf-8"))
     assert res["configuration"]["profile"]["kind"] == "drone" and res["configuration"]["profile"]["chosen"] == "yes"
-    assert res["reproduce"].endswith("--profile drone")
+    assert "--profile drone --out" in res["reproduce"] and res["configuration"]["profile"]["version"] == "1"
     assert any(r["basis"] == "profile" and r["verdict"] == "fail" for r in res["rows"])
 
 

@@ -92,7 +92,8 @@ def in_language(checks: List[dict], lang: Optional[str]) -> List[dict]:
     out = []
     for c in checks:
         alt = (c.get("names") or {}).get(lang) if lang and isinstance(c.get("names"), dict) else None
-        out.append({**c, "name": alt} if isinstance(alt, str) and alt.strip() else c)
+        # the name as written stays as `_name`: a check's id (results.json, regression) never depends on the language
+        out.append({**c, "name": alt, "_name": c.get("name")} if isinstance(alt, str) and alt.strip() else c)
     return out
 
 

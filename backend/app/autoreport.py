@@ -476,20 +476,27 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
     req: Dict[str, Any] = {"path": out, "format": fmt, "title": title or (m.group(1).strip() if m else ""), "lang": lang, "theme": theme,
            "text": body if not title or not m else body.replace(m.group(0), "# " + title, 1), "items": items, "notes": [], "assets": {}, "deck": deck}
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
-    page = reportdoc.build_doc(store, req, fmt, out)
+    from app import verdict_rows
+    from app.reportparts_verdicts import REPRODUCE
+    cmd = ""
+    if rids:                     # TM1 (spec ★ A11): how to make it again - the same command in the report and results.json
+        files = [{"name": os.path.basename(store.get(r).run.file_path or store.get(r).name)} for r in rids]
+        prof = profile_in(text)
+        base = verdict_rows.against_in(text)
+        cmd = "signalviewer-cli report %s %s%s%s --out %s" % (
+            "--runs" if kind == "runs" else "--auto" if doc is None else "--doc <report.md>", check_args(files),
+            " --profile %s" % prof if prof else "", " --against %s" % os.path.basename(base) if base else "", os.path.basename(out))
+    token = REPRODUCE.set(cmd)
+    try:
+        page = reportdoc.build_doc(store, req, fmt, out)
+    finally:
+        REPRODUCE.reset(token)
     if page is not None:
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(page)
     made = {"report": out, "format": fmt, "parts": sum(1 for it in items if it.get("kind") == "part"),
             "plots": sum(len(it.get("plots") or []) for it in items if it.get("kind") == "plots"), "problems": problems}
     if rids:                     # TM1 (spec ★ A11): the verdicts beside the report - what it depends on, how to make it again
-        from app import verdict_rows
-        files = [{"name": os.path.basename(store.get(r).run.file_path or store.get(r).name)} for r in rids]
-        cmd = "signalviewer-cli report %s %s --out %s" % ("--runs" if kind == "runs" else "--auto" if doc is None else "--doc <report.md>",
-                                                         check_args(files), os.path.basename(out))
-        prof = profile_in(text)
-        base = verdict_rows.against_in(text)
-        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd + (" --profile %s" % prof if prof else "") +
-                                                    (" --against %s" % os.path.basename(base) if base else ""), prof,
+        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd, prof,
                                                     base if not base or os.path.isabs(base) else os.path.abspath(base))
     return made

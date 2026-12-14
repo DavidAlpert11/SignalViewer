@@ -33,7 +33,7 @@ def test_the_opening_the_table_and_the_results_file_agree(tmp_path):
     assert "✖ **FAIL** - 2 of 4 declared criteria failed." in top
     assert "✔ 2 passed · ✖ 2 failed · ? 0 inconclusive · – 0 not evaluated" in top
     assert "*Automatic - not reviewed*" in top and "**Reviewed by:**" in top           # A11: a delivered file
-    assert "Overshoot at most 10 % (y overshoot ≤ 10 %) - 20.22 % (-10.22)" in top     # A3: name, criterion, measured, margin
+    assert "Overshoot at most 10 % (y overshoot ≤ 10 %) and 1 more criteria - 20.22 % (margin -10.22 %)" in top     # A3: name, criterion, measured, margin
     # the failed criteria are ✖ once, with their numbers - not again as a ⚠ event
     assert "⚠ Overshoot" not in top
     rows = [ln for ln in md.split("## Results")[1].split("## Coverage")[0].splitlines() if ln.startswith("| ✖") or ln.startswith("| ✔")]

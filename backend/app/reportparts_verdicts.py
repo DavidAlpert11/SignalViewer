@@ -36,6 +36,17 @@ W: Dict[str, Dict[str, Any]] = {
         "partial": " ({n} only partly checkable)", "waived": " · {n} waived",
         "obs_count": "Observations (never a Fail): {k} outside of {n} looked at{src}.",
         "obs_src": {"auto": "{n} by the app's automatic check", "profile": "{n} by the suggested profile's limits", "other": "{n} other"},
+        "id_files_many": "**Files:** {n} runs ({first} … {last}; each with its hash in How it was checked)",
+        "id_filedate": "file dated {d}", "id_nodate": "date not recorded", "id_len": "{s} s long",
+        "id_phase": "{how} {t0} – {t1} s", "id_profile": "**profile** {id} v{v}, {how}", "id_chosen": "chosen",
+        "id_suggested": "suggested (observations)", "id_report": "**report** `{id}` rev {rev}, made {at}",
+        "id_config": "**configuration** `{hash}`", "id_stamp": "*Automatic - not reviewed*",
+        "how_time": "time base: the recording's own clock, s (a step's metrics from its step)",
+        "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
+        "how_gate_ok": "data quality: usable", "how_gate_doubt": "data quality: in doubt - see Data quality",
+        "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
+        "ev_many": "{first} and {n} more criteria", "ev_merged": " · {n} findings merged", "margin_w": "margin",
+        "ev_more": "{n} more failed events - see Results.", "ev_with": " · with it: {t}",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
@@ -74,7 +85,7 @@ W: Dict[str, Dict[str, Any]] = {
                    "drone, missile, ship or vehicle - to judge against its limits.",
         "pf_not": "Not asked of this kind: {list}.", "pf_missing": "Asked, not in the recording: {list}.",
         "pf_generic": "**Profile: generic** - no limits of a kind; only the checks file and the app's own observations.",
-        "how_pf": "the profile {kind}", "how_pf_guess": "the profile {kind} (suggested - observations)",
+        "how_pf": "the profile {kind} v{v}", "how_pf_guess": "the profile {kind} v{v} (suggested - observations)",
         "rg_line": "**Against the baseline** `{hash}` ({files}): {counts}.",
         "rg_counts": {"new_fail": "✖ {n} newly failing", "fixed": "✔ {n} fixed", "still_fail": "{n} still failing",
                       "changed": "~ {n} moved", "new": "{n} new checks", "gone": "{n} no longer checked"},
@@ -101,6 +112,17 @@ W: Dict[str, Dict[str, Any]] = {
         "partial": " ({n} ניתנים לבדיקה רק בחלקם)", "waived": " · {n} בפטור",
         "obs_count": "תצפיות (אף פעם לא כישלון): {k} מחוץ לגבול מתוך {n} שנבדקו{src}.",
         "obs_src": {"auto": "{n} בבדיקה האוטומטית של האפליקציה", "profile": "{n} בגבולות הפרופיל המוצע", "other": "{n} אחרות"},
+        "id_files_many": "**קבצים:** {n} ריצות ({first} … {last}; כל אחת עם ה-hash שלה ב'איך נבדק')",
+        "id_filedate": "תאריך הקובץ {d}", "id_nodate": "התאריך לא הוקלט", "id_len": "באורך {s} ש'",
+        "id_phase": "{how} {t0} – {t1} ש'", "id_profile": "**פרופיל** {id} v{v}, {how}", "id_chosen": "נבחר",
+        "id_suggested": "מוצע (תצפיות)", "id_report": "**דוח** `{id}` גרסה {rev}, הופק {at}",
+        "id_config": "**תצורה** `{hash}`", "id_stamp": "*אוטומטי - לא נסקר*",
+        "how_time": "בסיס הזמן: השעון של ההקלטה עצמה, בשניות (מדדי מדרגה - מהמדרגה)",
+        "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
+        "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
+        "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
+        "ev_many": "{first} ועוד {n} קריטריונים", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח",
+        "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "ev_with": " · יחד איתו: {t}",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
@@ -138,7 +160,7 @@ W: Dict[str, Dict[str, Any]] = {
                    "ship או vehicle - כדי לשפוט מול הגבולות שלו.",
         "pf_not": "לא נדרש מסוג כזה: {list}.", "pf_missing": "נדרש, לא בהקלטה: {list}.",
         "pf_generic": "**פרופיל: כללי** - בלי גבולות של סוג; רק קובץ הבדיקות והתצפיות של האפליקציה.",
-        "how_pf": "הפרופיל {kind}", "how_pf_guess": "הפרופיל {kind} (הצעה - תצפיות)",
+        "how_pf": "הפרופיל {kind} v{v}", "how_pf_guess": "הפרופיל {kind} v{v} (הצעה - תצפיות)",
         "rg_line": "**מול קו הבסיס** `{hash}` ({files}): {counts}.",
         "rg_counts": {"new_fail": "✖ {n} נכשלים לראשונה", "fixed": "✔ {n} תוקנו", "still_fail": "{n} עדיין נכשלים",
                       "changed": "~ {n} זזו", "new": "{n} בדיקות חדשות", "gone": "{n} כבר לא נבדקים"},
@@ -150,6 +172,12 @@ W: Dict[str, Dict[str, Any]] = {
         "rg_bad": "אי אפשר לקרוא את קו הבסיס {f} ({e}) - תנו את קובץ התוצאות שנכתב ליד דוח קודם.",
     },
 }
+
+import contextvars
+
+# the command that makes this report again, set by the command line while it builds one (app/autoreport.make): Method
+# prints exactly what results.json holds; in the app (no command) Method writes the files' own `report --auto`
+REPRODUCE: "contextvars.ContextVar[str]" = contextvars.ContextVar("reproduce", default="")
 
 TOP_EVENTS = 3
 GLANCE = 5
@@ -300,31 +328,50 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         across = opening(p, list(rids))
         if across:
             p.say(across)
-    files = ", ".join("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—") for i in j["config"]["inputs"])
-    p.say(w["identity"].format(files=files, hash=j["config"]["hash"], app=j["app"]))
+    p.say(_identity(p, rids, j))
     how = [w["how_req"].format(f=os.path.basename(c), n=len({r["name"] for r in rows if r["basis"] == "requirement" and c and
                                                               r["source"].startswith(os.path.basename(c))}))
            for c in j["used"]]
     if j["pick"]:
-        how.append(w["how_pf" if j["pick"]["chosen"] else "how_pf_guess"].format(kind=_kind(p, j["pick"])))
+        how.append(w["how_pf" if j["pick"]["chosen"] else "how_pf_guess"].format(kind=_kind(p, j["pick"]), v=j["pick"]["profile"]["version"]))
     how.append(w["how_auto"])
-    p.say(w["how"].format(list=" · ".join(how + _windows(p, rids))))
-    failed = [r for r in rows if r["normative"] and r["verdict"] == vd.FAIL]
-    if failed:          # A3: the failed criterion with its numbers, worst margin first
-        failed.sort(key=lambda r: (r["margin"] if r["margin"] is not None else 0.0))
-        p.say(w["top_failed"] + "\n" + "\n".join(
-            "- ✖ %s%s" % (_crit(r), " - %s (%s)" % (("%s %s" % (vd.fmt(r["measured"]), r["unit"])).strip(), vd.fmt(r["margin"]))
-                          if r["measured"] is not None else "") for r in failed[:TOP_EVENTS]))
+    p.say(w["how"].format(list=" · ".join(how + _windows(p, rids) + _how_more(p, rids, j))))
     mine = [h for h in highlights if h.get("part") != "requirements"]       # those are the ✖ above, with their numbers
     ranked = [h for h in ranked_highlights(mine + _observed(p, rids, rows, mine), S_) if h["level"] in ("fail", "warn")]
     # A7: events first - a finding spread over minutes (a signal's repeats) is in the details, not on page 1
     ranked.sort(key=lambda h: "t0" in h and h["t1"] - h["t0"] > EVENT_SPAN)
+    evs = [e for e in vd.events(rows) if e["normative"]]
+    joined: set = set()
+    rid_of = {p.store.get(r).name: r for r in rids}
+    if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
+        by = {r["id"]: r for r in rows}
+        def ev_line(e: Dict[str, Any]) -> str:
+            mine = [by[i] for i in e["rows"] if by[i]["normative"]]
+            r = by[e["worst"]]
+            u = vd.unit(r)
+            span = vd.fmt(round(e["t0"], 2)) if e["t1"] - e["t0"] < 0.005 else "%s – %s" % (vd.fmt(round(e["t0"], 2)), vd.fmt(round(e["t1"], 2)))
+            what = _crit(r) if len(mine) == 1 else w["ev_many"].format(first=_crit(r), n=len(mine) - 1)
+            nums = " - %s (%s %s)" % (vd.with_unit(r["measured"], u), w["margin_w"], vd.with_unit(r["margin"], u)) if r["measured"] is not None else ""
+            more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > len(mine) else ""
+            # A7: what the app observed at the same moment is this event, not another line on page 1
+            near = [h for h in ranked if "t0" in h and (not h.get("run") or h.get("run") == rid_of.get(e["run"]))
+                    and h["t0"] <= e["t1"] + vd.EVENT_GAP and h["t1"] >= e["t0"] - vd.EVENT_GAP]
+            for h in near:
+                joined.add(id(h))
+            if near:
+                t = near[0]["text"].split(" - with it")[0]
+                more += w["ev_with"].format(t=(t if len(t) <= 120 else t[:120].rsplit(" ", 1)[0] + " …").rstrip("."))
+            return "- ✖ %s · %s%s s · %s%s%s" % (e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, what, nums, more)
+        p.say(w["top_failed"] + "\n" + "\n".join(ev_line(e) for e in evs[:TOP_EVENTS]))
+        if len(evs) > TOP_EVENTS:
+            p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
+    ranked = [h for h in ranked if id(h) not in joined][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
     if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
         def line(h: Dict) -> str:
             go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
             t = h["text"] if len(h["text"]) <= 220 else h["text"][:220].rsplit(" ", 1)[0] + " …"
             return "- ⚠ %s%s" % (t.rstrip("."), go)
-        p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked[:TOP_EVENTS]))
+        p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked))
     seen: Dict[str, Dict] = {}
     for f in facts:
         seen.setdefault(f["key"], f)
@@ -337,6 +384,71 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
 
 
 _LOG_LINES = ("logWarnings", "logErrors")          # what the log says of itself ranks under what was measured
+
+
+def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any]) -> str:
+    """B2: one line - the files (a campaign: how many, the hashes in Method), the date, the length, the phases, the
+    profile with its version, the report's id and revision, when it was made, the configuration hash, the stamp."""
+    import datetime
+    from app.validity import active_window
+    w = _w(p)
+    ins = j["config"]["inputs"]
+    files = (", ".join("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—") for i in ins) if len(ins) <= 3 else
+             w["id_files_many"].format(n=len(ins), first=ins[0]["name"], last=ins[-1]["name"]))
+    runs = [p.store.get(r).run for r in rids]
+    t0 = min(float(r.start_time) for r in runs)
+    if t0 > 1e9:                                         # epoch seconds: the recording's own date, UTC
+        date = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    else:
+        paths = [r.file_path for r in runs if r.file_path and os.path.isfile(r.file_path)]
+        date = (w["id_filedate"].format(d=datetime.datetime.fromtimestamp(min(os.path.getmtime(x) for x in paths)).strftime("%Y-%m-%d"))
+                if paths else w["id_nodate"])
+    length = max(float(r.end_time - r.start_time) for r in runs)
+    parts = [files, date, w["id_len"].format(s=vd.fmt(round(length, 1)))]
+    if len(rids) == 1:
+        win = active_window(p.store, rids[0])
+        if win:
+            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))))
+    pick = j["pick"]
+    if pick:
+        parts.append(w["id_profile"].format(id=pick["profile"]["id"], v=pick["profile"]["version"],
+                                            how=w["id_chosen" if pick["chosen"] else "id_suggested"]))
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    parts += [w["id_report"].format(id="TR-" + j["config"]["hash"], rev=1, at=now),
+              w["id_config"].format(hash=j["config"]["hash"]), "Signal Viewer %s" % j["app"], w["id_stamp"]]
+    return " · ".join(parts)
+
+
+def _how_more(p: Part, rids: Sequence[str], j: Dict[str, Any]) -> List[str]:
+    """B4: the time base, the judged signals' sample rate (and so the resolution of every time), the data-quality gate's
+    result and what was not evaluated - never left out ("none")."""
+    import numpy as np
+    w = _w(p)
+    sigs = {(r["run"], r["signal"]) for r in j["rows"] if r["normative"] and r["signal"]} or \
+           {(r["run"], r["signal"]) for r in j["rows"] if r["signal"]}
+    rid_of = {p.store.get(r).name: r for r in rids}
+    rates = []
+    for run, sig in sigs:
+        rid = rid_of.get(run)
+        if not rid:
+            continue
+        sg = p.store.get(rid).run.signals.get(sig.split(",")[0])
+        if sg is None:
+            continue
+        t = np.asarray(sg.time if sg.time is not None else p.store.get(rid).run.time, dtype=float)
+        if len(t) > 2:
+            dt = float(np.median(np.diff(t)))
+            if dt > 0:
+                rates.append(1.0 / dt)
+    out = [w["how_time"]]
+    if rates:
+        lo, hi = min(rates), max(rates)
+        rate = vd.fmt(round(lo)) if hi - lo < 0.5 else "%s – %s" % (vd.fmt(round(lo)), vd.fmt(round(hi)))
+        out.append(w["how_rate"].format(r=rate, dt=vd.fmt(1.0 / hi, 2)))
+    out.append(w["how_gate_doubt" if j["summary"]["doubt"] else "how_gate_ok"])
+    ne = [r for r in j["rows"] if r["normative"] and r["verdict"] == vd.NOT_EVALUATED]
+    out.append(w["how_ne"].format(n=len(ne)) if ne else w["how_ne_none"])
+    return out
 
 
 def _kind(p: Part, pick: Dict[str, Any]) -> str:
@@ -532,7 +644,11 @@ def method(p: Part, rids: List[str], arg: str, o: Dict, command: Optional[str] =
         p.say(w[k])
     p.say(w["m_config"].format(hash=cfg["hash"], inputs=inputs, checks=checks, app=j["app"]))
     files = [p.store.get(r).run.file_path for r in rids]
-    if all(files):
+    cmd = REPRODUCE.get()
+    if not cmd and all(files):
         from app.autoreport import check_args
-        p.say(w["m_reproduce"] + "\n\n```\nsignalviewer-cli report --auto %s\n```" %
-              check_args([{"name": os.path.basename(f or "")} for f in files]))
+        pick = j["pick"]
+        cmd = "signalviewer-cli report --auto %s%s" % (check_args([{"name": os.path.basename(f or "")} for f in files]),
+                                                      " --profile %s" % pick["profile"]["id"] if pick and pick["chosen"] else "")
+    if cmd:
+        p.say(w["m_reproduce"] + "\n\n```\n%s\n```" % cmd)
