@@ -21,6 +21,7 @@ from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, 
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_verdicts as _rv
 from app.reportparts_fidelity import fidelity as _fidelity
+from app import reportparts_campaign as _campaign
 
 # ------------------------------------------------------------------------------------------------ tracking
 
@@ -1271,7 +1272,8 @@ def stretches(p: Part, rids: List[str], arg: str, o: Dict):
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
        "chain": chain, "health": health, "runs": runs, "stretches": stretches,
        "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method,
-       "profile": _rv.profile, "regression": _rv.regression, "fidelity": _fidelity}
+       "profile": _rv.profile, "regression": _rv.regression, "fidelity": _fidelity,
+       "campaign": _campaign.campaign, "comparison": _campaign.comparison}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded

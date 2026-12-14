@@ -298,3 +298,109 @@ def regression(rows: Sequence[Dict[str, Any]], baseline: Dict[str, Any]) -> Dict
                                 "state": (baseline.get("summary") or {}).get("state")},
             "observations": [(baseline.get("summary") or {}).get("observations_outside"), obs_now],
             "counts": {k: len(v) for k, v in out.items()}}
+
+
+# ------------------------------------------------------------------------------------------------ campaign / comparison (TM7)
+
+CPK_RUNS = 30                     # a process capability only from this many judged runs of one check (C: appendix)
+
+
+def _judged_rows(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The rows a campaign or a comparison counts: the normative ones; when there is none, a profile's suggested checks
+    (observations - said so) - never the app's free-text findings, whose names change from run to run."""
+    rows = [r for r in rows if r.get("kind") != "fidelity"]     # a pair's check (TM6), not one run's
+    norm = [r for r in rows if r["normative"]]
+    return norm or [r for r in rows if r.get("source", "").startswith("profile") and r.get("kind") != "health"]
+
+
+def runs_summary(rows: Sequence[Dict[str, Any]], runs: Sequence[str]) -> List[Dict[str, Any]]:
+    """Each run's own count, from `summary` (one function counts, A1), in the order given."""
+    return [{"run": n, **summary([r for r in rows if r["run"] == n])} for n in runs]
+
+
+def campaign(rows: Sequence[Dict[str, Any]], runs: Sequence[str]) -> Dict[str, Any]:
+    """TM7: N runs judged by the same checks. Per check: in how many runs it was judged, passed, failed, its pass rate,
+    the worst run (the smallest margin) and whether it is intermittent (passed in some runs, failed in others); a
+    one-sided capability index from the margins only with >= CPK_RUNS judged runs. Per run: its own summary. The
+    counts are requirement x run, labelled so (A1)."""
+    use = _judged_rows(rows)
+    normative = any(r["normative"] for r in use)
+    by: Dict[str, List[Dict[str, Any]]] = {}
+    for r in use:
+        by.setdefault(_key(r, False), []).append(r)
+    checks = []
+    for k, rs in by.items():
+        ev = [r for r in rs if r["verdict"] in (PASS, FAIL)]
+        npass = sum(r["verdict"] == PASS for r in ev)
+        nfail = len(ev) - npass
+        with_m = [r for r in ev if r["margin"] is not None]
+        w = min(with_m, key=lambda r: r["margin"]) if with_m else (next((r for r in ev if r["verdict"] == FAIL), None))
+        cpk = None
+        if len(with_m) >= CPK_RUNS:
+            ms = [float(r["margin"]) for r in with_m]
+            mean = sum(ms) / len(ms)
+            sd = math.sqrt(sum((m - mean) ** 2 for m in ms) / (len(ms) - 1))
+            cpk = mean / (3 * sd) if sd > 0 else None
+        checks.append({"key": k, "name": rs[0]["name"], "criterion": rs[0]["criterion"], "signal": rs[0]["signal"],
+                       "unit": rs[0]["unit"], "limit": rs[0]["limit"], "basis": rs[0]["basis"], "source": rs[0]["source"],
+                       "runs": len(rs), "judged": len(ev), "pass": npass, "fail": nfail,
+                       "not_evaluated": sum(r["verdict"] in (NOT_EVALUATED, INCONCLUSIVE) for r in rs),
+                       "rate": (npass / len(ev)) if ev else None, "intermittent": npass > 0 and nfail > 0,
+                       "worst": None if w is None else {"run": w["run"], "measured": w["measured"], "margin": w["margin"],
+                                                       "at": w["at"], "verdict": w["verdict"]},
+                       "failed_in": sorted({r["run"] for r in rs if r["verdict"] == FAIL}),
+                       "cpk": cpk, "n_cpk": len(with_m), "margins": [float(r["margin"]) for r in with_m]})
+    checks.sort(key=lambda c: (-(c["fail"] > 0), c["rate"] if c["rate"] is not None else 2.0, c["name"]))
+    per_run = runs_summary(use, runs) if normative else [
+        {"run": n, "state": "findings_only", "outside": sum(r["run"] == n and r["verdict"] == FAIL for r in use)} for n in runs]
+    bad = [x["run"] for x in per_run if (x["state"] == FAIL if normative else x["outside"])]
+    worst_run = None
+    if bad:                                 # the run that failed the most checks, then by its smallest margin
+        def score(n: str):
+            mine = [r for r in use if r["run"] == n]
+            return (-sum(r["verdict"] == FAIL for r in mine), min((r["margin"] for r in mine if r["margin"] is not None), default=0.0))
+        worst_run = sorted(bad, key=score)[0]
+    return {"normative": normative, "runs": list(runs), "checks": checks, "per_run": per_run,
+            "runs_failed": bad, "runs_clean": [n for n in runs if n not in bad], "worst_run": worst_run,
+            "intermittent": [c["name"] for c in checks if c["intermittent"]],
+            "cells": {"pass": sum(c["pass"] for c in checks), "fail": sum(c["fail"] for c in checks),
+                      "not_evaluated": sum(c["not_evaluated"] for c in checks)}}
+
+
+def comparison(rows: Sequence[Dict[str, Any]], a: str, b: str) -> Dict[str, Any]:
+    """TM7: two runs judged by the same checks, the change first - what fails only in B (newly), only in A (fixed in
+    B), in both, then what moved most (the margin, as a share of the limit), then the rest unchanged."""
+    use = _judged_rows(rows)
+    ra = {_key(r, False): r for r in use if r["run"] == a}
+    rb = {_key(r, False): r for r in use if r["run"] == b}
+    out = []
+    for k in list(ra) + [k for k in rb if k not in ra]:
+        x, y = ra.get(k), rb.get(k)
+        r = y or x
+        assert r is not None
+        va, vb = (x or {}).get("verdict"), (y or {}).get("verdict")
+        if va != FAIL and vb == FAIL:
+            what = "only_b"
+        elif va == FAIL and vb != FAIL:
+            what = "only_a"
+        elif va == FAIL and vb == FAIL:
+            what = "both"
+        elif x is None or y is None:
+            what = "one_side"
+        else:
+            what = "same"
+        dm = None
+        if x and y and x["measured"] is not None and y["measured"] is not None:
+            dm = float(y["measured"]) - float(x["measured"])
+        dmargin = None
+        if x and y and x["margin"] is not None and y["margin"] is not None:
+            dmargin = float(y["margin"]) - float(x["margin"])
+        scale = abs(r["limit"]) if r.get("limit") else 1.0
+        out.append({"key": k, "name": r["name"], "criterion": r["criterion"], "unit": r["unit"], "limit": r["limit"],
+                    "basis": r["basis"], "what": what, "a": x, "b": y, "delta": dm, "dmargin": dmargin,
+                    "moved": None if dmargin is None else abs(dmargin) / scale})
+    order = {"only_b": 0, "only_a": 1, "both": 2, "one_side": 4, "same": 3}
+    out.sort(key=lambda d: (order[d["what"]], -(d["moved"] or 0.0), d["name"]))
+    counts = {k: sum(d["what"] == k for d in out) for k in order}
+    counts["moved"] = sum(1 for d in out if d["what"] == "same" and (d["moved"] or 0.0) > CHANGED)
+    return {"a": a, "b": b, "normative": any(r["normative"] for r in use), "rows": out, "counts": counts}

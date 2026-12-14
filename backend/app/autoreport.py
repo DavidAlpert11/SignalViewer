@@ -87,6 +87,13 @@ def _diff_options(scan: Dict[str, Any], choice: Dict[str, Any], *more: str) -> s
     return " | " + ", ".join(o) if o else ""
 
 
+def _base_only(opts: str) -> str:
+    """[[comparison]] takes the baseline of [[differences]]'s options, not its top N or tolerance."""
+    import re as _re
+    m = _re.search(r"base ([^,]+)", opts)
+    return " | base " + m.group(1).strip() if m else ""
+
+
 def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = ()) -> List[Dict[str, str]]:
     """The ready reports that fit what was found (the automatic one always), each with its label and hint."""
     W = WORDS.get(lang, WORDS["en"])
@@ -139,12 +146,18 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out.append(W["rpIntro"])
     # TM3 (spec ★ skeleton B): the automatic report opens with the verdict - badge, counts, identity, how it was
     # checked, the top events - then Results; the observations, the coverage, the data quality, the method, and the
-    # statistics last (A12). Comparison and several runs keep their answer until TM7.
-    out += ["[[bottomline]]"] if auto else ["[[answer]]", "[[summary]]"]
+    # statistics last (A12). TM7: comparison and several runs open the same way, the change across the runs first.
+    out += ["[[bottomline]]"]
     if auto and sweeps:
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
     if rid == "compare":
-        out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+        out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base), "## " + W["rpHCompare"], "[[differences%s]]" % base]
+    if rid == "runs" or (auto and n >= 3):
+        out += ["## " + W["rpHCampaign"], "[[campaign]]"]
+    elif auto and n == 2:
+        out += ["## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base)]
+    if not auto:                                         # TM7: every declared criterion of every run, worst first
+        out += ["## " + W["rpHResults"], "[[verdicts]]"]
     if auto:
         out += ["## " + W["rpHResults"], "[[verdicts]]"] + (["[[requirements | failures]]"] if scan.get("checks") else [])
         if n == 2 and scan.get("tolerances"):            # TM6: a simulation and a test with declared tolerances
@@ -169,10 +182,12 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
     if has["many"] and (rid == "runs" or (auto and not has["streams"])):
         out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+    out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
+            "## " + W["rpHMethod"], "[[profile%s]]" % (" " + choice["profile"] if choice.get("profile") else ""), "[[method]]"]
+    if n >= 3:                                           # C: Cpk only in the appendix, and only with >= 30 runs
+        out += ["## " + W["rpHCapability"], "[[campaign cpk]]"]
     if auto:
-        out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
-                "## " + W["rpHMethod"], "[[profile%s]]" % (" " + choice["profile"] if choice.get("profile") else ""), "[[method]]",
-                "## " + W["rpHAppendix"], "[[overview]]"]
+        out += ["## " + W["rpHAppendix"], "[[overview]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if auto and scan.get("checks"):      # TM0: what Verification had - the same verdict again outside the app (CI)

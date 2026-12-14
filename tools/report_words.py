@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEALTH = re.compile(r'\b(h_[A-Za-z]+_(?:ok|warning|error)(?:_one)?|healthAllOk|healthSummary|healthProblems(?:_one)?|healthWarnings(?:_one)?|healthNone):\s*"((?:[^"\\]|\\.)*)"')
 LABEL = re.compile(r'\b(setAuto_[A-Za-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 # the automatic report's words (frontend/src/reportReady.ts readyText "auto" and "runs")
-REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHResults", "rpHFidelity", "rpHAgainst", "rpHObservations", "rpHCoverage", "rpHQuality", "rpHMethod", "rpHAppendix", "rpHHealth", "rpHScenario", "rpHMoments",
+REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHResults", "rpHFidelity", "rpHAgainst", "rpHCampaign", "rpHComparison", "rpHCapability", "rpHObservations", "rpHCoverage", "rpHQuality", "rpHMethod", "rpHAppendix", "rpHHealth", "rpHScenario", "rpHMoments",
           "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpFilesMany", "rpHCompare", "rpHRuns", "rpHRunsWhy", "rpHConclusion",
           "rpTitleSweeps", "rpTitleCombined", "rpHTuning",
           # TM0: every ready report is built by the server (app/autoreport.py ready_text)

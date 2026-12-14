@@ -264,7 +264,11 @@ The same attitude test was flown twice: in the simulation (a Simulink run, `sim_
 
 ## Two clocks
 
-The simulation's time starts at 0 s; the flight's counts from boot, and the test began 104.37 s after it. Plotted together the doublets sit apart. Aligning the two on the **command** (`ATT.DesRoll`) - not on a response, which carries the vehicle's own delay, one of the things to measure - brings them together at a shift of -104.37 s. The comparison below is made on the clock you have set - align first (before that the two files share no time, and nothing can be compared).
+The simulation's time starts at 0 s; the flight's counts from boot, and the test began 104.37 s after it. Plotted together the doublets sit apart. Aligning the two on the **command** (`ATT.DesRoll`) - not on a response, which carries the vehicle's own delay, one of the things to measure - brings them together at a shift of -104.37 s. The verdict below aligns the two on that command by itself (`alignOn` in `tolerances.json`) and judges each signal against the tolerance declared for it beforehand. The differences after it are made on the clock you have set - align first (before that the two files share no time).
+
+## The model against its tolerances
+
+[[fidelity]]
 
 ## Where the model and the flight differ
 
@@ -300,7 +304,11 @@ REPORT_HE = r"""# מודל מול הטיסה שלו
 
 ## שני שעונים
 
-הזמן של הסימולציה מתחיל ב-0; הזמן של הטיסה נספר מההדלקה, והניסוי התחיל 104.37 שניות אחריה. כשמציירים את שניהם יחד הדאבלטים רחוקים זה מזה. ישור לפי **הפקודה** (`ATT.DesRoll`) - ולא לפי תגובה, שנושאת את ההשהיה של הכלי עצמו, אחד הדברים שרוצים למדוד - מביא אותם יחד בהיסט של -104.37 שניות. ההשוואה שלמטה נעשית על השעון שקבעתם - קודם מיישרים (לפני כן לשני הקבצים אין זמן משותף ואי אפשר להשוות).
+הזמן של הסימולציה מתחיל ב-0; הזמן של הטיסה נספר מההדלקה, והניסוי התחיל 104.37 שניות אחריה. כשמציירים את שניהם יחד הדאבלטים רחוקים זה מזה. ישור לפי **הפקודה** (`ATT.DesRoll`) - ולא לפי תגובה, שנושאת את ההשהיה של הכלי עצמו, אחד הדברים שרוצים למדוד - מביא אותם יחד בהיסט של -104.37 שניות. ההכרעה שלמטה מיישרת את השניים לפי הפקודה הזו בעצמה (`alignOn` שב-`tolerances.json`) ושופטת כל סיגנל מול הסבולת שהוצהרה לו מראש. ההבדלים שאחריה נעשים על השעון שקבעתם - קודם מיישרים (לפני כן לשני הקבצים אין זמן משותף).
+
+## המודל מול הסבולות שלו
+
+[[fidelity]]
 
 ## איפה המודל והטיסה שונים
 

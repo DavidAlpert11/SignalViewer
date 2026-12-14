@@ -27,6 +27,9 @@ W: Dict[str, Dict[str, Any]] = {
         "state_inc": "No criterion failed, but {n} of {of} could not be decided.",
         "state_ne": "No criterion could be evaluated on this recording ({of} declared).",
         "state_pass": "Every declared criterion passed ({of}).",
+        "state_runs_fail": "{k} of {m} declared criteria failed in at least one run ({r} of {R} runs).",
+        "state_runs_pass": "Every declared criterion passed in every run ({m} criteria, {R} runs).",
+        "cells": " - counted per criterion × run",
         "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
         "state_obs": "Nothing here can fail: no checks file or profile was given. {n} observations; {k} outside the app's own bounds.",
         "counts": "✔ {pass} passed · ✖ {fail} failed · ? {inconclusive} inconclusive · – {not_evaluated} not evaluated",
@@ -35,7 +38,7 @@ W: Dict[str, Dict[str, Any]] = {
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
-        "how_win": "judged while {how} {t0} – {t1} s", "airborne": "airborne", "armed": "armed",
+        "how_win": "judged while {how} {t0} – {t1} s", "how_wins": "judged while {how} - each of {n} runs its own window, within {t0} – {t1} s (Coverage)", "airborne": "airborne", "armed": "armed",
         "top": "**What stands out:**", "top_failed": "**Failed:**",
         "glance": "**At a glance:**",
         "review": "**Reviewed by:** ____________ · **Disposition:** ____________ · **Date:** ________",
@@ -88,6 +91,9 @@ W: Dict[str, Dict[str, Any]] = {
         "state_inc": "אף קריטריון לא נכשל, אך {n} מתוך {of} לא הוכרעו.",
         "state_ne": "אף קריטריון לא ניתן להערכה בהקלטה הזו ({of} מוצהרים).",
         "state_pass": "כל הקריטריונים המוצהרים עברו ({of}).",
+        "state_runs_fail": "{k} מתוך {m} הקריטריונים המוצהרים נכשלו בריצה אחת לפחות ({r} מתוך {R} ריצות).",
+        "state_runs_pass": "כל קריטריון מוצהר עבר בכל ריצה ({m} קריטריונים, {R} ריצות).",
+        "cells": " - נספר לפי קריטריון × ריצה",
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
         "state_obs": "שום דבר כאן לא יכול להיכשל: לא ניתן קובץ בדיקות או פרופיל. {n} תצפיות; {k} מחוץ לגבולות של האפליקציה עצמה.",
         "counts": "✔ {pass} עברו · ✖ {fail} נכשלו · ? {inconclusive} לא חד-משמעיים · – {not_evaluated} לא הוערכו",
@@ -96,7 +102,7 @@ W: Dict[str, Dict[str, Any]] = {
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
-        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "airborne": "באוויר", "armed": "חמוש",
+        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש",
         "top": "**מה בולט:**", "top_failed": "**נכשלו:**",
         "glance": "**במבט אחד:**",
         "review": "**נסקר על ידי:** ____________ · **החלטה:** ____________ · **תאריך:** ________",
@@ -237,7 +243,12 @@ def _windows(p: Part, rids: Sequence[str]) -> List[str]:
         if win:
             out.append(w["how_win"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)),
                                            t1=vd.fmt(round(win["t1"], 1))))
-    return sorted(set(out))
+    out = sorted(set(out))
+    if len(out) > 2:                                     # many runs, each its own window: one line, the details in Coverage
+        wins: List[Dict[str, Any]] = [x for x in (active_window(p.store, rid) for rid in rids) if x]
+        return [w["how_wins"].format(how=w.get(wins[0]["how"], wins[0]["how"]), n=len(wins),
+                                     t0=vd.fmt(round(min(x["t0"] for x in wins), 1)), t1=vd.fmt(round(max(x["t1"] for x in wins), 1)))]
+    return out
 
 
 def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List[Dict], o: Dict):
@@ -249,9 +260,17 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         return
     j = judged(p, rids)
     s, rows = j["summary"], j["rows"]
-    p.say(_state_line(w, s))
+    head = _state_line(w, s)
+    per_run = len(rids) > 1 and not any(r["kind"] == "fidelity" for r in rows if r["normative"])   # a pair's check is not per run
+    if per_run and s["state"] in (vd.FAIL, vd.PASS):     # A1: several runs - criteria first, the cells labelled
+        c = vd.campaign(rows, [p.store.get(r).name for r in rids])
+        if c["normative"]:
+            k = "state_runs_fail" if s["state"] == vd.FAIL else "state_runs_pass"
+            head = "%s - %s" % (w["state"][s["state"]], w[k].format(k=sum(1 for ch in c["checks"] if ch["fail"]),
+                                                                  m=len(c["checks"]), r=len(c["runs_failed"]), R=len(rids)))
+    p.say(head)
     if s["state"] != "findings_only":
-        p.say(_counts(w, s) + (" · " + w["obs_count"].format(n=s["observations"], k=s["observations_outside"])
+        p.say(_counts(w, s) + (w["cells"] if per_run else "") + (" · " + w["obs_count"].format(n=s["observations"], k=s["observations_outside"])
                                if s["observations"] else ""))
     from app.reportparts import _SHARED
     against = ((_SHARED.get(id(p.extra)) or {}).get("against") or {}).get("file")
@@ -262,6 +281,11 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
                                       counts=_rg_counts(w, g)))
         except Exception:                                # the [[regression]] part says what is wrong with the file
             pass
+    if len(rids) >= 2:                                   # TM7: several runs - the change across them, on page 1
+        from app.reportparts_campaign import opening
+        across = opening(p, list(rids))
+        if across:
+            p.say(across)
     files = ", ".join("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—") for i in j["config"]["inputs"])
     p.say(w["identity"].format(files=files, hash=j["config"]["hash"], app=j["app"]))
     how = [w["how_req"].format(f=os.path.basename(c), n=sum(1 for r in rows if r["basis"] == "requirement" and c and
