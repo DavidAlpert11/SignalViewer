@@ -112,6 +112,15 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
+### TM - one test method for every report (owner, 2026-12-14) - SPEC, WAITING FOR THE OWNER
+
+`docs/dev/SPEC_TEST_METHOD.md`: one verdict model (Pass / Marginal / Fail / Inconclusive / Not evaluated / Info,
+severity 1-4, worst wins with counts), one row per check with the threshold's source, data quality as a gate, one
+skeleton for every report (a bottom-line box open; folded: results against criteria, deficiencies, what was not checked,
+method and criteria, data quality, test article and conditions, details, appendix), the kinds (one run, comparison,
+sim vs test, regression, campaign), platform profiles as data (generic, fixed wing / multirotor / missile, ground
+vehicle, dyno, bench / HIL, CAN network, simulation only). Build TM1 -> TM8; TM1 + TM2 are the owner's a, b, c.
+
 ### RX - ideas from other tools' automatic reports (2026-12-14) - WAITING FOR THE OWNER
 
 The research: `docs/dev/REPORTS_RESEARCH.md` (what each tool does, 15 proposals ranked, what Signal Viewer already has).
@@ -638,6 +647,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 TM spec written (test method research + the two real reports checked); waiting for the owner.
 - 2026-12-14 RC round closed: the whole e2e suite on main 834f238 - 137 of 137 files green; quick checks (tsc, oxlint, Vitest, backend pytest, mypy) green.
 - 2026-12-14 RC4 (a profile's limit in Hebrew: report [[health]] + Checks panel), RC5 (docs/dev/REPORTS_RESEARCH.md, spec RX waiting for the owner); perf.ts restored (test_map_smooth reads __svRenders - RC1's search had been cut by `head`); backend test_health_rule_lang + test_report* / test_health* (156), Vitest healthRule; e2e test_map_smooth, test_checks_view, test_lab_presenter, test_report_parts (result below).
 - 2026-12-14 RC3 (presenter lines in every plot kind): tsc, oxlint (no new), Vitest presenter; e2e test_lab_presenter, test_file_browser_edit, test_messages green (+ step / map / xy files, Log below).
