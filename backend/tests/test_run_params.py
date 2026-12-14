@@ -10,3 +10,12 @@ def test_constants_and_name_numbers(tmp_path):
     ps = st.run_params()[rid]
     assert ps["Payload_kg"] == 2.4 and "Speed" not in ps
     assert ps["mass"] == 2.4 and ps["wind"] == 8 and ps["run"] == 12
+
+
+def test_a_lone_letter_before_a_number_is_an_id(tmp_path):
+    """lecturer 3.8: s01_cohen ... s06_friedman are students, not a parameter "s" = 1..6"""
+    from svcore.runinfo import name_numbers
+    assert name_numbers("s01_cohen.csv") == {}
+    assert name_numbers("t3_s_2_take.csv") == {}
+    assert name_numbers("s01_kp=2_mass1.5.csv") == {"kp": 2.0, "mass": 1.5}
+    assert name_numbers("k=3.csv") == {"k": 3.0}

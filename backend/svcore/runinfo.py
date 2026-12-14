@@ -38,9 +38,11 @@ def name_numbers(path: str) -> Dict[str, float]:
     parts = [x for x in re.split(r"[_\s-]+", stem) if x]
     for i, part in enumerate(parts):
         m = _TOKEN.match(part)
-        if m:
+        # lecturer 3.8: a lone letter before a number ("s01_cohen", "t3") names a student, a test, a take - an id,
+        # not a parameter; "k=3" says it is one
+        if m and (len(m.group(1)) > 1 or "=" in part):
             ps[m.group(1)] = float(m.group(2))
-        elif i + 1 < len(parts) and _NUMBER.fullmatch(parts[i + 1]) and part.isalpha():
+        elif i + 1 < len(parts) and _NUMBER.fullmatch(parts[i + 1]) and part.isalpha() and len(part) > 1:
             ps[part] = float(parts[i + 1])
     return ps
 
