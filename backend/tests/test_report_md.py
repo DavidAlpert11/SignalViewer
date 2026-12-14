@@ -12,7 +12,7 @@ def test_the_automatic_report_as_markdown(tmp_path, capsys):
     assert main(["report", "--auto", CSV, "--out", str(out), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)[0]["format"] == "md"
     md = out.read_text(encoding="utf-8")
-    assert md.startswith("# ") and "## Requirements" in md and "| Requirement |" in md and "Bank angle at most 25 deg" in md
+    assert md.startswith("# ") and "## Results" in md and "| Criterion |" in md and "Bank angle at most 25 deg" in md
     assert "⟦" not in md and "](#h-" not in md                       # every marker filled, Markdown anchors
     pics = [ln.split("](")[1].rstrip(")") for ln in md.splitlines() if ln.startswith("![")]
     assert pics and all((tmp_path / p).is_file() and (tmp_path / p).stat().st_size > 5000 for p in pics)

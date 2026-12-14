@@ -78,6 +78,7 @@ def summary(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------------------------------------ sources -> rows
 
+_UNITS = {"overshoot": "%", "settle": "s", "rise": "s"}     # the measured value's unit when the file names none
 _REQ_VERDICT = {"pass": PASS, "fail": FAIL, "skipped": NOT_EVALUATED, "error": NOT_EVALUATED}
 
 
@@ -95,7 +96,7 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
         lo, hi = r.get("lo"), r.get("hi")
         measured, limit, margin = _req_numbers(r, kind, lo, hi)
         out.append(row(r.get("name") or "", v, run=run, signal=r.get("signal") or c.get("signal") or "", kind=kind,
-                       criterion=criterion_of(c, r), measured=measured, unit=r.get("unit") or c.get("unit") or "",
+                       criterion=criterion_of(c, r), measured=measured, unit=r.get("unit") or c.get("unit") or _UNITS.get(kind, ""),
                        limit=limit, margin=margin, at=r.get("worstT", r.get("at", r.get("first"))),
                        window=r.get("window") or "", rule=_rule(kind), basis="requirement", source=source,
                        reason=(r.get("message") or "") if v in (NOT_EVALUATED, WAIVED) and not c.get("waived") else

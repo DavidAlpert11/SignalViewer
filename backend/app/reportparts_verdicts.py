@@ -1,0 +1,356 @@
+"""TM3 (spec docs/dev/SPEC_TEST_METHOD.md ★, skeleton B): the parts of a verification report's skeleton, all read from
+the one verdict model (svcore/verdicts.py) so the opening, the tables and results.json cannot disagree.
+
+  [[bottomline]]  the opening: the badge and the counts, the identity line (files, configuration hash, "Automatic - not
+                  reviewed"), how it was checked, the top events, the key numbers; a delivered file adds Reviewed by /
+                  Disposition. A Fail only against a declared criterion (A2): the app's own findings are observations.
+  [[verdicts]]    every declared criterion: verdict · criterion · measured · limit · margin · time · source (A3)
+  [[coverage]]    what was judged, what could not be and why, the validity window (A4, A6)
+  [[quality]]     the data-quality gate (A5): gaps, time going back, missing values - a doubtful recording makes a Pass
+                  inconclusive
+  [[method]]      how it was checked: the vocabulary, the rule for a Fail, the window, the configuration, reproduce
+"""
+from __future__ import annotations
+
+import os
+from typing import Any, Dict, List, Optional, Sequence
+
+
+from app.reportparts_base import Part, table
+from svcore import verdicts as vd
+
+W: Dict[str, Dict[str, Any]] = {
+    "en": {
+        "state": {"fail": "✖ **FAIL**", "inconclusive": "? **INCONCLUSIVE**", "not_evaluated": "– **NOT EVALUATED**",
+                  "pass": "✔ **PASS**", "findings_only": "**No declared criteria - observations only**"},
+        "state_fail": "{n} of {of} declared criteria failed.",
+        "state_inc": "No criterion failed, but {n} of {of} could not be decided.",
+        "state_ne": "No criterion could be evaluated on this recording ({of} declared).",
+        "state_pass": "Every declared criterion passed ({of}).",
+        "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
+        "state_obs": "Nothing here can fail: no checks file or profile was given. {n} observations; {k} outside the app's own bounds.",
+        "counts": "✔ {pass} passed · ✖ {fail} failed · ? {inconclusive} inconclusive · – {not_evaluated} not evaluated",
+        "partial": " ({n} only partly checkable)", "waived": " · {n} waived",
+        "obs_count": "Observations (never a Fail): {n}, {k} outside the app's own bounds.",
+        "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
+        "how": "**Checked against:** {list}.",
+        "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
+        "how_win": "judged while {how} {t0} – {t1} s", "airborne": "airborne", "armed": "armed",
+        "top": "**What stands out:**", "top_failed": "**Failed:**",
+        "glance": "**At a glance:**",
+        "review": "**Reviewed by:** ____________ · **Disposition:** ____________ · **Date:** ________",
+        "head": ["", "Criterion", "Measured", "Limit", "Margin", "At (s)", "Run", "Source"],
+        "no_crit": "No declared criteria. Put a checks file beside the recording (the Checks panel writes one) or choose a "
+                   "profile, and this table gives each criterion a verdict.",
+        "footer": "{counts}. Margin: positive inside the limit, negative outside.",
+        "obs_head": ["", "Observation", "At (s)", "Run"],
+        "obs_title": "**Observations** - found by the app's own thresholds; shown, never a Fail:",
+        "cov_head": ["Run", "Criteria", "Judged", "Not evaluated", "Partial", "Window judged"],
+        "cov_all": "the whole recording", "cov_none": "Nothing declared to cover: only the app's own observations ran.",
+        "cov_why": "**Not evaluated:**",
+        "q_head": ["Run", "Length (s)", "Signals", "Signals with gaps", "Lost in gaps (s)", "Time going back", "Missing values", "Gate"],
+        "q_ok": "✔ usable", "q_doubt": "? in doubt",
+        "q_note": "The same check as the Data quality panel. Lost in gaps: the most time one signal lost in pauses; missing values are NaN samples. A recording in doubt "
+                  "makes a Pass inconclusive: the criteria may not have seen the moments that are missing.",
+        "m_vocab": "**Verdicts.** ✔ pass: inside its declared limit on every sample its rule names. ✖ fail: outside a declared limit. "
+                   "? inconclusive: the data could not decide (missing, in doubt). – not evaluated: not in the recording, or "
+                   "only part of it checkable. w waived: declared, listed, not judged.",
+        "m_rule": "**What can fail.** Only a criterion someone declared - a checks file's requirement or a profile the user wrote. "
+                  "What the app finds by itself (its own thresholds: oscillations, tracking, gaps) is an observation, ranked "
+                  "and linked, never a Fail; findings within 2 s of each other are one event.",
+        "m_window": "**When.** Loops and moments are judged while the vehicle works - airborne (from its altitude), else armed; "
+                    "a signal that is an exact copy of its command is not judged.",
+        "m_config": "**Configuration** `{hash}`: {inputs}{checks}; Signal Viewer {app}. The same files and checks give the same "
+                    "results file, byte for byte.",
+        "m_reproduce": "**Reproduce:**",
+    },
+    "he": {
+        "state": {"fail": "✖ **נכשל**", "inconclusive": "? **לא חד-משמעי**", "not_evaluated": "– **לא הוערך**",
+                  "pass": "✔ **עבר**", "findings_only": "**אין קריטריונים מוצהרים - תצפיות בלבד**"},
+        "state_fail": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו.",
+        "state_inc": "אף קריטריון לא נכשל, אך {n} מתוך {of} לא הוכרעו.",
+        "state_ne": "אף קריטריון לא ניתן להערכה בהקלטה הזו ({of} מוצהרים).",
+        "state_pass": "כל הקריטריונים המוצהרים עברו ({of}).",
+        "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
+        "state_obs": "שום דבר כאן לא יכול להיכשל: לא ניתן קובץ בדיקות או פרופיל. {n} תצפיות; {k} מחוץ לגבולות של האפליקציה עצמה.",
+        "counts": "✔ {pass} עברו · ✖ {fail} נכשלו · ? {inconclusive} לא חד-משמעיים · – {not_evaluated} לא הוערכו",
+        "partial": " ({n} ניתנים לבדיקה רק בחלקם)", "waived": " · {n} בפטור",
+        "obs_count": "תצפיות (אף פעם לא כישלון): {n}, {k} מחוץ לגבולות של האפליקציה עצמה.",
+        "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
+        "how": "**נבדק מול:** {list}.",
+        "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
+        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "airborne": "באוויר", "armed": "חמוש",
+        "top": "**מה בולט:**", "top_failed": "**נכשלו:**",
+        "glance": "**במבט אחד:**",
+        "review": "**נסקר על ידי:** ____________ · **החלטה:** ____________ · **תאריך:** ________",
+        "head": ["", "קריטריון", "נמדד", "גבול", "מרווח", "בזמן (ש')", "ריצה", "מקור"],
+        "no_crit": "אין קריטריונים מוצהרים. שימו קובץ בדיקות ליד ההקלטה (חלונית הבדיקות כותבת אחד) או בחרו פרופיל, "
+                   "והטבלה הזו תיתן לכל קריטריון פסק.",
+        "footer": "{counts}. מרווח: חיובי בתוך הגבול, שלילי מחוצה לו.",
+        "obs_head": ["", "תצפית", "בזמן (ש')", "ריצה"],
+        "obs_title": "**תצפיות** - נמצאו בספים של האפליקציה עצמה; מוצגות, אף פעם לא כישלון:",
+        "cov_head": ["ריצה", "קריטריונים", "נשפטו", "לא הוערכו", "חלקיים", "החלון שנשפט"],
+        "cov_all": "כל ההקלטה", "cov_none": "אין מה לכסות: רצו רק התצפיות של האפליקציה עצמה.",
+        "cov_why": "**לא הוערכו:**",
+        "q_head": ["ריצה", "אורך (ש')", "אותות", "אותות עם פערים", "אבד בפערים (ש')", "זמן חוזר אחורה", "ערכים חסרים", "שער"],
+        "q_ok": "✔ שמיש", "q_doubt": "? בספק",
+        "q_note": "אותה בדיקה כמו בחלונית איכות הנתונים. אבד בפערים: הזמן הרב ביותר שאות אחד איבד בהפסקות; ערכים חסרים הם דגימות NaN. הקלטה בספק הופכת מעבר "
+                  "ללא חד-משמעי: ייתכן שהקריטריונים לא ראו את הרגעים החסרים.",
+        "m_vocab": "**פסקים.** ✔ עבר: בתוך הגבול המוצהר בכל דגימה שהכלל שלו מונה. ✖ נכשל: מחוץ לגבול מוצהר. ? לא חד-משמעי: "
+                   "הנתונים לא הכריעו (חסרים, בספק). – לא הוערך: לא בהקלטה, או ניתן לבדיקה רק בחלקו. w פטור: מוצהר, מופיע, לא נשפט.",
+        "m_rule": "**מה יכול להיכשל.** רק קריטריון שמישהו הצהיר עליו - דרישה בקובץ בדיקות או פרופיל שהמשתמש כתב. מה שהאפליקציה "
+                  "מוצאת בעצמה (בספים שלה: תנודות, עקיבה, פערים) הוא תצפית, מדורגת ומקושרת, אף פעם לא כישלון; ממצאים בטווח 2 ש' "
+                  "זה מזה הם אירוע אחד.",
+        "m_window": "**מתי.** חוגים ורגעים נשפטים בזמן שהכלי עובד - באוויר (לפי הגובה), אחרת חמוש; אות שהוא העתק מדויק של "
+                    "הפקודה שלו אינו נשפט.",
+        "m_config": "**תצורה** `{hash}`: {inputs}{checks}; Signal Viewer {app}. אותם קבצים ובדיקות נותנים אותו קובץ תוצאות, "
+                    "בית אחר בית.",
+        "m_reproduce": "**לשחזור:**",
+    },
+}
+
+TOP_EVENTS = 3
+GLANCE = 5
+_MEMO: Dict[Any, Dict[str, Any]] = {}
+
+
+def _w(p: Part) -> Dict[str, Any]:
+    return W.get(p.lang, W["en"])
+
+
+def judged(p: Part, rids: Sequence[str]) -> Dict[str, Any]:
+    """The rows, the checks files, the data quality and the configuration of these runs - found once per document."""
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra))
+    key = ("verdicts", tuple(rids), p.lang)
+    if memo is not None and key in memo:
+        return memo[key]
+    from app.verdict_rows import rows_of
+    from app.version import __version__
+    rows, used = rows_of(p.store, rids, p.lang)
+    quality = {rid: data_quality(p.store, rid) for rid in rids}
+    paths = [p.store.get(r).run.file_path or p.store.get(r).name for r in rids]
+    out = {"rows": rows, "used": used, "quality": quality, "config": vd.configuration(paths, __version__, used),
+           "app": __version__, "summary": gated(vd.summary(rows), quality)}
+    if memo is not None:
+        memo[key] = out
+    return out
+
+
+def gated(s: Dict[str, Any], quality: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """A5: a Pass on a recording in doubt is not a Pass - it reads inconclusive (the counts stay as judged)."""
+    doubt = any(q["doubt"] for q in quality.values())
+    return {**s, "doubt": doubt, "state": "inconclusive" if doubt and s["state"] == vd.PASS else s["state"]}
+
+
+def data_quality(store, rid: str) -> Dict[str, Any]:
+    """The gate's numbers for one run, from the same check as the overview and the Data quality panel
+    (svcore/quality.run_quality) so they cannot disagree: signals with gaps, the longest time lost in gaps, time going
+    back, missing values."""
+    from svcore.quality import run_quality
+    lr = store.get(rid)
+    run = lr.run
+    q = run_quality((n, sg.time if sg.time is not None else run.time, sg.data, store.is_state(f"{rid}/{n}"))
+                    for n, sg in run.signals.items())
+    rows = q["signals"]
+    length = float(run.end_time - run.start_time) if run.end_time > run.start_time else 0.0
+    lost = max((float(r.get("gapTime") or 0.0) for r in rows), default=0.0)
+    missing = sum(int(r.get("missing") or 0) for r in rows)
+    total = sum(int(r.get("n") or 0) for r in rows if not r.get("event"))
+    share = missing / total if total else 0.0
+    back = sum(int(r.get("backwards") or 0) for r in rows)
+    # in doubt: time running backwards, more than 1 % of the numbers missing, or more than 5 % of the recording lost in gaps
+    doubt = back > 0 or share > 0.01 or (length > 0 and lost > 0.05 * length)
+    return {"length": length, "signals": len(rows), "gaps": q["count"]["gaps"], "longest": lost, "back": back,
+            "missing": missing, "share": share, "doubt": bool(doubt)}
+
+
+def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
+    c = s["counts"]
+    out = w["counts"].format(**{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})
+    if s["partial"]:
+        out += w["partial"].format(n=s["partial"])
+    if c[vd.WAIVED]:
+        out += w["waived"].format(n=c[vd.WAIVED])
+    return out
+
+
+def _state_line(w: Dict[str, Any], s: Dict[str, Any]) -> str:
+    st, of = s["state"], s["total"] - s["counts"][vd.WAIVED]
+    if st == "findings_only":
+        why = w["state_obs"].format(n=s["observations"], k=s["observations_outside"])
+    elif st == vd.FAIL:
+        why = w["state_fail"].format(n=s["counts"][vd.FAIL], of=of)
+    elif st == vd.INCONCLUSIVE and s["doubt"] and not s["counts"][vd.INCONCLUSIVE]:
+        why = w["state_pass_doubt"].format(of=of)
+    elif st == vd.INCONCLUSIVE:
+        why = w["state_inc"].format(n=s["counts"][vd.INCONCLUSIVE], of=of)
+    elif st == vd.NOT_EVALUATED:
+        why = w["state_ne"].format(of=of)
+    else:
+        why = w["state_pass"].format(of=of)
+    return "%s - %s" % (w["state"][st], why)
+
+
+def _windows(p: Part, rids: Sequence[str]) -> List[str]:
+    from app.validity import active_window
+    w = _w(p)
+    out = []
+    for rid in rids:
+        win = active_window(p.store, rid)
+        if win:
+            out.append(w["how_win"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)),
+                                           t1=vd.fmt(round(win["t1"], 1))))
+    return sorted(set(out))
+
+
+def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List[Dict], o: Dict):
+    """The opening (skeleton B): what a manager reads and stops - page 1 alone answers."""
+    from app.reportparts import EVENT_SPAN, ranked_highlights
+    w, S_ = _w(p), p.S
+    if not rids:
+        p.say("*%s*" % S_["sum_none"])
+        return
+    j = judged(p, rids)
+    s, rows = j["summary"], j["rows"]
+    p.say(_state_line(w, s))
+    if s["state"] != "findings_only":
+        p.say(_counts(w, s) + (" · " + w["obs_count"].format(n=s["observations"], k=s["observations_outside"])
+                               if s["observations"] else ""))
+    files = ", ".join("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—") for i in j["config"]["inputs"])
+    p.say(w["identity"].format(files=files, hash=j["config"]["hash"], app=j["app"]))
+    how = [w["how_req"].format(f=os.path.basename(c), n=sum(1 for r in rows if r["basis"] == "requirement" and c and
+                                                              r["source"].startswith(os.path.basename(c))))
+           for c in j["used"]]
+    how += sorted({r["source"] for r in rows if r["basis"] == "profile"})
+    how.append(w["how_auto"])
+    p.say(w["how"].format(list=" · ".join(how + _windows(p, rids))))
+    failed = [r for r in rows if r["normative"] and r["verdict"] == vd.FAIL]
+    if failed:          # A3: the failed criterion with its numbers, worst margin first
+        failed.sort(key=lambda r: (r["margin"] if r["margin"] is not None else 0.0))
+        p.say(w["top_failed"] + "\n" + "\n".join(
+            "- ✖ %s%s" % (_crit(r), " - %s (%s)" % (("%s %s" % (vd.fmt(r["measured"]), r["unit"])).strip(), vd.fmt(r["margin"]))
+                          if r["measured"] is not None else "") for r in failed[:TOP_EVENTS]))
+    mine = [h for h in highlights if h.get("part") != "requirements"]       # those are the ✖ above, with their numbers
+    ranked = [h for h in ranked_highlights(mine + _observed(p, rids, rows, mine), S_) if h["level"] in ("fail", "warn")]
+    # A7: events first - a finding spread over minutes (a signal's repeats) is in the details, not on page 1
+    ranked.sort(key=lambda h: "t0" in h and h["t1"] - h["t0"] > EVENT_SPAN)
+    if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
+        def line(h: Dict) -> str:
+            go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
+            t = h["text"] if len(h["text"]) <= 220 else h["text"][:220].rsplit(" ", 1)[0] + " …"
+            return "- ⚠ %s%s" % (t.rstrip("."), go)
+        p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked[:TOP_EVENTS]))
+    seen: Dict[str, Dict] = {}
+    for f in facts:
+        seen.setdefault(f["key"], f)
+    if seen:
+        iso = (lambda v: v) if p.lang == "en" else (lambda v: "⁨%s⁩" % v)
+        p.say("%s %s" % (w["glance"], " · ".join("%s **%s**" % (f["label"], iso(f["value"])) for f in
+                                                  sorted(seen.values(), key=lambda f: f["order"])[:GLANCE])))
+    if p.final:
+        p.say(w["review"])
+
+
+_LOG_LINES = ("logWarnings", "logErrors")          # what the log says of itself ranks under what was measured
+
+
+def _crit(r: Dict[str, Any]) -> str:
+    """A3: the requirement's own name, and the criterion it states when the name does not say it."""
+    name, crit = r["name"], r["criterion"]
+    return name if not crit or crit == name else crit if not name else "%s (%s)" % (name, crit)
+
+
+def _observed(p: Part, rids: Sequence[str], rows: List[Dict], highlights: List[Dict]) -> List[Dict]:
+    """The automatic check's observations outside its bounds as events, when no part of the document said them (a
+    report without [[health]] still opens with the vibration of 140 s)."""
+    said = " ".join(h["text"] for h in highlights)
+    rid_of = {p.store.get(r).name: r for r in rids}
+    out = []
+    for r in rows:
+        if r["normative"] or r["verdict"] != vd.FAIL or r["name"] in said:
+            continue
+        h: Dict[str, Any] = {"level": "warn", "score": 3.0 if r["kind"] in _LOG_LINES else 6.0, "text": ("%s: %s" % (r["run"], r["name"])) if len(rids) > 1 else r["name"],
+                             "key": "", "weak": False}
+        if r["at"] is not None:
+            h.update(t0=float(r["at"]), t1=float(r["at"]), run=rid_of.get(r["run"], ""))
+        out.append(h)
+    return out
+
+
+def verdicts(p: Part, rids: List[str], arg: str, o: Dict):
+    """Every declared criterion, worst first; `| all` adds the app's observations under it."""
+    w = _w(p)
+    j = judged(p, rids)
+    rows = j["rows"]
+    norm = sorted((r for r in rows if r["normative"]), key=lambda r: (vd.VERDICTS.index(r["verdict"]),
+                                                                       r["margin"] if r["margin"] is not None else 0.0))
+    if norm:
+        p.say(table(w["head"], [[vd.MARK[r["verdict"]], _crit(r),
+                                 ("%s %s" % (vd.fmt(r["measured"]), r["unit"])).strip() if r["measured"] is not None else "—",
+                                 vd.fmt(r["limit"]), vd.fmt(r["margin"]), vd.fmt(None if r["at"] is None else round(r["at"], 2)),
+                                 r["run"], r["source"]] for r in norm]))
+        p.say("*%s*" % w["footer"].format(counts=_counts(w, j["summary"])))
+    else:
+        p.say("*%s*" % w["no_crit"])
+    obs = [r for r in rows if not r["normative"] and r["verdict"] == vd.FAIL]
+    if obs and (o.get("all") or not norm):
+        p.say(w["obs_title"])
+        p.say(table(w["obs_head"], [["⚠", r["name"], vd.fmt(None if r["at"] is None else round(r["at"], 2)), r["run"]]
+                                    for r in obs]))
+
+
+def coverage(p: Part, rids: List[str], arg: str, o: Dict):
+    """A4 / A6: what was judged and what not, per run, and the window it was judged in."""
+    from app.validity import active_window
+    w = _w(p)
+    j = judged(p, rids)
+    norm = [r for r in j["rows"] if r["normative"]]
+    if not norm:
+        p.say("*%s*" % w["cov_none"])
+    lines = []
+    for rid in rids:
+        name = p.store.get(rid).name
+        mine = [r for r in norm if r["run"] == name]
+        win = active_window(p.store, rid)
+        span = ("%s %s – %s s" % (w.get(win["how"], win["how"]), vd.fmt(round(win["t0"], 1)), vd.fmt(round(win["t1"], 1)))
+                if win else w["cov_all"])
+        lines.append([name, str(len(mine)), str(sum(r["verdict"] in (vd.PASS, vd.FAIL) for r in mine)),
+                      str(sum(r["verdict"] == vd.NOT_EVALUATED for r in mine)), str(sum(r["partial"] for r in mine)), span])
+    p.say(table(w["cov_head"], lines))
+    why = [r for r in norm if r["verdict"] == vd.NOT_EVALUATED]
+    if why:
+        p.say(w["cov_why"] + "\n" + "\n".join("- %s%s" % (_crit(r), " - " + r["reason"] if r["reason"] else "")
+                                              for r in why))
+
+
+def quality(p: Part, rids: List[str], arg: str, o: Dict):
+    """A5: the data-quality gate, per run."""
+    w = _w(p)
+    j = judged(p, rids)
+    lines = []
+    for rid in rids:
+        q = j["quality"][rid]
+        lines.append([p.store.get(rid).name, vd.fmt(round(q["length"], 1)), str(q["signals"]), str(q["gaps"]),
+                      vd.fmt(round(q["longest"], 2)) if q["gaps"] else "—", str(q["back"]),
+                      ("%d (%s %%)" % (q["missing"], vd.fmt(round(100 * q["share"], 2)))) if q["missing"] else "0",
+                      w["q_doubt"] if q["doubt"] else w["q_ok"]])
+    p.say(table(w["q_head"], lines))
+    p.say("*%s*" % w["q_note"])
+
+
+def method(p: Part, rids: List[str], arg: str, o: Dict, command: Optional[str] = None):
+    """How it was checked - the same words in every verification report."""
+    w = _w(p)
+    j = judged(p, rids)
+    cfg = j["config"]
+    inputs = ", ".join("%s `%s`" % (i["name"], (i["sha256"] or "—")[:8]) for i in cfg["inputs"])
+    checks = "".join("; %s `%s`" % (c["name"], (c["sha256"] or "—")[:8]) for c in cfg["checks"])
+    for k in ("m_vocab", "m_rule", "m_window"):
+        p.say(w[k])
+    p.say(w["m_config"].format(hash=cfg["hash"], inputs=inputs, checks=checks, app=j["app"]))
+    files = [p.store.get(r).run.file_path for r in rids]
+    if all(files):
+        from app.autoreport import check_args
+        p.say(w["m_reproduce"] + "\n\n```\nsignalviewer-cli report --auto %s\n```" %
+              check_args([{"name": os.path.basename(f or "")} for f in files]))

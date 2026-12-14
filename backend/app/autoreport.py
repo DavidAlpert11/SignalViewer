@@ -137,15 +137,17 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     out = ["# %s%s" % (W[title], " - " + files if files else "")]
     if not for_file:
         out.append(W["rpIntro"])
-    out += ["[[answer]]", "[[summary]]"]          # AR 1: the answer and its key numbers first
+    # TM3 (spec ★ skeleton B): the automatic report opens with the verdict - badge, counts, identity, how it was
+    # checked, the top events - then Results; the observations, the coverage, the data quality, the method, and the
+    # statistics last (A12). Comparison and several runs keep their answer until TM7.
+    out += ["[[bottomline]]"] if auto else ["[[answer]]", "[[summary]]"]
     if auto and sweeps:
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
     if rid == "compare":
         out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     if auto:
-        if scan.get("checks"):
-            out += ["## " + W["rpHReq"], "[[requirements]]"]
-        out += ["## " + W["rpHRecording"], "[[overview]]", "## " + W["rpHHealth"], "[[health | quiet]]", "## " + W["rpHScenario"]]
+        out += ["## " + W["rpHResults"], "[[verdicts]]"] + (["[[requirements | failures]]"] if scan.get("checks") else [])
+        out += ["## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHScenario"]]
         if has["states"]:
             out.append("[[states]]")
         if has["tracks"]:
@@ -163,6 +165,9 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
     if has["many"] and (rid == "runs" or (auto and not has["streams"])):
         out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+    if auto:
+        out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
+                "## " + W["rpHMethod"], "[[method]]", "## " + W["rpHAppendix"], "[[overview]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if auto and scan.get("checks"):      # TM0: what Verification had - the same verdict again outside the app (CI)

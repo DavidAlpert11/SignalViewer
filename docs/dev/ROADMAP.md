@@ -3141,7 +3141,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   reproduce command) and every written report made in the app (jobs `report`). The statistics table and the tracking
   table use `fmt_row`. Tests: test_verdicts (7, incl. byte-identical results and the homework reference report).
 - [x] TM2 Events, validity masks, self-pair / stuck plausibility - app/validity.py (active_window: airborne from the altitude, else armed from a state signal; clip), chain.check(window), self-copies give "none", an actuator without feedback "none", overview skips a stuck flag at rest at 0; Part.hl(t, run) and ranked_highlights folds findings within 2 s (at most 20 s) of one run into one event. tests/test_events_masks.py
-- [ ] TM3 The skeleton: [[bottomline]] opening, [[verdicts]], [[coverage]], [[quality]], [[method]], appendix; page 1 alone
+- [x] TM3 The skeleton - app/reportparts_verdicts.py: [[bottomline]] (badge, counts, identity + configuration hash, Automatic - not reviewed, how checked + window, failed criteria with margins, top 3 events incl. the automatic check's observations, at a glance, Reviewed by / Disposition), [[verdicts]] (| all), [[coverage]], [[quality]] (gate on svcore/quality.run_quality; doubt turns Pass inconclusive, also in results.json), [[method]]; the automatic report on it (statistics in the appendix); highlights carry their part; page library + en/he. tests/test_report_skeleton.py
 - [ ] TM4 Profiles as data (generic, multirotor, control-step / sim); `--profile`
 - [ ] TM5 Regression against a baseline results.json
 - [ ] TM6 Sim vs test

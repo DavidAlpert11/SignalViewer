@@ -81,5 +81,5 @@ test("the library's parts for byte streams, a checks file and the chain", () => 
   const two = partCategories({ ...scan, chain: ["sim.csv", "field.csv"], site: true }, "en").find((c) => c.id === "chain")!.parts.map((p) => p.insert);
   expect(two.slice(-4)).toEqual(["[[chain mixer]]", "[[chain mission]]", "[[chain fidelity]]", "[[chain identify]]"]);
   const sum = partCategories(ONE, "en").find((x) => x.id === "summary")!;
-  expect(sum.parts.map((p) => p.insert)).toEqual(["[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
+  expect(sum.parts.map((p) => p.insert)).toEqual(["[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
 });

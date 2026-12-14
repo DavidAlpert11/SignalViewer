@@ -86,7 +86,7 @@ def test_the_results_file_is_the_same_bytes_every_time_and_counts_one_way(tmp_pa
     doc = json.loads(texts[0])
     s = doc["summary"]
     assert s["state"] == "fail" and s["counts"]["fail"] == 1 and s["counts"]["pass"] == 1
-    assert s == vd.summary(doc["rows"])                       # THE count, and the file agrees with it
+    assert {k: v for k, v in s.items() if k != "doubt"} == vd.summary(doc["rows"]) and s["doubt"] is False                       # THE count, and the file agrees with it
     cfg = doc["configuration"]
     assert cfg["inputs"][0]["name"] == "bench.csv" and len(cfg["inputs"][0]["sha256"]) == 12 and len(cfg["hash"]) == 8
     assert cfg["checks"][0]["name"] == "bench.checks.json"
@@ -116,7 +116,7 @@ def test_reference_report_homework_has_no_exponent_noise_and_one_count(tmp_path)
     st = Store()
     rids = [st.open_file(str(work / f)).id for f in sorted(os.listdir(work)) if f.endswith((".csv", ".mat"))]
     doc = verdict_rows.results(st, rids)
-    assert doc["summary"] == vd.summary(doc["rows"])
+    assert {k: v for k, v in doc["summary"].items() if k != "doubt"} == vd.summary(doc["rows"])
     for r in doc["rows"]:
         for k in ("measured", "limit", "margin"):
             if r[k] is not None:

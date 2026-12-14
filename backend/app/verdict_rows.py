@@ -39,9 +39,14 @@ def rows_of(store, rids: Sequence[str], lang: str = "en") -> Tuple[List[Dict[str
 def results(store, rids: Sequence[str], lang: str = "en", command: str = "") -> Dict[str, Any]:
     """The results file's content for these runs (deterministic: no time in it)."""
     from app.version import __version__
+    from app.reportparts_verdicts import data_quality, gated
     rows, used = rows_of(store, rids, lang)
     paths = [store.get(r).run.file_path or store.get(r).name for r in rids]
-    return vd.results_doc(rows, vd.configuration(paths, __version__, used), command)
+    doc = vd.results_doc(rows, vd.configuration(paths, __version__, used), command)
+    quality = {store.get(r).name: data_quality(store, r) for r in rids}
+    doc["summary"] = gated(doc["summary"], quality)          # A5: the same state as the report's opening
+    doc["quality"] = quality
+    return doc
 
 
 def results_path(report: str) -> str:

@@ -19,6 +19,7 @@ from svcore.verdicts import fmt_row
 from app.reportparts_base import (dist, fmt, KNOWN, NumberError, _label, _name, options, PALETTE, Part, PartError, pct, _runs, run_label, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
+from app import reportparts_verdicts as _rv
 
 # ------------------------------------------------------------------------------------------------ tracking
 
@@ -1267,7 +1268,8 @@ def stretches(p: Part, rids: List[str], arg: str, o: Dict):
 
 
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
-       "chain": chain, "health": health, "runs": runs, "stretches": stretches}
+       "chain": chain, "health": health, "runs": runs, "stretches": stretches,
+       "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded
@@ -1329,7 +1331,7 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
         it["_level"] = _level_of(out, "\u27e6%d\u27e7" % k)    # AR 4: a part's own headings go one level under it
         if it.get("part") == "chain":
             it["_anchors"] = {a: h for a, h in stage_at.items() if a and h}
-        if it.get("part") in ("summary", "toc", "answer"):
+        if it.get("part") in ("summary", "toc", "answer", "bottomline"):
             later.append(k)
             continue
         n0 = len(highlights)
@@ -1464,6 +1466,9 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
             summary(p, highlights, o)
         elif part == "answer":
             answer(p, highlights, facts if facts is not None else [], o)
+        elif part == "bottomline":                       # TM3: the opening, from the verdicts and the others' events
+            from app.reportparts_verdicts import bottomline
+            bottomline(p, rids, highlights, facts if facts is not None else [], o)
         elif part == "messages":
             messages(p, rids, str(it.get("arg") or ""), o, it.get("streams"))
         elif part == "sweep":                            # COH-5: the Sweeps area's answer, sent by the page
@@ -1482,6 +1487,8 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     except KeyError as e:                                 # a file closed meanwhile
         items[k] = {"kind": "error", "error": "%s: %s" % (part, e)}
         return "\u27e6%d\u27e7" % k
+    for h in p.highlights:
+        h.setdefault("part", part)                       # TM3: the opening lists a requirement as ✖ once, not again as ⚠
     highlights += p.highlights
     if facts is not None:
         facts += p.facts

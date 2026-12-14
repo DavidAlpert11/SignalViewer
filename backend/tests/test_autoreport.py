@@ -48,15 +48,18 @@ def test_tm0_the_ready_reports_that_fit_and_none_of_the_deleted_ones():
 
 def test_the_automatic_report_is_everything_found():
     full = autoreport.ready_text("auto", SCAN, "en")
-    for p in ("[[summary]]", "[[states]]", "[[trajectory]]", "[[moments | quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"):
+    for p in ("[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[states]]", "[[trajectory]]", "[[moments | quiet]]", "[[tracking]]", "[[navigation]]", "[[differences]]"):
         assert p in full
     bare = autoreport.ready_text("auto", ONE, "he")
     assert bare.startswith("# דוח ניסוי - bench.csv") and "[[overview]]" in bare and "[[moments | quiet]]" in bare
     for p in ("[[tracking]]", "[[navigation]]", "[[differences]]", "[[states]]", "[[requirements]]", "[[chain table]]"):
         assert p not in bare
-    assert "## The automatic check\n\n[[health | quiet]]" in autoreport.ready_text("auto", ONE, "en")
+    assert "## Observations\n\n[[health | quiet]]" in autoreport.ready_text("auto", ONE, "en")
     allx = autoreport.ready_text("auto", dict(SCAN, checks=1, chain=["mission_ref.csv"]), "en")
-    assert allx.index("[[summary]]") < allx.index("[[requirements]]") < allx.index("[[overview]]")    # the verdict first
+    # TM3 skeleton: the verdict, the results, the observations, coverage / quality / method, the statistics last
+    order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures]]", "[[health | quiet]]", "[[coverage]]", "[[quality]]",
+             "[[method]]", "[[overview]]"]
+    assert [allx.index(x) for x in order] == sorted(allx.index(x) for x in order)
     assert "[[chain table]]" in allx and "[[chain sixdof]]" not in allx
     # what Verification had: how to judge the same files again outside the app
     assert "signalviewer-cli check mission_gust.csv mission_ref.csv" in allx
@@ -235,8 +238,8 @@ def test_a_checks_file_made_for_other_recordings_is_no_requirements_section(tmp_
     (tmp_path / "checks.json").write_text(json.dumps({"checks": [{"name": "Temp below 5", "signal": "Temp", "hi": 5}]}))
     st = Store()
     a, b = st.open_file(str(tmp_path / "flight.csv")).id, st.open_file(str(tmp_path / "bench.csv")).id
-    assert scan(st, [a])["checks"] == 0 and "[[requirements]]" not in autoreport.auto_text(scan(st, [a]))
-    assert scan(st, [b])["checks"] == 1 and "[[requirements]]" in autoreport.auto_text(scan(st, [b]))
+    assert scan(st, [a])["checks"] == 0 and "[[requirements" not in autoreport.auto_text(scan(st, [a]))
+    assert scan(st, [b])["checks"] == 1 and "[[requirements | failures]]" in autoreport.auto_text(scan(st, [b]))
 
 
 def test_a_small_file_has_no_empty_sections_in_the_automatic_report(tmp_path):
@@ -248,7 +251,7 @@ def test_a_small_file_has_no_empty_sections_in_the_automatic_report(tmp_path):
     st, ids = _open([str(p)])
     autoreport.make(st, ids, str(out))
     html = out.read_text(encoding="utf-8")
-    assert "The recording" in html
+    assert "Appendix" in html and "Data quality" in html
     for gone in ("The automatic check", "The scenario", "Special moments", "Nothing special found", "Nothing to check"):
         assert gone not in html, gone
     # a part written by hand still says it has nothing
