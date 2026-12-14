@@ -311,7 +311,12 @@ def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Di
         t_, y_ = _sig(st, f"{rid}/{n}")
         m = rp.state_means(tl, t_, y_, rp.wraps(n, y_))       # OR-S6: an angle that wraps - its mean direction
         if m:
-            rows.append([n] + [fmt(m.get(c)) for c in cols])
+            # A9: a mean far below the signal's own span (rounding noise, 4e-09 for a command at 0) reads 0, never an exponent
+            import numpy as _np
+            fin = _np.asarray(y_, dtype=float)
+            fin = fin[_np.isfinite(fin)]
+            floor = (float(_np.ptp(fin)) if fin.size else 0.0) * 1e-4
+            rows.append([n] + ["0" if m.get(c) is not None and abs(m[c]) < floor else fmt(m.get(c)) for c in cols])
     if not rows:
         return
     p.say(S_["st_means"].format(name=name) + (" " + S_["st_means_more"].format(n=len(rows), m=len(nums)) if len(nums) > len(rows) else "")

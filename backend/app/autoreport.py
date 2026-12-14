@@ -180,7 +180,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
             obs += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
     if rid in ("auto", "runs") and n >= 3:
         obs += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
-    if has["many"] and (rid == "runs" or (auto and not has["streams"])):
+    # a model and its test are compared by [[fidelity]] on the aligned clock - not again on the recorded times
+    if has["many"] and (rid == "runs" or (auto and not has["streams"] and not (n == 2 and scan.get("tolerances")))):
         obs += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
             "## " + W["rpHMethod"], "[[profile%s]]" % (" " + choice["profile"] if choice.get("profile") else ""), "[[method]]"]

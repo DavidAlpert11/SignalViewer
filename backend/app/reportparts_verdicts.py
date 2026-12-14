@@ -45,11 +45,12 @@ W: Dict[str, Dict[str, Any]] = {
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
         "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
         "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
-        "ev_many": "{first} and {n} more criteria", "ev_merged": " · {n} findings merged", "margin_w": "margin",
+        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin",
         "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
-        "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
+        "gl_met": "{p} / {n}", "gl_inc": " ({n} inconclusive)", "sec": "s",
+        "ev_ref": "reference", "ev_limit": "limit", "ev_final": "final value", "ev_os_limit": "the overshoot allowed", "ev_plot": "Evidence: {c}", "ev_cap": "Measured {m} against the limit {l}, at {t} s.",
         "ev_more": "{n} more failed events - see Results.", "ev_with": " · with it: {t}",
         "identity": "**Files:** {files} · **configuration** `{hash}` · Signal Viewer {app} · *Automatic - not reviewed*",
         "how": "**Checked against:** {list}.",
@@ -82,7 +83,7 @@ W: Dict[str, Dict[str, Any]] = {
         "m_window": "**When.** Loops and moments are judged while the vehicle works - airborne (from its altitude), else armed; "
                     "a signal that is an exact copy of its command is not judged.",
         "m_window_all": "**When.** Each criterion over its own window (the Results table says which); the whole recording when it names none. Times are the recording's own clock in s.",
-        "m_defs": "**Definitions** (every step metric):",
+        "m_defs": "**Definitions** (every step metric; the step starts at the check's own window start `t0` - given, not detected):",
         "m_def": {"overshoot": "*overshoot* - the peak after the step past the final value, in % of the step (initial value: the median of the samples before the response leaves it; final value: the mean of the window's last second)",
                   "rise": "*rise time* - from 10 % to 90 % of the step, counted from the step",
                   "settle": "*settling time* - from the step until the signal stays inside the band (the check's band, or its % of the step around the final value) to the window's end",
@@ -134,11 +135,12 @@ W: Dict[str, Dict[str, Any]] = {
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
         "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
         "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
-        "ev_many": "{first} ועוד {n} קריטריונים", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח",
+        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח",
         "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
-        "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
+        "gl_met": "{p} / {n}", "gl_inc": " ({n} לא חד-משמעיים)", "sec": "ש'",
+        "ev_ref": "ייחוס", "ev_limit": "גבול", "ev_final": "ערך סופי", "ev_os_limit": "החריגה המותרת", "ev_plot": "הראיה: {c}", "ev_cap": "נמדד {m} מול הגבול {l}, ב-{t} ש'.",
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "ev_with": " · יחד איתו: {t}",
         "identity": "**קבצים:** {files} · **תצורה** `{hash}` · Signal Viewer {app} · *אוטומטי - לא נסקר*",
         "how": "**נבדק מול:** {list}.",
@@ -170,7 +172,7 @@ W: Dict[str, Dict[str, Any]] = {
                   "מוצאת בעצמה (בספים שלה: תנודות, עקיבה, פערים) הוא תצפית, מדורגת ומקושרת, אף פעם לא כישלון; ממצאים בטווח 2 ש' "
                   "זה מזה הם אירוע אחד.",
         "m_window_all": "**מתי.** כל קריטריון בחלון שלו (טבלת התוצאות אומרת איזה); כל ההקלטה כשאינו נוקב בחלון. הזמנים הם השעון של ההקלטה, בשניות.",
-        "m_defs": "**הגדרות** (כל מדד מדרגה):",
+        "m_defs": "**הגדרות** (כל מדד מדרגה; המדרגה מתחילה בתחילת החלון של הבדיקה `t0` - נתון, לא מזוהה):",
         "m_def": {"overshoot": "*חריגה* - השיא אחרי המדרגה מעבר לערך הסופי, באחוזים מהמדרגה (ערך התחלתי: החציון של הדגימות לפני שהתגובה עוזבת אותו; ערך סופי: הממוצע של השנייה האחרונה בחלון)",
                   "rise": "*זמן עלייה* - מ-10 % עד 90 % מהמדרגה, נספר מהמדרגה",
                   "settle": "*זמן התייצבות* - מהמדרגה עד שהסיגנל נשאר בתוך הרצועה (הרצועה של הבדיקה, או האחוז שלה מהמדרגה סביב הערך הסופי) עד סוף החלון",
@@ -255,7 +257,8 @@ def data_quality(store, rid: str) -> Dict[str, Any]:
                     for n, sg in run.signals.items())
     rows = q["signals"]
     length = float(run.end_time - run.start_time) if run.end_time > run.start_time else 0.0
-    lost = max((float(r.get("gapTime") or 0.0) for r in rows), default=0.0)
+    # a signal written only when it changes (an event or mode channel: a handful of samples) has pauses, not gaps
+    lost = max((float(r.get("gapTime") or 0.0) for r in rows if not r.get("event") and int(r.get("n") or 0) >= 20), default=0.0)
     missing = sum(int(r.get("missing") or 0) for r in rows)
     total = sum(int(r.get("n") or 0) for r in rows if not r.get("event"))
     share = missing / total if total else 0.0
@@ -400,7 +403,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             r = by[e["worst"]]
             u = vd.unit(r)
             span = vd.fmt(round(e["t0"], 2)) if e["t1"] - e["t0"] < 0.005 else "%s – %s" % (vd.fmt(round(e["t0"], 2)), vd.fmt(round(e["t1"], 2)))
-            what = _crit(r) if len(mine) == 1 else w["ev_many"].format(first=_crit(r), n=len(mine) - 1)
+            what = _crit(r) if len(mine) == 1 else (w["ev_one"] if len(mine) == 2 else w["ev_many"]).format(first=_crit(r), n=len(mine) - 1)
             d = _dec(r["measured"])
             nums = " - %s (%s %s)" % (_fixed(r["measured"], d, u), w["margin_w"], _fixed(r["margin"], d, u)) if r["measured"] is not None else ""
             more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > len(mine) else ""
@@ -412,21 +415,28 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             if near:
                 t = near[0]["text"].split(" - with it")[0]
                 more += w["ev_with"].format(t=(t if len(t) <= 120 else t[:120].rsplit(" ", 1)[0] + " …").rstrip("."))
-            return "- ✖ %s · %s%s s · %s%s%s" % (e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, what, nums, more)
+            return "- ✖ %s · %s%s %s · %s%s%s" % (e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"], what, nums, more)
         p.say(w["top_failed"] + "\n" + "\n".join(ev_line(e) for e in evs[:TOP_EVENTS]))
         if len(evs) > TOP_EVENTS:
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
-    ranked = [h for h in ranked if id(h) not in joined][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
+    # B5 / A7: an item of the top 3 is an event - with its time (one without is in its section) and an id
+    ranked = [h for h in ranked if id(h) not in joined and "t0" in h][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
     if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
         def line(h: Dict) -> str:
             go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
             t = h["text"] if len(h["text"]) <= 320 else h["text"][:320].rsplit(" ", 1)[0] + " …"
-            return "- ⚠ %s%s" % (t.rstrip("."), go)
+            import hashlib
+            oid = "O" + hashlib.sha1(("%s|%s|%s" % (h.get("run", ""), round(h["t0"], 2), h.get("key", ""))).encode("utf-8")).hexdigest()[:8]
+            return "- ⚠ %s · %s%s" % (oid, t.rstrip("."), go)
         p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked))
     _evidence(p, rids, rows)
     seen: Dict[str, Dict] = {}
     for f in facts:
         seen.setdefault(f["key"], f)
+    if "req" in seen and len(rids) == 1:                 # A1: read from the one summary - an inconclusive check is not met
+        c = s["counts"]
+        seen["req"] = {**seen["req"], "value": w["gl_met"].format(p=c[vd.PASS], n=s["total"] - c[vd.WAIVED]) +
+                       (w["gl_inc"].format(n=c[vd.INCONCLUSIVE]) if c[vd.INCONCLUSIVE] else "")}
     if seen:
         iso = (lambda v: v) if p.lang == "en" else (lambda v: "⁨%s⁩" % v)
         p.say("%s %s" % (w["glance"], " · ".join("%s **%s**" % (f["label"], iso(f["value"])) for f in
@@ -461,6 +471,19 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
             continue
         lines = [sig_line(sid, _label(p.store, sid, list(rids)), 0)]
         u = vd.unit(r)
+        if r["kind"] == "fidelity":                      # a model against its test: the reference on the test's clock
+            from app.reportparts_fidelity import compared
+            try:
+                c = compared(p.store, list(rids))
+            except Exception:
+                c = None
+            from svcore.naming import without_unit
+            rname = next((n for n in (p.store.get(c["ref"]).run.signals if c else [])
+                          if n == sig or without_unit(n) == without_unit(sig)), None)
+            if c and rname:
+                sh = float((c.get("shift") or {}).get("seconds") or 0.0)
+                rsid = "%s/%s" % (c["ref"], rname)
+                lines.append(sig_line(rsid, "%s (%s)" % (_label(p.store, rsid, list(rids)), w["ev_ref"]), 1, tOffset=-sh))
         lims = [r["limit"]] if r["limit"] is not None and r["kind"] in ("range", "") else []
         if r["kind"] == "range" and r["criterion"].count(",") == 1 and "∈" in r["criterion"] and r["limit"] is not None:
             lims = [r["limit"], -r["limit"]] if r["limit"] > 0 else [r["limit"], -r["limit"]]
@@ -504,10 +527,11 @@ def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any]) -> str:
         date = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     else:
         paths = [r.file_path for r in runs if r.file_path and os.path.isfile(r.file_path)]
-        date = (w["id_filedate"].format(d=datetime.datetime.fromtimestamp(min(os.path.getmtime(x) for x in paths)).strftime("%Y-%m-%d"))
-                if paths else w["id_nodate"])
-    length = max(float(r.end_time - r.start_time) for r in runs)
-    parts = [files, date, w["id_len"].format(s=vd.fmt(round(length, 1)))]
+        ds = sorted({datetime.datetime.fromtimestamp(os.path.getmtime(x)).strftime("%Y-%m-%d") for x in paths})
+        date = (w["id_filedate"].format(d=ds[0] if len(ds) == 1 else "%s – %s" % (ds[0], ds[-1])) if paths else w["id_nodate"])
+    lens = sorted(float(r.end_time - r.start_time) for r in runs)
+    span = vd.fmt(round(lens[-1], 1)) if lens[-1] - lens[0] < 0.05 else "%s – %s" % (vd.fmt(round(lens[0], 1)), vd.fmt(round(lens[-1], 1)))
+    parts = [files, date, w["id_len"].format(s=span)]
     if len(rids) == 1:
         win = active_window(p.store, rids[0])
         if win:

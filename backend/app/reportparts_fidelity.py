@@ -133,6 +133,7 @@ def rows(store, rids: Sequence[str]) -> List[Dict[str, Any]]:
     src = "%s %s" % (os.path.basename(c["file"]), vd.file_hash(c["file"], 8) or "")
     test = store.get(c["test"]).name
     out = []
+    sh = float((c.get("shift") or {}).get("seconds") or 0.0)   # the test moved by sh onto the reference's clock
     for r in c["out"]["results"]:
         if r.get("status") not in ("pass", "fail"):
             continue
@@ -140,9 +141,11 @@ def rows(store, rids: Sequence[str]) -> List[Dict[str, Any]]:
         out.append(vd.row("%s ≈ %s" % (r["name"], store.get(c["ref"]).name), r["status"], run=test, signal=r.get("as") or r["name"],
                           kind="fidelity", criterion="|%s - reference| ≤ %s" % (r["name"], vd.fmt(lim)) if lim is not None else r["name"],
                           measured=r.get("maxAbsDiff"), limit=lim, margin=(lim - r["maxAbsDiff"]) if lim is not None and r.get("maxAbsDiff") is not None else None,
-                          at=r.get("maxAt"),             # where the largest difference is - the reference's clock
-                          rule="every sample of the overlap, the reference's clock (allowed outside: %s %%; outside: %s %%)" % (
-                              vd.fmt((r.get("tol") or {}).get("outside_pct") or 0), vd.fmt(round(100.0 - float(r.get("withinPct") or 100.0), 3))),
+                          # A3: where the largest difference is, on the TEST's own clock (the row names the test's run)
+                          at=None if r.get("maxAt") is None else float(r["maxAt"]) - sh,
+                          rule="every sample of the overlap, aligned by %s s (allowed outside: %s %%; outside: %s %%)" % (
+                              vd.fmt(round(sh, 3)), vd.fmt((r.get("tol") or {}).get("outside_pct") or 0),
+                              vd.fmt(round(100.0 - float(r.get("withinPct") or 100.0), 3))),
                           basis="requirement", source=src))
     return out
 

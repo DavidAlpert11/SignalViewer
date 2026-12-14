@@ -424,6 +424,10 @@ def unit(r: Dict[str, Any]) -> str:
         sig = str(r.get("signal") or "")
         if sig.endswith("]") and "[" in sig:
             u = sig[sig.rindex("[") + 1:-1]
+    if not u:                                        # the criterion's own words: "Speed 2850 - 2950 rpm while steady"
+        import re
+        m = re.search(r"[\d.]\s*(rpm|°C|°F|l/min|km/h|m/s²|m/s|bar|kPa|Pa|psi|Hz|kW|W|V|A|mA|g|deg|°|m|s|%)(?![\w/])", str(r.get("name") or ""))
+        u = m.group(1) if m else ""
     return u.replace("m/s/s", "m/s²").replace("m/s^2", "m/s²")
 
 

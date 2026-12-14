@@ -573,7 +573,11 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
     rows = [[STAGE[L][x["stage"]], x["label"] or "—", STATUS[L].get(x["status"], r["statusWords"].get(x["status"], x["status"])), x["text"]]
             for x in shown]
     p.say(table(W["head"], rows))
-    left = list(dict.fromkeys(STAGE[L][x["stage"]] + (" · " + x["label"] if x["label"] else "") for x in items if recorded and x["status"] == "none"))
+    # A4: a stage this recording has nothing of (a copter's 6-DOF, model, mixer) is not named at all; an element of a
+    # stage that is there but could not be judged (a servo with no feedback) is
+    there = {x["stage"] for x in items if x["status"] != "none"}
+    left = list(dict.fromkeys(STAGE[L][x["stage"]] + (" · " + x["label"] if x["label"] else "")
+                              for x in items if recorded and x["status"] == "none" and x["stage"] in there))
     if left:
         p.say(W["unasked"].format(list=", ".join(left)))
     bad = [x for x in r["table"] if x["status"] == "error"]
