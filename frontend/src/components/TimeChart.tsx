@@ -12,6 +12,7 @@ import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
 import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
+import { PRESENTER_LINE, shownScale } from "../presenter";
 
 interface Props {
   tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void;
@@ -26,7 +27,8 @@ const DRAW_IN_MAX = 400_000;
 export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: Props) {
   countRender("TimeChart");
   const theme = useApp((s) => s.theme);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
+  const presenter = useApp((s) => s.presenter);       // RL-I: thicker lines (the plot is rebuilt: scale changes too)
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const gutter = useGutter(tab, plot.id, !previewOnly);
@@ -213,7 +215,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
      stroke over a dense zig-zag cost ~7x per redraw without a GPU). A width the user chose is always
      kept - on a smooth signal it is visible, and ignoring it looked like a broken setting */
   const lineWidth = (a: NonNullable<typeof aligned>, k: number) =>
-    (a.dense[k] && a.sigs[k].width <= DEFAULT_LINE_WIDTH ? 1 / dpr() : a.sigs[k].width);
+    (presenter ? a.sigs[k].width * PRESENTER_LINE : a.dense[k] && a.sigs[k].width <= DEFAULT_LINE_WIDTH ? 1 / dpr() : a.sigs[k].width);
 
   /* report this plot's visible value range (for linked value axes) */
   useEffect(() => {

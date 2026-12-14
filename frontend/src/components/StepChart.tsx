@@ -5,6 +5,7 @@ import { api, type StepSeries } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { actions, signalName, TRACE_COLORS, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
+import { shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void }
 
@@ -13,7 +14,7 @@ interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void }
  *  between the two cursors when they are on, else the whole recording. */
 export default function StepChart({ plot, index, onLoading }: Props) {
   const theme = useApp((s) => s.theme);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);

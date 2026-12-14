@@ -32,6 +32,7 @@ import { getPrefValue, setPref } from "../prefs";
 import type { Country } from "../worldCountries";
 import { ATTRIB, borderRings, countryShown, fitView, getTile, HINT_PREF, latOf, loadCountries, loadPlaces, lonOf, mapInk, mx, my, normLon, OFFLINE_MAXZ, offlineSrc, onTile, OVERLAY, placeShown, reducedMotion, strokeBorders, tileState, type Place, type Track, type View } from "./geoMap";
 import { dpr, indexSpan, ink, PLOT_THEME, uiScale, useSize, wheelZoom } from "./chartUtil";
+import { shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; emptyText: string; notDegrees: string }
 
@@ -44,7 +45,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
   const t = useT();
   const theme = useApp((s) => s.theme);
   const lang = useApp((s) => s.lang);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   // N6: the time is read when drawing (useApp.getState) - the map moves its objects without a React

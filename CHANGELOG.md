@@ -17,6 +17,13 @@
 - The trail row's *The rest faint* ends in "…" when the timeline is narrow, instead of being cut.
 
 - **Sweeps, smaller things from the reviews.** A study run from the app is remembered when the window reloads - *Continue* names it and opens it again; the status line names the open study (it said "Study: –"); the steps no longer say "no runs yet" after the demo's rounds; when the best set sits on the edge of a parameter's values the answer says so ("widen the range in Columns"); *Next round* is no longer the main button once the loop has converged; a folder of recordings counts its measures and says "no limits yet" (not "0 scenarios · 0 parameters"); a parameter with no values typed yet says so instead of "continuous"; a new study no longer asks the server for a ranking before its first round (a 400 on every edit, seen in the browser's console).
+- **A lab folder for a classroom** (lecturer review M3): one folder - beside the app, or named by `SV_LAB_DIR` (a
+  network share too) - gives every user of the computer the lab's templates (read-only, in the library with the
+  built-in ones) and default settings; each student's own choices stay on top. Settings shows the folder in use. No
+  lab folder: nothing changes. See *Install ▸ For a lab*.
+- **Presenter view** (Settings ▸ Look, and `Ctrl+K`): larger text and thicker plot lines in one switch, for a
+  projector. Only how things are drawn changes - nothing in the work.
+
 ## 1.53.0 – 2026-12-14
 
 **Highlights:** Sweeps explained and working - *Run from the app* has **Try it with an example**: fourteen guided cases of one PID model (how runs start, how results come back, each way of choosing the next round with its stop, design choices) that run to their end with their defaults, a checklist above the steps and **Try it ▸** beside every choice; design choices nested to any depth (*Option (compare)*: each value at its own best tuning, found by itself in a table's empty cells); new columns from a formula first (deg → rad, sin, the mean of several columns); *Judge each set by* worst / mean / median / 90 % / best; the best set in Results; groups that do something; the space (*Columns*) and the round (*Next runs*) each in its own place. A welcome page with the examples in front. For teaching and coursework (two reviews by a student and a lecturer): a grade sheet and `check` on a folder, the requirements table a row per student, a session that opens beside its files on another computer, settling time from the step, step-response numbers in the Inspector, Simulink files with several outports, units on made signals, Compare against a reference file and with signals named differently. Everything of the round also for AI agents (`study-<name>` commands and MCP tools).

@@ -3080,3 +3080,12 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] RL-H-D6 messages.ts imported one way - files.ts imports `offerDecodings` / `remakeRecordings` statically (the Vite "dynamic import will not move module" warning for messages.ts gone).
 - [x] RL-H-D7 One shortcut spelling - CommandPalette / Help / TopBar's Ctrl+K: "Ctrl+Shift+O" as the menus and tooltips. Tests: e2e test_rl_loading::test_one_shortcut_spelling, test_calm_screen ("Ctrl+,").
 - [x] RL-H-D9 The trail row's ellipsis - TrailRow: the words in `.tl-trail-ghost-text` (ellipsis), tools.css. Test: e2e test_maps_names_pairs.
+- [x] RL-I lab-wide install (lecturer M3) and a presenter view (lecturer section 4) - `app/prefs.py` `lab_dir()`:
+  `SV_LAB_DIR`, else `lab/` beside the app (beside *Signal Viewer.bat*: `<pkg>/app/run.py` -> `<pkg>/lab`; beside
+  run.py; beside the exe when frozen); its `templates/*.json` listed with the built-in ones (`/api/templates`
+  `builtin`, `lab: true`, read-only; a user's template of the same id wins; `list_templates()` includes them for the
+  CLI), its `settings.json` under the user's `ui_settings.json` (`ui_settings()`, the user's file alone written);
+  `GET /api/lab` -> Settings ▸ *Lab folder*. Presenter: ui slice `presenter` (kept in settings.ts), `presenter.ts`
+  (`shownScale`: text x1.35 over the text size via `--ui-scale`; time plots' lines x2, the dense fast path off),
+  Settings ▸ Look and Ctrl+K. `docs/install.md` *For a lab*. Tests: backend test_lab_folder (7), e2e test_lab_presenter.
+

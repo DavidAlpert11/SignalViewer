@@ -4,6 +4,7 @@ import { api } from "../api";
 import { actions, shownSpan, signalName, useApp, type Plot, type PlotSignal } from "../store";
 import { useT } from "../i18n";
 import { dpr, indexSpan, PLOT_THEME, uiScale, useSize, wheelZoom } from "./chartUtil";
+import { shownScale } from "../presenter";
 
 /* T17c: a plain 3D plot - any three signals as X, Y, Z (a trajectory in metres, three sensor axes,
    a state space...). Nothing geographic: the map and the 3D globe are for places on Earth; "Place
@@ -106,7 +107,7 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
   const cursor = useApp((s) => s.cursor);
   const playMode = useApp((s) => s.playMode);
   const windowSec = useApp((s) => s.windowSec);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useSize(wrapRef);

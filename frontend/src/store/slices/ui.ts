@@ -147,6 +147,8 @@ export interface UiSlice {
     /** CP6: a choice instead of a text (value: the option chosen); note: a line under it */
     options?: { value: string; label: string; off?: string }[]; note?: string } | null;
   uiScale: 1 | 1.12 | 1.25;
+  /** RL-I: the presenter view (presenter.ts) - larger text and thicker plot lines, one switch */
+  presenter: boolean;
   helpOpen: boolean;
   guideOpen: boolean;          // T55: the user guide dialog
   settingsOpen: boolean;       // T18
@@ -291,6 +293,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   eventAt: null,
   promptDialog: null,
   uiScale: 1,
+  presenter: false,
   helpOpen: false,
   guideOpen: false,
   settingsOpen: false,

@@ -4,6 +4,7 @@ import { api, latest } from "../api";
 import { actions, rangeKey, signalName, TRACE_COLORS, useApp, type Plot, type Range, type Tab } from "../store";
 import { useT } from "../i18n";
 import { axisStyle, reportGutter, tickValues, useGutter, useSize, attachBoxZoom, boxZoomSelect, zoomRange, type BoxZoom } from "./chartUtil";
+import { shownScale } from "../presenter";
 
 interface Props { tab: Tab; plot: Plot; index: number; onLoading: (b: boolean) => void }
 type Env = Awaited<ReturnType<typeof api.envelope>>;
@@ -16,7 +17,7 @@ type Env = Awaited<ReturnType<typeof api.envelope>>;
 export default function EnvelopeChart({ tab, plot, index, onLoading }: Props) {
   const t = useT();
   const theme = useApp((s) => s.theme);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);

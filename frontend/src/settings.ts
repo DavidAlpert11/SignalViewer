@@ -11,6 +11,7 @@ const KEYS = [
   "clickPlacesCursor",
   "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
   "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "autoEvents",
+  "presenter",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -42,6 +43,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   reportAuthor: (v) => typeof v === "string" && v.length <= 200,
   reportFooter: (v) => typeof v === "string" && v.length <= 200,
   autoEvents: validAuto,
+  presenter: (v) => typeof v === "boolean",
 };
 
 /** True when the user has chosen this setting (a session file then leaves it alone). */

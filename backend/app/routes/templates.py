@@ -51,8 +51,17 @@ def import_forget(req: PathOnly):
 
 @router.get("/api/templates")
 def templates():
-    """The user's templates (one JSON file each, in the templates folder)."""
-    return {"templates": prefs.list_templates(), "builtin": tplm.builtin_templates(), **prefs.template_folder_info()}
+    """The user's templates (one JSON file each, in the templates folder); the lab's (RL-I) come with the built-in
+    ones - read-only, a copy can be made - unless the user has one of the same id."""
+    mine = prefs.list_templates(include_lab=False)
+    lab = prefs.lab_templates({t["id"] for t in mine})
+    return {"templates": mine, "builtin": tplm.builtin_templates() + lab, **prefs.template_folder_info()}
+
+
+@router.get("/api/lab")
+def lab():
+    """RL-I: the lab folder this machine reads (templates and default settings for every user), for Settings."""
+    return prefs.lab_info()
 
 
 

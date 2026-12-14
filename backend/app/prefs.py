@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -25,21 +26,91 @@ def _path(name: str) -> str:
 
 
 def _read(name: str, default):
+    return _read_file(_path(name), default)
+
+
+def _read_file(path: str, default):
     try:
-        with open(_path(name), "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             value = json.load(f)
         if isinstance(default, (dict, list)) and not isinstance(value, type(default)):
             # valid JSON of the wrong shape (e.g. "null" after a crash): callers index it as the
             # default's type, so it must not get through (T36)
-            log.warning("settings file %s holds a %s, not a %s; using defaults", _path(name),
+            log.warning("settings file %s holds a %s, not a %s; using defaults", path,
                         type(value).__name__, type(default).__name__)
             return default
         return value
     except FileNotFoundError:
         return default
     except (OSError, ValueError):       # damaged settings must not stop the app: defaults, and say so
-        log.warning("settings file %s could not be read; using defaults", _path(name), exc_info=True)
+        log.warning("settings file %s could not be read; using defaults", path, exc_info=True)
         return default
+
+
+# ------------------------------------------------------------------ the lab folder (RL-I, lecturer M3)
+# A lab installs the app once per machine, but every student logs in as another user, so ~/.signalviewer is
+# per student. A lab folder is read as well, BEFORE the user's own: its templates/*.json are offered to every
+# user of the machine (read-only: they are listed with the built-in ones; a user's template of the same id wins)
+# and its settings.json holds default settings (the same keys as ui_settings.json; what a user changed wins).
+# Where: the folder named by SV_LAB_DIR (a network share too), else a folder "lab" beside the app - beside
+# "Signal Viewer.bat" in the portable package and the installed one (<folder>/app/run.py: <folder>/lab), beside
+# run.py in a source checkout. The app never writes there. No lab folder: nothing changes.
+LAB_ENV = "SV_LAB_DIR"
+_RUN_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))     # <run.py's folder>/backend/app
+
+
+def _beside_app() -> List[str]:
+    if getattr(sys, "frozen", False):
+        return [os.path.join(os.path.dirname(sys.executable), "lab")]
+    if not os.path.isfile(os.path.join(_RUN_DIR, "run.py")):       # a pip install: only SV_LAB_DIR
+        return []
+    out = [os.path.join(_RUN_DIR, "lab")]
+    if os.path.basename(_RUN_DIR).lower() == "app":                  # the packages: runtime/ and app/ side by side
+        out.insert(0, os.path.join(os.path.dirname(_RUN_DIR), "lab"))
+    return out
+
+
+def lab_dir() -> Optional[str]:
+    env = os.environ.get(LAB_ENV, "").strip()
+    if env:
+        return os.path.abspath(os.path.expanduser(env))
+    return next((d for d in _beside_app() if os.path.isdir(d)), None)
+
+
+def lab_settings() -> Dict[str, Any]:
+    d = lab_dir()
+    return _read_file(os.path.join(d, "settings.json"), {}) if d else {}
+
+
+def lab_templates(skip_ids=()) -> List[Dict[str, Any]]:
+    """The lab's templates, read-only (builtin: the UI offers no delete, only a copy). A broken file is left out
+    and logged: a student cannot fix the lab's folder, the lecturer reads the log."""
+    d = lab_dir()
+    folder = os.path.join(d, "templates") if d else ""
+    if not folder or not os.path.isdir(folder):
+        return []
+    out = []
+    for fn in sorted(os.listdir(folder)):
+        path = os.path.join(folder, fn)
+        if not fn.lower().endswith(".json") or fn[:-5] in skip_ids:
+            continue
+        try:
+            if os.path.getsize(path) > TEMPLATE_MAX:
+                raise ValueError("too large")
+            with open(path, encoding="utf-8") as f:
+                t = _validate({**json.load(f), "id": None})
+        except (OSError, ValueError, TypeError, AttributeError):
+            log.warning("lab template %s could not be read; left out", path, exc_info=True)
+            continue
+        t["id"] = fn[:-5]
+        out.append({**t, "group": t.get("group") or "Lab", "builtin": True, "lab": True, "file": path})
+    return out
+
+
+def lab_info() -> Dict[str, Any]:
+    d = lab_dir()
+    return {"folder": d, "exists": bool(d and os.path.isdir(d)), "fromEnv": bool(os.environ.get(LAB_ENV, "").strip()),
+            "templates": len(lab_templates()) if d else 0, "settings": sorted(lab_settings())}
 
 
 def _write(name: str, data) -> None:
@@ -286,7 +357,14 @@ def _migrate_v1():
         pass
 
 
-def list_templates() -> List[Dict[str, Any]]:
+def list_templates(include_lab: bool = True) -> List[Dict[str, Any]]:
+    """The user's templates, then (include_lab) the lab's that no own template of the same id replaces - the
+    command line sees both; the app's route lists the lab's with the built-in ones (read-only)."""
+    mine = _own_templates()
+    return mine + lab_templates({t["id"] for t in mine}) if include_lab else mine
+
+
+def _own_templates() -> List[Dict[str, Any]]:
     with _lock:
         _migrate_v1()
         out = []
@@ -389,7 +467,8 @@ UI_SETTINGS_MAX = 64 * 1024          # bytes of JSON: settings, not data
 
 
 def ui_settings() -> Dict[str, Any]:
-    return _read(UI_SETTINGS, {})
+    """The user's settings over the lab's defaults (RL-I): a key the user never set takes the lab's value."""
+    return {**lab_settings(), **_read(UI_SETTINGS, {})}
 
 
 def update_ui_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
@@ -404,4 +483,4 @@ def update_ui_settings(changes: Dict[str, Any]) -> Dict[str, Any]:
         if len(json.dumps(cur, ensure_ascii=False)) > UI_SETTINGS_MAX:
             raise ValueError("Settings too large.")
         _write(UI_SETTINGS, cur)
-        return cur
+        return {**lab_settings(), **cur}

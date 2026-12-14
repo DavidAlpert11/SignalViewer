@@ -269,4 +269,15 @@ export const he: typeof en = {
   setAutoVehicle: "סוג כלי", setAutoVehicleHint: "קובע בבת אחת את גבולות הזוויות, זווית ההתקפה, מקדם העומס, הקצבים והמהירות ואת בדיקת המודל לסוג הזה (כל אחד מהם עדיין משתנה למטה). קובץ הספים של הקלטה יכול לקבוע סוג משלו.",
   setVehicle_generic: "כללי (ברירות המחדל)", setVehicle_aeroplane: "מטוס", setVehicle_multirotor: "רב־רוטור", setVehicle_missile: "טיל", setVehicle_ground: "כלי רכב קרקעי",
   pageWhyAtt: "תצוגת הכיוון קיימת רק באפליקציה - תצוגת ה־3D של המפה נושאת את הכיוונים",
+  // RL-I: the presenter view and the lab folder (Settings)
+  setPresenter: "תצוגת מציג",
+  setPresenterHint: "למקרן: טקסט גדול יותר וקווי גרף עבים יותר, במתג אחד",
+  setPresenterOff: "כבוי",
+  setPresenterOn: "פועל",
+  palPresenterOn: "תצוגת מציג: הפעלה (טקסט וקווים גדולים)",
+  palPresenterOff: "תצוגת מציג: כיבוי",
+  setLab: "תיקיית מעבדה",
+  setLabHint: "תבניות והגדרות ברירת מחדל לכל משתמשי המחשב - לקריאה בלבד; הבחירות שלך גוברות",
+  setLabCount: "{n} תבניות · {m} הגדרות",
+  setLabMissing: "לא נמצאה - בדקו את SV_LAB_DIR, או את התיקייה \"lab\" ליד היישום",
 };

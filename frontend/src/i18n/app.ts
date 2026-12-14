@@ -271,4 +271,15 @@ export const en = {
   setAutoVehicle: "Kind of vehicle", setAutoVehicleHint: "Sets the attitude, angle of attack, load factor, rate and speed limits and the model check for this kind at once (change any of them below). A recording's thresholds file can name its own.",
   setVehicle_generic: "Generic (the defaults)", setVehicle_aeroplane: "Aeroplane", setVehicle_multirotor: "Multirotor", setVehicle_missile: "Missile", setVehicle_ground: "Ground vehicle",
   pageWhyAtt: "the attitude view is in the app only - the map's 3D view carries the attitudes",
+  // RL-I: the presenter view and the lab folder (Settings)
+  setPresenter: "Presenter view",
+  setPresenterHint: "For a projector: larger text and thicker plot lines, in one switch",
+  setPresenterOff: "Off",
+  setPresenterOn: "On",
+  palPresenterOn: "Presenter view: turn on (larger text and lines)",
+  palPresenterOff: "Presenter view: turn off",
+  setLab: "Lab folder",
+  setLabHint: "Templates and default settings for every user of this computer - read-only; your own choices win",
+  setLabCount: "{n} templates · {m} settings",
+  setLabMissing: "Not found - check SV_LAB_DIR, or the folder \"lab\" beside the app",
 };

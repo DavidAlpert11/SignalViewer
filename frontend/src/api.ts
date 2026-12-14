@@ -1022,3 +1022,7 @@ export type StepInfo = {
   overshootPct: number | null; peak: number; peakTime: number; riseTime: number | null; settlingTime: number | null;
   bandPct: number; ssError: number | null; end: number;
 };
+
+/** RL-I: the lab folder this machine reads before the user's own (templates and default settings), for Settings */
+export interface LabInfo { folder: string | null; exists: boolean; fromEnv: boolean; templates: number; settings: string[] }
+export const labInfo = () => call<LabInfo>("/api/lab");

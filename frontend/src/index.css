@@ -1140,3 +1140,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .chip .chip-file { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
 /* RL-G 3.13: the Runs matrix hides what is behind it (the Investigate panel showed through) */
 .scrim.mx-scrim { background: color-mix(in srgb, var(--bg) 85%, transparent); }
+/* RL-I: Settings ▸ the lab folder - its path (any length, left-to-right) above the count */
+.set-lab > span:last-child { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; max-width: 55%; }
+.set-lab-folder { word-break: break-all; font-family: var(--mono); font-size: 0.9em; }
+.set-lab-count { color: var(--muted); }

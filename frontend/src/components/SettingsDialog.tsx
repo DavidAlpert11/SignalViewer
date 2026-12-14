@@ -9,6 +9,8 @@ import { fmtSize } from "../values";
 import { useEscape } from "./Overlays";
 import { elevationFolder, MAP_CHOICES, resetMapPrefs, setElevationFolder, setIconFor, setMapPref, type ObjClassKey } from "../mapDefaults";
 import { pickPath } from "../store";
+import { labInfo, type LabInfo } from "../api";
+import { togglePresenter } from "../presenter";
 
 /** What the app keeps on disk for speed (the CSV cache, copies of dropped files, map tiles), each
  *  with its size and a Clear button. A choice made once in a while: it lives in Settings. */
@@ -48,6 +50,20 @@ function StorageSection() {
       ))}
       {note && <p className="hint" role="status">{note}</p>}
     </div>
+  );
+}
+
+/** RL-I: the lab folder, shown only where there is one (SV_LAB_DIR, or "lab" beside the app) - its templates are in
+ *  the library with the built-in ones, its settings are the defaults under the user's own. */
+function LabRow() {
+  const t = useT();
+  const [lab, setLab] = useState<LabInfo | null>(null);
+  useEffect(() => { labInfo().then(setLab).catch(() => {}); }, []);
+  if (!lab?.folder) return null;
+  return (
+    <div className="set-row set-lab"><span>{t("setLab")}<small>{t("setLabHint")}</small></span>
+      <span><bdi className="set-lab-folder" dir="ltr">{lab.folder}</bdi>
+        <small className="set-lab-count">{lab.exists ? t("setLabCount", { n: lab.templates, m: lab.settings.length }) : t("setLabMissing")}</small></span></div>
   );
 }
 
@@ -103,6 +119,7 @@ export default function SettingsDialog() {
   const theme = useApp((s) => s.theme);
   const lang = useApp((s) => s.lang);
   const uiScale = useApp((s) => s.uiScale);
+  const presenter = useApp((s) => s.presenter);
   const timeFormat = useApp((s) => s.timeFormat);
   const askBeforeClose = useApp((s) => s.askBeforeClose);
   const clickPlacesCursor = useApp((s) => s.clickPlacesCursor);
@@ -186,6 +203,9 @@ export default function SettingsDialog() {
             {seg(theme, [["light", t("light")], ["dark", t("dark")]], (v) => useApp.setState({ theme: v }), t("theme"))}</div>
           <div className="set-row"><span>{t("hTextSize")}</span>
             {seg(uiScale, [[1, "100%"], [1.12, "112%"], [1.25, "125%"]], (v) => useApp.setState({ uiScale: v }), t("hTextSize"))}</div>
+          {/* RL-I: the presenter view - also Ctrl+K (presenter.ts) */}
+          <div className="set-row set-presenter"><span>{t("setPresenter")}<small>{t("setPresenterHint")}</small></span>
+            {seg(presenter ? "on" : "off", [["off", t("setPresenterOff")], ["on", t("setPresenterOn")]], (v) => togglePresenter(v === "on"), t("setPresenter"))}</div>
           {/* N3: the width and style of new lines (UR14: giving them to the lines drawn is an action - the plots' ⋯ and Ctrl+K) */}
           <div className="set-row set-lines"><span>{t("setLines")}<small>{t("setLinesHint")}</small></span>
             <span className="set-lines-ctl">
@@ -244,6 +264,7 @@ export default function SettingsDialog() {
                 (v) => useApp.setState({ offlineOnly: v === "on" }), t("setOffline"))}</div>
 
           <MapSection seg={seg} />
+          <LabRow />
           <p className="hint">{t("setKept")}</p>
           {/* W16: what the app keeps on disk is looked at rarely - folded */}
           <details className="set-fold"><summary>{t("storage")}</summary><StorageSection /></details>

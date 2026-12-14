@@ -14,18 +14,21 @@ import { linkResume } from "../link";
 import { mavlinkResume } from "../mavlink";
 import { actions, activeTab, rangeKey, recordingExtent, useApp } from "../store";
 import { detectSameFlight } from "../sync";
+import { shownScale } from "../presenter";
 
 /** theme + language on <html> (plots stay left-to-right in Hebrew) */
 export function useDocumentLook() {
   const theme = useApp((s) => s.theme);
   const lang = useApp((s) => s.lang);
-  const uiScale = useApp((s) => s.uiScale);
+  const uiScale = useApp(shownScale);
+  const presenter = useApp((s) => s.presenter);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
     document.documentElement.style.setProperty("--ui-scale", String(uiScale));
-  }, [theme, lang, uiScale]);
+    document.documentElement.classList.toggle("presenter", presenter);
+  }, [theme, lang, uiScale, presenter]);
 }
 
 /** a MAVLink link / a raw link still running after a reload */

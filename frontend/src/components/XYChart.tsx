@@ -4,13 +4,14 @@ import uPlot from "uplot";
 import { api } from "../api";
 import { actions, shownSpan, signalName, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, tickValues, dpr, ink, indexSpan, orderedLinesIn, PLOT_THEME, useSize, zoomRange, type BoxZoom } from "./chartUtil";
+import { shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; emptyText: string }
 
 /** X-Y plot: Y signals aligned onto the X signal's sample times; zoom on both axes. */
 export default function XYChart({ plot, index, onLoading, emptyText }: Props) {
   const theme = useApp((s) => s.theme);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);

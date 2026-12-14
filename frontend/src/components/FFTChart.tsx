@@ -5,13 +5,14 @@ import { api, type FilterSetup, type SpectrumGrid, latest } from "../api";
 import { fmtNum, useT } from "../i18n";
 import { actions, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
+import { shownScale } from "../presenter";
 
 interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; onPeaks: (p: Record<string, number>) => void }
 
 /** Magnitude spectrum. Uses the region between the two cursors when they are on, else the whole signal. */
 export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
   const theme = useApp((s) => s.theme);
-  const scale = useApp((s) => s.uiScale);
+  const scale = useApp(shownScale);
   const runs = useApp((s) => s.runs);
   const dataVersion = useApp((s) => s.dataVersion);
   const cursor = useApp((s) => s.cursor);

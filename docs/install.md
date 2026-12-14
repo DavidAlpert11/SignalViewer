@@ -110,6 +110,39 @@ instead of staying blank. **Safe graphics** (`--safe-graphics`, the *Signal View
 shortcut) draws without the graphics card - for a white or black window on virtual machines, remote
 desktop or old drivers; the 3D view still works, drawn by the processor.
 
+## For a lab
+
+One install per computer, every student under their own login - and the lecturer's templates and settings on all of
+them, without importing anything on each account.
+
+1. **Install as usual**: the portable package (no administrator rights; also from a network share) or the installer.
+   Each student's own work, settings and templates stay in their own `~/.signalviewer`, as on any computer.
+2. **Make a lab folder** with what every student should get:
+    ```
+    lab/
+      templates/      the lab's templates (.json, as Templates ▸ Export… writes them)
+      settings.json   default settings, e.g. {"lang": "he", "uiScale": 1.25, "offlineOnly": true}
+    ```
+   `settings.json` takes the same keys as `~/.signalviewer/ui_settings.json` - the easiest way is to set the app up
+   on one account and copy the keys you want from that file.
+3. **Put it where the app finds it** - either beside the app (beside *Signal Viewer.bat* in the portable package and
+   the installed folder, or beside `run.py`), or anywhere at all, named by the environment variable
+   **`SV_LAB_DIR`** (a network share works: `setx /M SV_LAB_DIR \\server\course\lab` by an administrator once per machine,
+   or `set` in the lab's login script).
+
+What the students see:
+
+- The lab's templates are in the template library with the built-in ones, read-only: a student opens them and can
+  make a copy of their own, but cannot change or delete the lab's (the app never writes into the lab folder). A
+  student's own template of the same name (file) is used instead of the lab's.
+- The lab's settings are the defaults: whatever a student changes is theirs and wins. Settings ▸ *Lab folder* (at
+  the end) shows the folder in use and what it gives.
+- No lab folder: nothing changes.
+
+**For the projector:** Settings ▸ Look ▸ **Presenter view** (or `Ctrl+K` ▸ *Presenter view*) makes the text and
+the time plots' lines larger in one switch - at 1024×768 the back row can read the axes. It changes only how things
+are drawn: the work, its line widths and the report stay as they are.
+
 ## For developers
 
 ### Building the packages

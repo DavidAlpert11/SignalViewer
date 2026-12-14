@@ -20,13 +20,14 @@ import { copyForConfluence, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
 import { getPrefValue, setPref } from "../prefs";
 import { CAPABILITIES, capKey } from "../capabilities";
+import { togglePresenter } from "../presenter";
 
 const AREA_ICON: Record<NonNullable<AreaCommand["icon"]>, React.ReactNode> = {
   undo: <Icon.Undo />, redo: <Icon.Redo />, open: <Icon.Open />, save: <Icon.Save />, report: <Icon.Report />,
 };
 /** what the palette offers in every area: help, settings, text size, theme, language - and the report (TR7: it is
  *  beside the areas in the top row, one document for all of them; Ctrl+K is its second way in from any area) */
-const EVERYWHERE = new Set(["settings", "guide", "help", "text1", "text2", "text3", "theme", "lang", "report", "caps"]);
+const EVERYWHERE = new Set(["settings", "guide", "help", "text1", "text2", "text3", "presenter", "theme", "lang", "report", "caps"]);
 
 interface Cmd { id: string; label: string; group: string; icon?: React.ReactNode; run: () => void; keys?: string; sub?: () => Cmd[] }
 
@@ -99,6 +100,7 @@ export default function CommandPalette() {
       { id: "text1", label: `${t("hTextSize")}: 100%`, group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ uiScale: 1 }) },
       { id: "text2", label: `${t("hTextSize")}: 112%`, group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ uiScale: 1.12 }) },
       { id: "text3", label: `${t("hTextSize")}: 125%`, group: t("hHelp"), icon: <Icon.Globe />, run: () => useApp.setState({ uiScale: 1.25 }) },
+      { id: "presenter", label: t(st().presenter ? "palPresenterOff" : "palPresenterOn"), group: t("hHelp"), icon: <Icon.Globe />, run: () => togglePresenter() },
       { id: "tab", label: t("addTab"), group: t("tab"), icon: <Icon.Plus />, run: actions.addTab },
       { id: "duptab", label: t("duplicateTab"), group: t("tab"), icon: <Icon.Copy />, run: () => actions.duplicateTab(st().ws.activeTab) },
       { id: "clearplots", label: t("clearAll"), group: t("tab"), icon: <Icon.Eraser />, run: actions.clearAllPlots },
