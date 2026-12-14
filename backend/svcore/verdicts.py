@@ -248,3 +248,53 @@ def results_doc(rows: Sequence[Dict[str, Any]], config: Dict[str, Any], command:
 def dumps(doc: Dict[str, Any]) -> str:
     """Deterministic text: keys sorted, one layout - the same inputs give the same bytes."""
     return json.dumps(doc, sort_keys=True, ensure_ascii=False, indent=1) + "\n"
+
+
+# ------------------------------------------------------------------------------------------------ regression (TM5)
+
+CHANGED = 0.10                    # a margin that moved by more than this share of its limit (or of 1 when the limit is 0)
+
+
+def _key(r: Dict[str, Any], by_run: bool) -> str:
+    """A check's identity across reports: a requirement by its own name; a profile's by its signal (its name holds the
+    limit - a limit changed is the same check, moved)."""
+    what = r.get("signal") if r.get("basis") == "profile" and r.get("signal") else r["name"]
+    return "%s\x1f%s\x1f%s" % (r["run"] if by_run else "", r.get("basis") or "obs", what)
+
+
+def regression(rows: Sequence[Dict[str, Any]], baseline: Dict[str, Any]) -> Dict[str, Any]:
+    """TM5: this report's rows against a baseline results file - what newly fails, what was fixed, what still fails,
+    what moved (the margin by more than CHANGED of the limit), what is new and what is gone. Rows match by their check
+    (basis and name) - and by run too when both sides have several runs: a new flight is compared with the old one."""
+    old = list(baseline.get("rows") or [])
+    by_run = len({r["run"] for r in rows}) > 1 and len({r["run"] for r in old}) > 1
+    before = {_key(r, by_run): r for r in old if r.get("normative")}
+    now = {_key(r, by_run): r for r in rows if r["normative"]}
+    out: Dict[str, List[Dict[str, Any]]] = {k: [] for k in ("new_fail", "fixed", "still_fail", "changed", "new", "gone")}
+    for k, r in now.items():
+        b = before.get(k)
+        if b is None:
+            out["new"].append({"now": r})
+            continue
+        was, isn = b.get("verdict"), r["verdict"]
+        pair = {"now": r, "before": b}
+        if isn == FAIL and was != FAIL:
+            out["new_fail"].append(pair)
+        elif was == FAIL and isn == PASS:
+            out["fixed"].append(pair)
+        elif was == FAIL and isn == FAIL:
+            out["still_fail"].append(pair)
+        elif r["limit"] != b.get("limit"):
+            out["changed"].append(pair)                  # the criterion itself changed
+        elif r["margin"] is not None and b.get("margin") is not None:
+            scale = abs(r["limit"]) if r["limit"] else 1.0
+            if abs(r["margin"] - float(b["margin"])) > CHANGED * scale:
+                out["changed"].append(pair)
+    out["gone"] = [{"before": b} for k, b in before.items() if k not in now]
+    cfg = baseline.get("configuration") or {}
+    obs_now = sum(1 for r in rows if not r["normative"] and r["verdict"] == FAIL)
+    return {**out, "baseline": {"hash": cfg.get("hash"), "app": cfg.get("app"),
+                                "inputs": [i.get("name") for i in cfg.get("inputs") or []],
+                                "state": (baseline.get("summary") or {}).get("state")},
+            "observations": [(baseline.get("summary") or {}).get("observations_outside"), obs_now],
+            "counts": {k: len(v) for k, v in out.items()}}

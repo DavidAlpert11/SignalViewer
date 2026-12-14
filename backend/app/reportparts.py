@@ -1270,7 +1270,7 @@ def stretches(p: Part, rids: List[str], arg: str, o: Dict):
 RUN = {"requirements": requirements, "overview": overview, "moments": moments, "messages": messages, "tracking": tracking, "navigation": navigation, "states": states, "trajectory": trajectory, "differences": differences,
        "chain": chain, "health": health, "runs": runs, "stretches": stretches,
        "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method,
-       "profile": _rv.profile}
+       "profile": _rv.profile, "regression": _rv.regression}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded
@@ -1329,6 +1329,8 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
     if memo is not None:                                 # TM4: the document's profile judges every part, wherever it is written
         memo["profile"] = {"want": next((str(it.get("arg") or "").strip() for it in items
                                          if it.get("kind") == "part" and it.get("part") == "profile"), "")}   # a dict, as the memo's others
+        memo["against"] = {"file": next((str(it.get("arg") or "").strip() for it in items
+                                         if it.get("kind") == "part" and it.get("part") == "regression"), "")}      # TM5
     for k, it in enumerate(list(items)):
         if it.get("kind") != "part":
             continue

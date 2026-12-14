@@ -679,7 +679,7 @@ def _report_doc(a) -> int:
             if not rids and not sweeps:
                 raise ValueError("none of the files could be read as a recording")
             res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps,
-                                       getattr(a, "profile", None) or ""))
+                                       getattr(a, "profile", None) or "", getattr(a, "against", None) or ""))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
             for pr in res["problems"]:
                 print(f"  not filled - {pr}", file=sys.stderr)
@@ -1744,6 +1744,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="default: html (or what --out's extension says); pptx / deck: the report as a presentation (PowerPoint / one HTML page of slides)")
     p.add_argument("--deck", choices=["short", "lecture"], default="short",
                    help="a presentation's reading - short (the answer, a slide per section) or lecture (every section, speaker notes)")
+    p.add_argument("--against", metavar="RESULTS_JSON", help="what changed against an earlier report (TM5): its "
+                   "<report>.results.json - newly failing, fixed, still failing, moved; on the report's first page too")
     p.add_argument("--profile", help="judge against a vehicle profile (TM4): generic, aircraft, uav, drone, missile, ship, vehicle, or "
                    "the name of your own profile file with a \"base\" (~/.signalviewer/profiles); its limits can then fail. "
                    "Without it the kind is guessed from the names and its limits are observations only")

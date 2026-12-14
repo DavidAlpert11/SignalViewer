@@ -147,6 +147,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     if auto:
         out += ["## " + W["rpHResults"], "[[verdicts]]"] + (["[[requirements | failures]]"] if scan.get("checks") else [])
+        if choice.get("against"):                        # TM5: what changed against an earlier report's results
+            out += ["## " + W["rpHAgainst"], "[[regression %s]]" % choice["against"]]
         out += ["## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHScenario"]]
         if has["states"]:
             out.append("[[states]]")
@@ -262,9 +264,9 @@ def _template_text(rid: str, scan: Dict[str, Any], W: Dict[str, str], choice: Di
 
 
 def auto_text(scan: Dict[str, Any], lang: str = "en", kind: str = "auto", for_file: bool = False,
-              sweeps: Sequence[str] = (), profile: str = "") -> str:
+              sweeps: Sequence[str] = (), profile: str = "", against: str = "") -> str:
     """The command line's `report --auto`: the automatic report (`kind` "runs": the several-runs one) - ready_text."""
-    return ready_text(kind, scan, lang, {"sweeps": list(sweeps), "profile": profile}, for_file=for_file)
+    return ready_text(kind, scan, lang, {"sweeps": list(sweeps), "profile": profile, "against": against}, for_file=for_file)
 
 
 def _code_ranges(text: str) -> List[Tuple[int, int]]:
@@ -434,10 +436,10 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en", sweeps: Seq
 
 def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: str = "en", theme: str = "light",
          title: Optional[str] = None, doc: Optional[str] = None, kind: str = "auto", deck: str = "short",
-         sweeps: Sequence[str] = (), profile: str = "") -> Dict[str, Any]:
+         sweeps: Sequence[str] = (), profile: str = "", against: str = "") -> Dict[str, Any]:
     """One report of the open runs `rids` written to `out`: the automatic report (`kind` "auto" / "runs"), or the
     text `doc` (Markdown); as a presentation (`fmt` deck / pptx, RP 8) its `deck` reading - short or lecture.
-    `profile` (TM4): the vehicle profile to judge against. Returns {report, format, parts, plots, problems}."""
+    `profile` (TM4): the vehicle profile to judge against; `against` (TM5): a baseline results file. Returns {report, format, parts, plots, problems}."""
     from app import reportdoc
     from app.reportparts import scan
     fmt = fmt or {v: k for k, v in FORMATS.items()}.get(os.path.splitext(out)[1].lower(), "html")
@@ -445,9 +447,13 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
         raise ValueError("The report is .html, .pdf, .docx, .pptx (a presentation; --format deck: one HTML page of slides) or .md (Markdown).")
     names = [os.path.splitext(os.path.basename(s))[0] for s in sweeps]
     from app.verdict_rows import profile_in
-    text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True, sweeps=names, profile=profile)
+    against = os.path.abspath(against) if against else ""
+    text = doc if doc is not None else auto_text(scan(store, rids), lang, kind, for_file=True, sweeps=names, profile=profile,
+                                                 against=against)
     if profile and not profile_in(text):                 # a written report judged with the profile asked for
         text = text.rstrip() + "\n\n[[profile %s]]\n" % profile
+    if against and "[[regression" not in text:
+        text = text.rstrip() + "\n\n[[regression %s]]\n" % against
     body, items, problems = prepare(store, text, rids, lang, sweeps)
     m = re.search(r"^#\s+(.+)$", text, re.M)
     req: Dict[str, Any] = {"path": out, "format": fmt, "title": title or (m.group(1).strip() if m else ""), "lang": lang, "theme": theme,
@@ -465,5 +471,8 @@ def make(store, rids: Sequence[str], out: str, fmt: Optional[str] = None, lang: 
         cmd = "signalviewer-cli report %s %s --out %s" % ("--runs" if kind == "runs" else "--auto" if doc is None else "--doc <report.md>",
                                                          check_args(files), os.path.basename(out))
         prof = profile_in(text)
-        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd + (" --profile %s" % prof if prof else ""), prof)
+        base = verdict_rows.against_in(text)
+        made["results"] = verdict_rows.write_beside(store, rids, out, lang, cmd + (" --profile %s" % prof if prof else "") +
+                                                    (" --against %s" % os.path.basename(base) if base else ""), prof,
+                                                    base if not base or os.path.isabs(base) else os.path.abspath(base))
     return made

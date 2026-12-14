@@ -77,7 +77,8 @@ def rows_of(store, rids: Sequence[str], lang: str = "en", pick: Optional[Dict[st
     return rows, used
 
 
-def results(store, rids: Sequence[str], lang: str = "en", command: str = "", profile: str = "") -> Dict[str, Any]:
+def results(store, rids: Sequence[str], lang: str = "en", command: str = "", profile: str = "",
+            against: str = "") -> Dict[str, Any]:
     """The results file's content for these runs (deterministic: no time in it)."""
     from app.version import __version__
     from app.reportparts_verdicts import data_quality, gated
@@ -88,6 +89,15 @@ def results(store, rids: Sequence[str], lang: str = "en", command: str = "", pro
     quality = {store.get(r).name: data_quality(store, r) for r in rids}
     doc["summary"] = gated(doc["summary"], quality)          # A5: the same state as the report's opening
     doc["quality"] = quality
+    if against:                                          # TM5: the change against the baseline, for CI and the archive
+        import json
+        try:
+            with open(against, encoding="utf-8") as fh:
+                g = vd.regression(rows, json.load(fh))
+            doc["against"] = {"baseline": g["baseline"]["hash"], "counts": g["counts"],
+                              "newlyFailing": [x["now"]["id"] for x in g["new_fail"]], "fixed": [x["now"]["id"] for x in g["fixed"]]}
+        except (OSError, ValueError) as e:
+            doc["against"] = {"error": str(e) or e.__class__.__name__}
     return doc
 
 
@@ -105,6 +115,15 @@ def profile_ref(pick: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
             "limits": "; ".join("%s %g..%g" % c for c in p["checks"])}
 
 
+AGAINST_MARK = re.compile(r"\[\[\s*regression\s+([^\]|]+?)\s*(\|[^\]]*)?\]\]", re.I)
+
+
+def against_in(text: str) -> str:
+    """The baseline a document compares with ([[regression base.results.json]]), else ''."""
+    m = AGAINST_MARK.search(text or "")
+    return m.group(1).strip().strip('"') if m else ""
+
+
 PROFILE_MARK = re.compile(r"\[\[\s*profile\s+([^\]|]+?)\s*\]\]", re.I)
 
 
@@ -114,9 +133,10 @@ def profile_in(text: str) -> str:
     return m.group(1).strip() if m else ""
 
 
-def write_beside(store, rids: Sequence[str], report: str, lang: str = "en", command: str = "", profile: str = "") -> str:
+def write_beside(store, rids: Sequence[str], report: str, lang: str = "en", command: str = "", profile: str = "",
+                 against: str = "") -> str:
     """Write the results file beside a report; its path."""
     path = results_path(report)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(vd.dumps(results(store, rids, lang, command, profile)))
+        fh.write(vd.dumps(results(store, rids, lang, command, profile, against)))
     return path

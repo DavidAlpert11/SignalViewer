@@ -266,6 +266,7 @@ export const en = {
   rpOverview: "Recording overview", rpOverviewHint: "Any recording: its size and rate, data quality, every signal's statistics, its states, its first signals plotted",
   rpHRecording: "The recording",
   rpHResults: "Results",
+  rpHAgainst: "Change against the baseline",
   rpHObservations: "Observations",
   rpHCoverage: "Coverage",
   rpHQuality: "Data quality",

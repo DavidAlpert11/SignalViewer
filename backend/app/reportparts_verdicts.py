@@ -71,6 +71,15 @@ W: Dict[str, Dict[str, Any]] = {
         "pf_not": "Not asked of this kind: {list}.", "pf_missing": "Asked, not in the recording: {list}.",
         "pf_generic": "**Profile: generic** - no limits of a kind; only the checks file and the app's own observations.",
         "how_pf": "the profile {kind}", "how_pf_guess": "the profile {kind} (suggested - observations)",
+        "rg_line": "**Against the baseline** `{hash}` ({files}): {counts}.",
+        "rg_counts": {"new_fail": "✖ {n} newly failing", "fixed": "✔ {n} fixed", "still_fail": "{n} still failing",
+                      "changed": "~ {n} moved", "new": "{n} new checks", "gone": "{n} no longer checked"},
+        "rg_same": "nothing changed", "rg_obs": "Observations outside the app's bounds: {a} then, {b} now.",
+        "rg_head": ["", "Criterion", "Limit", "Before", "Now", "Margin before", "Margin now"],
+        "rg_mark": {"new_fail": "✖ new", "fixed": "✔ fixed", "still_fail": "✖ still", "changed": "~ moved", "new": "new", "gone": "gone"},
+        "rg_nofile": "[[regression]] needs a baseline: a results file written beside an earlier report (`<report>.results.json`) - "
+                     "`[[regression earlier.results.json]]`.",
+        "rg_bad": "The baseline {f} cannot be read ({e}) - give the results file written beside an earlier report.",
     },
     "he": {
         "state": {"fail": "✖ **נכשל**", "inconclusive": "? **לא חד-משמעי**", "not_evaluated": "– **לא הוערך**",
@@ -122,6 +131,15 @@ W: Dict[str, Dict[str, Any]] = {
         "pf_not": "לא נדרש מסוג כזה: {list}.", "pf_missing": "נדרש, לא בהקלטה: {list}.",
         "pf_generic": "**פרופיל: כללי** - בלי גבולות של סוג; רק קובץ הבדיקות והתצפיות של האפליקציה.",
         "how_pf": "הפרופיל {kind}", "how_pf_guess": "הפרופיל {kind} (הצעה - תצפיות)",
+        "rg_line": "**מול קו הבסיס** `{hash}` ({files}): {counts}.",
+        "rg_counts": {"new_fail": "✖ {n} נכשלים לראשונה", "fixed": "✔ {n} תוקנו", "still_fail": "{n} עדיין נכשלים",
+                      "changed": "~ {n} זזו", "new": "{n} בדיקות חדשות", "gone": "{n} כבר לא נבדקים"},
+        "rg_same": "דבר לא השתנה", "rg_obs": "תצפיות מחוץ לגבולות האפליקציה: {a} אז, {b} עכשיו.",
+        "rg_head": ["", "קריטריון", "גבול", "לפני", "עכשיו", "מרווח לפני", "מרווח עכשיו"],
+        "rg_mark": {"new_fail": "✖ חדש", "fixed": "✔ תוקן", "still_fail": "✖ עדיין", "changed": "~ זז", "new": "חדש", "gone": "הוסר"},
+        "rg_nofile": "ל-[[regression]] דרוש קו בסיס: קובץ תוצאות שנכתב ליד דוח קודם (`<report>.results.json`) - "
+                     "`[[regression earlier.results.json]]`.",
+        "rg_bad": "אי אפשר לקרוא את קו הבסיס {f} ({e}) - תנו את קובץ התוצאות שנכתב ליד דוח קודם.",
     },
 }
 
@@ -235,6 +253,15 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     if s["state"] != "findings_only":
         p.say(_counts(w, s) + (" · " + w["obs_count"].format(n=s["observations"], k=s["observations_outside"])
                                if s["observations"] else ""))
+    from app.reportparts import _SHARED
+    against = ((_SHARED.get(id(p.extra)) or {}).get("against") or {}).get("file")
+    if against:                                          # skeleton B: the change against the baseline, on page 1
+        try:
+            g = _against(p, rids, against)
+            p.say(w["rg_line"].format(hash=g["baseline"]["hash"] or "—", files=", ".join(g["baseline"]["inputs"]) or "—",
+                                      counts=_rg_counts(w, g)))
+        except Exception:                                # the [[regression]] part says what is wrong with the file
+            pass
     files = ", ".join("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—") for i in j["config"]["inputs"])
     p.say(w["identity"].format(files=files, hash=j["config"]["hash"], app=j["app"]))
     how = [w["how_req"].format(f=os.path.basename(c), n=sum(1 for r in rows if r["basis"] == "requirement" and c and
@@ -306,6 +333,65 @@ def profile(p: Part, rids: List[str], arg: str, o: Dict):
     miss = sorted({r for rid in rids for r in j["missing"].get(rid, [])})
     if miss and pick["chosen"]:
         p.say("*%s*" % w["pf_missing"].format(list="; ".join(profiles.missing_text(r, p.lang) for r in miss)))
+
+
+def baseline(p: Part, rids: Sequence[str], arg: str) -> Dict[str, Any]:
+    """TM5: the baseline results file named - beside the current folder, else beside the first recording."""
+    import json
+    from app.reportparts_base import PartError
+    w = _w(p)
+    f = arg.strip().strip('"')
+    if not f:
+        raise PartError(w["rg_nofile"])
+    cands = [f] if os.path.isabs(f) else [os.path.abspath(f)] + [
+        os.path.join(os.path.dirname(p.store.get(r).run.file_path or ""), f) for r in rids if p.store.get(r).run.file_path]
+    path = next((c for c in cands if os.path.isfile(c)), cands[0])
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        if not isinstance(doc, dict) or "rows" not in doc:
+            raise ValueError("not a results file")
+        return doc
+    except (OSError, ValueError) as e:
+        raise PartError(w["rg_bad"].format(f=os.path.basename(path), e=str(e) or e.__class__.__name__))
+
+
+def _against(p: Part, rids: Sequence[str], arg: str) -> Dict[str, Any]:
+    return vd.regression(judged(p, rids)["rows"], baseline(p, rids, arg))
+
+
+def _rg_counts(w: Dict[str, Any], g: Dict[str, Any]) -> str:
+    said = [w["rg_counts"][k].format(n=n) for k, n in g["counts"].items() if n]
+    return " · ".join(said) or w["rg_same"]
+
+
+def regression(p: Part, rids: List[str], arg: str, o: Dict):
+    """TM5: what changed against a baseline results file - newly failing first, then fixed, still failing, moved."""
+    w = _w(p)
+    g = _against(p, rids, arg)
+    b = g["baseline"]
+    p.say(w["rg_line"].format(hash=b["hash"] or "—", files=", ".join(b["inputs"]) or "—", counts=_rg_counts(w, g)))
+    lines = []
+    for k in ("new_fail", "fixed", "still_fail", "changed", "new", "gone"):
+        for pair in g[k]:
+            now, was = pair.get("now"), pair.get("before")
+            r = now or was
+            assert r is not None
+            def m(x: Optional[Dict[str, Any]], f: str) -> str:
+                if x is None:
+                    return "—"
+                v = x.get(f)
+                return ("%s %s" % (vd.fmt(v), x.get("unit") or "")).strip() if f == "measured" and v is not None else vd.fmt(v)
+            lim_a, lim_b = m(was, "limit"), m(now, "limit")
+            lim = lim_b if lim_a == lim_b or was is None else lim_a if now is None else "%s → %s" % (lim_a, lim_b)
+            lines.append([w["rg_mark"][k], _crit(r), lim, "%s %s" % (vd.MARK.get(was["verdict"], "") if was else "", m(was, "measured")),
+                          "%s %s" % (vd.MARK.get(now["verdict"], "") if now else "", m(now, "measured")),
+                          m(was, "margin"), m(now, "margin")])
+    if lines:
+        p.say(table(w["rg_head"], lines[:o.get("top", 40)]))
+    a, b2 = g["observations"]
+    if a is not None and a != b2:
+        p.say("*%s*" % w["rg_obs"].format(a=a, b=b2))
 
 
 def _crit(r: Dict[str, Any]) -> str:

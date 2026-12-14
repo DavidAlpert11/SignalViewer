@@ -102,6 +102,7 @@ made at all) - so a CI step fails on a broken recording.
 signalviewer-cli report --auto run_*.csv --out report.html           # ONE report of the files together
 signalviewer-cli report --auto logs/ --out reports/ --format pdf     # a folder as --out: one report per file
 signalviewer-cli report --auto flight.bin --profile drone --out r.html   # judged against a multirotor's limits (TM4)
+signalviewer-cli report --auto new.bin --against old.results.json --out r.html   # what changed since the earlier report (TM5)
 signalviewer-cli report --runs logs/ --out runs.pdf --lang he        # several runs: side by side, what sets some apart
 signalviewer-cli report --doc my_report.md flight.bin --out flight.docx
 signalviewer-cli report --doc my_report.md flight.bin --out flight.pptx --deck lecture     # RP 8: a presentation (PowerPoint)
@@ -114,6 +115,11 @@ limits (a drone: roll, pitch, climb rate, vibration; a ship: roll, pitch, speed,
 by its role in the names (ATT.Roll, phi, roll [rad] converted). Chosen, its limits can fail; without `--profile` the kind
 is guessed from the names and only suggested (observations). Your own limits: `~/.signalviewer/profiles/heavy.json` -
 `{"name": "heavy-lift", "base": "drone", "limits": {"vibration": 60, "roll": 30}}`, then `--profile heavy-lift`.
+
+**Against an earlier report** (TM5): every report writes `<report>.results.json` beside it; `--against` that file
+compares: what newly fails, what was fixed, what still fails, what moved (a margin by more than 10 % of its limit, or a
+limit changed), checks new and gone - one line on the first page, a table in *Change against the baseline*, and the
+counts in the new results file (`against`) for CI. A requirement is matched by its name, a profile's check by its signal.
 
 **Beside every report, its results** (`report.results.json`): what the verdicts depend on (each file and checks file
 by name and short SHA-256 hash, the app version, one configuration hash), the command that makes it again, the
