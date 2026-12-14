@@ -289,7 +289,8 @@ def test_state_names_on_a_picture_never_overlap(tmp_path, with_values):
     r = fig.canvas.get_renderer()
     drawn = [a for a in fig.axes[0].texts if a.get_text() and a.get_window_extent(r).width > 0]
     texts = [a.get_text() for a in drawn]
-    assert "STABILIZE" in texts and ("LOITER" in texts or "LOI…" in texts), texts
+    loiter = [x for x in texts if x == "LOITER" or (x.endswith("…") and len(x) >= 4 and "LOITER".startswith(x[:-1]))]
+    assert "STABILIZE" in texts and loiter, texts           # cut where its font ends: "LOI…" here, "LOIT…" on CI
     assert any(x.endswith("…") for x in texts) or "ALT_HOLD" not in texts, texts
     boxes = sorted((a.get_window_extent(r).x0, a.get_window_extent(r).x1) for a in drawn)
     assert all(b[0] >= a[1] - 0.5 for a, b in zip(boxes, boxes[1:])), (texts, boxes)
