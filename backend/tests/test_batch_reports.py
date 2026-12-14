@@ -105,5 +105,5 @@ def test_a_template_with_its_written_report_makes_that_report(tmp_path, capsys):
     rc, so, se = run(capsys, "report", "--template", str(p), "--out", str(tmp_path / "w"), "--json",
                      os.path.join(EX, "run_012.csv"), os.path.join(EX, "run_013.csv"))
     assert rc == 0, se
-    assert sorted(os.listdir(tmp_path / "w")) == ["run_012.html", "run_013.html"]
+    assert sorted(os.listdir(tmp_path / "w")) == ["run_012.html", "run_012.results.json", "run_013.html", "run_013.results.json"]
     assert "The speed:" in (tmp_path / "w" / "run_012.html").read_text(encoding="utf-8")

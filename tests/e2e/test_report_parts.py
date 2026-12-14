@@ -49,10 +49,10 @@ def test_a_ready_report_made_of_parts(demo):
     ref = lib.locator(".rd-cat-navigation select")
     assert "guessed" in ref.locator("option:checked").inner_text()          # the truth guessed as the reference
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[answer]]", "[[summary]]", "[[tracking]]", "[[navigation]]", "[[states]]", "[[moments | quiet]]", "[[differences]]")
-    preview_has(pg, "What to look at", "commanded / measured pairs", "Navigation errors against", "mission.phase",
+    committed(pg, "[[bottomline]]", "[[verdicts]]", "[[tracking]]", "[[navigation]]", "[[states]]", "[[moments | quiet]]", "[[differences]]")
+    preview_has(pg, "Automatic - not reviewed", "Checked against:", "commanded / measured pairs", "Navigation errors against", "mission.phase",
                 "The central region of the change: 141.0", "First to diverge", 'class="plot',
-                "The answer:", "At a glance:", 'id="h-commanded-vs-actual"', "The tracks on the map",
+                "At a glance:", 'id="h-commanded-vs-actual"', "The tracks on the map",
                 "Δnorth - Position error [m]")
     shot(pg, "re2_ready_report.png")
     # a part at the caret: one pair's tracking, after the title
@@ -222,10 +222,10 @@ def test_the_automatic_report_of_a_general_recording(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[summary]]", "[[requirements]]", "[[overview]]", "[[health | quiet]]", "[[states]]", "[[moments | quiet]]")
-    text = S(pg, "s.ws.report.doc.text")
-    assert text.index("[[requirements]]") < text.index("[[overview]]") < text.index("[[health | quiet]]") and "[[chain" not in text
-    preview_has(pg, "What to look at", "Pressure below 16 bar", "pump_run_07.parquet</strong> - ",
+    committed(pg, "[[bottomline]]", "[[requirements | failures]]", "[[overview]]", "[[health | quiet]]", "[[states]]", "[[moments | quiet]]")
+    text = S(pg, "s.ws.report.doc.text")      # TM3: the verdict, the observations, the statistics last
+    assert text.index("[[bottomline]]") < text.index("[[requirements | failures]]") < text.index("[[health | quiet]]") < text.index("[[overview]]") and "[[chain" not in text
+    preview_has(pg, "What stands out:", "Pressure below 16 bar", "pump_run_07.parquet</strong> - ",
                 "Each signal's mean in each state of Phase", "STEADY", "Pressure [bar] spike")
     h = S(pg, "s.reportPreviewHtml")
     assert h.count('class="plot') >= 7                               # RPM, flow, pressure, current, temperature, vibration + the phase
@@ -244,7 +244,7 @@ def test_the_automatic_check_of_a_flight_log_in_the_report(pg):
     lib.locator(".rd-cat-summary .rd-lib-item", has_text="The automatic check").click()
     committed(pg, "[[health]]")
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n' + w.report.doc.text; return w; })")
-    preview_has(pg, "Vibration above 30", "accelerometer clipping events", "GPS kept its 3D fix", "⚠ Vibration above 30", "Finding")
+    preview_has(pg, "Vibration above 30", "accelerometer clipping events", "GPS kept its 3D fix", "⚠ 138.4 – 140.4 s", "Finding")
     if SHOT:
         with open(os.path.join(SHOT, "health_copter.html"), "w", encoding="utf-8") as fh:
             fh.write(S(pg, "s.reportPreviewHtml"))

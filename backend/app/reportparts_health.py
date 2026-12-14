@@ -147,5 +147,7 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
             # TM2: the event it belongs to is where it peaked (a warning that lasts the whole flight would swallow the rest)
             sp = [s for s in (f.get("spans") or []) if len(s) == 2]
             when = (f["t"], f["t"]) if f.get("t") is not None else (sp[0][0], sp[0][1]) if sp and sp[0][1] - sp[0][0] <= 20 else None
-            p.hl("fail" if f["level"] == "error" else "warn", 8.0 if f["level"] == "error" else 2.2,
+            # TM3: what the log says of itself ranks under what was measured (an event leads with the vibration)
+            low = 0.5 if f.get("code") in ("logWarnings", "logErrors") else 1.0
+            p.hl("fail" if f["level"] == "error" else "warn", (8.0 if f["level"] == "error" else 2.2) * low,
                  ("%s: " % name if len(rids) > 1 else "") + sentence(f, p.lang), t=when, run=rid)

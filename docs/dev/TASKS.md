@@ -647,6 +647,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-14 TM3 checks (fix forward): e2e test_report_parts (11, updated to the skeleton), test_chain (4), test_report_doc (6+1 skipped), test_checks_view (11); backend suite 2494 green after the batch-report test learned about results.json and the Hebrew strings took the glossary's word; a health event leads with the measurement, not the log line.
 - 2026-12-14 TM3: the skeleton parts (bottomline, verdicts, coverage, quality, method), the automatic report on it; backend test_report_skeleton (4), report / autoreport / deck / md / cli / chain / verdicts (235+), Vitest reportReady, tsc, mypy. Owner asked for a profile per object kind (aircraft, uav, drone, missile, ship, vehicle): written into TM4 in the spec.
 - 2026-12-14 TM2: events (one line per moment), validity masks (airborne / armed), self-copy and actuator-without-feedback not judged, stuck-at-zero plausible; backend test_events_masks (4), chain / report / overview / health / autoreport / verdicts / cli (235), mypy clean.
 - 2026-12-14 TM1: svcore/verdicts.py + app/verdict_rows.py, results.json beside every report, fmt_row in the statistics / tracking tables; backend test_verdicts (7), report / CLI / jobs tests (156); e2e test_report_doc.
