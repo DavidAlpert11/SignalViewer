@@ -269,7 +269,7 @@ def list_dir(req: ListDirRequest):
                 "entries": [{"name": d, "path": d, "dir": True} for d in _windows_drives()]}
     path = os.path.abspath(path)
     if not os.path.isdir(path):
-        fail(404, "Folder not found.")
+        fail(404, f"Folder not found: {path}. Pick a place on the left or type another path.")
     wanted = _wanted(req.exts)
     entries = []
     hidden = 0                          # files of other types: "N other files hidden" in an empty folder

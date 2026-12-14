@@ -1015,6 +1015,8 @@ def load_csv(
             if name not in run.signals:
                 run.signals[name] = Signal(name=name, data=data, labels=text_labels.get(name))
 
+        for sg in run.signals.values():
+            sg.unit = suffix_unit(sg.name)
         run.import_settings = settings.to_dict()
         run.time_source = None if time_is_index else columns[time_idx]
         run.time_is_index = time_is_index
@@ -1044,6 +1046,37 @@ def load_csv(
         import traceback
         traceback.print_exc()
         return None
+
+
+# RL-H (student review): a unit written as the name's ending ("pitch_deg", "alt_m", "speed_kmh"). Only endings that
+# say one unit and nothing else: no single letters but "m" ("pos_n" is north, "x_v" a velocity), no "ms" (milliseconds
+# or m/s?), no "s" (a plural).
+_SUFFIX_UNITS = {
+    "deg": "deg", "degs": "deg", "rad": "rad", "mrad": "mrad", "cdeg": "cdeg",
+    "dps": "deg/s", "degps": "deg/s", "deg_s": "deg/s", "rads": "rad/s", "radps": "rad/s", "rad_s": "rad/s", "rpm": "rpm",
+    "m": "m", "mm": "mm", "cm": "cm", "km": "km", "ft": "ft",
+    "mps": "m/s", "m_s": "m/s", "kmh": "km/h", "kph": "km/h", "kts": "kt", "knots": "kt", "mph": "mph", "fps": "ft/s",
+    "mps2": "m/s^2", "m_s2": "m/s^2",
+    "sec": "s", "msec": "ms", "usec": "us",
+    "hz": "Hz", "khz": "kHz", "pa": "Pa", "hpa": "hPa", "kpa": "kPa", "mbar": "mbar", "bar": "bar", "psi": "psi",
+    "degc": "°C", "degf": "°F", "kelvin": "K",
+    "volt": "V", "volts": "V", "mv": "mV", "ma": "mA", "kw": "kW", "kg": "kg", "lbf": "lbf",
+    "pct": "%", "percent": "%",
+}
+
+
+def suffix_unit(name: str) -> Optional[str]:
+    """The unit a name's ending says ("pitch_deg" -> "deg", "rate_deg_s" -> "deg/s"); None for a name with a [unit] /
+    (unit) after it, or no such ending"""
+    if "[" in name or name.rstrip().endswith(")"):
+        return None
+    parts = name.strip().split("_")
+    if len(parts) < 2 or not parts[0]:
+        return None
+    last = parts[-1].lower()
+    if last in ("s", "s2") and len(parts) >= 3 and parts[-3]:
+        return _SUFFIX_UNITS.get(f"{parts[-2].lower()}_{last}")
+    return _SUFFIX_UNITS.get(last)
 
 
 TAIL = 256      # bytes before the read position used to tell "appended" from "re-saved"

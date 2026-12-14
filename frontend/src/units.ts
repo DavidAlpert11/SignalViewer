@@ -96,12 +96,13 @@ export function conversionsFrom(unit: string | null | undefined): UnitConversion
   return from.length ? from : CONVERSIONS;
 }
 
-/** The unit a signal is shown in: the one a conversion set, else its user label's, else its name's. */
-export function signalUnit(runs: { id: string; signals: { id: string; name: string; transform?: { unit?: string } }[] }[],
+/** The unit a signal is shown in: the one a conversion set, else its user label's, else its name's, else the one the
+ *  reader found in the name's ending (RL-H: "pitch_deg"). */
+export function signalUnit(runs: { id: string; signals: { id: string; name: string; unit?: string; transform?: { unit?: string } }[] }[],
   sigId: string, label?: string | null): string | null {
   const rid = sigId.slice(0, sigId.indexOf("/"));
   const s = runs.find((r) => r.id === rid)?.signals.find((x) => x.id === sigId);
-  return s?.transform?.unit || (label ? unitOf(label) : null) || unitOf(s?.name ?? sigId.slice(sigId.indexOf("/") + 1));
+  return s?.transform?.unit || (label ? unitOf(label) : null) || unitOf(s?.name ?? sigId.slice(sigId.indexOf("/") + 1)) || s?.unit || null;
 }
 
 /** FI 12: the unit a plotted signal is drawn in - its plot's own scale / offset (a template's knots × 1.852) change it:

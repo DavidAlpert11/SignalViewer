@@ -32,6 +32,7 @@ export interface SignalInfo {
   n?: number; rate?: number;            // T22: samples and mean sample rate (Hz), from the describe
   labels?: Record<string, string>;      // text values: code -> text (states, flight modes)
   transform?: SignalTransform;          // a change made on the signal itself
+  unit?: string;                        // RL-H: the unit its name's ending says ("pitch_deg": deg) - the name has none in brackets
   // derived signals only
   op?: string; sources?: string[]; params?: Record<string, unknown>; formula?: string; valid?: boolean; samples?: number; finite?: number;   // finite: samples that are numbers (0: all missing)
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)

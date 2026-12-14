@@ -122,7 +122,19 @@ export default function FileBrowser() {
       setSugg([]); setSuggAt(-1);
       if (!same) { setMaking(false); setRenaming(null); setAsking(null); setNote(null); }
       if (r.path) setPref(lastDirKey(picker), r.path);
-    } catch (e) { if (my === seq.current) { setLoading(false); setError((e as Error).message); } }
+    } catch (e) {
+      if (my !== seq.current || (initial && navigated.current)) return;
+      // lecturer 3.7: the folder it starts in is gone (a moved session's folder): open the nearest folder that is
+      // still there, at last the home folder - not "Folder not found." over an empty path box
+      if (initial && p) {
+        const bare = p.replace(/[\\/]+$/, "");
+        const up = dirOfPath(bare);
+        go(up && up !== bare && up !== p ? up : null, true);
+        return;
+      }
+      setLoading(false); setError((e as Error).message);
+      if (p) setTyped(p);                                  // the path that failed stays in the box, to be corrected
+    }
   };
   // a layout effect: runs before the dialog is painted, so nothing typed in the first moments can be
   // overwritten by this initial load (a plain effect ran after paint and could reset `navigated`)

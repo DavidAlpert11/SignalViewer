@@ -853,7 +853,13 @@ class Store:
         spec = self.transforms.get(sig_id) or {}
         if spec.get("unit"):
             return str(spec["unit"])
-        return unit_of(sig_id.partition("/")[2].replace("∕", "/"))
+        own = unit_of(sig_id.partition("/")[2].replace("∕", "/"))
+        if own:
+            return own
+        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
+        lr = self.runs.get(run_id)
+        sg = lr.run.signals.get(name) if lr else None
+        return getattr(sg, "unit", None) if sg is not None else None
 
     def remove_derived(self, name: str):
         with self._lock:
@@ -990,6 +996,7 @@ class Store:
                          "discrete": True if sg.labels else (self.is_discrete(f"{lr.id}/{n}")
                                                              if len(r.signals) <= WIDE and getattr(sg, "loaded", True) else None),
                          **({"labels": {str(k): v for k, v in sg.labels.items()}} if sg.labels else {}),
+                         **({"unit": sg.unit} if getattr(sg, "unit", None) else {}),     # RL-H: "pitch_deg" is in deg
                          **({"transform": self.transforms[f"{lr.id}/{n}"]} if f"{lr.id}/{n}" in self.transforms else {})}
                         for n, sg in list(r.signals.items())],
             "report": lr.load_report,

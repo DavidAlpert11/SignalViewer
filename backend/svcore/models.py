@@ -35,6 +35,9 @@ class Signal:
     # FI 7: what the reader knows a signal is for - "mux": a CAN multiplexer's switch (which page a frame carries), a
     # number but not a measurement: the automatic checks do not judge it
     role: Optional[str] = None
+    # RL-H: the unit the reader found for a signal whose name has none in brackets - a CSV column "pitch_deg" is
+    # in degrees. Shown and used as the signal's unit; the name (and so the signal's id) is never changed for it.
+    unit: Optional[str] = None
 
     @property
     def label(self) -> str:

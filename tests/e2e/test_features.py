@@ -948,6 +948,8 @@ def test_E01_E02_session_and_locate_missing(pg):
     pg.locator(".dialog .dialog-body .fs-row", has_text="sess.svsession").click(); pg.click(".dialog-foot .btn.primary")
     pg.locator(".dialog .btn", has_text="Open anyway").click()   # removing the file changed the work: asked first
     pg.wait_for_selector(".toast:has-text('not found')")
+    toast = pg.locator(".toast:has-text('not found')").first.inner_text()      # lecturer 3.7: one file "was"; no "last workspace"
+    assert "1 of the work's files was not found" in toast and "last workspace" not in toast
     pg.locator(".toast button:has-text('Locate')").click()
     goto_folder(pg, moved_dir)
     pg.locator(".dialog .dialog-body .fs-row", has_text="run_tmp.csv").click(); pg.click(".dialog-foot .btn.primary")

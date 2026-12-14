@@ -9,6 +9,8 @@ import { clock, forgetNewer } from "./fileTimes";
 import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
 import { dictionaries, fmtNum, translate, type Lang, type TKey } from "./i18n";
+// D-6: static - five components and templates.ts import it statically, so a dynamic import here split nothing
+import { offerDecodings, remakeRecordings } from "./messages";
 
 /** P3: what the load report says about message types left out because the firmware wrote them with
  *  another length than their format (or unreadably), and how much of the log could be read. */
@@ -165,7 +167,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     void checkQuality(res.opened.filter((o) => o?.id).map((o) => o.id as string));
     opened = res.opened.filter((o) => o?.id).map((o) => o.id as string);
     // 1.40: a file a decoding template fits - said once, Decode in the toast (in the background)
-    void import("./messages").then((m) => m.offerDecodings(opened));
+    void offerDecodings(opened);
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView);   // in the background
     refreshRecent();
     for (const err of res.errors) {
@@ -429,7 +431,6 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     }
     // MSG2: the recordings made from messages (their streams' files are open now), before the derived signals
     if (state.ws.messageStreams?.some((m: MessageStream) => m.made?.length)) {
-      const { remakeRecordings } = await import("./messages");
       for (const id of await remakeRecordings(state.ws.messageStreams)) keep.add(id);
     }
     let derivedFailed = 0;
@@ -456,9 +457,11 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
       if (state.unsaved === true) useApp.setState({ savedRev: -1 });
     }
     const L = useApp.getState().lang;
-    if (opts.announce !== false && res.restored.length) useApp.getState().toast({ kind: "info", text: translate(L, "restored") });
+    if (opts.announce !== false && res.restored.length) useApp.getState().toast({ kind: "info", text: translate(L, opts.resume ? "restored" : "workOpened") });
+    // lecturer 3.7: "1 file ... was", and no "last workspace" after a session or a template was opened
     if (res.missing.length) useApp.getState().toast({
-      kind: "error", text: translate(L, "missingFiles", { n: res.missing.length }),
+      kind: "error",
+      text: res.missing.length === 1 ? translate(L, "missingFileOne") : translate(L, "missingFiles", { n: res.missing.length }),
       // E-02: point to the files' new location; the saved layout is then applied again
       action: { label: translate(L, "locateFile"), run: async () => {
         const runs = (state.runs as any[]).map((r) => ({ ...r }));
