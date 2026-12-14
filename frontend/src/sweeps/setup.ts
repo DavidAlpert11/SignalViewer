@@ -634,3 +634,18 @@ export function setPlanObjective(s: Study, expr: string, sense: "min" | "max"): 
   s.tables = [{ ...t, objective: { expr: expr.trim(), sense } }, ...s.tables.slice(1)];
   return s;
 }
+
+/** The parameters whose best value sits on the edge of the space (its first or last value): the answer may lie
+ *  beyond it (the lecturer's review: "the best is at the edge of Kp's range - widen it"). */
+export function atEdge(study: Study | null | undefined, values: Record<string, unknown>): string[] {
+  const sp = study?.search?.params ?? {};
+  return Object.entries(values).filter(([k, v]) => {
+    if (typeof v !== "number" || !sp[k]) return false;
+    const p = sp[k];
+    const list = (p.values?.length ? p.values : p.text ? parseValues(p.text) : []).filter((x): x is number => typeof x === "number");
+    const lo = list.length ? Math.min(...list) : p.min, hi = list.length ? Math.max(...list) : p.max;
+    if (lo == null || hi == null || !(hi > lo) || (list.length > 0 && list.length < 3)) return false;
+    const tol = (hi - lo) * 1e-9;
+    return Math.abs(v - lo) <= tol || Math.abs(v - hi) <= tol;
+  }).map(([k]) => k);
+}

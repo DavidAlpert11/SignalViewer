@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
-import { applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
+import { atEdge, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
   hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -289,5 +289,16 @@ describe("SX3 branches in Next runs", () => {
     s = setNext(s, { branchRule: { rounds: 3 } });
     expect(s.next?.branch_rule).toEqual({ pct: 10, rounds: 3 });
     expect(setNext(s, { branchRule: { pct: null, rounds: null } }).next?.branch_rule).toBeUndefined();
+  });
+});
+
+
+describe("RL: the best at the edge of the space", () => {
+  it("names a parameter whose best value is the first or last of its values", () => {
+    const s = newSetupStudy("x");
+    s.search = { params: { Kp: { text: "1:1:5" }, Kd: { min: 0, max: 10 }, two: { text: "1, 2" } }, constraints: [] };
+    expect(atEdge(s, { Kp: 5, Kd: 3, two: 2 })).toEqual(["Kp"]);
+    expect(atEdge(s, { Kp: 3, Kd: 0 })).toEqual(["Kd"]);
+    expect(atEdge(null, { Kp: 5 })).toEqual([]);
   });
 });

@@ -34,19 +34,22 @@ const noTable = (t: TFn, cs: StudyPanelState["study"] | null): string =>
 /** One line under each step's name: what it holds now. */
 function status(t: TFn, lang: "en" | "he", s: Study | undefined, c: StudyPanelState, step: FlowStep, rec: boolean): string {
   const cs = c.open ? c.study : null;
-  const rounds = c.loopProgress?.round ?? cs?.history?.length ?? 0;
+  // the demo has its own progress (the lecturer's review 3.11: "no runs yet" after 1,728 runs)
+  const rounds = c.loopProgress?.round || c.demoProgress?.round || cs?.history?.length || 0;
   switch (step) {
     case "data":
       if (s) return t(rec ? "swStRawRec" : "swStRaw", { rows: s.rows.toLocaleString(), cols: s.columns.length });
       return cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : t("flNoRunsShort")) : "";
     // EV0b: a study with no table open is defined here - its envelope's size once it has one
     case "columns": {
+      // a folder of recordings has measures, not scenarios and parameters (the lecturer's review 3.10)
+      if (s && rec) return t(s.summary.outputs.length === 1 ? "swStMeasure1" : "swStMeasureCount", { o: s.summary.outputs.length });
       if (s) return t("swStRoles", { p: s.summary.params.length, h: s.summary.holds.length, o: s.summary.outputs.length });
       if (!cs) return noTable(t, cs);
       const r = readiness(cs);
       return params(cs).length && !r.missing.includes("range") ? t("flEnvelope", { n: fmtInt(r.fullRuns ?? r.runs, lang) }) : t("flDefined", { n: setupDone(cs, !!c.guess).filter(Boolean).length });
     }
-    case "goal": if (rec && s) return t(s.question.conditions.length === 1 ? "swStLimit1" : "swStLimits", { c: s.question.conditions.length });
+    case "goal": if (rec && s) return !s.question.conditions.length ? t("swStNoLimits") : t(s.question.conditions.length === 1 ? "swStLimit1" : "swStLimits", { c: s.question.conditions.length });
       if (!s) return cs ? t(hasGoal(cs) ? "flGoalSet" : "flNoGoalYet") : noTable(t, cs);
       // CC19: "1 limit", not "1 limits"
       return s ? t(s.question.conditions.length === 1 ? "swStGoal1" : "swStGoal", { c: s.question.conditions.length, o: (s.question.goals[s.question.active]?.optimize ?? []).length }) : t("flNeedsTable");

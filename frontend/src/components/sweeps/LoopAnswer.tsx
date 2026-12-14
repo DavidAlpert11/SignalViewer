@@ -3,14 +3,20 @@
 import { fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
 import type { LoopProgress } from "../../sweeps/studyTypes";
+import { useStudyPanel } from "../../sweeps/studyStore";
+import { atEdge } from "../../sweeps/setup";
+
 
 export default function LoopAnswer({ p }: { p: LoopProgress }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
+  const study = useStudyPanel((s) => s.study);
   if (!p.best) return null;
   const set = Object.entries(p.best.values).map(([k, v]) => `${k} = ${typeof v === "number" ? fmtNum(v, "en", 5) : v}`).join(", ");
   const score = fmtNum(p.best.score, lang, 5);
+  const edge = atEdge(study, p.best.values);
+  const widen = edge.length > 0 && <p className="hint lp-edge" role="note">{t("lpAtEdge", { names: edge.join(", ") })}</p>;
   return p.converged
-    ? <p className="lp-answer" role="status">{t("lpAnswer")} <bdi dir="ltr" className="lp-answer-set">{set}</bdi> · {t("lpAnswerValue", { v: score })}</p>
+    ? <><p className="lp-answer" role="status">{t("lpAnswer")} <bdi dir="ltr" className="lp-answer-set">{set}</bdi> · {t("lpAnswerValue", { v: score })}</p>{widen}</>
     : <span className="lp-best">{t("lpBest")}: <b>{score}</b> <bdi dir="ltr" className="hint">{set}</bdi></span>;
 }

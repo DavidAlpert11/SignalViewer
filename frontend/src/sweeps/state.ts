@@ -193,6 +193,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
           catch (e) { failed.push({ name: s.path, why: (e as Error).message }); set({ busy: false }); }
         }
         if (doc && get().studies.length) set({ active: Math.max(0, Math.min(doc.active ?? 0, get().studies.length - 1)) });
+        if (doc?.studyFile) (await import("./studyOpen")).requestStudy(doc.studyFile);
       } catch { /* no autosave: start empty */ }
       // the studies opened again are not changes to undo
       set((st) => ({ restoring: false, busy: false, studies: st.studies.map((x) => ({ ...x, history: emptyHistory() })) }));
@@ -704,23 +705,27 @@ export const useSweeps = create<SweepsState>((set, get) => {
    The open studies, as .svsweep documents, a moment after each change - only once the last ones
    were opened again (reopenLast), so an empty start never overwrites them. A table that was not read
    from a file (rows pasted from Recordings) cannot be opened again and is left out. */
-interface AutosaveDoc { version: 1; active: number; studies: SavedStudy[] }
+/** studyFile (RL, the student's review: Sweeps forgot an open study on reload): the study file open beside the tables
+ *  (optional - older autosaves have none) */
+interface AutosaveDoc { version: 1; active: number; studies: SavedStudy[]; studyFile?: string }
 let restoreStarted = false;
 let restored = false;
 let savePending = false;
 let lastSaved = "";
 let saveTimer = 0;
 useSweeps.subscribe((st, prev) => {
-  if (st.studies === prev.studies && st.active === prev.active) return;
+  const file = (x: typeof st) => (x.common.open && !x.common.demo ? x.common.path : "");
+  if (st.studies === prev.studies && st.active === prev.active && file(st) === file(prev)) return;
   // 1.40: the area starts empty - a study opened by other means is this start's work, and the last one gives way
-  if (!restored && !restoreStarted && st.studies.length) restored = true;
+  if (!restored && !restoreStarted && (st.studies.length || file(st))) restored = true;
   if (!restored) return;
   window.clearTimeout(saveTimer);
   savePending = true;
   saveTimer = window.setTimeout(() => {
     const now = useSweeps.getState();
     const kept = now.studies.filter((s) => s.path || s.tables.some((x) => recipeFiles(x.recipe).length));
-    const doc: AutosaveDoc = { version: 1, active: Math.max(0, kept.indexOf(now.studies[now.active])), studies: kept.map(savedOf) };
+    const doc: AutosaveDoc = { version: 1, active: Math.max(0, kept.indexOf(now.studies[now.active])), studies: kept.map(savedOf),
+      ...(file(now) ? { studyFile: file(now) } : {}) };
     const text = JSON.stringify(doc);
     if (text === lastSaved) { savePending = false; return; }
     lastSaved = text;
@@ -735,7 +740,8 @@ export async function lastStudies(): Promise<string[]> {
   if (restoreStarted || restored) return [];
   try {
     const { state } = await sweepApi.autosave();
-    return ((state as AutosaveDoc | null)?.studies ?? []).map((s) => s.path.split(/[\\/]/).pop() || s.path);
+    const doc = state as AutosaveDoc | null;
+    return [...(doc?.studyFile ? [doc.studyFile] : []), ...(doc?.studies ?? []).map((s) => s.path)].map((p) => p.split(/[\\/]/).pop() || p);
   } catch { return []; }
 }
 

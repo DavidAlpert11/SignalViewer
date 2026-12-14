@@ -37,9 +37,15 @@ export const reqOf = (s = get()): StudyReq => (s.study ? { study: s.study, study
 
 let seq = 0;
 /** The ranked answer for the study as it is now (a second ask drops the first's answer). */
+/** A study run from the app before its first round: its tables are its own rounds' files and there is no round yet -
+ *  nothing to rank (asking the server only gave a 400 on every edit of a new study: the student's review, N4). */
+export const noRunsYet = (st: Study): boolean =>
+  !st.history?.length && st.tables.every((t) => t.paths.length > 0 && t.paths.every((x) => /round_/.test(x)));
+
 export async function evaluate(): Promise<void> {
   const s = get();
   if (!s.study || s.demo) return;
+  if (noRunsYet(s.study)) { set({ result: null, busy: false, error: "" }); return; }
   const my = ++seq;
   set({ busy: true, error: "" });
   try {

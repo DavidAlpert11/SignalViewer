@@ -11,8 +11,7 @@ import { Icon } from "../../icons";
 import { studyApi } from "../../sweeps/studyApi";
 import { resultsRead, runWhere, setRun, type RunWhere } from "../../sweeps/setup";
 import {
-  editStudy, isUnsaved, reqOf, saveStudyAs, useStudyPanel,
-} from "../../sweeps/studyStore";
+  editStudy, isUnsaved, reqOf, saveStudyAs, useStudyPanel, noRunsYet } from "../../sweeps/studyStore";
 import type { CommonRow, Role, Study, StudyTable } from "../../sweeps/studyTypes";
 import SpaceView, { type SpacePoint } from "./SpaceView";
 import DemoView from "./DemoView";
@@ -57,7 +56,7 @@ export default function StudyPanel() {
         <main className="cp-main">
           {s.error && !(/has no rows/.test(s.error) && !(s.loopProgress?.round)) && <p className="sw-error" role="alert">{s.error}</p>}
           {study && study.tables.length < 2 ? <p className="empty-note">{t("cpEmpty")}</p> : <>
-            {/has no rows/.test(s.error) && !(s.loopProgress?.round) ? <p className="empty-note">{t("lpNothingYet")}</p> : <Results />}
+            {(/has no rows/.test(s.error) || (study && noRunsYet(study))) && !(s.loopProgress?.round) ? <p className="empty-note">{t("lpNothingYet")}</p> : <Results />}
           </>}
         </main>
       </div>

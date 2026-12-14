@@ -44,7 +44,9 @@ export default function PlanColumns() {
   const cols = planColumns(study), r = readiness(study);
   const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
-  const inEnvelope = pool ? (pool.runs !== null ? about(pool.runs) : t("plContinuous"))
+  // a parameter with no values typed yet is not "continuous" (the student's review C2): say what is missing
+  const inEnvelope = r.missing.includes("range") ? t("plNoValuesYet")
+    : pool ? (pool.runs !== null ? about(pool.runs) : t("plContinuous"))
     : r.fullRuns !== null ? fmtInt(r.fullRuns, lang) : paramNames(study).length ? t("plContinuous") : "–";
   const notRun = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? about(pool.remaining_runs) : "–")
     : r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–";

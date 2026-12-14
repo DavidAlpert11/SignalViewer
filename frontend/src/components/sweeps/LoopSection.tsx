@@ -43,7 +43,7 @@ export default function LoopSection() {
         <h3>{t("lpTitle")}</h3>
         {state && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
         <span className="spacer" />
-        <button className="btn primary lp-next" disabled={off} title={why} onClick={() => act("next")}>{t("dmNext")}</button>
+        <button className={`btn ${p?.converged ? "outline" : "primary"} lp-next`} disabled={off} title={why} onClick={() => act("next")}>{t("dmNext")}</button>
         <button className="btn outline lp-run" disabled={off} title={why} onClick={() => act("run")}><Icon.Reload /> {t("lpRunUntil")}</button>
         {running && <button className="btn outline lp-stop-now" title={t("lpStopNowHint")} onClick={() => act("stop_now")}>{t("lpStopNow")}</button>}
         {running ? <button className="btn outline lp-stop" title={t("lpStopAfterHint")} onClick={() => act("stop")}>{t("lpStopAfter")}</button>

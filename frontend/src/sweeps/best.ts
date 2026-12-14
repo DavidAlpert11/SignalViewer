@@ -21,4 +21,3 @@ export function runNear(study: Study): void {
   else useSweeps.getState().setView({ next: { ...(study.view.next ?? {}), kinds: ["best"] } });
   goFlow("next");
 }
-

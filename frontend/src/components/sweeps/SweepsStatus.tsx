@@ -2,7 +2,7 @@
    open (C10), one sentence for the study and the part shown. */
 import { useT } from "../../i18n";
 import { useStudy, useSweeps } from "../../sweeps/state";
-import { useStudyPanel } from "../../sweeps/studyStore";
+import { studyFileName, useStudyPanel } from "../../sweeps/studyStore";
 
 export default function SweepsStatus() {
   const t = useT();
@@ -12,6 +12,8 @@ export default function SweepsStatus() {
   const res = useStudyPanel((x) => x.result);
   const part = useSweeps((x) => x.part);
   const demo = useStudyPanel((x) => x.demo);
+  // the study's name, else its file's (the student's review: "Study: –" with hw3 named in the top bar)
+  const name = useStudyPanel((x) => (x.open && x.study ? x.study.name || studyFileName(x) : ""));
   const shown = part === "setup" ? t("suTitle") : part === "about" ? t("nvAbout") : part === "run" ? t("swCenterNext") : part === "together" || part === "" ? (demo ? t("dmTitle") : t("nvTogether"))
     : part === "table" && s ? s.name : "";
   return (
@@ -19,7 +21,7 @@ export default function SweepsStatus() {
       {st ? (
         <>
           {/* FR6: "1 table", and whether one of them is open (it said "1 tables" with none open) */}
-          <span>{t("swStatusStudy", { name: st.name || "–" })}</span>
+          <span>{t("swStatusStudy", { name: name || "–" })}</span>
           {st.tables.length > 0 && <span>{t(st.tables.length === 1 ? "swStatusOneTable" : "swStatusTables", { n: st.tables.length })}{s ? "" : ` · ${t("swStatusNoneOpen")}`}</span>}
           {shown && <span>{t("swStatusShown", { part: shown })}</span>}
           {res && <span>{t("swStatusStudyHold", { n: res.counts.feasible.toLocaleString(), of: res.counts.values.toLocaleString() })}</span>}
