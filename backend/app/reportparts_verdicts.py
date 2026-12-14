@@ -67,7 +67,7 @@ W: Dict[str, Dict[str, Any]] = {
         "obs_head": ["", "Observation", "At (s)", "Run"],
         "obs_title": "**Observations** - found by the app's own thresholds; shown, never a Fail:",
         "cov_head": ["Run", "Criteria", "Judged", "Not evaluated", "Partial", "Window judged"],
-        "cov_all": "the whole recording", "cov_none": "Nothing declared to cover: only the app's own observations ran.",
+        "cov_all": "the whole recording", "cov_own": "each criterion's own window (Results)", "cov_none": "Nothing declared to cover: only the app's own observations ran.",
         "cov_why": "**Not evaluated:**",
         "q_head": ["Run", "Length (s)", "Signals", "Signals with gaps", "Lost in gaps (s)", "Time going back", "Missing values", "Gate"],
         "q_ok": "✔ usable", "q_doubt": "? in doubt",
@@ -81,6 +81,13 @@ W: Dict[str, Dict[str, Any]] = {
                   "and linked, never a Fail; findings within 2 s of each other are one event.",
         "m_window": "**When.** Loops and moments are judged while the vehicle works - airborne (from its altitude), else armed; "
                     "a signal that is an exact copy of its command is not judged.",
+        "m_window_all": "**When.** Each criterion over its own window (the Results table says which); the whole recording when it names none. Times are the recording's own clock in s.",
+        "m_defs": "**Definitions** (every step metric):",
+        "m_def": {"overshoot": "*overshoot* - the peak after the step past the final value, in % of the step (initial value: the median of the samples before the response leaves it; final value: the mean of the window's last second)",
+                  "rise": "*rise time* - from 10 % to 90 % of the step, counted from the step",
+                  "settle": "*settling time* - from the step until the signal stays inside the band (the check's band, or its % of the step around the final value) to the window's end",
+                  "sserror": "*steady-state error* - the mean of the window's last part (1 s unless the check says) against the target"},
+        "m_gate": "**Data quality gate.** A pass on a signal with a gap longer than {g} s or more than {m} % of its values missing is inconclusive; a recording with time going back, over 1 % missing or over 5 % lost in gaps makes every pass inconclusive.",
         "m_config": "**Configuration** `{hash}`: {inputs}{checks}; Signal Viewer {app}. The same files and checks give the same "
                     "results file, byte for byte.",
         "m_reproduce": "**Reproduce:**",
@@ -151,7 +158,7 @@ W: Dict[str, Dict[str, Any]] = {
         "obs_head": ["", "תצפית", "בזמן (ש')", "ריצה"],
         "obs_title": "**תצפיות** - נמצאו בספים של האפליקציה עצמה; מוצגות, אף פעם לא כישלון:",
         "cov_head": ["ריצה", "קריטריונים", "נשפטו", "לא הוערכו", "חלקיים", "החלון שנשפט"],
-        "cov_all": "כל ההקלטה", "cov_none": "אין מה לכסות: רצו רק התצפיות של האפליקציה עצמה.",
+        "cov_all": "כל ההקלטה", "cov_own": "החלון של כל קריטריון (תוצאות)", "cov_none": "אין מה לכסות: רצו רק התצפיות של האפליקציה עצמה.",
         "cov_why": "**לא הוערכו:**",
         "q_head": ["ריצה", "אורך (ש')", "סיגנלים", "סיגנלים עם פערים", "אבד בפערים (ש')", "זמן חוזר אחורה", "ערכים חסרים", "שער"],
         "q_ok": "✔ שמיש", "q_doubt": "? בספק",
@@ -162,6 +169,13 @@ W: Dict[str, Dict[str, Any]] = {
         "m_rule": "**מה יכול להיכשל.** רק קריטריון שמישהו הצהיר עליו - דרישה בקובץ בדיקות או פרופיל שבחרתם. מה שהאפליקציה "
                   "מוצאת בעצמה (בספים שלה: תנודות, עקיבה, פערים) הוא תצפית, מדורגת ומקושרת, אף פעם לא כישלון; ממצאים בטווח 2 ש' "
                   "זה מזה הם אירוע אחד.",
+        "m_window_all": "**מתי.** כל קריטריון בחלון שלו (טבלת התוצאות אומרת איזה); כל ההקלטה כשאינו נוקב בחלון. הזמנים הם השעון של ההקלטה, בשניות.",
+        "m_defs": "**הגדרות** (כל מדד מדרגה):",
+        "m_def": {"overshoot": "*חריגה* - השיא אחרי המדרגה מעבר לערך הסופי, באחוזים מהמדרגה (ערך התחלתי: החציון של הדגימות לפני שהתגובה עוזבת אותו; ערך סופי: הממוצע של השנייה האחרונה בחלון)",
+                  "rise": "*זמן עלייה* - מ-10 % עד 90 % מהמדרגה, נספר מהמדרגה",
+                  "settle": "*זמן התייצבות* - מהמדרגה עד שהסיגנל נשאר בתוך הרצועה (הרצועה של הבדיקה, או האחוז שלה מהמדרגה סביב הערך הסופי) עד סוף החלון",
+                  "sserror": "*שגיאת מצב מתמיד* - הממוצע של החלק האחרון בחלון (שנייה אחת אם הבדיקה לא אומרת אחרת) מול היעד"},
+        "m_gate": "**שער איכות הנתונים.** מעבר על סיגנל עם פער ארוך מ-{g} ש' או יותר מ-{m} % ערכים חסרים אינו חד-משמעי; הקלטה שבה הזמן חוזר אחורה, יותר מ-1 % חסר או יותר מ-5 % אבד בפערים הופכת כל מעבר ללא חד-משמעי.",
         "m_window": "**מתי.** חוגים ורגעים נשפטים בזמן שהכלי עובד - באוויר (לפי הגובה), אחרת חמוש; סיגנל שהוא העתק מדויק של "
                     "הפקודה שלו אינו נשפט.",
         "m_config": "**תצורה** `{hash}`: {inputs}{checks}; Signal Viewer {app}. אותם קבצים ובדיקות נותנים אותו קובץ תוצאות, "
@@ -387,7 +401,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             u = vd.unit(r)
             span = vd.fmt(round(e["t0"], 2)) if e["t1"] - e["t0"] < 0.005 else "%s – %s" % (vd.fmt(round(e["t0"], 2)), vd.fmt(round(e["t1"], 2)))
             what = _crit(r) if len(mine) == 1 else w["ev_many"].format(first=_crit(r), n=len(mine) - 1)
-            nums = " - %s (%s %s)" % (vd.with_unit(r["measured"], u), w["margin_w"], vd.with_unit(r["margin"], u)) if r["measured"] is not None else ""
+            d = _dec(r["measured"])
+            nums = " - %s (%s %s)" % (_fixed(r["measured"], d, u), w["margin_w"], _fixed(r["margin"], d, u)) if r["measured"] is not None else ""
             more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > len(mine) else ""
             # A7: what the app observed at the same moment is this event, not another line on page 1
             near = [h for h in ranked if "t0" in h and (not h.get("run") or h.get("run") == rid_of.get(e["run"]))
@@ -405,7 +420,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     if ranked:          # A2 / A7: the app's findings, as events - "outside" (⚠), never ✖
         def line(h: Dict) -> str:
             go = " · [%s](#%s)" % (S_["sum_go"], h["at"]) if h.get("at") else ""
-            t = h["text"] if len(h["text"]) <= 220 else h["text"][:220].rsplit(" ", 1)[0] + " …"
+            t = h["text"] if len(h["text"]) <= 320 else h["text"][:320].rsplit(" ", 1)[0] + " …"
             return "- ⚠ %s%s" % (t.rstrip("."), go)
         p.say(w["top"] + "\n" + "\n".join(line(h) for h in ranked))
     _evidence(p, rids, rows)
@@ -718,7 +733,7 @@ def coverage(p: Part, rids: List[str], arg: str, o: Dict):
         mine = [r for r in norm if r["run"] == name]
         win = active_window(p.store, rid)
         span = ("%s %s – %s s" % (w.get(win["how"], win["how"]), vd.fmt(round(win["t0"], 1)), vd.fmt(round(win["t1"], 1)))
-                if win else w["cov_all"])
+                if win else w["cov_own"] if any(r["window"] for r in mine) else w["cov_all"])
         lines.append([name, str(len(mine)), str(sum(r["verdict"] in (vd.PASS, vd.FAIL) for r in mine)),
                       str(sum(r["verdict"] == vd.NOT_EVALUATED for r in mine)), str(sum(r["partial"] for r in mine)), span])
     p.say(table(w["cov_head"], lines))
@@ -759,8 +774,15 @@ def method(p: Part, rids: List[str], arg: str, o: Dict, command: Optional[str] =
     cfg = j["config"]
     inputs = ", ".join("%s `%s`" % (i["name"], (i["sha256"] or "—")[:8]) for i in cfg["inputs"])
     checks = "".join("; %s `%s`" % (c["name"], (c["sha256"] or "—")[:8]) for c in cfg["checks"])
-    for k in ("m_vocab", "m_rule", "m_window"):
-        p.say(w[k])
+    p.say(w["m_vocab"])
+    p.say(w["m_rule"])
+    # A6: the flight window only where there is one (a bench or a step response is judged over each criterion's own)
+    p.say(w["m_window"] if _windows(p, rids) else w["m_window_all"])
+    kinds = {r["kind"] for r in j["rows"] if r["normative"]}
+    defs = [w["m_def"][k] for k in ("overshoot", "rise", "settle", "sserror") if k in kinds]
+    if defs:                                             # A3: each metric's definition, once
+        p.say(w["m_defs"] + "\n" + "\n".join("- " + d for d in defs))
+    p.say(w["m_gate"].format(g=vd.fmt(GAP_TOL), m=vd.fmt(MISSING_TOL)))
     p.say(w["m_config"].format(hash=cfg["hash"], inputs=inputs, checks=checks, app=j["app"]))
     files = [p.store.get(r).run.file_path for r in rids]
     cmd = REPRODUCE.get()

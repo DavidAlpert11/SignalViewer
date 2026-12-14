@@ -140,7 +140,9 @@ def rows(store, rids: Sequence[str]) -> List[Dict[str, Any]]:
         out.append(vd.row("%s ≈ %s" % (r["name"], store.get(c["ref"]).name), r["status"], run=test, signal=r.get("as") or r["name"],
                           kind="fidelity", criterion="|%s - reference| ≤ %s" % (r["name"], vd.fmt(lim)) if lim is not None else r["name"],
                           measured=r.get("maxAbsDiff"), limit=lim, margin=(lim - r["maxAbsDiff"]) if lim is not None and r.get("maxAbsDiff") is not None else None,
-                          rule="every sample of the overlap (allowed outside: %s %%)" % vd.fmt(r.get("outsidePct") or 0),
+                          at=r.get("maxAt"),             # where the largest difference is - the reference's clock
+                          rule="every sample of the overlap, the reference's clock (allowed outside: %s %%; outside: %s %%)" % (
+                              vd.fmt((r.get("tol") or {}).get("outside_pct") or 0), vd.fmt(round(100.0 - float(r.get("withinPct") or 100.0), 3))),
                           basis="requirement", source=src))
     return out
 

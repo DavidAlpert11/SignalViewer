@@ -923,7 +923,8 @@ def _auto_results(path: str, strict: bool) -> list:
             status = "pass" if strict else "noted"
         else:                                        # TM8 (spec ★ A2): the app's own thresholds - an observation, never a
             status = "fail" if strict else "observation"   # Fail, unless --strict declares them as the criteria
-        out.append({"name": "auto: %s" % f["code"], "status": status, "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
+        out.append({"name": "auto: %s" % f["code"], "status": status,
+                    **({"basis": "the app's automatic-check thresholds, declared as criteria by --strict"} if strict and f.get("code") != "rule" else {}), "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
                     "level": f["level"], "message": ("%s - " % f["level"] if status == "observation" else "") + said})
     return out or [{"name": "auto", "status": "pass" if strict else "noted", "message": "nothing found by the automatic check"}]
 
@@ -956,6 +957,9 @@ def _print_results(results, a) -> dict:
             print(f"  {mark[r['status']]:5} {r['name']}" + (f"  - {r['message']}" if r.get("message") else ""))
         if top and len(rest) > len(shown[:top]):
             print(f"  ... {len(rest) - len(shown[:top])} more (--top 0 shows all)")
+    if any(r.get("basis") for r in rs):          # spec ★ A2: what --strict judges by is said - the user declared it
+        print("Judged with --strict: the app's own automatic-check thresholds (Settings, or a thresholds file beside the "
+              "recording) are declared as the criteria - not a requirement of the recording.")
     word = {"fail": "FAIL", "not_evaluated": "NOT EVALUATED", "pass": "PASS", "findings_only": "no declared checks - observations only"}
     said = "" if count["verdict"] == "findings_only" else f" {count['pass']} passed, {count['fail']} failed, {count['not_evaluated']} not evaluated"
     print(f"{word[count['verdict']]}:{said}"

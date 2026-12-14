@@ -56,9 +56,9 @@ def test_the_automatic_report_is_everything_found():
         assert p not in bare
     assert "## Observations\n\n[[health | quiet]]" in autoreport.ready_text("auto", ONE, "en")
     allx = autoreport.ready_text("auto", dict(SCAN, checks=1, chain=["mission_ref.csv"]), "en")
-    # TM3 skeleton: the verdict, the results, the observations, coverage / quality / method, the statistics last
-    order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[health | quiet]]", "[[coverage]]", "[[quality]]",
-             "[[method]]", "[[overview]]"]
+    # spec ★ B: the verdict, the results, coverage / quality / method, the observations, the statistics last
+    order = ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[coverage]]", "[[quality]]",
+             "[[method]]", "[[health | quiet]]", "[[overview]]", "[[moments | quiet]]"]
     assert [allx.index(x) for x in order] == sorted(allx.index(x) for x in order)
     assert "[[chain table | recorded]]" in allx and "[[chain sixdof]]" not in allx
     # what Verification had: how to judge the same files again outside the app

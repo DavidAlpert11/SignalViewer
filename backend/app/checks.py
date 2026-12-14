@@ -580,9 +580,10 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
             res.update(status="skipped", message="fewer than two samples where both have data")
             rows.append(res)
             continue
-        res.update({k: m.get(k) for k in ("rmsDiff", "rmsPct", "maxAbsDiff", "meanDiff", "correlation", "withinPct")})
+        res.update({k: m.get(k) for k in ("rmsDiff", "rmsPct", "maxAbsDiff", "maxAt", "meanDiff", "correlation", "withinPct")})
         res["overlap"] = r["overlap"]
         res["tol"] = {k: tol[k] for k in ("abs", "pct", "time") if tol.get(k) not in (None, "")}   # TM6: the row's limit
+        res["tol"]["outside_pct"] = allowed                # the share declared allowed outside (not the one measured)
         say = f"RMS {m['rmsDiff']:.4g} ({m['rmsPct']:.2f} % of range), max |Δ| {m['maxAbsDiff']:.4g}, r {m['correlation']:.3f}"
         if "pass" in m:
             ok, outside = judge(m, {**tol, "outside_pct": allowed})       # 26.U5: the Compare panel's rule

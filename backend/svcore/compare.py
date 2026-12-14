@@ -141,7 +141,8 @@ def _judge(u: np.ndarray, base_u: np.ndarray, other_u: np.ndarray, band: Optiona
     if not ok.any():
         return {}
     d = _wrap(other_u[ok] - base_u[ok], period) if period else other_u[ok] - base_u[ok]
-    res: Dict = {"maxAbsDiff": float(np.max(np.abs(d))), "judgedSamples": int(ok.sum())}
+    k = int(np.argmax(np.abs(d)))
+    res: Dict = {"maxAbsDiff": float(np.abs(d[k])), "maxAt": float(u[ok][k]), "judgedSamples": int(ok.sum())}
     if band is not None:
         inside = (d >= band[0][ok]) & (d <= band[1][ok])
         res["withinPct"] = float(inside.mean() * 100.0)

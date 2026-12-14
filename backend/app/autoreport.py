@@ -141,7 +141,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
            "tracks": scan["tracks"] > 0, "many": n >= 2, "streams": bool(scan.get("streams"))}
     auto = rid == "auto"
     title = {"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[rid]
-    out = ["# %s%s" % (W[title], " - " + files if files else "")]
+    out = ["# %s%s" % (W[title], " - " + files if files else ""),
+           "*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[rid]]]   # skeleton B1: the question
     if not for_file:
         out.append(W["rpIntro"])
     # TM3 (spec ★ skeleton B): the automatic report opens with the verdict - badge, counts, identity, how it was
@@ -164,30 +165,33 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
             out += ["## " + W["rpHFidelity"], "[[fidelity]]"]
         if choice.get("against"):                        # TM5: what changed against an earlier report's results
             out += ["## " + W["rpHAgainst"], "[[regression %s]]" % choice["against"]]
-        out += ["## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHScenario"]]
-        if has["states"]:
-            out.append("[[states]]")
-        if has["tracks"]:
-            out.append("[[trajectory]]")
-        out += ["### " + W["rpHMoments"], "[[moments | quiet]]"]
+    # spec ★ B (folded, in this order): Results, Coverage, Data quality, Method, the test article and its conditions,
+    # Observations by area, the appendix with the statistics (A12: the means in each state, the moments' list)
+    obs: List[str] = []
+    if auto:
+        obs += ["## " + W["rpHObservations"], "[[health | quiet]]"]
         if has["streams"]:
-            out += ["## " + W["rpHMessages"], "[[messages]]"]
+            obs += ["## " + W["rpHMessages"], "[[messages]]"]
         if has["pairs"]:
-            out += ["## " + W["rpHTracking"], "[[tracking]]"]
+            obs += ["## " + W["rpHTracking"], "[[tracking]]"]
         if has["nav"]:
-            out += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
+            obs += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
         if scan.get("chain"):
-            out += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
+            obs += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
     if rid in ("auto", "runs") and n >= 3:
-        out += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
+        obs += ["## " + W["rpHRuns"], "[[runs]]"] + (["## " + W["rpHRunsWhy"], "[[runs why]]"] if n >= 5 else [])
     if has["many"] and (rid == "runs" or (auto and not has["streams"])):
-        out += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
+        obs += ["## " + W["rpHCompare"], "[[differences%s]]" % base]
     out += ["## " + W["rpHCoverage"], "[[coverage]]", "## " + W["rpHQuality"], "[[quality]]",
             "## " + W["rpHMethod"], "[[profile%s]]" % (" " + choice["profile"] if choice.get("profile") else ""), "[[method]]"]
+    if auto and has["tracks"]:
+        out += ["## " + W["rpHScenario"], "[[trajectory]]"]
+    out += obs
     if n >= 3:                                           # C: Cpk only in the appendix, and only with >= 30 runs
         out += ["## " + W["rpHCapability"], "[[campaign cpk]]"]
     if auto:
-        out += ["## " + W["rpHAppendix"], "[[overview]]"]
+        out += ["## " + W["rpHAppendix"]] + (["[[states]]"] if has["states"] else []) + \
+               ["[[overview]]", "### " + W["rpHMoments"], "[[moments | quiet]]"]     # last: a quiet part takes its heading
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if auto and scan.get("checks"):      # TM0: what Verification had - the same verdict again outside the app (CI)
