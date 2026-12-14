@@ -336,7 +336,35 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 
+**איפה זה משתלב**
+
+| בעיקר אתם… | כלים מוכרים | מה Signal Viewer מוסיף |
+|---|---|---|
+| עוקבים חי אחרי טופיקים של ROS | PlotJuggler, ‏Foxglove | ריצות מוקלטות מושוות ונשפטות, עובר / נכשל ב־CI, דוחות בלי אינטרנט |
+| עובדים ב־MATLAB / Simulink | Simulation Data Inspector | בלי רישיון; נתוני ניסוי, לוגים ו־CAN לצד ה־`.mat`; מעטפות ריצה של הרבה ריצות |
+| בודקים לוג טיסה אחד באתר | UAV Log Viewer, ‏PX4 Flight Review | בלי אינטרנט, הרבה ריצות זו לצד זו, תיקייה שלמה של לוגים בבת אחת, הגבולות שלכם |
+
+**פורמטים נתמכים**
+
+| נתונים | קבצים | הערות |
+|---|---|---|
+| טבלאות | `.csv` / טקסט, `.parquet`, `.h5` / `.hdf5` | עמודת הזמן נמצאת לבד; ב־CSV וב־Parquet אפשר לבחור אחרת |
+| MATLAB / Simulink | `.mat` (v5 ו־v7.3) | *Structure with time* של Simulink לפי שמות הסיגנלים, כל אחד בקצב שלו |
+| CAN | candump, ‏Vector `.asc` (גם CAN FD), טבלאות CAN ב־CSV עם `.dbc`; ‏`.blf` / `.mf4` עם התוספת `[can]` | סיגנלים עם שמות, יחידות וטבלאות ערכים; לנסות: עזרה ← דוגמאות ← אפיק CAN עם קובץ ה־DBC שלו |
+| לוגי טיסה | ArduPilot `.bin`, ‏MAVLink `.tlog`, ‏PX4 `.ulg` | תצוגות מוכנות ובדיקת תקינות; MAVLink חי |
+| רובוטיקה | ROS 2 / Foxglove `.mcap` | בלי התקנה של ROS |
+| חבילות בינאריות | מבנה (ICD) שאתם מתארים | |
+| זרמי בתים | סיגנל של בתים, עמודות בתים, הקלטות קו `.svraw`, ‏NMEA גולמי `.nmea` | ההודעות נמצאות לבד; מבנה (מוצע או שלכם, `.svmsg.json`) הופך אותן לסיגנלים; חי מפורט טורי / UDP / TCP |
+| כל דבר אחר | קורא בפייתון של כמה שורות | <code dir="ltr">signalviewer-cli readers --example</code> כותב אחד להתחיל ממנו |
+
+<code dir="ltr">pip install signalviewer</code> קורא את כולם; <code dir="ltr">signalviewer-lite</code> הוא הליבה, ותוספות לכל השאר ([התקנה](docs/install.md), באנגלית).
+
 **התקנה:** מ־[השחרור האחרון](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (Windows, Linux, macOS), או <code dir="ltr">pip install signalviewer</code> (Python 3.9 עד 3.15, 64 ביט). **מדריך:** [המדריך למשתמש בעברית](https://davidalpert11.github.io/SignalViewer/GUIDE.he/).
+
+**תיעוד**
+
+- **בעברית:** [המדריך למשתמש](https://davidalpert11.github.io/SignalViewer/GUIDE.he/) · [17 הדוגמאות](docs/examples/index.he.md) · [כתיבת דוח](docs/reports.he.md) · [תנו שמות לסיגנלים](docs/naming.he.md) · [להריץ את המחקר על החווה (Launcher)](docs/launcher.he.md)
+- **באנגלית:** [כל מה שהיא עושה](docs/features.md) · [התקנה ובנייה](docs/install.md) · [שורת הפקודה ופייתון](docs/command-line.md) · [אימות החישובים](docs/validation.md) · [מגבלות ידועות](docs/limitations.md) · [מה חדש](CHANGELOG.md) · 🎓 [סרט הדרכה עם קריינות, עשרה פרקים קצרים](docs/media/training.mp4)
 
 </div>
 
