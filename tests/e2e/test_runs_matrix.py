@@ -73,6 +73,11 @@ def test_measures_and_name_parameters_to_sweeps(pg):
     _panel(pg)
     pg.click(".cond-matrix")
     pg.locator(".mx-dialog").wait_for()
+    ex = pg.locator(".mx-example")                       # RL 3.13: an example before the first measure
+    assert "e.g. the max of" in ex.inner_text()
+    ex.click()
+    assert pg.locator(".mx-sig").input_value() and pg.locator(".mx-op").input_value() == "max"
+    pg.click(".mx-draft .btn.outline")                   # cancel; the example goes once a measure is added
     pg.click(".mx-add-measure")
     pg.select_option(".mx-op", "max")
     pg.fill(".mx-sig", "Load")
@@ -80,6 +85,7 @@ def test_measures_and_name_parameters_to_sweeps(pg):
     pg.wait_for_function("document.querySelectorAll('.mx-mval').length === 3 && [...document.querySelectorAll('.mx-mval')].every(td => td.textContent !== '–')")
     vals = sorted(float(x) for x in pg.locator(".mx-mval").all_inner_texts())
     assert vals == [4.0, 8.0, 16.0]                     # 8 x mass / 2
+    assert pg.locator(".mx-example").count() == 0
     pg.fill(".mx-pattern input", "mc_mass{mass}"); pg.press(".mx-pattern input", "Enter")
     pg.wait_for_function("[...document.querySelectorAll('.mx-table th')].some(th => th.textContent.trim() === 'mass')")
     assert S(pg, "s.ws.namePattern") == "mc_mass{mass}" and S(pg, "s.ws.measures.length") == 1

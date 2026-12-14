@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **Several students' files on one plot.** The same signal from several files shows each file's short name beside its letter in the legend (and the letter's tooltip names the file); the *Found in …* line offers a choice of every open file with something found, not only the last one; the Runs matrix hides the panel behind it and offers an example measure (*e.g. the max of Pos*) before the first one.
 - **Step responses read the same everywhere.** A noisy first sample no longer moves a requirement's overshoot (the step starts from the median of the samples before the response leaves); the requirement's settling message says its band and the moment it counts from, and *Found by the app* says its band (±5 % of the step, wider on a noisy signal) and that it counts from the step. A command made of held steps is judged by its steps - no more "stays away from Pos_cmd" tracking warning for every student. `signalviewer-cli compare` reads `gain` / `offset` in the tolerances file, as Compare's *Pair signals* does.
 - **Hebrew documentation caught up.** The README's Hebrew section has *where it fits*, the formats table and the documentation links; the Hebrew report guide (`docs/reports.he.md`) now has every section of the English one - plots and values, outside tables and pictures, writing, the presentation, when something cannot be filled - and the Hebrew Launcher page has *a sweep wrapper on this PC*, the run-settings tables and the example cases. Buttons are named as the Hebrew app names them.
 

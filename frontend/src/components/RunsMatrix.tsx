@@ -58,6 +58,11 @@ export default function RunsMatrix() {
       ...(draft.where.trim() ? { where: draft.where.trim() } : {}), ...(draft.op === "at" ? { t: Number(draft.t) || 0 } : {}) }]);
     setDraft(null);
   };
+  const example = useMemo(() => {
+    // the first signal every file has that is not time (a measure is meant for all of them)
+    const common = files.length ? files[0].signals.map((x) => x.name).filter((n) => files.every((f) => f.signals.some((x) => x.name === n))) : [];
+    return common.find((n) => !/^(time|t|timestamp)\b/i.test(n)) ?? null;
+  }, [files]);
   const signalNames = useMemo(() => [...new Set(files.flatMap((f) => f.signals.map((s) => s.name)))].slice(0, 2000), [files]);
   // FL1: the folder being defined on (Sweeps > Data > From a folder) keeps its measures beside its recordings
   const folder = useApp((s) => s.matrixFolder);
@@ -158,7 +163,7 @@ export default function RunsMatrix() {
     await useSweeps.getState().openRows(t("mxTitle"), columns, rows);
   };
   return (
-    <div className="scrim" onMouseDown={close}>
+    <div className="scrim mx-scrim" onMouseDown={close}>
       <div className="dialog mx-dialog" role="dialog" aria-label={t("mxTitle")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head">
           <h2>{t("mxTitle")}</h2>
@@ -181,6 +186,9 @@ export default function RunsMatrix() {
               <button className="linklike" aria-label={t("remove")} onClick={() => setMeasures(measures.filter((x) => x.id !== m.id))}>×</button></span>
           ))}
           {!draft && <button className="btn outline sm mx-add-measure" onClick={() => setDraft({ signal: "", op: "max", where: "", t: "0" })}>+ {t("mxAddMeasure")}</button>}
+          {/* lecturer review 3.13: before the first measure, one ready to add - a reader sees what a measure is */}
+          {!draft && !measures.length && example && <button className="linklike mx-example" onClick={() => setDraft({ signal: example, op: "max", where: "", t: "0" })}
+            title={t("mxExampleHint")}>{t("mxExample", { sig: example })}</button>}
           {measures.length > 0 && <button className="btn outline sm mx-sum-folder" onClick={summarizeFolder} title={t("mxSumFolderHint")}>{folder ? t("mxSumThisFolder", { folder: folderLabel }) : t("mxSumFolder")}</button>}
           {measures.length > 0 && <button className="btn outline sm" onClick={saveMeasures} title={t("mxSaveMeasuresHint")}>{t("mxSaveMeasures")}</button>}
           <label className="mx-pattern">{t("mxPattern")}{" "}

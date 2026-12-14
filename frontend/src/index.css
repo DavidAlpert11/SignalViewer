@@ -1133,3 +1133,10 @@ body.resizing { cursor: col-resize; user-select: none; }
 .toast.older .btn { height: 22px; }
 .toast.older:hover, .toast.older:focus-within { flex-wrap: wrap; opacity: 1; }
 .toast.older:hover .toast-text, .toast.older:focus-within .toast-text { white-space: normal; }
+
+/* RL-G 3.14: the Found line names a file of several - a choice among them */
+.found-file { max-width: 16em; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 2px; }
+/* RL-G 3.9: the file's short name in a legend chip when several files show the same signal */
+.chip .chip-file { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+/* RL-G 3.13: the Runs matrix hides what is behind it (the Investigate panel showed through) */
+.scrim.mx-scrim { background: color-mix(in srgb, var(--bg) 85%, transparent); }

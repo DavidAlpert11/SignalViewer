@@ -20,17 +20,22 @@ export default function FoundBar() {
   const done = useApp((s) => s.foundDone);
   const offer = useApp((s) => s.compareOffer);
   const [why, setWhy] = useState(false);
-  const found = useMemo(() => {
+  const [pick, setPick] = useState<string | null>(null);
+  // every open file with something found, newest first (lecturer review 3.14: with six students' files the line named
+  // only the last one - the others are one choice away in the file's own menu)
+  const all = useMemo(() => {
     const gone = new Set(foundHidden());
+    const out = [];
     for (const r of [...runs].reverse()) {
       if (r.format === "derived" || hidden.includes(r.id) || gone.has(r.name)) continue;
       const finds = findIn(r, runs, onSomeMap).filter((f) => !done.includes(`${r.id}:${f.id}`));
-      if (finds.length) return { run: r, finds };
+      if (finds.length) out.push({ run: r, finds });
     }
-    return null;
+    return out;
     // ws: an object put on a map (or taken off) changes what is offered
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs, ws, hidden, done]);
+  const found = all.find((x) => x.run.id === pick) ?? all[0] ?? null;
   // N7: right after objects were added - the offer opens Compare objects… for this plot
   const offerPlot = offer ? ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === offer) : undefined;
   const offerP = offerPlot ? offerPlot.objects?.find((o) => o.id === pairOf(offerPlot).primary) : undefined;
@@ -62,7 +67,15 @@ export default function FoundBar() {
   return (
     <div className={`found-bar${objects ? " obj-suggest" : ""}`} role="region" aria-label={t("fndMenu")} data-run={run.id}>
       <div className="found-line">
-        <span className="found-head" title={run.name}>{(() => { const [a, b] = t("fndIn", { file: "\u0001" }).split("\u0001"); return <>{a}<bdi dir="ltr">{run.name}</bdi>{b}</>; })()}</span>
+        <span className="found-head" title={run.name}>{(() => {
+          const [a, b] = t("fndIn", { file: "\u0001" }).split("\u0001");
+          const file = all.length > 1
+            ? <select className="found-file" dir="ltr" value={run.id} aria-label={t("fndMenu")} onChange={(e) => setPick(e.target.value)}>
+                {all.map((x) => <option key={x.run.id} value={x.run.id}>{x.run.name}</option>)}
+              </select>
+            : <bdi dir="ltr">{run.name}</bdi>;
+          return <>{a}{file}{b}</>;
+        })()}</span>
         {objects && (
           <span className="found-group found-objects">
             <span className="obj-suggest-text" title={names.join(", ")}>

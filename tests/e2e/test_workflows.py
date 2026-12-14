@@ -491,6 +491,7 @@ def test_each_file_has_a_colour_and_a_tag(page, server):
     assert all(c == colour[rid] for rid, c in sigs)                  # coloured by file
     chips = page.locator(".plot .chip")
     assert sorted(chips.locator(".file-tag").all_inner_texts()) == ["A", "B"]
+    assert sorted(chips.locator(".chip-file").all_inner_texts()) == ["run_a", "run_b"]   # RL 3.9: the file, not only A / B
     assert "run_a.csv" in (chips.first.get_attribute("title") or "") or "run_b.csv" in (chips.first.get_attribute("title") or "")
     # the file's tag can be changed (file menu) and the plot coloured by file (plot menu)
     page.locator(".run-head", has_text="run_a.csv").click(button="right")

@@ -254,6 +254,8 @@ export const he: typeof en = {
   mxWhat: "מה לקחת",
   mxSignal: "סיגנל (לפי שם, בכל קובץ)",
   mxWhere: "רק היכן ש… (רשות)",
+  mxExample: "לדוגמה: המקסימום של {sig}",
+  mxExampleHint: "מדד: מספר אחד לכל הקלטה (המקסימום, המינימום, הערך הסופי…) - עמודה בטבלה. זה ממלא אחד כדי להתחיל ממנו.",
   mxAdd: "הוספה",
   mxOp_max: "מקסימום", mxOp_min: "מינימום", mxOp_mean: "ממוצע (משוקלל לפי זמן)", mxOp_rms: "RMS (משוקלל לפי זמן)", mxOp_std: "סטיית תקן (משוקללת לפי זמן)", mxOp_range: "טווח",
   mxOp_first: "ערך ראשון", mxOp_final: "ערך סופי", mxOp_at: "ערך בזמן t", mxOp_argmax: "זמן המקסימום", mxOp_argmin: "זמן המינימום",

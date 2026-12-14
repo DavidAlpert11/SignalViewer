@@ -519,6 +519,11 @@ export default function PlotView({ tab, plot, index, active }: Props) {
             // long " · file.csv" - the part that told files apart was cut off; the tooltip has it all
             const mark = tagged ? fileMark(runs, s.sig) : null;
             const run = runs.find((r) => r.id === s.sig.split("/")[0]);
+            // lecturer review 3.9: the same signal from several files (six students' Pos) - the tag's letter alone
+            // makes the reader look the file up; the chip says the file's short name beside it
+            const bare = (x: string) => x.slice(x.indexOf("/") + 1);
+            const fileShort = mark && run && !s.label && plot.signals.some((o) => o.sig !== s.sig && bare(o.sig) === bare(s.sig))
+              ? shortFileName(run.name) : null;
             return (
               <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
@@ -541,8 +546,9 @@ export default function PlotView({ tab, plot, index, active }: Props) {
                 onKeyDown={(e) => { if (e.key === "Delete") actions.removeSignal(plot.id, s.sig); }}>
                 {(() => { const lk = mode === "time" ? lineLook(s, setpoints) : { dashed: false, faded: false, style: "solid" as const };   // U4: the line as drawn
                   return <span className={`sw${lk.dashed ? ` dashed ls-${lk.style}` : ""}`} style={lk.dashed ? { color: ink(s.color, theme), opacity: lk.faded ? 0.75 : 1 } : { background: ink(s.color, theme) }} />; })()}
-                {mark && <span className="file-tag" style={tagStyle(mark.color)}>{mark.tag}</span>}
+                {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
                 <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
+                {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}
                 {s.axis === "right" && !s.state && mode === "time" && <span className="tag" title={t("toLeftAxis")}>{t("rightAxisTag")}</span>}
@@ -857,4 +863,10 @@ function AllFilesObjects({ plot }: { plot: Plot }) {
       onClick={() => { setBusy(true); void addFoundObjects(fresh, plot.id).finally(() => setBusy(false)); }}>
       + {t("objAddAllFiles", { n: fresh.length, f: files })}</button>
   );
+}
+
+/** A file's name short enough for a legend chip: without its extension, at most 14 characters (lecturer review 3.9). */
+function shortFileName(name: string): string {
+  const stem = name.replace(/\.[A-Za-z0-9]{1,5}$/, "");
+  return stem.length > 14 ? `${stem.slice(0, 13)}…` : stem;
 }

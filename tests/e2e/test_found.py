@@ -83,3 +83,17 @@ def test_hidden_line_is_remembered_and_the_file_menu_still_lists_the_finds(run):
     pg.locator(".menu.ctx button", has_text="Found in this file").first.hover()
     pg.locator(".menu.ctx.sub button", has_text="command / response pairs").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.length === 3 && t.plots.every((p) => p.signals.length === 2))")
+
+
+def test_several_files_are_each_a_choice_in_the_line(pg):
+    """Lecturer review 3.14: with several files open the line names one of them in a choice - the others one pick away."""
+    for n in ("s01.csv", "s02.csv"):
+        shutil.copy(os.path.join(ROOT, "examples", "automations", "platform_run.csv"), os.path.join(pg.env["data"], n))
+    open_files(pg, "s01.csv", "s02.csv")
+    sel = pg.locator(".found-bar select.found-file")
+    sel.wait_for()
+    assert sorted(sel.locator("option").all_inner_texts()) == ["s01.csv", "s02.csv"]
+    first = pg.locator(".found-bar").get_attribute("data-run")
+    other = [o for o in sel.locator("option").evaluate_all("(os) => os.map((o) => o.value)") if o != first][0]
+    sel.select_option(other)
+    pg.wait_for_function(f"document.querySelector('.found-bar').dataset.run === {other!r}")
