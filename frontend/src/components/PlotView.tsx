@@ -1,4 +1,5 @@
 import { pandasCode } from "../pandasCode";
+import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
 import { RingIcon } from "./RelationPanel";
@@ -206,6 +207,12 @@ export default function PlotView({ tab, plot, index, active }: Props) {
       const r = exportRange(tab, plot);
       void copyText(pandasCode(plot.signals.map((s) => s.sig), runs, r ? [r[0], r[1]] : null)).then((ok) =>
         useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyPandasDone" : "copyPandasFail") }));
+    } },
+    // N3: the same as MATLAB (matlabCode.ts: a CSV by readtable, any other file through the app's reader)
+    { label: t("copyMatlab"), disabled: !plot.signals.length, run: () => {
+      const r = exportRange(tab, plot);
+      void copyText(matlabCode(plot.signals.map((s) => s.sig), runs, r ? [r[0], r[1]] : null)).then((ok) =>
+        useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyMatlabDone" : "copyPandasFail") }));
     } },
     // the 3D view's picture is Cesium's (globeBridge); every other plot's comes from the server
     ...(map3d ? [

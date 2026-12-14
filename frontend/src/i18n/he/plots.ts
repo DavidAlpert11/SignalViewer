@@ -202,6 +202,7 @@ export const he: typeof en = {
   duplicateNewPlot: "העתקה לגרף חדש",
   clearPlot: "ניקוי הגרף",
   clearAll: "ניקוי הגרפים של הטאב הזה",
+  copyMatlab: "העתקה כקוד MATLAB", copyMatlabDone: "הועתק: קוד MATLAB שקורא את הסיגנלים האלה לטבלה (CSV ב-readtable; קובץ אחר דרך signalviewer של פייתון)",
   copyPandas: "העתקה כקוד pandas", copyPandasDone: "הועתק: קוד פייתון שקורא את הסיגנלים האלה ל-DataFrame של pandas (pip install signalviewer)", copyPandasFail: "הלוח סירב להעתקה - נסו שוב כשהחלון בחזית.",
   clearMenu: "ניקוי",
   clearMenuHint: "ניקוי: הטאב הזה, הטאבים האחרים, כל הטאבים, כל העבודה על הנתונים, הדוח, או הכל",
