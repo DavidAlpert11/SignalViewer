@@ -11,7 +11,7 @@ and takes the shots. Run it before a release so the pictures show the current in
 Needs: playwright (+ a Chromium). The README's short films (45, 46: GIF, made frame by frame) need ffmpeg too;
 the long films are made by make_demo_video.py / make_training_video.py.
 Not made here (kept from a real screen): 06_3d_terrain.png - a headless browser draws the 3D view
-on software WebGL. The map scenes (05 28 31 44 46 54) use Esri's satellite photos (FI 16, owner 2026-12-10: the
+on software WebGL. The map scenes (05 28 31 44 46 54 63) use Esri's satellite photos (FI 16, owner 2026-12-10: the
 pictures look better on them; SV_README_MAP=osm / offline for another layer) and the terrain: run them on a computer
 with the internet (`--only 05 28 31 44 46 54`, then tools/make_social_preview.py), else the map is empty.
 Every picture is in the dark theme (owner, 1.22.0).
@@ -972,7 +972,7 @@ EX_W, EX_H, EX_MAX_BYTES = 480, 270, 40_000
 # what is hidden while the picture is taken: every text of the interface, so a picture serves both languages
 EX_NO_TEXT = """.plot-head, .legend, .plot-title, .mode-bar, .plot-mode, .stage-bar, .toasts, .start-card, .tpl-strip, .plot-empty,
   .u-legend, .readout, .cursor-bar, .tl, .map-bar, .relation, .sw-shot-text, .geo-hint, .geo-readout, .globe3d-readout,
-  .g3-readout, .g3-cam-hint, .g3-seg-label, .globe3d-light, .map-layers, .map-cam-line { visibility: hidden !important; }"""
+  .g3-readout, .g3-cam-hint, .g3-seg-label, .globe3d-light, .map-layers, .map-cam-line, .map-dock { visibility: hidden !important; }"""
 
 
 EX_DECISION = "iframe.sw-decision"
@@ -1080,7 +1080,11 @@ def img_examples(browser, app):
                     # the owner (2026-11-29): a clear map, the satellite picture (SV_CARD_MAP=offline
                     # without the internet), every tile loaded after the zoom, then a moment for the finest ones
                     pg.evaluate("b => window.__sv.setState({ geoBase: b })", os.environ.get("SV_CARD_MAP", "satellite"))
-                    _zoom_globe_to_track(pg, steps=3)
+                    # the log's events are words drawn in the globe itself (no CSS hides them): off for the card
+                    pg.evaluate("(() => { const ws = window.__sv.state().ws; window.__sv.setState({ ws: { ...ws, tabs: ws.tabs.map((t) => ({ ...t, plots: t.plots.map((p) => (p.mode === 'geo' || p.mode === '3d' ? { ...p, showEvents: false } : p)) })) } }); })()")
+                    # the owner (2026-12-14): the whole track on the satellite photo - the map opens framed on it
+                    # (FI 2), a wheel step cut it off
+                    _zoom_globe_to_track(pg, steps=0)
                     pg.mouse.move(W - 5, 5)
                     pg.wait_for_timeout(1500)
                     pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)
