@@ -60,7 +60,17 @@ WHY: Dict[str, Dict[str, str]] = {
         "wpMissed": "waypoint {k} passed {d} m away at {t} s (more than {lim} m)",
         "xtrack": "the leg to waypoint {k} is {d} m off its line at {t} s (more than {lim} m)",
         "wpOk": "{n} waypoints, each passed within {max} m",
-        "orbit": "{n} leg(s) flown as an orbit - not judged against a line",
+        "wpSkipped": "waypoint {k} skipped: the nearest after the one before it was {d} m at {t} s (more than {lim} m)",
+        "wpOrder": "waypoint {k} reached out of order - at {t} s, before the one before it",
+        "wpAlt": "at waypoint {k} the altitude was {d} m off the planned one at {t} s (more than {lim} m)",
+        "orbitOff": "the circle on the leg to waypoint {k} keeps {rms} m RMS from its own circle (radius {r} m{dr}; more than {lim} m)",
+        "orbitCentre": "the circle on the leg to waypoint {k} is centred {d} m from its waypoint (more than {lim} m)",
+        "orbitOk": "{n} circle(s) flown, each within {rms} m RMS of its own circle",
+        "wpOther": "{n} non-navigation command(s) in the mission - listed, not judged",
+        "wpEdits": "the mission was changed in flight: {n} item(s), first at {t} s",
+        "wpSame": "the mission puts waypoints {j} and {k} at one place ({d} m apart)",
+        "wpTurn": "the turn of {turn}° at waypoint {k} needs {need} m of each leg at {v} m/s with at most {roll}° of roll; the shorter leg is {leg} m",
+        "wpBelow": "waypoint {k} is planned {alt} m below where the vehicle started",
         "miss": "miss distance {d} m at {t} s (limit {lim} m)",
         "events": "{n} abnormal event(s): {kinds} - first at {t} s",
         "sound": "sound: {n} checks, no abnormal event",
@@ -140,7 +150,17 @@ WHY: Dict[str, Dict[str, str]] = {
         "wpMissed": "נקודת ציון {k} נחלפה במרחק {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
         "xtrack": "הרגל לנקודה {k} סוטה {d} מ' מהקו ב-{t} ש' (יותר מ-{lim} מ')",
         "wpOk": "{n} נקודות ציון, כל אחת נחלפה בתוך {max} מ'",
-        "orbit": "{n} רגליים טוסו כהקפה - לא נשפטו מול קו",
+        "wpSkipped": "נקודת ציון {k} דולגה: הקרבה הגדולה ביותר אחרי הקודמת לה הייתה {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
+        "wpOrder": "נקודת ציון {k} הושגה שלא לפי הסדר - ב-{t} ש', לפני הקודמת לה",
+        "wpAlt": "בנקודת ציון {k} הגובה סטה {d} מ' מהמתוכנן ב-{t} ש' (יותר מ-{lim} מ')",
+        "orbitOff": "ההקפה ברגל לנקודה {k} רחוקה {rms} מ' RMS מהמעגל שלה עצמה (רדיוס {r} מ'{dr}; יותר מ-{lim} מ')",
+        "orbitCentre": "מרכז ההקפה ברגל לנקודה {k} רחוק {d} מ' מנקודת הציון (יותר מ-{lim} מ')",
+        "orbitOk": "{n} הקפות, כל אחת בתוך {rms} מ' RMS מהמעגל שלה",
+        "wpOther": "{n} פקודות שאינן ניווט במשימה - מפורטות, לא נשפטות",
+        "wpEdits": "המשימה שונתה בטיסה: {n} פריטים, הראשון ב-{t} ש'",
+        "wpSame": "המשימה שמה את נקודות {j} ו-{k} באותו מקום ({d} מ' ביניהן)",
+        "wpTurn": "הפנייה של {turn}° בנקודה {k} דורשת {need} מ' מכל רגל ב-{v} מ'/ש' עם גלגול של {roll}° לכל היותר; הרגל הקצרה {leg} מ'",
+        "wpBelow": "נקודת ציון {k} מתוכננת {alt} מ' מתחת למקום שממנו הכלי יצא",
         "miss": "מרחק החטאה {d} מ' ב-{t} ש' (גבול {lim} מ')",
         "events": "{n} אירועים חריגים: {kinds} - לראשונה ב-{t} ש'",
         "sound": "תקין: {n} בדיקות, אין אירוע חריג",
@@ -247,6 +267,8 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k == "names":
             more = int(v.get("more") or 0)
             vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
+        elif k == "dr":                                  # GN1: a circle's radius against the planned one, when there is one
+            vals[k] = "" if x is None else (", %s m from the planned" if lang == "en" else ", %s מ' מהמתוכנן") % _v(x)
         elif k in ("pct", "real") and isinstance(x, (int, float)):
             vals[k] = "%.0f" % x
         elif k == "drag":
@@ -390,7 +412,14 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "plot": "{m} vs its command", "strip": "The chain:", "diff": "difference (right axis)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
             "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
-            "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"]},
+            "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"],
+            "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
+            "wp_lead": "**The path against its {n} waypoints** ({shape}; judged on {src} `{track}`{frame}).",
+            "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed",
+            "wp_src": {"truth": "the truth", "navigation": "the navigation", "receiver": "the GPS"},
+            "wp_frame": {"start": "; planned altitudes above the start", "msl": "; planned altitudes above sea level"},
+            "wp_other": "Non-navigation commands (listed, not judged): {items}.", "wp_cmd": "command {c} at {t} s",
+            "wp_edits": "Changed in flight: {items}.", "wp_edit": "item {k} at {t} s"},
      "he": {"title": "השרשרת מקצה לקצה - {f}", "intro": "**{f}**: {n} מתוך {of} שלבים הוקלטו ({list}); כל אחד נבדק לבדו, על כל דגימה. "
                                                           "חוג שאינו בשליטה במוד אינו נספר בו.",
             "table": "כל שלב, כל רכיב", "head": ["שלב", "רכיב", "מצב", "למה"],
@@ -403,7 +432,14 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "plot": "{m} מול הפקודה", "strip": "השרשרת:", "diff": "ההפרש (ציר ימני)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
             "events_head": ["מ- (ש')", "עד (ש')", "מה", "סיגנל", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
-            "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"]}}
+            "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"],
+            "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
+            "wp_lead": "**המסלול מול {n} נקודות הציון** ({shape}; נשפט לפי {src} `{track}`{frame}).",
+            "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה",
+            "wp_src": {"truth": "האמת", "navigation": "הניווט", "receiver": "ה-GPS"},
+            "wp_frame": {"start": "; גבהים מתוכננים מעל נקודת ההתחלה", "msl": "; גבהים מתוכננים מעל פני הים"},
+            "wp_other": "פקודות שאינן ניווט (מפורטות, לא נשפטות): {items}.", "wp_cmd": "פקודה {c} ב-{t} ש'",
+            "wp_edits": "שונו בטיסה: {items}.", "wp_edit": "פריט {k} ב-{t} ש'"}}
 
 
 def chain_files(store, rids: Sequence[str]) -> List[str]:
@@ -542,7 +578,11 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         kind = r["kindWords"].get(e.get("kind") or "", e.get("kind") or "")
         rows.append([e["label"], kind, sw[e["status"]], _v(n.get("rms")), _v(n.get("delay")),
                      ("%.0f %%" % n["overshoot"]) if isinstance(n.get("overshoot"), (int, float)) else "—", e["text"]])
-    p.say(table(W["loop_head"], rows))
+    if rows:
+        p.say(table(W["loop_head"], rows))
+    for e in els:
+        if e.get("kind") == "path" and (e.get("numbers") or {}).get("legs"):
+            _waypoints(p, e["numbers"], W, sw)
     if o.get("table"):
         return
     bad = sorted([e for e in els if e["status"] in ("error", "limit") and len(e.get("ids") or []) == 2],
@@ -556,6 +596,29 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         if r.get("mode"):
             lines.append(sig_line(r["mode"], rp.bare(r["mode"].split("/", 1)[1]), 4, state=True))
         p.plot(W["plot"].format(m=e["label"]), lines, caption="%s: %s" % (r["statusWords"][e["status"]], e["text"]))
+
+
+def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):
+    """GN1: one row per waypoint - planned, reached or skipped, how near, when, the altitude at it against the planned,
+    the leg's cross-track, a circle flown on it; then the non-navigation commands and the edits made in flight"""
+    legs = n["legs"]
+    p.say(W["wp_lead"].format(n=len(legs), shape=W["wp_list"] if n.get("shape") == "list" else W["wp_held"],
+                              src=W["wp_src"].get(n.get("source") or "", ""), track=n.get("track") or "",
+                              frame=W["wp_frame"].get(n.get("frame") or "", "")))
+    rows = []
+    for lg in legs:
+        plan = "%.6f, %.6f%s" % (lg["lat"], lg["lon"], "" if lg.get("altPlan") is None else ", %s" % _v(lg["altPlan"]))
+        got = W["wp_yes"] if lg["reached"] else (W["wp_no"] if n.get("shape") == "list" else W["wp_miss"])
+        alt = "—" if lg.get("alt") is None else _v(lg["alt"]) + ("" if lg.get("altErr") is None else " (%+.1f)" % lg["altErr"])
+        xt = "—" if lg.get("xtrack") is None else "%s / %s" % (_v(lg["xtrack"]), _v(lg.get("xtrackRms")))
+        orb = lg.get("orbit")
+        circ = "—" if not orb else "%s; %s" % (_v(orb["radius"]), _v(orb["rms"]))
+        rows.append([str(lg["k"]), plan, "%s %s" % (sw[lg["status"]].split(" ")[0], got), _v(lg.get("pass")), secs(lg["tPass"]) if lg.get("tPass") is not None else "—", alt, xt, circ])
+    p.say(table(W["wp_head"], rows))
+    if n.get("other"):
+        p.say(W["wp_other"].format(items=", ".join(W["wp_cmd"].format(c=_v(x.get("cmd")), t=secs(x["t"])) for x in n["other"][:30])))
+    if n.get("edits"):
+        p.say(W["wp_edits"].format(items=", ".join(W["wp_edit"].format(k=x["seq"], t=secs(x["t"])) for x in n["edits"][:30])))
 
 
 def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False):

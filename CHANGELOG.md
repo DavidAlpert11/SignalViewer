@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **The path against every waypoint (end-to-end report).** The guidance stage now lists every waypoint in a table -
+  reached or skipped, in order, how near and when, the altitude at it against the planned one, each leg's
+  cross-track and a circle flown on a leg. A mission recorded as a list (an autopilot writes its items when they are
+  sent, e.g. ArduPilot's `CMD`) is read too, with its edits in flight; commands with no position are listed, not
+  judged. A circle is judged against its own centre and radius (before: "not judged"), and the mission itself is
+  checked: two points at one place, a turn sharper than the vehicle can fly at the speed it flew (from *Largest
+  roll*), a point planned below the start. Two new thresholds in Settings ▸ Events found by themselves: *Off a
+  waypoint's planned altitude* and *Off its own circle*.
 - **Suggested runs follow the study's envelope.** On a study's table, Suggested runs keep every set on the values the
   study allows (a list, a step, its bounds), and a table of sets spread over the envelope now gets sets at the edge
   and near the best too - before, those found nothing there and the empty corners came off the allowed values.

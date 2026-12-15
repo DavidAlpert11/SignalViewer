@@ -35,7 +35,9 @@ W: Dict[str, Dict[str, Any]] = {
             "navigation": "Each solution against the truth (position, velocity, attitude), against the other solutions, against itself "
                           "(position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against its own IMU integrated with the GPS.",
             "guidance": "Each loop's response against its command, by its kind: how closely it follows, delay, overshoot, a response held at its rate limit; "
-                        "who holds height and who speed; the path - the passing distance at each waypoint, the cross-track error, the miss at the target.",
+                        "who holds height and who speed; the path - every waypoint of the mission (a list sent, or the one in force) reached or skipped in its order, "
+                        "how near and when, the altitude at it against the planned, each leg's cross-track, a circle against its own centre and radius, the mission's own sanity "
+                        "(two points at one place, a turn sharper than the vehicle flies, a point below the start; non-navigation commands listed), the miss at the target.",
             "control": "The attitude and rate loops, the same way: response against command, per mode.",
             "actuators": "Each actuator's feedback against its command: delay, the fastest rate against a rate limit, time at a stop.",
             "mixer": "The mixing matrix fitted from the recording (inputs → outputs): its type, how well each output is explained, time at a stop.",
@@ -52,7 +54,8 @@ W: Dict[str, Dict[str, Any]] = {
                        "delay {sensorLag} s; gap {sensorGap} s",
             "navigation": "error against the truth ≤ {navErr} m",
             "guidance": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; "
-                        "waypoint within {wpRadius} m, cross-track ≤ {xtrack} m, miss ≤ {miss} m",
+                        "waypoint within {wpRadius} m, in order; altitude at it within {wpAltErr} m; cross-track ≤ {xtrack} m; a circle within {orbitErr} m of its own; "
+                        "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m",
             "control": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %",
             "actuators": "the same following bound; at a stop ≤ {satShare} % of the time",
             "mixer": "R² ≥ {r2}; at a stop ≤ {satShare} % of the time",
@@ -81,7 +84,8 @@ W: Dict[str, Dict[str, Any]] = {
             "navigation": "כל פתרון מול האמת (מיקום, מהירות, כיוון), מול הפתרונות האחרים, מול עצמו (מיקום ↔ מהירות ↔ מדי תאוצה, כיוון ↔ ג'ירו), "
                           "ומול ה-IMU שלו כשהוא משולב עם ה-GPS.",
             "guidance": "התגובה של כל חוג מול הפקודה שלו, לפי סוגו: עד כמה הוא עוקב, השהיה, חריגה, תגובה שנתקעת בגבול הקצב; מי מחזיק גובה ומי מהירות; "
-                        "המסלול - מרחק המעבר בכל נקודת ציון, הסטייה מהקו, ההחטאה במטרה.",
+                        "המסלול - כל נקודת ציון במשימה (רשימה שנשלחה, או הנקודה שבתוקף) הושגה או דולגה לפי הסדר, כמה קרוב ומתי, הגובה בה מול המתוכנן, הסטייה מהקו בכל רגל, "
+                        "הקפה מול המרכז והרדיוס שלה, והמשימה עצמה (שתי נקודות במקום אחד, פנייה חדה ממה שהכלי טס, נקודה מתחת לנקודת ההתחלה; פקודות שאינן ניווט מפורטות), ההחטאה במטרה.",
             "control": "חוגי הזווית והקצב, באותה דרך: תגובה מול פקודה, בכל מוד.",
             "actuators": "המשוב של כל מפעיל מול הפקודה שלו: השהיה, הקצב המהיר ביותר מול גבול קצב, הזמן בקצה המהלך.",
             "mixer": "מטריצת הערבוב מותאמת מההקלטה (כניסות ← יציאות): הסוג שלה, עד כמה כל יציאה מוסברת, הזמן בקצה המהלך.",
@@ -97,7 +101,8 @@ W: Dict[str, Dict[str, Any]] = {
                        "השהיה {sensorLag} ש'; פער {sensorGap} ש'",
             "navigation": "שגיאה מול האמת ≤ {navErr} מ'",
             "guidance": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; "
-                        "נקודת ציון בתוך {wpRadius} מ', סטייה מהקו ≤ {xtrack} מ', החטאה ≤ {miss} מ'",
+                        "נקודת ציון בתוך {wpRadius} מ', לפי הסדר; הגובה בה בתוך {wpAltErr} מ'; סטייה מהקו ≤ {xtrack} מ'; הקפה בתוך {orbitErr} מ' מהמעגל שלה; "
+                        "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'",
             "control": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %",
             "actuators": "אותו גבול עקיבה; בקצה המהלך ≤ {satShare} % מהזמן",
             "mixer": "R² ≥ {r2}; בקצה המהלך ≤ {satShare} % מהזמן",

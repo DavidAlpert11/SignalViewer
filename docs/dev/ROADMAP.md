@@ -3190,7 +3190,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 ## GN - every stage of the chain checked in full (owner, 2026-12-15; spec in TASKS.md Open specs)
 
 - [x] GN0 (2026-12-15) Audit first (no code change): the automatic report on the four examples; a table per checklist row (where, what it reported, missing / partial); is SITL's `SIM` taken as the truth.
-- [ ] GN1 Path against waypoints (every waypoint, legs' cross-track, a circle against its centre and radius, the mission's sanity).
+- [x] GN1 (2026-12-15) Path against waypoints - `svcore/chain_path.py` (mission list from bursts + seq / cmd siblings via `chain_names.json` mission_item, `fly_order`, `altitude_frame`, `orbit` / `fit_circle` (a loiter's centre vs a turn through its point), `sanity`), `chain.path_check` / `path_element`, the per-waypoint table in `[[chain guidance]]`, thresholds `wpAltErr`, `orbitErr`; tests `test_chain_path.py`.
 - [ ] GN2 Navigation in full (every solution, active / switches, against the truth and each other, each sensor's bias / scale / lag / noise; without truth: innovations, spread).
 - [ ] GN3 Guidance per mode and its command chain (mode segment × command kinds; one row per mode change; the acceleration loop in every segment).
 - [ ] GN4 Control per mode (modes present, each loop while in control, switches, coupling).

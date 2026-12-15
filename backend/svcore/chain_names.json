@@ -393,5 +393,38 @@
       "wy",
       "wz"
     ]
+  },
+  "mission_item": {
+    "_about": "GN1: a mission item's sequence number, command id and radius beside its position (CMD.CNum, CMD.CId; wp_seq...)",
+    "seq": [
+      "seq",
+      "cnum",
+      "num",
+      "index",
+      "idx",
+      "item",
+      "wp_seq",
+      "seq_no",
+      "seqno",
+      "wpnum",
+      "wp_num"
+    ],
+    "cmd": [
+      "cid",
+      "cmd",
+      "command",
+      "cmd_id",
+      "cmdid",
+      "action",
+      "type"
+    ],
+    "radius": [
+      "radius",
+      "rad",
+      "loiter_radius",
+      "loiter_rad",
+      "orbit_radius",
+      "r"
+    ]
   }
 }

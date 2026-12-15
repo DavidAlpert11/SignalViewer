@@ -53,6 +53,8 @@ DEFAULTS: Dict[str, float] = {
     "rateMax": 300.0, "speedMax": 350.0, "belowStart": 5.0, "boundMin": 0.2,
     "trkFrac": 10.0, "trkMin": 0.5, "trkDelay": 1.0, "trkErr": 2.0, "overshoot": 30.0, "satShare": 2.0,
     "navErr": 10.0, "wpRadius": 50.0, "xtrack": 100.0, "miss": 30.0,
+    # GN1: the altitude at a waypoint against the planned one (m); how far a circle flown keeps from its own circle (m)
+    "wpAltErr": 10.0, "orbitErr": 20.0,
     "r2": 0.95, "endHeight": 10.0,
     # IN6: [[chain fidelity]] - a measure of the simulation and the test differs beyond this share (%)
     "fidelityTol": 30.0,
@@ -231,6 +233,7 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
            "navigation": [_with_std(o, ids, names) for o in objs if o.get("cls") == "navigation" and not o.get("aim")],
            "receivers": receivers,
            "waypoints": [o for o in objs if o.get("aim") == "waypoint"],
+           "missions": mission_lists(objs, ids),
            "targets": [o for o in objs if o.get("aim") in ("target", "impact")]}
     out["stages"] = found_stages(out)
     return out
@@ -281,6 +284,30 @@ def nav_consistency(truth: Sequence[Series], nav: Sequence[Series], std: Series)
     return out
 
 
+def mission_lists(objs: Sequence[Dict], ids: Sequence[str]) -> List[Dict]:
+    """GN1: an aimed position recorded with a sequence number or a command id beside it (`chain_names.json`
+    mission_item: CMD.Lat with CMD.CNum and CMD.CId, a planner's wp_seq...) - a mission's items, read as a list when the
+    data says so (chain_path.is_list). A waypoint object gets its siblings too (a radius, a sequence)."""
+    out = []
+    for o in objs:
+        if o.get("aim") not in ("waypoint", "command"):
+            continue
+        pre = o.get("prefix") or o.get("name") or ""
+        sib: Dict[str, str] = {}
+        for i in ids:
+            nm = i.split("/", 1)[1] if "/" in i else i
+            if not nm.startswith(pre + ".") and not nm.startswith(pre + "/") and not nm.startswith(pre + "_"):
+                continue
+            leaf = re.sub(r"\s*\[[^\]]*\]$", "", nm[len(pre) + 1:]).lower()
+            for role, words in WORDS["mission_item"].items():
+                if isinstance(words, list) and leaf in words and role not in sib:
+                    sib[role] = i
+        o["siblings"] = sib
+        if o.get("aim") == "command" and (sib.get("seq") or sib.get("cmd")):
+            out.append(o)
+    return out
+
+
 def found_stages(p: Dict) -> List[str]:
     """the stages a plan has something of (the model also when a parameters file is beside the recording: the caller)"""
     have = {
@@ -288,7 +315,7 @@ def found_stages(p: Dict) -> List[str]:
         "model": bool(p.get("model")) or bool(p.get("modelFile")),
         "sensors": bool(p.get("sensors")),
         "navigation": bool(p.get("navigation")),
-        "guidance": any(lp["layer"] == "guidance" for lp in p["loops"]) or bool(p.get("waypoints") or p.get("targets")) or bool(p.get("speedWeight")),
+        "guidance": any(lp["layer"] == "guidance" for lp in p["loops"]) or bool(p.get("waypoints") or p.get("targets") or p.get("missions")) or bool(p.get("speedWeight")),
         "control": any(lp["layer"] == "control" for lp in p["loops"]),
         "actuators": any(lp["layer"] == "actuators" for lp in p["loops"]) or bool(p.get("outputs")),
         "mixer": p.get("mixer") is not None,
@@ -591,45 +618,94 @@ def held_points(lat: Series, lon: Series, alt: Optional[Series] = None) -> List[
              "t0": float(t[a]), "t1": float(t[b - 1])} for a, b in zip(starts, ends)][:500]
 
 
-def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[Dict], o: Dict) -> Dict:
-    """the path flown against its waypoints and its target: the closest approach to each waypoint while it is the one
-    flown to (its passage), the cross-track error on each leg (from the previous waypoint to it; a leg on which the
-    vehicle circles - its course turns 300° or more - is an orbit, not a line: not judged) and the miss distance to each
-    target (3-D when the target has an altitude)."""
+def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[Dict], o: Dict,
+               mission: Optional[Dict] = None) -> Dict:
+    """the path flown against its waypoints and its target (GN1: svcore/chain_path.py). Waypoints held (each in force
+    from when to when): the closest approach while it is the one flown to. A mission list (`mission`, chain_path.mission_list):
+    each navigation item in its order, reached or skipped, out of order. Both: the altitude at arrival against the
+    planned one, the cross-track error on each leg, a circle flown on a leg judged against its own centre and radius
+    (not against a line), the mission's own sanity; the miss distance to each target (3-D when it has an altitude)."""
+    from svcore import chain_path as cp
     tt, la = _f(track[0][0]), _f(track[0][1])
     lo = np.interp(tt, _f(track[1][0]), _f(track[1][1]))
-    al = np.interp(tt, _f(track[2][0]), _f(track[2][1])) if len(track) > 2 else np.zeros(len(tt))
+    has_alt = len(track) > 2
+    al = np.interp(tt, _f(track[2][0]), _f(track[2][1])) if has_alt else np.zeros(len(tt))
+    alt0 = float(al[np.isfinite(al)][0]) if has_alt and np.isfinite(al).any() else 0.0
     lat0, lon0 = float(np.nanmedian(la)), float(np.nanmedian(lo))
     n, e = _local(lat0, lon0, la, lo)
     course = np.unwrap(np.arctan2(np.gradient(e, tt), np.gradient(n, tt)))
-    legs = []
-    prev = None
-    for w in wps:
-        wn, we = _local(lat0, lon0, w["lat"], w["lon"])
-        m = (tt >= w["t0"]) & (tt <= w["t1"] + 5.0)
-        if not m.any():
-            continue
-        d = np.hypot(n[m] - wn, e[m] - we)
-        i = int(np.argmin(d))
-        leg: Dict[str, Any] = {"t0": w["t0"], "t1": w["t1"], "lat": w["lat"], "lon": w["lon"], "pass": float(d[i]),
-                               "tPass": float(tt[m][i]), "status": "ok" if d[i] <= o["wpRadius"] else "error"}
-        if prev is not None:
-            a = np.array(_local(lat0, lon0, prev["lat"], prev["lon"]))
-            b = np.array([wn, we])
-            ab = b - a
-            L = float(np.hypot(*ab))
+    speed = np.hypot(np.gradient(n, tt), np.gradient(e, tt))
+    moving = speed[speed > 0.5]
+    v_typ = float(np.median(moving)) if len(moving) else None
+
+    def at(tq: Optional[float], y: np.ndarray) -> Optional[float]:
+        return float(np.interp(tq, tt, y)) if tq is not None and len(tt) else None
+
+    def xtrack(leg: Dict, a: np.ndarray, b: np.ndarray, mm: np.ndarray, centre: Tuple[float, float], radius: Optional[float]):
+        ab = b - a
+        L = float(np.hypot(*ab))
+        if mm.sum() > 4:
+            orb = cp.orbit(tt[mm], n[mm], e[mm], course[mm], centre, radius)
+            if orb is not None:
+                leg["orbit"] = orb
+                if orb["rms"] > o["orbitErr"] or abs(orb.get("radiusErr") or 0.0) > o["orbitErr"]:
+                    leg["status"] = worst([leg["status"], "limit"])
+                if (orb.get("off") or 0.0) > o["wpRadius"]:
+                    leg["status"] = worst([leg["status"], "doubt"])
+        if L > 1.0 and mm.any():
+            x = np.abs((n[mm] - a[0]) * ab[1] - (e[mm] - a[1]) * ab[0]) / L
+            k = int(np.argmax(x))
+            leg.update(xtrack=float(x[k]), tXtrack=float(tt[mm][k]), xtrackRms=float(np.sqrt(np.mean(x ** 2))))
+            if not leg.get("orbit") and x[k] > o["xtrack"]:
+                leg["status"] = "error"
+    legs: List[Dict[str, Any]] = []
+    pts: List[Dict[str, Any]] = []
+    shape = "list" if mission else "held"
+    if mission:
+        for it in mission["items"]:
+            wn, we = _local(lat0, lon0, it["lat"], it["lon"])
+            pts.append({**it, "n": float(wn), "e": float(we), "altPlan": it.get("alt")})
+        rows = cp.fly_order(tt, n, e, al if has_alt else None, pts, o["wpRadius"])
+        prev: Optional[Tuple[Dict, Dict]] = None
+        for p_, r_ in zip(pts, rows):
+            leg = {"k": r_["k"] + 1, "seq": p_["seq"], "lat": p_["lat"], "lon": p_["lon"], "pass": r_["pass"], "tPass": r_["tPass"],
+                   "reached": r_["reached"], "status": "ok" if r_["reached"] else "error", "alt": r_.get("alt") if has_alt else None,
+                   "altPlan": p_.get("altPlan"), "cmd": p_.get("cmd")}
+            if r_.get("early") is not None:
+                leg["early"] = r_["early"]
+            if prev is not None and r_["reached"] and prev[1]["reached"]:
+                mm = (tt >= prev[1]["tPass"]) & (tt <= r_["tPass"])
+                xtrack(leg, np.array([prev[0]["n"], prev[0]["e"]]), np.array([p_["n"], p_["e"]]), mm, (p_["n"], p_["e"]), p_.get("radius"))
+            legs.append(leg)
+            if r_["reached"]:
+                prev = (p_, r_)
+    else:
+        prev_w = None
+        for w in wps:
+            wn, we = _local(lat0, lon0, w["lat"], w["lon"])
+            m = (tt >= w["t0"]) & (tt <= w["t1"] + 5.0)
+            if not m.any():
+                continue
+            d = np.hypot(n[m] - wn, e[m] - we)
+            i = int(np.argmin(d))
+            pts.append({**w, "n": float(wn), "e": float(we), "altPlan": w.get("alt")})
+            leg = {"k": len(legs) + 1, "t0": w["t0"], "t1": w["t1"], "lat": w["lat"], "lon": w["lon"], "pass": float(d[i]),
+                   "tPass": float(tt[m][i]), "reached": bool(d[i] <= o["wpRadius"]), "status": "ok" if d[i] <= o["wpRadius"] else "error",
+                   "alt": float(al[m][i]) if has_alt else None, "altPlan": w.get("alt")}
             mm = (tt >= w["t0"]) & (tt <= w["t1"])
-            turned = float(np.ptp(course[mm])) if mm.sum() > 2 else 0.0
-            if L > 1.0 and mm.any():
-                x = np.abs((n[mm] - a[0]) * ab[1] - (e[mm] - a[1]) * ab[0]) / L
-                k = int(np.argmax(x))
-                leg.update(xtrack=float(x[k]), tXtrack=float(tt[mm][k]), xtrackRms=float(np.sqrt(np.mean(x ** 2))))
-                if math.degrees(turned) >= 300:
-                    leg["orbit"] = True
-                elif x[k] > o["xtrack"]:
-                    leg["status"] = "error"
-        legs.append(leg)
-        prev = w
+            a_ = np.array(_local(lat0, lon0, prev_w["lat"], prev_w["lon"])) if prev_w is not None else np.array([wn, we])
+            if prev_w is not None or mm.sum() > 4:
+                xtrack(leg, a_, np.array([wn, we]), mm, (float(wn), float(we)), w.get("radius"))
+            legs.append(leg)
+            prev_w = w
+    frame = cp.altitude_frame(legs, alt0) if has_alt else None
+    for lg in legs:
+        if frame and lg.get("alt") is not None and lg.get("altPlan") is not None and lg["reached"]:
+            lg["altErr"] = lg["alt"] - (alt0 if frame == "start" else 0.0) - lg["altPlan"]
+            if abs(lg["altErr"]) > o["wpAltErr"]:
+                lg["status"] = worst([lg["status"], "limit"])
+    speed_at = [at(lg.get("tPass"), speed) if lg.get("reached") else v_typ for lg in legs]
+    found = cp.sanity(pts, speed_at, o["rollMax"], frame, alt0) if pts else []
     tg = []
     for t_ in targets:
         tn, te = _local(lat0, lon0, t_["lat"], t_["lon"])
@@ -639,7 +715,9 @@ def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[D
         i = int(np.nanargmin(d))
         tg.append({"name": t_.get("name", ""), "miss": float(d[i]), "t": float(tt[i]),
                    "status": "ok" if d[i] <= o["miss"] else "error"})
-    return {"legs": legs, "targets": tg}
+    return {"legs": legs, "targets": tg, "shape": shape, "frame": frame, "sanity": found,
+            "other": (mission or {}).get("other", []), "edits": (mission or {}).get("edits", []),
+            "uploads": (mission or {}).get("uploads", [])}
 
 
 # ------------------------------------------------------------------------------------------------ 6DOF
@@ -1595,6 +1673,47 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
 
 
 
+def path_element(path: Dict, o: Dict, ids: Sequence[str], source: str) -> Dict:
+    """GN1: the path's element of the guidance stage - its status the worst of its waypoints and the mission's sanity,
+    a reason per finding (each waypoint missed or skipped, out of order, off its altitude, off its line, a circle off its
+    own circle or its point), the numbers per waypoint for the report's table"""
+    legs = path["legs"]
+    why: List[Tuple[str, Dict]] = []
+    for lg in legs:
+        k = lg["k"]
+        if not lg["reached"]:
+            code = "wpSkipped" if path["shape"] == "list" else "wpMissed"
+            why.append((code, {"k": k, "d": lg["pass"], "t": lg["tPass"], "lim": o["wpRadius"]}))
+        if lg.get("early") is not None:
+            why.append(("wpOrder", {"k": k, "t": lg["early"]}))
+        if (lg.get("xtrack") or 0) > o["xtrack"] and not lg.get("orbit"):
+            why.append(("xtrack", {"k": k, "d": lg["xtrack"], "t": lg["tXtrack"], "lim": o["xtrack"]}))
+        if lg.get("altErr") is not None and abs(lg["altErr"]) > o["wpAltErr"]:
+            why.append(("wpAlt", {"k": k, "d": lg["altErr"], "t": lg["tPass"], "lim": o["wpAltErr"]}))
+        orb = lg.get("orbit")
+        if orb:
+            if orb["rms"] > o["orbitErr"] or abs(orb.get("radiusErr") or 0.0) > o["orbitErr"]:
+                why.append(("orbitOff", {"k": k, "rms": orb["rms"], "r": orb["radius"], "dr": orb.get("radiusErr"), "lim": o["orbitErr"]}))
+            if (orb.get("off") or 0.0) > o["wpRadius"]:
+                why.append(("orbitCentre", {"k": k, "d": orb["off"], "lim": o["wpRadius"]}))
+    status = worst([lg["status"] for lg in legs]) if legs else "none"
+    for f in path.get("sanity") or []:
+        why.append((f["code"], {k_: v for k_, v in f.items() if k_ != "code"}))
+        status = worst([status, "doubt"])
+    if not why:
+        why.append(("wpOk", {"n": len(legs), "max": max((lg["pass"] for lg in legs if lg["pass"] is not None), default=0.0)}))
+    orbits = [lg for lg in legs if lg.get("orbit")]
+    if orbits and not any(w[0] in ("orbitOff", "orbitCentre") for w in why):
+        why.append(("orbitOk", {"n": len(orbits), "rms": max(lg["orbit"]["rms"] for lg in orbits)}))
+    if path.get("other"):
+        why.append(("wpOther", {"n": len(path["other"])}))
+    if path.get("edits"):
+        why.append(("wpEdits", {"n": len(path["edits"]), "t": path["edits"][0]["t"]}))
+    return {"element": "waypoints", "kind": "path", "status": status, "why": why, "ids": list(ids),
+            "numbers": {"legs": legs, "shape": path["shape"], "frame": path.get("frame"), "sanity": path.get("sanity") or [],
+                        "other": path.get("other") or [], "edits": path.get("edits") or [], "source": source, "track": path.get("track")}}
+
+
 def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, opts: Optional[Dict] = None,
           model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = (), site: Optional[Dict[str, Any]] = None,
           window: Optional[Tuple[float, float]] = None) -> Dict:
@@ -1672,40 +1791,42 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
     g = loops("guidance")
     track_obj = p.get("truth") or (p["navigation"][0] if p["navigation"] else None) or (p["receivers"][0] if p["receivers"] else None)
     path = None
-    if (p["waypoints"] or p["targets"]) and track_obj and track_obj.get("pos") == "lla":
+    if (p["waypoints"] or p["targets"] or p.get("missions")) and track_obj and track_obj.get("pos") == "lla":
         try:
+            from svcore import chain_path as cp
             tp = track_obj["picks"]
             track = [read(tp[r]["id"]) for r in ("lat", "lon", "alt") if tp.get(r)]
-            wps = []
-            for w in p["waypoints"]:
+            span = (float(_f(track[0][0])[0]), float(_f(track[0][0])[-1])) if len(track[0][0]) else (0.0, 0.0)
+            wps: List[Dict] = []
+            mission: Optional[Dict] = None
+            wp_ids: List[str] = []
+            for w in list(p["waypoints"]) + list(p.get("missions") or []):
                 wp_ = w["picks"]
-                if wp_.get("lat") and wp_.get("lon"):
-                    wps += held_points(read(wp_["lat"]["id"]), read(wp_["lon"]["id"]))
+                if not (wp_.get("lat") and wp_.get("lon")):
+                    continue
+                la_ = read(wp_["lat"]["id"])
+                alt_ = read(wp_["alt"]["id"]) if wp_.get("alt") else None
+                sib = w.get("siblings") or {}
+                if cp.is_list(_f(la_[0]), span):         # GN1: a list sent in bursts, not the waypoint in force
+                    ml = cp.mission_list(la_, read(wp_["lon"]["id"]), alt_, *(read(sib[k]) if sib.get(k) else None for k in ("seq", "cmd", "radius")))
+                    if ml["items"] and (mission is None or len(ml["items"]) > len(mission["items"])):
+                        mission = ml
+                        wp_ids = [wp_["lat"]["id"]]
+                elif w.get("aim") == "waypoint":
+                    wps += held_points(la_, read(wp_["lon"]["id"]), alt_)
+                    wp_ids.append(wp_["lat"]["id"])
             tgs = []
             for t_ in p["targets"]:
                 tp_ = t_["picks"]
                 if tp_.get("lat") and tp_.get("lon"):
                     pts = held_points(read(tp_["lat"]["id"]), read(tp_["lon"]["id"]), read(tp_["alt"]["id"]) if tp_.get("alt") else None)
                     tgs += [{**x, "name": t_["name"]} for x in pts[-1:]]
-            path = path_check(track, wps, tgs, o)
+            path = path_check(track, [] if mission else wps, tgs, o, mission)
             path["track"] = track_obj["name"]
             legs = path["legs"]
             if legs:
-                bad = [k for k, lg in enumerate(legs) if lg["status"] == "error"]
-                orbits = sum(1 for lg in legs if lg.get("orbit"))
-                why: List[Tuple[str, Dict]] = []
-                for k in bad:
-                    lg = legs[k]
-                    if lg["pass"] > o["wpRadius"]:
-                        why.append(("wpMissed", {"k": k + 1, "d": lg["pass"], "t": lg["tPass"], "lim": o["wpRadius"]}))
-                    if (lg.get("xtrack") or 0) > o["xtrack"] and not lg.get("orbit"):
-                        why.append(("xtrack", {"k": k + 1, "d": lg["xtrack"], "t": lg["tXtrack"], "lim": o["xtrack"]}))
-                if not why:
-                    why.append(("wpOk", {"n": len(legs), "max": max(lg["pass"] for lg in legs)}))
-                if orbits:
-                    why.append(("orbit", {"n": orbits}))
-                g.append({"element": "waypoints", "kind": "path", "status": "error" if bad else "ok", "why": why, "numbers": {"legs": legs},
-                          "ids": [w["picks"]["lat"]["id"] for w in p["waypoints"] if w["picks"].get("lat")]})
+                g.append(path_element(path, o, wp_ids, "truth" if track_obj is p.get("truth") else
+                                      "navigation" if track_obj in p["navigation"] else "receiver"))
             for tg in path["targets"]:
                 g.append({"element": tg["name"] or "target", "kind": "target", "status": tg["status"], "numbers": tg,
                           "why": [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})], "ids": []})
