@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+## 1.56.1 – 2026-12-15
+
+**Highlights:** Sweeps on big tables answer a new limit at once - 0.07 s instead of about 3 s on 2 million runs with
+34 outputs (0.15 s instead of 10 s with 100 000 parameter sets) - and a newer question stops the one before.
+
 - **Sweeps: a new limit answers at once on big tables.** What does not depend on the goal - each output per parameter
   set, the worst cases, the grid of neighbours - is worked out once per table, not again for every limit, and the map,
   the charts and the goals side by side reuse the answer already found. On 2 million runs with 34 outputs a changed limit

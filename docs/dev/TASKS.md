@@ -20,6 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
+| **REL 1.56.1** | PREPARED 2026-12-15 (owner: "yes" to a patch release for SK): versions in every file, CHANGELOG `## 1.56.1` with highlights, features / limitations / install reviewed (README unchanged: nothing there about speed), validation page, mkdocs --strict; the whole e2e suite (Log) and ci by `[ci]` | the owner tags `v1.56.1` |
 | **SK - Sweeps: a new limit does not redo the whole table (owner, 2026-12-15)** | DONE 2026-12-15 - SK1, SK2 (ROADMAP) | - |
 | **AF - after 1.55: GN's leftovers and the open specs (owner, 2026-12-15: "handle everything for another version")** | DONE 2026-12-15 - AF1 - AF6 (the chain found once per report; the panel by the map icon's kind; Word's header; the IMU alone; TM notes part 1; **1.56.0 prepared**) | the owner tags `v1.56.0`; RX waits for his choice; the rest of the TM reviewers' notes (signoff.md: a check's precision to the data's resolution, the "(strict)" marks, the window's precision, the tolerance band once in a legend, a failed event linked to its Observation) |
 | **GN - every stage of the chain checked in full (owner, 2026-12-15)** | GN0 - GN10 DONE 2026-12-15 (1.55.0 tagged, built) | - (BR1 done in AF3) |
