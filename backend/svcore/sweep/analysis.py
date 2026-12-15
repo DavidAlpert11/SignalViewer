@@ -4,8 +4,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from svcore.sweep.evaluate import Prepared, _agg, judge_op
-from svcore.sweep.grid import Grid
+from svcore.sweep.evaluate import Prepared, _agg, grid_of, judge_op
 
 
 # ----------------------------------------------------------------------------- several goals
@@ -108,7 +107,7 @@ def best_set(rank: np.ndarray, holds: np.ndarray) -> Optional[int]:
 
 def slice_mask(p: Prepared, base: int, free: List[str]) -> np.ndarray:
     """The sets equal to `base` on every parameter but those in `free`: a map's slice through it."""
-    g = Grid(p)
+    g = grid_of(p)
     fixed = [j for j, c in enumerate(p.params) if c not in free]
     if not fixed:
         return np.ones(p.n_sets, bool)
@@ -119,7 +118,7 @@ def pair_map(p: Prepared, x: str, y: str, value: np.ndarray, holds: np.ndarray, 
     """Two parameters against each other: per pair of values, the share of sets that hold and the
     best `value` among those that hold (over every value of the other parameters, or only the sets
     in `only` - a slice)."""
-    g = Grid(p)
+    g = grid_of(p)
     jx, jy = p.params.index(x), p.params.index(y)
     nx, ny = len(g.levels[jx]), len(g.levels[jy])
     share = np.full((ny, nx), np.nan); best = np.full((ny, nx), np.nan); count = np.zeros((ny, nx), int)

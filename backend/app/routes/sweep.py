@@ -3,6 +3,7 @@ the study for a set of roles (svcore/sweep.py). Tables stay here; the page gets 
 counts and - later - what it draws."""
 import json
 import os
+import threading
 import time
 import uuid
 import weakref
@@ -197,19 +198,7 @@ def _enc(meta, data):
 @router.post("/api/sweep/evaluate")
 def sweep_evaluate(req: QuestionReq):
     t0 = time.perf_counter()
-    p = _prepared(req.id, req.question)
-    # the last answer of this table, kept: the same question again (Parameter sets <-> All runs, owner
-    # 2026-11-13: "it sometimes gets stuck" on big tables) is not worked out again - only the runs added
-    t = _get(req.id)
-    key = json.dumps(req.question, sort_keys=True, default=str)
-    if t.get("ansPrep") is p and t.get("ansKey") == key:
-        a = t["ans"]
-    else:
-        try:
-            a = sweep.answer(p, req.question)
-        except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
-            fail(400, str(e))
-        t["ans"], t["ansKey"], t["ansPrep"] = a, key, p
+    p, a = _answer(req.id, req.question)
     out = {"counts": a["counts"], "conditions": a["conditions"], "sets": _enc(a["columns"], a["data"]),
            "dist": _dists(p)}
     if p.new_holds:                     # new columns used as scenarios: their values, for the kept-values pickers
@@ -598,12 +587,34 @@ def sweep_open_rows(req: RowsReq):
     return _register(df, "", req.name, t0)
 
 
+# the last answers of a table, kept with its prepared table: the same question again (Parameter sets <-> All runs,
+# owner 2026-11-13: "it sometimes gets stuck" on big tables) and the same question asked by another view (the map,
+# the charts, the goals side by side, an export) are not worked out again (owner, 2026-12-15)
+ANSWERS_KEPT = 8
+_ANSWERS_LOCK = threading.Lock()
+
+
 def _answer(req_id: str, q: Dict):
     p = _prepared(req_id, q)
-    try:
-        return p, sweep.answer(p, q)
-    except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
-        fail(400, str(e))
+    t = _get(req_id)
+    key = json.dumps(q, sort_keys=True, default=str)
+    with _ANSWERS_LOCK:
+        kept = t.get("answers")
+        if not kept or kept[0] is not p:
+            kept = t["answers"] = (p, OrderedDict[str, Dict[str, Any]]())
+        a: Optional[Dict[str, Any]] = kept[1].get(key)
+        if a is not None:
+            kept[1].move_to_end(key)
+    if a is None:
+        try:
+            a = sweep.answer(p, q)
+        except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
+            fail(400, str(e))
+        with _ANSWERS_LOCK:
+            kept[1][key] = a
+            while len(kept[1]) > ANSWERS_KEPT:
+                kept[1].popitem(last=False)
+    return p, a
 
 
 def _value(a: Dict, q: Dict):

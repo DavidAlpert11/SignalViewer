@@ -31,7 +31,7 @@ for "<=" or a goal to minimize, the largest. Margin: how far the worst case is i
 """
 import math
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -61,6 +61,12 @@ class Prepared:
     row_id: np.ndarray = field(default_factory=lambda: np.zeros(0, np.int64))  # per kept row: its row in the table (to leave runs out by row)
     set_cols: Dict[str, np.ndarray] = field(default_factory=dict)   # per-set new columns
     new_holds: Dict[str, List[Any]] = field(default_factory=dict)   # a new column used as a scenario: its values (S1)
+    # what does not depend on the goal or its limits, worked out once per prepared table (a new limit on a big table
+    # used to aggregate every output again: owner, 2026-12-15): per (column, op) a value per set, the rows in set
+    # order, the parameter grid
+    aggs: Dict[Tuple[str, str], np.ndarray] = field(default_factory=dict, repr=False)
+    by_set: Optional[Tuple[np.ndarray, np.ndarray]] = field(default=None, repr=False)
+    grid: Any = field(default=None, repr=False)
 
 
 def _ids(df: pd.DataFrame, cols: List[str]) -> np.ndarray:
@@ -242,9 +248,55 @@ def judge_op(maximize: bool, judge: Any = None) -> str:
 
 
 def _agg(p: Prepared, col: str, op: str) -> np.ndarray:
+    """`op` of column `col` per set, kept with the prepared table (read-only: shared by every answer)."""
     if col in p.set_cols:
         return p.set_cols[col]
-    return set_aggregate(p.df[col], p.set_id, p.n_sets, op)
+    v = p.aggs.get((col, op))
+    if v is None:
+        v = _set_values(p, col, op)
+        v.setflags(write=False)
+        p.aggs[(col, op)] = v
+    return v
+
+
+_FAST_OPS = ("mean", "min", "max", "spread", "count", "std")
+
+
+def _set_values(p: Prepared, col: str, op: str) -> np.ndarray:
+    """As set_aggregate, without grouping the rows again for every column: the rows in set order are found once
+    (every set has a row: set ids come from the rows). Empty cells are left out, as pandas does."""
+    if op not in _FAST_OPS or not p.n_sets:
+        return set_aggregate(p.df[col], p.set_id, p.n_sets, op)
+    v = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
+    if op in ("min", "max", "spread"):
+        if p.by_set is None:
+            order = np.argsort(p.set_id, kind="stable")
+            p.by_set = (order, np.searchsorted(p.set_id[order], np.arange(p.n_sets)))
+        order, starts = p.by_set
+        vs = v[order]
+        if op == "min":                                  # fmin / fmax: NaN only when every value is
+            return np.fmin.reduceat(vs, starts)
+        if op == "max":
+            return np.fmax.reduceat(vs, starts)
+        return np.fmax.reduceat(vs, starts) - np.fmin.reduceat(vs, starts)
+    ok = ~np.isnan(v)
+    n = np.bincount(p.set_id, weights=ok.astype(float), minlength=p.n_sets)
+    if op == "count":
+        return n
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = np.bincount(p.set_id, weights=np.where(ok, v, 0.0), minlength=p.n_sets) / n
+        if op == "mean":
+            return mean
+        dev = np.where(ok, v - mean[p.set_id], 0.0)
+        return np.sqrt(np.bincount(p.set_id, weights=dev * dev, minlength=p.n_sets) / n)
+
+
+def grid_of(p: Prepared):
+    """The parameter grid of a prepared table (svcore/sweep/grid.py), made once."""
+    if p.grid is None:
+        from svcore.sweep.grid import Grid
+        p.grid = Grid(p)
+    return p.grid
 
 
 def _condition_in(p: Prepared, col: Any, values: Any) -> Dict:
@@ -336,10 +388,13 @@ def _condition(p: Prepared, c: Dict) -> Dict:
         # R48-A3: the sets this limit alone could let through at some value - every run there, each with a result
         finite = np.bincount(sid, weights=np.isfinite(v).astype(float), minlength=p.n_sets)
         reach = (covered == expected) & (finite == rows) & (rows > 0)
-    s = pd.Series(v).groupby(sid)
-    worst_s = s.min() if lower_worse else s.max()
-    worst = np.full(p.n_sets, np.nan)
-    worst[worst_s.index.to_numpy(dtype=int)] = worst_s.to_numpy(dtype=float)
+    if scope is None:                                      # the worst case does not depend on the limit: kept
+        worst = np.array(_agg(p, str(col), "min" if lower_worse else "max"))
+    else:
+        s = pd.Series(v).groupby(sid)
+        worst_s = s.min() if lower_worse else s.max()
+        worst = np.full(p.n_sets, np.nan)
+        worst[worst_s.index.to_numpy(dtype=int)] = worst_s.to_numpy(dtype=float)
     if lower_worse:
         margin = worst - limit
     elif op in ("<=", "<"):
@@ -439,7 +494,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             m["constant"] = len(pd.unique(pd.Series(v).dropna())) <= 1
     for m in meta:
         if m["group"] == "output" and m["name"] in p.df.columns and p.holds:
-            spread = set_aggregate(p.df[m["name"]], p.set_id, p.n_sets, "spread")
+            spread = _agg(p, m["name"], "spread")
             m["flat"] = bool(np.nanmax(np.nan_to_num(spread, nan=0.0)) == 0) if len(spread) else False
     partial = np.zeros(p.n_sets)
     for m in meta:                                   # some combinations pass, not all: scenarios disagree
@@ -447,7 +502,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             ps, need = cols[m["name"]], p.n_combos
             partial = np.maximum(partial, ((ps > 0) & (ps < need)).astype(float))
     from svcore.sweep.analysis import objectives as _objectives
-    from svcore.sweep.grid import Grid, robustness, stability
+    from svcore.sweep.grid import robustness, stability
     # SX5: a goal's judge (worst, mean...) is every objective's of it unless one says its own
     objs = [{**o, "judge": o.get("judge") or (goal or {}).get("judge")} for o in q.get("objectives") or []]
     front, score, level, dist, knee = _objectives(p, objs, holds)
@@ -474,7 +529,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             order = idx[np.argsort(-score[idx], kind="stable")]
         rank = np.full(p.n_sets, np.nan)
         rank[order] = np.arange(1, len(order) + 1)
-    grid = Grid(p)
+    grid = grid_of(p)
     robust = {c: t for c, t in (q.get("robust") or {}).items() if c in p.params}
     if robust:
         # robust to some parameters (S06): a set holds robustly when every set within their

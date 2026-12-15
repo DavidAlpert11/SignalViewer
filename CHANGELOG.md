@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **Sweeps: a new limit answers at once on big tables.** What does not depend on the goal - each output per parameter
+  set, the worst cases, the grid of neighbours - is worked out once per table, not again for every limit, and the map,
+  the charts and the goals side by side reuse the answer already found. On 2 million runs with 34 outputs a changed limit
+  takes 0.07 s instead of about 3 s (with 100 000 parameter sets: 0.15 s instead of 10 s). Every number is still
+  counted on every run.
+
 ## 1.56.0 – 2026-12-15
 
 **Highlights:** each navigation solution against its IMU integrated alone - no GPS - from its own start (how fast dead

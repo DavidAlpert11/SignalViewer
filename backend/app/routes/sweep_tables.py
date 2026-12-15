@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
@@ -179,11 +179,11 @@ def sweep_variants(req: VariantsReq):
     for v in req.variants:
         q = {**req.question, "goal": v.get("goal"), "conditions": v.get("conditions") or [],
              "combine": v.get("combine") or "and", "objectives": v.get("objectives") or []}
-        p = _prepared(req.id, q)
+        _prepared(req.id, q)                # a table that cannot be prepared: one error for the whole request
         try:
-            a = sweep.answer(p, q)
-        except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
-            out.append({"error": str(e)}); continue
+            p, a = _answer(req.id, q)       # kept: the active goal's answer is the one the page already asked for
+        except HTTPException as e:
+            out.append({"error": str(e.detail)}); continue
         d = a["data"]
         h = d["#holds"] == 1
         best = None

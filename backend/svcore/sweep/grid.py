@@ -2,6 +2,7 @@
 values that parameter takes), and its neighbours - the sets one step away on one numeric
 parameter, the same on all the others. What "near", "edge" and "stable" mean everywhere else."""
 import itertools
+import math
 from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
@@ -42,6 +43,42 @@ class Grid:
             idx[:, j] = np.searchsorted(lv, key)
         self.idx = idx
         self.at: Dict[Tuple, int] = {tuple(r): i for i, r in enumerate(idx.tolist())}
+        self._steps: Optional[List[Tuple[int, np.ndarray, np.ndarray]]] = None
+
+    def steps(self) -> List[Tuple[int, np.ndarray, np.ndarray]]:
+        """Per numeric parameter and direction: (parameter, the set one step that way or -1, whether that step is past
+        the edge of the grid). Found once; stability() then works on whole arrays (a limit changed on a table of
+        100 000 sets walked them one by one in Python every time)."""
+        if self._steps is None:
+            n, idx = len(self.idx), self.idx
+            dims = [max(1, len(lv)) for lv in self.levels]
+            fits = math.prod(dims) < 2 ** 62
+            if fits and n:                               # each place on the grid as one number: found by bisection
+                code = np.asarray(np.ravel_multi_index(tuple(idx.T), dims), dtype=np.int64)
+                order = np.argsort(code, kind="stable")
+                sorted_code = code[order]
+                stride = np.cumprod([1] + dims[::-1])[::-1][1:]
+            out = []
+            for j, num in enumerate(self.numeric):
+                if not num:
+                    continue
+                for d in (-1, 1):
+                    k = idx[:, j] + d
+                    edge = (k < 0) | (k >= len(self.levels[j]))
+                    nxt = np.full(n, -1, dtype=np.int64)
+                    inside = np.flatnonzero(~edge)
+                    if fits and len(inside):
+                        want = code[inside] + d * int(stride[j])
+                        pos = np.minimum(np.searchsorted(sorted_code, want), n - 1)
+                        hit = sorted_code[pos] == want
+                        nxt[inside[hit]] = order[pos[hit]]
+                    else:
+                        for s in inside:
+                            nb = list(idx[s]); nb[j] += d
+                            nxt[s] = self.at.get(tuple(nb), -1)
+                    out.append((j, nxt, edge))
+            self._steps = out
+        return self._steps
 
     def neighbours(self, s: int, only: Optional[Set[int]] = None) -> List[Tuple[int, int, int]]:
         """(set, parameter, step) one step away on one numeric parameter (of `only`, when given)."""
@@ -91,32 +128,31 @@ def stability(g: Grid, holds: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     numeric parameter, either way, and still hold - the smallest over them: its tolerance (0: a step
     anywhere can break it; the edge of the grid counts as the end of what is known)."""
     n = len(g.values)
-    share = np.full(n, np.nan)
-    tol = np.full(n, np.nan)
-    for s in range(n):
-        nb = g.neighbours(s)
-        if nb:
-            share[s] = float(np.mean([holds[t] for t, _, _ in nb]))
-        if not holds[s]:
+    h = np.asarray(holds, dtype=float)
+    ok = h != 0
+    total, count = np.zeros(n), np.zeros(n)
+    tol = np.full(n, np.inf)
+    for j, nxt, edge in g.steps():
+        has = nxt >= 0
+        to = np.where(has, nxt, 0)
+        total += np.where(has, h[to], 0.0)
+        count += has
+        if len(g.levels[j]) < 2:
             continue
-        steps = []
-        for j, num in enumerate(g.numeric):
-            if not num or len(g.levels[j]) < 2:
-                continue
-            for d in (-1, 1):
-                if not 0 <= g.idx[s][j] + d < len(g.levels[j]):
-                    continue                                 # the edge of the grid: nothing known beyond
-                k, cur = 0, list(g.idx[s])
-                while True:
-                    cur[j] += d
-                    t = g.at.get(tuple(cur))
-                    if t is None or not holds[t]:
-                        break
-                    k += 1
-                steps.append(k)
-        if steps:
-            tol[s] = float(min(steps))
-    return share, tol
+        # the run of holding sets that way: a set's is one more than its neighbour's when the neighbour holds
+        run = np.zeros(n, dtype=np.int64)
+        step_ok = has & ok[to]
+        for _ in range(len(g.levels[j])):
+            nxt_run = np.where(step_ok, run[to] + 1, 0)
+            if np.array_equal(nxt_run, run):
+                break
+            run = nxt_run
+        tol = np.where(~edge, np.minimum(tol, run), tol)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        share = np.where(count > 0, total / np.maximum(count, 1), np.nan)
+    tol = np.where(ok & np.isfinite(tol), tol, np.nan)
+    return share, tol.astype(float)
+
 
 
 # ----------------------------------------------------------------------------- robust to a parameter
