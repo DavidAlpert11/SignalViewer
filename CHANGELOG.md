@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **Frequency sweeps (end-to-end report, `[[chain response]]`).** A chirp in a loop's command or a mixer input, or
+  ArduPilot's System ID (SIDD / SIDS), is found by itself and measured as a frequency response: gain, phase and coherence
+  point by point (a frequency the coherence does not support is not judged), the bandwidth, the delay, resonances, the
+  gain and phase margins of a closed loop, the plan against what was swept, and two sweeps of the same path against each
+  other. For a sweep into the mixer, the report says whether the loop above it was closed around it. A loop swept past its
+  bandwidth is no longer called "off its command": its tracking is judged outside the sweep. Five thresholds in Settings.
 - **Units, frames and wrapping across the chain (end-to-end report).** Every quantity carried at two stages - a roll in the
   truth, the navigation and a loop; a command and its measured value - is compared: a unit's factor between them (57.3,
   100, 3.6, feet, knots, g, 1000), up against down (NED / ENU), heights from different origins, an angle wrapped ±180 in one

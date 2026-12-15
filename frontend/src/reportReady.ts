@@ -112,6 +112,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         ...((scan.chain ?? []).length > 1 ? [{ label: t("rpChainFidelity"), insert: "[[chain fidelity]]", title: t("rpChainFidelityHint") }] : []),
         // IN7: the vehicle's physics fitted from the recording; with a simulation first, the factor on each parameter
         { label: t("rpChainIdentify"), insert: "[[chain identify]]", title: t("rpChainIdentifyHint") },
+        // GN7: every frequency sweep - its response point by point, bandwidth, delay, margins, resonances
+        { label: t("rpChainResponse"), insert: "[[chain response]]", title: t("rpChainResponseHint") },
       ] : [] },
     // COH-5: the Sweeps area's answer (a table's, or a study file's) - what is open there now
     { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),

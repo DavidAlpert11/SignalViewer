@@ -63,7 +63,10 @@ DEFAULTS: Dict[str, float] = {
     "biasGyro": 1.0, "biasAcc": 0.5, "scaleErr": 5.0,
     # GN3: an acceleration command against the acceleration achieved - the RMS error over this share of the command's span (%)
     "accErr": 20.0,
-    "mixLeak": 20.0,                                    # GN5: the mixer's round trip - one axis leaking into another, % of its own
+    "mixLeak": 20.0,
+    # GN7: a frequency sweep - judged where the coherence is at least cohMin; margins (dB, °); a resonance's rise and two
+    # sweeps of one path apart (dB)
+    "cohMin": 0.6, "gmMin": 6.0, "pmMin": 45.0, "resDb": 6.0, "repDb": 3.0,                                    # GN5: the mixer's round trip - one axis leaking into another, % of its own
     "r2": 0.95, "endHeight": 10.0,
     # IN6: [[chain fidelity]] - a measure of the simulation and the test differs beyond this share (%)
     "fidelityTol": 30.0,
@@ -1745,6 +1748,147 @@ def units_across(p: Dict, read: Reader, ids: Sequence[str], o: Dict) -> Dict[str
     return out
 
 
+# ------------------------------------------------------------------------------------------------ frequency sweeps
+
+def _leaf_in(i: str, groups: Sequence[str], words: Sequence[str]) -> bool:
+    parts = rp.bare(i.split("/", 1)[1]).lower().split(".")
+    return len(parts) >= 2 and re.sub(r"\[\d+\]$", "", parts[-2]) in groups and parts[-1] in words
+
+
+def sweeps(p: Dict, read: Reader, ids: Sequence[str], o: Dict) -> Dict[str, List[Dict]]:
+    """GN7: every frequency sweep the recording holds - ArduPilot's System ID (its plan beside it), a chirp in a loop's
+    command (the closed loop's response: bandwidth, delay, peaking, the margins of L = T / (1 - T)), a chirp in a mixer
+    input (the body rate's response; whether the loop above was closed around it, from its command's coherence with the
+    sweep). {stage: elements}"""
+    from svcore import chain_freq as cf
+    W = WORDS["sweep"]
+    found: List[Dict[str, Any]] = []                  # {stage, x, y, path, t0, t1, f0, f1, plan, c}
+    # ArduPilot System ID
+    tg = next((i for i in ids if _leaf_in(i, W["groups"], W["input"])), None)
+    if tg:
+        fq = next((i for i in ids if _leaf_in(i, W["groups"], W["freq"])), None)
+        plan_ids = {k: next((i for i in ids if _leaf_in(i, W["plan_groups"], W[k])), None) for k in ("axis", "start", "stop", "rec")}
+        tx, yx = read(tg)
+        tx, yx = _f(tx), _f(yx)
+        if fq:
+            tf, yf = read(fq)
+            on = np.interp(tx, _f(tf), _f(yf)) > 0
+        else:
+            on = np.abs(yx) > 0
+        for a, b in _runs(on, tx, 5.0):
+            plan: Dict[str, Any] = {}
+            for k, sid in plan_ids.items():
+                if sid:
+                    tp, yp = read(sid)
+                    tp, yp = _f(tp), _f(yp)
+                    j = np.flatnonzero(tp <= b)
+                    if len(j):
+                        plan[k] = float(yp[j[-1]])
+            ax, path = W["axes"].get(str(int(plan.get("axis", 0) or 0)), [None, "command"])
+            yid = next((i for i in ids if ax and _leaf_in(i, W["groups"], W["responses"].get(ax, []))), None)
+            if not yid:
+                continue
+            done = cf.find_chirps(tx[(tx >= a) & (tx <= b)], yx[(tx >= a) & (tx <= b)], 4, 2.0)
+            f0 = plan.get("start") or (done[0]["f0"] if done else None)
+            f1 = plan.get("stop") or (done[0]["f1"] if done else None)
+            if not f0 or not f1:
+                continue
+            found.append({"stage": "control", "x": tg, "y": yid, "path": path, "t0": a, "t1": b, "f0": f0, "f1": f1,
+                          "plan": {"f0": plan.get("start"), "f1": plan.get("stop"), "dur": plan.get("rec")},
+                          "done": {"f0": done[0]["f0"] if done else None, "f1": done[0]["f1"] if done else None,
+                                   "dur": (done[0]["t1"] - done[0]["t0"]) if done else b - a}})
+    # a chirp in a loop's command; then in a mixer input
+    for lp in p.get("loops") or []:
+        if lp.get("layer") not in ("guidance", "control"):
+            continue
+        t, y = read(lp["setpoint"])
+        for c in cf.find_chirps(_f(t), _f(y), o.get("sweepCycles", 8), 3.0):
+            found.append({"stage": lp["layer"], "x": lp["setpoint"], "y": lp["measured"], "path": "command", **c,
+                          "done": {"f0": c["f0"], "f1": c["f1"], "dur": c["t1"] - c["t0"]}})
+    rates = body_rates(p, ids)
+    for ax, sid in ((p.get("mixer") or {}).get("inputs") or {}).items():
+        if ax not in rates:
+            continue
+        t, y = read(sid)
+        for c in cf.find_chirps(_f(t), _f(y), 8, 3.0):
+            found.append({"stage": "control", "x": sid, "y": rates[ax], "path": "mixer", **c,
+                          "done": {"f0": c["f0"], "f1": c["f1"], "dur": c["t1"] - c["t0"]}})
+    out: Dict[str, List[Dict]] = {}
+    done_frf: List[Tuple[str, str, Dict]] = []
+    for sw in found:
+        tx, yx = read(sw["x"])
+        ty, yy = read(sw["y"])
+        tx, yx = _f(tx), _f(yx)
+        k = (tx >= sw["t0"]) & (tx <= sw["t1"])
+        if k.sum() < 64:
+            continue
+        yi = np.interp(tx[k], _f(ty), _f(yy))
+        r = cf.frf(tx[k], yx[k], yi, sw["f0"], sw["f1"])
+        nx, ny = rp.bare(sw["x"].split("/", 1)[1]), rp.bare(sw["y"].split("/", 1)[1])
+        el: Dict[str, Any] = {"element": f"sweep {nx} → {ny}", "kind": "sweep", "ids": [sw["x"], sw["y"]]}
+        n: Dict[str, Any] = {"t0": sw["t0"], "t1": sw["t1"], "f0": sw["f0"], "f1": sw["f1"], "path": sw["path"],
+                             "plan": sw.get("plan"), "done": sw.get("done")}
+        why: List[Tuple[str, Dict]] = []
+        if r is None or cf.judged(r, o["cohMin"]).sum() < 4:
+            el.update(status="none", why=[("sweepCoh", {"x": nx, "y": ny, "c": o["cohMin"], "t0": sw["t0"], "t1": sw["t1"]})], numbers=n)
+            out.setdefault(sw["stage"], []).append(el)
+            continue
+        closed = sw["path"] == "command"
+        if sw["path"] == "mixer":                          # whose loop is above the sweep, and does it answer it?
+            above = [lp for lp in p.get("loops") or [] if lp.get("kind") in ("rate", "attitude") and lp.get("layer") == "control"]
+            best = None
+            for lp in above:
+                ry = cf.frf(tx[k], yi, np.interp(tx[k], _f(read(lp["measured"])[0]), _f(read(lp["measured"])[1])), sw["f0"], sw["f1"], 8)
+                if ry and (best is None or np.median(ry["coh"]) > best[0]):
+                    best = (float(np.median(ry["coh"])), lp)
+            if best and best[0] >= o["cohMin"]:
+                lp = best[1]
+                c = np.interp(tx[k], _f(read(lp["setpoint"])[0]), _f(read(lp["setpoint"])[1]))
+                n["loop"] = rp.bare(lp["name"])
+                n["closedAround"] = cf.closed_by_coherence(tx[k], yx[k], c, sw["f0"], sw["f1"], o["cohMin"])
+        n.update(frf=r, rows=cf.grid_rows(r, o["cohMin"]), bw=cf.bandwidth(r, o["cohMin"]), delay=cf.delay(r, o["cohMin"]),
+                 res=cf.resonances(r, o["cohMin"], o["resDb"]))
+        n["judged"] = [float(np.asarray(r["f"])[cf.judged(r, o["cohMin"])].min()), float(np.asarray(r["f"])[cf.judged(r, o["cohMin"])].max())]
+        st = "ok"
+        if closed:
+            m = cf.margins(r, o["cohMin"])
+            n["margins"] = m
+            if m and ((m["gm"] is not None and m["gm"] < o["gmMin"]) or (m["pm"] is not None and m["pm"] < o["pmMin"])):
+                st = "limit"
+                why.append(("sweepMargin", {"gm": m["gm"], "pm": m["pm"], "gmin": o["gmMin"], "pmin": o["pmMin"]}))
+        for rs in n["res"]:
+            st = worst([st, "doubt"])
+            why.append(("sweepRes", {"f": rs["f"], "rise": rs["rise"]}))
+        if sw.get("plan") and any(sw["plan"].values()):
+            bad = cf.plan_vs_done(sw["plan"], sw["done"])
+            if bad:
+                st = worst([st, "doubt"])
+                why.append(("sweepPlan", {"items": bad, "pf0": sw["plan"].get("f0"), "pf1": sw["plan"].get("f1"), "pd": sw["plan"].get("dur"),
+                                          "df0": sw["done"].get("f0"), "df1": sw["done"].get("f1"), "dd": sw["done"].get("dur")}))
+        for xa, ya, ra in done_frf:
+            if xa == sw["x"] and ya == sw["y"]:
+                rep = cf.repeat(ra, r, o["cohMin"])
+                if rep:
+                    n["repeat"] = rep
+                    if rep["gain"] > o["repDb"]:
+                        st = worst([st, "doubt"])
+                        why.append(("sweepRepeat", {"g": rep["gain"], "ph": rep["phase"], "lim": o["repDb"]}))
+                break
+        done_frf.append((sw["x"], sw["y"], r))
+        bw = (n["bw"] or {}).get("f")
+        why.insert(0, ("sweepOk", {"x": nx, "y": ny, "f0": n["judged"][0], "f1": n["judged"][1], "bw": bw, "d": n["delay"],
+                                   "path": sw["path"] if not n.get("loop") else ("closedAround" if n.get("closedAround") else "open")}))
+        el.update(status=st, why=why, numbers=n)
+        out.setdefault(sw["stage"], []).append(el)
+    return out
+
+
+def _runs(on: np.ndarray, t: np.ndarray, least: float) -> List[Tuple[float, float]]:
+    """the stretches where `on` holds, at least `least` seconds"""
+    d = np.diff(np.concatenate([[0], on.astype(int), [0]]))
+    return [(float(t[a]), float(t[b - 1])) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if t[b - 1] - t[a] >= least]
+
+
 # ------------------------------------------------------------------------------------------------ the mixer
 
 MIX_AXES = ("roll", "pitch", "yaw", "thrust")
@@ -2444,13 +2588,33 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             sw = None
     excused = sw["speedModes"] if sw else []
 
+    # GN7: the frequency sweeps first - a loop swept past its bandwidth is not "off its command": its tracking is judged
+    # outside the sweep, the sweep by its response
+    try:
+        swept = sweeps(p, read, ids, o)
+    except Exception as ex:
+        swept = {"control": [{"element": "sweep", "kind": "sweep", "status": "none", "why": [("unreadable", {"e": str(ex)})], "ids": []}]}
+    cut: Dict[str, List[Tuple[float, float]]] = {}
+    for els_ in swept.values():
+        for sw_ in els_:
+            if sw_.get("ids") and (sw_.get("numbers") or {}).get("t0") is not None:
+                cut.setdefault(sw_["ids"][0], []).append((sw_["numbers"]["t0"] - 1.0, sw_["numbers"]["t1"] + 2.0))
+
     def loops(layer: str) -> List[Dict]:
         out = []
         for lp in p["loops"]:
             if lp["layer"] != layer:
                 continue
+            rd = lread
+            if lp["setpoint"] in cut:
+                def rd(sid: str, w=cut[lp["setpoint"]]):
+                    t, y = lread(sid)
+                    keep = np.ones(len(t), bool)
+                    for a, b in w:
+                        keep &= ~((t >= a) & (t <= b))
+                    return (t[keep], y[keep]) if keep.sum() >= 10 else (t, y)
             try:
-                out.append(check_loop(lp, lread, is_state, modes, o, excused if lp["kind"] in ("altitude", "climb") else ()))
+                out.append(check_loop(lp, rd, is_state, modes, o, excused if lp["kind"] in ("altitude", "climb") else ()))
             except Exception as e:
                 out.append({**_el(lp, "none"), "why": [("unreadable", {"e": str(e)})]})
         return out
@@ -2579,6 +2743,8 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             put("mixer", check_mixer(p["mixer"], read, o, model, body_rates(p, ids)))
         except Exception as e:
             put("mixer", [{"element": "mixer", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []}])
+    for stg, els_ in swept.items():                       # GN7: the frequency sweeps, judged above
+        put(stg, stages.get(stg, {}).get("elements", []) + els_)
     try:                                                 # GN6: units, frames, wrapping, clocks across the stages
         for stg, els_ in units_across(p, read, ids, o).items():
             put(stg, stages.get(stg, {}).get("elements", []) + els_)

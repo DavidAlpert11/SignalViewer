@@ -27,12 +27,12 @@ KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb"
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
-               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units"},
+               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
-               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות"}}
+               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
@@ -123,6 +123,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
         "ctrlModes": "{n} control mode(s): {modes}",
+        "sweepOk": "a frequency sweep {x} → {y} ({path}): judged {f0}–{f1} Hz, bandwidth {bw} Hz, delay {d} s",
+        "sweepCoh": "not judged: {x} → {y} is not coherent with the sweep (below {c}) at {t0}–{t1} s - record the response beside the sweep, at least 5 samples per cycle of its highest frequency",
+        "sweepMargin": "margins: gain {gm} dB (at least {gmin}), phase {pm}° (at least {pmin})",
+        "sweepRes": "a resonance at {f} Hz, {rise} dB over its surroundings",
+        "sweepPlan": "planned {pf0}–{pf1} Hz over {pd} s, swept {df0}–{df1} Hz over {dd} s ({items} off)",
+        "sweepRepeat": "two sweeps of the same path differ by {g} dB and {ph}° (at most {lim} dB)",
         "unitsOk": "{n} pair(s) of the same quantity agree in unit, sense, origin, wrapping and clock",
         "unitPair": "{b} is {k} × {a}: {w} - one of them is in another unit",
         "frameSign": "{b} is the negative of {a} ({k} ×): up against down, or one frame against another (NED / ENU)",
@@ -259,6 +265,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
         "ctrlModes": "{n} מודי בקרה: {modes}",
+        "sweepOk": "סריקת תדר {x} → {y} ({path}): נשפט {f0}–{f1} Hz, רוחב סרט {bw} Hz, השהיה {d} ש'",
+        "sweepCoh": "לא נשפט: {x} → {y} לא קוהרנטי עם הסריקה (מתחת ל-{c}) ב-{t0}–{t1} ש' - הקלט את התגובה לצד הסריקה, לפחות 5 דגימות למחזור של התדר הגבוה שלה",
+        "sweepMargin": "שוליים: הגבר {gm} dB (לפחות {gmin}), מופע {pm}° (לפחות {pmin})",
+        "sweepRes": "תהודה ב-{f} Hz, {rise} dB מעל סביבתה",
+        "sweepPlan": "תוכנן {pf0}–{pf1} Hz במשך {pd} ש', נסרק {df0}–{df1} Hz במשך {dd} ש' ({items} שונים)",
+        "sweepRepeat": "שתי סריקות של אותו מסלול שונות ב-{g} dB וב-{ph}° (לכל היותר {lim} dB)",
         "unitsOk": "{n} זוגות של אותו גודל מסכימים ביחידה, בכיוון, בראשית, בעטיפה ובשעון",
         "unitPair": "{b} הוא {k} × {a}: {w} - אחד מהם ביחידה אחרת",
         "frameSign": "{b} הוא הנגדי של {a} ({k} ×): מעלה מול מטה, או מערכת אחת מול אחרת (NED / ENU)",
@@ -374,6 +386,13 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k in ("axes", "axis", "into") and code.startswith("mix") and lang == "he":    # GN5: the mixer's axes in words
             z = x if isinstance(x, list) else [x]
             vals[k] = ", ".join(AXIS_HE.get(str(a), str(a)) for a in z)
+        elif k == "path" and code == "sweepOk":           # GN7: where the sweep went in
+            vals[k] = {"en": {"command": "closed loop, through its command", "mixer": "into the mixer", "open": "into the mixer, the loop above it open",
+                              "closedAround": "into the mixer, the loop above it closed around it"},
+                       "he": {"command": "חוג סגור, דרך הפקודה שלו", "mixer": "לתוך המיקסר", "open": "לתוך המיקסר, החוג מעליו פתוח",
+                              "closedAround": "לתוך המיקסר, החוג מעליו סגור סביבו"}}.get(lang, {}).get(str(x), str(x))
+        elif k == "items":
+            vals[k] = ", ".join(str(z) for z in x)
         elif k == "form":
             vals[k] = {"en": {"matrix": "its matrix", "geometry": "from its geometry"}, "he": {"matrix": "המטריצה שלו", "geometry": "מהגאומטריה שלו"}}.get(lang, {}).get(str(x), str(x))
         elif (k == "modes" and code != "ctrlModes") or k == "axes":
@@ -423,6 +442,8 @@ def whys(ws: Sequence, lang: str) -> str:
 
 
 def element_name(name: str, lang: str) -> str:
+    if lang == "he" and name.startswith("sweep "):           # GN7: "sweep X → Y"
+        return "סריקה " + name[6:]
     return ELEMENT_HE.get(name, name) if lang == "he" else name
 
 
@@ -523,7 +544,7 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip")
+PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip", "response")
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
@@ -630,6 +651,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "strip":
         _strip(p, files, L)
+        return
+    if want == "response":
+        _response(p, files, L)
         return
     results = []
     for rid in files:
@@ -779,7 +803,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
                                         for x in n["segments"]]))
     if o.get("table"):
         return
-    bad = sorted([e for e in els if e["status"] in ("error", "limit") and len(e.get("ids") or []) == 2],
+    bad = sorted([e for e in els if e["status"] in ("error", "limit") and len(e.get("ids") or []) == 2 and e.get("kind") != "sweep"],
                  key=lambda e: -ch.RANK.get(e["status"], 0))[:int(o.get("top", 3))]
     for e in bad:
         sp_, ms = e["ids"]
@@ -1229,6 +1253,49 @@ def _difference(p, measured: str, command: str):
 
 
 _MARK = {"error": "✖", "doubt": "⚠", "limit": "◐", "ok": "✔"}
+
+
+RESP: Dict[str, Dict[str, str]] = {"en": {"none": "No frequency sweep in {f} - record one: ArduPilot's System ID (SID_AXIS, SID_MAGNITUDE, SID_F_START_HZ, "
+                       "SID_F_STOP_HZ, SID_T_REC; it logs SIDD and SIDS), or a chirp added to a loop's command or a mixer input, with the response beside it.",
+               "margins": "Margins (L = T / (1 - T), unity feedback): gain {gm} dB at {fp} Hz, phase {pm}° at {fc} Hz.",
+               "nomargins": "Margins: not had - {why}.", "notunity": "the low frequencies are not at 0 dB, so the feedback is not unity", "open": "the loop is open around this sweep",
+               "lead": "**{e}** - {s}", "unjudged": "(not judged)"},
+        "he": {"none": "אין סריקת תדר ב-{f} - הקלט אחת: System ID של ArduPilot (SID_AXIS, SID_MAGNITUDE, SID_F_START_HZ, "
+                       "SID_F_STOP_HZ, SID_T_REC; הוא רושם SIDD ו-SIDS), או chirp שנוסף לפקודה של חוג או לכניסת מיקסר, והתגובה לצידו.",
+               "margins": "שוליים (L = T / (1 - T), משוב יחידה): הגבר {gm} dB ב-{fp} Hz, מופע {pm}° ב-{fc} Hz.",
+               "nomargins": "שוליים: אין - {why}.", "notunity": "התדרים הנמוכים אינם ב-0 dB, כך שהמשוב אינו יחידה", "open": "החוג פתוח סביב הסריקה הזו",
+               "lead": "**{e}** - {s}", "unjudged": "(לא נשפט)"}}
+
+
+RESP_HEAD = {"en": ["f (Hz)", "Gain (dB)", "Phase (°)", "Coherence"], "he": ["f (Hz)", "הגבר (dB)", "מופע (°)", "קוהרנטיות"]}
+
+
+def _response(p: Part, files: List[str], L: str):
+    """[[chain response]] (GN7): every frequency sweep - where it went in, its response point by point (gain, phase,
+    coherence; a point below the coherence bound is not judged), the bandwidth, the delay, the margins, the resonances,
+    the plan against what was swept, two sweeps alike"""
+    R = RESP[L]
+    for rid in files:
+        r = run_chain(p.store, rid, None, L)
+        sw_ = r["statusWords"]
+        els = [e for s in ch.STAGES for e in r["stages"].get(s, {}).get("elements", []) if e.get("kind") == "sweep"]
+        if not els:
+            p.say(R["none"].format(f=_name(p.store, rid)))
+            continue
+        for e in els:
+            p.say(R["lead"].format(e=e["label"], s=sw_[e["status"]]) + ": " + e["text"])
+            n = e.get("numbers") or {}
+            if n.get("rows"):
+                p.say(table(RESP_HEAD[L], [["%.2f" % x["f"], "%.1f" % x["gain"], "%.0f" % x["phase"], "%.2f%s" % (x["coh"], "" if x["judged"] else " " + R["unjudged"])]
+                                        for x in n["rows"]]))
+            if n.get("path") == "command":
+                m = n.get("margins")
+                if m:
+                    p.say(R["margins"].format(gm=_v(m.get("gm")), fp=_v(m.get("fp")), pm=_v(m.get("pm")), fc=_v(m.get("fc"))))
+                elif "frf" in n:
+                    p.say(R["nomargins"].format(why=R["notunity"]))
+            elif n.get("loop") and not n.get("closedAround"):
+                p.say(R["nomargins"].format(why=R["open"]))
 
 
 def _strip(p: Part, files: List[str], L: str):

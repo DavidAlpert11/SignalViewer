@@ -593,5 +593,88 @@
       "v_d",
       "d"
     ]
+  },
+  "sweep": {
+    "_about": "GN7: a recorded frequency sweep - ArduPilot's System ID (SIDD: the injected Targ, its frequency F, the gyros Gx..z and accelerations Ax..z; SIDS: the plan - axis, start / stop frequency, the time at the sweep, fades). Any other chirp is found in a loop's command or a mixer input by itself.",
+    "groups": [
+      "sidd"
+    ],
+    "input": [
+      "targ"
+    ],
+    "freq": [
+      "f"
+    ],
+    "responses": {
+      "roll": [
+        "gx"
+      ],
+      "pitch": [
+        "gy"
+      ],
+      "yaw": [
+        "gz"
+      ],
+      "thrust": [
+        "az"
+      ]
+    },
+    "plan_groups": [
+      "sids"
+    ],
+    "axis": [
+      "ax"
+    ],
+    "start": [
+      "fst"
+    ],
+    "stop": [
+      "fsp"
+    ],
+    "rec": [
+      "tr"
+    ],
+    "axes": {
+      "1": [
+        "roll",
+        "command"
+      ],
+      "2": [
+        "pitch",
+        "command"
+      ],
+      "3": [
+        "yaw",
+        "command"
+      ],
+      "4": [
+        "roll",
+        "command"
+      ],
+      "5": [
+        "pitch",
+        "command"
+      ],
+      "6": [
+        "yaw",
+        "command"
+      ],
+      "7": [
+        "roll",
+        "mixer"
+      ],
+      "8": [
+        "pitch",
+        "mixer"
+      ],
+      "9": [
+        "yaw",
+        "mixer"
+      ],
+      "10": [
+        "thrust",
+        "mixer"
+      ]
+    }
   }
 }
