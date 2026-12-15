@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Control per mode (end-to-end report).** The control stage says which loops are closed in each mode (attitude → rate →
+  surfaces, energy → throttle...); a controller whose P, I, D and feed-forward terms are recorded gets each term's share,
+  the integrator winding up while the output sits at its stop, and whether it resets at each mode change; and the throttle
+  is set against the pitch (how much they move together, and how far behind).
 - **Guidance per mode and its command chain (end-to-end report).** The guidance stage now has a table of every mode
   segment against every loop - in control, recorded but not in control, not recorded - with the command chain it makes
   (outermost first: course → altitude → acceleration → attitude → rate → surface), and one row per mode change: what

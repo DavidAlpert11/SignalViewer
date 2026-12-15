@@ -26,15 +26,25 @@ STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": 
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
-               "modes": "modes", "spread": "solutions", "innovations": "innovations"},
+               "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
-               "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים"}}
+               "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
-              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים"}
+              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים", "control modes": "מודי בקרה", "throttle ↔ pitch": "מצערת ↔ עלרוד"}
+# GN4: the control modes in words (svcore/chain_ctrl.control_mode builds them from these parts)
+CTRL = {"en": {}, "he": {"direct": "ישיר", "none": "אין", "attitude → rate → surfaces": "זווית → קצב → משטחים", "attitude → surfaces": "זווית → משטחים",
+                         "rate → surfaces": "קצב → משטחים", "energy → throttle": "אנרגיה → מצערת", "altitude → throttle": "גובה → מצערת",
+                         "speed → throttle": "מהירות → מצערת", "throttle": "מצערת"}}
+
+
+def ctrl_words(m: str, lang: str) -> str:
+    return " + ".join(CTRL.get(lang, {}).get(x, x) for x in m.split(" + "))
+
+
 HOLDS = {"en": {"height": "pitch holds the height, throttle the speed", "speed": "pitch holds the speed", "both": "both shared"},
          "he": {"height": "העלרוד מחזיק גובה, המצערת מהירות", "speed": "העלרוד מחזיק מהירות", "both": "משותף"}}
 EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "roll": "roll", "pitch": "pitch", "alpha": "alpha", "beta": "beta",
@@ -107,6 +117,11 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "no truth to compare with - record the 6-DOF (6dof.*)",
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
+        "ctrlModes": "{n} control mode(s): {modes}",
+        "pidWindup": "the integrator winds up {n}× - it holds the output at its stop, first {t0}–{t1} s",
+        "pidReset": "the integrator reset at {n} of {of} mode changes",
+        "pidShare": "the share of each term in the output: {terms}",
+        "coupling": "the throttle moves with the pitch: correlation {r} of their changes, {lag} s behind",
         "cmdLimit": "the command sits at its {edge} ({v}) {share} of the time, first at {t} s",
         "modeChains": "{n} mode segments, {k} changes, {c} different command chain(s)",
         "modeChatter": "the mode changes back and forth: {k} changes in {t0}–{t1} s ({n}×)",
@@ -219,6 +234,11 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "אין אמת להשוות אליה - הקליטו את ה-6DOF (6dof.*)",
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
+        "ctrlModes": "{n} מודי בקרה: {modes}",
+        "pidWindup": "האינטגרטור נצבר {n} פעמים - מחזיק את היציאה בקצה שלה, לראשונה {t0}–{t1} ש'",
+        "pidReset": "האינטגרטור אופס ב-{n} מתוך {of} מעברי מוד",
+        "pidShare": "החלק של כל איבר ביציאה: {terms}",
+        "coupling": "המצערת זזה עם העלרוד: מתאם {r} בין השינויים שלהם, באיחור {lag} ש'",
         "cmdLimit": "הפקודה נמצאת ב{edge} שלה ({v}) {share} מהזמן, לראשונה ב-{t} ש'",
         "modeChains": "{n} קטעי מוד, {k} מעברים, {c} שרשראות פקודה שונות",
         "modeChatter": "המוד מתחלף הלוך ושוב: {k} מעברים ב-{t0}–{t1} ש' ({n} פעמים)",
@@ -308,11 +328,15 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join(EVENT.get(lang, EVENT["en"]).get(z, z) for z in x)
         elif k == "modes" and code == "spdweight":
             vals[k] = "; ".join(f"{m['mode'] or '—'} {_v(m['weight'])} ({HOLDS.get(lang, HOLDS['en'])[m['holds']]})" for m in x)
-        elif k == "modes" or k == "axes":
+        elif (k == "modes" and code != "ctrlModes") or k == "axes":
             vals[k] = ", ".join(str(z) for z in x)
         elif k == "names":
             more = int(v.get("more") or 0)
             vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
+        elif k == "terms":                               # GN4: P 0.62, I 0.30 ...
+            vals[k] = ", ".join("%s %s" % (tk.upper(), _v(tv)) for tk, tv in x.items())
+        elif k == "modes" and code == "ctrlModes":
+            vals[k] = "; ".join(ctrl_words(m, lang) for m in x)
         elif k == "src":
             vals[k] = {"truth": "the truth" if lang == "en" else "האמת", "imu": "the IMU" if lang == "en" else "ה-IMU"}.get(str(x), str(x))
         elif k == "segs":                                # GN2: the solution flown on, stretch by stretch
@@ -474,6 +498,8 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "acc_lead": "**The acceleration loop, segment by segment** - `{name}` against the acceleration achieved ({src}, {axis}).",
             "acc_head": ["Mode", "From (s)", "To (s)", "RMS (m/s²)", "Mean (m/s²)", "Delay (s)", "Largest (m/s²)", "Command span (m/s²)"],
             "never": "never", "yes_": "yes", "no_": "no",
+            "ctrl_head": ["Mode", "From (s)", "To (s)", "Control mode"],
+            "pid_head": ["Controller", "Status", "P", "I", "D", "FF", "At a stop", "Wind-up", "Reset at a mode change"],
             "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
             "wp_lead": "**The path against its {n} waypoints** ({shape}; judged on {src} `{track}`{frame}).",
             "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed",
@@ -503,6 +529,8 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "acc_lead": "**חוג התאוצה, קטע אחר קטע** - `{name}` מול התאוצה שהושגה ({src}, {axis}).",
             "acc_head": ["מוד", "מ- (ש')", "עד (ש')", "RMS (מ'/ש'²)", "ממוצע (מ'/ש'²)", "השהיה (ש')", "הגדול (מ'/ש'²)", "טווח הפקודה (מ'/ש'²)"],
             "never": "אף פעם", "yes_": "כן", "no_": "לא",
+            "ctrl_head": ["מוד", "מ- (ש')", "עד (ש')", "מוד בקרה"],
+            "pid_head": ["בקר", "מצב", "P", "I", "D", "FF", "בקצה", "צבירה", "איפוס במעבר מוד"],
             "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
             "wp_lead": "**המסלול מול {n} נקודות הציון** ({shape}; נשפט לפי {src} `{track}`{frame}).",
             "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה",
@@ -666,11 +694,19 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
                      ("%.0f %%" % n["overshoot"]) if isinstance(n.get("overshoot"), (int, float)) else "—", e["text"]])
     if rows:
         p.say(table(W["loop_head"], rows))
+    pids = [e for e in els if e.get("kind") == "pid"]
+    if pids:                                             # GN4: each controller's own terms
+        p.say(table(W["pid_head"], [[e["label"], sw[e["status"]]] + [_v((e["numbers"].get("share") or {}).get(k)) for k in ("p", "i", "d", "ff")]
+                                    + ["%.1f %%" % (100 * (e["numbers"].get("atStop") or 0)), str(len(e["numbers"].get("windup") or [])),
+                                       "%d / %d" % (sum(1 for x in e["numbers"].get("resets") or [] if x["reset"]), len(e["numbers"].get("resets") or []))]
+                                    for e in pids]))
     for e in els:
         if e.get("kind") == "path" and (e.get("numbers") or {}).get("legs"):
             _waypoints(p, e["numbers"], W, sw)
         elif e.get("kind") == "modes" and (e.get("numbers") or {}).get("segments"):
             _modes(p, e["numbers"], W, r["kindWords"])
+        elif e.get("kind") == "ctrlmodes" and (e.get("numbers") or {}).get("segments"):
+            p.say(table(W["ctrl_head"], [[x["mode"] or "—", secs(x["t0"]), secs(x["t1"]), ctrl_words(x["control"], p.lang)] for x in e["numbers"]["segments"]]))
         elif e.get("kind") == "accel" and (e.get("numbers") or {}).get("segments"):
             n = e["numbers"]
             p.say(W["acc_lead"].format(name=e["element"].replace(" (achieved)", ""), src=W["wp_src"].get(n.get("source") or "", n.get("source") or ""), axis=n.get("axis")))

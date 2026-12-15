@@ -47,7 +47,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "first - and at each mode change what entered and left it, each command's jump, settling, a start inside its band, chattering; the acceleration "
                         "loop in every segment against the acceleration achieved (the truth's, else the IMU's; the body's axis or the path's, whichever the command fits); "
                         "each command against its own limit.",
-            "control": "The attitude and rate loops, the same way: response against command, per mode.",
+            "control": "The attitude and rate loops, the same way: response against command, per mode. Which loops are closed in each mode (attitude → rate → surfaces, energy → throttle...); a controller whose P/I/D/FF terms are recorded: each term's share, the integrator winding up at a stop, its reset at each mode change; the throttle against the pitch (coupling).",
             "actuators": "Each actuator's feedback against its command: delay, the fastest rate against a rate limit, time at a stop.",
             "mixer": "The mixing matrix fitted from the recording (inputs → outputs): its type, how well each output is explained, time at a stop.",
             "mission": "Against a site file (structures, points to inspect, the sensor): which points the sensor really saw - in range, in the field of view, "
@@ -66,7 +66,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "waypoint within {wpRadius} m, in order; altitude at it within {wpAltErr} m; cross-track ≤ {xtrack} m; a circle within {orbitErr} m of its own; "
                         "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m; an acceleration command within {accErr} % of its span of the acceleration achieved; "
                         "a command at its own limit ≤ {satShare} % of the time",
-            "control": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %",
+            "control": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; wind-up: the integrator carries 80 % or more of an output held at its stop for 1 s or more (a doubt, not a failure)",
             "actuators": "the same following bound; at a stop ≤ {satShare} % of the time",
             "mixer": "R² ≥ {r2}; at a stop ≤ {satShare} % of the time",
             "mission": "the site file's limits: coverage ≥ {coverage} %, keep {clearance} m from a body, nearer than {collision} m is a collision",
@@ -103,7 +103,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "(מטרה נעה: טווח, מהירות התקרבות, קצב קו ראייה). בכל קטע מוד - שרשרת הפקודות: אילו סוגי פקודה בשליטה, החיצוני קודם; בכל מעבר מוד מה נכנס ומה יצא, "
                         "הקפיצה של כל פקודה, התייצבות, התחלה בתוך הפס, ריצוד; חוג התאוצה בכל קטע מול התאוצה שהושגה (של האמת, אחרת של ה-IMU; ציר הגוף או ציר המסלול - מה שהפקודה מתאימה לו); "
                         "כל פקודה מול הגבול שלה.",
-            "control": "חוגי הזווית והקצב, באותה דרך: תגובה מול פקודה, בכל מוד.",
+            "control": "חוגי הזווית והקצב, באותה דרך: תגובה מול פקודה, בכל מוד. אילו חוגים סגורים בכל מוד (זווית → קצב → משטחים, אנרגיה → מצערת...); בקר שאיברי ה-P/I/D/FF שלו מוקלטים: החלק של כל איבר, צבירת האינטגרטור כשהיציאה בקצה, איפוסו בכל מעבר מוד; המצערת מול העלרוד (צימוד).",
             "actuators": "המשוב של כל מפעיל מול הפקודה שלו: השהיה, הקצב המהיר ביותר מול גבול קצב, הזמן בקצה המהלך.",
             "mixer": "מטריצת הערבוב מותאמת מההקלטה (כניסות ← יציאות): הסוג שלה, עד כמה כל יציאה מוסברת, הזמן בקצה המהלך.",
             "mission": "מול קובץ אתר (מבנים, נקודות לבדיקה, החיישן): אילו נקודות החיישן ראה באמת - בטווח, בשדה הראייה, מחזית המשטח, בלי שום דבר באמצע, "
@@ -121,7 +121,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "נקודת ציון בתוך {wpRadius} מ', לפי הסדר; הגובה בה בתוך {wpAltErr} מ'; סטייה מהקו ≤ {xtrack} מ'; הקפה בתוך {orbitErr} מ' מהמעגל שלה; "
                         "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'; פקודת תאוצה בתוך {accErr} % מהטווח שלה מהתאוצה שהושגה; "
                         "פקודה בגבול שלה ≤ {satShare} % מהזמן",
-            "control": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %",
+            "control": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; צבירה: האינטגרטור נושא 80 % ומעלה מיציאה שמוחזקת בקצה שנייה ומעלה (ספק, לא כשל)",
             "actuators": "אותו גבול עקיבה; בקצה המהלך ≤ {satShare} % מהזמן",
             "mixer": "R² ≥ {r2}; בקצה המהלך ≤ {satShare} % מהזמן",
             "mission": "גבולות קובץ האתר: כיסוי ≥ {coverage} %, לשמור {clearance} מ' מגוף, קרוב מ-{collision} מ' הוא התנגשות",

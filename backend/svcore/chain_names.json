@@ -492,5 +492,36 @@
     "mag_z": "z",
     "z": "z",
     "bz": "z"
+  },
+  "pid_terms": {
+    "_about": "GN4: a controller's own terms - a group whose last segment contains one of `groups` (PIDR, pid_roll, att_pid) and its P / I / D / FF leaves",
+    "groups": [
+      "pid"
+    ],
+    "p": [
+      "p",
+      "p_term",
+      "pterm",
+      "kp_out"
+    ],
+    "i": [
+      "i",
+      "i_term",
+      "iterm",
+      "integ",
+      "integrator",
+      "integral"
+    ],
+    "d": [
+      "d",
+      "d_term",
+      "dterm"
+    ],
+    "ff": [
+      "ff",
+      "feedforward",
+      "ff_term",
+      "feed_forward"
+    ]
   }
 }

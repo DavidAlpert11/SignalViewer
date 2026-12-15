@@ -2162,6 +2162,77 @@ def guidance_modes(p: Dict, els: List[Dict], read: Reader, modes, o: Dict, ids: 
     return out
 
 
+def pid_groups(ids: Sequence[str]) -> Dict[str, Dict[str, str]]:
+    """GN4: a controller's own terms - a group whose name says PID (PIDR, pid_roll, att_pid...) with P / I / D / FF leaves
+    (chain_names.json pid_terms): {group: {p, i, d, ff: id}}"""
+    W_ = WORDS["pid_terms"]
+    out: Dict[str, Dict[str, str]] = {}
+    for i in ids:
+        nm = rp.bare(i.split("/", 1)[1]) if "/" in i else i
+        if "." not in nm:
+            continue
+        g_, leaf = nm.rsplit(".", 1)
+        if not any(w in g_.split(".")[-1].lower() for w in W_["groups"]):
+            continue
+        for term in ("p", "i", "d", "ff"):
+            if leaf.lower() in W_[term]:
+                out.setdefault(g_, {}).setdefault(term, i)
+    return {k: v for k, v in out.items() if "p" in v and len(v) >= 2}
+
+
+def control_modes(p: Dict, modes_el: Optional[Dict], ctrl: List[Dict], act: List[Dict], read: Reader, o: Dict,
+                  ids: Sequence[str]) -> List[Dict]:
+    """GN4: the control mode of every segment (GN3's segment × loop table: what is in control and what it drives - an
+    attitude loop through rates to the surfaces, the throttle held by altitude / speed / both, direct), each PID's
+    terms (their shares, the integrator winding up, reset or not at each mode change) and the throttle against the pitch"""
+    from svcore import chain_ctrl as cc
+    from svcore import chain_guid as cg
+    out: List[Dict] = []
+    changes = [ch_["t"] for ch_ in (modes_el or {}).get("numbers", {}).get("changes", [])]
+    if modes_el and modes_el.get("numbers", {}).get("segments"):
+        acts = [read(e["ids"][1]) for e in act if len(e.get("ids") or []) == 2] + [read(i) for i in p.get("outputs") or []]
+        rows = []
+        for sg in modes_el["numbers"]["segments"]:
+            moving = any(cg.recorded(s_, sg["t0"], sg["t1"]) and float(np.nanstd(_f(s_[1])[(_f(s_[0]) >= sg["t0"]) & (_f(s_[0]) <= sg["t1"])])) > 0
+                         for s_ in acts)
+            rows.append({"mode": sg["mode"], "t0": sg["t0"], "t1": sg["t1"], "control": cc.control_mode(sg["chain"], moving)})
+        kinds_ = len({r_["control"] for r_ in rows})
+        out.append({"element": "control modes", "kind": "ctrlmodes", "status": "ok", "ids": [],
+                    "why": [("ctrlModes", {"n": kinds_, "modes": list(dict.fromkeys(r_["control"] for r_ in rows))})],
+                    "numbers": {"segments": rows}})
+    for grp, terms in pid_groups(ids).items():
+        ss = {k: read(i) for k, i in terms.items()}
+        t = _f(ss["p"][0])
+        arr = {k: np.interp(t, _f(v[0]), _f(v[1])) for k, v in ss.items()}
+        r_ = cc.pid_terms(t, arr)
+        why: List[Tuple[str, Dict]] = []
+        st = "ok"
+        if r_.get("windup"):
+            st = "limit"
+            w0 = r_["windup"][0]
+            why.append(("pidWindup", {"n": len(r_["windup"]), "t0": w0["t0"], "t1": w0["t1"]}))
+        if "i" in arr and changes:
+            rs = cc.integrator_resets(t, arr["i"], changes)
+            r_["resets"] = rs
+            k_ = sum(1 for x in rs if x["reset"])
+            if k_:
+                why.append(("pidReset", {"n": k_, "of": len(rs)}))
+        why.append(("pidShare", {"terms": r_.get("share", {})}))
+        out.append({"element": grp, "kind": "pid", "status": st, "why": why, "ids": list(terms.values()), "numbers": r_})
+    # the throttle against the pitch: two channels an energy controller keeps apart
+    thr = next((e["ids"][0] for e in ctrl if e.get("kind") == "throttle" and len(e.get("ids") or []) == 2), None)
+    if thr is None:
+        thr = next((i for i in (p.get("outputs") or []) + list(((p.get("mixer") or {}).get("inputs") or {}).values())
+                    if kind_of(split(i.split("/", 1)[1])[1]) == "throttle"), None)
+    pit = next((e["ids"][0] for e in ctrl if e.get("kind") == "attitude" and any(w in e["element"].lower() for w in ("pitch", "theta"))), None)
+    if thr and pit:
+        cp_ = cc.coupling(read(pit), read(thr))
+        if cp_:
+            out.append({"element": "throttle ↔ pitch", "kind": "coupling", "status": "ok", "ids": [pit, thr],
+                        "why": [("coupling", {"r": cp_["r"], "lag": cp_["lag"]})], "numbers": cp_})
+    return out
+
+
 def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, opts: Optional[Dict] = None,
           model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = (), site: Optional[Dict[str, Any]] = None,
           window: Optional[Tuple[float, float]] = None) -> Dict:
@@ -2301,6 +2372,11 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
         g += guidance_modes(p, g + c + a, lread, modes, o, ids, window)
     except Exception as ex:                              # the chain per mode cannot stop the other checks
         g.append({"element": "modes", "kind": "modes", "status": "none", "why": [("unreadable", {"e": str(ex)})], "ids": []})
+    try:                                                 # GN4: control per mode, its terms, its switches, coupling
+        mel = next((x for x in g if x.get("kind") == "modes"), None)
+        c += control_modes(p, mel, c, a, lread, o, ids)
+    except Exception as ex:
+        c.append({"element": "control modes", "kind": "ctrlmodes", "status": "none", "why": [("unreadable", {"e": str(ex)})], "ids": []})
     if g:
         put("guidance", g)
     if c:
