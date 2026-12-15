@@ -55,6 +55,12 @@ DEFAULTS: Dict[str, float] = {
     "navErr": 10.0, "wpRadius": 50.0, "xtrack": 100.0, "miss": 30.0,
     # GN1: the altitude at a waypoint against the planned one (m); how far a circle flown keeps from its own circle (m)
     "wpAltErr": 10.0, "orbitErr": 20.0,
+    # GN2: a solution's velocity (m/s, RMS per axis) and attitude (deg, RMS per axis) against the truth; a jump in position
+    # its motion does not explain (m); a filter's test ratio over 1 more than this share of the time (%)
+    "navVelErr": 1.0, "navAttErr": 5.0, "navJump": 5.0, "innovShare": 2.0,
+    # GN2: an IMU axis against the truth - a gyro's bias (deg/s, in the truth's own unit), an accelerometer's (m/s²), a
+    # scale factor off 1 (%, every sensor)
+    "biasGyro": 1.0, "biasAcc": 0.5, "scaleErr": 5.0,
     "r2": 0.95, "endHeight": 10.0,
     # IN6: [[chain fidelity]] - a measure of the simulation and the test differs beyond this share (%)
     "fidelityTol": 30.0,
@@ -216,7 +222,8 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
             continue
         s = sensor_of(g)
         if s and s != "gps":
-            q_ = quantity_of(leaf)
+            # GN2: a three-axis magnetometer (its x / y / z) is one heading, levelled by the attitude
+            q_ = "magvec" if s == "mag" and leaf.lower() in WORDS["mag_axes"] else quantity_of(leaf)
             if q_:
                 sensors.append({"sensor": s, "quantity": q_, "id": i, "name": rp.bare(names[i])})
     # the mixer's outputs: each servo's command (what the mixer wrote), then actuator outputs with no feedback
@@ -1196,7 +1203,101 @@ def _truth_series(truth: Dict, q: str, read: Reader) -> Optional[Series]:
     return None
 
 
-def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None) -> List[Dict]:
+UNIT_FACTORS = ((180 / math.pi, "rad", "deg"), (math.pi / 180, "deg", "rad"), (9.80665, "g", "m/s²"), (1 / 9.80665, "m/s²", "g"))
+
+
+def unit_factor(scale: Optional[float]) -> Optional[Tuple[float, str, str]]:
+    """GN2 / GN6: a fitted scale that is a unit's factor (57.3, 1/57.3, 9.81, 1/9.81 within 10 %): the two signals are
+    in different units - (factor, the reference's unit, the sensor's unit)"""
+    if not scale or not math.isfinite(scale):
+        return None
+    for f, a, b in UNIT_FACTORS:
+        if abs(scale / f - 1) < 0.1:
+            return f, a, b
+    return None
+
+
+def _fit_axis(name: str, sid: str, s: Series, ref: Series, ref_id: str, o: Dict, bias_lim: float, unit: str) -> Dict[str, Any]:
+    """one sensor axis against its truth: the delay (cross-correlation), bias, scale (a unit's factor taken out and
+    said), noise; a bias over its bound is an error, a scale more than `scaleErr` % off 1 a limitation"""
+    from svcore import chain_nav as cn
+    L = find_lag(_f(ref[0]), _f(ref[1]), _f(s[0]), _f(s[1]), float(max(ref[0][0], s[0][0])), float(min(ref[0][-1], s[0][-1])), max_lag=2.0)
+    lg = L.get("lag") if isinstance(L, dict) else None
+    lag = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") else 0.0
+    f = cn.sensor_fit(s, ref, lag)
+    row: Dict[str, Any] = {"axis": name, "id": sid, "ref": ref_id, "lag": lag or None, **f, "status": "ok", "why": []}
+    uf = unit_factor(f.get("scale"))
+    if uf:
+        k = uf[0]
+        f = cn.sensor_fit((s[0], _f(s[1]) / k), ref, lag)
+        row.update(f, unitFactor=k)
+        row["status"] = "doubt"
+        row["why"].append(("unitMix", {"a": name, "f": k, "ua": uf[2], "ub": uf[1]}))
+    bias, scale = f.get("bias"), f.get("scale")
+    if bias is not None and abs(bias) > bias_lim:
+        row["status"] = worst([row["status"], "error"])
+        row["why"].append(("axisBias", {"a": name, "v": bias, "lim": bias_lim, "u": unit}))
+    if scale is not None and abs(scale - 1) * 100 > o["scaleErr"]:
+        row["status"] = worst([row["status"], "limit"])
+        row["why"].append(("axisScale", {"a": name, "v": scale, "lim": o["scaleErr"]}))
+    if lag and lag > o["sensorLag"]:
+        row["status"] = worst([row["status"], "limit"])
+        row["why"].append(("axisLag", {"a": name, "v": lag}))
+    return row
+
+
+def imu_against_truth(ss: Sequence[Dict], truth: Dict, read: Reader, ids: Sequence[str], o: Dict) -> List[Dict]:
+    """GN2: the gyros against the truth's body rates (p, q, r) and the accelerometers against the specific force its
+    motion makes (its velocity - recorded, else from its positions - turned into the body by its attitude, gravity
+    taken out); axes in the order of their names (x, y, z)"""
+    from svcore import chain_nav as cn
+    out: List[Dict] = []
+    ex = sixdof_extra(truth, ids)
+    gyr = sorted([x for x in ss if x["quantity"] == "gyro"], key=lambda x: x["name"])[:3]
+    for (ax, rr), x in zip((("x", "p"), ("y", "q"), ("z", "r")), gyr):
+        if ex.get(rr):
+            out.append(_fit_axis("gyro " + ax, x["id"], read(x["id"]), read(ex[rr]), ex[rr], o, o["biasGyro"], ""))
+    acc = sorted([x for x in ss if x["quantity"] == "acc"], key=lambda x: x["name"])[:3]
+    if len(acc) == 3:
+        pos = _position(truth, read)
+        vel, _ = _velocity(truth, read, pos)
+        att = _attitude_deg(truth, read)
+        if vel is not None and att is not None:
+            t = _f(vel[0][0])
+            v = [np.interp(t, _f(a), _f(b)) for a, b in vel]
+            an = [np.radians(np.interp(t, _f(a), _f(b))) for a, b in att]
+            sf = cn.specific_force(t, *v, *an)
+            for k, x in enumerate(acc):
+                out.append(_fit_axis("acc " + "xyz"[k], x["id"], read(x["id"]), (t, sf[:, k]), "", o, o["biasAcc"], "m/s²"))
+    return out
+
+
+def mag_against_truth(axes: Sequence[Dict], truth: Optional[Dict], read: Reader, o: Dict) -> Optional[Dict]:
+    """GN2: a three-axis magnetometer as the heading it gives (levelled by the truth's roll and pitch, the declination
+    added) against the truth's heading: bias, noise, delay; without a truth its rate and gaps only"""
+    from svcore import chain_nav as cn
+    ax = {WORDS["mag_axes"][a["name"].rsplit(".", 1)[-1].lower()]: a for a in axes if a["name"].rsplit(".", 1)[-1].lower() in WORDS["mag_axes"]}
+    if set(ax) != {"x", "y", "z"}:
+        return None
+    grp = ax["x"]["name"].rsplit(".", 1)[0]
+    ids = [ax[k]["id"] for k in "xyz"]
+    el: Dict[str, Any] = {"element": grp + " (heading)", "sensor": "mag", "quantity": "heading", "ids": ids}
+    att = _attitude_deg(truth, read) if truth else None
+    if att is None:
+        g = gaps(*read(ids[0]))
+        el.update(status="none", why=[("noTruth", {})], numbers=g)
+        return el
+    t = _f(read(ids[0])[0])
+    m = [np.interp(t, _f(read(i)[0]), _f(read(i)[1])) for i in ids]
+    rl, pt = (np.radians(np.interp(t, _f(a), _f(b))) for a, b in att[:2])
+    hd = cn.mag_heading(m[0], m[1], m[2], rl, pt) + o["magDecl"]
+    n = sensor_numbers((t, hd), att[2], 360.0)
+    st, why = sensor_status("heading", n, o)
+    el.update(status=st, why=why, numbers=n, ref=[(truth or {}).get("picks", {}).get("yaw", {}).get("id")])
+    return el
+
+
+def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence[str] = ()) -> List[Dict]:
     o = o or DEFAULTS
     out: List[Dict] = []
     truth = p.get("truth")
@@ -1211,8 +1312,20 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None) -> List[Dict]
         g = max(gs, key=lambda x: x["longest"])
         g["rate"] = min((x["rate"] for x in gs if x["rate"]), default=None)
         st, why = sensor_status("acc", g, o)
-        out.append({"element": grp, "sensor": "imu", "quantity": "imu", "ids": [x["id"] for x in ss], "status": st,
-                    "why": why if st != "ok" else [("imu_ok", {"rate": g["rate"], "n": len(ss)})], "numbers": g})
+        el_: Dict[str, Any] = {"element": grp, "sensor": "imu", "quantity": "imu", "ids": [x["id"] for x in ss], "status": st,
+                               "why": why if st != "ok" else [("imu_ok", {"rate": g["rate"], "n": len(ss)})], "numbers": g}
+        if truth:                                        # GN2: what they measure, against the truth's motion
+            axes = imu_against_truth(ss, truth, read, ids, o)
+            if axes:
+                g["axes"] = axes
+                el_["ref"] = [a["ref"] for a in axes if a.get("ref")]
+                found = [a for a in axes if a.get("why")]
+                if found:
+                    el_["status"] = worst([el_["status"]] + [a["status"] for a in found])
+                    el_["why"] = [w for w in el_["why"] if w[0] != "imu_ok"] + [w for a in found for w in a["why"]]
+                else:
+                    el_["why"] = [w for w in el_["why"] if w[0] != "imu_ok"] + [("imuTruthOk", {"n": len(axes), "rate": g["rate"]})]
+        out.append(el_)
     for s in p["sensors"]:
         if s["quantity"] in ("acc", "gyro"):
             continue
@@ -1245,6 +1358,13 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None) -> List[Dict]
                 el.update(status=st if st != "ok" else "none", why=why if st != "ok" else [("noTruth", {})], numbers=g)
             out.append(el)
             continue
+        if q == "magvec":
+            if s["id"] != min(x["id"] for x in p["sensors"] if x["quantity"] == "magvec" and x["sensor"] == s["sensor"]):
+                continue                                 # its three axes are one element
+            el_m = mag_against_truth([x for x in p["sensors"] if x["quantity"] == "magvec"], truth, read, o)
+            if el_m is not None:
+                out.append(el_m)
+            continue
         el["ids"] = [s["id"]]
         series = read(s["id"])
         ref = _truth_series(truth, q, read) if truth else None
@@ -1257,7 +1377,20 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None) -> List[Dict]
             # magnetic to true: the declination added to the sensor's heading before it is compared
             series = (series[0], _f(series[1]) + o["magDecl"])
         n = sensor_numbers(series, ref, 360.0 if q == "heading" else None)
+        if q != "heading":                               # GN2: its scale factor, the delay taken out first
+            from svcore import chain_nav as cn
+            sc = cn.sensor_fit(series, ref, n.get("lag") or 0.0).get("scale")
+            if sc is not None:
+                n["scale"] = sc
         st, why = sensor_status(q, n, o)
+        if n.get("scale") is not None:
+            uf = unit_factor(n["scale"])
+            if uf:
+                st = worst([st, "doubt"])
+                why = [w for w in why if w[0] != "sensor_ok"] + [("unitMix", {"a": s["name"], "f": uf[0], "ua": uf[2], "ub": uf[1]})]
+            elif abs(n["scale"] - 1) * 100 > o["scaleErr"]:
+                st = worst([st, "limit"])
+                why = [w for w in why if w[0] != "sensor_ok"] + [("axisScale", {"a": s["name"], "v": n["scale"], "lim": o["scaleErr"]})]
         if q == "heading" and o["magDecl"]:
             n["decl"] = o["magDecl"]
         r_ = TRUTH_OF.get(q)
@@ -1279,27 +1412,79 @@ def _imu(p: Dict) -> Optional[Dict]:
             "accUnit": "g" if re.search(r"\[g\]", acc[0]["name"]) else "mps2"}
 
 
-def check_navigation(p: Dict, read: Reader, o: Dict) -> List[Dict]:
+def _position(obj: Dict, read: Reader) -> Optional[List[Series]]:
+    """GN2: an object's latitude, longitude (and altitude) - recorded, or its position in metres placed on Earth from its
+    origin (NED / ENU) or by itself (ECEF), as the app's map places it (objcompare.position); None when it cannot be"""
+    from svcore import objcompare
+    pk = obj.get("picks") or {}
+    if obj.get("pos") == "lla" and pk.get("lat") and pk.get("lon"):
+        return [read(pk[r]["id"]) for r in ("lat", "lon", "alt") if pk.get(r)]
+    if obj.get("pos") in ("ned", "enu", "ecef") and (obj.get("origin") or obj.get("pos") == "ecef"):
+        try:
+            return [(_f(t), _f(y)) for t, y in objcompare.position(read, obj)]
+        except (KeyError, ValueError):
+            return None
+    return None
+
+
+def _velocity(obj: Dict, read: Reader, pos: Optional[List[Series]]) -> Tuple[Optional[List[Series]], bool]:
+    """north / east / down velocity: recorded, else from the positions (second flag True: derived)"""
+    pk = obj.get("picks") or {}
+    if all(pk.get(r) for r in ("vn", "ve", "vd")):
+        return [read(pk[r]["id"]) for r in ("vn", "ve", "vd")], False
+    if pos is None or len(pos) < 3:
+        return None, False
+    t = _f(pos[0][0])
+    if len(t) < 5:
+        return None, False
+    lat0 = float(np.nanmedian(_f(pos[0][1])))
+    n, e = _local(lat0, float(np.nanmedian(_f(pos[1][1]))), pos[0][1], np.interp(t, _f(pos[1][0]), _f(pos[1][1])))
+    d = -np.interp(t, _f(pos[2][0]), _f(pos[2][1]))
+    return [(t, np.gradient(n, t)), (t, np.gradient(e, t)), (t, np.gradient(d, t))], True
+
+
+def _attitude_deg(obj: Dict, read: Reader) -> Optional[List[Series]]:
+    """roll, pitch, yaw in degrees (radians found from the names, else from the values: all three within ±3.3)"""
+    pk = obj.get("picks") or {}
+    if not all(pk.get(r) for r in ("roll", "pitch", "yaw")):
+        return None
+    ss = [read(pk[r]["id"]) for r in ("roll", "pitch", "yaw")]
+    rad = _att_rad({r: (_f(x[0]), _f(x[1])) for r, x in zip(("roll", "pitch", "yaw"), ss)})
+    return [(_f(t), _deg(pk[r]["id"], _f(y), 7.0, rad)) for r, (t, y) in zip(("roll", "pitch", "yaw"), ss)]
+
+
+def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) -> List[Dict]:
+    """GN2: every navigation solution - against the truth (position: horizontal and height apart; velocity; attitude,
+    the heading wrapped: RMS, the largest, the drift), against the others, its own consistency (position, velocity,
+    IMU, gyros), the IMU + GPS track, its resets; then the solutions together - which one the vehicle flew on and when
+    it switched, their spread - and the innovations / test ratios a filter recorded (chain_names.json nav_health)."""
+    from svcore import chain_nav as cn
     out: List[Dict] = []
     truth = p.get("truth")
     imu = _imu(p)
     rcv = p["receivers"][0] if p["receivers"] else None
-
-    def lla(obj):
-        return [read(obj["picks"][r]["id"]) for r in ("lat", "lon", "alt") if obj["picks"].get(r)]
+    tpos = _position(truth, read) if truth else None
+    tvel, tvel_derived = _velocity(truth, read, tpos) if truth else (None, False)
+    tatt = _attitude_deg(truth, read) if truth else None
+    positions: Dict[str, Optional[List[Series]]] = {nav["name"]: _position(nav, read) for nav in p["navigation"]}
     for nav in p["navigation"]:
         pk = nav["picks"]
-        el: Dict[str, Any] = {"element": nav["name"], "status": "ok", "why": [], "numbers": {}, "spans": [],
-                              "ids": [pk[r]["id"] for r in ("lat", "lon", "alt") if pk.get(r)]}
-        if nav.get("pos") != "lla" or not pk.get("lat"):
-            el.update(status="none", why=[("navNoLla", {})])
+        pos = positions[nav["name"]]
+        el: Dict[str, Any] = {"element": nav["name"], "status": "ok", "why": [], "numbers": {"frame": nav.get("pos")}, "spans": [],
+                              "ids": [pk[r]["id"] for r in ("lat", "lon", "alt", "px", "py", "pz") if pk.get(r)]}
+        if pos is None:
+            el.update(status="none", why=[("navNoLla" if nav.get("pos") in (None, "lla") else "navNoOrigin", {"frame": nav.get("pos") or ""})])
             out.append(el)
             continue
-        if truth and truth.get("pos") == "lla":
-            d = nav_error(lla(truth), lla(nav), o["navErr"])
+        if tpos is not None:
+            d = nav_error(tpos, pos, o["navErr"])
             el["numbers"].update(posRms=d["rms"], posMax=d["max"])
+            le = cn.lla_errors(tpos, pos)
+            el["numbers"]["horiz"] = cn.stats(le["t"], le["horiz"])
+            if le["height"] is not None:
+                el["numbers"]["height"] = cn.stats(le["t"], le["height"])
             if nav.get("std"):                         # IN6: its own uncertainty against its real error
-                c = nav_consistency(lla(truth), lla(nav), read(nav["std"]))
+                c = nav_consistency(tpos, pos, read(nav["std"]))
                 if c:
                     el["numbers"]["std"] = c
                     if c["verdict"] == "over":
@@ -1311,35 +1496,58 @@ def check_navigation(p: Dict, read: Reader, o: Dict) -> List[Dict]:
                 el["status"] = "error"
                 el["spans"] += [{**s, "what": "truth"} for s in d["spans"]]
                 el["why"].append(("navErr", {"n": len(d["spans"]), "max": d["max"], "t0": d["spans"][0]["t0"], "lim": o["navErr"]}))
-            for q, roles, period in (("vel", ("vn", "ve", "vd"), None), ("att", ("roll", "pitch", "yaw"), 360.0)):
-                if all(pk.get(r) for r in roles) and all(truth["picks"].get(r) for r in roles):
-                    errs = []
-                    for r in roles:
-                        _, e = _err_on(read(truth["picks"][r]["id"]), read(pk[r]["id"]), period)
-                        errs.append(float(np.sqrt(np.mean(e ** 2))) if len(e) else float("nan"))
-                    el["numbers"][q + "Rms"] = errs
+            vel, _ = _velocity(nav, read, None)
+            if vel is not None and tvel is not None:
+                ve = cn.axis_errors(tvel, vel)
+                el["numbers"]["vel"] = ve
+                el["numbers"]["velRms"] = [x["rms"] for x in ve]
+                el["numbers"]["truthVelDerived"] = tvel_derived
+                worst_v = max((x["rms"] or 0.0) for x in ve)
+                if worst_v > o["navVelErr"]:
+                    el["status"] = "error"
+                    el["why"].append(("navVelErr", {"v": worst_v, "lim": o["navVelErr"], "axis": "NED"[[x["rms"] or 0.0 for x in ve].index(worst_v)]}))
+            att = _attitude_deg(nav, read)
+            if att is not None and tatt is not None:
+                ae = cn.axis_errors(tatt, att, 360.0)
+                el["numbers"]["att"] = ae
+                el["numbers"]["attRms"] = [x["rms"] for x in ae]
+                worst_a = max((x["rms"] or 0.0) for x in ae)
+                if worst_a > o["navAttErr"]:
+                    el["status"] = "error"
+                    names = ("roll", "pitch", "heading")
+                    el["why"].append(("navAttErr", {"v": worst_a, "lim": o["navAttErr"], "axis": names[[x["rms"] or 0.0 for x in ae].index(worst_a)]}))
         else:
             el["why"].append(("navNoTruth", {}))
         for other in p["navigation"]:
-            if other is nav or other.get("pos") != "lla" or not other["picks"].get("lat"):
+            op = positions.get(other["name"])
+            if other is nav or op is None:
                 continue
-            d = nav_error(lla(other), lla(nav), o["navErr"])
+            d = nav_error(op, pos, o["navErr"])
             el["numbers"].setdefault("vs", []).append({"other": other["name"], "rms": d["rms"], "max": d["max"]})
+        # resets: a jump in position its motion around does not explain
+        t0_, la_ = _f(pos[0][0]), _f(pos[0][1])
+        if len(t0_) > 5:
+            n_, e_ = _local(float(np.nanmedian(la_)), float(np.nanmedian(_f(pos[1][1]))), la_, np.interp(t0_, _f(pos[1][0]), _f(pos[1][1])))
+            rs = cn.resets(t0_, n_, e_, o["navJump"])
+            if rs:
+                el["numbers"]["resets"] = rs
+                el["status"] = worst([el["status"], "doubt"])
+                el["why"].append(("navReset", {"n": len(rs), "t": rs[0]["t"], "v": max(x["jump"] for x in rs), "lim": o["navJump"]}))
         # consistency: its position against its velocity, its velocity against its IMU, its attitude against the gyros
-        vel = [pk[r]["id"] for r in ("vn", "ve", "vd") if pk.get(r)]
-        att = [pk[r]["id"] for r in ("roll", "pitch", "yaw") if pk.get(r)]
-        checks: List[Tuple[str, List[str], Dict]] = []
-        if len(vel) == 3 and pk.get("alt"):
-            checks.append(("posvel", [pk["lat"]["id"], pk["lon"]["id"], pk["alt"]["id"], *vel], {}))
-        if len(vel) == 3 and len(att) == 3 and imu:
-            unit = "rad" if np.nanmax(np.abs(_f(read(att[0])[1]))) <= 3.3 else "deg"
-            checks.append(("velimu", [*vel, *att, *imu["acc"]], {"att": "euler", "angleUnit": unit, "accUnit": imu["accUnit"]}))
+        vel_ids = [pk[r]["id"] for r in ("vn", "ve", "vd") if pk.get(r)]
+        att_ids = [pk[r]["id"] for r in ("roll", "pitch", "yaw") if pk.get(r)]
+        checks: List[Tuple[str, List[Series], Dict]] = []
+        if len(vel_ids) == 3 and len(pos) == 3:
+            checks.append(("posvel", [*pos, *[read(i) for i in vel_ids]], {}))
+        if len(vel_ids) == 3 and len(att_ids) == 3 and imu:
+            unit = "rad" if np.nanmax(np.abs(_f(read(att_ids[0])[1]))) <= 3.3 else "deg"
+            checks.append(("velimu", [read(i) for i in [*vel_ids, *att_ids, *imu["acc"]]], {"att": "euler", "angleUnit": unit, "accUnit": imu["accUnit"]}))
             if imu.get("gyro"):
-                checks.append(("gyroatt", [*att, *imu["gyro"]], {"att": "euler", "angleUnit": unit, "gyroUnit": "rad"}))
+                checks.append(("gyroatt", [read(i) for i in [*att_ids, *imu["gyro"]]], {"att": "euler", "angleUnit": unit, "gyroUnit": "rad"}))
         cons: List[Dict[str, Any]] = []
-        for cid, ids, params in checks:
+        for cid, sigs, params in checks:
             try:
-                rc = nc.check(cid, [read(i) for i in ids], params)
+                rc = nc.check(cid, sigs, params)
             except Exception as ex:                     # one check that cannot run does not stop the others
                 cons.append({"check": cid, "error": str(ex)})
                 continue
@@ -1350,9 +1558,9 @@ def check_navigation(p: Dict, read: Reader, o: Dict) -> List[Dict]:
                 el["why"].append(("navcheck", {"check": cid, "n": len(rc["spans"]), "t0": rc["spans"][0]["t0"], "max": rc["max"], "unit": rc["unit"]}))
         el["numbers"]["checks"] = cons
         # the IMU integrated to a track, aided by the GPS, against the solution
-        if imu and len(att) == 3 and rcv is not None:
+        if imu and len(att_ids) == 3 and rcv is not None and nav.get("pos") == "lla":
             try:
-                el["numbers"]["ins"] = imu_track(read, imu, att, rcv, nav)
+                el["numbers"]["ins"] = imu_track(read, imu, att_ids, rcv, nav)
                 ins_ = el["numbers"]["ins"]
                 if ins_.get("max") is not None and ins_["max"] > 2 * o["navErr"]:
                     el["status"] = worst([el["status"], "doubt"])
@@ -1364,6 +1572,62 @@ def check_navigation(p: Dict, read: Reader, o: Dict) -> List[Dict]:
         if not el["why"]:
             el["why"].append(("nav_ok", {"rms": el["numbers"].get("posRms")}))
         out.append(el)
+    placed: Dict[str, Sequence[Series]] = {k: v for k, v in positions.items() if v is not None}
+    if len(placed) >= 2:                                 # the solutions together: their spread, the one flown on
+        sp = cn.spread(placed)
+        main = p["navigation"][0]["name"]
+        act = cn.active(placed[main], {k: v for k, v in placed.items() if k != main}) if main in placed and len(placed) >= 3 else None
+        if sp is not None:
+            why: List[Tuple[str, Dict]] = []
+            st = "ok"
+            if (sp["max"] or 0.0) > o["navErr"]:
+                st = "doubt"
+                why.append(("navSpread", {"n": len(sp["names"]), "max": sp["max"], "t": sp["tMax"], "rms": sp["rms"], "lim": o["navErr"]}))
+            else:
+                why.append(("navSpreadOk", {"n": len(sp["names"]), "max": sp["max"]}))
+            if act is not None:
+                why.append(("navActive", {"main": main, "segs": act["segments"]}))
+            out.append({"element": "solutions", "kind": "spread", "status": st, "why": why, "ids": [],
+                        "numbers": {"spread": {k: v for k, v in sp.items() if k not in ("t", "d")}, "active": act}})
+    out += innovations_check(ids, read, o)
+    return out
+
+
+def innovations_check(ids: Sequence[str], read: Reader, o: Dict) -> List[Dict]:
+    """GN2: a filter's innovations and test ratios, found by their leaves in a group that names a filter
+    (chain_names.json nav_health): one element per group - each innovation's RMS and largest; a test ratio over 1 (the
+    measurement refused) more than `innovShare` % of the time is a doubt"""
+    from svcore import chain_nav as cn
+    H = WORDS["nav_health"]
+    groups: Dict[str, Dict[str, Dict[str, Series]]] = {}
+    for i in ids:
+        nm = rp.bare(i.split("/", 1)[1]) if "/" in i else i
+        if "." not in nm:
+            continue
+        g, leaf = nm.rsplit(".", 1)
+        fam = re.sub(r"\[\d+\]$|\d+$", "", g.split(".")[-1].lower())
+        if not any(fam.startswith(w) or fam == w for w in H["groups"]):
+            continue
+        lf = leaf.lower()
+        kind = "ratio" if lf in H["ratio"] else "innovation" if (lf in H["innovation"] or lf.startswith("innov")) else None
+        if kind:
+            groups.setdefault(g, {"ratio": {}, "innovation": {}})[kind][leaf] = read(i)
+    out = []
+    for g, kinds in groups.items():
+        inn = cn.innovations(kinds["innovation"], False)
+        rat = cn.innovations(kinds["ratio"], True)
+        if not inn and not rat:
+            continue
+        why: List[Tuple[str, Dict]] = []
+        st = "ok"
+        over = {k: v for k, v in rat.items() if v.get("over", 0.0) * 100 > o["innovShare"]}
+        if over:
+            st = "doubt"
+            k, v = max(over.items(), key=lambda kv: kv[1]["over"])
+            why.append(("innovOver", {"n": len(over), "name": k, "share": v["over"], "max": v["max"], "t": v["tMax"], "lim": o["innovShare"]}))
+        else:
+            why.append(("innovOk", {"n": len(inn) + len(rat), "max": max([v["max"] for v in rat.values()], default=None)}))
+        out.append({"element": g, "kind": "innovations", "status": st, "why": why, "ids": [], "numbers": {"innovations": inn, "ratios": rat}})
     return out
 
 
@@ -1784,9 +2048,9 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
         rows = model_check(flat, bool(o["modelSigns"]))
         put("model", rows if rows else [{"element": "model", "status": "none", "why": [("modelEmpty", {})]}])
     if p["sensors"]:
-        put("sensors", check_sensors(p, read, o))
+        put("sensors", check_sensors(p, read, o, ids))
     if p["navigation"]:
-        put("navigation", check_navigation(p, read, o))
+        put("navigation", check_navigation(p, read, o, ids))
     # guidance: its loops, the path against its waypoints / target, the speed weight
     g = loops("guidance")
     track_obj = p.get("truth") or (p["navigation"][0] if p["navigation"] else None) or (p["receivers"][0] if p["receivers"] else None)

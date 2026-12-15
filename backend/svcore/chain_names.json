@@ -426,5 +426,71 @@
       "orbit_radius",
       "r"
     ]
+  },
+  "nav_health": {
+    "_about": "GN2: a filter's own record - innovations and test ratios (1 = the gate) - found by their leaves in a group whose name starts with one of these (XKF3[0].IVN, XKF4[0].SV, estimator_innovations.vel...)",
+    "groups": [
+      "xkf",
+      "nkf",
+      "ekf",
+      "ins",
+      "nav",
+      "kf",
+      "estimator",
+      "innov",
+      "filter",
+      "fusion"
+    ],
+    "innovation": [
+      "ivn",
+      "ive",
+      "ivd",
+      "ivp",
+      "ivt",
+      "ivx",
+      "ivy",
+      "ivz",
+      "ivh",
+      "ivm",
+      "innov",
+      "innovation",
+      "vel_innov",
+      "pos_innov",
+      "hgt_innov",
+      "mag_innov"
+    ],
+    "ratio": [
+      "sv",
+      "sp",
+      "sh",
+      "sm",
+      "svt",
+      "sva",
+      "st",
+      "test_ratio",
+      "vel_ratio",
+      "pos_ratio",
+      "hgt_ratio",
+      "mag_ratio",
+      "tas_ratio",
+      "ratio"
+    ]
+  },
+  "mag_axes": {
+    "magx": "x",
+    "mx": "x",
+    "mag_x": "x",
+    "x": "x",
+    "bx": "x",
+    "magy": "y",
+    "my": "y",
+    "mag_y": "y",
+    "y": "y",
+    "by": "y",
+    "magz": "z",
+    "mz": "z",
+    "mag_z": "z",
+    "z": "z",
+    "bz": "z"
   }
 }

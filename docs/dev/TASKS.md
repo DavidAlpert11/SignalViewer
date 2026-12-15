@@ -20,7 +20,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **GN - every stage of the chain checked in full (owner, 2026-12-15)** | GN0, GN1 DONE 2026-12-15 | GN2 next (navigation in full: first the NED solutions with an origin) |
+| **GN - every stage of the chain checked in full (owner, 2026-12-15)** | GN0, GN1, GN2 DONE 2026-12-15 | GN3 next (guidance per mode and its command chain) |
 | **SR - Run from the app: the owner's findings on the PID example (owner, 2026-12-14)** | DONE 2026-12-15 - SR1-SR11 (ROADMAP) | - |
 | **TM - one test method for every report (owner, 2026-12-14)** | DONE 2026-12-14 - TM0 - TM8; sign-off: **all five reviewers SIGNED** (rounds 1-8, `docs/dev/reviews/tm/signoff.md`) | non-blocking notes of the reviewers (signoff.md) are later tasks; INS1 waits for the owner |
 | **FD - findable by AI tools, convincing for people (owner, 2026-12-14: "in this version")** | DONE - `docs/llms.txt`, `docs/results.schema.json` (tested), a live report on the site (`live/flight_report.html`, `.he.html`, `.results.json`; `tools/make_live_reports.py`), `signalviewer-cli examples` (a tool in MCP too), one `uvx` try-it line (README, command-line, agents), `server.json` for the MCP Registry (a test keeps its version), README / home buttons. The README already opens with a GIF (47) | the owner: GitHub topics mcp-server, data-validation, ai-agents (the proxy refuses the write); after PyPI 1.54.0, `mcp-publisher publish` with `server.json`; Smithery / awesome-mcp-servers; community posts |
@@ -282,6 +282,12 @@ quality - in three rounds; the owner asked to build once they agreed): Fail only
 (heuristics are observations); every row criterion · measured + unit · limit · margin · source · time · rule; events
 instead of echoes; validity masks; honest coverage; data quality as a gate; one opening (identity, badge + counts from
 one function, how checked, top 3 events, one evidence plot); results.json, deterministic. Build TM0 -> TM8 (section 7).
+
+### BR1 - the report's title and page number in Word's header (owner's question, 2026-12-15) - OPEN
+
+The signature (TR20, Settings ▸ Reports ▸ *Sign the reports*: logo, organisation, author, footer) is on every page of
+the page / PDF / Word. The PDF's header also carries the report's title and *Page N*; Word's does not (logo and
+organisation only, `app/reportdoc.py` ~1330). Build: Word's header with the title, its footer with a PAGE field.
 
 ### INS1 - the IMU integrated alone against the navigation solution (owner, 2026-12-14) - OPEN
 
@@ -817,6 +823,8 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-15 GN2 navigation in full: svcore/chain_nav.py (pure); check_navigation places NED / ENU / ECEF solutions on Earth (objcompare.position) - XKF1 / NKF1 lanes now checked; velocity / attitude vs truth judged (navVelErr, navAttErr), drift, resets (navJump), spread + active lane, innovations / test ratios (innovShare; words nav_health); IMU axes vs truth body rates / specific force (biasGyro, biasAcc), magnetometer x/y/z as a heading (mag_axes), scale factor on every sensor (scaleErr), unit factors said (unit_factor - GN6 builds on it). Tables in [[chain navigation]] / [[chain sensors]] (en, he); [[chain method]]. Backend test_chain_nav (6) + chain / gnc / path / thresholds / autoreport; quick_check; e2e test_thresholds count 61.
+- 2026-12-15 Owner (in Hebrew, during GN2): "a section for the author's details, a logo, a title on every page?" - already there (TR20): Settings ▸ Reports ▸ *Sign the reports* (logo, organisation, author, a footer line) on every page of PDF / Word / the page; the PDF has the report's title and the page number in each page's header. Gap found: Word's header has the logo and organisation but not the report's title or a page number - task BR1 below (after GN, unless the owner wants it first).
 - 2026-12-15 GN1 path against waypoints: svcore/chain_path.py (pure), chain.path_check (a list or held waypoints; reached / skipped / order / altitude at arrival with its frame found from the data / cross-track / a circle against its own centre and radius - a turn that ends at its waypoint is not a loiter around it / the mission's sanity), path_element, the waypoint table in [[chain guidance]] (en, he), thresholds wpAltErr / orbitErr (thresholds.py, autoSettings.ts, i18n, report_words), [[chain method]] words. gnc_end_to_end: the orbit now judged (1.32 m RMS of its own circle). Backend test_chain_path (7), test_chain, test_gnc_example, test_thresholds; quick_check.
 - 2026-12-15 GN0 audit: the auto report on gnc_end_to_end, copter_flight.bin (= examples/ardupilot), sim_vs_flight; the table in the GN spec. Found: SITL `SIM` is the truth already; XKF1 / NKF1 lanes (NED + ORGN) detected but never checked (navNoLla) - GN2 starts there; ArduPilot `CMD` not read as waypoints - GN1 reads it; SIDD / SIDS verified, read nowhere - GN7; sim_vs_flight has no chain by design (FI 6). No code changed.
 - 2026-12-14 SR (owner's findings on the PID example, in Hebrew): SR1 safe file name in the save dialog (fileName.ts); SR2 Reset -> Start over (loop.start_over, round folders to next/old_<date>) + the tour skips rounds run; SR3 a group click sets Show; SR4 *Run these N as the next round* (manual {sets}); SR5 limits-only goal, a goal per progress point, converged per goal; SR6 launcher.commands per way to run (schema); SR7 results-folder line + time limit tip; SR8 Space reads a typed envelope (start grid went over 0..1). Answered: the merged table is next/collected_<table>.csv. Checked by hand in the browser (start over, Fail group, suggestions sent as round 2). Backend loop / sweeps / study / launcher / run_pool / genetic suites (219), quick_check green (tsc, lint, Vitest, pytest, mypy); e2e test_sweeps_groups, test_study_envelope, test_study_loop, test_study_demo, test_sweep_cases, test_sweeps_flow (75 passed). Not run: the whole suite (end of the round).

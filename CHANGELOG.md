@@ -2,6 +2,15 @@
 
 ## Next – unreleased
 
+- **Navigation in full (end-to-end report).** Every navigation solution is now checked, also one given in metres from
+  an origin (an EKF's lanes, e.g. ArduPilot's `XKF1` / `NKF1` with `ORGN` - before they were found and left out):
+  against the truth in position (horizontal and height apart), velocity and attitude (the heading wrapped), with the
+  drift per minute and its resets (a jump its motion does not explain); against each other, their spread, and which
+  one the vehicle flew on and when it switched. A filter's recorded innovations and test ratios are read (a ratio over
+  its gate is a finding). The sensors: each gyro against the truth's body rates, each accelerometer against the
+  specific force its motion makes, a three-axis magnetometer as a levelled heading, and a scale factor for every
+  sensor; two signals a unit's factor apart (57.3, 9.81) are said and then compared. A table per solution and per
+  IMU axis; seven new thresholds in Settings ▸ Events found by themselves.
 - **The path against every waypoint (end-to-end report).** The guidance stage now lists every waypoint in a table -
   reached or skipped, in order, how near and when, the altitude at it against the planned one, each leg's
   cross-track and a circle flown on a leg. A mission recorded as a list (an autopilot writes its items when they are

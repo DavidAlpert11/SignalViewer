@@ -31,9 +31,14 @@ W: Dict[str, Dict[str, Any]] = {
                       "continued to the ground as a fall (with drag when it is known or can be fitted): where and when it lands.",
             "model": "The parameters the 6-DOF flies with, each judged by physics: mass and inertia positive, the inertia triangle, the signs and usual "
                      "sizes of the stability derivatives, the static margin, the centre of gravity between its limits, thrust rising with throttle.",
-            "sensors": "Each sensor against the truth, on the sensor's own samples: bias, noise, delay (the shift that fits best), rate and the longest gap.",
+            "sensors": "Each sensor against the truth, on the sensor's own samples: bias, scale factor, noise, delay (the shift that fits best), rate and the longest gap; "
+                       "each gyro against the truth's body rate, each accelerometer against the specific force its motion makes, a three-axis magnetometer as a levelled heading; "
+                       "two signals a unit's factor apart (57.3, 9.81) said, then compared.",
             "navigation": "Each solution against the truth (position, velocity, attitude), against the other solutions, against itself "
-                          "(position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against its own IMU integrated with the GPS.",
+                          "(position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against its own IMU integrated with the GPS - any solution found, "
+                          "a position in metres placed on Earth from its origin first: horizontal and height apart, the heading wrapped, the drift per minute, "
+                          "its resets; together: their spread and which one the vehicle flew on (nearest its published output) and when it switched; "
+                          "a filter's recorded innovations and test ratios.",
             "guidance": "Each loop's response against its command, by its kind: how closely it follows, delay, overshoot, a response held at its rate limit; "
                         "who holds height and who speed; the path - every waypoint of the mission (a list sent, or the one in force) reached or skipped in its order, "
                         "how near and when, the altitude at it against the planned, each leg's cross-track, a circle against its own centre and radius, the mission's own sanity "
@@ -51,8 +56,8 @@ W: Dict[str, Dict[str, Any]] = {
             "model": "the rules of physics; {signs}",
             "signs1": "the signs and sizes usual for a stable airframe", "signs0": "signs not judged (an airframe unstable by design)",
             "sensors": "bias: altitude {biasAlt} m, heading {biasHeading}°, speed {biasSpeed} m/s, range {biasRange} m, position {biasPos} m; "
-                       "delay {sensorLag} s; gap {sensorGap} s",
-            "navigation": "error against the truth ≤ {navErr} m",
+                       "delay {sensorLag} s; gap {sensorGap} s; IMU bias: gyro {biasGyro}, accelerometer {biasAcc} m/s²; scale factor within {scaleErr} %",
+            "navigation": "error against the truth ≤ {navErr} m; velocity ≤ {navVelErr} m/s and attitude ≤ {navAttErr}° RMS; a jump ≤ {navJump} m; a test ratio over its gate ≤ {innovShare} % of the time",
             "guidance": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; "
                         "waypoint within {wpRadius} m, in order; altitude at it within {wpAltErr} m; cross-track ≤ {xtrack} m; a circle within {orbitErr} m of its own; "
                         "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m",
@@ -80,9 +85,13 @@ W: Dict[str, Dict[str, Any]] = {
                       "המיקום הוא האינטגרל של המהירות. הקלטה שנגמרת באוויר מושלמת עד הקרקע כנפילה (עם גרר כשהוא ידוע או ניתן להתאמה): איפה ומתי היא נוחתת.",
             "model": "הפרמטרים שה-6-DOF טס איתם, כל אחד נשפט לפי הפיזיקה: מסה ואינרציה חיוביות, משולש האינרציה, הסימנים והגדלים הרגילים של "
                      "נגזרות היציבות, שולי היציבות הסטטית, מרכז הכובד בין גבולותיו, דחף שעולה עם המצערת.",
-            "sensors": "כל חיישן מול האמת, על הדגימות של החיישן עצמו: הטיה, רעש, השהיה (ההזזה שמתאימה הכי טוב), קצב והפער הארוך ביותר.",
+            "sensors": "כל חיישן מול האמת, על הדגימות של החיישן עצמו: הטיה, קנה מידה, רעש, השהיה (ההזזה שמתאימה הכי טוב), קצב והפער הארוך ביותר; "
+                       "כל ג'ירו מול קצב הגוף של האמת, כל מד תאוצה מול הכוח הסגולי שהתנועה שלה יוצרת, מגנטומטר תלת-צירי ככיוון מאוזן; "
+                       "שני סיגנלים שביניהם פקטור של יחידה (57.3, 9.81) - נאמר, ואז מושווים.",
             "navigation": "כל פתרון מול האמת (מיקום, מהירות, כיוון), מול הפתרונות האחרים, מול עצמו (מיקום ↔ מהירות ↔ מדי תאוצה, כיוון ↔ ג'ירו), "
-                          "ומול ה-IMU שלו כשהוא משולב עם ה-GPS.",
+                          "ומול ה-IMU שלו כשהוא משולב עם ה-GPS - כל פתרון שנמצא, ומיקום במטרים מוצב קודם על כדור הארץ מנקודת הייחוס שלו: אופקי וגובה בנפרד, "
+                          "הכיוון עם גלישה, הסחיפה לדקה, האיפוסים; יחד: הפיזור שלהם ולפי איזה מהם הכלי טס (הקרוב לפלט שהוא מפרסם) ומתי החליף; "
+                          "החידושים ויחסי הבדיקה שהמסנן הקליט.",
             "guidance": "התגובה של כל חוג מול הפקודה שלו, לפי סוגו: עד כמה הוא עוקב, השהיה, חריגה, תגובה שנתקעת בגבול הקצב; מי מחזיק גובה ומי מהירות; "
                         "המסלול - כל נקודת ציון במשימה (רשימה שנשלחה, או הנקודה שבתוקף) הושגה או דולגה לפי הסדר, כמה קרוב ומתי, הגובה בה מול המתוכנן, הסטייה מהקו בכל רגל, "
                         "הקפה מול המרכז והרדיוס שלה, והמשימה עצמה (שתי נקודות במקום אחד, פנייה חדה ממה שהכלי טס, נקודה מתחת לנקודת ההתחלה; פקודות שאינן ניווט מפורטות), ההחטאה במטרה.",
@@ -98,8 +107,8 @@ W: Dict[str, Dict[str, Any]] = {
             "model": "כללי הפיזיקה; {signs}",
             "signs1": "הסימנים והגדלים הרגילים לכלי יציב", "signs0": "הסימנים אינם נשפטים (כלי לא יציב בתכנון)",
             "sensors": "הטיה: גובה {biasAlt} מ', כיוון {biasHeading}°, מהירות {biasSpeed} מ'/ש', טווח {biasRange} מ', מיקום {biasPos} מ'; "
-                       "השהיה {sensorLag} ש'; פער {sensorGap} ש'",
-            "navigation": "שגיאה מול האמת ≤ {navErr} מ'",
+                       "השהיה {sensorLag} ש'; פער {sensorGap} ש'; הטיית IMU: ג'ירו {biasGyro}, מד תאוצה {biasAcc} מ'/ש'²; קנה מידה בתוך {scaleErr} %",
+            "navigation": "שגיאה מול האמת ≤ {navErr} מ'; מהירות ≤ {navVelErr} מ'/ש' וזוויות ≤ {navAttErr}° RMS; קפיצה ≤ {navJump} מ'; יחס בדיקה מעל השער ≤ {innovShare} % מהזמן",
             "guidance": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; "
                         "נקודת ציון בתוך {wpRadius} מ', לפי הסדר; הגובה בה בתוך {wpAltErr} מ'; סטייה מהקו ≤ {xtrack} מ'; הקפה בתוך {orbitErr} מ' מהמעגל שלה; "
                         "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'",

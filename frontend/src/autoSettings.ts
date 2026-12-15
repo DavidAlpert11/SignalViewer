@@ -8,6 +8,7 @@ export interface AutoSettings {
    *  a flight log's health, any file's own check) - the same names as the server's */
   pitchMax: number; alphaMin: number; betaMax: number; nzMin: number; speedMax: number; belowStart: number; boundMin: number;
   trkErr: number; satShare: number; r2: number; endHeight: number; fidelityTol: number; wpAltErr: number; orbitErr: number;
+  navVelErr: number; navAttErr: number; navJump: number; innovShare: number; biasGyro: number; biasAcc: number; scaleErr: number;
   biasAlt: number; biasHeading: number; biasSpeed: number; biasRange: number; biasPos: number; sensorLag: number; sensorGap: number;
   magDecl: number; modelSigns: boolean;
   vibWarn: number; vibErr: number; clipErr: number; satsWarn: number; satsErr: number; hdopMax: number; ekfWarn: number;
@@ -23,6 +24,7 @@ export const AUTO_DEFAULTS: AutoSettings = { trkFrac: 10, trkMin: 0.5, trkDelay:
   rollMax: 75, alphaMax: 20, nzMax: 6, rateMax: 300, overshoot: 30, wpRadius: 50, xtrack: 100, miss: 30,
   pitchMax: 60, alphaMin: -10, betaMax: 15, nzMin: -2, speedMax: 350, belowStart: 5, boundMin: 0.2,
   trkErr: 2, satShare: 2, r2: 0.95, endHeight: 10, fidelityTol: 30, wpAltErr: 10, orbitErr: 20,
+  navVelErr: 1, navAttErr: 5, navJump: 5, innovShare: 2, biasGyro: 1, biasAcc: 0.5, scaleErr: 5,
   biasAlt: 5, biasHeading: 5, biasSpeed: 2, biasRange: 2, biasPos: 10, sensorLag: 0.5, sensorGap: 1,
   magDecl: 0, modelSigns: true,
   vibWarn: 30, vibErr: 60, clipErr: 100, satsWarn: 6, satsErr: 4, hdopMax: 2, ekfWarn: 0.5,
@@ -61,7 +63,9 @@ export const AUTO_ROWS: { k: NumKey; unit: string; step: number; min: number; ma
   { k: "trkFrac", unit: "%", step: 1, min: 0, max: 100, grp: "pairs" }, { k: "trkMin", unit: "s", step: 0.1, min: 0, max: 60, grp: "pairs" },
   { k: "trkDelay", unit: "s", step: 0.1, min: 0, max: 10, grp: "pairs" }, { k: "trkErr", unit: "s", step: 0.1, min: 0, max: 600, grp: "pairs" },
   { k: "cmdStep", unit: "%", step: 1, min: 0, max: 100, grp: "pairs" }, { k: "overshoot", unit: "%", step: 1, min: 0, max: 500, grp: "pairs" },
-  { k: "navErr", unit: "m", step: 1, min: 0, max: 10000, grp: "nav" }, { k: "posvel", unit: "m/s", step: 0.1, min: 0, max: 100, grp: "nav" },
+  { k: "navErr", unit: "m", step: 1, min: 0, max: 10000, grp: "nav" },
+  { k: "navVelErr", unit: "m/s", step: 0.1, min: 0, max: 1000, grp: "nav" }, { k: "navAttErr", unit: "°", step: 0.5, min: 0, max: 180, grp: "nav" },
+  { k: "navJump", unit: "m", step: 1, min: 0, max: 100000, grp: "nav" }, { k: "innovShare", unit: "%", step: 0.5, min: 0, max: 100, grp: "nav" }, { k: "posvel", unit: "m/s", step: 0.1, min: 0, max: 100, grp: "nav" },
   { k: "velimu", unit: "m/s²", step: 0.1, min: 0, max: 100, grp: "nav" }, { k: "gyroatt", unit: "deg/s", step: 0.5, min: 0, max: 360, grp: "nav" },
   { k: "rollMax", unit: "°", step: 1, min: 0, max: 180, grp: "sixdof" }, { k: "pitchMax", unit: "°", step: 1, min: 0, max: 90, grp: "sixdof" },
   { k: "alphaMax", unit: "°", step: 1, min: 0, max: 90, grp: "sixdof" }, { k: "alphaMin", unit: "°", step: 1, min: -90, max: 0, grp: "sixdof" },
@@ -74,6 +78,8 @@ export const AUTO_ROWS: { k: NumKey; unit: string; step: number; min: number; ma
   { k: "biasSpeed", unit: "m/s", step: 0.5, min: 0, max: 1000, grp: "sensors" }, { k: "biasRange", unit: "m", step: 0.5, min: 0, max: 10000, grp: "sensors" },
   { k: "biasPos", unit: "m", step: 1, min: 0, max: 100000, grp: "sensors" }, { k: "sensorLag", unit: "s", step: 0.1, min: 0, max: 60, grp: "sensors" },
   { k: "sensorGap", unit: "s", step: 0.1, min: 0, max: 600, grp: "sensors" },
+  { k: "biasGyro", unit: "", step: 0.1, min: 0, max: 1000, grp: "sensors" }, { k: "biasAcc", unit: "m/s²", step: 0.1, min: 0, max: 100, grp: "sensors" },
+  { k: "scaleErr", unit: "%", step: 0.5, min: 0, max: 100, grp: "sensors" },
   { k: "wpRadius", unit: "m", step: 1, min: 0, max: 100000, grp: "path" }, { k: "xtrack", unit: "m", step: 1, min: 0, max: 100000, grp: "path" },
   { k: "miss", unit: "m", step: 0.5, min: 0, max: 100000, grp: "path" },
   { k: "wpAltErr", unit: "m", step: 1, min: 0, max: 100000, grp: "path" }, { k: "orbitErr", unit: "m", step: 1, min: 0, max: 100000, grp: "path" },

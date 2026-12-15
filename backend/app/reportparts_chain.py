@@ -32,7 +32,7 @@ KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb"
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
-              "coverage": "כיסוי", "clearance": "מרחק מהמבנה"}
+              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות"}
 HOLDS = {"en": {"height": "pitch holds the height, throttle the speed", "speed": "pitch holds the speed", "both": "both shared"},
          "he": {"height": "העלרוד מחזיק גובה, המצערת מהירות", "speed": "העלרוד מחזיק מהירות", "both": "משותף"}}
 EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "roll": "roll", "pitch": "pitch", "alpha": "alpha", "beta": "beta",
@@ -105,6 +105,20 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "no truth to compare with - record the 6-DOF (6dof.*)",
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
+        "imuTruthOk": "{n} axes against the truth's motion (gyros: its body rates; accelerometers: the specific force), each within its bounds; {rate} Hz",
+        "unitMix": "{a} differs from its truth by a factor {f} - {ua} against {ub}: compared after the factor was taken out",
+        "axisBias": "{a}: bias {v} {u} (more than {lim} {u})",
+        "axisScale": "{a}: scale factor {v} (more than {lim} % off 1)",
+        "axisLag": "{a}: {v} s behind the truth",
+        "navNoOrigin": "a position in metres ({frame}) with no origin to place it on Earth - not compared; record the origin (latitude, longitude, altitude of its zero)",
+        "navVelErr": "its velocity is off the truth's by {v} m/s RMS on {axis} (more than {lim} m/s)",
+        "navAttErr": "its attitude is off the truth's by {v}° RMS in {axis} (more than {lim}°)",
+        "navReset": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m (more than {lim} m) - a reset or a glitch taken in",
+        "navSpread": "the {n} solutions spread up to {max} m apart at {t} s (RMS {rms} m; more than {lim} m)",
+        "navSpreadOk": "the {n} solutions stay within {max} m of each other",
+        "navActive": "flown on (nearest to {main}): {segs}",
+        "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
+        "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
         "navErr": "off the truth by more than {lim} m: up to {max} m, from {t0} s",
         "navcheck": "{check} disagrees {n}× from {t0} s (up to {max} {unit})",
         "insFar": "the IMU + GPS track goes up to {max} m from it (at {t} s)",
@@ -195,6 +209,20 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "אין אמת להשוות אליה - הקליטו את ה-6DOF (6dof.*)",
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
+        "imuTruthOk": "{n} צירים מול התנועה של האמת (ג'ירו: קצבי הגוף שלה; מדי תאוצה: הכוח הסגולי), כל אחד בתוך הגבולות; {rate} Hz",
+        "unitMix": "{a} שונה מהאמת שלו בפקטור {f} - {ua} מול {ub}: הושווה אחרי שהפקטור הוצא",
+        "axisBias": "{a}: הטיה {v} {u} (יותר מ-{lim} {u})",
+        "axisScale": "{a}: מקדם קנה מידה {v} (סוטה מ-1 ביותר מ-{lim} %)",
+        "axisLag": "{a}: {v} ש' אחרי האמת",
+        "navNoOrigin": "מיקום במטרים ({frame}) בלי נקודת ייחוס שתציב אותו על כדור הארץ - לא הושווה; להקליט את נקודת הייחוס (קו רוחב, אורך וגובה של האפס שלו)",
+        "navVelErr": "המהירות שלו רחוקה ממהירות האמת {v} מ'/ש' RMS בציר {axis} (יותר מ-{lim} מ'/ש')",
+        "navAttErr": "הזוויות שלו רחוקות מזוויות האמת {v}° RMS ב{axis} (יותר מ-{lim}°)",
+        "navReset": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' (יותר מ-{lim} מ') - איפוס או תקלה שנקלטה",
+        "navSpread": "{n} הפתרונות מתפזרים עד {max} מ' זה מזה ב-{t} ש' (RMS {rms} מ'; יותר מ-{lim} מ')",
+        "navSpreadOk": "{n} הפתרונות נשארים בתוך {max} מ' זה מזה",
+        "navActive": "הכלי טס לפי (הקרוב ל-{main}): {segs}",
+        "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
+        "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
         "navErr": "רחוק מהאמת יותר מ-{lim} מ': עד {max} מ', מ-{t0} ש'",
         "navcheck": "{check} אינו מתיישב {n} פעמים מ-{t0} ש' (עד {max} {unit})",
         "insFar": "מסלול ה-IMU + GPS מתרחק ממנו עד {max} מ' (ב-{t} ש')",
@@ -267,6 +295,10 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k == "names":
             more = int(v.get("more") or 0)
             vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
+        elif k == "segs":                                # GN2: the solution flown on, stretch by stretch
+            vals[k] = ", ".join("%s %s–%s s" % (sg["name"], secs(sg["t0"]), secs(sg["t1"])) for sg in x[:12])
+        elif k == "axis" and lang == "he":
+            vals[k] = {"roll": "גלגול", "pitch": "עלרוד", "heading": "כיוון"}.get(str(x), str(x))
         elif k == "dr":                                  # GN1: a circle's radius against the planned one, when there is one
             vals[k] = "" if x is None else (", %s m from the planned" if lang == "en" else ", %s מ' מהמתוכנן") % _v(x)
         elif k in ("pct", "real") and isinstance(x, (int, float)):
@@ -410,7 +442,9 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "imu_partial": "{text}; the navigation is not checked here, so neither is what they measure",
             "v_err": ["1 off", "{n} off"], "v_lim": ["1 limitation", "{n} limitations"], "v_dbt": ["1 doubtful", "{n} doubtful"],
             "plot": "{m} vs its command", "strip": "The chain:", "diff": "difference (right axis)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "From {file}.",
-            "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
+            "events_head": ["From (s)", "To (s)", "What", "Signal", "Value"], "sens_head": ["Sensor", "Status", "Bias", "Scale", "Noise", "Delay (s)", "Rate (Hz)", "Longest gap (s)"],
+            "axes_head": ["IMU axis", "Status", "Bias", "Scale", "Noise", "Delay (s)"],
+            "nav_head": ["Solution", "Status", "Horizontal RMS / max (m)", "Height RMS (m)", "Drift (m/min)", "Velocity RMS N / E / D (m/s)", "Attitude RMS roll / pitch / heading (°)", "Resets", "Nearest other (RMS m)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
             "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"],
             "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
@@ -430,7 +464,9 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "imu_partial": "{text}; הניווט אינו נבדק כאן, ולכן גם לא מה שהם מודדים",
             "v_err": ["חריגה אחת", "{n} חריגות"], "v_lim": ["מגבלה אחת", "{n} מגבלות"], "v_dbt": ["מפוקפק אחד", "{n} מפוקפקים"],
             "plot": "{m} מול הפקודה", "strip": "השרשרת:", "diff": "ההפרש (ציר ימני)", "hl": "{s} · {e}: {w}", "event_plot": "{s} - {w}", "model_file": "מתוך {file}.",
-            "events_head": ["מ- (ש')", "עד (ש')", "מה", "סיגנל", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
+            "events_head": ["מ- (ש')", "עד (ש')", "מה", "סיגנל", "ערך"], "sens_head": ["חיישן", "מצב", "הטיה", "קנה מידה", "רעש", "השהיה (ש')", "קצב (Hz)", "הפער הארוך (ש')"],
+            "axes_head": ["ציר IMU", "מצב", "הטיה", "קנה מידה", "רעש", "השהיה (ש')"],
+            "nav_head": ["פתרון", "מצב", "אופקי RMS / מקס' (מ')", "גובה RMS (מ')", "סחיפה (מ'/דקה)", "מהירות RMS צפון / מזרח / מטה (מ'/ש')", "זוויות RMS גלגול / עלרוד / כיוון (°)", "איפוסים", "הקרוב מהאחרים (RMS מ')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
             "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"],
             "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
@@ -551,8 +587,12 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         rows = []
         for e in els:
             n = e.get("numbers") or {}
-            rows.append([e["label"], sw[e["status"]], _v(n.get("bias")), _v(n.get("noise")), _v(n.get("lag")), _v(n.get("rate")), _v(n.get("longest"))])
+            rows.append([e["label"], sw[e["status"]], _v(n.get("bias")), _v(n.get("scale")), _v(n.get("noise")), _v(n.get("lag")), _v(n.get("rate")), _v(n.get("longest"))])
         p.say(table(W["sens_head"], rows))
+        for e in els:                                    # GN2: each IMU axis against the truth's motion
+            ax = (e.get("numbers") or {}).get("axes")
+            if ax:
+                p.say(table(W["axes_head"], [[a["axis"], sw[a["status"]], _v(a.get("bias")), _v(a.get("scale")), _v(a.get("noise")), _v(a.get("lag"))] for a in ax]))
         p.say("\n".join("- **%s**: %s" % (e["label"], e["text"]) for e in els))
         return
     if s == "mixer":
@@ -569,6 +609,18 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         _mission(p, r, els, o, L)
         return
     if s == "navigation":
+        sols = [e for e in els if not e.get("kind")]
+        if any((e.get("numbers") or {}).get("horiz") or (e.get("numbers") or {}).get("vs") for e in sols):
+            rows = []
+            for e in sols:                               # GN2: every solution against the truth and the others
+                n = e.get("numbers") or {}
+                h, ht = n.get("horiz") or {}, n.get("height") or {}
+                vs = min(n.get("vs") or [], key=lambda x: x["rms"] if x["rms"] is not None else 1e18, default=None)
+                rows.append([e["label"], sw[e["status"]], "%s / %s" % (_v(h.get("rms")), _v(h.get("max"))) if h else "—", _v(ht.get("rms")),
+                             _v(h.get("drift")), " / ".join(_v(x) for x in n.get("velRms") or []) or "—",
+                             " / ".join(_v(x) for x in n.get("attRms") or []) or "—", str(len(n.get("resets") or [])),
+                             "%s (%s)" % (vs["other"], _v(vs["rms"])) if vs else "—"])
+            p.say(table(W["nav_head"], rows))
         p.say("\n".join("- **%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]) for e in els))
         return
     # loops: guidance, control, actuators
