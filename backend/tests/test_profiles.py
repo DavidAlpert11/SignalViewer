@@ -44,6 +44,7 @@ def test_roles_are_found_by_name_whatever_the_format():
     assert P.guess(names) == "drone"
     assert P.guess(["ARSP.Airspeed [m/s]", "ATT.Roll [deg]"]) == "uav"
     assert P.guess(["mach", "alpha [deg]", "nz [g]"]) == "missile"
+    assert P.guess(["6dof.alpha", "6dof.nz", "airspeed.ias"]) == "uav"          # GN8b: an aircraft's 6-DOF, not a missile
     assert P.guess(["time", "Temp", "Pressure"]) is None
 
 
@@ -104,3 +105,15 @@ def test_the_ready_report_names_the_profile_the_map_chose():
             "states": [], "tracks": 0, "checks": 0, "chain": [], "streams": []}
     assert "[[profile ship]]" in autoreport.ready_text("auto", scan, "en", {"profile": "ship"})
     assert "[[profile]]" in autoreport.ready_text("auto", scan, "en")
+
+
+def test_the_chain_by_the_platform():
+    """GN8b: a profile sets the chain's bounds - the kind's preset, its own limits, what it does not ask"""
+    drone = P.chain_limits(P.load("drone"))
+    assert drone["rollMax"] == 45 and drone["alphaMax"] == 90 and drone["nzMax"] == 1000
+    ac = P.chain_limits(P.load("aircraft"))
+    assert ac["rollMax"] == 60 and ac["nzMax"] == 3.8 and ac["alphaMax"] == 15 and "belowStart" not in ac or ac.get("belowStart", 5) < 1e5
+    ship = P.chain_limits(P.load("ship"))
+    assert ship["belowStart"] == 1e6 and ship["endHeight"] == 1e6 and ship["pitchMax"] == 10
+    assert P.chain_limits(P.load("generic")) == {}
+    assert P.mixer_fits("drone", "V-tail") is False and P.mixer_fits("aircraft", "V-tail") and P.mixer_fits("ship", "quad X") is None

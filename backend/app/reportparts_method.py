@@ -142,7 +142,8 @@ def _n(x: Any) -> str:
 def method(p: Part, files: List[str], L: str):
     from app.reportparts_chain import STAGE, record_words, run_chain
     V = W[L]
-    runs = [run_chain(p.store, rid, None, L) for rid in files[:12]]
+    from app.reportparts_chain import doc_profile
+    runs = [run_chain(p.store, rid, None, L, profile=doc_profile(p)) for rid in files[:12]]
     o = {k: _n(v) for k, v in runs[0]["options"].items()}
     site = next((r["site"] for r in runs if r.get("site") and r["site"].get("limits")), None)
     p.say(V["principle"])

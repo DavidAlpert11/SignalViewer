@@ -116,7 +116,8 @@ def guess(names: Sequence[str]) -> Optional[str]:
     """The kind a recording looks like, from its names alone (None: nothing says) - a suggestion, never a choice."""
     low = {_leaf(n)[0].split(".")[0] for n in names}
     leaves = {_leaf(n)[1] for n in names}
-    if resolve(names, "mach") or (resolve(names, "alpha") and resolve(names, "load")):
+    # GN8b: an aircraft's 6-DOF records alpha and nz too - with an airspeed sensor and no Mach it is a fixed wing
+    if resolve(names, "mach") or (resolve(names, "alpha") and resolve(names, "load") and not resolve(names, "airspeed")):
         return "missile"
     if resolve(names, "airspeed") or "tecs" in low:
         return "uav"
@@ -178,3 +179,48 @@ def missing_text(role: str, lang: str = "en") -> str:
 
 def _n(v: float) -> str:
     return str(int(v)) if float(v) == int(v) else "%g" % v
+
+
+# GN8b (owner, 2026-12-15: "can the report fit itself to each platform of the map's icons?"): the end-to-end chain judged
+# by the profile - its kind's vehicle preset (svcore/thresholds.VEHICLES, REV B3: one set of numbers per kind of motion),
+# then the profile's own limits for the roles the chain shares; what is not asked of the kind is not judged; a kind that
+# does not fly has no ground check and no fall at the end.
+CHAIN_VEHICLE = {"aircraft": "aeroplane", "uav": "aeroplane", "drone": "multirotor", "missile": "missile",
+                 "vehicle": "ground", "ship": "ground"}
+# the chain's mixers each kind has (svcore/chain.mixer_type)
+CHAIN_MIXERS = {"drone": ("quad X", "quad +", "hexa", "octo"), "aircraft": ("conventional", "elevon", "V-tail"),
+                "uav": ("conventional", "elevon", "V-tail"), "missile": ("conventional", "elevon", "V-tail")}
+
+
+def chain_limits(profile: Dict[str, Any]) -> Dict[str, float]:
+    """the chain's thresholds (svcore/chain.DEFAULTS names) a profile sets"""
+    from svcore import thresholds as lm
+    kind = profile.get("kind", "generic")
+    out: Dict[str, float] = dict(lm.preset(CHAIN_VEHICLE[kind])) if kind in CHAIN_VEHICLE else {}
+    for role, lo, hi in profile.get("checks") or []:
+        if role == "roll":
+            out["rollMax"] = float(max(abs(lo), abs(hi)))
+        elif role == "pitch":
+            out["pitchMax"] = float(max(abs(lo), abs(hi)))
+        elif role == "load":
+            out["nzMin"], out["nzMax"] = float(lo), float(hi)
+        elif role == "alpha":
+            out["alphaMin"], out["alphaMax"] = float(lo), float(hi)
+        elif role in ("airspeed", "speed"):
+            out["speedMax"] = max(float(hi), out.get("speedMax", 0.0) if role == "speed" else 0.0)
+    for role in profile.get("notAsked") or []:
+        if role == "alpha":
+            out.update({k: v for k, v in lm.NOT_JUDGED.items() if k.startswith("alpha")})
+        elif role == "load":
+            out["nzMin"], out["nzMax"] = -1000.0, 1000.0
+    if kind in CHAIN_VEHICLE and not profile.get("flies"):
+        out["belowStart"] = 1e6                      # a ship or a car is not judged against the ground it started from
+        out["endHeight"] = 1e6                       # nor continued as a fall when its recording ends
+    return out
+
+
+def mixer_fits(kind: str, mixer: str) -> Optional[bool]:
+    """does a mixer the chain recognised belong to the kind (None: the kind says nothing of mixers, or it is custom)"""
+    if kind not in CHAIN_MIXERS or mixer == "custom":
+        return None
+    return mixer in CHAIN_MIXERS[kind]

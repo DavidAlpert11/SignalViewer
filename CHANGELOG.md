@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **The end-to-end report fits the platform.** With `[[profile drone]]` (or aircraft, UAV, missile, ship, ground vehicle -
+  the map's icons) the chain is judged by that platform's limits: its roll, pitch, load factor, angle of attack and speed;
+  what is not asked of it is not judged (no angle of attack for a drone), a ship or a car is not checked against the ground
+  or continued as a fall, and a mixer the platform does not have (a V-tail on a drone) is a doubt. Your own thresholds
+  still win. Without a chosen profile the report only says what the names suggest.
 - **The end-to-end example has something for every check.** *Help ▸ Examples ▸ GNC end to end* now holds a second
   navigation solution (it resets, and logs its roll in radians), a frequency sweep in the roll-rate command, modes that
   change the command chain (manual: straight to the surfaces; attitude hold: no acceleration command) and the vehicle's

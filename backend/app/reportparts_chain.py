@@ -129,6 +129,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "sweepRes": "a resonance at {f} Hz, {rise} dB over its surroundings",
         "sweepPlan": "planned {pf0}–{pf1} Hz over {pd} s, swept {df0}–{df1} Hz over {dd} s ({items} off)",
         "sweepRepeat": "two sweeps of the same path differ by {g} dB and {ph}° (at most {lim} dB)",
+        "mixKind": "a {type} mixer is not one a platform of the kind {kind} has",
         "unitsOk": "{n} pair(s) of the same quantity agree in unit, sense, origin, wrapping and clock",
         "unitPair": "{b} is {k} × {a}: {w} - one of them is in another unit",
         "frameSign": "{b} is the negative of {a} ({k} ×): up against down, or one frame against another (NED / ENU)",
@@ -271,6 +272,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "sweepRes": "תהודה ב-{f} Hz, {rise} dB מעל סביבתה",
         "sweepPlan": "תוכנן {pf0}–{pf1} Hz במשך {pd} ש', נסרק {df0}–{df1} Hz במשך {dd} ש' ({items} שונים)",
         "sweepRepeat": "שתי סריקות של אותו מסלול שונות ב-{g} dB וב-{ph}° (לכל היותר {lim} dB)",
+        "mixKind": "מיקסר {type} אינו של כלי מסוג {kind}",
         "unitsOk": "{n} זוגות של אותו גודל מסכימים ביחידה, בכיוון, בראשית, בעטיפה ובשעון",
         "unitPair": "{b} הוא {k} × {a}: {w} - אחד מהם ביחידה אחרת",
         "frameSign": "{b} הוא הנגדי של {a} ({k} ×): מעלה מול מטה, או מערכת אחת מול אחרת (NED / ENU)",
@@ -391,6 +393,9 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
                               "closedAround": "into the mixer, the loop above it closed around it"},
                        "he": {"command": "חוג סגור, דרך הפקודה שלו", "mixer": "לתוך המיקסר", "open": "לתוך המיקסר, החוג מעליו פתוח",
                               "closedAround": "לתוך המיקסר, החוג מעליו סגור סביבו"}}.get(lang, {}).get(str(x), str(x))
+        elif k == "kind" and code == "mixKind":
+            from svcore import profiles as pf
+            vals[k] = pf.WORDS.get(lang, pf.WORDS["en"])["kind"].get(str(x), str(x))
         elif k == "items":
             vals[k] = ", ".join(str(z) for z in x)
         elif k == "form":
@@ -449,10 +454,53 @@ def element_name(name: str, lang: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ on the Store
 
+PF_WORDS = {"en": {"chosen": "Judged as a platform of the kind **{k}** (the profile chosen): its limits for {roles}",
+                    "guessed": "The names suggest a platform of the kind **{k}** - write [[profile {id}]] (or choose its icon on the map) to judge the chain by its limits for {roles}",
+                    "not": "; not asked of it: {list}"},
+            "he": {"chosen": "נשפט ככלי מסוג **{k}** (הפרופיל שנבחר): הגבולות שלו ל{roles}",
+                   "guessed": "השמות מציעים כלי מסוג **{k}** - כתוב [[profile {id}]] (או בחר את האייקון שלו במפה) כדי לשפוט את השרשרת לפי הגבולות שלו ל{roles}",
+                   "not": "; לא נדרש ממנו: {list}"}}
+
+
+def doc_profile(p: Part) -> Optional[str]:
+    """GN8b: the document's [[profile X]], when it has one (app/reportparts.py keeps it for every part)"""
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra)) or {}
+    return str((memo.get("profile") or {}).get("want") or "") or None
+
+
+def profile_words(pick: Dict, lang: str) -> str:
+    """GN8b: the line that says which platform's profile set the chain's bounds"""
+    from svcore import profiles as pf
+    W = PF_WORDS.get(lang, PF_WORDS["en"])
+    pw = pf.WORDS.get(lang, pf.WORDS["en"])
+    pr = pick["profile"]
+    roles = ", ".join(pw["role"].get(r, r) for r, _, _ in pr["checks"]) or "—"
+    out = W["chosen" if pick["chosen"] else "guessed"].format(k=pw["kind"].get(pr["kind"], pr["kind"]), roles=roles, id=pr["kind"])
+    if pr["notAsked"] and pick["chosen"]:
+        out += W["not"].format(list=", ".join(pw["role"].get(r, r) for r in pr["notAsked"]))
+    return out + "."
+
+
+def _mixer_kind(r: Dict, kind: str):
+    """GN8b: a mixer recognised as one the platform does not have (a quad X on an aircraft) is a doubt"""
+    from svcore import profiles as pf
+    for el in (r["stages"].get("mixer") or {}).get("elements", []):
+        if el.get("element") == "type" and pf.mixer_fits(kind, (el.get("numbers") or {}).get("type", "custom")) is False:
+            el["status"] = "doubt"
+            el["why"] = list(el["why"]) + [("mixKind", {"type": el["numbers"]["type"], "kind": kind})]
+            r["stages"]["mixer"]["status"] = ch.worst([e["status"] for e in r["stages"]["mixer"]["elements"]])
+            for row in r["table"]:
+                if row["stage"] == "mixer" and row["element"] == "type":
+                    row["status"], row["why"] = el["status"], el["why"]
+
+
 def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None,
-              series: bool = False) -> Dict:
+              series: bool = False, profile: Optional[str] = None) -> Dict:
     """One open file's chain: the plan from its names, every stage checked, the reasons in words. The bounds: the
-    user's Settings, `opts` over them (the page's own copy), the recording's thresholds file over both (app/thresholds.py)."""
+    user's Settings, `opts` over them (the page's own copy), the recording's thresholds file over both (app/thresholds.py).
+    GN8b: under them all, the platform's profile (`profile`: the document's [[profile X]], else guessed from the names)
+    when neither the Settings nor the file chose a kind of vehicle."""
     from app import thresholds
     from app.reportparts import state_signals
     from svcore.objects import detect, resolve_frames
@@ -492,12 +540,27 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         except (OSError, st_.SiteError) as e:
             site_err = f"{os.path.basename(sf)}: {e}"
     lim = thresholds.for_run(store, rid, opts)
+    pick = None
+    try:
+        from app.verdict_rows import pick_profile
+        pick = pick_profile(store, [rid], profile or "")
+    except KeyError:
+        pick = None                                      # an unknown profile: [[profile]] says so; the chain keeps its own
+    if pick and pick["chosen"] and lim.get("vehicle", "generic") == "generic":     # a guess only suggests (A2)
+        from svcore import profiles as pf
+        for k, v in pf.chain_limits(pick["profile"]).items():
+            if k not in (lim.get("changed") or {}):     # the user's own and the file's stay
+                lim["values"][k] = v
     from app.validity import active_window
     w = active_window(store, rid)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
     r["window"] = w
     r["thresholds"] = thresholds.public(lim)
     r["thresholdsWords"] = thresholds.words(lim, lang)
+    if pick:                                             # GN8b: which platform judged, and what it does not ask
+        r["thresholdsWords"].insert(0, profile_words(pick, lang))
+        if pick["chosen"]:
+            _mixer_kind(r, pick["profile"]["kind"])
     p["stages"] = ch.found_stages(p) if not model else sorted(set(ch.found_stages(p)) | {"model"}, key=ch.STAGES.index)
     for stg in r["stages"].values():
         for el in stg["elements"]:
@@ -526,6 +589,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
                      "truth": p["truth"]["name"] if p.get("truth") else None, "modelFile": p.get("modelFile"), "modelError": model_err},
+            "profile": {"kind": pick["profile"]["kind"], "chosen": pick["chosen"]} if pick else None,
             "mode": sts[0] if sts else None, "statusWords": STATUS.get(lang, STATUS["en"]), "stageWords": STAGE.get(lang, STAGE["en"]),
             "kindWords": KIND.get(lang, KIND["en"])}
 
@@ -657,7 +721,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     results = []
     for rid in files:
-        r = run_chain(p.store, rid, None, L, series=True)
+        r = run_chain(p.store, rid, None, L, series=True, profile=doc_profile(p))
         results.append(r)
         f = _name(p.store, rid)
         if want == "mission" and len(files) > 3:
@@ -1189,13 +1253,13 @@ def _fidelity(p: Part, files: List[str], L: str):
     if len(files) < 2:
         p.say(W["one"])
         return
-    a = run_chain(p.store, files[0], None, L)
+    a = run_chain(p.store, files[0], None, L, profile=doc_profile(p))
     ma = _measures(p.store, a)
     # IN6: the tolerance is a threshold (Settings ▸ Events found by themselves, or the test's thresholds file)
     from app import thresholds
     tol = float(thresholds.for_run(p.store, files[1])["values"].get("fidelityTol", FIDELITY_TOL))
     for rid in files[1:3]:
-        b = run_chain(p.store, rid, None, L)
+        b = run_chain(p.store, rid, None, L, profile=doc_profile(p))
         mb = _measures(p.store, b)
         rows = []
         total = 0
@@ -1276,7 +1340,7 @@ def _response(p: Part, files: List[str], L: str):
     the plan against what was swept, two sweeps alike"""
     R = RESP[L]
     for rid in files:
-        r = run_chain(p.store, rid, None, L)
+        r = run_chain(p.store, rid, None, L, profile=doc_profile(p))
         sw_ = r["statusWords"]
         els = [e for s in ch.STAGES for e in r["stages"].get(s, {}).get("elements", []) if e.get("kind") == "sweep"]
         if not els:
@@ -1305,7 +1369,7 @@ def _strip(p: Part, files: List[str], L: str):
     W = H[L]
     at = getattr(p, "anchors", {}) or {}
     for rid in files:
-        r = run_chain(p.store, rid, None, L)
+        r = run_chain(p.store, rid, None, L, profile=doc_profile(p))
         worst: Dict[str, str] = {}
         for row in r["table"]:
             if ch.RANK.get(row["status"], 0) > ch.RANK.get(worst.get(row["stage"], "none"), 0):

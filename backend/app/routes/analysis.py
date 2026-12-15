@@ -1175,6 +1175,7 @@ class ChainRequest(BaseModel):
     lang: str = "en"
     opts: Optional[dict] = None
     model: Optional[str] = None
+    profile: Optional[str] = None                 # GN8b: the platform (a map icon's kind, or a user's profile name)
 
 
 @router.post("/api/chain")
@@ -1187,6 +1188,6 @@ async def chain_check(req: ChainRequest):
     if req.model and not os.path.isfile(req.model):
         fail(404, f"No parameters file {req.model!r} - choose the model's .json, .csv or .m file again.")
     try:
-        return await heavy(run_chain, store, req.runId, req.opts, req.lang, req.model)
+        return await heavy(run_chain, store, req.runId, req.opts, req.lang, req.model, False, req.profile)
     except (KeyError, LoadError) as e:
         fail(404, f"A signal of the file could not be read ({e}) - was the file closed?")
