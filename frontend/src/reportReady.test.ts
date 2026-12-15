@@ -4,6 +4,8 @@ import { expect, test } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
 import { fileBase, mapProfile, partCategories, readyInsert } from "./reportReady";
+import { mapKinds } from "./mapProfile";
+import type { Tab } from "./store";
 import { rowsToMarkdown, tsvToMarkdown, usedAssets } from "./reportPaste";
 
 const SCAN: ReportScan = {
@@ -88,4 +90,7 @@ test("TM4: the map's objects choose the profile only when set to a kind other th
   expect(mapProfile(["aircraft", "aircraft"])).toBeUndefined();
   expect(mapProfile(["aircraft", "ship", "ship", "drone"])).toBe("ship");
   expect(mapProfile([])).toBeUndefined();
+  // AF2: the kinds End to end sends - the objects shown on every map, a hidden one left out
+  const tabs = [{ plots: [{ objects: [{ kind: "drone" }, { kind: "ship", hidden: true }] }, {}] }, { plots: [{ objects: [{ kind: "drone" }] }] }];
+  expect(mapProfile(mapKinds(tabs as unknown as Tab[]))).toBe("drone");
 });

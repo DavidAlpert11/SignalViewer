@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **End to end judges by the icon on the map.** Set the map's objects to a drone, a ship or a missile and *End to end*
+  checks the chain against that platform's limits and mixer - as a report's `[[profile X]]` does (before, only the report
+  and the command line did).
+
 - **A report with many chain parts opens fast.** The ready *End to end* report (a section per stage, the strip, the method,
   the final table) found the whole chain again for every part - its first preview took about 40 s on the example; the
   chain is now found once per report (about 4 s).

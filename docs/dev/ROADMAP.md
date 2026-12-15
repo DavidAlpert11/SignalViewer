@@ -3205,7 +3205,7 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 ## AF - after 1.55: the leftovers of GN and the open specs (owner, 2026-12-15: "handle everything for another version")
 
 - [x] AF1 (2026-12-15) One document finds the chain once - `reportparts_chain.doc_chain` (memo for one expand_all): the ready End-to-end preview 15 s -> 3.7 s in-process (~40 s -> a few s in the app); test `test_one_document_runs_the_chain_once`.
-- [ ] AF2 The End-to-end panel judges by the map icon's profile (as the report does).
+- [x] AF2 (2026-12-15) The End-to-end panel judges by the map icon's kind - `frontend/src/mapProfile.ts` (mapProfile moved from reportReady, mapKinds), `api.chain(..., profile)`; tests test_chain_profile (route), Vitest reportReady, e2e test_chain (the request carries the kind).
 - [ ] AF3 BR1 - Word's header with the report's title, its footer with the page number.
 - [ ] AF4 INS1 - the IMU integrated alone against the navigation solution.
 - [ ] AF5 Release 1.56.0 prepared (sv-release; the owner tags).

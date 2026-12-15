@@ -44,6 +44,13 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     preview_has(pg, "Which part is off or limited - observations", "Observed: 7 off", "Cnβ &gt; 0", "bias 8.00",
                 "waypoint 3 passed 150 m away", "a V-tail mixer", "moves at most 30.0/s", "2 different command chain(s)")
 
+    # AF2: the icon chosen on the map judges the chain - End to end sends its kind, as [[profile X]] does in a report
+    assert S(pg, "s.ws.tabs.flatMap(t => t.plots.flatMap(p => p.objects || [])).length") > 0
+    pg.evaluate("window.__sv.state().commit(ws => { ws.tabs.forEach(t => t.plots.forEach(p => (p.objects || []).forEach(o => { o.kind = 'drone'; }))); return ws; })")
+    pg.locator(".areas button[data-area=report]").click()          # Report again: back to the plots
+    pg.evaluate("window.__sv.setState({ foundDone: [], panel: 'data' })")   # the used chip offered again, in the Data panel
+    with pg.expect_request(lambda r: r.url.endswith("/api/chain") and '"profile":"drone"' in (r.post_data or "")):
+        pg.locator(".found-chip.found-gnc").click()
 
 def test_settings_have_the_chains_bounds_and_the_guide_its_rows(pg):
     pg.locator(".topbar .menubar-btn", has_text="Help").click()

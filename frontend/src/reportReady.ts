@@ -23,13 +23,7 @@ export interface Choice { reference?: string; base?: string; sweep?: string | nu
   /** TM4: the profile the map's objects choose (a kind set other than the default) - judged against its limits */
   profile?: string }
 
-/** TM4: the profile of the objects on the map - the kind most of them were set to, when it is not the default "aircraft"
- *  (a new object is an aircraft until someone says otherwise: that is no choice; [[profile aircraft]] says it). */
-export function mapProfile(kinds: string[]): string | undefined {
-  const n = new Map<string, number>();
-  for (const k of kinds) if (k && k !== "aircraft") n.set(k, (n.get(k) ?? 0) + 1);
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
-}
+export { mapProfile } from "./mapProfile";       // TM4: kept where the library's readers import it
 
 export const PROFILE_KINDS = ["generic", "aircraft", "uav", "drone", "missile", "ship", "vehicle"] as const;
 

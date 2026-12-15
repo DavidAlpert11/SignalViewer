@@ -15,6 +15,7 @@ import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "
 import { api, type ChainElement, type ChainResult } from "./api";
 import { CHAIN_MARK, chainCounts, chainTabs } from "./chainTabs";
 import { chainOpts } from "./autoSettings";
+import { mapKinds, mapProfile } from "./mapProfile";
 import { freeGroup } from "./frames";
 import { navInputs } from "./autoEvents";
 import { CHAIN_WORDS, GUIDANCE_WORDS } from "./naming";
@@ -184,7 +185,8 @@ async function endToEnd(run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
   let ch: ChainResult | null = null;
-  try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents)); } catch { ch = null; }
+  // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
+  try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))); } catch { ch = null; }
   const tabs = ch ? chainTabs(ch) : [];
   if (tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);

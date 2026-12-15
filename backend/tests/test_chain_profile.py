@@ -22,3 +22,15 @@ def test_a_chosen_profile_sets_the_bounds_and_a_guess_only_suggests():
     assert mix["status"] == "doubt" and any(c == "mixKind" for c, _ in mix["why"])        # a V-tail is no drone's
     assert "end of the recording" not in [e["element"] for e in ship["stages"]["sixdof"]["elements"]]   # a ship does not fall
     assert "not asked of it" in ship["thresholdsWords"][0]
+
+
+def test_the_panel_sends_the_map_icons_kind():
+    """AF2: *End to end* sends the kind the map's objects were set to (frontend/src/mapProfile.ts) - the route judges by it"""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    rid = store.open_file(EX).id
+    c = TestClient(app, base_url="http://127.0.0.1")
+    j = c.post("/api/chain", json={"runId": rid, "lang": "en", "profile": "drone"}).json()
+    assert j["profile"] == {"kind": "drone", "chosen": True} and j["options"]["rollMax"] == 45
+    assert c.post("/api/chain", json={"runId": rid, "lang": "en"}).json()["profile"]["chosen"] is False

@@ -764,7 +764,8 @@ export const api = {
     navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
   }>("/api/events/auto", req),
   /** N16: one file's guidance-navigation-control chain, each stage checked (svcore/chain.py); opts: its bounds */
-  chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string) => call<ChainResult>("/api/chain", { runId, lang, opts, model }),
+  chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>
+    call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }),
   /** N10: how often each position changes (a point aimed at holds between steps) */
   /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
   objectDrag: (sources: string[]) => call<{ found: boolean; bc: number; r2: number; n: number }>("/api/objects/drag", { sources }),

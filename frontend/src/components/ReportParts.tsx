@@ -7,6 +7,7 @@ import { pickPath, useApp } from "../store";
 import { useT } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
+import { mapKinds } from "../mapProfile";
 import { deleteMyPart, mapProfile, deleteMyReport, mergeLibrary, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, saveMyReport, type Choice, type MyReport, type ReadyReport } from "../reportReady";
 
 export default function ReportParts({ block, ready, text, selected }: { block: (s: string) => void; ready: (s: string) => void; text: string;
@@ -34,7 +35,7 @@ export default function ReportParts({ block, ready, text, selected }: { block: (
   // TM0: the ready reports and their texts come from the server (one builder with the command line)
   const [readyList, setReady] = useState<ReadyReport[]>([]);
   // TM4: the kinds the map's objects were set to choose the ready report's profile
-  const kindsKey = useApp((s) => JSON.stringify(s.ws.tabs.flatMap((tb) => tb.plots.flatMap((p) => (p.objects ?? []).filter((o) => !o.hidden).map((o) => o.kind)))));
+  const kindsKey = useApp((s) => JSON.stringify(mapKinds(s.ws.tabs)));
   const readyChoice: Choice = { ...choice, top: choice.top ?? diffTop, small: choice.small ?? diffSmall, sweeps: sweepForReport()?.names() ?? [],
     profile: mapProfile(JSON.parse(kindsKey) as string[]) };
   const readyKey = JSON.stringify([readyChoice, lang, notes]);
