@@ -43,6 +43,28 @@ def _run_to_the_end(pg, case, runs_per_round):
     return p
 
 
+def test_a_round_that_comes_back_is_shown_in_results(pg):
+    """SR11 (the owner, 2026-12-15): round 1 of a study with a goal comes back straight in Results; a later round sent
+    from the study table's Next runs (where the next round is set up) says it came back, with *Show in Results*."""
+    _open_case(pg, "one_at_a_time")
+    box = pg.locator(".sw-case[data-case=one_at_a_time]")
+    box.locator(".cs-send").click()
+    pg.wait_for_selector(".sw-case[data-case=one_at_a_time] li[data-step='1'].done", timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)        # not Data: the study has its goal
+    pg.wait_for_function("window.__svSweeps.col('Kp') && window.__svSweeps.idle()", timeout=30000)
+    n1 = len(pg.evaluate("window.__svSweeps.col('Kp').values"))
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.wait_for_selector(".sw-flow[data-flow=next]")
+    pg.locator(".lp-next").first.click()
+    _answer_clean(pg, "one_at_a_time")
+    pg.wait_for_function("(() => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === 2 })()",
+                         timeout=120000)
+    assert pg.locator(".sw-flow[data-flow=next]").count() == 1                  # set up the next round here: no jump
+    pg.locator(".toast button", has_text="Show in Results").click()            # the notice's way there
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
+    pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)
+
+
 def _answer_clean(pg, case):
     if case == "clean_ask":                                                  # the question with the folder: empty it
         dlg = pg.locator(".dialog").last

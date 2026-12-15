@@ -168,3 +168,37 @@ def test_the_start_grid_and_near_the_best_stay_inside_an_envelope_typed_as_text(
     assert grid[:, 1].min() >= 1 and grid[:, 1].max() <= 5 and set(np.unique(grid[:, 2])) <= {*map(float, range(1, 16)), 18.0}
     sp = next_sets.Space(s, names, np.zeros((0, 3)))
     assert sp.snap(np.array([[1.4, 0.2, 17.0]])).tolist() == [[1.0, 1.0, 18.0]]
+
+
+def test_suggested_runs_on_a_study_table_stay_inside_its_envelope(tmp_path):
+    """SR9 (the owner, 2026-12-15): a study's table of sets spread over the envelope (no two on one line) - Suggested
+    runs found nothing at the edge or near the best, and the gaps they found were off the envelope (Kp 1.53 where only
+    1 and 2 are allowed). With the study beside it, every kind finds sets and each is on the allowed values."""
+    from svcore import study_cases
+    from svcore import launcher as L
+    src = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_envelope")
+    path = study_cases.make("one_at_a_time", src, str(tmp_path / "case"))["path"]
+    d = json.load(open(path, encoding="utf-8"))
+    d["start"]["pick"] = {"how": "spread", "n": 20}
+    S.save(S.loads(json.dumps(d), path), path)
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    whole = L.whole_table(s, s.tables[0].id)
+    c = TestClient(app, base_url="http://127.0.0.1")
+    tid = c.post("/api/sweep/open", json={"path": whole}).json()["id"]
+    roles = {"Kp": "param", "Ki": "param", "Kd": "param", "wind": "hold", "round": "ignore", "run_id": "ignore",
+             **{k: "output" for k, v in s.tables[0].roles.items() if v == "output"}}
+    q = {"roles": roles, "combine": "and", "holdValues": {}, "goal": {"column": "energy", "direction": "min"},
+         "conditions": [{"column": "overshoot", "op": "<", "value": 5}], "derived": [], "outputAgg": {},
+         "objectives": [], "exclude": []}
+    ask = {"id": tid, "question": q, "kinds": ["edge", "best", "gaps"], "budget": 30}
+    alone = c.post("/api/sweep/suggest", json=ask).json()
+    assert alone["available"]["edge"] == 0 and alone["available"]["best"] == 0         # the table alone: no lines
+    r = c.post("/api/sweep/suggest", json={**ask, "study_path": path})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert all(got["available"][k] > 0 for k in ("edge", "best", "gaps")), got["available"]
+    for x in got["suggestions"]:
+        ps = x["params"]
+        assert ps["Kp"] in (1.0, 2.0) and 1 <= ps["Ki"] <= 5 and ps["Kd"] in [*range(1, 16), 18], ps
+        assert abs(ps["Ki"] * 100 - round(ps["Ki"] * 100)) < 1e-6, ps

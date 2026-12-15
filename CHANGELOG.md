@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **Suggested runs follow the study's envelope.** On a study's table, Suggested runs keep every set on the values the
+  study allows (a list, a step, its bounds), and a table of sets spread over the envelope now gets sets at the edge
+  and near the best too - before, those found nothing there and the empty corners came off the allowed values.
+- **A round that comes back is shown in Results.** Round 1 of a study that has its goal opens in Results (not Data);
+  when a later round comes back, a notice offers *Show in Results* (every round's runs) - on the study table's Next runs
+  the next round is often set up at once, so the screen does not jump there; on the study's empty Results page it is
+  shown by itself.
 - **The best run, in one clear place.** A study's Next step and the Results page (when no table is open yet) show a
   card: the best set that holds every condition, its score, the round it was found in and how many sets hold, with
   *See it in Results* (opens every round's runs with that set marked). When no set holds yet, the card shows the

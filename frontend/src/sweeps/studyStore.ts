@@ -8,9 +8,9 @@ import { emptyCommon, recipeFiles, registerSetupHistory, SETUP_KEY, useSweeps, t
 import { studyApi } from "./studyApi";
 import { areaRoles, goalToStudy, studyToGoal } from "./studyRoles";
 import { upgradeQuestion } from "./model";
-import { newSetupStudy, setupFromResults } from "./setup";
+import { hasGoal, newSetupStudy, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
-import { flowAsked } from "./goFlow";
+import { flowAsked, goFlow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
@@ -165,6 +165,28 @@ async function followWholeTables(): Promise<void> {
   }
 }
 
+/** SR11 (the owner, 2026-12-15: "when a table is ready, shouldn't Results update and open by itself?"): a later round
+ *  came back and the run stopped - a user waiting on the study's own Next runs or Results page sees every round's runs
+ *  in Results at once; anywhere else (the study table's Next runs, where the next round is set up, Data, Columns...), or while more rounds are coming, a notice
+ *  with *Show in Results* - the screen never changes under someone at work. */
+async function laterResultsIn(running: boolean, asked: number): Promise<void> {
+  const s = get(), n = s.loopProgress?.points.length ?? 0;
+  if (n < 2 || !s.study || !useSweeps.getState().studies.length) return;
+  const lang = useApp.getState().lang, one = s.study.tables.length === 1;
+  const show = async () => { await showStudyTable(s.study!.tables[0].id); goFlow("results"); };
+  // waiting on the study's own Next runs / Results page (no table's step open): nothing there to lose. On the study
+  // table's Next runs the next round is often set up at once (a range narrowed...) - a notice, not a jump.
+  const part = useSweeps.getState().part;
+  const waiting = part === "run" || part === "results";
+  if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
+    await show();
+    notify(translate(lang, "lpRoundInShown", { k: n }));
+  } else if (one) {
+    useApp.getState().toast({ kind: "info", text: translate(lang, "lpRoundIn", { k: n }), key: "sv-round-in",
+      action: { label: translate(lang, "lpShowResults"), run: () => { void show().catch(notifyError); } } });
+  }
+}
+
 /** SF1: round 1 sent from Send runs - when it finishes with no table open, its results come in as a regular table in
  *  Data (shown at once when the user is still on Send runs); the usual flow follows from there. */
 async function firstResultsIn(): Promise<void> {
@@ -184,7 +206,10 @@ async function firstResultsIn(): Promise<void> {
     // on a step with nothing in it yet (the definition, EV0b's empty steps) the round's table stays shown; elsewhere it
     // is listed in Data, not shown over it
     if (!PLAN_PARTS.includes(back) && !(first && back === "run")) useSweeps.setState({ part: back });
-    notify(translate(useApp.getState().lang, "suResultsIn", { n: ft.name || ft.id }));
+    // SR11: shown and the study has a goal - straight to Results (the goal is the study's; Data is one click back)
+    const onResults = useSweeps.getState().part === "table" && !!get().study && hasGoal(get().study as Study);
+    if (onResults) useSweeps.getState().setView({ step: "results" });
+    notify(translate(useApp.getState().lang, onResults ? "suResultsInShown" : "suResultsIn", { n: ft.name || ft.id }));
     return;
   }
 }
@@ -361,11 +386,13 @@ function pollLoop(): void {
       const p = await studyApi.loopProgress(get().path);
       set({ loopProgress: p });
       if (p.points.length !== before) {                     // a round finished: its results are in the ranking now
+        const asked = flowAsked().n;
         const { study } = await studyApi.open(get().path);
         set({ study, saved: JSON.stringify(study) });
         void evaluate();
         void firstResultsIn().catch(notifyError);
-        void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ });
+        void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
+          .then(() => laterResultsIn(p.running, asked)).catch(notifyError);
       }
       if (p.running) pollLoop();
       else if (p.error) set({ error: p.error });

@@ -3173,9 +3173,16 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   watchdog (the process is ended), not a parameter of the program.
 - [x] SR8 The start grid and *near the best* inside an envelope typed as text (2026-12-14) - `next_sets._typed`: Space read only
   min / max / values, so a typed envelope ("1, 2", "1:0.01:5") gave a start grid over 0..1. test_loop typed.
-- [ ] SR9 (later) Suggested runs in a study use the study's envelope: on a table of 20 sets spread over a large envelope every kind
-  found 0 (the table's own values make the grid).
+- [x] SR9 Suggested runs in a study use the study's envelope (owner, 2026-12-15): on a table of 20 sets spread over a
+  large envelope edge / near the best found 0 and the gaps came off the envelope (Kp 1.53 of "1, 2"). `/api/sweep/suggest`
+  takes `study_path`; a table that is one of the study's (its whole table or a file) gets the study's `Space` through
+  its renames (next_sets.suggest(study=...)): snapped, inside, the scattered-set edge and near-the-best. test_loop.
 - [x] SR10 The best run in one clear place (owner, 2026-12-14): a card (BestRun.tsx) at the top of Next and on Results
   before a table is open - the best set that holds every condition, score, round, how many hold, *See it in Results*
   (opens the merged table, pins the set; 32-bit answer values matched to six digits); none holds: the closest and why.
   e2e test_sweep_cases (one_at_a_time).
+- [x] SR11 A round that comes back is shown in Results (owner, 2026-12-15: "shouldn't Results open by itself?"): round 1
+  of a study with a goal opens on Results; a later round: a notice with *Show in Results* (studyStore.laterResultsIn) -
+  shown by itself only on the study's own Next / Results page once the run stops and no step was clicked meanwhile (on
+  the table's Next runs the next round is set up at once: test_study_loop narrows a range there). One table only. The
+  case checklist's "Results seen" counts per run of the case (opened again: unseen). e2e test_sweep_cases.

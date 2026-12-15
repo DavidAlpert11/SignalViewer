@@ -362,6 +362,10 @@ export const en = {
   suFarmHint: "{{params_files}} is the list of the round's parameters files, {{round_dir}} its folder; the results are waited for in results/.",
   suSend: "Send round 1",
   suResultsIn: "Round 1's results are in: {n} - shown in Data.",
+  suResultsInShown: "Round 1's results are in: {n} - shown in Results (the study's goal). Data is one step back.",
+  lpRoundIn: "Round {k} came back - every round's runs are in the study's table.",
+  lpRoundInShown: "Round {k} came back - shown in Results with every round's runs.",
+  lpShowResults: "Show in Results",
   // the inputs as text and the sweep wrapper (owner, 2026-11-16)
     suWrapper: "A wrapper on this PC",
   suCommandWrapper: "The wrapper's command for a round",

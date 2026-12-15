@@ -221,8 +221,9 @@ def test_goal_before_any_run(pg):
     pg.wait_for_selector(".sw-run .rc-next")
     assert pg.locator(".rc-goal").count() == 0                                     # a goal: nothing to point to
     pg.keyboard.press("Control+z")                                               # one Undo: the objective back out
-    pg.wait_for_selector(".sw-next-side > .rc-goal[data-goal='0']")
+    pg.wait_for_function("!window.__svStudy.state().study.tables[0].objective?.expr")
     assert _study(pg, "s.tables[0].constraints") == ["err <= 0.5"]
+    assert pg.locator(".rc-goal").count() == 0                                     # SR5: a limit alone is a goal
 
 
 def test_one_open_menu_and_each_command_once(pg):

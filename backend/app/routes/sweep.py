@@ -668,6 +668,26 @@ class SuggestReq(BaseModel):
     focus: Optional[List[str]] = None    # S06: the parameters to explore (None: all)
     split: str = "equal"                 # equal | proportional | manual: how the budget is shared
     shares: Optional[Dict[str, int]] = None   # manual: each kind's number
+    study_path: Optional[str] = None     # SR9: the study open beside it - its envelope, when the table is one of its
+
+
+def _study_of(tid: str, path: Optional[str]):
+    """The study and the table's renames when the open table is one of the study's tables (its whole table or one of
+    its files); otherwise (None, None) - a table alone suggests from its own values."""
+    if not path:
+        return None, None
+    from svcore import launcher as L
+    from svcore import study as S
+    mine = os.path.abspath(_TABLES.get(tid, {}).get("path") or "")
+    try:
+        s = S.load(os.path.abspath(os.path.expanduser(path)))
+    except Exception:       # noqa: BLE001 - a study that no longer opens: the table's own values
+        return None, None
+    for t in s.tables:
+        files = {os.path.abspath(L.whole_path(s, t.id))} | {os.path.abspath(f) for f in s.table_files(t)}
+        if mine in files:
+            return s, dict(t.rename)
+    return None, None
 
 
 @router.post("/api/sweep/suggest")
@@ -677,11 +697,13 @@ def sweep_suggest(req: SuggestReq):
     goal = req.question.get("goal") or {}
     d = a["data"]
     several = len(req.question.get("objectives") or []) >= 2
+    study, rename = _study_of(req.id, req.study_path)
     return next_sets.suggest(p, d["#holds"], d.get("#goal"), goal.get("direction", "max") != "min",
                          d["#partial"], kinds, max(1, min(2000, req.budget)), focus=req.focus,
                          score=d.get("#score") if several else None, rank=d["#rank"],
                          robust=req.question.get("robust") or None,
-                         split=req.split if req.split in ("equal", "proportional", "manual") else "equal", shares=req.shares)
+                         split=req.split if req.split in ("equal", "proportional", "manual") else "equal", shares=req.shares,
+                         study=study, rename=rename)
 
 
 class SuggestExportReq(BaseModel):

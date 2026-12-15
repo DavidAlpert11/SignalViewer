@@ -54,7 +54,8 @@ function useNext(study: Study) {
     setBusy(true);
     const f = focus?.length && focus.length < params.length ? focus : null;
     try {
-      const r = await sweepApi.suggest(study.tableId, wireQuestion(study), kinds, budget, f, split, split === "manual" ? shares : undefined);
+      const r = await sweepApi.suggest(study.tableId, wireQuestion(study), kinds, budget, f, split, split === "manual" ? shares : undefined,
+        useStudyPanel.getState().open ? useStudyPanel.getState().path : null);
       setNext({ result: { ...r, at: stamp(), focus: f, key: keyOf(study, f) } });
       useSweeps.getState().journal("suggest", { n: r.suggestions.length });
     } catch (e) { notifyError(e); }

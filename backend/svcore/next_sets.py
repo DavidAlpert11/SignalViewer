@@ -443,12 +443,20 @@ def suggest(p: Prepared, holds: np.ndarray, goal: Optional[np.ndarray], maximize
             kinds: List[str], budget: int = 40, seed: int = 0, focus: Optional[List[str]] = None,
             score: Optional[np.ndarray] = None, rank: Optional[np.ndarray] = None,
             robust: Optional[Dict[str, Dict]] = None, split: str = "equal",
-            shares: Optional[Dict[str, int]] = None) -> Dict:
+            shares: Optional[Dict[str, int]] = None, study: Optional[studies.Study] = None,
+            rename: Optional[Dict[str, str]] = None) -> Dict:
     """A table's Suggested runs (`/api/sweep/suggest`). How the budget is shared (`split`, owner 2026-11-02):
     equal - in turns; proportional - by how many each kind has; manual - `shares` sets each kind's number.
     focus: the parameters to explore (S06) - only they move, the others stay at the set's values (gaps: at the
-    best set's); None: all. score (two objectives or more) picks the best sets instead of the goal."""
+    best set's); None: all. score (two objectives or more) picks the best sets instead of the goal.
+    study (SR9, the owner 2026-12-15): the table is a study's - its envelope (`Space`, through `rename`: the table's
+    column -> the study's name) keeps every suggestion on the allowed values, and a table of sets spread over the
+    envelope (no two on one line) still gets the edge and near the best: without it every kind found 0 there."""
     g = Grid(p)
+    space = None
+    if study is not None and p.params and all(g.numeric):
+        names = [(rename or {}).get(c, c) for c in p.params]
+        space = Space(study, names, g.values.to_numpy(dtype=float))
     only = None if focus is None else {p.params.index(c) for c in focus if c in p.params}
     order: List[int] = []
     if score is not None:                                   # several objectives: the weighted score
@@ -465,8 +473,11 @@ def suggest(p: Prepared, holds: np.ndarray, goal: Optional[np.ndarray], maximize
             bad = p.df[p.outputs].isna().any(axis=1).to_numpy()
             failed[np.unique(p.set_id[bad])] = True
         missing = [{"set": int(s)} for s in sorted(set(incomplete.tolist()) | set(np.where(failed)[0].tolist()))]
-    return propose(g, holds, kinds, budget, order=order, partial=partial, missing=missing, focus=only, rank=rank,
-                   robust=robust, seed=seed, split=split, shares=shares, anchor=anchor)
+    value = None
+    if space is not None and score is None and goal is not None:            # smaller is better, for the parabola
+        value = np.where(np.isfinite(goal), -goal if maximize else goal, np.inf)
+    return propose(g, holds, kinds, budget, order=order, value=value, partial=partial, missing=missing, focus=only,
+                   rank=rank, robust=robust, seed=seed, split=split, shares=shares, anchor=anchor, space=space)
 
 
 # ------------------------------------------------------------------ a study's next round

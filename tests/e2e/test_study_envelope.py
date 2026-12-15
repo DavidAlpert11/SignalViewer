@@ -125,7 +125,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     assert "statistics_99.csv" not in files and len([f for f in files if f.startswith("statistics_")]) == 60
     rep = json.load(open(os.path.join(folder, "next", "round_1", "round_report.json")))
     assert rep["sent"] == rep["back"] == 60 and rep["failed"] == [] and rep["unmatched"] == 0
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=60000)      # the first results shown at once
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
     _flow(pg, "next")
     pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
     pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 60")

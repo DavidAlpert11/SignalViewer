@@ -223,7 +223,7 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
     pg.locator(".su-send-btn").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=120000)
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=60000)      # the first results shown at once
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
     runs = pg.locator(".nr-runs")
@@ -270,7 +270,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.locator(".su-send-btn").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=120000)
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=60000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # SR11: shown in Results (the study has a goal)
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.locator(".lp-strategy [data-strategy=manual]").click()
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'manual'")

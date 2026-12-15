@@ -30,7 +30,8 @@ export default function CaseChecklist() {
   const [foldedAt, setFoldedAt] = useState("");
   const table = !!c && isTableCase(c.id);
   if (!c || !(table ? tablePath && norm(tablePath).startsWith(dir(c.path)) : path && norm(path) === norm(c.path))) return null;
-  const seen = seenAt === c.path, folded = foldedAt === c.path;
+  // seen: of this case's rounds (opened again, round 1 again - SR11 shows round 1 in Results by itself)
+  const seen = seenAt === c.path && (table || (p?.points.length ?? 0) > 0), folded = foldedAt === c.path;
   const setSeen = () => setSeenAt(c.path);
   const setFolded = (on: boolean) => setFoldedAt(on ? c.path : "");
   const running = !!p?.running;
