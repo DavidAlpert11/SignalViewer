@@ -297,7 +297,8 @@ For written feedback on every submission at once, see [the per-student recipe](c
 user name), a **footer line** ("Company confidential") and a **logo** (PNG, JPG or SVG up to 512 KB, kept in the
 app's settings folder). Every written report then carries them: the page (and its Confluence copy) shows the logo
 and the organisation above the title - top-left, top-right in Hebrew - the author after the date, the footer line at
-the end; PDF puts them in each page's header and foot, Word in its page header and footer. *Keep mine in this
+the end; PDF puts them in each page's header and foot, Word in its page header and footer - beside the report's
+title and the page number, which PDF and Word show on every page, signed or not. *Keep mine in this
 report* puts the signature in the report itself, so a template saved from it signs its reports whoever makes them
 (a team's template); *Remove it* goes back to each user's own. An SVG logo reaches PDF and Word only where
 `cairosvg` is installed (the page always shows it); the LaTeX project does not carry it.

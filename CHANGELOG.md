@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Word reports carry the title and the page number on every page**, as the PDF does: the logo and organisation (when the
+  reports are signed), the report's title, *Page N* - in Hebrew right to left.
+
 - **End to end judges by the icon on the map.** Set the map's objects to a drone, a ship or a missile and *End to end*
   checks the chain against that platform's limits and mixer - as a report's `[[profile X]]` does (before, only the report
   and the command line did).

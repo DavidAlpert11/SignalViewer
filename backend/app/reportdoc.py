@@ -1327,25 +1327,49 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                 doc.add_page_break()
 
     from app import report_brand               # TR20: the signature in the page header and footer of every page
+    from docx.enum.text import WD_TAB_ALIGNMENT
     brand = report_brand.brand(req)
+    sec = doc.sections[0]
+    # BR1: as the PDF - the logo and organisation at the start, the report's title in the middle, the page at the end
+    title = req.get("title") or next((b["text"] for b in blocks if b["t"] == "heading" and b["level"] == 1), "") or "Signal Viewer report"
+    width = int(sec.page_width or Inches(8.5)) - int(sec.left_margin or 0) - int(sec.right_margin or 0)
+    hp = sec.header.paragraphs[0]
+    if lang == "he":                                    # a right-to-left paragraph: its tabs count from the right
+        ppr = hp._p.get_or_add_pPr()
+        b_ = OxmlElement("w:bidi"); b_.set(qn("w:val"), "1"); ppr.append(b_)
+    stops = hp.paragraph_format.tab_stops
+    stops.add_tab_stop(int(width / 2), WD_TAB_ALIGNMENT.CENTER)
+    stops.add_tab_stop(int(width), WD_TAB_ALIGNMENT.RIGHT)
+    grey = RGBColor(0x5A, 0x69, 0x79)
+
+    def small(text: str, bold: bool = False):
+        r = hp.add_run(text); r.font.size = Pt(8 if not bold else 9); r.font.color.rgb = grey; r.bold = bold or None
+        if para_rtl(text, lang):
+            rt = OxmlElement("w:rtl"); rt.set(qn("w:val"), "1"); r._r.get_or_add_rPr().append(rt)
+        return r
+    logo = report_brand.logo_png(brand) if brand else None
+    if logo:
+        try:
+            hp.add_run().add_picture(io.BytesIO(logo), height=Inches(0.35))
+            hp.add_run(" ")
+        except Exception:                               # a logo Word cannot take never stops the report
+            pass
+    if brand and brand.get("org"):
+        small(brand["org"], True)
+    small("\t" + title + "\t" + S["page"] + " ")
+    page = small("")                                    # Word's PAGE field: the number of the page it is printed on
+    for kind, text in (("begin", None), (None, " PAGE "), ("separate", None), (None, "1"), ("end", None)):
+        if kind:
+            el = OxmlElement("w:fldChar"); el.set(qn("w:fldCharType"), kind)
+        elif text == " PAGE ":
+            el = OxmlElement("w:instrText"); el.set(qn("xml:space"), "preserve"); el.text = text
+        else:
+            el = OxmlElement("w:t"); el.text = text
+        page._r.append(el)
     if brand:
-        sec = doc.sections[0]
-        hp = sec.header.paragraphs[0]
-        logo = report_brand.logo_png(brand)
-        if logo:
-            try:
-                hp.add_run().add_picture(io.BytesIO(logo), height=Inches(0.45))
-                hp.add_run("  ")
-            except Exception:                           # a logo Word cannot take never stops the report
-                pass
-        if brand.get("org"):
-            r = hp.add_run(brand["org"]); r.bold = True; r.font.size = Pt(10)
-        if lang == "he":
-            hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            rtlize(hp, brand.get("org") or "")
         fp = sec.footer.paragraphs[0]
         line = " · ".join(x for x in (brand.get("author") or "", datetime.now().strftime("%Y-%m-%d"), brand.get("footer") or "") if x)
-        r = fp.add_run(line); r.font.size = Pt(8); r.font.color.rgb = RGBColor(0x5A, 0x69, 0x79)
+        r = fp.add_run(line); r.font.size = Pt(8); r.font.color.rgb = grey
         fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if lang == "he":
             rtlize(fp, line)

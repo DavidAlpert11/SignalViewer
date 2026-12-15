@@ -69,6 +69,17 @@ def test_the_page_pdf_and_word_carry_it(home, tmp_path):
     footer = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("word/footer"))
     assert "Acme Flight Test" in header and "<pic:pic" in header
     assert "Dana Levi" in footer and "Company confidential" in footer
+    assert "Bench test" in header and "Page " in header and "PAGE" in header      # BR1: the title and a page-number field
+
+
+def test_word_has_the_title_and_page_unsigned_and_in_hebrew(home, tmp_path):
+    """BR1: without a signature too, as the PDF; a Hebrew report's header runs right to left"""
+    for lang, page in (("en", "Page "), ("he", "עמוד ")):
+        out = tmp_path / ("r_%s.docx" % lang)
+        build_doc_docx(Store(), {**REQ, "lang": lang, "text": "# בדיקת ספסל\n\nטקסט." if lang == "he" else REQ["text"]}, str(out))
+        header = "".join(zipfile.ZipFile(out).read(n).decode("utf-8") for n in zipfile.ZipFile(out).namelist() if n.startswith("word/header"))
+        assert page in header and 'w:fldCharType="begin"' in header and "PAGE" in header
+        assert ("בדיקת ספסל" in header and "<w:bidi" in header) if lang == "he" else ("Bench test" in header and "<w:bidi" not in header)
 
 
 def test_the_author_is_the_computers_user_and_a_template_wins(home, monkeypatch):
