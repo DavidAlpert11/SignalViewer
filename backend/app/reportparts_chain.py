@@ -25,14 +25,16 @@ STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": 
                 "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
-               "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed"},
+               "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
+               "modes": "modes", "spread": "solutions", "innovations": "innovations"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
-               "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין"}}
+               "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
+               "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
-              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות"}
+              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים"}
 HOLDS = {"en": {"height": "pitch holds the height, throttle the speed", "speed": "pitch holds the speed", "both": "both shared"},
          "he": {"height": "העלרוד מחזיק גובה, המצערת מהירות", "speed": "העלרוד מחזיק מהירות", "both": "משותף"}}
 EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "roll": "roll", "pitch": "pitch", "alpha": "alpha", "beta": "beta",
@@ -105,6 +107,14 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "no truth to compare with - record the 6-DOF (6dof.*)",
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
+        "cmdLimit": "the command sits at its {edge} ({v}) {share} of the time, first at {t} s",
+        "modeChains": "{n} mode segments, {k} changes, {c} different command chain(s)",
+        "modeChatter": "the mode changes back and forth: {k} changes in {t0}–{t1} s ({n}×)",
+        "modeNoSettle": "{n} loop(s) never settle after a mode change - {loop} after {t} s (into {mode})",
+        "accOk": "against the acceleration achieved ({src}) in {n} segment(s): RMS at most {rms} m/s²",
+        "accBad": "off the acceleration achieved ({src}) in {n} segment(s) - first in {mode}: RMS {rms} m/s² (more than {lim} % of its command's span)",
+        "accNoAchieved": "the acceleration achieved is not known on axis {axis} - record the truth's velocity and attitude, or the IMU's accelerometers",
+        "targetGeo": "a moving target: from {r0} m, closing at {v} m/s, line of sight turning up to {los}°/s; nearest {miss} m at {t} s",
         "imuTruthOk": "{n} axes against the truth's motion (gyros: its body rates; accelerometers: the specific force), each within its bounds; {rate} Hz",
         "unitMix": "{a} differs from its truth by a factor {f} - {ua} against {ub}: compared after the factor was taken out",
         "axisBias": "{a}: bias {v} {u} (more than {lim} {u})",
@@ -209,6 +219,14 @@ WHY: Dict[str, Dict[str, str]] = {
         "noTruth": "אין אמת להשוות אליה - הקליטו את ה-6DOF (6dof.*)",
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
+        "cmdLimit": "הפקודה נמצאת ב{edge} שלה ({v}) {share} מהזמן, לראשונה ב-{t} ש'",
+        "modeChains": "{n} קטעי מוד, {k} מעברים, {c} שרשראות פקודה שונות",
+        "modeChatter": "המוד מתחלף הלוך ושוב: {k} מעברים ב-{t0}–{t1} ש' ({n} פעמים)",
+        "modeNoSettle": "{n} חוגים לא מתייצבים אחרי מעבר מוד - {loop} אחרי {t} ש' (אל {mode})",
+        "accOk": "מול התאוצה שהושגה ({src}) ב-{n} קטעים: RMS לכל היותר {rms} מ'/ש'²",
+        "accBad": "רחוק מהתאוצה שהושגה ({src}) ב-{n} קטעים - הראשון ב-{mode}: RMS {rms} מ'/ש'² (יותר מ-{lim} % מטווח הפקודה)",
+        "accNoAchieved": "התאוצה שהושגה אינה ידועה בציר {axis} - להקליט את המהירות והזוויות של האמת, או את מדי התאוצה של ה-IMU",
+        "targetGeo": "מטרה נעה: מ-{r0} מ', מתקרבים ב-{v} מ'/ש', קו הראייה מסתובב עד {los}°/ש'; הקרוב ביותר {miss} מ' ב-{t} ש'",
         "imuTruthOk": "{n} צירים מול התנועה של האמת (ג'ירו: קצבי הגוף שלה; מדי תאוצה: הכוח הסגולי), כל אחד בתוך הגבולות; {rate} Hz",
         "unitMix": "{a} שונה מהאמת שלו בפקטור {f} - {ua} מול {ub}: הושווה אחרי שהפקטור הוצא",
         "axisBias": "{a}: הטיה {v} {u} (יותר מ-{lim} {u})",
@@ -295,6 +313,8 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k == "names":
             more = int(v.get("more") or 0)
             vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
+        elif k == "src":
+            vals[k] = {"truth": "the truth" if lang == "en" else "האמת", "imu": "the IMU" if lang == "en" else "ה-IMU"}.get(str(x), str(x))
         elif k == "segs":                                # GN2: the solution flown on, stretch by stretch
             vals[k] = ", ".join("%s %s–%s s" % (sg["name"], secs(sg["t0"]), secs(sg["t1"])) for sg in x[:12])
         elif k == "axis" and lang == "he":
@@ -447,6 +467,13 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "nav_head": ["Solution", "Status", "Horizontal RMS / max (m)", "Height RMS (m)", "Drift (m/min)", "Velocity RMS N / E / D (m/s)", "Attitude RMS roll / pitch / heading (°)", "Resets", "Nearest other (RMS m)"],
             "loop_head": ["Loop", "Kind", "Status", "RMS", "Delay (s)", "Overshoot", "Why"], "model_head": ["Datum", "Value", "Status", "Rule"],
             "mix_head": ["Output", "Status", "R²", "Saturated", "Coefficients"],
+            "mode_lead": "**The command chain per mode** (in control: ● · recorded but not in control: ○ · not recorded: —).",
+            "mode_head0": ["Mode", "From (s)", "To (s)", "Chain (outermost first)"],
+            "chg_lead": "**At each mode change** - what entered and left the chain; each command's jump, how long its loop took to settle, whether it started inside its band.",
+            "chg_head": ["At (s)", "From → to", "Entered", "Left", "Commands (jump; settled after s; inside)"],
+            "acc_lead": "**The acceleration loop, segment by segment** - `{name}` against the acceleration achieved ({src}, {axis}).",
+            "acc_head": ["Mode", "From (s)", "To (s)", "RMS (m/s²)", "Mean (m/s²)", "Delay (s)", "Largest (m/s²)", "Command span (m/s²)"],
+            "never": "never", "yes_": "yes", "no_": "no",
             "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
             "wp_lead": "**The path against its {n} waypoints** ({shape}; judged on {src} `{track}`{frame}).",
             "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed",
@@ -469,6 +496,13 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "nav_head": ["פתרון", "מצב", "אופקי RMS / מקס' (מ')", "גובה RMS (מ')", "סחיפה (מ'/דקה)", "מהירות RMS צפון / מזרח / מטה (מ'/ש')", "זוויות RMS גלגול / עלרוד / כיוון (°)", "איפוסים", "הקרוב מהאחרים (RMS מ')"],
             "loop_head": ["חוג", "סוג", "מצב", "RMS", "השהיה (ש')", "חריגה", "למה"], "model_head": ["נתון", "ערך", "מצב", "כלל"],
             "mix_head": ["יציאה", "מצב", "R²", "ברוויה", "מקדמים"],
+            "mode_lead": "**שרשרת הפקודות בכל מוד** (בשליטה: ● · הוקלט ולא בשליטה: ○ · לא הוקלט: —).",
+            "mode_head0": ["מוד", "מ- (ש')", "עד (ש')", "שרשרת (החיצוני קודם)"],
+            "chg_lead": "**בכל מעבר מוד** - מה נכנס ומה יצא מהשרשרת; הקפיצה של כל פקודה, כמה זמן לקח לחוג שלה להתייצב, האם התחיל בתוך הפס שלו.",
+            "chg_head": ["ב- (ש')", "מ- → אל", "נכנס", "יצא", "פקודות (קפיצה; התייצב אחרי ש'; בפנים)"],
+            "acc_lead": "**חוג התאוצה, קטע אחר קטע** - `{name}` מול התאוצה שהושגה ({src}, {axis}).",
+            "acc_head": ["מוד", "מ- (ש')", "עד (ש')", "RMS (מ'/ש'²)", "ממוצע (מ'/ש'²)", "השהיה (ש')", "הגדול (מ'/ש'²)", "טווח הפקודה (מ'/ש'²)"],
+            "never": "אף פעם", "yes_": "כן", "no_": "לא",
             "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
             "wp_lead": "**המסלול מול {n} נקודות הציון** ({shape}; נשפט לפי {src} `{track}`{frame}).",
             "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה",
@@ -635,6 +669,13 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     for e in els:
         if e.get("kind") == "path" and (e.get("numbers") or {}).get("legs"):
             _waypoints(p, e["numbers"], W, sw)
+        elif e.get("kind") == "modes" and (e.get("numbers") or {}).get("segments"):
+            _modes(p, e["numbers"], W, r["kindWords"])
+        elif e.get("kind") == "accel" and (e.get("numbers") or {}).get("segments"):
+            n = e["numbers"]
+            p.say(W["acc_lead"].format(name=e["element"].replace(" (achieved)", ""), src=W["wp_src"].get(n.get("source") or "", n.get("source") or ""), axis=n.get("axis")))
+            p.say(table(W["acc_head"], [[x["mode"] or "—", secs(x["t0"]), secs(x["t1"]), _v(x["rms"]), _v(x["mean"]), _v(x["delay"]), _v(x["max"]), _v(x["span"])]
+                                        for x in n["segments"]]))
     if o.get("table"):
         return
     bad = sorted([e for e in els if e["status"] in ("error", "limit") and len(e.get("ids") or []) == 2],
@@ -648,6 +689,24 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         if r.get("mode"):
             lines.append(sig_line(r["mode"], rp.bare(r["mode"].split("/", 1)[1]), 4, state=True))
         p.plot(W["plot"].format(m=e["label"]), lines, caption="%s: %s" % (r["statusWords"][e["status"]], e["text"]))
+
+
+def _modes(p: Part, n: Dict, W: Dict, kinds: Dict):
+    """GN3: a table mode segment × loops (in control / not / not recorded) with the chain, then one row per change"""
+    segs = n["segments"]
+    loops = list(dict.fromkeys(k for sg in segs for k in sg["loops"]))
+    mark = {"active": "●", "inactive": "○", "absent": "—"}
+    p.say(W["mode_lead"])
+    p.say(table(W["mode_head0"] + loops, [[sg["mode"] or "—", secs(sg["t0"]), secs(sg["t1"]), " → ".join(kinds.get(k, k) for k in sg["chain"])]
+                                          + [mark[sg["loops"].get(lp, "absent")] for lp in loops] for sg in segs]))
+    if n.get("changes"):
+        def cell(x: Dict) -> str:
+            st = W["never"] if x.get("settle") is None and "settle" in x else _v(x.get("settle"))
+            return "%s (%s; %s; %s)" % (x["loop"], _v(x.get("jump")), st, W["yes_"] if x.get("inside") else W["no_"])
+        p.say(W["chg_lead"])
+        p.say(table(W["chg_head"], [[secs(c["t"]), "%s → %s" % (c["from"] or "—", c["to"] or "—"), ", ".join(kinds.get(k, k) for k in c["entered"]) or "—",
+                                     ", ".join(kinds.get(k, k) for k in c["left"]) or "—", "; ".join(cell(x) for x in c["loops"] if x.get("jump")) or "—"]
+                                    for c in n["changes"]]))
 
 
 def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):

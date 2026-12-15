@@ -42,7 +42,11 @@ W: Dict[str, Dict[str, Any]] = {
             "guidance": "Each loop's response against its command, by its kind: how closely it follows, delay, overshoot, a response held at its rate limit; "
                         "who holds height and who speed; the path - every waypoint of the mission (a list sent, or the one in force) reached or skipped in its order, "
                         "how near and when, the altitude at it against the planned, each leg's cross-track, a circle against its own centre and radius, the mission's own sanity "
-                        "(two points at one place, a turn sharper than the vehicle flies, a point below the start; non-navigation commands listed), the miss at the target.",
+                        "(two points at one place, a turn sharper than the vehicle flies, a point below the start; non-navigation commands listed), the miss at the target "
+                        "(a moving one: range, closing speed, line-of-sight rate). Per mode segment, the command chain - which command kinds are in control there, outermost "
+                        "first - and at each mode change what entered and left it, each command's jump, settling, a start inside its band, chattering; the acceleration "
+                        "loop in every segment against the acceleration achieved (the truth's, else the IMU's; the body's axis or the path's, whichever the command fits); "
+                        "each command against its own limit.",
             "control": "The attitude and rate loops, the same way: response against command, per mode.",
             "actuators": "Each actuator's feedback against its command: delay, the fastest rate against a rate limit, time at a stop.",
             "mixer": "The mixing matrix fitted from the recording (inputs → outputs): its type, how well each output is explained, time at a stop.",
@@ -60,7 +64,8 @@ W: Dict[str, Dict[str, Any]] = {
             "navigation": "error against the truth ≤ {navErr} m; velocity ≤ {navVelErr} m/s and attitude ≤ {navAttErr}° RMS; a jump ≤ {navJump} m; a test ratio over its gate ≤ {innovShare} % of the time",
             "guidance": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; "
                         "waypoint within {wpRadius} m, in order; altitude at it within {wpAltErr} m; cross-track ≤ {xtrack} m; a circle within {orbitErr} m of its own; "
-                        "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m",
+                        "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m; an acceleration command within {accErr} % of its span of the acceleration achieved; "
+                        "a command at its own limit ≤ {satShare} % of the time",
             "control": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %",
             "actuators": "the same following bound; at a stop ≤ {satShare} % of the time",
             "mixer": "R² ≥ {r2}; at a stop ≤ {satShare} % of the time",
@@ -94,7 +99,10 @@ W: Dict[str, Dict[str, Any]] = {
                           "החידושים ויחסי הבדיקה שהמסנן הקליט.",
             "guidance": "התגובה של כל חוג מול הפקודה שלו, לפי סוגו: עד כמה הוא עוקב, השהיה, חריגה, תגובה שנתקעת בגבול הקצב; מי מחזיק גובה ומי מהירות; "
                         "המסלול - כל נקודת ציון במשימה (רשימה שנשלחה, או הנקודה שבתוקף) הושגה או דולגה לפי הסדר, כמה קרוב ומתי, הגובה בה מול המתוכנן, הסטייה מהקו בכל רגל, "
-                        "הקפה מול המרכז והרדיוס שלה, והמשימה עצמה (שתי נקודות במקום אחד, פנייה חדה ממה שהכלי טס, נקודה מתחת לנקודת ההתחלה; פקודות שאינן ניווט מפורטות), ההחטאה במטרה.",
+                        "הקפה מול המרכז והרדיוס שלה, והמשימה עצמה (שתי נקודות במקום אחד, פנייה חדה ממה שהכלי טס, נקודה מתחת לנקודת ההתחלה; פקודות שאינן ניווט מפורטות), ההחטאה במטרה "
+                        "(מטרה נעה: טווח, מהירות התקרבות, קצב קו ראייה). בכל קטע מוד - שרשרת הפקודות: אילו סוגי פקודה בשליטה, החיצוני קודם; בכל מעבר מוד מה נכנס ומה יצא, "
+                        "הקפיצה של כל פקודה, התייצבות, התחלה בתוך הפס, ריצוד; חוג התאוצה בכל קטע מול התאוצה שהושגה (של האמת, אחרת של ה-IMU; ציר הגוף או ציר המסלול - מה שהפקודה מתאימה לו); "
+                        "כל פקודה מול הגבול שלה.",
             "control": "חוגי הזווית והקצב, באותה דרך: תגובה מול פקודה, בכל מוד.",
             "actuators": "המשוב של כל מפעיל מול הפקודה שלו: השהיה, הקצב המהיר ביותר מול גבול קצב, הזמן בקצה המהלך.",
             "mixer": "מטריצת הערבוב מותאמת מההקלטה (כניסות ← יציאות): הסוג שלה, עד כמה כל יציאה מוסברת, הזמן בקצה המהלך.",
@@ -111,7 +119,8 @@ W: Dict[str, Dict[str, Any]] = {
             "navigation": "שגיאה מול האמת ≤ {navErr} מ'; מהירות ≤ {navVelErr} מ'/ש' וזוויות ≤ {navAttErr}° RMS; קפיצה ≤ {navJump} מ'; יחס בדיקה מעל השער ≤ {innovShare} % מהזמן",
             "guidance": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; "
                         "נקודת ציון בתוך {wpRadius} מ', לפי הסדר; הגובה בה בתוך {wpAltErr} מ'; סטייה מהקו ≤ {xtrack} מ'; הקפה בתוך {orbitErr} מ' מהמעגל שלה; "
-                        "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'",
+                        "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'; פקודת תאוצה בתוך {accErr} % מהטווח שלה מהתאוצה שהושגה; "
+                        "פקודה בגבול שלה ≤ {satShare} % מהזמן",
             "control": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %",
             "actuators": "אותו גבול עקיבה; בקצה המהלך ≤ {satShare} % מהזמן",
             "mixer": "R² ≥ {r2}; בקצה המהלך ≤ {satShare} % מהזמן",

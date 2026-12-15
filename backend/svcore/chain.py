@@ -61,6 +61,8 @@ DEFAULTS: Dict[str, float] = {
     # GN2: an IMU axis against the truth - a gyro's bias (deg/s, in the truth's own unit), an accelerometer's (m/s²), a
     # scale factor off 1 (%, every sensor)
     "biasGyro": 1.0, "biasAcc": 0.5, "scaleErr": 5.0,
+    # GN3: an acceleration command against the acceleration achieved - the RMS error over this share of the command's span (%)
+    "accErr": 20.0,
     "r2": 0.95, "endHeight": 10.0,
     # IN6: [[chain fidelity]] - a measure of the simulation and the test differs beyond this share (%)
     "fidelityTol": 30.0,
@@ -1978,6 +1980,188 @@ def path_element(path: Dict, o: Dict, ids: Sequence[str], source: str) -> Dict:
                         "other": path.get("other") or [], "edits": path.get("edits") or [], "source": source, "track": path.get("track")}}
 
 
+def command_limit(e: Dict, read: Reader, o: Dict) -> Optional[Tuple[str, Dict]]:
+    """GN3: a command that sits at its own largest or smallest value `satShare` % of the time or more"""
+    from svcore import chain_guid as cg
+    t, y = read(e["ids"][0])
+    lim = cg.at_limit(_f(t), _f(y))
+    if lim["share"] * 100 >= o["satShare"]:
+        e.setdefault("numbers", {})["cmdLimit"] = lim
+        return ("cmdLimit", {"share": lim["share"], "edge": lim["edge"], "v": lim["value"], "t": lim["t0"]})
+    return None
+
+
+ACC_AXES = {"x": ("x", "lon", "long", "fwd", "ax", "nx"), "y": ("y", "lat", "side", "ay", "ny"), "z": ("z", "n", "vert", "normal", "az", "nz", "up")}
+CMD_WORDS = ("cmd", "sp", "des", "dem", "ref", "setpoint", "target", "tgt", "command")
+
+
+def _acc_axis(name: str) -> Optional[str]:
+    """the body axis an acceleration command acts on, from its leaf's words (acc_y_cmd, lat_acc, nz_dem...)"""
+    toks = [x for x in re.split(r"[_.\s]+", rp.bare(name).rsplit(".", 1)[-1].lower()) if x]
+    for ax, ws in ACC_AXES.items():
+        if any(tk in ws for tk in toks):
+            return ax
+    return None
+
+
+def moving_target(p: Dict, name: str, track: Sequence[Series], read: Reader) -> Optional[Dict[str, Any]]:
+    """GN3: a target recorded as it moves (20 positions or more): range, closing speed, line-of-sight rate and the miss
+    against the vehicle's track, on the track's clock"""
+    from svcore import chain_guid as cg
+    t_ = next((x for x in p["targets"] if x["name"] == name), None)
+    if t_ is None or not (t_["picks"].get("lat") and t_["picks"].get("lon")):
+        return None
+    la, lo = read(t_["picks"]["lat"]["id"]), read(t_["picks"]["lon"]["id"])
+    if len(held_points(la, lo)) < 20:
+        return None
+    tt = _f(track[0][0])
+    lat0, lon0 = float(np.nanmedian(_f(track[0][1]))), float(np.nanmedian(_f(track[1][1])))
+    n, e = _local(lat0, lon0, track[0][1], np.interp(tt, _f(track[1][0]), _f(track[1][1])))
+    d = -np.interp(tt, _f(track[2][0]), _f(track[2][1])) if len(track) > 2 else np.zeros(len(tt))
+    tn, te = _local(lat0, lon0, np.interp(tt, _f(la[0]), _f(la[1])), np.interp(tt, _f(lo[0]), _f(lo[1])))
+    al = t_["picks"].get("alt")
+    td = -np.interp(tt, *(lambda s_: (_f(s_[0]), _f(s_[1])))(read(al["id"]))) if al else d
+    m = (tt >= max(float(_f(la[0])[0]), float(tt[0]))) & (tt <= min(float(_f(la[0])[-1]), float(tt[-1])))
+    if m.sum() < 5:
+        return None
+    return cg.target_geometry(tt[m], n[m], e[m], d[m], tn[m], te[m], td[m])
+
+
+def guidance_modes(p: Dict, els: List[Dict], read: Reader, modes, o: Dict, ids: Sequence[str],
+                   window: Optional[Tuple[float, float]]) -> List[Dict]:
+    """GN3: the command chain in every mode segment (which command kinds are in control: recorded, and not found off
+    their response for the mode - rp.poor_tracking's per-mode judgement), what changed at each mode change (entered,
+    left, each command's jump, how long its loop took to settle, whether it started inside its band), chattering; then
+    each acceleration command against the acceleration achieved (the truth's specific force on its axis, else the
+    IMU's), per segment"""
+    from svcore import chain_guid as cg
+    from svcore import chain_nav as cn
+    loops = [e for e in els if len(e.get("ids") or []) == 2 and e.get("layer") in ("guidance", "control", "actuators") and e["status"] != "none"]
+    out: List[Dict] = []
+    if not loops:
+        return out
+    spans_ = [read(e["ids"][0]) for e in loops]
+    t0 = window[0] if window else min(float(_f(x[0])[0]) for x in spans_ if len(x[0]))
+    t1 = window[1] if window else max(float(_f(x[0])[-1]) for x in spans_ if len(x[0]))
+    segs = cg.segments(modes, t0, t1)
+    rows: List[Dict[str, Any]] = []
+    for sg in segs:
+        st: Dict[str, str] = {}
+        kinds: List[str] = []
+        for e, sp in zip(loops, spans_):
+            if not cg.recorded(sp, sg["t0"], sg["t1"]):
+                st[e["element"]] = "absent"
+                continue
+            off = any(m.get("mode") == sg["mode"] and m.get("inactive") for m in e.get("modes") or [])
+            st[e["element"]] = "inactive" if off else "active"
+            if not off:
+                kinds.append(e.get("kind") or "other")
+        rows.append({**sg, "loops": st, "chain": cg.chain_text(kinds)})
+    changes: List[Dict[str, Any]] = []
+    unsettled: List[Dict[str, Any]] = []
+    for k in range(1, len(rows)):
+        a_, b_ = rows[k - 1], rows[k]
+        tq = b_["t0"]
+        ch_: Dict[str, Any] = {"t": tq, "from": a_["mode"], "to": b_["mode"],
+                               "entered": [x for x in b_["chain"] if x not in a_["chain"]], "left": [x for x in a_["chain"] if x not in b_["chain"]],
+                               "loops": []}
+        for e, sp in zip(loops, spans_):
+            if b_["loops"].get(e["element"]) != "active":
+                continue
+            ms = read(e["ids"][1])
+            before, after = cg.at(sp, tq, -1), cg.at(sp, tq, 1)
+            band = float(e.get("threshold") or 0.0)
+            rsp = cg.at(ms, tq, 1)
+            jump = (after - before) if before is not None and after is not None else None
+            if jump is not None and any(w in e["element"].lower() for w in WRAPS):
+                jump = float(_wrap(np.array([jump]), 360.0)[0])     # a heading's jump the short way round
+            row = {"loop": e["element"], "jump": jump,
+                   "inside": bool(rsp is not None and after is not None and band and abs(rsp - after) <= band)}
+            if band:
+                row["settle"] = cg.settle(sp, ms, tq, band, b_["t1"])
+                if row["settle"] is None and b_["t1"] - tq >= 2.0 and e.get("layer") != "actuators":
+                    unsettled.append({"loop": e["element"], "t": tq, "mode": b_["mode"]})
+            ch_["loops"].append(row)
+        changes.append(ch_)
+    chat = cg.chatter([c_["t"] for c_ in changes])
+    if modes is not None and len(rows) > 1:
+        why: List[Tuple[str, Dict]] = []
+        status = "ok"
+        if chat:
+            status = "doubt"
+            why.append(("modeChatter", {"n": len(chat), "t0": chat[0]["t0"], "t1": chat[0]["t1"], "k": chat[0]["n"]}))
+        if unsettled:
+            status = worst([status, "limit"])
+            why.append(("modeNoSettle", {"n": len(unsettled), "loop": unsettled[0]["loop"], "t": unsettled[0]["t"], "mode": unsettled[0]["mode"]}))
+        why.append(("modeChains", {"n": len(rows), "k": len(changes), "c": len({tuple(r["chain"]) for r in rows})}))
+        out.append({"element": "modes", "kind": "modes", "status": status, "why": why, "ids": [],
+                    "numbers": {"segments": rows, "changes": changes, "chatter": chat}})
+    # the acceleration loop in every segment, against the acceleration achieved
+    truth = p.get("truth")
+    imu = _imu(p)
+    ach: Dict[str, Series] = {}
+    src = None
+    if truth:
+        pos = _position(truth, read)
+        vel, _ = _velocity(truth, read, pos)
+        att = _attitude_deg(truth, read)
+        if vel is not None and att is not None:
+            t = _f(vel[0][0])
+            v = [np.interp(t, _f(x), _f(y)) for x, y in vel]
+            an = [np.radians(np.interp(t, _f(x), _f(y))) for x, y in att]
+            sf = cn.specific_force(t, *v, *an)
+            ach = {ax: (t, sf[:, k]) for k, ax in enumerate("xyz")}
+            # the same acceleration along the path: along it, to its right (horizontal), up - a command may be either
+            an_, ae_, ad_ = (np.gradient(x, t) for x in v)
+            vh = np.maximum(np.hypot(v[0], v[1]), 0.5)
+            ach.update({"path x": (t, (v[0] * an_ + v[1] * ae_) / vh), "path y": (t, (v[0] * ae_ - v[1] * an_) / vh), "path z": (t, -ad_)})
+            src = "truth"
+    if not ach and imu:
+        k_ = 1.0 if imu["accUnit"] != "g" else cn.G
+        ach = {ax: (lambda s: (_f(s[0]), _f(s[1]) * k_))(read(i)) for ax, i in zip("xyz", imu["acc"])}
+        src = "imu"
+    cmds: List[Tuple[str, str]] = [(e["element"], e["ids"][0]) for e in loops if e.get("kind") == "accel"]
+    have = {x[1] for x in cmds}
+    for i in ids:                                        # an acceleration command with no response recorded
+        nm = i.split("/", 1)[1] if "/" in i else i
+        g_, leaf = split(nm)
+        lf = leaf.lower()
+        if i not in have and kind_of(lf, g_) == "accel" and layer_of(g_, "accel") == "guidance" and any(w in lf.split("_") for w in CMD_WORDS):
+            cmds.append((rp.bare(nm), i))
+    for name, cid in cmds:
+        ax = _acc_axis(cid.split("/", 1)[1] if "/" in cid else cid)
+        if not ax or ax not in ach:
+            out.append({"element": name + " (achieved)", "kind": "accel", "status": "none", "ids": [cid],
+                        "why": [("accNoAchieved", {"axis": ax or "?"})], "numbers": {}})
+            continue
+        cmd = read(cid)
+        # which acceleration the command means - the body's axis or the path's, and its sign (an upward command
+        # against a body z that points down): the one it fits best over the whole recording
+        best_ = None
+        for frame in (ax, "path " + ax):
+            if frame not in ach:
+                continue
+            for sgn in (1.0, -1.0):
+                cand = (ach[frame][0], sgn * _f(ach[frame][1]))
+                w_ = cg.accel_achieved(cmd, cand, t0, t1)
+                if w_ and (best_ is None or w_["rms"] < best_[0]):
+                    best_ = (w_["rms"], cand, frame)
+        if best_ is None:
+            continue
+        a_s, axis_used = best_[1], best_[2]
+        per = []
+        for sg in segs:
+            r_ = cg.accel_achieved(cmd, a_s, sg["t0"], sg["t1"])
+            if r_ and r_["span"] > 0:
+                per.append({"mode": sg["mode"], "t0": sg["t0"], "t1": sg["t1"], **r_})
+        bad = [x for x in per if x["rms"] > o["accErr"] / 100 * max(x["span"], 1e-9) and x["span"] > 0.1]
+        why = [("accBad", {"n": len(bad), "mode": bad[0]["mode"] or "—", "rms": bad[0]["rms"], "lim": o["accErr"], "src": src})] if bad else \
+              [("accOk", {"n": len(per), "rms": max((x["rms"] for x in per), default=None), "src": src})]
+        out.append({"element": name + " (achieved)", "kind": "accel", "status": "limit" if bad else "ok", "ids": [cid],
+                    "why": why, "numbers": {"axis": axis_used, "source": src, "segments": per}})
+    return out
+
+
 def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, opts: Optional[Dict] = None,
           model: Optional[Dict[str, Any]] = None, ids: Sequence[str] = (), site: Optional[Dict[str, Any]] = None,
           window: Optional[Tuple[float, float]] = None) -> Dict:
@@ -2092,19 +2276,35 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
                 g.append(path_element(path, o, wp_ids, "truth" if track_obj is p.get("truth") else
                                       "navigation" if track_obj in p["navigation"] else "receiver"))
             for tg in path["targets"]:
+                why_t: List[Tuple[str, Dict]] = [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})]
+                geo = moving_target(p, tg["name"], track, read)     # GN3: a target that moves - its geometry
+                if geo:
+                    tg["geometry"] = geo
+                    why_t.append(("targetGeo", {"r0": geo["range0"], "v": geo["closing"], "los": geo["losMax"], "miss": geo["miss"], "t": geo["t"]}))
                 g.append({"element": tg["name"] or "target", "kind": "target", "status": tg["status"], "numbers": tg,
-                          "why": [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})], "ids": []})
+                          "why": why_t, "ids": []})
         except Exception as e:
             g.append({"element": "waypoints", "kind": "path", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []})
     if sw:
         g.append({"element": p["speedWeight"].split("/", 1)[1], "kind": "speedweight", "status": "ok", "numbers": sw,
                   "why": [("spdweight", {"modes": sw["modes"]})], "ids": [p["speedWeight"]]})
+    c = loops("control")
+    a = loops("actuators")
+    # GN3: the command chain per mode, each command against its own limit, the acceleration loop in every segment
+    for el_ in g + c:
+        if len(el_.get("ids") or []) == 2 and el_.get("kind") not in ("path", "target", "speedweight") and el_["status"] != "none":
+            lim_ = command_limit(el_, lread, o)
+            if lim_:
+                el_["status"] = worst([el_["status"], "limit"])
+                el_["why"] = [w for w in el_["why"] if w[0] != "follows"] + [lim_]
+    try:
+        g += guidance_modes(p, g + c + a, lread, modes, o, ids, window)
+    except Exception as ex:                              # the chain per mode cannot stop the other checks
+        g.append({"element": "modes", "kind": "modes", "status": "none", "why": [("unreadable", {"e": str(ex)})], "ids": []})
     if g:
         put("guidance", g)
-    c = loops("control")
     if c:
         put("control", c)
-    a = loops("actuators")
     for i in p["outputs"]:                               # an actuator output with no feedback: its saturation only
         if p.get("mixer") and i in p["mixer"]["outputs"]:
             continue

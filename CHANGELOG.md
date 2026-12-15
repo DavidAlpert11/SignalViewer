@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+- **Guidance per mode and its command chain (end-to-end report).** The guidance stage now has a table of every mode
+  segment against every loop - in control, recorded but not in control, not recorded - with the command chain it makes
+  (outermost first: course → altitude → acceleration → attitude → rate → surface), and one row per mode change: what
+  entered and left the chain, each command's jump, how long its loop took to settle, whether it started inside its
+  band; back-and-forth mode changes are found. The acceleration loop is checked in every segment against the
+  acceleration really achieved (the truth's, else the IMU's - on the body's axis or the path's, whichever the command
+  fits). A command that sits clipped at its own limit is said; a moving target gets its range, closing speed and
+  line-of-sight rate. New threshold: *An acceleration command off the acceleration achieved*.
 - **Navigation in full (end-to-end report).** Every navigation solution is now checked, also one given in metres from
   an origin (an EKF's lanes, e.g. ArduPilot's `XKF1` / `NKF1` with `ORGN` - before they were found and left out):
   against the truth in position (horizontal and height apart), velocity and attitude (the heading wrapped), with the
