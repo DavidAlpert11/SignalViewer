@@ -1578,6 +1578,22 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
         if not el["why"]:
             el["why"].append(("nav_ok", {"rms": el["numbers"].get("posRms")}))
         out.append(el)
+        # INS1: the IMU alone (no GPS) from this solution's start - how fast pure dead reckoning leaves it; an
+        # observation (it always drifts: no criterion says how much is too much)
+        if imu and len(att_ids) == 3 and len(pos) >= 2:
+            try:
+                al = imu_alone(read, imu, att_ids, pos, _velocity(nav, read, pos)[0], o["navErr"])
+                if al.get("n"):
+                    series_ = al.pop("series")
+                    why_ = [_ins_alone_why(al)]
+                    far = al["bias"] is not None and al["bias"] > o["biasAcc"]   # no accelerometer is that bad: its attitude is
+                    if far:
+                        why_.append(("insAloneFar", {"bias": al["bias"], "lim": o["biasAcc"]}))
+                    out.append({"element": nav["name"] + " · IMU alone", "kind": "insalone", "status": "doubt" if far else "ok",
+                                "ids": [], "why": why_, "numbers": al, "_series": series_})
+            except Exception as ex:                    # an IMU that cannot be integrated: said, the rest goes on
+                out.append({"element": nav["name"] + " · IMU alone", "kind": "insalone", "status": "none", "ids": [],
+                            "why": [("unreadable", {"e": str(ex)})], "numbers": {}})
     placed: Dict[str, Sequence[Series]] = {k: v for k, v in positions.items() if v is not None}
     if len(placed) >= 2:                                 # the solutions together: their spread, the one flown on
         sp = cn.spread(placed)
@@ -1657,6 +1673,46 @@ def imu_track(read: Reader, imu: Dict, att: Sequence[str], rcv: Dict, nav: Dict)
     ok = np.isfinite(d)
     k = int(np.argmax(np.where(ok, d, -1)))
     return {"rms": float(np.sqrt(np.mean(d[ok] ** 2))), "max": float(d[k]), "t": float(t[k])}
+
+
+def _ins_alone_why(al: Dict) -> Tuple[str, Dict]:
+    """INS1's reason: held within the limit all along, or how far after the latest of 10 / 30 / 60 s and when it left"""
+    at = next((x for x in reversed(al["at"]) if x["t"] <= 60.0), None)
+    common = {"lim": al["lim"], "bias": al["bias"]}
+    if al["held"]:
+        return ("insAloneHeld", {**common, "span": al["span"], "final": al["final"]})
+    return ("insAlone", {**common, "h": at["h"] if at else al["final"], "ht": at["t"] if at else al["span"], "within": al["within"]})
+
+
+def imu_alone(read: Reader, imu: Dict, att: Sequence[str], pos: List[Series], vel: Optional[List[Series]], lim: float) -> Dict:
+    """INS1 (owner, 2026-12-14): the IMU integrated ALONE - no GPS - turned by the solution's attitude, from the
+    solution's own position and velocity at the IMU's first sample (svcore/ins.py, aid none), against the solution:
+    how far pure dead reckoning drifts per axis over time (chain_nav.drift). The series for its plot under "series"."""
+    from svcore import chain_nav as cn
+    from svcore import ins as ins_mod
+    unit = "rad" if np.nanmax(np.abs(_f(read(att[0])[1]))) <= 3.3 else "deg"
+    acc = [read(i) for i in imu["acc"]]
+    tl, yl = _f(pos[0][0]), _f(pos[0][1])
+    to, yo = _f(pos[1][0]), _f(pos[1][1])
+    ta = _f(acc[0][0])
+    t0 = max(float(ta[np.isfinite(ta)][0]), float(tl[np.isfinite(yl)][0]))
+    lat0, lon0 = float(np.interp(t0, tl, yl)), float(np.interp(t0, to, yo))
+    alt0 = float(np.interp(t0, _f(pos[2][0]), _f(pos[2][1]))) if len(pos) > 2 else 0.0
+    params: Dict[str, Any] = {"att": "euler", "unit": unit, "aid": "none", "acc_unit": imu["accUnit"], "t_start": t0,
+                              "ref": "manual", "ref_lat": lat0, "ref_lon": lon0, "ref_alt": alt0}
+    if vel is not None:
+        v0 = [float(np.interp(t0, _f(v[0]), _f(v[1]))) for v in vel]
+        if all(np.isfinite(v0)):
+            params["v0"] = v0
+    sol = ins_mod.solve(acc + [read(i) for i in att], params)
+    t, pn = _f(sol["t"]), sol["p"]
+    n, e = _local(lat0, lon0, np.interp(t, tl, yl), np.interp(t, to, yo))
+    d = -(np.interp(t, _f(pos[2][0]), _f(pos[2][1])) - alt0) if len(pos) > 2 else np.full_like(t, np.nan)
+    dn, de, dd = pn[0] - n, pn[1] - e, pn[2] - d
+    dv = [sol["v"][k] - np.interp(t, _f(vel[k][0]), _f(vel[k][1])) for k in range(3)] if vel is not None else None
+    out = cn.drift(t - t0, dn, de, np.nan_to_num(dd, nan=0.0), lim, dv)
+    out["series"] = {"t": t, "n": dn, "e": de, "d": dd}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ units across the chain
@@ -2575,6 +2631,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
         k = (t >= window[0]) & (t <= window[1])
         return (t[k], y[k]) if k.sum() >= 3 else (t, y)
     stages: Dict[str, Dict] = {}
+    nav_series: Dict[str, Dict] = {}                     # INS1: the IMU-alone drift of each solution, for the plots
 
     def put(stage: str, els: List[Dict]):
         els = els + [e for e in stages.get(stage, {}).get("elements", []) if e.get("kind") == "end"]     # the end of the recording stays last
@@ -2651,7 +2708,9 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
     if p["sensors"]:
         put("sensors", check_sensors(p, read, o, ids))
     if p["navigation"]:
-        put("navigation", check_navigation(p, read, o, ids))
+        nav_els = check_navigation(p, read, o, ids)
+        nav_series.update({el["element"]: el.pop("_series") for el in nav_els if "_series" in el})   # INS1: plotted, not sent
+        put("navigation", nav_els)
     # guidance: its loops, the path against its waypoints / target, the speed weight
     g = loops("guidance")
     track_obj = p.get("truth") or (p["navigation"][0] if p["navigation"] else None) or (p["receivers"][0] if p["receivers"] else None)
@@ -2772,4 +2831,4 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             el["why"] = [[c, v] for c, v in el["why"]]
     for r in table:
         r["why"] = [[c, v] for c, v in r["why"]]
-    return {"stages": stages, "table": table, "options": o, "missionSeries": series}
+    return {"stages": stages, "table": table, "options": o, "missionSeries": series, "navSeries": nav_series}

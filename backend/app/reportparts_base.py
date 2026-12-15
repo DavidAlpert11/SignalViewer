@@ -535,7 +535,7 @@ S: Dict[str, Dict[str, Any]] = {
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
          "states": "min Xs, table", "trajectory": "table", "moments": "top N, quiet", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all", "coverage": "", "quality": "", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
-         "chain": "top N, table, recorded; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
+         "chain": "top N, table, recorded; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]"}
 
 
 class PartError(Exception):

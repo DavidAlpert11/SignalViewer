@@ -27,12 +27,12 @@ KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb"
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
-               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep"},
+               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep", "insalone": "IMU alone"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
-               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה"}}
+               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה", "insalone": "IMU לבדו"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
@@ -179,6 +179,9 @@ WHY: Dict[str, Dict[str, str]] = {
         "navcheck": "{check} disagrees {n}× from {t0} s (up to {max} {unit})",
         "insFar": "the IMU + GPS track goes up to {max} m from it (at {t} s)",
         "noImu": "no IMU - its consistency with the IMU not checked",
+        "insAlone": "the IMU integrated alone (no GPS) from this solution's start is {h} m off after {ht} s and beyond {lim} m after {within} s - as an accelerometer bias of {bias} m/s² would drift (an observation: dead reckoning always drifts)",
+        "insAloneFar": "more than any accelerometer's bias ({lim} m/s²): the attitude it is turned by (this solution's) or its axes are off - their units, their order or their signs",
+        "insAloneHeld": "the IMU integrated alone (no GPS) stays within {lim} m of this solution for the whole {span} s ({final} m at the end; as an accelerometer bias of {bias} m/s²)",
         "navNoTruth": "no truth to compare with",
         "nav_ok": "{rms} m RMS from the truth; consistent with itself and its IMU",
         "navStdOver": "its own uncertainty is too small: the error is beyond 3 sigma {out}% of the time (median {ratio} sigma)",
@@ -322,6 +325,9 @@ WHY: Dict[str, Dict[str, str]] = {
         "navcheck": "{check} אינו מתיישב {n} פעמים מ-{t0} ש' (עד {max} {unit})",
         "insFar": "מסלול ה-IMU + GPS מתרחק ממנו עד {max} מ' (ב-{t} ש')",
         "noImu": "אין IMU - העקביות מול ה-IMU לא נבדקה",
+        "insAlone": "ה-IMU מוכלל לבדו (בלי GPS) מנקודת ההתחלה של הפתרון הזה רחוק {h} מ' אחרי {ht} ש', ויוצא מעבר ל-{lim} מ' אחרי {within} ש' - כמו שהטיה של {bias} מ'/ש'² במד התאוצה הייתה סוחפת (תצפית: ניווט עיוור תמיד נסחף)",
+        "insAloneFar": "יותר מהטיה של כל מד תאוצה ({lim} מ'/ש'²): הזווית שלפיה הוא מסובב (של הפתרון הזה) או הצירים שלו שגויים - היחידות, הסדר או הסימנים",
+        "insAloneHeld": "ה-IMU מוכלל לבדו (בלי GPS) נשאר בתוך {lim} מ' מהפתרון הזה לאורך כל {span} ש' ({final} מ' בסוף; כמו הטיה של {bias} מ'/ש'² במד התאוצה)",
         "navNoTruth": "אין אמת להשוות אליה",
         "nav_ok": "{rms} מ' RMS מהאמת; עקבי עם עצמו ועם ה-IMU שלו",
         "navStdOver": "אי-הוודאות שהוא מדווח קטנה מדי: השגיאה מעבר ל-3 סיגמא {out}% מהזמן (חציון {ratio} סיגמא)",
@@ -449,6 +455,8 @@ def whys(ws: Sequence, lang: str) -> str:
 def element_name(name: str, lang: str) -> str:
     if lang == "he" and name.startswith("sweep "):           # GN7: "sweep X → Y"
         return "סריקה " + name[6:]
+    if lang == "he" and name.endswith(" · IMU alone"):       # INS1: "<solution> · IMU alone"
+        return name[:-len(" · IMU alone")] + " · IMU לבדו"
     return ELEMENT_HE.get(name, name) if lang == "he" else name
 
 
@@ -597,7 +605,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             pl = [{**q, "hidden": True} if q["kind"] == "area" else q for q in pl]
         site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
                     "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
-    extra = {"_mission": r.get("missionSeries") or {}, "_plan": p, "_read": read} if series else {}
+    extra = {"_mission": r.get("missionSeries") or {}, "_navSeries": r.get("navSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"], "window": r["window"],
@@ -626,7 +634,7 @@ def record_words(text: str, lang: str) -> str:
     return text
 
 
-PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip", "response")
+PART_STAGES = ch.STAGES + ("table", "fidelity", "identify", "method", "strip", "response", "imu")
 H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "intro": "**{f}**: {n} of {of} stages recorded ({list}); each checked on its own, on every sample. "
                                                              "A loop not in control in a mode is not counted there.",
             "table": "Every stage, every element", "head": ["Stage", "Element", "Status", "Why"],
@@ -736,6 +744,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "response":
         _response(p, files, L)
+        return
+    if want == "imu":
+        _imu_part(p, files, L)
         return
     results = []
     for rid in files:
@@ -855,6 +866,9 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
                              "%s (%s)" % (vs["other"], _v(vs["rms"])) if vs else "—"])
             p.say(table(W["nav_head"], rows))
         p.say("\n".join("- **%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]) for e in els))
+        for e in els:
+            if e.get("kind") == "insalone" and (e.get("numbers") or {}).get("at"):
+                ins_alone(p, r, e, o, L)
         return
     # loops: guidance, control, actuators
     rows = []
@@ -896,6 +910,31 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         if r.get("mode"):
             lines.append(sig_line(r["mode"], rp.bare(r["mode"].split("/", 1)[1]), 4, state=True))
         p.plot(W["plot"].format(m=e["label"]), lines, caption="%s: %s" % (r["statusWords"][e["status"]], e["text"]))
+
+
+INS_ALONE = {"en": {"plot": "{name}: the IMU alone against the solution", "h": "horizontal", "d": "vertical (down)", "lim": "the bound",
+                     "y": "off the solution (m)"},
+             "he": {"plot": "{name}: ה-IMU לבדו מול הפתרון", "h": "אופקי", "d": "אנכי (מטה)", "lim": "הגבול", "y": "מרחק מהפתרון (מ')"}}
+INS_ALONE_HEAD = {"en": ["After (s)", "Horizontal (m)", "Vertical (m)"], "he": ["אחרי (ש')", "אופקי (מ')", "אנכי (מ')"]}
+
+
+def ins_alone(p: Part, r: Dict, e: Dict, o: Dict, L: str):
+    """INS1: how far the IMU integrated alone is from the solution after 10 / 30 / 60 / 120 s; its horizontal distance
+    against the navigation bound and its vertical drift over time"""
+    V = INS_ALONE[L]
+    n = e["numbers"]
+    p.say(table(INS_ALONE_HEAD[L], [[secs(x["t"]), _v(x["h"]), _v(x["v"])] for x in n["at"]]))
+    sr = (r.get("_navSeries") or {}).get(e["element"])
+    if o.get("table") or not sr:
+        return
+    t = np.asarray(sr["t"], dtype=np.float64)
+    h = np.hypot(np.asarray(sr["n"], dtype=np.float64), np.asarray(sr["e"], dtype=np.float64))
+    d = np.asarray(sr["d"], dtype=np.float64)
+    lines = [sig_line(p.series(V["h"], t, h), V["h"], 0)]
+    if np.isfinite(d).any():
+        lines.append(sig_line(p.series(V["d"], t, d), V["d"], 2))
+    lines.append(sig_line(p.series(V["lim"], t[[0, -1]], np.full(2, n["lim"])), V["lim"], 3, style="dot"))
+    p.plot(V["plot"].format(name=e["element"].replace(" · IMU alone", "")), lines, caption=e["text"], ylabel=V["y"])
 
 
 def _modes(p: Part, n: Dict, W: Dict, kinds: Dict):
@@ -1378,6 +1417,29 @@ def _response(p: Part, files: List[str], L: str):
                     p.say(R["nomargins"].format(why=R["notunity"]))
             elif n.get("loop") and not n.get("closedAround"):
                 p.say(R["nomargins"].format(why=R["open"]))
+
+
+IMU_PART = {"en": {"none": "*{f}: no navigation solution with an IMU and an attitude - the IMU alone cannot be integrated (record imu.acc_x..z and the solution's roll / pitch / yaw).*",
+                    "lead": "**{e}** - {s}: {t}"},
+            "he": {"none": "*{f}: אין פתרון ניווט עם IMU וזוויות - אי אפשר להכליל את ה-IMU לבדו (להקליט imu.acc_x..z ואת roll / pitch / yaw של הפתרון).*",
+                   "lead": "**{e}** - {s}: {t}"}}
+
+
+def _imu_part(p: Part, files: List[str], L: str):
+    """[[chain imu]] (INS1, owner 2026-12-14): for each navigation solution, the IMU integrated alone (no GPS) from its
+    start against it - the drift after 10 / 30 / 60 / 120 s, how long it stays within the navigation bound, the
+    accelerometer bias it is worth, and its drift per axis over time"""
+    V = IMU_PART[L]
+    for rid in files:
+        r = doc_chain(p, rid, L, series=True)
+        els = [e for e in r["stages"].get("navigation", {}).get("elements", []) if e.get("kind") == "insalone"]
+        if not els:
+            p.say(V["none"].format(f=_name(p.store, rid)))
+            continue
+        for e in els:
+            p.say(V["lead"].format(e=e["label"], s=r["statusWords"][e["status"]], t=e["text"]))
+            if (e.get("numbers") or {}).get("at"):
+                ins_alone(p, r, e, {}, L)
 
 
 def _strip(p: Part, files: List[str], L: str):

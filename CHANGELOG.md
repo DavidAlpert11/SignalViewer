@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **The IMU alone against the navigation.** Each navigation solution is compared with its IMU integrated alone - no GPS -
+  from the solution's own start: how far it is after 10, 30, 60 and 120 s, how long it stays within the navigation bound,
+  and the accelerometer bias that drift is worth; a drift worth more than any accelerometer's bias says the attitude or
+  the axes are off (the example's second solution, its roll logged in radians, is caught so). In *End to end*'s
+  navigation and as the report part `[[chain imu]]`.
+
 - **Word reports carry the title and the page number on every page**, as the PDF does: the logo and organisation (when the
   reports are signed), the report's title, *Page N* - in Hebrew right to left.
 

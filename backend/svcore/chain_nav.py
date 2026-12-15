@@ -216,3 +216,33 @@ def innovations(series: Dict[str, Series], ratio: bool) -> Dict[str, Any]:
             row["over"] = float(np.mean(a > 1.0))
         out[name] = row
     return out
+
+
+DRIFT_AT = (10.0, 30.0, 60.0, 120.0)
+
+
+def drift(tau: np.ndarray, dn: np.ndarray, de: np.ndarray, dd: np.ndarray, lim: float,
+          vel: Optional[Sequence[np.ndarray]] = None) -> Dict[str, Any]:
+    """INS1: the IMU integrated alone against the navigation solution - how far it is off after 10 / 30 / 60 / 120 s
+    (horizontal and vertical), how long it stays within `lim` (m), each axis's largest, and the accelerometer bias the
+    horizontal drift is worth: an error of ½·b·t² fitted by least squares (b = 2·Σh·t² / Σt⁴) - what a constant bias
+    gives, so a much larger growth says the attitude or the axes are off rather than the sensor. `tau`: seconds from
+    the start of the integration; `vel`: the velocity's differences N / E / D (m/s) when the solution has a velocity."""
+    ok = np.isfinite(tau) & np.isfinite(dn) & np.isfinite(de) & np.isfinite(dd)
+    if ok.sum() < 5:
+        return {"n": 0}
+    tau, dn, de, dd = tau[ok], dn[ok], de[ok], dd[ok]
+    h = np.hypot(dn, de)
+    span = float(tau[-1] - tau[0])
+    at = [{"t": s, "h": float(np.interp(s, tau, h)), "v": float(np.interp(s, tau, np.abs(dd)))} for s in DRIFT_AT if s <= span]
+    over = np.flatnonzero(h > lim)
+    within = float(tau[over[0]]) if len(over) else span
+    t4 = float(np.sum(tau ** 4))
+    bias = float(2.0 * np.sum(h * tau ** 2) / t4) if t4 > 0 else None
+    out: Dict[str, Any] = {"n": int(ok.sum()), "span": span, "at": at, "within": within, "lim": float(lim), "held": not len(over),
+                           "bias": bias, "final": float(h[-1]), "finalV": float(abs(dd[-1])),
+                           "axes": {k: float(np.max(np.abs(x))) for k, x in (("N", dn), ("E", de), ("D", dd))}}
+    if vel is not None:
+        vv = [np.asarray(x, dtype=np.float64)[ok] for x in vel]
+        out["vel"] = {k: float(np.nanmax(np.abs(x))) if np.isfinite(x).any() else None for k, x in zip("NED", vv)}
+    return out

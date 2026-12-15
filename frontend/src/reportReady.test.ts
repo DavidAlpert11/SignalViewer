@@ -78,10 +78,10 @@ test("the library's parts for byte streams, a checks file and the chain", () => 
   const scan = { ...SCAN, chain: ["mission_run.csv"] };
   const cat = partCategories(scan, "en").find((c) => c.id === "chain")!;
   expect(cat.parts.map((p) => p.insert)).toEqual(["[[chain]]", "[[chain method]]", "[[chain table]]", "[[chain strip]]", "[[chain sixdof]]", "[[chain model]]", "[[chain sensors]]",
-    "[[chain navigation]]", "[[chain guidance]]", "[[chain control]]", "[[chain actuators]]", "[[chain mixer]]", "[[chain identify]]", "[[chain response]]"]);
+    "[[chain navigation]]", "[[chain guidance]]", "[[chain control]]", "[[chain actuators]]", "[[chain mixer]]", "[[chain identify]]", "[[chain response]]", "[[chain imu]]"]);
   // IN: the mission only with a site file; the model against reality with two recordings
   const two = partCategories({ ...scan, chain: ["sim.csv", "field.csv"], site: true }, "en").find((c) => c.id === "chain")!.parts.map((p) => p.insert);
-  expect(two.slice(-5)).toEqual(["[[chain mixer]]", "[[chain mission]]", "[[chain fidelity]]", "[[chain identify]]", "[[chain response]]"]);
+  expect(two.slice(-6)).toEqual(["[[chain mixer]]", "[[chain mission]]", "[[chain fidelity]]", "[[chain identify]]", "[[chain response]]", "[[chain imu]]"]);
   const sum = partCategories(ONE, "en").find((x) => x.id === "summary")!;
   expect(sum.parts.map((p) => p.insert)).toEqual(["[[bottomline]]", "[[verdicts]]", "[[coverage]]", "[[quality]]", "[[method]]", "[[answer]]", "[[summary]]", "[[health]]", "[[toc]]"]);
 });

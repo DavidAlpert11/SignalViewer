@@ -38,7 +38,7 @@ W: Dict[str, Dict[str, Any]] = {
                        "each gyro against the truth's body rate, each accelerometer against the specific force its motion makes, a three-axis magnetometer as a levelled heading; "
                        "two signals a unit's factor apart (57.3, 9.81) said, then compared.",
             "navigation": "Each solution against the truth (position, velocity, attitude), against the other solutions, against itself "
-                          "(position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against its own IMU integrated with the GPS - any solution found, "
+                          "(position ↔ velocity ↔ accelerometers, attitude ↔ gyros), against its own IMU integrated with the GPS, and against that IMU integrated alone from its start (how fast dead reckoning leaves it, and the accelerometer bias that drift is worth - more than any accelerometer's bias says the attitude or the axes are off) - any solution found, "
                           "a position in metres placed on Earth from its origin first: horizontal and height apart, the heading wrapped, the drift per minute, "
                           "its resets; together: their spread and which one the vehicle flew on (nearest its published output) and when it switched; "
                           "a filter's recorded innovations and test ratios.",
@@ -99,7 +99,7 @@ W: Dict[str, Dict[str, Any]] = {
                        "כל ג'ירו מול קצב הגוף של האמת, כל מד תאוצה מול הכוח הסגולי שהתנועה שלה יוצרת, מגנטומטר תלת-צירי ככיוון מאוזן; "
                        "שני סיגנלים שביניהם פקטור של יחידה (57.3, 9.81) - נאמר, ואז מושווים.",
             "navigation": "כל פתרון מול האמת (מיקום, מהירות, כיוון), מול הפתרונות האחרים, מול עצמו (מיקום ↔ מהירות ↔ מדי תאוצה, כיוון ↔ ג'ירו), "
-                          "ומול ה-IMU שלו כשהוא משולב עם ה-GPS - כל פתרון שנמצא, ומיקום במטרים מוצב קודם על כדור הארץ מנקודת הייחוס שלו: אופקי וגובה בנפרד, "
+                          "מול ה-IMU שלו כשהוא משולב עם ה-GPS, ומול אותו IMU מוכלל לבדו מנקודת ההתחלה שלו (כמה מהר ניווט עיוור מתרחק ממנו, ולאיזו הטיה של מד תאוצה הסחיפה הזו שקולה - יותר מהטיה של כל מד תאוצה אומר שהזווית או הצירים שגויים) - כל פתרון שנמצא, ומיקום במטרים מוצב קודם על כדור הארץ מנקודת הייחוס שלו: אופקי וגובה בנפרד, "
                           "הכיוון עם גלישה, הסחיפה לדקה, האיפוסים; יחד: הפיזור שלהם ולפי איזה מהם הכלי טס (הקרוב לפלט שהוא מפרסם) ומתי החליף; "
                           "החידושים ויחסי הבדיקה שהמסנן הקליט.",
             "guidance": "התגובה של כל חוג מול הפקודה שלו, לפי סוגו: עד כמה הוא עוקב, השהיה, חריגה, תגובה שנתקעת בגבול הקצב; מי מחזיק גובה ומי מהירות; "

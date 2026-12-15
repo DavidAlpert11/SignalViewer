@@ -108,6 +108,8 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         { label: t("rpChainIdentify"), insert: "[[chain identify]]", title: t("rpChainIdentifyHint") },
         // GN7: every frequency sweep - its response point by point, bandwidth, delay, margins, resonances
         { label: t("rpChainResponse"), insert: "[[chain response]]", title: t("rpChainResponseHint") },
+        // INS1: the IMU integrated alone (no GPS) against each navigation solution - how fast dead reckoning drifts
+        { label: t("rpChainImu"), insert: "[[chain imu]]", title: t("rpChainImuHint") },
       ] : [] },
     // COH-5: the Sweeps area's answer (a table's, or a study file's) - what is open there now
     { id: "sweep", title: t("rpCatSweep"), found: choice.sweep ? t("rpFoundSweep", { name: choice.sweep }) : "", empty: choice.sweep ? undefined : t("rpNoSweep"),
