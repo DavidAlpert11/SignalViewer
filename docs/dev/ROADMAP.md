@@ -3186,3 +3186,17 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
   shown by itself only on the study's own Next / Results page once the run stops and no step was clicked meanwhile (on
   the table's Next runs the next round is set up at once: test_study_loop narrows a range there). One table only. The
   case checklist's "Results seen" counts per run of the case (opened again: unseen). e2e test_sweep_cases.
+
+## GN - every stage of the chain checked in full (owner, 2026-12-15; spec in TASKS.md Open specs)
+
+- [ ] GN0 Audit first (no code change): the automatic report on the four examples; a table per checklist row (where, what it reported, missing / partial); is SITL's `SIM` taken as the truth.
+- [ ] GN1 Path against waypoints (every waypoint, legs' cross-track, a circle against its centre and radius, the mission's sanity).
+- [ ] GN2 Navigation in full (every solution, active / switches, against the truth and each other, each sensor's bias / scale / lag / noise; without truth: innovations, spread).
+- [ ] GN3 Guidance per mode and its command chain (mode segment × command kinds; one row per mode change; the acceleration loop in every segment).
+- [ ] GN4 Control per mode (modes present, each loop while in control, switches, coupling).
+- [ ] GN5 The mixer's round trip (vehicle mixer vs the model's inverse; fitted matrix pseudo-inverse; signs, mapping, saturation).
+- [ ] GN6 Units, frames and wrapping across the chain (one finding per mismatch, naming both signals).
+- [ ] GN7 Frequency sweeps (`[[chain response]]`: a sweep found, FRF with coherence gate, margins when open loop).
+- [ ] GN8 The examples cover every row (`examples/gnc_end_to_end` generator extended; a SITL-like recording if needed).
+- [ ] GN9 A real log stays honest (no invented truth; "not checked: no truth" with what to record).
+- [ ] GN10 Release (sv-release; the owner tags).
