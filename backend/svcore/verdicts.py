@@ -49,9 +49,9 @@ def row(name: str, verdict: str, *, run: str = "", signal: str = "", kind: str =
     if first is not None and at is not None:
         first, last = min(first, float(at)), max(last if last is not None else first, float(at))
     return {"id": rid, "name": name, "run": run, "signal": signal, "kind": kind, "criterion": criterion,
-            "measured": _num(measured), "unit": unit,
+            "measured": _sig(_num(measured)), "unit": unit,
             "first": None if first is None else round(first, 3), "last": None if last is None else round(last, 3),
-            "outside_s": round(span[2], 3) if len(span) > 2 and span[2] is not None and first is not None else None, "limit": _num(limit), "margin": _num(margin), "at": _round3(_num(at)),
+            "outside_s": round(span[2], 3) if len(span) > 2 and span[2] is not None and first is not None else None, "limit": _sig(_num(limit)), "margin": _sig(_num(margin)), "at": _round3(_num(at)),
             "window": window, "rule": rule, "verdict": verdict, "basis": basis, "source": source, "normative": normative,
             "partial": partial, "reason": reason,
             # A8: severity 1 only from a requirement or profile that declares it - never decided by the app
@@ -67,6 +67,14 @@ def _num(x: Optional[float]) -> Optional[float]:
         return None
     f = float(x)
     return f if math.isfinite(f) else None
+
+
+def _sig(x: Optional[float], n: int = 6) -> Optional[float]:
+    """TM sign-off note: results.json's measured values to 6 significant digits - a float32 sample's 17.087825775146484
+    is 17.0878 (what the data can say), the same on every machine"""
+    if x is None or x == 0:
+        return x
+    return float("%.*g" % (n, x))
 
 
 def _id(run: str, name: str) -> str:
@@ -126,11 +134,17 @@ def from_requirements(results: Sequence[Dict[str, Any]], checks: Sequence[Dict[s
 def _req_numbers(r: Dict[str, Any], kind: str, lo, hi):
     """What was measured, what it may be, and the margin (positive = inside) of a requirement's result."""
     if kind == "range":
+        # TM sign-off note: "|pitch| at most 45" is one limit, 45 - not "-45" when the nearer side is the lower one
+        sym = lo is not None and hi is not None and float(hi) > 0 and abs(float(lo) + float(hi)) <= 1e-9 * float(hi)
         if r.get("judged", r.get("status")) == "fail" and r.get("worst") is not None:
             w = float(r["worst"])                          # how far outside the violated limit (signed: + above)
             lim = hi if w > 0 else lo
+            if sym:
+                return float(hi) + abs(w), hi, -abs(w)
             return (None if lim is None else float(lim) + w), lim, -abs(w)
         if r.get("closest") is not None:                 # a pass: the sample nearest a limit and the room left
+            if sym:
+                return abs(float(r["closest"])), hi, float(r.get("margin") or 0.0)
             return float(r["closest"]), (hi if r.get("near") == "hi" else lo), float(r.get("margin") or 0.0)
         return None, hi if hi is not None else lo, None
     v, lim = r.get("value"), r.get("limit")

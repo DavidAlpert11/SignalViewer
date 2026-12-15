@@ -38,6 +38,16 @@ def _r(v: float, nd: int = 3) -> float:
     return float(f"{v:.{nd}g}")
 
 
+def _unit_words(name: str) -> str:
+    """TM sign-off note: a number with its unit - " deg" from "Roll [deg]"; a signal named as its unit (RPM, RPM_cmd)
+    is in it; "" when nothing says"""
+    from svcore import units
+    u = units.unit_of(name)
+    if not u and re.match(r"(?i)^rpm(_\w+)?$", name.rsplit(".", 1)[-1].strip()):
+        u = "rpm"
+    return " " + u if u else ""
+
+
 def _result(code, level, vals=None, t=None, spans=None, signals=None) -> Dict[str, Any]:
     return {"code": code, "level": level, "vals": vals or {}, "t": t, "spans": spans or [], "signals": signals or []}
 
@@ -174,7 +184,7 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     if st and _held(yc):
         level = "ok"
     out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(abs(e[worst])), "bias": _r(bias),
-                                         "pct": round(100 * rms / sp)}, float(tm[worst]), [], [nm, nc])]
+                                         "pct": round(100 * rms / sp), "u": _unit_words(nm)}, float(tm[worst]), [], [nm, nc])]
     # the first steps: overshoot and settling (5 % of the step) until the next step
     res = []
     sp = span(yc)

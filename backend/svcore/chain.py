@@ -573,7 +573,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     if inactive:
         why.append(("inactive", {"modes": [m for m in inactive if m]}))
     if not [w for w in why if w[0] != "inactive"]:
-        why.insert(0, ("follows", {"rms": tr.get("rms"), "delay": tr.get("delay")}))
+        why.insert(0, ("follows", {"rms": tr.get("rms"), "delay": tr.get("delay"), "u": um.get("a") or um.get("b") or ""}))
     out["why"] = why
     return out
 

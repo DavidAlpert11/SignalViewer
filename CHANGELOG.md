@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Numbers with their units, limits as written.** A tracking line says its unit ("RMS error 39.1 rpm", "RMS 0.67 deg"; a
+  signal named RPM is in rpm); "|pitch| at most 45 deg" shows the limit 45 and the size of the value, not "-45";
+  results.json writes measured values, limits and margins to six significant digits (a reviewer's note: 17.087825775146484).
+
 - **The IMU alone against the navigation.** Each navigation solution is compared with its IMU integrated alone - no GPS -
   from the solution's own start: how far it is after 10, 30, 60 and 120 s, how long it stays within the navigation bound,
   and the accelerometer bias that drift is worth; a drift worth more than any accelerometer's bias says the attitude or

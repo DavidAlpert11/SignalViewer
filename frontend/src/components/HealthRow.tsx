@@ -10,6 +10,7 @@ const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >=
 export function findingText(t: (k: TKey, v?: Record<string, string | number>) => string, f: HealthFinding): string {
   const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
   if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
+  if (f.code === "tracking" && vals.u === undefined) vals.u = "";                                            // kept from before its unit
   // RC4 (lecturer 3.6): a profile's limit that was left, said again from its numbers (the check writes English)
   const r = f.req;
   if (f.code === "rule" && r?.status === "fail" && r.worst != null && r.first != null && r.violations != null && vals.msg) {
