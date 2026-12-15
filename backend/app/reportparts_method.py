@@ -49,7 +49,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "each command against its own limit.",
             "control": "The attitude and rate loops, the same way: response against command, per mode. Which loops are closed in each mode (attitude → rate → surfaces, energy → throttle...); a controller whose P/I/D/FF terms are recorded: each term's share, the integrator winding up at a stop, its reset at each mode change; the throttle against the pitch (coupling).",
             "actuators": "Each actuator's feedback against its command: delay, the fastest rate against a rate limit, time at a stop.",
-            "mixer": "The mixing matrix fitted from the recording (inputs → outputs): its type, how well each output is explained, time at a stop.",
+            "mixer": "The mixing matrix fitted from the recording (inputs → outputs): its type, how well each output is explained, time at a stop. Its round trip: the fitted matrix through its own pseudo-inverse (can each axis be commanded alone?) and through the model file's mixer (given as a matrix, or as the motors' places and spins): which output is which, each axis' sign; each axis' sign against the body rates; the axis given up while outputs sit at a stop.",
             "mission": "Against a site file (structures, points to inspect, the sensor): which points the sensor really saw - in range, in the field of view, "
                        "from the surface's front, nothing in between, a photograph - the nearest to each body, and what the vehicle believes it covered "
                        "(its navigation) against what it did (the truth).",
@@ -68,7 +68,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "a command at its own limit ≤ {satShare} % of the time",
             "control": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; wind-up: the integrator carries 80 % or more of an output held at its stop for 1 s or more (a doubt, not a failure)",
             "actuators": "the same following bound; at a stop ≤ {satShare} % of the time",
-            "mixer": "R² ≥ {r2}; at a stop ≤ {satShare} % of the time",
+            "mixer": "R² ≥ {r2}; at a stop ≤ {satShare} % of the time; an axis leaking into another ≤ {mixLeak} %; a swapped channel or an axis reversed against the model is off; an axis that cannot be told apart is off",
             "mission": "the site file's limits: coverage ≥ {coverage} %, keep {clearance} m from a body, nearer than {collision} m is a collision",
             "mission0": "the site file's limits (coverage, the distance to keep, the size that is a collision)",
         }},
@@ -105,7 +105,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "כל פקודה מול הגבול שלה.",
             "control": "חוגי הזווית והקצב, באותה דרך: תגובה מול פקודה, בכל מוד. אילו חוגים סגורים בכל מוד (זווית → קצב → משטחים, אנרגיה → מצערת...); בקר שאיברי ה-P/I/D/FF שלו מוקלטים: החלק של כל איבר, צבירת האינטגרטור כשהיציאה בקצה, איפוסו בכל מעבר מוד; המצערת מול העלרוד (צימוד).",
             "actuators": "המשוב של כל מפעיל מול הפקודה שלו: השהיה, הקצב המהיר ביותר מול גבול קצב, הזמן בקצה המהלך.",
-            "mixer": "מטריצת הערבוב מותאמת מההקלטה (כניסות ← יציאות): הסוג שלה, עד כמה כל יציאה מוסברת, הזמן בקצה המהלך.",
+            "mixer": "מטריצת הערבוב מותאמת מההקלטה (כניסות ← יציאות): הסוג שלה, עד כמה כל יציאה מוסברת, הזמן בקצה המהלך. הלוך-חזור: המטריצה המותאמת דרך ההופכי המדומה שלה (האם אפשר לפקד כל ציר לבדו?) ודרך המיקסר שבקובץ המודל (כמטריצה, או כמקומות וכיווני הסיבוב של המנועים): איזו יציאה היא איזו, הסימן של כל ציר; הסימן של כל ציר מול קצבי הגוף; הציר שמוותרים עליו כשיציאות בקצה.",
             "mission": "מול קובץ אתר (מבנים, נקודות לבדיקה, החיישן): אילו נקודות החיישן ראה באמת - בטווח, בשדה הראייה, מחזית המשטח, בלי שום דבר באמצע, "
                        "עם תמונה - הקרוב ביותר לכל גוף, ומה שהכלי מאמין שכיסה (הניווט שלו) מול מה שכיסה (האמת).",
         },
@@ -123,7 +123,7 @@ W: Dict[str, Dict[str, Any]] = {
                         "פקודה בגבול שלה ≤ {satShare} % מהזמן",
             "control": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; צבירה: האינטגרטור נושא 80 % ומעלה מיציאה שמוחזקת בקצה שנייה ומעלה (ספק, לא כשל)",
             "actuators": "אותו גבול עקיבה; בקצה המהלך ≤ {satShare} % מהזמן",
-            "mixer": "R² ≥ {r2}; בקצה המהלך ≤ {satShare} % מהזמן",
+            "mixer": "R² ≥ {r2}; בקצה המהלך ≤ {satShare} % מהזמן; ציר שדולף לאחר ≤ {mixLeak} %; ערוץ מוחלף או ציר הפוך ביחס למודל - חורג; ציר שאי אפשר להבחין בו - חורג",
             "mission": "גבולות קובץ האתר: כיסוי ≥ {coverage} %, לשמור {clearance} מ' מגוף, קרוב מ-{collision} מ' הוא התנגשות",
             "mission0": "גבולות קובץ האתר (כיסוי, המרחק שיש לשמור, הגודל שהוא התנגשות)",
         }},

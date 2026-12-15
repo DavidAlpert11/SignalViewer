@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **The mixer's round trip (end-to-end report).** The mixer fitted from the recording is taken back through its own
+  pseudo-inverse (can each axis be commanded alone?) and through the vehicle's mixer in the model file - written as a
+  matrix (`mixer.<output>.roll / pitch / yaw / thrust`) or as the motors' places and spins (`mixer.<motor>.x / y / spin`):
+  which output behaves as which, each axis' sign, an axis leaking into another (a threshold in Settings). Each axis' sign is
+  also checked against the body rates, and the report says which axis gives way while outputs sit at their stops.
 - **Control per mode (end-to-end report).** The control stage says which loops are closed in each mode (attitude → rate →
   surfaces, energy → throttle...); a controller whose P, I, D and feed-forward terms are recorded gets each term's share,
   the integrator winding up while the output sits at its stop, and whether it resets at each mode change; and the throttle

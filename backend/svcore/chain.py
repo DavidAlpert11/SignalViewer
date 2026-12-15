@@ -63,6 +63,7 @@ DEFAULTS: Dict[str, float] = {
     "biasGyro": 1.0, "biasAcc": 0.5, "scaleErr": 5.0,
     # GN3: an acceleration command against the acceleration achieved - the RMS error over this share of the command's span (%)
     "accErr": 20.0,
+    "mixLeak": 20.0,                                    # GN5: the mixer's round trip - one axis leaking into another, % of its own
     "r2": 0.95, "endHeight": 10.0,
     # IN6: [[chain fidelity]] - a measure of the simulation and the test differs beyond this share (%)
     "fidelityTol": 30.0,
@@ -1721,7 +1722,7 @@ def mixer_type(rows: Sequence[Dict], axes: Sequence[str]) -> str:
     return "custom"
 
 
-def check_mixer(m: Dict, read: Reader, o: Dict) -> List[Dict]:
+def check_mixer(m: Dict, read: Reader, o: Dict, model: Optional[Dict[str, Any]] = None, rates: Optional[Dict[str, str]] = None) -> List[Dict]:
     fit = mixer_fit({a: read(i) for a, i in m["inputs"].items()}, {i: read(i) for i in m["outputs"]})
     out: List[Dict] = []
     for r in fit["outputs"]:
@@ -1745,7 +1746,99 @@ def check_mixer(m: Dict, read: Reader, o: Dict) -> List[Dict]:
         out.append({"element": name, "status": st, "why": why, "numbers": r, "ids": [r["output"]]})
     head = {"element": "type", "status": "ok" if fit["type"] != "custom" else "doubt", "why": [("mixType", {"type": fit["type"], "axes": fit["axes"]})],
             "numbers": {"type": fit["type"], "axes": fit["axes"]}, "ids": list(m["inputs"].values())}
-    return [head] + out
+    return [head] + out + mixer_round_trip(m, fit, read, o, model, rates or {})
+
+
+def body_rates(p: Dict, ids: Sequence[str]) -> Dict[str, str]:
+    """GN5: the vehicle's body rates for the mixer's signs - the truth's p / q / r, else the rate loops' measured side"""
+    ex = sixdof_extra(p["truth"], ids) if p.get("truth") else {}
+    out = {a: ex[k] for a, k in (("roll", "p"), ("pitch", "q"), ("yaw", "r")) if k in ex}
+    for lp in p.get("loops") or []:
+        if lp.get("kind") == "rate":
+            leaf = rp.bare(lp["measured"].split("/", 1)[1]).rsplit(".", 1)[-1].lower()
+            a = {"p": "roll", "q": "pitch", "r": "yaw"}.get(leaf)
+            if a and a not in out:
+                out[a] = lp["measured"]
+    return out
+
+
+def mixer_round_trip(m: Dict, fit: Dict, read: Reader, o: Dict, model: Optional[Dict[str, Any]], rates: Dict[str, str]) -> List[Dict]:
+    """GN5: the fitted matrix taken back through its own pseudo-inverse (can every axis be commanded alone?), through the
+    model's mixer when the model file has one (matrix or geometry: which output is which, each axis' sign, the leakage),
+    each axis' sign against what the vehicle did (its body rates), and the axis given up while outputs sit at a stop."""
+    from svcore import chain_mix as cm
+    rows = [r for r in fit["outputs"] if r.get("coef")]
+    axes = fit["axes"]
+    if len(rows) < len(axes) or not axes:
+        return []
+    ids_in = list(m["inputs"].values())
+    names = [r["output"] for r in rows]
+    M = np.array([[r["coef"][a] for a in axes] for r in rows])
+    out: List[Dict] = []
+    rt = cm.round_trip(M, axes)
+    if rt["lost"] or rt["rank"] < len(axes):
+        st, why = "error", [("mixLost", {"axes": rt["lost"] or axes, "rank": rt["rank"], "n": len(axes)})]
+    elif max(x["leak"] for x in rt["axes"]) * 100 > o["mixLeak"]:
+        w = max(rt["axes"], key=lambda x: x["leak"])
+        st, why = "doubt", [("mixLeak", {"axis": w["axis"], "into": w["into"], "share": w["leak"], "cond": rt["cond"]})]
+    else:
+        st, why = "ok", [("mixRoundOk", {"n": len(axes), "cond": rt["cond"]})]
+    out.append({"element": "round trip", "kind": "roundtrip", "status": st, "why": why, "numbers": rt, "ids": ids_in + names})
+    # against the model's mixer
+    ref = cm.model_mixer(model, axes)
+    if ref is None or not ref["form"]:
+        out.append({"element": "against the model", "kind": "mixmodel", "status": "none", "ids": ids_in,
+                    "why": [("mixNoGeometry" if ref is not None or model else "mixNoModel", {})]})
+    else:
+        fitted = {n: dict(zip(axes, M[i])) for i, n in enumerate(names)}
+        mt = cm.match(fitted, ref["rows"], axes)
+        refM = np.array([[ref["rows"][mt["pairs"][n]][a] for a in axes] for n in names if n in mt["pairs"]])
+        Mm = np.array([M[i] for i, n in enumerate(names) if n in mt["pairs"]])
+        back = cm.round_trip(Mm, axes, np.linalg.pinv(cm._cols(refM)))
+        why = []
+        rev = [x["axis"] for x in mt["signs"] if x["sign"] < 0]
+        if rev:
+            why.append(("mixSign", {"axes": rev}))
+        for sw in mt["swaps"]:
+            why.append(("mixSwap", {"out": rp.bare(sw["output"].split("/", 1)[1]), "behaves": sw["behaves"], "named": sw["named"]}))
+        leak = max(back["axes"], key=lambda x: x["leak"])
+        if leak["leak"] * 100 > o["mixLeak"]:
+            why.append(("mixLeak", {"axis": leak["axis"], "into": leak["into"], "share": leak["leak"], "cond": back["cond"]}))
+        st = "error" if (rev or mt["swaps"]) else "doubt" if why else "ok"
+        if not why:
+            why.append(("mixModelOk", {"form": ref["form"], "n": len(mt["pairs"])}))
+        out.append({"element": "against the model", "kind": "mixmodel", "status": st, "why": why, "ids": ids_in + names,
+                    "numbers": {"form": ref["form"], "pairs": mt["pairs"], "signs": mt["signs"], "swaps": mt["swaps"], "back": back}})
+    # each axis' sign against the vehicle's body rates
+    if rates:
+        t0 = _f(read(ids_in[0])[0])
+        u = {a: np.interp(t0, _f(read(i)[0]), _f(read(i)[1])) for a, i in m["inputs"].items() if a in ("roll", "pitch", "yaw")}
+        w = {a: np.interp(t0, _f(read(i)[0]), _f(read(i)[1])) for a, i in rates.items() if a in u}
+        es = cm.effect_sign(t0, u, w)
+        if es:
+            seen = [x for x in es if x["r2"] >= 0.2]      # a rate that does not follow its commands cannot judge a sign
+            rev = [x["axis"] for x in seen if x["sign"] < 0]
+            why = [("mixEffectRev", {"axes": rev})] if rev else [("mixEffectOk", {"axes": [x["axis"] for x in seen]})] if seen else []
+            weak = [x["axis"] for x in es if x["r2"] < 0.2]
+            if weak:
+                why.append(("mixEffectWeak", {"axes": weak, "r2": max(x["r2"] for x in es if x["r2"] < 0.2)}))
+            out.append({"element": "signs", "kind": "mixsigns", "status": "doubt" if rev else "ok" if seen else "none",
+                        "ids": ids_in + list(rates.values()), "why": why, "numbers": {"axes": es}})
+    # the axis given up while outputs sit at a stop
+    tt = _f(read(names[0])[0])
+    X = np.column_stack([np.interp(tt, _f(read(m["inputs"][a])[0]), _f(read(m["inputs"][a])[1])) for a in axes])
+    Y = np.column_stack([np.interp(tt, _f(read(n)[0]), _f(read(n)[1])) for n in names])
+    sat = np.zeros(len(tt), bool)
+    for j, r in enumerate(rows):
+        if r.get("satValue") is not None and r["saturated"] > 0:
+            span = float(np.nanmax(Y[:, j]) - np.nanmin(Y[:, j])) or 1.0
+            sat |= np.abs(Y[:, j] - r["satValue"]) <= 0.002 * span
+    gu = cm.given_up(X, Y, M, np.array([r["offset"] for r in rows]), sat & np.all(np.isfinite(X), axis=1) & np.all(np.isfinite(Y), axis=1), axes)
+    if gu:
+        dt = float(np.median(np.diff(tt))) if len(tt) > 1 else 0.0
+        out.append({"element": "under saturation", "kind": "giveup", "status": "doubt" if gu["axis"] in ("roll", "pitch") and gu["achieved"] < 0.5 else "ok",
+                    "ids": ids_in + names, "why": [("mixGiveUp", {"axis": gu["axis"], "share": gu["achieved"], "s": gu["samples"] * dt})], "numbers": gu})
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ all of it
@@ -2394,7 +2487,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
         put("actuators", a)
     if p.get("mixer"):
         try:
-            put("mixer", check_mixer(p["mixer"], read, o))
+            put("mixer", check_mixer(p["mixer"], read, o, model, body_rates(p, ids)))
         except Exception as e:
             put("mixer", [{"element": "mixer", "status": "none", "why": [("unreadable", {"e": str(e)})], "ids": []}])
     series: Dict[str, Any] = {}

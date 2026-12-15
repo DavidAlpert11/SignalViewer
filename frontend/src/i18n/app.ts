@@ -221,6 +221,7 @@ export const en = {
   setAuto_biasGyro: "A gyro's bias against the truth over", setAuto_biasGyroHint: "In the truth's own rate unit (deg/s or rad/s)",
   setAuto_biasAcc: "An accelerometer's bias against the truth over", setAuto_biasAccHint: "Against the specific force the truth's motion makes",
   setAuto_scaleErr: "A sensor's scale factor off 1 more than", setAuto_scaleErrHint: "Fitted against the truth once its delay is taken out (a unit's factor - 57.3, 9.81 - is said apart)",
+  setAuto_mixLeak: "One mixer axis leaking into another more than", setAuto_mixLeakHint: "the fitted mixer taken back through the model's mixer (or its own pseudo-inverse): the largest share of an axis that reaches another",
   setAuto_accErr: "An acceleration command off the acceleration achieved more than", setAuto_accErrHint: "RMS in a mode segment, as a share of the command's span there (achieved: the truth's, else the IMU's)",
   setAuto_miss: "Missing the target by more than", setAuto_missHint: "The closest approach (3-D when the target has an altitude)",
   logMark: "Mark as a finding (the report's [[findings]] lists it)", logUnmark: "Marked as a finding - click to unmark",

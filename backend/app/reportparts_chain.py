@@ -26,15 +26,20 @@ STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": 
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
                "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
-               "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling"},
+               "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
+               "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
                "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
-               "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד"}}
+               "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
+               "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה"}}
 ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs throttle": "דחף מול מצערת", "thrust vs speed": "דחף מול מהירות",
               "thrust ≥ 0": "דחף ≥ 0", "inertia (Ixx + Iyy ≥ Izz …)": "אינרציה (Ixx + Iyy ≥ Izz …)", "cg.x ahead of the neutral point": "cg.x לפני הנקודה הנייטרלית",
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
-              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים", "control modes": "מודי בקרה", "throttle ↔ pitch": "מצערת ↔ עלרוד"}
+              "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים", "control modes": "מודי בקרה", "throttle ↔ pitch": "מצערת ↔ עלרוד",
+              "round trip": "הלוך-חזור", "against the model": "מול המודל", "signs": "סימנים", "under saturation": "ברוויה"}
+AXIS_HE = {"roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב", "thrust": "דחף", "heading": "כיוון"}
+
 # GN4: the control modes in words (svcore/chain_ctrl.control_mode builds them from these parts)
 CTRL = {"en": {}, "he": {"direct": "ישיר", "none": "אין", "attitude → rate → surfaces": "זווית → קצב → משטחים", "attitude → surfaces": "זווית → משטחים",
                          "rate → surfaces": "קצב → משטחים", "energy → throttle": "אנרגיה → מצערת", "altitude → throttle": "גובה → מצערת",
@@ -118,6 +123,18 @@ WHY: Dict[str, Dict[str, str]] = {
         "imu_ok": "{n} channels at {rate} Hz, no gaps - what they measure is checked by the navigation's consistency",
         "navNoLla": "no latitude / longitude - not compared",
         "ctrlModes": "{n} control mode(s): {modes}",
+        "mixRoundOk": "each of the {n} axes can be commanded alone (the fitted mixer through its pseudo-inverse; condition {cond})",
+        "mixLost": "the outputs cannot tell {axes} apart: rank {rank} of {n} - two outputs move alike, or an axis reaches none",
+        "mixLeak": "{axis} leaks {share} into {into} on the way back (condition {cond})",
+        "mixNoGeometry": "not checked: the model has no geometry - add its mixer to the model file: mixer.<output>.roll / pitch / yaw / thrust, or the motors' places mixer.<motor>.x / y / spin",
+        "mixNoModel": "not checked: no model file - put <name>.model.json beside the recording with mixer.<output>.roll / pitch / yaw / thrust (or mixer.<motor>.x / y / spin)",
+        "mixModelOk": "the recorded mixer is the model's ({form}): {n} outputs where it puts them, each axis the same way",
+        "mixSign": "reversed against the model: {axes}",
+        "mixSwap": "{out} behaves as the model's {behaves}, not as {named} - the channels are swapped",
+        "mixEffectOk": "each command turns the vehicle its own way: {axes}",
+        "mixEffectRev": "the vehicle turns against the command: {axes} - a sign reversed between the mixer and the vehicle",
+        "mixEffectWeak": "not judged: {axes} - the body rate does not follow its command (R² {r2})",
+        "mixGiveUp": "at the stops ({s} s) {axis} gives way first: {share} of it achieved",
         "pidWindup": "the integrator winds up {n}× - it holds the output at its stop, first {t0}–{t1} s",
         "pidReset": "the integrator reset at {n} of {of} mode changes",
         "pidShare": "the share of each term in the output: {terms}",
@@ -235,6 +252,18 @@ WHY: Dict[str, Dict[str, str]] = {
         "imu_ok": "{n} ערוצים ב-{rate} Hz, ללא פערים - מה שהם מודדים נבדק בעקביות הניווט",
         "navNoLla": "אין קו רוחב / אורך - לא הושווה",
         "ctrlModes": "{n} מודי בקרה: {modes}",
+        "mixRoundOk": "כל אחד מ-{n} הצירים ניתן לפקודה לבדו (המיקסר המותאם דרך ההופכי המדומה שלו; מספר מצב {cond})",
+        "mixLost": "היציאות לא מבחינות בין {axes}: דרגה {rank} מתוך {n} - שתי יציאות זזות יחד, או שציר לא מגיע לאף אחת",
+        "mixLeak": "{axis} דולף {share} אל {into} בדרך חזרה (מספר מצב {cond})",
+        "mixNoGeometry": "לא נבדק: למודל אין גאומטריה - הוסף את המיקסר לקובץ המודל: mixer.<output>.roll / pitch / yaw / thrust, או את מקומות המנועים mixer.<motor>.x / y / spin",
+        "mixNoModel": "לא נבדק: אין קובץ מודל - שים <name>.model.json ליד ההקלטה עם mixer.<output>.roll / pitch / yaw / thrust (או mixer.<motor>.x / y / spin)",
+        "mixModelOk": "המיקסר המוקלט הוא של המודל ({form}): {n} יציאות במקומן, כל ציר באותו כיוון",
+        "mixSign": "הפוך ביחס למודל: {axes}",
+        "mixSwap": "{out} מתנהג כמו {behaves} של המודל, לא כמו {named} - הערוצים מוחלפים",
+        "mixEffectOk": "כל פקודה מסובבת את הכלי לכיוונה: {axes}",
+        "mixEffectRev": "הכלי מסתובב נגד הפקודה: {axes} - סימן הפוך בין המיקסר לכלי",
+        "mixEffectWeak": "לא נשפט: {axes} - קצב הגוף לא עוקב אחרי הפקודה (R² {r2})",
+        "mixGiveUp": "בקצוות ({s} ש') {axis} מוותר ראשון: הושג {share} ממנו",
         "pidWindup": "האינטגרטור נצבר {n} פעמים - מחזיק את היציאה בקצה שלה, לראשונה {t0}–{t1} ש'",
         "pidReset": "האינטגרטור אופס ב-{n} מתוך {of} מעברי מוד",
         "pidShare": "החלק של כל איבר ביציאה: {terms}",
@@ -328,6 +357,11 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join(EVENT.get(lang, EVENT["en"]).get(z, z) for z in x)
         elif k == "modes" and code == "spdweight":
             vals[k] = "; ".join(f"{m['mode'] or '—'} {_v(m['weight'])} ({HOLDS.get(lang, HOLDS['en'])[m['holds']]})" for m in x)
+        elif k in ("axes", "axis", "into") and code.startswith("mix") and lang == "he":    # GN5: the mixer's axes in words
+            z = x if isinstance(x, list) else [x]
+            vals[k] = ", ".join(AXIS_HE.get(str(a), str(a)) for a in z)
+        elif k == "form":
+            vals[k] = {"en": {"matrix": "its matrix", "geometry": "from its geometry"}, "he": {"matrix": "המטריצה שלו", "geometry": "מהגאומטריה שלו"}}.get(lang, {}).get(str(x), str(x))
         elif (k == "modes" and code != "ctrlModes") or k == "axes":
             vals[k] = ", ".join(str(z) for z in x)
         elif k == "names":
@@ -499,6 +533,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "acc_head": ["Mode", "From (s)", "To (s)", "RMS (m/s²)", "Mean (m/s²)", "Delay (s)", "Largest (m/s²)", "Command span (m/s²)"],
             "never": "never", "yes_": "yes", "no_": "no",
             "ctrl_head": ["Mode", "From (s)", "To (s)", "Control mode"],
+            "map_head": ["Output", "Behaves as the model's"], "map_signs": "Each axis' sign against the model",
             "pid_head": ["Controller", "Status", "P", "I", "D", "FF", "At a stop", "Wind-up", "Reset at a mode change"],
             "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
             "wp_lead": "**The path against its {n} waypoints** ({shape}; judged on {src} `{track}`{frame}).",
@@ -530,6 +565,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "acc_head": ["מוד", "מ- (ש')", "עד (ש')", "RMS (מ'/ש'²)", "ממוצע (מ'/ש'²)", "השהיה (ש')", "הגדול (מ'/ש'²)", "טווח הפקודה (מ'/ש'²)"],
             "never": "אף פעם", "yes_": "כן", "no_": "לא",
             "ctrl_head": ["מוד", "מ- (ש')", "עד (ש')", "מוד בקרה"],
+            "map_head": ["יציאה", "מתנהגת כמו (במודל)"], "map_signs": "הסימן של כל ציר מול המודל",
             "pid_head": ["בקר", "מצב", "P", "I", "D", "FF", "בקצה", "צבירה", "איפוס במעבר מוד"],
             "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
             "wp_lead": "**המסלול מול {n} נקודות הציון** ({shape}; נשפט לפי {src} `{track}`{frame}).",
@@ -662,10 +698,23 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         p.say("**%s**" % head["text"])
         rows = []
         for e in els[1:]:
+            if e.get("kind"):
+                continue
             n = e.get("numbers") or {}
-            co = ", ".join("%s %s" % (a, _v(c)) for a, c in (n.get("coef") or {}).items())
+            big = max((abs(c) for c in (n.get("coef") or {}).values()), default=0.0) or 1.0
+            co = ", ".join("%s %s" % (a, _v(c if abs(c) >= 1e-3 * big else 0.0)) for a, c in (n.get("coef") or {}).items())
             rows.append([e["label"], sw[e["status"]], _v(n.get("r2")), "%.1f %%" % (100 * (n.get("saturated") or 0)), co])
         p.say(table(W["mix_head"], rows))
+        gn5 = [e for e in els[1:] if e.get("kind")]      # GN5: the round trip, the model, the signs, the saturation
+        if gn5:
+            p.say("\n".join("- **%s**: %s" % (e["label"], e["text"]) for e in gn5))
+            for e in gn5:
+                n = e.get("numbers") or {}
+                if e["kind"] == "mixmodel" and n.get("pairs"):
+                    sg = ", ".join("%s %s" % (AXIS_HE.get(x["axis"], x["axis"]) if p.lang == "he" else x["axis"], "+" if x["sign"] > 0 else "−" if x["sign"] < 0 else "?")
+                                   for x in n["signs"])
+                    p.say(table(W["map_head"], [[rp.bare(k.split("/", 1)[1]), v] for k, v in n["pairs"].items()]))
+                    p.say("%s: %s" % (W["map_signs"], sg))
         return
     if s == "mission":
         _mission(p, r, els, o, L)
@@ -1068,7 +1117,7 @@ def _measures(store, r: Dict) -> Dict[Tuple[str, str], Dict[str, float]]:
                     put(stage, name, noise=n.get("noise"), bias=n.get("bias"), delay=n.get("lag"), gap=n.get("longest"))
             elif stage == "navigation" and e.get("kind") != "end":
                 put(stage, "navigation", navRms=n.get("rms"), navMax=n.get("max"))
-            elif stage == "mixer" and name != "type":
+            elif stage == "mixer" and name != "type" and not e.get("kind"):
                 put(stage, name, saturated=100 * n["saturated"] if isinstance(n.get("saturated"), (int, float)) else None)
             elif stage == "mission":
                 if e.get("kind") == "coverage":

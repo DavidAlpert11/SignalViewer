@@ -22,7 +22,7 @@ UNITS: Dict[str, str] = {
     "rollMax": "°", "pitchMax": "°", "alphaMin": "°", "alphaMax": "°", "betaMax": "°", "nzMin": "g", "nzMax": "g", "rateMax": "°/s",
     "speedMax": "m/s", "belowStart": "m", "boundMin": "s", "trkFrac": "%", "trkMin": "s", "trkDelay": "s", "trkErr": "s",
     "overshoot": "%", "satShare": "%", "navErr": "m", "wpRadius": "m", "xtrack": "m", "miss": "m", "wpAltErr": "m", "orbitErr": "m",
-    "navVelErr": "m/s", "navAttErr": "°", "navJump": "m", "innovShare": "%", "biasGyro": "", "biasAcc": "m/s²", "scaleErr": "%", "accErr": "%", "r2": "", "endHeight": "m", "fidelityTol": "%",
+    "navVelErr": "m/s", "navAttErr": "°", "navJump": "m", "innovShare": "%", "biasGyro": "", "biasAcc": "m/s²", "scaleErr": "%", "accErr": "%", "mixLeak": "%", "r2": "", "endHeight": "m", "fidelityTol": "%",
     "biasAlt": "m", "biasHeading": "°", "biasSpeed": "m/s", "biasRange": "m", "biasPos": "m", "sensorLag": "s", "sensorGap": "s",
     "magDecl": "°", "modelSigns": "",
     "vibWarn": "m/s²", "vibErr": "m/s²", "clipErr": "", "satsWarn": "", "satsErr": "", "hdopMax": "", "ekfWarn": "",
