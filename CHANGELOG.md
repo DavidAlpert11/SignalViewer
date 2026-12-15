@@ -2,6 +2,14 @@
 
 ## Next – unreleased
 
+## 1.55.0 – 2026-12-15
+
+**Highlights:** every stage of the end-to-end chain checked in full - the path against every waypoint, every
+navigation solution (also two or three lanes) with its sensors axis by axis, guidance and control per mode with their
+command chain, the mixer's round trip through the model file, units / frames / wrapping between the stages, frequency
+sweeps (`[[chain response]]`: bandwidth, delay, margins), the chain judged by the platform's profile (the map's icons),
+and an example with something for every check. Studies: suggested runs inside the envelope, the best run in one place.
+
 - **The end-to-end report fits the platform.** With `[[profile drone]]` (or aircraft, UAV, missile, ship, ground vehicle -
   the map's icons) the chain is judged by that platform's limits: its roll, pitch, load factor, angle of attack and speed;
   what is not asked of it is not judged (no angle of attack for a drone), a ship or a car is not checked against the ground

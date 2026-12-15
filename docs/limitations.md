@@ -23,6 +23,11 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   flat Earth to the height the track started from (no terrain, no wind, the drag from one ballistic coefficient): a
   vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
   altitude (more than 10 m above its start) and speed - a log stopped on purpose in flight is taken for one too.
+* *The chain end to end*, frequency part (GN7): gain and phase margins are given only when the loop's low-frequency gain
+  is within 2 dB of 1 (unity feedback assumed); otherwise the response alone is shown. The mixer's signs (GN5) are
+  judged only when body rates that follow the mixer were recorded. The *End to end* panel in the app uses the chosen
+  thresholds; the platform's profile (`[[profile X]]`) is applied by the report and the command line, not yet by the map
+  icon's kind in the panel.
 
 * *IMU → track* (1.42) is for short, low-grade recordings: it does not model the Earth's rotation, gravity changing
   with height, the lever arm between the IMU and the GPS antenna, or a misaligned IMU; the attitude is taken as given

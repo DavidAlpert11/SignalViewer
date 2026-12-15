@@ -8,12 +8,12 @@
     "url": "https://github.com/DavidAlpert11/SignalViewer",
     "source": "github"
   },
-  "version": "1.54.0",
+  "version": "1.55.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "signalviewer",
-      "version": "1.54.0",
+      "version": "1.55.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

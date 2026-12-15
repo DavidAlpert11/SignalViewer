@@ -36,13 +36,13 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     assert S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').sharedStates[0]").endswith("/mode")
     toast = pg.locator(".toast", has_text="End to end is open")
     toast.wait_for(timeout=40000)
-    assert "6 errors" in toast.inner_text(), toast.inner_text()
+    assert "7 errors" in toast.inner_text(), toast.inner_text()
     toast.locator("button", has_text="The report with the final table").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
     assert text.index("[[chain sixdof]]") < text.index("[[chain mixer]]") < text.index("[[chain table]]")
     preview_has(pg, "Which part is off or limited - observations", "Observed: 7 off", "Cnβ &gt; 0", "bias 8.00",
-                "waypoint 3 passed 150 m away", "a V-tail mixer", "moves at most 30.0/s", "not in control in MANUAL")
+                "waypoint 3 passed 150 m away", "a V-tail mixer", "moves at most 30.0/s", "2 different command chain(s)")
 
 
 def test_settings_have_the_chains_bounds_and_the_guide_its_rows(pg):
@@ -100,6 +100,8 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     pg.wait_for_selector(".rd-parts .rd-cat-chain", timeout=60000)
     pg.locator(".rd-ready .rd-lib-item", has_text="End to end").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[findings]]')", timeout=20000)
+    # every marked event is a plot in [[findings]] / [[notes]] (29 here since GN8): the first preview takes ~40 s
+    pg.wait_for_function("(window.__sv.state().reportPreviewHtml || '').includes('The events marked as findings')", timeout=180000)
     preview_has(pg, "The events marked as findings", "the recording ends in the air at 240")
     # the panels: drag the line between the library and the text
     body = pg.locator(".rd-body")
