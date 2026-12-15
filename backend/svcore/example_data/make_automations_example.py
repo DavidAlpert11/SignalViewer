@@ -466,14 +466,14 @@ def write_model(path, faults=False, mixer=False):
     return path
 
 
-END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "sixdof", "sensors", "imu", "loops", "rates", "servos", "mixer", "lanes"]
+END_TO_END = ["states", "guidance", "aim", "objects", "truthnav", "sixdof", "sensors", "imu", "loops", "rates", "servos", "mixer"]   # = the app's header (found.test.ts)
 
 
 def gnc_example(out=None):
     """N13 / N16: the end-to-end example - every stage (the 6-DOF and its model file, sensors, a navigation solution,
     guidance loops with their waypoints and target, attitude and rate loops, servos, a V-tail mixer, the modes) and a
     fault in each for the checks to find (build(faults=True))."""
-    path = build(os.path.join(out or REPO_EXAMPLES, "gnc_end_to_end", "mission_run.csv"), END_TO_END, faults=True, gn8=True)
+    path = build(os.path.join(out or REPO_EXAMPLES, "gnc_end_to_end", "mission_run.csv"), END_TO_END + ["lanes"], faults=True, gn8=True)
     print("wrote", path)
     return path
 
