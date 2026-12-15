@@ -2116,7 +2116,7 @@ def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any], 
 
 
 RECORD = {   # what to record for a stage that is not there (the guide's names)
-    "sixdof": "6dof.lat / lon / alt, 6dof.att.roll / pitch / yaw, 6dof.vel.n / e / d (+ alpha, beta, nz, p / q / r, mass)",
+    "sixdof": "6dof.lat / lon / alt, 6dof.att.roll / pitch / yaw, 6dof.vel.n / e / d (+ alpha, beta, nz, p / q / r, mass) - the truth: a flight log has none; record a simulation (e.g. ArduPilot SITL logs it as SIM / SIM2)",
     "model": "a parameters file beside the recording: <name>.model.json (aero.*, inertia.*, mass, cg.*, thrust.*)",
     "sensors": "gps.lat / lon / alt, baro.alt, mag.heading, airspeed.ias, imu.acc_x..z, imu.gyro_x..z",
     "navigation": "ins.lat / lon / alt, ins.att.*, ins.vel.* (and the truth: 6dof.*)",

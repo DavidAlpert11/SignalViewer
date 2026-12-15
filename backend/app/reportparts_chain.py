@@ -41,8 +41,8 @@ ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs th
 AXIS_HE = {"roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב", "thrust": "דחף", "heading": "כיוון"}
 
 # GN4: the control modes in words (svcore/chain_ctrl.control_mode builds them from these parts)
-CTRL = {"en": {}, "he": {"direct": "ישיר", "none": "אין", "attitude → rate → surfaces": "זווית → קצב → משטחים", "attitude → surfaces": "זווית → משטחים",
-                         "rate → surfaces": "קצב → משטחים", "energy → throttle": "אנרגיה → מצערת", "altitude → throttle": "גובה → מצערת",
+CTRL = {"en": {}, "he": {"direct": "ישיר", "none": "אין", "attitude → rate → actuators": "זווית → קצב → מפעילים", "attitude → actuators": "זווית → מפעילים",
+                         "rate → actuators": "קצב → מפעילים", "energy → throttle": "אנרגיה → מצערת", "altitude → throttle": "גובה → מצערת",
                          "speed → throttle": "מהירות → מצערת", "throttle": "מצערת"}}
 
 
@@ -597,7 +597,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
 # ------------------------------------------------------------------------------------------------ the report part
 
 _RECORD_HE = (("a parameters file beside the recording:", "קובץ פרמטרים ליד ההקלטה:"), ("and the truth:", "והאמת:"),
-              ("and the outputs", "והיציאות"))
+              ("and the outputs", "והיציאות"),
+              ("- the truth: a flight log has none; record a simulation (e.g. ArduPilot SITL logs it as SIM / SIM2)",
+               "- האמת: ביומן טיסה אין אותה; הקלט סימולציה (למשל ArduPilot SITL רושם אותה כ-SIM / SIM2)"))
 
 
 def record_words(text: str, lang: str) -> str:

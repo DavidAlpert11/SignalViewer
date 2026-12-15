@@ -25,9 +25,9 @@ def control_mode(kinds: Sequence[str], actuators_moving: bool) -> str:
     k = set(kinds)
     parts = []
     if "attitude" in k:
-        parts.append("attitude → rate → surfaces" if "rate" in k else "attitude → surfaces")
+        parts.append("attitude → rate → actuators" if "rate" in k else "attitude → actuators")
     elif "rate" in k:
-        parts.append("rate → surfaces")
+        parts.append("rate → actuators")
     if "throttle" in k or (("altitude" in k or "climb" in k) and "speed" in k):
         holds = ("energy" if (("altitude" in k or "climb" in k) and "speed" in k) else
                  "altitude" if ("altitude" in k or "climb" in k) else "speed" if "speed" in k else "")

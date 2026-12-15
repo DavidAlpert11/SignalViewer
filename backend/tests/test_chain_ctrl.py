@@ -8,8 +8,8 @@ from svcore import chain_ctrl as cc
 
 
 def test_the_control_mode_from_the_kinds_in_control():
-    assert cc.control_mode(["course", "attitude", "rate"], True) == "attitude → rate → surfaces"
-    assert cc.control_mode(["altitude", "speed", "attitude"], True) == "attitude → surfaces + energy → throttle"
+    assert cc.control_mode(["course", "attitude", "rate"], True) == "attitude → rate → actuators"
+    assert cc.control_mode(["altitude", "speed", "attitude"], True) == "attitude → actuators + energy → throttle"
     assert cc.control_mode(["speed", "throttle"], True) == "speed → throttle"
     assert cc.control_mode([], True) == "direct" and cc.control_mode([], False) == "none"
 
