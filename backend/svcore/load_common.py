@@ -20,6 +20,14 @@ def set_progress_context(report=None, cancelled=None):
     _ctx.report, _ctx.cancelled = report, cancelled
 
 
+def check_cancelled() -> None:
+    """Stop here when this thread's background job was stopped (a newer question replaced it, or Stop); nothing
+    outside a job. Between the parts of a long computation, so a stopped one does not keep the CPU."""
+    can = getattr(_ctx, "cancelled", None)
+    if can and can():
+        raise LoadCancelled()
+
+
 def _progress(frac: float, phase: str = "read"):
     rep = getattr(_ctx, "report", None)
     if rep:

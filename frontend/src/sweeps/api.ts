@@ -150,13 +150,41 @@ function noteRows(id: string, rows: number | undefined) { if (id && rows != null
 
 function opened<T extends { id: string; rows: number }>(o: T): T { noteRows(o.id, o.rows); return o; }
 
-export async function heavy<T>(what: "evaluate" | "summary" | "run-charts", body: { id: string } & Record<string, unknown>): Promise<T> {
+/** The job running in each lane (a table's answer, its runs to draw): a newer call in the lane stops it, so a new
+ *  limit does not wait behind the answer to the one before (owner, 2026-12-15). Tickets keep the calls' order: a call
+ *  whose job starts after a newer call came is itself the one to stop. */
+const lanes = new Map<string, { ticket: number; job?: string }>();
+let tickets = 0;
+export function enterLane(lane: string): number {
+  const t = ++tickets;
+  lanes.set(lane, { ticket: t, job: lanes.get(lane)?.job });
+  return t;
+}
+/** The job of `ticket` has started: the job to stop - the lane's one before, or this one when a newer call came. */
+export function laneStarted(lane: string, ticket: number, job: string): string | undefined {
+  const cur = lanes.get(lane);
+  if (!cur || cur.ticket !== ticket) return job;
+  lanes.set(lane, { ticket, job });
+  return cur.job;
+}
+export function leaveLane(lane: string, job: string) {
+  const cur = lanes.get(lane);
+  if (cur?.job === job) lanes.set(lane, { ticket: cur.ticket });
+}
+
+export async function heavy<T>(what: "evaluate" | "summary" | "run-charts", body: { id: string } & Record<string, unknown>, lane?: string): Promise<T> {
   const big = (globalThis as { __svBigRows?: number }).__svBigRows ?? BIG_ROWS;     // e2e lowers it
   if ((tableRows.get(body.id) ?? 0) < big) return call<T>(`/api/sweep/${what}`, body);
+  const key = lane ? `${body.id} ${lane}` : "";
+  const ticket = key ? enterLane(key) : 0;
   const [{ api }, { followJob }, { useApp }, { translate }] = await Promise.all([import("../api"), import("../files"), import("../store"), import("../i18n")]);
   const lang = useApp.getState().lang;
   const label = translate(lang, "swJobWorking", { n: (tableRows.get(body.id) ?? 0).toLocaleString() });
-  const r = await followJob<T>(await api.startJob("sweepCall", { call: what, body }, label), label, 600);
+  const job = await api.startJob("sweepCall", { call: what, body }, label);
+  const stop = key ? laneStarted(key, ticket, job.id) : undefined;
+  if (stop) api.cancelJob(stop).catch(() => { /* it has ended meanwhile */ });
+  let r: T | null;
+  try { r = await followJob<T>(job, label, 600); } finally { if (key) leaveLane(key, job.id); }
   if (r == null) throw new Error(translate(lang, "swJobStopped"));
   return r;
 }
@@ -203,11 +231,12 @@ export const sweepApi = {
       { id, question: {}, cap: draw.cap, ...(draw.filters ? { select: { filters: draw.filters } } : {}), ...(draw.picked != null ? { picked: draw.picked } : {}),
         over: draw.over ?? "density", axes: draw.axes ?? [], ...(draw.colour ? { colour: draw.colour } : {}) }),
   /** `draw` with runs: the cap, the brush (above the cap the sample is of the runs it keeps) and the open set */
+  /** `lane`: a newer call in the same lane of the table stops this one on a big table (the answer, the runs to draw) */
   evaluate: (id: string, question: WireQuestion, runs: boolean, draw?: { cap: number; select?: RunSelection; pinned?: number | null;
-    over?: string; axes?: { column: string; scale: string }[]; colour?: unknown }) =>
+    over?: string; axes?: { column: string; scale: string }[]; colour?: unknown }, lane?: "answer" | "runs") =>
     heavy<WireAnswer>("evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),
       ...(draw.pinned != null ? { pinned: draw.pinned } : {}), over: draw.over ?? "density", axes: draw.axes ?? [],
-      ...(draw.colour ? { colour: draw.colour } : {}) } : {}) }),
+      ...(draw.colour ? { colour: draw.colour } : {}) } : {}) }, lane),
   set: (id: string, question: WireQuestion, set: number, recordings?: { folder: string; pattern: string }) =>
     call<SetDetail>("/api/sweep/set", { id, question, set, ...(recordings ? { recordings } : {}) }),
   openRows: (name: string, columns: string[], rows: (string | number | null)[][]) => call<SweepOpened>("/api/sweep/open-rows", { name, columns, rows }).then(opened),

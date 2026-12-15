@@ -651,7 +651,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       patch((x) => ({ ...x, evaluating: true }), false);
       const onItsTable = (f: (x: Study) => Study) => set((st) => ({ studies: st.studies.map((x) => (x.tableId === s.tableId ? f(x) : x)) }));
       const draw = s.view.mode === "runs" ? drawOf(s) : undefined;
-      sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw).then((w) => {
+      sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
         const answer: Answer = { counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist,
           sets: w.sets.map((c) => decodeCol(c)),
@@ -674,7 +674,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       if (!s?.answer || s.view.mode !== "runs") return;
       const my = ++runsSeq, draw = drawOf(s);
       runsPending = true;
-      sweepApi.evaluate(s.tableId, wireQuestion(s), true, draw).finally(() => { if (my === runsSeq) runsPending = false; }).then((w) => {
+      sweepApi.evaluate(s.tableId, wireQuestion(s), true, draw, "runs").finally(() => { if (my === runsSeq) runsPending = false; }).then((w) => {
         if (my !== runsSeq || !w.runs) return;
         const runs = { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw.key };
         patch((x) => (x.tableId !== s.tableId || !x.answer ? x : { ...x, answer: { ...x.answer, runs } }), false);

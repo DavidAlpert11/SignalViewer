@@ -135,3 +135,50 @@ def test_views_share_the_answer(monkeypatch):
     bad = c.post("/api/sweep/variants", json={"id": tid, "question": q, "variants": [
         {"goal": None, "conditions": [{"column": "nope", "op": "<=", "value": 1}], "combine": "and", "objectives": []}]}).json()
     assert "nope" in bad["variants"][0]["error"]
+
+
+def test_a_stopped_job_stops_between_the_parts():
+    """A newer limit stops the answer to the one before (owner, 2026-12-15): the answer checks between its parts."""
+    from svcore.load_common import LoadCancelled, set_progress_context
+    df = _table()
+    q = {"roles": ROLES, "goal": {"column": "err", "direction": "min"}, "conditions": [{"column": "lvl", "op": "<=", "value": 3}]}
+    p = sweep.prepare(df, q)
+    asked = []
+    set_progress_context(None, lambda: asked.append(1) or len(asked) > 2)   # stopped at the third check: after the outputs
+    try:
+        with pytest.raises(LoadCancelled):
+            sweep.answer(p, q)
+        with pytest.raises(LoadCancelled):
+            sweep.prepare(df, q)
+    finally:
+        set_progress_context(None, None)
+    assert set(p.aggs) == {("err", "mean"), ("lvl", "mean"), ("gap", "mean")}   # what was done stays kept
+    np.testing.assert_allclose(sweep.answer(p, q)["data"]["#rank"], sweep.answer(sweep.prepare(df, q), q)["data"]["#rank"],
+                               equal_nan=True)
+
+
+def test_an_evaluate_job_is_stopped():
+    import time
+    from fastapi.testclient import TestClient
+    from app.main import app
+    rng = np.random.default_rng(1)
+    n = 400_000
+    df = pd.DataFrame({"a": rng.integers(0, 40, n), "b": rng.integers(0, 40, n), "w": rng.integers(0, 4, n)})
+    for j in range(25):
+        df[f"o{j}"] = rng.normal(size=n)
+    roles = {"a": "param", "b": "param", "w": "hold", **{f"o{j}": "output" for j in range(25)}}
+    c = TestClient(app, base_url="http://127.0.0.1")
+    from app.routes import sweep as routes
+    tid = routes._register(df, "", "big", time.perf_counter())["id"]
+    q = {"roles": roles, "conditions": [{"column": "o1", "op": "<=", "value": 1}]}
+    jid = c.post("/api/jobs", json={"kind": "sweepCall", "body": {"call": "evaluate", "body": {"id": tid, "question": q}}}).json()["id"]
+    assert c.post(f"/api/jobs/{jid}/cancel").json()["cancelled"] is True
+    for _ in range(500):
+        j = c.get(f"/api/jobs/{jid}").json()
+        if j["state"] != "running":
+            break
+        time.sleep(0.01)
+    assert j["state"] == "cancelled" and j["result"] is None
+    q2 = {**q, "conditions": [{"column": "o1", "op": "<=", "value": 0.5}]}           # the newer question answers
+    e = c.post("/api/sweep/evaluate", json={"id": tid, "question": q2}).json()
+    assert e["counts"]["sets"] == 1600

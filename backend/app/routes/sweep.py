@@ -204,7 +204,9 @@ def sweep_evaluate(req: QuestionReq):
     if p.new_holds:                     # new columns used as scenarios: their values, for the kept-values pickers
         out["newHolds"] = p.new_holds
     if req.runs:
+        from svcore.load_common import check_cancelled
         from svcore.sweep.select import run_mask
+        check_cancelled()                                # the runs to draw: stopped as the answer is
         cap = _cap(req.cap)
         sel = req.select or {}
         above = bool(cap and len(p.df) > cap)

@@ -7,6 +7,9 @@
   the charts and the goals side by side reuse the answer already found. On 2 million runs with 34 outputs a changed limit
   takes 0.07 s instead of about 3 s (with 100 000 parameter sets: 0.15 s instead of 10 s). Every number is still
   counted on every run.
+- **Sweeps: a newer question stops the one before.** On a big table (answered in the background, with the jobs bar) a
+  new limit, or a new brush in *All runs*, stops the answer still being worked out for the one before, instead of
+  letting it run on beside the new one; what it had already worked out is kept for the next answer.
 
 ## 1.56.0 – 2026-12-15
 

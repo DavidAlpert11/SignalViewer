@@ -36,6 +36,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.load_common import check_cancelled
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
 
 _OPS = {">=": np.greater_equal, "<=": np.less_equal, ">": np.greater, "<": np.less, "==": np.equal, "!=": np.not_equal}
@@ -117,6 +118,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         df = df.assign(**new_cols)
         holds = holds + [n for n in new_holds if n not in holds]
         outputs = outputs + [n for n in new_cols if n not in outputs and n not in new_holds]
+    check_cancelled()
     df = _row_filter(df, q.get("rowFilter"))
     hold_values = {n: _values(df[n]) for n in new_holds}
     keep = hold_mask(df, {c: v for c, v in (q.get("holdValues") or {}).items() if c in holds and v})
@@ -124,6 +126,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         df = df[keep]
     row_id = df.index.to_numpy()
     df = df.reset_index(drop=True)
+    check_cancelled()
     set_id = _ids(df, params)
     n_sets = int(set_id.max()) + 1 if len(set_id) else 0
     _, first_row = np.unique(set_id, return_index=True)
@@ -443,6 +446,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         if op not in SET_OPS:
             op = "mean"
         add(c, _agg(p, c, op), "output", agg=op)
+        check_cancelled()                                # a newer question (a new limit) stops this one
     for name, v in p.set_cols.items():
         add(name, v, "derived")
     complete = p.covered == p.n_combos
@@ -451,6 +455,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
     met = np.zeros(p.n_sets, bool) if any_of and q.get("conditions") else np.ones(p.n_sets, bool)
     conds, results = [], []
     for i, c in enumerate(q.get("conditions") or []):
+        check_cancelled()
         r = _condition(p, c)
         if q.get("options"):                             # SX3: design choices - where a condition does not apply
             r = _branch_scoped(p, c, r)
@@ -495,6 +500,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
     for m in meta:
         if m["group"] == "output" and m["name"] in p.df.columns and p.holds:
             spread = _agg(p, m["name"], "spread")
+            check_cancelled()
             m["flat"] = bool(np.nanmax(np.nan_to_num(spread, nan=0.0)) == 0) if len(spread) else False
     partial = np.zeros(p.n_sets)
     for m in meta:                                   # some combinations pass, not all: scenarios disagree
@@ -529,6 +535,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             order = idx[np.argsort(-score[idx], kind="stable")]
         rank = np.full(p.n_sets, np.nan)
         rank[order] = np.arange(1, len(order) + 1)
+    check_cancelled()
     grid = grid_of(p)
     robust = {c: t for c, t in (q.get("robust") or {}).items() if c in p.params}
     if robust:
